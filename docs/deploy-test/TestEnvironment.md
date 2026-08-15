@@ -1,4 +1,4 @@
-# 测试环境接入手册
+﻿# 测试环境接入手册
 
 > 本档为 AI 在远程 Debian 测试环境执行**部署 + 自动测试**的操作指南。
 > 连接信息（IP / 账户 / 密码）由用户在对话中提供，不记录在本档。
@@ -34,7 +34,7 @@
 │  └─ ruoyu-grafana       (grafana, 可选)                    │
 │                                                         │
 │  微服务 (gRPC)                                           │
-│  ├─ ruoyu-identity      (QuantumZhou.Identity.Host)       │
+│  ├─ signacore           (Identity API + bootstrap/admin SPA)│
 │  ├─ ruoyu-student       (ruoyu.study.student)              │
 │  ├─ ruoyu-mistake       (ruoyu.study.mistake)              │
 │  ├─ ruoyu-homework      (ruoyu.study.homework)             │
@@ -45,9 +45,6 @@
 │  ├─ admin-portal        (Vue 3 SPA + API proxy)            │
 │  ├─ teacher-portal      (Vue 3 SPA + API proxy)            │
 │  └─ user-portal         (Vue 3 SPA + API proxy)            │
-│                                                         │
-│  Identity 管理前端                                        │
-│  └─ identity-admin      (Vue 3 SPA)                        │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -117,7 +114,7 @@ sudo bash 00-all.build.sh
 ```
 
 > 查看构建脚本全览：`ls script/build-script/[0-9]*-*.build.sh`
-> Identity 由独立仓库维护和构建：`sudo bash ../QuantumZhou.Identity/build.sh`
+> SignaCore 由独立仓库维护；Ruoyu 部署流程使用 `SIGNACORE_IMAGE` 指定满足可编辑 bootstrap 契约的镜像并解析实际 image ID。生产应固定版本或 digest；本地联调可先在 SignaCore 仓库构建 `signacore:latest`。
 
 ### 3.4 验证服务健康
 
@@ -146,7 +143,7 @@ curl -s http://localhost:8500/v1/catalog/services
 
 | 服务名 (容器) | 关键日志关键词 |
 |--------------|---------------|
-| ruoyu-identity | TokenService, Authentication, JwtBearer |
+| signacore | TokenService, Authentication, JwtBearer |
 | ruoyu-student | GrpcService, ImageUpload, Fingerprint |
 | ruoyu-mistake | ReviewMistakeItem, MigrateImagesToMistake |
 | ruoyu-homework | HomeworkDomainService, Validation |
@@ -230,5 +227,5 @@ sudo rm -rf script/env-script/01-postgres/data/*
 | `TEST-PLAN.md` | 自动测试验收契约（同目录） |
 | `DEPLOY-AND-TEST.md` | 远程部署与联调测试执行指南（同目录） |
 | `../env/consul.md` | Consul 接入细节 |
-| [QuantumZhou.Identity Deployment](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Deployment.md) | Identity 部署与运维细节 |
+| [SignaCore Deployment](https://github.com/philfanzhou/SignaCore/blob/main/docs/development/Deployment.md) | Identity 部署与运维细节 |
 | 各服务 `docs/modules/<模块>.md` | 模块内部业务逻辑描述 |

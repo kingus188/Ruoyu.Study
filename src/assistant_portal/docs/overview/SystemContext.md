@@ -1,4 +1,4 @@
-# System Context — 系统上下文
+﻿# System Context — 系统上下文
 
 ## 服务定位
 
@@ -53,7 +53,7 @@ BFF 下游调用：
 | 依赖 | 类型 | 用途 |
 |------|------|------|
 | PostgreSQL | 数据库 | `assistant_accounts` 表（助教身份事实源） |
-| QuantumZhou.Identity | 认证服务 | JWT 签发 + JWKS 公钥验证 |
+| SignaCore | 认证服务 | JWT 签发 + JWKS 公钥验证 |
 | Mistake 服务 | gRPC | 错题上传、审核、查询 |
 | DocLibrary | HTTP | 文档上传、解析 |
 | QuestionBank | HTTP | 题库管理 |

@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 IMAGE_NAME="ruoyu.user.api:20260501"
 CONTAINER_NAME="ruoyu-user-api"
@@ -10,6 +10,9 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
+: "${IDENTITY_APP_ID:?IDENTITY_APP_ID must come from the User Portal deployment secret}"
+: "${IDENTITY_APP_SECRET:?IDENTITY_APP_SECRET must come from the User Portal deployment secret}"
+echo "Using User Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_APP_ID: -4}"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."

@@ -1,4 +1,4 @@
-# 部署脚本说明
+﻿# 部署脚本说明
 
 这里的脚本只负责在 Debian 目标机上重建镜像、启动服务和注册门户应用，不承载生产同构 E2E。跨服务业务验证统一放在 [`tests/e2e/`](../../../tests/e2e/)。
 
@@ -6,18 +6,21 @@
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
-export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
+export SIGNACORE_IMAGE=signacore:latest
+export SIGNACORE_CONFIG_DIR=/srv/signacore/config
+export SIGNACORE_DATA_DIR=/srv/signacore/data
+# SignaCore 管理员凭据和四个 Portal App 凭据从部署 secret 注入。
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
-脚本会检查 Docker 和基础设施，调用现有的 `00-all.build.sh`、独立 Identity 的 `build.sh` 以及各服务的 `start.sh`。它不会运行 E2E、清空共享数据库，也不会为 E2E 创建 Docker 网络。
+脚本会检查 Docker 和基础设施，调用现有的 `00-all.build.sh`，解析指定 SignaCore 镜像并以读写方式挂载持久化 config 目录。它先等待 `/health/live`，再等待 `/health/ready`；首次配置或应用设置未完成时保留容器并以状态 2 停止，不启动身份依赖服务。配置完成后重跑脚本，才会校验应用并调用各服务的 `start.sh`。它不会运行 E2E、清空共享数据库，也不会为 E2E 创建 Docker 网络。
 
 ## 脚本清单
 
 | 脚本 | 作用 |
 |------|------|
 | [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务 |
-| [register-apps.sh](./register-apps.sh) | 注册 Teacher/Assistant Portal 所需的 Identity App 凭证 |
+| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin 四个 SignaCore App、回调、短信策略和 Shared audience；创建必须显式授权 |
 
 部署完成后，配置测试账号并运行 E2E：
 

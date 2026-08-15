@@ -1,0 +1,32 @@
+# ADR 0008: SignaCore 身份信任迁移
+
+- 状态：Accepted
+- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订）
+
+## 背景
+
+Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，但原实现分别硬编码旧 Issuer、Audience 和 HTTP metadata 行为。Identity 实现已切换为 SignaCore，Authority 可以先切换到新 HTTPS 入口，而签发 Issuer 需要独立、可回滚地迁移。
+
+## 决策
+
+1. 保留 `IdentityService` 作为领域能力配置节，不把业务类型和 DTO 机械重命名为产品名。
+2. 六个 JWT 消费者统一使用 `Ruoyu.Study.Common.Authentication` 的 Options、启动校验和 TokenValidationParameters 工厂。
+3. Authority、Issuer、Audience 独立配置；迁移期通过 `AdditionalValidIssuers` 同时接受新旧 Issuer。
+4. Authority 与规范 Issuer 必须是绝对 HTTP(S) URL。HTTPS 与 `RequireHttpsMetadata=true` 是默认；只有 SignaCore 通过数据库设置显式允许 HTTP、且消费者显式设置 `RequireHttpsMetadata=false` 时才接受 HTTP。不得依据环境名、IP 范围、DNS 后缀或容器名推断部署区域。
+5. Portal/QuestionBank 保持 inbound claim 映射；DocLibrary 保持 raw claim 映射。Admin/DocLibrary Cookie 仅为无 Authorization Header 请求兜底。
+6. App 凭据留在部署 secret 中。SignaCore App 校验覆盖 User、Teacher、Assistant、Admin，AudienceMode 保持 Shared；短信策略逐 App 显式选择。
+7. Homework、Student、Mistake 与 doc-converter 不新增 SignaCore 运行时耦合。
+8. SignaCore bootstrap 文件只包含数据库目标与内联 `MasterKey`，由 SignaCore 自己创建和编辑。Ruoyu 部署只提供可写、持久化的 `/app/config` 挂载，不再注入数据库、主密钥、JWT、SMS、回调或 Consul 配置环境变量。
+9. Ruoyu 编排以 `/health/live` 判断进程可配置，以 `/health/ready` 判断可接收身份流量。live-but-not-ready 时保留 SignaCore 并停止下游启动；不得把 bootstrap/setup 状态视为 ready。
+
+## 后果
+
+- 缺少完整信任配置，或 HTTP Authority 未显式关闭 HTTPS metadata 时启动失败。
+- Consul 信任配置变更后必须重启消费者。
+- SignaCore 的全局应用设置以其业务数据库为权威；Ruoyu Consul 只保存消费方自己的 Authority/Issuer/Audience 信任快照。
+- 旧 Issuer 仅在观察窗口存在；收尾时清空附加列表。
+- QuestionBank 独立 SPA 的用户登录边界仍需单独设计，当前至少通过 Bearer API 合同测试验证后端。
+
+## 回滚
+
+观察期内保留旧 Identity 容器、数据库和密钥。回切入口前先确保旧 Issuer 仍在 `AdditionalValidIssuers`，恢复 Consul Authority 后滚动重启消费者。旧 Issuer 移除后如需回滚，必须先重新加入并完成全部消费者重启。

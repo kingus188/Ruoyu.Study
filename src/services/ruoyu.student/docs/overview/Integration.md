@@ -1,4 +1,4 @@
-# ruoyu.student 集成关系
+﻿# ruoyu.student 集成关系
 
 ## 总览
 
@@ -20,7 +20,7 @@
 | `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力；提供图片暂存（StageImage）和预签名 URL（GetPresignedUrl） | portal 负责用户会话，student 不负责登录 |
 | `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据；提供预签名 URL（GetPresignedUrl） | teacher 侧展示与审核不归 student |
 | `admin_portal` | 上游 -> student | gRPC | 提供学生档案、开放学科、上传记录的后台管理能力 | 后台用户名展示等通常由 portal/Identity 补齐 |
-| `QuantumZhou.Identity` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
+| `SignaCore` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
 | `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
 | `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用；调用 MigrateImagesToMistake 迁移图片 | 调用失败要容错，避免影响整体审核完成 |
 | `ruoyu.homework` | student -> 下游 | gRPC | 分发上传分组结果创建作业条目 | 作业条目主数据归 homework；分发失败不阻断错题链路 |

@@ -23,7 +23,7 @@ src/
 │   ├── ruoyu.mistake/     # 错题服务（审核、入库、练习）
 │   ├── ruoyu.doclibrary/ # 文档检索服务（精确搜索）
 │   ├── ruoyu.common/      # 共享库（OSS、Database、Constants）
-│   └── QuantumZhou.Identity/ # 身份认证服务
+│   └── SignaCore/            # 身份认证服务（独立仓库）
 ├── teacher_portal/  # 教师 Web API（审核界面、错题管理）
 ├── admin_portal/    # 管理后台
 └── user_portal/     # 用户端

@@ -1,12 +1,20 @@
-# Consul 集成方案：服务发现 + 配置中心
+﻿# Consul 集成方案：服务发现 + 配置中心
 
 > 模式：ADR + 实现规格 + 配置清单 三合一文档
 
 ## 状态
 
 - **决策状态**：已接受（Accepted）— 2026-07-11
-- **实施状态**：已实施（Identity 使用独立 Loader；Ruoyu.Study 服务通过 `Ruoyu.Study.Consul.Shared` 读取共享 KV）
+- **实施状态**：已实施（Ruoyu.Study 服务通过 `Ruoyu.Study.Consul.Shared` 读取共享 KV；SignaCore 不把 Consul KV 作为配置权威）
 - **负责人**：待分配
+
+### 2026-08-15 SignaCore 信任与 bootstrap 边界
+
+Ruoyu JWT 消费者从 `config/ruoyu/service-endpoints.json` 读取统一的 `IdentityService` 信任快照。当前迁移窗口字段为 `Authority`、`Issuer`、`AdditionalValidIssuers`、`Audience`、`RequireHttpsMetadata` 和 `ClockSkewSeconds`；默认使用稳定 HTTPS URL，旧的非 URL Issuer 只放在附加列表中。显式 HTTP 部署要求 SignaCore 数据库设置允许 HTTP，同时 Ruoyu 将 `RequireHttpsMetadata` 设为 `false`；代码不根据环境名或网络位置推断。
+
+SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标与内联 `MasterKey`；其 PublicBaseUrl、Issuer、Audience、HTTP opt-in、SMS、回调、可观测性和可选 Consul discovery 设置由 SignaCore 业务数据库管理。Portal AppSecret 仍是各 Portal 部署密钥。它们都不进入 Ruoyu 的 `config/ruoyu/*`，因此仓库已移除原 `config/kv/identity.json`。
+
+当前 `AddRuoyuConsulConfiguration` 是启动时快照加载，不提供运行时动态刷新。有效优先级为 `appsettings < Consul/缓存 < 环境变量 < 命令行`；live KV 更新后必须滚动重启六个 JWT 消费者，并从启动日志核对 `Source=Consul` 和 Identity trust 摘要。测试与正式环境必须使用独立 Consul 实例或环境隔离前缀。
 
 ## 1. 背景与问题
 
@@ -14,7 +22,7 @@
 
 | 痛点 | 具体表现 | 影响 |
 |------|---------|------|
-| **硬编码服务地址** | `start-api.sh` 中写死 `ruoyu-identity:5002`、`ruoyu-student:5005` 等容器名 | 扩缩容 / 迁移需手动改脚本；地址写错排查成本高 |
+| **硬编码服务地址** | `start-api.sh` 中写死 `signacore:5002`、`ruoyu-student:5005` 等容器名 | 扩缩容 / 迁移需手动改脚本；地址写错排查成本高 |
 | **环境变量膨胀** | Identity 服务曾需注入大量环境变量（RSA_MASTER_KEY、数据库地址/密码、App ID/Secret） | 脚本增长、参数传递链路过长、增删参数需改多个脚本 |
 | **无服务发现** | 无 Consul / Nacos / etcd 等注册中心，服务间通信依赖 Docker DNS | 容器名变动即故障；缺少健康检查驱动的流量摘除 |
 | **配置散落** | 非密钥配置散落在各服务 `appsettings.json`，密钥散落在各 `start-api.sh` | 配置变更需逐服务排查；无法统一审计 |
@@ -24,10 +32,10 @@
 
 | 收益 | 说明 |
 |------|------|
-| **集中配置** | 所有非密钥配置统一存放到 Consul KV，脚本只需注入 1 个 Consul 地址 |
+| **集中配置** | Ruoyu 跨服务共享配置统一存放到 Consul KV；SignaCore 维持自己的配置权威 |
 | **服务发现** | 服务地址从硬编码 → 运行时查询，扩缩容自动感知 |
 | **健康检查** | Consul Health Check 自动摘除不健康实例 |
-| **运行时刷新** | 配置变更无需重启服务（通过 `IOptionsMonitor<T>`） |
+| **受控配置发布** | 配置快照可统一审计；当前实现变更后通过滚动重启生效 |
 | **审计与回滚** | Consul KV API 天然支持历史版本；配合备份可回滚 |
 
 ## 2. 方案选型
@@ -73,7 +81,7 @@
 │  │                    业务服务层                          │    │
 │  │                                                      │    │
 │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐             │    │
-│  │  │ identity │ │ student  │ │ mistake  │ ... (10个)   │    │
+│  │  │ portals  │ │ student  │ │ mistake  │ ...          │    │
 │  │  └────┬─────┘ └────┬─────┘ └────┬─────┘             │    │
 │  │       │ Steeltoe    │            │                    │    │
 │  │       │ ConsulClient│            │                    │    │
@@ -94,8 +102,8 @@
 | 层级 | 存放位置 | 包含内容 | 动态刷新 |
 |------|---------|---------|---------|
 | **Layer 0 — 本地兜底** | 容器镜像内 `appsettings.json` | 开发默认值、Consul 自身地址 | 否 |
-| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/*`） | 单层共享配置：共享入口、基础设施地址、超时、开关、功能标志 | ✅ 支持 |
-| **Layer 2 — 密钥** | 环境变量 / 文件 | `RSA_MASTER_KEY`、管理员引导密码、App Secret、Consul ACL Token | 否（重启生效） |
+| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/*`） | 单层共享配置：共享入口、基础设施地址、超时、开关、功能标志 | 否；启动快照 |
+| **Layer 2 — 密钥** | 环境变量 / 外部持久化文件 | Portal AppSecret、Consul ACL Token；SignaCore 的独立 bootstrap 文件由其自身管理 | 否（重启生效） |
 | **Layer 3 — CLI 最高优** | 命令行参数 | 调试覆盖 | 否 |
 
 > **当前约束**：Consul 只允许承载跨项目共享配置，且只保留按环境划分的一层 KV。任何项目独有配置都禁止进入 Consul，必须保留在各自项目脚本、项目配置文件或代码默认值中。
@@ -250,8 +258,8 @@ consul/
 
 | 字段 | 值 | 说明 |
 |------|---|------|
-| Service Name | `ruoyu-{servicename}` | 如 `ruoyu-identity` |
-| Service ID | `ruoyu-{servicename}-{instance}` | 如 `ruoyu-identity-0`；多实例时递增 |
+| Service Name | `ruoyu-{servicename}` | 如 `signacore` |
+| Service ID | `ruoyu-{servicename}-{instance}` | 如 `signacore-0`；多实例时递增 |
 | Tags | `["dotnet", "http", "v1"]` | 便于按标签过滤查询 |
 | Address | 容器 IP | 自动获取 |
 | Port | 5002 等 | Kestrel 监听端口 |
@@ -261,8 +269,8 @@ consul/
 
 | 场景 | 查询方式 | 示例 |
 |------|---------|------|
-| .NET HttpClient / gRPC | Steeltoe Discovery（自动 LB） | `IDiscoveryClient.GetInstances("ruoyu-identity")` |
-| Shell 脚本 / 调试 | HTTP API | `curl http://localhost:8500/v1/catalog/service/ruoyu-identity` |
+| .NET HttpClient / gRPC | Steeltoe Discovery（自动 LB） | `IDiscoveryClient.GetInstances("signacore")` |
+| Shell 脚本 / 调试 | HTTP API | `curl http://localhost:8500/v1/catalog/service/signacore` |
 
 ## 7. .NET 客户端集成规格
 
@@ -275,16 +283,15 @@ consul/
 | `Steeltoe.Management.Endpoint` | `/health` `/actuator` 健康检查端点 | **所有 HTTP 服务** | 未引入（Identity 已有 `/health` 端点） |
 
 > **当前阶段范围**：
-> - `Identity` 已落地自研 HTTP KV Loader，按 `config/ruoyu/*` 单层共享路径拉取并合并到 `IConfiguration`
+> - SignaCore 不读取 `config/ruoyu/*`；全局配置以自身业务数据库为权威，仅可选使用数据库设置注册 Consul discovery
 > - `ruoyu.common` 新增独立共享项目 `Ruoyu.Study.Consul.Shared`，统一承载 KV Loader、缓存回退、配置优先级合并与 Steeltoe Discovery 注册
 > - `Student`、`DocLibrary`、`Homework`、`Mistake` 与各 Portal 直接引用共享 Consul 项目
 > - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.2.0`
-> - `Identity` 不引用该共享项目，继续保留本地实现，避免未来拆仓时反向依赖 `ruoyu.common`
-> - `Identity` 不再保留 `Consul:Mode` / `CONSUL_MODE` 开关，部署侧固定接入 Consul
+> - SignaCore 不引用该共享项目，避免独立仓库反向依赖 `ruoyu.common`
 
 ### 7.2 `Program.cs` 最小集成模板
 
-> **当前阶段**：`Identity` 已完成 KV 配置加载；Ruoyu.Study 服务通过 `Ruoyu.Study.Consul.Shared` 复用同一套启动接入代码。下面给出共享模板。
+> **当前阶段**：Ruoyu.Study 服务通过 `Ruoyu.Study.Consul.Shared` 复用同一套启动接入代码。下面给出 Ruoyu 服务模板；不适用于 SignaCore。
 
 ```csharp
 using Steeltoe.Discovery.Consul;
@@ -345,7 +352,7 @@ builder.Services.AddSingleton(sp =>
 ```
 start-api.sh
 ├── -e RSA_MASTER_KEY=xxx            ← 密钥
-├── -e IdentityService__Authority=http://ruoyu-identity:5002   ← 下游地址（硬编码）
+├── -e IdentityService__Authority=http://legacy-identity:5002  ← 旧式下游地址（硬编码）
 ├── -e StudentGrpc__Url=http://ruoyu-student:5005              ← 下游地址（硬编码）
 ├── -e Loki__Uri=http://ruoyu-loki:3100                        ← 下游地址（硬编码）
 ├── -e FeatureFlag__EnableXxx=true                             ← 功能开关
@@ -361,10 +368,10 @@ start.sh
 ├── -e CONSUL_HTTP_ADDR=192.168.100.10:8500         ← 配置中心局域网示例地址
 ├── -e CONSUL_TOKEN=xxx                             ← 新：Consul ACL token
 ├── -e ASPNETCORE_ENVIRONMENT=Production            ← 已有（业务环境）
-│
-├── -e RSA_MASTER_KEY=xxx                           ← 保留：启动密钥仍走环境变量 / 文件
 └── 共享基础设施配置 → 迁移到 Consul KV；项目独有配置 → 留在各自脚本
 ```
+
+SignaCore 不使用这棵启动参数。其部署侧只负责镜像、端口、可写 `/app/config`、持久化 `/app/data` 和重启策略；数据库与内联 `MasterKey` 由 bootstrap 文件保存，其他全局设置由 SignaCore 数据库保存。
 
 **收益**：共享基础设施地址、共享服务入口等从脚本抽离到 Consul；新增共享配置优先改 Consul KV，不动服务脚本。
 
@@ -405,20 +412,20 @@ start.sh
 | **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/shared.json` | P0 |
 | **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/shared.json` | P0 |
 | **多个服务** | `OpenSearch:Url` | `config/ruoyu/shared.json` | P0 |
-| **Identity** | `Database:Provider` / `Database:Name` | 独立 `QuantumZhou.Identity/start.sh` | P0 |
+| **SignaCore** | 数据库目标与外部根密钥 | 外部持久化 `config/signacore.bootstrap.json` | P0 |
 | **DocLibrary** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | `src/services/ruoyu.doclibrary/start.sh` / `appsettings.json` | P0 |
 | **Homework** | `ConnectionStrings:Default` 中的数据库名、gRPC/HTTP 端口 | `src/services/ruoyu.homework/start.sh` / `appsettings.json` | P0 |
 | **Mistake** | `ConnectionStrings:Default` 中的数据库名、`VlAnalyzer:*`、gRPC/HTTP 端口 | `src/services/ruoyu.mistake/start.sh` / `appsettings.json` | P0 |
-| **Identity** | `FeatureFlags` | 独立 `QuantumZhou.Identity/backend/Host/appsettings.json` | P1 |
+| **SignaCore** | PublicBaseUrl、JWT、回调、provider、observability、可选 Consul discovery | SignaCore `system_settings` | P0 |
 | **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/serilog.json` | P0 |
 | **单服务专属策略** | 仅某服务自身使用的业务策略 | 各自项目脚本 / 项目配置文件 | P2 |
-| **所有服务** | `RSA_MASTER_KEY` 等密钥 | 保留在环境变量，不迁移 | - |
 
 ### 9.2 不迁移项（保留现状）
 
 | 配置类型 | 原因 |
 |---------|------|
-| `RSA_MASTER_KEY`、管理员引导密码、AppSecret | 启动密钥，仍保留环境变量 / 文件 |
+| SignaCore `signacore.bootstrap.json` | SignaCore 私有根信任，使用可写持久化文件并限制为运行身份访问，不进入 Ruoyu Consul |
+| SignaCore 管理员密码、Portal AppSecret | 管理员密码由首次设置创建后进入部署 secret；AppSecret 仍由各 Portal 部署 secret 注入 |
 | ASPNETCORE_URLS / 端口绑定 | 与容器强绑定，不需要集中管理 |
 | 各服务数据库名 | 属于项目私有配置，必须保留在各服务自己的脚本或配置文件中 |
 | `DocLibrary` 的 LLM / MinerU API Key | 属于服务私有配置，不进入共享 KV |
@@ -430,10 +437,10 @@ start.sh
 
 | 安全措施 | 说明 |
 |---------|------|
-| **项目私有配置留在项目内** | `Identity.Database:*`、`DocLibrary.Database:Name`、`Homework/Mistake` 的数据库名、`Mistake.VlAnalyzer:ApiKey`、`DocLibrary.MinerU:ApiToken` 等项目独有配置保留在服务自身配置中，不进入共享 KV |
+| **项目私有配置留在项目内** | SignaCore bootstrap/数据库设置、`DocLibrary.Database:Name`、`Homework/Mistake` 的数据库名、`Mistake.VlAnalyzer:ApiKey`、`DocLibrary.MinerU:ApiToken` 等项目独有配置保留在服务自身配置中，不进入共享 KV |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
 | **ACL agent token 配置** | `config/server.json` 直接保存 `acl.tokens.agent`，由人工填写固定值。建议使用至少 128 bit 的高熵随机值，最小样例可用 UUID v4；`start.sh` 不再自动生成或持久化 token |
-| **服务端 ACL token 传递** | 业务服务只能通过部署侧显式传入 `CONSUL_TOKEN`。Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用；只有 `script/env-script/06-consul/start.sh` 这种 Consul 自身脚本才允许读取 `config/server.json` 并携带 `X-Consul-Token` header |
+| **服务端 ACL token 传递** | Ruoyu 业务服务只能通过部署侧显式传入 `CONSUL_TOKEN`。SignaCore 如启用 discovery，其 Consul token 是加密的数据库设置；只有 `script/env-script/06-consul/start.sh` 这种 Consul 自身脚本才允许读取 `config/server.json` 并携带 `X-Consul-Token` header |
 | **Consul 8500 端口不暴露公网** | 允许宿主机与局域网访问，但必须通过宿主机防火墙或网段策略限制到受信网络，禁止直接暴露到公网 |
 | **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
 | **运行时配置隔离** | 脚本目录下仅保留 `data/` 作为运行时数据；`config/` 只保留人工维护的配置文件 |
@@ -454,8 +461,8 @@ start.sh
 |---|-------|---------|---------|---------|
 | V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 | ✅ |
 | V2 | KV 读写 | 运行 `script/env-script/06-consul/start.sh` 或手动 `consul kv put config/ruoyu/test hello` → `consul kv get ...` | 写入读取一致 | ✅ |
-| V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 | ✅ |
-| V4 | 服务发现查询 | `curl http://localhost:8500/v1/catalog/service/ruoyu-identity` | 返回已注册实例列表 | ✅ |
+| V3 | 服务注册成功 | 在 SignaCore 数据库设置启用 discovery/register，重启后查看 Consul UI Services | `signacore` 出现在列表，健康检查使用 `/health/ready` | ✅ |
+| V4 | 服务发现查询 | `curl http://localhost:8500/v1/catalog/service/signacore` | 返回已注册实例列表 | ✅ |
 | V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 | ❌ 当前阶段未实现 |
 | V6 | 健康检查生效 | 停止 Identity 容器 → 观察 Consul UI | 服务状态从 passing → critical | ✅ |
 | V7 | 兜底启动 | 停止 Consul 容器 → 启动任意服务 | 服务能启动（使用本地缓存），日志有告警 | ✅（缓存回退行为） |

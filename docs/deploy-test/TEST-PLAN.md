@@ -1,4 +1,4 @@
-# 自动测试验收契约
+﻿# 自动测试验收契约
 
 > 本档作为远程 Debian 测试环境下自动测试的**验收契约**，是 AI 执行测试的对照基线。
 > 任何不在本档范围内的功能变更不纳入本次自动测试验收。
@@ -15,8 +15,8 @@
 | **ruoyu.homework** | 微服务 | 作业 CRUD、Subject 过滤 | `src/services/ruoyu.homework/docs/modules/` |
 | **ruoyu.questionBank** | 微服务 | Search/KnowledgeService 循环依赖检测 | `src/services/ruoyu.questionBank/docs/modules/` |
 | **ruoyu.doclibrary** | 微服务 | 文档上传/下载/转换 | `src/services/ruoyu.doclibrary/docs/modules/` |
-| **QuantumZhou.Identity** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/QuantumZhou.Identity/tree/main/docs) |
-| **门户 BFF** (3) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/admin_portal/` |
+| **SignaCore** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/SignaCore/tree/main/docs) |
+| **门户 BFF** (4) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/assistant_portal/`, `src/admin_portal/` |
 
 ### 基础设施依赖（必须启动）
 
@@ -97,7 +97,7 @@
 
 自动测试**整体通过**的条件：
 
-1. ✅ 所有 7 个微服务 + Identity 服务**成功启动并进入 running 状态**
+1. ✅ 仓库内 5 个微服务、4 个 Portal BFF 成功启动，且 SignaCore `/health/ready` 返回 200；仅容器 running 或仅 `/health/live` 成功不算通过
 2. ✅ Consol 服务注册成功（所有服务能在 Consul 发现彼此）
 3. ✅ 各服务核心 gRPC/HTTP 接口**冒烟用例**通过
 4. ✅ `process_log.student_id` 与迁移记录一致
@@ -258,6 +258,6 @@ ssh -i /tmp/ruoyu-test-keys/temp_key \
 
 - 仓库级服务总览：`PROJECT.md`
 - Consul 接入方案：`docs/env/consul.md`
-- Identity 部署与运维：[独立仓库 Deployment](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Deployment.md)
+- Identity 部署与运维：[独立仓库 Deployment](https://github.com/philfanzhou/SignaCore/blob/main/docs/development/Deployment.md)
 - 各服务内部模块文档：各服务 `src/services/<name>/docs/modules/README.md`
 - 集成测试代码：`tests/integration/`

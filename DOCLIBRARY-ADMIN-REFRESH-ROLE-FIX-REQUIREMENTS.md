@@ -17,10 +17,10 @@ DocLibrary 继续只提交 Refresh Token，并继续对新 Access Token执行完
 `role=admin` 校验。
 
 **Tech Stack:** .NET 8、ASP.NET Core Web API、EF Core 8、xUnit、Moq、
-QuantumZhou.Identity、DocLibrary HttpOnly Cookie/JWT 会话。
+SignaCore、DocLibrary HttpOnly Cookie/JWT 会话。
 
 > Identity 已迁移到独立仓库。本文中的 `$IDENTITY_REPO_DIR` 表示
-> `https://github.com/philfanzhou/QuantumZhou.Identity` 的本地克隆根目录。
+> `https://github.com/philfanzhou/SignaCore` 的本地克隆根目录。
 
 ## Global Constraints
 
@@ -525,7 +525,7 @@ SMS/微信 grant 不因账户恰好是 bootstrap account 而自动获得管理�
 
 ```bash
 cd $IDENTITY_REPO_DIR/backend
-dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
+dotnet test tests/SignaCore.Tests/SignaCore.Tests.csproj \
   --configuration Release \
   --filter "FullyQualifiedName~AuthControllerTests"
 ```
@@ -585,7 +585,7 @@ await InjectBootstrapAdminRoleAsync(request, account, claims);
 
 ```bash
 cd $IDENTITY_REPO_DIR/backend
-dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
+dotnet test tests/SignaCore.Tests/SignaCore.Tests.csproj \
   --configuration Release \
   --filter "FullyQualifiedName~AuthControllerTests"
 ```
@@ -657,7 +657,7 @@ rg -n \
 
 ```bash
 cd $IDENTITY_REPO_DIR/backend
-dotnet build QuantumZhou.Identity.sln --configuration Release
+dotnet build SignaCore.slnx --configuration Release
 ```
 
 预期：
@@ -670,7 +670,7 @@ dotnet build QuantumZhou.Identity.sln --configuration Release
 
 ```bash
 cd $IDENTITY_REPO_DIR/backend
-dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
+dotnet test tests/SignaCore.Tests/SignaCore.Tests.csproj \
   --configuration Release
 ```
 

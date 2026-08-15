@@ -1,4 +1,4 @@
-# Design — 架构设计
+﻿# Design — 架构设计
 
 ## 总体架构
 
@@ -27,7 +27,7 @@ Assistant Portal 采用 BFF（Backend For Frontend）模式，作为助教前端
 
 ## 认证架构
 
-### 方案：JWT Bearer（QuantumZhou.Identity 签发，HTTP 调用）
+### 方案：JWT Bearer（SignaCore 签发，HTTP 调用）
 
 Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模式完全一致：
 

@@ -1,30 +1,18 @@
-using System;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 
 namespace Ruoyu.Study.Common.Authentication;
 
 /// <summary>
-/// Shared JWT Bearer configuration for all microservices that trust tokens issued by
-/// QuantumZhou.Identity. Centralizes issuer/audience/lifetime validation so each
-/// service does not duplicate the same AddAuthentication / AddJwtBearer block.
+/// Shared JWT Bearer configuration for all services that trust the configured identity domain.
 /// </summary>
 public static class RuoyuJwtBearerExtensions
 {
-    /// <summary>
-    /// Default issuer used by QuantumZhou.Identity when signing JWTs.
-    /// </summary>
-    public const string DefaultIssuer = "QuantumZhou.Identity";
-
-    /// <summary>
-    /// Default audience expected by all microservices.
-    /// </summary>
-    public const string DefaultAudience = "QuantumZhou.microservices";
-
     /// <summary>
     /// Registers JWT Bearer authentication and authorization using the standard
     /// Ruoyu.Study configuration keys (IdentityService:Authority, etc.).
@@ -36,39 +24,66 @@ public static class RuoyuJwtBearerExtensions
     public static IServiceCollection AddRuoyuJwtBearer(
         this IServiceCollection services,
         IConfiguration configuration,
+        IHostEnvironment environment,
+        Action<RuoyuJwtBearerConsumerOptions>? configureConsumer = null,
         Action<AuthorizationOptions>? configureAuthorization = null)
     {
         if (services is null) throw new ArgumentNullException(nameof(services));
         if (configuration is null) throw new ArgumentNullException(nameof(configuration));
+        if (environment is null) throw new ArgumentNullException(nameof(environment));
 
-        var authority = configuration["IdentityService:Authority"];
-        if (string.IsNullOrWhiteSpace(authority))
+        var identityOptions = configuration
+            .GetSection(IdentityAuthenticationOptions.SectionName)
+            .Get<IdentityAuthenticationOptions>() ?? new IdentityAuthenticationOptions();
+        var validation = new IdentityAuthenticationOptionsValidator()
+            .Validate(Options.DefaultName, identityOptions);
+        if (validation.Failed)
         {
-            throw new InvalidOperationException(
-                "IdentityService:Authority is required for JWT validation. " +
-                "Set it via configuration or the IdentityService__Authority environment variable.");
+            throw new OptionsValidationException(
+                IdentityAuthenticationOptions.SectionName,
+                typeof(IdentityAuthenticationOptions),
+                validation.Failures);
         }
 
-        var audience = configuration["IdentityService:Audience"] ?? DefaultAudience;
-        var requireHttpsMetadata = configuration.GetValue("IdentityService:RequireHttpsMetadata", false);
+        services.AddOptions<IdentityAuthenticationOptions>()
+            .Bind(configuration.GetSection(IdentityAuthenticationOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<IdentityAuthenticationOptions>>(
+            new IdentityAuthenticationOptionsValidator());
+
+        var consumerOptions = new RuoyuJwtBearerConsumerOptions();
+        configureConsumer?.Invoke(consumerOptions);
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
-                options.Authority = authority;
-                options.Audience = audience;
-                options.RequireHttpsMetadata = requireHttpsMetadata;
+                options.Authority = identityOptions.Authority.Trim().TrimEnd('/');
+                options.Audience = identityOptions.Audience;
+                options.RequireHttpsMetadata = identityOptions.RequireHttpsMetadata;
+                options.MapInboundClaims = consumerOptions.MapInboundClaims;
+                options.TokenValidationParameters = IdentityTokenValidationParametersFactory.Create(
+                    identityOptions,
+                    nameClaimType: consumerOptions.NameClaimType,
+                    roleClaimType: consumerOptions.RoleClaimType);
 
-                options.TokenValidationParameters = new TokenValidationParameters
+                if (!string.IsNullOrWhiteSpace(consumerOptions.AccessTokenCookieName))
                 {
-                    ValidateIssuer = true,
-                    ValidIssuer = DefaultIssuer,
-                    ValidateAudience = true,
-                    ValidAudience = audience,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ClockSkew = TimeSpan.FromSeconds(30),
-                };
+                    var cookieName = consumerOptions.AccessTokenCookieName;
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            var hasAuthorizationHeader = context.Request.Headers
+                                .ContainsKey(HeaderNames.Authorization);
+                            if (!hasAuthorizationHeader && string.IsNullOrWhiteSpace(context.Token))
+                            {
+                                context.Token = context.Request.Cookies[cookieName];
+                            }
+
+                            return Task.CompletedTask;
+                        }
+                    };
+                }
             });
 
         services.AddAuthorization(options =>

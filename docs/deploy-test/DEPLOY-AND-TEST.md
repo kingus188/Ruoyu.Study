@@ -1,4 +1,4 @@
-# 远程部署与生产同构测试指南
+﻿# 远程部署与生产同构测试指南
 
 本指南面向已经准备好的 Debian 测试机。部署脚本负责 build/start；生产同构 E2E 只访问已经运行的服务，不启动 Mock、不清空数据库、不创建自定义 Docker 网络。
 
@@ -20,11 +20,14 @@ docker ps
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
-export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
+export SIGNACORE_IMAGE=signacore:latest
+export SIGNACORE_CONFIG_DIR=/srv/signacore/config
+export SIGNACORE_DATA_DIR=/srv/signacore/data
+# 管理员与 Portal App 凭据从部署 secret 注入；bootstrap 文件由 SignaCore UI 管理。
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
-脚本会按依赖顺序停止业务容器、调用 `script/build-script/00-all.build.sh` 和 Identity 的 `build.sh`，再调用各服务的 `start.sh`。它不会运行 E2E；部署结束后服务应保持运行。
+脚本会按依赖顺序停止业务容器、调用 `script/build-script/00-all.build.sh`、解析指定 SignaCore 镜像、等待 liveness/readiness、幂等校验四个 Portal App，再调用各服务的 `start.sh`。如果 SignaCore 仅 live 而未 ready，说明仍在 bootstrap 配置或首次应用设置阶段；脚本保留容器、停止下游启动，并要求配置完成后重跑。它不会运行 E2E；完整部署结束后服务应保持运行。
 
 如果只更新单个服务，使用对应 build 脚本和服务目录中的 `start.sh`，不要复制临时脚本到 `/tmp`。
 

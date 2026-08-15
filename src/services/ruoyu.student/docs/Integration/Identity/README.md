@@ -1,6 +1,6 @@
-# Identity
+﻿# Identity
 
-本功能块描述 `ruoyu.student` 与 `QuantumZhou.Identity` 之间的逻辑集成边界。
+本功能块描述 `ruoyu.student` 与 `SignaCore` 之间的逻辑集成边界。
 
 当前功能点：
 

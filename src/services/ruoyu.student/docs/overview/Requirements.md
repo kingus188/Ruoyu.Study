@@ -1,4 +1,4 @@
-# ruoyu.student — 服务范围级需求
+﻿# ruoyu.student — 服务范围级需求
 
 > 本文档描述 `ruoyu.student` 的服务范围和核心需求边界。
 > 详细功能需求已下沉到 [modules/](../modules/) 各功能点文档中。
@@ -63,7 +63,7 @@
 
 | 依赖方 | 关系 | 说明 |
 |--------|------|------|
-| QuantumZhou.Identity | 逻辑依赖 | student 持有 identity_account_id 引用，不调用 Identity API |
+| SignaCore | 逻辑依赖 | student 持有 identity_account_id 引用，不调用 Identity API |
 | user_portal / teacher_portal / admin_portal | 上游调用方 | 通过 gRPC 调用 student 服务 |
 | ruoyu.mistake | 双向交互 | student 提交错题，mistake 回调清理图片 |
 | ruoyu.homework | 下游调用 | student 分发作业条目 |

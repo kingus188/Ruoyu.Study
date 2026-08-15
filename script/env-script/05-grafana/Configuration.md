@@ -1,4 +1,4 @@
-# Grafana 配置参考 (Configuration)
+﻿# Grafana 配置参考 (Configuration)
 
 > Grafana 12.0.0 单实例部署。**所有配置通过 provisioning 目录热加载到容器内**，改 yaml/json 后需要 `docker restart ruoyu-grafana` 生效。
 
@@ -131,8 +131,8 @@ meet this requirement, but app=~".+" will
 ## 与 Loki 部署的关系
 
 - Loki 单实例部署详见 `script/env-script/04-loki/Configuration.md`
-- Identity 服务启动时通过 Serilog GrafanaLoki Sink 推送日志，service label 固定为 `QuantumZhou.Identity`（其他服务用对应名）
-- 详见独立仓库的 [QuantumZhou.Identity Configuration](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Configuration.md)
+- Identity 服务启动时通过 Serilog GrafanaLoki Sink 推送日志，service label 固定为 `SignaCore`（其他服务用对应名）
+- 详见独立仓库的 [SignaCore Configuration](https://github.com/philfanzhou/SignaCore/blob/main/docs/development/Configuration.md)
 
 ## 相关文档
 

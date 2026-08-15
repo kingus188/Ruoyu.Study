@@ -1,4 +1,4 @@
-# 已知问题清单
+﻿# 已知问题清单
 
 > 本档分两部分：**文档已知陷阱**（来自 `DEPLOY-AND-TEST.md` 1.4 节，属设计现状）和**本次执行新发现问题**（含运行时修复和代码层修复建议）。
 >
@@ -13,7 +13,7 @@
 | D1 | 构建脚本 vs 启动脚本区分 | ✅ 已遵循 | build 脚本只构建镜像，start.sh 启动容器 |
 | D2 | Consul KV 初始化策略 | ✅ 已修复 | start.sh 使用 `cas=0`，只初始化缺失键，不覆盖人工修改 |
 | D3 | DocLibrary/Homework/Mistake 的 Consul.Shared COPY | ✅ 确认 | Dockerfile 已含 COPY 语句，不要回退 |
-| D4 | Identity 纯 HTTP + admin bootstrap | ✅ 确认 | admin/Qwer1234 登录成功 |
+| D4 | SignaCore bootstrap 状态机 | ✅ 已适配 | 可写持久化 config；live/ready 分离；管理员密码与一次性 bootstrap code 分离 |
 | D5 | Student/Mistake/Homework gRPC→HTTP 迁移 | ✅ 确认 | 三服务 HTTP 均响应 |
 | D6 | BFF start.sh 残留 gRPC 地址引用 | ⚠️ 触发 | **实际触发 N2**，见下表 |
 | D7 | Mistake/QuestionBank 端口冲突（均 5007） | ✅ 无冲突 | mistake 已加 `-p ${Port}:5007` 映射，QuestionBank 通过容器名区分 |
@@ -58,17 +58,17 @@
 | **代码层修复建议** | 无（运维项） |
 | **建议处理** | 修改 `/etc/docker/daemon.json` 加 `{"data-root": "/mnt/data1/docker"}`，停 Docker → 迁移数据 → 重启 |
 
-### N5：Identity 需 Database__AutoMigrate=true
+### N5：旧 Identity 首次部署迁移问题（已由 SignaCore 替代）
 
 | 项 | 内容 |
 |----|------|
-| **现象** | Identity 启动后登录失败，日志显示 `relation "security_keys" does not exist`（42P01） |
-| **根因** | `appsettings.Production.json` 设置 `AutoMigrate:false`，但首次部署需要迁移 |
-| **识别命令** | `docker logs ruoyu-identity 2>&1 \| grep "security_keys"` |
+| **现象** | 旧 Identity 启动后登录失败，日志显示 `relation "security_keys" does not exist`（42P01） |
+| **根因** | 旧 Identity 的首次部署未执行迁移；SignaCore 启动器现已负责 schema migration |
+| **识别命令** | `docker logs signacore 2>&1 \| grep "security_keys"` |
 | **影响** | Identity 认证完全不可用 |
 | **状态** | ✅ **已代码修复** |
-| **代码修复方案** | `start.sh` 已设置 `Database__AutoMigrate=true`（默认值，可用 `DATABASE_AUTO_MIGRATE` 环境变量覆盖） |
-| **修复后验证** | 重建镜像 + 重启容器后，`docker logs ruoyu-identity \| grep "security_keys"` 应无错误 |
+| **代码修复方案** | Ruoyu 部署脚本解析指定 SignaCore 镜像，挂载可写持久化 bootstrap config，先等待 `/health/live` 再等待 `/health/ready`；不再设置旧产品的 `Database__AutoMigrate` |
+| **修复后验证** | 重建镜像 + 重启容器后，`docker logs signacore \| grep "security_keys"` 应无错误 |
 
 ### N6：Homework / DocLibrary 表未自动创建
 
@@ -91,7 +91,7 @@
 | **P0** | N2 | start.sh 环境变量名改为 `StudentService__Url` | `src/admin_portal/start.sh:53` | ✅ 已修复 |
 | **P0** | N3 | switch 补 `OssAuditRecords` case | `src/admin_portal/backend/Admin.WebApi/Program.cs:146` | ✅ 已修复 |
 | **P1** | N6 | DatabaseInitializer 按拓扑排序建表 | `src/ruoyu.common/backend/Ruoyu.Study.Common/Database/DatabaseInitializer.cs` | ✅ 已修复 |
-| **P2** | N5 | Identity 自动迁移默认启用 | 独立 `QuantumZhou.Identity/start.sh` | ✅ 已修复 |
+| **P2** | N5 | 改由 SignaCore 启动迁移 | 指定并解析兼容 SignaCore 镜像 | ✅ 已修复 |
 
 > ✅ **所有问题（N1-N6）已通过代码修复解决，所有服务将自动建表/迁移，不再需要任何运行时兜底脚本。**
 > `init-db-tables.sh` 已删除。

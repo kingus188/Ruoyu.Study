@@ -1,8 +1,7 @@
 using System.Data.Common;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
+using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Consul.Shared;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -35,28 +34,7 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 }
 
 // ========== Authentication (JWT Bearer via Identity OIDC) ==========
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.Authority = builder.Configuration["IdentityService:Authority"];
-        options.Audience = "QuantumZhou.microservices";
-        options.RequireHttpsMetadata = false;
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidIssuer = "QuantumZhou.Identity",
-            ValidateAudience = true,
-            ValidAudience = "QuantumZhou.microservices",
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30),
-        };
-    });
-builder.Services.AddAuthorization(options =>
-{
-    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build();
-});
+builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
 
 // ========== CORS ==========
 builder.Services.AddCors(options =>
@@ -84,7 +62,7 @@ builder.Services.AddDbContext<AssistantDbContext>(options =>
 builder.Services.AddHttpClient("IdentityService", (sp, client) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
-    var authority = config["IdentityService:Authority"] ?? "http://localhost:5002";
+    var authority = config["IdentityService:Authority"]!;
     client.BaseAddress = new Uri(authority);
     client.Timeout = TimeSpan.FromSeconds(10);
     var logger = sp.GetRequiredService<ILogger<Program>>();
@@ -135,7 +113,7 @@ builder.Services.Configure<EnumOptionsSettings>(opts =>
 // ========== PortalAuthBff.Shared P1 (Identity SMS + token exchange + role store) ==========
 builder.Services.Configure<IdentitySmsSettings>(opts =>
 {
-    opts.Authority = builder.Configuration["IdentityService:Authority"] ?? "http://localhost:5002";
+    opts.Authority = builder.Configuration["IdentityService:Authority"]!;
     opts.AppId = builder.Configuration["IdentityService:AppId"] ?? string.Empty;
     opts.AppSecret = builder.Configuration["IdentityService:AppSecret"] ?? string.Empty;
 });
@@ -152,8 +130,17 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+var identityTrust = app.Services
+    .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityAuthenticationOptions>>()
+    .Value;
 
 app.Logger.LogInformation("Assistant Portal starting");
+app.Logger.LogInformation(
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}",
+    identityTrust.Authority,
+    string.Join(",", identityTrust.GetValidIssuers()),
+    identityTrust.Audience,
+    identityTrust.RequireHttpsMetadata);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",
@@ -180,16 +167,26 @@ app.Logger.LogInformation(
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-    var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
-    await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+    if (db.Database.IsRelational())
+    {
+        var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+    }
+    else
+    {
+        await db.Database.EnsureCreatedAsync();
+    }
 }
 
 // Clean up deprecated assistant_students table (unified to student_user_mapping)
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-    await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS assistant_students");
-    app.Logger.LogInformation("Dropped deprecated assistant_students table");
+    if (db.Database.IsRelational())
+    {
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS assistant_students");
+        app.Logger.LogInformation("Dropped deprecated assistant_students table");
+    }
 }
 
 app.UseCors();

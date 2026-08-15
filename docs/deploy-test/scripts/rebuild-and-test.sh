@@ -20,12 +20,15 @@
 #
 # 详见 docs/deploy-test/01-runbook.md
 
-set -e
+set -euo pipefail
 
 # 项目根目录（脚本从 docs/deploy-test/scripts/ 调用）
 REPO_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/../../.." && pwd )"
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-IDENTITY_REPO_DIR="${IDENTITY_REPO_DIR:-$(cd "$REPO_ROOT/.." && pwd)/QuantumZhou.Identity}"
+SIGNACORE_IMAGE="${SIGNACORE_IMAGE:-signacore:latest}"
+SIGNACORE_CONTAINER_NAME="${SIGNACORE_CONTAINER_NAME:-signacore}"
+SIGNACORE_PORT="${SIGNACORE_PORT:-5002}"
+SIGNACORE_READY_ATTEMPTS="${SIGNACORE_READY_ATTEMPTS:-60}"
 
 cd "$REPO_ROOT"
 
@@ -47,13 +50,6 @@ if [ ! -f "$REPO_ROOT/PROJECT.md" ]; then
     exit 1
 fi
 echo "  [OK] 代码位置: $REPO_ROOT"
-
-if [ ! -f "$IDENTITY_REPO_DIR/build.sh" ] || [ ! -f "$IDENTITY_REPO_DIR/start.sh" ]; then
-    echo "FAIL: standalone QuantumZhou.Identity repository not found at $IDENTITY_REPO_DIR"
-    echo "      Clone https://github.com/philfanzhou/QuantumZhou.Identity or set IDENTITY_REPO_DIR"
-    exit 1
-fi
-echo "  [OK] Identity 独立仓库: $IDENTITY_REPO_DIR"
 
 # 0.2 确认 Docker 可用
 if ! docker info > /dev/null 2>&1; then
@@ -77,13 +73,7 @@ for c in ruoyu-postgres ruoyu-consul ruoyu-opensearch ruoyu-seaweedfs; do
 done
 
 # 0.4 确认 Consul Token
-if [ -z "$CONSUL_TOKEN" ]; then
-    echo ""
-    echo "  [WARN] CONSUL_TOKEN 未设置，部分服务可能读取 Consul 配置失败"
-    echo "         默认 token: 8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
-    export CONSUL_TOKEN="8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
-    echo "         已使用默认 token 继续"
-fi
+: "${CONSUL_TOKEN:?CONSUL_TOKEN must come from deployment secrets}"
 echo ""
 
 # 0.5 确认业务数据库存在
@@ -108,13 +98,15 @@ BUSINESS_CONTAINERS=(
     ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
     ruoyu-doclibrary ruoyu-questionbank
-    ruoyu-homework ruoyu-mistake ruoyu-student ruoyu-identity
+    ruoyu-homework ruoyu-mistake ruoyu-student "$SIGNACORE_CONTAINER_NAME"
     doc-converter
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
     docker stop "$c" 2>/dev/null || true
     docker rm "$c" 2>/dev/null || true
 done
+# 旧 Identity 只停止、不删除，保留到迁移观察期结束以便回滚。
+docker stop ruoyu-identity 2>/dev/null || true
 echo "  [OK] 业务容器已清理"
 echo ""
 
@@ -131,29 +123,78 @@ bash "$REPO_ROOT/script/build-script/00-all.build.sh"
 
 echo ""
 echo "  [OK] 所有镜像构建完成"
-echo "  构建独立 Identity 镜像..."
-bash "$IDENTITY_REPO_DIR/build.sh"
-echo "  [OK] Identity 镜像构建完成"
+echo "  解析 SignaCore 镜像: $SIGNACORE_IMAGE"
+if ! docker image inspect "$SIGNACORE_IMAGE" >/dev/null 2>&1; then
+    docker pull "$SIGNACORE_IMAGE"
+fi
+SIGNACORE_IMAGE_ID=$(docker image inspect "$SIGNACORE_IMAGE" --format '{{.Id}}')
+echo "  [OK] SignaCore image resolved: ${SIGNACORE_IMAGE_ID:0:19}..."
 echo ""
 
 # ---------- Phase 3: 按依赖顺序启动服务 ----------
 echo "### Phase 3: 按依赖顺序启动服务"
 echo ""
 
-# 3.1 Identity（其他服务依赖）
-echo "--- 3.1 启动 Identity ---"
-bash "$IDENTITY_REPO_DIR/start.sh" &
-IDENTITY_PID=$!
-# Identity 的 start.sh 末尾有 docker logs -f，等 15 秒让它起来
-sleep 15
-kill $IDENTITY_PID 2>/dev/null || true
-if docker ps --filter "name=^/ruoyu-identity$" --filter "status=running" | grep -q ruoyu-identity; then
-    echo "  [OK] ruoyu-identity running"
-else
-    echo "  [FAIL] ruoyu-identity not running"
-    docker logs --tail 20 ruoyu-identity 2>&1
+# 3.1 SignaCore（其他服务依赖）
+echo "--- 3.1 启动 SignaCore ---"
+: "${SIGNACORE_CONFIG_DIR:?SIGNACORE_CONFIG_DIR must point to the persistent writable SignaCore config directory}"
+: "${SIGNACORE_DATA_DIR:?SIGNACORE_DATA_DIR must point to the persistent SignaCore data directory}"
+mkdir -p "$SIGNACORE_CONFIG_DIR" "$SIGNACORE_DATA_DIR"
+SIGNACORE_CONTAINER_UID="${SIGNACORE_CONTAINER_UID:-$(docker run --rm --entrypoint id "$SIGNACORE_IMAGE_ID" -u)}"
+SIGNACORE_CONTAINER_GID="${SIGNACORE_CONTAINER_GID:-$(docker run --rm --entrypoint id "$SIGNACORE_IMAGE_ID" -g)}"
+chown -R "$SIGNACORE_CONTAINER_UID:$SIGNACORE_CONTAINER_GID" \
+    "$SIGNACORE_CONFIG_DIR" "$SIGNACORE_DATA_DIR" 2>/dev/null || true
+chmod 700 "$SIGNACORE_CONFIG_DIR" 2>/dev/null || true
+chmod 600 "$SIGNACORE_CONFIG_DIR"/* 2>/dev/null || true
+
+if ! docker run --rm --entrypoint sh \
+    -v "$SIGNACORE_CONFIG_DIR:/app/config" \
+    "$SIGNACORE_IMAGE_ID" -c 'test -w /app/config'; then
+    echo "FAIL: SignaCore runtime identity cannot write $SIGNACORE_CONFIG_DIR" >&2
+    echo "      Set ownership to ${SIGNACORE_CONTAINER_UID}:${SIGNACORE_CONTAINER_GID} and mode 0700." >&2
     exit 1
 fi
+
+docker run -d \
+  --name "$SIGNACORE_CONTAINER_NAME" \
+  --restart unless-stopped \
+  -p "${SIGNACORE_PORT}:5002" \
+  -e ASPNETCORE_ENVIRONMENT=Production \
+  -e "TZ=${TZ:-Asia/Shanghai}" \
+  -e "APP_TITLE=${SIGNACORE_APP_TITLE:-$SIGNACORE_CONTAINER_NAME}" \
+  -v "$SIGNACORE_CONFIG_DIR:/app/config" \
+  -v "$SIGNACORE_DATA_DIR:/app/data" \
+  "$SIGNACORE_IMAGE_ID"
+
+IDENTITY_LIVE_URL="${IDENTITY_LIVE_URL:-http://127.0.0.1:${SIGNACORE_PORT}/health/live}"
+IDENTITY_READY_URL="${IDENTITY_READY_URL:-http://127.0.0.1:${SIGNACORE_PORT}/health/ready}"
+for attempt in $(seq 1 60); do
+    if curl -fsS --max-time 3 "$IDENTITY_LIVE_URL" >/dev/null 2>&1; then
+        echo "  [OK] $SIGNACORE_CONTAINER_NAME live"
+        break
+    fi
+    if [ "$attempt" -eq 60 ]; then
+        echo "  [FAIL] SignaCore did not become live"
+        docker logs --tail 100 "$SIGNACORE_CONTAINER_NAME" 2>&1
+        exit 1
+    fi
+    sleep 2
+done
+
+for attempt in $(seq 1 "$SIGNACORE_READY_ATTEMPTS"); do
+    if curl -fsS --max-time 3 "$IDENTITY_READY_URL" >/dev/null 2>&1; then
+        echo "  [OK] $SIGNACORE_CONTAINER_NAME ready"
+        break
+    fi
+    if [ "$attempt" -eq "$SIGNACORE_READY_ATTEMPTS" ]; then
+        echo "  [WAIT] SignaCore is live but not ready; the container has been retained."
+        echo "         Open http://<host>:${SIGNACORE_PORT}/ and complete bootstrap/application setup."
+        echo "         The one-time code is available once in: docker logs $SIGNACORE_CONTAINER_NAME"
+        echo "         Re-run this pipeline only after $IDENTITY_READY_URL returns 200."
+        exit 2
+    fi
+    sleep 2
+done
 echo ""
 
 # 3.2 doc-converter（基础服务，DocLibrary 依赖它，必须在 DocLibrary 之前启动）
@@ -192,24 +233,29 @@ echo ""
 # 3.4 BFF 门户后端 API
 echo "--- 3.4 启动 BFF 门户后端 API ---"
 
-# Teacher/Assistant Portal API 需要 Identity App 凭证（IDENTITY_APP_ID/IDENTITY_APP_SECRET）
-# 自动注册 Identity App 并获取凭证
-echo "  Registering Identity Apps for Teacher/Assistant Portal..."
-CREDS_FILE="/tmp/portal-creds.sh"
+# 四个 Portal 都需要各自的 SignaCore App 凭证。
+echo "  Verifying SignaCore Apps for all portals..."
+if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
+    : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
+fi
+CREDS_FILE="${PORTAL_CREDS_FILE:-/tmp/portal-creds.sh}"
+if [ -z "${PORTAL_CREDS_FILE:-}" ]; then
+    trap 'rm -f "$CREDS_FILE"' EXIT
+fi
 if [ -f "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" ]; then
-    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" 2>&1 | tail -5
+    IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}" \
+    PORTAL_CREDS_FILE="$CREDS_FILE" \
+    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh"
 else
-    echo "  [WARN] register-apps.sh not found, Teacher/Assistant API may fail to start"
+    echo "  [FAIL] register-apps.sh not found"
+    exit 1
 fi
 if [ -f "$CREDS_FILE" ]; then
     source "$CREDS_FILE"
     echo "  [OK] Identity App credentials loaded"
 else
-    echo "  [WARN] No credentials file, Teacher/Assistant API will use empty credentials"
-    export IDENTITY_APP_ID_TEACHER=""
-    export IDENTITY_APP_SECRET_TEACHER=""
-    export IDENTITY_APP_ID_ASSISTANT=""
-    export IDENTITY_APP_SECRET_ASSISTANT=""
+    echo "  [FAIL] No credentials file was produced"
+    exit 1
 fi
 echo ""
 
@@ -222,18 +268,18 @@ BFF_APIS=(
 for script in "${BFF_APIS[@]}"; do
     name=$(basename "$(dirname "$script")")
     echo "  Starting $name..."
-    # Teacher/Assistant Portal API 需要注入 Identity App 凭证
-    if [ "$name" = "teacher_portal" ]; then
-        IDENTITY_APP_ID="$IDENTITY_APP_ID_TEACHER" \
-        IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET_TEACHER" \
-        bash "$REPO_ROOT/$script" &
-    elif [ "$name" = "assistant_portal" ]; then
-        IDENTITY_APP_ID="$IDENTITY_APP_ID_ASSISTANT" \
-        IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET_ASSISTANT" \
-        bash "$REPO_ROOT/$script" &
-    else
-        bash "$REPO_ROOT/$script" &
-    fi
+    case "$name" in
+        user_portal) portal_key="USER" ;;
+        teacher_portal) portal_key="TEACHER" ;;
+        assistant_portal) portal_key="ASSISTANT" ;;
+        admin_portal) portal_key="ADMIN" ;;
+        *) echo "  [FAIL] Unknown portal: $name"; exit 1 ;;
+    esac
+    app_id_var="IDENTITY_APP_ID_${portal_key}"
+    app_secret_var="IDENTITY_APP_SECRET_${portal_key}"
+    IDENTITY_APP_ID="${!app_id_var}" \
+    IDENTITY_APP_SECRET="${!app_secret_var}" \
+    bash "$REPO_ROOT/$script" &
     SCRIPT_PID=$!
     sleep 8
     kill $SCRIPT_PID 2>/dev/null || true

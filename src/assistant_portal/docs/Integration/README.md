@@ -1,10 +1,10 @@
-# Assistant Portal 外部集成
+﻿# Assistant Portal 外部集成
 
 ## 集成清单
 
 | 外部系统 | 协议 | 用途 | 详细文档 |
 |---------|------|------|---------|
-| QuantumZhou.Identity | HTTP | 认证 + Token 签发 | 待补充 |
+| SignaCore | HTTP | 认证 + Token 签发 | 待补充 |
 | Mistake 服务 | gRPC | 错题上传/审核 | 待补充 |
 | DocLibrary | HTTP | 文档上传/解析 | 待补充 |
 | QuestionBank | HTTP | 题库管理 | 待补充 |

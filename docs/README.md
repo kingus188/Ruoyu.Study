@@ -1,4 +1,4 @@
-# Ruoyu.Study 平台级文档
+﻿# Ruoyu.Study 平台级文档
 
 > 仓库根目录 `docs/` 存放**跨服务、项目级**的正式文档。
 > 各子服务/门户的内部文档位于各自 `<service>/docs/`。
@@ -13,7 +13,8 @@ docs/
 │   ├── 0002-shared-kernel-and-integration-adapters.md
 │   ├── 0003-separate-internal-oss-access-from-public-presigned-routing.md
 │   ├── 0004-extract-lexarbor.md
-│   └── 0005-homework-image-promotion-and-reference-ownership.md
+│   ├── 0005-homework-image-promotion-and-reference-ownership.md
+│   └── 0008-signacore-identity-trust-migration.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 跨多个部署单元的上下文术语
 │   └── teaching-staff/
@@ -63,7 +64,7 @@ docs/
 
 | 子项目 | 文档入口 |
 |--------|---------|
-| QuantumZhou.Identity（独立仓库） | [github.com/philfanzhou/QuantumZhou.Identity](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/README.md) |
+| SignaCore（独立仓库） | [github.com/philfanzhou/SignaCore](https://github.com/philfanzhou/SignaCore/blob/main/docs/README.md) |
 | Student | `src/services/ruoyu.student/docs/README.md` |
 | Mistake | `src/services/ruoyu.mistake/docs/README.md` |
 | Homework | `src/services/ruoyu.homework/docs/README.md` |

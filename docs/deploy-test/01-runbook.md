@@ -1,4 +1,4 @@
-# 实战执行手册
+﻿# 实战执行手册
 
 > 按章节顺序执行即可完成一次完整部署 + 联调测试。
 > 本手册沉淀自 2026-07-12 一次真实执行，每一步都标注**踩坑警告**和**如何识别**。
@@ -139,8 +139,7 @@ sudo bash script/build-script/00-all.build.sh
 - Dockerfile 缺少 Consul.Shared COPY → 不要回退已有修复（DocLibrary/Homework/Mistake 已含）
 - 前端 npm install 失败 → 检查 Node 版本 ≥ 20.19
 
-Identity 需从独立仓库构建：`sudo bash "$IDENTITY_REPO_DIR/build.sh"`；默认联调脚本使用
-Ruoyu.Study 同级的 `QuantumZhou.Identity` 克隆，也可显式设置 `IDENTITY_REPO_DIR`。
+Identity 使用部署侧指定的、满足可编辑 bootstrap 契约的 SignaCore 镜像。部署脚本解析实际 image ID，不依赖同级旧仓库的 build/start 脚本；生产部署应固定版本或 digest。
 
 ---
 
@@ -149,20 +148,23 @@ Ruoyu.Study 同级的 `QuantumZhou.Identity` 克隆，也可显式设置 `IDENTI
 > 如果用了 2.1 的 `rebuild-and-test.sh`，本节已自动完成，可跳到 [第 4 节](#4-健康检查)。
 > 本节仅手动执行参考。
 
-### 3.1 启动 Identity（其他服务依赖）
+### 3.1 启动 SignaCore（其他服务依赖）
 
 ```bash
-export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
-bash "$IDENTITY_REPO_DIR/start.sh" &
+export SIGNACORE_IMAGE=signacore:latest
+export SIGNACORE_CONFIG_DIR=/srv/signacore/config
+export SIGNACORE_DATA_DIR=/srv/signacore/data
+# 管理员、CONSUL_TOKEN 和四组 Portal App 凭据必须由部署 secret 注入；完整清单见 README。
+bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
-> ✅ **N5 已修复**：start.sh 已设置 `Database__AutoMigrate=true`（默认值），首次部署会自动创建 `security_keys` 等表。
+脚本先等待 `/health/live`，再等待 `/health/ready`。首次没有 bootstrap 文件时，SignaCore 保持 live、readiness 为 false，普通身份 API 返回 `503 bootstrap_configuration_required`；脚本以状态 2 停止并保留容器。打开 SignaCore 页面，使用容器日志中仅打印一次的 bootstrap code 创建 `signacore.bootstrap.json`，再完成 PublicBaseUrl、HTTP 显式开关、Audience 和初始管理员设置。配置目录以读写方式挂载，文件内只允许 `Database` 与内联 `MasterKey`，必须限制权限并与数据库一起备份。完成后重跑部署脚本。旧 Identity 容器只停止、不删除，直到迁移观察期结束。
 
 ### 3.2 启动其他微服务
 
 ```bash
 # 这些服务使用 Consul 配置，需要先 export CONSUL_TOKEN
-export CONSUL_TOKEN="8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
+export CONSUL_TOKEN='<from-deployment-secret>'
 
 bash src/services/ruoyu.student/start.sh &
 bash src/services/ruoyu.mistake/start.sh &
@@ -186,17 +188,17 @@ bash src/assistant_portal/start-api.sh &
 
 > ✅ **N3 已修复**：`src/admin_portal/backend/Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
 
-### 3.4 注册 Teacher/Assistant Portal App
+### 3.4 注册并校验四个 Portal App
 
-> ⚠️ **踩坑警告**：Teacher/Assistant Portal 启动时若日志报
+> ⚠️ **踩坑警告**：任一 Portal 启动时若日志报
 > `IdentityService:AppId and IdentityService:AppSecret must be configured`，需要先注册 app。
 
 ```bash
-# 1. 登录 Identity admin（cookie 认证）
+# 1. 使用首次应用设置创建的管理员登录 Identity admin（cookie 认证）
 COOKIE_FILE=/tmp/admin-cookies.txt
 curl -c "$COOKIE_FILE" -X POST http://localhost:5002/api/admin/session/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"Qwer1234"}'
+  -d '{"username":"admin","password":"<signacore-admin-password-from-secret-store>"}'
 
 # 2. 注册 Teacher Portal app
 TEACHER_RESP=$(curl -b "$COOKIE_FILE" -X POST http://localhost:5002/api/admin/apps \
@@ -251,8 +253,10 @@ for svc in "user-api:5003" "teacher-api:5004" "assistant-api:5021"; do
 done
 
 IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
-curl -s -o /dev/null -w "${IDENTITY_URL%/}/health -> HTTP %{http_code}\n" \
-  --max-time 5 "${IDENTITY_URL%/}/health"
+curl -s -o /dev/null -w "${IDENTITY_URL%/}/health/live -> HTTP %{http_code}\n" \
+  --max-time 5 "${IDENTITY_URL%/}/health/live"
+curl -s -o /dev/null -w "${IDENTITY_URL%/}/health/ready -> HTTP %{http_code}\n" \
+  --max-time 5 "${IDENTITY_URL%/}/health/ready"
 
 STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
 curl -s -o /dev/null -w "${STUDENT_URL%/}/health -> HTTP %{http_code}\n" \
@@ -339,11 +343,11 @@ bash tests/e2e/run.sh
 
 ```json
 // 正确（camelCase）
-{"grantType":"password","username":"admin","password":"Qwer1234"}
+{"grantType":"password","username":"admin","password":"<signacore-admin-password-from-secret-store>"}
 {"grantType":"sms","phone":"13800001111","code":"666666"}
 
 // 错误（snake_case 会被拒绝，报 unsupported_grant_type）
-{"grant_type":"password","username":"admin","password":"Qwer1234"}
+{"grant_type":"password","username":"admin","password":"<signacore-admin-password-from-secret-store>"}
 ```
 
 支持的 grantType：`password`, `sms`, `wechat_code`, `refresh_token`

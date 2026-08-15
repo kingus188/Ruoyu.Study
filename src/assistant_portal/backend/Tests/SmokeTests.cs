@@ -34,10 +34,11 @@ public class SmokeTests : IClassFixture<WebApplicationFactory<Program>>
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Testing");
+                var databaseName = $"assistant_smoke_{Guid.NewGuid():N}";
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<DbContextOptions<AssistantDbContext>>();
-                    services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase($"assistant_smoke_{Guid.NewGuid():N}"));
+                    services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase(databaseName));
                 });
             })
             .CreateClient();

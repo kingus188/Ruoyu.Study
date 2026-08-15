@@ -1,4 +1,4 @@
-# 故障排查指南
+﻿# 故障排查指南
 
 > 按"现象 → 根因 → 修复命令"组织。每条都附识别命令和修复脚本引用。
 
@@ -132,7 +132,7 @@ docker logs <container> 2>&1 | grep "does not exist" | head -3
 
 | 服务 | 缺失表 | 修复 |
 |------|--------|------|
-| Identity | `security_keys` 等 | 重启容器加 `Database__AutoMigrate=true`（N5，已默认开启） |
+| SignaCore | `security_keys` 等 | 检查实际镜像 ID、bootstrap 文件中的数据库目标、数据库权限和 migration 失败原因；不要注入旧 Identity 的 AutoMigrate 开关 |
 | Homework | `homework` 等 4 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
 | DocLibrary | `document_parses` 等 5 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
 | Admin | `OssAuditRecords` | ✅ 已代码修复（Program.cs switch 补全 case，N3） |
@@ -170,12 +170,12 @@ docker exec <container> env | grep -i database
 
 **正确写法**：
 ```json
-{"grantType":"password","username":"admin","password":"Qwer1234"}
+{"grantType":"password","username":"admin","password":"<signacore-admin-password-from-secret-store>"}
 ```
 
 **错误写法**：
 ```json
-{"grant_type":"password","username":"admin","password":"Qwer1234"}
+{"grant_type":"password","username":"admin","password":"<signacore-admin-password-from-secret-store>"}
 ```
 
 支持的 grantType：`password`, `sms`, `wechat_code`, `refresh_token`
@@ -186,12 +186,11 @@ docker exec <container> env | grep -i database
 
 **排查**：
 ```bash
-# 确认旁路码环境变量
-docker exec ruoyu-identity env | grep -i bypass
-# 预期：Sms__BypassCode=666666
+# 确认 SignaCore 数据库设置版本和 SMS 配置状态（管理页面不回传 secret 明文）
+docker logs --tail 100 signacore | grep -E "ConfigurationVersion|Installation"
 ```
 
-**修复**：重启 Identity 容器时加 `-e Sms__BypassCode=666666`。
+**修复**：在 SignaCore 认证管理页面配置 SMS profile、OTP HMAC key、旁路码与白名单，保存后按提示重启所有 SignaCore 实例。旁路码只允许隔离测试环境使用；这些值属于数据库设置，不再由容器环境变量注入。
 
 ### 4.3 BFF 调用下游报 401
 
@@ -205,13 +204,13 @@ docker exec ruoyu-identity env | grep -i bypass
 **排查**：
 ```bash
 # 确认 Identity OIDC 发现端点
-curl http://localhost:5002/.well-known/openid-configuration | python3 -m json.tool
+curl https://identity.test.ruoyu.study/.well-known/openid-configuration | python3 -m json.tool
 
 # 确认 JWKS 端点
-curl http://localhost:5002/.well-known/jwks | python3 -m json.tool
+curl https://identity.test.ruoyu.study/.well-known/jwks | python3 -m json.tool
 
 # 确认容器时间
-docker exec ruoyu-identity date
+docker exec signacore date
 docker exec ruoyu-user-api date
 ```
 
@@ -221,7 +220,22 @@ docker exec ruoyu-user-api date
 
 **根因**：start.sh 中 `IDENTITY_APP_ID=""` 和 `IDENTITY_APP_SECRET=""` 为空。
 
-**修复**：见 [01-runbook.md 3.4 节](./01-runbook.md#34-注册-teacherassistant-portal-app)，通过 Identity admin API 注册 app 后重启容器。
+**修复**：按 [部署入口](./README.md#部署命令) 从 secret 注入四个 Portal 的独立凭据；注册脚本校验回调、短信策略、Shared audience 和凭据有效性后再重启容器。
+
+### 4.5 SignaCore live 但不 ready
+
+**现象**：`/health/live` 返回 200，`/health/ready` 或兼容 `/health` 返回 503，Ruoyu 重建脚本以状态 2 停止。
+
+**含义**：这不是容器崩溃。缺少 `signacore.bootstrap.json` 时处于 Bootstrap Configuration Mode；数据库已连接但应用设置未完成时处于 first-run application setup。两种状态都会阻止 discovery、JWKS、token 和普通管理 API，Ruoyu 下游不得启动或接收流量。
+
+**处理**：
+
+1. 确认 `SIGNACORE_CONFIG_DIR` 持久化、读写挂载到 `/app/config`，且容器运行身份可写；
+2. 从 `docker logs signacore` 取得仅显示一次的一次性 code，不要写入工单；
+3. 打开 SignaCore 页面完成当前阶段；
+4. 确认 `/health/ready` 返回 200 后重跑 Ruoyu 部署脚本。
+
+不要把 config 挂载改为只读，不要用 `RSA_MASTER_KEY`、`Jwt__*` 或 `Endpoints__PublicBaseUrl` 环境变量绕过设置流程。
 
 ---
 

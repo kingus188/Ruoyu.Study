@@ -1,4 +1,4 @@
-# 实体关系
+﻿# 实体关系
 
 ## 关系图
 
@@ -24,5 +24,5 @@ image_upload_record ──(逻辑引用)──→ mistake_item (source_upload_id
 
 ## 跨服务引用
 
-- `student_user_mapping.user_id` 引用 `QuantumZhou.Identity` 的账户 ID，无外键约束
+- `student_user_mapping.user_id` 引用 `SignaCore` 的账户 ID，无外键约束
 - `image_upload_record` 通过 `mistake_item.source_upload_id` 被 mistake 服务引用，无外键约束

@@ -1,10 +1,10 @@
-# Context Map
+﻿# Context Map
 
 Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主责划分，不与微服务或 Portal 数量机械对应。
 
 ## Contexts
 
-- [Identity and Access](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/CONTEXT.md) — 由独立仓库维护，定义认证账户、凭据、令牌和应用注册。
+- [Identity and Access](https://github.com/philfanzhou/SignaCore/blob/main/CONTEXT.md) — 由独立仓库维护，定义认证账户、凭据、令牌和应用注册。
 - [Teaching Staff](./docs/contexts/teaching-staff/CONTEXT.md) — 定义教师、助教、教职身份和学科分配；代码分布在 `src/teacher_portal/` 与 `src/assistant_portal/`。
 - [Learner](./src/services/ruoyu.student/CONTEXT.md) — 定义学生档案、账户映射、开放学科和学习图片采集。
 - [Mistake Learning](./src/services/ruoyu.mistake/CONTEXT.md) — 定义学习者错题、审核、练习和错因。

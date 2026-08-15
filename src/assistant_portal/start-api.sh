@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 IMAGE_NAME="ruoyu.assistant.api:20260704"
 CONTAINER_NAME="ruoyu-assistant-api"
@@ -10,6 +10,9 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
+: "${IDENTITY_APP_ID:?IDENTITY_APP_ID must come from the Assistant Portal deployment secret}"
+: "${IDENTITY_APP_SECRET:?IDENTITY_APP_SECRET must come from the Assistant Portal deployment secret}"
+echo "Using Assistant Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_APP_ID: -4}"
 
 DB_NAME="ruoyu_assistant"
 

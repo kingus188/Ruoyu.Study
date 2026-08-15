@@ -1,10 +1,10 @@
-# 项目结构索引
+﻿# 项目结构索引
 
 > 本文件是仓库级项目事实索引，供 agent 快速建立全局认知。结构变化时必须同步更新本文件。
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 5 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、4 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `QuantumZhou.Identity` 提供。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 5 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、4 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供。
 
 ## 子项目清单
 
@@ -54,7 +54,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 仓库 | 职责 | 协议/端口 | 数据库 |
 |--------|------|------|-----------|--------|
-| Identity | [QuantumZhou.Identity](https://github.com/philfanzhou/QuantumZhou.Identity) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
+| Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 
 ### 已迁出的独立产品
 

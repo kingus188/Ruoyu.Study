@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 IMAGE_NAME="ruoyu.teacher.api:20260501"
 CONTAINER_NAME="ruoyu-teacher-api"
@@ -10,6 +10,9 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
+: "${IDENTITY_APP_ID:?IDENTITY_APP_ID must come from the Teacher Portal deployment secret}"
+: "${IDENTITY_APP_SECRET:?IDENTITY_APP_SECRET must come from the Teacher Portal deployment secret}"
+echo "Using Teacher Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_APP_ID: -4}"
 
 DB_NAME="ruoyu_teacher"
 

@@ -1,4 +1,4 @@
-# Loki 配置参考 (Configuration)
+﻿# Loki 配置参考 (Configuration)
 
 > Loki 3.7.2 单实例部署。**本仓库仅运行 1 个 Loki 进程**，所有 ring/replication 相关键必须围绕"单副本"设置，否则 distributor 写入和 querier 查询会失败。
 
@@ -158,4 +158,4 @@ sudo ufw allow in on docker0
 
 - `README.md`（同级）— 启动、停止、验证
 - `script/env-script/05-grafana/conf/provisioning/datasources/loki.yaml` — Grafana 数据源配置
-- [QuantumZhou.Identity Configuration](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Configuration.md) — Identity 端 Loki URI 注入与连通性探活
+- [SignaCore Configuration](https://github.com/philfanzhou/SignaCore/blob/main/docs/development/Configuration.md) — Identity 端 Loki URI 注入与连通性探活

@@ -1,4 +1,4 @@
-# 学生档案创建 (StudentCreate)
+﻿# 学生档案创建 (StudentCreate)
 
 ## 功能名称和一句话概括
 
@@ -20,7 +20,7 @@
 ## 明确列出"范围外"（不做什么）
 
 - 不处理用户认证与权限校验（由上层 API 网关负责）。
-- 不验证身份账户 ID 是否在 QuantumZhou.Identity 服务中真实存在。
+- 不验证身份账户 ID 是否在 SignaCore 服务中真实存在。
 - 不实现学生档案的更新、删除、查询（分别由 StudentUpdate、StudentQuery 模块负责）。
 - 不处理学生档案的批量导入。
 - 不实现审计日志与操作历史。

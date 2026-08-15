@@ -1,8 +1,11 @@
 {
   "IdentityService": {
-    "Authority": "http://192.168.100.10:5002",
+    "Authority": "https://identity.test.ruoyu.study",
+    "Issuer": "https://identity.test.ruoyu.study",
+    "AdditionalValidIssuers": ["QuantumZhou.Identity"],
     "Audience": "QuantumZhou.microservices",
-    "RequireHttpsMetadata": false
+    "RequireHttpsMetadata": true,
+    "ClockSkewSeconds": 30
   },
   "StudentService": {
     "Url": "http://192.168.100.10:5005"

@@ -40,6 +40,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        var databaseName = $"assistant_integration_{Guid.NewGuid():N}";
 
         builder.ConfigureTestServices(services =>
         {
@@ -54,7 +55,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             // Override DbContext with EF Core InMemory to avoid needing a real PostgreSQL instance.
             services.RemoveAll<DbContextOptions<AssistantDbContext>>();
-            services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase($"assistant_integration_{Guid.NewGuid():N}"));
+            services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase(databaseName));
 
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);

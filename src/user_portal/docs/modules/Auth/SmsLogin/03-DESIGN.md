@@ -1,4 +1,4 @@
-# 短信登录 — 设计说明 (DESIGN)
+﻿# 短信登录 — 设计说明 (DESIGN)
 
 > **共享库文档引用**：SendSmsCode / SmsLogin 中调用的 Identity HTTP 服务（验证码发送、token 交换）和学生列表拉取由共享库 `Ruoyu.Study.PortalAuthBff.Shared` 提供（`IIdentitySmsService` / `IIdentityTokenExchange` / `IStudentInfoFetcher`），单一事实源位于 [common BFF 共享库文档 — PortalAuthBff](../../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)。本文档仅保留 user_portal 视角的设计取舍（学生直接登录、不继承 SSO 基类）。
 
@@ -67,4 +67,4 @@ POST /api/auth/sms-login
 1. **Student Service 降级**：登录时学生查询失败不阻塞登录，因为用户可能尚未关联学生。这是业务需求而非技术妥协。
 2. **send-sms-code 仅做格式校验**：当前不接入真实短信网关，仅校验手机号格式后返回 success=true。验证码的生成和验证由 Identity Service 在 sms-login 时完成，user_portal 不参与验证码的存储或校验。
 3. **JWT Claims 提取**：同时检查 ClaimTypes.NameIdentifier 和 "sub" claim，兼容不同 Identity Provider 的 Token 格式。
-4. **Identity 去 gRPC Phase 1**：SmsLogin 改用 HTTP `POST /api/auth/token` 调用 Identity，移除 `QuantumZhou.Identity.Contract` 项目引用与 `AuthGrpcService.AuthGrpcServiceClient` gRPC 客户端注册。AppId/AppSecret 通过 `X-Admin-AppId` / `X-Admin-AppSecret` 请求头传递（与 Identity GatewayController 一致），未配置时不发送头部（Identity 端网关验证可选）。HTTP 错误（HttpRequestException / 非 2xx）映射为 502，与原 RpcException 行为一致。Student/Mistake gRPC 客户端不在本次改造范围。
+4. **Identity 去 gRPC Phase 1**：SmsLogin 改用 HTTP `POST /api/auth/token` 调用 Identity，移除 `SignaCore.Contract` 项目引用与 `AuthGrpcService.AuthGrpcServiceClient` gRPC 客户端注册。AppId/AppSecret 通过 `X-Admin-AppId` / `X-Admin-AppSecret` 请求头传递（与 Identity GatewayController 一致），未配置时不发送头部（Identity 端网关验证可选）。HTTP 错误（HttpRequestException / 非 2xx）映射为 502，与原 RpcException 行为一致。Student/Mistake gRPC 客户端不在本次改造范围。

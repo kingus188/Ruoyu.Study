@@ -1,4 +1,4 @@
-# 远程部署与测试入口
+﻿# 远程部署与测试入口
 
 本目录负责 Debian 目标机上的镜像重建、服务启动和部署排查；生产同构环境的跨服务 E2E 统一位于 [`tests/e2e/`](../../tests/e2e/)。
 
@@ -26,7 +26,32 @@
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
-export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
+export SIGNACORE_IMAGE=signacore:latest # 或部署侧固定的兼容版本/digest
+export SIGNACORE_CONFIG_DIR=/srv/signacore/config
+export SIGNACORE_DATA_DIR=/srv/signacore/data
+export SIGNACORE_ADMIN_USERNAME=admin
+export SIGNACORE_ADMIN_PASSWORD='...'
+export CONSUL_TOKEN='...'
+export IDENTITY_EXPECTED_ISSUER=https://identity.test.ruoyu.study
+export IDENTITY_EXPECTED_AUDIENCE=QuantumZhou.microservices
+export USER_SMS_LOGIN_MODE=ManualApproval
+export TEACHER_SMS_LOGIN_MODE=ManualApproval
+export ASSISTANT_SMS_LOGIN_MODE=ManualApproval
+export USER_SMS_PROFILE_KEY='...'
+export TEACHER_SMS_PROFILE_KEY='...'
+export ASSISTANT_SMS_PROFILE_KEY='...'
+export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
+export ASSISTANT_CALLBACK_URL=https://assistant.test.ruoyu.study/api/auth/callback
+export ADMIN_CALLBACK_URL=https://admin.test.ruoyu.study/api/auth/callback
+# 已有应用还必须分别从部署 secret 注入：
+export IDENTITY_APP_ID_USER='...'
+export IDENTITY_APP_SECRET_USER='...'
+export IDENTITY_APP_ID_TEACHER='...'
+export IDENTITY_APP_SECRET_TEACHER='...'
+export IDENTITY_APP_ID_ASSISTANT='...'
+export IDENTITY_APP_SECRET_ASSISTANT='...'
+export IDENTITY_APP_ID_ADMIN='...'
+export IDENTITY_APP_SECRET_ADMIN='...'
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
@@ -39,6 +64,18 @@ export E2E_STUDENT_PHONE='...'
 export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
 ```
+
+## 测试环境 Admin 认证
+
+SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可访问的宿主机目录。首次没有 `signacore.bootstrap.json` 时，脚本保留 live-but-not-ready 容器并停止启动下游；运维通过 SignaCore 页面使用日志中一次性 bootstrap code 创建数据库连接与内联 `MasterKey`，再完成应用设置。bootstrap 文件不得进入仓库，必须与业务数据库一起备份。
+
+测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。四个 Portal 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
+
+四个 Portal 使用独立应用。Teacher、Assistant、Admin 回调必须从 SignaCore 容器网络可达；优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 仍需逐应用显式指定，AudienceMode 保持 `Shared`。
+
+## 测试环境作业图片存储
+
+测试环境 Student/Mistake API 从 Consul 读取 SeaweedFS 的实际测试凭据；`Oss:PublicBaseUrl` 应使用浏览器可访问的 `http://127.0.0.1:8001/oss`。User Portal 的 `/oss/` 反向代理必须保留请求 Host 中的端口，否则带签名的图片 URL 会因签名校验失败返回 403。SeaweedFS 测试身份还需要对 `ruoyu-study` 具备建桶所需的 Admin 权限。
 
 ## 关联入口
 

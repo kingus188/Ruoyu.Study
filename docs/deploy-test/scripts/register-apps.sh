@@ -1,98 +1,191 @@
 #!/bin/bash
-# register-apps.sh
-# Register Identity Apps for Teacher Portal and Assistant Portal
-# Outputs credentials to /tmp/portal-creds.sh (shell-sourceable)
-#
-# Called by rebuild-and-test.sh Phase 3.4 before starting BFF API containers.
-# Requires Identity service to be reachable through IDENTITY_URL.
+# Idempotently verifies or provisions the four Ruoyu portal applications in SignaCore.
+# Existing secrets are never recoverable from SignaCore, so they must come from the
+# deployment secret store. New app creation requires ALLOW_APP_CREATION=true.
 
-set -e
+set -euo pipefail
 
-IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
-IDENTITY_URL="${IDENTITY_URL%/}"
-TEACHER_CALLBACK_URL="${TEACHER_CALLBACK_URL:-http://192.168.100.20:5004/api/auth/callback}"
-ASSISTANT_CALLBACK_URL="${ASSISTANT_CALLBACK_URL:-http://192.168.100.20:5021/api/auth/callback}"
-ADMIN_USER="admin"
-ADMIN_PASS="Qwer1234"
-COOKIE_FILE="/tmp/admin-cookies-reg.txt"
-CREDS_FILE="/tmp/portal-creds.sh"
+IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}"
+IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY%/}"
+IDENTITY_EXPECTED_ISSUER="${IDENTITY_EXPECTED_ISSUER:-$IDENTITY_AUTHORITY}"
+IDENTITY_EXPECTED_AUDIENCE="${IDENTITY_EXPECTED_AUDIENCE:-QuantumZhou.microservices}"
+ADMIN_USER="${SIGNACORE_ADMIN_USERNAME:-admin}"
+: "${SIGNACORE_ADMIN_PASSWORD:?SIGNACORE_ADMIN_PASSWORD must be the administrator password created during SignaCore application setup}"
 
-# Wait for Identity to be ready (up to 30s)
-echo "Waiting for Identity service..."
-for i in $(seq 1 30); do
-    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 "$IDENTITY_URL/.well-known/openid-configuration" 2>/dev/null || echo "000")
-    if [ "$CODE" = "200" ]; then
-        echo "  Identity ready (after ${i}s)"
+USER_CALLBACK_URL="${USER_CALLBACK_URL-}"
+TEACHER_CALLBACK_URL="${TEACHER_CALLBACK_URL:?TEACHER_CALLBACK_URL is required}"
+ASSISTANT_CALLBACK_URL="${ASSISTANT_CALLBACK_URL:?ASSISTANT_CALLBACK_URL is required}"
+ADMIN_CALLBACK_URL="${ADMIN_CALLBACK_URL:?ADMIN_CALLBACK_URL is required}"
+
+: "${USER_SMS_LOGIN_MODE:?Choose ManualApproval or AutoProvision for USER_SMS_LOGIN_MODE}"
+: "${TEACHER_SMS_LOGIN_MODE:?Choose ManualApproval or AutoProvision for TEACHER_SMS_LOGIN_MODE}"
+: "${ASSISTANT_SMS_LOGIN_MODE:?Choose ManualApproval or AutoProvision for ASSISTANT_SMS_LOGIN_MODE}"
+: "${USER_SMS_PROFILE_KEY:?USER_SMS_PROFILE_KEY is required}"
+: "${TEACHER_SMS_PROFILE_KEY:?TEACHER_SMS_PROFILE_KEY is required}"
+: "${ASSISTANT_SMS_PROFILE_KEY:?ASSISTANT_SMS_PROFILE_KEY is required}"
+
+for mode_var in USER_SMS_LOGIN_MODE TEACHER_SMS_LOGIN_MODE ASSISTANT_SMS_LOGIN_MODE; do
+    mode="${!mode_var}"
+    if [ "$mode" != "ManualApproval" ] && [ "$mode" != "AutoProvision" ]; then
+        echo "FAIL: $mode_var must be ManualApproval or AutoProvision" >&2
+        exit 1
+    fi
+done
+
+COOKIE_FILE="${TMPDIR:-/tmp}/signacore-admin-cookies-$$.txt"
+HEADERS_FILE="${TMPDIR:-/tmp}/signacore-app-headers-$$.txt"
+if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
+    : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
+fi
+CREDS_FILE="${PORTAL_CREDS_FILE:-${TMPDIR:-/tmp}/portal-creds.sh}"
+APPS_FILE="${TMPDIR:-/tmp}/signacore-apps-$$.json"
+SETTINGS_FILE="${TMPDIR:-/tmp}/signacore-settings-$$.json"
+trap 'rm -f "$COOKIE_FILE" "$HEADERS_FILE" "$APPS_FILE" "$SETTINGS_FILE"' EXIT
+
+mask_id() {
+    local value="$1"
+    if [ "${#value}" -le 8 ]; then
+        printf '%s' '********'
+    else
+        printf '%s...%s' "${value:0:4}" "${value: -4}"
+    fi
+}
+
+echo "Waiting for SignaCore discovery at $IDENTITY_AUTHORITY ..."
+for attempt in $(seq 1 60); do
+    if curl -fsS --max-time 3 "$IDENTITY_AUTHORITY/.well-known/openid-configuration" >/dev/null 2>&1; then
         break
     fi
-    [ $i -eq 30 ] && { echo "  [FAIL] Identity not ready after 30s"; exit 1; }
-    sleep 1
+    [ "$attempt" -eq 60 ] && { echo "FAIL: SignaCore not ready" >&2; exit 1; }
+    sleep 2
 done
-echo ""
 
-echo "=== Identity App Registration ==="
-
-# Step 1: Login as admin to get cookie
-echo "--- Step 1: Admin login ---"
 rm -f "$COOKIE_FILE"
-LOGIN_RESP=$(curl -s -c "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/session/login" \
-    -H "Content-Type: application/json" \
-    -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
+login_payload=$(printf '%s' "$SIGNACORE_ADMIN_PASSWORD" | python3 -c 'import json,sys; print(json.dumps({"username":sys.argv[1],"password":sys.stdin.read(),"rememberMe":False}))' "$ADMIN_USER")
+curl -fsS -c "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/session/login" \
+    -H 'Content-Type: application/json' \
+    --data "$login_payload" >/dev/null
+curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/settings" > "$SETTINGS_FILE"
+python3 - "$SETTINGS_FILE" "$IDENTITY_EXPECTED_ISSUER" "$IDENTITY_EXPECTED_AUDIENCE" <<'PY'
+import json, sys
 
-if [ ! -f "$COOKIE_FILE" ]; then
-    echo "FAIL: No cookie file created after login"
-    exit 1
-fi
+payload = json.load(open(sys.argv[1], encoding="utf-8"))
+values = {item["key"]: item.get("value") for item in payload.get("items", [])}
+expected = {
+    "Jwt:Issuer": sys.argv[2],
+    "Jwt:Audience": sys.argv[3],
+}
+errors = [
+    f"{key}={values.get(key)!r}, expected {value!r}"
+    for key, value in expected.items()
+    if values.get(key) != value
+]
+if errors:
+    raise SystemExit(
+        "SignaCore database-backed identity settings do not match Ruoyu trust configuration: "
+        + "; ".join(errors)
+    )
+PY
+curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
 
-# Verify cookie is valid by hitting an admin endpoint
-VERIFY_CODE=$(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIE_FILE" "$IDENTITY_URL/api/admin/apps" 2>/dev/null || echo "000")
-echo "Cookie verification (GET /api/admin/apps) -> HTTP $VERIFY_CODE"
-if [ "$VERIFY_CODE" != "200" ]; then
-    echo "FAIL: Cookie verification failed (HTTP $VERIFY_CODE)"
-    exit 1
-fi
-echo "Admin login OK"
-echo ""
+ensure_app() {
+    local key="$1"
+    local app_name="$2"
+    local callback_url="$3"
+    local sms_mode="$4"
+    local sms_profile="$5"
+    local id_var="IDENTITY_APP_ID_${key}"
+    local secret_var="IDENTITY_APP_SECRET_${key}"
+    local configured_id="${!id_var:-}"
+    local configured_secret="${!secret_var:-}"
 
-# Step 2: Register Teacher Portal app
-echo "--- Step 2: Register Teacher Portal app ---"
-TEACHER_RESP=$(curl -s -b "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/apps" \
-    -H "Content-Type: application/json" \
-    -d "{\"appName\":\"Teacher Portal\",\"callbackUrl\":\"$TEACHER_CALLBACK_URL\",\"ttlSeconds\":-1}")
+    local app_id
+    app_id=$(python3 - "$APPS_FILE" "$app_name" "$configured_id" <<'PY'
+import json, sys
+items = json.load(open(sys.argv[1], encoding="utf-8"))
+name, configured = sys.argv[2], sys.argv[3]
+name_matches = [item for item in items if item.get("appName") == name]
+if len(name_matches) > 1:
+    raise SystemExit(f"duplicate application records for {name}")
+if configured:
+    id_matches = [item for item in items if item.get("appId") == configured]
+    if len(id_matches) > 1:
+        raise SystemExit(f"duplicate AppId records for {name}")
+    if id_matches and id_matches[0].get("appName") != name:
+        raise SystemExit(f"configured AppId belongs to a different application: {name}")
+    if name_matches and name_matches[0].get("appId") != configured:
+        raise SystemExit(f"configured AppId does not match existing named application: {name}")
+    if not id_matches:
+        raise SystemExit(f"configured AppId was not found in SignaCore: {name}")
+    print(configured)
+else:
+    print(name_matches[0].get("appId", "") if name_matches else "")
+PY
+    )
 
-TEACHER_APP_ID=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appId',d.get('id','')))" 2>/dev/null || echo "")
-TEACHER_APP_SECRET=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appSecret',d.get('secret','')))" 2>/dev/null || echo "")
+    if [ -z "$app_id" ]; then
+        if [ "${ALLOW_APP_CREATION:-false}" != "true" ]; then
+            echo "FAIL: $app_name is missing; set ALLOW_APP_CREATION=true for an explicit credential rotation" >&2
+            return 1
+        fi
+        create_payload=$(python3 -c 'import json,sys; print(json.dumps({"appName":sys.argv[1],"callbackUrl":sys.argv[2] or None,"ttlSeconds":-1}))' "$app_name" "$callback_url")
+        create_response=$(curl -fsS -b "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/apps" \
+            -H 'Content-Type: application/json' --data "$create_payload")
+        app_id=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appId"])')
+        configured_secret=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appSecret"])')
+        echo "  created $app_name ($(mask_id "$app_id")); update the deployment secret store before reusing this environment"
+    elif [ -z "$configured_secret" ]; then
+        echo "FAIL: secret for existing $app_name is absent; explicitly rotate it in SignaCore and update the deployment secret store" >&2
+        return 1
+    fi
 
-if [ -z "$TEACHER_APP_ID" ] || [ -z "$TEACHER_APP_SECRET" ]; then
-    echo "FAIL: Could not extract appId/appSecret from Teacher Portal response"
-    echo "Raw response: $TEACHER_RESP"
-    exit 1
-fi
-echo ""
+    if [ -n "$configured_id" ] && [ "$configured_id" != "$app_id" ]; then
+        echo "FAIL: configured AppId for $app_name does not match SignaCore" >&2
+        return 1
+    fi
 
-# Step 3: Register Assistant Portal app
-echo "--- Step 3: Register Assistant Portal app ---"
-ASSISTANT_RESP=$(curl -s -b "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/apps" \
-    -H "Content-Type: application/json" \
-    -d "{\"appName\":\"Assistant Portal\",\"callbackUrl\":\"$ASSISTANT_CALLBACK_URL\",\"ttlSeconds\":-1}")
+    callback_payload=$(python3 -c 'import json,sys; print(json.dumps({"callbackUrl":sys.argv[1] or None,"ttlSeconds":-1,"isActive":True}))' "$callback_url")
+    curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
+        -H 'Content-Type: application/json' --data "$callback_payload" >/dev/null
 
-ASSISTANT_APP_ID=$(echo "$ASSISTANT_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appId',d.get('id','')))" 2>/dev/null || echo "")
-ASSISTANT_APP_SECRET=$(echo "$ASSISTANT_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appSecret',d.get('secret','')))" 2>/dev/null || echo "")
+    if [ "$sms_mode" != "Disabled" ]; then
+        sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2]}))' "$sms_mode" "$sms_profile")
+        curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
+            -H 'Content-Type: application/json' --data "$sms_payload" >/dev/null
+    fi
+    curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
+        -H 'Content-Type: application/json' --data '{"mode":"Shared"}' >/dev/null
 
-if [ -z "$ASSISTANT_APP_ID" ] || [ -z "$ASSISTANT_APP_SECRET" ]; then
-    echo "FAIL: Could not extract appId/appSecret from Assistant Portal response"
-    echo "Raw response: $ASSISTANT_RESP"
-    exit 1
-fi
-echo ""
+    # An empty batch is read-only and proves that the deployment-held secret
+    # still matches this active App registration without logging either value.
+    umask 077
+    printf 'X-Admin-AppId: %s\nX-Admin-AppSecret: %s\n' \
+        "$app_id" "$configured_secret" > "$HEADERS_FILE"
+    curl -fsS -X POST "$IDENTITY_AUTHORITY/api/gateway/users/batch" \
+        -H 'Content-Type: application/json' \
+        -H "@$HEADERS_FILE" \
+        --data '[]' >/dev/null
 
-# Step 4: Write credentials file (shell-sourceable)
-cat > "$CREDS_FILE" <<EOF
-# Auto-generated by register-apps.sh on $(date -u '+%Y-%m-%dT%H:%M:%SZ')
-export IDENTITY_APP_ID_TEACHER="$TEACHER_APP_ID"
-export IDENTITY_APP_SECRET_TEACHER="$TEACHER_APP_SECRET"
-export IDENTITY_APP_ID_ASSISTANT="$ASSISTANT_APP_ID"
-export IDENTITY_APP_SECRET_ASSISTANT="$ASSISTANT_APP_SECRET"
-EOF
+    printf -v "$id_var" '%s' "$app_id"
+    printf -v "$secret_var" '%s' "$configured_secret"
+    export "$id_var" "$secret_var"
+    echo "  verified $app_name ($(mask_id "$app_id")), SMS=$sms_mode, Audience=Shared"
+}
+
+ensure_app USER "User Portal" "$USER_CALLBACK_URL" "$USER_SMS_LOGIN_MODE" "$USER_SMS_PROFILE_KEY"
+ensure_app TEACHER "Teacher Portal" "$TEACHER_CALLBACK_URL" "$TEACHER_SMS_LOGIN_MODE" "$TEACHER_SMS_PROFILE_KEY"
+ensure_app ASSISTANT "Assistant Portal" "$ASSISTANT_CALLBACK_URL" "$ASSISTANT_SMS_LOGIN_MODE" "$ASSISTANT_SMS_PROFILE_KEY"
+ensure_app ADMIN "Admin Portal" "$ADMIN_CALLBACK_URL" "Disabled" ""
+
+umask 077
+{
+    echo "# Generated by register-apps.sh; contains deployment secrets."
+    for key in USER TEACHER ASSISTANT ADMIN; do
+        id_var="IDENTITY_APP_ID_${key}"
+        secret_var="IDENTITY_APP_SECRET_${key}"
+        printf 'export %s=%q\n' "$id_var" "${!id_var}"
+        printf 'export %s=%q\n' "$secret_var" "${!secret_var}"
+    done
+} > "$CREDS_FILE"
 chmod 600 "$CREDS_FILE"
-echo "Credentials written to $CREDS_FILE"
+echo "Portal credential handoff written with mode 0600"

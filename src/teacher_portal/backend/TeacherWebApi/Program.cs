@@ -1,8 +1,7 @@
 using System.Data.Common;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
+using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Consul.Shared;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -34,28 +33,7 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
         "Register an app in Identity service and set these values before starting.");
 }
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.Authority = builder.Configuration["IdentityService:Authority"];
-        options.Audience = "QuantumZhou.microservices";
-        options.RequireHttpsMetadata = false;
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidIssuer = "QuantumZhou.Identity",
-            ValidateAudience = true,
-            ValidAudience = "QuantumZhou.microservices",
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30),
-        };
-    });
-builder.Services.AddAuthorization(options =>
-{
-    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build();
-});
+builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
 
 builder.Services.AddCors(options =>
 {
@@ -135,7 +113,7 @@ builder.Services.Configure<EnumOptionsSettings>(opts =>
 // ========== PortalAuthBff.Shared P1 (Identity SMS + token exchange + role store) ==========
 builder.Services.Configure<IdentitySmsSettings>(opts =>
 {
-    opts.Authority = builder.Configuration["IdentityService:Authority"] ?? "http://localhost:5002";
+    opts.Authority = builder.Configuration["IdentityService:Authority"]!;
     opts.AppId = builder.Configuration["IdentityService:AppId"] ?? string.Empty;
     opts.AppSecret = builder.Configuration["IdentityService:AppSecret"] ?? string.Empty;
 });
@@ -152,8 +130,17 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+var identityTrust = app.Services
+    .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityAuthenticationOptions>>()
+    .Value;
 
 app.Logger.LogInformation("Teacher Portal starting");
+app.Logger.LogInformation(
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}",
+    identityTrust.Authority,
+    string.Join(",", identityTrust.GetValidIssuers()),
+    identityTrust.Audience,
+    identityTrust.RequireHttpsMetadata);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",

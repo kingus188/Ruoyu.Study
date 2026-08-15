@@ -1,4 +1,4 @@
-# ruoyu.student 系统上下文
+﻿# ruoyu.student 系统上下文
 
 ## 服务定位
 
@@ -95,7 +95,7 @@ admin_portal -----/     |       |                |
 
 ## 与 Identity 的关系
 
-`ruoyu.student` 逻辑上依赖 `QuantumZhou.Identity` 的账户标识，但它不是 Identity 的替代品。
+`ruoyu.student` 逻辑上依赖 `SignaCore` 的账户标识，但它不是 Identity 的替代品。
 
 - Identity 主责：
   - 用户账户

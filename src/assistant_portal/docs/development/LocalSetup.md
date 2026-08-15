@@ -1,4 +1,4 @@
-# LocalSetup — 本地开发环境
+﻿# LocalSetup — 本地开发环境
 
 ## 前置依赖
 
@@ -42,7 +42,7 @@ Assistant Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback
 ## 启动 Identity
 
 ```bash
-bash ../QuantumZhou.Identity/start.sh
+bash ../SignaCore/start.sh
 ```
 
 ## 配置 AppId/AppSecret

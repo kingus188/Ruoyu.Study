@@ -28,10 +28,9 @@
   - `PostgreSql:Username`
   - `PostgreSql:Password`
 - `config/ruoyu/service-endpoints.json`
-  - `IdentityService:Authority`
-  - `IdentityService:Audience`
-  - `IdentityService:RequireHttpsMetadata`
   - `HomeworkService:Url`（供 User Portal、Teacher Portal 调用 Homework）
+
+Homework 当前不验证用户 JWT，也不直接调用 SignaCore，因此不读取 `IdentityService:*`。身份由调用它的 Portal BFF 处理。
 
 服务私有配置仍保留在 Homework 自身：
 
@@ -48,7 +47,7 @@
 | `CONSUL_KV_PREFIX` | `config/ruoyu` | Consul 共享 KV 前缀 |
 | `CONSUL_CACHE_DIR` | `./data/consul` | Consul 本地缓存目录 |
 
-> 启动脚本不再注入完整 PostgreSQL 连接串和 `IdentityService:*`，这些共享配置全部从 Consul 获取。
+> 启动脚本不注入完整 PostgreSQL 连接串；共享数据库配置从 Consul 获取。Homework 没有 `IdentityService:*` 运行时依赖。
 
 ## 数据库模式
 

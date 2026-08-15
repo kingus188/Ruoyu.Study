@@ -67,13 +67,12 @@ if (!string.IsNullOrEmpty(connectionString))
     app.Logger.LogInformation("Database: PostgreSQL {Host}:{Port}/{Database}", csb["Host"], csb.TryGetValue("Port", out var dbPort) ? dbPort : "5432", csb["Database"]);
 }
 app.Logger.LogInformation(
-    "Effective configuration diagnostics: PostgreSqlHost={PostgreSqlHost}, PostgreSqlPort={PostgreSqlPort}, PostgreSqlUsername={PostgreSqlUsername}, PostgreSqlPassword={PostgreSqlPassword}, DatabaseName={DatabaseName}, IdentityAuthority={IdentityAuthority}",
+    "Effective configuration diagnostics: PostgreSqlHost={PostgreSqlHost}, PostgreSqlPort={PostgreSqlPort}, PostgreSqlUsername={PostgreSqlUsername}, PostgreSqlPassword={PostgreSqlPassword}, DatabaseName={DatabaseName}",
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Host"]),
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Port"]),
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Username"]),
     StartupDiagnosticsFormatter.SummarizePassword(builder.Configuration["PostgreSql:Password"]),
-    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["Database:Name"]),
-    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["IdentityService:Authority"]));
+    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["Database:Name"]));
 
 using (var scope = app.Services.CreateScope())
 {
