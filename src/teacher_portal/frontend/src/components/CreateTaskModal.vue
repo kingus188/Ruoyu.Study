@@ -333,6 +333,18 @@ const handleClose = () => {
   emit('close')
 }
 
+// Clear the draft so the next open starts empty instead of repeating what was just created.
+const resetForm = () => {
+  selectedStudentIds.value = []
+  title.value = ''
+  assignmentInstructions.value = ''
+  deadline.value = ''
+  gradingType.value = 'Points'
+  maxScore.value = 100
+  periodDays.value = 7
+  startDate.value = todayDateString()
+}
+
 // Reset form when modal opens
 watch(() => props.visible, (newVal) => {
   if (newVal) {
@@ -377,17 +389,27 @@ const handleSubmit = async () => {
       }
 
       const successCount = results.filter(r => r.success).length
-      resultPanel.value = {
-        success: successCount > 0,
-        createdCount: successCount,
-        results,
-      }
 
-      if (successCount > 0) {
+      if (successCount === results.length) {
+        // All students created: close the drawer instead of leaving the result panel open.
         showToast(`已给 ${successCount} 名学生创建作业`, 'success')
         emit('created')
+        resetForm()
+        emit('close')
       } else {
-        showToast(results[0]?.errorMessage || '创建作业失败', 'warning')
+        // Keep the panel open so the teacher can see which students failed.
+        resultPanel.value = {
+          success: successCount > 0,
+          createdCount: successCount,
+          results,
+        }
+
+        if (successCount > 0) {
+          showToast(`已给 ${successCount} 名学生创建作业`, 'success')
+          emit('created')
+        } else {
+          showToast(results[0]?.errorMessage || '创建作业失败', 'warning')
+        }
       }
     } else {
       // Periodic: POST /api/admin/homework/periodic (batch)
