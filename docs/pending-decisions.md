@@ -15,6 +15,7 @@
 - **B**：继续使用浏览器 bearer token，但采用安全 JSON 注入、严格 CSP、短期 access token 和 refresh token 轮换。
 - **C**：接受当前 localStorage 与重新登录模型。
 - **阻塞范围**：只阻塞 Portal 会话模型、SSO 返回契约和自动刷新实现。
+- **关联**：SignaCore [ADR-0003](https://github.com/philfanzhou/SignaCore/blob/main/docs/adr/0003-cross-application-refresh-grant.md) 定义了跨应用 refresh 换票的服务端规则（有向信任边、只签发不轮换、单跳）。它决定 Identity 侧是否放行换票，不决定凭据如何在浏览器中传递，因此不解除本项待决状态；A、B、C 任一选项都与该 ADR 兼容。
 
 ## PD-002 图片资源授权与学生归属边界
 
