@@ -10,7 +10,7 @@
 
 ### 2026-08-15 SignaCore 信任与 bootstrap 边界
 
-Ruoyu JWT 消费者从 `config/ruoyu/service-endpoints.json` 读取统一的 `IdentityService` 信任快照。当前迁移窗口字段为 `Authority`、`Issuer`、`AdditionalValidIssuers`、`Audience`、`RequireHttpsMetadata` 和 `ClockSkewSeconds`；默认使用稳定 HTTPS URL，旧的非 URL Issuer 只放在附加列表中。显式 HTTP 部署要求 SignaCore 数据库设置允许 HTTP，同时 Ruoyu 将 `RequireHttpsMetadata` 设为 `false`；代码不根据环境名或网络位置推断。
+Ruoyu JWT 消费者从 `config/ruoyu/service-endpoints.json` 读取统一的 `IdentityService` 信任快照。必备字段为 `Authority`、`Issuer`、`Audience`、`RequireHttpsMetadata` 和 `ClockSkewSeconds`；`AdditionalValidIssuers` 是可选字段，默认空数组。规范 Issuer 使用稳定 HTTPS URL；旧的非 URL Issuer 只在 Issuer 迁移窗口内放入附加列表，窗口关闭后清空该数组或删除该键，并滚动重启全部消费者。显式 HTTP 部署要求 SignaCore 数据库设置允许 HTTP，同时 Ruoyu 将 `RequireHttpsMetadata` 设为 `false`；代码不根据环境名或网络位置推断。
 
 SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标与内联 `MasterKey`；其 PublicBaseUrl、Issuer、Audience、HTTP opt-in、SMS、回调、可观测性和可选 Consul discovery 设置由 SignaCore 业务数据库管理。Portal 与 DocLibrary AppSecret 是各服务部署密钥。它们都不进入 Ruoyu 的 `config/ruoyu/*`，因此仓库已移除原 `config/kv/identity.json`。
 

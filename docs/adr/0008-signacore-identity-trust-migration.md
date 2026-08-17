@@ -1,7 +1,7 @@
 # ADR 0008: SignaCore 身份信任迁移
 
-- 状态：Accepted
-- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订）
+- 状态：Accepted（迁移窗口已于 2026-08-17 关闭，见「回滚」）
+- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订；2026-08-17 记录迁移窗口关闭）
 
 ## 背景
 
@@ -29,4 +29,8 @@ Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，�
 
 ## 回滚
 
-观察期内保留旧 Identity 容器、数据库和密钥。回切入口前先确保旧 Issuer 仍在 `AdditionalValidIssuers`，恢复 Consul Authority 后滚动重启消费者。旧 Issuer 移除后如需回滚，必须先重新加入并完成全部消费者重启。
+原计划：观察期内保留旧 Identity 容器、数据库和密钥；回切入口前先确保旧 Issuer 仍在 `AdditionalValidIssuers`，恢复 Consul Authority 后滚动重启消费者。
+
+**该回切路径已于 2026-08-17 随观察期结束而失效**：附加 Issuer 列表已从部署侧信任快照清空，旧 Identity 的容器、镜像、数据库快照与主密钥均已销毁，无法再回切到旧实现。此后 SignaCore 只做自身的版本回滚，不涉及信任配置变更。
+
+`AdditionalValidIssuers` 机制本身保留在 `IdentityAuthenticationOptions` 中，供后续 Issuer 迁移复用；集成测试的 `legacy` 令牌画像继续覆盖该路径，因此测试环境的信任快照仍显式携带一个旧 Issuer。
