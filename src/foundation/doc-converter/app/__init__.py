@@ -1,1 +1,0 @@
-"""doc-converter service package."""

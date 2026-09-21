@@ -99,7 +99,7 @@ BUSINESS_CONTAINERS=(
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
     ruoyu-doclibrary ruoyu-questionbank
     ruoyu-homework ruoyu-mistake ruoyu-student "$SIGNACORE_CONTAINER_NAME"
-    doc-converter
+    structadoc
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
     docker stop "$c" 2>/dev/null || true
@@ -224,17 +224,23 @@ else
 fi
 echo ""
 
-# 3.2 doc-converter（基础服务，DocLibrary 依赖它，必须在 DocLibrary 之前启动）
-echo "--- 3.2 启动 doc-converter ---"
-bash "$REPO_ROOT/src/foundation/doc-converter/start.sh" &
-DOC_CONV_PID=$!
-sleep 8
-kill $DOC_CONV_PID 2>/dev/null || true  # 杀掉 docker logs -f
-if docker ps --filter "name=^/doc-converter$" --filter "status=running" | grep -q doc-converter; then
-    echo "  [OK] doc-converter running"
+# 3.2 StructaDoc（外部依赖服务，DocLibrary 解析依赖它，必须在 DocLibrary 之前就绪）
+echo "--- 3.2 启动 StructaDoc ---"
+if ! docker ps --filter "name=^/structadoc$" --filter "status=running" | grep -q structadoc; then
+    docker rm -f structadoc 2>/dev/null || true
+    mkdir -p "$REPO_ROOT/data/structadoc"
+    docker run -d --name structadoc \
+      --restart unless-stopped \
+      -p 8080:8080 \
+      -v "$REPO_ROOT/data/structadoc:/data" \
+      ghcr.io/philfanzhou/structadoc:latest >/dev/null
+    sleep 10
+fi
+if curl -sf --max-time 5 http://localhost:8080/health/ready >/dev/null 2>&1; then
+    echo "  [OK] structadoc ready"
 else
-    echo "  [WARN] doc-converter not running (DocLibrary PDF conversion will fail)"
-    docker logs --tail 20 doc-converter 2>&1
+    echo "  [WARN] structadoc not ready (DocLibrary 解析将失败；首次部署需访问 /setup 建管理员，并在 /admin 配置 MinerU Provider 与 DocLibrary API key)"
+    docker logs --tail 20 structadoc 2>&1
 fi
 echo ""
 
@@ -317,12 +323,12 @@ sleep 15
 # 3.7 容器状态总览
 echo ""
 echo "--- 3.7 容器状态总览 ---"
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|doc-converter|NAMES"
-CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=doc-converter' | wc -l)
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|structadoc|NAMES"
+CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=structadoc' | wc -l)
 echo ""
-echo "  Total containers (ruoyu + doc-converter): $CONTAINER_COUNT"
+echo "  Total containers (ruoyu + structadoc): $CONTAINER_COUNT"
 if [ "$CONTAINER_COUNT" -lt 19 ]; then
-    echo "  [WARN] Expected at least 19 containers (18 ruoyu + 1 doc-converter), got $CONTAINER_COUNT"
+    echo "  [WARN] Expected at least 19 containers (18 ruoyu + 1 structadoc), got $CONTAINER_COUNT"
     echo "         检查未启动的容器日志：docker logs <name>"
 fi
 echo ""

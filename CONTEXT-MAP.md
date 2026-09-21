@@ -42,7 +42,8 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - User Portal 是无业务数据主责的学生端 BFF。
 - Teacher Portal 与 Assistant Portal 除 Teaching Staff 之外的能力属于 BFF 适配。
 - Admin Portal 除 Storage Audit 之外的能力属于管理适配。
-- `ruoyu.common`、`doc-converter`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。
+- `ruoyu.common`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。
+- StructaDoc（独立仓库）是 Document Library 的外部解析适配：Document File 原件与 Document Parse 产物由 StructaDoc 主责存储，Document Library 保留引用、Parse Block/Parse Image 本地副本、搜索与元数据分析（ADR-0009）。
 
 ## Decisions
 

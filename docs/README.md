@@ -10,11 +10,14 @@ docs/
 ├── README.md          ← 当前文件（入口）
 ├── adr/               → 跨上下文架构决策
 │   ├── 0001-bounded-context-boundaries.md
-│   ├── 0002-shared-kernel-and-integration-adapters.md
+│   ├── 0002-homework-identity-authority.md
 │   ├── 0003-separate-internal-oss-access-from-public-presigned-routing.md
 │   ├── 0004-extract-lexarbor.md
 │   ├── 0005-homework-image-promotion-and-reference-ownership.md
-│   └── 0008-signacore-identity-trust-migration.md
+│   ├── 0006-homework-annotation-json-authority.md
+│   ├── 0007-homework-annotation-current-document.md
+│   ├── 0008-signacore-identity-trust-migration.md
+│   └── 0009-doclibrary-structadoc-parse-migration.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 跨多个部署单元的上下文术语
 │   └── teaching-staff/

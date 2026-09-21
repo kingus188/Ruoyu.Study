@@ -275,9 +275,9 @@ DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 curl -s -o /dev/null -w "${DOCLIBRARY_URL%/}/health -> HTTP %{http_code}\n" \
   --max-time 5 "${DOCLIBRARY_URL%/}/health"
 
-DOC_CONVERTER_URL="${DOC_CONVERTER_URL:-http://192.168.100.10:5050}"
-curl -s -o /dev/null -w "${DOC_CONVERTER_URL%/}/health -> HTTP %{http_code}\n" \
-  --max-time 5 "${DOC_CONVERTER_URL%/}/health"
+STRUCTADOC_URL="${STRUCTADOC_URL:-http://192.168.100.10:8080}"
+curl -s -o /dev/null -w "${STRUCTADOC_URL%/}/health/ready -> HTTP %{http_code}\n" \
+  --max-time 5 "${STRUCTADOC_URL%/}/health/ready"
 ```
 
 `192.168.100.10` 是仓库示例地址，执行前必须通过对应 URL 变量指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
@@ -325,7 +325,7 @@ bash tests/e2e/run.sh
 | Admin Portal | 10901 | 5020 |
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
-**局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、DocLibrary 5012、doc-converter 5050；通过对应 URL 变量指定实际地址。
+**局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
 
 **可能未发布到宿主机的服务**：
 

@@ -75,7 +75,7 @@
   - `AssistantPortal:Url`（admin_portal HTTP 代理；AdminApiKey 为敏感凭据,保留在 admin_portal start.sh）
   - `DocLibraryService:Url`（assistant_portal 消费）
   - `QuestionBankService:Url`（assistant_portal 消费）
-  - `FileConversionService:Url`（超时硬编码 180s，不在此处配置）
+  - `StructaDoc:BaseUrl`（doclibrary 调用外部 StructaDoc 解析服务；`StructaDoc:ApiKey` 为敏感凭据，保留在 doclibrary start.sh 环境变量注入）
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
 

@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 5 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、4 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 5 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、4 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009）。
 
 ## 子项目清单
 
@@ -16,7 +16,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
-| DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索；自托管 Vue 管理端使用 Identity `role=admin` 认证（纯 HTTP，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
+| DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、管理与精确搜索；解析委托外部 StructaDoc 服务并同步 Blocks/Markdown/Assets 到本地（ADR-0009）；自托管 Vue 管理端使用 Identity `role=admin` 认证（纯 HTTP，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
 
@@ -42,19 +42,14 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Ruoyu.Study.Ai.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | doclibrary、mistake |
 | 前端共享组件 | `src/ruoyu.common/frontend/shared/` | 跨 Portal 重复 Vue 3 组件抽取（common/、data/、composables/、utils/），三端通过 `@shared` alias 引用 | user_portal、teacher_portal、assistant_portal |
 
-### 基础服务 (foundation/)
-
-无业务逻辑的独立工具服务，不带 ruoyu 前缀，独立构建/部署，不进入 `script/build-script/` 流程。
-
-| 子项目 | 目录 | 职责 | 协议/端口 | 技术栈 | 入口文件 |
-|--------|------|------|-----------|--------|----------|
-| doc-converter | `src/foundation/doc-converter` | 文档转 PDF（Word/Excel/PPT → PDF），LibreOffice headless 封装 | HTTP :5050 | Python 3.11 + FastAPI + Uvicorn | `src/foundation/doc-converter/app/main.py` |
-
 ### 外部依赖服务
 
 | 子项目 | 仓库 | 职责 | 协议/端口 | 数据库 |
 |--------|------|------|-----------|--------|
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
+| StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；DocLibrary 经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009） | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
+
+> 原基础服务 doc-converter（LibreOffice 文档转 PDF）已随 ADR-0009 废弃删除，其能力由 StructaDoc 内置转换回退覆盖。
 
 ### 已迁出的独立产品
 
@@ -106,19 +101,19 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                                    ▲
           ┌────────────────────────┼────────────────┐
           │                                         │
-   ┌──────┴─────────┐                         ┌─────┴─────────┐
-   │  DocLibrary    │                         │ QuestionBank │
-   │  :5012         │                         │ HTTP :5007   │
-   └──────┬─────────┘                         └───────────────┘
-                          │
-                   ┌──────┴──────┐
-                   │ OpenSearch  │
-                   └────┬──────┘
-                          │
-                   ┌──────┴──────┐
-                   │  SeaweedFS  │
-                   │  (S3 :8333) │
-                   └─────────────┘
+    ┌──────┴─────────┐                         ┌─────┴─────────┐
+    │  DocLibrary    │                         │ QuestionBank │
+    │  :5012         │                         │ HTTP :5007   │
+    └──┬─────────┬───┘                         └───────┬───────┘
+       │         │                                      │
+       │   ┌─────┴───────┐                              │
+       │   │ OpenSearch  │                        ┌─────┴───────┐
+       │   └─────────────┘                        │  SeaweedFS  │
+       │                                          │  (S3 :8333) │
+  ┌────┴───────────────┐                          └─────────────┘
+  │ StructaDoc (外部)   │
+  │ HTTP :8080         │
+  └────────────────────┘
 ```
 
 **关键调用链：**
@@ -140,8 +135,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Assistant Portal → Mistake HTTP / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
 - DocLibrary → Identity HTTP/OIDC：管理员密码登录、Token刷新/撤销、OIDC discovery/JWKS 校验
 - DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
-- DocLibrary → MinerU Precision API (HTTP)：文档解析（PDF/Word/PPT → Markdown + 图片）
-- DocLibrary → SeaweedFS (S3)：源文件存储、解析产物（ZIP/图片）存储
+- DocLibrary → StructaDoc (HTTP)：文档上传、Parse Run 创建/轮询、Blocks/Markdown/Assets 同步、解析图片代理读取、删除（ADR-0009）
+- DocLibrary → SeaweedFS (S3)：存量文档与解析产物的只读兼容和删除清理（新数据由 StructaDoc 主责存储）
 
 ## 基础设施
 
@@ -159,6 +154,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 端口 | 服务 | 协议 | 对外/内部 |
 |------|------|------|-----------|
 | 5002 | Identity | HTTP | 对外 |
+| 8080 | StructaDoc | HTTP | 内部（DocLibrary 专用；管理端经反向代理暴露时可对外） |
 | 5004 | Teacher Portal API | HTTP | 对外 |
 | 5007 | QuestionBank | HTTP | 内部 |
 | 5005 | Student | HTTP | 内部（host 映射，地址由 Consul 配置） |
@@ -208,9 +204,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
 | QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
 | DocLibrary | Identity | HTTP/OIDC | 5002 | 管理员登录、Token刷新/撤销、OIDC discovery/JWKS |
-| DocLibrary | SeaweedFS | S3 API | 8333 | 源文件存储、解析产物（ZIP/图片）存储 |
+| DocLibrary | SeaweedFS | S3 API | 8333 | 存量对象只读兼容与删除清理（新原件/产物不再写入） |
 | DocLibrary | OpenSearch | HTTP | 9200 | 精确搜索 + 块索引 |
-| DocLibrary | MinerU Precision API | HTTP | — | 文档解析（PDF/Word/PPT → Markdown + 图片） |
+| DocLibrary | StructaDoc | HTTP | 8080 | 文档上传（POST /api/v1/documents）、Parse Run 创建/轮询、Blocks/Markdown/Assets 同步与图片代理、文档/Run 删除；ApiKey 认证 |
 
 SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake、QuestionBank、DocLibrary 和 Admin Portal 通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。
 
@@ -236,7 +232,9 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
 - `script/build-script/` — 各服务 Docker 构建脚本（Dockerfile 已移至各项目 `deploy/` 目录）
 
-部署顺序：基础设施 → 微服务 → Portal。
+StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为 DocLibrary 签发 scoped API key；DocLibrary 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。
+
+部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc）→ 微服务 → Portal。
 
 各服务配置详见对应项目的 `docs/development/` 目录。
 

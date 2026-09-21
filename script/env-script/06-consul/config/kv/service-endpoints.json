@@ -28,7 +28,7 @@
   "QuestionBankService": {
     "Url": "http://ruoyu-questionbank:5007"
   },
-  "FileConversionService": {
-    "Url": "http://192.168.100.10:5050"
+  "StructaDoc": {
+    "BaseUrl": "http://192.168.100.10:8080"
   }
 }
