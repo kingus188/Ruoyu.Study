@@ -47,6 +47,8 @@
 - **C**：保留静态 header，仅要求受控网络和 TLS。
 - **阻塞范围**：只阻塞 Identity gateway 客户端认证协议变更。
 
+- **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin，它作为本决策的消费方之一继续以 `X-Admin-AppId` / `X-Admin-AppSecret` 调用 Identity gateway；协议变更后需同步该仓库的 `IdentityProxyMiddleware` 与 `IdentityAccountsController`。
+
 ## PD-005 短信发送的手机号维度限流
 
 - **状态**：待决定
@@ -67,6 +69,8 @@
 - **C**：保留当前逐项查询，依靠数据量较小的假设。
 - **阻塞范围**：只阻塞相关列表的性能重构和新批量 API。
 
+- **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin。批量契约仍由本仓库的 Student / Mistake 主责，落地后需同步 Ruoyu.Admin 的 `Ruoyu.Admin.ServiceClients`——该库是手写镜像副本，没有编译期同步。
+
 ## PD-008 错题退回的跨资源一致性
 
 - **状态**：待决定
@@ -76,36 +80,6 @@
 - **B**：以 Outbox 驱动异步迁移和 Returned Record 创建，提供最终一致性。
 - **C**：接受当前 best-effort 流程和人工补偿。
 - **阻塞范围**：只阻塞错题退回流程的一致性重构。
-
-## PD-009 OSS 审计任务的可靠调度与互斥
-
-- **状态**：待决定
-- **影响范围**：Storage Audit
-- **当前证据**：手动触发使用 fire-and-forget `Task.Run`；运行中检查和 Run 记录创建不是单一原子互斥操作，进程退出时任务可能丢失。
-- **A（推荐）**：使用有界 Channel 向现有 BackgroundService 排队，并用数据库唯一运行约束保证互斥。
-- **B**：使用持久化作业表或专用任务框架，支持重试和恢复。
-- **C**：保留当前进程内触发方式。
-- **阻塞范围**：只阻塞手动 OSS 审计触发和任务恢复模型。
-
-## PD-010 OSS 审计全量扫描的扩展策略
-
-- **状态**：待决定
-- **影响范围**：Storage Audit、Learner、Mistake Learning、OSS
-- **当前证据**：审计任务分页读取全部上传记录和错题，在内存聚合全部路径，并对 OSS 对象逐条执行存在性查询。
-- **A（推荐）**：数据主责服务提供游标式引用路径流，Storage Audit 使用分块集合运算和批量 upsert。
-- **B**：保留现有 API，但增加分页并发、超时、缓存和批量数据库查询。
-- **C**：接受当前全量内存聚合。
-- **阻塞范围**：只阻塞大数据量 OSS 审计的扩展性改造。
-
-## PD-011 Admin Portal 未配置 CORS 时的默认策略
-
-- **状态**：待决定
-- **影响范围**：Admin Portal Web API 部署
-- **当前证据**：`AdminWeb:AllowedOrigins` 为空时应用调用 `AllowAnyOrigin`。
-- **A（推荐）**：非 Development 环境启动失败；Development 只允许显式 localhost 来源。
-- **B**：未配置时完全不启用跨域策略。
-- **C**：保留 AllowAnyOrigin 默认值。
-- **阻塞范围**：只阻塞 Admin Portal CORS 默认行为和部署配置。
 
 ## PD-012 上传记录分配的幂等与并发策略
 
@@ -117,15 +91,7 @@
 - **C**：保留当前行为，由 UI 防重复点击。
 - **阻塞范围**：只阻塞上传记录分配契约和并发修复。
 
-## PD-013 Admin Portal 前端测试基线
-
-- **状态**：待决定
-- **影响范围**：Admin Portal 前端
-- **当前证据**：当前 `package.json` 只有 dev/build/preview，没有单元、组件或 E2E 测试框架。
-- **A（推荐）**：引入 Vitest 与 Vue Test Utils，先覆盖认证、路由守卫和关键表单；跨服务流程继续由现有集成测试承担。
-- **B**：只增加 Playwright E2E，以真实页面覆盖核心管理流程。
-- **C**：暂不建立前端自动测试基线。
-- **阻塞范围**：只阻塞 Admin Portal 前端测试框架与首批测试。
+- **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin。幂等键与并发不变量的主责在 Mistake / Learner 侧，调用方改造需在 Ruoyu.Admin 同步进行。
 
 ## PD-014 User Portal PDF iframe 隔离策略
 

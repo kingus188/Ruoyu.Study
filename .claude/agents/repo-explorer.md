@@ -25,9 +25,10 @@ src/
 │   ├── ruoyu.common/      # 共享库（OSS、Database、Constants）
 │   └── SignaCore/            # 身份认证服务（独立仓库）
 ├── teacher_portal/  # 教师 Web API（审核界面、错题管理）
-├── admin_portal/    # 管理后台
 └── user_portal/     # 用户端
 ```
+
+> 管理后台已于 ADR-0010 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再有 `admin_portal/` 目录。
 
 ## 探索时注意事项
 

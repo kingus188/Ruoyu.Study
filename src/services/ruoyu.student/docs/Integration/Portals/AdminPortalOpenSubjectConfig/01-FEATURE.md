@@ -2,12 +2,12 @@
 
 ## 功能名称和一句话概括
 
-AdminPortalOpenSubjectConfig — `admin_portal` 通过 `ruoyu.student` 为学生配置开放学科和有效期。
+AdminPortalOpenSubjectConfig — `Ruoyu.Admin` 通过 `ruoyu.student` 为学生配置开放学科和有效期。
 
 ## 所属功能块
 
 - 功能块：`Integration / Portals`
-- 方向：`admin_portal -> student`
+- 方向：`Ruoyu.Admin -> student`
 
 ## 核心用户故事
 
@@ -15,7 +15,7 @@ AdminPortalOpenSubjectConfig — `admin_portal` 通过 `ruoyu.student` 为学生
 
 ## 关键验收条件摘要
 
-- AC-1：admin_portal 通过 gRPC 调用 student 的 `SetStudentOpenSubjects`
+- AC-1：Ruoyu.Admin 通过 gRPC 调用 student 的 `SetStudentOpenSubjects`
 - AC-2：开放学科设置支持批量操作和日期范围
 - AC-3：开放学科日期校验：结束日期不能早于开始日期
 - AC-4：参数校验失败时返回明确的 `InvalidArgument` 错误

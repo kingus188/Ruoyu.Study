@@ -71,8 +71,8 @@
   - `StudentService:Url`
   - `MistakeService:Url`
   - `HomeworkService:Url`
-  - `TeacherPortal:Url`（user_portal check-teacher + admin_portal HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
-  - `AssistantPortal:Url`（admin_portal HTTP 代理；AdminApiKey 为敏感凭据,保留在 admin_portal start.sh）
+  - `TeacherPortal:Url`（user_portal check-teacher + Ruoyu.Admin HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
+  - `AssistantPortal:Url`（Ruoyu.Admin HTTP 代理；AdminApiKey 为敏感凭据,保留在 Ruoyu.Admin start.sh）
   - `DocLibraryService:Url`（assistant_portal 消费）
   - `QuestionBankService:Url`（assistant_portal 消费）
   - `StructaDoc:BaseUrl`（doclibrary 调用外部 StructaDoc 解析服务；`StructaDoc:ApiKey` 为敏感凭据，保留在 doclibrary start.sh 环境变量注入）

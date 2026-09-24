@@ -34,7 +34,7 @@
 | POST | `/api/upload-record/{id}/append-images` | 追加图片 | `UploadRecordController.cs:484` |
 | POST | `/api/upload-record/{id}/resubmit` | 重新提交（Returned → Pending） | `UploadRecordController.cs:590` |
 
-> 注：`GET /api/image` 端点（图片预签名 URL 代理）已收敛到共享库 `ImageUploadController.GetImage`（见下表第 4 行），由 `objectPath.StartsWith("mistakes/", ...)` 分流到 Mistake HTTP Client（`IMistakeHttpClient`）或 Student HTTP Client（`IStudentHttpClient`）的 `GetPresignedUrl`。teacher_portal / admin_portal 不再各自维护本地 ImageController。
+> 注：`GET /api/image` 端点（图片预签名 URL 代理）已收敛到共享库 `ImageUploadController.GetImage`（见下表第 4 行），由 `objectPath.StartsWith("mistakes/", ...)` 分流到 Mistake HTTP Client（`IMistakeHttpClient`）或 Student HTTP Client（`IStudentHttpClient`）的 `GetPresignedUrl`。teacher_portal / Ruoyu.Admin 不再各自维护本地 ImageController。
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|

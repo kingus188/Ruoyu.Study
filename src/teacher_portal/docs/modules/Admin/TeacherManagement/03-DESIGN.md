@@ -24,6 +24,6 @@ backend/Database/TeacherDbService.cs    # GetTeachersPage, AddTeacher, AddTeache
 
 ## 关键设计决策
 
-1. **Admin 接口使用 JWT 认证（`[Authorize(Roles="admin")]`）**：不再使用 `AllowAnonymous` + `X-Admin-Key` 静态密钥，改为依赖 Identity 签发的 JWT（通过 admin_portal 的 callback 注入 `role:admin`）
+1. **Admin 接口使用 JWT 认证（`[Authorize(Roles="admin")]`）**：不再使用 `AllowAnonymous` + `X-Admin-Key` 静态密钥，改为依赖 Identity 签发的 JWT（通过 Ruoyu.Admin 的 callback 注入 `role:admin`）
 2. **级联删除**：删除教师时 EF Core 自动级联删除关联科目
 3. **真实分页**：`TeacherDbService.GetTeachersPage` 在 `IQueryable` 上依次应用关键词/学科过滤、`Count()`、稳定倒序排序、`Skip()` 和 `Take()`；Controller 返回 `total/page/pageSize`，Admin Portal 前端不得再次切片

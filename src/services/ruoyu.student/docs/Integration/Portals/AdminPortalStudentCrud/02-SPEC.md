@@ -2,7 +2,7 @@
 
 ## 功能概述
 
-本功能点定义 `admin_portal` 如何通过 `ruoyu.student` 进行学生档案的创建、更新、删除和查询。
+本功能点定义 `Ruoyu.Admin` 如何通过 `ruoyu.student` 进行学生档案的创建、更新、删除和查询。
 
 ## 功能要求
 

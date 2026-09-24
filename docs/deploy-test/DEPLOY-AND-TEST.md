@@ -37,7 +37,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 
 | 服务 | 地址 |
 |------|------|
-| Admin Portal | `http://192.168.55.10:10901` |
+| Admin Portal（外部仓库 Ruoyu.Admin） | `http://192.168.55.10:10901` |
 | User Portal API | `http://192.168.55.10:5003` |
 | Teacher Portal API | `http://192.168.55.10:5004` |
 | Identity | `http://192.168.55.10:5002` |

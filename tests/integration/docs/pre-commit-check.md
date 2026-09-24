@@ -115,29 +115,31 @@ python3 tests/documentation/test_check_docs.py
 | 3 | `src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
 | 4 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
 | 5 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
-| 6 | `src/admin_portal/backend/AdminPortal.sln` | 管理门户 |
-| 7 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
-| 8 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
+| 6 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
+| 7 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
+| 8 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
+
+> Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不再纳入本仓库编译验证；其构建与测试由该仓库自行负责。
 
 #### 前端 (Vue/TypeScript) 项目
 | 序号 | 项目路径 | 说明 |
 |------|---------|------|
-| 1 | `admin_portal/frontend/` | 管理门户前端 |
-| 2 | `user_portal/frontend/` | 用户门户前端 |
-| 3 | `teacher_portal/frontend/` | 教师门户前端 |
+| 1 | `src/user_portal/frontend/` | 用户门户前端 |
+| 2 | `src/teacher_portal/frontend/` | 教师门户前端 |
+| 3 | `src/assistant_portal/frontend/` | 助教门户前端 |
 
 ### 命令
 
 ```bash
 # 后端编译
-for sln in backend/*/src/*.sln backend/*/backend/*.sln admin_portal/backend/*.sln user_portal/backend/*.sln teacher_portal/backend/*.sln; do
+for sln in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln src/assistant_portal/backend/*.sln; do
     dotnet build "$sln" --configuration Release
 done
 
 # 前端编译
-cd admin_portal/frontend && npm run build
-cd user_portal/frontend && npm run build
-cd teacher_portal/frontend && npm run build
+cd src/user_portal/frontend && npm run build
+cd src/teacher_portal/frontend && npm run build
+cd src/assistant_portal/frontend && npm run build
 ```
 
 ### 失败标准
@@ -168,12 +170,11 @@ cd teacher_portal/frontend && npm run build
 #### 单元测试项目
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
-| 1 | `admin_portal/test/Admin.WebApi.Tests/` | 管理门户测试 |
-| 2 | `src/ruoyu.common/test/` | 公共库测试 |
-| 3 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
-| 4 | `src/services/ruoyu.questionBank/test/` | 题库服务测试 |
-| 5 | `src/services/ruoyu.student/test/` | 学生服务测试 |
-| 6 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
+| 1 | `src/ruoyu.common/test/` | 公共库测试 |
+| 2 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
+| 3 | `src/services/ruoyu.questionBank/test/` | 题库服务测试 |
+| 4 | `src/services/ruoyu.student/test/` | 学生服务测试 |
+| 5 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
 | 7 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
 #### 集成测试项目
@@ -295,9 +296,9 @@ dotnet format --verify-no-changes
 建议添加 ESLint 配置：
 
 ```bash
-cd admin_portal/frontend && npm run lint
-cd user_portal/frontend && npm run lint
-cd teacher_portal/frontend && npm run lint
+cd src/user_portal/frontend && npm run lint
+cd src/teacher_portal/frontend && npm run lint
+cd src/assistant_portal/frontend && npm run lint
 ```
 
 ### 依赖安全检查
@@ -307,7 +308,7 @@ cd teacher_portal/frontend && npm run lint
 dotnet list package --vulnerable
 
 # 检查 npm 包漏洞
-cd admin_portal/frontend && npm audit
+cd src/user_portal/frontend && npm audit
 ```
 
 ---

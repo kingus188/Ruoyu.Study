@@ -2,7 +2,7 @@
 
 ## 开发任务
 
-- [x] 确认 admin_portal 的 OSS 管理页面调用了哪些 student 接口
+- [x] 确认 Ruoyu.Admin 的 OSS 管理页面调用了哪些 student 接口
 - [x] 核对 uploads bucket 保护逻辑
 
 ## 文档任务

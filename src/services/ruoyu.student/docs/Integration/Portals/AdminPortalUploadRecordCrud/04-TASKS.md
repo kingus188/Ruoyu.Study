@@ -2,7 +2,7 @@
 
 ## 开发任务
 
-- [x] 确认 admin_portal 的上传记录管理页面调用了哪些 student 接口
+- [x] 确认 Ruoyu.Admin 的上传记录管理页面调用了哪些 student 接口
 - [x] 核对删除记录时的级联清理逻辑
 - [x] 在 proto 中定义 AdminDeleteUploadRecord、AdminResetUploadRecordStatus、AdminRemoveImageFromRecord、AdminCompleteUploadReviewAsUnderReview 四个 RPC
 - [x] 在 ImageUploadDomainService 中实现 Admin 版本方法（无需 studentId）

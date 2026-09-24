@@ -42,7 +42,7 @@
 │  └─ ruoyu-doclibrary    (ruoyu.doclibrary)                 │
 │                                                         │
 │  前端 / BFF 代理 (HTTP)                                   │
-│  ├─ admin-portal        (Vue 3 SPA + API proxy)            │
+│  ├─ ruoyu-admin         (外部仓库 Ruoyu.Admin，见下方说明) │
 │  ├─ teacher-portal      (Vue 3 SPA + API proxy)            │
 │  └─ user-portal         (Vue 3 SPA + API proxy)            │
 └─────────────────────────────────────────────────────────┘
@@ -108,12 +108,13 @@ cd Ruoyu.Study/script/build-script
 # 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序）：
 #     02-doclibrary → 03-student → 04-mistake
 #     → 05-homework → 06-questionbank
-#     → 10-admin-portal → 20/21-teacher-portal
+#     → 20/21-teacher-portal
 #     → 30/31-user-portal → 40/41-assistant-portal
 sudo bash 00-all.build.sh
 ```
 
 > 查看构建脚本全览：`ls script/build-script/[0-9]*-*.build.sh`
+> Admin Portal 已于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再构建它（原 `10-admin-portal.build.sh` 已删除）。需要部署时在该仓库执行 `./scripts/build.sh` 产出 `ruoyu.admin:<tag>`，`docs/deploy-test/scripts/rebuild-and-test.sh` 会按 `RUOYU_ADMIN_IMAGE` 解析并以容器名 `ruoyu-admin` 启动；镜像缺失时降级为警告并跳过，此时 E2E 用例 `04-admin-bind-student.py` 会失败。
 > SignaCore 由独立仓库维护；Ruoyu 部署流程使用 `SIGNACORE_IMAGE` 指定满足可编辑 bootstrap 契约的镜像并解析实际 image ID。生产应固定版本或 digest；本地联调可先在 SignaCore 仓库构建 `signacore:latest`。
 
 ### 3.4 验证服务健康

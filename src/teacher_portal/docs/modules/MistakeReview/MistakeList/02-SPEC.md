@@ -106,7 +106,7 @@
 
 ### AC-FR-12：鉴权边界（关键约束）
 
-- **Given** admin_portal BFF
+- **Given** Ruoyu.Admin BFF
 - **When** 扫描 `api/admin/mistake/{id}/reanalyze` 路由
 - **Then** **不**存在该路由（admin **不可**调用此功能）
 - **And** 不存在 `api/admin/mistake/reanalyze/jobs`、`api/admin/mistake/reanalyze/active-jobs`

@@ -2,14 +2,14 @@
 
 ## 交互双方
 
-- 调用方：`admin_portal`（OssUploadRecordController 的 analyze 端点）
+- 调用方：`Ruoyu.Admin`（OssUploadRecordController 的 analyze 端点）
 - 被调用方：`ruoyu.student`（StudentManagementGrpcService）
 - 协议：gRPC
 - 前置依赖：管理员已通过 Identity 认证
 
 ## 推荐实现边界
 
-- `admin_portal` 负责管理员认证和权限控制
+- `Ruoyu.Admin` 负责管理员认证和权限控制
 - `ruoyu.student` 执行手动分析
 
 ## 数据流

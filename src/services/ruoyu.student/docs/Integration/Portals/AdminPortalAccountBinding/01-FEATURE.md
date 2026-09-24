@@ -2,12 +2,12 @@
 
 ## 功能名称和一句话概括
 
-AdminPortalAccountBinding — `admin_portal` 通过 `ruoyu.student` 管理 Identity 账户与学生的绑定和解绑关系。
+AdminPortalAccountBinding — `Ruoyu.Admin` 通过 `ruoyu.student` 管理 Identity 账户与学生的绑定和解绑关系。
 
 ## 所属功能块
 
 - 功能块：`Integration / Portals`
-- 方向：`admin_portal -> student`
+- 方向：`Ruoyu.Admin -> student`
 
 ## 核心用户故事
 
@@ -15,7 +15,7 @@ AdminPortalAccountBinding — `admin_portal` 通过 `ruoyu.student` 管理 Ident
 
 ## 关键验收条件摘要
 
-- AC-1：admin_portal 通过 gRPC 调用 student 的 `LinkIdentityAccountToStudent` 和 `UnlinkIdentityAccountFromStudent`
+- AC-1：Ruoyu.Admin 通过 gRPC 调用 student 的 `LinkIdentityAccountToStudent` 和 `UnlinkIdentityAccountFromStudent`
 - AC-2：账户绑定和解绑操作必须指定 student_id 和 identity_account_id
 - AC-3：解绑最后一个账户时返回失败，防止产生无归属的孤儿学生记录
 - AC-4：参数校验失败时返回明确的 `InvalidArgument` 错误

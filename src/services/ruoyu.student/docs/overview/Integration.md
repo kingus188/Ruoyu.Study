@@ -1,5 +1,10 @@
 ﻿# ruoyu.student 集成关系
 
+> **消费方迁出说明（2026-09-24）**：本文中的 `Ruoyu.Admin`（原 `admin_portal` / Admin Portal）已于 [ADR-0010](../../../../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立开源仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)。**本文件描述的端点契约仍由本仓库该服务主责**，消费方改为外部仓库；契约变更不会在该仓库产生编译错误（它持有手写镜像 DTO），因此变更时必须把 Ruoyu.Admin 视为受影响方并同步通知。
+>
+> **协议描述已过期**：本文中以 gRPC 描述的交互在实际实现中已改为 HTTP/JSON，gRPC 已整体移除。这是迁出前就已存在的文档漂移，尚未逐条重新核对；当前实现事实以本服务的 `Controllers/` 与路由配置为准。
+
+
 ## 总览
 
 本文件只描述 `ruoyu.student` 与其他服务或外部依赖之间的边界，不描述服务内部实现细节。
@@ -19,7 +24,7 @@
 |------|------|-----------|----------------------------|------------|
 | `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力；提供图片暂存（StageImage）和预签名 URL（GetPresignedUrl） | portal 负责用户会话，student 不负责登录 |
 | `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据；提供预签名 URL（GetPresignedUrl） | teacher 侧展示与审核不归 student |
-| `admin_portal` | 上游 -> student | gRPC | 提供学生档案、开放学科、上传记录的后台管理能力 | 后台用户名展示等通常由 portal/Identity 补齐 |
+| `Ruoyu.Admin` | 上游 -> student | gRPC | 提供学生档案、开放学科、上传记录的后台管理能力 | 后台用户名展示等通常由 portal/Identity 补齐 |
 | `SignaCore` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
 | `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
 | `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用；调用 MigrateImagesToMistake 迁移图片 | 调用失败要容错，避免影响整体审核完成 |
@@ -30,7 +35,7 @@
 
 ## 主要 gRPC 边界
 
-### 1. Portal -> StudentManagementGrpcService（管理端服务：仅供 admin_portal 调用）
+### 1. Portal -> StudentManagementGrpcService（管理端服务：仅供 Ruoyu.Admin 调用）
 
 典型能力：
 
@@ -45,7 +50,7 @@
 
 - Portal 负责把当前登录账户上下文转换成业务操作
 - `student` 只处理学生域数据，不处理浏览器登录态
-- 本服务仅供 admin_portal 调用，不面向终端用户
+- 本服务仅供 Ruoyu.Admin 调用，不面向终端用户
 
 ### 2. Portal -> StudentLearningGrpcService（学习端服务：面向 user_portal、teacher_portal 和 mistake 服务）
 

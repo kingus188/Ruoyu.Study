@@ -17,7 +17,8 @@ docs/
 │   ├── 0006-homework-annotation-json-authority.md
 │   ├── 0007-homework-annotation-current-document.md
 │   ├── 0008-signacore-identity-trust-migration.md
-│   └── 0009-doclibrary-structadoc-parse-migration.md
+│   ├── 0009-doclibrary-structadoc-parse-migration.md
+│   └── 0010-extract-ruoyu-admin.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 跨多个部署单元的上下文术语
 │   └── teaching-staff/
@@ -74,7 +75,7 @@ docs/
 | QuestionBank | `src/services/ruoyu.questionBank/docs/README.md` |
 | Lexarbor（已迁出） | [github.com/philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) |
 | DocLibrary | `src/services/ruoyu.doclibrary/docs/README.md` |
-| Admin Portal | `src/admin_portal/docs/README.md` |
+| Ruoyu.Admin（已迁出） | [github.com/philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin/blob/main/docs/README.md) |
 | Teacher Portal | `src/teacher_portal/docs/README.md` |
 | User Portal | `src/user_portal/docs/README.md` |
 | Assistant Portal | `src/assistant_portal/docs/README.md` |

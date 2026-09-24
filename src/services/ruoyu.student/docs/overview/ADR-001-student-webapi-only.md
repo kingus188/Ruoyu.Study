@@ -55,7 +55,7 @@ ruoyu.student 服务当前是**纯 gRPC 服务**：
 | user_portal | gRPC client → HttpClient（本地 Controller + 共享库）|
 | teacher_portal | gRPC client → HttpClient（共享库）|
 | assistant_portal | gRPC client → HttpClient（共享库）|
-| admin_portal | gRPC client → HttpClient（5 个本地 Controller）|
+| Ruoyu.Admin | gRPC client → HttpClient（5 个本地 Controller）|
 | MistakeBff.HttpClients | 删除 proto 编译，改为纯 DTO 共享库或删除 |
 | MistakeReviewBff.Shared | gRPC client → HttpClient |
 | MistakeUploadBff.Shared | gRPC client → HttpClient |

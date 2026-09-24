@@ -4,11 +4,11 @@
 
 - 功能块名：`Portals`
 - 功能点名：`AdminPortalOpenSubjectConfig`
-- 方向始终标注为 `admin_portal -> student`
+- 方向始终标注为 `Ruoyu.Admin -> student`
 
 ## 交互约定
 
-- admin_portal 负责管理员认证和权限
+- Ruoyu.Admin 负责管理员认证和权限
 - student 不验证管理员角色
 
 ## 日志约定

@@ -73,7 +73,7 @@ SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可�
 
 测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。四个 Portal 与 DocLibrary 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
 
-四个 Portal 与 DocLibrary 使用五个独立应用。Teacher、Assistant、Admin 回调必须从 SignaCore 容器网络可达；DocLibrary 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 仍需逐应用显式指定，AudienceMode 保持 `Shared`。
+四个 Portal 与 DocLibrary 使用五个独立应用。其中 `ADMIN` 应用的消费方已于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，但**应用注册仍由本仓库的 `register-apps.sh` 负责**：Admin 是 Identity 的一个应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN` 仍从这里签发并交给该仓库的 `start.sh`（或 `rebuild-and-test.sh` 的 `docker run`）。轮换 Admin 凭据也在本仓库执行。Teacher、Assistant、Admin 回调必须从 SignaCore 容器网络可达；DocLibrary 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 仍需逐应用显式指定，AudienceMode 保持 `Shared`。
 
 ## 测试环境作业图片存储
 

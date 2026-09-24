@@ -11,7 +11,7 @@
 ```text
 user_portal ------\
 teacher_portal -----> ruoyu.student -----> ruoyu.mistake
-admin_portal -----/     |       |                |
+Ruoyu.Admin -----/     |       |                |
                         |       |                v
                         |       |          PostgreSQL
                         |       |
@@ -46,7 +46,7 @@ admin_portal -----/     |       |                |
   - 登录后确定当前教师可见的学生
   - 错题审核链路中回看上传来源
 
-### admin_portal
+### Ruoyu.Admin
 
 - 通过 `StudentManagementGrpcService` 管理学生档案、Identity 账户绑定、开放学科
 - 通过 `StudentLearningGrpcService` 管理 OSS 上传记录与学生侧图片容器

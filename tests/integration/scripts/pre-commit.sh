@@ -156,7 +156,6 @@ SOLUTIONS=(
     "src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
     "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
     "src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln"
-    "src/admin_portal/backend/AdminPortal.sln"
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
     "src/assistant_portal/backend/AssistantPortal.sln"
@@ -203,7 +202,7 @@ echo ""
 echo "步骤 1.3: 编译前端项目..."
 FRONTEND_SUCCESS=true
 FRONTEND_SKIPPED=()
-for dir in src/admin_portal/frontend src/user_portal/frontend src/teacher_portal/frontend src/assistant_portal/frontend; do
+for dir in src/user_portal/frontend src/teacher_portal/frontend src/assistant_portal/frontend; do
     if [ -d "$dir" ] && [ -f "$dir/package.json" ]; then
         echo ""
         echo "  编译: $dir"
@@ -244,7 +243,6 @@ else
     echo "运行单元测试..."
 
     UNIT_TEST_PROJECTS=(
-        "src/admin_portal/backend/Tests/Admin.WebApi.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
@@ -336,9 +334,7 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
         "src/services/ruoyu.mistake/src/Host/Dockerfile" \
         "src/services/ruoyu.questionBank/src/Host/Dockerfile" \
         "src/teacher_portal/backend/TeacherWebApi/Dockerfile" \
-        "src/admin_portal/backend/Admin.WebApi/Dockerfile" \
         "src/user_portal/backend/WebApi/Dockerfile" \
-        "src/admin_portal/frontend/Dockerfile" \
         "src/user_portal/frontend/Dockerfile" \
         "src/teacher_portal/frontend/Dockerfile" \
         "src/assistant_portal/backend/AssistantWebApi/Dockerfile" \
@@ -367,7 +363,6 @@ else
         "script/build-script/04-mistake.build.sh"
         "script/build-script/05-homework.build.sh"
         "script/build-script/06-questionbank.build.sh"
-        "script/build-script/10-admin-portal.build.sh"
         "script/build-script/20-teacher-portal-api.build.sh"
         "script/build-script/30-user-portal-api.build.sh"
         "script/build-script/40-assistant-portal-api.build.sh"

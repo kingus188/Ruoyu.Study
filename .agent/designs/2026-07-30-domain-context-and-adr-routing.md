@@ -1,5 +1,8 @@
 # Ruoyu.Study 阶段二领域上下文与 ADR 路由设计
 
+> **迁出说明（2026-09-24）**：本文中的 `src/admin_portal` / `admin_portal` 路径已随 Admin Portal 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)（[ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md)），在本仓库已不存在。本文保留原始描述作为历史记录，不作为当前运行手册使用。
+
+
 > 历史说明：Vocabulary Catalog 已于 2026-08-05 迁出为 [Lexarbor](https://github.com/philfanzhou/Lexarbor)。本文保留当时的上下文设计，不代表当前仓库结构；当前边界见 `CONTEXT-MAP.md` 和 ADR-0004。
 
 - **状态**：已接受并实施

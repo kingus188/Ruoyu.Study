@@ -2,7 +2,7 @@
 
 ## 功能概述
 
-本功能点定义 `admin_portal` 如何通过 `ruoyu.student` 进行 Identity 账户与学生的绑定和解绑。
+本功能点定义 `Ruoyu.Admin` 如何通过 `ruoyu.student` 进行 Identity 账户与学生的绑定和解绑。
 
 ## 功能要求
 

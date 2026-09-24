@@ -56,7 +56,7 @@
 |------|----------|------|
 | 每日打卡 / CheckIn | 2026-06-08 | 不属于当前产品范围，相关数据库表已删除 |
 | 学习统计 | 2026-06-08 | 依赖打卡功能，随打卡一起移除 |
-| WinForm 桌面管理工具 | 2026-06-08 | 不属于当前产品范围，管理功能由 admin_portal 承担 |
+| WinForm 桌面管理工具 | 2026-06-08 | 不属于当前产品范围，管理功能由 Ruoyu.Admin 承担 |
 | 学生等级计算 / LevelCalculation | 2026-06-11 | 不属于当前产品范围，Level 枚举及 CalculateLevel 方法已移除 |
 
 ## 4. 外部依赖
@@ -64,7 +64,7 @@
 | 依赖方 | 关系 | 说明 |
 |--------|------|------|
 | SignaCore | 逻辑依赖 | student 持有 identity_account_id 引用，不调用 Identity API |
-| user_portal / teacher_portal / admin_portal | 上游调用方 | 通过 gRPC 调用 student 服务 |
+| user_portal / teacher_portal / Ruoyu.Admin | 上游调用方 | 通过 gRPC 调用 student 服务 |
 | ruoyu.mistake | 双向交互 | student 提交错题，mistake 回调清理图片 |
 | ruoyu.homework | 下游调用 | student 分发作业条目 |
 | OSS / SeaweedFS | 基础设施 | 图片存储 |

@@ -2,7 +2,7 @@
 
 ## 功能概述
 
-本功能点定义 `admin_portal` 如何通过 `ruoyu.student` 为学生配置开放学科和有效期。
+本功能点定义 `Ruoyu.Admin` 如何通过 `ruoyu.student` 为学生配置开放学科和有效期。
 
 ## 功能要求
 

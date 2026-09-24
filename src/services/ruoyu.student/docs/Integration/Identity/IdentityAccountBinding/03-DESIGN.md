@@ -2,14 +2,14 @@
 
 ## 交互双方
 
-- 调用方：`admin_portal`（IdentityAccountsController）
+- 调用方：`Ruoyu.Admin`（IdentityAccountsController）
 - 被调用方：`ruoyu.student`（StudentManagementGrpcService）
 - 协议：gRPC
 - 前置依赖：管理员已通过 Identity 认证
 
 ## 推荐实现边界
 
-- admin_portal 负责管理员认证和权限控制
+- Ruoyu.Admin 负责管理员认证和权限控制
 - student 不验证 Identity 账户是否真实存在
 - 绑定/解绑是正反操作，放在同一 feature 中
 

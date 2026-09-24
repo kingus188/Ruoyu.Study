@@ -2,12 +2,12 @@
 
 ## 功能名称和一句话概括
 
-AdminPortalOssMaintenance — `admin_portal` 通过 `ruoyu.student` 查看、删除和移动 OSS 中的对象，清理僵尸文件。
+AdminPortalOssMaintenance — `Ruoyu.Admin` 通过 `ruoyu.student` 查看、删除和移动 OSS 中的对象，清理僵尸文件。
 
 ## 所属功能块
 
 - 功能块：`Integration / Portals`
-- 方向：`admin_portal -> student`
+- 方向：`Ruoyu.Admin -> student`
 
 ## 核心用户故事
 
@@ -15,7 +15,7 @@ AdminPortalOssMaintenance — `admin_portal` 通过 `ruoyu.student` 查看、删
 
 ## 关键验收条件摘要
 
-- AC-1：admin_portal 通过 gRPC 调用 student 的 OSS 管理接口
+- AC-1：Ruoyu.Admin 通过 gRPC 调用 student 的 OSS 管理接口
 - AC-2：OSS 操作需遵守 bucket 限制（不能删除 uploads bucket 对象）
 - AC-3：参数校验失败时返回明确的错误信息
 

@@ -150,7 +150,7 @@ assistant_portal 后端在 E2E 环境通过 `--urls "http://localhost:5022"` 指
 
 ### stop-all.sh 接入
 
-在 `PID_FILES` 数组中、`pid_admin_portal` 之后加入 `$PID_DIR/pid_assistant_portal`。
+在 `PID_FILES` 数组中、`pid_Ruoyu.Admin` 之后加入 `$PID_DIR/pid_assistant_portal`。
 
 ### pre-commit.sh 接入（6 处列表追加）
 

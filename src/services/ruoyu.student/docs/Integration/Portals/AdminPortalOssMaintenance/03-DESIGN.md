@@ -2,14 +2,14 @@
 
 ## 交互双方
 
-- 调用方：`admin_portal`（OssController）
+- 调用方：`Ruoyu.Admin`（OssController）
 - 被调用方：`ruoyu.student`（StudentLearningGrpcService）
 - 协议：gRPC
 - 前置依赖：管理员已通过 Identity 认证
 
 ## 推荐实现边界
 
-- `admin_portal` 负责管理员认证和权限控制
+- `Ruoyu.Admin` 负责管理员认证和权限控制
 - `ruoyu.student` 通过 IOssService 与 OSS 交互，不直接依赖具体实现
 
 ## 数据流

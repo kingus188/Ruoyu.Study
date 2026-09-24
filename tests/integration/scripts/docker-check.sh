@@ -29,7 +29,6 @@ DOCKERFILES=(
     "scripts/6.questionbank/1.build/Dockerfile"
     "scripts/8.teacher-portal/1.build.api/Dockerfile"
     "scripts/8.teacher-portal/2.build.web/Dockerfile"
-    "scripts/9.admin-portal/1.build/Dockerfile"
     "scripts/10.user-portal/1.build.api/Dockerfile"
     "scripts/10.user-portal/2.build.web/Dockerfile"
 )

@@ -2,12 +2,12 @@
 
 ## 功能名称和一句话概括
 
-AdminPortalUploadRecordCrud — `admin_portal` 通过 `ruoyu.student` 查看所有学生的上传记录，并执行删除或重置状态操作。
+AdminPortalUploadRecordCrud — `Ruoyu.Admin` 通过 `ruoyu.student` 查看所有学生的上传记录，并执行删除或重置状态操作。
 
 ## 所属功能块
 
 - 功能块：`Integration / Portals`
-- 方向：`admin_portal -> student`
+- 方向：`Ruoyu.Admin -> student`
 
 ## 核心用户故事
 
@@ -15,7 +15,7 @@ AdminPortalUploadRecordCrud — `admin_portal` 通过 `ruoyu.student` 查看所�
 
 ## 关键验收条件摘要
 
-- AC-1：admin_portal 通过 gRPC 调用 student 的上传记录管理接口
+- AC-1：Ruoyu.Admin 通过 gRPC 调用 student 的上传记录管理接口
 - AC-2：管理员可查看所有学生的上传记录（不限定 student_id）
 - AC-3：参数校验失败时返回明确的错误信息
 

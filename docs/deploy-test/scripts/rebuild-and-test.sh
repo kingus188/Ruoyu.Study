@@ -15,6 +15,7 @@
 #
 # 注：N3/N6 已通过代码修复解决
 #   - N3：Admin Portal Program.cs 已补全 OssAuditRecords 建表 case
+#     （Admin Portal 已于 ADR-0010 迁出为外部仓库 Ruoyu.Admin，该修复现位于该仓库）
 #   - N6：DatabaseInitializer.cs 已按 FK 依赖关系拓扑排序建表
 # 不再需要 init-db-tables.sh 兜底脚本。
 #
@@ -29,6 +30,13 @@ SIGNACORE_IMAGE="${SIGNACORE_IMAGE:-signacore:latest}"
 SIGNACORE_CONTAINER_NAME="${SIGNACORE_CONTAINER_NAME:-signacore}"
 SIGNACORE_PORT="${SIGNACORE_PORT:-5002}"
 SIGNACORE_READY_ATTEMPTS="${SIGNACORE_READY_ATTEMPTS:-60}"
+
+# Admin Portal 已迁出为外部仓库 Ruoyu.Admin（ADR-0010）。本仓库不再构建其镜像，
+# 只按镜像名解析并启动；镜像需在 Ruoyu.Admin 仓库执行 ./scripts/build.sh 产出，
+# 或把 RUOYU_ADMIN_IMAGE 指向任意可拉取的等价镜像。
+RUOYU_ADMIN_IMAGE="${RUOYU_ADMIN_IMAGE:-ruoyu.admin:20260502}"
+RUOYU_ADMIN_CONTAINER_NAME="${RUOYU_ADMIN_CONTAINER_NAME:-ruoyu-admin}"
+RUOYU_ADMIN_PORT="${RUOYU_ADMIN_PORT:-10901}"
 
 cd "$REPO_ROOT"
 
@@ -77,6 +85,8 @@ done
 echo ""
 
 # 0.5 确认业务数据库存在
+# ruoyu_admin 的数据主责随 ADR-0010 转移到外部仓库 Ruoyu.Admin，但测试环境的
+# PostgreSQL 由本脚本统一供给，建库仍在此处；表结构由 Admin 自身启动时创建。
 echo "  确认业务数据库..."
 for db in ruoyu_identity ruoyu_study_student ruoyu_study_mistake ruoyu_study_homework \
           ruoyu_study_questionbank ruoyu_study_doclibrary \
@@ -276,7 +286,6 @@ BFF_APIS=(
     "src/teacher_portal/start-api.sh"
     "src/user_portal/start-api.sh"
     "src/assistant_portal/start-api.sh"
-    "src/admin_portal/start.sh"
 )
 for script in "${BFF_APIS[@]}"; do
     name=$(basename "$(dirname "$script")")
@@ -285,7 +294,6 @@ for script in "${BFF_APIS[@]}"; do
         user_portal) portal_key="USER" ;;
         teacher_portal) portal_key="TEACHER" ;;
         assistant_portal) portal_key="ASSISTANT" ;;
-        admin_portal) portal_key="ADMIN" ;;
         *) echo "  [FAIL] Unknown portal: $name"; exit 1 ;;
     esac
     app_id_var="IDENTITY_APP_ID_${portal_key}"
@@ -297,6 +305,42 @@ for script in "${BFF_APIS[@]}"; do
     sleep 8
     kill $SCRIPT_PID 2>/dev/null || true
 done
+echo ""
+
+# 3.4b Admin Portal（外部仓库 Ruoyu.Admin，ADR-0010）
+# 与 StructaDoc 同为外部依赖：本仓库不构建、不拥有其代码，只解析镜像并启动。
+echo "--- 3.4b 启动 Admin Portal（外部镜像）---"
+if ! docker image inspect "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1; then
+    echo "  解析 Admin 镜像: $RUOYU_ADMIN_IMAGE"
+    docker pull "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1 || true
+fi
+if docker image inspect "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1; then
+    docker rm -f "$RUOYU_ADMIN_CONTAINER_NAME" 2>/dev/null || true
+    docker run -d \
+      --name "$RUOYU_ADMIN_CONTAINER_NAME" \
+      --restart unless-stopped \
+      -p "${RUOYU_ADMIN_PORT}:5020" \
+      -e TZ=Asia/Shanghai \
+      -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-192.168.100.10:8500}" \
+      -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
+      -e Database__Name=ruoyu_admin \
+      -e APP_TITLE="$RUOYU_ADMIN_CONTAINER_NAME" \
+      -e IdentityService__AppId="${IDENTITY_APP_ID_ADMIN}" \
+      -e IdentityService__AppSecret="${IDENTITY_APP_SECRET_ADMIN}" \
+      "$RUOYU_ADMIN_IMAGE" >/dev/null
+    sleep 8
+    if curl -sf --max-time 5 "http://localhost:${RUOYU_ADMIN_PORT}/" >/dev/null 2>&1; then
+        echo "  [OK] Admin Portal ready on :${RUOYU_ADMIN_PORT}"
+    else
+        echo "  [WARN] Admin Portal 未在 :${RUOYU_ADMIN_PORT} 响应"
+        docker logs --tail 20 "$RUOYU_ADMIN_CONTAINER_NAME" 2>&1
+    fi
+else
+    echo "  [WARN] Admin 镜像 $RUOYU_ADMIN_IMAGE 不可用，跳过部署。"
+    echo "         Admin Portal 已迁出为外部仓库 Ruoyu.Admin，本仓库不再构建其镜像。"
+    echo "         请先在该仓库执行 ./scripts/build.sh，或用 RUOYU_ADMIN_IMAGE 指定可拉取的镜像。"
+    echo "         影响：E2E 用例 04-admin-bind-student.py 会失败，其余用例不受影响。"
+fi
 echo ""
 
 # 3.5 BFF 门户前端

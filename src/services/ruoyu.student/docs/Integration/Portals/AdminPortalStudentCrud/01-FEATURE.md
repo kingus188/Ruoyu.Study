@@ -2,12 +2,12 @@
 
 ## 功能名称和一句话概括
 
-AdminPortalStudentCrud — `admin_portal` 通过 `ruoyu.student` 对学生档案进行创建、更新、删除和查询操作。
+AdminPortalStudentCrud — `Ruoyu.Admin` 通过 `ruoyu.student` 对学生档案进行创建、更新、删除和查询操作。
 
 ## 所属功能块
 
 - 功能块：`Integration / Portals`
-- 方向：`admin_portal -> student`
+- 方向：`Ruoyu.Admin -> student`
 
 ## 核心用户故事
 
@@ -15,7 +15,7 @@ AdminPortalStudentCrud — `admin_portal` 通过 `ruoyu.student` 对学生档案
 
 ## 关键验收条件摘要
 
-- AC-1：admin_portal 通过 gRPC 调用 student 的学生 CRUD 接口（CreateStudent / UpdateStudent / DeleteStudent / ListStudents）
+- AC-1：Ruoyu.Admin 通过 gRPC 调用 student 的学生 CRUD 接口（CreateStudent / UpdateStudent / DeleteStudent / ListStudents）
 - AC-2：创建学生时必须提供姓名、年级和至少一个 Identity 账户 ID
 - AC-3：参数校验失败时返回明确的 `InvalidArgument` 错误
 

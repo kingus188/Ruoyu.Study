@@ -10,7 +10,7 @@
 
 ## 补充约束
 
-- 所有接口需要 JWT 认证并具备 `admin` 角色（`[Authorize(Roles="admin")]`），JWT 来自 Identity 服务并通过 admin_portal 的 callback 注入 `role:admin`
+- 所有接口需要 JWT 认证并具备 `admin` 角色（`[Authorize(Roles="admin")]`），JWT 来自 Identity 服务并通过 Ruoyu.Admin 的 callback 注入 `role:admin`
 - 手机号必须为 11 位
 - 科目值必须为 1-9
 - 添加教师时至少需要一个科目

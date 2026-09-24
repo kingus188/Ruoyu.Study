@@ -2,12 +2,12 @@
 
 ## 功能名称和一句话概括
 
-AdminPortalManualAnalyze — `admin_portal` 通过 `ruoyu.student` 对特定上传记录手动触发 VL 图片分析（调试用途）。
+AdminPortalManualAnalyze — `Ruoyu.Admin` 通过 `ruoyu.student` 对特定上传记录手动触发 VL 图片分析（调试用途）。
 
 ## 所属功能块
 
 - 功能块：`Integration / Portals`
-- 方向：`admin_portal -> student`
+- 方向：`Ruoyu.Admin -> student`
 
 ## 核心用户故事
 

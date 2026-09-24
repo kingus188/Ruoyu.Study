@@ -16,7 +16,8 @@
 | **ruoyu.questionBank** | 微服务 | Search/KnowledgeService 循环依赖检测 | `src/services/ruoyu.questionBank/docs/modules/` |
 | **ruoyu.doclibrary** | 微服务 | 文档上传/下载/转换 | `src/services/ruoyu.doclibrary/docs/modules/` |
 | **SignaCore** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/SignaCore/tree/main/docs) |
-| **门户 BFF** (4) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/assistant_portal/`, `src/admin_portal/` |
+| **门户 BFF** (3) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/assistant_portal/` |
+| **Ruoyu.Admin** | 管理后台（外部仓库） | 端到端 HTTP 请求，需先部署该镜像 | [独立仓库文档](https://github.com/philfanzhou/Ruoyu.Admin/blob/main/docs/README.md) |
 
 ### 基础设施依赖（必须启动）
 

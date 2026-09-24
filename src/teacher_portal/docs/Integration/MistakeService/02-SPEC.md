@@ -69,7 +69,7 @@
   - id 格式无效 / 为空 → `InvalidArgument` 错误
   - 缺少 studentId → `400 Bad Request`
 - **业务约束**：
-  - 仅教师可调用；admin_portal **不**实现此端点
+  - 仅教师可调用；Ruoyu.Admin **不**实现此端点
   - 不修改 `ReviewStatus`（不重置审核流程）
   - 不修改 `subject` / `grade` / `source_regions`
   - 写 ProcessLog（Action=Reanalyzed=7），details JSON 必含 `job_id`

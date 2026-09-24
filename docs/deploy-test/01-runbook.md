@@ -178,15 +178,16 @@ bash src/services/ruoyu.doclibrary/start.sh &
 ### 3.3 启动 BFF 门户后端 API
 
 ```bash
-bash src/admin_portal/start.sh &
 bash src/teacher_portal/start-api.sh &
 bash src/user_portal/start-api.sh &
 bash src/assistant_portal/start-api.sh &
 ```
 
-> ✅ **N2 已修复**：`admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`，Admin Portal 调用 Student 服务正常。
+Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不在本仓库构建或启动。若测试环境需要它（E2E 用例 `04-admin-bind-student.py` 依赖），在该仓库执行 `./scripts/build.sh` 产出镜像后，由 `docs/deploy-test/scripts/rebuild-and-test.sh` 按 `RUOYU_ADMIN_IMAGE` 解析并启动；镜像缺失时脚本降级为警告并跳过。
 
-> ✅ **N3 已修复**：`src/admin_portal/backend/Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
+> ✅ **N2 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`。
+
+> ✅ **N3 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
 
 ### 3.4 注册并校验 Portal 与 DocLibrary App
 

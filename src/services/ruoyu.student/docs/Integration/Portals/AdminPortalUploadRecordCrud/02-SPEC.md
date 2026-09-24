@@ -2,7 +2,7 @@
 
 ## 功能概述
 
-本功能点定义 `admin_portal` 如何通过 `ruoyu.student` 查看和管理上传记录。
+本功能点定义 `Ruoyu.Admin` 如何通过 `ruoyu.student` 查看和管理上传记录。
 
 ## 功能要求
 

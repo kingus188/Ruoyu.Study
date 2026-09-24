@@ -2,7 +2,7 @@
 
 ## 交互双方
 
-- 调用方：各 portal（user_portal / teacher_portal / admin_portal）
+- 调用方：各 portal（user_portal / teacher_portal / Ruoyu.Admin）
 - 被调用方：`ruoyu.student`（StudentManagementGrpcService）
 - 协议：gRPC
 - 前置依赖：用户已通过 Identity 认证

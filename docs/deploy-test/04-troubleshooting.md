@@ -13,6 +13,9 @@
 **排查**：
 ```bash
 # 看所有容器（包括已退出）
+
+> **迁出说明（2026-09-24）**：本文中的 `src/admin_portal` / `admin_portal` 路径已随 Admin Portal 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)（[ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md)），在本仓库已不存在。本文保留原始描述作为历史记录，不作为当前运行手册使用。
+
 docker ps -a --filter "name=ruoyu-"
 
 # 看退出码和日志
