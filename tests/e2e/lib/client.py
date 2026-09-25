@@ -67,7 +67,7 @@ class E2EClient:
 
     def __init__(self) -> None:
         base = _required("E2E_BASE_URL").rstrip("/")
-        self.admin_url = _base_url("E2E_ADMIN_URL", base, "10901")
+        self.admin_url = _base_url("E2E_ADMIN_URL", base, "5020")
         self.user_url = _base_url("E2E_USER_URL", base, "5003")
         self.teacher_url = _base_url("E2E_TEACHER_URL", base, "5004")
         self.student_url = _base_url("E2E_STUDENT_URL", base, "5005")

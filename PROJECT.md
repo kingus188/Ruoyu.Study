@@ -244,7 +244,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 
 StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为 DocLibrary 签发 scoped API key；DocLibrary 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。
 
-Ruoyu.Admin 作为外部消费方以单容器部署（镜像在该仓库执行 `./scripts/build.sh` 产出，默认 `ruoyu.admin:20260502`，容器名 `ruoyu-admin`，宿主机端口 10901 → 容器 5020）。本仓库不构建该镜像，但 `docs/deploy-test/scripts/rebuild-and-test.sh` 会按 `RUOYU_ADMIN_IMAGE` 解析并启动它，镜像缺失时降级为警告并跳过；`docs/deploy-test/scripts/register-apps.sh` 仍负责在 Identity 注册其 `ADMIN` 应用并签发 `IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN`。
+Ruoyu.Admin 作为外部消费方以单容器部署（镜像由该仓库 CI 发布到 GHCR：`ghcr.io/philfanzhou/ruoyu.admin`，tag `X.Y.Z-rc.N` 为测试版、`X.Y.Z` 为正式版并同时移动 `X.Y` 与 `latest`；容器名 `ruoyu-admin`，宿主机端口 5020 → 容器 5020）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`RUOYU_ADMIN_IMAGE` 可固定版本），镜像不可用时降级为警告并跳过；`docs/deploy-test/scripts/register-apps.sh` 仍负责在 Identity 注册其 `ADMIN` 应用并签发 `IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN`。
 
 部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc）→ 微服务 → Portal → 外部消费方（Ruoyu.Admin）。
 

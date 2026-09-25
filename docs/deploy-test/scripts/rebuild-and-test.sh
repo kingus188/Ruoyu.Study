@@ -32,11 +32,11 @@ SIGNACORE_PORT="${SIGNACORE_PORT:-5002}"
 SIGNACORE_READY_ATTEMPTS="${SIGNACORE_READY_ATTEMPTS:-60}"
 
 # Admin Portal 已迁出为外部仓库 Ruoyu.Admin（ADR-0010）。本仓库不再构建其镜像，
-# 只按镜像名解析并启动；镜像需在 Ruoyu.Admin 仓库执行 ./scripts/build.sh 产出，
-# 或把 RUOYU_ADMIN_IMAGE 指向任意可拉取的等价镜像。
-RUOYU_ADMIN_IMAGE="${RUOYU_ADMIN_IMAGE:-ruoyu.admin:20260502}"
+# 直接拉取其 CI 发布到 GHCR 的官方镜像（与 StructaDoc 同一模式）；
+# RUOYU_ADMIN_IMAGE 可固定具体版本或指向任意等价可拉取镜像。
+RUOYU_ADMIN_IMAGE="${RUOYU_ADMIN_IMAGE:-ghcr.io/philfanzhou/ruoyu.admin:latest}"
 RUOYU_ADMIN_CONTAINER_NAME="${RUOYU_ADMIN_CONTAINER_NAME:-ruoyu-admin}"
-RUOYU_ADMIN_PORT="${RUOYU_ADMIN_PORT:-10901}"
+RUOYU_ADMIN_PORT="${RUOYU_ADMIN_PORT:-5020}"
 
 cd "$REPO_ROOT"
 
@@ -337,9 +337,9 @@ if docker image inspect "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1; then
     fi
 else
     echo "  [WARN] Admin 镜像 $RUOYU_ADMIN_IMAGE 不可用，跳过部署。"
-    echo "         Admin Portal 已迁出为外部仓库 Ruoyu.Admin，本仓库不再构建其镜像。"
-    echo "         请先在该仓库执行 ./scripts/build.sh，或用 RUOYU_ADMIN_IMAGE 指定可拉取的镜像。"
-    echo "         影响：E2E 用例 04-admin-bind-student.py 会失败，其余用例不受影响。"
+    echo "         镜像来自外部仓库 Ruoyu.Admin 的 GHCR 官方发布；检查网络与 GHCR 可达性，"
+    echo "         或用 RUOYU_ADMIN_IMAGE 指定替代镜像。"
+    echo "         影响：E2E 整套用例都会失败——所有 case 都以 Admin API 为准备与断言通道。"
 fi
 echo ""
 

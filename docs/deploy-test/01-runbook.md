@@ -183,7 +183,7 @@ bash src/user_portal/start-api.sh &
 bash src/assistant_portal/start-api.sh &
 ```
 
-Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不在本仓库构建或启动。若测试环境需要它（E2E 用例 `04-admin-bind-student.py` 依赖），在该仓库执行 `./scripts/build.sh` 产出镜像后，由 `docs/deploy-test/scripts/rebuild-and-test.sh` 按 `RUOYU_ADMIN_IMAGE` 解析并启动；镜像缺失时脚本降级为警告并跳过。
+Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不在本仓库构建。测试环境直接拉取其 CI 的 GHCR 官方镜像：`docs/deploy-test/scripts/rebuild-and-test.sh` 默认解析 `ghcr.io/philfanzhou/ruoyu.admin:latest` 并启动（`RUOYU_ADMIN_IMAGE` 可固定版本）；镜像不可用时脚本降级为警告并跳过，此时 **E2E 整套用例都会失败**——所有 case 都以 Admin API 为准备与断言通道。
 
 > ✅ **N2 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`。
 
@@ -235,7 +235,7 @@ bash src/assistant_portal/start-web.sh &
 ### 4.1 宿主机直达端口
 
 ```bash
-for port in 5002 8500 9200 8333 10901 8001 8002 8003; do
+for port in 5002 8500 9200 8333 5020 8001 8002 8003; do
   code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:$port/ 2>/dev/null || echo "000")
   echo "localhost:$port/ -> HTTP $code"
 done
@@ -323,7 +323,7 @@ bash tests/e2e/run.sh
 
 | 服务 | 宿主机端口 | 容器内端口 |
 |------|-----------|-----------|
-| Admin Portal | 10901 | 5020 |
+| Admin Portal（外部部署，GHCR 镜像） | 5020 | 5020 |
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
 **局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。

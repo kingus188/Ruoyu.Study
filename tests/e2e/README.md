@@ -34,8 +34,8 @@ bash tests/e2e/run.sh
 python3 tests/e2e/cases/01-upload-worker-approve.py
 ```
 
-默认端口为 Admin `10901`、User `5003`、Teacher `5004`、Student `5005`、Mistake `5007`；特殊部署可用 `E2E_*_URL` 覆盖。验证码默认使用测试环境约定的 `666666`，可用 `E2E_SMS_CODE` 覆盖。
+默认端口为 Admin `5020`、User `5003`、Teacher `5004`、Student `5005`、Mistake `5007`；特殊部署可用 `E2E_*_URL` 覆盖。验证码默认使用测试环境约定的 `666666`，可用 `E2E_SMS_CODE` 覆盖。
 
-Admin Portal 已于 [ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再构建或部署它。E2E 与 Identity、StructaDoc 的处理方式一致：把它当作**已部署的外部依赖**，通过 `E2E_ADMIN_URL` 访问。运行 `04-admin-bind-student.py` 前需先在该仓库执行 `./scripts/build.sh` 产出镜像并部署；未部署时该 case 会失败，其余 case 不受影响。`docs/deploy-test/scripts/rebuild-and-test.sh` 会按 `RUOYU_ADMIN_IMAGE` 解析并启动它，镜像缺失时降级为警告。
+Admin Portal 已于 [ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再构建它，E2E 对它**没有任何代码依赖**（`lib/client.py` 全部经 HTTP 访问已部署实例）。E2E 与 Identity、StructaDoc 的处理方式一致：把它当作**已部署的外部依赖**，通过 `E2E_ADMIN_URL` 访问。镜像来自该仓库 CI 的 GHCR 官方发布：`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `ghcr.io/philfanzhou/ruoyu.admin:latest` 启动（`RUOYU_ADMIN_IMAGE` 可固定具体版本）。⚠️ **全部 case**（不只 `04-admin-bind-student.py`）都经 Admin API 做准备与断言（`admin_login`、教师科目授权、按上传查询错题、清理），且 `E2E_ADMIN_PASSWORD` 是构造客户端的必填凭据——Admin 未部署时整个套件都无法运行。
 
 每个 case 都记录自己的错题和上传记录，只清理本次新增数据；若使用的是已有学生，不会删除该学生及其既有数据。测试运行期间不要同时在测试环境手工操作同一测试账号。
