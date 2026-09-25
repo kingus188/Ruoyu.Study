@@ -77,7 +77,7 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 | `MistakeService__Url` | Mistake 服务地址（实际由 Consul提供） | `http://192.168.100.10:5007`（仓库假内网示例） |
 | `StudentService__Url` | Student 服务地址 | `http://192.168.100.10:5005`（示例内网地址） |
 | `DocLibraryService__Url` | DocLibrary 服务地址 | `http://192.168.100.10:5012`（仓库假内网示例） |
-| `QuestionBankService__Url` | QuestionBank 服务地址 | `http://ruoyu-questionbank:5007` |
+| `QuestionBankService__Url` | 规划中题库模块的下游地址；原 QuestionBank 已迁出为外部仓库 Quaestura（ADR-0011），模块未实现，此键为保留占位 | `http://ruoyu-questionbank:5007`（历史占位，当前不可达） |
 | `Cors__AllowedOrigins__0` | 前端 origin | `http://localhost:5176` |
 
 下游地址由 Consul `config/ruoyu/service-endpoints.json` 提供，环境变量可覆盖。仓库 seed 只用于首次初始化：已有 Consul live KV 不会因为修改 seed 或重启 Consul 而自动覆盖。跨主机迁移时必须显式更新 live KV，再重启 Assistant Portal API 使新值生效。
@@ -85,7 +85,7 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 ## 部署顺序
 
 ```
-基础设施 → Identity → Mistake/Student/DocLibrary/QuestionBank → Assistant Portal
+基础设施 → Identity → Mistake/Student/DocLibrary → Assistant Portal
 ```
 
 Assistant Portal 必须在 Identity 之后启动（依赖 Identity 签发 Token）。

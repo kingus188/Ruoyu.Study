@@ -53,7 +53,7 @@
 | `RuoyuJwtBearerConsumerOptions` | 仅允许消费者声明 claim 映射和 Cookie Token 来源 |
 | `AddRuoyuJwtBearer` | 注册 JwtBearer、共享 fallback policy 和受控消费者差异 |
 
-User、Teacher、Assistant、Admin 和 QuestionBank 保持默认 inbound claim 映射，因此 `sub`/`role` 仍可通过 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取。DocLibrary 保持原始映射：
+User、Teacher、Assistant 和 Admin 保持默认 inbound claim 映射，因此 `sub`/`role` 仍可通过 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取（原 QuestionBank 已迁出为独立仓库 Quaestura，维护自己的认证组件副本）。DocLibrary 保持原始映射：
 
 ```csharp
 builder.Services.AddRuoyuJwtBearer(

@@ -74,7 +74,7 @@
   - `TeacherPortal:Url`（user_portal check-teacher + Ruoyu.Admin HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
   - `AssistantPortal:Url`（Ruoyu.Admin HTTP 代理；AdminApiKey 为敏感凭据,保留在 Ruoyu.Admin start.sh）
   - `DocLibraryService:Url`（assistant_portal 消费）
-  - `QuestionBankService:Url`（assistant_portal 消费）
+  - `QuestionBankService:Url`（assistant_portal 消费的规划占位；原 QuestionBank 已迁出为外部仓库 Quaestura，模块未实现，该键当前指向不存在的服务）
   - `StructaDoc:BaseUrl`（doclibrary 调用外部 StructaDoc 解析服务；`StructaDoc:ApiKey` 为敏感凭据，保留在 doclibrary start.sh 环境变量注入）
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
@@ -104,7 +104,6 @@
 | doclibrary | ✅ | ✅ | ✅ | ✅ IdentityService | 管理员登录与 OIDC/JWKS |
 | student | ✅ | ✅ | ✅ | — | 被调用方 |
 | homework | ✅ | ✅ | — | — | 无 OSS |
-| questionBank | ✅ | ✅ | ✅ | — | |
 | TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |
 | UserPortal | ✅ | — | — | ✅ Student/Mistake/TeacherPortal/Homework | 无 DB |
 | AssistantPortal | ✅ | ✅ | — | ✅ Student/Mistake | BFF |

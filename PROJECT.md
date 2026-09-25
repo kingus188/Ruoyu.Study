@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 5 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、3 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由独立仓库 `Ruoyu.Admin` 提供（ADR-0010）。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 4 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、3 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由独立仓库 `Ruoyu.Admin` 提供（ADR-0010），题库与知识点管理由独立仓库 `Quaestura` 提供（ADR-0011）。
 
 ## 子项目清单
 
@@ -15,7 +15,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
-| QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、管理与精确搜索；解析委托外部 StructaDoc 服务并同步 Blocks/Markdown/Assets 到本地（ADR-0009）；自托管 Vue 管理端使用 Identity `role=admin` 认证（纯 HTTP，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
@@ -58,6 +57,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |------|------|------|
 | Lexarbor | [philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) | 原 Vocabulary 服务；已迁为通用开源产品，本仓库不再构建、部署或拥有其数据 |
 | Ruoyu.Admin | [philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin) | 原 Admin Portal（`src/admin_portal`）；MIT 开源，主责 Storage Audit 上下文与 `ruoyu_admin` 数据。本仓库不再构建或部署它，但继续为它提供 Student / Mistake / Homework / Portal HTTP 契约（ADR-0010） |
+| Quaestura | [philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura) | 原 QuestionBank 服务（`src/services/ruoyu.questionBank`）；MIT 开源，主责 Question Catalog 上下文与题库数据。迁出前未在任何环境部署、无本仓库消费方；本仓库不再构建或部署它（ADR-0011） |
 
 ## 技术栈
 
@@ -101,17 +101,17 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                             │  (S3 :8333)  │
                             └──────────────┘
                                    ▲
-          ┌────────────────────────┼────────────────┐
-          │                                         │
-    ┌──────┴─────────┐                       ┌──────┴───────┐
-    │  DocLibrary    │                       │ QuestionBank │
-    │  :5012         │                       │ HTTP :5007   │
-    └──┬─────────┬───┘                       └───────┬──────┘
-       │         │                                   │
-       │   ┌─────┴───────┐                     ┌─────┴───────┐
-       │   │ OpenSearch  │                     │  SeaweedFS  │
-       │   └─────────────┘                     │  (S3 :8333) │
-  ┌────┴───────────────┐                       └─────────────┘
+          ┌────────────────────────┘
+          │
+    ┌─────┴──────────┐
+    │  DocLibrary    │
+    │  :5012         │
+    └──┬─────────┬───┘
+       │         │
+       │   ┌─────┴───────┐
+       │   │ OpenSearch  │
+       │   └─────────────┘
+  ┌────┴───────────────┐
   │ StructaDoc (外部)   │
   │ HTTP :8080         │
   └────────────────────┘
@@ -141,7 +141,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Ruoyu.Admin（外部仓库）→ Student / Mistake / Homework / Teacher Portal / Assistant Portal / Identity / SeaweedFS：见「服务间依赖」中的外部仓库消费方表。这些端点仍由本仓库各服务主责，变更时必须把 Ruoyu.Admin 视为受影响方——它持有手写镜像 DTO，没有编译期同步
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
-- Assistant Portal → Mistake HTTP / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
+- Assistant Portal → Mistake HTTP / DocLibrary HTTP：业务 BFF 代理（规划）；题库管理如需接入，目标为外部仓库 Quaestura（原 QuestionBank，ADR-0011）
 - DocLibrary → Identity HTTP/OIDC：管理员密码登录、Token刷新/撤销、OIDC discovery/JWKS 校验
 - DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
 - DocLibrary → StructaDoc (HTTP)：文档上传、Parse Run 创建/轮询、Blocks/Markdown/Assets 同步、解析图片代理读取、删除（ADR-0009）
@@ -165,7 +165,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5002 | Identity | HTTP | 对外 |
 | 8080 | StructaDoc | HTTP | 内部（DocLibrary 专用；管理端经反向代理暴露时可对外） |
 | 5004 | Teacher Portal API | HTTP | 对外 |
-| 5007 | QuestionBank | HTTP | 内部 |
 | 5005 | Student | HTTP | 内部（host 映射，地址由 Consul 配置） |
 | 5007 | Mistake | HTTP | 内部（host 映射，地址由 Consul 配置） |
 | 5009 | Homework | HTTP | 内部 |
@@ -206,19 +205,17 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback） |
 | Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | DocLibrary | HTTP | 5012 | 文档上传/解析（规划） |
-| Assistant Portal API | QuestionBank | HTTP | 5007 | 题库管理（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
 | Mistake | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
-| QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
 | DocLibrary | Identity | HTTP/OIDC | 5002 | 管理员登录、Token刷新/撤销、OIDC discovery/JWKS |
 | DocLibrary | SeaweedFS | S3 API | 8333 | 存量对象只读兼容与删除清理（新原件/产物不再写入） |
 | DocLibrary | OpenSearch | HTTP | 9200 | 精确搜索 + 块索引 |
 | DocLibrary | StructaDoc | HTTP | 8080 | 文档上传（POST /api/v1/documents）、Parse Run 创建/轮询、Blocks/Markdown/Assets 同步与图片代理、文档/Run 删除；ApiKey 认证 |
 
-SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake、QuestionBank、DocLibrary 和 Ruoyu.Admin（外部仓库）通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。
+SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake、DocLibrary 和 Ruoyu.Admin（外部仓库）通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。
 
 ## 数据库清单
 
@@ -228,7 +225,6 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `ruoyu_study_student` | PostgreSQL | 学生档案与上传记录 | Student |
 | `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Mistake |
 | `ruoyu_study_homework` | PostgreSQL | 作业数据 | Homework |
-| `ruoyu_study_questionbank` | PostgreSQL | 题库数据 | QuestionBank |
 | `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |

@@ -10,7 +10,7 @@
 | Admin | `Admin/`（待补充能力文档） | 已实现（AdminController 13 端点） |
 | Mistake | [Mistake/](./Mistake/README.md) | 已实现（含本轮 P0/P1 修复） |
 | Document | `Document/` | 待实现 |
-| QuestionBank | `QuestionBank/` | 待实现 |
+| Quaestura | `Quaestura/` | 待实现（原 QuestionBank，已迁出为外部仓库 Quaestura，ADR-0011） |
 
 ## 已有文档
 

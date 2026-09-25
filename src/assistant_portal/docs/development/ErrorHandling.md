@@ -51,4 +51,4 @@ Response
 | `ASSISTANT_TEACHER_CONFLICT` | 409 | 该账户已是教师，不能成为助教 |
 | `IDENTITY_CALLBACK_FAILED` | 502 | Identity 回调失败 |
 | `IDENTITY_TOKEN_INVALID` | 401 | Identity 返回的 Token 无效 |
-| `DOWNSTREAM_SERVICE_FAILED` | 502 | Mistake/DocLibrary/QuestionBank 调用失败 |
+| `DOWNSTREAM_SERVICE_FAILED` | 502 | Mistake/DocLibrary/Quaestura 调用失败 |

@@ -54,7 +54,7 @@ sudo lsof -i :<port>   # Linux
 sudo netstat -tlnp | grep <port>
 ```
 
-**注意**：Mistake 已发布 host 端口 5007。未来在同一宿主机部署同样监听 5007 的 QuestionBank 时，必须为 QuestionBank 分配其他 host 端口或使用其他主机。
+**注意**：Mistake 已发布 host 端口 5007。（原 QuestionBank 亦监听 5007，现已迁出为外部仓库 Quaestura，ADR-0011；本环境不再部署它，该端口冲突已消解。）
 
 ---
 

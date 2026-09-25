@@ -45,7 +45,7 @@
 ## 2. 业务请求（规划）
 
 ```
-助教前端 → BFF → 下游服务（Mistake / DocLibrary / QuestionBank）
+助教前端 → BFF → 下游服务（Mistake / DocLibrary / Quaestura）
                 ↓
             JWT 中 roles 含 "assistant"
             下游服务不感知角色，由 BFF 控制可访问的接口范围

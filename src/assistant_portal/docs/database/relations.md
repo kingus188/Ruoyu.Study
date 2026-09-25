@@ -39,5 +39,5 @@
 
 ## 不存在关联的表
 
-- 不与 `ruoyu_study_mistake` / `ruoyu_study_student` / `ruoyu_study_questionbank` 直接关联
-- Mistake / DocLibrary / QuestionBank 通过 BFF 调用，业务数据归各自服务所有
+- 不与 `ruoyu_study_mistake` / `ruoyu_study_student` 直接关联（原 `ruoyu_study_questionbank` 已随 QuestionBank 迁出为外部仓库 Quaestura，ADR-0011）
+- Mistake / DocLibrary / Quaestura（原 QuestionBank，外部仓库）通过 BFF 调用，业务数据归各自服务所有

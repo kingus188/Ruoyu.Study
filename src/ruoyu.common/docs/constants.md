@@ -112,7 +112,7 @@ JWT 中的角色字符串常量。角色由各 Portal 的 `/api/auth/callback` �
 
 ### 使用场景
 
-- **Tag CRUD 权限**（QuestionBank）：写操作要求 `IsInAnyRole(StaffRoles)`，修改/删除附加 `CreatedBy == 当前 userId` 归属校验
+- **Tag CRUD 权限**（原 QuestionBank，已迁出为 Quaestura 并使用其自带常量副本）：写操作要求 `IsInAnyRole(StaffRoles)`，修改/删除附加 `CreatedBy == 当前 userId` 归属校验
 - **BFF 角色判定**：teacher_portal/assistant_portal 的 AuthController 角色字符串应统一引用 `RoleConstants.Teacher`/`RoleConstants.Assistant`，不再硬编码（后续清理任务）
 
 ### 设计约束

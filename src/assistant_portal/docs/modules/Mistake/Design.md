@@ -137,7 +137,7 @@ assistant_portal 后端在 E2E 环境通过 `--urls "http://localhost:5022"` 指
 | Student gRPC | 5005 | ✅ |
 | Mistake gRPC | 5006 | ✅ |
 
-不依赖 DocLibrary / QuestionBank（assistant_portal 后端不直接调用这两个服务）。
+不依赖 DocLibrary / Quaestura（assistant_portal 后端不直接调用这两个服务）。
 
 ### start-all.sh 接入
 

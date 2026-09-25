@@ -10,11 +10,11 @@
 | **Teacher Portal** | HTTP | 出 | 助教-教师身份互斥校验（`GET /api/auth/check-teacher`） | 调用失败时拒绝登记 |
 | **Mistake 服务** | gRPC | 出 | 错题上传、审核、查询 | 调用方重试或前端报错 |
 | **DocLibrary** | HTTP | 出 | 文档上传、解析结果查询 | 调用方重试或前端报错 |
-| **QuestionBank** | HTTP | 出 | 题目管理、标签管理 | 调用方重试或前端报错 |
+| **Quaestura** | HTTP | 出 | 题目管理、标签管理 | 调用方重试或前端报错 |
 
 ## HTTP API（入方向）
 
-> 当前实现：Auth 模块 + Admin 模块 + Mistake 模块（错题上传/审核/查看，复用自共享库）+ 健康检查。Document/QuestionBank 模块待实现。
+> 当前实现：Auth 模块 + Admin 模块 + Mistake 模块（错题上传/审核/查看，复用自共享库）+ 健康检查。Document/Quaestura 模块待实现。
 
 ### 认证端点（AuthController）
 
@@ -67,7 +67,7 @@
 
 ### 下游服务失败
 
-- Mistake / DocLibrary / QuestionBank 调用失败时，Assistant Portal 返回 502 + 错误码，前端展示错误提示
+- Mistake / DocLibrary / Quaestura 调用失败时，Assistant Portal 返回 502 + 错误码，前端展示错误提示
 - 不做自动重试，由用户手动重试
 
 ## 调用方权限

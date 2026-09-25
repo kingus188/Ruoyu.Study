@@ -36,7 +36,7 @@
 | REQ-DOC-01 | 上传文档到 DocLibrary | P1 | 待实现 |
 | REQ-DOC-02 | 查询文档解析状态 | P1 | 待实现 |
 
-### QuestionBank 模块
+### Quaestura 模块
 
 | ID | 需求 | 优先级 | 状态 |
 |----|------|--------|------|

@@ -38,7 +38,6 @@
 │  ├─ ruoyu-student       (ruoyu.study.student)              │
 │  ├─ ruoyu-mistake       (ruoyu.study.mistake)              │
 │  ├─ ruoyu-homework      (ruoyu.study.homework)             │
-│  ├─ ruoyu-questionbank  (ruoyu.study.questionbank)         │
 │  └─ ruoyu-doclibrary    (ruoyu.doclibrary)                 │
 │                                                         │
 │  前端 / BFF 代理 (HTTP)                                   │
@@ -107,7 +106,7 @@ cd Ruoyu.Study/script/build-script
 
 # 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序）：
 #     02-doclibrary → 03-student → 04-mistake
-#     → 05-homework → 06-questionbank
+#     → 05-homework
 #     → 20/21-teacher-portal
 #     → 30/31-user-portal → 40/41-assistant-portal
 sudo bash 00-all.build.sh
@@ -148,7 +147,6 @@ curl -s http://localhost:8500/v1/catalog/services
 | ruoyu-student | GrpcService, ImageUpload, Fingerprint |
 | ruoyu-mistake | ReviewMistakeItem, MigrateImagesToMistake |
 | ruoyu-homework | HomeworkDomainService, Validation |
-| ruoyu-questionbank | SearchAsync, KnowledgeService, WouldCreateCycle |
 | ruoyu-doclibrary | OssService, Mapster |
 
 ---

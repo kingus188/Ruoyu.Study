@@ -5,7 +5,7 @@
 `assistant_portal` 是 Ruoyu.Study 平台的**助教门户服务**，作为对外助教的统一入口。承担：
 
 - 助教身份认证（通过 Identity 服务签发 JWT）
-- 业务能力 BFF（代理调用 Mistake / DocLibrary / QuestionBank 等下游服务）
+- 业务能力 BFF（代理调用 Mistake / DocLibrary / Quaestura 等下游服务）
 
 ## 上下游关系
 
@@ -21,7 +21,7 @@
 │  - Auth: SmsLogin / CheckAssistant   │
 │  - Mistake BFF                       │
 │  - DocLibrary BFF                    │
-│  - QuestionBank BFF                  │
+│  - Quaestura BFF                  │
 └──┬───────────────────────────────┬───┘
    │                               │
    │ HTTP (token)                  │ HTTP (callback)
@@ -37,7 +37,7 @@
 BFF 下游调用：
   → Mistake Service (gRPC :5006)         错题上传/审核
   → DocLibrary (HTTP :5012)              文档上传
-  → QuestionBank (HTTP :5007)            题库管理
+  → Quaestura (HTTP :5007)            题库管理
   → Student Service (gRPC :5005)         学生信息查询（如需）
 ```
 
@@ -56,7 +56,7 @@ BFF 下游调用：
 | SignaCore | 认证服务 | JWT 签发 + JWKS 公钥验证 |
 | Mistake 服务 | gRPC | 错题上传、审核、查询 |
 | DocLibrary | HTTP | 文档上传、解析 |
-| QuestionBank | HTTP | 题库管理 |
+| Quaestura | HTTP | 题库管理 |
 
 ## 端口分配
 

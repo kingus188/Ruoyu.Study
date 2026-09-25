@@ -27,6 +27,6 @@ Assistant Portal 是面向系统对外助教的门户服务，承接助教认证
 1. **Auth 模块**：助教认证（SmsLogin + CheckAssistant + IdentityCallback + assistant_accounts 表）— 已实现
 2. **Mistake 上传/审核模块**：复用 Mistake 服务（含本轮 P0/P1 修复）— 已实现
 3. **Document 模块**：复用 DocLibrary 服务 — 待实现
-4. **QuestionBank 模块**：复用 QuestionBank 服务 — 待实现
+4. **Quaestura 模块**：复用 Quaestura 服务（原 QuestionBank，已迁出为外部仓库 [Quaestura](https://github.com/philfanzhou/Quaestura)，ADR-0011）— 待实现，若落地则为跨仓库 HTTP 调用
 
 详见各模块文档。

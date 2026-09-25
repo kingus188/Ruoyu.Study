@@ -19,7 +19,7 @@
 | D4 | SignaCore bootstrap 状态机 | ✅ 已适配 | 可写持久化 config；live/ready 分离；管理员密码与一次性 bootstrap code 分离 |
 | D5 | Student/Mistake/Homework gRPC→HTTP 迁移 | ✅ 确认 | 三服务 HTTP 均响应 |
 | D6 | BFF start.sh 残留 gRPC 地址引用 | ⚠️ 触发 | **实际触发 N2**，见下表 |
-| D7 | Mistake/QuestionBank 端口冲突（均 5007） | ✅ 无冲突 | mistake 已加 `-p ${Port}:5007` 映射，QuestionBank 通过容器名区分 |
+| D7 | Mistake/QuestionBank 端口冲突（均 5007） | ✅ 已消解 | QuestionBank 已迁出为外部仓库 Quaestura（ADR-0011），不再于本环境部署，5007 冲突不复存在 |
 | D8 | Mistake start.sh 残留空 `Endpoints__Grpc` | ✅ 已修复 | 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量，HTTP 端口固定为 5007（`Program.cs` 硬编码） |
 
 ---

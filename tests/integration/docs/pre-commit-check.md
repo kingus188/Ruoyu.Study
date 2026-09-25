@@ -112,14 +112,15 @@ python3 tests/documentation/test_check_docs.py
 |------|-------------|------|
 | 1 | `src/services/ruoyu.student/src/Ruoyu.Study.Student.sln` | 学生服务 |
 | 2 | `src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln` | 错题服务 |
-| 3 | `src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
-| 4 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 5 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
-| 6 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
-| 7 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
-| 8 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
+| 3 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
+| 4 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
+| 5 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
+| 6 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
+| 7 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
 
 > Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不再纳入本仓库编译验证；其构建与测试由该仓库自行负责。
+>
+> QuestionBank 已于 ADR-0011 迁出为外部仓库 [Quaestura](https://github.com/philfanzhou/Quaestura)，不再纳入本仓库编译验证；其构建与测试由该仓库自行负责。
 
 #### 前端 (Vue/TypeScript) 项目
 | 序号 | 项目路径 | 说明 |
@@ -172,10 +173,9 @@ cd src/assistant_portal/frontend && npm run build
 |------|-------------|------|
 | 1 | `src/ruoyu.common/test/` | 公共库测试 |
 | 2 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
-| 3 | `src/services/ruoyu.questionBank/test/` | 题库服务测试 |
-| 4 | `src/services/ruoyu.student/test/` | 学生服务测试 |
-| 5 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
-| 7 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
+| 3 | `src/services/ruoyu.student/test/` | 学生服务测试 |
+| 4 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
+| 5 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -212,10 +212,9 @@ dotnet test --configuration Release --verbosity normal
 | 2 | ruoyu.study.student | `scripts/3.student/1.build/Dockerfile` |
 | 3 | ruoyu.homework | `scripts/4.homework/1.build/Dockerfile` |
 | 4 | ruoyu.mistake | `scripts/5.mistake/1.build/Dockerfile` |
-| 5 | ruoyu.questionbank | `scripts/6.questionbank/1.build/Dockerfile` |
-| 6 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
-| 7 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
-| 8 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
+| 5 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
+| 6 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
+| 7 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
 
 #### Web 前端
 | 序号 | 服务名称 | Dockerfile 路径 |

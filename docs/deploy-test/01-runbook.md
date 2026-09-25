@@ -102,7 +102,6 @@ CREATE DATABASE ruoyu_identity;
 CREATE DATABASE ruoyu_study_student;
 CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_study_homework;
-CREATE DATABASE ruoyu_study_questionbank;
 CREATE DATABASE ruoyu_study_doclibrary;
 CREATE DATABASE ruoyu_teacher;
 CREATE DATABASE ruoyu_assistant;
@@ -169,7 +168,6 @@ export CONSUL_TOKEN='<from-deployment-secret>'
 bash src/services/ruoyu.student/start.sh &
 bash src/services/ruoyu.mistake/start.sh &
 bash src/services/ruoyu.homework/start.sh &
-bash src/services/ruoyu.questionBank/start.sh &
 bash src/services/ruoyu.doclibrary/start.sh &
 ```
 
@@ -281,7 +279,7 @@ curl -s -o /dev/null -w "${STRUCTADOC_URL%/}/health/ready -> HTTP %{http_code}\n
   --max-time 5 "${STRUCTADOC_URL%/}/health/ready"
 ```
 
-`192.168.100.10` 是仓库示例地址，执行前必须通过对应 URL 变量指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
+`192.168.100.10` 是仓库示例地址，执行前必须通过对应 URL 变量指定实际地址。预期全部为 200 或 401（部分服务需认证）。
 
 ### 4.3 Identity OIDC 发现端点
 
@@ -332,12 +330,9 @@ bash tests/e2e/run.sh
 
 | 服务 | 容器内端口 |
 |------|-----------|
-| QuestionBank | 5007 |
 | User API | 5003 |
 | Teacher API | 5004 |
 | Assistant API | 5021 |
-
-> ⚠️ **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。未来在 Mistake 同一宿主机部署 QuestionBank 时，必须为 QuestionBank 分配不同的 host 端口或使用其他主机，并同步更新 Consul。
 
 ### 6.2 Identity Token 端点 JSON 字段命名
 

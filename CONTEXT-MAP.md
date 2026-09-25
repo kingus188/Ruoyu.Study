@@ -9,7 +9,7 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - [Learner](./src/services/ruoyu.student/CONTEXT.md) — 定义学生档案、账户映射、开放学科和学习图片采集。
 - [Mistake Learning](./src/services/ruoyu.mistake/CONTEXT.md) — 定义学习者错题、审核、练习和错因。
 - [Homework](./src/services/ruoyu.homework/CONTEXT.md) — 定义作业布置、提交、评审和周期性打卡。
-- [Question Catalog](./src/services/ruoyu.questionBank/CONTEXT.md) — 定义可复用题目、题目内容、知识点和标签。
+- [Question Catalog](https://github.com/philfanzhou/Quaestura/blob/main/CONTEXT.md) — 由独立仓库 Quaestura 维护（原 `src/services/ruoyu.questionBank`，ADR-0011），定义可复用题目、题目内容、知识点和标签。
 - [Document Library](./src/services/ruoyu.doclibrary/CONTEXT.md) — 定义文档文件、解析结果、内容块和解析图片。
 - [Storage Audit](https://github.com/philfanzhou/Ruoyu.Admin/blob/main/CONTEXT.md) — 由独立仓库 Ruoyu.Admin 维护，定义存储审计运行、审计记录、孤儿对象和处置结果。
 
@@ -23,8 +23,8 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - **Teaching Staff → Mistake Learning**：Staff 以 reviewer 身份审核 Mistake Item，不取得其所有权。
 - **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。教师身份、管辖学生与学科权限由 Teacher Portal BFF 在请求边界校验（PD-006 方案 A，参见 [ADR-0002](docs/adr/0002-homework-identity-authority.md)）。
 - **Storage Audit → Learner / Mistake Learning / Homework**：Storage Audit 汇总业务引用以识别 Orphan Object，不改写业务主数据。该上下文已迁出为独立仓库（ADR-0010），引用汇总只经 HTTP，本仓库的 Learner、Mistake Learning 与 Homework 端点是它的判定依据：任一契约变更或引用聚合缺失都会让 Storage Audit 把在用对象误判为 Orphan Object，而处置动作是真实删除。变更这三方的图片存储路径或引用查询端点时，必须把 Ruoyu.Admin 视为受影响方。
-- **Question Catalog 与 Mistake Learning**：当前没有直接集成；Question 是可复用内容，Mistake Item 是学习者特定记录。
-- **Document Library 与 Question Catalog**：当前没有已实施的导入契约，不建立规划依赖。
+- **Question Catalog 与 Mistake Learning**：Question Catalog 已迁出为独立仓库 Quaestura（ADR-0011），迁出前与 Mistake Learning 即无直接集成，也无本仓库消费方；Question 是可复用内容，Mistake Item 是学习者特定记录。
+- **Document Library 与 Question Catalog**：Question Catalog 现为外部仓库 Quaestura；迁出前后均无已实施的导入契约，不建立规划依赖。
 
 ## Shared Language
 
@@ -49,3 +49,4 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 
 - [ADR-0001：按领域语言划分 bounded context](./docs/adr/0001-bounded-context-boundaries.md)
 - [ADR-0010：将 Admin Portal 迁出为 Ruoyu.Admin](./docs/adr/0010-extract-ruoyu-admin.md)
+- [ADR-0011：将 QuestionBank 迁出为 Quaestura](./docs/adr/0011-extract-quaestura.md)

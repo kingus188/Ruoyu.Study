@@ -13,7 +13,7 @@
 | 用户身份 | Identity | JWT claims |
 | 错题 | Mistake 服务 | gRPC 调用 |
 | 文档 | DocLibrary | HTTP 调用 |
-| 题库 | QuestionBank | HTTP 调用 |
+| 题库 | Quaestura | HTTP 调用 |
 | 学生档案 | Student 服务 | gRPC 调用（如需） |
 
 ## 数据写入权限
