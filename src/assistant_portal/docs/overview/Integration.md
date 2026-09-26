@@ -9,7 +9,7 @@
 | **SignaCore** | HTTP | 出 | JWT 签发（`POST /api/auth/token`）+ JWKS 公钥验证（OIDC discovery）+ 回调接收 + 网关用户搜索/授予/撤销角色 | 登录/刷新失败返回 401/502 |
 | **Teacher Portal** | HTTP | 出 | 助教-教师身份互斥校验（`GET /api/auth/check-teacher`） | 调用失败时拒绝登记 |
 | **Mistake 服务** | gRPC | 出 | 错题上传、审核、查询 | 调用方重试或前端报错 |
-| **DocLibrary** | HTTP | 出 | 文档上传、解析结果查询 | 调用方重试或前端报错 |
+| **Doctheca** | HTTP | 出 | 文档上传、解析结果查询 | 调用方重试或前端报错 |
 | **Quaestura** | HTTP | 出 | 题目管理、标签管理 | 调用方重试或前端报错 |
 
 ## HTTP API（入方向）
@@ -67,7 +67,7 @@
 
 ### 下游服务失败
 
-- Mistake / DocLibrary / Quaestura 调用失败时，Assistant Portal 返回 502 + 错误码，前端展示错误提示
+- Mistake / Doctheca / Quaestura 调用失败时，Assistant Portal 返回 502 + 错误码，前端展示错误提示
 - 不做自动重试，由用户手动重试
 
 ## 调用方权限

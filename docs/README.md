@@ -74,7 +74,7 @@ docs/
 | Homework | `src/services/ruoyu.homework/docs/README.md` |
 | Quaestura（已迁出） | [github.com/philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura/blob/main/docs/README.md) |
 | Lexarbor（已迁出） | [github.com/philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) |
-| DocLibrary | `src/services/ruoyu.doclibrary/docs/README.md` |
+| Doctheca（已迁出） | [github.com/philfanzhou/Doctheca](https://github.com/philfanzhou/Doctheca/blob/main/docs/README.md) |
 | Ruoyu.Admin（已迁出） | [github.com/philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin/blob/main/docs/README.md) |
 | Teacher Portal | `src/teacher_portal/docs/README.md` |
 | User Portal | `src/user_portal/docs/README.md` |

@@ -87,9 +87,10 @@ echo ""
 # 0.5 确认业务数据库存在
 # ruoyu_admin 的数据主责随 ADR-0010 转移到外部仓库 Ruoyu.Admin，但测试环境的
 # PostgreSQL 由本脚本统一供给，建库仍在此处；表结构由 Admin 自身启动时创建。
+# DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca（数据库更名 doctheca），本脚本
+# 不再供给其库或部署其容器；待 Doctheca 自身 CI 发布镜像后按外部服务方式部署。
 echo "  确认业务数据库..."
 for db in ruoyu_identity ruoyu_study_student ruoyu_study_mistake ruoyu_study_homework \
-          ruoyu_study_doclibrary \
           ruoyu_teacher ruoyu_assistant ruoyu_admin; do
     exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
     if [ "$exists" = "1" ]; then
@@ -107,7 +108,6 @@ echo ""
 BUSINESS_CONTAINERS=(
     ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
-    ruoyu-doclibrary
     ruoyu-homework ruoyu-mistake ruoyu-student "$SIGNACORE_CONTAINER_NAME"
     structadoc
 )
@@ -208,7 +208,7 @@ done
 echo ""
 
 # Identity-calling applications need their own SignaCore credentials. Verify and load them before
-# starting DocLibrary or any portal backend.
+# starting any portal backend.
 echo "  Verifying SignaCore Apps for Ruoyu consumers..."
 if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
     : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
@@ -234,7 +234,8 @@ else
 fi
 echo ""
 
-# 3.2 StructaDoc（外部依赖服务，DocLibrary 解析依赖它，必须在 DocLibrary 之前就绪）
+# 3.2 StructaDoc（外部依赖服务；其消费方 DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca。
+#     StructaDoc 仍保留部署，供同环境的 Doctheca 使用；本仓库自身服务不再消费它）
 echo "--- 3.2 启动 StructaDoc ---"
 if ! docker ps --filter "name=^/structadoc$" --filter "status=running" | grep -q structadoc; then
     docker rm -f structadoc 2>/dev/null || true
@@ -249,29 +250,22 @@ fi
 if curl -sf --max-time 5 http://localhost:8080/health/ready >/dev/null 2>&1; then
     echo "  [OK] structadoc ready"
 else
-    echo "  [WARN] structadoc not ready (DocLibrary 解析将失败；首次部署需访问 /setup 建管理员，并在 /admin 配置 MinerU Provider 与 DocLibrary API key)"
+    echo "  [WARN] structadoc not ready (外部 Doctheca 的解析将失败；首次部署需访问 /setup 建管理员，并在 /admin 配置 MinerU Provider 与 Doctheca API key)"
     docker logs --tail 20 structadoc 2>&1
 fi
 echo ""
 
-# 3.3 Student/Mistake/Homework/DocLibrary
+# 3.3 Student/Mistake/Homework
 echo "--- 3.3 启动微服务 ---"
 MICROSERVICES=(
     "src/services/ruoyu.student/start.sh"
     "src/services/ruoyu.mistake/start.sh"
     "src/services/ruoyu.homework/start.sh"
-    "src/services/ruoyu.doclibrary/start.sh"
 )
 for script in "${MICROSERVICES[@]}"; do
     name=$(basename "$(dirname "$script")")
     echo "  Starting $name..."
-    if [ "$name" = "ruoyu.doclibrary" ]; then
-        IDENTITY_APP_ID="$IDENTITY_APP_ID_DOCLIBRARY" \
-        IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET_DOCLIBRARY" \
-        bash "$REPO_ROOT/$script" &
-    else
-        bash "$REPO_ROOT/$script" &
-    fi
+    bash "$REPO_ROOT/$script" &
     SCRIPT_PID=$!
     sleep 10
     kill $SCRIPT_PID 2>/dev/null || true  # 杀掉 docker logs -f

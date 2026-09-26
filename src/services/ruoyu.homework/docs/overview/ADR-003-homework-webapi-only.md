@@ -40,7 +40,7 @@ ruoyu.homework 服务当前是 **WebAPI/gRPC 混合态**：
 
 ### 动机
 
-- 协议收敛：homework、doclibrary、questionBank（现已迁出为独立仓库 Quaestura，ADR-0011）最终统一 HTTP；仅 student / mistake 保留 gRPC（investigation 阶段保留）。
+- 协议收敛：homework、doclibrary（现已迁出为独立仓库 Doctheca，ADR-0012）、questionBank（现已迁出为独立仓库 Quaestura，ADR-0011）最终统一 HTTP；仅 student / mistake 保留 gRPC（investigation 阶段保留）。
 - 运维简化：双协议增加 tracing、证书、LB 配置成本。HTTP 一致性降低跨服务调试成本。
 - 新同学 onboarding：不再需要同时理解 gRPC proto + REST 控制器两套范式。
 - 对齐 ADR-002：PeriodicCheckIn 默认走了 HTTP — 把隐性选择升级为显性 policy。

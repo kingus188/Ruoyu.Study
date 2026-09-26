@@ -6,7 +6,9 @@ namespace Ruoyu.Study.Common.Ai;
 /// <summary>
 /// SSE stream chunk. Each "data: {...}" line deserializes to this shape.
 /// Only delta.content is accumulated; other fields (finish_reason, usage) are ignored.
-/// Used by streaming clients (e.g. doclibrary LLM document analysis).
+/// Used by streaming clients (SSE). The only streaming consumer (DocLibrary LLM document
+/// analysis) was extracted to the external Doctheca repo (ADR-0012); models retained for the
+/// streaming capability.
 /// </summary>
 public record OpenAiStreamChunk
 {

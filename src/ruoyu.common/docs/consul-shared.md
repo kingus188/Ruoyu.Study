@@ -73,9 +73,9 @@
   - `HomeworkService:Url`
   - `TeacherPortal:Url`（user_portal check-teacher + Ruoyu.Admin HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
   - `AssistantPortal:Url`（Ruoyu.Admin HTTP 代理；AdminApiKey 为敏感凭据,保留在 Ruoyu.Admin start.sh）
-  - `DocLibraryService:Url`（assistant_portal 消费）
+  - `DocLibraryService:Url`（assistant_portal 消费的规划占位；原 DocLibrary 已迁出为外部仓库 Doctheca，ADR-0012，模块未实现）
   - `QuestionBankService:Url`（assistant_portal 消费的规划占位；原 QuestionBank 已迁出为外部仓库 Quaestura，模块未实现，该键当前指向不存在的服务）
-  - `StructaDoc:BaseUrl`（doclibrary 调用外部 StructaDoc 解析服务；`StructaDoc:ApiKey` 为敏感凭据，保留在 doclibrary start.sh 环境变量注入）
+  - `StructaDoc:BaseUrl`（原 doclibrary 调用外部 StructaDoc 解析服务；doclibrary 已迁出为 Doctheca，ADR-0012，该键现由外部 Doctheca 消费。`StructaDoc:ApiKey` 为敏感凭据，保留在 Doctheca start.sh 环境变量注入）
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
 
@@ -83,7 +83,7 @@
 
 首批迁移到该共享项目的服务：
 
-- `src/services/ruoyu.doclibrary`
+- `src/services/ruoyu.doclibrary`（已迁出为外部仓库 Doctheca，ADR-0012；携带 vendored 副本 `Doctheca.Consul`）
 - `src/services/ruoyu.homework`
 - `src/services/ruoyu.mistake`
 
@@ -101,7 +101,6 @@
 | 服务 | Consul 配置源 | BuildOrFallback DB | OSS 共享配置 | 服务间调用地址 | 备注 |
 |------|:---:|:---:|:---:|:---:|------|
 | mistake | ✅ | ✅ | ✅ | ✅ StudentService | 参考标准 |
-| doclibrary | ✅ | ✅ | ✅ | ✅ IdentityService | 管理员登录与 OIDC/JWKS |
 | student | ✅ | ✅ | ✅ | — | 被调用方 |
 | homework | ✅ | ✅ | — | — | 无 OSS |
 | TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |

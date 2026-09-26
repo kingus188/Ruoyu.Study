@@ -138,7 +138,7 @@ public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 | Student | `uploads/`、`mistakes/` | 图片上传、迁移、缩略图 |
 | Mistake | `mistakes/`、`uploads/` | 错题图片读取、迁移、缩略图、删除 |
 | QuestionBank → Quaestura（已迁出，ADR-0011） | `questions/`（外部仓库主责） | 本仓库不再配置或部署其 OSS 访问 |
-| DocLibrary | 未配置 | 当前可访问整个桶 |
+| DocLibrary → Doctheca（已迁出，ADR-0012） | `documents/`（外部仓库主责；新原件/产物由 StructaDoc 主责，存量只读兼容） | 本仓库不再配置或部署其 OSS 访问 |
 | Admin Portal | 未配置 | 审计浏览、僵尸清理和迁移辅助 |
 
 ### 示例

@@ -6,7 +6,7 @@
 
 - 助教身份认证（短信登录 + Identity 回调）
 - 错题上传与审核（复用 Mistake 服务）
-- 文档上传（复用 DocLibrary 服务）
+- 文档上传（复用 Doctheca 服务）
 - 题库管理（复用 Quaestura 服务）
 
 ## 关键约束

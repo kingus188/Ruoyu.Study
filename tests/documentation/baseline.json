@@ -2,10 +2,6 @@
   "version": 1,
   "broken_links": [],
   "legacy_suite_masks": {
-    "src/services/ruoyu.doclibrary/docs/modules/AdminAuthentication": 63,
-    "src/services/ruoyu.doclibrary/docs/modules/DocumentExport": 63,
-    "src/services/ruoyu.doclibrary/docs/modules/DocumentMetadataAnalysis": 63,
-    "src/services/ruoyu.doclibrary/docs/modules/DocumentSearch": 63,
     "src/services/ruoyu.homework/docs/modules/Homework": 63,
     "src/services/ruoyu.mistake/docs/Integration/Oss": 63,
     "src/services/ruoyu.mistake/docs/Integration/Portals": 63,

@@ -285,7 +285,7 @@ consul/
 > **当前阶段范围**：
 > - SignaCore 不读取 `config/ruoyu/*`；全局配置以自身业务数据库为权威，仅可选使用数据库设置注册 Consul discovery
 > - `ruoyu.common` 新增独立共享项目 `Ruoyu.Study.Consul.Shared`，统一承载 KV Loader、缓存回退、配置优先级合并与 Steeltoe Discovery 注册
-> - `Student`、`DocLibrary`、`Homework`、`Mistake` 与各 Portal 直接引用共享 Consul 项目
+> - `Student`、`Homework`、`Mistake` 与各 Portal 直接引用共享 Consul 项目（原 `DocLibrary` 已随 ADR-0012 迁出为外部仓库 Doctheca，携带 vendored 副本 `Doctheca.Consul`，仍从共享 KV 读取）
 > - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.2.0`
 > - SignaCore 不引用该共享项目，避免独立仓库反向依赖 `ruoyu.common`
 
@@ -413,7 +413,7 @@ SignaCore 不使用这棵启动参数。其部署侧只负责镜像、端口、�
 | **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/shared.json` | P0 |
 | **多个服务** | `OpenSearch:Url` | `config/ruoyu/shared.json` | P0 |
 | **SignaCore** | 数据库目标与外部根密钥 | 外部持久化 `config/signacore.bootstrap.json` | P0 |
-| **DocLibrary** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | `src/services/ruoyu.doclibrary/start.sh` / `appsettings.json` | P0 |
+| **Doctheca（原 DocLibrary，外部仓库）** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | 外部仓库 Doctheca 的 `start.sh` / `appsettings.json`（ADR-0012；仍从共享 Consul KV 读取） | P0 |
 | **Homework** | `ConnectionStrings:Default` 中的数据库名、gRPC/HTTP 端口 | `src/services/ruoyu.homework/start.sh` / `appsettings.json` | P0 |
 | **Mistake** | `ConnectionStrings:Default` 中的数据库名、`VlAnalyzer:*`、gRPC/HTTP 端口 | `src/services/ruoyu.mistake/start.sh` / `appsettings.json` | P0 |
 | **SignaCore** | PublicBaseUrl、JWT、回调、provider、observability、可选 Consul discovery | SignaCore `system_settings` | P0 |

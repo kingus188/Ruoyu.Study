@@ -1,5 +1,7 @@
 # Ai.Shared — AI 调用共享库
 
+> **消费方变更（ADR-0012）**：doclibrary 已迁出为外部仓库 Doctheca，并携带 vendored 副本 `Doctheca.Ai`。本库在仓库内的消费方现仅剩 mistake（VL 图片分析，非流式）。下文所有 `doclibrary` 引用与 SSE 流式场景描述的是原双消费方设计；`OpenAiSseReader`/流式能力在仓库内已无消费方，是否收缩为独立清理决策。
+
 路径：`src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/`
 
 引用方：doclibrary（LLM 文档分析）、mistake（VL 图片分析）

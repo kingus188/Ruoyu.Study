@@ -3,6 +3,8 @@
 > 本档为 AI 在远程 Debian 测试环境执行**部署 + 自动测试**的操作指南。
 > 连接信息（IP / 账户 / 密码）由用户在对话中提供，不记录在本档。
 
+> **DocLibrary 已迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)（ADR-0012）**：下文容器树/构建顺序/测试目标中涉及 DocLibrary 的条目代表其迁出前状态，本仓库已不再构建或部署它；测试环境中它作为外部服务运行。详见 [README.md](./README.md) 顶部说明。
+
 ---
 
 ## 1. 登录与权限
@@ -104,8 +106,8 @@ cd Ruoyu.Study/script/env-script
 ```bash
 cd Ruoyu.Study/script/build-script
 
-# 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序）：
-#     02-doclibrary → 03-student → 04-mistake
+# 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序；DocLibrary 已迁出为外部 Doctheca，ADR-0012，不再由本仓库构建）：
+#     03-student → 04-mistake
 #     → 05-homework
 #     → 20/21-teacher-portal
 #     → 30/31-user-portal → 40/41-assistant-portal

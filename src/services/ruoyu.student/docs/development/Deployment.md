@@ -9,7 +9,7 @@
 
 ### 配置加载策略
 
-Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrary / Homework 服务保持一致。启动时通过 `AddRuoyuConsulConfiguration` 从 Consul 加载 PostgreSQL 连接信息、OSS 配置等共享参数；`start.sh` 仅传递 Consul 地址和服务标识（数据库名），不再硬编码连接串或凭证。
+Student 服务采用 Consul KV 作为共享基础设施配置源，与 Doctheca（原 DocLibrary，已迁出，ADR-0012）/ Homework 服务保持一致。启动时通过 `AddRuoyuConsulConfiguration` 从 Consul 加载 PostgreSQL 连接信息、OSS 配置等共享参数；`start.sh` 仅传递 Consul 地址和服务标识（数据库名），不再硬编码连接串或凭证。
 
 Student 可部署在独立的局域网宿主机。调用方通过 Consul `config/ruoyu/service-endpoints.json` 中的 `StudentService:Url` 访问其 host 映射端口，不依赖 Docker 容器名解析。
 

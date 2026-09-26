@@ -53,7 +53,7 @@
 | `RuoyuJwtBearerConsumerOptions` | 仅允许消费者声明 claim 映射和 Cookie Token 来源 |
 | `AddRuoyuJwtBearer` | 注册 JwtBearer、共享 fallback policy 和受控消费者差异 |
 
-User、Teacher、Assistant 和 Admin 保持默认 inbound claim 映射，因此 `sub`/`role` 仍可通过 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取（原 QuestionBank 已迁出为独立仓库 Quaestura，维护自己的认证组件副本）。DocLibrary 保持原始映射：
+User、Teacher、Assistant 和 Admin 保持默认 inbound claim 映射，因此 `sub`/`role` 仍可通过 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取（原 QuestionBank 已迁出为独立仓库 Quaestura，维护自己的认证组件副本）。原 DocLibrary（已迁出为外部仓库 Doctheca，ADR-0012，携带自己的认证组件副本）曾是唯一使用「原始映射」模式的仓内消费方；该能力仍保留在 `Ruoyu.Study.Common` 供未来消费方使用。其配置示例：
 
 ```csharp
 builder.Services.AddRuoyuJwtBearer(
@@ -62,20 +62,20 @@ builder.Services.AddRuoyuJwtBearer(
     consumer =>
     {
         consumer.MapInboundClaims = false;
-        consumer.AccessTokenCookieName = "doclibraryAccessToken";
+        consumer.AccessTokenCookieName = "docthecaAccessToken";
         consumer.NameClaimType = "unique_name";
         consumer.RoleClaimType = "role";
     });
 ```
 
-Admin 与 DocLibrary 的 Cookie Token 只在请求没有 `Authorization` Header 时兜底；Bearer Header 始终优先。DocLibrary 的登录后手动验证也调用同一个 TokenValidationParameters 工厂，并传入 discovery 返回的 signing keys。
+Admin 与 Doctheca（原 DocLibrary，已迁出，ADR-0012）的 Cookie Token 只在请求没有 `Authorization` Header 时兜底；Bearer Header 始终优先。Doctheca 的登录后手动验证也调用同一个 TokenValidationParameters 工厂，并传入 discovery 返回的 signing keys。
 
 ## Claim 与授权
 
 SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。角色字符串由 `RoleConstants` 统一定义：`student`、`teacher`、`assistant`、`admin`。`ClaimsPrincipalExtensions` 为控制器提供用户 ID、角色与 staff 判断的兼容读取。
 
-`AddRuoyuJwtBearer` 建立 `RequireAuthenticatedUser` fallback policy。健康检查、登录、回调、静态 SPA fallback 等匿名入口必须显式 `.AllowAnonymous()`；DocLibrary 额外保留要求 `role=admin` 的 Admin policy。
+`AddRuoyuJwtBearer` 建立 `RequireAuthenticatedUser` fallback policy。健康检查、登录、回调、静态 SPA fallback 等匿名入口必须显式 `.AllowAnonymous()`；Doctheca（原 DocLibrary，已迁出，ADR-0012）额外保留要求 `role=admin` 的 Admin policy。
 
 ## 测试
 
-`Ruoyu.Study.Common.Tests/Authentication/IdentityAuthenticationOptionsTests.cs` 覆盖必填字段、显式 HTTP opt-in、新旧 Issuer、错误 issuer/audience/signature、过期/未生效 Token、Issuer 去重、Cookie/Header 优先级和两种 claim 映射。DocLibrary 测试另外证明中间件与手动验证共享迁移期 Issuer 规则。
+`Ruoyu.Study.Common.Tests/Authentication/IdentityAuthenticationOptionsTests.cs` 覆盖必填字段、显式 HTTP opt-in、新旧 Issuer、错误 issuer/audience/signature、过期/未生效 Token、Issuer 去重、Cookie/Header 优先级和两种 claim 映射。（原 DocLibrary 测试另外证明中间件与手动验证共享迁移期 Issuer 规则；该测试已随 DocLibrary 迁出至 Doctheca 仓库，ADR-0012。）

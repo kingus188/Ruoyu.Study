@@ -44,7 +44,9 @@ public class OpenAiCompatibleClient
     }
 
     /// <summary>
-    /// Constructor for streaming use (e.g. doclibrary LLM document analysis).
+    /// Constructor for streaming use (SSE). The only streaming consumer (DocLibrary LLM
+    /// document analysis) was extracted to the external Doctheca repo (ADR-0012); no in-repo
+    /// service currently uses the streaming path, but the capability is retained.
     /// HttpClient.Timeout is set to InfiniteTimeSpan so streaming responses are not
     /// prematurely canceled; per-attempt timeout and idle timeout are enforced via
     /// CancellationTokenSource and OpenAiSseReader respectively.

@@ -9,7 +9,7 @@ cd /mnt/data1/Ruoyu.Study
 export SIGNACORE_IMAGE=signacore:latest
 export SIGNACORE_CONFIG_DIR=/srv/signacore/config
 export SIGNACORE_DATA_DIR=/srv/signacore/data
-# SignaCore 管理员凭据、四个 Portal App 与 DocLibrary App 凭据从部署 secret 注入。
+# SignaCore 管理员凭据、四个 Portal App 与 DocLibrary（现外部仓库 Doctheca，ADR-0012）App 凭据从部署 secret 注入。
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
@@ -20,7 +20,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | 脚本 | 作用 |
 |------|------|
 | [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务 |
-| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin/DocLibrary 五个 SignaCore App、回调、短信策略和 Shared audience；创建必须显式授权 |
+| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin/DocLibrary 五个 SignaCore App、回调、短信策略和 Shared audience；创建必须显式授权。其中 DocLibrary App 供已迁出的外部仓库 Doctheca（ADR-0012）在测试环境登录使用 |
 
 部署完成后，配置测试账号并运行 E2E：
 

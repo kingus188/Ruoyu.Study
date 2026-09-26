@@ -59,11 +59,6 @@
 - 类名和文件名简短，避免重复模块名前缀。
 - 可见性：`private` > `internal` > `public`。单一职责。
 
-### 7.2 `src/services/ruoyu.doclibrary`
-- 测试框架：`xUnit + Moq + FluentAssertions`；对象映射：`Mapster`
-- 数据库初始化：`DatabaseInitializer` 原生 SQL，不用 EF Core Migration
-- 错误码前缀：`DOCLIBRARY_`；域值常量可保留中文
-
 ---
 
 # 第二部分：前端 (Vue/TypeScript)

@@ -102,7 +102,6 @@ CREATE DATABASE ruoyu_identity;
 CREATE DATABASE ruoyu_study_student;
 CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_study_homework;
-CREATE DATABASE ruoyu_study_doclibrary;
 CREATE DATABASE ruoyu_teacher;
 CREATE DATABASE ruoyu_assistant;
 CREATE DATABASE ruoyu_admin;
@@ -168,7 +167,6 @@ export CONSUL_TOKEN='<from-deployment-secret>'
 bash src/services/ruoyu.student/start.sh &
 bash src/services/ruoyu.mistake/start.sh &
 bash src/services/ruoyu.homework/start.sh &
-bash src/services/ruoyu.doclibrary/start.sh &
 ```
 
 > ✅ **N6 已修复**：`DatabaseInitializer.EnsureSchemaIntegrityAsync` 已新增 `TopologicalSortTables` 方法，按 FK 依赖关系对缺失表做拓扑排序后建表，被依赖的父表先创建。服务启动时会自动建表，无需手动干预。

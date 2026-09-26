@@ -129,7 +129,7 @@ POST /api/admin/homework/{id}/review/{studentId}
 
 schema / API 当前不实施打印相关表与端点。仅文档契约如下：
 - `homework_type = PrintThenSubmit` 时，`homework` 行*未来*加 `print_template_ref` varchar。
-- 文档说明（不实施）："打印"由客户端 BFF 调 doclibrary PDF 导出 + `window.print()` 完成；服务端不接打印机、不接管 PDF 合成。
+- 文档说明（不实施）："打印"由客户端 BFF 调 Doctheca（原 doclibrary，已迁出为外部仓库，ADR-0012）PDF 导出 + `window.print()` 完成；服务端不接打印机、不接管 PDF 合成。
 - 未来若需服务端合成 PDF、签名、动态水印，将新建独立 ADR + 独立表 `homework_print_submission`。
 
 ## 图片路径存储规范（复用现有 student OSS 链路）

@@ -9,7 +9,7 @@
 | Auth | `Auth/`（待补充能力文档） | 已实现（AuthController 6 端点） |
 | Admin | `Admin/`（待补充能力文档） | 已实现（AdminController 13 端点） |
 | Mistake | [Mistake/](./Mistake/README.md) | 已实现（含本轮 P0/P1 修复） |
-| Document | `Document/` | 待实现 |
+| Document | `Document/` | 待实现（下游原 DocLibrary，已迁出为外部仓库 Doctheca，ADR-0012） |
 | Quaestura | `Quaestura/` | 待实现（原 QuestionBank，已迁出为外部仓库 Quaestura，ADR-0011） |
 
 ## 已有文档

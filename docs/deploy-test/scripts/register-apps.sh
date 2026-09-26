@@ -176,6 +176,10 @@ ensure_app USER "User Portal" "$USER_CALLBACK_URL" "$USER_SMS_LOGIN_MODE" "$USER
 ensure_app TEACHER "Teacher Portal" "$TEACHER_CALLBACK_URL" "$TEACHER_SMS_LOGIN_MODE" "$TEACHER_SMS_PROFILE_KEY"
 ensure_app ASSISTANT "Assistant Portal" "$ASSISTANT_CALLBACK_URL" "$ASSISTANT_SMS_LOGIN_MODE" "$ASSISTANT_SMS_PROFILE_KEY"
 ensure_app ADMIN "Admin Portal" "$ADMIN_CALLBACK_URL" "Disabled" ""
+# DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca，但测试环境仍部署它并经 SignaCore
+# 管理员 OIDC 登录；本脚本按 Ruoyu.Admin 先例继续为其注册/校验 SignaCore 应用。
+# 凭据变量键仍为 IDENTITY_APP_ID_DOCLIBRARY / _SECRET_DOCLIBRARY，应用改名与凭据轮换
+# 属独立的运维迁移任务，不随本次代码迁出执行。
 ensure_app DOCLIBRARY "DocLibrary" "" "Disabled" ""
 
 umask 077
