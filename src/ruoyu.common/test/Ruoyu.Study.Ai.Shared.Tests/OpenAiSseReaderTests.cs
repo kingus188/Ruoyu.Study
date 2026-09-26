@@ -114,5 +114,7 @@ public class OpenAiSseReaderTests
     // default implementation) for buffer filling, which does not respond to CancellationToken.
     // This makes it hard to simulate a stalled stream purely via MemoryStream subclasses.
     // The idle timeout path (OperationCanceledException → TimeoutException) is verified by
-    // code inspection and is exercised end-to-end by doclibrary/mistake integration tests.
+    // code inspection. Its only streaming consumer (DocLibrary) was extracted to the external
+    // Doctheca repo (ADR-0012), which carries the vendored Doctheca.Ai copy and its tests;
+    // the in-repo mistake service uses the non-streaming path only.
 }
