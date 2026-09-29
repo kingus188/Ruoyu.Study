@@ -18,4 +18,6 @@ public interface IImageUploadRecordRepository
     Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit);
     Task<List<ImageUploadRecordModel>> GetByStatusAsync(int status, int limit);
     Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetByStatusPagedAsync(int status, int page, int pageSize);
+    Task<DateTimeOffset> GetDatabaseTimeAsync(CancellationToken cancellationToken);
+    Task<List<ImageUploadRecordModel>> ScanProcessingAsync(DateTimeOffset fence, DateTimeOffset? lastCreatedAt, Guid? lastId, int limit, CancellationToken cancellationToken);
 }

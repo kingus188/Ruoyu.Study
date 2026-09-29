@@ -14,6 +14,9 @@
 | RemoveCheckInTables | 2026-06-08 | 移除 check_in 和 check_in_item 表 |
 | FingerprintSetNullOnDelete | 2026-06-28 | 将 image_fingerprint.upload_record_id 外键策略改为 ON DELETE SET NULL |
 | AddReturnReasonToUploadRecord | 2026-06-28 | 为 image_upload_record 添加 return_reason 字段（可空），用于教师审核退回时记录退回原因 |
+| AddProcessingScanFence | 2026-09-29 | 新增 `processing_entered_at`、数据库入态触发器及 `(status,created_at,id)` 扫描索引；现有 Processing 行以迁移时数据库时钟回填，既有上传数据不删除 |
+
+`processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
 
 ## 已移除的表
 

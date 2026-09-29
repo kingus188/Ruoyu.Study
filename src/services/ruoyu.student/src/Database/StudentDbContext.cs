@@ -51,6 +51,7 @@ public class StudentDbContext : DbContext
             entity.HasIndex(e => e.StudentId);
             entity.HasIndex(e => new { e.StudentId, e.Status });
             entity.HasIndex(e => new { e.Status, e.CreatedAt });
+            entity.HasIndex(e => new { e.Status, e.CreatedAt, e.Id });
             entity.Property(e => e.Version).IsConcurrencyToken();
         });
 
