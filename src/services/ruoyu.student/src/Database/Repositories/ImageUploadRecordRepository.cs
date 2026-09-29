@@ -111,6 +111,28 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return (items, totalCount);
     }
 
+    public Task<DateTimeOffset> GetDatabaseTimeAsync(CancellationToken cancellationToken) =>
+        _dbContext.Database.SqlQueryRaw<DateTimeOffset>("SELECT clock_timestamp() AS \"Value\"")
+            .SingleAsync(cancellationToken);
+
+    public async Task<List<ImageUploadRecordModel>> ScanProcessingAsync(
+        DateTimeOffset fence, DateTimeOffset? lastCreatedAt, Guid? lastId, int limit, CancellationToken cancellationToken)
+    {
+        IQueryable<ImageUploadRecordEntity> query = _dbContext.ImageUploadRecords.AsNoTracking()
+            .Where(e => e.Status == 2 && e.ProcessingEnteredAt <= fence);
+
+        if (lastCreatedAt.HasValue && lastId.HasValue)
+        {
+            // PostgreSQL compares UUIDs in the same order used by ORDER BY id.
+            query = _dbContext.ImageUploadRecords.FromSqlInterpolated($"SELECT * FROM image_upload_record WHERE status = 2 AND processing_entered_at <= {fence} AND (created_at, id) < ({lastCreatedAt.Value}, {lastId.Value})")
+                .AsNoTracking();
+        }
+
+        var entities = await query.OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id)
+            .Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.Select(ToModel).ToList();
+    }
+
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);

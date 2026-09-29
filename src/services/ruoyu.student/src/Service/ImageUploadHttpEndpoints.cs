@@ -42,6 +42,7 @@ public static partial class ImageUploadHttpEndpoints
         // ===== Global upload queries (3) =====
         group.MapGet("/uploads", GetAllUploadRecords);
         group.MapGet("/uploads/processing", GetProcessingUploadRecords);
+        group.MapGet("/uploads/processing/scan", ScanProcessingUploadRecords);
         group.MapPost("/uploads/{recordId:guid}/remove-processed", RemoveProcessedImages);
 
         return app;
@@ -442,6 +443,23 @@ public static partial class ImageUploadHttpEndpoints
     }
 
     // 17. POST /api/uploads/{recordId}/remove-processed — 移除已处理的图片
+    private static async Task<IResult> ScanProcessingUploadRecords(
+        [FromQuery] string? cursor,
+        [FromQuery] int? pageSize,
+        ProcessingUploadScanService scanService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return StudentHttpResponse.Ok(await scanService.ScanAsync(cursor, pageSize ?? 50, cancellationToken)
+                .ConfigureAwait(false));
+        }
+        catch (ArgumentException)
+        {
+            return StudentHttpResponse.BadRequest("Invalid cursor or page size.");
+        }
+    }
+
     private static async Task<IResult> RemoveProcessedImages(
         Guid recordId,
         [FromBody] RemoveProcessedImagesRequest request,

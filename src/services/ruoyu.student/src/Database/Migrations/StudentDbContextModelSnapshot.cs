@@ -101,6 +101,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<DateTimeOffset?>("ProcessingEnteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processing_entered_at");
+
                     b.Property<int>("Classification")
                         .HasColumnType("integer")
                         .HasColumnName("classification");
@@ -132,6 +136,8 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.HasIndex("StudentId");
 
                     b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt", "Id");
 
                     b.HasIndex("StudentId", "Status");
 

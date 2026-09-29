@@ -120,6 +120,8 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 
 ## 数据库备份与恢复
 
+部署 Processing 游标读取时，先备份 Student 数据库并发布 Student（其启动过程应用 `AddProcessingScanFence` 迁移），核验 `/api/uploads/processing/scan` 成功后再发布 Mistake。反序期间 Mistake 轮询会显式记录读取失败并在下一轮重试，不能自动退回旧 offset 分页。旧 Mistake 仍可调用保留的 `/api/uploads/processing`。迁移不会删除已有上传记录；需要恢复旧应用时保留新增可空列与触发器。数据库结构回退须先停写、备份并停用新消费者。
+
 ```bash
 # 备份
 docker exec ruoyu-postgres pg_dump -U postgres ruoyu_study_student | gzip > backup_student_$(date +%Y%m%d_%H%M%S).sql.gz

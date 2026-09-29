@@ -90,6 +90,30 @@ public class UploadRecordsPage
     public int PageSize { get; set; }
 }
 
+public sealed class ProcessingUploadScanPage
+{
+    public List<UploadRecordDto>? Items { get; set; }
+    public bool HasMore { get; set; }
+    public string? NextCursor { get; set; }
+}
+
+public enum ProcessingUploadScanFailure
+{
+    HttpStatus,
+    Business,
+    Transport,
+    Timeout,
+    InvalidResponse
+}
+
+public sealed class ProcessingUploadScanException : Exception
+{
+    public ProcessingUploadScanFailure Failure { get; }
+
+    public ProcessingUploadScanException(ProcessingUploadScanFailure failure, string message, Exception? inner = null)
+        : base(message, inner) => Failure = failure;
+}
+
 public class RemoveImageResult
 {
     public bool Success { get; set; }
@@ -263,6 +287,7 @@ public interface IStudentHttpClient
     // ===== Mistake service extensions (mistake→student calls per ADR-001-mistake-webapi-only) =====
     Task CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, CancellationToken ct = default);
     Task<UploadRecordsPage> GetProcessingUploadRecordsAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<ProcessingUploadScanPage> ScanProcessingUploadRecordsAsync(string? cursor, int pageSize, CancellationToken ct = default);
     Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(string recordId, List<string> imagePaths, CancellationToken ct = default);
 }
 
@@ -947,6 +972,55 @@ public class StudentHttpClient : IStudentHttpClient
         {
             _logger.LogError(ex, "GetProcessingUploadRecords HTTP request failed");
             return new UploadRecordsPage();
+        }
+    }
+
+    public async Task<ProcessingUploadScanPage> ScanProcessingUploadRecordsAsync(string? cursor, int pageSize, CancellationToken ct = default)
+    {
+        var url = $"/api/uploads/processing/scan?pageSize={pageSize}";
+        if (cursor is not null)
+            url += "&cursor=" + Uri.EscapeDataString(cursor);
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(url, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new ProcessingUploadScanException(ProcessingUploadScanFailure.HttpStatus,
+                    $"Student scan returned HTTP {(int)response.StatusCode}.");
+
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<ProcessingUploadScanPage>>(JsonOptions, ct)
+                .ConfigureAwait(false);
+            if (envelope is null)
+                throw new ProcessingUploadScanException(ProcessingUploadScanFailure.InvalidResponse, "Student scan response is empty.");
+            if (!envelope.Success)
+                throw new ProcessingUploadScanException(ProcessingUploadScanFailure.Business, "Student scan reported failure.");
+
+            var page = envelope.Data;
+            if (page?.Items is null || page.HasMore != !string.IsNullOrWhiteSpace(page.NextCursor) ||
+                page.Items.Count > pageSize || (page.HasMore && page.Items.Count == 0) ||
+                page.Items.Any(item => item is null ||
+                    !Guid.TryParse(item.Id, out _) || string.IsNullOrWhiteSpace(item.StudentId) ||
+                    item.ImageEntries is null || item.ImageEntries.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path))))
+                throw new ProcessingUploadScanException(ProcessingUploadScanFailure.InvalidResponse,
+                    "Student scan response is incomplete.");
+
+            return page;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException ex)
+        {
+            throw new ProcessingUploadScanException(ProcessingUploadScanFailure.Timeout, "Student scan timed out.", ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new ProcessingUploadScanException(ProcessingUploadScanFailure.Transport, "Student scan transport failed.", ex);
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            throw new ProcessingUploadScanException(ProcessingUploadScanFailure.InvalidResponse, "Student scan JSON is invalid.", ex);
         }
     }
 
