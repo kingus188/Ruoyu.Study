@@ -72,11 +72,12 @@ public class HomeworkRepositoryBatchTests : IDisposable
         const int periodDays = 10;
         const string title = "10天单词挑战";
 
-        // These legacy rows differ only by subject.
-        _dbContext.Homeworks.AddRange(
-            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: null, studentId: "s1"),
-            MakeEntity(teacherId, title, subject: 2, startDate, periodDays, batchId: null, studentId: "s2")
-        );
+        // These legacy rows have the same task configuration except for subject.
+        var subject1 = MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: null, studentId: "s1");
+        var subject2 = MakeEntity(teacherId, title, subject: 2, startDate, periodDays, batchId: null, studentId: "s2");
+        subject1.CreatedAt = new DateTimeOffset(2026, 7, 15, 8, 0, 0, TimeSpan.Zero);
+        subject2.CreatedAt = new DateTimeOffset(2026, 7, 15, 9, 0, 0, TimeSpan.Zero);
+        _dbContext.Homeworks.AddRange(subject1, subject2);
         await _dbContext.SaveChangesAsync();
 
         var (items, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(teacherId, subject: 0, page: 1, size: 20);
