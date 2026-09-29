@@ -81,7 +81,7 @@ builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(...)
 
 ### 详细文档
 
-- [Mistake 服务侧 ReanalyzeMistakeItem 设计](../../../../services/ruoyu.mistake/docs/modules/MistakeReview/ReanalyzeMistakeItem/03-DESIGN.md)
+- [Mistake 服务侧 ReanalyzeMistakeItem 设计](../../../../services/ruoyu.mistake/docs/modules/MistakeReview/ReanalyzeMistakeItem/README.md)
 - [BFF 集成规格（02-SPEC.md）](./02-SPEC.md)
 
 ## 错题本查询优化（2026-06-19）
