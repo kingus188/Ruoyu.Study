@@ -268,6 +268,14 @@ public class RemoveProcessedImagesResult
     public bool RecordDeleted { get; set; }
     public int RemainingImageCount { get; set; }
     public string ErrorMessage { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Passthrough of the Student failure classification (IKJEY6):
+    /// "none", "unknown_record" (record does not exist and no removal
+    /// tombstone proves a prior completion — investigate, do not retry) or
+    /// empty when Student did not send one.
+    /// </summary>
+    public string ErrorKind { get; set; } = string.Empty;
 }
 
 public class AccountIdsResult

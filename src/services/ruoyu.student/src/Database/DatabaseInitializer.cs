@@ -93,6 +93,14 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_image_fingerprint_hash_student_id ON image_fingerprint (hash, student_id);
                 CREATE INDEX IF NOT EXISTS IX_image_fingerprint_upload_record_id ON image_fingerprint (upload_record_id);",
 
+            "upload_record_removal_tombstone" => @"
+                CREATE TABLE IF NOT EXISTS upload_record_removal_tombstone (
+                    record_id uuid NOT NULL,
+                    removed_at timestamp with time zone NOT NULL,
+                    removed_image_count integer NOT NULL,
+                    CONSTRAINT PK_upload_record_removal_tombstone PRIMARY KEY (record_id)
+                );",
+
             "returned_record_operation" => @"
                 CREATE TABLE IF NOT EXISTS returned_record_operation (
                     operation_id character varying(128) NOT NULL,

@@ -44,11 +44,18 @@ public class UpdateClassificationResult
     public string? DispatchErrorMessage { get; set; }
 }
 
+public enum RemoveProcessedImagesErrorKind
+{
+    None = 0,
+    UnknownRecord = 1
+}
+
 public class RemoveProcessedImagesResult
 {
     public bool Success { get; set; }
     public bool RecordDeleted { get; set; }
     public int RemainingImageCount { get; set; }
+    public RemoveProcessedImagesErrorKind ErrorKind { get; set; } = RemoveProcessedImagesErrorKind.None;
 }
 
 public enum ReturnedRecordOperationOutcome
@@ -70,6 +77,7 @@ public class ImageUploadDomainService
 {
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
     private readonly IImageFingerprintRepository _imageFingerprintRepository;
+    private readonly IUploadRecordRemovalTombstoneRepository _removalTombstoneRepository;
     private readonly IReturnedRecordOperationRepository _returnedRecordOperationRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
@@ -79,6 +87,7 @@ public class ImageUploadDomainService
     public ImageUploadDomainService(
         IImageUploadRecordRepository uploadRecordRepository,
         IImageFingerprintRepository imageFingerprintRepository,
+        IUploadRecordRemovalTombstoneRepository removalTombstoneRepository,
         IReturnedRecordOperationRepository returnedRecordOperationRepository,
         IUnitOfWork unitOfWork,
         IOssService ossService,
@@ -87,6 +96,7 @@ public class ImageUploadDomainService
     {
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
+        _removalTombstoneRepository = removalTombstoneRepository;
         _returnedRecordOperationRepository = returnedRecordOperationRepository;
         _unitOfWork = unitOfWork;
         _ossService = ossService;
@@ -1186,12 +1196,41 @@ public class ImageUploadDomainService
             (int)UploadStatus.Processing, page, pageSize);
     }
 
+    // Three-state removal protocol (IKJEY6):
+    //  1. record exists            → existing removal logic (itself idempotent
+    //     over already-removed paths); deleting the record writes a removal
+    //     tombstone so later replays are answerable;
+    //  2. record missing + tombstone → the removal already completed earlier
+    //     (lost response or caller retry): idempotent success;
+    //  3. record missing + no tombstone → unknown record: explicit failure
+    //     classification for the caller to investigate instead of retrying.
     public async Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(Guid recordId, List<string> imagePaths)
     {
         var record = await _uploadRecordRepository.GetByIdAsync(recordId);
         if (record == null)
         {
-            return new RemoveProcessedImagesResult { Success = false };
+            var tombstone = await _removalTombstoneRepository.GetByRecordIdAsync(recordId).ConfigureAwait(false);
+            if (tombstone != null)
+            {
+                _logger.LogInformation(
+                    "RemoveProcessedImages: record {RecordId} already removed at {RemovedAt}; returning idempotent success (replay)",
+                    recordId, tombstone.RemovedAt);
+                return new RemoveProcessedImagesResult
+                {
+                    Success = true,
+                    RecordDeleted = true,
+                    RemainingImageCount = 0
+                };
+            }
+
+            _logger.LogWarning(
+                "RemoveProcessedImages: record {RecordId} not found and no removal tombstone exists; reporting unknown record",
+                recordId);
+            return new RemoveProcessedImagesResult
+            {
+                Success = false,
+                ErrorKind = RemoveProcessedImagesErrorKind.UnknownRecord
+            };
         }
 
         var remainingImagePaths = record.ImagePaths.Where(p => !imagePaths.Contains(p.Path)).ToList();
@@ -1206,6 +1245,12 @@ public class ImageUploadDomainService
         // validation (REQ-LAZY-01~05) or the reconciliation worker (REQ-RECON-01~03).
         if (remainingImagePaths.Count == 0)
         {
+            await _removalTombstoneRepository.AddAsync(new UploadRecordRemovalTombstoneModel
+            {
+                RecordId = recordId,
+                RemovedAt = DateTimeOffset.UtcNow,
+                RemovedImageCount = record.ImagePaths.Count
+            });
             await _uploadRecordRepository.DeleteAsync(recordId);
             await _unitOfWork.SaveChangesAsync();
 

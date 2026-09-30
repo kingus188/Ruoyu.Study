@@ -18,6 +18,7 @@ public class TestBase : IDisposable
     protected IStudentUserMappingRepository _mappingRepository;
     protected IImageUploadRecordRepository _imageUploadRecordRepository;
     protected IImageFingerprintRepository _imageFingerprintRepository;
+    protected IUploadRecordRemovalTombstoneRepository _removalTombstoneRepository;
     protected IReturnedRecordOperationRepository _returnedRecordOperationRepository;
     protected IUnitOfWork _unitOfWork;
     protected Mock<IOssService> _mockOssService;
@@ -37,6 +38,7 @@ public class TestBase : IDisposable
         _mappingRepository = new StudentUserMappingRepository(_dbContext);
         _imageUploadRecordRepository = new ImageUploadRecordRepository(_dbContext);
         _imageFingerprintRepository = new ImageFingerprintRepository(_dbContext);
+        _removalTombstoneRepository = new UploadRecordRemovalTombstoneRepository(_dbContext);
         _returnedRecordOperationRepository = new ReturnedRecordOperationRepository(_dbContext);
         _unitOfWork = new UnitOfWork(_dbContext);
         _mockOssService = new Mock<IOssService>();
