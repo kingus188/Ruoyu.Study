@@ -23,6 +23,16 @@ public sealed class IdentityAuthenticationOptions
     /// </summary>
     public bool AdminApiStrictAudience { get; set; }
 
+    /// <summary>
+    /// When true the Mistake host requires an authenticated caller (shared
+    /// audience scheme or Admin AppId audience scheme) on its /api endpoint
+    /// group instead of the default anonymous compatibility window. Startup
+    /// snapshot like every identity trust setting; the default false keeps
+    /// the anonymous window and lets the host start without a configured
+    /// IdentityService section.
+    /// </summary>
+    public bool MistakeApiStrictAuth { get; set; }
+
     public bool RequireHttpsMetadata { get; set; } = true;
     public int ClockSkewSeconds { get; set; } = 30;
 
