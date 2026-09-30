@@ -32,15 +32,47 @@ for mode_var in USER_SMS_LOGIN_MODE TEACHER_SMS_LOGIN_MODE ASSISTANT_SMS_LOGIN_M
     fi
 done
 
+# ADMIN audience convergence (IKJCMI). Shared (the default) keeps the historical five-app
+# behavior; a PerApplication run additionally converges the interactive OIDC client
+# configuration. Redirect URIs must be absolute HTTPS; SignaCore rejects http and localhost
+# values outside a Development environment.
+ADMIN_AUDIENCE_MODE="${ADMIN_AUDIENCE_MODE:-Shared}"
+ADMIN_REDIRECT_URIS="${ADMIN_REDIRECT_URIS-}"
+ADMIN_POST_LOGOUT_URIS="${ADMIN_POST_LOGOUT_URIS-}"
+
+if [ "$ADMIN_AUDIENCE_MODE" != "Shared" ] && [ "$ADMIN_AUDIENCE_MODE" != "PerApplication" ]; then
+    echo "FAIL: ADMIN_AUDIENCE_MODE must be Shared or PerApplication" >&2
+    exit 1
+fi
+if [ "$ADMIN_AUDIENCE_MODE" = "PerApplication" ] \
+    && [ -z "$(printf '%s' "$ADMIN_REDIRECT_URIS" | tr -d '[:space:]')" ]; then
+    echo "FAIL: ADMIN_REDIRECT_URIS is required when ADMIN_AUDIENCE_MODE=PerApplication" >&2
+    exit 1
+fi
+if [ "$ADMIN_AUDIENCE_MODE" = "Shared" ] \
+    && { [ -n "$(printf '%s' "$ADMIN_REDIRECT_URIS" | tr -d '[:space:]')" ] \
+      || [ -n "$(printf '%s' "$ADMIN_POST_LOGOUT_URIS" | tr -d '[:space:]')" ]; }; then
+    echo "FAIL: ADMIN_REDIRECT_URIS/ADMIN_POST_LOGOUT_URIS are PerApplication inputs; unset them for a Shared run" >&2
+    exit 1
+fi
+
 COOKIE_FILE="${TMPDIR:-/tmp}/signacore-admin-cookies-$$.txt"
 HEADERS_FILE="${TMPDIR:-/tmp}/signacore-app-headers-$$.txt"
+OIDC_FILE="${TMPDIR:-/tmp}/signacore-admin-oidc-$$.json"
+OIDC_PLAN_FILE="${TMPDIR:-/tmp}/signacore-oidc-plan-$$.json"
+ADMIN_BODY_FILE="${TMPDIR:-/tmp}/signacore-admin-body-$$.txt"
 if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
     : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
 fi
 CREDS_FILE="${PORTAL_CREDS_FILE:-${TMPDIR:-/tmp}/portal-creds.sh}"
 APPS_FILE="${TMPDIR:-/tmp}/signacore-apps-$$.json"
 SETTINGS_FILE="${TMPDIR:-/tmp}/signacore-settings-$$.json"
-trap 'rm -f "$COOKIE_FILE" "$HEADERS_FILE" "$APPS_FILE" "$SETTINGS_FILE"' EXIT
+trap 'rm -f "$COOKIE_FILE" "$HEADERS_FILE" "$APPS_FILE" "$SETTINGS_FILE" "$OIDC_FILE" "$OIDC_PLAN_FILE" "$ADMIN_BODY_FILE"' EXIT
+
+# SignaCore builds that share the ServiceMantle management API reject post-login writes
+# (PUT/POST/DELETE) unless the fixed guard header is present; builds that do not know the
+# header ignore it, so every admin write carries it unconditionally at no cost.
+GUARD_HEADER='X-ServiceMantle-Request: 1'
 
 mask_id() {
     local value="$1"
@@ -88,12 +120,179 @@ if errors:
 PY
 curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
 
+# One admin write with diagnosable failures: SignaCore rejects invalid OIDC input with a
+# JSON message in the response body, which curl -f would swallow.
+admin_write() {
+    local method="$1"
+    local url="$2"
+    local payload="${3:-}"
+    local status
+    if [ -n "$payload" ]; then
+        status=$(curl -sS -b "$COOKIE_FILE" -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
+            -X "$method" "$url" \
+            -H 'Content-Type: application/json' -H "$GUARD_HEADER" \
+            --data "$payload") || return 1
+    else
+        status=$(curl -sS -b "$COOKIE_FILE" -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
+            -X "$method" "$url" -H "$GUARD_HEADER") || return 1
+    fi
+    if [ "$status" -ge 200 ] && [ "$status" -lt 300 ]; then
+        return 0
+    fi
+    echo "FAIL: $method $url returned HTTP $status: $(tr '\n' ' ' < "$ADMIN_BODY_FILE" | cut -c1-400)" >&2
+    return 1
+}
+
+# Converges the ADMIN application onto a PerApplication audience with the Confidential
+# authorization-code client (openid+profile, no refresh token, unbounded session age).
+# The order is fixed so every intermediate state stays policy-valid:
+#   1. POST missing Redirect URIs, then missing PostLogout URIs, while the code flow is off;
+#   2. PUT audience-mode PerApplication;
+#   3. PUT oidc-policy enabling the code flow;
+#   4. DELETE surplus registrations by their stable registration ids. The code flow is on
+#      here and SignaCore rejects removing the last Redirect URI, which the never-empty
+#      target set with adds before deletes cannot trigger.
+# A URI SignaCore refuses (non-HTTPS, localhost, over-long, ...) fails the run at step 1,
+# before the audience flips, so an interrupted run leaves no half-switched application;
+# rerunning the script converges it. SignaCore stores canonical values and answers a
+# re-POST of an already registered value with 400, so the diff is computed client-side on
+# the same canonical form (lowercase scheme/host, default port dropped, empty path as "/").
+# Rollback note (IKJCMI): a later Shared run only flips the audience back; the URI and
+# policy registrations stay. While the audience is Shared with the code flow still on,
+# SignaCore freezes URI additions and removals with 400; the escape hatches are restoring
+# PerApplication or first disabling the code flow via an oidc-policy PUT.
+converge_admin_oidc() {
+    local app_id="$1"
+    local redirect_uris="$2"
+    local post_logout_uris="$3"
+
+    curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
+    python3 - "$OIDC_FILE" "$redirect_uris" "$post_logout_uris" > "$OIDC_PLAN_FILE" <<'PY'
+import json, sys
+
+oidc = json.load(open(sys.argv[1], encoding="utf-8"))
+
+def canonical(uri):
+    scheme, separator, rest = uri.partition("://")
+    if not separator:
+        raise SystemExit(f"FAIL: not an absolute http(s) redirect URI: {uri}")
+    scheme = scheme.lower()
+    authority_end = len(rest)
+    for index, character in enumerate(rest):
+        if character in "/?":
+            authority_end = index
+            break
+    authority = rest[:authority_end]
+    remainder = rest[authority_end:]
+    if authority.startswith("["):
+        close = authority.find("]")
+        if close < 0:
+            raise SystemExit(f"FAIL: unmatched address bracket in redirect URI: {uri}")
+        host = authority[:close + 1]
+        suffix = authority[close + 1:]
+        port = suffix[1:] if suffix.startswith(":") else None
+    elif ":" in authority:
+        host, port = authority.rsplit(":", 1)
+    else:
+        host, port = authority, None
+    host = host.lower()
+    include_port = port is not None and not (
+        (scheme == "https" and port == "443") or (scheme == "http" and port == "80"))
+    if remainder == "":
+        remainder = "/"
+    elif remainder.startswith("?"):
+        remainder = "/" + remainder
+    return scheme + "://" + host + (f":{port}" if include_port else "") + remainder
+
+def canonical_targets(values, label):
+    targets = []
+    for value in values:
+        target = canonical(value)
+        if target in targets:
+            raise SystemExit(f"FAIL: duplicate canonical {label} URI in input: {target}")
+        targets.append(target)
+    return targets
+
+redirect_targets = canonical_targets(sys.argv[2].split(), "redirect")
+post_logout_targets = canonical_targets(sys.argv[3].split(), "post-logout")
+
+current_redirect = {item["uri"]: item["id"] for item in oidc.get("redirectUris", [])}
+current_post_logout = {item["uri"]: item["id"] for item in oidc.get("postLogoutRedirectUris", [])}
+
+print(json.dumps({
+    "redirectTargets": redirect_targets,
+    "postLogoutTargets": post_logout_targets,
+    "redirectAdd": [value for value in redirect_targets if value not in current_redirect],
+    "postLogoutAdd": [value for value in post_logout_targets if value not in current_post_logout],
+    "deleteIds":
+        [current_redirect[value] for value in current_redirect if value not in redirect_targets]
+        + [current_post_logout[value] for value in current_post_logout
+           if value not in post_logout_targets],
+}))
+PY
+
+    local add_redirect add_post_logout delete_ids
+    add_redirect=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["redirectAdd"]))' "$OIDC_PLAN_FILE")
+    add_post_logout=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["postLogoutAdd"]))' "$OIDC_PLAN_FILE")
+    delete_ids=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["deleteIds"]))' "$OIDC_PLAN_FILE")
+
+    if [ -n "$(printf '%s' "$add_redirect" | tr -d '[:space:]')" ]; then
+        admin_write POST "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris" \
+            "$(python3 -c 'import json,sys; print(json.dumps({"kind":"Redirect","uris":sys.argv[1].split()}))' "$add_redirect")"
+        echo "  registered $(printf '%s' "$add_redirect" | wc -w | tr -d ' ') redirect URI(s) for Admin Portal"
+    fi
+    if [ -n "$(printf '%s' "$add_post_logout" | tr -d '[:space:]')" ]; then
+        admin_write POST "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris" \
+            "$(python3 -c 'import json,sys; print(json.dumps({"kind":"PostLogout","uris":sys.argv[1].split()}))' "$add_post_logout")"
+        echo "  registered $(printf '%s' "$add_post_logout" | wc -w | tr -d ' ') post-logout URI(s) for Admin Portal"
+    fi
+
+    admin_write PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" '{"mode":"PerApplication"}'
+    admin_write PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc-policy" \
+        '{"clientType":"Confidential","allowAuthorizationCode":true,"allowedScopes":["openid","profile"],"allowRefreshToken":false,"identitySessionMaxAgeSeconds":null}'
+
+    for registration_id in $delete_ids; do
+        admin_write DELETE "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris/$registration_id"
+        echo "  removed surplus OIDC registration $registration_id for Admin Portal"
+    done
+
+    curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
+    python3 - "$OIDC_FILE" "$OIDC_PLAN_FILE" <<'PY'
+import json, sys
+
+oidc = json.load(open(sys.argv[1], encoding="utf-8"))
+plan = json.load(open(sys.argv[2], encoding="utf-8"))
+errors = []
+if oidc.get("audienceMode") != "PerApplication":
+    errors.append(f"audienceMode={oidc.get('audienceMode')!r}, expected 'PerApplication'")
+if oidc.get("clientType") != "Confidential":
+    errors.append(f"clientType={oidc.get('clientType')!r}, expected 'Confidential'")
+if oidc.get("allowAuthorizationCode") is not True:
+    errors.append("allowAuthorizationCode is not enabled")
+if oidc.get("allowRefreshToken") is not False:
+    errors.append("allowRefreshToken is not disabled")
+redirect = sorted(item["uri"] for item in oidc.get("redirectUris", []))
+post_logout = sorted(item["uri"] for item in oidc.get("postLogoutRedirectUris", []))
+if redirect != sorted(plan["redirectTargets"]):
+    errors.append(f"redirect URIs {redirect} != {sorted(plan['redirectTargets'])}")
+if post_logout != sorted(plan["postLogoutTargets"]):
+    errors.append(f"post-logout URIs {post_logout} != {sorted(plan['postLogoutTargets'])}")
+if errors:
+    raise SystemExit("FAIL: Admin Portal OIDC state did not converge: " + "; ".join(errors))
+print(f"  Admin Portal OIDC converged: audience=PerApplication, code flow on, "
+      f"{len(redirect)} redirect URI(s), {len(post_logout)} post-logout URI(s)")
+PY
+}
+
 ensure_app() {
     local key="$1"
     local app_name="$2"
     local callback_url="$3"
     local sms_mode="$4"
     local sms_profile="$5"
+    local audience_mode="${6:-Shared}"
+    local audience_redirect_uris="${7:-}"
+    local audience_post_logout_uris="${8:-}"
     local id_var="IDENTITY_APP_ID_${key}"
     local secret_var="IDENTITY_APP_SECRET_${key}"
     local configured_id="${!id_var:-}"
@@ -128,9 +327,9 @@ PY
             echo "FAIL: $app_name is missing; set ALLOW_APP_CREATION=true for an explicit credential rotation" >&2
             return 1
         fi
-        create_payload=$(python3 -c 'import json,sys; print(json.dumps({"appName":sys.argv[1],"callbackUrl":sys.argv[2] or None,"ttlSeconds":-1}))' "$app_name" "$callback_url")
+        create_payload=$(python3 -c 'import json,sys; print(json.dumps({"appName":sys.argv[1],"callbackUrl":sys.argv[2] or None,"ttlSeconds":-1,"clientType":"Confidential"}))' "$app_name" "$callback_url")
         create_response=$(curl -fsS -b "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/apps" \
-            -H 'Content-Type: application/json' --data "$create_payload")
+            -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$create_payload")
         app_id=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appId"])')
         configured_secret=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appSecret"])')
         echo "  created $app_name ($(mask_id "$app_id")); update the deployment secret store before reusing this environment"
@@ -146,15 +345,19 @@ PY
 
     callback_payload=$(python3 -c 'import json,sys; print(json.dumps({"callbackUrl":sys.argv[1] or None,"ttlSeconds":-1,"isActive":True}))' "$callback_url")
     curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
-        -H 'Content-Type: application/json' --data "$callback_payload" >/dev/null
+        -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$callback_payload" >/dev/null
 
     if [ "$sms_mode" != "Disabled" ]; then
         sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2]}))' "$sms_mode" "$sms_profile")
         curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
-            -H 'Content-Type: application/json' --data "$sms_payload" >/dev/null
+            -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$sms_payload" >/dev/null
     fi
-    curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
-        -H 'Content-Type: application/json' --data '{"mode":"Shared"}' >/dev/null
+    if [ "$audience_mode" = "PerApplication" ]; then
+        converge_admin_oidc "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
+    else
+        curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
+            -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data '{"mode":"Shared"}' >/dev/null
+    fi
 
     # An empty batch is read-only and proves that the deployment-held secret
     # still matches this active App registration without logging either value.
@@ -169,13 +372,14 @@ PY
     printf -v "$id_var" '%s' "$app_id"
     printf -v "$secret_var" '%s' "$configured_secret"
     export "$id_var" "$secret_var"
-    echo "  verified $app_name ($(mask_id "$app_id")), SMS=$sms_mode, Audience=Shared"
+    echo "  verified $app_name ($(mask_id "$app_id")), SMS=$sms_mode, Audience=$audience_mode"
 }
 
 ensure_app USER "User Portal" "$USER_CALLBACK_URL" "$USER_SMS_LOGIN_MODE" "$USER_SMS_PROFILE_KEY"
 ensure_app TEACHER "Teacher Portal" "$TEACHER_CALLBACK_URL" "$TEACHER_SMS_LOGIN_MODE" "$TEACHER_SMS_PROFILE_KEY"
 ensure_app ASSISTANT "Assistant Portal" "$ASSISTANT_CALLBACK_URL" "$ASSISTANT_SMS_LOGIN_MODE" "$ASSISTANT_SMS_PROFILE_KEY"
-ensure_app ADMIN "Admin Portal" "$ADMIN_CALLBACK_URL" "Disabled" ""
+ensure_app ADMIN "Admin Portal" "$ADMIN_CALLBACK_URL" "Disabled" "" \
+    "$ADMIN_AUDIENCE_MODE" "$ADMIN_REDIRECT_URIS" "$ADMIN_POST_LOGOUT_URIS"
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca，但测试环境仍部署它并经 SignaCore
 # 管理员 OIDC 登录；本脚本按 Ruoyu.Admin 先例继续为其注册/校验 SignaCore 应用。
 # 凭据变量键仍为 IDENTITY_APP_ID_DOCLIBRARY / _SECRET_DOCLIBRARY，应用改名与凭据轮换

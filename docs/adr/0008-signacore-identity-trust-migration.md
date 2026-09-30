@@ -40,6 +40,6 @@ Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，�
 第 6 条「五者使用独立应用且 AudienceMode 保持 Shared」限定范围修订：仅 **ADMIN** 应用规划改用独立受众（Hosted Login 授权码流程的 access-token `aud` 为应用 AppId），其余 USER/TEACHER/ASSISTANT/DOCLIBRARY 的 Shared 受众不变。落地顺序：
 
 1. 先让消费方建立受控兼容窗口：Teacher Portal 与 Assistant Portal 的管理控制器（Ruoyu.Admin 代理消费的 `api/admin/*`）通过 `IdentityService:AdminAudience`（取 `IDENTITY_APP_ID_ADMIN`）额外接受 `aud=Admin AppId` 且 `role=admin` 的令牌，范围严格限于这些管理端，不放宽普通 `[Authorize]` 端点（IKJ8PJ，已实现）。
-2. 之后才由 `register-apps.sh` 将 `ADMIN` 切换为 `PerApplication` 并注册精确 Redirect/PostLogout URI 与 OIDC policy，执行跨服务 E2E，并在旧共享 admin 令牌过期后收紧移除兼容窗口（IKJ8MO 及后续切片，依赖真实部署顺序）。
+2. 之后才由 `register-apps.sh` 将 `ADMIN` 切换为 `PerApplication` 并注册精确 Redirect/PostLogout URI 与 OIDC policy，执行跨服务 E2E，并在旧共享 admin 令牌过期后收紧移除兼容窗口（IKJ8MO 及后续切片，依赖真实部署顺序）。脚本落点（IKJCMI，已实现）：`register-apps.sh` 以 `ADMIN_AUDIENCE_MODE=PerApplication`（配 `ADMIN_REDIRECT_URIS`、可选 `ADMIN_POST_LOGOUT_URIS`）表达切换运行，按「注册缺失 URI → 翻转受众 → 启用 Confidential 授权码策略 → 删除多余注册」固定顺序幂等收敛，`ADMIN_AUDIENCE_MODE=Shared` 为显式回滚；两个 Portal 的 `start-api.sh` 接受可选 `IDENTITY_ADMIN_APP_ID` 并映射为 `IdentityService__AdminAudience`（第 1 步窗口的部署接线，`rebuild-and-test.sh` 自动传递）。
 
 签发侧（SignaCore 应用设置）不因第 1 步改变；本修订只约束本仓库消费方的接受行为。
