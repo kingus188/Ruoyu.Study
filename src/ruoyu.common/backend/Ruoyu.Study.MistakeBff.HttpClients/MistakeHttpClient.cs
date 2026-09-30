@@ -642,10 +642,15 @@ public static class MistakeHttpClientServiceCollectionExtensions
 {
     public static IServiceCollection AddMistakeHttpClient(this IServiceCollection services, string baseAddress)
     {
+        // Caller token pass-through (IKJEIC): when the portal's current
+        // request carries an Authorization Bearer header, the same Bearer is
+        // forwarded to Mistake unchanged; otherwise no header is attached.
+        services.AddHttpContextAccessor();
+        services.AddTransient<MistakeBearerPassThroughHandler>();
         services.AddHttpClient<IMistakeHttpClient, MistakeHttpClient>((sp, client) =>
         {
             client.BaseAddress = new Uri(baseAddress);
-        });
+        }).AddHttpMessageHandler<MistakeBearerPassThroughHandler>();
         return services;
     }
 }

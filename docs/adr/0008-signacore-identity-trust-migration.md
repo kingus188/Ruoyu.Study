@@ -1,7 +1,7 @@
 # ADR 0008: SignaCore 身份信任迁移
 
-- 状态：Accepted（迁移窗口已于 2026-08-17 关闭，见「回滚」；第 6 条于 2026-09-30 按 IKJ8PJ/IKJ8MO 作出 ADMIN 限定范围修订，见文末）
-- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订；2026-08-17 记录迁移窗口关闭；2026-09-30 记录 ADMIN 受众修订）
+- 状态：Accepted（迁移窗口已于 2026-08-17 关闭，见「回滚」；第 6 条于 2026-09-30 按 IKJ8PJ/IKJ8MO 作出 ADMIN 限定范围修订；第 7 条与第 2 条于 2026-09-30 按 IKJEIC 作出 Mistake 限定范围修订，见文末）
+- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订；2026-08-17 记录迁移窗口关闭；2026-09-30 记录 ADMIN 受众修订；2026-09-30 记录 Mistake 入站认证修订）
 
 ## 背景
 
@@ -43,3 +43,12 @@ Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，�
 2. 之后才由 `register-apps.sh` 将 `ADMIN` 切换为 `PerApplication` 并注册精确 Redirect/PostLogout URI 与 OIDC policy，执行跨服务 E2E，并在旧共享 admin 令牌过期后收紧移除兼容窗口（IKJ8MO 及后续切片，依赖真实部署顺序）。脚本落点（IKJCMI，已实现）：`register-apps.sh` 以 `ADMIN_AUDIENCE_MODE=PerApplication`（配 `ADMIN_REDIRECT_URIS`、可选 `ADMIN_POST_LOGOUT_URIS`）表达切换运行，按「注册缺失 URI → 翻转受众 → 启用 Confidential 授权码策略 → 删除多余注册」固定顺序幂等收敛，`ADMIN_AUDIENCE_MODE=Shared` 为显式回滚；两个 Portal 的 `start-api.sh` 接受可选 `IDENTITY_ADMIN_APP_ID` 并映射为 `IdentityService__AdminAudience`（第 1 步窗口的部署接线，`rebuild-and-test.sh` 自动传递）。收紧开关落点（IKJE0J，已实现）：`IdentityService:AdminApiStrictAudience`（默认 `false`）为 `true` 时 `RuoyuAdminApi` 策略只注册 `RuoyuAdminAudience` scheme，管理端只接受 Admin AppId 受众且 `role=admin` 的令牌，`true` 且 `AdminAudience` 未配置时启动显式失败；`start-api.sh` 接受可选 `IDENTITY_ADMIN_API_STRICT` 映射为该开关（`rebuild-and-test.sh` 按条件透传，默认不传），实际启用时点与回滚演练仍由父项在 E2E 通过且旧共享令牌过期后执行。
 
 签发侧（SignaCore 应用设置）不因第 1 步改变；本修订只约束本仓库消费方的接受行为。
+
+## 2026-09-30 修订：Mistake 入站 JWT 认证（IKJEIC）
+
+第 7 条「Homework、Student、Mistake 与 doc-converter 不新增 SignaCore 运行时耦合」限定范围修订：仅 **Mistake** 允许一项 SignaCore 运行时耦合——经共享信任快照（`IdentityService` 配置节 + `Ruoyu.Study.Common.Authentication`）对全部 18 个 `/api/*` 业务端点做 JWT Bearer 验证；Homework、Student 不变，doc-converter 已随 ADR-0009 废弃。同步第 2 条的消费者表述：Mistake 成为使用共享认证组件（Options、启动校验、TokenValidationParameters 工厂）的第七个 JWT 消费者。落地语义：
+
+1. 默认保持匿名兼容窗口：`IdentityService:MistakeApiStrictAuth`（共享 `IdentityAuthenticationOptions` 的启动快照，默认 `false`）为 `false` 时 `/api/*` 不加认证要求，无效令牌视为匿名，未配置 `IdentityService` 也能启动且不访问 JWKS；有效令牌（共享受众或 Admin AppId 受众）仍解析进 `HttpContext.User`，供父项 [#IKIZY0](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKIZY0) 切片②的逐资源授权使用。
+2. 收紧窗口：`MistakeApiStrictAuth=true` 时 `/api/*` 要求已认证（共享受众与 Admin AppId 受众任一 scheme，`IdentityService:AdminAudience` 未配置时该受众失败关闭），验证失败一律 401；根端点与后续健康端点保持匿名；信任配置（Authority/Issuer/Audience）缺失或不完整时启动显式失败，错误只引用配置键。开关为启动快照，回滚 = 置 `false` 重启。
+3. 调用方令牌透传：共享 `MistakeBff.HttpClients` 的 `AddMistakeHttpClient` 在 Portal 当前请求携带 Authorization Bearer 时向 Mistake 透传同一 Bearer，不缓存、不改写、不落盘；三个 Portal 无需代码改动。
+4. 本切片只建立「调用方可信身份」，不做逐资源归属/角色授权（父项切片②），也不决定强制启用时点（父项在消费者升级与联测后决定）。
