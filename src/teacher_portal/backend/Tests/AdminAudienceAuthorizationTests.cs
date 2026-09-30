@@ -160,6 +160,107 @@ public sealed class AdminAudienceAuthorizationTests
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
     }
 
+    // IKJE0J strict-mode matrix: AdminApiStrictAudience=true narrows the
+    // management window to the Admin AppId audience only.
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("teacher")]
+    public async Task AdminEndpoint_StrictMode_RejectsSharedAudienceTokenOfAnyRoleAsync(string role)
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/teachers", CreateToken(SharedAudience, role)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_AcceptsAdminAppIdAudienceAdminTokenAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/teachers", CreateToken(AdminAppId)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("teacher")]
+    [InlineData(null)]
+    public async Task AdminEndpoint_StrictMode_RejectsAdminAudienceTokenWithoutAdminRoleAsync(string? role)
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/teachers", CreateToken(AdminAppId, role)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_RejectsWrongIssuerAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/teachers", CreateToken(AdminAppId, issuer: "https://untrusted-issuer.example")));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_RejectsWrongSignatureAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+        var wrongKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes("ikje0j-teacher-wrong-signing-key-32byt"));
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/teachers", CreateToken(AdminAppId, signingKey: wrongKey)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_RejectsExpiredTokenAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/teachers",
+            CreateToken(AdminAppId, expires: DateTime.UtcNow.AddMinutes(-2))));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task StrictMode_KeepsPlainAuthorizeEndpointsOnSharedAudienceAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        // Plain [Authorize] endpoints keep authenticating through the default
+        // shared-audience scheme under strict mode: a shared-audience token
+        // passes authentication and is denied by business rules (403), never
+        // by the 401 an unauthenticated token would produce.
+        using var shared = await client.SendAsync(CreateRequest(
+            "/api/homework/" + Guid.NewGuid(), CreateToken(SharedAudience, role: "teacher")));
+        shared.StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden);
+
+        // Admin AppId audience tokens stay rejected on plain endpoints.
+        using var adminAudience = await client.SendAsync(CreateRequest(
+            "/api/homework/" + Guid.NewGuid(), CreateToken(AdminAppId)));
+        adminAudience.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
     [Fact]
     public async Task AnonymousHealthEndpoint_StaysReachableWithoutTokenAsync()
     {
@@ -214,11 +315,23 @@ public sealed class AdminAudienceAuthorizationTests
     /// </summary>
     internal sealed class AdminAudienceWebApplicationFactory : WebApplicationFactory<Program>
     {
-        public AdminAudienceWebApplicationFactory(string? adminAudience)
+        public AdminAudienceWebApplicationFactory(string? adminAudience, bool strict = false)
         {
             // Program.cs captures configuration during host build; environment
             // variables have the highest priority and tests run sequentially.
+            // strict=false explicitly clears the variable so strict tests can
+            // never leak into non-strict factories within this process.
             Environment.SetEnvironmentVariable("IdentityService__AdminAudience", adminAudience);
+            Environment.SetEnvironmentVariable(
+                "IdentityService__AdminApiStrictAudience", strict ? "true" : null);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // Strict mode without an admin audience fails host startup, so the
+            // strict switch must never leak into hosts built by later tests.
+            Environment.SetEnvironmentVariable("IdentityService__AdminApiStrictAudience", null);
+            base.Dispose(disposing);
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)

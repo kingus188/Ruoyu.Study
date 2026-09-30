@@ -43,6 +43,10 @@ Teacher Portal 的管理控制器（`api/admin/*`，即 Ruoyu.Admin 代理消费
 - 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置不变；SignaCore 的 AudienceMode 与 `register-apps.sh` 注册不因本切片改变，`ADMIN` 切换为 `PerApplication` 属父项 [IKJ8MO](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKJ8MO) 的后续步骤。
 - 信任配置为启动快照：修改后必须重启 Teacher Portal。启动日志的 Identity trust 行只记录 `AdminAudienceConfigured` 布尔值，不输出 AppSecret 或受众值。共享规则见 [`authentication.md`](../../../../src/ruoyu.common/docs/authentication.md)。
 
+#### 收紧开关（IKJE0J）
+
+旧共享 admin 令牌过期后，可将管理端收紧为仅接受 Admin AppId 受众：`start-api.sh` 以非空 `IDENTITY_ADMIN_API_STRICT` 启动（映射为容器环境 `IdentityService__AdminApiStrictAudience`，为空不传、行为不变；布尔语义由 .NET 配置绑定判定，非法值启动显式失败）。收紧后 `api/admin/teachers` 只接受 Admin AppId 受众且 `role=admin` 的令牌，共享受众令牌一律 401；普通 `[Authorize]` 业务端点不受影响。`IdentityService:AdminApiStrictAudience=true` 且 `AdminAudience` 未配置/空白时启动抛 `OptionsValidationException`（消息只含配置键）。收紧与回滚（去掉 `IDENTITY_ADMIN_API_STRICT` 或置 `false` 重启）都是启动快照，不产生运行中切换的中间状态；启动日志的 Identity trust 行只追加 `AdminApiStrictAudience` 布尔值。完整语义矩阵见 [`authentication.md`](../../../../src/ruoyu.common/docs/authentication.md)。
+
 ## 跨主机部署
 
 Teacher Portal API 可以部署到独立局域网宿主机。`start-api.sh` 不创建或加入 `ruoyu-net`，通过 `-p 5004:5004` 发布服务，并通过 `CONSUL_HTTP_ADDR` 访问 Consul。仓库默认值 `192.168.100.10:8500` 是假内网示例，实际部署时必须替换为可达地址。

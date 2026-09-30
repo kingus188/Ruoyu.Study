@@ -140,12 +140,13 @@ var identityTrust = app.Services
 
 app.Logger.LogInformation("Teacher Portal starting");
 app.Logger.LogInformation(
-    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}, AdminAudienceConfigured={AdminAudienceConfigured}",
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}, AdminAudienceConfigured={AdminAudienceConfigured}, AdminApiStrictAudience={AdminApiStrictAudience}",
     identityTrust.Authority,
     string.Join(",", identityTrust.GetValidIssuers()),
     identityTrust.Audience,
     identityTrust.RequireHttpsMetadata,
-    identityTrust.GetAdminAudience() is not null);
+    identityTrust.GetAdminAudience() is not null,
+    identityTrust.AdminApiStrictAudience);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",

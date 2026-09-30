@@ -159,6 +159,106 @@ public sealed class AdminAudienceAuthorizationTests
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
     }
 
+    // IKJE0J strict-mode matrix: AdminApiStrictAudience=true narrows the
+    // management window to the Admin AppId audience only.
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("assistant")]
+    public async Task AdminEndpoint_StrictMode_RejectsSharedAudienceTokenOfAnyRoleAsync(string role)
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/assistants", CreateToken(SharedAudience, role)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_AcceptsAdminAppIdAudienceAdminTokenAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/assistants", CreateToken(AdminAppId)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("assistant")]
+    [InlineData(null)]
+    public async Task AdminEndpoint_StrictMode_RejectsAdminAudienceTokenWithoutAdminRoleAsync(string? role)
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/assistants", CreateToken(AdminAppId, role)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_RejectsWrongIssuerAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/assistants", CreateToken(AdminAppId, issuer: "https://untrusted-issuer.example")));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_RejectsWrongSignatureAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+        var wrongKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes("ikje0j-assistant-wrong-key-32bytes-pad"));
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/assistants", CreateToken(AdminAppId, signingKey: wrongKey)));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_StrictMode_RejectsExpiredTokenAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        using var response = await client.SendAsync(CreateRequest(
+            "/api/admin/assistants",
+            CreateToken(AdminAppId, expires: DateTime.UtcNow.AddMinutes(-2))));
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task StrictMode_KeepsPlainAuthorizeEndpointsOnSharedAudienceAsync()
+    {
+        using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
+        using var client = factory.CreateClient();
+
+        // Plain [Authorize] endpoints keep authenticating through the default
+        // shared-audience scheme under strict mode: a shared-audience token
+        // with no reviewer subjects gets the empty-list 200, while the Admin
+        // AppId audience token stays unauthenticated (401).
+        using var shared = await client.SendAsync(CreateRequest(
+            "/api/mistake/pending-items", CreateToken(SharedAudience, role: "assistant")));
+        shared.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+
+        using var adminAudience = await client.SendAsync(CreateRequest(
+            "/api/mistake/pending-items", CreateToken(AdminAppId)));
+        adminAudience.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
     [Fact]
     public async Task AnonymousHealthEndpoint_StaysReachableWithoutTokenAsync()
     {
@@ -213,11 +313,23 @@ public sealed class AdminAudienceAuthorizationTests
     /// </summary>
     internal sealed class AdminAudienceWebApplicationFactory : WebApplicationFactory<Program>
     {
-        public AdminAudienceWebApplicationFactory(string? adminAudience)
+        public AdminAudienceWebApplicationFactory(string? adminAudience, bool strict = false)
         {
             // Program.cs captures configuration during host build; environment
             // variables have the highest priority and tests run sequentially.
+            // strict=false explicitly clears the variable so strict tests can
+            // never leak into non-strict factories within this process.
             Environment.SetEnvironmentVariable("IdentityService__AdminAudience", adminAudience);
+            Environment.SetEnvironmentVariable(
+                "IdentityService__AdminApiStrictAudience", strict ? "true" : null);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // Strict mode without an admin audience fails host startup, so the
+            // strict switch must never leak into hosts built by later tests.
+            Environment.SetEnvironmentVariable("IdentityService__AdminApiStrictAudience", null);
+            base.Dispose(disposing);
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)

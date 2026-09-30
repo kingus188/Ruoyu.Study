@@ -13,6 +13,7 @@
 | `AdditionalValidIssuers` | 否 | 迁移期额外接受的 Issuer；去空、去重 |
 | `Audience` | 是 | 当前共享 audience，迁移期保持 `QuantumZhou.microservices` |
 | `AdminAudience` | 否 | Admin AppId 受众兼容窗口（仅 Teacher/Assistant 管理端，见下）；空白视为未配置 |
+| `AdminApiStrictAudience` | 否 | 收紧开关（默认 `false`，见下）：`true` 时 `RuoyuAdminApi` 策略只保留 Admin AppId 受众 scheme，共享受众令牌不再通过管理端；布尔语义由配置绑定判定，非法值启动失败 |
 | `RequireHttpsMetadata` | 是 | 默认 `true`；仅在 SignaCore 也显式允许 HTTP 的部署中设为 `false` |
 | `ClockSkewSeconds` | 是 | 0-300；当前为 30 秒 |
 
@@ -86,7 +87,21 @@ Teacher Portal 与 Assistant Portal 的管理控制器（`api/admin/*`，实际 
 - 范围严格限于两个 Portal 的 `[Roles=admin]` 管理端：Admin AppId 不进入默认 JWT 受众，普通 `[Authorize]` 教师/助教业务、身份与回调端点对 Admin AppId 受众令牌仍返回 401。
 - 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。ADR-0008 第 6 条的 Shared 决定由 2026-09-30 修订限定为：仅 ADMIN 应用规划改用独立受众。
 
-真实管线的兼容窗口验收测试（测试签名密钥签发 JWT，经真实 JwtBearer 中间件验证正负向矩阵）位于 `src/teacher_portal/backend/Tests/AdminAudienceAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/AdminAudienceAuthorizationTests.cs`；scheme/策略单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`。
+### 收紧开关（IKJE0J）
+
+`IdentityService:AdminApiStrictAudience`（环境键 `IdentityService__AdminApiStrictAudience`，部署接线 `IDENTITY_ADMIN_API_STRICT`）默认 `false`，即上表双受众兼容窗口。置 `true` 后 `RuoyuAdminApi` 策略只注册 `RuoyuAdminAudience` scheme，两个受众路径的既有校验（Authority/Issuer/JWKS 签名、有效期、ClockSkew、`role=admin`）完全不变。收紧是启动快照：修改后须重启，不产生运行中切换的中间状态；回滚只需去掉开关（或置 `false`）重启，即恢复双受众窗口。
+
+| 配置 | 端点 | 令牌 | 结果 |
+|---|---|---|---|
+| strict=false（默认） | 管理端 `api/admin/*` | 共享受众或 Admin AppId（均需 role=admin） | 通过（与现状一致） |
+| strict=true | 管理端 `api/admin/*` | 共享受众（任意角色） | 401 |
+| strict=true | 管理端 `api/admin/*` | Admin AppId + role=admin | 通过 |
+| strict=true | 管理端 `api/admin/*` | 无 admin 角色 / 错 issuer / 坏签名 / 过期 / 其他受众 | 401/403 |
+| 任意 strict | 普通 `[Authorize]` 端点 | 共享受众师生令牌 | 通过（不受收紧影响） |
+| 任意 strict | 普通 `[Authorize]` 端点 | Admin AppId 令牌 | 401（现状不变） |
+| strict=true 且 `AdminAudience` 未配置/空白 | 启动 | — | `OptionsValidationException` 显式失败（消息只含配置键），不产生全部 401 的静默管理面 |
+
+真实管线的兼容窗口验收测试（测试签名密钥签发 JWT，经真实 JwtBearer 中间件验证正负向矩阵，含 strict=true 矩阵）位于 `src/teacher_portal/backend/Tests/AdminAudienceAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/AdminAudienceAuthorizationTests.cs`；scheme/策略/启动校验与配置绑定单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`。
 
 ## 测试
 
