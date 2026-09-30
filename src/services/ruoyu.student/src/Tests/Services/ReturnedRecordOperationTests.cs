@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
@@ -17,6 +19,10 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// without new products, a different payload is a conflict with no side
 /// effects, the legacy no-operationId path keeps its baseline behavior,
 /// and the read-back query exposes the operation's terminal state.
+/// IKJFES adds the fingerprint hash failure contract: when any object
+/// cannot be downloaded or hashed the whole creation fails with zero
+/// writes and a retry with the same operationId creates real SHA-256
+/// fingerprints.
 /// </summary>
 public class ReturnedRecordOperationTests : TestBase
 {
@@ -95,8 +101,11 @@ public class ReturnedRecordOperationTests : TestBase
     [Fact]
     public async Task WithoutOperationId_KeepsLegacyBehaviorAndWritesNoOperationRow()
     {
+        // A fresh stream per call: the shared-instance setup previously
+        // returned a disposed MemoryStream on the second call, and the Guid
+        // hash fallback silently masked it (the exact defect IKJFES removes).
         _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-            .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
+            .ReturnsAsync((string _) => new MemoryStream(new byte[] { 1, 2, 3 }));
 
         var first = await _service.CreateReturnedRecordAsync(
             "student-1", Entries("uploads/old/a.jpg"), "重新上传", "图片模糊");
@@ -112,6 +121,14 @@ public class ReturnedRecordOperationTests : TestBase
         await _unitOfWork.SaveChangesAsync();
         Assert.Equal(2, (await _dbContext.ImageUploadRecords.ToListAsync()).Count);
         Assert.Empty(await _dbContext.ReturnedRecordOperations.ToListAsync());
+
+        // Both creations stored real SHA-256 hex fingerprints.
+        var fingerprints = await _dbContext.ImageFingerprints.ToListAsync();
+        Assert.Equal(2, fingerprints.Count);
+        foreach (var fingerprint in fingerprints)
+        {
+            Assert.Matches("^[0-9a-f]{64}$", fingerprint.Hash);
+        }
     }
 
     [Fact]
@@ -148,5 +165,73 @@ public class ReturnedRecordOperationTests : TestBase
         Assert.Equal(ReturnedRecordOperationOutcome.Failed, replay.Outcome);
         await _unitOfWork.SaveChangesAsync();
         Assert.Empty(await _dbContext.ImageUploadRecords.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ObjectDownloadOrHashFailure_FailsWithZeroWritesAcrossAllThreeTables()
+    {
+        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
+            .ThrowsAsync(new IOException("oss object unavailable"));
+
+        var result = await _service.CreateReturnedRecordAsync(
+            "student-1", Entries("uploads/old/a.jpg", "uploads/old/b.jpg"), "重新上传", "图片模糊", "op-return-4");
+
+        Assert.Equal(ReturnedRecordOperationOutcome.Failed, result.Outcome);
+        Assert.NotNull(result.ErrorMessage);
+        Assert.Null(result.Record);
+
+        // The failure log names the failing object path and states the
+        // zero-write, same-operationId retry semantics.
+        _mockImageUploadLogger.Verify(
+            x => x.Log(
+                LogLevel.Error,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) =>
+                    state.ToString()!.Contains("uploads/old/a.jpg")
+                    && state.ToString()!.Contains("nothing was written")
+                    && state.ToString()!.Contains("retried")),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+
+        // No partial writes anywhere: record, fingerprint and operation rows.
+        await _unitOfWork.SaveChangesAsync();
+        Assert.Empty(await _dbContext.ImageUploadRecords.ToListAsync());
+        Assert.Empty(await _dbContext.ImageFingerprints.ToListAsync());
+        Assert.Empty(await _dbContext.ReturnedRecordOperations.ToListAsync());
+
+        // The read-back cannot find the operation either: it was never created.
+        Assert.Null(await _service.GetReturnedRecordOperationAsync("op-return-4"));
+    }
+
+    [Fact]
+    public async Task RetryWithSameOperationIdAfterHashFailure_CreatesRecordWithRealSha256Hashes()
+    {
+        _mockOssService.SetupSequence(x => x.DownloadAsync(It.IsAny<string>()))
+            .ThrowsAsync(new IOException("oss object temporarily unavailable"))
+            .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }))
+            .ReturnsAsync(new MemoryStream(new byte[] { 4, 5, 6 }));
+
+        var failed = await _service.CreateReturnedRecordAsync(
+            "student-1", Entries("uploads/old/a.jpg", "uploads/old/b.jpg"), "重新上传", "图片模糊", "op-return-5");
+        var retried = await _service.CreateReturnedRecordAsync(
+            "student-1", Entries("uploads/old/a.jpg", "uploads/old/b.jpg"), "重新上传", "图片模糊", "op-return-5");
+
+        Assert.Equal(ReturnedRecordOperationOutcome.Failed, failed.Outcome);
+        Assert.Equal(ReturnedRecordOperationOutcome.Created, retried.Outcome);
+
+        await _unitOfWork.SaveChangesAsync();
+        var fingerprints = await _dbContext.ImageFingerprints.ToListAsync();
+        Assert.Equal(2, fingerprints.Count);
+
+        // Every stored hash is a real 64-character lowercase hex SHA-256,
+        // never a synthetic 36-character Guid.
+        foreach (var fingerprint in fingerprints)
+        {
+            Assert.Matches(new Regex("^[0-9a-f]{64}$"), fingerprint.Hash);
+        }
+
+        Assert.Single(await _dbContext.ImageUploadRecords.ToListAsync());
+        Assert.Single(await _dbContext.ReturnedRecordOperations.ToListAsync());
     }
 }

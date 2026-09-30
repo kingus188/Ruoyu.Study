@@ -956,9 +956,21 @@ public class ImageUploadDomainService
                     await stream.ReadAsync(bytes, 0, bytes.Length);
                     imageHashes.Add(ComputeSha256Hash(bytes));
                 }
-                catch
+                catch (Exception ex)
                 {
-                    imageHashes.Add(Guid.NewGuid().ToString());
+                    // Fingerprint rows must only hold hashes computed from the
+                    // object bytes. A synthetic value (random Guid) would never
+                    // match a future duplicate upload and silently disable
+                    // dedup for that image, so fail closed instead: nothing has
+                    // been written yet and the same operationId can be retried.
+                    _logger.LogError(ex,
+                        "Failed to download or hash object {ObjectPath} for returned record creation; nothing was written and the same operationId can be retried",
+                        entry.Path);
+                    return new CreateReturnedRecordResult
+                    {
+                        Outcome = ReturnedRecordOperationOutcome.Failed,
+                        ErrorMessage = $"Failed to download or hash image '{entry.Path}'; nothing was created"
+                    };
                 }
             }
 
