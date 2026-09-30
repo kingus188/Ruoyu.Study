@@ -289,6 +289,16 @@ public interface IStudentHttpClient
     Task<UploadRecordsPage> GetProcessingUploadRecordsAsync(int page, int pageSize, CancellationToken ct = default);
     Task<ProcessingUploadScanPage> ScanProcessingUploadRecordsAsync(string? cursor, int pageSize, CancellationToken ct = default);
     Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(string recordId, List<string> imagePaths, CancellationToken ct = default);
+
+    /// <summary>
+    /// Strict variant of <see cref="GetStudentsByIdentityAccountIdAsync"/> for
+    /// authorization ownership resolution (Mistake IKJEPZ): unlike the
+    /// legacy method it never swallows failures into an ambiguous empty
+    /// result. Any transport failure, non-success envelope or timeout throws,
+    /// so the caller can fail closed instead of misreading "call failed" as
+    /// "account has no students".
+    /// </summary>
+    Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdStrictAsync(string accountId, CancellationToken ct = default);
 }
 
 // ===== Implementation =====
@@ -642,6 +652,24 @@ public class StudentHttpClient : IStudentHttpClient
             _logger.LogError(ex, "GetStudentsByIdentityAccountId HTTP request failed");
             return new StudentsByAccountResult();
         }
+    }
+
+    public async Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdStrictAsync(string accountId, CancellationToken ct = default)
+    {
+        // Authorization ownership resolution must distinguish "call failed"
+        // from "account maps to no student", so failures throw instead of
+        // degrading to an empty list. Timeouts (TaskCanceledException) and
+        // payload errors propagate unchanged.
+        using var response = await _httpClient.GetAsync($"/api/accounts/{accountId}/students", ct);
+        var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<StudentsByAccountResult>>(JsonOptions, ct);
+        if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+        {
+            var msg = envelope?.Message ?? "GetStudentsByIdentityAccountIdStrict failed";
+            _logger.LogWarning("GetStudentsByIdentityAccountIdStrict failed: {Message}, Status: {Status}", msg, response.StatusCode);
+            throw new HttpRequestException(msg, null, response.StatusCode);
+        }
+
+        return envelope.Data ?? new StudentsByAccountResult();
     }
 
     public async Task<SetDefaultResult> SetDefaultStudentAsync(string studentId, string identityAccountId, CancellationToken ct = default)

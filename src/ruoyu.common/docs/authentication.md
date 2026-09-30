@@ -15,6 +15,7 @@
 | `AdminAudience` | 否 | Admin AppId 受众兼容窗口（仅 Teacher/Assistant 管理端，见下）；空白视为未配置 |
 | `AdminApiStrictAudience` | 否 | 收紧开关（默认 `false`，见下）：`true` 时 `RuoyuAdminApi` 策略只保留 Admin AppId 受众 scheme，共享受众令牌不再通过管理端；布尔语义由配置绑定判定，非法值启动失败 |
 | `MistakeApiStrictAuth` | 否 | Mistake 入站认证收紧开关（默认 `false`，见下）：`true` 时 Mistake 的 `/api/*` 端点组要求已认证主体；非法值启动失败 |
+| `MistakeApiResourceAuth` | 否 | Mistake 逐资源授权开关（默认 `false`，见下，ADR-0013）：`true` 时在已认证主体之上实施学生归属 + 教职代办的端点 × 主体矩阵；要求 `MistakeApiStrictAuth=true`，否则启动失败；非法值启动失败 |
 | `RequireHttpsMetadata` | 是 | 默认 `true`；仅在 SignaCore 也显式允许 HTTP 的部署中设为 `false` |
 | `ClockSkewSeconds` | 是 | 0-300；当前为 30 秒 |
 
@@ -119,11 +120,24 @@ Mistake Host 通过 `AddRuoyuJwtBearer` + `AddRuoyuAdminAudienceJwtBearer` 接�
 | strict=false | 启动 | 未配置或不完整的 `IdentityService` | 正常启动、不校验、不访问 JWKS（Local 模式无需 Identity 亦可启动） |
 | strict=true | 启动 | Authority/Issuer/Audience 任一缺失 | 启动显式失败，错误只引用配置键（不产生静默全 401 面） |
 
-`MistakeApiStrictAuth` 非法值（非 `true`/`false`）在数据库访问前以键名拒绝启动。开关为启动快照，变更须重启；回滚 = 置 `false` 重启即恢复匿名窗口，无数据迁移。逐资源归属/角色授权（父项 [#IKIZY0](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKIZY0) 切片②）与强制启用时点不在本窗口范围内。
+`MistakeApiStrictAuth` 非法值（非 `true`/`false`）在数据库访问前以键名拒绝启动。开关为启动快照，变更须重启；回滚 = 置 `false` 重启即恢复匿名窗口，无数据迁移。强制启用时点不在本窗口范围内。
 
-调用方令牌透传：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient` 注册 `MistakeBearerPassThroughHandler`——仅当 Portal 当前请求携带 `Authorization: Bearer` 头时向 Mistake 透传同一 Bearer；无则不附加任何头；不缓存、不改写、不落盘，非 Bearer scheme 不透传。三个 Portal 无需代码改动即获得该行为。消费者 claim 映射与 Portal 现行选择一致（默认 inbound claim 映射，`sub`/`role` 可经 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取），为切片②按主体赋权做准备。
+## Mistake 逐资源授权窗口（IKJEPZ，ADR-0013）
 
-真实管线验收测试（真实 JwtBearer 管线 + 测试签名密钥 + WebApplicationFactory，含 strict=true/strict=false 正负矩阵与主体解析断言）位于 `src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/MistakeApiStrictAuthTests.cs`；启动快照与无 JWKS 访问的子进程测试位于同目录 `MistakeApiStrictAuthStartupTests.cs`；透传测试位于 `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeBearerPassThroughHandlerTests.cs`。
+在 strict 认证之上，`IdentityService:MistakeApiResourceAuth`（环境键 `IdentityService__MistakeApiResourceAuth`，默认 `false`，启动快照）为全部 18 个 `/api` 端点叠加学生归属 + 教职代办的逐资源授权矩阵，请求参数（`studentId`、`reviewerId`、对象路径）不再赋权。
+
+| 配置 | 结果 |
+|---|---|
+| resource=false（默认） | 全部端点行为与基线 `91fb253e` 逐字节一致（strict 语义保持切片①原样），无任何授权判定 |
+| resource=true 且 MistakeApiStrictAuth=false | 启动显式失败，错误仅引用两个配置键（资源授权以已认证主体为前提） |
+| resource=true 且信任配置缺失/不完整 | 启动显式失败（沿用切片①校验） |
+| resource=true | 主体分类（role 声明，大小写不敏感，两个已接受 scheme 同规则）：Admin（`admin`）/ Staff（`teacher` 或 `assistant`）/ Learner-side（其余已认证主体，含无 role 声明令牌） |
+
+Learner-side 的允许学生集经 `IUploadSourceGateway` 调 Student `GetStudentsByIdentityAccountId(sub)` 按请求解析、不缓存；归属解析不可用（Student 能力禁用、调用失败或超时）时学生范围请求失败关闭返回明确不可用（503 语义），绝不回退为空集合放行；映射为空账号的学生范围访问 403。授权失败一律 403；端点 × 主体 × 结果矩阵、启用前置与回滚由 `src/services/ruoyu.mistake/docs/development/Deployment.md` 安全矩阵承载。
+
+调用方令牌透传：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient` 注册 `MistakeBearerPassThroughHandler`——仅当 Portal 当前请求携带 `Authorization: Bearer` 头时向 Mistake 透传同一 Bearer；无则不附加任何头；不缓存、不改写、不落盘，非 Bearer scheme 不透传。三个 Portal 无需代码改动即获得该行为。消费者 claim 映射与 Portal 现行选择一致（默认 inbound claim 映射，`sub`/`role` 可经 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取）。
+
+真实管线验收测试（真实 JwtBearer 管线 + 测试签名密钥 + WebApplicationFactory，含 strict=true/strict=false 正负矩阵与主体解析断言）位于 `src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/MistakeApiStrictAuthTests.cs`；逐资源授权矩阵测试（18 端点 × Learner/Staff/Admin、主体绑定、失败关闭、列表缺省范围）位于同目录 `MistakeApiResourceAuthTests.cs`；启动快照与无 JWKS 访问的子进程测试位于同目录 `MistakeApiStrictAuthStartupTests.cs` 与 `MistakeApiResourceAuthStartupTests.cs`；透传测试位于 `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeBearerPassThroughHandlerTests.cs`。
 
 ## 测试
 
