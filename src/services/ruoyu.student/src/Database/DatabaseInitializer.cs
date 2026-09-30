@@ -101,6 +101,16 @@ public static class DatabaseInitializer
                     CONSTRAINT PK_upload_record_removal_tombstone PRIMARY KEY (record_id)
                 );",
 
+            "returned_record_operation" => @"
+                CREATE TABLE IF NOT EXISTS returned_record_operation (
+                    operation_id character varying(128) NOT NULL,
+                    student_id character varying(36) NOT NULL,
+                    payload_digest character varying(64) NOT NULL,
+                    upload_record_id uuid NOT NULL,
+                    created_at timestamp with time zone NOT NULL,
+                    CONSTRAINT PK_returned_record_operation PRIMARY KEY (operation_id)
+                );",
+
             _ => null
         };
     }

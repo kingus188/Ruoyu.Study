@@ -231,6 +231,35 @@ public class CreateReturnedRecordRequest
     public List<ImageEntryDto> ImageEntries { get; set; } = new();
     public string? Comments { get; set; }
     public string? ReturnReason { get; set; }
+
+    /// <summary>
+    /// Optional idempotency key (IKJEY4): same key + same payload replays the
+    /// stored record; same key + different payload is a payload conflict.
+    /// Null keeps the legacy behavior.
+    /// </summary>
+    public string? OperationId { get; set; }
+}
+
+/// <summary>
+/// Outcome classification of <see cref="IStudentHttpClient.CreateReturnedRecordAsync"/>
+/// (IKJEY4): Succeeded (record created or replayed), PayloadConflict (the
+/// operationId was already used with a different payload; no side effects on
+/// this attempt) or Unknown (transport failure, timeout or unreadable
+/// response — whether Student created the record is unknown and must be
+/// read back before retrying with the same operationId).
+/// </summary>
+public enum CreateReturnedRecordStatus
+{
+    Succeeded = 0,
+    PayloadConflict = 1,
+    Unknown = 2
+}
+
+public class CreateReturnedRecordOutcome
+{
+    public CreateReturnedRecordStatus Status { get; set; } = CreateReturnedRecordStatus.Unknown;
+    public bool Replayed { get; set; }
+    public string Message { get; set; } = string.Empty;
 }
 
 public class RemoveProcessedImagesResult
@@ -293,7 +322,7 @@ public interface IStudentHttpClient
     Task DeleteUploadRecordAfterReviewAsync(string studentId, string recordId, CancellationToken ct = default);
 
     // ===== Mistake service extensions (mistake→student calls per ADR-001-mistake-webapi-only) =====
-    Task CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, CancellationToken ct = default);
+    Task<CreateReturnedRecordOutcome> CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, string? operationId, CancellationToken ct = default);
     Task<UploadRecordsPage> GetProcessingUploadRecordsAsync(int page, int pageSize, CancellationToken ct = default);
     Task<ProcessingUploadScanPage> ScanProcessingUploadRecordsAsync(string? cursor, int pageSize, CancellationToken ct = default);
     Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(string recordId, List<string> imagePaths, CancellationToken ct = default);
@@ -965,27 +994,76 @@ public class StudentHttpClient : IStudentHttpClient
 
     // ===== Mistake service extensions (mistake→student calls per ADR-001-mistake-webapi-only) =====
 
-    public async Task CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, CancellationToken ct = default)
+    public async Task<CreateReturnedRecordOutcome> CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, string? operationId, CancellationToken ct = default)
     {
+        var body = new CreateReturnedRecordRequest
+        {
+            ImageEntries = imageEntries,
+            Comments = comments,
+            ReturnReason = returnReason,
+            OperationId = operationId
+        };
         try
         {
-            var body = new CreateReturnedRecordRequest
-            {
-                ImageEntries = imageEntries,
-                Comments = comments,
-                ReturnReason = returnReason
-            };
             using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/returned", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            if ((int)response.StatusCode == 409)
             {
-                var msg = envelope?.Message ?? "CreateReturnedRecord failed";
-                _logger.LogWarning("CreateReturnedRecord failed: {Message}, Status: {Status}", msg, response.StatusCode);
+                var conflictEnvelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
+                var conflictMessage = conflictEnvelope?.Message ?? "CreateReturnedRecord payload conflict";
+                _logger.LogWarning("CreateReturnedRecord payload conflict: {Message}, Status: {Status}", conflictMessage, response.StatusCode);
+                return new CreateReturnedRecordOutcome
+                {
+                    Status = CreateReturnedRecordStatus.PayloadConflict,
+                    Message = conflictMessage
+                };
             }
+
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<CreateReturnedRecordOutcomeData>>(JsonOptions, ct);
+            if (response.IsSuccessStatusCode && envelope is not null && envelope.Success
+                && envelope.Data is not null && envelope.Data.Success)
+            {
+                return new CreateReturnedRecordOutcome
+                {
+                    Status = CreateReturnedRecordStatus.Succeeded,
+                    Replayed = envelope.Data.Replayed,
+                    Message = envelope.Message ?? string.Empty
+                };
+            }
+
+            // Non-success response with a known status (e.g. 400 validation)
+            // or a business-level failure: the record was not confirmed
+            // created, so the result stays unknown to the caller.
+            var msg = envelope?.Message ?? "CreateReturnedRecord failed";
+            _logger.LogWarning("CreateReturnedRecord failed: {Message}, Status: {Status}", msg, response.StatusCode);
+            return new CreateReturnedRecordOutcome
+            {
+                Status = CreateReturnedRecordStatus.Unknown,
+                Message = msg
+            };
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "CreateReturnedRecord HTTP request failed");
+            // Not swallowed: the transport failure is surfaced as an explicit
+            // Unknown outcome whose message carries the original exception.
+            _logger.LogError(ex, "CreateReturnedRecord HTTP request failed; whether the record was created is unknown");
+            return new CreateReturnedRecordOutcome
+            {
+                Status = CreateReturnedRecordStatus.Unknown,
+                Message = ex.Message
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger.LogError(ex, "CreateReturnedRecord HTTP request timed out; whether the record was created is unknown");
+            return new CreateReturnedRecordOutcome
+            {
+                Status = CreateReturnedRecordStatus.Unknown,
+                Message = "CreateReturnedRecord timed out"
+            };
         }
     }
 
@@ -1095,6 +1173,16 @@ public class StudentHttpClient : IStudentHttpClient
 
         [JsonPropertyName("message")]
         public string? Message { get; set; }
+    }
+
+    // Payload of the returned-record creation response: { success, replayed, record }.
+    private class CreateReturnedRecordOutcomeData
+    {
+        [JsonPropertyName("success")]
+        public bool Success { get; set; }
+
+        [JsonPropertyName("replayed")]
+        public bool Replayed { get; set; }
     }
 }
 

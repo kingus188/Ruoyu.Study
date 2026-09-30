@@ -61,6 +61,7 @@ builder.Services.AddScoped<IStudentOpenSubjectRepository, StudentOpenSubjectRepo
 builder.Services.AddScoped<IImageUploadRecordRepository, ImageUploadRecordRepository>();
 builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintRepository>();
 builder.Services.AddScoped<IUploadRecordRemovalTombstoneRepository, UploadRecordRemovalTombstoneRepository>();
+builder.Services.AddScoped<IReturnedRecordOperationRepository, ReturnedRecordOperationRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();

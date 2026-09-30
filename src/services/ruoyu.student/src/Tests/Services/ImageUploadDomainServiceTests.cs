@@ -20,6 +20,7 @@ public class ImageUploadDomainServiceTests : TestBase
             _imageUploadRecordRepository,
             _imageFingerprintRepository,
             _removalTombstoneRepository,
+            _returnedRecordOperationRepository,
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,
@@ -566,7 +567,7 @@ public class ImageUploadDomainServiceTests : TestBase
             "重新上传",
             "图片模糊，请重新拍摄");
 
-        Assert.True(result.Success);
+        Assert.Equal(ReturnedRecordOperationOutcome.Created, result.Outcome);
         Assert.NotNull(result.Record);
         Assert.Equal((int)UploadStatus.Returned, result.Record.Status);
         Assert.Equal("图片模糊，请重新拍摄", result.Record.ReturnReason);

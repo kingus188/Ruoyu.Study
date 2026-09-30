@@ -13,12 +13,16 @@ using Ruoyu.Study.Student.Service.Dtos;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Image Upload HTTP 端点（17 个，由 gRPC 17 RPC 1:1 迁移）。
+/// Image Upload HTTP 端点（17 个由 gRPC 17 RPC 1:1 迁移 + 1 个退回操作回查端点）。
 /// 业务逻辑委托给 ImageUploadDomainService / IImageUploadRecordRepository / StudentProfileDomainService，
 /// 与 StudentLearningServiceImpl 完全一致，仅做协议适配（proto → JSON）。
 /// </summary>
 public static partial class ImageUploadHttpEndpoints
 {
+    private const int MaxOperationIdLength = 128;
+
+    private static readonly System.Text.RegularExpressions.Regex OperationIdPattern =
+        new("^[A-Za-z0-9._:-]+$", System.Text.RegularExpressions.RegexOptions.Compiled);
     public static IEndpointRouteBuilder MapImageUploadHttpEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api");
@@ -44,6 +48,9 @@ public static partial class ImageUploadHttpEndpoints
         group.MapGet("/uploads/processing", GetProcessingUploadRecords);
         group.MapGet("/uploads/processing/scan", ScanProcessingUploadRecords);
         group.MapPost("/uploads/{recordId:guid}/remove-processed", RemoveProcessedImages);
+
+        // ===== Returned record operation read-back (IKJEY4) =====
+        group.MapGet("/uploads/returned/{operationId}", GetReturnedRecordOperation);
 
         return app;
     }
@@ -230,6 +237,18 @@ public static partial class ImageUploadHttpEndpoints
         if (request.ImageEntries.Count == 0)
             return StudentHttpResponse.BadRequest("At least one image entry is required");
 
+        // operationId is an idempotency key, not an authorization token: the
+        // endpoint's trust boundary stays as-is (intranet anonymous).
+        if (request.OperationId is { } requestedOperation)
+        {
+            if (string.IsNullOrWhiteSpace(requestedOperation))
+                return StudentHttpResponse.BadRequest("operationId must not be empty when present");
+            if (requestedOperation.Length > MaxOperationIdLength)
+                return StudentHttpResponse.BadRequest($"operationId must not exceed {MaxOperationIdLength} characters");
+            if (!OperationIdPattern.IsMatch(requestedOperation))
+                return StudentHttpResponse.BadRequest("operationId may only contain letters, digits, '.', '_', ':' and '-'");
+        }
+
         var imageEntries = request.ImageEntries
             .Select(e => new ImagePathEntry { Path = e.Path, Type = e.Type })
             .ToList();
@@ -238,9 +257,52 @@ public static partial class ImageUploadHttpEndpoints
             studentId,
             imageEntries,
             request.Comments ?? string.Empty,
-            request.ReturnReason).ConfigureAwait(false);
+            request.ReturnReason,
+            request.OperationId).ConfigureAwait(false);
 
-        return StudentHttpResponse.Ok(StudentDtoMapper.ToUploadImagesResponse(result));
+        if (result.Outcome == Domain.Services.ReturnedRecordOperationOutcome.Conflict)
+            return StudentHttpResponse.Conflict(result.ErrorMessage ?? "operationId conflict");
+
+        var response = new CreateReturnedRecordResponse
+        {
+            Success = result.Outcome is Domain.Services.ReturnedRecordOperationOutcome.Created
+                or Domain.Services.ReturnedRecordOperationOutcome.Replayed,
+            Replayed = result.Outcome == Domain.Services.ReturnedRecordOperationOutcome.Replayed,
+            ErrorMessage = result.ErrorMessage ?? string.Empty,
+            Record = result.Record == null ? null : StudentDtoMapper.ToUploadRecordDto(result.Record)
+        };
+
+        return StudentHttpResponse.Ok(response);
+    }
+
+    // 8b. GET /api/uploads/returned/{operationId} — 回查退回操作终态（IKJEY4）
+    private static async Task<IResult> GetReturnedRecordOperation(
+        string operationId,
+        ImageUploadDomainService imageUploadService)
+    {
+        if (string.IsNullOrWhiteSpace(operationId))
+            return StudentHttpResponse.BadRequest("operationId must not be empty when present");
+        if (operationId.Length > MaxOperationIdLength)
+            return StudentHttpResponse.BadRequest($"operationId must not exceed {MaxOperationIdLength} characters");
+        if (!OperationIdPattern.IsMatch(operationId))
+            return StudentHttpResponse.BadRequest("operationId may only contain letters, digits, '.', '_', ':' and '-'");
+
+        var summary = await imageUploadService.GetReturnedRecordOperationAsync(operationId).ConfigureAwait(false);
+        if (summary == null)
+            return StudentHttpResponse.NotFound("Returned record operation not found");
+
+        var response = new ReturnedRecordOperationResponse
+        {
+            OperationId = summary.OperationId,
+            StudentId = summary.StudentId,
+            UploadRecordId = summary.UploadRecordId.ToString(),
+            CreatedAt = summary.CreatedAt == DateTimeOffset.MinValue
+                ? string.Empty
+                : summary.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
+            Record = summary.Record == null ? null : StudentDtoMapper.ToUploadRecordDto(summary.Record)
+        };
+
+        return StudentHttpResponse.Ok(response);
     }
 
     // 9. POST /api/students/{studentId}/uploads/{recordId}/reset-status — 重置上传记录状态

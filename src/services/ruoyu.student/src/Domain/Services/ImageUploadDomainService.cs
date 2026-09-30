@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Common.Constants;
@@ -57,11 +58,27 @@ public class RemoveProcessedImagesResult
     public RemoveProcessedImagesErrorKind ErrorKind { get; set; } = RemoveProcessedImagesErrorKind.None;
 }
 
+public enum ReturnedRecordOperationOutcome
+{
+    Failed = 0,
+    Created = 1,
+    Replayed = 2,
+    Conflict = 3
+}
+
+public class CreateReturnedRecordResult
+{
+    public ReturnedRecordOperationOutcome Outcome { get; set; } = ReturnedRecordOperationOutcome.Failed;
+    public ImageUploadRecordModel? Record { get; set; }
+    public string? ErrorMessage { get; set; }
+}
+
 public class ImageUploadDomainService
 {
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
     private readonly IImageFingerprintRepository _imageFingerprintRepository;
     private readonly IUploadRecordRemovalTombstoneRepository _removalTombstoneRepository;
+    private readonly IReturnedRecordOperationRepository _returnedRecordOperationRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
@@ -71,6 +88,7 @@ public class ImageUploadDomainService
         IImageUploadRecordRepository uploadRecordRepository,
         IImageFingerprintRepository imageFingerprintRepository,
         IUploadRecordRemovalTombstoneRepository removalTombstoneRepository,
+        IReturnedRecordOperationRepository returnedRecordOperationRepository,
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
@@ -79,6 +97,7 @@ public class ImageUploadDomainService
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
         _removalTombstoneRepository = removalTombstoneRepository;
+        _returnedRecordOperationRepository = returnedRecordOperationRepository;
         _unitOfWork = unitOfWork;
         _ossService = ossService;
         _analysisQueue = analysisQueue;
@@ -834,16 +853,84 @@ public class ImageUploadDomainService
         return results;
     }
 
-    public async Task<UploadImagesResult> CreateReturnedRecordAsync(string studentId, List<ImagePathEntry> imagePaths, string comments, string? returnReason = null)
+    // Canonical digest of a returned-record creation payload (IKJEY4).
+    // Order-sensitive over image entries; length-prefixed segments so no
+    // delimiter collision between caller-controlled fields can alias two
+    // different payloads onto the same digest.
+    private static string ComputeReturnedPayloadDigest(
+        string studentId, List<ImagePathEntry> imagePaths, string comments, string? returnReason)
+    {
+        var builder = new StringBuilder();
+        AppendSegment(builder, studentId);
+        AppendSegment(builder, comments);
+        AppendSegment(builder, returnReason ?? string.Empty);
+        foreach (var entry in imagePaths)
+        {
+            AppendSegment(builder, entry.Path);
+            AppendSegment(builder, entry.Type);
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()))).ToLowerInvariant();
+    }
+
+    private static void AppendSegment(StringBuilder builder, string value)
+    {
+        builder.Append(value.Length).Append(':').Append(value).Append('|');
+    }
+
+    public async Task<CreateReturnedRecordResult> CreateReturnedRecordAsync(
+        string studentId, List<ImagePathEntry> imagePaths, string comments, string? returnReason = null, string? operationId = null)
     {
         if (string.IsNullOrWhiteSpace(studentId))
         {
-            return new UploadImagesResult { Success = false };
+            return new CreateReturnedRecordResult { Outcome = ReturnedRecordOperationOutcome.Failed, ErrorMessage = "StudentId is required" };
         }
 
         if (imagePaths == null || imagePaths.Count == 0)
         {
-            return new UploadImagesResult { Success = false };
+            return new CreateReturnedRecordResult { Outcome = ReturnedRecordOperationOutcome.Failed, ErrorMessage = "At least one image entry is required" };
+        }
+
+        string? payloadDigest = null;
+        if (!string.IsNullOrEmpty(operationId))
+        {
+            payloadDigest = ComputeReturnedPayloadDigest(studentId, imagePaths, comments, returnReason);
+            var existingOperation = await _returnedRecordOperationRepository.GetByOperationIdAsync(operationId).ConfigureAwait(false);
+            if (existingOperation != null)
+            {
+                if (!string.Equals(existingOperation.PayloadDigest, payloadDigest, StringComparison.Ordinal))
+                {
+                    _logger.LogWarning(
+                        "Returned record operation {OperationId} replayed with a different payload digest; rejecting with conflict",
+                        operationId);
+                    return new CreateReturnedRecordResult
+                    {
+                        Outcome = ReturnedRecordOperationOutcome.Conflict,
+                        ErrorMessage = $"operationId '{operationId}' was already used with a different payload"
+                    };
+                }
+
+                var replayedRecord = await _uploadRecordRepository.GetByIdAsync(existingOperation.UploadRecordId).ConfigureAwait(false);
+                if (replayedRecord == null)
+                {
+                    _logger.LogWarning(
+                        "Returned record operation {OperationId} replayed but its record {RecordId} no longer exists",
+                        operationId, existingOperation.UploadRecordId);
+                    return new CreateReturnedRecordResult
+                    {
+                        Outcome = ReturnedRecordOperationOutcome.Failed,
+                        ErrorMessage = $"operationId '{operationId}' exists but its upload record no longer exists"
+                    };
+                }
+
+                _logger.LogInformation(
+                    "Returned record operation {OperationId} replayed; returning existing record {RecordId}",
+                    operationId, replayedRecord.Id);
+                return new CreateReturnedRecordResult
+                {
+                    Outcome = ReturnedRecordOperationOutcome.Replayed,
+                    Record = replayedRecord
+                };
+            }
         }
 
         try
@@ -892,19 +979,59 @@ public class ImageUploadDomainService
             await _imageFingerprintRepository.AddRangeAsync(fingerprints);
 
             await _uploadRecordRepository.AddAsync(record);
+
+            if (!string.IsNullOrEmpty(operationId))
+            {
+                await _returnedRecordOperationRepository.AddAsync(new ReturnedRecordOperationModel
+                {
+                    OperationId = operationId,
+                    StudentId = studentId,
+                    PayloadDigest = payloadDigest ?? ComputeReturnedPayloadDigest(studentId, imagePaths, comments, returnReason),
+                    UploadRecordId = record.Id,
+                    CreatedAt = DateTimeOffset.UtcNow
+                });
+            }
+
             await _unitOfWork.SaveChangesAsync();
 
-            return new UploadImagesResult
+            return new CreateReturnedRecordResult
             {
-                Success = true,
+                Outcome = ReturnedRecordOperationOutcome.Created,
                 Record = record
             };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to create returned record for student {StudentId}", studentId);
-            return new UploadImagesResult { Success = false };
+            return new CreateReturnedRecordResult { Outcome = ReturnedRecordOperationOutcome.Failed, ErrorMessage = "Failed to create returned record" };
         }
+    }
+
+    public async Task<ReturnedRecordOperationSummary?> GetReturnedRecordOperationAsync(string operationId)
+    {
+        if (string.IsNullOrWhiteSpace(operationId))
+        {
+            return null;
+        }
+
+        var operation = await _returnedRecordOperationRepository.GetByOperationIdAsync(operationId).ConfigureAwait(false);
+        if (operation == null)
+        {
+            return null;
+        }
+
+        // The record may legitimately be gone afterwards (e.g. the student
+        // re-uploaded and the returned record was consumed); the operation row
+        // remains the terminal answer for "what did this operationId do".
+        var record = await _uploadRecordRepository.GetByIdAsync(operation.UploadRecordId).ConfigureAwait(false);
+        return new ReturnedRecordOperationSummary
+        {
+            OperationId = operation.OperationId,
+            StudentId = operation.StudentId,
+            UploadRecordId = operation.UploadRecordId,
+            CreatedAt = operation.CreatedAt,
+            Record = record
+        };
     }
 
     public async Task<UploadImagesResult> AppendImagesToRecordAsync(

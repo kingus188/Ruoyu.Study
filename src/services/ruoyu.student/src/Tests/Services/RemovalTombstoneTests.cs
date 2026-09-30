@@ -28,6 +28,7 @@ public class RemovalTombstoneTests : TestBase
             _imageUploadRecordRepository,
             _imageFingerprintRepository,
             _removalTombstoneRepository,
+            _returnedRecordOperationRepository,
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,

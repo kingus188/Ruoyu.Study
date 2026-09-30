@@ -55,6 +55,7 @@ public sealed class RemovalTombstonePostgresTests
                 new ImageUploadRecordRepository(context),
                 new ImageFingerprintRepository(context),
                 new UploadRecordRemovalTombstoneRepository(context),
+                new ReturnedRecordOperationRepository(context),
                 new UnitOfWork(context),
                 oss.Object,
                 new UploadAnalysisQueue(),
