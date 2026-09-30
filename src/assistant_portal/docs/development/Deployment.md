@@ -72,6 +72,7 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 | `ConnectionStrings__Default` | PostgreSQL 连接串（dev 兜底，生产由 Consul `PostgreSql:*` + `Database:Name` 合成） | `Host=192.168.100.10;Database=ruoyu_assistant;...` |
 | `Database__Name` | 数据库名（与 Consul 共享配置合成连接串） | `ruoyu_assistant` |
 | `IdentityService__Authority` | Identity 服务地址（实际由 Consul提供） | `http://192.168.100.10:5002`（仓库假内网示例） |
+| `IdentityService__AdminAudience` | 可选。Admin AppId 受众兼容窗口（IKJ8PJ）：管理控制器额外接受 `aud` 精确等于该值且 `role=admin` 的令牌；未配置或空白时该路径失败关闭，共享受众不受影响 | `register-apps.sh` 输出的 `IDENTITY_APP_ID_ADMIN` |
 | `IdentityService__AppId` | Assistant Portal 在 Identity 注册的 AppId | （部署时获取） |
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |
 | `MistakeService__Url` | Mistake 服务地址（实际由 Consul提供） | `http://192.168.100.10:5007`（仓库假内网示例） |
@@ -81,6 +82,10 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 | `Cors__AllowedOrigins__0` | 前端 origin | `http://localhost:5176` |
 
 下游地址由 Consul `config/ruoyu/service-endpoints.json` 提供，环境变量可覆盖。仓库 seed 只用于首次初始化：已有 Consul live KV 不会因为修改 seed 或重启 Consul 而自动覆盖。跨主机迁移时必须显式更新 live KV，再重启 Assistant Portal API 使新值生效。
+
+### Admin AppId 受众兼容窗口（IKJ8PJ）
+
+Assistant Portal 的管理控制器（`api/admin/*`，即 Ruoyu.Admin 代理消费的 `[Roles=admin]` 端点）在既有共享受众之外，额外接受 `aud` 精确等于 `IdentityService:AdminAudience` 且 `role=admin` 的令牌。两个受众路径都完整执行既有 Authority/Issuer/JWKS 签名与有效期校验；仅接受配置中的精确值，不接受通配、任意 AppId 或仅凭角色绕过。未配置或值为空白时新受众路径失败关闭，共享受众 admin 令牌不受影响；普通 `[Authorize]` 助教业务端点始终只认共享受众。信任配置为启动快照，修改后须重启；启动日志只记录 `AdminAudienceConfigured` 布尔值。SignaCore 的 `ADMIN` 应用切换为 `PerApplication` 属父项 [IKJ8MO](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKJ8MO) 的后续步骤，本切片不执行注册脚本切换。共享规则见 [`authentication.md`](../../../../src/ruoyu.common/docs/authentication.md)。
 
 ## 部署顺序
 

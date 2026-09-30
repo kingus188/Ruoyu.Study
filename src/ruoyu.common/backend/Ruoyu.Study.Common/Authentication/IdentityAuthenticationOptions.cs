@@ -12,6 +12,7 @@ public sealed class IdentityAuthenticationOptions
     public string Issuer { get; set; } = string.Empty;
     public string[] AdditionalValidIssuers { get; set; } = [];
     public string Audience { get; set; } = string.Empty;
+    public string? AdminAudience { get; set; }
     public bool RequireHttpsMetadata { get; set; } = true;
     public int ClockSkewSeconds { get; set; } = 30;
 
@@ -23,5 +24,15 @@ public sealed class IdentityAuthenticationOptions
             .Select(value => value.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+    }
+
+    /// <summary>
+    /// The exact Admin AppId audience accepted by the controlled compatibility
+    /// window, or null when it is not configured. Whitespace-only values count
+    /// as not configured so the admin-audience path fails closed.
+    /// </summary>
+    public string? GetAdminAudience()
+    {
+        return string.IsNullOrWhiteSpace(AdminAudience) ? null : AdminAudience.Trim();
     }
 }

@@ -1,7 +1,7 @@
 # ADR 0008: SignaCore 身份信任迁移
 
-- 状态：Accepted（迁移窗口已于 2026-08-17 关闭，见「回滚」）
-- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订；2026-08-17 记录迁移窗口关闭）
+- 状态：Accepted（迁移窗口已于 2026-08-17 关闭，见「回滚」；第 6 条于 2026-09-30 按 IKJ8PJ/IKJ8MO 作出 ADMIN 限定范围修订，见文末）
+- 日期：2026-08-14（2026-08-15 按可编辑 bootstrap 契约修订；2026-08-17 记录迁移窗口关闭；2026-09-30 记录 ADMIN 受众修订）
 
 ## 背景
 
@@ -34,3 +34,12 @@ Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，�
 **该回切路径已于 2026-08-17 随观察期结束而失效**：附加 Issuer 列表已从部署侧信任快照清空，旧 Identity 的容器、镜像、数据库快照与主密钥均已销毁，无法再回切到旧实现。此后 SignaCore 只做自身的版本回滚，不涉及信任配置变更。
 
 `AdditionalValidIssuers` 机制本身保留在 `IdentityAuthenticationOptions` 中，供后续 Issuer 迁移复用；集成测试的 `legacy` 令牌画像继续覆盖该路径，因此测试环境的信任快照仍显式携带一个旧 Issuer。
+
+## 2026-09-30 修订：ADMIN 应用的独立受众（IKJ8PJ / IKJ8MO）
+
+第 6 条「五者使用独立应用且 AudienceMode 保持 Shared」限定范围修订：仅 **ADMIN** 应用规划改用独立受众（Hosted Login 授权码流程的 access-token `aud` 为应用 AppId），其余 USER/TEACHER/ASSISTANT/DOCLIBRARY 的 Shared 受众不变。落地顺序：
+
+1. 先让消费方建立受控兼容窗口：Teacher Portal 与 Assistant Portal 的管理控制器（Ruoyu.Admin 代理消费的 `api/admin/*`）通过 `IdentityService:AdminAudience`（取 `IDENTITY_APP_ID_ADMIN`）额外接受 `aud=Admin AppId` 且 `role=admin` 的令牌，范围严格限于这些管理端，不放宽普通 `[Authorize]` 端点（IKJ8PJ，已实现）。
+2. 之后才由 `register-apps.sh` 将 `ADMIN` 切换为 `PerApplication` 并注册精确 Redirect/PostLogout URI 与 OIDC policy，执行跨服务 E2E，并在旧共享 admin 令牌过期后收紧移除兼容窗口（IKJ8MO 及后续切片，依赖真实部署顺序）。
+
+签发侧（SignaCore 应用设置）不因第 1 步改变；本修订只约束本仓库消费方的接受行为。

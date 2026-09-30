@@ -77,6 +77,8 @@ SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可�
 
 四个 Portal 与 DocLibrary 使用五个独立应用。其中 `ADMIN` 应用的消费方已于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**两者的应用注册仍由本仓库的 `register-apps.sh` 负责**：它们是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN` 与 `IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给对应外部仓库的 `start.sh`（或 `rebuild-and-test.sh` 的 `docker run`）。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher、Assistant、Admin 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 仍需逐应用显式指定，AudienceMode 保持 `Shared`。
 
+**Admin 受众迁移顺序（IKJ8MO 第一阶段，IKJ8PJ）**：在把 `ADMIN` 切换为 `PerApplication` 之前，必须先为 Teacher Portal 与 Assistant Portal 配置 `IdentityService:AdminAudience`（值取本页导出的 `IDENTITY_APP_ID_ADMIN`）并重启两个 Portal——它们的管理端（Ruoyu.Admin 代理的 `api/admin/*`）会先进入同时接受共享受众与 Admin AppId 受众的兼容窗口，普通业务端点不受影响。该窗口就位并验证后，才能由父项准备 `register-apps.sh` 的 `ADMIN` `PerApplication` 切换与 OIDC policy/Redirect URI 注册；跨服务 E2E 与旧共享 admin 令牌过期后的窗口收紧在后续切片执行。两个 Portal 的启动日志只记录 `AdminAudienceConfigured` 布尔值，受众值不进入日志。
+
 ## 测试环境作业图片存储
 
 测试环境 Student/Mistake API 从 Consul 读取 SeaweedFS 的实际测试凭据；`Oss:PublicBaseUrl` 应使用浏览器可访问的 `http://127.0.0.1:8001/oss`。User Portal 的 `/oss/` 反向代理必须保留请求 Host 中的端口，否则带签名的图片 URL 会因签名校验失败返回 403。SeaweedFS 测试身份还需要对 `ruoyu-study` 具备建桶所需的 Admin 权限。

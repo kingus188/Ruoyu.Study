@@ -35,6 +35,14 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 
 > **HTTP 监听端口固定为 5004**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过 `ASPNETCORE_URLS` 环境变量控制，Dockerfile 也不再设置 `ENV ASPNETCORE_URLS`。host 端口映射通过 `start-api.sh` 的 `Port` 变量控制。
 
+### Admin AppId 受众兼容窗口（IKJ8PJ）
+
+Teacher Portal 的管理控制器（`api/admin/*`，即 Ruoyu.Admin 代理消费的 `[Roles=admin]` 端点）在既有共享受众之外，额外接受 `aud` 精确等于 `IdentityService:AdminAudience`（环境键 `IdentityService__AdminAudience`，值取 `register-apps.sh` 签发的 `IDENTITY_APP_ID_ADMIN`）且 `role=admin` 的令牌。两个受众路径都完整执行既有 Authority/Issuer/JWKS 签名与有效期校验；仅接受配置中的精确值，不接受通配、任意 AppId 或仅凭角色绕过。
+
+- 未配置或值为空白时，新受众路径失败关闭（该受众令牌一律 401），共享受众 admin 令牌不受影响；普通 `[Authorize]` 教师/业务端点始终只认共享受众，Admin AppId 令牌访问仍被拒绝。
+- 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置不变；SignaCore 的 AudienceMode 与 `register-apps.sh` 注册不因本切片改变，`ADMIN` 切换为 `PerApplication` 属父项 [IKJ8MO](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKJ8MO) 的后续步骤。
+- 信任配置为启动快照：修改后必须重启 Teacher Portal。启动日志的 Identity trust 行只记录 `AdminAudienceConfigured` 布尔值，不输出 AppSecret 或受众值。共享规则见 [`authentication.md`](../../../../src/ruoyu.common/docs/authentication.md)。
+
 ## 跨主机部署
 
 Teacher Portal API 可以部署到独立局域网宿主机。`start-api.sh` 不创建或加入 `ruoyu-net`，通过 `-p 5004:5004` 发布服务，并通过 `CONSUL_HTTP_ADDR` 访问 Consul。仓库默认值 `192.168.100.10:8500` 是假内网示例，实际部署时必须替换为可达地址。
