@@ -173,6 +173,31 @@ public class CreateReturnedRecordRequest
     public List<ImageEntryDto> ImageEntries { get; set; } = new();
     public string? Comments { get; set; }
     public string? ReturnReason { get; set; }
+
+    /// <summary>
+    /// Optional idempotency key (IKJEY4). When present, a replay with the
+    /// same payload returns the existing record; a replay with a different
+    /// payload is rejected with 409. Omitted by legacy callers, whose
+    /// behavior is unchanged.
+    /// </summary>
+    public string? OperationId { get; set; }
+}
+
+public class CreateReturnedRecordResponse
+{
+    public bool Success { get; set; }
+    public bool Replayed { get; set; }
+    public string ErrorMessage { get; set; } = string.Empty;
+    public UploadRecordDto? Record { get; set; }
+}
+
+public class ReturnedRecordOperationResponse
+{
+    public string OperationId { get; set; } = string.Empty;
+    public string StudentId { get; set; } = string.Empty;
+    public string UploadRecordId { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
+    public UploadRecordDto? Record { get; set; }
 }
 
 public class ResetUploadRecordStatusRequest

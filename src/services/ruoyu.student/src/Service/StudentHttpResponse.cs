@@ -35,6 +35,12 @@ public static class StudentHttpResponse
         => Results.NotFound(new { success = false, message });
 
     /// <summary>
+    /// 409 Conflict：{ "success": false, "message": "..." }
+    /// </summary>
+    public static IResult Conflict(string message)
+        => Results.Json(new { success = false, message }, statusCode: (int)HttpStatusCode.Conflict);
+
+    /// <summary>
     /// 500 Internal Server Error：{ "success": false, "message": "..." }
     /// </summary>
     public static IResult Internal(string message)

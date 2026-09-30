@@ -13,6 +13,7 @@
 | student_open_subjects | 学生开放学科 | [tables/student_open_subjects.md](./tables/student_open_subjects.md) |
 | image_upload_record | 图片上传记录 | [tables/image_upload_record.md](./tables/image_upload_record.md) |
 | image_fingerprint | 图片指纹 | [tables/image_fingerprint.md](./tables/image_fingerprint.md) |
+| returned_record_operation | 退回记录幂等操作 | [tables/returned_record_operation.md](./tables/returned_record_operation.md) |
 
 ## 实体关系
 

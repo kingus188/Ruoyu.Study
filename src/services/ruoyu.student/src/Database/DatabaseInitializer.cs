@@ -93,6 +93,16 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_image_fingerprint_hash_student_id ON image_fingerprint (hash, student_id);
                 CREATE INDEX IF NOT EXISTS IX_image_fingerprint_upload_record_id ON image_fingerprint (upload_record_id);",
 
+            "returned_record_operation" => @"
+                CREATE TABLE IF NOT EXISTS returned_record_operation (
+                    operation_id character varying(128) NOT NULL,
+                    student_id character varying(36) NOT NULL,
+                    payload_digest character varying(64) NOT NULL,
+                    upload_record_id uuid NOT NULL,
+                    created_at timestamp with time zone NOT NULL,
+                    CONSTRAINT PK_returned_record_operation PRIMARY KEY (operation_id)
+                );",
+
             _ => null
         };
     }

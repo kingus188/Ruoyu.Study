@@ -6,8 +6,10 @@
 
 - `GET /api/uploads/processing/scan` — Mistake 使用的 Processing 游标扫描。首次请求不带 `cursor`，`pageSize` 默认为 50，允许 1–100；响应 `{success:true,data:{items,hasMore,nextCursor}}`。`hasMore=true` 时必须携带 `nextCursor` 请求下一页，成功空页表示本轮结束。游标为版本 1、不透明且有效 24 小时；非法、过期或超限输入返回 400。Student 不在错误响应中返回连接信息或数据行。
 - `GET /api/uploads/processing?page=...` — 保留原有 offset 分页供未迁移调用方使用；Mistake worker 不再使用它。
+- `POST /api/students/{studentId}/uploads/returned` — mistake 审核退回后创建退回记录。请求可选携带 `operationId`（幂等键，非空、≤128 字符，仅允许字母、数字、`.`、`_`、`:`、`-`，非法输入 400）：服务端按 `studentId + imageEntries(path,type 顺序敏感) + comments + returnReason` 计算规范化 payload digest 并连同 `operationId` 持久化到 `returned_record_operation`（见 [database/tables/returned_record_operation.md](../../database/tables/returned_record_operation.md)）。同 `operationId` + 同 digest 重放返回既有记录且响应 `replayed=true`，不新建 record 或 fingerprint；同 `operationId` + 异 digest 返回 409 且无副作用；省略 `operationId` 时行为与历史版本完全一致（不写操作表）。`operationId` 是幂等键不是授权凭据，端点信任边界维持内网匿名现状。
+- `GET /api/uploads/returned/{operationId}` — 退回操作终态回查（只读）：存在时返回 `{operationId, studentId, uploadRecordId, createdAt, record}`（record 为概要，记录已被后续业务删除时为 null）；不存在返回 404。供调用方在写回调响应丢失后确认结果再决定是否重试。
 - `RemoveProcessedImages` — mistake 处理完图片后移除已处理路径
-- `CreateReturnedUploadRecord` — mistake 审核退回后创建退回记录
+- `CreateReturnedUploadRecord` — mistake 审核退回后创建退回记录（协议细节见上方 `POST .../uploads/returned` 条目）
 
 ## 边界说明
 
