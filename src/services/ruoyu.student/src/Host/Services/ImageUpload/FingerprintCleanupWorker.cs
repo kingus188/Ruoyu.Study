@@ -96,6 +96,11 @@ public class FingerprintCleanupWorker : BackgroundService
         // against OSS and either keep, update path, or delete as zombie.
         await ReconcileOrphanedFingerprintsAsync(scope, options.BatchSize, cancellationToken).ConfigureAwait(false);
 
+        // Reconcile legacy synthetic-hash fingerprint rows (hash holds a Guid written by
+        // the pre-IKJFES fallback): recompute the real SHA-256 from the object when
+        // readable, otherwise delete the zombie row. IKJFIW.
+        await ReconcileSyntheticHashFingerprintsAsync(scope, options.BatchSize, cancellationToken).ConfigureAwait(false);
+
         _logger.LogInformation("Fingerprint cleanup completed. Total records deleted: {TotalDeleted}", totalDeleted);
     }
 
@@ -183,6 +188,69 @@ public class FingerprintCleanupWorker : BackgroundService
         {
             _logger.LogInformation("Reconciled {Reconciled} orphaned fingerprints (deleted {Deleted} zombies)",
                 totalReconciled, totalDeleted);
+        }
+    }
+
+    // Reconciles legacy synthetic-hash fingerprint rows (hash holds a Guid written by the
+    // pre-IKJFES fallback). Rows are selected by Guid hash shape in batches, each row is
+    // dispositioned via ImageUploadDomainService.ReconcileSyntheticFingerprintAsync, and
+    // each batch is persisted before the next one is fetched. Every selected row leaves
+    // the Guid-form set (hash repaired to real hex or row deleted), so the loop converges;
+    // a failed batch is retried on the next cycle while rows keep their Guid form. IKJFIW.
+    private async Task ReconcileSyntheticHashFingerprintsAsync(
+        IServiceScope scope,
+        int batchSize,
+        CancellationToken cancellationToken)
+    {
+        var fingerprintRepo = scope.ServiceProvider.GetRequiredService<IImageFingerprintRepository>();
+        var domainService = scope.ServiceProvider.GetRequiredService<ImageUploadDomainService>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var totalRepaired = 0;
+        var totalSuperseded = 0;
+        var totalUnreadableDeleted = 0;
+        var realHashesRepairedInThisRun = new HashSet<string>();
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var rows = await fingerprintRepo.GetSyntheticHashRowsAsync(batchSize).ConfigureAwait(false);
+            if (rows.Count == 0) break;
+
+            foreach (var row in rows)
+            {
+                var outcome = await domainService
+                    .ReconcileSyntheticFingerprintAsync(row, realHashesRepairedInThisRun)
+                    .ConfigureAwait(false);
+                switch (outcome)
+                {
+                    case SyntheticFingerprintReconcileOutcome.Repaired:
+                        totalRepaired++;
+                        break;
+                    case SyntheticFingerprintReconcileOutcome.SupersededByExistingRow:
+                        totalSuperseded++;
+                        break;
+                    case SyntheticFingerprintReconcileOutcome.DeletedUnreadableObject:
+                        totalUnreadableDeleted++;
+                        break;
+                }
+            }
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to persist synthetic-hash fingerprint reconciliation batch; retrying next cycle");
+                break;
+            }
+        }
+
+        if (totalRepaired + totalSuperseded + totalUnreadableDeleted > 0)
+        {
+            _logger.LogInformation(
+                "Synthetic-hash fingerprint reconciliation completed: {Repaired} repaired with real SHA-256, {Superseded} superseded by existing rows, {UnreadableDeleted} unreadable-object rows deleted",
+                totalRepaired, totalSuperseded, totalUnreadableDeleted);
         }
     }
 

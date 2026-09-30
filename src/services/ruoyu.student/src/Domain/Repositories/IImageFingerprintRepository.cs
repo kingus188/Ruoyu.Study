@@ -15,4 +15,7 @@ public interface IImageFingerprintRepository
     Task<List<string>> GetAllOssPathsAsync();
     Task<List<ImageFingerprintModel>> GetOrphanedAsync(int batchSize);
     Task UpdateOssPathAsync(string oldPath, string newPath);
+    Task<List<ImageFingerprintModel>> GetSyntheticHashRowsAsync(int batchSize);
+    Task UpdateHashAsync(Guid id, string hash);
+    Task RemoveByIdAsync(Guid id);
 }

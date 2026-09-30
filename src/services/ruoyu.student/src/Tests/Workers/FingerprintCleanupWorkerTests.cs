@@ -26,6 +26,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
     private readonly ImageFingerprintRepository _fingerprintRepo;
     private readonly Mock<IOssService> _mockOssService;
     private readonly UnitOfWork _unitOfWork;
+    private readonly Mock<ILogger<FingerprintCleanupWorker>> _loggerMock;
 
     public FingerprintCleanupWorkerTests()
     {
@@ -38,6 +39,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
         _fingerprintRepo = new ImageFingerprintRepository(_dbContext);
         _mockOssService = new Mock<IOssService>();
         _unitOfWork = new UnitOfWork(_dbContext);
+        _loggerMock = new Mock<ILogger<FingerprintCleanupWorker>>();
     }
 
     public void Dispose()
@@ -62,9 +64,8 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var sp = services.BuildServiceProvider();
 
         var options = Options.Create(opts);
-        var logger = new Mock<ILogger<FingerprintCleanupWorker>>();
 
-        return new FingerprintCleanupWorker(sp, options, logger.Object);
+        return new FingerprintCleanupWorker(sp, options, _loggerMock.Object);
     }
 
     private async Task<ImageUploadRecordModel> SeedRecordAsync(string studentId, List<string> paths, int status, DateTimeOffset createdAt)
@@ -241,6 +242,187 @@ public class FingerprintCleanupWorkerTests : IDisposable
         // Both records should be deleted from DB even if OSS delete failed
         Assert.Null(await _uploadRecordRepo.GetByIdAsync(record1.Id));
         Assert.Null(await _uploadRecordRepo.GetByIdAsync(record2.Id));
+    }
+
+    private static string Sha256Hex(byte[] bytes) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private async Task SeedFingerprintAsync(Guid id, string hash, string studentId, Guid? uploadRecordId, string ossPath)
+    {
+        await _fingerprintRepo.AddRangeAsync(new List<ImageFingerprintModel>
+        {
+            new ImageFingerprintModel { Id = id, Hash = hash, StudentId = studentId, UploadRecordId = uploadRecordId, OssPath = ossPath, CreatedAt = DateTimeOffset.UtcNow }
+        });
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_ShouldRecomputeRealHashForReadableObjects()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var imageBytes = new byte[] { 1, 2, 3, 4, 5 };
+        var rowId = Guid.NewGuid();
+        var guidHash = Guid.NewGuid().ToString();
+        await SeedFingerprintAsync(rowId, guidHash, "s1", Guid.NewGuid(), "uploads/s1/guid-row.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/guid-row.jpg"))
+            .ReturnsAsync(new MemoryStream(imageBytes));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        var updated = await _fingerprintRepo.GetByHashesAndStudentIdAsync(
+            new List<string> { Sha256Hex(imageBytes) }, "s1");
+        Assert.Single(updated);
+        Assert.Equal(rowId, updated[0].Id);
+        Assert.Equal("uploads/s1/guid-row.jpg", updated[0].OssPath);
+
+        // The Guid form is gone: the row no longer matches the Guid-shape selection.
+        var guidRows = await _fingerprintRepo.GetSyntheticHashRowsAsync(100);
+        Assert.Empty(guidRows);
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_ShouldDeleteGuidRowWhenRealHashAlreadyExists()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var imageBytes = new byte[] { 9, 8, 7, 6 };
+        var realHash = Sha256Hex(imageBytes);
+        var existingRowId = Guid.NewGuid();
+        var guidRowId = Guid.NewGuid();
+        // uploadRecordId non-null keeps the orphan reconciliation pass away from these rows.
+        await SeedFingerprintAsync(existingRowId, realHash, "s1", Guid.NewGuid(), "mistakes/s1/existing.jpg");
+        await SeedFingerprintAsync(guidRowId, Guid.NewGuid().ToString(), "s1", Guid.NewGuid(), "uploads/s1/guid-row.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/guid-row.jpg"))
+            .ReturnsAsync(new MemoryStream(imageBytes));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        // Exactly one row holds the real hash: the pre-existing one, the Guid row is deleted.
+        var rows = await _fingerprintRepo.GetByHashesAndStudentIdAsync(new List<string> { realHash }, "s1");
+        Assert.Single(rows);
+        Assert.Equal(existingRowId, rows[0].Id);
+        Assert.Equal("mistakes/s1/existing.jpg", rows[0].OssPath);
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_ShouldCollapseSameBatchDuplicates()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var imageBytes = new byte[] { 11, 22, 33 };
+        var realHash = Sha256Hex(imageBytes);
+        var firstRowId = Guid.NewGuid();
+        var secondRowId = Guid.NewGuid();
+        await SeedFingerprintAsync(firstRowId, Guid.NewGuid().ToString(), "s1", Guid.NewGuid(), "uploads/s1/guid-a.jpg");
+        await SeedFingerprintAsync(secondRowId, Guid.NewGuid().ToString(), "s1", Guid.NewGuid(), "mistakes/s1/guid-b.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/guid-a.jpg"))
+            .ReturnsAsync(new MemoryStream(imageBytes));
+        _mockOssService.Setup(x => x.DownloadAsync("mistakes/s1/guid-b.jpg"))
+            .ReturnsAsync(new MemoryStream(imageBytes));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        var rows = await _fingerprintRepo.GetByHashesAndStudentIdAsync(new List<string> { realHash }, "s1");
+        Assert.Single(rows);
+        Assert.Contains(rows[0].Id, new[] { firstRowId, secondRowId });
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_ShouldDeleteGuidRowWhenObjectUnreadable()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var guidHash = Guid.NewGuid().ToString();
+        await SeedFingerprintAsync(Guid.NewGuid(), guidHash, "s1", Guid.NewGuid(), "uploads/s1/zombie.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/zombie.jpg"))
+            .ThrowsAsync(new IOException("object not found"));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        Assert.False(await _fingerprintRepo.ExistsByOssPathAsync("uploads/s1/zombie.jpg"));
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_ShouldNotTouchRealHexRows()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var realHash = Sha256Hex(new byte[] { 42 });
+        var rowId = Guid.NewGuid();
+        // uploadRecordId is non-null so the orphan pass does not lazy-validate this row.
+        await SeedFingerprintAsync(rowId, realHash, "s1", Guid.NewGuid(), "uploads/s1/real.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/real.jpg"))
+            .ThrowsAsync(new IOException("must not be downloaded"));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        var rows = await _fingerprintRepo.GetByHashesAndStudentIdAsync(new List<string> { realHash }, "s1");
+        Assert.Single(rows);
+        Assert.Equal(rowId, rows[0].Id);
+        _mockOssService.Verify(x => x.DownloadAsync("uploads/s1/real.jpg"), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_SecondRunShouldBeNoOp()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var imageBytes = new byte[] { 1, 2, 3, 4, 5 };
+        var realHash = Sha256Hex(imageBytes);
+        await SeedFingerprintAsync(Guid.NewGuid(), Guid.NewGuid().ToString(), "s1", Guid.NewGuid(), "uploads/s1/guid-row.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/guid-row.jpg"))
+            .ReturnsAsync(new MemoryStream(imageBytes));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        var rows = await _fingerprintRepo.GetByHashesAndStudentIdAsync(new List<string> { realHash }, "s1");
+        Assert.Single(rows);
+        _mockOssService.Verify(x => x.DownloadAsync("uploads/s1/guid-row.jpg"), Times.Once);
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_EmptyTableShouldBeNoOp()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        Assert.Empty(await _fingerprintRepo.GetSyntheticHashRowsAsync(100));
+        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReconcileSyntheticHashRows_ShouldLogDispositionCounts()
+    {
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
+        var worker = CreateWorker(opts);
+
+        var imageBytes = new byte[] { 5, 4, 3 };
+        await SeedFingerprintAsync(Guid.NewGuid(), Guid.NewGuid().ToString(), "s1", Guid.NewGuid(), "uploads/s1/repair.jpg");
+        await SeedFingerprintAsync(Guid.NewGuid(), Guid.NewGuid().ToString(), "s1", Guid.NewGuid(), "uploads/s1/zombie.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/repair.jpg"))
+            .ReturnsAsync(new MemoryStream(imageBytes));
+        _mockOssService.Setup(x => x.DownloadAsync("uploads/s1/zombie.jpg"))
+            .ThrowsAsync(new IOException("object not found"));
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
+
+        _loggerMock.Verify(l => l.Log(
+            LogLevel.Information,
+            It.IsAny<EventId>(),
+            It.Is<It.IsAnyType>((state, type) =>
+                state.ToString()!.Contains("Synthetic-hash fingerprint reconciliation completed")),
+            It.IsAny<Exception?>(),
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
     }
 }
 

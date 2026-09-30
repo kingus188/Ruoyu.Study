@@ -66,6 +66,13 @@ public enum ReturnedRecordOperationOutcome
     Conflict = 3
 }
 
+public enum SyntheticFingerprintReconcileOutcome
+{
+    Repaired = 0,
+    SupersededByExistingRow = 1,
+    DeletedUnreadableObject = 2
+}
+
 public class CreateReturnedRecordResult
 {
     public ReturnedRecordOperationOutcome Outcome { get; set; } = ReturnedRecordOperationOutcome.Failed;
@@ -201,6 +208,61 @@ public class ImageUploadDomainService
         matchedPrefix = string.Empty;
         return null;
     }
+
+    // Reconciles a legacy synthetic-hash fingerprint row: the pre-IKJFES
+    // CreateReturnedRecordAsync fallback wrote Guid.NewGuid().ToString() into hash
+    // when the object download failed, so the row can never match a real duplicate
+    // upload. The object bytes are re-read to recompute the real SHA-256:
+    //   - readable and no existing (real hash, student) row → row hash repaired in place;
+    //   - readable but an existing row already holds (real hash, student) → the Guid
+    //     row is deleted (one fingerprint per student+hash invariant);
+    //   - unreadable/gone object → the row is deleted as a zombie (same disposition
+    //     as the orphan reconciliation).
+    // IKJFIW. realHashesRepairedInThisRun carries the (studentId, realHash) keys
+    // repaired earlier in the same worker pass: pending unsaved changes are not
+    // visible to SQL queries, so without it two Guid rows of the same student
+    // pointing at identical bytes would both be repaired within one batch.
+    internal async Task<SyntheticFingerprintReconcileOutcome> ReconcileSyntheticFingerprintAsync(
+        ImageFingerprintModel fingerprint,
+        HashSet<string>? realHashesRepairedInThisRun = null)
+    {
+        byte[] imageBytes;
+        try
+        {
+            using var stream = await _ossService.DownloadAsync(fingerprint.OssPath).ConfigureAwait(false);
+            imageBytes = new byte[stream.Length];
+            await stream.ReadAsync(imageBytes, 0, imageBytes.Length).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Object {ObjectPath} behind a synthetic-hash fingerprint is unreadable; deleting the zombie row",
+                fingerprint.OssPath);
+            await _imageFingerprintRepository.RemoveByIdAsync(fingerprint.Id).ConfigureAwait(false);
+            return SyntheticFingerprintReconcileOutcome.DeletedUnreadableObject;
+        }
+
+        var realHash = ComputeSha256Hash(imageBytes);
+        var repairedEarlierInThisRun = realHashesRepairedInThisRun != null
+            && realHashesRepairedInThisRun.Contains(BuildRealHashKey(fingerprint.StudentId, realHash));
+
+        var existingRows = await _imageFingerprintRepository
+            .GetByHashesAndStudentIdAsync(new List<string> { realHash }, fingerprint.StudentId)
+            .ConfigureAwait(false);
+        if (existingRows.Count > 0 || repairedEarlierInThisRun)
+        {
+            await _imageFingerprintRepository.RemoveByIdAsync(fingerprint.Id).ConfigureAwait(false);
+            fingerprint.Hash = realHash;
+            return SyntheticFingerprintReconcileOutcome.SupersededByExistingRow;
+        }
+
+        await _imageFingerprintRepository.UpdateHashAsync(fingerprint.Id, realHash).ConfigureAwait(false);
+        fingerprint.Hash = realHash;
+        realHashesRepairedInThisRun?.Add(BuildRealHashKey(fingerprint.StudentId, realHash));
+        return SyntheticFingerprintReconcileOutcome.Repaired;
+    }
+
+    private static string BuildRealHashKey(string studentId, string hash) => $"{studentId}:{hash}";
 
     // Filters a list of fingerprint hits through lazy validation, persisting any path updates or
     // zombie deletions. Returns only the fingerprints that point to real OSS objects.

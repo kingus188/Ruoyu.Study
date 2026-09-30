@@ -161,4 +161,116 @@ public class ImageFingerprintRepositoryTests : IDisposable
         var paths = await _repository.GetAllOssPathsAsync();
         Assert.Equal(2, paths.Count);
     }
+
+    [Fact]
+    public async Task GetSyntheticHashRowsAsync_ShouldReturnOnlyGuidFormHashes()
+    {
+        var guidHash = Guid.NewGuid().ToString();
+        var realHexHash = new string('a', 64);
+        var nonGuid36Hash = new string('b', 36);
+        var models = new List<ImageFingerprintModel>
+        {
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = guidHash, StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p1", CreatedAt = DateTimeOffset.UtcNow },
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = realHexHash, StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p2", CreatedAt = DateTimeOffset.UtcNow },
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = nonGuid36Hash, StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p3", CreatedAt = DateTimeOffset.UtcNow },
+        };
+        await _repository.AddRangeAsync(models);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        var rows = await _repository.GetSyntheticHashRowsAsync(100);
+
+        Assert.Single(rows);
+        Assert.Equal(guidHash, rows[0].Hash);
+        Assert.Equal("p1", rows[0].OssPath);
+    }
+
+    [Fact]
+    public async Task GetSyntheticHashRowsAsync_ShouldRespectBatchSize()
+    {
+        var models = new List<ImageFingerprintModel>
+        {
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p1", CreatedAt = DateTimeOffset.UtcNow },
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p2", CreatedAt = DateTimeOffset.UtcNow },
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p3", CreatedAt = DateTimeOffset.UtcNow },
+        };
+        await _repository.AddRangeAsync(models);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        var rows = await _repository.GetSyntheticHashRowsAsync(2);
+        Assert.Equal(2, rows.Count);
+    }
+
+    [Fact]
+    public async Task GetSyntheticHashRowsAsync_WhenNoneMatch_ShouldReturnEmptyList()
+    {
+        await _repository.AddRangeAsync(new List<ImageFingerprintModel>
+        {
+            new ImageFingerprintModel { Id = Guid.NewGuid(), Hash = new string('c', 64), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p1", CreatedAt = DateTimeOffset.UtcNow }
+        });
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        var rows = await _repository.GetSyntheticHashRowsAsync(100);
+        Assert.Empty(rows);
+    }
+
+    [Fact]
+    public async Task UpdateHashAsync_ShouldUpdateOnlyTargetRow()
+    {
+        var targetId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+        var models = new List<ImageFingerprintModel>
+        {
+            new ImageFingerprintModel { Id = targetId, Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p1", CreatedAt = DateTimeOffset.UtcNow },
+            new ImageFingerprintModel { Id = otherId, Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p2", CreatedAt = DateTimeOffset.UtcNow },
+        };
+        await _repository.AddRangeAsync(models);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        var newHash = new string('d', 64);
+        await _repository.UpdateHashAsync(targetId, newHash);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        var target = await _repository.GetByHashesAndStudentIdAsync(new List<string> { newHash }, "s1");
+        Assert.Single(target);
+        Assert.Equal(targetId, target[0].Id);
+
+        var other = await _repository.GetByHashesAndStudentIdAsync(new List<string> { models[1].Hash }, "s1");
+        Assert.Single(other);
+        Assert.Equal(otherId, other[0].Id);
+    }
+
+    [Fact]
+    public async Task UpdateHashAsync_WhenRowMissing_ShouldNotThrow()
+    {
+        await _repository.UpdateHashAsync(Guid.NewGuid(), new string('e', 64));
+        // Should not throw
+    }
+
+    [Fact]
+    public async Task RemoveByIdAsync_ShouldRemoveOnlyTargetRow()
+    {
+        var targetId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+        var models = new List<ImageFingerprintModel>
+        {
+            new ImageFingerprintModel { Id = targetId, Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p1", CreatedAt = DateTimeOffset.UtcNow },
+            new ImageFingerprintModel { Id = otherId, Hash = Guid.NewGuid().ToString(), StudentId = "s1", UploadRecordId = Guid.NewGuid(), OssPath = "p2", CreatedAt = DateTimeOffset.UtcNow },
+        };
+        await _repository.AddRangeAsync(models);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        await _repository.RemoveByIdAsync(targetId);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+
+        var paths = await _repository.GetAllOssPathsAsync();
+        Assert.Single(paths);
+        Assert.Contains("p2", paths);
+    }
+
+    [Fact]
+    public async Task RemoveByIdAsync_WhenRowMissing_ShouldNotThrow()
+    {
+        await _repository.RemoveByIdAsync(Guid.NewGuid());
+        // Should not throw
+    }
 }
