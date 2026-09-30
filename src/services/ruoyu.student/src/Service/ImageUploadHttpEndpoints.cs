@@ -475,7 +475,10 @@ public static partial class ImageUploadHttpEndpoints
         {
             Success = result.Success,
             RecordDeleted = result.RecordDeleted,
-            RemainingImageCount = result.RemainingImageCount
+            RemainingImageCount = result.RemainingImageCount,
+            ErrorKind = result.ErrorKind == Domain.Services.RemoveProcessedImagesErrorKind.UnknownRecord
+                ? "unknown_record"
+                : "none"
         };
 
         return StudentHttpResponse.Ok(response);

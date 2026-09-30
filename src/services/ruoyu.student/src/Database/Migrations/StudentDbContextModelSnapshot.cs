@@ -67,6 +67,25 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.ToTable("image_fingerprint");
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.UploadRecordRemovalTombstoneEntity", b =>
+                {
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<DateTimeOffset>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<int>("RemovedImageCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("removed_image_count");
+
+                    b.HasKey("RecordId");
+
+                    b.ToTable("upload_record_removal_tombstone");
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", b =>
                 {
                     b.Property<Guid>("Id")

@@ -47,6 +47,7 @@ public class UploadRecordStateTests : IDisposable
         _domainService = new ImageUploadDomainService(
             _uploadRecordRepo,
             _fingerprintRepo,
+            new UploadRecordRemovalTombstoneRepository(_dbContext),
             _unitOfWork,
             _ossServiceMock.Object,
             Mock.Of<IUploadAnalysisQueue>(),

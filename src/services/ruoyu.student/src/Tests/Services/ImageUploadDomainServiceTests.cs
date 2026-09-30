@@ -19,6 +19,7 @@ public class ImageUploadDomainServiceTests : TestBase
         _service = new ImageUploadDomainService(
             _imageUploadRecordRepository,
             _imageFingerprintRepository,
+            _removalTombstoneRepository,
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,

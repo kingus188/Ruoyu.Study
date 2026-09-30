@@ -229,6 +229,14 @@ public class RemoveProcessedImagesResponse
     public bool Success { get; set; }
     public bool RecordDeleted { get; set; }
     public int RemainingImageCount { get; set; }
+
+    /// <summary>
+    /// Failure classification (IKJEY6): "none" (no failure) or
+    /// "unknown_record" (the record does not exist and no removal tombstone
+    /// proves a prior completion — the caller must investigate the source
+    /// instead of retrying).
+    /// </summary>
+    public string ErrorKind { get; set; } = "none";
 }
 
 // ========== OSS DTOs ==========
