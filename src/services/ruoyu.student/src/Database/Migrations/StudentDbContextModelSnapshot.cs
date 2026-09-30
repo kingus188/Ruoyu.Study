@@ -218,6 +218,39 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.ToTable("student_profile");
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ReturnedRecordOperationEntity", b =>
+                {
+                    b.Property<string>("OperationId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)")
+                        .HasColumnName("student_id");
+
+                    b.Property<string>("PayloadDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_digest");
+
+                    b.Property<Guid>("UploadRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_record_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("OperationId");
+
+                    b.ToTable("returned_record_operation");
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.StudentUserMappingEntity", b =>
                 {
                     b.Property<Guid>("StudentId")
