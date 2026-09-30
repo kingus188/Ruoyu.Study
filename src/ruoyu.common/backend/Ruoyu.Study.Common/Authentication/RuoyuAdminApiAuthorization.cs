@@ -36,6 +36,13 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
     ///
     /// When no Admin audience is configured the scheme still exists but accepts
     /// no audience at all (fail closed); the shared audience path is unaffected.
+    ///
+    /// When <c>IdentityService:AdminApiStrictAudience</c> is true the policy is
+    /// tightened to register only the Admin AppId audience scheme, so shared
+    /// audience tokens are rejected on the management endpoints while plain
+    /// <c>[Authorize]</c> endpoints stay unchanged. Strict mode without a
+    /// configured Admin audience fails startup validation because no usable
+    /// management path would remain.
     /// </summary>
     public static IServiceCollection AddRuoyuAdminAudienceJwtBearer(
         this IServiceCollection services,
@@ -66,6 +73,22 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
         // bypasses are not accepted anywhere on this path.
         var adminAudience = identityOptions.GetAdminAudience();
 
+        // Strict mode without a usable admin audience leaves no viable
+        // management path at all (the shared scheme is dropped and the admin
+        // scheme rejects everything), which can only be a configuration
+        // error: fail startup instead of serving a silent all-401 surface.
+        // The message deliberately references configuration keys only.
+        if (identityOptions.AdminApiStrictAudience && adminAudience is null)
+        {
+            throw new OptionsValidationException(
+                IdentityAuthenticationOptions.SectionName,
+                typeof(IdentityAuthenticationOptions),
+                new[]
+                {
+                    "IdentityService:AdminApiStrictAudience=true requires IdentityService:AdminAudience to be configured.",
+                });
+        }
+
         services.AddAuthentication()
             .AddJwtBearer(RuoyuAdminApiAuthorization.SchemeName, options =>
             {
@@ -84,9 +107,20 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
             RuoyuAdminApiAuthorization.PolicyName,
             policy =>
             {
-                policy.AddAuthenticationSchemes(
-                    JwtBearerDefaults.AuthenticationScheme,
-                    RuoyuAdminApiAuthorization.SchemeName);
+                if (identityOptions.AdminApiStrictAudience)
+                {
+                    // Tightened window: management endpoints authenticate only
+                    // through the exact Admin AppId audience scheme; the shared
+                    // audience scheme is no longer consulted.
+                    policy.AddAuthenticationSchemes(RuoyuAdminApiAuthorization.SchemeName);
+                }
+                else
+                {
+                    policy.AddAuthenticationSchemes(
+                        JwtBearerDefaults.AuthenticationScheme,
+                        RuoyuAdminApiAuthorization.SchemeName);
+                }
+
                 policy.RequireRole("admin");
             }));
 

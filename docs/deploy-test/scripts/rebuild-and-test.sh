@@ -293,10 +293,14 @@ for script in "${BFF_APIS[@]}"; do
     app_secret_var="IDENTITY_APP_SECRET_${portal_key}"
     # Teacher/Assistant APIs take the ADMIN AppId as the compatibility-window management
     # audience (IdentityService__AdminAudience, IKJ8MO/IKJCMI); an empty value keeps the
-    # portal fail-closed. The variable is inert for the User Portal start script.
+    # portal fail-closed. IDENTITY_ADMIN_API_STRICT (IKJE0J) optionally maps to
+    # IdentityService__AdminApiStrictAudience to tighten the window to the Admin AppId
+    # audience only; empty keeps the dual-audience window. Both variables are inert for
+    # the User Portal start script.
     IDENTITY_APP_ID="${!app_id_var}" \
     IDENTITY_APP_SECRET="${!app_secret_var}" \
     IDENTITY_ADMIN_APP_ID="${IDENTITY_APP_ID_ADMIN:-}" \
+    IDENTITY_ADMIN_API_STRICT="${IDENTITY_ADMIN_API_STRICT:-}" \
     bash "$REPO_ROOT/$script" &
     SCRIPT_PID=$!
     sleep 8

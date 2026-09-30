@@ -13,6 +13,16 @@ public sealed class IdentityAuthenticationOptions
     public string[] AdditionalValidIssuers { get; set; } = [];
     public string Audience { get; set; } = string.Empty;
     public string? AdminAudience { get; set; }
+
+    /// <summary>
+    /// When true the RuoyuAdminApi policy registers only the Admin AppId
+    /// audience scheme, tightening the Teacher/Assistant management window so
+    /// shared-audience tokens are rejected there. Startup snapshot like every
+    /// identity trust setting; the default false keeps the dual-audience
+    /// compatibility window.
+    /// </summary>
+    public bool AdminApiStrictAudience { get; set; }
+
     public bool RequireHttpsMetadata { get; set; } = true;
     public int ClockSkewSeconds { get; set; } = 30;
 
