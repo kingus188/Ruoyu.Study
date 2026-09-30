@@ -279,14 +279,14 @@ consul/
 | 包名 | 作用 | 适用服务 | 当前状态 |
 |------|------|---------|---------|
 | ~~`Steeltoe.Configuration.Consul`~~ | 从 Consul KV 加载配置到 `IConfiguration` | **所有服务** | ❌ NuGet 不存在（Steeltoe 4.x 未提供 Consul KV 配置加载包） |
-| `Steeltoe.Discovery.Consul` (4.2.0) | 服务注册 + 客户端服务发现 | **所有对外提供服务的服务** | ✅ 当前阶段唯一可用包 |
+| `Steeltoe.Discovery.Consul` (4.3.0) | 服务注册 + 客户端服务发现 | **所有对外提供服务的服务** | ✅ 当前阶段唯一可用包 |
 | `Steeltoe.Management.Endpoint` | `/health` `/actuator` 健康检查端点 | **所有 HTTP 服务** | 未引入（Identity 已有 `/health` 端点） |
 
 > **当前阶段范围**：
 > - SignaCore 不读取 `config/ruoyu/*`；全局配置以自身业务数据库为权威，仅可选使用数据库设置注册 Consul discovery
 > - `ruoyu.common` 新增独立共享项目 `Ruoyu.Study.Consul.Shared`，统一承载 KV Loader、缓存回退、配置优先级合并与 Steeltoe Discovery 注册
 > - `Student`、`Homework`、`Mistake` 与各 Portal 直接引用共享 Consul 项目（原 `DocLibrary` 已随 ADR-0012 迁出为外部仓库 Doctheca，携带 vendored 副本 `Doctheca.Consul`，仍从共享 KV 读取）
-> - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.2.0`
+> - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.3.0`
 > - SignaCore 不引用该共享项目，避免独立仓库反向依赖 `ruoyu.common`
 
 ### 7.2 `Program.cs` 最小集成模板
