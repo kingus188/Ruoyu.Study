@@ -33,6 +33,19 @@ public sealed class IdentityAuthenticationOptions
     /// </summary>
     public bool MistakeApiStrictAuth { get; set; }
 
+    /// <summary>
+    /// When true the Mistake host additionally enforces per-resource
+    /// authorization (student ownership + staff delegation matrix, IKJEPZ) on
+    /// its /api endpoint group instead of accepting request-supplied
+    /// studentId/reviewerId/object-path values as authority. Requires
+    /// <see cref="MistakeApiStrictAuth"/> to be true: resource authorization
+    /// presupposes an authenticated caller, so the combination with the
+    /// anonymous window fails startup. Startup snapshot like every identity
+    /// trust setting; the default false keeps the compatibility-window
+    /// behavior byte-identical to the pre-IKJEPZ baseline.
+    /// </summary>
+    public bool MistakeApiResourceAuth { get; set; }
+
     public bool RequireHttpsMetadata { get; set; } = true;
     public int ClockSkewSeconds { get; set; } = 30;
 

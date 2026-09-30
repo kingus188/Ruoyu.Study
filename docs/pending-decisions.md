@@ -17,16 +17,6 @@
 - **阻塞范围**：只阻塞 Portal 会话模型、SSO 返回契约和自动刷新实现。
 - **关联**：SignaCore [ADR-0003](https://github.com/philfanzhou/SignaCore/blob/main/docs/adr/0003-cross-application-refresh-grant.md) 定义了跨应用 refresh 换票的服务端规则（有向信任边、只签发不轮换、单跳）。它决定 Identity 侧是否放行换票，不决定凭据如何在浏览器中传递，因此不解除本项待决状态；A、B、C 任一选项都与该 ADR 兼容。
 
-## PD-002 图片资源授权与学生归属边界
-
-- **状态**：待决定
-- **影响范围**：Learner、User/Teacher/Assistant Portal 图片上传、预览和追加
-- **当前证据**：共享图片端点受 Portal fallback authorization 保护，但端点接受请求提供的 `studentId` 或对象路径，没有统一区分“学生本人”与“Staff 代办”的资源归属规则。
-- **A（推荐）**：学生端从认证上下文解析允许的 Student；Staff 端通过 Teaching Staff 授权显式代办，并在服务端校验资源归属。
-- **B**：使用带 actor、student、路径和过期时间的签名资源能力。
-- **C**：保持当前“已认证即可按请求参数操作”的边界。
-- **阻塞范围**：只阻塞图片 API 的授权契约和跨学生操作。
-
 ## PD-003 服务凭据存储与轮换方式
 
 - **状态**：待决定
