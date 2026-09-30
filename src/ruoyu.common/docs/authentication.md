@@ -12,6 +12,7 @@
 | `Issuer` | 是 | 当前规范 Issuer；不从 Authority 推导 |
 | `AdditionalValidIssuers` | 否 | 迁移期额外接受的 Issuer；去空、去重 |
 | `Audience` | 是 | 当前共享 audience，迁移期保持 `QuantumZhou.microservices` |
+| `AdminAudience` | 否 | Admin AppId 受众兼容窗口（仅 Teacher/Assistant 管理端，见下）；空白视为未配置 |
 | `RequireHttpsMetadata` | 是 | 默认 `true`；仅在 SignaCore 也显式允许 HTTP 的部署中设为 `false` |
 | `ClockSkewSeconds` | 是 | 0-300；当前为 30 秒 |
 
@@ -75,6 +76,17 @@ Admin 与 Doctheca（原 DocLibrary，已迁出，ADR-0012）的 Cookie Token �
 SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。角色字符串由 `RoleConstants` 统一定义：`student`、`teacher`、`assistant`、`admin`。`ClaimsPrincipalExtensions` 为控制器提供用户 ID、角色与 staff 判断的兼容读取。
 
 `AddRuoyuJwtBearer` 建立 `RequireAuthenticatedUser` fallback policy。健康检查、登录、回调、静态 SPA fallback 等匿名入口必须显式 `.AllowAnonymous()`；Doctheca（原 DocLibrary，已迁出，ADR-0012）额外保留要求 `role=admin` 的 Admin policy。
+
+## Admin AppId 受众兼容窗口（IKJ8PJ）
+
+Teacher Portal 与 Assistant Portal 的管理控制器（`api/admin/*`，实际 Admin 消费方为外部仓库 Ruoyu.Admin 的代理转发）通过 `AddRuoyuAdminAudienceJwtBearer` 额外注册 `RuoyuAdminAudience` JWT Bearer scheme 和 `RuoyuAdminApi` 授权策略。策略按顺序尝试默认共享受众 scheme 与 Admin AppId 受众 scheme，仍统一要求 `role=admin`；两条路径都完整执行既有 Authority/Issuer/JWKS 签名、有效期与 ClockSkew 校验。
+
+- 新受众值来自 `IdentityService:AdminAudience`（部署上取 `register-apps.sh` 签发的 `IDENTITY_APP_ID_ADMIN`；裸键 `IDENTITY_APP_ID_ADMIN` 也可作为配置来源，`AdminAudience` 优先）。只接受精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过。
+- 未配置或空白值时新受众路径失败关闭（该受众令牌一律 401），现有共享受众路径保持可用；不会从 `AppId`/`AppSecret` 或其他键回退。
+- 范围严格限于两个 Portal 的 `[Roles=admin]` 管理端：Admin AppId 不进入默认 JWT 受众，普通 `[Authorize]` 教师/助教业务、身份与回调端点对 Admin AppId 受众令牌仍返回 401。
+- 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。ADR-0008 第 6 条的 Shared 决定由 2026-09-30 修订限定为：仅 ADMIN 应用规划改用独立受众。
+
+真实管线的兼容窗口验收测试（测试签名密钥签发 JWT，经真实 JwtBearer 中间件验证正负向矩阵）位于 `src/teacher_portal/backend/Tests/AdminAudienceAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/AdminAudienceAuthorizationTests.cs`；scheme/策略单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`。
 
 ## 测试
 

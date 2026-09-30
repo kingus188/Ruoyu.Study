@@ -8,7 +8,8 @@ public static class IdentityTokenValidationParametersFactory
         IdentityAuthenticationOptions options,
         IEnumerable<SecurityKey>? signingKeys = null,
         string? nameClaimType = null,
-        string? roleClaimType = null)
+        string? roleClaimType = null,
+        string? audienceOverride = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -19,7 +20,12 @@ public static class IdentityTokenValidationParametersFactory
             ValidateIssuer = true,
             ValidIssuers = options.GetValidIssuers(),
             ValidateAudience = true,
-            ValidAudience = options.Audience,
+            // A non-null override replaces the configured audience with an
+            // exact-match requirement; an empty override combined with
+            // ValidateAudience=true rejects every token (fail closed).
+            ValidAudience = audienceOverride is null
+                ? options.Audience
+                : audienceOverride.Trim(),
             ValidateLifetime = true,
             RequireExpirationTime = true,
             ClockSkew = TimeSpan.FromSeconds(options.ClockSkewSeconds)

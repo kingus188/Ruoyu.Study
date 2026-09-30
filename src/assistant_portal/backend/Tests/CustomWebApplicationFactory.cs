@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -6,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
+using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using AssistantWebApi.Database;
 using Xunit;
@@ -59,6 +61,21 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);
+
+            // The admin controllers use the IKJ8PJ dual-scheme policy with an
+            // explicit scheme list, which would bypass the stub scheme these
+            // controller-logic tests rely on. Extend the policy so the stub
+            // keeps authenticating them; real JWT validation is covered by
+            // AdminAudienceAuthorizationTests with the production schemes.
+            services.PostConfigure<AuthorizationOptions>(options =>
+            {
+                var existing = options.GetPolicy(RuoyuAdminApiAuthorization.PolicyName);
+                if (existing is null) return;
+                var extended = new AuthorizationPolicyBuilder(existing)
+                    .AddAuthenticationSchemes(TestAuthHandler.AuthenticationScheme)
+                    .Build();
+                options.AddPolicy(RuoyuAdminApiAuthorization.PolicyName, extended);
+            });
         });
     }
 

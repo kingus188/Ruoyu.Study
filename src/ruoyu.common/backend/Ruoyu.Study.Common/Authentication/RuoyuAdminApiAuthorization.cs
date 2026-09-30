@@ -1,0 +1,95 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace Ruoyu.Study.Common.Authentication;
+
+/// <summary>
+/// Well-known scheme and policy names for the controlled Admin AppId audience
+/// compatibility window on Teacher/Assistant management endpoints.
+/// </summary>
+public static class RuoyuAdminApiAuthorization
+{
+    /// <summary>JWT Bearer scheme that validates the exact configured Admin AppId audience.</summary>
+    public const string SchemeName = "RuoyuAdminAudience";
+
+    /// <summary>Policy accepting the shared audience scheme or the Admin AppId audience scheme with role=admin.</summary>
+    public const string PolicyName = "RuoyuAdminApi";
+}
+
+public static class RuoyuAdminAudienceJwtBearerExtensions
+{
+    /// <summary>
+    /// Registers a second JWT Bearer scheme that accepts only the explicitly
+    /// configured Admin AppId audience (<c>IdentityService:AdminAudience</c>, or
+    /// the deploy-test environment variable <c>IDENTITY_APP_ID_ADMIN</c>), plus
+    /// the <see cref="RuoyuAdminApiAuthorization.PolicyName"/> authorization
+    /// policy that accepts either that scheme or the default shared-audience
+    /// scheme, always still requiring <c>role=admin</c> and the existing
+    /// issuer/signing-key/lifetime validation.
+    ///
+    /// The policy is intentionally the only consumer of the new scheme: plain
+    /// <c>[Authorize]</c> endpoints keep authenticating through the default
+    /// scheme and keep rejecting Admin AppId audience tokens.
+    ///
+    /// When no Admin audience is configured the scheme still exists but accepts
+    /// no audience at all (fail closed); the shared audience path is unaffected.
+    /// </summary>
+    public static IServiceCollection AddRuoyuAdminAudienceJwtBearer(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        Action<RuoyuJwtBearerConsumerOptions>? configureConsumer = null)
+    {
+        if (services is null) throw new ArgumentNullException(nameof(services));
+        if (configuration is null) throw new ArgumentNullException(nameof(configuration));
+
+        var identityOptions = configuration
+            .GetSection(IdentityAuthenticationOptions.SectionName)
+            .Get<IdentityAuthenticationOptions>() ?? new IdentityAuthenticationOptions();
+        identityOptions.AdminAudience ??= configuration["IDENTITY_APP_ID_ADMIN"];
+        var validation = new IdentityAuthenticationOptionsValidator()
+            .Validate(Options.DefaultName, identityOptions);
+        if (validation.Failed)
+        {
+            throw new OptionsValidationException(
+                IdentityAuthenticationOptions.SectionName,
+                typeof(IdentityAuthenticationOptions),
+                validation.Failures);
+        }
+
+        var consumerOptions = new RuoyuJwtBearerConsumerOptions();
+        configureConsumer?.Invoke(consumerOptions);
+
+        // Exact match only: wildcards, self-reported headers and role-only
+        // bypasses are not accepted anywhere on this path.
+        var adminAudience = identityOptions.GetAdminAudience();
+
+        services.AddAuthentication()
+            .AddJwtBearer(RuoyuAdminApiAuthorization.SchemeName, options =>
+            {
+                options.Authority = identityOptions.Authority.Trim().TrimEnd('/');
+                options.RequireHttpsMetadata = identityOptions.RequireHttpsMetadata;
+                options.MapInboundClaims = consumerOptions.MapInboundClaims;
+                options.TokenValidationParameters = IdentityTokenValidationParametersFactory.Create(
+                    identityOptions,
+                    nameClaimType: consumerOptions.NameClaimType,
+                    roleClaimType: consumerOptions.RoleClaimType,
+                    // Null AdminAudience means unconfigured: reject every token.
+                    audienceOverride: adminAudience ?? string.Empty);
+            });
+
+        services.AddAuthorization(options => options.AddPolicy(
+            RuoyuAdminApiAuthorization.PolicyName,
+            policy =>
+            {
+                policy.AddAuthenticationSchemes(
+                    JwtBearerDefaults.AuthenticationScheme,
+                    RuoyuAdminApiAuthorization.SchemeName);
+                policy.RequireRole("admin");
+            }));
+
+        return services;
+    }
+}

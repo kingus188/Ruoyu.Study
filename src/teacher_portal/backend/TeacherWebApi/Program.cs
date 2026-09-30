@@ -34,6 +34,10 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 }
 
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
+// Controlled compatibility window: the admin management endpoints also accept
+// tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
+// endpoints keep authenticating through the default shared-audience scheme.
+builder.Services.AddRuoyuAdminAudienceJwtBearer(builder.Configuration);
 
 builder.Services.AddCors(options =>
 {
@@ -136,11 +140,12 @@ var identityTrust = app.Services
 
 app.Logger.LogInformation("Teacher Portal starting");
 app.Logger.LogInformation(
-    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}",
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}, AdminAudienceConfigured={AdminAudienceConfigured}",
     identityTrust.Authority,
     string.Join(",", identityTrust.GetValidIssuers()),
     identityTrust.Audience,
-    identityTrust.RequireHttpsMetadata);
+    identityTrust.RequireHttpsMetadata,
+    identityTrust.GetAdminAudience() is not null);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",
@@ -166,8 +171,15 @@ app.Logger.LogInformation(
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-    var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
-    await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+    if (db.Database.IsRelational())
+    {
+        var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+    }
+    else
+    {
+        await db.Database.EnsureCreatedAsync();
+    }
 }
 
 app.UseCors();
@@ -187,3 +199,6 @@ app.MapGet("/", () => "Teacher Portal WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();
 
 app.Run();
+
+// Make Program class public for integration tests (WebApplicationFactory<Program>)
+public partial class Program;

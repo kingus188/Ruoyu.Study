@@ -35,6 +35,10 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 
 // ========== Authentication (JWT Bearer via Identity OIDC) ==========
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
+// Controlled compatibility window: the admin management endpoints also accept
+// tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
+// endpoints keep authenticating through the default shared-audience scheme.
+builder.Services.AddRuoyuAdminAudienceJwtBearer(builder.Configuration);
 
 // ========== CORS ==========
 builder.Services.AddCors(options =>
@@ -136,11 +140,12 @@ var identityTrust = app.Services
 
 app.Logger.LogInformation("Assistant Portal starting");
 app.Logger.LogInformation(
-    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}",
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}, AdminAudienceConfigured={AdminAudienceConfigured}",
     identityTrust.Authority,
     string.Join(",", identityTrust.GetValidIssuers()),
     identityTrust.Audience,
-    identityTrust.RequireHttpsMetadata);
+    identityTrust.RequireHttpsMetadata,
+    identityTrust.GetAdminAudience() is not null);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",

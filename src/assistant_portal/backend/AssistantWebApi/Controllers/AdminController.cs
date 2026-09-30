@@ -2,13 +2,19 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AssistantWebApi.Database;
 using AssistantWebApi.Models;
+using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 
 namespace AssistantWebApi.Controllers;
 
 [Route("api/admin")]
 [ApiController]
-[Authorize(Roles = "admin")]
+// Compatibility window (IKJ8PJ): accept the shared audience or the explicitly
+// configured Admin AppId audience, both still requiring role=admin and the
+// existing issuer/signature/lifetime validation. Scope is limited to these
+// management endpoints; plain [Authorize] endpoints keep rejecting Admin AppId
+// audience tokens.
+[Authorize(Policy = RuoyuAdminApiAuthorization.PolicyName)]
 public class AdminController : ControllerBase
 {
     private readonly AssistantDbService _assistantDb;
