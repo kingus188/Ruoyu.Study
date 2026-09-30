@@ -111,4 +111,54 @@ public class ImageFingerprintRepository : IImageFingerprintRepository
             entity.OssPath = newPath;
         }
     }
+
+    // Legacy rows written by the pre-IKJFES fallback hold Guid.NewGuid().ToString()
+    // (36 chars, hyphens at the fixed Guid D-format positions) instead of a real
+    // SHA-256 hex (64 lowercase chars). The hyphen positions are part of the Guid
+    // D-format so they translate to SQL; Guid.TryParse is applied in memory as the
+    // exact final guard.
+    public async Task<List<ImageFingerprintModel>> GetSyntheticHashRowsAsync(int batchSize)
+    {
+        var entities = await _dbContext.Set<ImageFingerprintEntity>()
+            .Where(f => f.Hash.Length == 36
+                && f.Hash.Substring(8, 1) == "-"
+                && f.Hash.Substring(13, 1) == "-"
+                && f.Hash.Substring(18, 1) == "-"
+                && f.Hash.Substring(23, 1) == "-")
+            .Take(batchSize)
+            .ToListAsync().ConfigureAwait(false);
+
+        return entities
+            .Where(e => Guid.TryParse(e.Hash, out _))
+            .Select(e => new ImageFingerprintModel
+            {
+                Id = e.Id,
+                Hash = e.Hash,
+                StudentId = e.StudentId,
+                UploadRecordId = e.UploadRecordId,
+                ImageIndex = e.ImageIndex,
+                OssPath = e.OssPath,
+                CreatedAt = e.CreatedAt
+            }).ToList();
+    }
+
+    public async Task UpdateHashAsync(Guid id, string hash)
+    {
+        var entity = await _dbContext.Set<ImageFingerprintEntity>()
+            .FirstOrDefaultAsync(f => f.Id == id).ConfigureAwait(false);
+        if (entity != null)
+        {
+            entity.Hash = hash;
+        }
+    }
+
+    public async Task RemoveByIdAsync(Guid id)
+    {
+        var entity = await _dbContext.Set<ImageFingerprintEntity>()
+            .FirstOrDefaultAsync(f => f.Id == id).ConfigureAwait(false);
+        if (entity != null)
+        {
+            _dbContext.Set<ImageFingerprintEntity>().Remove(entity);
+        }
+    }
 }
