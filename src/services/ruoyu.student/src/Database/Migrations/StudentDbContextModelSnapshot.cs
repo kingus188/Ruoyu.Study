@@ -124,18 +124,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("processing_entered_at");
 
-                    b.Property<int>("Classification")
-                        .HasColumnType("integer")
-                        .HasColumnName("classification");
-
-                    b.Property<int>("Grade")
-                        .HasColumnType("integer")
-                        .HasColumnName("grade");
-
-                    b.Property<int>("Subject")
-                        .HasColumnType("integer")
-                        .HasColumnName("subject");
-
                     b.Property<string>("ImageRotations")
                         .IsRequired()
                         .HasColumnType("text")

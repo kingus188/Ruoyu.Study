@@ -8,10 +8,10 @@
 | AddIsDefaultToStudentUserMapping | 2026-05-01 | 为 student_user_mapping 添加 is_default 字段 |
 | AddImageUploadTables | 2026-05-03 | 创建 image_upload_record, image_fingerprint 表 |
 | AddCleanupIndexes | 2026-05-09 | 添加清理相关索引 |
-| AddRecordTypeToUploadRecord | 2026-05-09 | 为上传记录添加 record_type 字段（后已移除） |
-| AddSubjectGradeToUploadRecord | 2026-05-20 | 为上传记录添加学科和年级字段（后已移除） |
-| AddImageRotationsToUploadRecord | 2026-05-22 | 为上传记录添加图片旋转信息 |
-| RemoveCheckInTables | 2026-06-08 | 移除 check_in 和 check_in_item 表 |
+| AddRecordTypeToUploadRecord | 2026-05-09 | 为 `image_upload_record` 添加 `classification` 与 `version` 两列（不存在 record_type 字段；classification 列后由启动收敛移除） |
+| AddSubjectGradeToUploadRecord | 2026-05-20 | 为 `image_upload_record` 添加 `subject`、`grade` 列（守卫 SQL：`ADD COLUMN IF NOT EXISTS`；两列后由启动收敛移除；2026-10-01 恢复发现，见下节） |
+| AddImageRotationsToUploadRecord | 2026-05-22 | 为 `image_upload_record` 添加 `image_rotations` 列（守卫 SQL；2026-10-01 恢复发现，见下节） |
+| RemoveCheckInTables | 2026-06-08 | 移除 check_in 和 check_in_item 表（守卫 DROP IF EXISTS，无表时为无操作；2026-10-01 恢复发现，见下节） |
 | FingerprintSetNullOnDelete | 2026-06-28 | 将 image_fingerprint.upload_record_id 外键策略改为 ON DELETE SET NULL |
 | AddReturnReasonToUploadRecord | 2026-06-28 | 为 image_upload_record 添加 return_reason 字段（可空），用于教师审核退回时记录退回原因 |
 | AddProcessingScanFence | 2026-09-29 | 新增 `processing_entered_at`、数据库入态触发器及 `(status,created_at,id)` 扫描索引；现有 Processing 行以迁移时数据库时钟回填，既有上传数据不删除 |
@@ -19,6 +19,16 @@
 | AddUploadRecordRemovalTombstone | 2026-09-30 | 新增 `upload_record_removal_tombstone` 表（上传记录删除墓碑，IKJEY6）：record_id 主键、removed_at、removed_image_count；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写与回填；回滚 = 部署回退旧版本 |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
+
+## 迁移发现恢复（2026-10-01，IKJFJ4）
+
+三个历史迁移（AddSubjectGradeToUploadRecord、AddImageRotationsToUploadRecord、RemoveCheckInTables）原本缺少 `[DbContext]`/`[Migration]` 发现特性，EF 迁移链在全新库上静默跳过它们（`MigrateAsync` 只应用 10/13 条，`image_upload_record` 缺 `image_rotations` 列，首次实体写入报 42703）；共享 `DatabaseInitializer` 的启动收敛（`EnsureUploadRecordSchemaAsync` 补列）掩盖了该缺口，纯链工具库（`dotnet ef database update`）不受其保护。本变更：
+
+- 为主文件内联补回 `[DbContext(typeof(StudentDbContext))]` + `[Migration("<id>")]`（对齐 202609xx 手写迁移先例，不生成 Designer/BuildTargetModel），恢复后全链 13 条可发现；
+- 三项 Up/Down 改为等价的 `IF [NOT] EXISTS` 守卫原生 SQL（列名/类型/默认值不变）。三项此前不可发现即从未在任何环境执行过，无历史行为可变；守卫使全新链式库（补加）、10 条历史链式库（补加）与盖章/遗留库（列已存在 → 无操作）三种形态都安全——无守卫时盖章库应用会在 `subject`/`grade` 上撞 42701；
+- 快照 `StudentDbContextModelSnapshot.cs` 移除 `ImageUploadRecordEntity` 的 `Classification`/`Grade`/`Subject` 陈旧属性映射，与当前模型一致，避免下次 `migrations add` 生成虚假 DropColumn。
+
+不对已初始化生产库补写/修正 EF 历史（initializer 的 stamp/遗留路径语义零改动）；废弃列（classification/subject/grade）的收敛权威仍是启动期 `EnsureUploadRecordSchemaAsync`。门禁测试：`Tests/MigrationDiscoveryPostgresTests.cs`（纯链 13 条 + 实体写入 + 幂等 + 盖章/缺列两种形态），全程不调用 `DatabaseInitializer`。
 
 ## 已移除的表
 

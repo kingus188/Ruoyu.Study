@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -5,6 +6,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Ruoyu.Study.Student.Database.Migrations
 {
     /// <inheritdoc />
+    [DbContext(typeof(StudentDbContext))]
+    [Migration("20260608150000_RemoveCheckInTables")]
     public partial class RemoveCheckInTables : Migration
     {
         /// <inheritdoc />
