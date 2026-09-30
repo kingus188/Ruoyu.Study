@@ -10,9 +10,20 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
+IDENTITY_ADMIN_APP_ID="${IDENTITY_ADMIN_APP_ID:-}"
 : "${IDENTITY_APP_ID:?IDENTITY_APP_ID must come from the Teacher Portal deployment secret}"
 : "${IDENTITY_APP_SECRET:?IDENTITY_APP_SECRET must come from the Teacher Portal deployment secret}"
 echo "Using Teacher Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_APP_ID: -4}"
+
+# Optional compatibility-window input (IKJ8MO/IKJCMI): the ADMIN application's AppId
+# becomes the additional accepted management audience (IdentityService:AdminAudience) for
+# the Ruoyu.Admin-proxied admin endpoints. Empty keeps the portal fail-closed, matching a
+# pre-window deployment; the value itself never reaches the logs.
+ADMIN_AUDIENCE_ENV_ARGS=()
+if [ -n "$IDENTITY_ADMIN_APP_ID" ]; then
+    echo "Admin audience compatibility window enabled for admin endpoints"
+    ADMIN_AUDIENCE_ENV_ARGS+=(-e "IdentityService__AdminAudience=${IDENTITY_ADMIN_APP_ID}")
+fi
 
 DB_NAME="ruoyu_teacher"
 
@@ -35,4 +46,5 @@ docker run -d \
   -e Database__Name="${DB_NAME}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
+  ${ADMIN_AUDIENCE_ENV_ARGS[@]+"${ADMIN_AUDIENCE_ENV_ARGS[@]}"} \
   "$IMAGE_NAME"
