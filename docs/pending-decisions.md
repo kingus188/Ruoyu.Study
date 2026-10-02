@@ -63,16 +63,6 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 
 - **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin。批量契约仍由本仓库的 Student / Mistake 主责，落地后需同步 Ruoyu.Admin 的 `Ruoyu.Admin.ServiceClients`——该库是手写镜像副本，没有编译期同步。
 
-## PD-008 错题退回的跨资源一致性
-
-- **状态**：待决定
-- **影响范围**：Mistake Learning、Learner、OSS
-- **当前证据**：退回流程依次复制/删除 OSS 对象、删除 Mistake Item、创建 Returned Upload Record；后续步骤失败时没有完整补偿。
-- **A（推荐）**：定义 Saga 状态和补偿动作，失败可重试并可观测。
-- **B**：以 Outbox 驱动异步迁移和 Returned Record 创建，提供最终一致性。
-- **C**：接受当前 best-effort 流程和人工补偿。
-- **阻塞范围**：只阻塞错题退回流程的一致性重构。
-
 上传记录新来源模式的幂等与并发选择（原 PD-012 A）已采用 [ADR-0016](./adr/0016-mistake-retained-source-intake.md) 和能力模型。旧重复关系审计、保留合并及外部 Admin 调用方升级是已知实施范围，追踪于 [IKIZY2](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKIZY2)，不继续作为未决设计。
 
 ## PD-014 User Portal PDF iframe 隔离策略
