@@ -131,7 +131,8 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     internal ConcurrentQueue<(string Method,string Path)> Requests {get;}=new();
     internal string Route(ImageUploadRecordModel record) => $"/api/integrations/mistake/uploads/{record.Id}/snapshots/{record.ContentRevision}";
 
-    internal async Task StartAsync(bool enabled = true)
+    internal async Task StartAsync(bool enabled = true, bool strict = false,
+        string? databaseConnection = null, DbCommandInterceptor? commands = null)
     {
         Client?.Dispose(); if (App is not null) await App.DisposeAsync();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production", ContentRootPath = Root });
@@ -139,14 +140,18 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, endpoint => endpoint.UseHttps(_server)));
         var config = new Dictionary<string, string?>
         {
-            [MistakeIntegrationTrust.Section + ":RequireAuthentication"] = "false",
+            [MistakeIntegrationTrust.Section + ":RequireAuthentication"] = strict.ToString(),
             [MistakeIntegrationTrust.Section + ":SourceSnapshots:Enabled"] = enabled.ToString(),
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:KeyId"] = "fixture",
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:PublicKeyPath"] = Path.Combine(Root, "public.pem")
         };
         builder.Configuration.AddInMemoryCollection(config);
         builder.Services.AddMistakeIntegrationAuthentication(builder.Configuration);
-        builder.Services.AddDbContext<StudentDbContext>(options => options.UseNpgsql(Connection).AddInterceptors(Commit));
+        builder.Services.AddDbContext<StudentDbContext>(options =>
+        {
+            options.UseNpgsql(databaseConnection ?? Connection).AddInterceptors(Commit);
+            if (commands is not null) options.AddInterceptors(commands);
+        });
         builder.Services.AddScoped<IImageUploadRecordRepository, ImageUploadRecordRepository>();
         builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintRepository>();
         builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
@@ -187,14 +192,15 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         return handler;
     }
 
-    internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scope = "uploads.snapshot", HttpContent? content = null)
+    internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scope = "uploads.snapshot",
+        HttpContent? content = null, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(method, path) { Content = content };
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var token = new JwtSecurityToken(new JwtHeader(new SigningCredentials(new RsaSecurityKey(_rsa) { KeyId = "fixture" }, SecurityAlgorithms.RsaSha256)),
             new JwtPayload { ["iss"] = "urn:ruoyu:mistake", ["aud"] = "urn:ruoyu:student-integration", ["sub"] = "ruoyu.mistake", ["scope"] = scope, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 60 });
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
-        return await Client!.SendAsync(request);
+        return await Client!.SendAsync(request, cancellationToken);
     }
 
     internal async Task<string> BackupAsync()

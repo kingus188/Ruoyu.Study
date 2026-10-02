@@ -1117,6 +1117,25 @@ public class ImageUploadDomainService
         }
     }
 
+    public async Task<ReturnedRecordOperationModel?> GetReturnedReceiptAsync(string operationId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var operation = await _returnedRecordOperationRepository.GetByOperationIdAsync(operationId, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (operation == null) return null;
+
+        // A receipt confirms the original committed payload, independently of the current record.
+        if (!string.Equals(operation.OperationId, operationId, StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(operation.StudentId) || operation.StudentId.Length > 36
+            || operation.UploadRecordId == Guid.Empty
+            || operation.CreatedAt == DateTimeOffset.MinValue || operation.CreatedAt == DateTimeOffset.MaxValue
+            || operation.PayloadDigest == null || operation.PayloadDigest.Length != 64
+            || operation.PayloadDigest.Any(character => character is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+            throw new InvalidDataException("Stored returned receipt is incomplete.");
+
+        return operation;
+    }
+
     public async Task<ReturnedRecordOperationSummary?> GetReturnedRecordOperationAsync(string operationId)
     {
         if (string.IsNullOrWhiteSpace(operationId))
