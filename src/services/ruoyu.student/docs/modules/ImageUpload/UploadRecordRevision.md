@@ -51,3 +51,13 @@ dotnet test Tests/Ruoyu.Study.Student.Domain.Tests.csproj --configuration Releas
 ```
 
 仓库级执行 `./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration` 和 `python3 tests/documentation/check_docs.py`。无新 secret/schema/部署设置；回滚风险及保全要求见[旋转文档](./ImageRotation.md#验证与回滚)。
+
+## 数据库来源内容修订
+
+`ContentRevision` 与 `Version` 分开。数据库 BEFORE INSERT/UPDATE 触发器是唯一持久化权威，覆盖当前 EF 仓储、后台 worker、原生 SQL 和不认识新字段的旧 binary。INSERT 总分配非零新 UUID；UPDATE 比较 StudentId、有序 `(Path, Type)` 与有序 ImageRotations，真实变化分配新 UUID，否则保留 OLD UUID，包括写方试图伪造该字段时。路径与类型按大小写敏感值比较；A→B→A 是两次发布，不是回到旧 identity。
+
+投影沿既有 reader：对象数组、字符串数组、JSON 字符串及非 JSON 单路径，缺 type 默认 mistake，无效元素/空白 path 被忽略，空白遵循 .NET Unicode 空白集合；属性顺序和序列化空白不改变内容。rotation 忽略非数字元素，数字必须是现有 reader 能读取的 Int32，非法值使写入或升级失败。Comments、ReturnReason、Status、UpdatedAt、Version 与 ProcessingEnteredAt 不属于内容。零度旋转不发布新身份。
+
+EF 将字段标为数据库生成且禁止应用写入；成功 SaveChanges 的 RETURNING 值同步至原 domain model 的 ContentRevision/Version，使首次上传、append、returned 及分类 worker 的第二次 Save 使用真实提交值。失败不返回假成功身份；未知 commit 仍按上述对象保全约束处理，并由 fresh scope 重读确认。读取详情、分页、processing/scan 与所有返回 Record 的 HTTP 响应统一新增 `contentRevision` UUID 字符串，旧 consumer 可忽略该字段。
+
+它只标识当前来源描述，不验证对象字节永远不变，不保留历史、不冻结 Processing、不提供租约、条件移除或 exactly-once。普通乐观并发 Version、scan cursor/fence、SHA-256 去重身份均不能替代它。后继来源协议必须再定义条件检查；仅凭读到的 revision 不可无条件移除。数据库升级/回退见[迁移说明](../../database/migrations.md)。

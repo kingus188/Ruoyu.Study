@@ -93,6 +93,12 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("ContentRevision")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("uuid")
+                        .HasColumnName("content_revision")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<string>("Comments")
                         .HasColumnType("text")
                         .HasColumnName("comments");

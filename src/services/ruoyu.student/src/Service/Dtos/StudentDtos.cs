@@ -102,6 +102,7 @@ public class ImageEntryDto
 
 public class UploadRecordDto
 {
+    public string ContentRevision { get; set; } = string.Empty;
     public string Id { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public int Status { get; set; }
@@ -329,6 +330,7 @@ internal static class StudentDtoMapper
 
     public static UploadRecordDto ToUploadRecordDto(ImageUploadRecordModel record) => new()
     {
+        ContentRevision = record.ContentRevision.ToString(),
         Id = record.Id.ToString(),
         StudentId = record.StudentId,
         Status = record.Status,

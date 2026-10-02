@@ -16,6 +16,7 @@
 | AddReturnReasonToUploadRecord | 2026-06-28 | 为 image_upload_record 添加 return_reason 字段（可空），用于教师审核退回时记录退回原因 |
 | AddProcessingScanFence | 2026-09-29 | 新增 `processing_entered_at`、数据库入态触发器及 `(status,created_at,id)` 扫描索引；现有 Processing 行以迁移时数据库时钟回填，既有上传数据不删除 |
 | AddReturnedRecordOperation | 2026-09-30 | 新增 `returned_record_operation` 表（退回记录幂等操作，IKJEY4）：operation_id 主键、payload_digest 与 upload_record_id；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写；回滚 = Mistake 停传 operationId，旧路径不受影响 |
+| AddUploadContentRevision | 2026-10-02 | 新增非空 UUID 与内容投影函数/触发器；现有记录仅回填新字段，保留内容、Version 与 scan fence，启动双轨幂等修复缺失结构 |
 | AddUploadRecordRemovalTombstone | 2026-09-30 | 新增 `upload_record_removal_tombstone` 表（上传记录删除墓碑，IKJEY6）：record_id 主键、removed_at、removed_image_count；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写与回填；回滚 = 部署回退旧版本 |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
@@ -39,3 +40,9 @@
 ### check_in_item（已移除）
 
 打卡项目表，于 2026-06-08 移除。与 check_in 表一起级联删除。
+
+## 内容修订升级与回退
+
+`AddUploadContentRevision` 是第 14 条可发现迁移。纯 EF 链与启动期盖章/遗留库共同使用同一事务 SQL：独占锁表、按既有 reader 的逻辑预检所有行、补字段、仅为缺失/零 UUID 回填、设置默认值和非空约束、安装触发器。现有内容 JSON、业务字段、关联、Version 和 `processing_entered_at` 不改写；重复初始化不会重发已有身份，即使迁移历史已盖章，也会修复缺失默认值/触发器。损坏 rotation 中无法表示为 Int32 的数字列出记录 ID/原因并使事务整体失败，不丢弃数据。
+
+维护窗口先停写与备份，预检异常须修正来源数据后重新升级。回退旧 app 时保留字段/触发器，旧二进制无需写新列。数据库 Down 仅在停用所有 revision 消费者、停写和备份后执行；Down 删除新字段/函数而保留记录，重新升级会产生新 baseline，不能声称恢复先前被观察的 UUID。迁移失败/取消事务没有半成品；生产恢复后消费者重新读取当前权威身份。专项门禁见 `ContentRevisionPostgresTests`、`ImageObjectWritesPostgresTests` 和 `MigrationDiscoveryPostgresTests`，连接输入必须指向可创建/删除随机库的自有 PostgreSQL15。

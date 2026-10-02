@@ -30,6 +30,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             ReturnReason = model.ReturnReason,
             CreatedAt = model.CreatedAt,
             UpdatedAt = model.UpdatedAt,
+            PendingModel = model,
             Version = 0
         };
         await _dbContext.Set<ImageUploadRecordEntity>().AddAsync(entity).ConfigureAwait(false);
@@ -147,6 +148,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(model.Id).ConfigureAwait(false);
         if (entity == null) return;
 
+        entity.PendingModel = model;
         entity.Status = model.Status;
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions);
@@ -171,6 +173,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             ReturnReason = entity.ReturnReason,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
+            ContentRevision = entity.ContentRevision,
             Version = entity.Version
         };
     }

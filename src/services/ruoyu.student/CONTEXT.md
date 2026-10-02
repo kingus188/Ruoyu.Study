@@ -23,3 +23,7 @@ _Avoid_: Mistake Item、Homework、Document File
 **Image Fingerprint**:
 学习图片的内容身份，用于识别同一图片在采集生命周期中的重复出现。
 _Avoid_: Image Path、Upload Record
+
+**Upload Content Revision**:
+Student 发布的一版有序图片描述的来源身份；学生归属、图片路径、类型、顺序或旋转变化产生新身份，普通元数据变化保持身份。它不保留历史，也不冻结来源内容。
+_Avoid_: Version、Image Fingerprint、Processing Cursor、Snapshot
