@@ -73,17 +73,7 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 - **C**：接受当前 best-effort 流程和人工补偿。
 - **阻塞范围**：只阻塞错题退回流程的一致性重构。
 
-## PD-012 上传记录分配的幂等与并发策略
-
-- **状态**：待决定
-- **影响范围**：Admin Portal、Learner、Mistake Learning
-- **当前证据**：分配端点按请求循环创建 Mistake Item，没有请求幂等键或能够约束同一图片重复分配的数据库不变量。
-- **A（推荐）**：以来源上传记录、图片路径和分配类型建立唯一业务键，并支持幂等请求键。
-- **B**：使用带版本号的 Upload Record 乐观并发，在冲突时拒绝整次分配。
-- **C**：保留当前行为，由 UI 防重复点击。
-- **阻塞范围**：只阻塞上传记录分配契约和并发修复。
-
-- **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin。幂等键与并发不变量的主责在 Mistake / Learner 侧，调用方改造需在 Ruoyu.Admin 同步进行。
+上传记录新来源模式的幂等与并发选择（原 PD-012 A）已采用 [ADR-0016](./adr/0016-mistake-retained-source-intake.md) 和能力模型。旧重复关系审计、保留合并及外部 Admin 调用方升级是已知实施范围，追踪于 [IKIZY2](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKIZY2)，不继续作为未决设计。
 
 ## PD-014 User Portal PDF iframe 隔离策略
 

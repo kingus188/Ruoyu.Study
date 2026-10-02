@@ -128,6 +128,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     { await using var connection = new NpgsqlConnection(Connection); await connection.OpenAsync(); await using var command = new NpgsqlCommand(sql, connection); command.Parameters.AddRange(parameters); await command.ExecuteNonQueryAsync(); }
     internal async Task<T> ScalarAsync<T>(string sql)
     { await using var connection = new NpgsqlConnection(Connection); await connection.OpenAsync(); await using var command = new NpgsqlCommand(sql, connection); return (T)(await command.ExecuteScalarAsync() ?? throw new InvalidOperationException("Scalar was null.")); }
+    internal ConcurrentQueue<(string Method,string Path)> Requests {get;}=new();
     internal string Route(ImageUploadRecordModel record) => $"/api/integrations/mistake/uploads/{record.Id}/snapshots/{record.ContentRevision}";
 
     internal async Task StartAsync(bool enabled = true)
@@ -158,9 +159,23 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
         builder.Services.AddScoped<ImageUploadDomainService>(); builder.Services.AddScoped<StudentProfileDomainService>();
         builder.Services.AddScoped<ProcessingUploadScanService>();
+        builder.Services.AddScoped<StudentUserMappingDomainService>(); builder.Services.AddScoped<StudentOpenSubjectDomainService>();
         builder.Services.AddSingleton(Oss.Object); builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
-        App = builder.Build(); App.UseAuthentication(); App.UseAuthorization();
-        App.MapSourceSnapshotHttpEndpoints(); App.MapImageUploadHttpEndpoints(); await App.StartAsync();
+        App = builder.Build(); App.Use(async (context,next)=>{Requests.Enqueue((context.Request.Method,context.Request.Path.Value ?? ""));await next(context);}); App.UseAuthentication(); App.UseAuthorization();
+        App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapImageUploadHttpEndpoints(); await App.StartAsync();
+        var handler = CreateTrustedHandler();
+        Client = new HttpClient(handler) { BaseAddress = new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), Timeout = TimeSpan.FromSeconds(40) };
+    }
+
+    internal string WritePrivateSigningKey()
+    {
+        var path = Path.Combine(Root,"private.pem");
+        File.WriteAllText(path,_rsa.ExportPkcs8PrivateKeyPem());
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path,UnixFileMode.UserRead|UnixFileMode.UserWrite);
+        return path;
+    }
+    internal HttpClientHandler CreateTrustedHandler()
+    {
         var handler = new HttpClientHandler { UseProxy = false };
         handler.ServerCertificateCustomValidationCallback = (_, cert, _, errors) =>
         {
@@ -169,7 +184,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
             chain.ChainPolicy.CustomTrustStore.Add(_ca); chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             return chain.Build(cert);
         };
-        Client = new HttpClient(handler) { BaseAddress = new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), Timeout = TimeSpan.FromSeconds(40) };
+        return handler;
     }
 
     internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scope = "uploads.snapshot", HttpContent? content = null)
