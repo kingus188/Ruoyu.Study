@@ -79,4 +79,6 @@ curl --noproxy '*' --cacert /srv/ruoyu-oidc-tls-inputs/ca.crt \
 
 ## 后继启用差额
 
+[隔离真实provider](./IsolatedOidcProvider.md) 复用本能力，以25443/25444和专属network承载独立真实issuer/Code probe。launcher可选 `--network <已有网络>` 与 `--ip <专属IPv4>`；固定IP只给正式proxy，配置validator使用同网络自动地址，不抢占旧proxy地址。网络/IP纳入generation指纹，默认省略保持既有15443/15444入口行为。网络所有权和精确KnownProxies由provider owner校验管理。该环境只证明非生产真实provider合同，不替代消费方迁移。
+
 现有Identity签发/discovery仍可能是HTTP5002。Admin要求 `Authority == discovery.issuer == token.issuer` 且Production callback为精确HTTPS，因此仅加反代不能完成OIDC登录。后继需显式迁移SignaCore issuer/public_base，登记实际proxy来源的KnownProxies并核验For/Proto，更新各caller trust及旧issuer兼容窗口，配置ADMIN PerApplication/Confidential code策略和精确redirect URI、Admin OIDC/session和UI，再做真实code E2E与回退。当前gateway/旧Portal与业务credential不在本TLS任务里升级。

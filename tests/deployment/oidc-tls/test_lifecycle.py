@@ -96,6 +96,17 @@ class Lifecycle(unittest.TestCase):
             sock.bind(('0.0.0.0',0));port=sock.getsockname()[1];sock.listen()
             self.run_launcher(extra=['--identity-port',str(port)],success=False)
         self.assertEqual(original,self.active())
+    def test_optional_private_network_ip_is_pinned_only_on_runtime(self):
+        self.run_launcher(extra=['--network','owned-oidc','--ip','172.31.0.100'])
+        runs=[call for call in self.fake_state()['calls'] if call[0]=='run']
+        self.assertTrue(all(call[call.index('--network')+1]=='owned-oidc' for call in runs))
+        validation=next(call for call in runs if '--rm' in call)
+        runtime=next(call for call in runs if '-d' in call)
+        self.assertNotIn('--ip',validation)
+        self.assertEqual('172.31.0.100',runtime[runtime.index('--ip')+1])
+        original=self.active()
+        for extra in [['--network','bad network'],['--ip','172.31.0.100'],['--network','owned','--ip','::1']]:
+            self.run_launcher(extra=extra,success=False);self.assertEqual(original,self.active())
     def test_config_start_health_and_rename_failures_restore_old_instance(self):
         self.run_launcher();original=self.active()
         for fault in ['FAKE_FAIL_CONFIG','FAKE_FAIL_START','FAKE_BAD_HEALTH','FAKE_FAIL_RENAME']:

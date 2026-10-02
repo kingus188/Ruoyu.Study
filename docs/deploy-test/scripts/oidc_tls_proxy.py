@@ -153,7 +153,7 @@ class Deployment:
         template=pathlib.Path(__file__).resolve().parent.parent/'nginx/oidc-tls.conf.template'
         config=template.read_text().replace('@PUBLIC_HOST@',self.args.public_host).replace('@IDENTITY_UPSTREAM@',self.args.identity_upstream).replace('@ADMIN_UPSTREAM@',self.args.admin_upstream)
         # No private-key-derived fingerprint is published in labels or logs.
-        fingerprint=hashlib.sha256(config.encode()+materials[0]+materials[2]+self.args.image.encode()+str([self.args.identity_port,self.args.admin_port]).encode()).hexdigest()
+        fingerprint=hashlib.sha256(config.encode()+materials[0]+materials[2]+self.args.image.encode()+str([self.args.identity_port,self.args.admin_port,self.args.network,self.args.ip]).encode()).hexdigest()
         old=self.state['active'];previous=self.state['previous']
         if old and self.owned(old['id']) and self.owned(old['id'])['State']['Running'] and old['fingerprint']==fingerprint:
             self.health(old); print('PASS: UNCHANGED'); return
@@ -168,6 +168,7 @@ class Deployment:
         for filename,target in [('nginx.conf','/etc/nginx/nginx.conf'),('server.crt','/run/tls/server.crt'),('server.key','/run/tls/server.key')]:
             mounts += ['--mount',f'type=bind,source={generation/filename},target={target},readonly']
         base=['--label',LABEL+'='+self.owner,'--read-only','--tmpfs','/var/cache/nginx','--tmpfs','/var/run','--security-opt','no-new-privileges']+mounts
+        if self.args.network: base += ['--network',self.args.network]
         validation=self.name+'-validate-'+uuid.uuid4().hex[:12]
         candidate=None;old_renamed=False;old_stopped=False
         try:
@@ -176,7 +177,8 @@ class Deployment:
                 old_stopped=True
                 command(self.docker+['stop','--time','10',old['id']],phase='SWITCH')
                 command(self.docker+['rename',old['id'],self.name+'-previous-'+uuid.uuid4().hex[:12]],phase='SWITCH');old_renamed=True
-            command(self.docker+['run','-d','--name',self.name]+base+['--restart','unless-stopped','-p',f'{self.args.identity_port}:443','-p',f'{self.args.admin_port}:444','--entrypoint','nginx',self.args.image,'-g','daemon off;'],phase='START')
+            address=['--ip',self.args.ip] if self.args.ip else []
+            command(self.docker+['run','-d','--name',self.name]+base+address+['--restart','unless-stopped','-p',f'{self.args.identity_port}:443','-p',f'{self.args.admin_port}:444','--entrypoint','nginx',self.args.image,'-g','daemon off;'],phase='START')
             info=self.owned(self.name)
             if not info: raise Failure('START')
             candidate={'id':info['Id'],'generation':str(generation),'host':self.args.public_host,'ports':[self.args.identity_port,self.args.admin_port],'fingerprint':fingerprint}
@@ -236,9 +238,16 @@ def main():
     parser.add_argument('--admin-upstream',default='192.168.55.10:5020')
     parser.add_argument('--identity-port',type=int,default=15443);parser.add_argument('--admin-port',type=int,default=15444)
     parser.add_argument('--image',default=IMAGE)
+    parser.add_argument('--network',help='Existing task-owned Docker network; default bridge when omitted')
+    parser.add_argument('--ip',help='Dedicated IPv4 address within that network')
     args=parser.parse_args()
     if not re.fullmatch(r'nginx@sha256:[a-f0-9]{64}',args.image): raise Failure('IMAGE')
     args.public_host=host(args.public_host);args.identity_upstream=endpoint(args.identity_upstream);args.admin_upstream=endpoint(args.admin_upstream)
+    if args.network and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,62}',args.network): raise Failure('NETWORK')
+    if args.ip:
+        if not args.network: raise Failure('NETWORK')
+        try: args.ip=str(ipaddress.IPv4Address(args.ip))
+        except ValueError: raise Failure('NETWORK') from None
     if not (1024<=args.identity_port<=65535 and 1024<=args.admin_port<=65535) or args.identity_port==args.admin_port: raise Failure('PORT')
     materials=None
     if args.action=='start':
