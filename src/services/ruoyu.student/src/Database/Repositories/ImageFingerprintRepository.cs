@@ -67,6 +67,14 @@ public class ImageFingerprintRepository : IImageFingerprintRepository
         _dbContext.Set<ImageFingerprintEntity>().RemoveRange(entities);
     }
 
+    public async Task RemoveByUploadRecordAndOssPathAsync(Guid uploadRecordId, string ossPath)
+    {
+        var entities = await _dbContext.Set<ImageFingerprintEntity>()
+            .Where(f => f.UploadRecordId == uploadRecordId && f.OssPath == ossPath)
+            .ToListAsync().ConfigureAwait(false);
+        _dbContext.Set<ImageFingerprintEntity>().RemoveRange(entities);
+    }
+
     public async Task<bool> ExistsByOssPathAsync(string ossPath)
     {
         return await _dbContext.Set<ImageFingerprintEntity>()

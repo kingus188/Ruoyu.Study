@@ -12,6 +12,8 @@ public class UnitOfWork : IUnitOfWork
         _dbContext = dbContext;
     }
 
+    public void DiscardChanges() => _dbContext.ChangeTracker.Clear();
+
     public async Task<int> SaveChangesAsync()
     {
         return await _dbContext.SaveChangesAsync().ConfigureAwait(false);
