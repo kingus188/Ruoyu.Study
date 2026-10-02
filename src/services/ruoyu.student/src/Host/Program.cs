@@ -34,6 +34,8 @@ builder.WebHost.ConfigureKestrel(options =>
     });
 });
 
+builder.Services.AddMistakeIntegrationAuthentication(builder.Configuration);
+
 var fallbackConnectionString = builder.Configuration.GetConnectionString("StudentDb");
 var connectionString = SharedPostgreSqlConnectionStringFactory.BuildOrFallback(builder.Configuration, fallbackConnectionString);
 builder.Services.AddDbContext<StudentDbContext>(options =>
@@ -117,6 +119,9 @@ using (var scope = app.Services.CreateScope())
     var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();

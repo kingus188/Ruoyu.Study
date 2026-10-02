@@ -27,6 +27,8 @@
 - **C**：继续在环境专用配置文件中保存凭据。
 - **阻塞范围**：只阻塞凭据清理、轮换和部署注入方式；不阻塞不涉及密钥的功能。
 
+Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-0014](./adr/0014-mistake-student-local-service-identity.md) 的外部 secret 文件和只读 mount；不包含本项 Portal/Identity/OSS 范围。
+
 ## PD-004 Identity gateway 服务间认证协议
 
 - **状态**：待决定
