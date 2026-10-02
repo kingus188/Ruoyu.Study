@@ -162,6 +162,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 3100 | Loki | HTTP | 内部（防火墙对外屏蔽） |
 | 3000 | Grafana | HTTP | 对外（admin/admin） |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
+| 15443 | 独立测试Identity TLS入口（可选） | HTTPS | 固定反代5002；[配置与边界](docs/deploy-test/OIDC-TLS.md) |
+| 15444 | 独立测试Admin TLS入口（可选） | HTTPS | 固定反代5020；同上 |
 
 ## 服务间通信矩阵
 
