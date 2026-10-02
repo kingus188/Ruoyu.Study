@@ -27,3 +27,7 @@
 ## 服务身份
 
 专用服务 JWT、strict 兼容开关与 accounts 路由见 [ServiceIdentity.md](./ServiceIdentity.md)。幂等 operationId 只负责重放语义，不授予服务身份。
+
+## 来源对象键与编辑兼容
+
+Student 四条来源写入口为每次写入分配新 GUID 对象键；路径、JSON、Type 和排序合同保持兼容，旧路径仍可读。消费方按大小写敏感 opaque 键传递引用，编辑后重读权威记录，不用 index/count/Version 推导内容身份。旋转保留旧对象，不代表来源 snapshot/freeze 已完成，也不授权 Storage Audit 仅凭当前 record 换路径强清。外部 Ruoyu.Admin 的 DTO/引用与旧存储审计消费为 opaque 路径，不需解析文件名；它仍须完整引用证据才可清理。失败/未知 commit 先查权威记录，不自行删除候选/旧图，提交后队列失败也不等于未提交。细节见[对象发布边界](../../modules/ImageUpload/UploadRecordRevision.md)。

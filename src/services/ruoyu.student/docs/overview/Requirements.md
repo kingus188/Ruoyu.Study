@@ -39,7 +39,7 @@
 - 图片旋转
 - 指纹定期清理
 
-详细需求：[ImageUploadSubmit](../modules/ImageUpload/ImageUploadSubmit/01-FEATURE.md) | [UploadRecordRevision](../modules/ImageUpload/UploadRecordRevision/01-FEATURE.md) | [ImageFingerprint](../modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](../modules/ImageUpload/ImageRotation/01-FEATURE.md) | [FingerprintCleanup](../modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
+详细需求：[ImageUploadSubmit](../modules/ImageUpload/ImageUploadSubmit.md) | [UploadRecordRevision](../modules/ImageUpload/UploadRecordRevision.md) | [ImageFingerprint](../modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](../modules/ImageUpload/ImageRotation.md) | [FingerprintCleanup](../modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
 
 ### 2.5 OSS 对象管理
 

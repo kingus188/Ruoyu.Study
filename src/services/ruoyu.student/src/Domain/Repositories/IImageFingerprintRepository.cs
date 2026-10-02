@@ -11,6 +11,7 @@ public interface IImageFingerprintRepository
     Task<List<ImageFingerprintModel>> GetByHashesAndStudentIdAsync(List<string> hashes, string studentId);
     Task RemoveByUploadRecordIdAsync(Guid uploadRecordId);
     Task RemoveByOssPathAsync(string ossPath);
+    Task RemoveByUploadRecordAndOssPathAsync(Guid uploadRecordId, string ossPath);
     Task<bool> ExistsByOssPathAsync(string ossPath);
     Task<List<string>> GetAllOssPathsAsync();
     Task<List<ImageFingerprintModel>> GetOrphanedAsync(int batchSize);

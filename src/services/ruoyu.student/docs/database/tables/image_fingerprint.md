@@ -37,3 +37,7 @@
 - 上传记录删除时**不删除**指纹，由外键 SET NULL 将 `upload_record_id` 置空，指纹保留；后续由去重热路径的懒验证或 `FingerprintCleanupWorker` 对账任务根据 OSS 存在性决定是否清理
 - `upload_record_id IS NULL` 的指纹称为"孤儿指纹"，表示其上传记录已被删除但指纹仍保留
 - OSS 路径用于僵尸文件检测（对比 ListOssObjects 和 GetRegisteredOssPaths）
+
+## 旋转的指纹边界
+
+旋转只按当前 `upload_record_id` 与独立保存的 `oldPath` 删除旧指纹，和新指纹、record 路径在一次 SaveChanges 中提交；其他记录/学生共享旧路径的指纹保留。旧对象不会因指纹替换而删除，完整在途引用未交付前不触发 Storage Audit 强清。对象路径是大小写敏感的 opaque 键，不是内容 revision；详见[图片旋转](../../modules/ImageUpload/ImageRotation.md)。

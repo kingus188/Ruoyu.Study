@@ -293,6 +293,7 @@ public class ImageUploadDomainService
             }
             catch (Exception ex)
             {
+                _unitOfWork.DiscardChanges();
                 _logger.LogWarning(ex, "Failed to persist lazy-validation changes for fingerprint hits");
             }
         }
@@ -356,6 +357,8 @@ public class ImageUploadDomainService
         }
 
         List<string>? uploadedPaths = null;
+        var commitAttempted = false;
+        var committed = false;
 
         try
         {
@@ -371,7 +374,7 @@ public class ImageUploadDomainService
 
                 for (int i = 0; i < images.Count; i++)
                 {
-                    var fileName = $"upload_{i}.jpg";
+                    var fileName = NewImageFileName();
                     var path = await _ossService.UploadAsync(images[i], fileName, "image/jpeg", OssBucket.Uploads, folder);
                     imagePaths.Add(path);
                     uploadedPaths = imagePaths;
@@ -398,7 +401,9 @@ public class ImageUploadDomainService
             }
 
             await _uploadRecordRepository.AddAsync(record);
+            commitAttempted = true;
             await _unitOfWork.SaveChangesAsync();
+            committed = true;
 
             _analysisQueue.Enqueue(record.Id);
 
@@ -410,9 +415,14 @@ public class ImageUploadDomainService
         }
         catch
         {
-            if (uploadedPaths != null && uploadedPaths.Count > 0)
+            if (!committed)
             {
-                await SafeDeleteOssFilesAsync(uploadedPaths, "UploadImages rollback");
+                _unitOfWork.DiscardChanges();
+                await PreserveOrCleanupCandidatesAsync(uploadedPaths, commitAttempted, record.Id, "UploadImages");
+            }
+            else
+            {
+                _logger.LogWarning("Upload committed but post-commit work failed: RecordId={RecordId}, Operation={Operation}", record.Id, "UploadImages");
             }
             throw;
         }
@@ -430,7 +440,6 @@ public class ImageUploadDomainService
         {
             if (seenHashes.TryGetValue(imageHashes[i], out _))
             {
-                await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging batch-dedup rollback");
                 return new UploadImagesResult
                 {
                     Success = false,
@@ -452,7 +461,6 @@ public class ImageUploadDomainService
         existingFingerprints = await ValidateHitsAsync(existingFingerprints).ConfigureAwait(false);
         if (existingFingerprints.Count > 0)
         {
-            await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging dedup-fail rollback");
             var existingHashSet = existingFingerprints.Select(f => f.Hash).ToHashSet();
             var duplicates = new List<DuplicateImageInfo>();
             for (int i = 0; i < imageHashes.Count; i++)
@@ -476,6 +484,8 @@ public class ImageUploadDomainService
         }
 
         List<string>? finalPaths = null;
+        var commitAttempted = false;
+        var committed = false;
 
         try
         {
@@ -488,13 +498,11 @@ public class ImageUploadDomainService
 
             for (int i = 0; i < stagingPaths.Count; i++)
             {
-                var destPath = $"uploads/{folder}/upload_{i}.jpg";
+                var destPath = $"uploads/{folder}/{NewImageFileName()}";
                 await _ossService.CopyObjectAsync(stagingPaths[i], destPath);
                 movedPaths.Add(destPath);
                 finalPaths = movedPaths;
             }
-
-            await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging staging cleanup");
 
             record.ImagePaths = movedPaths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList();
 
@@ -515,7 +523,11 @@ public class ImageUploadDomainService
             await _imageFingerprintRepository.AddRangeAsync(fingerprints);
 
             await _uploadRecordRepository.AddAsync(record);
+            commitAttempted = true;
             await _unitOfWork.SaveChangesAsync();
+            committed = true;
+
+            await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging post-commit staging cleanup");
 
             _analysisQueue.Enqueue(record.Id);
 
@@ -527,9 +539,14 @@ public class ImageUploadDomainService
         }
         catch
         {
-            if (finalPaths != null && finalPaths.Count > 0)
+            if (!committed)
             {
-                await SafeDeleteOssFilesAsync(finalPaths, "UploadImagesFromStaging rollback");
+                _unitOfWork.DiscardChanges();
+                await PreserveOrCleanupCandidatesAsync(finalPaths, commitAttempted, record.Id, "UploadImagesFromStaging");
+            }
+            else
+            {
+                _logger.LogWarning("Upload committed but post-commit work failed: RecordId={RecordId}, Operation={Operation}", record.Id, "UploadImagesFromStaging");
             }
             throw;
         }
@@ -1129,7 +1146,6 @@ public class ImageUploadDomainService
         {
             if (seenHashes.TryGetValue(imageHashes[i], out _))
             {
-                await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages batch-dedup rollback");
                 return new UploadImagesResult
                 {
                     Success = false,
@@ -1151,7 +1167,6 @@ public class ImageUploadDomainService
         existingFingerprints = await ValidateHitsAsync(existingFingerprints).ConfigureAwait(false);
         if (existingFingerprints.Count > 0)
         {
-            await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages dedup-fail rollback");
             var existingHashSet = existingFingerprints.Select(f => f.Hash).ToHashSet();
             var duplicates = new List<DuplicateImageInfo>();
             for (int i = 0; i < imageHashes.Count; i++)
@@ -1175,6 +1190,8 @@ public class ImageUploadDomainService
         }
 
         List<string>? finalPaths = null;
+        var commitAttempted = false;
+        var committed = false;
 
         try
         {
@@ -1184,13 +1201,11 @@ public class ImageUploadDomainService
 
             for (int i = 0; i < stagingPaths.Count; i++)
             {
-                var destPath = $"uploads/{folder}/upload_{startIndex + i}.jpg";
+                var destPath = $"uploads/{folder}/{NewImageFileName()}";
                 await _ossService.CopyObjectAsync(stagingPaths[i], destPath);
                 movedPaths.Add(destPath);
                 finalPaths = movedPaths;
             }
-
-            await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages staging cleanup");
 
             record.ImagePaths.AddRange(movedPaths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }));
             record.UpdatedAt = DateTimeOffset.UtcNow;
@@ -1214,7 +1229,11 @@ public class ImageUploadDomainService
             record.Status = (int)UploadStatus.Pending;
             record.UpdatedAt = DateTimeOffset.UtcNow;
             await _uploadRecordRepository.UpdateAsync(record);
+            commitAttempted = true;
             await _unitOfWork.SaveChangesAsync();
+            committed = true;
+
+            await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages post-commit staging cleanup");
 
             _analysisQueue.Enqueue(recordId);
 
@@ -1226,11 +1245,49 @@ public class ImageUploadDomainService
         }
         catch
         {
-            if (finalPaths != null && finalPaths.Count > 0)
+            if (!committed)
             {
-                await SafeDeleteOssFilesAsync(finalPaths, "AppendImages rollback");
+                _unitOfWork.DiscardChanges();
+                await PreserveOrCleanupCandidatesAsync(finalPaths, commitAttempted, recordId, "AppendImages");
+            }
+            else
+            {
+                _logger.LogWarning("Upload committed but post-commit work failed: RecordId={RecordId}, Operation={Operation}", recordId, "AppendImages");
             }
             throw;
+        }
+    }
+
+    private static string NewImageFileName() => $"image_{Guid.NewGuid():N}.jpg";
+
+    private void ObserveDeferredCleanup(Guid recordId, int? imageIndex, string path, string reason)
+    {
+        // A short identifier correlates observations without exposing object paths or content hashes.
+        var objectId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12];
+        _logger.LogWarning("Deferred OSS cleanup: RecordId={RecordId}, ImageIndex={ImageIndex}, Reason={Reason}, ObjectId={ObjectId}",
+            recordId, imageIndex, reason, objectId);
+    }
+
+    private async Task PreserveOrCleanupCandidatesAsync(IEnumerable<string>? paths, bool commitAttempted, Guid recordId, string operation)
+    {
+        if (paths == null) return;
+        foreach (var path in paths)
+        {
+            // SaveChanges may have committed before its response failed. Never infer rollback.
+            if (commitAttempted)
+            {
+                ObserveDeferredCleanup(recordId, null, path, "CommitOutcomeNotConfirmed");
+                continue;
+            }
+            try
+            {
+                if (!await _ossService.DeleteAsync(path))
+                    ObserveDeferredCleanup(recordId, null, path, "UnpublishedCandidateCleanupRejected");
+            }
+            catch (Exception)
+            {
+                ObserveDeferredCleanup(recordId, null, path, "UnpublishedCandidateCleanupFailed:" + operation);
+            }
         }
     }
 
@@ -1369,25 +1426,28 @@ public class ImageUploadDomainService
 
         if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count) return false;
 
-        // 规范化旋转角度为 0, 90, 180, 270
+        // Normalize rotation to 0, 90, 180 or 270.
         rotation = rotation % 360;
         if (rotation < 0) rotation += 360;
         if (rotation is not (0 or 90 or 180 or 270)) return false;
 
         if (rotation == 0)
         {
-            // 旋转0度，直接返回成功
+            // A valid zero-degree rotation performs no writes.
             return true;
         }
 
-        // 下载、旋转、重新上传图片
+        if (record.Status == (int)UploadStatus.Processing) return false;
+
+        var oldPath = record.ImagePaths[imageIndex].Path;
+        string? newPath = null;
+        var commitAttempted = false;
         try
         {
-            var oldEntry = record.ImagePaths[imageIndex];
-            using var stream = await _ossService.DownloadAsync(oldEntry.Path);
+            using var stream = await _ossService.DownloadAsync(oldPath);
             using var image = await Image.LoadAsync(stream);
 
-            // 规范化旋转
+            // Rotate the decoded image.
             var rotateMode = rotation switch
             {
                 90 => RotateMode.Rotate90,
@@ -1406,32 +1466,18 @@ public class ImageUploadDomainService
             await image.SaveAsJpegAsync(outputStream);
             var imageBytes = outputStream.ToArray();
 
-            // Re-upload the rotated image (overwrite original path)
+            // Copy-on-write: allocate a new key before replacing the database reference.
             var folder = BuildOssFolder(studentId, id);
-            var fileName = $"upload_{imageIndex}.jpg";
-            var newPath = await _ossService.UploadAsync(imageBytes, fileName, "image/jpeg", OssBucket.Uploads, folder);
-
-            // Delete old image if path differs
-            if (newPath != oldEntry.Path)
-            {
-                try
-                {
-                    await _ossService.DeleteAsync(oldEntry.Path);
-                }
-                catch
-                {
-                    // Deletion failure does not block the flow
-                }
-            }
+            newPath = await _ossService.UploadAsync(imageBytes, NewImageFileName(), "image/jpeg", OssBucket.Uploads, folder);
 
             // Update image path and timestamp
             record.ImagePaths[imageIndex].Path = newPath;
             record.UpdatedAt = DateTimeOffset.UtcNow;
 
             // Remove old fingerprint, add new fingerprint
-            if (!string.IsNullOrWhiteSpace(oldEntry.Path))
+            if (!string.IsNullOrWhiteSpace(oldPath))
             {
-                await _imageFingerprintRepository.RemoveByOssPathAsync(oldEntry.Path);
+                await _imageFingerprintRepository.RemoveByUploadRecordAndOssPathAsync(id, oldPath);
             }
             var newHash = ComputeSha256Hash(imageBytes);
             var newFingerprint = new ImageFingerprintModel
@@ -1446,13 +1492,17 @@ public class ImageUploadDomainService
             };
             await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel> { newFingerprint });
 
-            // 更新记录
+            // Publish the record and fingerprint together.
             await _uploadRecordRepository.UpdateAsync(record);
+            commitAttempted = true;
             await _unitOfWork.SaveChangesAsync();
+            ObserveDeferredCleanup(id, imageIndex, oldPath, "OldObjectMayHaveInflightReferences");
             return true;
         }
         catch (Exception ex)
         {
+            _unitOfWork.DiscardChanges();
+            await PreserveOrCleanupCandidatesAsync(newPath == null ? null : new[] { newPath }, commitAttempted, id, "RotateImage");
             _logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex);
             return false;
         }
