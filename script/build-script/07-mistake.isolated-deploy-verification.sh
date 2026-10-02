@@ -28,6 +28,8 @@
 # process through the environment only; they are never printed or written to
 # the evidence directory.
 set -u
+# Credential-bearing child processes must not leave crash dumps in public evidence.
+ulimit -c 0
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

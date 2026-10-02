@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import resource
 import secrets
 import shutil
 import signal
@@ -337,6 +338,7 @@ def run(args, config):
 
 
 def main():
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=('validate', 'run')); parser.add_argument('--fixture', required=True)
     for name in ('host-dll', 'pg-container', 'pg-user', 'minio-container', 'object', 'evidence'):
