@@ -51,6 +51,8 @@ public static partial class ImageUploadHttpEndpoints
 
         // ===== Returned record operation read-back (IKJEY4) =====
         group.MapGet("/uploads/returned/{operationId}", GetReturnedRecordOperation).RequireMistakeScope(app.ServiceProvider, "uploads.return");
+        group.MapGet("/integrations/mistake/returns/{operationId}/receipt", GetReturnedReceiptAsync)
+            .RequireMistakeScope(app.ServiceProvider, "uploads.return", always: true);
 
         return app;
     }
@@ -304,6 +306,32 @@ public static partial class ImageUploadHttpEndpoints
 
         return StudentHttpResponse.Ok(response);
     }
+
+    private static async Task<IResult> GetReturnedReceiptAsync(string operationId,
+        ImageUploadDomainService imageUploadService, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(operationId) || operationId.Length > MaxOperationIdLength
+            || operationId.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '_' or ':' or '-')))
+            return ReturnedReceiptError("invalid_operation_id", 400);
+        try
+        {
+            var receipt = await imageUploadService.GetReturnedReceiptAsync(operationId, cancellationToken).ConfigureAwait(false);
+            if (receipt == null) return ReturnedReceiptError("return_receipt_not_found", 404);
+            return StudentHttpResponse.Ok(new ReturnedReceiptResponse
+            {
+                OperationId = receipt.OperationId,
+                StudentId = receipt.StudentId,
+                UploadRecordId = receipt.UploadRecordId.ToString(),
+                CreatedAt = receipt.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
+                PayloadDigest = receipt.PayloadDigest
+            });
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return ReturnedReceiptError("return_receipt_unavailable", 503); }
+    }
+
+    private static IResult ReturnedReceiptError(string errorKind, int statusCode) =>
+        Results.Json(new { success = false, errorKind }, statusCode: statusCode);
 
     // 9. POST /api/students/{studentId}/uploads/{recordId}/reset-status — 重置上传记录状态
     private static async Task<IResult> ResetUploadRecordStatus(

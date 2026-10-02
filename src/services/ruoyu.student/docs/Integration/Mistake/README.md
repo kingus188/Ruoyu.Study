@@ -4,6 +4,8 @@
 
 ## 当前功能点
 
+- [历史退回回执](./ReturnedReceipt.md) — 始终服务认证的原载荷确认，当前记录编辑或删除不改变原回执。
+
 - `GET /api/uploads/processing/scan` — Mistake 使用的 Processing 游标扫描。首次请求不带 `cursor`，`pageSize` 默认为 50，允许 1–100；响应 `{success:true,data:{items,hasMore,nextCursor}}`。`hasMore=true` 时必须携带 `nextCursor` 请求下一页，成功空页表示本轮结束。游标为版本 1、不透明且有效 24 小时；非法、过期或超限输入返回 400。Student 不在错误响应中返回连接信息或数据行。
 - `GET /api/uploads/processing?page=...` — 保留原有 offset 分页供未迁移调用方使用；Mistake worker 不再使用它。
 - `POST /api/uploads/{recordId}/remove-processed`（RemoveProcessedImages）— mistake 处理完图片后移除已处理路径。三态语义（IKJEY6）：记录存在 → 现有移除逻辑（对已移除路径幂等无副作用；全部移除时删除记录并写入删除墓碑 `upload_record_removal_tombstone`，见 [database/tables/upload_record_removal_tombstone.md](../../database/tables/upload_record_removal_tombstone.md)）；记录不存在且墓碑存在 → `Success=true, RecordDeleted=true, RemainingImageCount=0`（重放成功，响应丢失/调用方重启后安全重试）；记录不存在且无墓碑 → `Success=false` 且 `errorKind="unknown_record"`（未知记录，需上游核查，不可静默重试）。响应 DTO 新增 `errorKind`（"none"/"unknown_record"），既有字段不变（兼容扩展）。存量已删除记录无墓碑，重放按 unknown_record 返回，历史缺口由对账处理，不回填。

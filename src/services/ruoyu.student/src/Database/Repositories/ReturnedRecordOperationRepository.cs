@@ -14,11 +14,11 @@ public class ReturnedRecordOperationRepository : IReturnedRecordOperationReposit
         _dbContext = dbContext;
     }
 
-    public async Task<ReturnedRecordOperationModel?> GetByOperationIdAsync(string operationId)
+    public async Task<ReturnedRecordOperationModel?> GetByOperationIdAsync(string operationId, CancellationToken cancellationToken = default)
     {
         var entity = await _dbContext.Set<ReturnedRecordOperationEntity>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(o => o.OperationId == operationId)
+            .FirstOrDefaultAsync(o => o.OperationId == operationId, cancellationToken)
             .ConfigureAwait(false);
 
         return entity == null ? null : ToModel(entity);
