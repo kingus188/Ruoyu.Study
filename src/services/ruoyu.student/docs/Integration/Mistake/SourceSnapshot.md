@@ -92,3 +92,5 @@ dotnet test Ruoyu.Study.Student.sln --configuration Release
 ```
 
 提供 `STUDENT_SCAN_TEST_CONNECTION` 为可创建/删除随机库的自有 PG15 admin 连接；backup case 另需 `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` 指向同一自有 PG 容器。不得指向共享业务库。仓库验证与三前端构建沿 pre-commit 实际命令；没有新前端产品流程。
+
+Mistake 的[来源目标物化](../../../../ruoyu.mistake/docs/modules/SourceTargets.md)只复制其已提交组实际引用的原图；独立候选与选定目标由消费方主责。它不改变本提供方的snapshot/pin保护，不调用remove/ack/release，也不证明来源可释放或完整handoff。
