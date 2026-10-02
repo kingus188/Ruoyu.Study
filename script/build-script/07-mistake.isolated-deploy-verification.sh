@@ -13,6 +13,7 @@
 # Usage:
 #   07-mistake.isolated-deploy-verification.sh --target <dir> [--commit <sha>]
 #        [--pg-image <image>] [--minio-image <image>] [--mc-image <image>]
+#        [--strict-fixture <mode-0600-json>]
 #
 # The target directory must be empty or nonexistent and must live outside this
 # repository. Evidence lands in <target>/.deploy-verify/ (per-cell logs, redacted
@@ -27,11 +28,13 @@
 # process through the environment only; they are never printed or written to
 # the evidence directory.
 set -u
+# Credential-bearing child processes must not leave crash dumps in public evidence.
+ulimit -c 0
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 HOST_PROJECT_REL="src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj"
-EXPORT_PATHS=(src/services/ruoyu.mistake/src src/ruoyu.common/backend/Ruoyu.Study.Common src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared)
+EXPORT_PATHS=(tests/deployment/strict_local_probe.py docs/deploy-test/scripts/isolated_oidc_probe.py src/services/ruoyu.mistake/src src/ruoyu.common/backend/Ruoyu.Study.Common src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared)
 
 TARGET=""
 COMMIT=""
@@ -42,6 +45,7 @@ PG_IMAGE="postgres:15"
 # with --minio-image / --mc-image for any pinned registry copy.
 MINIO_IMAGE="pgsty/minio"
 MC_IMAGE="pgsty/mc"
+STRICT_FIXTURE=""
 EVIDENCE_DIR=""
 NAME_PREFIX=""
 
@@ -54,6 +58,7 @@ while [ $# -gt 0 ]; do
     --pg-image) PG_IMAGE="${2:-}"; shift 2 ;;
     --minio-image) MINIO_IMAGE="${2:-}"; shift 2 ;;
     --mc-image) MC_IMAGE="${2:-}"; shift 2 ;;
+    --strict-fixture) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --strict-fixture requires a restricted input file" >&2; exit 2; }; STRICT_FIXTURE="$2"; shift 2 ;;
     *) echo "Error: unknown argument: $1" >&2; usage ;;
   esac
 done
@@ -65,9 +70,31 @@ command -v docker >/dev/null 2>&1 || { echo "Error: docker is required" >&2; exi
 docker info >/dev/null 2>&1 || { echo "Error: docker daemon is not reachable" >&2; exit 1; }
 
 TOTAL_STEPS=19
+if [ -n "$STRICT_FIXTURE" ]; then
+  python3 "$REPO_ROOT/tests/deployment/strict_local_probe.py" validate --fixture "$STRICT_FIXTURE" || exit 1
+  TOTAL_STEPS=20
+fi
 HOST_PIDS=""
+STRICT_PID=""
 CELL_FAILURES=""
 CELL_MSG=""
+
+# Signal only the exact owned publish process, using a pidfd to prevent PID reuse.
+signal_owned_host() {
+  python3 - "$1" "$HOST_DLL" "$2" <<'PYGUARD'
+import os, pathlib, signal, sys
+pid = int(sys.argv[1])
+try:
+    descriptor = os.pidfd_open(pid)
+    try:
+        arguments = pathlib.Path('/proc/' + str(pid) + '/cmdline').read_bytes().split(b'\0')
+        if sys.argv[2].encode() not in arguments: raise ProcessLookupError()
+        signal.pidfd_send_signal(descriptor, getattr(signal, 'SIG' + sys.argv[3]))
+    finally: os.close(descriptor)
+except (ProcessLookupError, FileNotFoundError):
+    sys.exit(1)
+PYGUARD
+}
 
 die() {
   echo "FAIL: $*" >&2
@@ -76,8 +103,12 @@ die() {
   else
     echo "DEPLOY VERIFY RESULT: FAILED" >&2
   fi
+  if [ -n "$STRICT_PID" ] && kill -0 "$STRICT_PID" 2>/dev/null; then
+    kill -TERM "$STRICT_PID" 2>/dev/null || true
+    wait "$STRICT_PID" 2>/dev/null || true
+  fi
   if [ -n "$HOST_PIDS" ]; then
-    for pid in $HOST_PIDS; do kill "$pid" >/dev/null 2>&1 || true; done
+    for pid in $HOST_PIDS; do signal_owned_host "$pid" TERM || true; done
   fi
   if [ -n "$NAME_PREFIX" ] && [ -n "$(docker ps -aq --filter name="$NAME_PREFIX" 2>/dev/null)" ]; then
     echo "Containers kept for inspection (remove manually):" >&2
@@ -363,6 +394,9 @@ from urllib.parse import urlparse
 with open(sys.argv[1]) as f:
     d = json.load(f)
 signed = urlparse(d["data"]["url"])
+# Preserve the assertion evidence without retaining the bearer capability URL.
+with open(sys.argv[1], "w") as f:
+    json.dump({"status": 200, "scheme": signed.scheme, "authority": signed.netloc, "path": signed.path}, f)
 base = urlparse(sys.argv[2])
 print(signed.scheme == base.scheme and signed.netloc == base.netloc and signed.path.startswith(base.path + "/"))
 PY
@@ -437,11 +471,11 @@ PY
 }
 
 cell_local_sigterm() {
-  kill -TERM "$LOCAL_PID" >/dev/null 2>&1 || { fail "failed to send SIGTERM to local host"; return 1; }
+  signal_owned_host "$LOCAL_PID" TERM || { fail "failed to send SIGTERM to local host"; return 1; }
   local term_wait=0
   while kill -0 "$LOCAL_PID" >/dev/null 2>&1 && [ "$term_wait" -lt 30 ]; do sleep 1; term_wait=$((term_wait + 1)); done
   if kill -0 "$LOCAL_PID" >/dev/null 2>&1; then
-    kill -9 "$LOCAL_PID" >/dev/null 2>&1 || true
+    signal_owned_host "$LOCAL_PID" KILL || true
     fail "local host did not exit within 30s after SIGTERM"
     return 1
   fi
@@ -491,11 +525,11 @@ PY
 }
 
 cell_platform_sigterm() {
-  kill -TERM "$PLATFORM_PID" >/dev/null 2>&1 || { fail "failed to send SIGTERM to platform host"; return 1; }
+  signal_owned_host "$PLATFORM_PID" TERM || { fail "failed to send SIGTERM to platform host"; return 1; }
   local term_wait=0
   while kill -0 "$PLATFORM_PID" >/dev/null 2>&1 && [ "$term_wait" -lt 30 ]; do sleep 1; term_wait=$((term_wait + 1)); done
   if kill -0 "$PLATFORM_PID" >/dev/null 2>&1; then
-    kill -9 "$PLATFORM_PID" >/dev/null 2>&1 || true
+    signal_owned_host "$PLATFORM_PID" KILL || true
     fail "platform host did not exit within 30s after SIGTERM"
     return 1
   fi
@@ -552,7 +586,27 @@ run_cell 16 "platform ready 200 (db/oss ok; student reachable per any-HTTP-respo
 step 17 "cell: Platform SIGTERM graceful exit"
 run_cell 17 "platform SIGTERM: graceful exit without an unhandled exception stack" cell_platform_sigterm
 
+# The optional strict stage shares this run's owned publish/PG/S3 resources.
+# It creates two additional fresh databases and keeps all credentials in memory/env.
+if [ -n "$STRICT_FIXTURE" ]; then
+  step 20 "explicit real OIDC strict Local matrix (Student disabled)"
+  CELL_MSG=""
+  env "${CLEAN_ARGS[@]}" "${LOCAL_ENV[@]}" python3 "$EXPORT_DIR/tests/deployment/strict_local_probe.py" run \
+    --fixture "$STRICT_FIXTURE" --host-dll "$HOST_DLL" --pg-container "$PG_NAME" --pg-user "$PG_USER" \
+    --minio-container "$MINIO_NAME" --object "$OSS_OBJECT" --evidence "$EVIDENCE_DIR/strict" &
+  STRICT_PID="$!"
+  strict_status=0
+  wait "$STRICT_PID" || strict_status="$?"
+  STRICT_PID=""
+  if [ "$strict_status" = 0 ]; then
+    cell_ok 20 "real Code/S256/JWKS, two fresh strict Local matrices, trusted CA, Student-disabled 503 and zero side effects"
+  else
+    cell_fail 20 "strict Local matrix failed (redacted phase above); no dependency skip is accepted"
+  fi
+fi
+
 # -------------------------------------------------------------------- cleanup
+[ -z "$CELL_FAILURES" ] || die "matrix failed; owned resources preserved for inspection"
 step 18 "cleanup own containers and network (names verified before removal)"
 residue="$(docker ps -aq --filter name="$NAME_PREFIX" 2>/dev/null || true)"
 for c in $residue; do

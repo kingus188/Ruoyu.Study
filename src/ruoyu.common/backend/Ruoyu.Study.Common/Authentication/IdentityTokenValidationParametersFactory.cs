@@ -13,12 +13,20 @@ public static class IdentityTokenValidationParametersFactory
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        var validIssuers = options.GetValidIssuers();
         var parameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
             IssuerSigningKeys = signingKeys,
             ValidateIssuer = true,
-            ValidIssuers = options.GetValidIssuers(),
+            ValidIssuers = validIssuers,
+            // Discovery supplies signing keys, but must not expand the explicit
+            // issuer trust snapshot (including the configured migration window).
+            IssuerValidator = (issuer, _, _) =>
+                validIssuers.Contains(issuer, StringComparer.Ordinal)
+                    ? issuer
+                    : throw new SecurityTokenInvalidIssuerException(
+                        "Token issuer is not trusted by IdentityService:Issuer or AdditionalValidIssuers."),
             ValidateAudience = true,
             // A non-null override replaces the configured audience with an
             // exact-match requirement; an empty override combined with
