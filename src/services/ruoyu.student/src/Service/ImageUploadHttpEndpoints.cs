@@ -35,7 +35,7 @@ public static partial class ImageUploadHttpEndpoints
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}", DeleteUploadRecord);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}/images/{index:int}", RemoveImageFromRecord);
         group.MapPost("/students/{studentId}/uploads/check-images", CheckImagesExist);
-        group.MapPost("/students/{studentId}/uploads/returned", CreateReturnedRecord);
+        group.MapPost("/students/{studentId}/uploads/returned", CreateReturnedRecord).RequireMistakeScope(app.ServiceProvider, "uploads.return");
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/reset-status", ResetUploadRecordStatus);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/remove-images", RemoveImagesFromRecord);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/mark-returned", MarkUploadRecordAsReturned);
@@ -46,11 +46,11 @@ public static partial class ImageUploadHttpEndpoints
         // ===== Global upload queries (3) =====
         group.MapGet("/uploads", GetAllUploadRecords);
         group.MapGet("/uploads/processing", GetProcessingUploadRecords);
-        group.MapGet("/uploads/processing/scan", ScanProcessingUploadRecords);
-        group.MapPost("/uploads/{recordId:guid}/remove-processed", RemoveProcessedImages);
+        group.MapGet("/uploads/processing/scan", ScanProcessingUploadRecords).RequireMistakeScope(app.ServiceProvider, "uploads.scan");
+        group.MapPost("/uploads/{recordId:guid}/remove-processed", RemoveProcessedImages).RequireMistakeScope(app.ServiceProvider, "uploads.remove");
 
         // ===== Returned record operation read-back (IKJEY4) =====
-        group.MapGet("/uploads/returned/{operationId}", GetReturnedRecordOperation);
+        group.MapGet("/uploads/returned/{operationId}", GetReturnedRecordOperation).RequireMistakeScope(app.ServiceProvider, "uploads.return");
 
         return app;
     }
@@ -238,7 +238,7 @@ public static partial class ImageUploadHttpEndpoints
             return StudentHttpResponse.BadRequest("At least one image entry is required");
 
         // operationId is an idempotency key, not an authorization token: the
-        // endpoint's trust boundary stays as-is (intranet anonymous).
+        // endpoint requires service authentication when the strict integration switch is enabled.
         if (request.OperationId is { } requestedOperation)
         {
             if (string.IsNullOrWhiteSpace(requestedOperation))

@@ -137,3 +137,19 @@ gunzip -c backup_student_20240101_020000.sql.gz | docker exec -i ruoyu-postgres 
 1. 检查 Consul 中的 `Oss:InternalEndpoint`、`InternalSecure`、AccessKey 和 SecretKey。
 2. 从 Student 容器所在宿主机验证实际 SeaweedFS 地址可达。
 3. 在 SeaweedFS 所在宿主机检查服务状态和磁盘空间。
+
+## Mistake 本地服务认证部署
+
+wire 合同、启动配置键与失败关闭见 [服务身份](../Integration/Mistake/ServiceIdentity.md)。`start.sh` 可选读取 `STUDENT_SERVICE_AUTH_ENV_FILE`（部署者文件，0600）与 `STUDENT_SERVICE_AUTH_PUBLIC_KEYS_DIR`（绝对目录），将公钥目录只读挂到 `/run/ruoyu/mistake-public-keys`，env 只填写路径与公共 trust 参数。两个参数需同时提供，脚本在停止原容器前验证其存在。示例文件内容：
+
+```dotenv
+Student__Integration__Mistake__RequireAuthentication=false
+Student__Integration__Mistake__PublicKeys__0__KeyId=mistake-v1
+Student__Integration__Mistake__PublicKeys__0__PublicKeyPath=/run/ruoyu/mistake-public-keys/mistake-v1.pem
+```
+
+部署目录 0700，env/密钥文件 0600；Student 不接收私钥。先发布 strict=false 的验证能力，再配置 Mistake signer 并通过真实 TLS 调用验证，核对 Worker/审核/归属查询与所有外部消费者、Mistake 入站授权后，再将 RequireAuthentication=true 并重启 Student，验证匿名旧回调 401。普通健康检查不证明认证已启用。真实共享环境的升级与强制启用须由该部署的父级任务协调。
+
+轮换先向 ring 添加新 kid 公钥并重启 Student，再切换 Mistake signer kid/private 并重启；等待至少 65 秒（60 秒 TTL+5 秒 skew）后撤旧公钥并重启 Student。提前撤旧会拒绝旧 JWT；恢复仍许可的旧公钥并重启可回退，Student 不从 token URL 获取钥匙。
+
+应用版本回退先停领取和依赖 Student 的写操作，再回到验证过的旧版本并显式恢复兼容开关；保留 operationId 和墓碑等业务数据。兼容回退属于撤回安全启用，不能当作认证验收成功。隔离演练命令见 [部署验证](../../../../../tests/deployment/README.md)。

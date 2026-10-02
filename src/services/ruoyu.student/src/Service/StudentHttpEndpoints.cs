@@ -35,6 +35,8 @@ public static partial class StudentHttpEndpoints
         group.MapPost("/students/{id:guid}/accounts/{accountId}", LinkIdentityAccountToStudent);
         group.MapDelete("/students/{id:guid}/accounts/{accountId}", UnlinkIdentityAccountFromStudent);
         group.MapGet("/accounts/{accountId}/students", GetStudentsByIdentityAccountId);
+        group.MapGet("/integrations/mistake/accounts/{accountId}/students", GetStudentsByIdentityAccountId)
+            .RequireMistakeScope(app.ServiceProvider, "accounts.read", always: true);
         group.MapPut("/students/{id:guid}/default-account/{accountId}", SetDefaultStudent);
 
         // ===== Open Subjects (3) =====
