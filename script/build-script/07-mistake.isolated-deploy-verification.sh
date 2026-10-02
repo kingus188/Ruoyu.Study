@@ -79,6 +79,23 @@ STRICT_PID=""
 CELL_FAILURES=""
 CELL_MSG=""
 
+# Signal only the exact owned publish process, using a pidfd to prevent PID reuse.
+signal_owned_host() {
+  python3 - "$1" "$HOST_DLL" "$2" <<'PYGUARD'
+import os, pathlib, signal, sys
+pid = int(sys.argv[1])
+try:
+    descriptor = os.pidfd_open(pid)
+    try:
+        arguments = pathlib.Path('/proc/' + str(pid) + '/cmdline').read_bytes().split(b'\0')
+        if sys.argv[2].encode() not in arguments: raise ProcessLookupError()
+        signal.pidfd_send_signal(descriptor, getattr(signal, 'SIG' + sys.argv[3]))
+    finally: os.close(descriptor)
+except (ProcessLookupError, FileNotFoundError):
+    sys.exit(1)
+PYGUARD
+}
+
 die() {
   echo "FAIL: $*" >&2
   if [ -n "$EVIDENCE_DIR" ]; then
@@ -91,7 +108,7 @@ die() {
     wait "$STRICT_PID" 2>/dev/null || true
   fi
   if [ -n "$HOST_PIDS" ]; then
-    for pid in $HOST_PIDS; do kill "$pid" >/dev/null 2>&1 || true; done
+    for pid in $HOST_PIDS; do signal_owned_host "$pid" TERM || true; done
   fi
   if [ -n "$NAME_PREFIX" ] && [ -n "$(docker ps -aq --filter name="$NAME_PREFIX" 2>/dev/null)" ]; then
     echo "Containers kept for inspection (remove manually):" >&2
@@ -454,11 +471,11 @@ PY
 }
 
 cell_local_sigterm() {
-  kill -TERM "$LOCAL_PID" >/dev/null 2>&1 || { fail "failed to send SIGTERM to local host"; return 1; }
+  signal_owned_host "$LOCAL_PID" TERM || { fail "failed to send SIGTERM to local host"; return 1; }
   local term_wait=0
   while kill -0 "$LOCAL_PID" >/dev/null 2>&1 && [ "$term_wait" -lt 30 ]; do sleep 1; term_wait=$((term_wait + 1)); done
   if kill -0 "$LOCAL_PID" >/dev/null 2>&1; then
-    kill -9 "$LOCAL_PID" >/dev/null 2>&1 || true
+    signal_owned_host "$LOCAL_PID" KILL || true
     fail "local host did not exit within 30s after SIGTERM"
     return 1
   fi
@@ -508,11 +525,11 @@ PY
 }
 
 cell_platform_sigterm() {
-  kill -TERM "$PLATFORM_PID" >/dev/null 2>&1 || { fail "failed to send SIGTERM to platform host"; return 1; }
+  signal_owned_host "$PLATFORM_PID" TERM || { fail "failed to send SIGTERM to platform host"; return 1; }
   local term_wait=0
   while kill -0 "$PLATFORM_PID" >/dev/null 2>&1 && [ "$term_wait" -lt 30 ]; do sleep 1; term_wait=$((term_wait + 1)); done
   if kill -0 "$PLATFORM_PID" >/dev/null 2>&1; then
-    kill -9 "$PLATFORM_PID" >/dev/null 2>&1 || true
+    signal_owned_host "$PLATFORM_PID" KILL || true
     fail "platform host did not exit within 30s after SIGTERM"
     return 1
   fi
@@ -568,8 +585,6 @@ run_cell 16 "platform ready 200 (db/oss ok; student reachable per any-HTTP-respo
 
 step 17 "cell: Platform SIGTERM graceful exit"
 run_cell 17 "platform SIGTERM: graceful exit without an unhandled exception stack" cell_platform_sigterm
-
-HOST_PIDS="" # Both owned baseline listeners have exited; never signal their old PIDs.
 
 # The optional strict stage shares this run's owned publish/PG/S3 resources.
 # It creates two additional fresh databases and keeps all credentials in memory/env.
