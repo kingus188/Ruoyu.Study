@@ -16,7 +16,6 @@
     "src/services/ruoyu.mistake/docs/modules/MistakeProcessLogging/LogMistakeProcess": 63,
     "src/services/ruoyu.mistake/docs/modules/MistakeReview/CompleteUploadReview": 63,
     "src/services/ruoyu.mistake/docs/modules/MistakeReview/GetPendingReviewUploads": 63,
-    "src/services/ruoyu.mistake/docs/modules/MistakeReview/ReviewMistakeItem": 63,
     "src/services/ruoyu.student/docs/Integration/Homework/DispatchToHomework": 63,
     "src/services/ruoyu.student/docs/Integration/Identity/IdentityAccountBinding": 63,
     "src/services/ruoyu.student/docs/Integration/Identity/IdentityContextResolution": 63,

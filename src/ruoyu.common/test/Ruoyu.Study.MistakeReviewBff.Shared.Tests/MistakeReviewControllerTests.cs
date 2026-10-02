@@ -24,6 +24,37 @@ public class MistakeReviewControllerTests : TestBase
             .Returns(TestSubjectResolver.DefaultSubjects);
     }
 
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReviewItem_ActualHttpClientPreservesManagedPendingUntilCompleted(bool completed)
+    {
+        SetupAuthenticatedClient(); ResetMistakeMock();
+        using var upstream = new HttpClient(new ManagedReviewHandler(completed)) { BaseAddress = new Uri("https://mistake.fixture") };
+        var actual = new MistakeHttpClient(upstream, Microsoft.Extensions.Logging.Abstractions.NullLogger<MistakeHttpClient>.Instance);
+        Factory.MockMistakeClient.Setup(c => c.ReviewMistakeItemAsync(It.IsAny<string>(), It.IsAny<MistakeReviewStatus>(),
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string id, MistakeReviewStatus state, string actor, string cause, int grade, int subject, string reason, CancellationToken ct) =>
+                actual.ReviewMistakeItemAsync(id,state,actor,cause,grade,subject,reason,ct));
+        using var response = await Client.PostAsJsonAsync("/api/mistake/review-item", new {id="item-1",reviewStatus=3,subject=1,returnReason="Reason"});
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("success").GetBoolean().Should().Be(completed);
+        if (!completed) json.RootElement.GetProperty("message").GetString().Should().Be("退回处理中，请稍后重试");
+        var output = Environment.GetEnvironmentVariable("MANAGED_RETURN_BFF_EVIDENCE");
+        if (!string.IsNullOrEmpty(output)) { Directory.CreateDirectory(output); await File.WriteAllTextAsync(Path.Combine(output,completed ? "completed.json" : "pending.json"),json.RootElement.GetRawText()); }
+    }
+    private sealed class ManagedReviewHandler(bool completed) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            request.Method.Should().Be(HttpMethod.Post); request.RequestUri!.AbsolutePath.Should().Be("/api/mistakes/item-1/review");
+            using var payload=JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)); payload.RootElement.GetProperty("reviewStatus").GetInt32().Should().Be(3);
+            return new HttpResponseMessage(completed ? HttpStatusCode.OK : HttpStatusCode.Accepted) { Content=JsonContent.Create(new {success=true,data=new {success=completed,errorMessage=completed ? "" : "退回处理中，请稍后重试",errorKind=completed ? null : "return_pending",operationId="mistake-return:00000000-0000-0000-0000-000000000001",returnState=completed ? "Completed" : "Sending"}}) };
+        }
+    }
+
     // ========== GET /api/mistake/pending-items ==========
 
     [Fact]
