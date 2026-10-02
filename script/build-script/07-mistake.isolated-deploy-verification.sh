@@ -375,6 +375,9 @@ from urllib.parse import urlparse
 with open(sys.argv[1]) as f:
     d = json.load(f)
 signed = urlparse(d["data"]["url"])
+# Preserve the assertion evidence without retaining the bearer capability URL.
+with open(sys.argv[1], "w") as f:
+    json.dump({"status": 200, "scheme": signed.scheme, "authority": signed.netloc, "path": signed.path}, f)
 base = urlparse(sys.argv[2])
 print(signed.scheme == base.scheme and signed.netloc == base.netloc and signed.path.startswith(base.path + "/"))
 PY
@@ -563,6 +566,8 @@ run_cell 16 "platform ready 200 (db/oss ok; student reachable per any-HTTP-respo
 
 step 17 "cell: Platform SIGTERM graceful exit"
 run_cell 17 "platform SIGTERM: graceful exit without an unhandled exception stack" cell_platform_sigterm
+
+HOST_PIDS="" # Both owned baseline listeners have exited; never signal their old PIDs.
 
 # The optional strict stage shares this run's owned publish/PG/S3 resources.
 # It creates two additional fresh databases and keeps all credentials in memory/env.

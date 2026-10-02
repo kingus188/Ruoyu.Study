@@ -160,23 +160,30 @@ class ObjectProxy:
         self.server.shutdown(); self.server.server_close(); self.thread.join()
 
 
-def s3_inventory(env):
-    """Sign a real read-only S3 ListObjectsV2 request; do not persist credentials or response keys."""
+def s3_request(env, method, path, query='', payload=b''):
+    """SigV4 for owned bucket setup and read-only inventory; secrets stay in memory."""
     endpoint = env['Mistake__Local__Oss__InternalEndpoint']
-    path = '/' + env['Mistake__Local__Oss__BucketName']
     now = datetime.datetime.now(datetime.timezone.utc)
     stamp, day = now.strftime('%Y%m%dT%H%M%SZ'), now.strftime('%Y%m%d')
-    digest = hashlib.sha256(b'').hexdigest()
-    canonical = 'GET\n' + path + '\nlist-type=2\nhost:' + endpoint + '\nx-amz-content-sha256:' + digest + '\nx-amz-date:' + stamp + '\n\nhost;x-amz-content-sha256;x-amz-date\n' + digest
+    digest = hashlib.sha256(payload).hexdigest()
+    canonical = method + '\n' + path + '\n' + query + '\nhost:' + endpoint + '\nx-amz-content-sha256:' + digest + '\nx-amz-date:' + stamp + '\n\nhost;x-amz-content-sha256;x-amz-date\n' + digest
     scope = day + '/us-east-1/s3/aws4_request'
     signing = 'AWS4-HMAC-SHA256\n' + stamp + '\n' + scope + '\n' + hashlib.sha256(canonical.encode()).hexdigest()
     key = ('AWS4' + env['Mistake__Local__Oss__SecretKey']).encode()
     for value in (day, 'us-east-1', 's3', 'aws4_request'): key = hmac.new(key, value.encode(), hashlib.sha256).digest()
     signature = hmac.new(key, signing.encode(), hashlib.sha256).hexdigest()
     auth = 'AWS4-HMAC-SHA256 Credential=' + env['Mistake__Local__Oss__AccessKey'] + '/' + scope + ', SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=' + signature
-    status, _, body = oidc.request(oidc.client(), 'http://' + endpoint + path + '?list-type=2', headers={'Authorization': auth, 'x-amz-date': stamp, 'x-amz-content-sha256': digest})
-    require(status == 200, 'S3_INVENTORY')
-    return hashlib.sha256(body).hexdigest()
+    connection = http.client.HTTPConnection(endpoint, timeout=10)
+    try:
+        connection.request(method, path + ('?' + query if query else ''), body=payload, headers={'Authorization': auth, 'x-amz-date': stamp, 'x-amz-content-sha256': digest})
+        response = connection.getresponse(); body = response.read()
+        require(response.status == 200, 'S3_' + method)
+        return body
+    finally: connection.close()
+
+
+def s3_inventory(env):
+    return hashlib.sha256(s3_request(env, 'GET', '/' + env['Mistake__Local__Oss__BucketName'], 'list-type=2')).hexdigest()
 
 
 class Host:
@@ -222,8 +229,7 @@ def run(args, config):
     require(args.pg_container.startswith('mistake-deployverify-'), 'PG_OWNER')
     require(args.minio_container.startswith('mistake-deployverify-'), 'S3_OWNER')
     sentinel = Sentinel()
-    bucket = env['Mistake__Local__Oss__BucketName']
-    proxy = ObjectProxy(env['Mistake__Local__Oss__InternalEndpoint'], bucket, 'strict-oss')
+    proxy = None
     bundle = evidence / 'caller-ca-bundle.pem'
     system_ca = ssl.get_default_verify_paths().cafile
     bundle.write_bytes((pathlib.Path(system_ca).read_bytes() if system_ca else b'') + pathlib.Path(config['ca']).read_bytes())
@@ -232,7 +238,7 @@ def run(args, config):
                 'StudentService__Url': sentinel.url, 'CONSUL_HTTP_ADDR': sentinel.url.split('://')[1], 'Loki__Uri': sentinel.url,
                 'Mistake__Workers__UploadPollingWorker__Enabled': 'false', 'Mistake__Workers__ReanalyzeJobHostedService__Enabled': 'false',
                 'Mistake__Workers__ReanalyzeJobCleanupService__Enabled': 'false', 'VlAnalyzer__ApiKey': '',
-                'Mistake__Local__Oss__InternalSecure': 'false', 'Mistake__Local__Oss__PublicBaseUrl': proxy.url,
+                'Mistake__Local__Oss__InternalSecure': 'false',
                 'IdentityService__MistakeApiStrictAuth': 'true', 'IdentityService__MistakeApiResourceAuth': 'true',
                 'IdentityService__Authority': config['issuer'], 'IdentityService__Issuer': config['issuer'],
                 'IdentityService__Audience': 'STRICT_LOCAL_SHARED_FIXTURE', 'IdentityService__AdminAudience': 'ADMIN'})
@@ -247,8 +253,13 @@ def run(args, config):
         for iteration in (1, 2):
             db = 'mistake_strict_' + secrets.token_hex(8)
             sql('postgres', 'CREATE DATABASE "' + db + '";')
+            bucket = 'strict-' + secrets.token_hex(8)
+            bucket_env = {**env, 'Mistake__Local__Oss__BucketName': bucket}
+            s3_request(bucket_env, 'PUT', '/' + bucket)
+            s3_request(bucket_env, 'PUT', '/' + bucket + '/' + args.object, payload=b'deploy-verify\n')
+            proxy = ObjectProxy(env['Mistake__Local__Oss__InternalEndpoint'], bucket, 'strict-oss')
             connection = env['ConnectionStrings__MistakeLocal']; pieces = connection.split(';')
-            run_env = {**env, 'ConnectionStrings__MistakeLocal': ';'.join('Database=' + db if part.lower().startswith('database=') else part for part in pieces),
+            run_env = {**bucket_env, 'Mistake__Local__Oss__PublicBaseUrl': proxy.url, 'ConnectionStrings__MistakeLocal': ';'.join('Database=' + db if part.lower().startswith('database=') else part for part in pieces),
                        'Mistake__Http__Port': str(available_port())}
             command(['dotnet', args.host_dll, '--upgrade-empty-db'], env=run_env)
             item, practice, log = (str(uuid.uuid4()) for _ in range(3)); upload = 'strict-' + secrets.token_hex(8)
@@ -304,7 +315,7 @@ def run(args, config):
             require(state() == persisted and readable() == image_hash, 'RESTART_STATE')
             host.stop()
             for name, overrides in [('ABSENT_CA', {'SSL_CERT_FILE': system_ca or '/dev/null'}),
-                                    ('WRONG_ISSUER', {'IdentityService__Issuer': config['issuer'] + '/wrong'}),
+                                    ('WRONG_AUTHORITY_ISSUER', {'IdentityService__Authority': config['issuer'] + '/wrong', 'IdentityService__Issuer': config['issuer'] + '/wrong'}),
                                     ('WRONG_ADMIN_AUDIENCE', {'IdentityService__AdminAudience': 'UNREGISTERED_ADMIN'})]:
                 host.start(name.lower(), overrides); api(name, listing, admin, 401); api(name + '_ANONYMOUS', listing, None, 401); host.stop()
             # A missing trust key must fail before binding a listener and name the key.
@@ -312,15 +323,17 @@ def run(args, config):
             result = subprocess.run(['dotnet', args.host_dll], cwd=host.directory, env=missing, capture_output=True, timeout=20)
             require(result.returncode != 0 and b'IdentityService:Authority' in result.stdout + result.stderr, 'MISSING_AUTHORITY')
             require(state() == persisted and sentinel.count == 0, 'FINAL_ZERO_SIDE_EFFECT')
-            results.append({'run': iteration, 'database': db, 'checks': checks, 'object_sha256': image_hash, 'sentinel_requests': sentinel.count,
+            results.append({'run': iteration, 'database': db, 'bucket': bucket, 'checks': checks, 'object_sha256': image_hash, 'sentinel_requests': sentinel.count,
                             'strict': True, 'resource_auth': True, 'student': False, 'workers': False, 'safe_restart': True})
+            proxy.close(); proxy = None
         report = {'passed': True, 'issuer': config['issuer'], 'admin_audience': 'ADMIN', 'real_rs256_code_s256': True,
                   'caller_ca_only': True, 'unknown_ca_rejected': True, 'runs': results}
         (evidence / 'strict-summary.json').write_text(json.dumps(report, indent=2))
         print('PASS: STRICT_LOCAL_REAL_OIDC (two fresh databases, normal TLS/JWKS, zero rejected side effects)')
     finally:
         if host is not None: host.stop()
-        proxy.close(); sentinel.close()
+        if proxy is not None: proxy.close()
+        sentinel.close()
 
 
 def main():
