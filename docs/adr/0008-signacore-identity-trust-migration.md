@@ -52,3 +52,9 @@ Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，�
 2. 收紧窗口：`MistakeApiStrictAuth=true` 时 `/api/*` 要求已认证（共享受众与 Admin AppId 受众任一 scheme，`IdentityService:AdminAudience` 未配置时该受众失败关闭），验证失败一律 401；根端点与后续健康端点保持匿名；信任配置（Authority/Issuer/Audience）缺失或不完整时启动显式失败，错误只引用配置键。开关为启动快照，回滚 = 置 `false` 重启。
 3. 调用方令牌透传：共享 `MistakeBff.HttpClients` 的 `AddMistakeHttpClient` 在 Portal 当前请求携带 Authorization Bearer 时向 Mistake 透传同一 Bearer，不缓存、不改写、不落盘；三个 Portal 无需代码改动。
 4. 本切片只建立「调用方可信身份」，不做逐资源归属/角色授权（父项切片②），也不决定强制启用时点（父项在消费者升级与联测后决定）。
+
+## 2026-10-02 修订：隔离真实 provider 的验证边界（IKJI9B）
+
+55.10已有共享HTTP issuer及外部消费产品，因此真实HTTPS签发验收先使用独立Production SignaCore/PG15合成库，固定已审计版本/digest，官方bootstrap/setup生成rootkey，ADMIN固定ID通过官方pre-seed注册Confidential/PerApplication及精确HTTPS URI。专有CA仅caller显式信任；TLS代理只信任精确自有源IP。部署与真实Code/S256/JWKS验签入口见 [隔离provider能力](../deploy-test/IsolatedOidcProvider.md)。
+
+该证据只覆盖provider真实安装、签发、负向与恢复，不宣称共享issuer迁移、Portal/Admin会话/资源授权、Ruoyu.Admin #41 UI或strict启用完成。probe接收器只作协议端点；下一步仍须部署固定消费者版本、以该Authority和受限secret路径显式配置信任，逐资源/角色联验与回退通过后才决定strict启用。停止/回退只处置本owner资源，保留合成库、rootkey与secret，不回滚共享配置或真实业务数据。
