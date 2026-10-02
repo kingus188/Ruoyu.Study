@@ -19,6 +19,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 
 | 脚本 | 作用 |
 |------|------|
+| [start-oidc-tls-proxy.sh](./start-oidc-tls-proxy.sh) | 独立Identity/Admin TLS入口；owner/证书校验、幂等、取消恢复、rollback/stop，见[运行合同](../OIDC-TLS.md) |
 | [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务 |
 | [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin/DocLibrary 五个 SignaCore App、回调、短信策略和 Shared audience；创建必须显式授权。其中 DocLibrary App 供已迁出的外部仓库 Doctheca（ADR-0012）在测试环境登录使用 |
 
