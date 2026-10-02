@@ -77,7 +77,7 @@ CreateReturnedRecord 对既有路径的下载至数据库 Save 使用相同路�
 
 `Student:Integration:Mistake:SourceSnapshots:Enabled` 是启动快照，默认 false。非法 bool 或 true 无有效公钥 ring 启动失败；false 只拒绝 PUT，GET、数据库 guards 和对象保护一直有效。历史记录不回填快照，不把全部 Processing 冻结。
 
-当前 Mistake worker、legacy CompleteReview 和出站客户端**尚未消费此协议**，仍可能直接移走/删除源对象。此提供方不控制拥有 S3 权限的其它进程；上线 capture 前必须完成[部署门禁](../../development/Deployment.md#来源快照启用与回退)，停止旧 direct movers/manual CompleteReview 和破坏性外部 StorageAudit。提供方 snapshot 不是业务 claim、多区域结果、目标复制或完成确认。
+Mistake 新[来源入库](../../../../ruoyu.mistake/docs/modules/SourceIntake.md)显式消费此协议并保持 SourceRetained、零 copy/delete/remove；关闭新模式的未受管旧 Worker 与 legacy CompleteReview 仍可能直接移走/删除源对象。此提供方不控制拥有 S3 权限的其它进程；上线 capture 前必须完成[部署门禁](../../development/Deployment.md#来源快照启用与回退)，停止旧 direct movers/manual CompleteReview 和破坏性外部 StorageAudit。提供方 snapshot 不是业务 claim、多区域结果、目标复制或完成确认。
 
 后继 release/ack 必须证明目标全部持久与在途引用，并绑定同一快照/条件；当前没有无证明解冻接口、TTL 或隐藏 S3 snapshot namespace。StorageAudit 现有分页/不区分大小写扫描不能证明引用全集，不授权 GC。
 
