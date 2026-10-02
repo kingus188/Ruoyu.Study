@@ -34,6 +34,8 @@
 }
 ```
 
+默认和 Admin scheme 仅以 `Issuer` 与 `AdditionalValidIssuers` 的去空、去重列表按 Ordinal 精确校验 token issuer。Authority 的 discovery metadata 用于获取签名密钥，不自动增加可接受的 issuer；保持真实 Authority 而单独误配 Issuer 时，该真实 token 仍被拒绝（除非其 issuer 已显式列入迁移窗口）。
+
 观察期结束后将 `AdditionalValidIssuers` 设为空数组并滚动重启全部消费者。AppId/AppSecret 是 Portal 私有部署密钥，不进入 Consul、Git appsettings 或日志。
 
 ## 启动校验

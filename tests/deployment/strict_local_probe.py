@@ -316,6 +316,7 @@ def run(args, config):
             require(state() == persisted and readable() == image_hash, 'RESTART_STATE')
             host.stop()
             for name, overrides in [('ABSENT_CA', {'SSL_CERT_FILE': system_ca or '/dev/null'}),
+                                    ('WRONG_ISSUER_ONLY', {'IdentityService__Issuer': config['issuer'] + '/wrong'}),
                                     ('WRONG_AUTHORITY_ISSUER', {'IdentityService__Authority': config['issuer'] + '/wrong', 'IdentityService__Issuer': config['issuer'] + '/wrong'}),
                                     ('WRONG_ADMIN_AUDIENCE', {'IdentityService__AdminAudience': 'UNREGISTERED_ADMIN'})]:
                 host.start(name.lower(), overrides); api(name, listing, admin, 401); api(name + '_ANONYMOUS', listing, None, 401); host.stop()
