@@ -37,6 +37,12 @@ public class ImageUploadRecordEntity
     [Column("processing_entered_at")]
     public DateTimeOffset? ProcessingEnteredAt { get; set; }
 
+    [Column("content_revision")]
+    public Guid ContentRevision { get; set; }
+
+    [NotMapped]
+    internal Domain.Models.ImageUploadRecordModel? PendingModel { get; set; }
+
     [Column("version")]
     public int Version { get; set; }
 

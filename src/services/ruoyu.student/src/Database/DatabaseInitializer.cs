@@ -11,6 +11,9 @@ public static class DatabaseInitializer
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
         await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
         await EnsureUploadRecordSchemaAsync(context, logger);
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"));
+        await transaction.CommitAsync();
     }
 
     private static string? GetTableCreationSql(string tableName)
@@ -65,6 +68,7 @@ public static class DatabaseInitializer
                     classification integer NOT NULL DEFAULT 0,
                     subject integer NOT NULL DEFAULT 0,
                     grade integer NOT NULL DEFAULT 0,
+                    content_revision uuid NOT NULL DEFAULT gen_random_uuid(),
                     image_paths text NOT NULL DEFAULT '[]',
                     image_rotations text NOT NULL DEFAULT '[]',
                     comments text NULL,

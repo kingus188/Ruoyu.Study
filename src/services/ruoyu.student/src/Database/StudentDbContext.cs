@@ -17,6 +17,22 @@ public class StudentDbContext : DbContext
     public DbSet<UploadRecordRemovalTombstoneEntity> UploadRecordRemovalTombstones { get; set; } = null!;
     public DbSet<ReturnedRecordOperationEntity> ReturnedRecordOperations { get; set; } = null!;
 
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        // Only a successful provider save exposes RETURNING values to callers.
+        // Detached entries (including discarded failed writes) cannot leak into a later save.
+        foreach (var entry in ChangeTracker.Entries<ImageUploadRecordEntity>())
+        {
+            var entity = entry.Entity;
+            if (entity.PendingModel is not { } model) continue;
+            model.ContentRevision = entity.ContentRevision;
+            model.Version = entity.Version;
+            entity.PendingModel = null;
+        }
+        return count;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -55,6 +71,10 @@ public class StudentDbContext : DbContext
             entity.HasIndex(e => new { e.Status, e.CreatedAt });
             entity.HasIndex(e => new { e.Status, e.CreatedAt, e.Id });
             entity.Property(e => e.Version).IsConcurrencyToken();
+            var revision = entity.Property(e => e.ContentRevision)
+                .HasDefaultValueSql("gen_random_uuid()").ValueGeneratedOnAddOrUpdate();
+            revision.Metadata.SetBeforeSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
+            revision.Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
         });
 
         modelBuilder.Entity<ImageFingerprintEntity>(entity =>

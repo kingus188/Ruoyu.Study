@@ -29,17 +29,20 @@ public sealed class ImageObjectWritesPostgresTests
         var service = fixture.Service(context);
         var first = await service.UploadImagesAsync(new() { StudentId = "student-a" }, new() { Jpeg(1), Jpeg(2), Jpeg(3) });
         var record = first.Record!;
+        Assert.NotEqual(Guid.Empty, record.ContentRevision);
         var originals = record.ImagePaths.ToDictionary(e => e.Path, e => fixture.Objects[e.Path]);
         Assert.True((await service.RemoveImageFromRecordAsync(record.Id, "student-a", 1)).Success);
         var staging = fixture.Stage(Jpeg(4));
         var append = await service.AppendImagesToRecordAsync(record.Id, "student-a", new() { staging });
         Assert.True(append.Success);
+        Assert.NotEqual(record.ContentRevision, append.Record!.ContentRevision);
         Assert.Equal(originals[record.ImagePaths[2].Path], fixture.Objects[record.ImagePaths[2].Path]);
         Assert.Equal(record.ImagePaths[2].Path, append.Record!.ImagePaths[1].Path);
         Assert.DoesNotContain(append.Record.ImagePaths[2].Path, originals.Keys);
         var staged = fixture.Stage(Jpeg(5));
         var second = await service.UploadImagesFromStagingAsync(new() { StudentId = "student-a" }, new() { staged });
         Assert.True(second.Success);
+        Assert.NotEqual(Guid.Empty, second.Record!.ContentRevision);
         Assert.False(fixture.Objects.ContainsKey(staged));
         var retained = append.Record.ImagePaths.Select(e => e.Path).ToList();
         foreach (var angle in new[] { 90, 180, 270 })
@@ -48,6 +51,7 @@ public sealed class ImageObjectWritesPostgresTests
             var current = await service.GetUploadRecordAsync(record.Id, "student-a");
             var next = current!.ImagePaths[0].Path;
             Assert.DoesNotContain(next, retained);
+            Assert.NotEqual(append.Record.ContentRevision, current.ContentRevision);
             retained.Add(next);
         }
         Assert.All(retained, path => Assert.True(fixture.Objects.ContainsKey(path)));
@@ -113,6 +117,42 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.True(await service.RotateUploadImageAsync(id, "student-a", 0, 0));
         Assert.Empty(fixture.Writes);
         Assert.Empty(fixture.Downloads);
+    }
+
+    [Fact]
+    public async Task ReturnedReplayAndEveryRemovalPathPublishRealRevisions()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await using var context = fixture.CreateContext();
+        var service = fixture.Service(context);
+        var entries = Enumerable.Range(1, 6).Select(i => new ImagePathEntry { Path = fixture.Stage(Jpeg(i)), Type = "homework" }).ToList();
+        var returned = await service.CreateReturnedRecordAsync("student-a", entries, "comments", "reason", "revision-return");
+        Assert.Equal(ReturnedRecordOperationOutcome.Created, returned.Outcome);
+        var first = returned.Record!;
+        Assert.NotEqual(Guid.Empty, first.ContentRevision);
+        var replay = await service.CreateReturnedRecordAsync("student-a", entries, "comments", "reason", "revision-return");
+        Assert.Equal(first.ContentRevision, replay.Record!.ContentRevision);
+        Assert.Equal(first.ContentRevision, (await service.GetReturnedRecordOperationAsync("revision-return"))!.Record!.ContentRevision);
+        var revision = first.ContentRevision;
+        foreach (var operation in new[] { "single", "many", "admin", "processed" })
+        {
+            var current = (await service.GetUploadRecordAsync(first.Id, "student-a"))!;
+            var path = current.ImagePaths[0].Path;
+            switch (operation)
+            {
+                case "single": Assert.True((await service.RemoveImageFromRecordAsync(first.Id, "student-a", 0)).Success); break;
+                case "many": Assert.True((await service.RemoveImagesFromRecordAsync(first.Id, "student-a", new() { path })).Success); break;
+                case "admin": Assert.True((await service.AdminRemoveImagesFromRecordAsync(first.Id, new() { path })).Success); break;
+                case "processed": Assert.True((await service.RemoveProcessedImagesAsync(first.Id, new() { path })).Success); break;
+            }
+            current = (await service.GetUploadRecordAsync(first.Id, "student-a"))!;
+            Assert.NotEqual(revision, current.ContentRevision);
+            revision = current.ContentRevision;
+        }
+        Assert.True((await service.RemoveProcessedImagesAsync(first.Id, new() { "already-removed" })).Success);
+        Assert.Equal(revision, (await service.GetUploadRecordAsync(first.Id, "student-a"))!.ContentRevision);
+        Assert.True(await service.RotateUploadImageAsync(first.Id, "student-a", 0, 0));
+        Assert.Equal(revision, (await service.GetUploadRecordAsync(first.Id, "student-a"))!.ContentRevision);
     }
 
     public static IEnumerable<object[]> FailureCases()
@@ -300,6 +340,7 @@ public sealed class ImageObjectWritesPostgresTests
     {
         await using var fresh = fixture.CreateContext();
         var record = (await new ImageUploadRecordRepository(fresh).GetByIdAsync(id))!;
+        Assert.NotEqual(Guid.Empty, record.ContentRevision);
         var fingerprints = await fresh.ImageFingerprints.Where(e => e.UploadRecordId == id).ToListAsync();
         Assert.Equal(record.ImagePaths.Count, fingerprints.Count);
         foreach (var entry in record.ImagePaths)
@@ -391,6 +432,7 @@ public sealed class ImageObjectWritesPostgresTests
         {
             var realRecord = new ImageUploadRecordRepository(context);
             var record = new Mock<IImageUploadRecordRepository>();
+            record.Setup(x => x.GetByIdAsync(It.IsAny<Guid>())).Returns((Guid id) => realRecord.GetByIdAsync(id));
             record.Setup(x => x.GetByIdAndStudentIdAsync(It.IsAny<Guid>(), It.IsAny<string>()))
                 .Returns((Guid id, string student) => realRecord.GetByIdAndStudentIdAsync(id, student));
             record.Setup(x => x.AddAsync(It.IsAny<ImageUploadRecordModel>())).Returns(async (ImageUploadRecordModel model) =>

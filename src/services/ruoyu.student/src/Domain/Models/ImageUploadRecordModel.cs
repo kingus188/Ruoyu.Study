@@ -19,6 +19,7 @@ public class ImageUploadRecordModel
     public string? ReturnReason { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid ContentRevision { get; set; }
     public int Version { get; set; }
     public List<int> ImageRotations { get; set; } = new();
 }
