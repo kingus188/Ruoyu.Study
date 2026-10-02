@@ -54,7 +54,7 @@ public class UploadRecordStateTests : IDisposable
             _unitOfWork,
             _ossServiceMock.Object,
             Mock.Of<IUploadAnalysisQueue>(),
-            Mock.Of<ILogger<ImageUploadDomainService>>());
+            Mock.Of<ILogger<ImageUploadDomainService>>(), new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
     }
 
     public void Dispose() => _dbContext.Dispose();

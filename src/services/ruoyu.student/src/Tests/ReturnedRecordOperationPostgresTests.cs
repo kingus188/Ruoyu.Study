@@ -59,7 +59,7 @@ public sealed class ReturnedRecordOperationPostgresTests
                 new UnitOfWork(context),
                 oss.Object,
                 new UploadAnalysisQueue(),
-                NullLogger<ImageUploadDomainService>.Instance);
+                NullLogger<ImageUploadDomainService>.Instance, new Ruoyu.Study.Student.Database.SourceObjectProtection(context, Microsoft.Extensions.Logging.Abstractions.NullLogger<Ruoyu.Study.Student.Database.SourceObjectProtection>.Instance));
 
             var first = await service.CreateReturnedRecordAsync("student-pg", entries, "重新上传", "图片模糊", "mistake-return:pg-1");
             var replay = await service.CreateReturnedRecordAsync("student-pg", entries, "重新上传", "图片模糊", "mistake-return:pg-1");

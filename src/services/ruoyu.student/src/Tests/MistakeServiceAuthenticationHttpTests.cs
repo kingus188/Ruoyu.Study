@@ -29,7 +29,9 @@ public sealed class MistakeServiceAuthenticationHttpTests
         (HttpMethod.Post, "/api/students/student-1/uploads/returned", "uploads.return"),
         (HttpMethod.Get, "/api/uploads/returned/operation-1", "uploads.return"),
         (HttpMethod.Post, "/api/uploads/11111111-1111-1111-1111-111111111111/remove-processed", "uploads.remove"),
-        (HttpMethod.Get, "/api/integrations/mistake/accounts/11111111-1111-1111-1111-111111111111/students", "accounts.read")
+        (HttpMethod.Get, "/api/integrations/mistake/accounts/11111111-1111-1111-1111-111111111111/students", "accounts.read"),
+        (HttpMethod.Put, "/api/integrations/mistake/uploads/11111111-1111-1111-1111-111111111111/snapshots/22222222-2222-2222-2222-222222222222", "uploads.snapshot"),
+        (HttpMethod.Get, "/api/integrations/mistake/uploads/11111111-1111-1111-1111-111111111111/snapshots/22222222-2222-2222-2222-222222222222", "uploads.snapshot")
     ];
 
     [Theory]
@@ -134,6 +136,8 @@ public sealed class MistakeServiceAuthenticationHttpTests
         foreach (var mutation in new Action<Dictionary<string, string?>>[]
         {
             values => values["Student:Integration:Mistake:RequireAuthentication"] = "invalid",
+            values => values["Student:Integration:Mistake:SourceSnapshots:Enabled"] = "invalid",
+            values => { values["Student:Integration:Mistake:RequireAuthentication"] = "false"; values["Student:Integration:Mistake:SourceSnapshots:Enabled"] = "true"; values.Remove("Student:Integration:Mistake:PublicKeys:0:KeyId"); values.Remove("Student:Integration:Mistake:PublicKeys:0:PublicKeyPath"); },
             values => values["Student:Integration:Mistake:Issuer"] = "",
             values => values["Student:Integration:Mistake:Audience"] = " ",
             values => values["Student:Integration:Mistake:Subject"] = "",
@@ -250,12 +254,13 @@ public sealed class MistakeServiceAuthenticationHttpTests
             builder.Services.AddSingleton(mappings.Object); mocks.Add(mappings);
             Register<IStudentProfileRepository>(); Register<IStudentOpenSubjectRepository>(); Register<IImageFingerprintRepository>();
             Register<IUploadRecordRemovalTombstoneRepository>(); Register<IReturnedRecordOperationRepository>();
-            Register<IUnitOfWork>(); Register<IOssService>(); Register<IUploadAnalysisQueue>();
+            Register<IUploadSourceSnapshotRepository>(); Register<IUnitOfWork>(); Register<IOssService>(); Register<IUploadAnalysisQueue>();
             builder.Services.AddScoped<StudentProfileDomainService>(); builder.Services.AddScoped<StudentUserMappingDomainService>();
             builder.Services.AddScoped<StudentOpenSubjectDomainService>(); builder.Services.AddScoped<ImageUploadDomainService>();
+            builder.Services.AddSingleton<ISourceObjectProtection>(new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
             builder.Services.AddScoped<ProcessingUploadScanService>();
             var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization();
-            app.MapStudentHttpEndpoints(); app.MapImageUploadHttpEndpoints();
+            app.MapStudentHttpEndpoints(); app.MapImageUploadHttpEndpoints(); app.MapSourceSnapshotHttpEndpoints();
             foreach (var scope in Routes.Select(route => route.Scope).Distinct())
                 app.MapGet("/proof/" + scope, () => Microsoft.AspNetCore.Http.Results.NoContent()).RequireMistakeScope(app.Services, scope, true);
             app.MapGet("/health", () => Microsoft.AspNetCore.Http.Results.NoContent());

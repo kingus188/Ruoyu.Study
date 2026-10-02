@@ -63,13 +63,14 @@ public class FingerprintCleanupWorker : BackgroundService
         var options = scope.ServiceProvider.GetRequiredService<IOptions<FingerprintCleanupOptions>>().Value;
         var uploadRecordRepo = scope.ServiceProvider.GetRequiredService<IImageUploadRecordRepository>();
         var ossService = scope.ServiceProvider.GetRequiredService<IOssService>();
+        var protection = scope.ServiceProvider.GetRequiredService<ISourceObjectProtection>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var now = DateTimeOffset.UtcNow;
         var totalDeleted = 0;
 
         totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, ossService, unitOfWork,
+            uploadRecordRepo, ossService, protection, unitOfWork,
             (int)UploadStatus.Processing,
             now.AddDays(-options.CompletedRetentionDays),
             "Processing",
@@ -77,7 +78,7 @@ public class FingerprintCleanupWorker : BackgroundService
             cancellationToken).ConfigureAwait(false);
 
         totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, ossService, unitOfWork,
+            uploadRecordRepo, ossService, protection, unitOfWork,
             (int)UploadStatus.Returned,
             now.AddDays(-options.ReturnedRetentionDays),
             "Returned",
@@ -85,7 +86,7 @@ public class FingerprintCleanupWorker : BackgroundService
             cancellationToken).ConfigureAwait(false);
 
         totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, ossService, unitOfWork,
+            uploadRecordRepo, ossService, protection, unitOfWork,
             (int)UploadStatus.Pending,
             now.AddDays(-options.StalePendingRetentionDays),
             "StalePending",
@@ -107,6 +108,7 @@ public class FingerprintCleanupWorker : BackgroundService
     private async Task<int> CleanupByStatusAsync(
         IImageUploadRecordRepository uploadRecordRepo,
         IOssService ossService,
+        ISourceObjectProtection protection,
         IUnitOfWork unitOfWork,
         int status,
         DateTimeOffset cutoff,
@@ -125,12 +127,22 @@ public class FingerprintCleanupWorker : BackgroundService
             {
                 // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
                 // the fingerprint itself is preserved for lazy validation / reconciliation.
-                await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
-                await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+                try
+                {
+                    if (await uploadRecordRepo.IsSourceFrozenAsync(record.Id)) continue;
+                    await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
+                    await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+                }
+                catch (SourceFrozenException)
+                {
+                    unitOfWork.DiscardChanges();
+                    _logger.LogInformation("Skipping acquired source {RecordId} during cleanup", record.Id);
+                    continue;
+                }
 
                 if (record.ImagePaths.Count > 0)
                 {
-                    await SafeDeleteOssFilesAsync(ossService, record.ImagePaths.Select(e => e.Path), $"Cleanup-{statusLabel}").ConfigureAwait(false);
+                    await SafeDeleteOssFilesAsync(ossService, protection, record.ImagePaths.Select(e => e.Path), $"Cleanup-{statusLabel}").ConfigureAwait(false);
                 }
 
                 totalDeleted++;
@@ -254,13 +266,13 @@ public class FingerprintCleanupWorker : BackgroundService
         }
     }
 
-    private async Task SafeDeleteOssFilesAsync(IOssService ossService, IEnumerable<string> paths, string operation)
+    private async Task SafeDeleteOssFilesAsync(IOssService ossService, ISourceObjectProtection protection, IEnumerable<string> paths, string operation)
     {
         foreach (var path in paths)
         {
             try
             {
-                await ossService.DeleteAsync(path).ConfigureAwait(false);
+                await protection.DeleteIfUnreferencedAsync(path, ossService).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

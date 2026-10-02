@@ -16,6 +16,7 @@ public class UnitOfWork : IUnitOfWork
 
     public async Task<int> SaveChangesAsync()
     {
-        return await _dbContext.SaveChangesAsync().ConfigureAwait(false);
+        try { return await _dbContext.SaveChangesAsync().ConfigureAwait(false); }
+        catch { DiscardChanges(); throw; }
     }
 }

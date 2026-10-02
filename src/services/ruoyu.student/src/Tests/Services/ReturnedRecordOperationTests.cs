@@ -38,7 +38,7 @@ public class ReturnedRecordOperationTests : TestBase
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,
-            _mockImageUploadLogger.Object);
+            _mockImageUploadLogger.Object, new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
     }
 
     private static List<ImagePathEntry> Entries(params string[] paths) =>

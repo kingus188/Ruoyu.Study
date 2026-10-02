@@ -65,6 +65,8 @@ builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintReposito
 builder.Services.AddScoped<IUploadRecordRemovalTombstoneRepository, UploadRecordRemovalTombstoneRepository>();
 builder.Services.AddScoped<IReturnedRecordOperationRepository, ReturnedRecordOperationRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
+builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
@@ -126,6 +128,7 @@ app.UseAuthorization();
 app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();
 app.MapOssHttpEndpoints();
+app.MapSourceSnapshotHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");

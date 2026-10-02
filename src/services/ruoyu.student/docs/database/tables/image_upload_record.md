@@ -42,12 +42,14 @@
 - `image_paths` JSON 格式：`[{"path":"uploads/.../img.jpg","type":"mistake"}, {"path":"uploads/.../img2.jpg","type":"homework"}]`
 - `image_paths` 是否为空是判断"上传记录是否处理完毕"的业务层信号（非数据库约束，当所有图片被下游服务处理并移除后自动删除记录）
 - 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id）
-- **状态定义**：Pending(1)=已上传等待分类, Processing(2)=已分类等待 Mistake 领取, Returned(5)=被退回学生可修改/删除
+- **状态定义**：Pending(1)=已上传等待分类, Processing(2)=分类过渡及轮询来源，不能推断最终分类完成, Returned(5)=被退回学生可修改/删除
 - **Processing 状态**：Mistake 服务轮询此状态的记录，获取标记为 "mistake" 的图片进行 VL 分析和错题创建
-- **自动删除**：当 Mistake 服务处理完所有图片并调用 RemoveProcessedImages 移除后，记录自动删除
+- **自动删除**：当未取得来源快照的记录被 RemoveProcessedImages 全部移除后写墓碑并删除；显式取得的来源不能通过旧移除/重置解冻
 
 ## 被引用关系
 
 - `image_fingerprint.upload_record_id` → 本表 `id`（ON DELETE SET NULL，指纹保留供懒验证/对账任务清理）
 
 `trg_upload_content_revision` 在每次 INSERT/UPDATE 维护内容身份；元数据更新与等价旧/新 JSON 表达保持原 UUID，写方自报 UUID 被忽略。字段不是授权、冻结或删除回执。
+
+`upload_source_snapshot.source_upload_id` 以 RESTRICT 外键保留显式取得来源；`trg_acquired_upload_source` 的条件内容/删除守卫见[来源快照](../../Integration/Mistake/SourceSnapshot.md)。

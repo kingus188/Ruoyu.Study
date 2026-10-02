@@ -88,6 +88,7 @@ public class ImageUploadDomainService
     private readonly IReturnedRecordOperationRepository _returnedRecordOperationRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
+    private readonly ISourceObjectProtection _sourceObjectProtection;
     private readonly IUploadAnalysisQueue _analysisQueue;
     private readonly ILogger<ImageUploadDomainService> _logger;
 
@@ -99,7 +100,8 @@ public class ImageUploadDomainService
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
-        ILogger<ImageUploadDomainService> logger)
+        ILogger<ImageUploadDomainService> logger,
+        ISourceObjectProtection sourceObjectProtection)
     {
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
@@ -109,6 +111,7 @@ public class ImageUploadDomainService
         _ossService = ossService;
         _analysisQueue = analysisQueue;
         _logger = logger;
+        _sourceObjectProtection = sourceObjectProtection;
     }
 
     private static string ComputeSha256Hash(byte[] imageBytes)
@@ -572,6 +575,8 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
+        await EnsureSourceEditableAsync(id);
+
         if (record.Status == (int)UploadStatus.Processing) return false;
 
         var shouldDeleteOssFiles = deleteOssFiles;
@@ -593,6 +598,8 @@ public class ImageUploadDomainService
     {
         var record = await _uploadRecordRepository.GetByIdAsync(id);
         if (record == null) return false;
+
+        await EnsureSourceEditableAsync(id);
 
         if (record.Status == (int)UploadStatus.Processing) return false;
 
@@ -638,6 +645,8 @@ public class ImageUploadDomainService
                 ErrorMessage = "Record not found"
             };
         }
+
+        await EnsureSourceEditableAsync(id);
 
         if (record.Status == (int)UploadStatus.Processing)
         {
@@ -699,6 +708,8 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAsync(id);
         if (record == null) return true;
 
+        await EnsureSourceEditableAsync(id);
+
         if (record.ImagePaths != null && record.ImagePaths.Count > 0)
         {
             _logger.LogInformation(
@@ -721,6 +732,8 @@ public class ImageUploadDomainService
         if (record == null) return true; // Already deleted, treat as success
 
         // If the record still has images, keep it - those images haven't been processed yet
+        await EnsureSourceEditableAsync(id);
+
         if (record.ImagePaths != null && record.ImagePaths.Count > 0)
         {
             _logger.LogInformation(
@@ -774,6 +787,8 @@ public class ImageUploadDomainService
                 ErrorMessage = "Record not found"
             };
         }
+
+        await EnsureSourceEditableAsync(id);
 
         if (record.Status == (int)UploadStatus.Processing)
         {
@@ -864,6 +879,8 @@ public class ImageUploadDomainService
         {
             return new RemoveImageFromRecordResult { Success = false, Message = "Record not found" };
         }
+
+        await EnsureSourceEditableAsync(id);
 
         if (record.Status == (int)UploadStatus.Processing)
         {
@@ -1014,6 +1031,7 @@ public class ImageUploadDomainService
 
         try
         {
+            await using var publication = await _sourceObjectProtection.LockForPublicationAsync(imagePaths.Select(entry => entry.Path));
             var record = new ImageUploadRecordModel
             {
                 Id = Guid.NewGuid(),
@@ -1093,7 +1111,8 @@ public class ImageUploadDomainService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to create returned record for student {StudentId}", studentId);
+            _unitOfWork.DiscardChanges();
+            _logger.LogError("Failed to create returned record for student {StudentId}: {FailureKind}", studentId, ex.GetType().Name);
             return new CreateReturnedRecordResult { Outcome = ReturnedRecordOperationOutcome.Failed, ErrorMessage = "Failed to create returned record" };
         }
     }
@@ -1133,6 +1152,8 @@ public class ImageUploadDomainService
         {
             return new UploadImagesResult { Success = false };
         }
+
+        await EnsureSourceEditableAsync(recordId);
 
         if (record.Status == (int)UploadStatus.Processing)
         {
@@ -1258,6 +1279,11 @@ public class ImageUploadDomainService
         }
     }
 
+    private async Task EnsureSourceEditableAsync(Guid id)
+    {
+        if (await _uploadRecordRepository.IsSourceFrozenAsync(id)) throw new SourceFrozenException();
+    }
+
     private static string NewImageFileName() => $"image_{Guid.NewGuid():N}.jpg";
 
     private void ObserveDeferredCleanup(Guid recordId, int? imageIndex, string path, string reason)
@@ -1301,11 +1327,12 @@ public class ImageUploadDomainService
     {
         try
         {
-            await _ossService.DeleteAsync(objectPath);
+            if (!await _sourceObjectProtection.DeleteIfUnreferencedAsync(objectPath, _ossService))
+                ObserveDeferredCleanup(Guid.Empty, null, objectPath, "ProtectedObjectDeletionDeferred:" + operation);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogWarning(ex, "Failed to delete OSS file '{ObjectPath}' during '{Operation}'. Manual cleanup may be required.", objectPath, operation);
+            ObserveDeferredCleanup(Guid.Empty, null, objectPath, "ObjectDeletionNotConfirmed:" + operation);
         }
     }
 
@@ -1363,6 +1390,8 @@ public class ImageUploadDomainService
                 ErrorKind = RemoveProcessedImagesErrorKind.UnknownRecord
             };
         }
+
+        await EnsureSourceEditableAsync(recordId);
 
         var remainingImagePaths = record.ImagePaths.Where(p => !imagePaths.Contains(p.Path)).ToList();
         var imagesToDelete = record.ImagePaths.Where(p => imagePaths.Contains(p.Path)).ToList();
@@ -1437,6 +1466,8 @@ public class ImageUploadDomainService
             return true;
         }
 
+        await EnsureSourceEditableAsync(id);
+
         if (record.Status == (int)UploadStatus.Processing) return false;
 
         var oldPath = record.ImagePaths[imageIndex].Path;
@@ -1503,6 +1534,7 @@ public class ImageUploadDomainService
         {
             _unitOfWork.DiscardChanges();
             await PreserveOrCleanupCandidatesAsync(newPath == null ? null : new[] { newPath }, commitAttempted, id, "RotateImage");
+            if (ex is SourceFrozenException) throw;
             _logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex);
             return false;
         }
