@@ -59,7 +59,7 @@ public sealed class RemovalTombstonePostgresTests
                 new UnitOfWork(context),
                 oss.Object,
                 new UploadAnalysisQueue(),
-                NullLogger<ImageUploadDomainService>.Instance);
+                NullLogger<ImageUploadDomainService>.Instance, new Ruoyu.Study.Student.Database.SourceObjectProtection(context, Microsoft.Extensions.Logging.Abstractions.NullLogger<Ruoyu.Study.Student.Database.SourceObjectProtection>.Instance));
 
             // State 3: unknown record (no record, no tombstone).
             var unknown = await service.RemoveProcessedImagesAsync(Guid.NewGuid(), paths);

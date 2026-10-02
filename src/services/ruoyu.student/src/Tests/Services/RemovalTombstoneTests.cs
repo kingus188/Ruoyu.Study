@@ -32,7 +32,7 @@ public class RemovalTombstoneTests : TestBase
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,
-            _mockImageUploadLogger.Object);
+            _mockImageUploadLogger.Object, new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
     }
 
     private async Task<ImageUploadRecordModel> SeedRecordAsync(int imageCount)

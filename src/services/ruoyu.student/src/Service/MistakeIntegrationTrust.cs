@@ -8,6 +8,7 @@ namespace Ruoyu.Study.Student.Service;
 public sealed class MistakeIntegrationTrust
 {
     public const string Section = "Student:Integration:Mistake";
+    public bool SourceSnapshotsEnabled { get; private init; }
     public bool RequireAuthentication { get; private init; }
     public string Issuer { get; private init; } = "urn:ruoyu:mistake";
     public string Audience { get; private init; } = "urn:ruoyu:student-integration";
@@ -20,6 +21,9 @@ public sealed class MistakeIntegrationTrust
         var strictValue = section["RequireAuthentication"];
         if (strictValue is not null && !bool.TryParse(strictValue, out _))
             throw Invalid("RequireAuthentication");
+        var snapshotValue = section["SourceSnapshots:Enabled"];
+        if (snapshotValue is not null && !bool.TryParse(snapshotValue, out _)) throw Invalid("SourceSnapshots:Enabled");
+        var snapshots = snapshotValue is not null && bool.Parse(snapshotValue);
         var keys = new Dictionary<string, SecurityKey>(StringComparer.Ordinal);
         foreach (var entry in section.GetSection("PublicKeys").GetChildren())
         {
@@ -44,10 +48,11 @@ public sealed class MistakeIntegrationTrust
             section.AsEnumerable().Any(entry => entry.Key.Contains("PrivateKey", StringComparison.OrdinalIgnoreCase)))
             throw Invalid("PublicKeys");
         var strict = strictValue is not null && bool.Parse(strictValue);
-        if (strict && keys.Count == 0) throw Invalid("PublicKeys");
+        if ((strict || snapshots) && keys.Count == 0) throw Invalid("PublicKeys");
         return new MistakeIntegrationTrust
         {
             RequireAuthentication = strict,
+            SourceSnapshotsEnabled = snapshots,
             Issuer = Text(section, "Issuer", "urn:ruoyu:mistake"),
             Audience = Text(section, "Audience", "urn:ruoyu:student-integration"),
             Subject = Text(section, "Subject", "ruoyu.mistake"),

@@ -6,14 +6,32 @@ namespace Ruoyu.Study.Student.Database;
 
 public static class DatabaseInitializer
 {
-    public static async Task InitializeAsync(StudentDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
+    public static async Task InitializeAsync(StudentDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory, CancellationToken cancellationToken = default)
     {
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
-        await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
-        await EnsureUploadRecordSchemaAsync(context, logger);
-        await using var transaction = await context.Database.BeginTransactionAsync();
-        await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"));
-        await transaction.CommitAsync();
+        // Serialize startup migration discovery, history stamping and convergence across instances.
+        // The session lock spans EF migration commits; transaction locks alone would not protect discovery.
+        var connected = await context.Database.CanConnectAsync(cancellationToken);
+        if (connected) await context.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            if (connected) await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(72786553492055101)", cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
+            await EnsureUploadRecordSchemaAsync(context, logger);
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(UploadSourceSnapshotSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            if (connected)
+            {
+                try { await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock(72786553492055101)"); }
+                finally { await context.Database.CloseConnectionAsync(); }
+            }
+        }
     }
 
     private static string? GetTableCreationSql(string tableName)
@@ -115,6 +133,9 @@ public static class DatabaseInitializer
                     CONSTRAINT PK_returned_record_operation PRIMARY KEY (operation_id)
                 );",
 
+            // Stamped missing-table repair publishes the table and its guards atomically.
+            "upload_source_snapshot" => ("BEGIN; ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]'; " +
+                UploadContentRevisionSchema.Sql + UploadSourceSnapshotSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             _ => null
         };
     }

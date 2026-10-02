@@ -27,3 +27,7 @@ _Avoid_: Image Path、Upload Record
 **Upload Content Revision**:
 Student 发布的一版有序图片描述的来源身份；学生归属、图片路径、类型、顺序或旋转变化产生新身份，普通元数据变化保持身份。它不保留历史，也不冻结来源内容。
 _Avoid_: Version、Image Fingerprint、Processing Cursor、Snapshot
+
+**Acquired Source Snapshot**:
+被显式取得的一份完整来源描述，其学生归属、图片描述与源图在 Learner 内保持不可变及受保护引用。它不代表 Mistake 的业务领取、目标复制、完成确认或可释放证明。
+_Avoid_: Processing、Content Revision、Lease、Acknowledgement

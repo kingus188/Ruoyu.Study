@@ -24,7 +24,7 @@ public class ImageUploadDomainServiceTests : TestBase
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,
-            _mockImageUploadLogger.Object);
+            _mockImageUploadLogger.Object, new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
     }
 
     [Fact]

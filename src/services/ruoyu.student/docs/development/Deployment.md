@@ -153,3 +153,13 @@ Student__Integration__Mistake__PublicKeys__0__PublicKeyPath=/run/ruoyu/mistake-p
 轮换先向 ring 添加新 kid 公钥并重启 Student，再切换 Mistake signer kid/private 并重启；等待至少 65 秒（60 秒 TTL+5 秒 skew）后撤旧公钥并重启 Student。提前撤旧会拒绝旧 JWT；恢复仍许可的旧公钥并重启可回退，Student 不从 token URL 获取钥匙。
 
 应用版本回退先停领取和依赖 Student 的写操作，再回到验证过的旧版本并显式恢复兼容开关；保留 operationId 和墓碑等业务数据。兼容回退属于撤回安全启用，不能当作认证验收成功。隔离演练命令见 [部署验证](../../../../../tests/deployment/README.md)。
+
+## 来源快照启用与回退
+
+新增本地启动开关 `Student__Integration__Mistake__SourceSnapshots__Enabled=false`（默认）。wire/错误与 always `uploads.snapshot` 见[来源快照](../Integration/Mistake/SourceSnapshot.md)。非法 bool、true 无有效服务公钥 ring 启动失败；必须正常 TLS/CA/SAN，不能用用户 admin JWT 或匿名兼容开关绕过。
+
+本能力可在自有隔离 PG/对象字节 fixture 演练，当前没有启用共享环境 capture。正式启用前：部署具备新 schema/guards 和 SourceObjectProtection 的 Student 写/删除实例；停止旧 Mistake polling direct movers、legacy/manual CompleteReview 与其它直接改写/移除源对象者；停止破坏性外部 StorageAudit，等待后继 durable 来源 claim/目标引用/确认消费者接线。当前旧 Worker/客户端不因该开关自动升级。外部 Admin 的有上限 GetAllUploads 与不区分大小写比对不能证明完整 refs，不允许据此开 GC。
+
+禁用仅拒绝 PUT，已有 GET、pins、数据库 freeze/immutable guards 和受锁对象删除持续生效。状态 reset 或重启不释放来源。没有 TTL/ack/release 清理通道。有任何快照时 Down 拒绝；不能回退旧 Student 删除 helper 或旧 direct movers，不能删表、清 pin 或假确认。仅在无快照、停用相关写/消费者且完成备份的维护窗口内受控回退 schema。恢复采用包含新表/原来源/函数及触发器的已验证备份，并保留对象桶；恢复期间相关 writer 继续停机，fresh GET 与删除拒绝验证后才恢复支持 guards 的版本。
+
+启动串行锁覆盖 schema 发现/盖章/收敛，部署须评估等待并预先备份。专项连接必须为自有 PG15 admin：`STUDENT_SCAN_TEST_CONNECTION`；实际 pg_dump/restore case 还需 `STUDENT_SNAPSHOT_TEST_PG_CONTAINER`。fixture 创建/删除随机库，不试写共享业务库。

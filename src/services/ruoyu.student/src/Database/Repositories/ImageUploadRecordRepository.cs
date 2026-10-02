@@ -76,7 +76,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     public async Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit)
     {
         var entities = await _dbContext.Set<ImageUploadRecordEntity>()
-            .Where(e => e.Status == status && e.CreatedAt < cutoff)
+            .Where(e => e.Status == status && e.CreatedAt < cutoff &&
+                !_dbContext.UploadSourceSnapshots.Any(snapshot => snapshot.SourceUploadId == e.Id))
             .OrderBy(e => e.CreatedAt)
             .Take(limit)
             .ToListAsync().ConfigureAwait(false);
@@ -134,6 +135,9 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entities.Select(ToModel).ToList();
     }
 
+    public Task<bool> IsSourceFrozenAsync(Guid id) =>
+        _dbContext.UploadSourceSnapshots.AsNoTracking().AnyAsync(snapshot => snapshot.SourceUploadId == id);
+
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
@@ -160,7 +164,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = model.Version;
     }
 
-    private static ImageUploadRecordModel ToModel(ImageUploadRecordEntity entity)
+    internal static ImageUploadRecordModel ToModel(ImageUploadRecordEntity entity)
     {
         return new ImageUploadRecordModel
         {

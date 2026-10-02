@@ -5,10 +5,14 @@ namespace Ruoyu.Study.Student.Database;
 
 public class StudentDbContext : DbContext
 {
+    internal DbContextOptions<StudentDbContext> ContextOptions { get; }
+
     public StudentDbContext(DbContextOptions<StudentDbContext> options) : base(options)
     {
+        ContextOptions = options;
     }
 
+    public DbSet<UploadSourceSnapshotEntity> UploadSourceSnapshots { get; set; } = null!;
     public DbSet<StudentProfileEntity> StudentProfiles { get; set; } = null!;
     public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
     public DbSet<StudentOpenSubjectEntity> StudentOpenSubjects { get; set; } = null!;
@@ -19,7 +23,13 @@ public class StudentDbContext : DbContext
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        int count;
+        try { count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false); }
+        catch (DbUpdateException error) when (error.InnerException is Npgsql.PostgresException { SqlState: "P0001", MessageText: "source_frozen" })
+        {
+            ChangeTracker.Clear();
+            throw new Ruoyu.Study.Student.Domain.Services.SourceFrozenException();
+        }
         // Only a successful provider save exposes RETURNING values to callers.
         // Detached entries (including discarded failed writes) cannot leak into a later save.
         foreach (var entry in ChangeTracker.Entries<ImageUploadRecordEntity>())
@@ -75,6 +85,14 @@ public class StudentDbContext : DbContext
                 .HasDefaultValueSql("gen_random_uuid()").ValueGeneratedOnAddOrUpdate();
             revision.Metadata.SetBeforeSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
             revision.Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
+        });
+
+        modelBuilder.Entity<UploadSourceSnapshotEntity>(entity =>
+        {
+            entity.HasIndex(e => new { e.SourceUploadId, e.ContentRevision }).IsUnique()
+                .HasDatabaseName("uq_upload_source_snapshot_source_revision");
+            entity.HasOne<ImageUploadRecordEntity>().WithMany().HasForeignKey(e => e.SourceUploadId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ImageFingerprintEntity>(entity =>

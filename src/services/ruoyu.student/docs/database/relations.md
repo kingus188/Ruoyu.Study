@@ -7,7 +7,8 @@ student_profile
 ├── 1:N → student_user_mapping (student_id, CASCADE DELETE)
 ├── 1:N → student_open_subjects (student_id, CASCADE DELETE)
 └── 1:N → image_upload_record (student_id, 逻辑引用无外键)
-              └── 1:N → image_fingerprint (upload_record_id, CASCADE DELETE)
+              └── 1:N → image_fingerprint (upload_record_id, SET NULL)
+              └── 1:N → upload_source_snapshot (source_upload_id, RESTRICT)
 
 image_upload_record ──(逻辑引用)──→ mistake_item (source_upload_id, 无外键)
 ```
@@ -19,7 +20,8 @@ image_upload_record ──(逻辑引用)──→ mistake_item (source_upload_id
 | student_profile | student_user_mapping | student_id | CASCADE | 删除学生时级联删除映射 |
 | student_profile | student_open_subjects | student_id | CASCADE | 删除学生时级联删除开放学科 |
 | student_profile | image_upload_record | student_id | 无外键 | 逻辑引用，需业务层处理 |
-| image_upload_record | image_fingerprint | upload_record_id | CASCADE | 删除记录时级联删除指纹 |
+| image_upload_record | image_fingerprint | upload_record_id | SET NULL | 保留指纹供懒验证/对账 |
+| image_upload_record | upload_source_snapshot | source_upload_id | RESTRICT | 保留显式取得的来源及原键 |
 | image_upload_record | mistake_item | source_upload_id | 无外键 | 跨服务引用，由 mistake 侧维护 |
 
 ## 跨服务引用

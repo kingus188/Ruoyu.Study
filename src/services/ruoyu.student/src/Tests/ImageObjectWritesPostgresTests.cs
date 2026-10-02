@@ -481,7 +481,8 @@ public sealed class ImageObjectWritesPostgresTests
             logger.Setup(x => x.Log(It.IsAny<LogLevel>(), It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception?>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>())).Callback(new InvocationAction(call => Observations.Add(call.Arguments[2].ToString()!)));
             return new(record.Object, fingerprint.Object, new UploadRecordRemovalTombstoneRepository(context),
-                new ReturnedRecordOperationRepository(context), unit.Object, oss.Object, queue.Object, logger.Object);
+                new ReturnedRecordOperationRepository(context), unit.Object, oss.Object, queue.Object, logger.Object,
+                new SourceObjectProtection(context, NullLogger<SourceObjectProtection>.Instance));
         }
 
         public async ValueTask DisposeAsync()

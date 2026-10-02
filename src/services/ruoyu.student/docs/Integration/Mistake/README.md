@@ -35,3 +35,7 @@ Student 四条来源写入口为每次写入分配新 GUID 对象键；路径、
 ## 当前来源内容身份
 
 所有 Student UploadRecord 响应（包括 processing scan、旧分页、returned 创建/重放与操作回查的非空 Record）新增 `contentRevision` UUID 字符串。该值来自与 row 同一事务发布的数据库字段。图片路径、类型、顺序、旋转或 StudentId 变化换身份；普通元数据变化保持身份。`Version` 是乐观并发栅栏，游标/fence 只限制扫描范围，三者不能互换。旧 mirrored consumer 可忽略新字段；当前 Mistake worker 没有因此得到冻结/历史快照/条件删除协议，仍须后继协议提供权威条件保证。详见[来源修订](../../modules/ImageUpload/UploadRecordRevision.md)。
+
+## 显式来源快照
+
+提供方条件 PUT/持久 GET、始终授权的 uploads.snapshot、record freeze 与源对象保护见[SourceSnapshot.md](./SourceSnapshot.md)。只有显式 Acquired 生效；旧 remove/edit 对该来源返回 HTTP409 source_frozen，普通元数据/reset 不解冻。当前 Mistake 尚未接入，新领取默认关闭。

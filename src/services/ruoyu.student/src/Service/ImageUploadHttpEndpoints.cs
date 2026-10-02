@@ -25,7 +25,7 @@ public static partial class ImageUploadHttpEndpoints
         new("^[A-Za-z0-9._:-]+$", System.Text.RegularExpressions.RegexOptions.Compiled);
     public static IEndpointRouteBuilder MapImageUploadHttpEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api");
+        var group = app.MapGroup("/api").AddEndpointFilter<SourceFrozenHttpFilter>();
 
         // ===== Per-student upload operations (14) =====
         group.MapPost("/students/{studentId}/uploads", UploadImages);

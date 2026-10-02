@@ -167,8 +167,14 @@ public class ImageClassificationWorker : BackgroundService
 
                 await MarkCompletedAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
             }
+            catch (SourceFrozenException)
+            {
+                unitOfWork.DiscardChanges();
+                _logger.LogInformation("Classification stopped for acquired source {RecordId}", recordId);
+            }
             catch (Exception ex)
             {
+                unitOfWork.DiscardChanges();
                 // Log and continue — no Failed status, record stays Processing and will be retried on next startup
                 _logger.LogError(ex, "Failed to classify upload record {RecordId}", recordId);
             }

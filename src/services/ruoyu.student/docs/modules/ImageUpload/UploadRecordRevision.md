@@ -36,7 +36,7 @@ uploads/{studentId}/{yyyy}/{MM}/{dd}/{recordId}/image_{randomGuid:N}.jpg
 - `CreateReturnedRecordAsync` 使用已有对象路径，计算真实 hash，以既有 operationId/payloadDigest 保证 Created/Replayed/Conflict/Failed，下载失败零写入；本操作不分配来源写入新键。
 - `DeleteUploadRecordAfterReviewAsync` 保留仍有图片的记录，空或不存在视为成功。Mistake 的处理后移除/幂等 tombstone、指纹 SET NULL 语义见[集成入口](../../Integration/Mistake/README.md)。
 
-本变更不重设计这些已有删除入口，不实现全局引用 GC、来源 freeze/content revision、Mistake 多 region 幂等或跨服务 Saga。COW 新键不代表父级来源协议已完成。
+COW 本身不定义来源冻结。显式取得后的内容/删除冲突与所有 Student 对象清理的受锁引用保护见[来源快照](../../Integration/Mistake/SourceSnapshot.md)，普通未取得记录保持原状态/修订语义。多 region 幂等、目标复制与跨服务 Saga 不在这些来源写入口内。
 
 ## 消费兼容与验证
 

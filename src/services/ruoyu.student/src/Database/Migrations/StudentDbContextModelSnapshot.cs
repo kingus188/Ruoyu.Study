@@ -288,6 +288,22 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.ToTable("student_user_mapping");
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity", b =>
+                {
+                    b.Property<Guid>("SnapshotId").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("snapshot_id");
+                    b.Property<Guid>("SourceUploadId").HasColumnType("uuid").HasColumnName("source_upload_id");
+                    b.Property<Guid>("ContentRevision").HasColumnType("uuid").HasColumnName("content_revision");
+                    b.Property<string>("Manifest").IsRequired().HasColumnType("text").HasColumnName("manifest");
+                    b.Property<string[]>("ObjectKeys").IsRequired().HasColumnType("text[]").HasColumnName("object_keys");
+                    b.Property<DateTimeOffset>("AcquiredAt").HasColumnType("timestamp with time zone").HasColumnName("acquired_at");
+                    b.Property<string>("AcquiredBy").IsRequired().HasColumnType("text").HasColumnName("acquired_by");
+                    b.HasKey("SnapshotId");
+                    b.HasIndex("SourceUploadId", "ContentRevision").IsUnique().HasDatabaseName("uq_upload_source_snapshot_source_revision");
+                    b.ToTable("upload_source_snapshot");
+                    b.HasOne("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", null).WithMany()
+                        .HasForeignKey("SourceUploadId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
                 {
                     b.HasOne("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", "UploadRecord")

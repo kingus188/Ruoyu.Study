@@ -60,6 +60,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
         services.AddSingleton<IUploadAnalysisQueue>(_ => new UploadAnalysisQueue());
         services.AddSingleton(_ => Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>());
         services.AddScoped<ImageUploadDomainService>();
+            services.AddSingleton<ISourceObjectProtection>(new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
         services.Configure<FingerprintCleanupOptions>(_ => { }); // prevent IOptions resolution error
         var sp = services.BuildServiceProvider();
 

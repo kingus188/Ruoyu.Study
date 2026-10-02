@@ -159,6 +159,7 @@ public sealed class SyntheticHashFingerprintPostgresTests
         services.AddSingleton<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>(
             _ => NullLogger<ImageUploadDomainService>.Instance);
         services.AddScoped<ImageUploadDomainService>();
+        services.AddScoped<ISourceObjectProtection>(_ => new SourceObjectProtection(context, NullLogger<SourceObjectProtection>.Instance));
         services.Configure<FingerprintCleanupOptions>(_ => { });
         var sp = services.BuildServiceProvider();
 
