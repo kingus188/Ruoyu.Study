@@ -134,5 +134,31 @@ class TransportTests(unittest.TestCase):
         finally:
             connection.close(); proxy.close(); server.shutdown(); server.server_close(); thread.join()
 
+    def test_actual_copy_candidate_put_response_loss_preserves_bytes(self):
+        calls = []
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_PUT(self):
+                calls.append((self.path, self.rfile.read(int(self.headers.get('Content-Length', '0')))))
+                self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        proxy = S3Transport('127.0.0.1:' + str(server.server_port)); proxy.fault = True
+        proxy.copy_put_prefixes = ['/mistakes/source-targets/owned-source/']
+        connection = http.client.HTTPConnection(proxy.url, timeout=3)
+        try:
+            connection.request('PUT', '/owned/unrelated', body=b'ordinary')
+            response = connection.getresponse(); response.read()
+            self.assertEqual(200, response.status); self.assertFalse(proxy.event.is_set())
+            candidate = '/owned/mistakes/source-targets/owned-source/attempt/original'
+            connection.request('PUT', candidate, body=b'actual-source-bytes')
+            self.assertTrue(proxy.event.wait(3)); proxy.release.set()
+            with self.assertRaises(http.client.RemoteDisconnected): connection.getresponse()
+            self.assertEqual([('/owned/unrelated', b'ordinary'), (candidate, b'actual-source-bytes')], calls)
+            self.assertTrue(proxy.events[-1]['candidate_put']); self.assertFalse(proxy.events[-1]['copy'])
+            self.assertEqual({'actual_copy_http': 200, 'response_dropped': True}, proxy.result)
+        finally:
+            connection.close(); proxy.close(); server.shutdown(); server.server_close(); thread.join()
+
 
 if __name__ == '__main__': unittest.main()

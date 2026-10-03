@@ -217,6 +217,7 @@ class S3Transport:
         self.result = None
         self.events = []
         self.blocked_gets = []
+        self.copy_put_prefixes = []
         owner = self
         class Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, *args): pass
@@ -244,8 +245,10 @@ class S3Transport:
                 try:
                     connection.request(self.command, self.path, body=data, headers=headers)
                     response = connection.getresponse(); content = response.read()
-                    owner.events.append({'method': self.command, 'status': response.status, 'copy': 'x-amz-copy-source' in self.headers})
-                    if owner.fault and self.command == 'PUT' and 'x-amz-copy-source' in self.headers and response.status == 200:
+                    server_copy = 'x-amz-copy-source' in self.headers
+                    candidate_put = self.command == 'PUT' and any(prefix in self.path for prefix in owner.copy_put_prefixes)
+                    owner.events.append({'method': self.command, 'status': response.status, 'copy': server_copy, 'candidate_put': candidate_put})
+                    if owner.fault and self.command == 'PUT' and (server_copy or candidate_put) and response.status == 200:
                         owner.fault = owner.repeat_copy_fault
                         owner.result = {'actual_copy_http': response.status, 'response_dropped': True}
                         owner.event.set(); owner.release.wait(40)

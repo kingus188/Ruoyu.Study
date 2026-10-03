@@ -650,6 +650,7 @@ class Runtime:
 
     def unknown_copy(self):
         record = self.upload()
+        self.s3_transport.copy_put_prefixes = ['/mistakes/source-targets/' + record['id'] + '/']
         # The production target worker may copy immediately after create.
         # Arm before publishing the materialized group so that either real
         # worker or HTTP advancement meets the same controlled transport fault.
@@ -674,6 +675,7 @@ class Runtime:
 
     def reverse_copy_cancel(self):
         record = self.upload(); item = self.create(record); self.targets(record)
+        self.s3_transport.copy_put_prefixes = ['/uploads/mistake-returns/' + item + '/']
         self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
         body = {'reviewStatus': 3, 'reviewerId': self.admin_actor, 'returnReason': 'Owned runtime return'}
         thread, outcome = self.async_request(lambda: self.request('mistake', 'POST', '/api/mistakes/' + item + '/review', body))
@@ -745,6 +747,7 @@ class Runtime:
             self.pending_returns.append({'item': item, 'record': record, 'phase': phase, 'operation_id': operation, 'payload_digest': saved['payload_digest']})
         record = self.upload()
         self.s3_transport.blocked_gets.append('/mistakes/source-targets/' + record['id'] + '/')
+        self.s3_transport.copy_put_prefixes = ['/mistakes/source-targets/' + record['id'] + '/']
         item = self.create(record); self.wait_lease(record)
         self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
         thread, _ = self.async_request(lambda: self.request('mistake', 'POST', self.intake_path(record) + '/targets'))
