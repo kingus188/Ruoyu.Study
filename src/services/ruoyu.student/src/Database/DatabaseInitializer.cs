@@ -22,6 +22,7 @@ public static class DatabaseInitializer
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
             await context.Database.ExecuteSqlRawAsync(UploadSourceSnapshotSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(SourceHandoffSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally
@@ -136,6 +137,7 @@ public static class DatabaseInitializer
             // Stamped missing-table repair publishes the table and its guards atomically.
             "upload_source_snapshot" => ("BEGIN; ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]'; " +
                 UploadContentRevisionSchema.Sql + UploadSourceSnapshotSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
+            "source_handoff_receipt" => ("BEGIN;" + SourceHandoffSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             _ => null
         };
     }

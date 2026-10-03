@@ -10,3 +10,5 @@ Student Acquired snapshot 只证明完整不可变来源与永久 pin，不分�
 HTTP 两个创建入口与 polling 必须调用同一服务。默认 off，新领取要求 strict/resource + trusted identities 与 HTTPS RS256 provider；disable/restart 只能停止新领取，不能丢失 manifest/result/guard 或降回旧 mover。旧非managed兼容、既有重复整治和外部 Admin 新参数升级仍在父 Issue，不能推断为新模式的来源安全保证。
 
 唯一行为模型见[SourceIntake](../../src/services/ruoyu.mistake/docs/modules/SourceIntake.md)。非空 schema 不支持破坏性 Down/旧 binary 回退，允许保留新 binary/schema 的停领取或经过停写、验证的完整备份恢复。无 pin TTL、source release/ack 或 GC。
+
+后继完整交接采用[ADR-0018](./0018-source-handoff-protected-archive.md)，原SourceRetained/永久pins与创建重放不变，条件消费只推进当前内容生命周期。

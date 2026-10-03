@@ -77,7 +77,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     {
         var entities = await _dbContext.Set<ImageUploadRecordEntity>()
             .Where(e => e.Status == status && e.CreatedAt < cutoff &&
-                !_dbContext.UploadSourceSnapshots.Any(snapshot => snapshot.SourceUploadId == e.Id))
+                !_dbContext.UploadSourceSnapshots.Any(snapshot => snapshot.SourceUploadId == e.Id && !_dbContext.SourceHandoffReceipts.Any(receipt => receipt.SnapshotId == snapshot.SnapshotId)))
             .OrderBy(e => e.CreatedAt)
             .Take(limit)
             .ToListAsync().ConfigureAwait(false);
@@ -136,7 +136,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     }
 
     public Task<bool> IsSourceFrozenAsync(Guid id) =>
-        _dbContext.UploadSourceSnapshots.AsNoTracking().AnyAsync(snapshot => snapshot.SourceUploadId == id);
+        _dbContext.UploadSourceSnapshots.AsNoTracking().AnyAsync(snapshot => snapshot.SourceUploadId == id && !_dbContext.SourceHandoffReceipts.Any(receipt => receipt.SnapshotId == snapshot.SnapshotId));
 
     public async Task<bool> DeleteAsync(Guid id)
     {

@@ -12,6 +12,7 @@ public class StudentDbContext : DbContext
         ContextOptions = options;
     }
 
+    public DbSet<SourceHandoffReceiptEntity> SourceHandoffReceipts => Set<SourceHandoffReceiptEntity>();
     public DbSet<UploadSourceSnapshotEntity> UploadSourceSnapshots { get; set; } = null!;
     public DbSet<StudentProfileEntity> StudentProfiles { get; set; } = null!;
     public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
@@ -91,8 +92,16 @@ public class StudentDbContext : DbContext
         {
             entity.HasIndex(e => new { e.SourceUploadId, e.ContentRevision }).IsUnique()
                 .HasDatabaseName("uq_upload_source_snapshot_source_revision");
-            entity.HasOne<ImageUploadRecordEntity>().WithMany().HasForeignKey(e => e.SourceUploadId)
-                .OnDelete(DeleteBehavior.Restrict);
+
+        });
+
+        modelBuilder.Entity<SourceHandoffReceiptEntity>(entity =>
+        {
+            entity.HasKey(e => e.ReceiptId); entity.Property(e => e.ReceiptId).ValueGeneratedNever();
+            entity.HasIndex(e => e.SnapshotId).IsUnique();
+            entity.HasIndex(e => new { e.SourceUploadId, e.ContentRevision }).IsUnique();
+            entity.HasIndex(e => e.OperationId).IsUnique();
+            entity.HasOne<UploadSourceSnapshotEntity>().WithMany().HasForeignKey(e => e.SnapshotId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ImageFingerprintEntity>(entity =>

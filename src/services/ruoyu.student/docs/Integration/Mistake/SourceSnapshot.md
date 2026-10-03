@@ -46,14 +46,14 @@ GET /api/integrations/mistake/uploads/{recordId:guid}/snapshots/{expectedRevisio
 
 ## 唯一持久语义模型
 
-快照只有 `Absent` / `Acquired`。没有自动过期、释放、完成、acknowledge 或 GC 状态。
+取得协议只有 `Absent` / `Acquired`，manifest永久不变。[SourceHandoff](./SourceHandoff.md)另以原消费receipt区分active freeze与archived-protected；没有自动过期、物理释放或GC状态。
 
 | 事件 × 产物 | 结果 |
 |---|---|
 | 首次满足条件且全部原图读取成功 | 同一事务写唯一快照，提交确认后 201；原记录/字节保留 |
 | 两实例同条件、响应丢失后重试/GET | 同一 snapshotId 和完整 manifest，200；既有重放不依赖当前 status |
 | 编辑/分类内容先提交 | 领取等待后读取当前 revision，拒绝旧条件，无快照 |
-| 领取先提交 | 后续 StudentId、Path/Type/顺序/rotation 修改或 DELETE 被数据库拒绝；元数据/status/等价旧序列化允许 |
+| 领取先提交 | 未消费时后续 StudentId、Path/Type/顺序/rotation 修改或 DELETE 被数据库拒绝；元数据/status/等价旧序列化允许 |
 | 取消或提交前失败 | 事务回滚，原图保留，fresh context 销毁，无 tracker 外泄 |
 | COMMIT 响应未知或提交后 HTTP 丢失 | 不推断回滚、不补偿删除；同条件 GET/PUT 确认 Absent 或同一 Acquired |
 | 其它记录共享原键并先删除数据库关联 | 迟到物理删除重新取得 exact-key 锁，检查全部当前 logical refs 与快照引用，有引用则保留并记录 deferred cleanup |
@@ -63,15 +63,15 @@ GET /api/integrations/mistake/uploads/{recordId:guid}/snapshots/{expectedRevisio
 
 仓储以 fresh context、READ COMMITTED 显式事务 `SELECT ... FOR UPDATE` 锁来源行，优先读已有快照，再检查当前 revision/state/content。对所有不同原键按 Ordinal 稳定排序取得事务 advisory locks，读取完整字节并算 hash/length，保持行锁和路径锁直到快照提交。获取锁最多等待 5 秒，capture 操作有 30 秒期限；取消/数据库故障失败关闭。
 
-数据库唯一 `(source_upload_id,content_revision)`、RESTRICT 外键及 immutable UPDATE/DELETE/TRUNCATE 守卫保证持久重放。来源 freeze 守卫复用[数据库内容修订](../../modules/ImageUpload/UploadRecordRevision.md)的 canonical logical 投影，不另外定义 JSON/Unicode reader。旧 EF/SQL 写方也不能通过 status reset、伪造 ContentRevision 或改变序列化空白绕过；普通元数据保持可更新。
+数据库唯一 `(source_upload_id,content_revision)`及immutable UPDATE/DELETE/TRUNCATE守卫保证持久重放；snapshot不再FK当前record，receipt→snapshot仍RESTRICT，旧记录被合法消费/删除后历史仍可重放。来源 freeze 守卫复用[数据库内容修订](../../modules/ImageUpload/UploadRecordRevision.md)的 canonical logical 投影，不另外定义 JSON/Unicode reader。旧 EF/SQL 写方也不能通过 status reset、伪造 ContentRevision 或改变序列化空白绕过；普通元数据保持可更新。
 
-Student 的全部正式源对象清理，包括 SafeDelete 的 staging caller、user/admin 删除/移除、RemoveProcessedImages 和 FingerprintCleanupWorker，共用 SourceObjectProtection。它用独立事务取得同一 exact-key advisory lock，检查全部当前来源的 canonical 路径与快照 object_keys；不走受学生/行数分页限制的 GetAllUploads，也不以指纹代替引用。比较保持区分大小写。S3 Delete 会连带清理推导缩略图，因此一次删除也锁住并检查这些实际受影响键；任一键有引用即延后整个物理清理。
+Student 的全部正式源对象清理，包括 SafeDelete 的 staging caller、user/admin 删除/移除、RemoveProcessedImages 和 FingerprintCleanupWorker，共用 SourceObjectProtection。它用独立事务取得同一 exact-key advisory lock，检查全部当前来源的 canonical 路径与快照 object_keys和[消费receipt](./SourceHandoff.md)的target_keys；不走受学生/行数分页限制的 GetAllUploads，也不以指纹代替引用。比较保持区分大小写。S3 Delete 会连带清理推导缩略图，因此一次删除也锁住并检查这些实际受影响键；任一键有引用即延后整个物理清理。
 
 锁覆盖外部 Delete 全过程；IOssService 没有取消参数，Delete 一旦开始须等待真实调用结束再释放锁，不能因本地 WaitAsync 超时让后续发布与仍在执行的 Delete 重叠。检查失败、锁超时、取消或 Delete 拒绝/异常只保留对象。日志仅包含固定原因和路径派生短 ObjectId；快照路由不记录图片字节、完整 hash、JWT 或签名 URL。
 
 CreateReturnedRecord 对既有路径的下载至数据库 Save 使用相同路径 publication lease。若 Delete 先持锁，重新发布必须等它结束后重新下载，missing 时失败、零发布；若先发布则后续 Delete 检查当前引用并保留。新 GUID/COW 对象沿既有[失败保全](../../modules/ImageUpload/UploadRecordRevision.md)，未知 Save 结果不清理候选/输入。
 
-应用对显式来源提前报告 source_frozen，数据库是 capture 竞争最终栅栏。指纹、record 和 removal tombstone 在同一 Save 中回滚；失败清 tracker。cleanup 查询排除 Acquired，遇到刚取得竞态跳过这条并继续；整批冻结不会无限重取。分类第二次 Save 遇 freeze 明确停止，不声称已改分类；启动 reset 只是元数据，不释放快照。
+应用对显式来源提前报告 source_frozen，数据库是 capture 竞争最终栅栏。指纹、record 和 removal tombstone 在同一 Save 中回滚；失败清 tracker。cleanup 查询排除尚未消费的active snapshot，遇到刚取得竞态跳过这条并继续；整批冻结不会无限重取。分类第二次 Save 遇 freeze 明确停止，不声称已改分类；启动 reset 只是元数据，不释放快照。
 
 ## 能力开关与消费者边界
 
@@ -79,7 +79,7 @@ CreateReturnedRecord 对既有路径的下载至数据库 Save 使用相同路�
 
 Mistake 新[来源入库](../../../../ruoyu.mistake/docs/modules/SourceIntake.md)显式消费此协议并保持 SourceRetained、零 copy/delete/remove；关闭新模式的未受管旧 Worker 与 legacy CompleteReview 仍可能直接移走/删除源对象。此提供方不控制拥有 S3 权限的其它进程；上线 capture 前必须完成[部署门禁](../../development/Deployment.md#来源快照启用与回退)，停止旧 direct movers/manual CompleteReview 和破坏性外部 StorageAudit。提供方 snapshot 不是业务 claim、多区域结果、目标复制或完成确认。
 
-后继 release/ack 必须证明目标全部持久与在途引用，并绑定同一快照/条件；当前没有无证明解冻接口、TTL 或隐藏 S3 snapshot namespace。StorageAudit 现有分页/不区分大小写扫描不能证明引用全集，不授权 GC。
+[SourceHandoff](./SourceHandoff.md)绑定同snapshot原内容、完整固定目标字节与原历史receipt，在原子消费后解除当前内容freeze但永久保留旧pins。当前没有物理release、TTL或隐藏S3 snapshot namespace。StorageAudit 现有分页/不区分大小写扫描不能证明引用全集，不授权 GC。
 
 ## 验证
 
