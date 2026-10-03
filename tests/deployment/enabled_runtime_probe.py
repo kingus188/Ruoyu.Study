@@ -920,7 +920,7 @@ def run(args, config):
         try:
             if runtime.cell('setup', runtime.setup):
                 for name in cells:
-                    runtime.cell(name, lambda name=name: getattr(runtime, name)())
+                    if not runtime.cell(name, lambda name=name: getattr(runtime, name)()): break
             success = len(runtime.results) == len(cells) + 1 and all(v['passed'] for v in runtime.results)
         finally:
             runtime.close(success)

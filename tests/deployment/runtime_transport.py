@@ -23,6 +23,7 @@ class StudentTransport:
     def __init__(self, endpoint, certificate, key):
         self.endpoint = endpoint
         self.fault = None
+        self.faults = []
         self.events = []
         owner = self
 
@@ -31,23 +32,34 @@ class StudentTransport:
                 pass
 
             def dispatch(self):
-                size = int(self.headers.get('Content-Length', '0'))
-                if size < 0 or size > 32 * 1024 * 1024:
-                    self.send_error(413)
-                    return
-                body = self.rfile.read(size)
-                fault = owner.fault
-                applies = fault and self.command == fault['method'] and fault['suffix'] in self.path
+                if self.headers.get('Transfer-Encoding', '').lower() == 'chunked':
+                    parts, size = [], 0
+                    while True:
+                        length = int(self.rfile.readline().split(b';', 1)[0], 16)
+                        if length == 0:
+                            while self.rfile.readline().strip(): pass
+                            break
+                        size += length
+                        if size > 32 * 1024 * 1024: self.send_error(413); return
+                        parts.append(self.rfile.read(length)); self.rfile.read(2)
+                    body = b''.join(parts)
+                else:
+                    size = int(self.headers.get('Content-Length', '0'))
+                    if size < 0 or size > 32 * 1024 * 1024: self.send_error(413); return
+                    body = self.rfile.read(size)
+                matches = lambda value: value and self.command == value['method'] and value['suffix'] in self.path
+                fault = next((value for value in owner.faults if matches(value)), owner.fault)
+                applies = matches(fault)
                 if applies and fault['phase'] == 'before':
                     owner.events.append({'phase': 'before', 'forwarded': False})
-                    owner.fault = None
+                    if not fault.get('persistent'): owner.fault = None
                     self.send_response(503)
                     self.send_header('Content-Length', '0')
                     self.end_headers()
                     return
                 connection = http.client.HTTPConnection(owner.endpoint, timeout=45)
                 try:
-                    headers = {k: v for k, v in self.headers.items() if k.lower() not in ('connection', 'host')}
+                    headers = {k: v for k, v in self.headers.items() if k.lower() not in ('connection', 'host', 'transfer-encoding', 'content-length')}
                     connection.request(self.command, self.path, body=body, headers=headers)
                     response = connection.getresponse()
                     content = response.read()
