@@ -237,6 +237,7 @@ class Runtime:
         self.mistake_db = 'runtime_mistake_' + mode.lower() + '_' + suffix
         self.student_host = self.host = self.student_transport = self.commit_transport = self.vl = self.public = self.s3_transport = None
         self.admin_token, self.admin_actor, self.ordinary_token, self.ordinary_actor = identities
+        self.initial_admin_token = self.admin_token
         connection = dict(part.split('=', 1) for part in os.environ['ConnectionStrings__MistakeLocal'].split(';') if '=' in part)
         self.pg_endpoint = (connection['Host'], int(connection['Port']))
         self.pg_password = connection['Password']
@@ -311,7 +312,7 @@ class Runtime:
                         'ConnectionStrings__MistakeLocal': connection, 'ConnectionStrings__Default': connection, 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': str(strict.available_port()), 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
                         'Mistake__Student__Enabled': 'true', 'Mistake__Local__Student__Url': self.student_transport.url, 'StudentService__Url': self.student_transport.url,
                         'Mistake__Student__ServiceAuthentication__Enabled': 'true', 'Mistake__Student__ServiceAuthentication__KeyId': 'runtime', 'Mistake__Student__ServiceAuthentication__PrivateKeyPath': str(self.args.private / 'service.key'),
-                        'IdentityService__Authority': self.config['issuer'], 'IdentityService__Issuer': self.config['issuer'], 'IdentityService__Audience': 'ADMIN', 'IdentityService__AdminAudience': 'ADMIN',
+                        'IdentityService__Authority': self.config['issuer'], 'IdentityService__Issuer': self.config['issuer'], 'IdentityService__Audience': 'ADMIN', 'IdentityService__AdminAudience': 'ADMIN', 'IdentityService__ClockSkewSeconds': '30',
                         'IdentityService__MistakeApiStrictAuth': 'true', 'IdentityService__MistakeApiResourceAuth': 'true', 'SSL_CERT_FILE': str(self.args.private / 'bundle.pem'),
                         'VlAnalyzer__ApiKey': 'owned-bounded-VL', 'VlAnalyzer__BaseUrl': self.vl.url, 'VlAnalyzer__Model': 'owned-runtime',
                         'Mistake__Workers__UploadPollingWorker__Enabled': 'false', 'Mistake__Workers__ReanalyzeJobHostedService__Enabled': 'true', 'Mistake__Workers__ReanalyzeJobCleanupService__Enabled': 'false',
@@ -823,6 +824,19 @@ class Runtime:
         require(self.intake(self.mixed)['handoffCompleted'], 'SIGTERM_HISTORY_HTTP_READ')
         self.fault_record('sigterm', {'owned_pid': pid, 'seconds': round(time.monotonic() - start, 3), 'facts_equal': True})
 
+    def issuer_token_expiry(self):
+        claims = json.loads(oidc.un64(self.initial_admin_token.split('.')[1]))
+        expire = claims['exp'] + int(self.profile['IdentityService__ClockSkewSeconds']) + 2
+        while time.time() < expire:
+            remaining = int(expire - time.time())
+            print(self.mode, 'issuer_token_expiry waiting actual issued exp plus 30s skew:', remaining, 'seconds', flush=True)
+            time.sleep(min(50, expire - time.time()))
+        before = facts(self.args, self.mistake_db)
+        require(self.request('mistake', 'GET', self.intake_path(self.single), token=self.initial_admin_token)[0] == 401, 'ACTUAL_PROVIDER_EXPIRED_TOKEN_REJECTED')
+        require(self.request('mistake', 'GET', self.intake_path(self.single))[0] == 200, 'FRESH_REAL_PROVIDER_TOKEN_ACCEPTED')
+        require(facts(self.args, self.mistake_db) == before, 'TOKEN_EXPIRY_NO_BUSINESS_MUTATION')
+        self.fault_record('issued-token-expiry', {'provider_issued_at': claims['iat'], 'provider_exp': claims['exp'], 'validation_skew_seconds': 30, 'observed_utc': int(time.time()), 'expired_http': 401, 'fresh_http': 200, 'global_clock_changed': False, 'provider_configuration_changed': False})
+
 
     def connection(self, database):
         return 'Host=' + self.pg_endpoint[0] + ';Port=' + str(self.pg_endpoint[1]) + ';Database=' + database + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
@@ -1037,7 +1051,7 @@ FULL_CELLS = ('startup', 'manual_lifecycle', 'replay_and_learning', 'automatic',
               'student_commit_before', 'student_commit_during', 'student_commit_after',
               'mistake_commit_before', 'mistake_commit_during', 'mistake_commit_after',
               'unknown_copy', 'reverse_copy_cancel', 'object_boundaries', 'history_get_failure', 'two_instance_fence', 'late_owner_worker', 'business_auth_tls',
-              'dependency_degradation', 'disable_replay', 'full_state_fixtures', 'upgrade_restore', 'sigterm_restart')
+              'dependency_degradation', 'disable_replay', 'full_state_fixtures', 'upgrade_restore', 'sigterm_restart', 'issuer_token_expiry')
 
 
 def certificates(args, config):

@@ -6,11 +6,13 @@ import socket
 import socketserver
 import struct
 import subprocess
+import ssl
+import tempfile
 import threading
 import unittest
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from runtime_transport import CommitTransport, S3Transport, exact
+from runtime_transport import CommitTransport, S3Transport, StudentTransport, exact
 
 
 def packet(kind, body): return kind + struct.pack('!I', len(body) + 4) + body
@@ -39,6 +41,35 @@ class Backend:
 
 
 class TransportTests(unittest.TestCase):
+    def test_student_chunked_json_is_forwarded_with_normal_tls(self):
+        calls = []
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_POST(self):
+                calls.append(self.rfile.read(int(self.headers['Content-Length'])))
+                self.send_response(200); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b'{}')
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        proxy = connection = None
+        with tempfile.TemporaryDirectory(prefix='owned-runtime-tls-') as folder:
+            certificate, key = (str(pathlib.Path(folder) / name) for name in ('ca.crt', 'key.pem'))
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign,digitalSignature', '-keyout', key, '-out', certificate], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                proxy = StudentTransport('127.0.0.1:' + str(server.server_port), certificate, key)
+                connection = http.client.HTTPSConnection('127.0.0.1', proxy.server.server_port, context=ssl.create_default_context(cafile=certificate), timeout=3)
+                connection.request('POST', '/owned', body=iter([b'{"phase":', b'"Sending"}']), headers={'Content-Type': 'application/json'}, encode_chunked=True)
+                response = connection.getresponse(); self.assertEqual(200, response.status); response.read()
+                self.assertEqual([b'{"phase":"Sending"}'], calls)
+                proxy.faults.append({'method': 'POST', 'suffix': '/owned', 'phase': 'before', 'persistent': True, 'body_contains': 'Sending'})
+                for _ in range(2):
+                    connection.request('POST', '/owned', body=b'{"phase":"Sending"}')
+                    response = connection.getresponse(); self.assertEqual(503, response.status); response.read()
+                self.assertEqual(1, len(calls))
+            finally:
+                if connection: connection.close()
+                if proxy: proxy.close()
+                server.shutdown(); server.server_close(); thread.join()
+
     def commit(self, phase, database='owned', table='source_handoff'):
         backend = Backend(); transport = CommitTransport(backend.server.server_address)
         connection = socket.create_connection(('127.0.0.1', transport.port)); connection.settimeout(3)
