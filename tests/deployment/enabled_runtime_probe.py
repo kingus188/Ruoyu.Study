@@ -131,7 +131,7 @@ class VlFixture:
                              if isinstance(part, dict) and part.get('type') == 'image_url')
                 groups = owner.groups or [{'imageIndices': list(range(images)), 'subject': 1, 'grade': 7, 'rootCause': 'Owned deterministic runtime analysis'}]
                 content = json.dumps(groups)
-                if any('refined one-sentence' in str(message.get('content', '')) for message in request.get('messages', [])): content = 'Owned refined diagnosis'
+                if any('refined one-sentence' in str(message.get('content', '')) for message in request.get('messages', [])): content = json.dumps({'rootCause': 'Owned refined diagnosis'})
                 result = json.dumps({'id': 'owned-runtime', 'object': 'chat.completion',
                                      'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': content}, 'finish_reason': 'stop'}]}).encode()
                 owner.completions += 1
