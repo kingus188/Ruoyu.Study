@@ -426,6 +426,21 @@ class Runtime:
         connection = http.client.HTTPConnection('127.0.0.1', int(self.profile['Mistake__Http__Port']))
         connection.request('GET', '/health/live'); response = connection.getresponse(); response.read(); require(response.version == 11, 'CUSTOM_HTTP1_LISTENER'); connection.close()
 
+    def invalid_enabled_profiles(self):
+        before = {database: facts(self.args, database) for database in (self.student_db, self.mistake_db)}
+        cases = [('issuer', {'IdentityService__Authority': ''}, 'IdentityService:Authority'),
+                 ('service-key', {'Mistake__Student__ServiceAuthentication__PrivateKeyPath': ''}, 'PrivateKeyPath'),
+                 ('student-off', {'Mistake__Student__Enabled': 'false'}, 'Source intake requires Student'),
+                 ('capability-boolean', {'Mistake__SourceHandoffs__Enabled': 'invalid'}, 'Mistake:SourceHandoffs:Enabled')]
+        if self.mode == 'Local': cases.append(('local-address', {'Mistake__Local__Student__Url': ''}, 'Mistake:Local:Student:Url'))
+        for name, changes, key in cases:
+            result = subprocess.run(['dotnet', self.args.host_dll], cwd=self.directory, env={**self.profile, **changes}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
+            (self.directory / ('invalid-enabled-' + name + '.log')).write_bytes(result.stdout)
+            require(result.returncode != 0 and key.encode() in result.stdout, 'ENABLED_INVALID_PROFILE_' + name.upper())
+            require(not any(marker in result.stdout for marker in (b'Database: PostgreSQL', b'Mistake database schema verified', b'Npgsql.NpgsqlException')), 'INVALID_PROFILE_BEFORE_SCHEMA_PHASE')
+        require({database: facts(self.args, database) for database in before} == before, 'INVALID_PROFILES_ZERO_DB_SIDE_EFFECTS')
+        self.fault_record('invalid-enabled-profiles', {'cases': [case[0] for case in cases], 'all_exit_nonzero': True, 'schema_phase_not_started': True, 'database_facts_equal': True})
+
     def service(self, method, path, scope, *, token=None, body=None):
         if token is None:
             now = int(time.time())
@@ -1069,7 +1084,7 @@ class Runtime:
         self.fault_record('object-boundaries', {'original_source_count': len(self.source_bytes), 'copy_settled_reverse_count': len(returns), 'all_bytes_length_sha256_verified': True, 'wrong_bucket_prefix_authority_rejected': True, 'actual_s3_transport_bytes': len(payload), 'oversize_request_rejected_before_forward': True, 'physical_gc': False})
 
 
-FULL_CELLS = ('startup', 'manual_lifecycle', 'replay_and_learning', 'automatic', 'new_revision',
+FULL_CELLS = ('startup', 'invalid_enabled_profiles', 'manual_lifecycle', 'replay_and_learning', 'automatic', 'new_revision',
               'student_commit_before', 'student_commit_during', 'student_commit_after',
               'mistake_commit_before', 'mistake_commit_during', 'mistake_commit_after',
               'unknown_copy', 'reverse_copy_cancel', 'object_boundaries', 'history_get_failure', 'two_instance_fence', 'late_owner_worker', 'business_auth_tls',
