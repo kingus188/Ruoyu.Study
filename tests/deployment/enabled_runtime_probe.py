@@ -153,7 +153,7 @@ class StudentHost:
         env = args.private / (name + '.env')
         env.write_text(''.join(k + '=' + v + '\n' for k, v in environment.items())); env.chmod(0o600)
         strict.command(['docker', 'run', '-d', '--name', name, '--label', 'ruoyu.deployverify.owner=' + args.owner,
-                        '--network', args.network, '--memory=450m', '--memory-swap=450m', '--user', str(os.getuid()) + ':' + str(os.getgid()),
+                        '--network', args.network, '--memory=450m', '--memory-swap=450m', '--ulimit', 'core=0:0', '--user', str(os.getuid()) + ':' + str(os.getgid()),
                         '--env-file', str(env), '-v', str(pathlib.Path(args.student_publish).resolve()) + ':/app:ro',
                         '-v', str(args.private / 'service.pub') + ':/keys/service.pub:ro', '-w', '/app',
                         config['runtime_image'], 'dotnet', 'Ruoyu.Study.Student.Host.dll'])
@@ -194,7 +194,7 @@ class DockerCommitTransport:
         env = args.private / (self.name + '.env')
         env.write_text('OWNED_PG_HOST=' + args.pg_container + '\nOWNED_CONTROL=' + self.token + '\n'); env.chmod(0o600)
         strict.command(['docker', 'run', '-d', '--name', self.name, '--label', 'ruoyu.deployverify.owner=' + args.owner,
-                        '--network', args.network, '--memory=80m', '--memory-swap=80m', '--env-file', str(env),
+                        '--network', args.network, '--memory=80m', '--memory-swap=80m', '--ulimit', 'core=0:0', '--env-file', str(env),
                         '-p', '127.0.0.1:' + str(self.port) + ':5433', '-p', '127.0.0.1:' + str(control_port) + ':8089',
                         '-v', str(HERE) + ':/transport:ro', '-w', '/transport', args.transport_image,
                         'python3', 'runtime_transport_server.py'])
@@ -308,7 +308,7 @@ class Runtime:
         self.student_host = StudentHost(self.args, self.config, self.args.owner + '-student-' + self.mode.lower(), student_env)
         self.student_transport = StudentTransport(self.student_host.endpoint, str(self.args.private / 'server.crt'), str(self.args.private / 'server.key'))
         connection = 'Host=127.0.0.1;Port=' + str(self.commit_transport.port) + ';Database=' + self.mistake_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
-        self.profile = {**{key: value for key, value in os.environ.items() if not key.upper().endswith('_PROXY')}, 'ASPNETCORE_ENVIRONMENT': 'Production', 'Mistake__ConfigMode': self.mode, 'Mistake__Http__Port': str(strict.available_port()),
+        self.profile = {**{key: value for key, value in os.environ.items() if not key.upper().endswith('_PROXY')}, 'ASPNETCORE_ENVIRONMENT': 'Production', 'DOTNET_SHUTDOWNTIMEOUTSECONDS': '10', 'Mistake__ConfigMode': self.mode, 'Mistake__Http__Port': str(strict.available_port()),
                         'ConnectionStrings__MistakeLocal': connection, 'ConnectionStrings__Default': connection, 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': str(strict.available_port()), 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
                         'Mistake__Student__Enabled': 'true', 'Mistake__Local__Student__Url': self.student_transport.url, 'StudentService__Url': self.student_transport.url,
                         'Mistake__Student__ServiceAuthentication__Enabled': 'true', 'Mistake__Student__ServiceAuthentication__KeyId': 'runtime', 'Mistake__Student__ServiceAuthentication__PrivateKeyPath': str(self.args.private / 'service.key'),
