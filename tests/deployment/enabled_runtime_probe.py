@@ -713,6 +713,26 @@ class Runtime:
                 require(self.request('mistake', 'POST', '/api/mistakes/' + item + '/review', body)[0] == 409, 'ACTUAL_RETURN_RECEIPT_CONFLICT')
                 require(sql(self.args, self.mistake_db, 'SELECT phase FROM source_return WHERE item_id=' + quote(item)).strip() == 'Conflict', 'DURABLE_RETURN_CONFLICT')
             self.pending_returns.append({'item': item, 'record': record, 'phase': phase, 'operation_id': operation, 'payload_digest': saved['payload_digest']})
+        record = self.upload()
+        self.s3_transport.blocked_gets.append('/mistakes/source-targets/' + record['id'] + '/')
+        item = self.create(record); self.wait_lease(record)
+        self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
+        thread, _ = self.async_request(lambda: self.request('mistake', 'POST', self.intake_path(record) + '/targets'))
+        try:
+            require(self.s3_transport.event.wait(30), 'FULL_STATE_RESERVED_COPY_IN_FLIGHT')
+            self.kill_host('full-state-forward-reserved'); self.s3_transport.release.set(); thread.join(45)
+            require(sql(self.args, self.mistake_db, "SELECT count(*) FROM source_target_attempt WHERE source_upload_id=" + quote(record['id']) + " AND phase='Reserved'").strip() != '0', 'REAL_RESERVED_FORWARD_STATE')
+            self.host.start('full-state-forward-reserved-restart'); self.wait_lease(record)
+            self.s3_transport.repeat_copy_fault = True; self.s3_transport.fault = True
+            require(self.request('mistake', 'POST', self.intake_path(record) + '/targets')[0] in (409, 503), 'REAL_UNKNOWN_COPY_HTTP_FAILURE')
+            require(sql(self.args, self.mistake_db, "SELECT count(*) FROM source_target_attempt WHERE source_upload_id=" + quote(record['id']) + " AND phase='Unknown'").strip() != '0', 'REAL_UNKNOWN_FORWARD_STATE')
+            self.s3_transport.repeat_copy_fault = False; self.s3_transport.fault = False
+            self.wait_lease(record)
+            require(self.request('mistake', 'POST', self.intake_path(record) + '/targets')[0] in (409, 503), 'REAL_COPIED_UNVERIFIED_HTTP_FAILURE')
+            require(sql(self.args, self.mistake_db, "SELECT count(*) FROM source_target_attempt WHERE source_upload_id=" + quote(record['id']) + " AND phase='Copied'").strip() != '0', 'REAL_COPIED_FORWARD_STATE')
+            self.pending_target = {'record': record, 'item': item}
+        finally:
+            self.s3_transport.repeat_copy_fault = False; self.s3_transport.fault = False; self.s3_transport.release.set()
         for capability in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs'): self.profile['Mistake__' + capability + '__Enabled'] = 'false'
         self.host.env = self.profile.copy(); self.restart('full-state-frozen')
         coverage = {}
@@ -721,6 +741,7 @@ class Runtime:
         for table in ('source_handoff', 'source_return'):
             require({line.split('|')[0] for line in coverage[table]} >= {'Prepared', 'Sending', 'Conflict', 'Completed'}, 'FULL_OPERATION_PHASE_FIXTURES')
         require({line.split('|')[0] for line in coverage['source_return_attempt']} >= {'Reserved', 'CopySettled', 'Verified'}, 'FULL_REVERSE_CANDIDATE_PHASE_FIXTURES')
+        require({line.split('|')[0] for line in coverage['source_target_attempt']} >= {'Reserved', 'Unknown', 'Copied', 'Verified'}, 'FULL_FORWARD_CANDIDATE_PHASE_FIXTURES')
         self.fault_record('full-state-before-backup', {'coverage': coverage, 'student_facts': facts(self.args, self.student_db), 'mistake_facts': facts(self.args, self.mistake_db), 'capabilities_frozen': True})
 
     def new_revision(self):
@@ -912,6 +933,7 @@ class Runtime:
                 self.host.stop()
                 self.host.env.update({'Mistake__' + capability + '__Enabled': 'true' for capability in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs')})
                 self.host.start('restored-pending-enabled')
+                self.targets(self.pending_target['record']); self.confirm(self.pending_target['item']); self.handoff(self.pending_target['record'])
                 for pending in self.pending_handoffs:
                     if pending['phase'] != 'Conflict': self.handoff(pending['record'])
                     saved = sql(self.args, self.mistake_db, 'SELECT operation_id,payload_digest,phase FROM source_handoff WHERE source_upload_id=' + quote(pending['record']['id'])).strip().split('|')

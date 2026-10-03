@@ -211,6 +211,7 @@ class S3Transport:
     def __init__(self, endpoint):
         self.endpoint = endpoint
         self.fault = False
+        self.repeat_copy_fault = False
         self.event = threading.Event()
         self.release = threading.Event()
         self.result = None
@@ -245,7 +246,7 @@ class S3Transport:
                     response = connection.getresponse(); content = response.read()
                     owner.events.append({'method': self.command, 'status': response.status, 'copy': 'x-amz-copy-source' in self.headers})
                     if owner.fault and self.command == 'PUT' and 'x-amz-copy-source' in self.headers and response.status == 200:
-                        owner.fault = False
+                        owner.fault = owner.repeat_copy_fault
                         owner.result = {'actual_copy_http': response.status, 'response_dropped': True}
                         owner.event.set(); owner.release.wait(40)
                         self.connection.shutdown(socket.SHUT_RDWR); self.connection.close(); return
