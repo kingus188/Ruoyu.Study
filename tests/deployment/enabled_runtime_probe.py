@@ -2,6 +2,7 @@
 """Controlled real Student-enabled Local/Platform production Host verification."""
 import argparse
 import base64
+import datetime
 import hashlib
 import http.client
 import http.server
@@ -100,6 +101,35 @@ def row_snapshot(args, database):
 
 def row_facts(snapshot):
     return {table: {'rows': len(rows), 'sha256': hashlib.sha256(('\n'.join(rows) + ('\n' if rows else '')).encode()).hexdigest()} for table, rows in snapshot.items()}
+
+
+
+def restart_facts(before, after, student_db, window=None, worker_log=''):
+    """Keep every durable field exact; prove only this worker's three restart saves."""
+    require(set(before) == set(after), 'RESTART_DATABASE_SET')
+    changes = []
+    for database, tables in before.items():
+        require(set(tables) == set(after[database]), 'RESTART_TABLE_SET')
+        for table, rows in tables.items():
+            observed = after[database][table]
+            if rows == observed: continue
+            require(database == student_db and table == 'image_upload_record' and window is not None, 'RESTART_FIXED_TABLE_CHANGED')
+            old = {json.loads(row)['id']: json.loads(row) for row in rows}
+            new = {json.loads(row)['id']: json.loads(row) for row in observed}
+            require(len(old) == len(rows) and len(new) == len(observed) and set(old) == set(new), 'RESTART_CURRENT_ROW_SET')
+            for ident, value in old.items():
+                current = new[ident]
+                if value == current: continue
+                columns = {key for key in value if value[key] != current.get(key)}
+                require(set(value) == set(current) and columns == {'updated_at', 'version', 'processing_entered_at'} and value['status'] == current['status'] == 2 and current['version'] == value['version'] + 3, 'RESTART_CURRENT_FIXED_FACTS')
+                entered = datetime.datetime.fromisoformat(current['processing_entered_at']).timestamp()
+                updated = datetime.datetime.fromisoformat(current['updated_at']).timestamp()
+                require(window[0] <= entered <= updated <= window[1] and entered > datetime.datetime.fromisoformat(value['processing_entered_at']).timestamp(), 'RESTART_METADATA_WINDOW')
+                require(('Upload record ' + ident + ': classified ') in worker_log, 'RESTART_CLASSIFICATION_CAUSE')
+                changes.append({'id_sha256': hashlib.sha256(ident.encode()).hexdigest(), 'version_before': value['version'], 'version_after': current['version'], 'processing_entered_at': current['processing_entered_at'], 'updated_at': current['updated_at']})
+    if changes:
+        require(('Reset ' + str(len(changes)) + ' stale Processing records back to Pending') in worker_log and ('Enqueued ' + str(len(changes)) + ' Pending records for classification') in worker_log, 'RESTART_RECOVERY_CAUSE')
+    return changes
 
 
 def png(number):
@@ -848,6 +878,8 @@ class Runtime:
         baseline = {db: row_facts(rows) for db, rows in baseline_rows.items()}
         (self.directory / 'dependency-before-rows.json').write_text(json.dumps(baseline_rows, indent=2))
         self.fault_record('dependency-before', {'databases': baseline})
+        restart_window = None
+        restart_log = ''
         for component, container, label, owner in dependencies:
             owned_container(container, label, owner)
             strict.command(['docker', 'stop', '--time', '30', container])
@@ -858,6 +890,7 @@ class Runtime:
                 require(self.request('mistake', 'GET', '/health/live', token=None)[0] == 200, 'LIVE_WITH_DEPENDENCY_DOWN')
                 self.fault_record('dependency-' + component, {'ready_http': status, 'checks': checks, 'live_http': 200})
             finally:
+                if component == 'student': restart_window = [time.time(), None]
                 owned_container(container, label, owner); strict.command(['docker', 'start', container])
                 # Each readiness check performs real discovery/JWKS requests.
                 # Pace recovery instead of exhausting the owned provider's metadata rate budget.
@@ -873,11 +906,29 @@ class Runtime:
                     time.sleep(5)
                 self.fault_record('dependency-' + component + '-restored', {'ready_http': 200 if restored else 503, 'checks': last_checks, 'bounded_seconds': 180, 'probe_cadence_seconds': 5})
                 require(restored, 'DEPENDENCY_RESTORED_' + component.upper())
-                rows = {db: row_snapshot(self.args, db) for db in baseline}
+                if component == 'student':
+                    # Readiness precedes classification's final save. Require the
+                    # actual bounded three-save recovery, retaining every observation.
+                    deadline = time.monotonic() + 15
+                    attempt = 0
+                    while True:
+                        rows = {db: row_snapshot(self.args, db) for db in baseline}
+                        restart_window[1] = time.time()
+                        restart_log = subprocess.run(['docker', 'logs', '--since', str(restart_window[0]), self.student_host.name], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode()
+                        (self.directory / ('dependency-student-recovery-' + str(attempt) + '-rows.json')).write_text(json.dumps(rows, indent=2))
+                        try:
+                            restart_facts(baseline_rows, rows, self.student_db, restart_window, restart_log)
+                            break
+                        except Failure:
+                            if time.monotonic() >= deadline: raise
+                            attempt += 1; time.sleep(.2)
+                    (self.directory / 'dependency-student-recovery.log').write_text(restart_log)
+                else: rows = {db: row_snapshot(self.args, db) for db in baseline}
+                metadata = restart_facts(baseline_rows, rows, self.student_db, restart_window, restart_log)
                 after = {db: row_facts(value) for db, value in rows.items()}
                 (self.directory / ('dependency-after-' + component + '-rows.json')).write_text(json.dumps(rows, indent=2))
-                self.fault_record('dependency-after-' + component, {'databases': after, 'changed_tables': {db: [table for table in baseline[db] if baseline[db][table] != after[db].get(table)] for db in baseline}})
-        require(after == baseline, 'DEPENDENCY_RESTART_DURABLE_FACTS')
+                self.fault_record('dependency-after-' + component, {'databases': after, 'changed_tables': {db: [table for table in baseline[db] if baseline[db][table] != after[db].get(table)] for db in baseline}, 'proven_student_restart_metadata': metadata})
+        require(restart_facts(baseline_rows, rows, self.student_db, restart_window, restart_log) == metadata, 'DEPENDENCY_RESTART_FIXED_FACTS')
 
     def business_auth_tls(self):
         path = '/api/integrations/mistake/uploads/' + self.single['id'] + '/snapshots/' + self.single['contentRevision'] + '/handoff'
@@ -925,13 +976,25 @@ class Runtime:
 
     def sigterm_restart(self):
         self.wait_lease(self.new_revision_record)
-        before = {db: facts(self.args, db) for db in (self.student_db, self.mistake_db)}
+        before = {db: row_snapshot(self.args, db) for db in (self.student_db, self.mistake_db)}
+        (self.directory / 'sigterm-before-rows.json').write_text(json.dumps(before, indent=2))
         start = time.monotonic(); pid = self.host.process.pid; self.host.stop()
         require(time.monotonic() - start < 30, 'SIGTERM_BOUNDED_30_SECONDS')
-        self.student_host.stop(); self.student_host.restart(); self.host.start('after-sigterm')
-        require({db: facts(self.args, db) for db in before} == before, 'SIGTERM_COMMITTED_HISTORY_RETAINED')
+        self.student_host.stop(); window = [time.time(), None]; self.student_host.restart(); self.host.start('after-sigterm')
+        deadline = time.monotonic() + 15
+        attempt = 0
+        while True:
+            after = {db: row_snapshot(self.args, db) for db in before}; window[1] = time.time()
+            log = subprocess.run(['docker', 'logs', '--since', str(window[0]), self.student_host.name], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode()
+            (self.directory / ('sigterm-after-' + str(attempt) + '-rows.json')).write_text(json.dumps(after, indent=2))
+            try:
+                metadata = restart_facts(before, after, self.student_db, window, log); break
+            except Failure:
+                if time.monotonic() >= deadline: raise
+                attempt += 1; time.sleep(.2)
+        (self.directory / 'sigterm-student-recovery.log').write_text(log)
         require(self.intake(self.mixed)['handoffCompleted'], 'SIGTERM_HISTORY_HTTP_READ')
-        self.fault_record('sigterm', {'owned_pid': pid, 'seconds': round(time.monotonic() - start, 3), 'facts_equal': True})
+        self.fault_record('sigterm', {'owned_pid': pid, 'seconds': round(time.monotonic() - start, 3), 'fixed_and_history_facts_equal': True, 'proven_student_restart_metadata': metadata})
 
     def issuer_token_expiry(self):
         claims = json.loads(oidc.un64(self.initial_admin_token.split('.')[1]))
