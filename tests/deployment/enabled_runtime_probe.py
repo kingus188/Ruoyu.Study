@@ -357,10 +357,20 @@ class Runtime:
     def create(self, record, paths=None, regions=None, key=None):
         key = key or str(uuid.uuid4())
         common = {'studentId': self.student, 'sourceUploadId': record['id'], 'expectedContentRevision': record['contentRevision'], 'requestKey': key, 'subject': 1, 'grade': 7, 'rootCause': 'Owned runtime creation'}
-        if regions is not None:
-            result = self.ok('mistake', 'POST', '/api/mistakes', {**common, 'sourceRegions': regions}); ids = [result['id']]
+        path = '/api/mistakes' if regions is not None else '/api/mistakes/upload'
+        body = {**common, **({'sourceRegions': regions} if regions is not None else {'imagePaths': paths or [entry['path'] for entry in record['imageEntries'] if entry['type'] == 'mistake']})}
+        for attempt in range(300):
+            status, result = self.request('mistake', 'POST', path, body)
+            if status == 409 and result.get('errorKind') == 'intake_busy': time.sleep(.2); continue
+            if status not in (200, 201, 202):
+                (self.directory / 'last-create-failure.json').write_text(json.dumps({'status': status, 'body': result}, indent=2))
+            require(status in (200, 201, 202), 'BUSINESS_HTTP_' + str(status))
+            result = result.get('data', result)
+            break
+        else: raise Failure('CREATE_LEASE_BUSY_BOUNDED')
+        if regions is not None: ids = [result['id']]
         else:
-            result = self.ok('mistake', 'POST', '/api/mistakes/upload', {**common, 'imagePaths': paths or [entry['path'] for entry in record['imageEntries'] if entry['type'] == 'mistake']}); require(result['success'], 'MANUAL_CREATE_SUCCESS'); ids = result['createdItemIds']
+            require(result['success'], 'MANUAL_CREATE_SUCCESS'); ids = result['createdItemIds']
         require(len(ids) == 1, 'ONE_MANUAL_GROUP_ITEM')
         self.operations.append({'record': record, 'key': key, 'paths': paths, 'regions': regions, 'ids': ids})
         return ids[0]
