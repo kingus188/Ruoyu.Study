@@ -78,7 +78,7 @@ class TransportTests(unittest.TestCase):
         finally: b.close()
     def test_launcher_missing_arguments_are_bounded_errors(self):
         launcher = pathlib.Path(__file__).resolve().parents[2] / 'script/build-script/07-mistake.isolated-deploy-verification.sh'
-        for flag in ('--target', '--commit', '--pg-image', '--minio-image', '--mc-image', '--strict-fixture', '--student-enabled-fixture', '--seaweed-image'):
+        for flag in ('--target', '--commit', '--pg-image', '--minio-image', '--mc-image', '--strict-fixture', '--student-enabled-fixture', '--seaweed-image', '--transport-image'):
             with self.subTest(flag=flag):
                 result = subprocess.run(['bash', str(launcher), flag], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3)
                 self.assertEqual(2, result.returncode); self.assertIn(b'requires a value', result.stderr)

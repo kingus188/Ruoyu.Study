@@ -15,6 +15,7 @@
 #        [--pg-image <image>] [--minio-image <image>] [--mc-image <image>]
 #        [--strict-fixture <mode-0600-json>]
 #        [--student-enabled-fixture <mode-0600-json>] [--seaweed-image <digest>]
+#        [--transport-image <python-3.11@sha256:digest>]
 #
 # The target directory must be empty or nonexistent and must live outside this
 # repository. Evidence lands in <target>/.deploy-verify/ (per-cell logs, redacted
@@ -35,7 +36,7 @@ ulimit -c 0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 HOST_PROJECT_REL="src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj"
-EXPORT_PATHS=(tests/deployment/runtime_transport.py tests/deployment/enabled_runtime_probe.py tests/deployment/strict_local_probe.py docs/deploy-test/scripts/isolated_oidc_probe.py src/services/ruoyu.mistake/src src/ruoyu.common/backend/Ruoyu.Study.Common src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared)
+EXPORT_PATHS=(tests/deployment/runtime_transport.py tests/deployment/runtime_transport_server.py tests/deployment/enabled_runtime_probe.py tests/deployment/strict_local_probe.py docs/deploy-test/scripts/isolated_oidc_probe.py src/services/ruoyu.mistake/src src/ruoyu.common/backend/Ruoyu.Study.Common src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared)
 
 TARGET=""
 COMMIT=""
@@ -49,6 +50,7 @@ MC_IMAGE="pgsty/mc"
 STRICT_FIXTURE=""
 ENABLED_FIXTURE=""
 SEAWEED_IMAGE=""
+TRANSPORT_IMAGE=""
 ENABLED_PID=""
 EVIDENCE_DIR=""
 NAME_PREFIX=""
@@ -57,7 +59,7 @@ usage() { grep '^#' "$0" | sed 's/^# \?//' | sed -n '2,29p'; exit "${1:-2}"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --target|--commit|--pg-image|--minio-image|--mc-image|--strict-fixture|--student-enabled-fixture|--seaweed-image)
+    --target|--commit|--pg-image|--minio-image|--mc-image|--strict-fixture|--student-enabled-fixture|--seaweed-image|--transport-image)
       [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || { echo "Error: $1 requires a value" >&2; exit 2; } ;;&
     -h|--help) usage 0 ;;
     --target) TARGET="${2:-}"; shift 2 ;;
@@ -66,6 +68,7 @@ while [ $# -gt 0 ]; do
     --minio-image) MINIO_IMAGE="${2:-}"; shift 2 ;;
     --mc-image) MC_IMAGE="${2:-}"; shift 2 ;;
     --student-enabled-fixture) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --student-enabled-fixture requires a restricted input file" >&2; exit 2; }; ENABLED_FIXTURE="$2"; shift 2 ;;
+    --transport-image) TRANSPORT_IMAGE="$2"; shift 2 ;;
     --seaweed-image) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --seaweed-image requires a pinned image" >&2; exit 2; }; SEAWEED_IMAGE="$2"; shift 2 ;;
     --strict-fixture) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --strict-fixture requires a restricted input file" >&2; exit 2; }; STRICT_FIXTURE="$2"; shift 2 ;;
     *) echo "Error: unknown argument: $1" >&2; usage ;;
@@ -85,6 +88,7 @@ if [ -n "$STRICT_FIXTURE" ]; then
 fi
 if [ -n "$ENABLED_FIXTURE" ]; then
   python3 "$REPO_ROOT/tests/deployment/enabled_runtime_probe.py" validate --fixture "$ENABLED_FIXTURE" || exit 1
+  [ -n "$TRANSPORT_IMAGE" ] || { echo "FAIL: Student-enabled verification requires pinned --transport-image" >&2; exit 2; }
   [ -n "$SEAWEED_IMAGE" ] || { echo "FAIL: Student-enabled verification requires --seaweed-image" >&2; exit 2; }
   ENABLED_STEP=$((TOTAL_STEPS + 1)); TOTAL_STEPS="$ENABLED_STEP"
   EXPORT_PATHS+=(src/services/ruoyu.student/src tests/deployment/RuntimeSchemaFixture)
@@ -297,7 +301,7 @@ done
 [ "$minio_ready" -eq 1 ] || die "minio did not become ready within 60s"
 # mc joins the same docker network and addresses the minio container directly;
 # credentials stay in the container environment and are never echoed.
-if ! docker run --rm --network "$NET_NAME" \
+if ! docker run --rm --network "$NET_NAME" --label "ruoyu.deployverify.owner=$NAME_PREFIX" \
   -e "MC_HOST_verify=http://$OSS_ACCESS_KEY:$OSS_SECRET_KEY@$MINIO_NAME:9000" \
   --entrypoint /bin/sh \
   "$MC_IMAGE" -c "mc mb --ignore-existing verify/$OSS_BUCKET && echo deploy-verify > /tmp/seed && mc cp /tmp/seed verify/$OSS_BUCKET/$OSS_OBJECT" \
@@ -656,7 +660,7 @@ if [ -n "$ENABLED_FIXTURE" ]; then
   env "${CLEAN_ARGS[@]}" "${LOCAL_ENV[@]}" python3 "$EXPORT_DIR/tests/deployment/enabled_runtime_probe.py" run \
     --fixture "$ENABLED_FIXTURE" --host-dll "$HOST_DLL" --student-publish "$STUDENT_PUBLISH_DIR" \
     --pg-container "$PG_NAME" --pg-user "$PG_USER" --s3-container "$MINIO_NAME" --network "$NET_NAME" \
-    --owner "$NAME_PREFIX" --commit "$ACTUAL_COMMIT" --evidence "$EVIDENCE_DIR/enabled" &
+    --owner "$NAME_PREFIX" --commit "$ACTUAL_COMMIT" --evidence "$EVIDENCE_DIR/enabled" --transport-image "$TRANSPORT_IMAGE" &
   ENABLED_PID="$!"; enabled_status=0
   wait "$ENABLED_PID" || enabled_status="$?"; ENABLED_PID=""
   if [ "$enabled_status" = 0 ]; then

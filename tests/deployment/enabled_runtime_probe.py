@@ -20,6 +20,7 @@ import struct
 import subprocess
 import sys
 import threading
+import traceback
 import time
 import urllib.parse
 import urllib.request
@@ -50,7 +51,7 @@ def docker_inventory():
              'running': v['State']['Running'], 'started_at': v['State']['StartedAt'],
              'finished_at': v['State']['FinishedAt'], 'restart_count': v['RestartCount'],
              'networks': sorted(v['NetworkSettings']['Networks']),
-             'mounts': [(m['Type'], m.get('Name'), m['Source'], m['Destination'], m['RW']) for m in v['Mounts']]}
+             'mounts': sorted([(m['Type'], m.get('Name'), m['Source'], m['Destination'], m['RW']) for m in v['Mounts']], key=lambda m: m[3])}
             for v in objects]
 
 
@@ -167,6 +168,49 @@ class StudentHost:
         owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner); strict.command(['docker', 'rm', '-fv', self.name])
 
 
+class DockerCommitTransport:
+    def __init__(self, args, mode):
+        self.args = args
+        self.name = args.owner + '-pg-transport-' + mode.lower()
+        self.token = secrets.token_urlsafe(40)
+        self.port, control_port = strict.available_port(), strict.available_port()
+        self.base = 'http://127.0.0.1:' + str(control_port)
+        self.event = self
+        env = args.private / (self.name + '.env')
+        env.write_text('OWNED_PG_HOST=' + args.pg_container + '\nOWNED_CONTROL=' + self.token + '\n'); env.chmod(0o600)
+        strict.command(['docker', 'run', '-d', '--name', self.name, '--label', 'ruoyu.deployverify.owner=' + args.owner,
+                        '--network', args.network, '--memory=80m', '--memory-swap=80m', '--env-file', str(env),
+                        '-p', '127.0.0.1:' + str(self.port) + ':5433', '-p', '127.0.0.1:' + str(control_port) + ':8089',
+                        '-v', str(HERE) + ':/transport:ro', '-w', '/transport', args.transport_image,
+                        'python3', 'runtime_transport_server.py'])
+        for attempt in range(150):
+            try:
+                self.call('GET', '/event'); return
+            except Exception: time.sleep(.1)
+        raise Failure('OWNED_PG_TRANSPORT_START')
+    def call(self, method, path, body=None):
+        request = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json'})
+        with oidc.client().open(request, timeout=3) as response: return json.loads(response.read())
+    def select(self, database, table, phase): self.call('POST', '/select', {'database': database, 'table': table, 'phase': phase})
+    def wait(self, seconds):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if self.call('GET', '/event')['event']: return True
+            time.sleep(.1)
+        return False
+    @property
+    def result(self): return self.call('GET', '/event')['result']
+    @property
+    def arm(self): return None
+    @arm.setter
+    def arm(self, value):
+        require(value is None, 'PG_TRANSPORT_CONTROL'); self.call('POST', '/cancel', {})
+    def close(self):
+        value = owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner)
+        if value['State']['Running']: strict.command(['docker', 'stop', '--time', '30', self.name])
+        (self.args.private / (self.name + '-final.log')).write_bytes(subprocess.run(['docker', 'logs', self.name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
+
+
 class Runtime:
     def __init__(self, args, config, mode, tokens, identities):
         self.args, self.config, self.mode, self.tokens, self.identities = args, config, mode, tokens, identities
@@ -221,7 +265,7 @@ class Runtime:
         except Exception as error:
             result = {'mode': self.mode, 'cell': name, 'passed': False, 'error': str(error) if isinstance(error, Failure) else type(error).__name__, 'seconds': round(time.monotonic() - start, 3)}
             print(self.mode, name, 'FAIL', result['error'], flush=True)
-            (self.directory / (re.sub(r'[^A-Za-z0-9_-]', '_', name) + '-failure.txt')).write_text(type(error).__name__ + '\n')
+            (self.directory / (re.sub(r'[^A-Za-z0-9_-]', '_', name) + '-failure.txt')).write_text(traceback.format_exc())
         self.results.append(result)
         (self.args.evidence / (self.mode.lower() + '-cells.json')).write_text(json.dumps(self.results, indent=2) + '\n')
         return result['passed']
@@ -232,11 +276,11 @@ class Runtime:
         network = json.loads(strict.command(['docker', 'network', 'inspect', self.args.network]))[0]
         require(network.get('Labels', {}).get('ruoyu.deployverify.owner') == self.args.owner, 'NETWORK_OWNER')
         gateway = network['IPAM']['Config'][0]['Gateway']
-        self.commit_transport = CommitTransport(self.pg_endpoint, bind=gateway)
+        self.commit_transport = DockerCommitTransport(self.args, self.mode)
         self.public = strict.ObjectProxy(self.oss_endpoint, self.oss_env['Mistake__Local__Oss__BucketName'], 'owned-runtime-' + secrets.token_hex(6))
         self.vl = VlFixture()
         self.s3_transport = S3Transport(self.oss_endpoint)
-        student_connection = 'Host=' + gateway + ';Port=' + str(self.commit_transport.port) + ';Database=' + self.student_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
+        student_connection = 'Host=' + self.commit_transport.name + ';Port=5433' + ';Database=' + self.student_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
         student_env = {'ASPNETCORE_ENVIRONMENT': 'Production', 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': '1', 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
                        'ConnectionStrings__StudentDb': student_connection, 'ConnectionStrings__Default': student_connection,
                        'Oss__InternalEndpoint': self.args.s3_container + ':9000', 'Oss__InternalSecure': 'false',
@@ -246,7 +290,7 @@ class Runtime:
                        'Student__Integration__Mistake__PublicKeys__0__KeyId': 'runtime', 'Student__Integration__Mistake__PublicKeys__0__PublicKeyPath': '/keys/service.pub', 'Logging__LogLevel__Default': 'Warning'}
         self.student_host = StudentHost(self.args, self.config, self.args.owner + '-student-' + self.mode.lower(), student_env)
         self.student_transport = StudentTransport(self.student_host.endpoint, str(self.args.private / 'server.crt'), str(self.args.private / 'server.key'))
-        connection = 'Host=' + gateway + ';Port=' + str(self.commit_transport.port) + ';Database=' + self.mistake_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
+        connection = 'Host=127.0.0.1;Port=' + str(self.commit_transport.port) + ';Database=' + self.mistake_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
         self.profile = {**os.environ, 'ASPNETCORE_ENVIRONMENT': 'Production', 'Mistake__ConfigMode': self.mode, 'Mistake__Http__Port': str(strict.available_port()),
                         'ConnectionStrings__MistakeLocal': connection, 'ConnectionStrings__Default': connection, 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': str(strict.available_port()), 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
                         'Mistake__Student__Enabled': 'true', 'Mistake__Local__Student__Url': self.student_transport.url, 'StudentService__Url': self.student_transport.url,
@@ -431,10 +475,10 @@ class Runtime:
         record = self.upload(3)
         for attempt in range(600):
             status, body = self.request('mistake', 'GET', self.intake_path(record))
-            if status == 200 and body['data']['materialized'] and body['data']['targetReady']: break
+            if status == 200 and body.get('data', body)['materialized'] and body.get('data', body)['targetReady']: break
             time.sleep(.2)
-        require(status == 200 and body['data']['materialized'] and body['data']['mode'] == 'Automatic', 'ACTUAL_POLLING_AUTOMATIC_COMPLETE_PLAN')
-        ids = body['data']['itemIds']; require(len(ids) == 2, 'AUTOMATIC_TWO_GROUPS')
+        require(status == 200 and body.get('data', body)['materialized'] and body.get('data', body)['mode'] == 'Automatic', 'ACTUAL_POLLING_AUTOMATIC_COMPLETE_PLAN')
+        ids = body.get('data', body)['itemIds']; require(len(ids) == 2, 'AUTOMATIC_TWO_GROUPS')
         for item in ids: self.confirm(item)
         for attempt in range(300):
             view = self.intake(record)
@@ -781,10 +825,47 @@ class Runtime:
         finally: second.stop()
 
 
+    def object_boundaries(self):
+        target = self.intake(self.single)['targets'][0]['targetKey']
+        before = facts(self.args, self.mistake_db)
+        signed = self.ok('mistake', 'POST', '/api/mistakes/presigned-url', {'objectPath': target, 'expirySeconds': 300, 'size': 'full'})['url']
+        original = urllib.parse.urlsplit(signed)
+        wrong_prefix = urllib.parse.urlunsplit(original._replace(path='/unowned-prefix' + original.path))
+        require(oidc.request(oidc.client(), wrong_prefix)[0] == 404, 'WRONG_PUBLIC_PREFIX_NOT_READABLE')
+        pieces = original.path.split('/'); bucket = self.oss_env['Mistake__Local__Oss__BucketName']
+        wrong_bucket = urllib.parse.urlunsplit(original._replace(path=original.path.replace('/' + bucket + '/', '/unowned-bucket/', 1)))
+        require(oidc.request(oidc.client(), wrong_bucket)[0] == 404, 'WRONG_PUBLIC_BUCKET_NOT_READABLE')
+        changed_authority = urllib.parse.urlunsplit(original._replace(netloc='127.0.0.1:' + str(strict.available_port())))
+        try: oidc.request(oidc.client(), changed_authority, timeout=2)
+        except (urllib.error.URLError, OSError): pass
+        else: raise Failure('WRONG_PUBLIC_AUTHORITY_READABLE')
+        require(facts(self.args, self.mistake_db) == before, 'PUBLIC_REJECTIONS_NO_FACT_CHANGE')
+        for path, expected in self.source_bytes.items():
+            actual = strict.s3_request(self.oss_env, 'GET', '/' + bucket + '/' + path)
+            require(actual == expected, 'ALL_ORIGINAL_SOURCE_BYTES_RETAINED')
+        returns = sql(self.args, self.mistake_db, "SELECT a.object_key,a.phase,o.expected_length,o.expected_sha256 FROM source_return_attempt a JOIN source_return_object o USING(item_id,position) WHERE a.phase='CopySettled'").splitlines()
+        require(returns, 'REAL_REVERSE_COPY_SETTLED_EXISTS')
+        for row in returns:
+            path, phase, length, digest = row.split('|')
+            actual = strict.s3_request(self.oss_env, 'GET', '/' + bucket + '/' + path)
+            require(len(actual) == int(length) and hashlib.sha256(actual).hexdigest() == digest, 'COPY_SETTLED_EXACT_REVERSE_BYTES')
+        payload = b'R' * (32 * 1024 * 1024)
+        path = 'mistakes/owned-runtime-capacity/' + str(uuid.uuid4())
+        transport_env = {**self.oss_env, 'Mistake__Local__Oss__InternalEndpoint': self.s3_transport.url}
+        strict.s3_request(transport_env, 'PUT', '/' + bucket + '/' + path, payload=payload)
+        require(strict.s3_request(transport_env, 'GET', '/' + bucket + '/' + path) == payload, 'S3_TRANSPORT_EXACT_32_MIB_ACTUAL_ROUNDTRIP')
+        attempts = len(self.s3_transport.events)
+        try: strict.s3_request(transport_env, 'PUT', '/' + bucket + '/' + path + '-over', payload=payload + b'R')
+        except (Failure, OSError, http.client.HTTPException): pass
+        else: raise Failure('S3_TRANSPORT_OVER_32_MIB_ACCEPTED')
+        require(len(self.s3_transport.events) == attempts, 'OVERSIZE_NOT_FORWARDED_TO_S3')
+        self.fault_record('object-boundaries', {'original_source_count': len(self.source_bytes), 'copy_settled_reverse_count': len(returns), 'all_bytes_length_sha256_verified': True, 'wrong_bucket_prefix_authority_rejected': True, 'actual_s3_transport_bytes': len(payload), 'oversize_request_rejected_before_forward': True, 'physical_gc': False})
+
+
 FULL_CELLS = ('startup', 'manual_lifecycle', 'replay_and_learning', 'automatic', 'new_revision',
               'student_commit_before', 'student_commit_during', 'student_commit_after',
               'mistake_commit_before', 'mistake_commit_during', 'mistake_commit_after',
-              'unknown_copy', 'history_get_failure', 'two_instance_fence', 'business_auth_tls',
+              'unknown_copy', 'object_boundaries', 'history_get_failure', 'two_instance_fence', 'business_auth_tls',
               'dependency_degradation', 'disable_replay', 'upgrade_restore', 'sigterm_restart')
 
 
@@ -809,6 +890,7 @@ def run(args, config):
     require(re.fullmatch(r'mistake-deployverify-[a-f0-9]+', args.owner), 'RESOURCE_OWNER_NAME')
     for name in (args.pg_container, args.s3_container): owned_container(name, 'ruoyu.deployverify.owner', args.owner)
     control = config['issuer_control']; owned_container(control['container'], control['label'], control['owner'])
+    require(re.fullmatch(r'[^\s]+@sha256:[a-f0-9]{64}', args.transport_image) is not None, 'TRANSPORT_IMAGE_NOT_PINNED')
     before = docker_inventory()
     (args.evidence / 'before-inventory.json').write_text(json.dumps(before, indent=2) + '\n')
     certificates(args, config)
@@ -830,7 +912,7 @@ def run(args, config):
             runtime.close(success)
             results.extend(runtime.results)
             manifests.append({'mode': mode, 'student_db': runtime.student_db, 'mistake_db': runtime.mistake_db,
-                              'student_container': runtime.student_host.name if runtime.student_host else None,
+                              'student_container': args.owner + '-student-' + mode.lower(), 'pg_transport_container': args.owner + '-pg-transport-' + mode.lower(),
                               'private_recovery_directory': str(runtime.directory), 'runtime_image': config['runtime_image']})
     after = docker_inventory()
     excluded = {control['container']}
@@ -858,19 +940,23 @@ def main():
     parser.add_argument('--host-dll'); parser.add_argument('--student-publish')
     parser.add_argument('--pg-container'); parser.add_argument('--pg-user')
     parser.add_argument('--s3-container'); parser.add_argument('--network'); parser.add_argument('--owner')
-    parser.add_argument('--commit'); parser.add_argument('--evidence')
+    parser.add_argument('--commit'); parser.add_argument('--evidence'); parser.add_argument('--transport-image')
     parser.add_argument('--development-cells', help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         config = fixture(args.fixture)
         if args.action == 'validate': print('PASS restricted real-provider/runtime fixture validation'); return 0
-        for name in ('host_dll', 'student_publish', 'pg_container', 'pg_user', 's3_container', 'network', 'owner', 'commit', 'evidence'):
+        for name in ('host_dll', 'student_publish', 'pg_container', 'pg_user', 's3_container', 'network', 'owner', 'commit', 'evidence', 'transport_image'):
             require(getattr(args, name), 'MISSING_' + name.upper())
         signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(Failure('INTERRUPTED')))
         signal.signal(signal.SIGINT, lambda *_: (_ for _ in ()).throw(Failure('INTERRUPTED')))
         run(args, config)
         return 0
     except Exception as error:
+        if args.action == 'run' and args.evidence and pathlib.Path(args.evidence).is_dir():
+            reason = str(error) if isinstance(error, Failure) else type(error).__name__
+            (pathlib.Path(args.evidence) / 'failure.json').write_text(json.dumps({'passed': False, 'commit': args.commit, 'error': reason, 'complete_required_matrix': False, 'dependency_skips': 0}) + '\n')
+            if getattr(args, 'private', None): (args.private / 'initialization-failure.log').write_text(traceback.format_exc())
         print('FAIL enabled runtime:', str(error) if isinstance(error, Failure) else type(error).__name__, flush=True)
         return 1
 

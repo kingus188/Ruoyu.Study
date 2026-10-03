@@ -85,7 +85,7 @@ class StudentTransport:
 
 class CommitTransport:
     """PostgreSQL packet forwarding with exact owned DB/write/COMMIT fault selection."""
-    def __init__(self, endpoint, bind='127.0.0.1'):
+    def __init__(self, endpoint, bind='127.0.0.1', port=0):
         self.endpoint = endpoint
         self.arm = None
         self.event = threading.Event()
@@ -171,7 +171,7 @@ class CommitTransport:
         class Server(socketserver.ThreadingTCPServer):
             allow_reuse_address = True
             daemon_threads = True
-        self.server = Server((bind, 0), Handler)
+        self.server = Server((bind, port), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.port = self.server.server_address[1]
@@ -215,12 +215,12 @@ class S3Transport:
                             while self.rfile.readline().strip(): pass
                             break
                         size += length
-                        if size > 34 * 1024 * 1024: self.send_error(413); return
+                        if size > 32 * 1024 * 1024: self.send_error(413); return
                         chunks.append(self.rfile.read(length)); self.rfile.read(2)
                     data = b''.join(chunks)
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
-                    if size > 34 * 1024 * 1024: self.send_error(413); return
+                    if size > 32 * 1024 * 1024: self.send_error(413); return
                     data = self.rfile.read(size)
                 headers = {k: v for k, v in self.headers.items() if k.lower() not in ('connection', 'transfer-encoding', 'content-length')}
                 connection = http.client.HTTPConnection(owner.endpoint, timeout=45)
@@ -236,7 +236,7 @@ class S3Transport:
                     self.send_response(response.status)
                     for k, v in response.getheaders():
                         if k.lower() not in ('connection', 'transfer-encoding', 'content-length'): self.send_header(k, v)
-                    self.send_header('Content-Length', str(len(content))); self.end_headers(); self.wfile.write(content)
+                    self.send_header('Content-Length', response.getheader('Content-Length', '0') if self.command == 'HEAD' else str(len(content))); self.end_headers(); self.wfile.write(content)
                 finally: connection.close()
             do_GET = do_PUT = do_POST = do_DELETE = do_HEAD = dispatch
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
