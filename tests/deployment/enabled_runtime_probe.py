@@ -106,10 +106,22 @@ class VlFixture:
             def do_GET(self):
                 self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
             def do_POST(self):
-                size = int(self.headers.get('Content-Length', '0'))
-                if size > 8 * 1024 * 1024:
-                    self.send_error(413); return
-                request = json.loads(self.rfile.read(size))
+                if self.headers.get('Transfer-Encoding', '').lower() == 'chunked':
+                    parts, size = [], 0
+                    while True:
+                        length = int(self.rfile.readline().split(b';', 1)[0], 16)
+                        if length == 0:
+                            while self.rfile.readline().strip(): pass
+                            break
+                        size += length
+                        if size > 8 * 1024 * 1024: self.send_error(413); return
+                        parts.append(self.rfile.read(length)); self.rfile.read(2)
+                    data = b''.join(parts)
+                else:
+                    size = int(self.headers.get('Content-Length', '0'))
+                    if size > 8 * 1024 * 1024: self.send_error(413); return
+                    data = self.rfile.read(size)
+                request = json.loads(data)
                 owner.calls += 1
                 if owner.delay: time.sleep(owner.delay)
                 if owner.fail:
@@ -158,7 +170,7 @@ class StudentHost:
             time.sleep(.2)
         self.logs('start-timeout'); raise Failure('STUDENT_HOST_READY_TIMEOUT')
     def logs(self, label):
-        (self.args.private / ('student-' + label + '.log')).write_bytes(subprocess.run(['docker', 'logs', self.name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
+        (self.args.private / (self.name + '-' + label + '.log')).write_bytes(subprocess.run(['docker', 'logs', self.name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
     def stop(self, kill=False):
         owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner)
         start = time.monotonic(); strict.command(['docker', 'kill' if kill else 'stop', *([] if kill else ['--time', '30']), self.name]); require(time.monotonic() - start < 31, 'STUDENT_SHUTDOWN_TIMEOUT')
@@ -263,6 +275,7 @@ class Runtime:
             result = {'mode': self.mode, 'cell': name, 'passed': True, 'seconds': round(time.monotonic() - start, 3)}
             print(self.mode, name, 'PASS', flush=True)
         except Exception as error:
+            if isinstance(error, Failure) and str(error) == 'INTERRUPTED': raise
             result = {'mode': self.mode, 'cell': name, 'passed': False, 'error': str(error) if isinstance(error, Failure) else type(error).__name__, 'seconds': round(time.monotonic() - start, 3)}
             print(self.mode, name, 'FAIL', result['error'], flush=True)
             (self.directory / (re.sub(r'[^A-Za-z0-9_-]', '_', name) + '-failure.txt')).write_text(traceback.format_exc())
@@ -291,7 +304,7 @@ class Runtime:
         self.student_host = StudentHost(self.args, self.config, self.args.owner + '-student-' + self.mode.lower(), student_env)
         self.student_transport = StudentTransport(self.student_host.endpoint, str(self.args.private / 'server.crt'), str(self.args.private / 'server.key'))
         connection = 'Host=127.0.0.1;Port=' + str(self.commit_transport.port) + ';Database=' + self.mistake_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
-        self.profile = {**os.environ, 'ASPNETCORE_ENVIRONMENT': 'Production', 'Mistake__ConfigMode': self.mode, 'Mistake__Http__Port': str(strict.available_port()),
+        self.profile = {**{key: value for key, value in os.environ.items() if not key.upper().endswith('_PROXY')}, 'ASPNETCORE_ENVIRONMENT': 'Production', 'Mistake__ConfigMode': self.mode, 'Mistake__Http__Port': str(strict.available_port()),
                         'ConnectionStrings__MistakeLocal': connection, 'ConnectionStrings__Default': connection, 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': str(strict.available_port()), 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
                         'Mistake__Student__Enabled': 'true', 'Mistake__Local__Student__Url': self.student_transport.url, 'StudentService__Url': self.student_transport.url,
                         'Mistake__Student__ServiceAuthentication__Enabled': 'true', 'Mistake__Student__ServiceAuthentication__KeyId': 'runtime', 'Mistake__Student__ServiceAuthentication__PrivateKeyPath': str(self.args.private / 'service.key'),
@@ -390,6 +403,7 @@ class Runtime:
         code, live = self.request('mistake', 'GET', '/health/live', token=None)
         require(code == 200 and live['status'] == 'ok', 'LIVE_HEALTH')
         code, ready = self.request('mistake', 'GET', '/health/ready', token=None)
+        (self.directory / 'ready-first.json').write_text(json.dumps({'status': code, 'body': ready}, indent=2))
         checks = {v['name']: v['ok'] for v in ready['checks']}
         require(code == 200 and set(checks) == {'db', 'oss', 'student', 'vl', 'issuer'} and all(checks.values()), 'COMPLETE_REQUIRED_DEPENDENCIES')
         log = (self.directory / 'normal-start.log').read_text()
@@ -437,7 +451,7 @@ class Runtime:
         require(status == 200 and receipt.get('receiptId'), 'ACTUAL_HISTORICAL_HANDOFF_RECEIPT')
         return_op = 'mistake-return:' + third
         status, returned = self.service('GET', '/api/integrations/mistake/returns/' + return_op + '/receipt', 'uploads.return')
-        require(status == 200 and returned.get('recordId'), 'ACTUAL_HISTORICAL_RETURN_RECEIPT')
+        require(status == 200 and returned.get('uploadRecordId'), 'ACTUAL_HISTORICAL_RETURN_RECEIPT')
         require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(mixed['id'])).strip() == '1', 'ONE_STUDENT_RECEIPT')
         require(sql(self.args, self.mistake_db, 'SELECT count(*) FROM source_return WHERE item_id=' + quote(third) + " AND phase='Completed'").strip() == '1', 'ONE_COMPLETED_RETURN')
         self.mixed, self.mixed_items, self.original_receipt = mixed, [first, second, third], receipt
@@ -843,7 +857,7 @@ class Runtime:
         for path, expected in self.source_bytes.items():
             actual = strict.s3_request(self.oss_env, 'GET', '/' + bucket + '/' + path)
             require(actual == expected, 'ALL_ORIGINAL_SOURCE_BYTES_RETAINED')
-        returns = sql(self.args, self.mistake_db, "SELECT a.object_key,a.phase,o.expected_length,o.expected_sha256 FROM source_return_attempt a JOIN source_return_object o USING(item_id,position) WHERE a.phase='CopySettled'").splitlines()
+        returns = sql(self.args, self.mistake_db, "SELECT a.object_key,a.phase,o.expected_length,o.expected_sha256 FROM source_return_attempt a JOIN source_return_object o USING(item_id,position) WHERE a.phase IN ('CopySettled','Verified') AND a.copy_settled_at IS NOT NULL").splitlines()
         require(returns, 'REAL_REVERSE_COPY_SETTLED_EXISTS')
         for row in returns:
             path, phase, length, digest = row.split('|')
