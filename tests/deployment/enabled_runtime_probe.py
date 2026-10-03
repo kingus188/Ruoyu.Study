@@ -412,6 +412,16 @@ class Runtime:
             if success: self.student_host.remove()
         for dependency in (self.student_transport, self.commit_transport, self.public, self.vl, self.s3_transport):
             if dependency: dependency.close()
+        # A constructor can create its owned container before readiness fails.
+        # Preserve failure data while still stopping that exact child resource.
+        for suffix in ('-student-', '-pg-transport-'):
+            name = self.args.owner + suffix + self.mode.lower()
+            inspected = subprocess.run(['docker', 'inspect', name], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if inspected.returncode: continue
+            value = json.loads(inspected.stdout)[0]
+            require(value['Name'] == '/' + name and value['Config'].get('Labels', {}).get('ruoyu.deployverify.owner') == self.args.owner, 'FAILED_CHILD_RESOURCE_OWNER')
+            if value['State']['Running']: strict.command(['docker', 'stop', '--time', '30', name])
+            (self.directory / (name + '-retained-final.log')).write_bytes(subprocess.run(['docker', 'logs', name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
 
     def startup(self):
         code, live = self.request('mistake', 'GET', '/health/live', token=None)
