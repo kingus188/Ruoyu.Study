@@ -840,12 +840,20 @@ class Runtime:
                 self.fault_record('dependency-' + component, {'ready_http': status, 'checks': checks, 'live_http': 200})
             finally:
                 owned_container(container, label, owner); strict.command(['docker', 'start', container])
-                for attempt in range(150):
+                # Each readiness check performs real discovery/JWKS requests.
+                # Pace recovery instead of exhausting the owned provider's metadata rate budget.
+                deadline = time.monotonic() + 180
+                restored = False
+                last_checks = None
+                while time.monotonic() < deadline:
                     try:
-                        if self.request('mistake', 'GET', '/health/ready', token=None)[0] == 200: break
-                    except Exception: pass
-                    time.sleep(.2)
-                require(self.request('mistake', 'GET', '/health/ready', token=None)[0] == 200, 'DEPENDENCY_RESTORED_' + component.upper())
+                        status, response = self.request('mistake', 'GET', '/health/ready', token=None)
+                        last_checks = response['checks']
+                        if status == 200: restored = True; break
+                    except (OSError, urllib.error.URLError, http.client.HTTPException): pass
+                    time.sleep(5)
+                self.fault_record('dependency-' + component + '-restored', {'ready_http': 200 if restored else 503, 'checks': last_checks, 'bounded_seconds': 180, 'probe_cadence_seconds': 5})
+                require(restored, 'DEPENDENCY_RESTORED_' + component.upper())
         require({db: facts(self.args, db) for db in baseline} == baseline, 'DEPENDENCY_RESTART_DURABLE_FACTS')
 
     def business_auth_tls(self):
