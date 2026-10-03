@@ -204,10 +204,12 @@ class DockerCommitTransport:
                         '-p', '127.0.0.1:' + str(self.port) + ':5433', '-p', '127.0.0.1:' + str(control_port) + ':8089',
                         '-v', str(HERE) + ':/transport:ro', '-w', '/transport', args.transport_image,
                         'python3', 'runtime_transport_server.py'])
+        self.wait_ready()
+    def wait_ready(self):
         for attempt in range(150):
             try:
                 self.call('GET', '/event'); return
-            except Exception: time.sleep(.1)
+            except (OSError, urllib.error.URLError, http.client.HTTPException): time.sleep(.1)
         raise Failure('OWNED_PG_TRANSPORT_START')
     def call(self, method, path, body=None):
         request = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json'})
@@ -754,8 +756,9 @@ class Runtime:
         record = self.upload()
         self.s3_transport.blocked_gets.append('/mistakes/source-targets/' + record['id'] + '/')
         self.s3_transport.copy_put_prefixes = ['/mistakes/source-targets/' + record['id'] + '/']
-        item = self.create(record); self.wait_lease(record)
+        # Arm before create because the real target worker may start the same candidate PUT.
         self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
+        item = self.create(record); self.wait_lease(record)
         thread, _ = self.async_request(lambda: self.request('mistake', 'POST', self.intake_path(record) + '/targets'))
         try:
             require(self.s3_transport.event.wait(30), 'FULL_STATE_RESERVED_COPY_IN_FLIGHT')
@@ -1073,17 +1076,18 @@ class Runtime:
             takeover_at = time.monotonic()
             groups = sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines()
             require(len(groups) == 1, 'TAKEOVER_ONE_COMPLETE_AUTOMATIC_GROUP')
+            # Restore the old process's PG before its late VL attempt; the new fence must still win.
+            owned_container(old_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+            strict.command(['docker', 'start', old_transport.name]); stopped = False
+            old_transport.wait_ready()
             while not any(v['call'] == old_call for v in self.vl.responses) and time.monotonic() < deadline: time.sleep(.2)
             old_response = next((v for v in self.vl.responses if v['call'] == old_call), None)
             require(old_response is not None and old_response['attempted'] > takeover_at, 'ACTUAL_OLD_VL_RESPONSE_ATTEMPT_AFTER_TAKEOVER')
-            owned_container(old_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
-            strict.command(['docker', 'start', old_transport.name]); stopped = False
-            old_transport.call('GET', '/event')
             self.restart('late-owner-normal-restored', {'Mistake__Workers__UploadPollingWorker__Enabled': 'false'})
             require(sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines() == groups, 'LATE_OWNER_NO_EXTRA_ITEM_OR_REPLACEMENT')
             self.targets(record); self.confirm(groups[0]); self.handoff(record)
             require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'LATE_OWNER_ONE_PROVIDER_RECEIPT')
-            self.fault_record('late-owner-worker', {'independent_owned_pids': [old_worker_pid, second.process.pid], 'restarted_owned_pid': self.host.process.pid, 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_attempt_after_takeover': True, 'old_vl_transport_write_succeeded': old_response['write_succeeded'], 'old_client_received_response': 'not_observable_from_fixture', 'one_group_and_receipt': True, 'global_clock_changed': False})
+            self.fault_record('late-owner-worker', {'independent_owned_pids': [old_worker_pid, second.process.pid], 'restarted_owned_pid': self.host.process.pid, 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_attempt_after_takeover': True, 'old_vl_transport_write_succeeded': old_response['write_succeeded'], 'old_client_received_response': 'not_observable_from_fixture', 'old_process_pg_restored_before_late_attempt': True, 'one_group_and_receipt': True, 'global_clock_changed': False})
         finally:
             self.vl.delay = 0
             if stopped:
