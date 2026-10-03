@@ -260,6 +260,8 @@ class Runtime:
         self.profile['Mistake__Local__Oss__InternalEndpoint'] = self.s3_transport.url
         self.profile['Oss__InternalEndpoint'] = self.s3_transport.url
         for capability in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs'): self.profile['Mistake__' + capability + '__Enabled'] = 'true'
+        (self.directory / 'mistake-profile.json').write_text(json.dumps(self.profile, indent=2))
+        (self.directory / 'mistake-profile.json').chmod(0o600)
         for settings in pathlib.Path(self.args.host_dll).parent.glob('appsettings*.json'): shutil.copy2(settings, self.directory)
         for attempt in range(2):
             result = subprocess.run(['dotnet', self.args.host_dll, '--upgrade-empty-db'], cwd=self.directory, env=self.profile, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -787,9 +789,9 @@ FULL_CELLS = ('startup', 'manual_lifecycle', 'replay_and_learning', 'automatic',
 
 
 def certificates(args, config):
-    strict.command(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(args.private / 'ca.key'), '-out', str(args.private / 'ca.crt'), '-days', '3', '-subj', '/CN=Owned Student Runtime CA'])
+    strict.command(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(args.private / 'ca.key'), '-out', str(args.private / 'ca.crt'), '-days', '3', '-subj', '/CN=Owned Student Runtime CA', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign', '-addext', 'subjectKeyIdentifier=hash'])
     strict.command(['openssl', 'req', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(args.private / 'server.key'), '-out', str(args.private / 'server.csr'), '-subj', '/CN=127.0.0.1'])
-    extensions = args.private / 'extensions'; extensions.write_text('subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n')
+    extensions = args.private / 'extensions'; extensions.write_text('subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nauthorityKeyIdentifier=keyid,issuer\nsubjectKeyIdentifier=hash\n')
     strict.command(['openssl', 'x509', '-req', '-in', str(args.private / 'server.csr'), '-CA', str(args.private / 'ca.crt'), '-CAkey', str(args.private / 'ca.key'), '-CAcreateserial', '-out', str(args.private / 'server.crt'), '-days', '3', '-extfile', str(extensions)])
     strict.command(['openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048', '-out', str(args.private / 'service.key')])
     strict.command(['openssl', 'pkey', '-in', str(args.private / 'service.key'), '-pubout', '-out', str(args.private / 'service.pub')])
