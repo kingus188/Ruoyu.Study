@@ -190,7 +190,9 @@ public static class DatabaseInitializer
             var sql = getTableCreationSql(tableName);
             if (sql != null)
             {
-                await context.Database.ExecuteSqlRawAsync(sql);
+                // Declarative DDL contains literal JSON/function braces, not EF format placeholders.
+                await context.Database.ExecuteSqlRawAsync(sql.Replace("{", "{{", StringComparison.Ordinal)
+                    .Replace("}", "}}", StringComparison.Ordinal));
                 logger.LogInformation("已创建缺失的表：{Table}", tableName);
             }
             else

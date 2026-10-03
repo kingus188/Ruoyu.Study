@@ -11,3 +11,5 @@ ruoyu.student 是学生域微服务，负责学生档案、账户映射、开放
 | [Integration/](./Integration/README.md) | 外部系统交互 |
 | [database/](./database/README.md) | 数据结构与数据主责 |
 | [development/](./development/README.md) | 开发执行支持 |
+
+[StorageReferences v1](../../../../docs/integrations/StorageReferences.md)：本域完整持久引用快照、专属服务身份与升级/恢复。

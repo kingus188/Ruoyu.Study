@@ -64,6 +64,10 @@ docs/
 仓库是多上下文模型，不创建根 `CONTEXT.md`。Context 与 ADR 的详细路由见
 `.agent/rules/documentation-policy.md`。
 
+## 跨服务引用合同
+
+[StorageReferences](./integrations/StorageReferences.md)定义三引用提供方与外部Admin的v1观察合同、机器校验及启停/恢复边界。
+
 ## 子项目文档入口速查
 
 | 子项目 | 文档入口 |

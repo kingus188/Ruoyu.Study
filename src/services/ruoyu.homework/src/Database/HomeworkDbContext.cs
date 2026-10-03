@@ -21,6 +21,7 @@ public class HomeworkDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Configure(modelBuilder);
 
         modelBuilder.Entity<HomeworkEntity>(entity =>
         {
