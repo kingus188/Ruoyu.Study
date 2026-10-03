@@ -649,8 +649,12 @@ class Runtime:
         require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'HISTORY_RECOVERY_ONE_RECEIPT')
 
     def unknown_copy(self):
-        record = self.upload(); item = self.create(record)
+        record = self.upload()
+        # The production target worker may copy immediately after create.
+        # Arm before publishing the materialized group so that either real
+        # worker or HTTP advancement meets the same controlled transport fault.
         self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
+        item = self.create(record)
         thread, outcome = self.async_request(lambda: self.request('mistake', 'POST', self.intake_path(record) + '/targets'))
         try:
             require(self.s3_transport.event.wait(30), 'REAL_COPY_RESPONSE_NOT_REACHED')
@@ -665,6 +669,7 @@ class Runtime:
             selected = self.intake(record)['targets'][0]['targetKey']; self.signed(selected, self.source_bytes[record['imageEntries'][0]['path']])
             self.confirm(item); self.handoff(record)
         finally:
+            self.fault_record('copy-transport-final', {'source_upload_id': record['id'], 'copy_fault': self.s3_transport.result, 'events': self.s3_transport.events[-30:]})
             self.s3_transport.fault = False; self.s3_transport.release.set()
 
     def reverse_copy_cancel(self):
