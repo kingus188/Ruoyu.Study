@@ -1,0 +1,876 @@
+#!/usr/bin/env python3
+"""Controlled real Student-enabled Local/Platform production Host verification."""
+import argparse
+import base64
+import hashlib
+import http.client
+import http.server
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import resource
+import secrets
+import shutil
+import signal
+import socket
+import ssl
+import struct
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+import urllib.error
+import uuid
+import zlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import strict_local_probe as strict
+from runtime_transport import CommitTransport, StudentTransport, S3Transport
+Failure, require, oidc = strict.Failure, strict.require, strict.oidc
+
+
+def fixture(path):
+    config = strict.fixture(path)
+    require(re.fullmatch(r'[^\s]+@sha256:[a-f0-9]{64}', config.get('runtime_image', '')) is not None, 'FIXTURE_RUNTIME_IMAGE')
+    control = config.get('issuer_control', {})
+    for key in ('container', 'label', 'owner'):
+        require(isinstance(control.get(key), str) and re.fullmatch(r'[A-Za-z0-9_.-]+', control[key]), 'FIXTURE_ISSUER_CONTROL')
+    return config
+
+
+def docker_inventory():
+    ids = strict.command(['docker', 'ps', '-aq']).decode().split()
+    objects = json.loads(strict.command(['docker', 'inspect', *ids])) if ids else []
+    return [{'id': v['Id'], 'name': v['Name'].lstrip('/'), 'image': v['Image'],
+             'running': v['State']['Running'], 'started_at': v['State']['StartedAt'],
+             'finished_at': v['State']['FinishedAt'], 'restart_count': v['RestartCount'],
+             'networks': sorted(v['NetworkSettings']['Networks']),
+             'mounts': [(m['Type'], m.get('Name'), m['Source'], m['Destination'], m['RW']) for m in v['Mounts']]}
+            for v in objects]
+
+
+def owned_container(name, label, owner):
+    values = json.loads(strict.command(['docker', 'inspect', name]))
+    require(len(values) == 1 and values[0]['Name'] == '/' + name
+            and values[0]['Config'].get('Labels', {}).get(label) == owner, 'RESOURCE_OWNER')
+    return values[0]
+
+
+def sql(args, database, query):
+    require(re.fullmatch(r'[a-z0-9_]+', database), 'OWNED_DATABASE_NAME')
+    result = subprocess.run(['docker', 'exec', '-i', args.pg_container, 'psql', '-X', '-At',
+                             '-v', 'ON_ERROR_STOP=1', '-U', args.pg_user, '-d', database],
+                            input=query.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        (args.private / 'last-sql-error.log').write_bytes(result.stderr)
+        raise Failure('OWNED_SQL')
+    return result.stdout.decode()
+
+
+def quote(value):
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def facts(args, database):
+    tables = sql(args, database, "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").splitlines()
+    result = {}
+    for table in tables:
+        rows = sql(args, database, 'SELECT row_to_json(x)::text FROM "' + table.replace('"', '""') + '" x ORDER BY row_to_json(x)::text COLLATE "C"')
+        result[table] = {'rows': len(rows.splitlines()), 'sha256': hashlib.sha256(rows.encode()).hexdigest()}
+    return result
+
+
+def png(number):
+    def chunk(kind, data):
+        return struct.pack('!I', len(data)) + kind + data + struct.pack('!I', zlib.crc32(kind + data))
+    raw = (bytes([0]) + bytes([number % 256, (number // 256) % 256, (number // 65536) % 256, 255]) * 4) * 4
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', 4, 4, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+
+
+class VlFixture:
+    """The authorized bounded deterministic OpenAI-compatible VL dependency."""
+    def __init__(self):
+        self.calls = 0
+        self.fail = False
+        self.delay = 0
+        self.groups = None
+        owner = self
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_GET(self):
+                self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
+            def do_POST(self):
+                size = int(self.headers.get('Content-Length', '0'))
+                if size > 8 * 1024 * 1024:
+                    self.send_error(413); return
+                request = json.loads(self.rfile.read(size))
+                owner.calls += 1
+                if owner.delay: time.sleep(owner.delay)
+                if owner.fail:
+                    self.send_response(503); self.send_header('Content-Length', '0'); self.end_headers(); return
+                images = sum(1 for message in request.get('messages', []) for part in message.get('content', [])
+                             if isinstance(part, dict) and part.get('type') == 'image_url')
+                groups = owner.groups or [{'imageIndices': list(range(images)), 'subject': 1, 'grade': 7, 'rootCause': 'Owned deterministic runtime analysis'}]
+                content = json.dumps(groups)
+                if any('refined one-sentence' in str(message.get('content', '')) for message in request.get('messages', [])): content = 'Owned refined diagnosis'
+                result = json.dumps({'id': 'owned-runtime', 'object': 'chat.completion',
+                                     'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': content}, 'finish_reason': 'stop'}]}).encode()
+                self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(result))); self.end_headers()
+                try: self.wfile.write(result)
+                except (BrokenPipeError, ConnectionResetError): pass
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True); self.thread.start()
+        self.url = 'http://127.0.0.1:' + str(self.server.server_port) + '/v1'
+    def close(self):
+        self.server.shutdown(); self.server.server_close(); self.thread.join()
+
+
+class StudentHost:
+    def __init__(self, args, config, name, environment):
+        self.args, self.config, self.name = args, config, name
+        self.environment = environment.copy()
+        env = args.private / (name + '.env')
+        env.write_text(''.join(k + '=' + v + '\n' for k, v in environment.items())); env.chmod(0o600)
+        strict.command(['docker', 'run', '-d', '--name', name, '--label', 'ruoyu.deployverify.owner=' + args.owner,
+                        '--network', args.network, '--memory=450m', '--memory-swap=450m', '--user', str(os.getuid()) + ':' + str(os.getgid()),
+                        '--env-file', str(env), '-v', str(pathlib.Path(args.student_publish).resolve()) + ':/app:ro',
+                        '-v', str(args.private / 'service.pub') + ':/keys/service.pub:ro', '-w', '/app',
+                        config['runtime_image'], 'dotnet', 'Ruoyu.Study.Student.Host.dll'])
+        value = owned_container(name, 'ruoyu.deployverify.owner', args.owner)
+        self.endpoint = value['NetworkSettings']['Networks'][args.network]['IPAddress'] + ':5005'
+        self.wait()
+    def wait(self):
+        for attempt in range(300):
+            value = owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner)
+            if not value['State']['Running']:
+                self.logs('failed-start'); raise Failure('STUDENT_HOST_START')
+            try:
+                connection = http.client.HTTPConnection(self.endpoint, timeout=1)
+                connection.request('GET', '/health'); response = connection.getresponse(); response.read(); connection.close()
+                if response.status == 200: return
+            except Exception: pass
+            time.sleep(.2)
+        self.logs('start-timeout'); raise Failure('STUDENT_HOST_READY_TIMEOUT')
+    def logs(self, label):
+        (self.args.private / ('student-' + label + '.log')).write_bytes(subprocess.run(['docker', 'logs', self.name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
+    def stop(self, kill=False):
+        owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner)
+        start = time.monotonic(); strict.command(['docker', 'kill' if kill else 'stop', *([] if kill else ['--time', '30']), self.name]); require(time.monotonic() - start < 31, 'STUDENT_SHUTDOWN_TIMEOUT')
+    def restart(self):
+        owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner); strict.command(['docker', 'start', self.name]); self.wait()
+    def remove(self):
+        owned_container(self.name, 'ruoyu.deployverify.owner', self.args.owner); strict.command(['docker', 'rm', '-fv', self.name])
+
+
+class Runtime:
+    def __init__(self, args, config, mode, tokens, identities):
+        self.args, self.config, self.mode, self.tokens, self.identities = args, config, mode, tokens, identities
+        self.results = []
+        self.sequence = secrets.randbelow(0xffff00)
+        self.directory = args.private / mode.lower(); self.directory.mkdir(mode=0o700)
+        suffix = secrets.token_hex(6)
+        self.student_db = 'runtime_student_' + mode.lower() + '_' + suffix
+        self.mistake_db = 'runtime_mistake_' + mode.lower() + '_' + suffix
+        self.student_host = self.host = self.student_transport = self.commit_transport = self.vl = self.public = self.s3_transport = None
+        self.admin_token, self.admin_actor, self.ordinary_token, self.ordinary_actor = identities
+        connection = dict(part.split('=', 1) for part in os.environ['ConnectionStrings__MistakeLocal'].split(';') if '=' in part)
+        self.pg_endpoint = (connection['Host'], int(connection['Port']))
+        self.pg_password = connection['Password']
+        self.connections = connection
+        self.oss_env = {key: os.environ[key] for key in ('Mistake__Local__Oss__InternalEndpoint', 'Mistake__Local__Oss__AccessKey', 'Mistake__Local__Oss__SecretKey', 'Mistake__Local__Oss__BucketName')}
+        self.oss_endpoint = self.oss_env['Mistake__Local__Oss__InternalEndpoint']
+        self.source_bytes = {}
+        self.operations = []
+        self.profile = {}
+
+    def request(self, target, method, path, body=None, token='admin', raw=None, content_type='application/json'):
+        current = self.admin_token if token == 'admin' else self.ordinary_token if token == 'ordinary' else token
+        if current:
+            claims = json.loads(oidc.un64(current.split('.')[1]))
+            if claims['exp'] < time.time() + 30:
+                if token == 'admin': self.admin_token, self.admin_actor = self.tokens.token(); current = self.admin_token
+                elif token == 'ordinary': self.ordinary_token, self.ordinary_actor = self.tokens.token(admin=False); current = self.ordinary_token
+        url = (self.student_transport.url if target == 'student' else self.host.base) + path
+        opener = oidc.client(str(self.args.private / 'ca.crt')) if target == 'student' else oidc.client()
+        headers = {'Content-Type': content_type}
+        if current: headers['Authorization'] = 'Bearer ' + current
+        data = raw if raw is not None else None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(url, method=method, data=data, headers=headers)
+        try: response = opener.open(request, timeout=45)
+        except urllib.error.HTTPError as error: response = error
+        with response: status, payload = response.status, response.read()
+        result = json.loads(payload) if payload else None
+        return status, result
+
+    def ok(self, target, method, path, body=None, **kwargs):
+        status, result = self.request(target, method, path, body, **kwargs)
+        require(status in (200, 201, 202), 'BUSINESS_HTTP_' + str(status))
+        return result.get('data', result)
+
+    def cell(self, name, action):
+        start = time.monotonic()
+        try:
+            action()
+            result = {'mode': self.mode, 'cell': name, 'passed': True, 'seconds': round(time.monotonic() - start, 3)}
+            print(self.mode, name, 'PASS', flush=True)
+        except Exception as error:
+            result = {'mode': self.mode, 'cell': name, 'passed': False, 'error': str(error) if isinstance(error, Failure) else type(error).__name__, 'seconds': round(time.monotonic() - start, 3)}
+            print(self.mode, name, 'FAIL', result['error'], flush=True)
+            (self.directory / (re.sub(r'[^A-Za-z0-9_-]', '_', name) + '-failure.txt')).write_text(type(error).__name__ + '\n')
+        self.results.append(result)
+        (self.args.evidence / (self.mode.lower() + '-cells.json')).write_text(json.dumps(self.results, indent=2) + '\n')
+        return result['passed']
+
+    def setup(self):
+        for database in (self.student_db, self.mistake_db):
+            sql(self.args, 'postgres', 'CREATE DATABASE "' + database + '"')
+        network = json.loads(strict.command(['docker', 'network', 'inspect', self.args.network]))[0]
+        require(network.get('Labels', {}).get('ruoyu.deployverify.owner') == self.args.owner, 'NETWORK_OWNER')
+        gateway = network['IPAM']['Config'][0]['Gateway']
+        self.commit_transport = CommitTransport(self.pg_endpoint, bind=gateway)
+        self.public = strict.ObjectProxy(self.oss_endpoint, self.oss_env['Mistake__Local__Oss__BucketName'], 'owned-runtime-' + secrets.token_hex(6))
+        self.vl = VlFixture()
+        self.s3_transport = S3Transport(self.oss_endpoint)
+        student_connection = 'Host=' + gateway + ';Port=' + str(self.commit_transport.port) + ';Database=' + self.student_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
+        student_env = {'ASPNETCORE_ENVIRONMENT': 'Production', 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': '1', 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
+                       'ConnectionStrings__StudentDb': student_connection, 'ConnectionStrings__Default': student_connection,
+                       'Oss__InternalEndpoint': self.args.s3_container + ':9000', 'Oss__InternalSecure': 'false',
+                       'Oss__AccessKey': self.oss_env['Mistake__Local__Oss__AccessKey'], 'Oss__SecretKey': self.oss_env['Mistake__Local__Oss__SecretKey'],
+                       'Oss__BucketName': self.oss_env['Mistake__Local__Oss__BucketName'], 'Oss__PublicBaseUrl': self.public.url,
+                       'Student__Integration__Mistake__RequireAuthentication': 'true', 'Student__Integration__Mistake__SourceSnapshots__Enabled': 'true', 'Student__Integration__Mistake__SourceHandoffsEnabled': 'true',
+                       'Student__Integration__Mistake__PublicKeys__0__KeyId': 'runtime', 'Student__Integration__Mistake__PublicKeys__0__PublicKeyPath': '/keys/service.pub', 'Logging__LogLevel__Default': 'Warning'}
+        self.student_host = StudentHost(self.args, self.config, self.args.owner + '-student-' + self.mode.lower(), student_env)
+        self.student_transport = StudentTransport(self.student_host.endpoint, str(self.args.private / 'server.crt'), str(self.args.private / 'server.key'))
+        connection = 'Host=' + gateway + ';Port=' + str(self.commit_transport.port) + ';Database=' + self.mistake_db + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
+        self.profile = {**os.environ, 'ASPNETCORE_ENVIRONMENT': 'Production', 'Mistake__ConfigMode': self.mode, 'Mistake__Http__Port': str(strict.available_port()),
+                        'ConnectionStrings__MistakeLocal': connection, 'ConnectionStrings__Default': connection, 'CONSUL_HOST': '127.0.0.1', 'CONSUL_PORT': str(strict.available_port()), 'Consul__EnableCache': 'false', 'Consul__RetryCount': '0', 'Consul__TimeoutMs': '100', 'Loki__Uri': 'http://127.0.0.1:1',
+                        'Mistake__Student__Enabled': 'true', 'Mistake__Local__Student__Url': self.student_transport.url, 'StudentService__Url': self.student_transport.url,
+                        'Mistake__Student__ServiceAuthentication__Enabled': 'true', 'Mistake__Student__ServiceAuthentication__KeyId': 'runtime', 'Mistake__Student__ServiceAuthentication__PrivateKeyPath': str(self.args.private / 'service.key'),
+                        'IdentityService__Authority': self.config['issuer'], 'IdentityService__Issuer': self.config['issuer'], 'IdentityService__Audience': 'ADMIN', 'IdentityService__AdminAudience': 'ADMIN',
+                        'IdentityService__MistakeApiStrictAuth': 'true', 'IdentityService__MistakeApiResourceAuth': 'true', 'SSL_CERT_FILE': str(self.args.private / 'bundle.pem'),
+                        'VlAnalyzer__ApiKey': 'owned-bounded-VL', 'VlAnalyzer__BaseUrl': self.vl.url, 'VlAnalyzer__Model': 'owned-runtime',
+                        'Mistake__Workers__UploadPollingWorker__Enabled': 'false', 'Mistake__Workers__ReanalyzeJobHostedService__Enabled': 'true', 'Mistake__Workers__ReanalyzeJobCleanupService__Enabled': 'false',
+                        **self.oss_env, 'Mistake__Local__Oss__InternalSecure': 'false', 'Mistake__Local__Oss__PublicBaseUrl': self.public.url,
+                        'Oss__InternalEndpoint': self.oss_endpoint, 'Oss__InternalSecure': 'false', 'Oss__AccessKey': self.oss_env['Mistake__Local__Oss__AccessKey'], 'Oss__SecretKey': self.oss_env['Mistake__Local__Oss__SecretKey'], 'Oss__BucketName': self.oss_env['Mistake__Local__Oss__BucketName'], 'Oss__PublicBaseUrl': self.public.url}
+        self.profile['Mistake__Local__Oss__InternalEndpoint'] = self.s3_transport.url
+        self.profile['Oss__InternalEndpoint'] = self.s3_transport.url
+        for capability in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs'): self.profile['Mistake__' + capability + '__Enabled'] = 'true'
+        for settings in pathlib.Path(self.args.host_dll).parent.glob('appsettings*.json'): shutil.copy2(settings, self.directory)
+        for attempt in range(2):
+            result = subprocess.run(['dotnet', self.args.host_dll, '--upgrade-empty-db'], cwd=self.directory, env=self.profile, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            (self.directory / ('upgrade-' + str(attempt) + '.log')).write_bytes(result.stdout)
+            require(result.returncode == 0, 'EXPLICIT_EMPTY_UPGRADE')
+        self.host = strict.Host(self.args.host_dll, self.directory, self.profile); self.host.start('normal-start')
+        data = self.ok('student', 'POST', '/api/students', {'name': 'Owned Runtime Learner', 'grade': 7, 'identityAccountIds': [self.ordinary_actor]})
+        self.student = data['id']
+        require(sql(self.args, self.mistake_db, 'SELECT count(*) FROM "__EFMigrationsHistory"').strip() == '9', 'EXACT_SCHEMA_HISTORY')
+
+    def upload(self, count=1, mixed=False):
+        staging, data_set = [], []
+        for i in range(count):
+            self.sequence += 1; data = png(self.sequence); data_set.append(data)
+            boundary = 'owned' + secrets.token_hex(12)
+            raw = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="upload.png"\r\nContent-Type: image/png\r\n\r\n').encode() + data + ('\r\n--' + boundary + '--\r\n').encode()
+            status, body = self.request('student', 'POST', '/api/oss/stage-image', raw=raw, content_type='multipart/form-data; boundary=' + boundary)
+            require(status == 200, 'ACTUAL_HTTP_STAGE'); staging.append(body['data']['stagingPath'])
+        value = self.ok('student', 'POST', '/api/students/' + self.student + '/uploads', {'stagingPaths': staging})
+        require(value['success'] and value.get('record'), 'ACTUAL_HTTP_UPLOAD')
+        record = value['record']
+        for attempt in range(300):
+            record = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + record['id'])
+            if record['status'] == 2: break
+            time.sleep(.2)
+        require(record['status'] == 2 and len(record['imageEntries']) == count, 'REAL_CLASSIFICATION_WORKER')
+        for entry, data in zip(record['imageEntries'], data_set): self.source_bytes[entry['path']] = data
+        if mixed:
+            # The production classifier currently marks every image mistake. Seed only the additional approved type,
+            # after a real HTTP upload/classification and before any acquired snapshot, through the normal SQL guard.
+            paths = record['imageEntries']; paths[-1]['type'] = 'homework'
+            sql(self.args, self.student_db, 'UPDATE image_upload_record SET image_paths=' + quote(json.dumps(paths)) + ' WHERE id=' + quote(record['id']))
+            record = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + record['id'])
+        return record
+
+    def create(self, record, paths=None, regions=None, key=None):
+        key = key or str(uuid.uuid4())
+        common = {'studentId': self.student, 'sourceUploadId': record['id'], 'expectedContentRevision': record['contentRevision'], 'requestKey': key, 'subject': 1, 'grade': 7, 'rootCause': 'Owned runtime creation'}
+        if regions is not None:
+            result = self.ok('mistake', 'POST', '/api/mistakes', {**common, 'sourceRegions': regions}); ids = [result['id']]
+        else:
+            result = self.ok('mistake', 'POST', '/api/mistakes/upload', {**common, 'imagePaths': paths or [entry['path'] for entry in record['imageEntries'] if entry['type'] == 'mistake']}); require(result['success'], 'MANUAL_CREATE_SUCCESS'); ids = result['createdItemIds']
+        require(len(ids) == 1, 'ONE_MANUAL_GROUP_ITEM')
+        self.operations.append({'record': record, 'key': key, 'paths': paths, 'regions': regions, 'ids': ids})
+        return ids[0]
+
+    def intake_path(self, record): return '/api/mistakes/intakes/' + record['id'] + '/' + record['contentRevision']
+    def intake(self, record): return self.ok('mistake', 'GET', self.intake_path(record))
+    def targets(self, record):
+        for attempt in range(120):
+            status, _ = self.request('mistake', 'POST', self.intake_path(record) + '/targets')
+            if status == 200 and self.intake(record)['targetReady']: return
+            time.sleep(.2)
+        raise Failure('TARGETS_VERIFIED_TIMEOUT')
+    def confirm(self, item):
+        result = self.ok('mistake', 'POST', '/api/mistakes/' + item + '/review', {'reviewStatus': 2, 'reviewerId': self.admin_actor})
+        require(result['success'], 'REVIEW_CONFIRM')
+    def handoff(self, record):
+        for attempt in range(180):
+            status, body = self.request('mistake', 'POST', self.intake_path(record) + '/handoff')
+            if status == 200 and body['data']['success']: return body['data']
+            require(status in (202, 409, 503), 'HANDOFF_RECOVERY_HTTP'); time.sleep(.25)
+        raise Failure('HANDOFF_COMPLETION_TIMEOUT')
+    def reverse(self, item):
+        body = {'reviewStatus': 3, 'reviewerId': self.admin_actor, 'returnReason': 'Owned runtime return'}
+        for attempt in range(180):
+            status, result = self.request('mistake', 'POST', '/api/mistakes/' + item + '/review', body)
+            if status == 200 and result['data']['success']: return result['data']
+            require(status in (202, 409, 503), 'RETURN_RECOVERY_HTTP'); time.sleep(.25)
+        raise Failure('RETURN_COMPLETION_TIMEOUT')
+    def restart(self, label, extra=None):
+        self.host.stop(); self.host.start(label, extra)
+    def close(self, success):
+        if self.host: self.host.stop()
+        if self.student_host:
+            self.student_host.logs('final-' + self.mode.lower()); self.student_host.stop()
+            if success: self.student_host.remove()
+        for dependency in (self.student_transport, self.commit_transport, self.public, self.vl, self.s3_transport):
+            if dependency: dependency.close()
+
+    def startup(self):
+        code, live = self.request('mistake', 'GET', '/health/live', token=None)
+        require(code == 200 and live['status'] == 'ok', 'LIVE_HEALTH')
+        code, ready = self.request('mistake', 'GET', '/health/ready', token=None)
+        checks = {v['name']: v['ok'] for v in ready['checks']}
+        require(code == 200 and set(checks) == {'db', 'oss', 'student', 'vl', 'issuer'} and all(checks.values()), 'COMPLETE_REQUIRED_DEPENDENCIES')
+        log = (self.directory / 'normal-start.log').read_text()
+        require('Mode=' + self.mode in log and 'Endpoint: HTTP=' + self.profile['Mistake__Http__Port'] in log, 'ACTUAL_MODE_AND_CUSTOM_LISTENER')
+        if self.mode == 'Platform': require('Consul KV load failed' in log and 'Consul startup diagnostics' in log, 'EXPLICIT_PLATFORM_FALLBACK')
+        connection = http.client.HTTPConnection('127.0.0.1', int(self.profile['Mistake__Http__Port']))
+        connection.request('GET', '/health/live'); response = connection.getresponse(); response.read(); require(response.version == 11, 'CUSTOM_HTTP1_LISTENER'); connection.close()
+
+    def service(self, method, path, scope, *, token=None):
+        if token is None:
+            now = int(time.time())
+            header = oidc.b64(json.dumps({'alg': 'RS256', 'typ': 'JWT', 'kid': 'runtime'}, separators=(',', ':')).encode())
+            payload = oidc.b64(json.dumps({'iss': 'urn:ruoyu:mistake', 'aud': 'urn:ruoyu:student-integration', 'sub': 'ruoyu.mistake', 'iat': now, 'nbf': now, 'exp': now + 60, 'scope': scope}, separators=(',', ':')).encode())
+            signing = (header + '.' + payload).encode()
+            signature = strict.command(['openssl', 'dgst', '-sha256', '-sign', str(self.args.private / 'service.key')], data=signing)
+            token = header + '.' + payload + '.' + oidc.b64(signature)
+        request = urllib.request.Request(self.student_transport.url + path, method=method, headers={'Authorization': 'Bearer ' + token})
+        opener = oidc.client(str(self.args.private / 'ca.crt'))
+        try: response = opener.open(request, timeout=45)
+        except urllib.error.HTTPError as error: response = error
+        with response: return response.status, json.loads(response.read())
+
+    def signed(self, path, expected):
+        result = self.ok('mistake', 'POST', '/api/mistakes/presigned-url', {'objectPath': path, 'expirySeconds': 300, 'size': 'full'})
+        status, _, data = oidc.request(oidc.client(), result['url'])
+        require(status == 200 and data == expected, 'REAL_SIGNED_PUBLIC_BYTES')
+
+    def manual_lifecycle(self):
+        single = self.upload(); item = self.create(single); self.targets(single)
+        self.single, self.single_item = single, item
+        target = self.intake(single)['targets'][0]['targetKey']; self.signed(target, self.source_bytes[single['imageEntries'][0]['path']])
+        mixed = self.upload(3, mixed=True); paths = [v['path'] for v in mixed['imageEntries'] if v['type'] == 'mistake']
+        first = self.create(mixed, paths=paths)
+        second = self.create(mixed, regions=[{'sourceImagePath': paths[1], 'boundingBox': {'x1': 0, 'y1': 0, 'x2': 2, 'y2': 2}}])
+        third = self.create(mixed, regions=[{'sourceImagePath': paths[1], 'boundingBox': {'x1': 2, 'y1': 2, 'x2': 4, 'y2': 4}}])
+        require(len({first, second, third}) == 3, 'MANUAL_MULTI_BATCH_AND_CROPS')
+        self.targets(mixed)
+        view = self.intake(mixed); require(view['targetReady'] and not view['handoffCompleted'] and view['sourceState'] == 'SourceRetained', 'READY_NOT_COMPLETE')
+        for target in view['targets']: self.signed(target['targetKey'], self.source_bytes[target['sourcePath']])
+        self.confirm(first); self.confirm(second); self.reverse(third); self.handoff(mixed)
+        view = self.intake(mixed); require(view['handoffCompleted'] and view['sourceState'] == 'SourceRetained', 'DURABLE_COMPLETE_SOURCE_RETAINED')
+        current = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + mixed['id'])
+        require(len(current['imageEntries']) == 1 and current['imageEntries'][0]['type'] == 'homework', 'EXACT_MIXED_CONSUMPTION')
+        status, receipt = self.service('GET', '/api/integrations/mistake/uploads/' + mixed['id'] + '/snapshots/' + mixed['contentRevision'] + '/handoff', 'uploads.handoff')
+        require(status == 200 and receipt.get('receiptId'), 'ACTUAL_HISTORICAL_HANDOFF_RECEIPT')
+        return_op = 'mistake-return:' + third
+        status, returned = self.service('GET', '/api/integrations/mistake/returns/' + return_op + '/receipt', 'uploads.return')
+        require(status == 200 and returned.get('recordId'), 'ACTUAL_HISTORICAL_RETURN_RECEIPT')
+        require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(mixed['id'])).strip() == '1', 'ONE_STUDENT_RECEIPT')
+        require(sql(self.args, self.mistake_db, 'SELECT count(*) FROM source_return WHERE item_id=' + quote(third) + " AND phase='Completed'").strip() == '1', 'ONE_COMPLETED_RETURN')
+        self.mixed, self.mixed_items, self.original_receipt = mixed, [first, second, third], receipt
+        self.confirm(item); self.handoff(single)
+        require(self.request('student', 'GET', '/api/students/' + self.student + '/uploads/' + single['id'])[0] == 404, 'ALL_MISTAKE_CONSUMED_CURRENT')
+
+    def replay_and_learning(self):
+        for operation in tuple(self.operations):
+            before = int(sql(self.args, self.mistake_db, 'SELECT count(*) FROM mistake_item'))
+            result = self.create(operation['record'], operation['paths'], operation['regions'], operation['key'])
+            require(result == operation['ids'][0] and int(sql(self.args, self.mistake_db, 'SELECT count(*) FROM mistake_item')) == before, 'PERMANENT_CREATE_REPLAY')
+        item = self.mixed_items[0]
+        practice_path = 'mistakes/runtime-practice/' + str(uuid.uuid4()) + '.png'; content = png(self.sequence + 100)
+        strict.s3_request(self.oss_env, 'PUT', '/' + self.oss_env['Mistake__Local__Oss__BucketName'] + '/' + practice_path, payload=content)
+        body = {'mistakeItemId': item, 'studentId': self.student, 'imagePaths': [practice_path], 'studentAnswer': 'owned', 'isCorrect': True}
+        value = self.ok('mistake', 'POST', '/api/mistakes/' + item + '/practices', body, token='ordinary')
+        require(value.get('id'), 'REAL_OWNER_PRACTICE')
+        self.signed(practice_path, content)
+        result = self.ok('mistake', 'POST', '/api/mistakes/' + item + '/reanalyze', {'id': item, 'studentId': self.student, 'reviewerId': self.admin_actor, 'teacherDescription': 'owned'})
+        require(result['success'] and result['jobId'], 'REAL_REANALYSIS_ENQUEUE')
+        for attempt in range(300):
+            state = sql(self.args, self.mistake_db, 'SELECT status FROM reanalyze_job WHERE id=' + quote(result['jobId'])).strip()
+            if state in ('3', '4'): break
+            time.sleep(.2)
+        require(state == '3', 'REAL_REANALYSIS_WORKER_COMPLETED')
+        require(self.request('mistake', 'GET', '/api/mistakes/' + item + '/process-logs')[0] == 200, 'LOG_HISTORY_READ')
+        before = facts(self.args, self.mistake_db)
+        for method, path, body in [('DELETE', '/api/mistakes/' + item, None), ('POST', '/api/mistakes/complete-review', {'sourceUploadId': self.mixed['id'], 'reviewerId': self.admin_actor})]:
+            require(self.request('mistake', method, path, body)[0] == 409, 'MANAGED_LEGACY_WRITE_REJECTED')
+        require(facts(self.args, self.mistake_db) == before, 'REJECTED_LEGACY_NO_FACT_CHANGE')
+
+    def automatic(self):
+        self.restart('automatic-start', {'Mistake__Workers__UploadPollingWorker__Enabled': 'true'})
+        self.vl.groups = [{'imageIndices': [0], 'subject': 1, 'grade': 7, 'rootCause': 'Owned automatic group'}, {'imageIndices': [1, 2], 'subject': 1, 'grade': 7, 'rootCause': 'Owned automatic group'}]
+        record = self.upload(3)
+        for attempt in range(600):
+            status, body = self.request('mistake', 'GET', self.intake_path(record))
+            if status == 200 and body['data']['materialized'] and body['data']['targetReady']: break
+            time.sleep(.2)
+        require(status == 200 and body['data']['materialized'] and body['data']['mode'] == 'Automatic', 'ACTUAL_POLLING_AUTOMATIC_COMPLETE_PLAN')
+        ids = body['data']['itemIds']; require(len(ids) == 2, 'AUTOMATIC_TWO_GROUPS')
+        for item in ids: self.confirm(item)
+        for attempt in range(300):
+            view = self.intake(record)
+            if view['handoffCompleted']: break
+            time.sleep(.25)
+        require(view['handoffCompleted'] and view['sourceState'] == 'SourceRetained', 'ACTUAL_AUTOMATIC_HANDOFF_WORKER')
+        require(self.request('student', 'GET', '/api/students/' + self.student + '/uploads/' + record['id'])[0] == 404, 'AUTOMATIC_ALL_MISTAKE_CONSUMED')
+        self.vl.groups = None
+        self.restart('manual-restored', {'Mistake__Workers__UploadPollingWorker__Enabled': 'false'})
+        self.automatic_record = record
+
+    def wait_lease(self, record):
+        for attempt in range(350):
+            active = sql(self.args, self.mistake_db, 'SELECT coalesce(lease_until>clock_timestamp(),false) FROM source_intake WHERE source_upload_id=' + quote(record['id']) + ' AND content_revision=' + quote(record['contentRevision'])).strip()
+            if active != 't': return
+            time.sleep(.2)
+        raise Failure('REAL_DB_LEASE_EXPIRED_TIMEOUT')
+
+    def kill_host(self, label):
+        process = self.host.process
+        require(process is not None and process.poll() is None, 'OWNED_HOST_PID')
+        process.kill(); process.wait(timeout=5); self.host.output.close(); self.host.process = None
+        (self.directory / (label + '-kill.json')).write_text(json.dumps({'owned_pid': process.pid, 'exit_code': process.returncode, 'signal': 'SIGKILL'}) + '\n')
+
+    def fault_record(self, label, value):
+        (self.args.evidence / (self.mode.lower() + '-' + label + '.json')).write_text(json.dumps(value, indent=2) + '\n')
+
+    def async_request(self, action):
+        outcome = {}
+        def invoke():
+            try: outcome['response'] = action()
+            except Exception as error: outcome['error'] = type(error).__name__
+        thread = threading.Thread(target=invoke, daemon=True); thread.start()
+        return thread, outcome
+
+    def defer_commit(self, database, table):
+        sql(self.args, database, 'CREATE FUNCTION runtime_commit_pause() RETURNS trigger LANGUAGE plpgsql AS $owned$ BEGIN PERFORM pg_sleep(40); RETURN NULL; END $owned$; CREATE CONSTRAINT TRIGGER runtime_commit_pause AFTER INSERT OR UPDATE ON ' + table + ' DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION runtime_commit_pause()')
+
+    def remove_defer(self, database, table):
+        sql(self.args, database, 'DROP TRIGGER IF EXISTS runtime_commit_pause ON ' + table + '; DROP FUNCTION IF EXISTS runtime_commit_pause()')
+
+    def interrupt_commit(self, database, table, phase, action):
+        if phase == 'during': self.defer_commit(database, table)
+        self.commit_transport.select(database, table, phase)
+        thread, outcome = self.async_request(action)
+        try:
+            require(self.commit_transport.event.wait(40), 'EXACT_COMMIT_FAULT_NOT_REACHED')
+            event = self.commit_transport.result.copy()
+            if phase == 'during':
+                pid = event['backend_pid']; require(isinstance(pid, int), 'OWNED_BACKEND_PID')
+                for attempt in range(50):
+                    state = sql(self.args, 'postgres', 'SELECT wait_event FROM pg_stat_activity WHERE pid=' + str(pid) + ' AND datname=' + quote(database)).strip()
+                    if state == 'PgSleep': break
+                    time.sleep(.05)
+                require(state == 'PgSleep', 'MID_COMMIT_DEFERRED_TRIGGER_NOT_WAITING')
+                require(sql(self.args, 'postgres', 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid=' + str(pid) + ' AND datname=' + quote(database)).strip() == 't', 'MID_COMMIT_BACKEND_TERMINATED')
+                event['observed_wait_event'] = state
+            thread.join(45); require(not thread.is_alive(), 'FAULT_REQUEST_BOUNDED')
+            event['request'] = {'http': outcome.get('response', [None])[0], 'transport_error': outcome.get('error')}
+            return event
+        finally:
+            self.commit_transport.arm = None
+            if phase == 'during': self.remove_defer(database, table)
+
+    def mistake_commit(self, phase):
+        record = self.upload(); key = str(uuid.uuid4())
+        body = {'studentId': self.student, 'sourceUploadId': record['id'], 'expectedContentRevision': record['contentRevision'], 'requestKey': key, 'subject': 1, 'grade': 7, 'rootCause': 'Owned commit recovery', 'imagePaths': [v['path'] for v in record['imageEntries']]}
+        event = self.interrupt_commit(self.mistake_db, 'mistake_item', phase, lambda: self.request('mistake', 'POST', '/api/mistakes/upload', body))
+        count = int(sql(self.args, self.mistake_db, 'SELECT count(*) FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])))
+        require(count == (1 if phase == 'after' else 0), 'COMMIT_MATERIALIZATION_ATOMICITY')
+        self.fault_record('mistake-commit-' + phase + '-before-recovery', {'event': event, 'materialized_groups': count, 'facts': facts(self.args, self.mistake_db)})
+        self.kill_host('mistake-commit-' + phase); self.host.start('mistake-commit-' + phase + '-restart'); self.wait_lease(record)
+        response = self.ok('mistake', 'POST', '/api/mistakes/upload', body)
+        require(response['success'] and len(response['createdItemIds']) == 1, 'SAME_FIXED_OPERATION_RECOVERED')
+        again = self.ok('mistake', 'POST', '/api/mistakes/upload', body)
+        require(again['createdItemIds'] == response['createdItemIds'], 'FIXED_OPERATION_ONE_RESULT')
+        require(sql(self.args, self.mistake_db, 'SELECT count(*) FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'ONE_GROUP_AFTER_RECOVERY')
+        self.targets(record); self.confirm(response['createdItemIds'][0]); self.handoff(record)
+        require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'ONE_RECOVERY_RECEIPT')
+
+    def mistake_commit_before(self): self.mistake_commit('before')
+    def mistake_commit_during(self): self.mistake_commit('during')
+    def mistake_commit_after(self): self.mistake_commit('after')
+
+    def student_commit(self, phase):
+        record = self.upload(); item = self.create(record); self.targets(record); self.confirm(item)
+        event = self.interrupt_commit(self.student_db, 'source_handoff_receipt', phase, lambda: self.request('mistake', 'POST', self.intake_path(record) + '/handoff'))
+        count = int(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])))
+        require(count == (1 if phase == 'after' else 0), 'STUDENT_COMMIT_RECEIPT_ATOMICITY')
+        row = sql(self.args, self.mistake_db, 'SELECT operation_id,payload_digest,phase FROM source_handoff WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
+        require(len(row) == 3 and row[0], 'DURABLE_SEALED_FIXED_PAYLOAD')
+        self.fault_record('student-commit-' + phase + '-before-recovery', {'event': event, 'student_receipts': count, 'phase': row[2], 'payload_digest': row[1], 'student_facts': facts(self.args, self.student_db), 'mistake_facts': facts(self.args, self.mistake_db)})
+        self.kill_host('student-commit-' + phase); self.student_host.stop(kill=True); self.student_host.restart(); self.host.start('student-commit-' + phase + '-restart'); self.wait_lease(record)
+        self.handoff(record)
+        final = sql(self.args, self.mistake_db, 'SELECT operation_id,payload_digest,phase FROM source_handoff WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
+        require(final[:2] == row[:2] and final[2] == 'Completed', 'FIXED_PAYLOAD_COMPLETED_AFTER_RESTART')
+        require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'EXACTLY_ONE_STUDENT_RECEIPT')
+        receipt = self.service('GET', '/api/integrations/mistake/uploads/' + record['id'] + '/snapshots/' + record['contentRevision'] + '/handoff', 'uploads.handoff')[1]
+        require(receipt['operationId'] == row[0] and receipt['payloadDigest'] == row[1], 'REAL_RECEIPT_FIXED_PAYLOAD')
+
+    def student_commit_before(self): self.student_commit('before')
+    def student_commit_during(self): self.student_commit('during')
+    def student_commit_after(self): self.student_commit('after')
+
+    def history_get_failure(self):
+        record = self.upload(); item = self.create(record); self.targets(record); self.confirm(item)
+        self.student_transport.fault = {'method': 'GET', 'suffix': '/handoff', 'phase': 'before'}
+        status, _ = self.request('mistake', 'POST', self.intake_path(record) + '/handoff')
+        require(status == 503 and self.student_transport.fault is None, 'TRUSTED_HISTORY_GET_FAILED')
+        require(not self.intake(record)['handoffCompleted'], 'NO_COMPLETION_WITHOUT_HISTORY_PROOF')
+        self.fault_record('history-get-before-recovery', {'http': status, 'events': self.student_transport.events[-1:], 'view': self.intake(record)})
+        self.kill_host('history-get'); self.host.start('history-get-restart'); self.wait_lease(record); self.handoff(record)
+        require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'HISTORY_RECOVERY_ONE_RECEIPT')
+
+    def unknown_copy(self):
+        record = self.upload(); item = self.create(record)
+        self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
+        thread, outcome = self.async_request(lambda: self.request('mistake', 'POST', self.intake_path(record) + '/targets'))
+        try:
+            require(self.s3_transport.event.wait(30), 'REAL_COPY_RESPONSE_NOT_REACHED')
+            candidates = sql(self.args, self.mistake_db, 'SELECT target_key,phase FROM source_target_attempt WHERE source_upload_id=' + quote(record['id'])).splitlines()
+            require(candidates and any(v.endswith('|Reserved') for v in candidates), 'COPY_UNKNOWN_RETAINED_RESERVED')
+            self.kill_host('copy-response-unknown'); self.s3_transport.release.set(); thread.join(45)
+            for row in candidates:
+                path, _ = row.split('|'); data = strict.s3_request(self.oss_env, 'GET', '/' + self.oss_env['Mistake__Local__Oss__BucketName'] + '/' + path)
+                require(data == self.source_bytes[record['imageEntries'][0]['path']], 'UNKNOWN_CANDIDATE_REAL_BYTES_RETAINED')
+            self.fault_record('copy-before-recovery', {'actual_copy': self.s3_transport.result, 'candidates': [{'key_sha256': hashlib.sha256(v.split('|')[0].encode()).hexdigest(), 'phase': v.split('|')[1]} for v in candidates], 'request': {'http': outcome.get('response', [None])[0], 'error': outcome.get('error')}})
+            self.host.start('copy-unknown-restart'); self.wait_lease(record); self.targets(record)
+            selected = self.intake(record)['targets'][0]['targetKey']; self.signed(selected, self.source_bytes[record['imageEntries'][0]['path']])
+            self.confirm(item); self.handoff(record)
+        finally:
+            self.s3_transport.fault = False; self.s3_transport.release.set()
+
+    def new_revision(self):
+        old = self.service('GET', '/api/integrations/mistake/uploads/' + self.mixed['id'] + '/snapshots/' + self.mixed['contentRevision'] + '/handoff', 'uploads.handoff')[1]
+        current = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + self.mixed['id'])
+        require(current['contentRevision'] != self.mixed['contentRevision'], 'ACTUAL_COW_REMAINING_REVISION')
+        self.sequence += 1; data = png(self.sequence); boundary = 'owned' + secrets.token_hex(12)
+        raw = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="new.png"\r\nContent-Type: image/png\r\n\r\n').encode() + data + ('\r\n--' + boundary + '--\r\n').encode()
+        staged = self.ok('student', 'POST', '/api/oss/stage-image', raw=raw, content_type='multipart/form-data; boundary=' + boundary)
+        result = self.ok('student', 'POST', '/api/students/' + self.student + '/uploads/' + current['id'] + '/append', {'stagingPaths': [staged['stagingPath']]})
+        require(result['success'], 'ACTUAL_PUBLIC_NEW_REVISION_APPEND')
+        for attempt in range(300):
+            current = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + current['id'])
+            if current['status'] == 2: break
+            time.sleep(.2)
+        require(current['contentRevision'] != self.mixed['contentRevision'], 'NEW_REVISION_DISTINCT_FROM_ARCHIVE')
+        new_path = next(v['path'] for v in current['imageEntries'] if v['path'] not in self.source_bytes)
+        self.source_bytes[new_path] = data
+        new_item = self.create(current, paths=[new_path]); self.targets(current)
+        require(new_item not in self.mixed_items, 'NEW_REVISION_NEW_BUSINESS_ID')
+        now = self.service('GET', '/api/integrations/mistake/uploads/' + self.mixed['id'] + '/snapshots/' + self.mixed['contentRevision'] + '/handoff', 'uploads.handoff')[1]
+        require(now == old, 'ARCHIVED_RECEIPT_EXACT_AFTER_PUBLIC_COW')
+        original = self.operations[1]; require(self.create(original['record'], original['paths'], original['regions'], original['key']) == original['ids'][0], 'OLD_CREATE_REPLAY_AFTER_NEW_REVISION')
+        for target in self.intake(self.mixed)['targets']: self.signed(target['targetKey'], self.source_bytes[target['sourcePath']])
+        self.new_revision_record = current
+
+    def dependency_degradation(self):
+        control = self.config['issuer_control']
+        dependencies = [('db', self.args.pg_container, 'ruoyu.deployverify.owner', self.args.owner), ('oss', self.args.s3_container, 'ruoyu.deployverify.owner', self.args.owner), ('student', self.student_host.name, 'ruoyu.deployverify.owner', self.args.owner), ('issuer', control['container'], control['label'], control['owner'])]
+        baseline = {db: facts(self.args, db) for db in (self.student_db, self.mistake_db)}
+        for component, container, label, owner in dependencies:
+            owned_container(container, label, owner)
+            strict.command(['docker', 'stop', '--time', '30', container])
+            try:
+                status, ready = self.request('mistake', 'GET', '/health/ready', token=None)
+                checks = {v['name']: v['ok'] for v in ready['checks']}
+                require(status == 503 and checks.get(component) is False, 'REAL_DEPENDENCY_READY_' + component.upper())
+                require(self.request('mistake', 'GET', '/health/live', token=None)[0] == 200, 'LIVE_WITH_DEPENDENCY_DOWN')
+                self.fault_record('dependency-' + component, {'ready_http': status, 'checks': checks, 'live_http': 200})
+            finally:
+                owned_container(container, label, owner); strict.command(['docker', 'start', container])
+                for attempt in range(150):
+                    try:
+                        if self.request('mistake', 'GET', '/health/ready', token=None)[0] == 200: break
+                    except Exception: pass
+                    time.sleep(.2)
+                require(self.request('mistake', 'GET', '/health/ready', token=None)[0] == 200, 'DEPENDENCY_RESTORED_' + component.upper())
+        require({db: facts(self.args, db) for db in baseline} == baseline, 'DEPENDENCY_RESTART_DURABLE_FACTS')
+
+    def business_auth_tls(self):
+        path = '/api/integrations/mistake/uploads/' + self.single['id'] + '/snapshots/' + self.single['contentRevision'] + '/handoff'
+        require(self.service('GET', path, 'uploads.handoff')[0] == 200, 'REAL_SERVICE_RS256_ACCEPTED')
+        require(self.service('GET', path, 'uploads.scan')[0] == 403, 'SERVICE_WRONG_SCOPE_REJECTED')
+        require(self.service('GET', path, 'uploads.handoff', token=self.admin_token)[0] == 401, 'USER_BEARER_IS_NOT_SERVICE_IDENTITY')
+        require(self.request('mistake', 'GET', self.intake_path(self.single), token=None)[0] == 401, 'BUSINESS_ANONYMOUS_REJECTED')
+        require(self.request('mistake', 'POST', self.intake_path(self.single) + '/handoff', token='ordinary')[0] == 403, 'ORDINARY_CANNOT_ADMIN_HANDOFF')
+        wrong_audience, _ = self.tokens.token(app='PROBE_OTHER')
+        require(self.request('mistake', 'GET', self.intake_path(self.single), token=wrong_audience)[0] == 401, 'REAL_PROVIDER_WRONG_AUDIENCE_REJECTED')
+        try: oidc.request(oidc.client(), self.student_transport.url + '/health')
+        except (ssl.SSLError, urllib.error.URLError): pass
+        else: raise Failure('UNTRUSTED_TLS_ACCEPTED')
+        changed = {'Mistake__Local__Student__Url': 'https://localhost:' + self.student_transport.url.rsplit(':', 1)[1], 'StudentService__Url': 'https://localhost:' + self.student_transport.url.rsplit(':', 1)[1]}
+        self.restart('wrong-student-san', changed)
+        try:
+            record = self.upload()
+            require(self.request('mistake', 'POST', '/api/mistakes/upload', {'studentId': self.student, 'sourceUploadId': record['id'], 'expectedContentRevision': record['contentRevision'], 'requestKey': str(uuid.uuid4()), 'subject': 1, 'grade': 7, 'imagePaths': [v['path'] for v in record['imageEntries']]})[0] == 503, 'NORMAL_CA_WRONG_SAN_REJECTED')
+        finally: self.restart('normal-san-restored')
+
+    def disable_replay(self):
+        before = {db: facts(self.args, db) for db in (self.student_db, self.mistake_db)}
+        extra = {'Mistake__' + name + '__Enabled': 'false' for name in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs')}
+        extra['Mistake__Student__Enabled'] = 'false'
+        extra['Mistake__Student__ServiceAuthentication__Enabled'] = 'false'
+        self.restart('explicit-capabilities-off', extra)
+        try:
+            operation = self.operations[0]
+            require(self.create(operation['record'], operation['paths'], operation['regions'], operation['key']) == operation['ids'][0], 'DISABLED_COMPLETED_CREATE_REPLAY')
+            require(self.request('mistake', 'POST', self.intake_path(self.single) + '/handoff')[0] == 200, 'DISABLED_COMPLETED_HANDOFF_REPLAY')
+            require(self.intake(self.mixed)['handoffCompleted'], 'DISABLED_HISTORICAL_READ')
+            record = self.upload()
+            status, _ = self.request('mistake', 'POST', '/api/mistakes/upload', {'studentId': self.student, 'sourceUploadId': record['id'], 'expectedContentRevision': record['contentRevision'], 'requestKey': str(uuid.uuid4()), 'subject': 1, 'grade': 7, 'imagePaths': [v['path'] for v in record['imageEntries']]})
+            require(status == 503, 'DISABLED_NEW_PROGRESS_REJECTED')
+            require(facts(self.args, self.mistake_db) == before[self.mistake_db], 'DISABLED_MISTAKE_FACTS_UNCHANGED')
+            self.guards()
+        finally: self.restart('enabled-profile-restored')
+
+    def guards(self):
+        cases = [(self.student_db, "DELETE FROM source_handoff_receipt"), (self.student_db, 'TRUNCATE upload_source_snapshot'), (self.mistake_db, 'DELETE FROM source_intake'), (self.mistake_db, 'DELETE FROM source_handoff'), (self.mistake_db, 'DELETE FROM source_return'), (self.mistake_db, 'TRUNCATE source_target_attempt')]
+        for database, query in cases:
+            before = facts(self.args, database)
+            result = subprocess.run(['docker', 'exec', '-i', self.args.pg_container, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-U', self.args.pg_user, '-d', database], input=('BEGIN;' + query + ';ROLLBACK;').encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            require(result.returncode != 0 and facts(self.args, database) == before, 'HISTORICAL_GUARD_REJECTS_MUTATION')
+
+    def sigterm_restart(self):
+        self.wait_lease(self.new_revision_record)
+        before = {db: facts(self.args, db) for db in (self.student_db, self.mistake_db)}
+        start = time.monotonic(); pid = self.host.process.pid; self.host.stop()
+        require(time.monotonic() - start < 30, 'SIGTERM_BOUNDED_30_SECONDS')
+        self.student_host.stop(); self.student_host.restart(); self.host.start('after-sigterm')
+        require({db: facts(self.args, db) for db in before} == before, 'SIGTERM_COMMITTED_HISTORY_RETAINED')
+        require(self.intake(self.mixed)['handoffCompleted'], 'SIGTERM_HISTORY_HTTP_READ')
+        self.fault_record('sigterm', {'owned_pid': pid, 'seconds': round(time.monotonic() - start, 3), 'facts_equal': True})
+
+
+    def connection(self, database):
+        return 'Host=' + self.pg_endpoint[0] + ';Port=' + str(self.pg_endpoint[1]) + ';Database=' + database + ';Username=' + self.args.pg_user + ';Password=' + self.pg_password + ';SSL Mode=Disable;'
+
+    def schema(self, database):
+        query = """SELECT kind||'|'||name||'|'||definition FROM (
+        SELECT 'column' kind,table_name||'.'||column_name name,data_type||'|'||is_nullable||'|'||coalesce(column_default,'') definition FROM information_schema.columns WHERE table_schema='public'
+        UNION ALL SELECT 'constraint',conrelid::regclass::text||'.'||conname,pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace='public'::regnamespace
+        UNION ALL SELECT 'index',indexname,indexdef FROM pg_indexes WHERE schemaname='public'
+        UNION ALL SELECT 'function',p.oid::regprocedure::text,pg_get_functiondef(p.oid)||coalesce(p.proconfig::text,'') FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid WHERE n.nspname='public' AND p.prokind='f'
+        UNION ALL SELECT 'trigger',tgrelid::regclass::text||'.'||tgname,pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN(SELECT c.oid FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid WHERE n.nspname='public')) x ORDER BY kind,name"""
+        return hashlib.sha256(sql(self.args, database, query).encode()).hexdigest()
+
+    def upgrade_restore(self):
+        fixture_dll = str(pathlib.Path(self.args.student_publish).parent / 'schema-fixture' / 'RuntimeSchemaFixture.dll')
+        require(pathlib.Path(fixture_dll).is_file(), 'PUBLISHED_EXACT_SCHEMA_FIXTURE')
+        self.host.stop(); self.student_host.stop()
+        original_profile = self.profile.copy(); original_student = self.student_host.environment.copy()
+        restored, records = {}, []
+        try:
+            for version in range(1, 10):
+                database = 'runtime_upgrade_' + self.mode.lower() + '_' + secrets.token_hex(5)
+                sql(self.args, 'postgres', 'CREATE DATABASE "' + database + '"')
+                environment = {**original_profile, 'ConnectionStrings__MistakeLocal': self.connection(database), 'ConnectionStrings__Default': self.connection(database), 'RuntimeSchemaFixture__Connection': self.connection(database)}
+                seed = subprocess.run(['dotnet', fixture_dll, 'seed', str(version)], env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                (self.directory / ('seed-' + str(version) + '.log')).write_bytes(seed.stdout)
+                require(seed.returncode == 0, 'ACTUAL_EXACT_SCHEMA_PREFIX_' + str(version))
+                before = facts(self.args, database)
+                # Backup is real and precedes the explicit upgrade assertion.
+                dump = subprocess.run(['docker', 'exec', '-e', 'PGPASSWORD=' + self.pg_password, self.args.pg_container, 'pg_dump', '-Fc', '-U', self.args.pg_user, '-d', database], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                require(dump.returncode == 0, 'EXACT_PREFIX_BACKUP'); (self.directory / ('upgrade-' + str(version) + '.dump')).write_bytes(dump.stdout)
+                upgrade = subprocess.run(['dotnet', self.args.host_dll, '--upgrade-known-db', '--database', database, '--writes-stopped', '--backup-verified'], cwd=self.directory, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                (self.directory / ('known-upgrade-' + str(version) + '.log')).write_bytes(upgrade.stdout)
+                require(upgrade.returncode == 0 and sql(self.args, database, 'SELECT count(*) FROM "__EFMigrationsHistory"').strip() == '9', 'ACTUAL_HOST_KNOWN_UPGRADE_' + str(version))
+                require(all(facts(self.args, database)[name] == value for name, value in before.items() if name != '__EFMigrationsHistory'), 'KNOWN_UPGRADE_EXISTING_FACTS')
+                records.append({'schema_prefix': version, 'host_upgrade_exit': 0, 'history_count': 9})
+            for database in (self.student_db, self.mistake_db):
+                before_facts, before_schema = facts(self.args, database), self.schema(database)
+                dump = subprocess.run(['docker', 'exec', '-e', 'PGPASSWORD=' + self.pg_password, self.args.pg_container, 'pg_dump', '-Fc', '-U', self.args.pg_user, '-d', database], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                require(dump.returncode == 0, 'OWNED_BACKUP'); (self.directory / (database + '.dump')).write_bytes(dump.stdout)
+                target = database + '_restore'; sql(self.args, 'postgres', 'CREATE DATABASE "' + target + '"')
+                result = subprocess.run(['docker', 'exec', '-i', '-e', 'PGPASSWORD=' + self.pg_password, self.args.pg_container, 'pg_restore', '--exit-on-error', '-U', self.args.pg_user, '-d', target], input=dump.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                (self.directory / (database + '-restore.log')).write_bytes(result.stderr)
+                require(result.returncode == 0 and facts(self.args, target) == before_facts and self.schema(target) == before_schema, 'FULL_DOUBLE_DB_RESTORE_EQUAL')
+                restored[database] = target
+            self.student_host.remove()
+            student_profile = original_student.copy()
+            for key in ('ConnectionStrings__StudentDb', 'ConnectionStrings__Default'): student_profile[key] = original_student[key].replace('Database=' + self.student_db + ';', 'Database=' + restored[self.student_db] + ';')
+            self.student_host = StudentHost(self.args, self.config, self.args.owner + '-student-' + self.mode.lower(), student_profile)
+            self.student_transport.endpoint = self.student_host.endpoint
+            self.host.env = {**original_profile, 'ConnectionStrings__MistakeLocal': self.connection(restored[self.mistake_db]), 'ConnectionStrings__Default': self.connection(restored[self.mistake_db])}
+            self.host.start('restored-production-host')
+            require(self.intake(self.mixed)['handoffCompleted'], 'RESTORED_ACTUAL_HTTP_HISTORY')
+            require(self.service('GET', '/api/integrations/mistake/uploads/' + self.mixed['id'] + '/snapshots/' + self.mixed['contentRevision'] + '/handoff', 'uploads.handoff')[1] == self.original_receipt, 'RESTORED_EXACT_HISTORICAL_RECEIPT')
+            old_student, old_mistake = self.student_db, self.mistake_db
+            self.student_db, self.mistake_db = restored[old_student], restored[old_mistake]
+            try:
+                self.guards()
+                operation = self.operations[0]
+                require(self.create(operation['record'], operation['paths'], operation['regions'], operation['key']) == operation['ids'][0], 'RESTORED_PERMANENT_CREATE_REPLAY')
+                down = subprocess.run(['dotnet', fixture_dll, 'down', '8'], env={**self.host.env, 'RuntimeSchemaFixture__Connection': self.connection(self.mistake_db)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                require(down.returncode != 0 and self.schema(self.mistake_db) == self.schema(old_mistake), 'NONEMPTY_TERMINAL_DOWN_REFUSED')
+                unknown = self.mistake_db + '_unknown'; sql(self.args, 'postgres', 'CREATE DATABASE "' + unknown + '" TEMPLATE "' + self.mistake_db + '"')
+                sql(self.args, unknown, 'ALTER TABLE source_handoff ADD COLUMN runtime_unknown text')
+                corrupted = facts(self.args, unknown)
+                result = subprocess.run(['dotnet', self.args.host_dll, '--upgrade-known-db', '--database', unknown, '--writes-stopped', '--backup-verified'], cwd=self.directory, env={**original_profile, 'ConnectionStrings__MistakeLocal': self.connection(unknown), 'ConnectionStrings__Default': self.connection(unknown)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                (self.directory / 'unknown-schema.log').write_bytes(result.stdout)
+                require(result.returncode != 0 and facts(self.args, unknown) == corrupted, 'UNKNOWN_SCHEMA_FAIL_CLOSED_UNCHANGED')
+            finally: self.student_db, self.mistake_db = old_student, old_mistake
+            self.fault_record('upgrade-restore', {'known_schema_prefixes': records, 'restored_database_count': 2, 'full_schema_data_equal': True, 'history_replay_and_guards': True, 'unknown_schema_rejected': True, 'nonempty_down_rejected': True})
+        finally:
+            self.host.stop()
+            if self.student_host:
+                self.student_host.stop(); self.student_host.remove()
+            self.student_host = StudentHost(self.args, self.config, self.args.owner + '-student-' + self.mode.lower(), original_student)
+            self.student_transport.endpoint = self.student_host.endpoint
+            self.host.env = original_profile; self.host.start('original-facts-restored-profile')
+
+    def two_instance_fence(self):
+        record = self.upload(2); key = str(uuid.uuid4())
+        body = {'studentId': self.student, 'sourceUploadId': record['id'], 'expectedContentRevision': record['contentRevision'], 'requestKey': key, 'subject': 1, 'grade': 7, 'rootCause': 'Owned two-instance race', 'imagePaths': [v['path'] for v in record['imageEntries']]}
+        second_directory = self.directory / 'second-instance'
+        second = strict.Host(self.args.host_dll, second_directory, {**self.profile, 'Mistake__Http__Port': str(strict.available_port())})
+        second.start('independent-instance')
+        def remote():
+            request = urllib.request.Request(second.base + '/api/mistakes/upload', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self.admin_token}, method='POST')
+            try: response = oidc.client().open(request, timeout=45)
+            except urllib.error.HTTPError as error: response = error
+            with response: return response.status, json.loads(response.read())
+        try:
+            barrier = threading.Barrier(3)
+            first_thread, first = self.async_request(lambda: (barrier.wait(), self.request('mistake', 'POST', '/api/mistakes/upload', body))[1])
+            second_thread, other = self.async_request(lambda: (barrier.wait(), remote())[1]); barrier.wait()
+            first_thread.join(45); second_thread.join(45)
+            require(not first_thread.is_alive() and not second_thread.is_alive(), 'TWO_INSTANCE_RACE_BOUNDED')
+            require(any(v.get('response', [None])[0] == 200 for v in (first, other)), 'TWO_INSTANCE_ONE_COMPLETES')
+            one = self.ok('mistake', 'POST', '/api/mistakes/upload', body)['createdItemIds']; two = remote()
+            require(two[0] == 200 and two[1]['data']['createdItemIds'] == one and len(one) == 1, 'TWO_INDEPENDENT_HOSTS_SAME_FIXED_RESULT')
+            previous = sql(self.args, self.mistake_db, 'SELECT owner_id,fence FROM source_intake WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
+            self.wait_lease(record)
+            extra = self.create(record, regions=[{'sourceImagePath': record['imageEntries'][0]['path'], 'boundingBox': {'x1': 0, 'y1': 0, 'x2': 2, 'y2': 2}}])
+            current = sql(self.args, self.mistake_db, 'SELECT owner_id,fence FROM source_intake WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
+            require(int(current[1]) > int(previous[1]) and current[0] != previous[0], 'REAL_NEW_LEASE_FENCE_TAKEOVER')
+            before = facts(self.args, self.mistake_db)
+            late = subprocess.run(['docker', 'exec', '-i', self.args.pg_container, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-U', self.args.pg_user, '-d', self.mistake_db], input=('BEGIN; UPDATE source_intake SET owner_id=' + quote(previous[0]) + ',fence=' + previous[1] + ' WHERE source_upload_id=' + quote(record['id']) + ';COMMIT;').encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            require(late.returncode != 0 and facts(self.args, self.mistake_db) == before, 'LATE_PREVIOUS_FENCE_COMMIT_REFUSED')
+            self.targets(record); self.confirm(one[0]); self.confirm(extra); self.handoff(record)
+            require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'TWO_INSTANCE_ONE_RECEIPT')
+            self.fault_record('two-instance-fence', {'independent_owned_pids': [self.host.process.pid, second.process.pid], 'initial_http': [first.get('response', [None])[0], other.get('response', [None])[0]], 'prior_fence': int(previous[1]), 'new_fence': int(current[1]), 'old_owner_late_commit_rejected': True, 'one_receipt': True})
+        finally: second.stop()
+
+
+FULL_CELLS = ('startup', 'manual_lifecycle', 'replay_and_learning', 'automatic', 'new_revision',
+              'student_commit_before', 'student_commit_during', 'student_commit_after',
+              'mistake_commit_before', 'mistake_commit_during', 'mistake_commit_after',
+              'unknown_copy', 'history_get_failure', 'two_instance_fence', 'business_auth_tls',
+              'dependency_degradation', 'disable_replay', 'upgrade_restore', 'sigterm_restart')
+
+
+def certificates(args, config):
+    strict.command(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(args.private / 'ca.key'), '-out', str(args.private / 'ca.crt'), '-days', '3', '-subj', '/CN=Owned Student Runtime CA'])
+    strict.command(['openssl', 'req', '-newkey', 'rsa:2048', '-nodes', '-keyout', str(args.private / 'server.key'), '-out', str(args.private / 'server.csr'), '-subj', '/CN=127.0.0.1'])
+    extensions = args.private / 'extensions'; extensions.write_text('subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n')
+    strict.command(['openssl', 'x509', '-req', '-in', str(args.private / 'server.csr'), '-CA', str(args.private / 'ca.crt'), '-CAkey', str(args.private / 'ca.key'), '-CAcreateserial', '-out', str(args.private / 'server.crt'), '-days', '3', '-extfile', str(extensions)])
+    strict.command(['openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048', '-out', str(args.private / 'service.key')])
+    strict.command(['openssl', 'pkey', '-in', str(args.private / 'service.key'), '-pubout', '-out', str(args.private / 'service.pub')])
+    bundle = pathlib.Path('/etc/ssl/certs/ca-certificates.crt').read_bytes() + pathlib.Path(config['ca']).read_bytes() + (args.private / 'ca.crt').read_bytes()
+    (args.private / 'bundle.pem').write_bytes(bundle)
+    for path in args.private.iterdir():
+        if path.is_file(): path.chmod(0o600)
+
+
+def run(args, config):
+    args.evidence = pathlib.Path(args.evidence).resolve()
+    args.evidence.mkdir(parents=True, exist_ok=False)
+    args.private = args.evidence.parent.parent / 'private' / ('enabled-' + secrets.token_hex(6))
+    args.private.mkdir(mode=0o700, parents=True)
+    require(re.fullmatch(r'mistake-deployverify-[a-f0-9]+', args.owner), 'RESOURCE_OWNER_NAME')
+    for name in (args.pg_container, args.s3_container): owned_container(name, 'ruoyu.deployverify.owner', args.owner)
+    control = config['issuer_control']; owned_container(control['container'], control['label'], control['owner'])
+    before = docker_inventory()
+    (args.evidence / 'before-inventory.json').write_text(json.dumps(before, indent=2) + '\n')
+    certificates(args, config)
+    tokens = strict.Tokens(config); tokens.load()
+    admin_token, admin_actor = tokens.token()
+    ordinary_token, ordinary_actor = tokens.token(admin=False)
+    cells = tuple(args.development_cells.split(',')) if args.development_cells else FULL_CELLS
+    require(all(name in FULL_CELLS for name in cells), 'UNKNOWN_MATRIX_CELL')
+    results, manifests = [], []
+    for mode in ('Local', 'Platform'):
+        runtime = Runtime(args, config, mode, tokens, (admin_token, admin_actor, ordinary_token, ordinary_actor))
+        success = False
+        try:
+            if runtime.cell('setup', runtime.setup):
+                for name in cells:
+                    runtime.cell(name, lambda name=name: getattr(runtime, name)())
+            success = len(runtime.results) == len(cells) + 1 and all(v['passed'] for v in runtime.results)
+        finally:
+            runtime.close(success)
+            results.extend(runtime.results)
+            manifests.append({'mode': mode, 'student_db': runtime.student_db, 'mistake_db': runtime.mistake_db,
+                              'student_container': runtime.student_host.name if runtime.student_host else None,
+                              'private_recovery_directory': str(runtime.directory), 'runtime_image': config['runtime_image']})
+    after = docker_inventory()
+    excluded = {control['container']}
+    unrelated_before = {v['name']: v for v in before if not v['name'].startswith(args.owner + '-') and v['name'] not in excluded}
+    unrelated_after = {v['name']: v for v in after if not v['name'].startswith(args.owner + '-') and v['name'] not in excluded}
+    inventory_equal = unrelated_before == unrelated_after
+    complete = not args.development_cells and len(results) == 2 * (len(FULL_CELLS) + 1)
+    summary = {'commit': args.commit, 'runtime_image': config['runtime_image'], 'utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+               'complete_required_matrix': complete, 'dependency_skips': 0, 'cells': results, 'owner_manifest': manifests,
+               'unrelated_before_after_equal': inventory_equal, 'passed': complete and inventory_equal and all(v['passed'] for v in results)}
+    (args.evidence / 'after-inventory.json').write_text(json.dumps(after, indent=2) + '\n')
+    (args.evidence / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+    require(inventory_equal, 'UNRELATED_RESOURCE_CHANGED')
+    require(all(v['passed'] for v in results), 'RUNTIME_MATRIX_FAILED')
+    require(complete, 'DEVELOPMENT_SUBSET_NOT_FULL_ACCEPTANCE')
+    print('PASS complete real Student-enabled Local+Platform production runtime matrix, no dependency skips', flush=True)
+
+
+def main():
+    os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=('validate', 'run'))
+    parser.add_argument('--fixture', required=True)
+    parser.add_argument('--host-dll'); parser.add_argument('--student-publish')
+    parser.add_argument('--pg-container'); parser.add_argument('--pg-user')
+    parser.add_argument('--s3-container'); parser.add_argument('--network'); parser.add_argument('--owner')
+    parser.add_argument('--commit'); parser.add_argument('--evidence')
+    parser.add_argument('--development-cells', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    try:
+        config = fixture(args.fixture)
+        if args.action == 'validate': print('PASS restricted real-provider/runtime fixture validation'); return 0
+        for name in ('host_dll', 'student_publish', 'pg_container', 'pg_user', 's3_container', 'network', 'owner', 'commit', 'evidence'):
+            require(getattr(args, name), 'MISSING_' + name.upper())
+        signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(Failure('INTERRUPTED')))
+        signal.signal(signal.SIGINT, lambda *_: (_ for _ in ()).throw(Failure('INTERRUPTED')))
+        run(args, config)
+        return 0
+    except Exception as error:
+        print('FAIL enabled runtime:', str(error) if isinstance(error, Failure) else type(error).__name__, flush=True)
+        return 1
+
+
+if __name__ == '__main__': sys.exit(main())

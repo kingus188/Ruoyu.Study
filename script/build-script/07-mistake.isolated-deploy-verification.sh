@@ -14,6 +14,7 @@
 #   07-mistake.isolated-deploy-verification.sh --target <dir> [--commit <sha>]
 #        [--pg-image <image>] [--minio-image <image>] [--mc-image <image>]
 #        [--strict-fixture <mode-0600-json>]
+#        [--student-enabled-fixture <mode-0600-json>] [--seaweed-image <digest>]
 #
 # The target directory must be empty or nonexistent and must live outside this
 # repository. Evidence lands in <target>/.deploy-verify/ (per-cell logs, redacted
@@ -34,7 +35,7 @@ ulimit -c 0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 HOST_PROJECT_REL="src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj"
-EXPORT_PATHS=(tests/deployment/strict_local_probe.py docs/deploy-test/scripts/isolated_oidc_probe.py src/services/ruoyu.mistake/src src/ruoyu.common/backend/Ruoyu.Study.Common src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared)
+EXPORT_PATHS=(tests/deployment/runtime_transport.py tests/deployment/enabled_runtime_probe.py tests/deployment/strict_local_probe.py docs/deploy-test/scripts/isolated_oidc_probe.py src/services/ruoyu.mistake/src src/ruoyu.common/backend/Ruoyu.Study.Common src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared)
 
 TARGET=""
 COMMIT=""
@@ -46,18 +47,26 @@ PG_IMAGE="postgres:15"
 MINIO_IMAGE="pgsty/minio"
 MC_IMAGE="pgsty/mc"
 STRICT_FIXTURE=""
+ENABLED_FIXTURE=""
+SEAWEED_IMAGE=""
+ENABLED_PID=""
 EVIDENCE_DIR=""
 NAME_PREFIX=""
 
-usage() { grep '^#' "$0" | sed 's/^# \?//' | sed -n '2,27p'; exit 2; }
+usage() { grep '^#' "$0" | sed 's/^# \?//' | sed -n '2,29p'; exit "${1:-2}"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --target|--commit|--pg-image|--minio-image|--mc-image|--strict-fixture|--student-enabled-fixture|--seaweed-image)
+      [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || { echo "Error: $1 requires a value" >&2; exit 2; } ;;&
+    -h|--help) usage 0 ;;
     --target) TARGET="${2:-}"; shift 2 ;;
     --commit) COMMIT="${2:-}"; shift 2 ;;
     --pg-image) PG_IMAGE="${2:-}"; shift 2 ;;
     --minio-image) MINIO_IMAGE="${2:-}"; shift 2 ;;
     --mc-image) MC_IMAGE="${2:-}"; shift 2 ;;
+    --student-enabled-fixture) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --student-enabled-fixture requires a restricted input file" >&2; exit 2; }; ENABLED_FIXTURE="$2"; shift 2 ;;
+    --seaweed-image) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --seaweed-image requires a pinned image" >&2; exit 2; }; SEAWEED_IMAGE="$2"; shift 2 ;;
     --strict-fixture) [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "FAIL: --strict-fixture requires a restricted input file" >&2; exit 2; }; STRICT_FIXTURE="$2"; shift 2 ;;
     *) echo "Error: unknown argument: $1" >&2; usage ;;
   esac
@@ -73,6 +82,12 @@ TOTAL_STEPS=19
 if [ -n "$STRICT_FIXTURE" ]; then
   python3 "$REPO_ROOT/tests/deployment/strict_local_probe.py" validate --fixture "$STRICT_FIXTURE" || exit 1
   TOTAL_STEPS=20
+fi
+if [ -n "$ENABLED_FIXTURE" ]; then
+  python3 "$REPO_ROOT/tests/deployment/enabled_runtime_probe.py" validate --fixture "$ENABLED_FIXTURE" || exit 1
+  [ -n "$SEAWEED_IMAGE" ] || { echo "FAIL: Student-enabled verification requires --seaweed-image" >&2; exit 2; }
+  ENABLED_STEP=$((TOTAL_STEPS + 1)); TOTAL_STEPS="$ENABLED_STEP"
+  EXPORT_PATHS+=(src/services/ruoyu.student/src tests/deployment/RuntimeSchemaFixture)
 fi
 HOST_PIDS=""
 STRICT_PID=""
@@ -102,6 +117,10 @@ die() {
     echo "DEPLOY VERIFY RESULT: FAILED (evidence kept: $EVIDENCE_DIR)" >&2
   else
     echo "DEPLOY VERIFY RESULT: FAILED" >&2
+  fi
+  if [ -n "$ENABLED_PID" ] && kill -0 "$ENABLED_PID" 2>/dev/null; then
+    kill -TERM "$ENABLED_PID" 2>/dev/null || true
+    wait "$ENABLED_PID" 2>/dev/null || true
   fi
   if [ -n "$STRICT_PID" ] && kill -0 "$STRICT_PID" 2>/dev/null; then
     kill -TERM "$STRICT_PID" 2>/dev/null || true
@@ -222,13 +241,14 @@ oss bucket:       $OSS_BUCKET
 public base url:  $PUBLIC_BASE_URL
 seed object:      $OSS_OBJECT
 consul refused port (platform cell): $CONSUL_REFUSED_PORT (127.0.0.1, verified closed)
-images: pg=$PG_IMAGE minio=$MINIO_IMAGE mc=$MC_IMAGE
+images: pg=$PG_IMAGE minio=$MINIO_IMAGE seaweed=$SEAWEED_IMAGE mc=$MC_IMAGE
 EOF
 
 step 4 "start temporary PostgreSQL on random high port"
 PG_NAME="$NAME_PREFIX-pg"
 docker run -d --name "$PG_NAME" \
   -p "127.0.0.1:$PG_PORT:5432" \
+  --label "ruoyu.deployverify.owner=$NAME_PREFIX" \
   -e "POSTGRES_DB=$PG_DB_LOCAL" \
   -e "POSTGRES_USER=$PG_USER" \
   -e "POSTGRES_PASSWORD=$PG_PASSWORD" \
@@ -244,15 +264,34 @@ cell_ok 4 "postgres container ready: $PG_NAME (db $PG_DB_LOCAL on 127.0.0.1:$PG_
 step 5 "start temporary MinIO, create custom bucket and seed object"
 NET_NAME="$NAME_PREFIX-net"
 MINIO_NAME="$NAME_PREFIX-minio"
-docker network create "$NET_NAME" >/dev/null 2>&1 || die "docker network create failed"
-docker run -d --name "$MINIO_NAME" --network "$NET_NAME" \
-  -p "127.0.0.1:$MINIO_PORT:9000" \
-  -e "MINIO_ROOT_USER=$OSS_ACCESS_KEY" \
-  -e "MINIO_ROOT_PASSWORD=$OSS_SECRET_KEY" \
-  "$MINIO_IMAGE" server /data --console-address ":9001" > /dev/null 2>&1 || die "docker run minio failed"
+docker network create --label "ruoyu.deployverify.owner=$NAME_PREFIX" "$NET_NAME" >/dev/null 2>&1 || die "docker network create failed"
+docker network connect "$NET_NAME" "$PG_NAME" >/dev/null 2>&1 || die "failed to attach owned postgres to owned network"
+if [ -n "$SEAWEED_IMAGE" ]; then
+  mkdir -m 700 "$TARGET/private" || die "failed to create owned restricted S3 config directory"
+  export VERIFY_S3_ACCESS="$OSS_ACCESS_KEY" VERIFY_S3_SECRET="$OSS_SECRET_KEY"
+  python3 - "$TARGET/private/s3.json" <<'PYS3'
+import json, os, pathlib, sys
+p=pathlib.Path(sys.argv[1]);p.write_text(json.dumps({'identities':[{'name':'owned-verification','credentials':[{'accessKey':os.environ['VERIFY_S3_ACCESS'],'secretKey':os.environ['VERIFY_S3_SECRET']}],'actions':['Admin','Read','Write','List','Tagging']}]}));p.chmod(0o600)
+PYS3
+  unset VERIFY_S3_ACCESS VERIFY_S3_SECRET
+  docker run -d --name "$MINIO_NAME" --network "$NET_NAME" --label "ruoyu.deployverify.owner=$NAME_PREFIX" \
+    --memory=800m --memory-swap=800m -p "127.0.0.1:$MINIO_PORT:9000" \
+    -v "$TARGET/private/s3.json:/run/owned-s3.json:ro" "$SEAWEED_IMAGE" \
+    server -s3 -s3.port=9000 -s3.config=/run/owned-s3.json -volume.max=32 -master.volumeSizeLimitMB=16 \
+    > /dev/null 2>&1 || die "docker run owned Seaweed failed"
+else
+  docker run -d --name "$MINIO_NAME" --network "$NET_NAME" --label "ruoyu.deployverify.owner=$NAME_PREFIX" \
+    -p "127.0.0.1:$MINIO_PORT:9000" -e "MINIO_ROOT_USER=$OSS_ACCESS_KEY" -e "MINIO_ROOT_PASSWORD=$OSS_SECRET_KEY" \
+    "$MINIO_IMAGE" server /data --console-address ":9001" > /dev/null 2>&1 || die "docker run minio failed"
+fi
+s3_ready() {
+  if [ -n "$SEAWEED_IMAGE" ]; then
+    [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:$MINIO_PORT/")" = "403" ]
+  else curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:$MINIO_PORT/minio/health/live"; fi
+}
 minio_ready=0
 for _ in $(seq 1 60); do
-  if curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:$MINIO_PORT/minio/health/live"; then minio_ready=1; break; fi
+  if s3_ready; then minio_ready=1; break; fi
   sleep 1
 done
 [ "$minio_ready" -eq 1 ] || die "minio did not become ready within 60s"
@@ -565,7 +604,7 @@ step 13 "restart MinIO and create the second custom database"
 docker start "$MINIO_NAME" >/dev/null 2>&1 || die "failed to restart minio container"
 minio_back=0
 for _ in $(seq 1 30); do
-  if curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:$MINIO_PORT/minio/health/live"; then minio_back=1; break; fi
+  if s3_ready; then minio_back=1; break; fi
   sleep 1
 done
 [ "$minio_back" -eq 1 ] || die "minio did not come back after restart"
@@ -605,6 +644,26 @@ if [ -n "$STRICT_FIXTURE" ]; then
   fi
 fi
 
+# The controlled enabled stage publishes the real Student Host from this same export.
+# It fails as a whole when any required Local/Platform business/fault/recovery cell fails.
+if [ -n "$ENABLED_FIXTURE" ]; then
+  step "$ENABLED_STEP" "real Student-enabled Local and Platform production runtime matrix"
+  STUDENT_PUBLISH_DIR="$TARGET/student-publish"
+  (cd "$EXPORT_DIR" && dotnet publish src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj \
+    -c Release -o "$STUDENT_PUBLISH_DIR" > "$EVIDENCE_DIR/student-publish.log" 2>&1) \
+    || die "real Student Release publish failed"
+  (cd "$EXPORT_DIR" && dotnet publish tests/deployment/RuntimeSchemaFixture/RuntimeSchemaFixture.csproj -c Release -o "$TARGET/schema-fixture" > "$EVIDENCE_DIR/schema-fixture-publish.log" 2>&1) || die "exact owned schema fixture publish failed"
+  env "${CLEAN_ARGS[@]}" "${LOCAL_ENV[@]}" python3 "$EXPORT_DIR/tests/deployment/enabled_runtime_probe.py" run \
+    --fixture "$ENABLED_FIXTURE" --host-dll "$HOST_DLL" --student-publish "$STUDENT_PUBLISH_DIR" \
+    --pg-container "$PG_NAME" --pg-user "$PG_USER" --s3-container "$MINIO_NAME" --network "$NET_NAME" \
+    --owner "$NAME_PREFIX" --commit "$ACTUAL_COMMIT" --evidence "$EVIDENCE_DIR/enabled" &
+  ENABLED_PID="$!"; enabled_status=0
+  wait "$ENABLED_PID" || enabled_status="$?"; ENABLED_PID=""
+  if [ "$enabled_status" = 0 ]; then
+    cell_ok "$ENABLED_STEP" "real Student-enabled Local+Platform full controlled runtime matrix passed without dependency skips"
+  else cell_fail "$ENABLED_STEP" "Student-enabled runtime matrix failed; raw state retained; no dependency skip"; fi
+fi
+
 # -------------------------------------------------------------------- cleanup
 [ -z "$CELL_FAILURES" ] || die "matrix failed; owned resources preserved for inspection"
 step 18 "cleanup own containers and network (names verified before removal)"
@@ -612,11 +671,16 @@ residue="$(docker ps -aq --filter name="$NAME_PREFIX" 2>/dev/null || true)"
 for c in $residue; do
   name="$(docker inspect -f '{{.Name}}' "$c" 2>/dev/null | sed 's|^/||')"
   case "$name" in
-    "$NAME_PREFIX"*) docker rm -f "$c" >/dev/null 2>&1 || true ;;
+    "$NAME_PREFIX"*)
+      resource_owner="$(docker inspect -f '{{index .Config.Labels "ruoyu.deployverify.owner"}}' "$c")"
+      [ "$resource_owner" = "$NAME_PREFIX" ] || die "refusing to remove container with mismatched owner label"
+      docker rm -fv "$c" >/dev/null 2>&1 || die "owned container cleanup failed" ;;
     *) echo "refusing to remove unrelated container: $name" >&2 ;;
   esac
 done
-docker network rm "$NET_NAME" >/dev/null 2>&1 || true
+network_owner="$(docker network inspect -f '{{index .Labels "ruoyu.deployverify.owner"}}' "$NET_NAME")"
+[ "$network_owner" = "$NAME_PREFIX" ] || die "refusing to remove network with mismatched owner label"
+docker network rm "$NET_NAME" >/dev/null 2>&1 || die "owned network cleanup failed"
 leftover_containers="$(docker ps -aq --filter name="$NAME_PREFIX" 2>/dev/null | wc -l | tr -d ' ')"
 leftover_volumes="$(docker volume ls -q 2>/dev/null | grep -c "$NAME_PREFIX" || true)"
 [ "$leftover_containers" = "0" ] || die "residual containers matching $NAME_PREFIX remain: $leftover_containers"
