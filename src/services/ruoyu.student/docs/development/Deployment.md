@@ -158,8 +158,16 @@ Student__Integration__Mistake__PublicKeys__0__PublicKeyPath=/run/ruoyu/mistake-p
 
 新增本地启动开关 `Student__Integration__Mistake__SourceSnapshots__Enabled=false`（默认）。wire/错误与 always `uploads.snapshot` 见[来源快照](../Integration/Mistake/SourceSnapshot.md)。非法 bool、true 无有效服务公钥 ring 启动失败；必须正常 TLS/CA/SAN，不能用用户 admin JWT 或匿名兼容开关绕过。
 
-本能力可在自有隔离 PG/对象字节 fixture 演练，当前没有启用共享环境 capture。正式启用前：部署具备新 schema/guards 和 SourceObjectProtection 的 Student 写/删除实例；停止旧 Mistake polling direct movers、legacy/manual CompleteReview 与其它直接改写/移除源对象者；停止破坏性外部 StorageAudit，等待后继 durable 来源 claim/目标引用/确认消费者接线。当前旧 Worker/客户端不因该开关自动升级。外部 Admin 的有上限 GetAllUploads 与不区分大小写比对不能证明完整 refs，不允许据此开 GC。
+本能力可在自有隔离 PG/对象字节 fixture 演练，当前没有启用共享环境 capture。正式启用前：部署具备新 schema/guards 和 SourceObjectProtection 的 Student 写/删除实例；停止旧 Mistake polling direct movers、legacy/manual CompleteReview 与其它直接改写/移除源对象者；停止破坏性外部 StorageAudit，采用已接线的SourceIntake/Targets/Returns与[完整SourceHandoffs](../../../ruoyu.mistake/docs/modules/SourceHandoffs.md)；共享固定消费者升级仍单独协调。当前旧 Worker/客户端不因该开关自动升级。外部 Admin 的有上限 GetAllUploads 与不区分大小写比对不能证明完整 refs，不允许据此开 GC。
 
-禁用仅拒绝 PUT，已有 GET、pins、数据库 freeze/immutable guards 和受锁对象删除持续生效。状态 reset 或重启不释放来源。没有 TTL/ack/release 清理通道。有任何快照时 Down 拒绝；不能回退旧 Student 删除 helper 或旧 direct movers，不能删表、清 pin 或假确认。仅在无快照、停用相关写/消费者且完成备份的维护窗口内受控回退 schema。恢复采用包含新表/原来源/函数及触发器的已验证备份，并保留对象桶；恢复期间相关 writer 继续停机，fresh GET 与删除拒绝验证后才恢复支持 guards 的版本。
+禁用仅拒绝 PUT，已有 GET、pins、数据库active freeze/immutable guards 和受锁对象删除持续生效。状态 reset 或重启不释放来源。没有 TTL/ack/release 清理通道。有任何快照时 Down 拒绝；不能回退旧 Student 删除 helper 或旧 direct movers，不能删表、清 pin 或假确认。仅在无快照、停用相关写/消费者且完成备份的维护窗口内受控回退 schema。恢复采用包含新表/原来源/函数及触发器的已验证备份，并保留对象桶；恢复期间相关 writer 继续停机，fresh GET 与删除拒绝验证后才恢复支持 guards 的版本。
 
 启动串行锁覆盖 schema 发现/盖章/收敛，部署须评估等待并预先备份。专项连接必须为自有 PG15 admin：`STUDENT_SCAN_TEST_CONNECTION`；实际 pg_dump/restore case 还需 `STUDENT_SNAPSHOT_TEST_PG_CONTAINER`。fixture 创建/删除随机库，不试写共享业务库。
+
+## 来源交接启用与恢复
+
+Student__Integration__Mistake__SourceHandoffsEnabled=false是严格bool启动快照，true须有效本地RS256公钥ring；PUT/GET始终uploads.handoff，兼容与snapshot开关不降低认证。先停全部相关writer与旧helper，备份完整Student库并在自有PG15恢复核对，再发布M16/initializer/newguards与正常TLS可信provider，最后接线MistakeM9并启用自有验证。shared栈/外部消费者rollout不是隔离通过的结论。
+
+新消费只从同acquired身份和真实全部targets证明原子位置投影；mixed remainder可后续编辑/清理，all-mistake记录同tx墓碑+delete。archive仍永久保护原snapshot和固定target键，旧recordId不复活，student owner不改。关闭仅拒绝新consume，历史GET/同canonicalPUT、guards与pins永远有效；不能清receipt/pin或部署guardless旧binary。
+
+灾难恢复停写、完整pg_dump→自有隔离restore，核对所有receipt/snapshot/原ID/payload/result、当前/fingerprint/tombstone和全部函数/trigger/FK；保留同对象桶。prepared/sending/conflict/complete消费者状态也一并恢复；原receipt提交而current已修改/删除时仅历史GET完成旧op，零再消费。unknown commit先同payload历史查询，不Delete/Copy补偿。非空receiptDown拒绝，回退采用仍具guards的新binary停处理或完整已核验备份恢复。测试输入沿上述snapshot专项变量，真实S3联合验证见SourceHandoff。

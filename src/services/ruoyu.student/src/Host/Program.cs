@@ -67,6 +67,7 @@ builder.Services.AddScoped<IReturnedRecordOperationRepository, ReturnedRecordOpe
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
 builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
+builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
@@ -129,6 +130,7 @@ app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();
 app.MapOssHttpEndpoints();
 app.MapSourceSnapshotHttpEndpoints();
+app.MapSourceHandoffHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");

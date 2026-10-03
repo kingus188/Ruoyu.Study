@@ -132,7 +132,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     internal string Route(ImageUploadRecordModel record) => $"/api/integrations/mistake/uploads/{record.Id}/snapshots/{record.ContentRevision}";
 
     internal async Task StartAsync(bool enabled = true, bool strict = false,
-        string? databaseConnection = null, DbCommandInterceptor? commands = null)
+        string? databaseConnection = null, DbCommandInterceptor? commands = null, bool handoffsEnabled = false)
     {
         Client?.Dispose(); if (App is not null) await App.DisposeAsync();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production", ContentRootPath = Root });
@@ -142,6 +142,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         {
             [MistakeIntegrationTrust.Section + ":RequireAuthentication"] = strict.ToString(),
             [MistakeIntegrationTrust.Section + ":SourceSnapshots:Enabled"] = enabled.ToString(),
+            [MistakeIntegrationTrust.Section + ":SourceHandoffsEnabled"] = handoffsEnabled.ToString(),
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:KeyId"] = "fixture",
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:PublicKeyPath"] = Path.Combine(Root, "public.pem")
         };
@@ -161,13 +162,14 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         builder.Services.AddScoped<IReturnedRecordOperationRepository, ReturnedRecordOperationRepository>();
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
         builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
+        builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
         builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
         builder.Services.AddScoped<ImageUploadDomainService>(); builder.Services.AddScoped<StudentProfileDomainService>();
         builder.Services.AddScoped<ProcessingUploadScanService>();
         builder.Services.AddScoped<StudentUserMappingDomainService>(); builder.Services.AddScoped<StudentOpenSubjectDomainService>();
         builder.Services.AddSingleton(Oss.Object); builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
         App = builder.Build(); App.Use(async (context,next)=>{Requests.Enqueue((context.Request.Method,context.Request.Path.Value ?? ""));await next(context);}); App.UseAuthentication(); App.UseAuthorization();
-        App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapImageUploadHttpEndpoints(); await App.StartAsync();
+        App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapSourceHandoffHttpEndpoints(); App.MapImageUploadHttpEndpoints(); await App.StartAsync();
         var handler = CreateTrustedHandler();
         Client = new HttpClient(handler) { BaseAddress = new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), Timeout = TimeSpan.FromSeconds(40) };
     }
@@ -236,6 +238,10 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     internal sealed class CommitFault : DbTransactionInterceptor
     {
         internal bool LoseCommitResponse { get; set; }
+        internal Action? CancelBeforeCommit { get; set; }
+        public override ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData data, InterceptionResult result, CancellationToken cancellationToken=default)
+        {var cancel=CancelBeforeCommit;CancelBeforeCommit=null;cancel?.Invoke();cancellationToken.ThrowIfCancellationRequested();return ValueTask.FromResult(result);}
+
         public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
         { if (LoseCommitResponse) { LoseCommitResponse = false; throw new IOException("Injected lost COMMIT response after database commit."); } return Task.CompletedTask; }
     }

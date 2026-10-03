@@ -29,6 +29,8 @@ public sealed class UploadSourceSnapshotRepository : IUploadSourceSnapshotReposi
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         var token = deadline.Token;
         await using var context = SourceObjectLocks.FreshContext(_context);
+        var historical = await ReadAsync(context, sourceId, revision, token);
+        if (historical is not null) return (historical, false);
         await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, token);
         await context.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", token);
         // READ COMMITTED returns the winning current row after waiting, rather than the caller's stale tracked model.

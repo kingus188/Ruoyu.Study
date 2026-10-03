@@ -53,3 +53,9 @@
 `AddUploadSourceSnapshot` 是第15条可发现迁移。正规链、!40库升级与盖章缺表修复共用同一 SQL 原子发布本表/guards，既有 record/revision/fingerprint/tombstone 保持。启动会话 advisory lock 覆盖迁移发现、历史盖章与后续收敛，串行化多实例初始化；纯 EF 工具迁移仍在停写、单迁移进程维护窗口执行。取消、无权限或 SQL 失败不发布半套新 guard。
 
 任何快照存在时 Down 在独占锁下失败且保全数据，不能回退 guardless app/删除 pin。空表且所有消费者/写方停机、已有备份时允许受控 Down。备份恢复必须含新表、原来源与 guards，并保留原对象存储；恢复后 GET 同一 manifest，SQL 和对象删除仍受保护。启用/禁用与回退顺序见[部署](../development/Deployment.md#来源快照启用与回退)，协议见[来源快照](../Integration/Mistake/SourceSnapshot.md)。
+
+## 来源交接迁移与永久归档
+
+第16条AddSourceHandoffReceipt（20261003020000）创建[原消费receipt](./tables/source_handoff_receipt.md)、唯一身份和RESTRICT snapshot FK；移除snapshot→current FK，以active/archived最终guards替换永久current冻结。原snapshot/keys及历史owner永不变，所有receipt targets永久pin。正规EF链、model snapshot、盖章修复和共用initializer覆盖同SQL；并发重复启动不恢复旧FK/freeze。旧snapshot仍存在而current已删除的归档库合法。
+
+receipt与精确消费最终元组同tx、deferred guards拒绝部分COMMIT；原current/fingerprint/tombstone保留既有规则。非空receipt禁止Down和旧binary/helper回退，空receipt也须停所有写方/消费者、完整备份并先处理旧snapshot不可逆边界。完整dump/restore含snapshot/receipt/current/fingerprint/tombstone与函数/trigger/FK，原对象桶保留；恢复后历史同payload回放与active/archived保护核对，见[部署](../development/Deployment.md#来源交接启用与恢复)。

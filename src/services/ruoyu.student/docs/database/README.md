@@ -11,6 +11,7 @@
 | student_profile | 学生档案 | [tables/student_profile.md](./tables/student_profile.md) |
 | student_user_mapping | 学生与 Identity 账户映射 | [tables/student_user_mapping.md](./tables/student_user_mapping.md) |
 | student_open_subjects | 学生开放学科 | [tables/student_open_subjects.md](./tables/student_open_subjects.md) |
+| source_handoff_receipt | 原消费回执与永久目标引用 | [tables/source_handoff_receipt.md](./tables/source_handoff_receipt.md) |
 | upload_source_snapshot | 显式不可变来源与受保护原键 | [tables/upload_source_snapshot.md](./tables/upload_source_snapshot.md) |
 | image_upload_record | 图片上传记录 | [tables/image_upload_record.md](./tables/image_upload_record.md) |
 | image_fingerprint | 图片指纹 | [tables/image_fingerprint.md](./tables/image_fingerprint.md) |
@@ -23,7 +24,7 @@
 - 一个学生档案可以有多个开放学科（一对多，级联删除）
 - 一个学生档案可以有多条图片上传记录（一对多，无外键）
 - 一条上传记录对应多个图片指纹（一对多，删除来源时 SET NULL 保留指纹）
-- 显式取得的上传来源被 upload_source_snapshot 以 RESTRICT 外键保留；无级联或自动解冻
+- upload_source_snapshot 永久保留原来源历史；未消费时冻结current，消费后由source_handoff_receipt永久归档保护，无current FK或物理释放
 - 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id，无外键）
 
 详细关系图见 [relations.md](./relations.md)

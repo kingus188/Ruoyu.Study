@@ -300,8 +300,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.HasKey("SnapshotId");
                     b.HasIndex("SourceUploadId", "ContentRevision").IsUnique().HasDatabaseName("uq_upload_source_snapshot_source_revision");
                     b.ToTable("upload_source_snapshot");
-                    b.HasOne("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", null).WithMany()
-                        .HasForeignKey("SourceUploadId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
@@ -335,6 +334,28 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                     b.Navigation("Student");
                 });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.SourceHandoffReceiptEntity", b =>
+            {
+                b.Property<Guid>("ReceiptId").HasColumnName("receipt_id");
+                b.Property<Guid>("SnapshotId").HasColumnName("snapshot_id");
+                b.Property<Guid>("SourceUploadId").HasColumnName("source_upload_id");
+                b.Property<Guid>("ContentRevision").HasColumnName("content_revision");
+                b.Property<string>("OperationId").IsRequired().HasColumnName("operation_id");
+                b.Property<string>("StudentId").IsRequired().HasColumnName("student_id");
+                b.Property<string>("GroupsDigest").IsRequired().HasColumnName("groups_digest");
+                b.Property<string>("PayloadCanonical").IsRequired().HasColumnName("payload_canonical");
+                b.Property<string>("PayloadDigest").IsRequired().HasColumnName("payload_digest");
+                b.Property<string>("Targets").IsRequired().HasColumnName("targets");
+                b.Property<string[]>("TargetKeys").IsRequired().HasColumnName("target_keys");
+                b.Property<DateTimeOffset>("CommittedAt").HasColumnName("committed_at");
+                b.Property<bool>("RecordDeleted").HasColumnName("record_deleted");
+                b.Property<int>("RemainingImageCount").HasColumnName("remaining_image_count");
+                b.Property<Guid?>("ResultingContentRevision").HasColumnName("resulting_content_revision");
+                b.HasKey("ReceiptId"); b.Property<Guid>("ReceiptId").ValueGeneratedNever();
+                b.HasIndex("SnapshotId").IsUnique(); b.HasIndex("SourceUploadId","ContentRevision").IsUnique(); b.HasIndex("OperationId").IsUnique();
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity",null).WithMany().HasForeignKey("SnapshotId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                b.ToTable("source_handoff_receipt");
+            });
 #pragma warning restore 612, 618
         }
     }

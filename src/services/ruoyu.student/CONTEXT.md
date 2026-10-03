@@ -29,5 +29,13 @@ Student 发布的一版有序图片描述的来源身份；学生归属、图片
 _Avoid_: Version、Image Fingerprint、Processing Cursor、Snapshot
 
 **Acquired Source Snapshot**:
-被显式取得的一份完整来源描述，其学生归属、图片描述与源图在 Learner 内保持不可变及受保护引用。它不代表 Mistake 的业务领取、目标复制、完成确认或可释放证明。
+被显式取得的一份完整来源描述，其学生归属、图片描述与源图在 Learner 内保持不可变及受保护引用；未消费时冻结当前内容，消费后永久归档保护。它不代表 Mistake 的业务领取、目标复制、完成确认或可释放证明。
 _Avoid_: Processing、Content Revision、Lease、Acknowledgement
+
+**Archived Protected Snapshot**:
+已完成条件消费而仍永久保留原来源内容与对象引用的历史快照。它允许当前采集内容继续处理，但不表示对象释放或可清理。
+_Avoid_: Source Release、Garbage Collection
+
+**Source Handoff Receipt**:
+原完整来源条件消费的不可变提交证明，不随当前采集内容后续编辑或删除变化。
+_Avoid_: Current Upload Record、HTTP Success

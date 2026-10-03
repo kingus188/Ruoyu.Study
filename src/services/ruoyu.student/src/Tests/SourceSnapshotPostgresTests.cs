@@ -309,7 +309,7 @@ public sealed class SourceSnapshotPostgresTests
         {
             $"UPDATE image_upload_record SET student_id='other' WHERE id='{record.Id}'",
             $"UPDATE image_upload_record SET image_rotations='[90]' WHERE id='{record.Id}'",
-            "UPDATE upload_source_snapshot SET manifest='{}'", "DELETE FROM upload_source_snapshot", "TRUNCATE upload_source_snapshot"
+            "UPDATE upload_source_snapshot SET manifest='{}'", "DELETE FROM upload_source_snapshot", "TRUNCATE upload_source_snapshot CASCADE"
         }) Assert.Equal("P0001", (await Assert.ThrowsAsync<PostgresException>(() => f.SqlAsync(statement))).SqlState);
         await f.SqlAsync($"UPDATE image_upload_record SET image_paths='[ \\\"uploads/Legacy.jpg\\\" ]',comments='equivalent',status=5 WHERE id='{record.Id}'".Replace("\\\"", "\""));
         await Assert.ThrowsAsync<PostgresException>(() => capture.GetService<IMigrator>().MigrateAsync("20261002000000_AddUploadContentRevision"));
@@ -396,9 +396,9 @@ public sealed class SourceSnapshotPostgresTests
         var record = await f.SeedAsync(); await using var a = f.Context(); await using var b = f.Context();
         await Task.WhenAll(DatabaseInitializer.InitializeAsync(a, NullLoggerFactory.Instance), DatabaseInitializer.InitializeAsync(b, NullLoggerFactory.Instance));
         Assert.Equal(record.ContentRevision, await f.ScalarAsync<Guid>($"SELECT content_revision FROM image_upload_record WHERE id='{record.Id}'"));
-        Assert.Equal(15L, await f.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
+        Assert.Equal(16L, await f.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
         // An empty, stamped table may be absent after a broken legacy restore; startup repairs it with all guards.
-        await f.SqlAsync("DROP TABLE upload_source_snapshot; DROP FUNCTION guard_acquired_upload_source() CASCADE; DROP FUNCTION guard_upload_source_snapshot();");
+        await f.SqlAsync("DROP TABLE source_handoff_receipt; DROP TABLE upload_source_snapshot; DROP FUNCTION guard_acquired_upload_source() CASCADE; DROP FUNCTION guard_upload_source_snapshot();");
         await DatabaseInitializer.InitializeAsync(a, NullLoggerFactory.Instance);
         await f.Snapshots(a).AcquireAsync(record.Id, record.ContentRevision, "ruoyu.mistake", default);
         Assert.Equal("source_frozen", (await Assert.ThrowsAsync<PostgresException>(() => f.SqlAsync($"DELETE FROM image_upload_record WHERE id='{record.Id}'"))).MessageText);

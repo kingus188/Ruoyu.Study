@@ -4,6 +4,9 @@
 
 ## 当前功能点
 
+- [来源条件消费与历史交接回执](./SourceHandoff.md)
+- [显式来源快照](./SourceSnapshot.md)
+
 - [历史退回回执](./ReturnedReceipt.md) — 始终服务认证的原载荷确认，当前记录编辑或删除不改变原回执。
 
 - `GET /api/uploads/processing/scan` — Mistake 使用的 Processing 游标扫描。首次请求不带 `cursor`，`pageSize` 默认为 50，允许 1–100；响应 `{success:true,data:{items,hasMore,nextCursor}}`。`hasMore=true` 时必须携带 `nextCursor` 请求下一页，成功空页表示本轮结束。游标为版本 1、不透明且有效 24 小时；非法、过期或超限输入返回 400。Student 不在错误响应中返回连接信息或数据行。
@@ -40,4 +43,4 @@ Student 四条来源写入口为每次写入分配新 GUID 对象键；路径、
 
 ## 显式来源快照
 
-提供方条件 PUT/持久 GET、始终授权的 uploads.snapshot、record freeze 与源对象保护见[SourceSnapshot.md](./SourceSnapshot.md)。只有显式 Acquired 生效；旧 remove/edit 对该来源返回 HTTP409 source_frozen，普通元数据/reset 不解冻。当前 Mistake 尚未接入，新领取默认关闭。
+提供方条件 PUT/持久 GET、始终授权的 uploads.snapshot、record freeze 与源对象保护见[SourceSnapshot.md](./SourceSnapshot.md)。只有显式 Acquired 生效；旧 remove/edit 对该来源返回 HTTP409 source_frozen，普通元数据/reset 不解冻。Mistake通过SourceIntake接入，新领取默认关闭；完成[条件交接](./SourceHandoff.md)后原snapshot归档保护，当前允许后续内容处理。

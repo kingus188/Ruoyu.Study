@@ -52,4 +52,4 @@
 
 `trg_upload_content_revision` 在每次 INSERT/UPDATE 维护内容身份；元数据更新与等价旧/新 JSON 表达保持原 UUID，写方自报 UUID 被忽略。字段不是授权、冻结或删除回执。
 
-`upload_source_snapshot.source_upload_id` 以 RESTRICT 外键保留显式取得来源；`trg_acquired_upload_source` 的条件内容/删除守卫见[来源快照](../../Integration/Mistake/SourceSnapshot.md)。
+`upload_source_snapshot.source_upload_id` 保留历史逻辑身份，不再FK当前record；未消费快照继续freeze，已消费归档允许当前继续处理；`trg_acquired_upload_source` 的条件内容/删除守卫见[来源快照](../../Integration/Mistake/SourceSnapshot.md)。
