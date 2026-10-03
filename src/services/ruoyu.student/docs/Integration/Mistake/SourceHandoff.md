@@ -8,7 +8,7 @@ PUT/GET /api/integrations/mistake/uploads/{sourceId:guid}/snapshots/{revision:gu
 
 PUT body 只有 snapshotId、groupsDigest、targets[]；每目标 sourcePath/targetKey/length/sha256。来源/revision/snapshot非零；targets恰覆盖manifest全部distinct mistake原路径，每路径一次，按Ordinal；hash/group digest为64 lowerhex，长度非负且匹配服务器snapshot。目标键只能属于同source/revision的非零attempt original。Student 信任 Mistake 对封口组集合的 groupsDigest 声明，不跨库验证 Mistake groups；独立核验来源内容和每个真实目标字节。
 
-首次201，相同完整 canonical replay200且不重复OSS/current访问，不同canonical409。新操作开关关闭503；未知snapshot404、stale/current/content/目标身份冲突409、目标不可读422、依赖/坏持久row503、非法条件400。不匹配GUID路由404。历史GET原receipt200或尚无receipt404，错误不伪造null成功。取消传播。
+首次201，相同完整 canonical replay200且不重复OSS/current访问，不同canonical409。新操作开关关闭503；未知snapshot404、stale/current/content/目标身份冲突409、目标不可读或实际字节校验失败503、依赖/坏持久row503、非法条件400。不匹配GUID路由404。历史GET原receipt200或尚无receipt404，错误不伪造null成功。取消传播。
 
 原receipt返回receiptId、operationId、sourceUploadId/contentRevision/snapshotId/studentId、groupsDigest/payloadDigest/digestVersion=source-handoff-v1、DB UTC committedAt、recordDeleted/remainingImageCount/resultingContentRevision。它证明原提交结果，不描述当前record。GET不查询当前记录/OSS、不重建receipt；保存的完整canonical、targets及绑定损坏时503。
 
