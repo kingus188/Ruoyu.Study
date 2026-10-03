@@ -1111,6 +1111,7 @@ class Runtime:
         second_directory = self.directory / 'second-instance'
         second = strict.Host(self.args.host_dll, second_directory, {**self.profile, 'Mistake__Http__Port': str(strict.available_port())})
         second.start('independent-instance')
+        race_pids = [self.host.process.pid, second.process.pid]
         def remote():
             request = urllib.request.Request(second.base + '/api/mistakes/upload', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self.admin_token}, method='POST')
             try: response = oidc.client().open(request, timeout=45)
@@ -1130,24 +1131,32 @@ class Runtime:
             extra = self.create(record, regions=[{'sourceImagePath': record['imageEntries'][0]['path'], 'boundingBox': {'x1': 0, 'y1': 0, 'x2': 2, 'y2': 2}}])
             current = sql(self.args, self.mistake_db, 'SELECT owner_id,fence FROM source_intake WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
             require(int(current[1]) > int(previous[1]) and current[0] != previous[0], 'REAL_NEW_LEASE_FENCE_TAKEOVER')
+            # The real race has completed. Freeze both owned writers only for the
+            # SQL rollback check: a target worker may otherwise legitimately
+            # acquire a newer lease and add a candidate during the snapshots.
+            # The separate late-owner cell retains the live, in-flight race.
+            second.stop(); self.host.stop()
             before_rows = row_snapshot(self.args, self.mistake_db)
             (self.directory / 'two-instance-late-before-rows.json').write_text(json.dumps(before_rows, indent=2))
             before_source = json.loads(sql(self.args, self.mistake_db, 'SELECT row_to_json(s) FROM source_intake s WHERE source_upload_id=' + quote(record['id'])).strip())
-            before = facts(self.args, self.mistake_db)
+            before = row_facts(before_rows)
             late = subprocess.run(['docker', 'exec', '-i', self.args.pg_container, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-U', self.args.pg_user, '-d', self.mistake_db], input=('BEGIN; UPDATE source_intake SET owner_id=' + quote(previous[0]) + ',fence=' + previous[1] + ' WHERE source_upload_id=' + quote(record['id']) + ';COMMIT;').encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             (self.directory / 'two-instance-late-sql.stdout').write_bytes(late.stdout)
             (self.directory / 'two-instance-late-sql.stderr').write_bytes(late.stderr)
-            after = facts(self.args, self.mistake_db)
             after_rows = row_snapshot(self.args, self.mistake_db)
+            after = row_facts(after_rows)
             (self.directory / 'two-instance-late-after-rows.json').write_text(json.dumps(after_rows, indent=2))
             after_source = json.loads(sql(self.args, self.mistake_db, 'SELECT row_to_json(s) FROM source_intake s WHERE source_upload_id=' + quote(record['id'])).strip())
             (self.directory / 'two-instance-late-control-private.json').write_text(json.dumps({'previous_owner_fence': previous, 'current_owner_fence': current, 'source_before': before_source, 'source_after': after_source}, indent=2))
             self.fault_record('two-instance-late-transaction', {'sql_exit': late.returncode, 'expected_guard_p0001_source_managed': b'P0001' in late.stderr and b'source_managed' in late.stderr, 'all_live_table_digests_equal': after == before, 'changed_tables': [table for table in before if before[table] != after.get(table)], 'previous_fence': int(previous[1]), 'takeover_fence': int(current[1]), 'observed_fence_before': before_source['fence'], 'observed_fence_after': after_source['fence'], 'lease_before': before_source['lease_until'], 'lease_after': after_source['lease_until'], 'source_before_after_equal': before_source == after_source, 'before_facts': before, 'after_facts': after})
-            require(late.returncode != 0 and after == before, 'LATE_PREVIOUS_FENCE_COMMIT_REFUSED')
+            require(late.returncode != 0 and b'P0001' in late.stderr and b'source_managed' in late.stderr and after_rows == before_rows and after == before, 'LATE_PREVIOUS_FENCE_COMMIT_REFUSED')
+            self.host.start('two-instance-after-frozen-rollback')
             self.targets(record); self.confirm(one[0]); self.confirm(extra); self.handoff(record)
             require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'TWO_INSTANCE_ONE_RECEIPT')
-            self.fault_record('two-instance-fence', {'independent_owned_pids': [self.host.process.pid, second.process.pid], 'initial_http': [first.get('response', [None])[0], other.get('response', [None])[0]], 'prior_fence': int(previous[1]), 'new_fence': int(current[1]), 'old_owner_late_commit_rejected': True, 'one_receipt': True})
-        finally: second.stop()
+            self.fault_record('two-instance-fence', {'independent_owned_pids': race_pids, 'resumed_owned_pid': self.host.process.pid, 'initial_http': [first.get('response', [None])[0], other.get('response', [None])[0]], 'prior_fence': int(previous[1]), 'new_fence': int(current[1]), 'old_owner_late_commit_rejected': True, 'rollback_all_fields_equal': True, 'owned_writers_stopped_for_sql_rollback_only': True, 'one_receipt': True})
+        finally:
+            second.stop()
+            if self.host.process is None: self.host.start('two-instance-failure-recovery')
 
     def late_owner_worker(self):
         record = self.upload(2)
