@@ -86,6 +86,22 @@ def facts(args, database):
     return result
 
 
+
+def row_snapshot(args, database):
+    """A repeatable-read, lossless owned snapshot for precise restart diagnostics."""
+    tables = sql(args, database, "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").splitlines()
+    query = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;'
+    for table in tables:
+        identifier = '"' + table.replace('"', '""') + '"'
+        query += "SELECT json_build_object('table'," + quote(table) + ",'rows',coalesce(json_agg(row_to_json(x)::text ORDER BY row_to_json(x)::text COLLATE \"C\"),'[]'::json)) FROM " + identifier + ' x;'
+    query += 'COMMIT;'
+    return {row['table']: row['rows'] for line in sql(args, database, query).splitlines() if line.startswith('{') for row in [json.loads(line)]}
+
+
+def row_facts(snapshot):
+    return {table: {'rows': len(rows), 'sha256': hashlib.sha256(('\n'.join(rows) + ('\n' if rows else '')).encode()).hexdigest()} for table, rows in snapshot.items()}
+
+
 def png(number):
     def chunk(kind, data):
         return struct.pack('!I', len(data)) + kind + data + struct.pack('!I', zlib.crc32(kind + data))
@@ -828,7 +844,10 @@ class Runtime:
     def dependency_degradation(self):
         control = self.config['issuer_control']
         dependencies = [('db', self.args.pg_container, 'ruoyu.deployverify.owner', self.args.owner), ('oss', self.args.s3_container, 'ruoyu.deployverify.owner', self.args.owner), ('student', self.student_host.name, 'ruoyu.deployverify.owner', self.args.owner), ('issuer', control['container'], control['label'], control['owner'])]
-        baseline = {db: facts(self.args, db) for db in (self.student_db, self.mistake_db)}
+        baseline_rows = {db: row_snapshot(self.args, db) for db in (self.student_db, self.mistake_db)}
+        baseline = {db: row_facts(rows) for db, rows in baseline_rows.items()}
+        (self.directory / 'dependency-before-rows.json').write_text(json.dumps(baseline_rows, indent=2))
+        self.fault_record('dependency-before', {'databases': baseline})
         for component, container, label, owner in dependencies:
             owned_container(container, label, owner)
             strict.command(['docker', 'stop', '--time', '30', container])
@@ -854,7 +873,11 @@ class Runtime:
                     time.sleep(5)
                 self.fault_record('dependency-' + component + '-restored', {'ready_http': 200 if restored else 503, 'checks': last_checks, 'bounded_seconds': 180, 'probe_cadence_seconds': 5})
                 require(restored, 'DEPENDENCY_RESTORED_' + component.upper())
-        require({db: facts(self.args, db) for db in baseline} == baseline, 'DEPENDENCY_RESTART_DURABLE_FACTS')
+                rows = {db: row_snapshot(self.args, db) for db in baseline}
+                after = {db: row_facts(value) for db, value in rows.items()}
+                (self.directory / ('dependency-after-' + component + '-rows.json')).write_text(json.dumps(rows, indent=2))
+                self.fault_record('dependency-after-' + component, {'databases': after, 'changed_tables': {db: [table for table in baseline[db] if baseline[db][table] != after[db].get(table)] for db in baseline}})
+        require(after == baseline, 'DEPENDENCY_RESTART_DURABLE_FACTS')
 
     def business_auth_tls(self):
         path = '/api/integrations/mistake/uploads/' + self.single['id'] + '/snapshots/' + self.single['contentRevision'] + '/handoff'
