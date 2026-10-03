@@ -776,7 +776,18 @@ class Runtime:
         self.sequence += 1; data = png(self.sequence); boundary = 'owned' + secrets.token_hex(12)
         raw = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="new.png"\r\nContent-Type: image/png\r\n\r\n').encode() + data + ('\r\n--' + boundary + '--\r\n').encode()
         staged = self.ok('student', 'POST', '/api/oss/stage-image', raw=raw, content_type='multipart/form-data; boundary=' + boundary)
+        # Handoff archives the acquired content; it does not change Student's
+        # existing Processing edit rule. Use its public metadata transition
+        # before the public append, rather than weakening that rule in a fixture.
+        require(current['status'] == 2, 'REMAINING_CURRENT_PROCESSING_STATUS')
+        before = facts(self.args, self.student_db)
+        rejected = self.ok('student', 'POST', '/api/students/' + self.student + '/uploads/' + current['id'] + '/append', {'stagingPaths': [staged['stagingPath']]})
+        require(not rejected['success'] and facts(self.args, self.student_db) == before, 'PROCESSING_APPEND_REJECTED_WITHOUT_WRITES')
+        self.ok('student', 'POST', '/api/students/' + self.student + '/uploads/' + current['id'] + '/reset-status', {'targetStatus': 5})
+        editable = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + current['id'])
+        require(editable['status'] == 5 and editable['contentRevision'] == current['contentRevision'], 'PUBLIC_STATUS_RESET_DOES_NOT_CHANGE_CONTENT_ID')
         result = self.ok('student', 'POST', '/api/students/' + self.student + '/uploads/' + current['id'] + '/append', {'stagingPaths': [staged['stagingPath']]})
+        (self.directory / 'new-revision-append-response.json').write_text(json.dumps(result, indent=2) + '\n')
         require(result['success'], 'ACTUAL_PUBLIC_NEW_REVISION_APPEND')
         for attempt in range(300):
             current = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + current['id'])
