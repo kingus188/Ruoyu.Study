@@ -796,8 +796,12 @@ class Runtime:
         require(result['success'], 'ACTUAL_PUBLIC_NEW_REVISION_APPEND')
         for attempt in range(300):
             current = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + current['id'])
-            if current['status'] == 2: break
+            # Processing is published before classification's second content
+            # save. The retained homework image must actually become mistake
+            # before claiming this new revision; status alone is not proof.
+            if current['status'] == 2 and len(current['imageEntries']) == len(editable['imageEntries']) + 1 and all(entry['type'] == 'mistake' for entry in current['imageEntries']): break
             time.sleep(.2)
+        require(current['status'] == 2 and all(entry['type'] == 'mistake' for entry in current['imageEntries']), 'NEW_REVISION_ACTUAL_CLASSIFICATION_CONTENT_COMMITTED')
         require(current['contentRevision'] != self.mixed['contentRevision'], 'NEW_REVISION_DISTINCT_FROM_ARCHIVE')
         new_path = next(v['path'] for v in current['imageEntries'] if v['path'] not in self.source_bytes)
         self.source_bytes[new_path] = data
