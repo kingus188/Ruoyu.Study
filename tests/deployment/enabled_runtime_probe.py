@@ -98,6 +98,7 @@ class VlFixture:
     def __init__(self):
         self.calls = 0
         self.completions = 0
+        self.responses = []
         self.fail = False
         self.delay = 0
         self.groups = None
@@ -124,6 +125,8 @@ class VlFixture:
                     data = self.rfile.read(size)
                 request = json.loads(data)
                 owner.calls += 1
+                call_id = owner.calls
+                started = time.monotonic()
                 if owner.delay: time.sleep(owner.delay)
                 if owner.fail:
                     self.send_response(503); self.send_header('Content-Length', '0'); self.end_headers(); return
@@ -135,10 +138,13 @@ class VlFixture:
                 result = json.dumps({'id': 'owned-runtime', 'object': 'chat.completion',
                                      'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': content}, 'finish_reason': 'stop'}]}).encode()
                 owner.completions += 1
+                outcome = {"call": call_id, "started": started, "attempted": time.monotonic(), "write_succeeded": False}
                 try:
                     self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(result))); self.end_headers()
-                    self.wfile.write(result)
+                    self.wfile.write(result); self.wfile.flush()
+                    outcome["write_succeeded"] = True
                 except (BrokenPipeError, ConnectionResetError): pass
+                finally: owner.responses.append(outcome)
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True); self.thread.start()
         self.url = 'http://127.0.0.1:' + str(self.server.server_port) + '/v1'
@@ -1037,9 +1043,12 @@ class Runtime:
 
     def late_owner_worker(self):
         record = self.upload(2)
-        calls, completions = self.vl.calls, self.vl.completions
+        calls = self.vl.calls
         self.vl.delay = 95
-        self.restart('late-owner-polling', {'Mistake__Workers__UploadPollingWorker__Enabled': 'true'})
+        # Isolate only this old Mistake process; Student and the takeover host retain PG access.
+        old_transport = DockerCommitTransport(self.args, self.mode + '-old-owner')
+        old_connection = self.profile['ConnectionStrings__MistakeLocal'].replace(';Port=' + str(self.commit_transport.port) + ';', ';Port=' + str(old_transport.port) + ';')
+        self.restart('late-owner-polling', {'ConnectionStrings__MistakeLocal': old_connection, 'ConnectionStrings__Default': old_connection, 'Mistake__Workers__UploadPollingWorker__Enabled': 'true'})
         old_worker_pid = self.host.process.pid
         second = None
         stopped = False
@@ -1049,9 +1058,10 @@ class Runtime:
             require(self.vl.calls > calls, 'ACTUAL_OLD_OWNER_VL_IN_FLIGHT')
             prior = sql(self.args, self.mistake_db, 'SELECT owner_id,fence,snapshot_id FROM source_intake WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
             require(len(prior) == 3, 'OLD_OWNER_DURABLE_CLAIM')
+            old_call = calls + 1
             self.vl.delay = 0
-            owned_container(self.commit_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
-            strict.command(['docker', 'stop', '--time', '30', self.commit_transport.name]); stopped = True
+            owned_container(old_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+            strict.command(['docker', 'stop', '--time', '30', old_transport.name]); stopped = True
             profile = {**self.profile, 'ConnectionStrings__MistakeLocal': self.connection(self.mistake_db), 'ConnectionStrings__Default': self.connection(self.mistake_db), 'Mistake__Workers__UploadPollingWorker__Enabled': 'true', 'Mistake__Http__Port': str(strict.available_port())}
             second = strict.Host(self.args.host_dll, self.directory / 'late-owner-second', profile); second.start('independent-takeover')
             deadline = time.monotonic() + 150
@@ -1060,25 +1070,28 @@ class Runtime:
                 if len(current) == 4 and current[3] == 't': break
                 time.sleep(.5)
             require(len(current) == 4 and current[3] == 't' and current[0] != prior[0] and int(current[1]) > int(prior[1]) and current[2] == prior[2], 'ACTUAL_SECOND_HOST_FIXED_SNAPSHOT_TAKEOVER')
+            takeover_at = time.monotonic()
             groups = sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines()
             require(len(groups) == 1, 'TAKEOVER_ONE_COMPLETE_AUTOMATIC_GROUP')
-            while self.vl.completions < completions + 2 and time.monotonic() < deadline: time.sleep(.2)
-            require(self.vl.completions >= completions + 2, 'ACTUAL_LATE_VL_RESPONSE_RETURNED')
-            owned_container(self.commit_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
-            strict.command(['docker', 'start', self.commit_transport.name]); stopped = False
-            self.commit_transport.call('GET', '/event')
+            while not any(v['call'] == old_call for v in self.vl.responses) and time.monotonic() < deadline: time.sleep(.2)
+            old_response = next((v for v in self.vl.responses if v['call'] == old_call), None)
+            require(old_response is not None and old_response['attempted'] > takeover_at, 'ACTUAL_OLD_VL_RESPONSE_ATTEMPT_AFTER_TAKEOVER')
+            owned_container(old_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+            strict.command(['docker', 'start', old_transport.name]); stopped = False
+            old_transport.call('GET', '/event')
             self.restart('late-owner-normal-restored', {'Mistake__Workers__UploadPollingWorker__Enabled': 'false'})
             require(sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines() == groups, 'LATE_OWNER_NO_EXTRA_ITEM_OR_REPLACEMENT')
             self.targets(record); self.confirm(groups[0]); self.handoff(record)
             require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'LATE_OWNER_ONE_PROVIDER_RECEIPT')
-            self.fault_record('late-owner-worker', {'independent_owned_pids': [old_worker_pid, second.process.pid], 'restarted_owned_pid': self.host.process.pid, 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_returned_after_takeover': True, 'one_group_and_receipt': True, 'global_clock_changed': False})
+            self.fault_record('late-owner-worker', {'independent_owned_pids': [old_worker_pid, second.process.pid], 'restarted_owned_pid': self.host.process.pid, 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_attempt_after_takeover': True, 'old_vl_transport_write_succeeded': old_response['write_succeeded'], 'old_client_received_response': 'not_observable_from_fixture', 'one_group_and_receipt': True, 'global_clock_changed': False})
         finally:
             self.vl.delay = 0
             if stopped:
-                owned_container(self.commit_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
-                strict.command(['docker', 'start', self.commit_transport.name])
+                owned_container(old_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+                strict.command(['docker', 'start', old_transport.name])
             if second: second.stop()
             self.restart('late-owner-final-normal', {'Mistake__Workers__UploadPollingWorker__Enabled': 'false'})
+            old_transport.close()
 
 
     def object_boundaries(self):
