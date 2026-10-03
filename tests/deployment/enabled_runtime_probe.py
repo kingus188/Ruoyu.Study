@@ -1017,6 +1017,7 @@ class Runtime:
         calls, completions = self.vl.calls, self.vl.completions
         self.vl.delay = 95
         self.restart('late-owner-polling', {'Mistake__Workers__UploadPollingWorker__Enabled': 'true'})
+        old_worker_pid = self.host.process.pid
         second = None
         stopped = False
         try:
@@ -1047,7 +1048,7 @@ class Runtime:
             require(sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines() == groups, 'LATE_OWNER_NO_EXTRA_ITEM_OR_REPLACEMENT')
             self.targets(record); self.confirm(groups[0]); self.handoff(record)
             require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'LATE_OWNER_ONE_PROVIDER_RECEIPT')
-            self.fault_record('late-owner-worker', {'independent_owned_pids': [self.host.process.pid, second.process.pid], 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_returned_after_takeover': True, 'one_group_and_receipt': True, 'global_clock_changed': False})
+            self.fault_record('late-owner-worker', {'independent_owned_pids': [old_worker_pid, second.process.pid], 'restarted_owned_pid': self.host.process.pid, 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_returned_after_takeover': True, 'one_group_and_receipt': True, 'global_clock_changed': False})
         finally:
             self.vl.delay = 0
             if stopped:
