@@ -51,7 +51,7 @@ def docker_inventory():
              'running': v['State']['Running'], 'started_at': v['State']['StartedAt'],
              'finished_at': v['State']['FinishedAt'], 'restart_count': v['RestartCount'],
              'networks': sorted(v['NetworkSettings']['Networks']),
-             'mounts': sorted([(m['Type'], m.get('Name'), m['Source'], m['Destination'], m['RW']) for m in v['Mounts']], key=lambda m: m[3])}
+             'mounts': sorted(v['Mounts'], key=lambda mount: mount['Destination'])}
             for v in objects]
 
 
@@ -97,6 +97,7 @@ class VlFixture:
     """The authorized bounded deterministic OpenAI-compatible VL dependency."""
     def __init__(self):
         self.calls = 0
+        self.completions = 0
         self.fail = False
         self.delay = 0
         self.groups = None
@@ -133,8 +134,10 @@ class VlFixture:
                 if any('refined one-sentence' in str(message.get('content', '')) for message in request.get('messages', [])): content = 'Owned refined diagnosis'
                 result = json.dumps({'id': 'owned-runtime', 'object': 'chat.completion',
                                      'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': content}, 'finish_reason': 'stop'}]}).encode()
-                self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(result))); self.end_headers()
-                try: self.wfile.write(result)
+                owner.completions += 1
+                try:
+                    self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(result))); self.end_headers()
+                    self.wfile.write(result)
                 except (BrokenPipeError, ConnectionResetError): pass
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True); self.thread.start()
@@ -422,7 +425,7 @@ class Runtime:
         connection = http.client.HTTPConnection('127.0.0.1', int(self.profile['Mistake__Http__Port']))
         connection.request('GET', '/health/live'); response = connection.getresponse(); response.read(); require(response.version == 11, 'CUSTOM_HTTP1_LISTENER'); connection.close()
 
-    def service(self, method, path, scope, *, token=None):
+    def service(self, method, path, scope, *, token=None, body=None):
         if token is None:
             now = int(time.time())
             header = oidc.b64(json.dumps({'alg': 'RS256', 'typ': 'JWT', 'kid': 'runtime'}, separators=(',', ':')).encode())
@@ -430,11 +433,13 @@ class Runtime:
             signing = (header + '.' + payload).encode()
             signature = strict.command(['openssl', 'dgst', '-sha256', '-sign', str(self.args.private / 'service.key')], data=signing)
             token = header + '.' + payload + '.' + oidc.b64(signature)
-        request = urllib.request.Request(self.student_transport.url + path, method=method, headers={'Authorization': 'Bearer ' + token})
+        request = urllib.request.Request(self.student_transport.url + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
         opener = oidc.client(str(self.args.private / 'ca.crt'))
         try: response = opener.open(request, timeout=45)
         except urllib.error.HTTPError as error: response = error
-        with response: return response.status, json.loads(response.read())
+        with response:
+            result = json.loads(response.read())
+            return response.status, result.get('data', result)
 
     def signed(self, path, expected):
         result = self.ok('mistake', 'POST', '/api/mistakes/presigned-url', {'objectPath': path, 'expirySeconds': 300, 'size': 'full'})
@@ -636,6 +641,87 @@ class Runtime:
         finally:
             self.s3_transport.fault = False; self.s3_transport.release.set()
 
+    def reverse_copy_cancel(self):
+        record = self.upload(); item = self.create(record); self.targets(record)
+        self.s3_transport.event.clear(); self.s3_transport.release.clear(); self.s3_transport.fault = True
+        body = {'reviewStatus': 3, 'reviewerId': self.admin_actor, 'returnReason': 'Owned runtime return'}
+        thread, outcome = self.async_request(lambda: self.request('mistake', 'POST', '/api/mistakes/' + item + '/review', body))
+        try:
+            require(self.s3_transport.event.wait(30), 'ACTUAL_REVERSE_COPY_IN_FLIGHT')
+            row = sql(self.args, self.mistake_db, 'SELECT object_key,phase,copy_settled_at IS NULL FROM source_return_attempt WHERE item_id=' + quote(item)).strip().split('|')
+            require(len(row) == 3 and row[1:] == ['Reserved', 't'], 'REVERSE_UNKNOWN_NOT_PUBLISHABLE')
+            started = time.monotonic(); self.host.stop()
+            require(time.monotonic() - started < 30, 'REVERSE_IO_SIGTERM_BOUNDED')
+            self.s3_transport.release.set(); thread.join(45)
+            require(not thread.is_alive(), 'REVERSE_CANCEL_REQUEST_BOUNDED')
+            before = facts(self.args, self.mistake_db)
+            require(sql(self.args, self.mistake_db, 'SELECT phase FROM source_return WHERE item_id=' + quote(item)).strip() == 'Prepared', 'CANCEL_NO_FALSE_RETURN_COMPLETION')
+            require(sql(self.args, self.student_db, 'SELECT count(*) FROM returned_record_operation WHERE operation_id=' + quote('mistake-return:' + item)).strip() == '0', 'CANCEL_NO_PROVIDER_RECEIPT')
+            candidate = strict.s3_request(self.oss_env, 'GET', '/' + self.oss_env['Mistake__Local__Oss__BucketName'] + '/' + row[0])
+            require(candidate == self.source_bytes[record['imageEntries'][0]['path']], 'REVERSE_UNKNOWN_BYTES_RETAINED')
+            self.fault_record('reverse-cancel-before-recovery', {'copy': self.s3_transport.result, 'phase': 'Prepared', 'candidate_phase': row[1], 'facts': before, 'shutdown_seconds': round(time.monotonic() - started, 3), 'provider_receipts': 0})
+            self.host.start('reverse-cancel-restart'); self.wait_lease(record); self.reverse(item)
+            selection = sql(self.args, self.mistake_db, 'SELECT a.object_key FROM source_return_object o JOIN source_return_attempt a ON a.attempt_id=o.selected_attempt_id WHERE o.item_id=' + quote(item)).strip()
+            require(selection and selection != row[0], 'UNKNOWN_REVERSE_KEY_NEVER_PUBLISHED')
+            require(sql(self.args, self.mistake_db, 'SELECT phase FROM source_return_attempt WHERE object_key=' + quote(row[0])).strip() == 'Reserved', 'UNKNOWN_REVERSE_MARKER_RETAINED')
+            require(self.service('GET', '/api/integrations/mistake/returns/mistake-return:' + item + '/receipt', 'uploads.return')[0] == 200, 'REVERSE_CANCEL_ONE_REAL_RECOVERY_RECEIPT')
+        finally:
+            self.s3_transport.fault = False; self.s3_transport.release.set()
+
+    def full_state_fixtures(self):
+        """Produce nonterminal states through real faults, then freeze capabilities before dump."""
+        self.pending_handoffs, self.pending_returns = [], []
+        for phase in ('Prepared', 'Sending', 'Conflict'):
+            record = self.upload(); item = self.create(record); self.targets(record); self.confirm(item); self.wait_lease(record)
+            suffix = '/uploads/' + record['id'] + '/snapshots/' + record['contentRevision'] + '/handoff'
+            fault = {'method': 'PUT' if phase == 'Sending' else 'GET', 'suffix': suffix, 'phase': 'before', 'persistent': True}
+            self.student_transport.faults.append(fault)
+            status, _ = self.request('mistake', 'POST', self.intake_path(record) + '/handoff')
+            require(status in (202, 503), 'ACTUAL_HELD_HANDOFF_HTTP')
+            saved = json.loads(sql(self.args, self.mistake_db, 'SELECT row_to_json(h) FROM source_handoff h WHERE source_upload_id=' + quote(record['id'])).strip())
+            require(saved['phase'] == ('Prepared' if phase == 'Conflict' else phase), 'ACTUAL_HELD_HANDOFF_PHASE')
+            if phase == 'Conflict':
+                alternate = {'snapshotId': saved['snapshot_id'], 'groupsDigest': 'f' * 64 if saved['groups_digest'] != 'f' * 64 else 'e' * 64, 'targets': json.loads(saved['targets'])}
+                require(self.service('PUT', '/api/integrations/mistake' + suffix, 'uploads.handoff', body=alternate)[0] in (200, 201), 'REAL_COMPETING_PROVIDER_COMMIT')
+                self.student_transport.faults.remove(fault)
+                self.wait_lease(record)
+                require(self.request('mistake', 'POST', self.intake_path(record) + '/handoff')[0] == 409, 'ACTUAL_TRUSTED_RECEIPT_CONFLICT')
+                require(sql(self.args, self.mistake_db, 'SELECT phase FROM source_handoff WHERE source_upload_id=' + quote(record['id'])).strip() == 'Conflict', 'DURABLE_HANDOFF_CONFLICT')
+            self.pending_handoffs.append({'record': record, 'phase': phase, 'operation_id': saved['operation_id'], 'payload_digest': saved['payload_digest']})
+        for phase in ('Prepared', 'Sending', 'Conflict'):
+            record = self.upload(); item = self.create(record); self.targets(record); self.wait_lease(record)
+            operation = 'mistake-return:' + item
+            if phase == 'Prepared':
+                self.s3_transport.blocked_gets.append('/uploads/mistake-returns/' + item + '/')
+                fault = None
+            else:
+                fault = {'method': 'POST', 'suffix': '/uploads/returned', 'body_contains': operation, 'body_excludes': 'Owned competing legal provider operation', 'phase': 'before', 'persistent': True}
+                self.student_transport.faults.append(fault)
+            body = {'reviewStatus': 3, 'reviewerId': self.admin_actor, 'returnReason': 'Owned runtime return'}
+            status, _ = self.request('mistake', 'POST', '/api/mistakes/' + item + '/review', body)
+            require(status in (202, 503), 'ACTUAL_HELD_RETURN_HTTP')
+            saved = json.loads(sql(self.args, self.mistake_db, 'SELECT row_to_json(r) FROM source_return r WHERE item_id=' + quote(item)).strip())
+            require(saved['phase'] == ('Sending' if phase == 'Conflict' else phase), 'ACTUAL_HELD_RETURN_PHASE')
+            if phase == 'Prepared':
+                require(int(sql(self.args, self.mistake_db, "SELECT count(*) FROM source_return_attempt WHERE item_id=" + quote(item) + " AND phase='CopySettled' AND copy_settled_at IS NOT NULL")) > 0, 'DURABLE_UNVERIFIED_COPY_SETTLED')
+            if phase == 'Conflict':
+                alternate = json.loads(saved['payload']); alternate['returnReason'] = 'Owned competing legal provider operation'
+                require(self.service('POST', '/api/students/' + self.student + '/uploads/returned', 'uploads.return', body=alternate)[0] in (200, 201), 'REAL_COMPETING_RETURN_PROVIDER_COMMIT')
+                self.student_transport.faults.remove(fault)
+                self.wait_lease(record)
+                require(self.request('mistake', 'POST', '/api/mistakes/' + item + '/review', body)[0] == 409, 'ACTUAL_RETURN_RECEIPT_CONFLICT')
+                require(sql(self.args, self.mistake_db, 'SELECT phase FROM source_return WHERE item_id=' + quote(item)).strip() == 'Conflict', 'DURABLE_RETURN_CONFLICT')
+            self.pending_returns.append({'item': item, 'record': record, 'phase': phase, 'operation_id': operation, 'payload_digest': saved['payload_digest']})
+        for capability in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs'): self.profile['Mistake__' + capability + '__Enabled'] = 'false'
+        self.host.env = self.profile.copy(); self.restart('full-state-frozen')
+        coverage = {}
+        for table in ('source_handoff', 'source_return', 'source_target_attempt', 'source_return_attempt'):
+            coverage[table] = sql(self.args, self.mistake_db, 'SELECT phase||\'|\'||count(*) FROM ' + table + ' GROUP BY phase ORDER BY phase').splitlines()
+        for table in ('source_handoff', 'source_return'):
+            require({line.split('|')[0] for line in coverage[table]} >= {'Prepared', 'Sending', 'Conflict', 'Completed'}, 'FULL_OPERATION_PHASE_FIXTURES')
+        require({line.split('|')[0] for line in coverage['source_return_attempt']} >= {'Reserved', 'CopySettled', 'Verified'}, 'FULL_REVERSE_CANDIDATE_PHASE_FIXTURES')
+        self.fault_record('full-state-before-backup', {'coverage': coverage, 'student_facts': facts(self.args, self.student_db), 'mistake_facts': facts(self.args, self.mistake_db), 'capabilities_frozen': True})
+
     def new_revision(self):
         old = self.service('GET', '/api/integrations/mistake/uploads/' + self.mixed['id'] + '/snapshots/' + self.mixed['contentRevision'] + '/handoff', 'uploads.handoff')[1]
         current = self.ok('student', 'GET', '/api/students/' + self.student + '/uploads/' + self.mixed['id'])
@@ -799,12 +885,29 @@ class Runtime:
                 require(self.create(operation['record'], operation['paths'], operation['regions'], operation['key']) == operation['ids'][0], 'RESTORED_PERMANENT_CREATE_REPLAY')
                 down = subprocess.run(['dotnet', fixture_dll, 'down', '8'], env={**self.host.env, 'RuntimeSchemaFixture__Connection': self.connection(self.mistake_db)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 require(down.returncode != 0 and self.schema(self.mistake_db) == self.schema(old_mistake), 'NONEMPTY_TERMINAL_DOWN_REFUSED')
-                unknown = self.mistake_db + '_unknown'; sql(self.args, 'postgres', 'CREATE DATABASE "' + unknown + '" TEMPLATE "' + self.mistake_db + '"')
+                unknown = self.mistake_db + '_unknown'; sql(self.args, 'postgres', 'CREATE DATABASE "' + unknown + '"')
+                clone = subprocess.run(['docker', 'exec', '-i', '-e', 'PGPASSWORD=' + self.pg_password, self.args.pg_container, 'pg_restore', '--exit-on-error', '-U', self.args.pg_user, '-d', unknown], input=dump.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                require(clone.returncode == 0, 'UNKNOWN_SCHEMA_OWNED_CLONE_RESTORED')
                 sql(self.args, unknown, 'ALTER TABLE source_handoff ADD COLUMN runtime_unknown text')
                 corrupted = facts(self.args, unknown)
                 result = subprocess.run(['dotnet', self.args.host_dll, '--upgrade-known-db', '--database', unknown, '--writes-stopped', '--backup-verified'], cwd=self.directory, env={**original_profile, 'ConnectionStrings__MistakeLocal': self.connection(unknown), 'ConnectionStrings__Default': self.connection(unknown)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 (self.directory / 'unknown-schema.log').write_bytes(result.stdout)
                 require(result.returncode != 0 and facts(self.args, unknown) == corrupted, 'UNKNOWN_SCHEMA_FAIL_CLOSED_UNCHANGED')
+                require(facts(self.args, self.mistake_db) == before_facts, 'ALL_STATES_RESTORED_BEFORE_RESUME')
+                self.student_transport.faults.clear(); self.s3_transport.blocked_gets.clear()
+                self.host.stop()
+                self.host.env.update({'Mistake__' + capability + '__Enabled': 'true' for capability in ('SourceIntake', 'SourceTargets', 'SourceReturns', 'SourceHandoffs')})
+                self.host.start('restored-pending-enabled')
+                for pending in self.pending_handoffs:
+                    if pending['phase'] != 'Conflict': self.handoff(pending['record'])
+                    saved = sql(self.args, self.mistake_db, 'SELECT operation_id,payload_digest,phase FROM source_handoff WHERE source_upload_id=' + quote(pending['record']['id'])).strip().split('|')
+                    require(saved == [pending['operation_id'], pending['payload_digest'], 'Conflict' if pending['phase'] == 'Conflict' else 'Completed'], 'RESTORED_FIXED_HANDOFF_RESUME')
+                for pending in self.pending_returns:
+                    if pending['phase'] != 'Conflict': self.reverse(pending['item'])
+                    saved = sql(self.args, self.mistake_db, 'SELECT operation_id,phase FROM source_return WHERE item_id=' + quote(pending['item'])).strip().split('|')
+                    require(saved == [pending['operation_id'], 'Conflict' if pending['phase'] == 'Conflict' else 'Completed'], 'RESTORED_FIXED_RETURN_RESUME')
+                    if pending['payload_digest']:
+                        require(sql(self.args, self.mistake_db, 'SELECT payload_digest FROM source_return WHERE item_id=' + quote(pending['item'])).strip() == pending['payload_digest'], 'RESTORED_SEALED_RETURN_DIGEST')
             finally: self.student_db, self.mistake_db = old_student, old_mistake
             self.fault_record('upgrade-restore', {'known_schema_prefixes': records, 'restored_database_count': 2, 'full_schema_data_equal': True, 'history_replay_and_guards': True, 'unknown_schema_rejected': True, 'nonempty_down_rejected': True})
         finally:
@@ -848,6 +951,50 @@ class Runtime:
             self.fault_record('two-instance-fence', {'independent_owned_pids': [self.host.process.pid, second.process.pid], 'initial_http': [first.get('response', [None])[0], other.get('response', [None])[0]], 'prior_fence': int(previous[1]), 'new_fence': int(current[1]), 'old_owner_late_commit_rejected': True, 'one_receipt': True})
         finally: second.stop()
 
+    def late_owner_worker(self):
+        record = self.upload(2)
+        calls, completions = self.vl.calls, self.vl.completions
+        self.vl.delay = 95
+        self.restart('late-owner-polling', {'Mistake__Workers__UploadPollingWorker__Enabled': 'true'})
+        second = None
+        stopped = False
+        try:
+            deadline = time.monotonic() + 100
+            while self.vl.calls == calls and time.monotonic() < deadline: time.sleep(.2)
+            require(self.vl.calls > calls, 'ACTUAL_OLD_OWNER_VL_IN_FLIGHT')
+            prior = sql(self.args, self.mistake_db, 'SELECT owner_id,fence,snapshot_id FROM source_intake WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
+            require(len(prior) == 3, 'OLD_OWNER_DURABLE_CLAIM')
+            self.vl.delay = 0
+            owned_container(self.commit_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+            strict.command(['docker', 'stop', '--time', '30', self.commit_transport.name]); stopped = True
+            profile = {**self.profile, 'ConnectionStrings__MistakeLocal': self.connection(self.mistake_db), 'ConnectionStrings__Default': self.connection(self.mistake_db), 'Mistake__Workers__UploadPollingWorker__Enabled': 'true', 'Mistake__Http__Port': str(strict.available_port())}
+            second = strict.Host(self.args.host_dll, self.directory / 'late-owner-second', profile); second.start('independent-takeover')
+            deadline = time.monotonic() + 150
+            while time.monotonic() < deadline:
+                current = sql(self.args, self.mistake_db, 'SELECT owner_id,fence,snapshot_id,materialized FROM source_intake WHERE source_upload_id=' + quote(record['id'])).strip().split('|')
+                if len(current) == 4 and current[3] == 't': break
+                time.sleep(.5)
+            require(len(current) == 4 and current[3] == 't' and current[0] != prior[0] and int(current[1]) > int(prior[1]) and current[2] == prior[2], 'ACTUAL_SECOND_HOST_FIXED_SNAPSHOT_TAKEOVER')
+            groups = sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines()
+            require(len(groups) == 1, 'TAKEOVER_ONE_COMPLETE_AUTOMATIC_GROUP')
+            while self.vl.completions < completions + 2 and time.monotonic() < deadline: time.sleep(.2)
+            require(self.vl.completions >= completions + 2, 'ACTUAL_LATE_VL_RESPONSE_RETURNED')
+            owned_container(self.commit_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+            strict.command(['docker', 'start', self.commit_transport.name]); stopped = False
+            self.commit_transport.call('GET', '/event')
+            self.restart('late-owner-normal-restored', {'Mistake__Workers__UploadPollingWorker__Enabled': 'false'})
+            require(sql(self.args, self.mistake_db, 'SELECT item_id FROM source_intake_group WHERE source_upload_id=' + quote(record['id'])).splitlines() == groups, 'LATE_OWNER_NO_EXTRA_ITEM_OR_REPLACEMENT')
+            self.targets(record); self.confirm(groups[0]); self.handoff(record)
+            require(sql(self.args, self.student_db, 'SELECT count(*) FROM source_handoff_receipt WHERE source_upload_id=' + quote(record['id'])).strip() == '1', 'LATE_OWNER_ONE_PROVIDER_RECEIPT')
+            self.fault_record('late-owner-worker', {'independent_owned_pids': [self.host.process.pid, second.process.pid], 'previous_fence': int(prior[1]), 'takeover_fence': int(current[1]), 'same_snapshot': True, 'old_vl_response_returned_after_takeover': True, 'one_group_and_receipt': True, 'global_clock_changed': False})
+        finally:
+            self.vl.delay = 0
+            if stopped:
+                owned_container(self.commit_transport.name, 'ruoyu.deployverify.owner', self.args.owner)
+                strict.command(['docker', 'start', self.commit_transport.name])
+            if second: second.stop()
+            self.restart('late-owner-final-normal', {'Mistake__Workers__UploadPollingWorker__Enabled': 'false'})
+
 
     def object_boundaries(self):
         target = self.intake(self.single)['targets'][0]['targetKey']
@@ -889,8 +1036,8 @@ class Runtime:
 FULL_CELLS = ('startup', 'manual_lifecycle', 'replay_and_learning', 'automatic', 'new_revision',
               'student_commit_before', 'student_commit_during', 'student_commit_after',
               'mistake_commit_before', 'mistake_commit_during', 'mistake_commit_after',
-              'unknown_copy', 'object_boundaries', 'history_get_failure', 'two_instance_fence', 'business_auth_tls',
-              'dependency_degradation', 'disable_replay', 'upgrade_restore', 'sigterm_restart')
+              'unknown_copy', 'reverse_copy_cancel', 'object_boundaries', 'history_get_failure', 'two_instance_fence', 'late_owner_worker', 'business_auth_tls',
+              'dependency_degradation', 'disable_replay', 'full_state_fixtures', 'upgrade_restore', 'sigterm_restart')
 
 
 def certificates(args, config):

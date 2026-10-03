@@ -47,7 +47,7 @@ class StudentTransport:
                     size = int(self.headers.get('Content-Length', '0'))
                     if size < 0 or size > 32 * 1024 * 1024: self.send_error(413); return
                     body = self.rfile.read(size)
-                matches = lambda value: value and self.command == value['method'] and value['suffix'] in self.path
+                matches = lambda value: value and self.command == value['method'] and value['suffix'] in self.path and (not value.get('body_contains') or value['body_contains'].encode() in body) and (not value.get('body_excludes') or value['body_excludes'].encode() not in body)
                 fault = next((value for value in owner.faults if matches(value)), owner.fault)
                 applies = matches(fault)
                 if applies and fault['phase'] == 'before':
@@ -215,10 +215,14 @@ class S3Transport:
         self.release = threading.Event()
         self.result = None
         self.events = []
+        self.blocked_gets = []
         owner = self
         class Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, *args): pass
             def dispatch(self):
+                if self.command == 'GET' and any(prefix in self.path for prefix in owner.blocked_gets):
+                    owner.events.append({'method': 'GET', 'status': 503, 'copy': False, 'forwarded': False})
+                    self.send_response(503); self.send_header('Content-Length', '0'); self.end_headers(); return
                 if self.headers.get('Transfer-Encoding', '').lower() == 'chunked':
                     chunks, size = [], 0
                     while True:
