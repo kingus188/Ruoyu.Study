@@ -16,17 +16,17 @@ from lib.client import E2EClient
 def main() -> int:
     client = E2EClient()
     try:
-        admin_token = client.admin_login()
+        client.admin_connect()
         student_token, student_info = client.user_login()
         teacher_token, teacher_info = client.teacher_login()
-        client.ensure_teacher_subject(admin_token, str(teacher_info["userId"]))
+        client.ensure_teacher_subject(str(teacher_info["userId"]))
         student_id = client.ensure_student(str(student_info["userId"]))
 
         record_id = client.upload_images(
             student_token,
             ["test_image.png", "test_image_1.png", "test_image_2.png"],
         )
-        items = client.wait_mistakes(admin_token, record_id)
+        items = client.wait_mistakes(record_id)
         assert len(items) == 1, f"期望后台创建 1 条多图错题，实际 {len(items)} 条"
         first_item = client.get_mistake(str(items[0]["id"]))
         assert len(first_item.get("sourceRegions", [])) == 3, "sourceRegions 未包含 3 张图片"

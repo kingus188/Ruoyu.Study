@@ -132,6 +132,14 @@ if ! python3 tests/documentation/test_check_docs.py; then
     exit 1
 fi
 
+# Local transport safety is mandatory even when remote E2E is skipped.
+if ! python3 -m unittest tests.e2e.test_admin_session; then
+    FAILED_STAGE="阶段 0: Admin E2E transport"
+    FAILED_ERROR="本地 Admin session/CSRF transport 安全回归失败"
+    FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.e2e.test_admin_session")
+    exit 1
+fi
+
 # The current business wire and compatibility decision share the released artifact.
 CONTRACT_OPTIONS=(--baseline-ref origin/master)
 if [ "${MISTAKE_HTTP_ALLOW_ADDITIVE:-false}" = true ]; then
@@ -457,7 +465,7 @@ else
             FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
             FAILED_SUGGESTIONS+=("查看 E2E case 输出，并确认测试环境服务和测试账户可用")
-            FAILED_SUGGESTIONS+=("确认 E2E_BASE_URL、E2E_ADMIN_PASSWORD、E2E_STUDENT_PHONE、E2E_TEACHER_PHONE 已设置")
+            FAILED_SUGGESTIONS+=("确认 E2E_BASE_URL、E2E_ADMIN_URL、仓外 E2E_ADMIN_SESSION_FILE、E2E_STUDENT_PHONE、E2E_TEACHER_PHONE 已设置")
             exit 1
         fi
     else

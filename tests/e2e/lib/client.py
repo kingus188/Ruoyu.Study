@@ -9,7 +9,9 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
-from urllib import error, request
+from urllib import error, parse, request
+
+from .admin_session import AdminError, AdminSessionTransport
 
 
 # E2E targets are normally private LAN addresses.  Do not let a developer's
@@ -67,7 +69,8 @@ class E2EClient:
 
     def __init__(self) -> None:
         base = _required("E2E_BASE_URL").rstrip("/")
-        self.admin_url = _base_url("E2E_ADMIN_URL", base, "5020")
+        self.admin_url = _required("E2E_ADMIN_URL")
+        self._admin = AdminSessionTransport(self.admin_url, _required("E2E_ADMIN_SESSION_FILE"), os.environ.get("E2E_CA_BUNDLE_FILE"))
         self.user_url = _base_url("E2E_USER_URL", base, "5003")
         self.teacher_url = _base_url("E2E_TEACHER_URL", base, "5004")
         self.student_url = _base_url("E2E_STUDENT_URL", base, "5005")
@@ -79,8 +82,6 @@ class E2EClient:
             )
         )
         self.sms_code = os.environ.get("E2E_SMS_CODE", "666666")
-        self.admin_username = os.environ.get("E2E_ADMIN_USERNAME", "admin")
-        self.admin_password = _required("E2E_ADMIN_PASSWORD")
         self.student_phone = _required("E2E_STUDENT_PHONE")
         self.teacher_phone = _required("E2E_TEACHER_PHONE")
         self.created_mistake_ids: Set[str] = set()
@@ -88,7 +89,8 @@ class E2EClient:
         self.scoped_existing_upload_ids: Set[str] = set()
         self.created_student_id: Optional[str] = None
         self.added_teacher_subject: Optional[Tuple[str, int]] = None
-        self._admin_token: Optional[str] = None
+        self.created_upload_ids: Set[str] = set()
+        self.cleanup_errors: List[str] = []
 
     @staticmethod
     def _join(base: str, path: str) -> str:
@@ -114,6 +116,14 @@ class E2EClient:
         raw_body: Optional[bytes] = None,
         headers: Optional[Dict[str, str]] = None,
     ) -> Any:
+        candidate = parse.urlsplit(base)
+        admin = parse.urlsplit(self.admin_url)
+        if (candidate.scheme.lower(), candidate.hostname, candidate.port or (443 if candidate.scheme == "https" else 80)) == (admin.scheme, admin.hostname, admin.port or (443 if admin.scheme == "https" else 80)):
+            if base != self.admin_url:
+                raise AdminError(kind="invalid_admin_base")
+            if token is not None:
+                raise AdminError(kind="forbidden_authorization")
+            return self._admin.call(method, path, payload=payload, raw_body=raw_body, headers=headers)
         body = raw_body
         merged_headers = self._headers(token, headers)
         if payload is not None:
@@ -171,17 +181,8 @@ class E2EClient:
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
         )
 
-    def admin_login(self) -> str:
-        response = self.call(
-            "POST",
-            self.admin_url,
-            "/api/auth/login",
-            payload={"username": self.admin_username, "password": self.admin_password},
-        )
-        if not isinstance(response, dict) or not response.get("success"):
-            raise AssertionError("管理员登录失败")
-        self._admin_token = str(response["accessToken"])
-        return self._admin_token
+    def admin_connect(self) -> None:
+        self._admin.connect()
 
     def portal_login_response(self, base: str, phone: str, client_type: str) -> Dict[str, Any]:
         response = self.call(
@@ -209,12 +210,11 @@ class E2EClient:
     def teacher_login(self) -> Tuple[str, Dict[str, Any]]:
         return self.portal_login(self.teacher_url, self.teacher_phone, "教师")
 
-    def ensure_teacher_subject(self, admin_token: str, teacher_user_id: str, subject: int = 1) -> None:
+    def ensure_teacher_subject(self, teacher_user_id: str, subject: int = 1) -> None:
         response = self.call(
             "GET",
             self.admin_url,
             f"/api/teacher-portal/admin/teachers/{teacher_user_id}/subjects",
-            token=admin_token,
         )
         current = _unwrap(response)
         if isinstance(current, dict):
@@ -227,10 +227,9 @@ class E2EClient:
             "POST",
             self.admin_url,
             f"/api/teacher-portal/admin/teachers/{teacher_user_id}/subjects/{subject}",
-            token=admin_token,
         )
         if not isinstance(response, dict) or response.get("success") is not True:
-            raise AssertionError(f"为 E2E 教师补充科目失败: {response}")
+            raise AdminError("POST", "/api/teacher-portal/admin/teachers", 200, "unexpected_business_response")
         self.added_teacher_subject = (teacher_user_id, subject)
 
     def ensure_student(self, identity_user_id: str) -> str:
@@ -297,6 +296,7 @@ class E2EClient:
         record_id = response.get("uploadRecordId") if isinstance(response, dict) else None
         if not record_id:
             raise AssertionError(f"提交上传失败: {response}")
+        self.created_upload_ids.add(str(record_id))
         return str(record_id)
 
     def get_upload(self, student_id: str, record_id: str) -> Optional[Dict[str, Any]]:
@@ -311,9 +311,9 @@ class E2EClient:
         data = _unwrap(response)
         return data if isinstance(data, dict) else None
 
-    def get_mistakes(self, admin_token: str, record_id: str) -> List[Dict[str, Any]]:
+    def get_mistakes(self, record_id: str) -> List[Dict[str, Any]]:
         response = self.call(
-            "GET", self.admin_url, f"/api/admin/mistakes/by-upload/{record_id}", token=admin_token
+            "GET", self.admin_url, f"/api/admin/mistakes/by-upload/{record_id}"
         )
         return list(response.get("items", [])) if isinstance(response, dict) else []
 
@@ -324,10 +324,10 @@ class E2EClient:
             raise AssertionError(f"查询错题详情失败: {response}")
         return data
 
-    def wait_mistakes(self, admin_token: str, record_id: str) -> List[Dict[str, Any]]:
+    def wait_mistakes(self, record_id: str) -> List[Dict[str, Any]]:
         deadline = time.time() + int(os.environ.get("E2E_MISTAKE_TIMEOUT", "180"))
         while time.time() < deadline:
-            items = self.get_mistakes(admin_token, record_id)
+            items = self.get_mistakes(record_id)
             if items:
                 self.created_mistake_ids.update(str(item["id"]) for item in items if item.get("id"))
                 details = [self.get_mistake(str(item["id"])) for item in items if item.get("id")]
@@ -373,14 +373,19 @@ class E2EClient:
     def delete_mistake(self, item_id: str) -> None:
         try:
             self.call("DELETE", self.mistake_url, f"/api/mistakes/{item_id}")
-        except ApiError:
-            pass
+        except ApiError as exc:
+            if exc.status != 404:
+                self.cleanup_errors.append(str(exc))
+        except RuntimeError as exc:
+            self.cleanup_errors.append(str(exc))
 
     def delete_upload(self, student_id: str, record_id: str) -> None:
         try:
             self.call("DELETE", self.student_url, f"/api/students/{student_id}/uploads/{record_id}?deleteOssFiles=true")
         except ApiError as exc:
             if exc.status != 400:
+                if exc.status != 404:
+                    self.cleanup_errors.append(str(exc))
                 return
             # Processing records are intentionally protected from direct
             # deletion.  A failed E2E case must first leave the worker queue,
@@ -397,8 +402,8 @@ class E2EClient:
                     self.student_url,
                     f"/api/students/{student_id}/uploads/{record_id}?deleteOssFiles=true",
                 )
-            except ApiError:
-                pass
+            except (ApiError, RuntimeError) as exc:
+                self.cleanup_errors.append(str(exc))
 
     def cleanup(self) -> None:
         if self.added_teacher_subject:
@@ -408,25 +413,23 @@ class E2EClient:
                     "DELETE",
                     self.admin_url,
                     f"/api/teacher-portal/admin/teachers/{teacher_user_id}/subjects/{subject}",
-                    token=self._admin_token,
                 )
-            except ApiError:
-                pass
+            except (AdminError, ApiError, RuntimeError) as exc:
+                self.cleanup_errors.append(str(exc))
         for item_id in list(self.created_mistake_ids):
             self.delete_mistake(item_id)
         if self.scoped_student_id:
-            try:
-                current_uploads = self.list_uploads(self.scoped_student_id)
-            except (ApiError, RuntimeError):
-                # Preserve the original case failure if the target is already
-                # unavailable during best-effort cleanup.
-                current_uploads = []
-            for item in current_uploads:
-                record_id = str(item.get("id", ""))
-                if record_id and record_id not in self.scoped_existing_upload_ids:
+            for record_id in self.created_upload_ids:
+                try:
                     self.delete_upload(self.scoped_student_id, record_id)
+                except (ApiError, RuntimeError) as exc:
+                    self.cleanup_errors.append(str(exc))
         if self.created_student_id:
             try:
-                self.call("DELETE", self.student_url, f"/api/students/{self.created_student_id}")
-            except ApiError:
-                pass
+                self.call("DELETE", self.admin_url, f"/api/admin/students/{self.created_student_id}")
+            except (ApiError, RuntimeError) as exc:
+                self.cleanup_errors.append(str(exc))
+        if self.cleanup_errors:
+            import sys
+            for failure in self.cleanup_errors:
+                print(f"E2E cleanup incomplete: {failure}", file=sys.stderr)

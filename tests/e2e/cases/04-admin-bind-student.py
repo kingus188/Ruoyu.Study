@@ -7,12 +7,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lib.client import E2EClient, _unwrap
+from lib.admin_session import AdminError
 
 
 def main() -> int:
     client = E2EClient()
     try:
-        admin_token = client.admin_login()
+        client.admin_connect()
         initial = client.portal_login_response(
             client.user_url, client.student_phone, "student"
         )
@@ -24,7 +25,6 @@ def main() -> int:
             "POST",
             client.admin_url,
             "/api/admin/students",
-            token=admin_token,
             payload={
                 "name": f"E2E-bound-student-{uuid.uuid4().hex[:8]}",
                 "grade": 3,
@@ -34,14 +34,13 @@ def main() -> int:
         student = _unwrap(created) or {}
         student_id = str(student.get("id", ""))
         if not student_id:
-            raise AssertionError(f"Admin create student failed: {created}")
+            raise AdminError("POST", "/api/admin/students", 200, "unexpected_business_response")
         client.created_student_id = student_id
 
         accounts = client.call(
             "GET",
             client.admin_url,
             f"/api/admin/students/{student_id}/accounts",
-            token=admin_token,
         )
         account_ids = _unwrap(accounts) or []
         assert user_id in account_ids, "Admin-created student is not linked to the account"
