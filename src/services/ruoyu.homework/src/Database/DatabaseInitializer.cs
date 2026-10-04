@@ -10,8 +10,10 @@ public static class DatabaseInitializer
 {
     public static async Task InitializeAsync(HomeworkDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
+        await Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.VerifyExistingAsync(context.Database.GetDbConnection(), CancellationToken.None);
         await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
         await EnsureHomeworkColumnsAsync(context, loggerFactory);
+        await context.Database.ExecuteSqlRawAsync(Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql);
     }
 
     private static async Task EnsureHomeworkColumnsAsync(
@@ -363,6 +365,7 @@ public static class DatabaseInitializer
                 CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_annotation_homework_source
                     ON homework_annotation (homework_id, source_image_path);",
 
+            "storage_reference_snapshot" => Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql,
             _ => null
         };
     }

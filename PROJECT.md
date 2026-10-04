@@ -109,7 +109,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Ruoyu.Admin HTTP :5020 | Identity :5002 | 认证代理、网关批量账户查询（`X-Admin-AppId` / `X-Admin-AppSecret`） |
 | Ruoyu.Admin | Student :5005 | 学生管理、上传记录管理、图片预签名 URL |
 | Ruoyu.Admin | Mistake :5007 | 错题管理、VL 分析手动触发、图片预签名 URL |
-| Ruoyu.Admin | Homework :5009 | 图片引用聚合（Storage Audit 判定依据） |
+| Ruoyu.Admin | Homework :5009 | 完整持久引用快照（StorageReferences v1） |
 | Ruoyu.Admin | Teacher Portal :5004 / Assistant Portal :5021 | 代理转发，透传调用方 Bearer，下游校验 `role=admin` |
 | Ruoyu.Admin | SeaweedFS :8333 | 审计浏览（ListObjects）、僵尸清理（Delete）、迁移辅助（CopyObject），只读+有限写 |
 
@@ -181,10 +181,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Ruoyu.Admin（外部） | Student (Learning) | HTTP | 5005 | GetPresignedUrl, GetAllUploadRecords, GetUploadRecord, RotateUploadImage, RemoveImageFromRecord, DeleteUploadRecordAfterReview, ResetUploadRecordStatus |
 | Ruoyu.Admin（外部） | Student (Learning) | HTTP | 5005 | 学生管理: ListStudents, GetStudent, CreateStudent, UpdateStudent, DeleteStudent, GetIdentityAccountsByStudentId, LinkIdentityAccountToStudent, UnlinkIdentityAccountFromStudent, GetStudentOpenSubjects, SetStudentOpenSubjects, GetAvailableSubjects |
 | Ruoyu.Admin（外部） | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, AnalyzeUploadRecord |
-| Ruoyu.Admin（外部） | Homework | HTTP | 5009 | GET /api/admin/storage/image-references（分页聚合图片引用路径，Storage Audit 判定依据） |
+| Ruoyu.Admin（外部） | Homework | HTTP | 5009 | POST/GET /api/integrations/storage-audit/references/snapshots（完整不可变引用快照/页；旧detail offset不作全集） |
+| Ruoyu.Admin（外部） | Student / Mistake | HTTP | 5005 / 5007 | StorageReferences v1完整持久引用快照与不可变页；[统一合同](./docs/integrations/StorageReferences.md) |
 | Ruoyu.Admin（外部） | Assistant Portal | HTTP | 5021 | 助教端代理 |
 | Ruoyu.Admin（外部） | Teacher Portal | HTTP | 5004 | 教师端代理 |
-| Ruoyu.Admin（外部） | SeaweedFS | S3 API (IOssService) | 8333 | 审计浏览(ListObjects)、僵尸清理(Delete)、迁移辅助(CopyObject)，权限只读+有限写 |
+| Ruoyu.Admin（外部） | SeaweedFS | S3 API (IOssService) | 8333 | 引用观察列举(ListObjects)；StorageReferences v1的审计Delete/Copy恒拒绝 |
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback） |
 | Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |

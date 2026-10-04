@@ -1,3 +1,4 @@
+using Ruoyu.Study.Common.StorageReferences;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Common.Oss;
@@ -87,6 +88,8 @@ builder.Services.Configure<FingerprintCleanupOptions>(
     builder.Configuration.GetSection("FingerprintCleanup"));
 builder.Services.AddHostedService<FingerprintCleanupWorker>();
 
+builder.Services.AddStorageReferences(builder.Configuration, connectionString ?? "", "student");
+
 var app = builder.Build();
 
 app.Logger.LogInformation("Student Learning Service starting");
@@ -169,5 +172,7 @@ using (var scope = app.Services.CreateScope())
         logger.LogWarning(ex, "Failed to clean up old thumbnails, continuing startup");
     }
 }
+
+app.MapStorageReferences();
 
 app.Run();

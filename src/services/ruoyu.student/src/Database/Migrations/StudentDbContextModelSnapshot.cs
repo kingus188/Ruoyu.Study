@@ -356,6 +356,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.HasOne("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity",null).WithMany().HasForeignKey("SnapshotId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 b.ToTable("source_handoff_receipt");
             });
+Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Configure(modelBuilder);
 #pragma warning restore 612, 618
         }
     }

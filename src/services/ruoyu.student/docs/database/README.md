@@ -45,3 +45,5 @@
 - 本目录是唯一事实源，模块文档不重复维护完整表结构
 - 模块文档只保留"本功能依赖哪些表/字段/索引"的说明
 - 若本目录与模块文档冲突，以本目录为准
+
+[StorageReferences v1](../../../../../docs/integrations/StorageReferences.md)包含本域引用全集、shared snapshot schema/迁移、配置与验证门禁。

@@ -22,7 +22,7 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - **Teaching Staff → Learner**：Staff Membership 决定教职人员身份；Learner 仍独立拥有 Student。
 - **Teaching Staff → Mistake Learning**：Staff 以 reviewer 身份审核 Mistake Item，不取得其所有权。
 - **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。教师身份、管辖学生与学科权限由 Teacher Portal BFF 在请求边界校验（PD-006 方案 A，参见 [ADR-0002](docs/adr/0002-homework-identity-authority.md)）。
-- **Storage Audit → Learner / Mistake Learning / Homework**：Storage Audit 汇总业务引用以识别 Orphan Object，不改写业务主数据。该上下文已迁出为独立仓库（ADR-0010），引用汇总只经 HTTP，本仓库的 Learner、Mistake Learning 与 Homework 端点是它的判定依据：任一契约变更或引用聚合缺失都会让 Storage Audit 把在用对象误判为 Orphan Object，而处置动作是真实删除。变更这三方的图片存储路径或引用查询端点时，必须把 Ruoyu.Admin 视为受影响方。
+- **Storage Audit → Learner / Mistake Learning / Homework**：Storage Audit 通过三域完整不可变引用快照形成只读观察，不改写业务主数据。外部Ruoyu.Admin消费[StorageReferences v1](./docs/integrations/StorageReferences.md)；任一缺失/不全必须整体失败，capture时未观察到引用不证明未来无引用或授予物理删除。改变三域图片路径/永久pins/引用合同须同步实际Admin消费者。
 - **Question Catalog 与 Mistake Learning**：Question Catalog 已迁出为独立仓库 Quaestura（ADR-0011），迁出前与 Mistake Learning 即无直接集成，也无本仓库消费方；Question 是可复用内容，Mistake Item 是学习者特定记录。
 - **Document Library 与 Question Catalog**：二者已分别迁出为独立仓库 Doctheca（ADR-0012）与 Quaestura（ADR-0011）；迁出前后均无已实施的导入契约，不建立规划依赖。
 
