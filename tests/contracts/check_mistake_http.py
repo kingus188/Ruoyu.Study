@@ -49,6 +49,10 @@ def check(document):
             if method not in METHODS:
                 continue
             operations += 1
+            if path.startswith('/api/mistakes/intakes/'):
+                authorization = operation.get('x-ruoyu', {}).get('authorization', {})
+                if operation.get('security') != [{'Bearer': []}] or authorization.get('compatibility') != 'always authenticated Admin subject; no anonymous compatibility window':
+                    errors.append(f'{method} {path}: intake routes always require an authenticated Admin subject')
             if not operation.get('x-ruoyu', {}).get('authorization') or not operation['x-ruoyu'].get('semantics'):
                 errors.append(f'{method} {path}: missing conditional authorization/business outcomes')
             if not {'200', '400', '401', '403', '404', '405', '409', '503', 'default'} <= operation.get('responses', {}).keys():

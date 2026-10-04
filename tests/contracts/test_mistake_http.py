@@ -25,6 +25,18 @@ class ContractDriftTests(unittest.TestCase):
     def test_current_vocabulary_and_no_drift(self):
         self.assertEqual([], gate.check(self.base))
         self.assertEqual([], gate.differences(self.base, self.base))
+    def test_intake_anonymous_security_is_rejected_without_a_baseline(self):
+        for path in (path for path in self.base['paths'] if path.startswith('/api/mistakes/intakes/')):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                mutation = copy.deepcopy(self.base)
+                operation = next(iter(mutation['paths'][path].values()))
+                operation['security'].insert(0, {})
+                artifact = Path(directory) / 'mutation.json'
+                artifact.write_text(json.dumps(mutation))
+                result = subprocess.run([sys.executable, str(Path(gate.__file__)), '--artifact', str(artifact)], capture_output=True, text=True)
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                self.assertIn('always require', result.stdout)
+
     def test_added_route(self):
         self.changed['paths']['/api/mistakes/future'] = {'get':copy.deepcopy(self.base['paths']['/api/mistakes']['get'])}
         self.rejected()
