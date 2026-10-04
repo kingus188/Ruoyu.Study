@@ -42,7 +42,7 @@ print_usage() {
     echo "示例:"
     echo "  $0                                          运行所有检查"
     echo "  $0 --skip-docker --skip-e2e                 编译 + UT（约 2 分钟）"
-    echo "  $0 --skip-docker --skip-e2e --skip-integration  仅纯单元测试"
+    echo "  $0 --skip-docker --skip-e2e --skip-integration  常规必跑测试（含 Mistake provider）"
     echo "  $0 --docs-only                               仅文档治理检查"
 }
 
@@ -170,6 +170,7 @@ SOLUTIONS=(
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
     "src/assistant_portal/backend/AssistantPortal.sln"
+    "tests/integration/Ruoyu.Study.IntegrationTests.sln"
 )
 
 echo ""
@@ -253,11 +254,13 @@ else
     echo ""
     echo "运行单元测试..."
 
+    # Keep the original real Mistake provider coverage mandatory even with --skip-integration.
     UNIT_TEST_PROJECTS=(
         "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
+        "tests/integration/src/Ruoyu.Study.Mistake.Provider.Tests/Ruoyu.Study.Mistake.Provider.Tests.csproj"
         "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"

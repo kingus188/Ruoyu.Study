@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Preserve the shared RunHostAsync fixture layout without copying or changing its source. -->
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../../../../src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Provider.Tests/bin/</BaseOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="FluentAssertions" Version="6.12.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.11" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="Moq" Version="4.20.70" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Compile Include="../../../../src/services/ruoyu.student/src/Tests/SourceSnapshotFixture.cs" Link="Fixtures/SourceSnapshotFixture.cs" />
+    <ProjectReference Include="../../../../src/services/ruoyu.student/src/Database/Ruoyu.Study.Student.Database.csproj" />
+    <ProjectReference Include="../../../../src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj" />
+    <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj" />
+    <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Service/Ruoyu.Study.Mistake.Service.csproj" />
+    <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj" />
+  </ItemGroup>
+</Project>

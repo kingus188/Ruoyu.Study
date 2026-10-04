@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WebApi", "..\..\src\user_po
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeacherWebApi", "..\..\src\teacher_portal\backend\TeacherWebApi\TeacherWebApi.csproj", "{43256952-A459-495F-A6BF-7B67C92DF30D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Mistake.Provider.Tests", "src\Ruoyu.Study.Mistake.Provider.Tests\Ruoyu.Study.Mistake.Provider.Tests.csproj", "{44A20B8A-7377-49B2-BA3B-25A92425AA74}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -53,11 +55,16 @@ Global
 		{43256952-A459-495F-A6BF-7B67C92DF30D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{43256952-A459-495F-A6BF-7B67C92DF30D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{43256952-A459-495F-A6BF-7B67C92DF30D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{44A20B8A-7377-49B2-BA3B-25A92425AA74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{44A20B8A-7377-49B2-BA3B-25A92425AA74}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{44A20B8A-7377-49B2-BA3B-25A92425AA74}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{44A20B8A-7377-49B2-BA3B-25A92425AA74}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{44A20B8A-7377-49B2-BA3B-25A92425AA74} = {4B1BCDC7-A582-4BB1-A838-EAD2CB2CCF8D}
 		{AA93180E-9333-4560-9ED4-2F5B58DB42E4} = {4B1BCDC7-A582-4BB1-A838-EAD2CB2CCF8D}
 		{AEC3E146-5ADB-4A89-AF11-68CE82DF14DC} = {4B1BCDC7-A582-4BB1-A838-EAD2CB2CCF8D}
 		{7B7F4E0B-9BD6-498E-B519-0007363A2A00} = {4B1BCDC7-A582-4BB1-A838-EAD2CB2CCF8D}
