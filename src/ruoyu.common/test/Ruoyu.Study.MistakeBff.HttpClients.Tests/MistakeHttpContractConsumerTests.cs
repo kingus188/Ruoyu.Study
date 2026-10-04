@@ -116,6 +116,18 @@ public sealed class MistakeHttpContractConsumerTests
     }
 
     private static string Envelope(JsonObject data) => new JsonObject { ["success"] = true, ["data"] = data }.ToJsonString();
+
+    [Theory]
+    [MemberData(nameof(Methods))]
+    public async Task EmptyDefaultErrorsAndSuccessfulWrongMediaTypesCannotMasqueradeAsAContractAsync(int index)
+    {
+        using var empty = new HttpClient(new WireHandler(index, "", 500)) { BaseAddress = new Uri("https://mistake.fixture.invalid") };
+        Func<Task> noBody = () => Call(new MistakeHttpClient(empty, NullLogger<MistakeHttpClient>.Instance), index);
+        await noBody.Should().ThrowAsync<JsonException>();
+        using var wrong = new HttpClient(new WireHandler(index, Envelope(Fixture(index)), mediaType: "text/plain")) { BaseAddress = new Uri("https://mistake.fixture.invalid") };
+        Func<Task> media = () => Call(new MistakeHttpClient(wrong, NullLogger<MistakeHttpClient>.Instance), index);
+        (await media.Should().ThrowAsync<JsonException>()).WithMessage("*JSON content type*");
+    }
     private static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", "byUpload", "pending", "review", "item", "delete", "reanalyze", "jobs", "jobs", "item", "upload", "complete", "presigned" }[index]]!.DeepClone().AsObject();
     private static Task Call(MistakeHttpClient client, int index, CancellationToken ct = default) => index switch
     {
@@ -136,7 +148,7 @@ public sealed class MistakeHttpContractConsumerTests
         _ => throw new ArgumentOutOfRangeException(nameof(index))
     };
 
-    private sealed class WireHandler(int index, string json, int status = 200) : HttpMessageHandler
+    private sealed class WireHandler(int index, string json, int status = 200, string mediaType = "application/json") : HttpMessageHandler
     {
         public int Calls { get; private set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -157,7 +169,7 @@ public sealed class MistakeHttpContractConsumerTests
                 if (index is 5 or 11 or 12) body.RootElement.GetProperty("sourceUploadId").GetString().Should().Be("source /?");
                 body.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
             }
-            return new HttpResponseMessage((HttpStatusCode)status) { RequestMessage = request, Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage((HttpStatusCode)status) { RequestMessage = request, Content = new StringContent(json, Encoding.UTF8, mediaType) };
         }
     }
 }
