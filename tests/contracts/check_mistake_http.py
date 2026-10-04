@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Validate the pinned executable vocabulary and report explicit v1 wire drift.
+
+No runtime data or credentials are read. A baseline can be a saved released
+artifact (for example git show BASE:path > baseline.json). Additive changes
+require --allow-additive plus updated provider/consumer fixtures; breaking
+changes require another version while the old published path stays available.
+"""
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ARTIFACT = ROOT / 'src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json'
+METHODS = {'get', 'post', 'put', 'delete', 'patch', 'head', 'options', 'trace'}
+VOCABULARY = {'type', 'properties', 'required', 'additionalProperties', '$ref', 'anyOf', 'items', 'enum', 'const', 'format', 'pattern', 'description'}
+
+def check(document):
+    errors = []
+    if document.get('openapi') != '3.1.0' or document.get('info', {}).get('version') != 'mistake-http-v1':
+        errors.append('The artifact must identify OpenAPI3.1 and mistake-http-v1.')
+    def schema(value, location):
+        for key in value:
+            if key not in VOCABULARY and not key.startswith('x-ruoyu'):
+                errors.append(f'{location}: unsupported executable schema keyword {key}')
+        if '$ref' in value:
+            try:
+                target = document
+                for part in value['$ref'][2:].split('/'):
+                    target = target[part.replace('~1', '/').replace('~0', '~')]
+            except (KeyError, TypeError):
+                errors.append(f'{location}: unresolved reference')
+        for name, child in value.get('properties', {}).items():
+            schema(child, location + '.' + name)
+        if any(field not in value.get('properties', {}) for field in value.get('required', [])):
+            errors.append(f'{location}: required field is not declared')
+        for index, child in enumerate(value.get('anyOf', [])):
+            schema(child, location + f'.anyOf[{index}]')
+        if 'items' in value:
+            schema(value['items'], location + '.items')
+    for name, value in document.get('components', {}).get('schemas', {}).items():
+        schema(value, name)
+    operations = 0
+    for path, entry in document.get('paths', {}).items():
+        if not path.startswith('/api/mistakes'):
+            errors.append('A business spec may not silently absorb another namespace.')
+        for method, operation in entry.items():
+            if method not in METHODS:
+                continue
+            operations += 1
+            if path.startswith('/api/mistakes/intakes/'):
+                authorization = operation.get('x-ruoyu', {}).get('authorization', {})
+                if operation.get('security') != [{'Bearer': []}] or authorization.get('compatibility') != 'always authenticated Admin subject; no anonymous compatibility window':
+                    errors.append(f'{method} {path}: intake routes always require an authenticated Admin subject')
+            if not operation.get('x-ruoyu', {}).get('authorization') or not operation['x-ruoyu'].get('semantics'):
+                errors.append(f'{method} {path}: missing conditional authorization/business outcomes')
+            if not {'200', '400', '401', '403', '404', '405', '409', '503', 'default'} <= operation.get('responses', {}).keys():
+                errors.append(f'{method} {path}: incomplete application/framework error surface')
+            for parameter in operation.get('parameters', []):
+                schema(parameter['schema'], path + '.' + parameter['name'])
+            for response in operation.get('responses', {}).values():
+                for content in response.get('content', {}).values():
+                    schema(content['schema'], path + '.response')
+            for content in operation.get('requestBody', {}).get('content', {}).values():
+                schema(content['schema'], path + '.request')
+    if operations != document.get('x-ruoyu', {}).get('businessOperationCount'):
+        errors.append('Operation inventory metadata differs from artifact (runtime equality is tested independently).')
+    return errors
+
+def differences(old, new):
+    """Conservative review gate. True means incompatible; False means additive."""
+    results = []
+    def change(location, breaking, reason):
+        results.append({'location': location, 'breaking': breaking, 'reason': reason})
+    old_paths, new_paths = old['paths'], new['paths']
+    for path in sorted(set(old_paths) | set(new_paths)):
+        for method in sorted(METHODS):
+            before, after = old_paths.get(path, {}).get(method), new_paths.get(path, {}).get(method)
+            location = method + ' ' + path
+            if before is None and after is not None:
+                change(location, False, 'added route: inventory and actual fixtures must be updated')
+            elif before is not None and after is None:
+                change(location, True, 'removed route')
+            elif before is not None:
+                for field in ('parameters', 'requestBody', 'security'):
+                    if before.get(field) != after.get(field):
+                        change(location, True, field + ' changed: explicit compatibility classification required')
+                if before['x-ruoyu']['authorization'] != after['x-ruoyu']['authorization']:
+                    change(location, True, 'conditional authorization changed')
+                if before['x-ruoyu']['semantics'] != after['x-ruoyu']['semantics']:
+                    change(location, True, 'business outcome semantics changed')
+                for status in before['responses']:
+                    if status not in after['responses']:
+                        change(location, True, 'removed response ' + status)
+                    elif before['responses'][status].get('content') != after['responses'][status].get('content'):
+                        change(location, True, 'response schema/content changed ' + status)
+                    elif before['responses'][status].get('x-ruoyu-empty-or-non-json') != after['responses'][status].get('x-ruoyu-empty-or-non-json'):
+                        change(location, True, 'framework error content alternatives changed ' + status)
+                for status in after['responses'].keys() - before['responses'].keys():
+                    change(location, False, 'added response ' + status)
+    def schemas(before, after, location, request):
+        if {k:v for k,v in before.items() if k.startswith('x-ruoyu')} != {k:v for k,v in after.items() if k.startswith('x-ruoyu')}:
+            change(location, True, 'binding defaults or business value semantics changed')
+        for field in ('type', '$ref', 'enum', 'const', 'format', 'pattern', 'anyOf', 'additionalProperties'):
+            if before.get(field) != after.get(field):
+                change(location, True, field + ' changed')
+        old_required, new_required = set(before.get('required', [])), set(after.get('required', []))
+        if old_required - new_required:
+            change(location, True, 'removed required fields')
+        if new_required - old_required:
+            change(location, request, 'added required fields')
+        bp, ap = before.get('properties', {}), after.get('properties', {})
+        for field in bp.keys() - ap.keys():
+            change(location + '.' + field, True, 'removed field')
+        for field in ap.keys() - bp.keys():
+            change(location + '.' + field, request and field in new_required, 'added field')
+        for field in bp.keys() & ap.keys():
+            schemas(bp[field], ap[field], location + '.' + field, request)
+        if 'items' in before and 'items' in after:
+            schemas(before['items'], after['items'], location + '[]', request)
+        elif ('items' in before) != ('items' in after):
+            change(location, True, 'array item contract changed')
+    bs, ns = old['components']['schemas'], new['components']['schemas']
+    for name in bs.keys() - ns.keys():
+        change(name, True, 'removed schema')
+    for name in bs.keys() & ns.keys():
+        schemas(bs[name], ns[name], name, name.endswith('Request'))
+    return sorted(results, key=lambda entry: (entry['location'], entry['reason']))
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifact', type=Path, default=ARTIFACT)
+    parser.add_argument('--baseline', type=Path)
+    parser.add_argument('--baseline-ref', help='Compare the released artifact at a local Git ref; absence of the artifact identifies an initial v1 release.')
+    parser.add_argument('--allow-additive', action='store_true')
+    args = parser.parse_args()
+    current = json.loads(args.artifact.read_text())
+    errors = check(current)
+    baseline = json.loads(args.baseline.read_text()) if args.baseline else None
+    initial_version = False
+    if args.baseline_ref:
+        subprocess.run(['git', 'rev-parse', '--verify', args.baseline_ref], cwd=ROOT, check=True, capture_output=True)
+        path = str(ARTIFACT.relative_to(ROOT))
+        tree = subprocess.run(['git', 'ls-tree', args.baseline_ref, '--', path], cwd=ROOT, check=True, capture_output=True, text=True)
+        if not tree.stdout.strip():
+            initial_version = True
+        else:
+            source = subprocess.run(['git', 'show', args.baseline_ref + ':' + path], cwd=ROOT, check=True, capture_output=True, text=True)
+            baseline = json.loads(source.stdout)
+    drift = differences(baseline, current) if baseline else []
+    rejected = any(item['breaking'] or not args.allow_additive for item in drift)
+    print(json.dumps({'errors': errors, 'drift': drift, 'initial_version': initial_version, 'result': 'FAIL' if errors or rejected else 'PASS'}, indent=2))
+    return 1 if errors or rejected else 0
+
+if __name__ == '__main__':
+    raise SystemExit(main())
