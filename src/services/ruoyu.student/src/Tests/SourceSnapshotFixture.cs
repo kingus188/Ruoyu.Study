@@ -181,6 +181,8 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path,UnixFileMode.UserRead|UnixFileMode.UserWrite);
         return path;
     }
+    internal X509Certificate2 TlsCertificate => _server;
+
     internal HttpClientHandler CreateTrustedHandler()
     {
         var handler = new HttpClientHandler { UseProxy = false };

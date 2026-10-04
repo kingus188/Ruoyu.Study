@@ -66,6 +66,25 @@ class ContractDriftTests(unittest.TestCase):
         drift=gate.differences(self.base,self.changed)
         self.assertTrue(drift)
         self.assertTrue(all(not entry['breaking'] for entry in drift))
+    def test_optional_request_semantics_only_add_with_new_optional_input(self):
+        operation = self.changed['paths']['/api/mistakes/upload']['post']
+        operation['x-ruoyu']['semantics']['future'] = {'absentOrNull': 'Baseline unchanged', 'nonNull': 'New input'}
+        self.assertTrue(any(entry['breaking'] for entry in gate.differences(self.base, self.changed)))
+        request = self.changed['components']['schemas']['SubmitMistakeUploadRequest']
+        request['properties']['future'] = {'type': 'string'}
+        self.assertTrue(all(not entry['breaking'] for entry in gate.differences(self.base, self.changed)))
+        request['required'].append('future')
+        self.assertTrue(any(entry['breaking'] for entry in gate.differences(self.base, self.changed)))
+
+    def test_optional_input_cannot_hide_existing_semantic_or_security_change(self):
+        request = self.changed['components']['schemas']['SubmitMistakeUploadRequest']
+        request['properties']['future'] = {'type': 'string'}
+        operation = self.changed['paths']['/api/mistakes/upload']['post']
+        operation['x-ruoyu']['semantics']['future'] = 'New input'
+        operation['x-ruoyu']['semantics']['replay'] = 'Unverified replacement'
+        self.assertTrue(any(entry['breaking'] for entry in gate.differences(self.base, self.changed)))
+        self.rejected()
+
     def test_unknown_vocabulary_is_rejected_until_validator_updated(self):
         self.changed['components']['schemas']['PageMetaDto']['minimum']=1
         self.assertTrue(gate.check(self.changed))
