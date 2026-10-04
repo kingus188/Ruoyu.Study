@@ -1,6 +1,6 @@
 # 集成测试基础设施
 
-`tests/integration/` 保存 .NET 集成测试所需的 Mock 服务和测试基础设施；它不再承载生产同构环境的 E2E case。
+`tests/integration/` 保存 .NET 集成测试所需的 Mock 服务、真实 Mistake 跨域 provider 测试和测试基础设施；它不再承载生产同构环境的 E2E case。
 
 ## 目录结构
 
@@ -11,7 +11,8 @@ tests/integration/
 ├── src/
 │   ├── Ruoyu.Study.MockIdentity/ # 集成测试用 JWT Mock
 │   ├── Ruoyu.Study.MockS3Server/ # 集成测试用 S3 Mock
-│   └── Ruoyu.Study.TestInfrastructure/
+│   ├── Ruoyu.Study.TestInfrastructure/
+│   └── Ruoyu.Study.Mistake.Provider.Tests/ # 真实 Student HTTPS/PG/S3 联合验证
 ├── scripts/
 │   ├── pre-commit.sh             # 文档、编译、UT、Docker 检查入口
 │   ├── docker-check.sh           # Dockerfile 语法检查
@@ -36,3 +37,5 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 # 编译 + UT（不运行远程 E2E）
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e
 ```
+
+Mistake provider suite 保留原真实入库/目标/退回/交接测试；portable core 留在 Mistake Service.Tests。provider 不随最小包导出，但在 pre-commit 原 UNIT 阶段强制执行，--skip-integration 不省略它。只使用任务自有 PG15/S3 与正常 TLS；变量及失败/恢复矩阵见 [SourceIntake](../../../src/services/ruoyu.mistake/docs/modules/SourceIntake.md) 及其相邻能力入口。provider 使用独立 test-only BaseOutputPath 与 core 同层，以不改共享内部 RunHostAsync 的源码方式定位真实 Host；两套输出独立，原测试 namespace/ID/断言不变。
