@@ -1,3 +1,4 @@
+using Ruoyu.Study.Mistake.HttpContracts;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -109,6 +110,10 @@ public class PendingReviewUploadListResult
 
 public class ReviewMistakeItemResult
 {
+    public string? OperationId { get; set; }
+    public string? ReturnState { get; set; }
+    public Guid? ConfirmedRecordId { get; set; }
+    public string? ErrorKind { get; set; }
     public bool Success { get; set; }
     public string ErrorMessage { get; set; } = string.Empty;
     public string SourceUploadId { get; set; } = string.Empty;
@@ -242,7 +247,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 query += $"&studentId={Uri.EscapeDataString(studentId)}";
 
             using var response = await _httpClient.GetAsync($"/api/mistakes{query}", ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<MistakeItemPageResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemPageResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetMistakeItemList failed";
@@ -268,7 +273,7 @@ public class MistakeHttpClient : IMistakeHttpClient
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
                 return null;
 
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<MistakeItemDto>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemDto>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetMistakeItem failed";
@@ -291,7 +296,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         try
         {
             using var response = await _httpClient.GetAsync($"/api/mistakes/by-upload/{Uri.EscapeDataString(sourceUploadId)}", ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<MistakeItemsByUploadResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemsByUploadResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetMistakeItemsByUpload failed";
@@ -318,7 +323,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 query += $"&subjects={Uri.EscapeDataString(string.Join(",", subjects))}";
 
             using var response = await _httpClient.GetAsync($"/api/mistakes/pending-reviews{query}", ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PendingReviewUploadListResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<PendingReviewUploadListResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetPendingReviewUploads failed";
@@ -351,7 +356,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 returnReason
             };
             using var response = await _httpClient.PostAsJsonAsync($"/api/mistakes/{id}/review", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<ReviewMistakeItemResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<ReviewMistakeItemResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "ReviewMistakeItem failed";
@@ -383,7 +388,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 sourceRegions
             };
             using var response = await _httpClient.PostAsJsonAsync("/api/mistakes", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<MistakeItemDto>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemDto>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "AddMistakeItem failed";
@@ -407,7 +412,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         try
         {
             using var response = await _httpClient.DeleteAsync($"/api/mistakes/{id}", ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<DeleteMistakeItemResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "DeleteMistakeItem failed";
@@ -415,7 +420,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 return new DeleteMistakeItemResult { Success = false };
             }
 
-            return new DeleteMistakeItemResult { Success = true };
+            return envelope.Data ?? new DeleteMistakeItemResult { Success = false };
         }
         catch (HttpRequestException ex)
         {
@@ -437,7 +442,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 teacherDescription
             };
             using var response = await _httpClient.PostAsJsonAsync($"/api/mistakes/{id}/reanalyze", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<ReanalyzeMistakeItemResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<ReanalyzeMistakeItemResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "ReanalyzeMistakeItem failed";
@@ -461,7 +466,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         {
             var body = new { reviewerId, jobIds };
             using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/reanalyze/jobs", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<GetReanalyzeJobsResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<GetReanalyzeJobsResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetReanalyzeJobs failed";
@@ -484,7 +489,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         try
         {
             using var response = await _httpClient.GetAsync($"/api/mistakes/reanalyze/active?reviewerId={Uri.EscapeDataString(reviewerId)}", ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<GetActiveReanalyzeJobsResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<GetActiveReanalyzeJobsResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetActiveReanalyzeJobs failed";
@@ -515,7 +520,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 sourceRegions
             };
             using var response = await _httpClient.PutAsJsonAsync($"/api/mistakes/{id}", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<MistakeItemDto>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemDto>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "UpdateMistakeItem failed";
@@ -556,7 +561,7 @@ public class MistakeHttpClient : IMistakeHttpClient
                 sourceUploadId
             };
             using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/upload", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<SubmitMistakeUploadResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<SubmitMistakeUploadResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "SubmitMistakeUpload failed";
@@ -580,7 +585,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         {
             var body = new { sourceUploadId, reviewerId };
             using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/complete-review", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<CompleteUploadReviewResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<CompleteUploadReviewResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "CompleteUploadReview failed";
@@ -604,7 +609,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         {
             var body = new { objectPath, expirySeconds, size };
             using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/presigned-url", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<MistakePresignedUrlResult>>(JsonOptions, ct);
+            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakePresignedUrlResult>>(response, JsonOptions, ct);
             if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
             {
                 var msg = envelope?.Message ?? "GetPresignedUrl failed";

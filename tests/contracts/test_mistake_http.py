@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Independent mutation regressions for the compatibility gate."""
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+import unittest
+import check_mistake_http as gate
+
+class ContractDriftTests(unittest.TestCase):
+    def setUp(self):
+        self.base = json.loads(gate.ARTIFACT.read_text())
+        self.changed = copy.deepcopy(self.base)
+    def rejected(self):
+        self.assertTrue(gate.differences(self.base, self.changed))
+        with tempfile.TemporaryDirectory() as directory:
+            baseline, mutation = Path(directory) / 'baseline.json', Path(directory) / 'mutation.json'
+            baseline.write_text(json.dumps(self.base))
+            mutation.write_text(json.dumps(self.changed))
+            result = subprocess.run([sys.executable, str(Path(gate.__file__)), '--baseline', str(baseline), '--artifact', str(mutation)], capture_output=True, text=True)
+            self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+            self.assertEqual('FAIL', json.loads(result.stdout)['result'])
+    def test_current_vocabulary_and_no_drift(self):
+        self.assertEqual([], gate.check(self.base))
+        self.assertEqual([], gate.differences(self.base, self.base))
+    def test_added_route(self):
+        self.changed['paths']['/api/mistakes/future'] = {'get':copy.deepcopy(self.base['paths']['/api/mistakes']['get'])}
+        self.rejected()
+    def test_removed_route(self):
+        del self.changed['paths']['/api/mistakes']['post']
+        self.rejected()
+    def test_required_field_removed(self):
+        self.changed['components']['schemas']['MistakeItemDto']['required'].remove('id')
+        self.rejected()
+    def test_required_request_field_added(self):
+        self.changed['components']['schemas']['SubmitMistakeUploadRequest']['required'].append('studentId')
+        self.rejected()
+    def test_field_type_changed(self):
+        self.changed['components']['schemas']['PageMetaDto']['properties']['totalCount']['type']='string'
+        self.rejected()
+    def test_enum_narrowed(self):
+        self.changed['components']['schemas']['ReanalyzeJobDto']['properties']['status']['enum'].remove(2)
+        self.rejected()
+    def test_security_condition_narrowed(self):
+        self.changed['paths']['/api/mistakes']['get']['x-ruoyu']['authorization']['compatibility']='always Bearer'
+        self.rejected()
+    def test_error_removed(self):
+        del self.changed['paths']['/api/mistakes']['get']['responses']['409']
+        self.rejected()
+    def test_optional_response_addition_is_explicitly_additive(self):
+        self.changed['components']['schemas']['MistakeItemDto']['properties']['future']={'type':'string'}
+        drift=gate.differences(self.base,self.changed)
+        self.assertTrue(drift)
+        self.assertTrue(all(not entry['breaking'] for entry in drift))
+    def test_unknown_vocabulary_is_rejected_until_validator_updated(self):
+        self.changed['components']['schemas']['PageMetaDto']['minimum']=1
+        self.assertTrue(gate.check(self.changed))
+
+if __name__ == '__main__':
+    unittest.main()
