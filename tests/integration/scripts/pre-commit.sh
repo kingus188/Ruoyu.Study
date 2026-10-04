@@ -132,6 +132,19 @@ if ! python3 tests/documentation/test_check_docs.py; then
     exit 1
 fi
 
+# The current business wire and compatibility decision share the released artifact.
+CONTRACT_OPTIONS=(--baseline-ref origin/master)
+if [ "${MISTAKE_HTTP_ALLOW_ADDITIVE:-false}" = true ]; then
+    CONTRACT_OPTIONS+=(--allow-additive)
+fi
+if ! python3 tests/contracts/check_mistake_http.py "${CONTRACT_OPTIONS[@]}" ||
+   ! python3 tests/contracts/test_mistake_http.py; then
+    FAILED_STAGE="阶段 0: Mistake HTTP contract"
+    FAILED_ERROR="版本化契约或兼容差异门禁失败"
+    FAILED_SUGGESTIONS+=("核对实际 origin/master 版本、provider/consumer fixtures 与明确兼容判断；破坏性变更须新版本并保留旧路径")
+    exit 1
+fi
+
 echo ""
 echo "✅ 阶段 0 完成: 文档治理检查通过"
 echo ""

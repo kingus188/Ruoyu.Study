@@ -9,6 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../../services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs" Link="Contracts/MistakeHttpContract.cs" />
+    <EmbeddedResource Include="../../../services/ruoyu.mistake/docs/Integration/mistake-http-v1.json" LogicalName="mistake-http-v1.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

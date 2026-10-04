@@ -72,3 +72,7 @@ if (string.IsNullOrWhiteSpace(studentId))
 - `Ruoyu.Study.MistakeBff.HttpClients`（Mistake HTTP Client `IMistakeHttpClient` + Student HTTP Client `IStudentHttpClient`）
 - `Ruoyu.Study.Common`（共享常量）
 - ASP.NET Core（Controller 基础设施）
+
+## 受管退回结果
+
+实际 HTTP 客户端按[固定机器合同](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md)检查受管 review：202 内层 false 继续显示“退回处理中，请稍后重试”，只有 durable Completed 的 200/内层 true 显示成功。未知或缺失必需 wire 字段进入现有 BFF 失败路径；不得以外层 success 或 HTTP 成功码代替终态。
