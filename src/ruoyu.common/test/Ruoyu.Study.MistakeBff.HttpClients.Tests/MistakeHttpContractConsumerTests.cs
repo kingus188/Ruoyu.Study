@@ -167,6 +167,11 @@ public sealed class MistakeHttpContractConsumerTests
                 if (index == 4) body.RootElement.GetProperty("reviewStatus").GetInt32().Should().Be(3);
                 if (index == 8) body.RootElement.GetProperty("jobIds")[0].GetString().Should().Be(Job);
                 if (index is 5 or 11 or 12) body.RootElement.GetProperty("sourceUploadId").GetString().Should().Be("source /?");
+                if (index == 11)
+                {
+                    body.RootElement.GetProperty("imagePaths")[0].GetString().Should().Be("uploads/synthetic.png");
+                    body.RootElement.TryGetProperty("sourceRegions", out _).Should().BeFalse();
+                }
                 body.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
             }
             return new HttpResponseMessage((HttpStatusCode)status) { RequestMessage = request, Content = new StringContent(json, Encoding.UTF8, mediaType) };

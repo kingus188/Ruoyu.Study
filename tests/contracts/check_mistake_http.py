@@ -88,8 +88,22 @@ def differences(old, new):
                         change(location, True, field + ' changed: explicit compatibility classification required')
                 if before['x-ruoyu']['authorization'] != after['x-ruoyu']['authorization']:
                     change(location, True, 'conditional authorization changed')
-                if before['x-ruoyu']['semantics'] != after['x-ruoyu']['semantics']:
-                    change(location, True, 'business outcome semantics changed')
+                old_semantics, new_semantics = before['x-ruoyu']['semantics'], after['x-ruoyu']['semantics']
+                if old_semantics != new_semantics:
+                    # New optional request inputs may document their own conditional semantics.
+                    # Existing input outcomes, schema and authorization remain independently pinned.
+                    old_ref = before.get('requestBody', {}).get('content', {}).get('application/json', {}).get('schema', {}).get('$ref')
+                    new_ref = after.get('requestBody', {}).get('content', {}).get('application/json', {}).get('schema', {}).get('$ref')
+                    old_request = old['components']['schemas'].get((old_ref or '').rsplit('/', 1)[-1], {})
+                    new_request = new['components']['schemas'].get((new_ref or '').rsplit('/', 1)[-1], {})
+                    added = new_semantics.keys() - old_semantics.keys()
+                    optional_inputs = new_request.get('properties', {}).keys() - old_request.get('properties', {}).keys()
+                    optional_inputs -= set(new_request.get('required', []))
+                    compatible_extension = (old_ref == new_ref and bool(old_ref) and bool(added)
+                        and added <= optional_inputs
+                        and all(new_semantics.get(key) == value for key, value in old_semantics.items()))
+                    change(location, not compatible_extension,
+                        'added optional input semantics' if compatible_extension else 'business outcome semantics changed')
                 for status in before['responses']:
                     if status not in after['responses']:
                         change(location, True, 'removed response ' + status)
