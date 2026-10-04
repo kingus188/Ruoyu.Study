@@ -15,14 +15,14 @@ from lib.client import E2EClient, _status_value
 def main() -> int:
     client = E2EClient()
     try:
-        admin_token = client.admin_login()
+        client.admin_connect()
         student_token, student_info = client.user_login()
         teacher_token, teacher_info = client.teacher_login()
-        client.ensure_teacher_subject(admin_token, str(teacher_info["userId"]))
+        client.ensure_teacher_subject(str(teacher_info["userId"]))
         student_id = client.ensure_student(str(student_info["userId"]))
 
         record_id = client.upload_images(student_token, ["test_image.png"])
-        items = client.wait_mistakes(admin_token, record_id)
+        items = client.wait_mistakes(record_id)
         assert len(items) == 1, f"期望后台创建 1 条错题，实际 {len(items)} 条"
 
         client.review_item(
@@ -31,7 +31,7 @@ def main() -> int:
             3,
             return_reason="E2E rejection",
         )
-        assert client.get_mistakes(admin_token, record_id) == [], "退回后错题仍然存在"
+        assert client.get_mistakes(record_id) == [], "退回后错题仍然存在"
 
         uploads = client.list_uploads(student_id)
         returned = [item for item in uploads if _status_value(item.get("status")) == 5]

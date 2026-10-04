@@ -15,14 +15,14 @@ from lib.client import E2EClient
 def main() -> int:
     client = E2EClient()
     try:
-        admin_token = client.admin_login()
+        client.admin_connect()
         student_token, student_info = client.user_login()
         teacher_token, teacher_info = client.teacher_login()
-        client.ensure_teacher_subject(admin_token, str(teacher_info["userId"]))
+        client.ensure_teacher_subject(str(teacher_info["userId"]))
         student_id = client.ensure_student(str(student_info["userId"]))
 
         record_id = client.upload_images(student_token, ["test_image_1.png"])
-        items = client.wait_mistakes(admin_token, record_id)
+        items = client.wait_mistakes(record_id)
         assert len(items) == 1, f"期望后台创建 1 条错题，实际 {len(items)} 条"
         assert client.pending_reviews(teacher_token, record_id), "教师待审核列表未出现该上传记录"
 
