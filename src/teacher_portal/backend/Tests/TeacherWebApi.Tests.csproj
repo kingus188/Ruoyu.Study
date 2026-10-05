@@ -30,4 +30,8 @@
     <ProjectReference Include="..\TeacherWebApi\TeacherWebApi.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../../ruoyu.common/test/Shared/*.cs" Link="Boundary/%(Filename)%(Extension)" />
+    <Content Include="../../../ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Fixtures/mistake-http-v1-consumer.json" Link="Fixtures/mistake-http-v1-consumer.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

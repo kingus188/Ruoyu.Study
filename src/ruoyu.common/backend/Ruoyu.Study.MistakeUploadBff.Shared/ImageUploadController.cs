@@ -236,6 +236,8 @@ public class ImageUploadController : ControllerBase
     public async Task<IActionResult> GetImage(CancellationToken cancellationToken)
     {
         var objectPath = Request.Query["path"].ToString();
+        if (objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
+            cancellationToken.ThrowIfCancellationRequested();
 
         if (string.IsNullOrWhiteSpace(objectPath))
         {
@@ -271,6 +273,20 @@ public class ImageUploadController : ControllerBase
             }
 
             return Redirect(presignedUrl);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested
+            && objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception) when (objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning("Portal Mistake image operation failed.");
+            return StatusCode(StatusCodes.Status502BadGateway);
         }
         catch (Exception ex)
         {

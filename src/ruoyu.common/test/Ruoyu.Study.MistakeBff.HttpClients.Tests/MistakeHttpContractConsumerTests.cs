@@ -128,8 +128,8 @@ public sealed class MistakeHttpContractConsumerTests
         Func<Task> media = () => Call(new MistakeHttpClient(wrong, NullLogger<MistakeHttpClient>.Instance), index);
         (await media.Should().ThrowAsync<JsonException>()).WithMessage("*JSON content type*");
     }
-    private static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", "byUpload", "pending", "review", "item", "delete", "reanalyze", "jobs", "jobs", "item", "upload", "complete", "presigned" }[index]]!.DeepClone().AsObject();
-    private static Task Call(MistakeHttpClient client, int index, CancellationToken ct = default) => index switch
+    internal static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", "byUpload", "pending", "review", "item", "delete", "reanalyze", "jobs", "jobs", "item", "upload", "complete", "presigned" }[index]]!.DeepClone().AsObject();
+    internal static Task Call(MistakeHttpClient client, int index, CancellationToken ct = default) => index switch
     {
         0 => client.GetMistakeItemListAsync("student /?", 1, 7, MistakeReviewStatus.Confirmed, 2, 20, ct),
         1 => client.GetMistakeItemAsync(Id, ct),
@@ -160,7 +160,9 @@ public sealed class MistakeHttpContractConsumerTests
             if (index == 0) request.RequestUri.Query.Should().Be("?page=2&size=20&subject=1&grade=7&reviewStatus=2&studentId=student%20%2F%3F");
             if (index == 3) request.RequestUri.Query.Should().Be("?page=2&size=20&subjects=1%2C2");
             if (index == 9) request.RequestUri.Query.Should().Be("?reviewerId=actor");
-            if (request.Content != null)
+            if (request.Method == HttpMethod.Delete)
+                (await request.Content!.ReadAsByteArrayAsync(ct)).Should().BeEmpty();
+            else if (request.Content != null)
             {
                 using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct));
                 MistakeHttpContract.ValidateRequest(request.Method.Method, request.RequestUri.AbsolutePath, body.RootElement);

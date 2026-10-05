@@ -38,6 +38,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("pending-items")]
     public async Task<IActionResult> PendingItems(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
         var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 20;
         if (pageSize <= 0) pageSize = 20;
@@ -140,58 +141,51 @@ public class MistakeReviewController : ControllerBase
                     continue;
                 }
 
-                try
-                {
-                    var itemsResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
-                        upload.SourceUploadId, cancellationToken);
+                var itemsResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                    upload.SourceUploadId, cancellationToken);
 
-                    foreach (var item in itemsResponse.Items
-                        .Where(i => i.ReviewStatus == MistakeReviewStatus.PendingReview
-                                    && subjects.Contains(i.Subject)))
+                foreach (var item in itemsResponse.Items
+                    .Where(i => i.ReviewStatus == MistakeReviewStatus.PendingReview
+                                && subjects.Contains(i.Subject)))
+                {
+                    if (!seenItemIds.Add(item.Id))
+                        continue;
+
+                    if (itemsSkipped < skipCount)
                     {
-                        if (!seenItemIds.Add(item.Id))
-                            continue;
-
-                        if (itemsSkipped < skipCount)
-                        {
-                            itemsSkipped++;
-                            continue;
-                        }
-
-                        if (itemsCollected < pageSize)
-                        {
-                            var firstRegion = item.SourceRegions.FirstOrDefault();
-                            pagedItems.Add(new PendingReviewItemDto
-                            {
-                                Id = item.Id,
-                                StudentId = item.StudentId,
-                                Subject = item.Subject,
-                                SubjectName = Mappings.SubjectToName(item.Subject),
-                                Grade = item.Grade,
-                                GradeName = Mappings.GradeToName(item.Grade),
-                                SourceUploadId = item.SourceUploadId,
-                                ThumbnailUrl = firstRegion != null
-                                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
-                                    : null,
-                                ImageUrl = firstRegion != null
-                                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
-                                    : null,
-                                ImageCount = item.SourceRegions.Count,
-                                Description = item.RootCause,
-                                CreatedAt = item.CreatedAt,
-                            });
-                            itemsCollected++;
-                        }
-                        else
-                        {
-                            needMoreItems = false;
-                            break;
-                        }
+                        itemsSkipped++;
+                        continue;
                     }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "获取上传记录 {Id} 的错题条目失败", upload.SourceUploadId);
+
+                    if (itemsCollected < pageSize)
+                    {
+                        var firstRegion = item.SourceRegions.FirstOrDefault();
+                        pagedItems.Add(new PendingReviewItemDto
+                        {
+                            Id = item.Id,
+                            StudentId = item.StudentId,
+                            Subject = item.Subject,
+                            SubjectName = Mappings.SubjectToName(item.Subject),
+                            Grade = item.Grade,
+                            GradeName = Mappings.GradeToName(item.Grade),
+                            SourceUploadId = item.SourceUploadId,
+                            ThumbnailUrl = firstRegion != null
+                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                                : null,
+                            ImageUrl = firstRegion != null
+                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                                : null,
+                            ImageCount = item.SourceRegions.Count,
+                            Description = item.RootCause,
+                            CreatedAt = item.CreatedAt,
+                        });
+                        itemsCollected++;
+                    }
+                    else
+                    {
+                        needMoreItems = false;
+                        break;
+                    }
                 }
             }
 
@@ -205,9 +199,17 @@ public class MistakeReviewController : ControllerBase
                 Data = pagedItems,
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "获取待审核错题条目列表失败");
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -215,6 +217,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("pending-reviews")]
     public async Task<IActionResult> PendingReviews(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
         var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
         if (pageSize <= 0) pageSize = 10;
@@ -283,9 +286,17 @@ public class MistakeReviewController : ControllerBase
                 Data = items,
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "获取待审核列表失败");
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -293,6 +304,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("review-detail/{sourceUploadId}")]
     public async Task<IActionResult> ReviewDetail(string sourceUploadId, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
@@ -335,9 +347,17 @@ public class MistakeReviewController : ControllerBase
                 Items = items,
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "获取审核详情失败, SourceUploadId: {Id}", sourceUploadId);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -345,6 +365,7 @@ public class MistakeReviewController : ControllerBase
     [HttpPost("review-item")]
     public async Task<IActionResult> ReviewItem([FromBody] Models.ReviewMistakeItemRequest request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(request.Id))
             return BadRequest(new { success = false, message = "缺少错题ID" });
 
@@ -376,9 +397,17 @@ public class MistakeReviewController : ControllerBase
                 if (!reviewerSubjects.Contains(existingItem.Subject))
                     return Ok(new { success = false, message = "您没有该科目的审核权限" });
             }
-            catch (Exception ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", request.Id);
+                throw;
+            }
+            catch (MistakeFailureException failure)
+            {
+                return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+            }
+            catch (Exception)
+            {
+                _logger.LogWarning("Portal Mistake operation failed.");
                 return StatusCode(StatusCodes.Status502BadGateway);
             }
         }
@@ -406,9 +435,17 @@ public class MistakeReviewController : ControllerBase
 
             return Ok(new { success = true });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "审核错题失败, Id: {Id}", request.Id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -416,6 +453,7 @@ public class MistakeReviewController : ControllerBase
     [HttpPost("add-item")]
     public async Task<IActionResult> AddItem([FromBody] AddMistakeItemApiRequest request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var sourceRegions = request.SourceRegions.Select(region => new MistakeSourceRegionDto
@@ -443,9 +481,17 @@ public class MistakeReviewController : ControllerBase
 
             return Ok(new { success = true, id = grpcResponse.Id });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "添加错题条目失败");
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -453,6 +499,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("list")]
     public async Task<IActionResult> MistakeList(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var studentId = Request.Query["studentId"].ToString();
         if (string.IsNullOrWhiteSpace(studentId))
         {
@@ -547,9 +594,17 @@ public class MistakeReviewController : ControllerBase
                 Data = items,
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "错题列表查询失败, StudentId: {StudentId}", studentId);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -557,7 +612,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("GetMistake called with Id: {Id}", id);
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
@@ -609,9 +664,17 @@ public class MistakeReviewController : ControllerBase
 
             return Ok(new { success = true, data });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "获取错题详情失败, Id: {Id}", id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -627,6 +690,7 @@ public class MistakeReviewController : ControllerBase
         [FromBody] ReanalyzeMistakeRequest? request,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var studentId = Request.Query["studentId"].ToString();
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -657,9 +721,17 @@ public class MistakeReviewController : ControllerBase
             if (!reviewerSubjects.Contains(existingItem.Subject))
                 return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "您没有该科目的操作权限" });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
 
@@ -672,9 +744,6 @@ public class MistakeReviewController : ControllerBase
 
             if (response.Success && !string.IsNullOrEmpty(response.JobId))
             {
-                _logger.LogInformation(
-                    "ReanalyzeMistake accepted: id={ItemId}, jobId={JobId}, reviewerId={ReviewerId}",
-                    id, response.JobId, reviewerId);
                 Response.Headers["Location"] = $"/api/mistake/reanalyze/jobs/{response.JobId}";
                 return StatusCode(StatusCodes.Status202Accepted, new StartReanalyzeJobResponse
                 {
@@ -683,18 +752,23 @@ public class MistakeReviewController : ControllerBase
                 });
             }
 
-            _logger.LogWarning(
-                "ReanalyzeMistake failed: id={ItemId}, message={Message}",
-                id, response.ErrorMessage);
             return Ok(new ReanalyzeMistakeResponse
             {
                 Success = false,
                 Message = response.ErrorMessage ?? "重新分析失败"
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "ReanalyzeMistake error: id={Id}", id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -706,6 +780,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("reanalyze/jobs")]
     public async Task<IActionResult> GetReanalyzeJobs(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var idsParam = Request.Query["ids"].ToString();
         if (string.IsNullOrWhiteSpace(idsParam))
         {
@@ -746,9 +821,17 @@ public class MistakeReviewController : ControllerBase
             var data = response.Jobs.Select(MapJobDto).ToList();
             return Ok(new Models.GetReanalyzeJobsResponse { Success = true, Data = data });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "GetReanalyzeJobs error");
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -760,6 +843,7 @@ public class MistakeReviewController : ControllerBase
     [HttpGet("reanalyze/active-jobs")]
     public async Task<IActionResult> GetActiveReanalyzeJobs(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(reviewerId))
         {
@@ -782,9 +866,17 @@ public class MistakeReviewController : ControllerBase
             var data = response.Jobs.Select(MapJobDto).ToList();
             return Ok(new Models.GetActiveReanalyzeJobsResponse { Success = true, Data = data });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "GetActiveReanalyzeJobs error");
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -806,6 +898,7 @@ public class MistakeReviewController : ControllerBase
     [HttpPost("{id}/return")]
     public async Task<IActionResult> ReturnMistake(string id, [FromBody] ReturnMistakeRequest request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var studentId = Request.Query["studentId"].ToString();
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(studentId))
         {
@@ -838,16 +931,32 @@ public class MistakeReviewController : ControllerBase
                 var comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}";
                 await _studentClient.MarkUploadRecordAsReturnedAsync(studentId, sourceUploadId, comments, null, cancellationToken);
             }
-            catch (Exception ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                _logger.LogWarning(ex, "退回错题后更新上传记录状态失败, MistakeId: {Id}, SourceUploadId: {SourceUploadId}", id, sourceUploadId);
+                throw;
+            }
+            catch (MistakeFailureException failure)
+            {
+                return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+            }
+            catch (Exception)
+            {
+                _logger.LogWarning("Portal Mistake operation failed.");
             }
 
             return Ok(new { success = true, message = "退回成功" });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "退回错题失败, Id: {Id}", id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }

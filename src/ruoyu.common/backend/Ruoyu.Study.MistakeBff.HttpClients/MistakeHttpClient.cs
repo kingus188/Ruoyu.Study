@@ -240,389 +240,271 @@ public class MistakeHttpClient : IMistakeHttpClient
     // 1. GET /api/mistakes
     public async Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default)
     {
-        try
-        {
-            var query = $"?page={page}&size={size}&subject={subject}&grade={grade}&reviewStatus={(int)reviewStatus}";
-            if (!string.IsNullOrWhiteSpace(studentId))
-                query += $"&studentId={Uri.EscapeDataString(studentId)}";
+        var query = $"?page={page}&size={size}&subject={subject}&grade={grade}&reviewStatus={(int)reviewStatus}";
+        if (!string.IsNullOrWhiteSpace(studentId))
+            query += $"&studentId={Uri.EscapeDataString(studentId)}";
 
-            using var response = await _httpClient.GetAsync($"/api/mistakes{query}", ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemPageResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetMistakeItemList failed";
-                _logger.LogWarning("GetMistakeItemList failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new MistakeItemPageResult();
-            }
+        var data = await SendAsync<MistakeItemPageResult>(HttpMethod.Get, $"/api/mistakes{query}", null, ct);
 
-            return envelope.Data ?? new MistakeItemPageResult();
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "GetMistakeItemList HTTP request failed");
-            return new MistakeItemPageResult();
-        }
+        return data!;
     }
 
     // 2. GET /api/mistakes/{id}
     public async Task<MistakeItemDto?> GetMistakeItemAsync(string id, CancellationToken ct = default)
     {
-        try
-        {
-            using var response = await _httpClient.GetAsync($"/api/mistakes/{id}", ct);
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-                return null;
+        var data = await SendAsync<MistakeItemDto>(HttpMethod.Get, $"/api/mistakes/{id}", null, ct, allowNotFound: true);
 
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemDto>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetMistakeItem failed";
-                _logger.LogWarning("GetMistakeItem failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return null;
-            }
-
-            return envelope.Data;
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "GetMistakeItem HTTP request failed");
-            return null;
-        }
+        return data;
     }
 
     // 3. GET /api/mistakes/by-upload/{sourceUploadId}
     public async Task<MistakeItemsByUploadResult> GetMistakeItemsByUploadAsync(string sourceUploadId, CancellationToken ct = default)
     {
-        try
-        {
-            using var response = await _httpClient.GetAsync($"/api/mistakes/by-upload/{Uri.EscapeDataString(sourceUploadId)}", ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemsByUploadResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetMistakeItemsByUpload failed";
-                _logger.LogWarning("GetMistakeItemsByUpload failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new MistakeItemsByUploadResult();
-            }
+        var data = await SendAsync<MistakeItemsByUploadResult>(HttpMethod.Get, $"/api/mistakes/by-upload/{Uri.EscapeDataString(sourceUploadId)}", null, ct);
 
-            return envelope.Data ?? new MistakeItemsByUploadResult();
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "GetMistakeItemsByUpload HTTP request failed");
-            return new MistakeItemsByUploadResult();
-        }
+        return data!;
     }
 
     // 4. GET /api/mistakes/pending-reviews
     public async Task<PendingReviewUploadListResult> GetPendingReviewUploadsAsync(int page, int size, IReadOnlyList<int>? subjects, CancellationToken ct = default)
     {
-        try
-        {
-            var query = $"?page={page}&size={size}";
-            if (subjects != null && subjects.Count > 0)
-                query += $"&subjects={Uri.EscapeDataString(string.Join(",", subjects))}";
+        var query = $"?page={page}&size={size}";
+        if (subjects != null && subjects.Count > 0)
+            query += $"&subjects={Uri.EscapeDataString(string.Join(",", subjects))}";
 
-            using var response = await _httpClient.GetAsync($"/api/mistakes/pending-reviews{query}", ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<PendingReviewUploadListResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetPendingReviewUploads failed";
-                _logger.LogWarning("GetPendingReviewUploads failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new PendingReviewUploadListResult();
-            }
+        var data = await SendAsync<PendingReviewUploadListResult>(HttpMethod.Get, $"/api/mistakes/pending-reviews{query}", null, ct);
 
-            return envelope.Data ?? new PendingReviewUploadListResult();
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "GetPendingReviewUploads HTTP request failed");
-            return new PendingReviewUploadListResult();
-        }
+        return data!;
     }
 
     // 5. POST /api/mistakes/{id}/review
     public async Task<ReviewMistakeItemResult> ReviewMistakeItemAsync(string id, MistakeReviewStatus reviewStatus, string reviewerId, string? rootCause, int grade, int subject, string? returnReason, CancellationToken ct = default)
     {
-        try
+        var body = new
         {
-            var body = new
-            {
-                id,
-                reviewStatus,
-                reviewerId,
-                rootCause,
-                grade,
-                subject,
-                returnReason
-            };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/mistakes/{id}/review", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<ReviewMistakeItemResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "ReviewMistakeItem failed";
-                _logger.LogWarning("ReviewMistakeItem failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new ReviewMistakeItemResult { Success = false, ErrorMessage = msg };
-            }
+            id,
+            reviewStatus,
+            reviewerId,
+            rootCause,
+            grade,
+            subject,
+            returnReason
+        };
+        var data = await SendAsync<ReviewMistakeItemResult>(HttpMethod.Post, $"/api/mistakes/{id}/review", body, ct);
 
-            return envelope.Data ?? new ReviewMistakeItemResult { Success = false, ErrorMessage = "Empty response data" };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "ReviewMistakeItem HTTP request failed");
-            return new ReviewMistakeItemResult { Success = false, ErrorMessage = ex.Message };
-        }
+        return data!;
     }
 
     // 6. POST /api/mistakes
     public async Task<AddMistakeItemResult> AddMistakeItemAsync(string studentId, int subject, int grade, string sourceUploadId, string? rootCause, IReadOnlyList<MistakeSourceRegionDto> sourceRegions, CancellationToken ct = default)
     {
-        try
+        var body = new
         {
-            var body = new
-            {
-                studentId,
-                subject,
-                grade,
-                sourceUploadId,
-                rootCause,
-                sourceRegions
-            };
-            using var response = await _httpClient.PostAsJsonAsync("/api/mistakes", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemDto>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "AddMistakeItem failed";
-                _logger.LogWarning("AddMistakeItem failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new AddMistakeItemResult();
-            }
+            studentId,
+            subject,
+            grade,
+            sourceUploadId,
+            rootCause,
+            sourceRegions
+        };
+        var data = await SendAsync<MistakeItemDto>(HttpMethod.Post, "/api/mistakes", body, ct);
 
-            var item = envelope.Data;
-            return new AddMistakeItemResult { Id = item?.Id ?? string.Empty };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "AddMistakeItem HTTP request failed");
-            return new AddMistakeItemResult();
-        }
+        var item = data!;
+        return new AddMistakeItemResult { Id = item.Id };
     }
 
     // 7. DELETE /api/mistakes/{id}
     public async Task<DeleteMistakeItemResult> DeleteMistakeItemAsync(string id, CancellationToken ct = default)
     {
-        try
-        {
-            using var response = await _httpClient.DeleteAsync($"/api/mistakes/{id}", ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<DeleteMistakeItemResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "DeleteMistakeItem failed";
-                _logger.LogWarning("DeleteMistakeItem failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new DeleteMistakeItemResult { Success = false };
-            }
+        var data = await SendAsync<DeleteMistakeItemResult>(HttpMethod.Delete, $"/api/mistakes/{id}", null, ct);
 
-            return envelope.Data ?? new DeleteMistakeItemResult { Success = false };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "DeleteMistakeItem HTTP request failed");
-            return new DeleteMistakeItemResult { Success = false };
-        }
+        return data!;
     }
 
     // 8. POST /api/mistakes/{id}/reanalyze
     public async Task<ReanalyzeMistakeItemResult> ReanalyzeMistakeItemAsync(string id, string reviewerId, string studentId, string? teacherDescription, CancellationToken ct = default)
     {
-        try
+        var body = new
         {
-            var body = new
-            {
-                id,
-                reviewerId,
-                studentId,
-                teacherDescription
-            };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/mistakes/{id}/reanalyze", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<ReanalyzeMistakeItemResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "ReanalyzeMistakeItem failed";
-                _logger.LogWarning("ReanalyzeMistakeItem failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new ReanalyzeMistakeItemResult { Success = false, ErrorMessage = msg };
-            }
+            id,
+            reviewerId,
+            studentId,
+            teacherDescription
+        };
+        var data = await SendAsync<ReanalyzeMistakeItemResult>(HttpMethod.Post, $"/api/mistakes/{id}/reanalyze", body, ct);
 
-            return envelope.Data ?? new ReanalyzeMistakeItemResult { Success = false, ErrorMessage = "Empty response data" };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "ReanalyzeMistakeItem HTTP request failed");
-            return new ReanalyzeMistakeItemResult { Success = false, ErrorMessage = ex.Message };
-        }
+        return data!;
     }
 
     // 9. POST /api/mistakes/reanalyze/jobs
     public async Task<GetReanalyzeJobsResult> GetReanalyzeJobsAsync(string reviewerId, IReadOnlyList<string> jobIds, CancellationToken ct = default)
     {
-        try
-        {
-            var body = new { reviewerId, jobIds };
-            using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/reanalyze/jobs", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<GetReanalyzeJobsResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetReanalyzeJobs failed";
-                _logger.LogWarning("GetReanalyzeJobs failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new GetReanalyzeJobsResult { Success = false, ErrorMessage = msg };
-            }
+        var body = new { reviewerId, jobIds };
+        var data = await SendAsync<GetReanalyzeJobsResult>(HttpMethod.Post, "/api/mistakes/reanalyze/jobs", body, ct);
 
-            return envelope.Data ?? new GetReanalyzeJobsResult();
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "GetReanalyzeJobs HTTP request failed");
-            return new GetReanalyzeJobsResult { Success = false, ErrorMessage = ex.Message };
-        }
+        return data!;
     }
 
     // 10. GET /api/mistakes/reanalyze/active
     public async Task<GetActiveReanalyzeJobsResult> GetActiveReanalyzeJobsAsync(string reviewerId, CancellationToken ct = default)
     {
-        try
-        {
-            using var response = await _httpClient.GetAsync($"/api/mistakes/reanalyze/active?reviewerId={Uri.EscapeDataString(reviewerId)}", ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<GetActiveReanalyzeJobsResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetActiveReanalyzeJobs failed";
-                _logger.LogWarning("GetActiveReanalyzeJobs failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new GetActiveReanalyzeJobsResult { Success = false, ErrorMessage = msg };
-            }
+        var data = await SendAsync<GetActiveReanalyzeJobsResult>(HttpMethod.Get, $"/api/mistakes/reanalyze/active?reviewerId={Uri.EscapeDataString(reviewerId)}", null, ct);
 
-            return envelope.Data ?? new GetActiveReanalyzeJobsResult();
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "GetActiveReanalyzeJobs HTTP request failed");
-            return new GetActiveReanalyzeJobsResult { Success = false, ErrorMessage = ex.Message };
-        }
+        return data!;
     }
 
     // 11. PUT /api/mistakes/{id}
     public async Task<UpdateMistakeItemResult> UpdateMistakeItemAsync(string id, string studentId, int subject, int grade, IReadOnlyList<MistakeSourceRegionDto>? sourceRegions, CancellationToken ct = default)
     {
-        try
+        var body = new
         {
-            var body = new
-            {
-                id,
-                studentId,
-                subject,
-                grade,
-                sourceRegions
-            };
-            using var response = await _httpClient.PutAsJsonAsync($"/api/mistakes/{id}", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakeItemDto>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "UpdateMistakeItem failed";
-                _logger.LogWarning("UpdateMistakeItem failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new UpdateMistakeItemResult();
-            }
+            id,
+            studentId,
+            subject,
+            grade,
+            sourceRegions
+        };
+        var data = await SendAsync<MistakeItemDto>(HttpMethod.Put, $"/api/mistakes/{id}", body, ct);
 
-            var item = envelope.Data;
-            return new UpdateMistakeItemResult
-            {
-                Id = item?.Id ?? string.Empty,
-                StudentId = item?.StudentId ?? string.Empty,
-                Subject = item?.Subject ?? 0,
-                Grade = item?.Grade ?? 0,
-                SourceUploadId = item?.SourceUploadId ?? string.Empty,
-                ReviewStatus = item?.ReviewStatus ?? MistakeReviewStatus.Unspecified
-            };
-        }
-        catch (HttpRequestException ex)
+        var item = data!;
+        return new UpdateMistakeItemResult
         {
-            _logger.LogError(ex, "UpdateMistakeItem HTTP request failed");
-            return new UpdateMistakeItemResult();
-        }
+            Id = item.Id,
+            StudentId = item.StudentId,
+            Subject = item.Subject,
+            Grade = item.Grade,
+            SourceUploadId = item.SourceUploadId,
+            ReviewStatus = item.ReviewStatus
+        };
     }
 
     // 12. POST /api/mistakes/upload
     public async Task<SubmitMistakeUploadResult> SubmitMistakeUploadAsync(string studentId, int subject, int grade, IReadOnlyList<string> imagePaths, string? rootCause, string sourceUploadId, CancellationToken ct = default)
     {
-        try
+        var body = new
         {
-            var body = new
-            {
-                studentId,
-                subject,
-                grade,
-                imagePaths,
-                rootCause,
-                sourceUploadId
-            };
-            using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/upload", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<SubmitMistakeUploadResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "SubmitMistakeUpload failed";
-                _logger.LogWarning("SubmitMistakeUpload failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new SubmitMistakeUploadResult { Success = false, ErrorMessage = msg };
-            }
+            studentId,
+            subject,
+            grade,
+            imagePaths,
+            rootCause,
+            sourceUploadId
+        };
+        var data = await SendAsync<SubmitMistakeUploadResult>(HttpMethod.Post, "/api/mistakes/upload", body, ct);
 
-            return envelope.Data ?? new SubmitMistakeUploadResult { Success = false, ErrorMessage = "Empty response data" };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "SubmitMistakeUpload HTTP request failed");
-            return new SubmitMistakeUploadResult { Success = false, ErrorMessage = ex.Message };
-        }
+        return data!;
     }
 
     // 13. POST /api/mistakes/complete-review
     public async Task<CompleteUploadReviewResult> CompleteUploadReviewAsync(string sourceUploadId, string reviewerId, CancellationToken ct = default)
     {
-        try
-        {
-            var body = new { sourceUploadId, reviewerId };
-            using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/complete-review", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<CompleteUploadReviewResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "CompleteUploadReview failed";
-                _logger.LogWarning("CompleteUploadReview failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new CompleteUploadReviewResult { Success = false, ErrorMessage = msg };
-            }
+        var body = new { sourceUploadId, reviewerId };
+        var data = await SendAsync<CompleteUploadReviewResult>(HttpMethod.Post, "/api/mistakes/complete-review", body, ct);
 
-            return envelope.Data ?? new CompleteUploadReviewResult { Success = false, ErrorMessage = "Empty response data" };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "CompleteUploadReview HTTP request failed");
-            return new CompleteUploadReviewResult { Success = false, ErrorMessage = ex.Message };
-        }
+        return data!;
     }
 
     // 14. POST /api/mistakes/presigned-url
     public async Task<MistakePresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default)
     {
+        var body = new { objectPath, expirySeconds, size };
+        var data = await SendAsync<MistakePresignedUrlResult>(HttpMethod.Post, "/api/mistakes/presigned-url", body, ct);
+
+        return data!;
+    }
+
+    // One request, one classified result. Never retain remote payloads or exceptions.
+    private async Task<T?> SendAsync<T>(HttpMethod method, string path, object? body,
+        CancellationToken ct, bool allowNotFound = false)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (_httpClient.Timeout != Timeout.InfiniteTimeSpan)
+            timeout.CancelAfter(_httpClient.Timeout);
         try
         {
-            var body = new { objectPath, expirySeconds, size };
-            using var response = await _httpClient.PostAsJsonAsync("/api/mistakes/presigned-url", body, JsonOptions, ct);
-            var envelope = await MistakeHttpContract.ReadResponseAsync<ApiEnvelope<MistakePresignedUrlResult>>(response, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            using var request = new HttpRequestMessage(method, path);
+            if (body != null) request.Content = JsonContent.Create(body, options: JsonOptions);
+            // .NET may replay a bodyless DELETE after response EOF. An explicitly
+            // empty content preserves the zero-byte wire and prevents that replay.
+            else if (method == HttpMethod.Delete) request.Content = new ByteArrayContent(Array.Empty<byte>());
+            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            timeout.Token.ThrowIfCancellationRequested();
+            if (allowNotFound && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return default;
+            var status = (int)response.StatusCode;
+            if (status != 200 && !(status == 202 && typeof(T) == typeof(ReviewMistakeItemResult)) && status is not (400 or 409))
+                throw Failure("upstream_rejected");
+            if (!string.Equals(response.Content.Headers.ContentType?.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
+                throw Failure("invalid_media", message: "Mistake responses require the pinned JSON content type.");
+            var text = await response.Content.ReadAsStringAsync(timeout.Token);
+            using var document = JsonDocument.Parse(text);
+            var root = document.RootElement;
+            MistakeHttpContract.ValidateResponse(method.Method, request.RequestUri!.AbsolutePath, status, root);
+            if (status is 400 or 409)
             {
-                var msg = envelope?.Message ?? "GetPresignedUrl failed";
-                _logger.LogWarning("GetPresignedUrl failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new MistakePresignedUrlResult();
+                // ProblemDetails is permitted producer wire, but is not a business classification.
+                var schemas = MistakeHttpContract.Definition.GetProperty("components").GetProperty("schemas");
+                var business = false;
+                foreach (var name in new[] { "MessageError", "IntakeError" })
+                {
+                    try { MistakeHttpContract.ValidateSchema(root, schemas.GetProperty(name)); business = true; break; }
+                    catch (JsonException) { }
+                }
+                if (!business) throw Failure("invalid_contract");
+                throw Failure(status == 400 ? "business_invalid" : "business_conflict", status);
             }
-
-            return envelope.Data ?? new MistakePresignedUrlResult();
+            var envelope = root.Deserialize<ApiEnvelope<T>>(JsonOptions);
+            if (envelope is null || !envelope.Success || envelope.Data is null)
+                throw Failure("invalid_contract");
+            SanitizeResult(envelope.Data, status);
+            timeout.Token.ThrowIfCancellationRequested();
+            return envelope.Data;
         }
-        catch (HttpRequestException ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _logger.LogError(ex, "GetPresignedUrl HTTP request failed");
-            return new MistakePresignedUrlResult();
+            throw new OperationCanceledException("Mistake request canceled.", ct);
+        }
+        catch (OperationCanceledException) { throw Failure("timeout"); }
+        catch (MistakeFailureException) { throw; }
+        catch (HttpRequestException) { throw Failure("transport_unknown"); }
+        catch (IOException) { throw Failure("transport_unknown"); }
+        catch (JsonException) { throw Failure("invalid_contract", message: "Invalid Mistake contract: required fields, type or Unknown contract enum."); }
+    }
+
+    private MistakeFailureException Failure(string kind, int status = 502, string? message = null)
+    {
+        _logger.LogWarning("Mistake request failed: {FailureKind}", kind);
+        return new MistakeFailureException(kind, status, message);
+    }
+
+    private static void SanitizeResult<T>(T data, int status)
+    {
+        const string rejected = "Mistake operation was not completed.";
+        if (data is ReviewMistakeItemResult review)
+        {
+            var managed = !string.IsNullOrEmpty(review.OperationId) || !string.IsNullOrEmpty(review.ReturnState);
+            if (status == 202 && (!managed || string.IsNullOrWhiteSpace(review.OperationId)
+                || review.ReturnState is not ("Prepared" or "Unknown" or "Sending" or "Conflict")
+                || review.Success || review.ConfirmedRecordId.HasValue || review.ErrorKind != "return_pending")
+                || managed && status == 200 && (!review.Success || review.ReturnState != "Completed")
+                || managed && review.Success && string.IsNullOrWhiteSpace(review.OperationId))
+                throw new MistakeFailureException("invalid_contract");
+            review.ErrorMessage = status == 202 ? "退回处理中，请稍后重试" : review.Success ? string.Empty : rejected;
+            review.ErrorKind = status == 202 ? "return_pending" : review.Success ? string.Empty : null;
+        }
+        if (data is ReanalyzeMistakeItemResult reanalyze) reanalyze.ErrorMessage = reanalyze.Success ? string.Empty : rejected;
+        if (data is SubmitMistakeUploadResult upload) upload.ErrorMessage = upload.Success ? string.Empty : rejected;
+        if (data is CompleteUploadReviewResult complete) complete.ErrorMessage = complete.Success ? string.Empty : rejected;
+        if (data is GetReanalyzeJobsResult jobs)
+        {
+            jobs.ErrorMessage = jobs.Success ? string.Empty : rejected;
+            foreach (var job in jobs.Jobs) job.ErrorMessage = string.IsNullOrEmpty(job.ErrorMessage) ? string.Empty : "Analysis failed.";
+        }
+        if (data is GetActiveReanalyzeJobsResult active)
+        {
+            active.ErrorMessage = active.Success ? string.Empty : rejected;
+            foreach (var job in active.Jobs) job.ErrorMessage = string.IsNullOrEmpty(job.ErrorMessage) ? string.Empty : "Analysis failed.";
         }
     }
 
@@ -655,7 +537,8 @@ public static class MistakeHttpClientServiceCollectionExtensions
         services.AddHttpClient<IMistakeHttpClient, MistakeHttpClient>((sp, client) =>
         {
             client.BaseAddress = new Uri(baseAddress);
-        }).AddHttpMessageHandler<MistakeBearerPassThroughHandler>();
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers().AddHttpMessageHandler<MistakeBearerPassThroughHandler>();
         return services;
     }
 }
