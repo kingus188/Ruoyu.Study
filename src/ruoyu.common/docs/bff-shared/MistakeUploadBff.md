@@ -2,9 +2,9 @@
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/`
 
-引用方：user_portal、assistant_portal
+引用方：user_portal、teacher_portal、assistant_portal
 
-提供图片上传、上传记录管理、学生待处理列表等 11 个端点。
+提供图片上传、上传记录管理、学生待处理列表等 12 个端点。
 
 ## 端点清单（11 个）
 
@@ -89,3 +89,9 @@
 - `Ruoyu.Study.MistakeBff.HttpClients`（Mistake HTTP Client `IMistakeHttpClient` + Student HTTP Client `IStudentHttpClient`）
 - `Ruoyu.Study.Common`（共享常量、OSS 服务）
 - ASP.NET Core（Controller 基础设施、MemoryCache、FormOptions）
+
+## Mistake 图片代理的失败与取消
+
+三个 Portal 都注册共享 `ImageUploadController.GetImage`。`mistakes/` 分支使用[共享 Mistake 失败/取消边界](./MistakeBff.HttpClients.md)：合法 presigned URL 保持 302，合法空 URL 保持 404；应用 400/409 返回对应状态码和固定提示，认证拒绝、未知状态、合同错误、传输失败或非调用方 timeout 返回安全 502。未知失败立即停止，不向 Student 或其他来源 fallback，也不记录远端 body、message、异常、URI 或活 signed URL。
+
+调用方 CancellationToken / RequestAborted 预取消、发送中/读取中取消透传并停止后续 I/O；取消不承诺服务端回滚。Student 图片分支保留其原有成功、失败与存储合同。User/Teacher/Assistant 实际 Program 的 DI/HTTP 测试均覆盖 Mistake 图片分支；完整版本回退恢复旧错误报告，不能保留新负向保证。

@@ -2,7 +2,7 @@
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/`
 
-引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`（不直接被 Portal 引用）
+引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`，以及 User Portal 的 `MistakeController`。
 
 ## 存在原因
 
@@ -29,8 +29,20 @@
 
 ## 固定 HTTP 合同与实际消费验证
 
-14 个 Mistake 方法引用 [mistake-http-v1](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md) 的同一 embedded artifact；只 source-link 纯 schema 校验器，不引用服务 DTO、Domain 或 Database。反序列化前检查必需字段、type/null、数值 enum 与 managed pending；添加字段仍可忽略，JsonException/取消沿原调用方失败路径传播。普通列表旧 HTTP failure-to-empty 映射不在此改写。
+14 个 Mistake 方法引用 [mistake-http-v1](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md) 的同一 embedded artifact；只 source-link 纯 schema 校验器，不引用服务 DTO、Domain 或 Database。反序列化前检查 required、type/null、数值 enum 与 managed pending；添加字段仍可忽略。producer v1、发布 bytes 与默认认证开关保持不变。
 
-Delete 保留内层 success，不能以外层 true 代表已删除。Review 镜像保留 operationId/returnState/confirmedRecordId/errorKind，202 内层 false 及固定提示与 Completed200 true 保持原可见语义。
+## 失败与取消边界
 
-`common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeHttpContractConsumerTests.cs` 对每个具体方法验证请求、nullable/缺失/type/enum/error/取消；ReviewBFF 的 managed 测试通过实际 DI 注册 MistakeHttpClient 解析 HTTP，不用 mock IMistakeHttpClient 代替解析。其他业务逻辑测试仍可 mock 接口；provider wire、发布资源与差异检查入口见上述权威合同。
+所有方法共享一次请求、一次结果分类。在 compatibility、已配置 strict 与 resource 模式中，合法 200 DTO（Review 也可为合法 202）保持原形；合法空列表仍成功，详情实际 404 返回 null，合法空 presigned URL 由图片代理返回 404。外层 true 不能覆盖内层 false：Delete、legacy complete-review 及其他领域失败保留 false。Review 202 必须带 operationId、合法 pending returnState、return_pending 和内层 false，固定提示“退回处理中，请稍后重试”；只有 durable Completed 的 200/内层 true 才成功。
+
+合法应用 MessageError/IntakeError 的 400、409 抛出 `MistakeFailureException`，供 Portal 保留相同状态码和固定提示。其他状态（包括 provider 401/403、不适用的 404、429、5xx、3xx）、ProblemDetails、空或非 JSON body、媒体错误、缺字段/type/enum、矛盾 pending、传输失败及非调用方 timeout 统一为安全 502。provider 401 不转为 Portal 登录 401；不使用认证失败到成功空列表的回退。
+
+异常只包含固定分类/提示，不保留远端 body/message、原异常或 InnerException。客户端日志只记录固定 FailureKind；该 typed client 关闭自动 URI 日志和重定向，不自动 retry/fallback。DELETE 使用显式零字节内容，避免运行时在响应断开后重发 bodyless DELETE；请求 payload 仍为空。写入后响应未知不能据此宣称未提交。
+
+调用方 CancellationToken / RequestAborted 的预取消、发送中取消和读取中取消均透传安全 OperationCanceledException，停止后续 I/O。timeout 仍为 502；取消不承诺服务端回滚。以上边界只适用于 Mistake client，Student client 原有合同保持原样。
+
+## 验证与回退
+
+`common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 14 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher、Assistant 实际 Program 的 HTTP 测试通过 DI typed client 验证 15 个不同 action（User 3、共享 Review 11、共享图片 1），展开为 User 4 / Teacher 12 / Assistant 12 共 28 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
+
+旧版本共享客户端按当时规格保留列表 HTTP failure-to-empty 和原调用方异常路径；这是历史行为。完整 Portal binary 回退会恢复旧错误报告，不能宣称回退后仍满足这里的新负向断言。回退不得放松 producer 严格入口、managed 数据与永久来源 pins。协议发布/业务验证入口见上述权威合同。

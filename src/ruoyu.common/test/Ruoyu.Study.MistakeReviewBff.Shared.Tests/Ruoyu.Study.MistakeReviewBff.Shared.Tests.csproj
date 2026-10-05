@@ -24,4 +24,8 @@
     <ProjectReference Include="..\Ruoyu.Study.Bff.Shared.TestHost\Ruoyu.Study.Bff.Shared.TestHost.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" Link="Boundary/%(Filename)%(Extension)" />
+    <Content Include="../Ruoyu.Study.MistakeBff.HttpClients.Tests/Fixtures/mistake-http-v1-consumer.json" Link="Fixtures/mistake-http-v1-consumer.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

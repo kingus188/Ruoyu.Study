@@ -23,6 +23,7 @@ public class MistakeController : ControllerBase
     [HttpGet("list")]
     public async Task<IActionResult> MistakeList(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var studentId = Request.Query["studentId"].ToString();
         if (string.IsNullOrWhiteSpace(studentId))
         {
@@ -95,9 +96,17 @@ public class MistakeController : ControllerBase
                 Data = items,
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "错题列表查询失败, StudentId: {StudentId}", studentId);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -105,6 +114,7 @@ public class MistakeController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var item = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
@@ -147,9 +157,17 @@ public class MistakeController : ControllerBase
                 }
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "错题详情查询失败, Id: {Id}", id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -157,6 +175,7 @@ public class MistakeController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteMistake(string id, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var item = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
@@ -179,17 +198,25 @@ public class MistakeController : ControllerBase
                 });
             }
 
-            await _mistakeClient.DeleteMistakeItemAsync(id, cancellationToken);
+            var deleted = await _mistakeClient.DeleteMistakeItemAsync(id, cancellationToken);
 
             return Ok(new MistakeDeleteResponse
             {
-                Success = true,
-                Message = "删除成功"
+                Success = deleted.Success,
+                Message = deleted.Success ? "删除成功" : "删除错题失败"
             });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "错题删除服务调用失败, Id: {Id}", id);
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
