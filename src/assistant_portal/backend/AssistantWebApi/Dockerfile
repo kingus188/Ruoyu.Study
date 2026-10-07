@@ -18,6 +18,9 @@ COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/ ./src/ruoyu.c
 COPY src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/ ./src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
 COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/ ./src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/
 COPY src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/ ./src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/
+# Keep the source-linked validator and embedded contract at their project-relative paths.
+COPY src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs ./src/services/ruoyu.mistake/src/Service/Contracts/
+COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json ./src/services/ruoyu.mistake/docs/Integration/
 RUN dotnet publish "src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 # ========== Stage 2: Runtime ==========
