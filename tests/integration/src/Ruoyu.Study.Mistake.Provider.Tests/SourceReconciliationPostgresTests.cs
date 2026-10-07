@@ -108,6 +108,71 @@ public sealed class SourceReconciliationPostgresTests
     }
 
     [Fact]
+    public async Task MultiExpectationBytesConflictDisplaysDeterministicRepresentativeAsync()
+    {
+        await using var f=await SourceIntakeFixture.CreateAsync();
+        f.TargetsEnabled=true;f.Copy=(a,b)=>f.Source.Files.CopyObjectAsync(a,b);
+        var record=await f.SeedAsync(["uploads/a.jpg"]);
+        await f.ManualAsync(record);
+        await f.Service().ResumeTargetsAsync(record.Id,record.ContentRevision);
+        var service=Reconciliation(f);
+        Assert.Equal(0,(await service.ReportAsync(null)).DanglingReferences.Count);
+        var image=JsonNode.Parse(await f.ScalarAsync<string>("SELECT manifest FROM source_intake"))!["images"]![0]!;
+        var actualLength=(long)image["length"]!;
+        var actualSha256=(string)image["sha256"]!;
+        // An out-of-band manifest rewrite (guard trigger disabled around the update) leaves the
+        // same key with two distinct persisted expectations: the target object keeps the
+        // original one while the manifest now disagrees with the actual bytes.
+        async Task RewriteManifestAsync(long length,string sha256)
+        {
+            image["length"]=length;image["sha256"]=sha256;
+            await f.SqlAsync("ALTER TABLE source_intake DISABLE TRIGGER trg_source_intake");
+            await f.SqlAsync("UPDATE source_intake SET manifest=@manifest",new NpgsqlParameter("manifest",image.Root!.ToJsonString()));
+            await f.SqlAsync("ALTER TABLE source_intake ENABLE TRIGGER trg_source_intake");
+        }
+        async Task<ReconciliationDanglingReference> ConflictAsync()
+        {
+            // Records embed a reference list, so repeat-run agreement is asserted member-wise.
+            async Task<ReconciliationDanglingReference> SingleAsync()
+            {
+                var report=await service.ReportAsync(null);
+                Assert.Equal(1,report.DanglingReferences.Count);
+                var conflict=Assert.Single(report.DanglingReferences.Entries);
+                Assert.Equal("uploads/a.jpg",conflict.Key);
+                Assert.Equal("bytes_conflict",conflict.Reason);
+                Assert.False(conflict.ReferencesTruncated);
+                Assert.Contains(conflict.References,origin=>origin.Table=="source_intake"&&origin.Column=="manifest");
+                Assert.Contains(conflict.References,origin=>origin.Table=="source_target_object"&&origin.Column=="source_path");
+                Assert.Contains(conflict.References,origin=>origin.Table=="mistake_item"&&origin.Column=="source_regions");
+                return conflict;
+            }
+            var first=await SingleAsync();var repeat=await SingleAsync();
+            Assert.Equal(first.Key,repeat.Key);Assert.Equal(first.Reason,repeat.Reason);
+            Assert.Equal(first.ExpectedLength,repeat.ExpectedLength);Assert.Equal(first.ExpectedSha256,repeat.ExpectedSha256);
+            Assert.Equal(first.ReferencesTruncated,repeat.ReferencesTruncated);Assert.Equal(first.References,repeat.References);
+            return first;
+        }
+        // A smaller fake expectation becomes the deterministic representative even though the
+        // actual bytes still match the other persisted expectation, and repeat runs agree.
+        await RewriteManifestAsync(actualLength-1,new string('a',64));
+        var smaller=await ConflictAsync();
+        Assert.Equal(actualLength-1,smaller.ExpectedLength);
+        Assert.Equal(new string('a',64),smaller.ExpectedSha256);
+        // A larger fake expectation leaves the byte-matching expectation as the representative
+        // while the conflict is still reported: the judgment covers every persisted expectation.
+        await RewriteManifestAsync(actualLength+1,new string('b',64));
+        var larger=await ConflictAsync();
+        Assert.Equal(actualLength,larger.ExpectedLength);
+        Assert.Equal(actualSha256,larger.ExpectedSha256);
+        // Equal lengths tie-break on the ordinal sha256 minimum.
+        var tieSha256=new string('0',64);
+        await RewriteManifestAsync(actualLength,tieSha256);
+        var tie=await ConflictAsync();
+        Assert.Equal(actualLength,tie.ExpectedLength);
+        Assert.Equal(string.CompareOrdinal(tieSha256,actualSha256)<=0 ? tieSha256 : actualSha256,tie.ExpectedSha256);
+    }
+
+    [Fact]
     public async Task PermanentHandoffConflictIsListedWithZeroAdvancementAsync()
     {
         await using var f=await SourceHandoffPostgresTests.FixtureAsync();
