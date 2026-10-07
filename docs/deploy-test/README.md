@@ -81,6 +81,29 @@ SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可�
 
 **Admin 受众迁移顺序（IKJ8MO，兼容窗口 IKJ8PJ + 切换 IKJCMI）**：迁移由同一脚本 `register-apps.sh` 的参数表达为两步运行，先窗口后切换。第一步（兼容窗口）：Teacher Portal 与 Assistant Portal 以 `IDENTITY_ADMIN_APP_ID=<IDENTITY_APP_ID_ADMIN>` 启动——`rebuild-and-test.sh` 在 source 凭据文件后自动传递，两个 `start-api.sh` 将其映射为容器环境 `IdentityService__AdminAudience`（为空则不传，Portal 失败关闭行为不变）——它们的管理端（Ruoyu.Admin 代理的 `api/admin/*`）进入同时接受共享受众与 Admin AppId 受众的兼容窗口，普通业务端点不受影响。第二步（切换）：`ADMIN_AUDIENCE_MODE=PerApplication ADMIN_REDIRECT_URIS='<空格分隔的 HTTPS Redirect URI>' [ADMIN_POST_LOGOUT_URIS='<可选 PostLogout URI>']` 运行 `register-apps.sh`，脚本按固定顺序收敛：先注册缺失 URI（code flow 关闭期间），再翻转受众为 PerApplication，再启用 Confidential 授权码策略（openid+profile、无 refresh token），最后按注册 id 删除多余 URI；重复运行幂等（读现状做差集，不重放已注册 URI），URI 被 SignaCore 拒绝（非 HTTPS、localhost、超长等）时脚本在受众翻转前显式失败，不产生半切换。回滚：改回 `ADMIN_AUDIENCE_MODE=Shared` 重跑（只翻转受众，URI 与策略保留为惰性注册）；回退 Shared 且授权码仍启用期间，SignaCore 以 400 冻结 URI 增删，逃生门是恢复 `PerApplication` 或先经 oidc-policy 关闭授权码（`allowAuthorizationCode=false`）。Redirect URI 必须精确且 HTTPS（Production 拒绝 http 与 localhost），生产同构测试环境对应 Ruoyu.Admin 的实际回调地址。第三步（收紧，IKJE0J 已实现、启用时点属父项）：跨服务 E2E 通过且旧共享 admin 令牌过期后，以 `IDENTITY_ADMIN_API_STRICT=true`（或任何非空值）重启两个 Portal——`rebuild-and-test.sh` 按条件透传 `IDENTITY_ADMIN_API_STRICT`（默认不传），两个 `start-api.sh` 将其映射为容器环境 `IdentityService__AdminApiStrictAudience`——管理端进入只接受 Admin AppId 受众的收紧模式，共享受众令牌一律 401，普通业务端点不受影响；`true` 且 `IDENTITY_ADMIN_APP_ID` 为空时 Portal 启动显式失败（`OptionsValidationException`，消息只含配置键）。收紧回滚：去掉 `IDENTITY_ADMIN_API_STRICT`（或置 `false`）重启即恢复双受众窗口；收紧与回滚都是启动快照。两个 Portal 的启动日志只记录 `AdminAudienceConfigured` 与 `AdminApiStrictAudience` 两个布尔值，受众值不进入日志。
 
+## Mistake strict 启用前置（IKIZY0 切片③）
+
+Mistake 的 `/api` 认证由两个启动快照开关控制（详见 [Mistake Deployment](../../src/services/ruoyu.mistake/docs/development/Deployment.md) 与 [ADR-0013](../adr/0013-mistake-per-resource-authorization.md)）：`IdentityService:MistakeApiStrictAuth`（默认 false，true 时 `/api` 18 端点要求已认证调用方，信任配置缺失或非法时启动显式失败）与 `IdentityService:MistakeApiResourceAuth`（默认 false，true 前置要求 strict=true）。`Mistake:SourceIntake/SourceTargets/SourceReturns/SourceHandoffs` 能力开关依赖 strict/resource（Intake/Returns/Handoffs 还要求 `Mistake:Student:Enabled=true`），启用 strict 前必须确认这些能力开关的期望状态。
+
+启用 strict 需要的信任配置（Consul `config/ruoyu/service-endpoints.json` 的 `IdentityService` 节，键后缀 `.json` 为该环境事实）：
+
+| 键 | 要求 |
+|----|------|
+| `Authority` | 非空绝对 HTTP(S) URI；JWKS 经该 Authority 的 OIDC 发现获取 |
+| `Issuer` | 非空绝对 HTTP(S) URI，与签发方 `jwt.issuer` 一致；可用 `AdditionalValidIssuers` 声明兼容窗口 |
+| `Audience` | 非空；共享受众（如 `QuantumZhou.microservices`） |
+| `AdminAudience` | 可选；精确等于 SignaCore `ADMIN` 应用 AppId，供 Admin AppId 受众 scheme 验证 Ruoyu.Admin 的服务端会话 Bearer；未配置时代码回退读取环境变量 `IDENTITY_APP_ID_ADMIN`。缺省时该 scheme 拒绝一切令牌（fail closed），strict 本身仍可经共享受众 scheme 工作 |
+| `RequireHttpsMetadata` | Authority/Issuer 为 HTTP 时必须显式 false |
+| `ClockSkewSeconds` | 0–300 |
+
+演练前置核对清单（2026-10-07 在 55.10 核验的差距，均属部署/发布动作，不由代码切片解除）：
+
+1. **Mistake 官方制品**：55.10 当前 `ruoyu.study.mistake:20260501` 不含 IKJEIC/IKJEPZ 开关代码，需发布并部署含开关的官方 Mistake 制品（维护者发布动作；部署红线禁止本地构建）。
+2. **SignaCore `ADMIN` 应用受众**：55.10 当前 `audience_mode=Shared`（app_registrations 表实测），需按上文 IKJ8MO 第二步以 `ADMIN_AUDIENCE_MODE=PerApplication` 收敛，使 Admin 会话访问令牌 `aud` 变为 Admin AppId。
+3. **Ruoyu.Admin 官方制品**：会话令牌 Bearer 转发（`MistakeSessionHandler`）只在 Ruoyu.Admin 未发布主线（0.1.2-rc.2 之后 76 个提交）；当前部署的 `0.1.2-rc.2` 对 Mistake 不携带任何 Authorization（代码核实：其 `AddMistakeHttpClient` 仅设置 BaseAddress）。需发布含该能力的官方 Admin 制品并部署。
+4. **跨服务联测与真实环境演练**：由父项切片③在上述制品前置满足后执行；启用顺序=先补齐信任配置、再置 strict=true 重启、观察启动快照日志后按矩阵验证。
+5. **回滚**：把两开关置 false（或移除键）后重启即可，无数据库或 schema 迁移；回滚不影响 `Mistake:Source*` 之外的持久数据。
+
 ## 测试环境作业图片存储
 
 测试环境 Student/Mistake API 从 Consul 读取 SeaweedFS 的实际测试凭据；`Oss:PublicBaseUrl` 应使用浏览器可访问的 `http://127.0.0.1:8001/oss`。User Portal 的 `/oss/` 反向代理必须保留请求 Host 中的端口，否则带签名的图片 URL 会因签名校验失败返回 403。SeaweedFS 测试身份还需要对 `ruoyu-study` 具备建桶所需的 Admin 权限。
