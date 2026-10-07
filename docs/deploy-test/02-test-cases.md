@@ -32,10 +32,14 @@
 
 ```bash
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_ADMIN_PASSWORD='...'
+export E2E_ADMIN_URL=https://192.168.55.10:15444
+export E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json
+export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，Admin 入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
 export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
 ```
+
+Admin 侧凭据不再使用密码环境变量：先在 `E2E_ADMIN_URL` 完成 Hosted 登录并按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 导出受限会话夹具。
 
 测试脚本只清理本次创建的错题、上传记录和学生；不得在测试期间同时手工操作同一测试账号，也不得提交任何凭据。

@@ -263,11 +263,15 @@ done
 ```bash
 # 生产同构环境 E2E（不会启动/停止容器）
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_ADMIN_PASSWORD='...'
+export E2E_ADMIN_URL=https://192.168.55.10:15444
+export E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json
+export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，Admin 入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
 export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
 ```
+
+Admin 侧凭据不再使用密码环境变量：先在 `E2E_ADMIN_URL` 完成 Hosted 登录并按 [`tests/e2e/README.md`](../../../tests/e2e/README.md) 导出受限会话夹具。
 
 ### 失败标准
 - 任何 E2E 测试失败
@@ -372,8 +376,10 @@ chmod +x .git/hooks/pre-commit
 ### CI/CD 集成
 
 ```bash
-# 在 CI/CD 环境中运行完整检查
-E2E_BASE_URL=http://<test-host> E2E_ADMIN_PASSWORD='...' \
+# 在 CI/CD 环境中运行完整检查（Admin 会话夹具按 tests/e2e/README.md 的导出说明准备；
+# 可选 E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt，Admin 入口为私有测试 CA 时）
+E2E_BASE_URL=http://<test-host> E2E_ADMIN_URL=https://<test-host>:15444 \
+E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json \
 E2E_STUDENT_PHONE='...' E2E_TEACHER_PHONE='...' \
 bash tests/e2e/run.sh
 ```
