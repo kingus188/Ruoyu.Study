@@ -36,12 +36,16 @@
 # 单元测试与集成测试
 dotnet test --configuration Release
 
-# 生产同构环境 E2E（需先配置 tests/e2e/README.md 中的环境变量）
-E2E_BASE_URL=http://192.168.55.10 \
-E2E_ADMIN_PASSWORD='...' \
-E2E_STUDENT_PHONE='...' \
-E2E_TEACHER_PHONE='...' \
+# 生产同构环境 E2E（Admin 会话夹具按 tests/e2e/README.md 的导出说明准备）
+export E2E_BASE_URL=http://192.168.55.10
+export E2E_ADMIN_URL=https://192.168.55.10:15444
+export E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json
+export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，Admin 入口为私有测试 CA 时
+export E2E_STUDENT_PHONE='...'
+export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
 ```
+
+Admin 侧凭据不再使用密码环境变量：先在 `E2E_ADMIN_URL` 完成 Hosted 登录并按 [`tests/e2e/README.md`](../../../tests/e2e/README.md) 导出受限会话夹具。
 
 E2E case 运行前应确认测试环境容器已经由部署脚本启动，运行后只清理本 case 创建的数据。不要把密码、Token、AppSecret 或数据库凭据提交到仓库。
