@@ -156,6 +156,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         builder.Services.AddScoped<ISourceTargetService>(s=>s.GetRequiredService<SourceIntakeService>());
         builder.Services.AddScoped<ISourceHandoffService>(s=>s.GetRequiredService<SourceIntakeService>());
         builder.Services.AddScoped<ISourceReturnService>(s=>s.GetRequiredService<SourceIntakeService>());
+        builder.Services.AddScoped<ISourceReconciliationService,SourceReconciliationService>();
         builder.Services.AddScoped<IMistakeSourceGuard>(s=>s.GetRequiredService<SourceIntakeService>());
         var studentClient=new StudentHttpClient(SnapshotHttp,NullLogger<StudentHttpClient>.Instance);
         builder.Services.AddSingleton<IUploadSourceGateway>(new StudentUploadSourceGateway(studentClient,new StudentCapabilityOptions{Enabled=true}));
