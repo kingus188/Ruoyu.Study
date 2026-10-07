@@ -211,7 +211,7 @@ public sealed class SourceReconciliationPostgresTests
             await connection.OpenAsync();
             await using var command=new NpgsqlCommand("SELECT materialized FROM source_intake WHERE source_upload_id=@source",connection);
             command.Parameters.AddWithValue("source",pendingSource.Id);
-            Assert.False((bool)await command.ExecuteScalarAsync()!);
+            Assert.False(await command.ExecuteScalarAsync() is true);
         }
         release.SetResult();
         await automatic;
