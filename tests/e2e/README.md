@@ -41,6 +41,8 @@ python3 tests/e2e/cases/01-upload-worker-approve.py
 
 Admin Portal 已于 [ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再构建它，E2E 对它**没有任何代码依赖**（`lib/client.py` 全部经 HTTP 访问已部署实例）。E2E 与 Identity、StructaDoc 的处理方式一致：把它当作**已部署的外部依赖**，通过 `E2E_ADMIN_URL` 访问。镜像来自该仓库 CI 的 GHCR 官方发布：`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `ghcr.io/philfanzhou/ruoyu.admin:latest` 启动（`RUOYU_ADMIN_IMAGE` 可固定具体版本）。全部 case 都需要已部署 Admin 的合法服务端会话，使用 `admin_connect()` 检查当前 session 并取得普通 CSRF。Admin 只接受当前官方 Hosted Code+PKCE 登录后的 `adminSession`，旧管理员密码环境变量和 Bearer 不再适用。所有 Admin unsafe 写及 cleanup 同源携带 `adminCsrf` 与 `X-CSRF-TOKEN`；Portal 保持各自原有 Bearer。
 
+**已部署 Admin 的版本前置**：会话传输要求已部署的官方镜像包含服务端会话面（Ruoyu.Admin 官方 `0.1.2` 及以后，2026-10-08 发布；2026-10-07 在 55.10 核验：`ghcr.io/philfanzhou/ruoyu.admin:0.1.2-rc.2` 仍为密码授权登录（`POST /api/auth/login`，令牌存浏览器 localStorage），无 `/api/auth/session`，对 Mistake 不携带 Authorization）。在旧版本上 `admin_connect()` 无法建立会话，夹具失败应先核对部署镜像版本再排查票据。此外 `04-admin-bind-student.py` 要求测试账号当前**无绑定学生**（首步断言 `hasStudent=false`）；账号已有学生时换用未绑定账号或由运维确认既有绑定来源后再处理，case 不代删既有绑定。
+
 每个 case 只清理已记录的确切自有错题 ID、上传返回 ID、学生 ID 和临时教师科目；不通过枚举差集删除同账号其他新增对象。未知提交不会猜 ID 或重发原写，清理失败报告并保留原 case 失败。Worker 退回创建的关联记录没有直接返回给 caller 时不会凭差集删除，需按原生命周期后续处理。
 
 ## Admin 会话夹具与恢复
