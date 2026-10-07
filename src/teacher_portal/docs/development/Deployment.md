@@ -2,11 +2,13 @@
 
 ## 构建与部署
 
-- API Dockerfile：`backend/Dockerfile`
+- API Dockerfile：`backend/TeacherWebApi/Dockerfile`
 - 前端 Dockerfile：`frontend/Dockerfile`
 - API 部署脚本：`start-api.sh`
 - 前端部署脚本：`start-web.sh`
 - 前端运行时 Nginx 配置：`conf/nginx.conf`
+
+API 镜像从仓库根目录构建；共享客户端的外部合同文件与相对路径要求见 [Docker 构建输入](../../../ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md#docker-构建输入)。
 
 ## 配置项
 

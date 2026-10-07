@@ -31,6 +31,10 @@
 
 14 个 Mistake 方法引用 [mistake-http-v1](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md) 的同一 embedded artifact；只 source-link 纯 schema 校验器，不引用服务 DTO、Domain 或 Database。反序列化前检查 required、type/null、数值 enum 与 managed pending；添加字段仍可忽略。producer v1、发布 bytes 与默认认证开关保持不变。
 
+### Docker 构建输入
+
+三个 Portal API 的 Docker 构建上下文必须使用仓库根目录。除 Portal 和共享库源码外，构建阶段还必须复制 `src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs` 与 `src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json`，保留相对于本库 `.csproj` 的 `../../../services/ruoyu.mistake/` 路径。前者参与编译，后者以 `mistake-http-v1.json` 名称嵌入共享库；仅复制 `ruoyu.common` 目录无法完成发布。
+
 ## 失败与取消边界
 
 所有方法共享一次请求、一次结果分类。在 compatibility、已配置 strict 与 resource 模式中，合法 200 DTO（Review 也可为合法 202）保持原形；合法空列表仍成功，详情实际 404 返回 null，合法空 presigned URL 由图片代理返回 404。外层 true 不能覆盖内层 false：Delete、legacy complete-review 及其他领域失败保留 false。Review 202 必须带 operationId、合法 pending returnState、return_pending 和内层 false，固定提示“退回处理中，请稍后重试”；只有 durable Completed 的 200/内层 true 才成功。

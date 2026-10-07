@@ -2,6 +2,8 @@
 
 ## 镜像构建
 
+API Dockerfile 位于 `backend/AssistantWebApi/Dockerfile`，构建上下文使用仓库根目录；共享客户端的外部合同文件与相对路径要求见 [Docker 构建输入](../../../ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md#docker-构建输入)。
+
 ```bash
 # 从仓库根目录构建后端镜像
 bash script/build-script/40-assistant-portal-api.build.sh
