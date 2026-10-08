@@ -2,7 +2,7 @@
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/`
 
-引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`，以及 User Portal 的 `MistakeController`。
+引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`、`PortalAuthBff.Shared`，以及三个 Portal 的业务 Controller。
 
 ## 存在原因
 
@@ -18,9 +18,11 @@
 
 ### StudentHttpClient (`IStudentHttpClient`)
 
-- 25+ 个 HTTP 方法，对应 Student 服务 HTTP 端点
-- 包含所有 Student 相关 DTO（`StudentDto`、`UploadRecordDto`、`PresignedUrlResult` 等）
+- 22 个 HTTP 方法；Portal 使用图片上传、上传记录、账户关联查询、默认学生、开放学科查询与作业图片能力
+- 包含 Student 调用所需 DTO（`StudentInfoDto`、`UploadRecordDto`、`PresignedUrlResult` 等）
 - 使用 `HttpClient` + JSON 序列化调用 Student 服务
+
+原 Admin 专用的学生 CRUD、账户绑定写入、开放学科设置、全量上传记录查询与图片管理客户端方法及其专用 DTO 已移除。独立 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin) 使用自己的 `Ruoyu.Admin.ServiceClients` 副本（[ADR-0010](../../../../docs/adr/0010-extract-ruoyu-admin.md)）；Student 服务端对应 HTTP 端点继续保留，不受本共享库裁剪影响。
 
 ## 依赖
 
