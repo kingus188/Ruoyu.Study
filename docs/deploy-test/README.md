@@ -96,12 +96,12 @@ Mistake 的 `/api` 认证由两个启动快照开关控制（详见 [Mistake Dep
 | `RequireHttpsMetadata` | Authority/Issuer 为 HTTP 时必须显式 false |
 | `ClockSkewSeconds` | 0–300 |
 
-演练前置核对清单（2026-10-07 在 55.10 核验的差距，均属部署/发布动作，不由代码切片解除）：
+演练前置核对清单（2026-10-08 在 55.10 核验，均属部署动作，不由代码切片解除）：
 
-1. **Mistake 官方制品**：55.10 当前 `ruoyu.study.mistake:20260501` 不含 IKJEIC/IKJEPZ 开关代码，需发布并部署含开关的官方 Mistake 制品（维护者发布动作；部署红线禁止本地构建）。
+1. **Mistake 镜像**：已满足。55.10 当前 Ruoyu.Study 服务镜像 `20261008` 构建自 master `90e6334c`，包含 IKJEIC/IKJEPZ 开关代码。Ruoyu.Study 自有镜像不受 55.10「GitHub 项目只用官方版本」规则约束，由本仓库自行构建部署。
 2. **SignaCore `ADMIN` 应用受众**：55.10 当前 `audience_mode=Shared`（app_registrations 表实测），需按上文 IKJ8MO 第二步以 `ADMIN_AUDIENCE_MODE=PerApplication` 收敛，使 Admin 会话访问令牌 `aud` 变为 Admin AppId。
-3. **Ruoyu.Admin 官方制品**：会话令牌 Bearer 转发（`MistakeSessionHandler`）只在 Ruoyu.Admin 未发布主线（0.1.2-rc.2 之后 76 个提交）；当前部署的 `0.1.2-rc.2` 对 Mistake 不携带任何 Authorization（代码核实：其 `AddMistakeHttpClient` 仅设置 BaseAddress）。需发布含该能力的官方 Admin 制品并部署。
-4. **跨服务联测与真实环境演练**：由父项切片③在上述制品前置满足后执行；启用顺序=先补齐信任配置、再置 strict=true 重启、观察启动快照日志后按矩阵验证。
+3. **Ruoyu.Admin 官方版本**：会话令牌 Bearer 转发（`MistakeSessionHandler`）已包含在 2026-10-08 发布的官方 `0.1.2`；55.10 当前仍是 `0.1.2-rc.2`，它对 Mistake 不携带任何 Authorization（代码核实：其 `AddMistakeHttpClient` 仅设置 BaseAddress），需升级到 `0.1.2`。
+4. **跨服务联测与真实环境演练**：由父项切片③在上述前置满足后执行；启用顺序=先补齐信任配置、再置 strict=true 重启、观察启动快照日志后按矩阵验证。
 5. **回滚**：把两开关置 false（或移除键）后重启即可，无数据库或 schema 迁移；回滚不影响 `Mistake:Source*` 之外的持久数据。
 
 ## 测试环境作业图片存储
