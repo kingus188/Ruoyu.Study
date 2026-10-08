@@ -385,7 +385,21 @@ class Runtime:
         self.host = strict.Host(self.args.host_dll, self.directory, self.profile); self.host.start('normal-start')
         data = self.ok('student', 'POST', '/api/students', {'name': 'Owned Runtime Learner', 'grade': 7, 'identityAccountIds': [self.ordinary_actor]})
         self.student = data['id']
-        require(sql(self.args, self.mistake_db, 'SELECT count(*) FROM "__EFMigrationsHistory"').strip() == '9', 'EXACT_SCHEMA_HISTORY')
+        require(sql(self.args, self.mistake_db, 'SELECT count(*) FROM "__EFMigrationsHistory"').strip() == str(self.migration_count()), 'EXACT_SCHEMA_HISTORY')
+
+    def schema_fixture(self):
+        fixture_dll = str(pathlib.Path(self.args.student_publish).parent / 'schema-fixture' / 'RuntimeSchemaFixture.dll')
+        require(pathlib.Path(fixture_dll).is_file(), 'PUBLISHED_EXACT_SCHEMA_FIXTURE')
+        return fixture_dll
+
+    def migration_count(self):
+        # The fixture reads the migrations compiled into the same Mistake build; no connection is involved.
+        if getattr(self, '_migration_count', None) is None:
+            result = subprocess.run(['dotnet', self.schema_fixture(), 'count'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            count = result.stdout.decode().strip()
+            require(result.returncode == 0 and count.isdigit() and int(count) > 0, 'EXACT_SCHEMA_MIGRATION_COUNT')
+            self._migration_count = int(count)
+        return self._migration_count
 
     def upload(self, count=1, mixed=False):
         staging, data_set = [], []
@@ -1023,13 +1037,13 @@ class Runtime:
         return hashlib.sha256(sql(self.args, database, query).encode()).hexdigest()
 
     def upgrade_restore(self):
-        fixture_dll = str(pathlib.Path(self.args.student_publish).parent / 'schema-fixture' / 'RuntimeSchemaFixture.dll')
-        require(pathlib.Path(fixture_dll).is_file(), 'PUBLISHED_EXACT_SCHEMA_FIXTURE')
+        fixture_dll = self.schema_fixture()
+        target_count = self.migration_count()
         self.host.stop(); self.student_host.stop()
         original_profile = self.profile.copy(); original_student = self.student_host.environment.copy()
         restored, records = {}, []
         try:
-            for version in range(1, 10):
+            for version in range(1, target_count + 1):
                 database = 'runtime_upgrade_' + self.mode.lower() + '_' + secrets.token_hex(5)
                 sql(self.args, 'postgres', 'CREATE DATABASE "' + database + '"')
                 environment = {**original_profile, 'ConnectionStrings__MistakeLocal': self.connection(database), 'ConnectionStrings__Default': self.connection(database), 'RuntimeSchemaFixture__Connection': self.connection(database)}
@@ -1042,9 +1056,9 @@ class Runtime:
                 require(dump.returncode == 0, 'EXACT_PREFIX_BACKUP'); (self.directory / ('upgrade-' + str(version) + '.dump')).write_bytes(dump.stdout)
                 upgrade = subprocess.run(['dotnet', self.args.host_dll, '--upgrade-known-db', '--database', database, '--writes-stopped', '--backup-verified'], cwd=self.directory, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 (self.directory / ('known-upgrade-' + str(version) + '.log')).write_bytes(upgrade.stdout)
-                require(upgrade.returncode == 0 and sql(self.args, database, 'SELECT count(*) FROM "__EFMigrationsHistory"').strip() == '9', 'ACTUAL_HOST_KNOWN_UPGRADE_' + str(version))
+                require(upgrade.returncode == 0 and sql(self.args, database, 'SELECT count(*) FROM "__EFMigrationsHistory"').strip() == str(target_count), 'ACTUAL_HOST_KNOWN_UPGRADE_' + str(version))
                 require(all(facts(self.args, database)[name] == value for name, value in before.items() if name != '__EFMigrationsHistory'), 'KNOWN_UPGRADE_EXISTING_FACTS')
-                records.append({'schema_prefix': version, 'host_upgrade_exit': 0, 'history_count': 9})
+                records.append({'schema_prefix': version, 'host_upgrade_exit': 0, 'history_count': target_count})
             for database in (self.student_db, self.mistake_db):
                 before_facts, before_schema = facts(self.args, database), self.schema(database)
                 dump = subprocess.run(['docker', 'exec', '-e', 'PGPASSWORD=' + self.pg_password, self.args.pg_container, 'pg_dump', '-Fc', '-U', self.args.pg_user, '-d', database], stdout=subprocess.PIPE, stderr=subprocess.PIPE)

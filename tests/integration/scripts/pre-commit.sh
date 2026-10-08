@@ -179,6 +179,9 @@ SOLUTIONS=(
     "src/teacher_portal/backend/TeacherPortal.sln"
     "src/assistant_portal/backend/AssistantPortal.sln"
     "tests/integration/Ruoyu.Study.IntegrationTests.sln"
+    # Test projects run in stage 2 with --no-build but contained in none of the solutions above.
+    "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
+    "src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj"
 )
 
 echo ""

@@ -106,17 +106,21 @@ python3 tests/documentation/test_check_docs.py
 ### 验证内容
 
 #### 后端 (.NET) 项目
-所有解决方案必须编译成功：
+以下解决方案和项目依次 restore 并编译（与 `pre-commit.sh` 的 `SOLUTIONS` 一致），必须全部成功：
 
-| 序号 | 解决方案路径 | 说明 |
+| 序号 | 解决方案 / 项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `src/services/ruoyu.student/src/Ruoyu.Study.Student.sln` | 学生服务 |
 | 2 | `src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln` | 错题服务 |
 | 3 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 4 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
-| 5 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
-| 6 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
-| 7 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
+| 4 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
+| 5 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
+| 6 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
+| 7 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试（含 Mistake provider 测试） |
+| 8 | `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj` | Common 测试；不在任何解决方案中，单独编译 |
+| 9 | `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj` | HttpClients 测试；不在任何解决方案中，单独编译 |
+
+阶段 2 以 `--no-build` 运行测试，因此每个测试项目都必须由本次阶段 1 编译；全新检出（无 bin/obj）也能直接运行，不会用到残留的旧产物。DocLibrary 已于 ADR-0012 迁出为外部仓库 Doctheca，不再纳入编译。
 
 > Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不再纳入本仓库编译验证；其构建与测试由该仓库自行负责。
 >
@@ -133,8 +137,11 @@ python3 tests/documentation/test_check_docs.py
 
 ```bash
 # 后端编译
-for sln in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln src/assistant_portal/backend/*.sln; do
-    dotnet build "$sln" --configuration Release
+for target in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln src/assistant_portal/backend/*.sln \
+    tests/integration/Ruoyu.Study.IntegrationTests.sln \
+    src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj \
+    src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj; do
+    dotnet build "$target" --configuration Release
 done
 
 # 前端编译
