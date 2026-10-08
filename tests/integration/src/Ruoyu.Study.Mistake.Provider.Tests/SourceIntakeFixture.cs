@@ -98,7 +98,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         await using(var connection=new NpgsqlConnection(admin))
         {await connection.OpenAsync();await using var command=new NpgsqlCommand($"CREATE DATABASE \"{name}\"",connection);await command.ExecuteNonQueryAsync();}
         var fixture=new SourceIntakeFixture(admin,name,source);
-        try {if(initialize){await using var db=fixture.Context();await DatabaseInitializer.UpgradeEmptyAsync(db);}}
+        try {if(initialize){await using var db=fixture.Context();await DatabaseInitializer.UpgradeToTargetAsync(db);}}
         catch {await fixture.DisposeAsync();throw;}
         return fixture;
     }

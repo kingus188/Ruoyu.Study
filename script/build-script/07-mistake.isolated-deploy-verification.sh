@@ -403,7 +403,7 @@ cell_local_startup() {
     || { fail "local host did not become live on port $HTTP_PORT_LOCAL (log: cells/07-local-startup.log)"; return 1; }
   grep -q "Mode=Local" "$EVIDENCE_DIR/cells/07-local-startup.log" || { fail "startup log lacks Mode=Local"; return 1; }
   grep -q "Endpoint: HTTP=$HTTP_PORT_LOCAL" "$EVIDENCE_DIR/cells/07-local-startup.log" || { fail "startup log lacks final custom port $HTTP_PORT_LOCAL"; return 1; }
-  grep -q "Mistake database schema verified" "$EVIDENCE_DIR/cells/07-local-startup.log" || { fail "read-only schema verification line missing"; return 1; }
+  grep -q "Mistake database schema verified" "$EVIDENCE_DIR/cells/07-local-startup.log" || { fail "schema verification line missing"; return 1; }
   local ready_status checks_ok root_body anon_code
   ready_status="$(curl -s -o "$EVIDENCE_DIR/cells/07-ready.json" -w '%{http_code}' "http://127.0.0.1:$HTTP_PORT_LOCAL/health/ready")"
   [ "$ready_status" = "200" ] || { fail "local /health/ready returned $ready_status, expected 200"; return 1; }
