@@ -202,9 +202,8 @@ public sealed class SourceIntakeSecurityTests
     public async Task EmptyIntakeDownAndKnownFiveHistoryUpgradeAreControlledAndRepeatableAsync()
     {
         await using var f=await SourceIntakeFixture.CreateAsync();await using var db=f.Context();await db.GetService<IMigrator>().MigrateAsync("20260930000001_LeaseReanalyzeJobs");Assert.Equal(5,(await db.Database.GetAppliedMigrationsAsync()).Count());
-        await Assert.ThrowsAsync<InvalidOperationException>(()=>DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance));
         await Task.WhenAll(UpgradeAsync(),UpgradeAsync());await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);Assert.Equal(10,(await db.Database.GetAppliedMigrationsAsync()).Count());
-        async Task UpgradeAsync(){await using var fresh=f.Context();await DatabaseInitializer.UpgradeKnownAsync(fresh,f.Name,true,true);}
+        async Task UpgradeAsync(){await using var fresh=f.Context();await DatabaseInitializer.InitializeAsync(fresh,NullLoggerFactory.Instance);}
     }
     private sealed class ResponseFault(string kind):DelegatingHandler
     {

@@ -142,8 +142,7 @@ public sealed class SourceTargetPostgresTests
         await using(var db=f.Context()) await db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().MigrateAsync(SourceIntakeSchema.Migration);
         await using(var db=f.Context())
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(()=>DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance));
-            await DatabaseInitializer.UpgradeKnownAsync(db,f.Name,true,true);
+            await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
         }
         Assert.Equal(item.Id,await f.ScalarAsync<Guid>("SELECT id FROM mistake_item"));Assert.Equal(10,await f.ScalarAsync<int>("SELECT count(*)::int FROM \"__EFMigrationsHistory\""));
         f.Copy=(_,_)=>throw new IOException("Injected outage preserves reservation.");await Assert.ThrowsAsync<SourceIntakeException>(()=>f.Service().ResumeTargetsAsync(source.Id,source.ContentRevision));
@@ -167,7 +166,7 @@ public sealed class SourceTargetPostgresTests
         await f.SqlAsync("INSERT INTO mistake_item(id,student_id,subject,grade,source_upload_id,source_regions,review_status,created_at) VALUES (@id,@student,1,7,@source,@regions::jsonb,2,now())",
             new NpgsqlParameter("id",id),new NpgsqlParameter("student",f.Student.ToString()),new NpgsqlParameter("source",upload),
             new NpgsqlParameter("regions",JsonSerializer.Serialize(new[]{new{sourceImagePath=path}})));
-        await using(var db=f.Context())await DatabaseInitializer.UpgradeKnownAsync(db,f.Name,true,true);
+        await using(var db=f.Context())await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
         await f.StartAsync();
         using var complete=await f.SendAsync(HttpMethod.Post,"/api/mistakes/complete-review",new{sourceUploadId=upload,reviewerId=f.Actor.ToString()},f.Token());Assert.Equal(HttpStatusCode.Conflict,complete.StatusCode);
         using var reject=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{id}/review",new{reviewStatus=3,reviewerId=f.Actor.ToString()},f.Token());Assert.Equal(HttpStatusCode.Conflict,reject.StatusCode);

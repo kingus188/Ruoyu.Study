@@ -66,7 +66,7 @@ Admin 的 `StorageReferences:Enabled` 默认 false；启用必须提供 `KeyId/P
 
 PK/index/columns/function/trigger 必须精确匹配；unknown、缺 guard、RLS、坏旧结构在修复或服务启动前拒绝。UPDATE/TRUNCATE 禁止；DELETE 仅允许已经到期的审计快照。到期不释放任何业务 source snapshot、receipt、attempt 或永久 pins。
 
-Student 增加 `20261003030000_AddStorageReferenceSnapshots`；Mistake exact已知 schema1–9 升级至10，沿[原升级门禁](../../src/services/ruoyu.mistake/docs/development/Deployment.md)执行授权 upgrade，不放宽 readonly startup；Homework 沿现 initializer 建新表并精确拒绝坏已有表，不引入全模块迁移。Common initializer 执行声明式DDL时把JSON/function中的字面量大括号从EF参数格式中转义，传到PG的原DDL与 annotation 默认 `{marks:[],version:1}`不变。
+Student 增加 `20261003030000_AddStorageReferenceSnapshots`；Mistake exact已知 schema1–9 在启动时自动升级至10（见[部署说明](../../src/services/ruoyu.mistake/docs/development/Deployment.md)），不放宽未知结构拒绝；Homework 沿现 initializer 建新表并精确拒绝坏已有表，不引入全模块迁移。Common initializer 执行声明式DDL时把JSON/function中的字面量大括号从EF参数格式中转义，传到PG的原DDL与 annotation 默认 `{marks:[],version:1}`不变。
 
 Admin 新EF migration `20261003030002_AddReferenceObservations` 在原 exact baseline 后追加 Run 的 ReferenceContractVersion/ReferenceSnapshots nullable text。合法无history legacy先验证原baseline、stamp，再升级；已有exact旧history prefix允许升级，unknown/缺失baseline/结构冲突仍拒绝。旧Run与记录不回填冒充新版本，保存三份metadata的非空历史不能 Down 丢失。
 

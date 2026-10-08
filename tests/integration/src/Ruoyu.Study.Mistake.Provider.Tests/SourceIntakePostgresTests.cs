@@ -391,6 +391,27 @@ public sealed class SourceIntakePostgresTests
         await using var db=f.Context();Assert.Equal(legacy,(await db.MistakeItems.SingleAsync()).Id);Assert.Empty(await db.SourceIntakes.ToListAsync());Assert.Empty(f.SideEffects);Assert.Empty(f.Source.Deletes);
     }
     [Fact]
+    public async Task KnownHistoryWithDuplicateLegacyItemsUpgradesOnStartupKeepsRowsAndStillConflictsAsync()
+    {
+        await using var f=await SourceIntakeFixture.CreateAsync(initialize:false);var source=await f.SeedAsync();
+        await using(var db=f.Context())await db.GetService<IMigrator>().MigrateAsync("20260930000001_LeaseReanalyzeJobs");
+        var regions=JsonSerializer.Serialize(f.Regions(source).Select(r=>new{sourceImagePath=r.SourceImagePath}));
+        var legacy=new[]{Guid.NewGuid(),Guid.NewGuid()};
+        foreach(var id in legacy)
+        {
+            // Same student, same source and same regions: the old schema had no uniqueness rule.
+            await f.SqlAsync($"INSERT INTO mistake_item(id,student_id,subject,grade,source_upload_id,source_regions,review_status,created_at) VALUES('{id}','{source.StudentId}',1,7,'{source.Id}',@regions::jsonb,1,now())",new NpgsqlParameter("regions",regions));
+            await f.SqlAsync($"INSERT INTO mistake_practice(id,mistake_item_id,student_id,practice_date,image_paths,is_correct) VALUES(gen_random_uuid(),'{id}','{source.StudentId}',now(),'[]'::jsonb,false)");
+            await f.SqlAsync($"INSERT INTO process_log(id,mistake_item_id,student_id,action,created_at) VALUES(gen_random_uuid(),'{id}','{source.StudentId}',1,now())");
+        }
+        await using(var db=f.Context())await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
+        var exception=await Assert.ThrowsAsync<SourceIntakeException>(()=>f.ManualAsync(source));Assert.Equal("legacy_source_conflict",exception.ErrorKind);
+        Assert.Equal(legacy.Order(),exception.ConflictingItemIds!.Order());
+        await using var check=f.Context();Assert.Equal(10,(await check.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(legacy.Order(),(await check.MistakeItems.Select(i=>i.Id).ToListAsync()).Order());
+        Assert.Equal(2,await check.MistakePractices.CountAsync());Assert.Equal(2,await check.ProcessLogs.CountAsync());Assert.Empty(await check.SourceIntakes.ToListAsync());
+    }
+    [Fact]
     public async Task RealBackupRestoreKeepsManifestRequestModeLeaseItemLogAndDowngradeGuardAsync()
     {
         await using var f=await SourceIntakeFixture.CreateAsync();var source=await f.SeedAsync();var key=Guid.NewGuid();var result=await f.ManualAsync(source,key);
@@ -398,8 +419,7 @@ public sealed class SourceIntakePostgresTests
         {
             await Assert.ThrowsAnyAsync<Exception>(()=>db.GetService<IMigrator>().MigrateAsync("20260930000001_LeaseReanalyzeJobs"));
             // Empty target migration can downgrade before the older nonempty intake guard rejects.
-            await Assert.ThrowsAsync<InvalidOperationException>(()=>DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance));
-            await DatabaseInitializer.UpgradeKnownAsync(db,f.Name,true,true);
+            await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
         }
         await f.StartAsync();
         using(var confirm=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{result.Single().Id}/review",new{reviewStatus=2,reviewerId=f.Actor.ToString()},f.Token()))Assert.Equal(HttpStatusCode.OK,confirm.StatusCode);
