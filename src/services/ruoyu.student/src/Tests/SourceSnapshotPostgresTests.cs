@@ -29,8 +29,11 @@ public sealed class SourceSnapshotPostgresTests
     public async Task RealHttpsConditionalAcquireReplaysFullManifestAcrossRestartAndDisableAsync()
     {
         await using var f = await SourceSnapshotFixture.CreateAsync();
-        var paths = new[] { "uploads/Legacy/猫😀.jpg", "mistakes/Shared.jpg", "uploads/Legacy/猫😀.jpg", "uploads/legacy/猫😀.jpg" };
-        var record = await f.SeedAsync(paths, types: ["mistake", "homework", "custom\0type", "mistake"], rotations: [90, -90]);
+        var paths = new[] { "uploads/Legacy/猫😀.jpg", "mistakes/Shared.jpg", "uploads/Legacy/猫😀.jpg",
+            "uploads/legacy/猫😀.jpg", "uploads/CURRENT.jpg", "uploads/current.jpg", "uploads/café.jpg", "uploads/cafe\u0301.jpg" };
+        var expected = paths.Distinct(StringComparer.Ordinal).Select((key, index) => (key, bytes: Enumerable.Range(0, 4097 + index).Select(value => (byte)(value + index)).ToArray()))
+            .ToDictionary(item => item.key, item => item.bytes, StringComparer.Ordinal);
+        var record = await f.SeedAsync(paths, types: ["mistake", "homework", "custom\0type", "mistake", "mistake", "mistake", "mistake", "mistake"], rotations: [90, -90], bytes: expected);
         await f.StartAsync();
         using var acquire = await f.SendAsync(HttpMethod.Put, f.Route(record));
         Assert.Equal(HttpStatusCode.Created, acquire.StatusCode);
@@ -44,15 +47,19 @@ public sealed class SourceSnapshotPostgresTests
         foreach (var image in manifest.Images)
         {
             await using var stream = await f.Files.DownloadAsync(image.Path); using var copy = new MemoryStream(); await stream.CopyToAsync(copy);
-            Assert.Equal(copy.Length, image.Length); Assert.Equal(Convert.ToHexString(SHA256.HashData(copy.ToArray())).ToLowerInvariant(), image.Sha256);
+            Assert.Equal(expected[image.Path], copy.ToArray());
+            Assert.Equal(expected[image.Path].LongLength, image.Length);
+            Assert.Equal(Convert.ToHexString(SHA256.HashData(expected[image.Path])).ToLowerInvariant(), image.Sha256);
         }
-        Assert.Equal(3, f.Downloads.Count);
+        Assert.Equal(expected.Count, f.Downloads.Count);
         using var replay = await f.SendAsync(HttpMethod.Put, f.Route(record)); Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
-        Assert.Equal(json, await replay.Content.ReadAsStringAsync()); Assert.Equal(3, f.Downloads.Count);
+        Assert.Equal(json, await replay.Content.ReadAsStringAsync()); Assert.Equal(expected.Count, f.Downloads.Count);
         await f.SqlAsync($"UPDATE image_upload_record SET status=1,comments='metadata reset',content_revision=gen_random_uuid() WHERE id='{record.Id}'");
         await f.StartAsync(enabled: false);
         using var read = await f.SendAsync(HttpMethod.Get, f.Route(record)); Assert.Equal(HttpStatusCode.OK, read.StatusCode);
         Assert.Equal(json, await read.Content.ReadAsStringAsync());
+        foreach (var image in expected)
+            Assert.Equal(image.Value, await File.ReadAllBytesAsync(f.Files.GetFilePath(image.Key)));
         using var disabled = await f.SendAsync(HttpMethod.Put, f.Route(record)); Assert.Equal(HttpStatusCode.ServiceUnavailable, disabled.StatusCode);
         using var frozen = await f.Client!.DeleteAsync($"/api/students/student-a/uploads/{record.Id}");
         Assert.Equal(HttpStatusCode.Conflict, frozen.StatusCode); Assert.Contains("source_frozen", await frozen.Content.ReadAsStringAsync());
@@ -199,11 +206,19 @@ public sealed class SourceSnapshotPostgresTests
         Assert.Empty(f.Deletes); Assert.True(await f.Files.ObjectExistsAsync("uploads/Shared.jpg"));
         // Uncaptured current refs are protected too, and case-sensitive keys do not alias.
         var uncaptured = await f.SeedAsync(["uploads/current.jpg"], status: 5);
+        var lowerBytes = System.Text.Encoding.UTF8.GetBytes("Full source bytes for uploads/current.jpg");
+        Assert.Equal(lowerBytes, await File.ReadAllBytesAsync(f.Files.GetFilePath("uploads/current.jpg")));
         Assert.False(await f.Protection(capture).DeleteIfUnreferencedAsync("uploads/current.jpg", f.Oss.Object));
         await f.SeedAsync(["uploads/CURRENT.jpg"], status: 5);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes("Full source bytes for uploads/CURRENT.jpg"),
+            await File.ReadAllBytesAsync(f.Files.GetFilePath("uploads/CURRENT.jpg")));
+        Assert.Equal(lowerBytes, await File.ReadAllBytesAsync(f.Files.GetFilePath("uploads/current.jpg")));
         await f.SqlAsync("DELETE FROM image_upload_record WHERE image_paths LIKE '%uploads/CURRENT.jpg%'");
         Assert.True(await f.Protection(capture).DeleteIfUnreferencedAsync("uploads/CURRENT.jpg", f.Oss.Object));
+        Assert.False(await f.Files.ObjectExistsAsync("uploads/CURRENT.jpg"));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => f.Files.DownloadAsync("uploads/CURRENT.jpg"));
         Assert.True(await f.Files.ObjectExistsAsync(uncaptured.ImagePaths[0].Path));
+        Assert.Equal(lowerBytes, await File.ReadAllBytesAsync(f.Files.GetFilePath(uncaptured.ImagePaths[0].Path)));
     }
 
     [Fact]

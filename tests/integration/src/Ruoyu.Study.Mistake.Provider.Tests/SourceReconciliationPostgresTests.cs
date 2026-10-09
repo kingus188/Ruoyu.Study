@@ -42,9 +42,7 @@ public sealed class SourceReconciliationPostgresTests
     }
     private static async Task WriteObjectAsync(SourceIntakeFixture f,string key,string content)
     {
-        var file=Path.Combine(f.Source.Root,"objects",key);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        await File.WriteAllTextAsync(file,content);
+        await f.Source.Files.WriteAsync(key,System.Text.Encoding.UTF8.GetBytes(content));
     }
 
     [Fact]
@@ -82,7 +80,7 @@ public sealed class SourceReconciliationPostgresTests
         await f.ManualAsync(record);
         var service=Reconciliation(f);
         var item=await ItemAsync(f,record);
-        File.Delete(Path.Combine(f.Source.Root,"objects","uploads","a.jpg"));
+        await f.Source.Files.DeleteAsync("uploads/a.jpg");
         var missing=await service.ReportAsync(null);
         Assert.Equal(2,missing.Scope.ReferenceKeyCount);
         var dangling=Assert.Single(missing.DanglingReferences.Entries);

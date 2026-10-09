@@ -23,6 +23,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Compile Include="../../../../src/services/ruoyu.student/src/Tests/SourceSnapshotFixture.cs" Link="Fixtures/SourceSnapshotFixture.cs" />
+    <Compile Include="../../../../src/services/ruoyu.student/src/Tests/ExactKeyFileStore.cs" Link="Fixtures/ExactKeyFileStore.cs" />
     <ProjectReference Include="../../../../src/services/ruoyu.student/src/Database/Ruoyu.Study.Student.Database.csproj" />
     <ProjectReference Include="../../../../src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj" />
     <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj" />

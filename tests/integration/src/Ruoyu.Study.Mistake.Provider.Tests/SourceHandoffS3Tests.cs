@@ -26,7 +26,7 @@ public sealed class SourceHandoffS3Tests
             var record=await f.SeedAsync(["uploads/A.jpg","uploads/B.jpg","uploads/A.jpg"],types:["mistake","mistake","homework"]);
             foreach(var entry in record.ImagePaths.DistinctBy(i=>i.Path))
             {
-                var bytes=await File.ReadAllBytesAsync(Path.Combine(f.Source.Root,"objects",entry.Path));using var stream=new MemoryStream(bytes);
+                var bytes=await File.ReadAllBytesAsync(f.Source.Files.GetFilePath(entry.Path));using var stream=new MemoryStream(bytes);
                 await minio.PutObjectAsync(new PutObjectArgs().WithBucket(bucket).WithObject(entry.Path).WithStreamData(stream).WithObjectSize(stream.Length).WithContentType("image/jpeg"));
             }
             f.Oss.Setup(o=>o.DownloadAsync(It.IsAny<string>())).Returns((string p)=>oss.DownloadAsync(p));f.Copy=(a,b)=>oss.CopyObjectAsync(a,b);
