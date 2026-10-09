@@ -41,7 +41,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     private readonly RSA _rsa = RSA.Create(2048);
     private readonly X509Certificate2 _ca;
     private readonly X509Certificate2 _server;
-    internal LocalFileOssService Files { get; }
+    internal ExactKeyFileStore Files { get; }
     internal Mock<IOssService> Oss { get; } = new();
     internal ConcurrentBag<string> Deletes { get; } = [];
     internal ConcurrentBag<string> Downloads { get; } = [];
@@ -58,7 +58,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         Directory.CreateDirectory(Root);
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         File.WriteAllText(Path.Combine(Root, "public.pem"), _rsa.ExportSubjectPublicKeyInfoPem());
-        Files = new LocalFileOssService(Path.Combine(Root, "objects"));
+        Files = new ExactKeyFileStore(Path.Combine(Root, "objects"));
         Oss.Setup(oss => oss.DownloadAsync(It.IsAny<string>())).Returns(async (string key) =>
         { Downloads.Add(key); if (BeforeDownload is not null) await BeforeDownload(key); return await Files.DownloadAsync(key); });
         Oss.Setup(oss => oss.DeleteAsync(It.IsAny<string>())).Returns(async (string key) =>
@@ -100,14 +100,13 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         new ReturnedRecordOperationRepository(context), uow ?? new UnitOfWork(context), Oss.Object, new UploadAnalysisQueue(),
         NullLogger<ImageUploadDomainService>.Instance, Protection(context));
 
-    internal async Task<ImageUploadRecordModel> SeedAsync(string[]? paths = null, int status = 2, string[]? types = null, int[]? rotations = null)
+    internal async Task<ImageUploadRecordModel> SeedAsync(string[]? paths = null, int status = 2, string[]? types = null, int[]? rotations = null, IReadOnlyDictionary<string, byte[]>? bytes = null)
     {
         paths ??= ["uploads/Legacy.jpg"];
         foreach (var key in paths.Distinct(StringComparer.Ordinal))
         {
             if (key.IndexOf('\0') >= 0 || key.Split('/').Any(segment => segment is "." or "..")) continue;
-            var file = Path.Combine(Root, "objects", key); Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            await File.WriteAllBytesAsync(file, System.Text.Encoding.UTF8.GetBytes("Full source bytes for " + key));
+            await Files.WriteAsync(key, bytes?[key] ?? System.Text.Encoding.UTF8.GetBytes("Full source bytes for " + key));
         }
         var record = new ImageUploadRecordModel
         {

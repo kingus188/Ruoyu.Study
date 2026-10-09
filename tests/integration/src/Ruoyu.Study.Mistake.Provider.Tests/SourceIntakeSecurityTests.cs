@@ -73,7 +73,7 @@ public sealed class SourceIntakeSecurityTests
         await f.SqlAsync("INSERT INTO reanalyze_job(id,item_id,reviewer_id,student_id,status,created_at) VALUES(@id,@item,@actor,@student,1,now())",
             new NpgsqlParameter("id",legacyJob),new NpgsqlParameter("item",legacyId),new NpgsqlParameter("actor",f.Actor.ToString()),new NpgsqlParameter("student",source.StudentId));
         var path="mistakes/practice-auth.jpg";var bytes=new byte[]{11,22,33};
-        var objectFile=Path.Combine(f.Source.Root,"objects",path);Directory.CreateDirectory(Path.GetDirectoryName(objectFile)!);await File.WriteAllBytesAsync(objectFile,bytes);
+        await f.Source.Files.WriteAsync(path,bytes);
         using var confirmed=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{item.Id}/review",new{reviewerId=f.Actor,reviewStatus=2},f.Token());Assert.Equal(HttpStatusCode.OK,confirmed.StatusCode);
         using var practice=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{item.Id}/practices",new{studentId=source.StudentId,imagePaths=new[]{path},isCorrect=true},f.Token("user"));Assert.Equal(HttpStatusCode.OK,practice.StatusCode);
         var jobsBefore=await f.ScalarAsync<string>("SELECT jsonb_agg(to_jsonb(j) ORDER BY id)::text FROM reanalyze_job j");

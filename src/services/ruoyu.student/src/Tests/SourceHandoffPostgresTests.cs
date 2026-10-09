@@ -27,8 +27,7 @@ public sealed class SourceHandoffPostgresTests
         foreach(var image in snapshot.Images.Where(i=>i.Type=="mistake").DistinctBy(i=>i.Path))
         {
             var key=$"mistakes/source-targets/{record.Id:D}/{record.ContentRevision:D}/{Guid.NewGuid():D}/original";
-            var full=Path.Combine(f.Root,"objects",key);Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            File.Copy(Path.Combine(f.Root,"objects",image.Path),full);targets.Add(new(image.Path,key,image.Length,image.Sha256));
+            await f.Files.CopyObjectAsync(image.Path,key);targets.Add(new(image.Path,key,image.Length,image.Sha256));
         }
         var request=new SourceHandoffRequest(snapshot.SnapshotId,new string('a',64),targets);
         var provider=new SourceHandoffRepository(db,f.Oss.Object);
@@ -65,7 +64,7 @@ public sealed class SourceHandoffPostgresTests
         var record=await f.SeedAsync(mixed ? ["uploads/a.jpg","uploads/a.jpg"] : ["uploads/a.jpg"],types:mixed ? ["mistake","custom\0type"] : null);
         await using var db=f.Context();var snapshot=(await f.Snapshots(db).AcquireAsync(record.Id,record.ContentRevision,"ruoyu.mistake",default)).Snapshot;
         var image=snapshot.Images[0];var key=$"mistakes/source-targets/{record.Id:D}/{record.ContentRevision:D}/{Guid.NewGuid():D}/original";
-        var file=Path.Combine(f.Root,"objects",key);Directory.CreateDirectory(Path.GetDirectoryName(file)!);File.Copy(Path.Combine(f.Root,"objects",image.Path),file);
+        await f.Files.CopyObjectAsync(image.Path,key);
         return (record,new(snapshot.SnapshotId,new string('a',64),[new(image.Path,key,image.Length,image.Sha256)]));
     }
     [Fact]
@@ -186,7 +185,7 @@ public sealed class SourceHandoffPostgresTests
     public async Task ProviderIndependentlyReadsEveryActualTargetAndKeepsSourceOnObjectFaultAsync(string fault)
     {
         await using var f=await SourceSnapshotFixture.CreateAsync();var (record,request)=await ReadyAsync(f,mixed:true);
-        var file=Path.Combine(f.Root,"objects",request.Targets[0].TargetKey);var original=await File.ReadAllBytesAsync(file);
+        var file=f.Files.GetFilePath(request.Targets[0].TargetKey);var original=await File.ReadAllBytesAsync(file);
         if(fault=="missing")File.Delete(file);
         else if(fault=="length")await File.WriteAllBytesAsync(file,original[..^1]);
         else {var changed=original.ToArray();changed[0]^=1;await File.WriteAllBytesAsync(file,changed);}
@@ -204,24 +203,35 @@ public sealed class SourceHandoffPostgresTests
     public async Task CancellationAfterFirstTargetChunkDisposesStreamAndRollsBackReceiptAsync()
     {
         await using var f=await SourceSnapshotFixture.CreateAsync();var (record,request)=await ReadyAsync(f,mixed:true);
-        using var cancelled=new CancellationTokenSource();var stream=new CancelAfterChunkStream(await File.ReadAllBytesAsync(Path.Combine(f.Root,"objects",request.Targets[0].TargetKey)),cancelled);
+        using var cancelled=new CancellationTokenSource();var source=await f.Files.DownloadAsync(request.Targets[0].TargetKey);
+        var stream=new CancelAfterChunkStream(source,cancelled);
         f.Oss.Setup(o=>o.DownloadAsync(request.Targets[0].TargetKey)).ReturnsAsync(stream);
         await using var db=f.Context();var provider=new SourceHandoffRepository(db,f.Oss.Object);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>provider.ConsumeAsync(record.Id,record.ContentRevision,request,true,cancelled.Token));
-        Assert.True(stream.Disposed);await using var check=f.Context();Assert.Empty(await check.SourceHandoffReceipts.ToListAsync());
+        Assert.True(stream.Disposed);Assert.False(source.CanRead);await using var check=f.Context();Assert.Empty(await check.SourceHandoffReceipts.ToListAsync());
         Assert.Equal(record.ContentRevision,(await check.ImageUploadRecords.SingleAsync()).ContentRevision);Assert.Empty(f.Deletes);
         f.Oss.Setup(o=>o.DownloadAsync(request.Targets[0].TargetKey)).Returns((string key)=>f.Files.DownloadAsync(key));
         Assert.True((await provider.ConsumeAsync(record.Id,record.ContentRevision,request,true,default)).Created);
     }
-    private sealed class CancelAfterChunkStream(byte[] bytes,CancellationTokenSource cancelled):MemoryStream(bytes)
+    private sealed class CancelAfterChunkStream(Stream source,CancellationTokenSource cancelled):Stream
     {
         internal bool Disposed {get;private set;}
+        public override bool CanRead => source.CanRead;
+        public override bool CanSeek => source.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => source.Length;
+        public override long Position { get => source.Position; set => source.Position = value; }
+        public override void Flush() => source.Flush();
+        public override int Read(byte[] buffer,int offset,int count) => source.Read(buffer,offset,count);
+        public override long Seek(long offset,SeekOrigin origin) => source.Seek(offset,origin);
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer,int offset,int count) => throw new NotSupportedException();
         public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken ct=default)
         {
             if(Position>0){cancelled.Cancel();ct.ThrowIfCancellationRequested();}
-            return base.ReadAsync(buffer[..1],ct);
+            return source.ReadAsync(buffer[..1],ct);
         }
-        protected override void Dispose(bool disposing){Disposed=true;base.Dispose(disposing);}
+        protected override void Dispose(bool disposing){Disposed=true;if(disposing)source.Dispose();base.Dispose(disposing);}
     }
 
 }

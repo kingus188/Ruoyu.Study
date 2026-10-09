@@ -330,7 +330,7 @@ public sealed class SourceIntakePostgresTests
     public async Task SourceByteFailuresKeepClaimAndNeverPublishPartialResultAsync(string failure)
     {
         await using var f=await SourceIntakeFixture.CreateAsync();var source=await f.SeedAsync(["uploads/a.jpg","uploads/b.jpg"]);await f.Snapshots.AcquireAsync(source.Id,source.ContentRevision,CancellationToken.None);
-        var path=Path.Combine(f.Source.Root,"objects","uploads/b.jpg");
+        var path=f.Source.Files.GetFilePath("uploads/b.jpg");
         if(failure=="hash")
         {
             var bytes=await File.ReadAllBytesAsync(path);bytes[0]^=1;await File.WriteAllBytesAsync(path,bytes);
