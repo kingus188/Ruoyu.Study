@@ -1,0 +1,111 @@
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Student.Database.Entities;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+
+namespace Ruoyu.Study.Student.Database.Repositories;
+
+public class MemoryCardRepository : IMemoryCardRepository
+{
+    private readonly StudentDbContext _dbContext;
+
+    public MemoryCardRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<MemoryCardModel?> FindAsync(Guid studentId, string wordKey, string meaningKey, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.MemoryCards.FindAsync(
+            new object[] { studentId, wordKey, meaningKey }, cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public Task AddAsync(MemoryCardModel card, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.MemoryCards.AddAsync(ToEntity(card), cancellationToken).AsTask();
+    }
+
+    public async Task UpdateAsync(MemoryCardModel card, CancellationToken cancellationToken = default)
+    {
+        // 与 ImageUploadRecordRepository 相同的乐观版本约定：
+        // 实体版本 = 读到的版本 + 1，并把 OriginalValue 固定为读到的版本。
+        var entity = await _dbContext.MemoryCards.FindAsync(
+            new object[] { card.StudentId, card.WordKey, card.MeaningKey }, cancellationToken).ConfigureAwait(false);
+        if (entity is null)
+        {
+            throw new InvalidOperationException(
+                $"Memory card ({card.WordKey}, {card.MeaningKey}) for student {card.StudentId} is not loaded and cannot be updated.");
+        }
+
+        entity.State = (int)card.State;
+        entity.Stability = card.Stability;
+        entity.Difficulty = card.Difficulty;
+        entity.DueAt = card.DueAt;
+        entity.Reps = card.Reps;
+        entity.Lapses = card.Lapses;
+        entity.LastReviewedAt = card.LastReviewedAt!.Value;
+        entity.FirstLearnedAt = card.FirstLearnedAt;
+        entity.FirstLearnedPlanId = card.FirstLearnedPlanId;
+        entity.LearningStep = card.LearningStep;
+        entity.Version = card.Version + 1;
+        _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = card.Version;
+        card.Version = entity.Version;
+    }
+
+    public async Task<List<MemoryCardModel>> GetDueAsync(Guid studentId, DateTimeOffset now, IReadOnlyCollection<CardKey>? keys = null, int limit = 100, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.MemoryCards.AsNoTracking().Where(e => e.StudentId == studentId && e.DueAt <= now);
+        if (keys is { Count: > 0 })
+        {
+            // 复合键成员是 text，拼接送入 IN 列表后可被 Npgsql 翻译；
+            // 分隔符不会出现在规范化的 word/meaning 键中。
+            var tokens = keys.Select(k => k.WordKey + "\n" + k.MeaningKey).ToList();
+            query = query.Where(e => tokens.Contains(e.WordKey + "\n" + e.MeaningKey));
+        }
+
+        var entities = await query
+            .OrderBy(e => e.DueAt)
+            .ThenBy(e => e.WordKey)
+            .ThenBy(e => e.MeaningKey)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.Select(ToModel).ToList();
+    }
+
+    private static MemoryCardEntity ToEntity(MemoryCardModel model) => new()
+    {
+        StudentId = model.StudentId,
+        WordKey = model.WordKey,
+        MeaningKey = model.MeaningKey,
+        State = (int)model.State,
+        Stability = model.Stability,
+        Difficulty = model.Difficulty,
+        DueAt = model.DueAt,
+        Reps = model.Reps,
+        Lapses = model.Lapses,
+        LastReviewedAt = model.LastReviewedAt!.Value,
+        FirstLearnedAt = model.FirstLearnedAt,
+        FirstLearnedPlanId = model.FirstLearnedPlanId,
+        LearningStep = model.LearningStep,
+        Version = model.Version,
+    };
+
+    private static MemoryCardModel ToModel(MemoryCardEntity entity) => new()
+    {
+        StudentId = entity.StudentId,
+        WordKey = entity.WordKey,
+        MeaningKey = entity.MeaningKey,
+        State = (MemoryCardState)entity.State,
+        Stability = entity.Stability,
+        Difficulty = entity.Difficulty,
+        DueAt = entity.DueAt,
+        Reps = entity.Reps,
+        Lapses = entity.Lapses,
+        LastReviewedAt = entity.LastReviewedAt,
+        FirstLearnedAt = entity.FirstLearnedAt,
+        FirstLearnedPlanId = entity.FirstLearnedPlanId,
+        LearningStep = entity.LearningStep,
+        Version = entity.Version,
+    };
+}

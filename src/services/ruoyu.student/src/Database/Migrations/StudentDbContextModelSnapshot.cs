@@ -356,6 +356,56 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.HasOne("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity",null).WithMany().HasForeignKey("SnapshotId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 b.ToTable("source_handoff_receipt");
             });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.MemoryCardEntity", b =>
+            {
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
+                b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
+                b.Property<int>("State").HasColumnType("smallint").HasColumnName("state");
+                b.Property<double?>("Stability").HasColumnType("double precision").HasColumnName("stability");
+                b.Property<double?>("Difficulty").HasColumnType("double precision").HasColumnName("difficulty");
+                b.Property<DateTimeOffset>("DueAt").HasColumnType("timestamp with time zone").HasColumnName("due_at");
+                b.Property<int>("Reps").HasColumnType("integer").HasColumnName("reps");
+                b.Property<int>("Lapses").HasColumnType("integer").HasColumnName("lapses");
+                b.Property<DateTimeOffset>("LastReviewedAt").HasColumnType("timestamp with time zone").HasColumnName("last_reviewed_at");
+                b.Property<DateTimeOffset>("FirstLearnedAt").HasColumnType("timestamp with time zone").HasColumnName("first_learned_at");
+                b.Property<Guid?>("FirstLearnedPlanId").HasColumnType("uuid").HasColumnName("first_learned_plan_id");
+                b.Property<int?>("LearningStep").HasColumnType("integer").HasColumnName("learning_step");
+                b.Property<int>("Version").HasColumnType("integer").HasColumnName("version").IsConcurrencyToken();
+                b.HasKey("StudentId", "WordKey", "MeaningKey");
+                b.HasIndex("StudentId", "DueAt");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Student");
+                b.ToTable("vocab_memory_card");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.MemoryReviewLogEntity", b =>
+            {
+                b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint").HasColumnName("id");
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
+                b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
+                b.Property<int>("Rating").HasColumnType("smallint").HasColumnName("rating");
+                b.Property<DateTimeOffset>("ReviewedAt").HasColumnType("timestamp with time zone").HasColumnName("reviewed_at");
+                b.Property<double?>("StabilityBefore").HasColumnType("double precision").HasColumnName("stability_before");
+                b.Property<double?>("DifficultyBefore").HasColumnType("double precision").HasColumnName("difficulty_before");
+                b.Property<DateTimeOffset?>("DueBefore").HasColumnType("timestamp with time zone").HasColumnName("due_before");
+                b.Property<double>("StabilityAfter").HasColumnType("double precision").HasColumnName("stability_after");
+                b.Property<double>("DifficultyAfter").HasColumnType("double precision").HasColumnName("difficulty_after");
+                b.Property<DateTimeOffset>("DueAfter").HasColumnType("timestamp with time zone").HasColumnName("due_after");
+                b.Property<int>("ElapsedDays").HasColumnType("integer").HasColumnName("elapsed_days");
+                b.HasKey("Id");
+                b.HasIndex("StudentId", "WordKey", "MeaningKey");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.MemoryCardEntity", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId", "WordKey", "MeaningKey")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.ToTable("vocab_review_log");
+            });
 Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Configure(modelBuilder);
 #pragma warning restore 612, 618
         }

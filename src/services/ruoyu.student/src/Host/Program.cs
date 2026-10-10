@@ -69,12 +69,21 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
 builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
 builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
+builder.Services.AddScoped<IMemoryCardRepository, MemoryCardRepository>();
+builder.Services.AddScoped<IMemoryReviewLogRepository, MemoryReviewLogRepository>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddScoped<ProcessingUploadScanService>();
+builder.Services.AddScoped<VocabularyMemoryService>();
+
+// VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
+// 错误只引用对应的配置键。
+builder.Services.AddOptions<VocabularyFsrsOptions>()
+    .Bind(builder.Configuration.GetSection(VocabularyFsrsOptions.SectionName));
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyFsrsOptions>, VocabularyFsrsOptionsValidation>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddScoped<IImageClassifier, SimpleImageClassifier>();
@@ -118,6 +127,10 @@ app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOption
 
 app.Logger.LogInformation("ImageClassificationWorker: Enabled=true");
 app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");
+
+// Fail fast on invalid VocabularyLearning:Fsrs configuration, before the
+// database initialization and endpoint mapping below.
+_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyFsrsOptions>>().Value;
 
 using (var scope = app.Services.CreateScope())
 {
