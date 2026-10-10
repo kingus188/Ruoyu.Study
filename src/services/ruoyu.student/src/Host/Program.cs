@@ -71,6 +71,8 @@ builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshot
 builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
 builder.Services.AddScoped<IMemoryCardRepository, MemoryCardRepository>();
 builder.Services.AddScoped<IMemoryReviewLogRepository, MemoryReviewLogRepository>();
+builder.Services.AddScoped<IVocabPlanRepository, VocabPlanRepository>();
+builder.Services.AddScoped<IVocabPlanChangeRepository, VocabPlanChangeRepository>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
@@ -78,6 +80,14 @@ builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddScoped<VocabularyMemoryService>();
+builder.Services.AddScoped<VocabularyPlanService>();
+
+// Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
+// 基地址来自 Consul/环境变量/appsettings 的 Lexarbor:BaseUrl（空默认值 = 未配置）。
+builder.Services.Configure<LexarborOptions>(builder.Configuration.GetSection(LexarborOptions.SectionName));
+builder.Services.AddHttpClient<ILexarborClient, LexarborClient>()
+    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
 
 // VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
 // 错误只引用对应的配置键。
@@ -147,6 +157,7 @@ app.MapImageUploadHttpEndpoints();
 app.MapOssHttpEndpoints();
 app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();
+app.MapVocabularyPlanHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");

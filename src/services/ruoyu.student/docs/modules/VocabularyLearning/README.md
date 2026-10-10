@@ -17,7 +17,7 @@
 - Domain：`FsrsScheduler`（FSRS-6 纯函数，21 个默认权重，不启用 fuzz）、`VocabularyMemoryService`（`RecordAsync` / `GetDueAsync` / `GetStage`）。
 - 配置节 `VocabularyLearning:Fsrs`：`DesiredRetention`（默认 0.9）、`FamiliarThresholdDays`（默认 7）、`MasteredThresholdDays`（默认 21）、`LearningStepsMinutes`（默认 [1, 10]）、`RelearningStepsMinutes`（默认 [10]）、`MaximumIntervalDays`（默认 36500）。启动时校验，非法值使启动失败，错误只引用对应配置键。
 
-不包含（由后续任务实现，见 IKKT3Y 任务拆分）：HTTP 接口、词汇学习计划、每日新词与复习编排、出题与判分（含答题用时 → Hard 阈值）、统计查询、Lexarbor 调用、FSRS 参数优化器。
+不包含（由后续任务实现，见 IKKT3Y 任务拆分）：HTTP 接口、词汇学习计划（见 [VocabularyPlan](./VocabularyPlan.md)，IKKT4U）、每日新词与复习编排、出题与判分（含答题用时 → Hard 阈值）、统计查询、Lexarbor 调用、FSRS 参数优化器。
 
 ## 关键决定
 

@@ -145,6 +145,10 @@ public static class DatabaseInitializer
             // memory card and review log tables for stamped/legacy databases.
             "vocab_memory_card" => VocabularyLearningSchema.CardSql,
             "vocab_review_log" => VocabularyLearningSchema.LogSql,
+            // Vocabulary learning (IKKT4U): dual-track idempotent creation of the
+            // plan and plan change tables for stamped/legacy databases.
+            "vocab_plan" => VocabularyPlanSchema.PlanSql,
+            "vocab_plan_change" => VocabularyPlanSchema.ChangeSql,
             _ => null
         };
     }

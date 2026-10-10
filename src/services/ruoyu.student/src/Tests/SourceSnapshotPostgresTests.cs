@@ -411,7 +411,7 @@ public sealed class SourceSnapshotPostgresTests
         var record = await f.SeedAsync(); await using var a = f.Context(); await using var b = f.Context();
         await Task.WhenAll(DatabaseInitializer.InitializeAsync(a, NullLoggerFactory.Instance), DatabaseInitializer.InitializeAsync(b, NullLoggerFactory.Instance));
         Assert.Equal(record.ContentRevision, await f.ScalarAsync<Guid>($"SELECT content_revision FROM image_upload_record WHERE id='{record.Id}'"));
-        Assert.Equal(18L, await f.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
+        Assert.Equal(19L, await f.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
         // An empty, stamped table may be absent after a broken legacy restore; startup repairs it with all guards.
         await f.SqlAsync("DROP TABLE source_handoff_receipt; DROP TABLE upload_source_snapshot; DROP FUNCTION guard_acquired_upload_source() CASCADE; DROP FUNCTION guard_upload_source_snapshot();");
         await DatabaseInitializer.InitializeAsync(a, NullLoggerFactory.Instance);
