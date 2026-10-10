@@ -11,6 +11,7 @@ import unittest
 import uuid
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from tests.e2e.test_admin_session import WireServer
 from tests.e2e.lib.worker import WorkerClient, WorkerError, encode, returned_digest
@@ -52,7 +53,11 @@ class Scenario:
         self.return_receipt = {'operationId': 'mistake-return:' + self.item, 'studentId': student, 'uploadRecordId': self.record, 'createdAt': '2026-10-10T00:00:01.000Z', 'payloadDigest': returned_digest(student, 'Rejected', 'E2E rejection', self.return_images), 'digestVersion': 'returned-payload-v1'}
         self.mutate = lambda path, value: value
         self.override = None
+        self.pending_later_page = self.rejected_later_page = False
         wire.response = self.respond
+
+    def item_dto(self, item_id=None):
+        return {'id': item_id or self.item, 'studentId': self.student, 'subject': 1, 'grade': 7, 'sourceUploadId': self.source, 'reviewStatus': (3 if self.rejected else 2) if self.reviewed else 1, 'sourceRegions': [{'sourceImagePath': i['path'], 'boundingBox': None} for i in self.images], 'reviewerId': 'teacher-account' if self.reviewed else '', 'reviewedAt': '2026-10-10T00:00:01Z' if self.reviewed else '', 'rootCause': '', 'questionId': '', 'createdAt': '2026-10-10T00:00:00Z', 'updatedAt': '2026-10-10T00:00:01Z'}
 
     def respond(self, method, path):
         if self.override:
@@ -65,9 +70,19 @@ class Scenario:
             is_teacher = bearer.endswith('teacher')
             value = {'success': True, 'isTeacher': is_teacher, 'userInfo': {'userId': 'teacher-account' if is_teacher else 'student-account', 'subjects': [1] if is_teacher else []}}
         elif path.endswith('/accounts'):
-            value = {'success': True, 'data': ['student-account']}
+            value = {'success': True, 'data': {'accountIds': ['student-account']}}
         elif path.startswith('/api/mistake/pending-reviews'):
-            value = {'success': True, 'data': [{'id': self.item, 'sourceUploadId': self.source, 'studentId': self.student}]}
+            query = parse_qs(urlsplit(path).query)
+            if set(query) != {'page', 'pageSize', 'subjects'} or query['pageSize'] != ['50'] or query['subjects'] != ['1']:
+                return 400, {'success': False}, {}
+            page, size = int(query['page'][0]), int(query['pageSize'][0])
+            row = {'sourceUploadId': self.source, 'studentId': self.student, 'subject': 1, 'subjectName': 'English', 'grade': 7, 'gradeName': 'Grade 7', 'pendingCount': 1, 'totalCount': 1, 'earliestCreatedAt': '2026-10-10T00:00:00Z'}
+            rows = [dict(row, sourceUploadId=new_id()) for _ in range(50)] + [row] if self.pending_later_page else [row]
+            value = {'success': True, 'message': '', 'data': rows[(page-1)*size:page*size], 'page': page, 'pageSize': size, 'total': len(rows), 'totalPages': (len(rows)+size-1)//size}
+        elif path.startswith('/api/mistake/review-detail/'):
+            item = self.item_dto()
+            del item['questionId'], item['updatedAt']
+            value = {'success': True, 'message': '', 'sourceUploadId': self.source, 'items': [dict(item, subjectName='English', gradeName='Grade 7', reviewStatusName='PendingReview')]}
         elif path == '/api/image/upload-part':
             value = {'partId': new_id()}
         elif path == '/api/image/upload':
@@ -103,9 +118,14 @@ class Scenario:
             else:
                 status, value = 404, {}
         elif path.startswith('/api/mistakes?'):
-            value = {'success': True, 'data': {'items': [{'id': self.item}], 'totalCount': 1}}
+            query = parse_qs(urlsplit(path).query)
+            if set(query) != {'studentId', 'subject', 'grade', 'reviewStatus', 'page', 'size'} or any(len(v) != 1 for v in query.values()) or query['studentId'] != [self.student] or query['subject'] != ['1'] or query['grade'] != ['7'] or query['reviewStatus'] != ['3'] or query['size'] != ['100']:
+                return 400, {'success': False}, {}
+            page, size = int(query['page'][0]), int(query['size'][0])
+            rows = [self.item_dto(new_id()) for _ in range(100)] + [self.item_dto()] if self.rejected_later_page else [self.item_dto()]
+            value = {'success': True, 'data': {'items': rows[(page-1)*size:page*size], 'pageMeta': {'page': page, 'size': size, 'totalCount': len(rows), 'totalPages': (len(rows)+size-1)//size}}}
         elif path.startswith('/api/mistakes/') and path not in {'/api/mistakes/presigned-url'}:
-            value = {'success': True, 'data': {'id': self.item, 'studentId': self.student, 'sourceUploadId': self.source, 'reviewStatus': (3 if self.rejected else 2) if self.reviewed else 1, 'sourceRegions': [{'sourceImagePath': i['path'], 'boundingBox': None} for i in self.images]}}
+            value = {'success': True, 'data': self.item_dto()}
         elif path.endswith('/presigned-url'):
             body = json.loads(self.wire.requests[-1][3])
             key = body['objectPath']
@@ -177,6 +197,66 @@ class WorkerTests(unittest.TestCase):
                 return value
             self.assertEqual(self.run_case(mutate=mutate)[0], 1)
         self.assertFalse(any(p == '/api/image/upload' for _, p, _, _ in self.wire.requests))
+
+    def test_actual_account_response_rejects_wrong_binding_and_bad_field(self):
+        for accounts in [[], ['another-account'], 'student-account', [True], [None], ['student-account', None]]:
+            def mutate(path, value):
+                if path.endswith('/accounts'): value['data']['accountIds'] = accounts
+                return value
+            self.wire.requests.clear()
+            result, _, output = self.run_case(mutate=mutate)
+            self.assertEqual(result, 1, output)
+            self.assertFalse(any(p == '/api/image/upload' for _, p, _, _ in self.wire.requests))
+        for bad_data in [['student-account'], {}, {'accountIds': None}]:
+            def mutate(path, value):
+                if path.endswith('/accounts'): value['data'] = bad_data
+                return value
+            self.assertEqual(self.run_case(mutate=mutate)[0], 1)
+
+    def test_pending_source_summary_and_teacher_detail_must_match_exact_item(self):
+        for field, bad in [('sourceUploadId', new_id()), ('studentId', new_id()), ('subject', 2), ('grade', 8), ('pendingCount', 0)]:
+            def mutate(path, value):
+                if path.startswith('/api/mistake/pending-reviews'): value['data'][0][field] = bad
+                return value
+            self.wire.requests.clear()
+            result, _, output = self.run_case(mutate=mutate)
+            self.assertEqual(result, 1, output)
+            self.assertFalse(any(p == '/api/mistake/review-item' for _, p, _, _ in self.wire.requests))
+        for field, bad in [('id', new_id()), ('studentId', new_id()), ('sourceUploadId', new_id()), ('subject', 2), ('grade', 8), ('reviewStatus', 2), ('sourceRegions', [])]:
+            def mutate(path, value):
+                if path.startswith('/api/mistake/review-detail/'): value['items'][0][field] = bad
+                return value
+            self.assertEqual(self.run_case(mutate=mutate)[0], 1, field)
+
+    def test_real_pagination_finds_exact_source_and_rejected_item_on_later_page(self):
+        scenario = Scenario(self.wire, self.student, rejected=True)
+        scenario.pending_later_page = scenario.rejected_later_page = True
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(load_case('02-upload-worker-reject.py').main(WorkerClient()), 0)
+        pending = [parse_qs(urlsplit(p).query) for _, p, _, _ in self.wire.requests if p.startswith('/api/mistake/pending-reviews')]
+        rejected = [parse_qs(urlsplit(p).query) for _, p, _, _ in self.wire.requests if p.startswith('/api/mistakes?')]
+        self.assertEqual([q['page'] for q in pending], [['1'], ['1'], ['2']])
+        self.assertEqual([q['page'] for q in rejected], [['1'], ['2']])
+        self.assertEqual(len([p for _, p, _, _ in self.wire.requests if p == '/api/mistake/review-item']), 1)
+
+    def test_explicit_rejected_history_rejects_wrong_item_association_and_metadata(self):
+        for field, bad in [('id', new_id()), ('studentId', new_id()), ('sourceUploadId', new_id()), ('subject', 2), ('grade', 8), ('reviewStatus', 1), ('sourceRegions', [])]:
+            def mutate(path, value):
+                if path.startswith('/api/mistakes?'): value['data']['items'][0][field] = bad
+                return value
+            result, _, output = self.run_case('02-upload-worker-reject.py', rejected=True, mutate=mutate)
+            self.assertEqual(result, 1, output)
+        for field, bad in [('page', 2), ('size', 50), ('totalCount', -1), ('totalPages', 2)]:
+            def mutate(path, value):
+                if path.startswith('/api/mistakes?'): value['data']['pageMeta'][field] = bad
+                return value
+            self.assertEqual(self.run_case('02-upload-worker-reject.py', rejected=True, mutate=mutate)[0], 1, field)
+
+    def test_loopback_rejects_the_original_incomplete_query_contract(self):
+        Scenario(self.wire, self.student, rejected=True)
+        with self.assertRaises(WorkerError) as exc:
+            WorkerClient().call('mistake', 'GET', f'/api/mistakes?studentId={self.student}&reviewStatus=3&page=1&pageSize=100')
+        self.assertEqual(exc.exception.status, 400)
 
     def test_mixed_source_receipt_allows_remaining_record_and_later_consumption(self):
         for later_deleted in [False, True]:

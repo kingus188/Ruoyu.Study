@@ -197,9 +197,9 @@ class WorkerClient:
         require(isinstance(user.get("userInfo"), dict) and user["userInfo"].get("userId") == self.identity["studentAccountId"], "user_identity_mismatch")
         require(isinstance(teacher.get("userInfo"), dict) and teacher["userInfo"].get("userId") == self.identity["teacherAccountId"] and teacher.get("isTeacher") is True and 1 in teacher["userInfo"].get("subjects", []), "teacher_identity_mismatch")
         accounts = self.data(self.call("student", "GET", f"/api/students/{self.student}/accounts"))
-        require(isinstance(accounts, list) and self.identity["studentAccountId"] in accounts, "account_binding_mismatch")
+        require(isinstance(accounts, dict) and isinstance(accounts.get("accountIds"), list) and all(isinstance(a, str) and a for a in accounts["accountIds"]) and self.identity["studentAccountId"] in accounts["accountIds"], "account_binding_mismatch")
         # Teacher BFF verifies its actual trusted identity and assigned subjects.
-        self.data(self.call("teacher", "GET", "/api/mistake/pending-reviews?page=1&pageSize=100&subjects=1"))
+        self.data(self.call("teacher", "GET", "/api/mistake/pending-reviews?page=1&pageSize=50&subjects=1"))
 
     def upload(self, fixtures):
         parts = []
@@ -267,14 +267,53 @@ class WorkerClient:
             require(item.get("reviewStatus") == 1, "unexpected_review_status")
             self.snapshot(intake)
             self.verify_images(intake)
-            pending = self.data(self.call("teacher", "GET", "/api/mistake/pending-reviews?page=1&pageSize=100&subjects=1"))
-            require(isinstance(pending, list) and any(p.get("id") == item["id"] and p.get("sourceUploadId") == self.source and p.get("studentId") == self.student for p in pending), "pending_review_missing")
+            self.verify_pending_item(item)
             return intake, item
         return self.poll(check)
+
+    def verify_pending_item(self, item):
+        # Pending rows summarize sources; actual item identity comes from detail.
+        page, deadline = 1, time.monotonic() + self.poll_timeout
+        while True:
+            value = self.call("teacher", "GET", f"/api/mistake/pending-reviews?page={page}&pageSize=50&subjects=1")
+            pending = self.data(value)
+            self.page_meta(value, page, 50, "page", "pageSize", "total", "totalPages")
+            require(isinstance(pending, list) and all(isinstance(p, dict) for p in pending), "invalid_pending_reviews")
+            matches = [p for p in pending if p.get("sourceUploadId") == self.source and p.get("studentId") == self.student and p.get("subject") == item["subject"]]
+            if matches:
+                require(len(matches) == 1 and matches[0].get("grade") == item["grade"] and type(matches[0].get("pendingCount")) is int and matches[0]["pendingCount"] > 0 and type(matches[0].get("totalCount")) is int and matches[0]["totalCount"] >= matches[0]["pendingCount"], "invalid_pending_reviews")
+                break
+            require(page < value["totalPages"], "pending_review_missing")
+            require(time.monotonic() < deadline, "pending_timeout")
+            page += 1
+        detail = self.data(self.call("teacher", "GET", f"/api/mistake/review-detail/{self.source}"))
+        require(isinstance(detail, dict) and detail.get("sourceUploadId") == self.source and isinstance(detail.get("items"), list) and all(isinstance(i, dict) for i in detail["items"]), "invalid_review_detail")
+        selected = [i for i in detail["items"] if i.get("id") == item["id"]]
+        require(len(selected) == 1 and all(selected[0].get(k) == item[k] for k in ["studentId", "sourceUploadId", "subject", "grade", "sourceRegions", "reviewStatus"]), "review_item_mismatch")
+
+    @staticmethod
+    def page_meta(meta, page, size, page_key="page", size_key="size", total_key="totalCount", pages_key="totalPages"):
+        require(isinstance(meta, dict) and all(type(meta.get(k)) is int for k in [page_key, size_key, total_key, pages_key]) and meta[page_key] == page and meta[size_key] == size and meta[total_key] >= 0 and meta[pages_key] == (meta[total_key] + size - 1) // size, "invalid_page_metadata")
+
+    def verify_rejected_history(self, item):
+        page, deadline = 1, time.monotonic() + self.poll_timeout
+        while True:
+            query = parse.urlencode({"studentId": self.student, "subject": item["subject"], "grade": item["grade"], "reviewStatus": 3, "page": page, "size": 100})
+            result = self.data(self.call("mistake", "GET", "/api/mistakes?" + query))
+            require(isinstance(result, dict) and isinstance(result.get("items"), list) and all(isinstance(i, dict) for i in result["items"]), "invalid_rejected_history")
+            self.page_meta(result.get("pageMeta"), page, 100)
+            selected = [i for i in result["items"] if i.get("id") == item["id"]]
+            if selected:
+                require(len(selected) == 1 and selected[0].get("reviewStatus") == 3 and all(selected[0].get(k) == item[k] for k in ["studentId", "sourceUploadId", "subject", "grade", "sourceRegions"]), "return_history_mismatch")
+                return
+            require(page < result["pageMeta"]["totalPages"], "return_history_missing")
+            require(time.monotonic() < deadline, "pending_timeout")
+            page += 1
 
     def item(self, item_id, intake):
         item = self.data(self.call("mistake", "GET", f"/api/mistakes/{guid(item_id)}"))
         require(item.get("id") == item_id and item.get("studentId") == self.student and item.get("sourceUploadId") == self.source, "item_identity_mismatch")
+        require(type(item.get("subject")) is int and item["subject"] == 1 and type(item.get("grade")) is int and 1 <= item["grade"] <= 12, "item_scope_mismatch")
         paths = [i["path"] for i in intake["manifest"]["images"] if i["type"] == "mistake"]
         regions = item.get("sourceRegions")
         require(isinstance(regions, list) and [r.get("sourceImagePath") for r in regions] == paths and all(r.get("boundingBox") is None for r in regions), "original_regions_changed")
@@ -401,8 +440,7 @@ class WorkerClient:
                 captured = images
             require(receipt.get("payloadDigest") == returned_digest(self.student, "Rejected", "E2E rejection", captured), "return_digest_mismatch")
             require(self.item(item["id"], intake).get("reviewStatus") == 3, "return_not_rejected")
-            rejected = self.data(self.call("mistake", "GET", f"/api/mistakes?studentId={self.student}&reviewStatus=3&page=1&pageSize=100"))
-            require(isinstance(rejected, dict) and any(i.get("id") == item["id"] for i in rejected.get("items", [])), "return_history_missing")
+            self.verify_rejected_history(item)
             self.snapshot(intake); self.verify_images(intake)
             return receipt
         return self.poll(check)
