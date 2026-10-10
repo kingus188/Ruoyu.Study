@@ -105,6 +105,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
     }
     internal DbContextOptions<MistakeDbContext> DatabaseOptions=>new DbContextOptionsBuilder<MistakeDbContext>().UseNpgsql(Connection).AddInterceptors(Fault).Options;
     internal MistakeDbContext Context()=>new(DatabaseOptions);
+    internal LegacyReturnService LegacyService(SourceReturnClient? client = null, bool enabled = true) => new(DatabaseOptions, new LegacyReturnOptions(enabled), Oss.Object, client ?? new SourceReturnClient(SnapshotHttp, Identity));
     internal SourceIntakeService Service(SourceReturnClient? returnClient=null)=>new(DatabaseOptions,new SourceIntakeOptions(Enabled),Snapshots,Oss.Object,Analyzer.Object,Options.Create(new VlAnalyzerOptions {ApiKey=ConfiguredVl ? "fixture" : ""}),new SourceTargetOptions(TargetsEnabled),new SourceReturnOptions(ReturnsEnabled),returnClient ?? new SourceReturnClient(SnapshotHttp,Identity),new SourceHandoffOptions(HandoffsEnabled),new SourceHandoffClient(SnapshotHttp,Identity));
     internal async Task<StudentRecord> SeedAsync(string[]? paths=null,string[]? types=null,int[]? rotations=null)
     {
