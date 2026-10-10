@@ -140,6 +140,14 @@ if ! python3 -m unittest tests.e2e.test_admin_session; then
     exit 1
 fi
 
+# Worker consumer regressions use only random loopback HTTP, no login environment.
+if ! python3 -m unittest tests.e2e.test_worker; then
+    FAILED_STAGE="阶段 0: Worker E2E consumer"
+    FAILED_ERROR="本地 Worker 结果确认和历史保护回归失败"
+    FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.e2e.test_worker")
+    exit 1
+fi
+
 # The current business wire and compatibility decision share the released artifact.
 CONTRACT_OPTIONS=(--baseline-ref origin/master)
 if [ "${MISTAKE_HTTP_ALLOW_ADDITIVE:-false}" = true ]; then
@@ -456,7 +464,7 @@ if [ "$SKIP_E2E" = true ]; then
     echo "⏭️  已跳过 (使用 --skip-e2e)"
 else
     echo ""
-    if [ -z "${E2E_BASE_URL:-}" ]; then
+    if [ -z "${E2E_BASE_URL:-}" ] && [ -z "${E2E_WORKER_IDENTITY_FILE:-}" ]; then
         echo "⏭️  未设置 E2E_BASE_URL，跳过远程生产同构环境 E2E"
         echo "   需要运行时请先按 tests/e2e/README.md 配置凭据和地址"
     elif [ -f "tests/e2e/run.sh" ]; then
@@ -468,7 +476,7 @@ else
             FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
             FAILED_SUGGESTIONS+=("查看 E2E case 输出，并确认测试环境服务和测试账户可用")
-            FAILED_SUGGESTIONS+=("确认 E2E_BASE_URL、E2E_ADMIN_URL、仓外 E2E_ADMIN_SESSION_FILE、E2E_STUDENT_PHONE、E2E_TEACHER_PHONE 已设置")
+            FAILED_SUGGESTIONS+=("Worker 01–03 使用仓外 E2E_WORKER_IDENTITY_FILE；可选 case04 才需要 Admin 会话和手机")
             exit 1
         fi
     else

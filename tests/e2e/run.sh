@@ -9,7 +9,12 @@ CASES_DIR="$SCRIPT_DIR/cases"
 
 case_files=()
 if [[ "$#" -eq 0 ]]; then
-    case_files=("$CASES_DIR"/*.py)
+    case_files=("$CASES_DIR"/0[123]-*.py)
+    # External Admin account-binding checks are explicitly selected, never a
+    # prerequisite for ordinary Worker cases.
+    if [[ "${E2E_INCLUDE_ADMIN_CASE:-false}" == true ]]; then
+        case_files+=("$CASES_DIR/04-admin-bind-student.py")
+    fi
 else
     for selector in "$@"; do
         file="$CASES_DIR/$selector"
