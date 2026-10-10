@@ -28,7 +28,11 @@
 - **BaseDrawer 依赖**：BaseDrawer 已抽取为 B 级共享组件（`@shared/components/data/BaseDrawer.vue`）。共享 LoginDialog 通过 `@shared/components/data/BaseDrawer.vue` 引用，不再依赖各 Portal 本地副本。
 - **useAuth 差异**：三端 `useAuth()` 签名不同——仅 user_portal 返回 `pendingAction`（`Ref<PendingAction | null>`，`PendingAction = 'view-list' | 'upload' | null`）。共享组件仅在 `role === 'student'` 时读取 `pendingAction` 驱动动态副标题/提示文案；teacher/assistant 使用 roleConfig 静态文案。通过 `as unknown as` 安全访问可选属性，避免 teacher/assistant 构建时的 TS 类型错误。
 - **fetch URL**：统一使用 `apiUrlFn('api/auth/send-sms-code')`（基于 `import.meta.env.BASE_URL` 拼接），兼容 user_portal（`BASE_URL = '/'`，结果同直连 `/api/...`）与 teacher/assistant（`BASE_URL = './'`）。
-- **页脚差异**：student 显示"未注册手机号将自动创建账户 + 用户协议/隐私政策链接"；teacher/assistant 显示"X 师账号需由管理员开通权限 + 未注册手机号将自动创建账户"，通过 `v-if/v-else` 按 role 渲染。
+- **登录方式**：每次打开默认账号密码，可切换手机号验证码；角色标题和学生端 pendingAction 提示保留。账号不套手机号校验，密码使用 password 输入及 current-password 自动填充，按原文发送。
+- **凭据与请求**：`shared/types/auth.ts` 提供 password/sms 判别联合，三端重新导出；`shared/utils/login.ts` 只负责认证请求分流、完整成功校验和取消边界，随后回到各端原唯一成功初始化块。浏览器只请求本门户 BFF，接口分别见[学生认证](../../../user_portal/docs/modules/Auth/Login.md)、[教师登录](../../../teacher_portal/docs/modules/Auth/Login.md)、[助教认证](../../../assistant_portal/docs/modules/Auth/Authentication.md)。
+- **生命周期**：提交期间禁切换和重入；切换清密码/验证码/错误，关闭、成功、卸载清密码。关闭/卸载取消在途认证，按请求身份忽略迟到结果，旧 finally 不能解锁重开后的请求。认证前失败不保存 Token/用户状态，不展示可能回显凭据的下游原始错误。
+- **页脚差异**：仅手机号模式显示自动创建手机号账户的原说明；密码模式提示使用已设置账号与密码，教职角色保留管理员开通权限提示。
+- **验证入口**：`node --test tests/frontend/portal-login.test.cjs` 使用现有 TypeScript/Vue 编译器和 Node 测试执行真实源码，验证三端共用初始化、失败边界和弹窗竞态；浏览器受控验收见[测试说明](../../../../tests/frontend/README.md)，每端仍须直接运行 `npm run build`。
 - **CSS 合并**：`.context-tip` 统一使用 `var(--radius-sm)`（user_portal 原值）；`.login-footer-text a` 链接样式保留（仅 student 页脚含 `<a>`，对 teacher/assistant 无影响）。
 
 ### data/（B 级及以上，已全部抽取完成）

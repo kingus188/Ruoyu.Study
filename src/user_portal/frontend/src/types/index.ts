@@ -8,22 +8,20 @@ export interface Student {
 }
 
 export interface UserInfo {
-  id: string
-  phone: string
+  userId: string
+  username: string
+  authMethod?: string
   [key: string]: unknown
 }
 
-export interface LoginCredentials {
-  phone: string
-  code: string
-}
+export type { LoginCredentials } from '@shared/types/auth'
 
 export interface LoginResponse {
   success: boolean
   message?: string
-  accessToken: string
-  refreshToken?: string
-  userInfo: UserInfo
+  accessToken: string | null
+  refreshToken?: string | null
+  userInfo: UserInfo | null
   students: Student[]
   hasStudent: boolean
 }
