@@ -1,46 +1,8 @@
 # KeyFlows — 关键流程
 
-## 1. 助教短信登录（规划）
+## 1. 助教登录
 
-```
-助教前端                 Assistant Portal        Identity            Teacher Portal
-   │                          │                    │                      │
-   │ 1. POST /api/auth/       │                    │                      │
-   │    sms-login             │                    │                      │
-   │    {phone, code}         │                    │                      │
-   ├─────────────────────────►│                    │                      │
-   │                          │ 2. 检查            │                      │
-   │                          │    IsAssistantBy   │                      │
-   │                          │    Phone(phone)    │                      │
-   │                          │    本地表查询       │                      │
-   │                          │                    │                      │
-   │                          │ 3. 调用 Teacher    │                      │
-   │                          │    Portal 校验非教师 │                      │
-   │                          ├──────────────────────────────────────────►│
-   │                          │                    │ 4. 返回 isTeacher    │
-   │                          │◄──────────────────────────────────────────┤
-   │                          │    若 isTeacher=true 拒绝登录              │
-   │                          │                    │                      │
-   │                          │ 5. POST /api/auth/ │                      │
-   │                          │    token (sms)     │                      │
-   │                          ├───────────────────►│                      │
-   │                          │                    │ 6. 回调             │
-   │                          │◄───────────────────┤    POST /api/auth/  │
-   │                          │ 7. 查 assistant_   │    callback         │
-   │                          │    accounts        │    {user_id}        │
-   │                          │    返回 ["assistant"]│                   │
-   │                          ├───────────────────►│                      │
-   │                          │                    │ 8. 签发 JWT         │
-   │                          │    {accessToken,   │    roles:           │
-   │                          │     refreshToken}  │    ["assistant"]    │
-   │                          │◄───────────────────┤                      │
-   │                          │ 9. 二次校验        │                      │
-   │                          │    roles.Contains  │                      │
-   │                          │    ("assistant")   │                      │
-   │                          │ 10. 回填 user_id   │                      │
-   │ 11. 返回 Token + UserInfo │                    │                      │
-   │◄─────────────────────────┤                    │                      │
-```
+账号密码和短信入口的认证、身份/角色检查、科目与学生关联共用流程见 [助教认证](../modules/Auth/Authentication.md)。登录不调用 Teacher Portal 再做一次互斥校验；身份互斥由现有身份管理流程负责。
 
 ## 2. 业务请求（规划）
 

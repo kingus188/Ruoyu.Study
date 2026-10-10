@@ -4,7 +4,7 @@
 
 | 外部系统 | 协议 | 用途 | 详细文档 |
 |---------|------|------|---------|
-| SignaCore | HTTP | 认证 + Token 签发 | 待补充 |
+| SignaCore | HTTP | 认证 + Token 签发 | [助教认证](../modules/Auth/Authentication.md) |
 | Mistake 服务 | gRPC | 错题上传/审核 | 待补充 |
 | Doctheca | HTTP | 文档上传/解析 | 待补充 |
 | Quaestura | HTTP | 题库管理 | 待补充 |

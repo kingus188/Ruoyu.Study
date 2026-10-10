@@ -70,100 +70,129 @@ public class AuthController : PortalSsoControllerBase
             });
         }
 
-        // Quick check by phone first; if found, proceed to Identity verification.
-        // If NOT found by phone, we still proceed with Identity verification and
-        // check by userId afterwards — the assistant record may have been created
-        // via GrantAssistantRole without a valid phone value.
-        var knownByPhone = _assistantDb.IsAssistantByPhone(request.Phone);
+        return await LoginAsync(
+            IdentityTokenRequest.ForSms(request.Phone, request.Code, "assistant"),
+            request.Phone,
+            cancellationToken);
+    }
 
+    [HttpPost("password-login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> PasswordLogin([FromBody] PasswordLoginRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return BadRequest(new AssistantLoginResponse
+            {
+                Success = false,
+                Message = "账号和密码不能为空"
+            });
+        }
+
+        return await LoginAsync(
+            IdentityTokenRequest.ForPassword(request.Username, request.Password, "assistant"),
+            verifiedPhone: null,
+            cancellationToken);
+    }
+
+    private async Task<IActionResult> LoginAsync(
+        IdentityTokenRequest request,
+        string? verifiedPhone,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            var response = await TokenExchange.ExchangeAsync(
-                new IdentityTokenRequest(request.Phone, request.Code, RefreshToken: null, ClientType: "assistant"),
-                cancellationToken);
-
+            var response = await TokenExchange.ExchangeAsync(request, cancellationToken);
             if (!response.Success)
             {
-                return Ok(new AssistantLoginResponse
-                {
-                    Success = false,
-                    Message = response.Message
-                });
+                return Ok(new AssistantLoginResponse { Success = false, Message = response.Message });
             }
 
-            // Determine assistant status: check by userId (from JWT) first, then phone.
-            var isAssistant = knownByPhone;
-            var userId = response.UserInfo?.UserId;
-
-            if (!isAssistant && !string.IsNullOrWhiteSpace(userId))
+            var userInfo = response.UserInfo;
+            if (userInfo == null || string.IsNullOrWhiteSpace(userInfo.UserId)
+                || string.IsNullOrWhiteSpace(response.AccessToken))
             {
-                isAssistant = _assistantDb.IsAssistantByUserId(userId);
+                _logger.LogError("Identity service returned an incomplete successful login response.");
+                return StatusCode(StatusCodes.Status502BadGateway);
             }
 
-            if (!isAssistant)
-            {
-                return Ok(new AssistantLoginResponse
-                {
-                    Success = false,
-                    Message = "该账号暂无助教权限，请联系管理员开通",
-                    IsAssistant = false
-                });
-            }
-
-            // Back-fill phone and userId into the assistant record.
-            if (!string.IsNullOrWhiteSpace(userId))
-            {
-                _assistantDb.UpdateUserId(request.Phone, userId);
-            }
-
-            // Verify the JWT contains the assistant role (set by Identity callback).
-            var jwtHasRole = response.UserInfo != null && response.UserInfo.Roles.Any(r =>
-                string.Equals(r, "assistant", StringComparison.OrdinalIgnoreCase));
-
-            if (!jwtHasRole)
-            {
-                _logger.LogError("Assistant role not found in JWT for phone {Phone}, callback may not be registered or failed", request.Phone);
-                return Ok(new AssistantLoginResponse
-                {
-                    Success = false,
-                    Message = "助教权限验证失败，请确认回调服务已正确配置",
-                    IsAssistant = false
-                });
-            }
-
-            var assistantSubjects = _assistantDb.GetSubjectsByUserId(response.UserInfo!.UserId);
-            var loginResult = new AssistantLoginResponse
-            {
-                Success = true,
-                Message = response.Message,
-                AccessToken = response.AccessToken,
-                RefreshToken = response.RefreshToken,
-                ExpiresIn = response.ExpiresIn,
-                ExpiresAt = response.ExpiresAt,
-                IsAssistant = isAssistant,
-                UserInfo = response.UserInfo == null ? null : new AssistantUserInfo
-                {
-                    UserId = response.UserInfo.UserId,
-                    Username = response.UserInfo.Username,
-                    Phone = request.Phone,
-                    AuthMethod = response.UserInfo.AuthMethod,
-                    Roles = response.UserInfo.Roles.ToList(),
-                    Subjects = assistantSubjects,
-                    SubjectsName = Mappings.SubjectsToNames(assistantSubjects)
-                }
-            };
-
-            var students = await _studentInfoFetcher.FetchAsync(userId ?? string.Empty, cancellationToken);
-            loginResult.HasStudent = students.Count > 0;
-            loginResult.Students = students;
-
-            return Ok(loginResult);
+            return await CompleteLoginAsync(response, userInfo, verifiedPhone, cancellationToken);
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogError(ex, "Identity service call failed, Phone: {Phone}", request.Phone);
+            _logger.LogError("Identity service login request failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+    }
+
+    private async Task<IActionResult> CompleteLoginAsync(
+        IdentityTokenResponse response,
+        IdentityUserInfo userInfo,
+        string? verifiedPhone,
+        CancellationToken cancellationToken)
+    {
+        var userId = userInfo.UserId;
+        var isAssistant = _assistantDb.IsAssistantByUserId(userId);
+        // Only an authenticated SMS phone may use the legacy membership lookup.
+        if (!isAssistant && !string.IsNullOrWhiteSpace(verifiedPhone))
+        {
+            isAssistant = _assistantDb.IsAssistantByPhone(verifiedPhone);
+        }
+
+        if (!isAssistant)
+        {
+            return Ok(new AssistantLoginResponse
+            {
+                Success = false,
+                Message = "该账号暂无助教权限，请联系管理员开通",
+                IsAssistant = false
+            });
+        }
+
+        var hasRole = userInfo.Roles?.Any(r =>
+            string.Equals(r, "assistant", StringComparison.OrdinalIgnoreCase)) == true;
+        if (!hasRole)
+        {
+            _logger.LogError("Assistant role not found in the authenticated Identity response.");
+            return Ok(new AssistantLoginResponse
+            {
+                Success = false,
+                Message = "助教权限验证失败，请确认回调服务已正确配置",
+                IsAssistant = false
+            });
+        }
+
+        // Preserve the SMS compatibility path after both membership and role checks.
+        // Password login has no verified phone and must never rewrite account mappings.
+        if (!string.IsNullOrWhiteSpace(verifiedPhone))
+        {
+            _assistantDb.UpdateUserId(verifiedPhone, userId);
+        }
+
+        var assistantSubjects = _assistantDb.GetSubjectsByUserId(userId);
+        var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+        return Ok(new AssistantLoginResponse
+        {
+            Success = true,
+            Message = response.Message,
+            AccessToken = response.AccessToken,
+            RefreshToken = response.RefreshToken,
+            ExpiresIn = response.ExpiresIn,
+            ExpiresAt = response.ExpiresAt,
+            IsAssistant = true,
+            UserInfo = new AssistantUserInfo
+            {
+                UserId = userId,
+                Username = userInfo.Username,
+                Phone = verifiedPhone ?? _assistantDb.GetByUserId(userId)?.Phone ?? string.Empty,
+                AuthMethod = userInfo.AuthMethod,
+                Roles = userInfo.Roles!.ToList(),
+                Subjects = assistantSubjects,
+                SubjectsName = Mappings.SubjectsToNames(assistantSubjects)
+            },
+            HasStudent = students.Count > 0,
+            Students = students
+        });
     }
 
     [HttpGet("check-assistant")]
