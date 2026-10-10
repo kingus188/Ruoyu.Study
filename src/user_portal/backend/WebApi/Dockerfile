@@ -19,6 +19,7 @@ COPY src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/ /ruoyu.common/backend/R
 COPY src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs /services/ruoyu.mistake/src/Service/Contracts/
 COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json /services/ruoyu.mistake/docs/Integration/
 COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v2.json /services/ruoyu.mistake/docs/Integration/
+COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v3.json /services/ruoyu.mistake/docs/Integration/
 RUN dotnet publish "backend/WebApi/WebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
