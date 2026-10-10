@@ -50,6 +50,7 @@ public static class HomeworkTypeConstants
     public const string Normal = "Normal";
     public const string PeriodicCheckIn = "PeriodicCheckIn";
     public const string PrintThenSubmit = "PrintThenSubmit"; // reserved
+    public const string VocabularyPlan = "VocabularyPlan";
 }
 
 public static class GradingTypeConstants

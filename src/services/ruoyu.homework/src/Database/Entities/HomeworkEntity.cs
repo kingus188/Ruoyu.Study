@@ -66,4 +66,19 @@ public class HomeworkEntity
     /// </summary>
     [Column("batch_id")]
     public Guid? BatchId { get; set; }
+
+    /// <summary>
+    /// Referenced vocabulary learning plan (VocabularyPlan homework only). Unique among
+    /// non-null values (UX_homework_plan_id); Homework owns no plan data beyond this reference.
+    /// </summary>
+    [Column("plan_id")]
+    public Guid? PlanId { get; set; }
+
+    /// <summary>
+    /// Idempotency key shared by all rows of one VocabularyPlan assignment request.
+    /// Unique per (operation_id, student_id) among non-null values
+    /// (UX_homework_operation_student).
+    /// </summary>
+    [Column("operation_id")]
+    public Guid? OperationId { get; set; }
 }

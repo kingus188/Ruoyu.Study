@@ -64,6 +64,29 @@ public sealed class StorageReferencePostgresTests
     }
 
     [HomeworkReferencePostgresFact]
+    public async Task VocabularyPlanRows_ProduceNoStorageReferencesAsync()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await using var context = fixture.Context();
+        await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
+        // A vocabulary plan homework row plus one normal row with a detail image: the snapshot
+        // must stay identical to the no-vocabulary case (the new type owns no images).
+        await fixture.SqlAsync("""
+            INSERT INTO homework(id,student_id,subject,status,created_at) VALUES('00000000-0000-0000-0000-000000000001','fixture',1,0,now());
+            INSERT INTO homework_detail(id,homework_id,image_paths)
+              VALUES(gen_random_uuid(),'00000000-0000-0000-0000-000000000001','["uploads/detail.jpg"]');
+            INSERT INTO homework(id,student_id,subject,status,created_at,homework_type,plan_id,operation_id,batch_id)
+              VALUES('00000000-0000-0000-0000-000000000002','fixture',3,1,now(),'VocabularyPlan',
+                     gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+            """);
+        var store = new StorageReferenceStore(fixture.Connection, new("homework"));
+        var snapshot = await store.CaptureAsync("audit", CancellationToken.None);
+        var page = await store.GetPageAsync(snapshot.SnapshotId, 0, "audit", CancellationToken.None);
+        Assert.Equal(new[] { "uploads/detail.jpg" }, page.Keys);
+        Assert.False(snapshot.DeletionAuthorized);
+    }
+
+    [HomeworkReferencePostgresFact]
     public async Task ExistingIncompatibleReferenceSchema_IsRejectedWithoutRepairAsync()
     {
         await using var fixture = await Fixture.CreateAsync();

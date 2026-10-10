@@ -106,6 +106,7 @@ public static partial class NormalHttpEndpoints
             CreatedAt = homework.CreatedAt,
             UpdatedAt = homework.UpdatedAt,
             HomeworkType = homework.HomeworkType,
+            PlanId = homework.PlanId,
             AssignmentInstructions = homework.AssignmentInstructions ?? detail?.AssignmentInstructions,
             GradingType = homework.HomeworkType == HomeworkTypeConstants.Normal
                 ? homework.GradingType ?? GradingTypeConstants.Points
@@ -427,6 +428,10 @@ public class HomeworkViewResponse
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
     public string HomeworkType { get; set; } = "Normal";
+
+    /// <summary>Referenced vocabulary learning plan; only non-null for VocabularyPlan homework.</summary>
+    public Guid? PlanId { get; set; }
+
     public string? AssignmentInstructions { get; set; }
     public string? GradingType { get; set; }
     public decimal? MaxScore { get; set; }

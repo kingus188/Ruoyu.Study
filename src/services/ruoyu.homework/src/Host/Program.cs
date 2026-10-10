@@ -89,6 +89,7 @@ app.UseAuthorization();
 
 app.MapNormalHttpEndpoints();
 app.MapPeriodicCheckInEndpoints();
+app.MapVocabularyPlanEndpoints();
 app.MapGet("/", () => "Homework WebAPI host is running.").AllowAnonymous();
 
 app.MapStorageReferences();

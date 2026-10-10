@@ -35,6 +35,8 @@ public static class DatabaseInitializer
             ("start_date", "DATE NULL"),
             ("teacher_id", "UUID NULL"),
             ("batch_id", "UUID NULL"),
+            ("plan_id", "UUID NULL"),
+            ("operation_id", "UUID NULL"),
             ("assignment_instructions", "TEXT NULL"),
             ("grading_type", "VARCHAR(30) NULL"),
             ("max_score", "NUMERIC(10,2) NULL"),
@@ -73,6 +75,15 @@ public static class DatabaseInitializer
             "IX_homework_teacher_type_created",
             "homework",
             "teacher_id, homework_type, created_at DESC");
+        // Partial unique indexes backing VocabularyPlan guarantees: one live homework row per
+        // plan, and one row per (operation, student) so a replayed operation cannot duplicate rows.
+        await EnsurePartialUniqueIndexAsync(
+            context, logger,
+            "UX_homework_plan_id", "homework", "plan_id", "plan_id IS NOT NULL");
+        await EnsurePartialUniqueIndexAsync(
+            context, logger,
+            "UX_homework_operation_student", "homework",
+            "operation_id, student_id", "operation_id IS NOT NULL");
         await MigrateHomeworkAnnotationsAsync(context, logger);
     }
 
@@ -189,6 +200,33 @@ public static class DatabaseInitializer
         }
     }
 
+    /// <summary>
+    /// Creates a partial unique index idempotently after its target columns exist. The partial
+    /// predicate keeps NULL-keyed rows (other homework types) out of the uniqueness domain.
+    /// </summary>
+    private static async Task EnsurePartialUniqueIndexAsync(
+        HomeworkDbContext context,
+        Microsoft.Extensions.Logging.ILogger logger,
+        string indexName,
+        string tableName,
+        string columns,
+        string predicate)
+    {
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var cmd = context.Database.GetDbConnection().CreateCommand();
+            cmd.CommandText =
+                $"CREATE UNIQUE INDEX IF NOT EXISTS {indexName} ON {tableName} ({columns}) WHERE {predicate}";
+            await cmd.ExecuteNonQueryAsync();
+            logger.LogInformation("Ensured partial unique index {Index} on {Table}", indexName, tableName);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
     private static async Task MigrateHomeworkAnnotationsAsync(
         HomeworkDbContext context,
         Microsoft.Extensions.Logging.ILogger logger)
@@ -280,6 +318,8 @@ public static class DatabaseInitializer
                     start_date date NULL,
                     teacher_id uuid NULL,
                     batch_id uuid NULL,
+                    plan_id uuid NULL,
+                    operation_id uuid NULL,
                     assignment_instructions text NULL,
                     grading_type character varying(30) NULL,
                     max_score numeric(10,2) NULL,
@@ -293,7 +333,11 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
                 CREATE INDEX IF NOT EXISTS IX_homework_teacher_type_created
                     ON homework (teacher_id, homework_type, created_at DESC);
-                CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);",
+                CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_plan_id
+                    ON homework (plan_id) WHERE plan_id IS NOT NULL;
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
+                    ON homework (operation_id, student_id) WHERE operation_id IS NOT NULL;",
 
             "homework_detail" => @"
                 CREATE TABLE IF NOT EXISTS homework_detail (

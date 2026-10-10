@@ -383,4 +383,184 @@ public class HomeworkRepositoryBatchTests : IDisposable
         items.Single(item => item.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn)
             .ThumbnailImagePath.Should().Be("periodic/first-day.jpg");
     }
+
+    // ===== VocabularyPlan =====
+
+    private HomeworkEntity MakeVocabularyEntity(
+        Guid teacherId, Guid planId, Guid operationId, Guid batchId, string studentId)
+        => new()
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            Subject = 3,
+            Title = "Words Unit 1",
+            Status = (int)HomeworkStatus.Pending,
+            HomeworkType = HomeworkTypeConstants.VocabularyPlan,
+            TeacherId = teacherId,
+            BatchId = batchId,
+            PlanId = planId,
+            OperationId = operationId,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+    [Fact]
+    public async Task GetStudentTasks_IncludesVocabularyPlanRows_WithPlanId()
+    {
+        var studentId = Guid.NewGuid().ToString();
+        var otherStudentId = Guid.NewGuid().ToString();
+        var teacherId = Guid.NewGuid();
+        var planId = Guid.NewGuid();
+        var batchId = Guid.NewGuid();
+
+        var normal = new HomeworkEntity
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            TeacherId = teacherId,
+            Subject = 3,
+            Title = "Normal homework",
+            Status = (int)HomeworkStatus.Pending,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-2),
+        };
+        var periodic = MakeEntity(
+            teacherId, "Periodic homework", subject: 3,
+            new DateOnly(2026, 8, 10), 7, Guid.NewGuid(), studentId);
+        periodic.CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var vocabulary = MakeVocabularyEntity(teacherId, planId, Guid.NewGuid(), batchId, studentId);
+        var vocabularyOtherStudent = MakeVocabularyEntity(
+            teacherId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), otherStudentId);
+        _dbContext.Homeworks.AddRange(normal, periodic, vocabulary, vocabularyOtherStudent);
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+            studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
+
+        totalCount.Should().Be(3, "vocabulary plan rows must be listed next to normal and periodic");
+        var vocabularyItem = items.Single(item => item.HomeworkType == HomeworkTypeConstants.VocabularyPlan);
+        vocabularyItem.PlanId.Should().Be(planId);
+        vocabularyItem.StudentId.Should().Be(studentId);
+        vocabularyItem.ThumbnailImagePath.Should().BeNull();
+        items.Single(item => item.HomeworkType == HomeworkTypeConstants.Normal).PlanId.Should().BeNull();
+        items.Single(item => item.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn).PlanId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetStudentTasks_HomeworkTypeFilter_VocabularyPlan_ReturnsOnlyVocabularyRows()
+    {
+        var studentId = Guid.NewGuid().ToString();
+        var teacherId = Guid.NewGuid();
+        var normal = new HomeworkEntity
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            TeacherId = teacherId,
+            Subject = 3,
+            Title = "Normal homework",
+            Status = (int)HomeworkStatus.Pending,
+            HomeworkType = HomeworkTypeConstants.Normal,
+        };
+        var vocabulary = MakeVocabularyEntity(
+            teacherId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), studentId);
+        _dbContext.Homeworks.AddRange(normal, vocabulary);
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+            studentId, subject: 0, status: 0,
+            homeworkType: HomeworkTypeConstants.VocabularyPlan, page: 1, size: 20);
+
+        totalCount.Should().Be(1);
+        items.Should().ContainSingle();
+        items[0].HomeworkType.Should().Be(HomeworkTypeConstants.VocabularyPlan);
+    }
+
+    [Fact]
+    public async Task GetListAsync_IncludesVocabularyPlanRowWithPlanId()
+    {
+        var studentId = Guid.NewGuid().ToString();
+        var vocabulary = MakeVocabularyEntity(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), studentId);
+        _dbContext.Homeworks.Add(vocabulary);
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetListAsync(studentId, 0, 0, 1, 10);
+
+        totalCount.Should().Be(1);
+        items.Should().ContainSingle();
+        items[0].PlanId.Should().Be(vocabulary.PlanId);
+        items[0].HomeworkType.Should().Be(HomeworkTypeConstants.VocabularyPlan);
+    }
+
+    [Fact]
+    public async Task GetPeriodicBatches_VocabularyPlanRows_AreExcluded()
+    {
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid().ToString();
+        var periodic = MakeEntity(
+            teacherId, "Periodic homework", subject: 3,
+            new DateOnly(2026, 8, 10), 7, Guid.NewGuid(), studentId);
+        var vocabulary = MakeVocabularyEntity(
+            teacherId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), studentId);
+        _dbContext.Homeworks.AddRange(periodic, vocabulary);
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(
+            teacherId, subject: 0, page: 1, size: 20);
+
+        totalCount.Should().Be(1, "the periodic batch list must not include vocabulary plan rows");
+        items.Should().ContainSingle();
+        items[0].HomeworkType.Should().Be(HomeworkTypeConstants.PeriodicCheckIn);
+    }
+
+    [Fact]
+    public async Task GetByPlanIds_ReturnsMatchingVocabularyRowsOnly()
+    {
+        var studentA = Guid.NewGuid().ToString();
+        var studentB = Guid.NewGuid().ToString();
+        var teacherId = Guid.NewGuid();
+        var planA = Guid.NewGuid();
+        var planB = Guid.NewGuid();
+        _dbContext.Homeworks.AddRange(
+            MakeVocabularyEntity(teacherId, planA, Guid.NewGuid(), Guid.NewGuid(), studentA),
+            MakeVocabularyEntity(teacherId, planB, Guid.NewGuid(), Guid.NewGuid(), studentB),
+            new HomeworkEntity
+            {
+                Id = Guid.NewGuid(),
+                StudentId = studentA,
+                TeacherId = teacherId,
+                Subject = 3,
+                Title = "Normal homework",
+                Status = (int)HomeworkStatus.Pending,
+                HomeworkType = HomeworkTypeConstants.Normal,
+            });
+        await _dbContext.SaveChangesAsync();
+
+        var rows = await _repository.GetByPlanIdsAsync(new List<Guid> { planA });
+
+        rows.Should().ContainSingle();
+        rows[0].PlanId.Should().Be(planA);
+        rows[0].StudentId.Should().Be(studentA);
+    }
+
+    [Fact]
+    public async Task GetByOperationId_ReturnsAllRowsOfOperationInCreationOrder()
+    {
+        var teacherId = Guid.NewGuid();
+        var operationId = Guid.NewGuid();
+        var batchId = Guid.NewGuid();
+        var first = MakeVocabularyEntity(
+            teacherId, Guid.NewGuid(), operationId, batchId, Guid.NewGuid().ToString());
+        var second = MakeVocabularyEntity(
+            teacherId, Guid.NewGuid(), operationId, batchId, Guid.NewGuid().ToString());
+        first.CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        _dbContext.Homeworks.AddRange(first, second);
+        _dbContext.Homeworks.Add(MakeVocabularyEntity(
+            teacherId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid().ToString()));
+        await _dbContext.SaveChangesAsync();
+
+        var rows = await _repository.GetByOperationIdAsync(operationId);
+
+        rows.Should().HaveCount(2);
+        rows.Select(row => row.Id).Should().ContainInOrder(first.Id, second.Id);
+    }
 }
