@@ -33,14 +33,14 @@ curl "http://localhost:5004/api/image?path=test.jpg&size=thumbnail"
 ## 运行单元测试
 
 ```bash
-cd test/TeacherWebApi.Tests
-dotnet test -v normal
+cd src/teacher_portal/backend
+dotnet test Tests/TeacherWebApi.Tests.csproj --configuration Release
 ```
 
 ## 验证下游服务连通性
 
 | 服务 | 验证方式 |
 |------|----------|
-| Identity Service | 尝试 SMS 登录（需手机号在教师表中） |
+| Identity Service | 验证密码/短信登录（需教师身份和 teacher 角色，见 [教师登录](../modules/Auth/Login.md)） |
 | Student Service | 登录后检查是否返回学生列表 |
 | Mistake Service | 查看待审核列表（需教师有科目） |

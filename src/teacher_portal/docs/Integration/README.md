@@ -2,7 +2,7 @@
 
 | 外部系统 | 交互点入口 |
 |----------|------------|
-| IdentityService | [IdentityService](./IdentityService/01-FEATURE.md) |
+| IdentityService | [IdentityService](./IdentityService.md) |
 | MistakeService | [MistakeService](./MistakeService/01-FEATURE.md) |
 | OssStorage | [OssStorage](./OssStorage/01-FEATURE.md) |
 | StudentService | [StudentService](./StudentService/01-FEATURE.md) |
