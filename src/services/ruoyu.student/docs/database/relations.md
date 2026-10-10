@@ -6,6 +6,8 @@
 student_profile
 ├── 1:N → student_user_mapping (student_id, CASCADE DELETE)
 ├── 1:N → student_open_subjects (student_id, CASCADE DELETE)
+├── 1:N → vocab_memory_card (student_id, CASCADE DELETE)
+│         └── 1:N → vocab_review_log (student_id+word_key+meaning_key, CASCADE DELETE)
 └── 1:N → image_upload_record (student_id, 逻辑引用无外键)
               └── 1:N → image_fingerprint (upload_record_id, SET NULL)
               └── logical → upload_source_snapshot (source_upload_id，历史不依赖current)
@@ -20,6 +22,8 @@ image_upload_record ──(逻辑引用)──→ mistake_item (source_upload_id
 |------|------|----------|----------|------|
 | student_profile | student_user_mapping | student_id | CASCADE | 删除学生时级联删除映射 |
 | student_profile | student_open_subjects | student_id | CASCADE | 删除学生时级联删除开放学科 |
+| student_profile | vocab_memory_card | student_id | CASCADE | 删除学生时级联删除全部记忆卡 |
+| vocab_memory_card | vocab_review_log | student_id, word_key, meaning_key | CASCADE | 评分日志随卡级联删除 |
 | student_profile | image_upload_record | student_id | 无外键 | 逻辑引用，需业务层处理 |
 | image_upload_record | image_fingerprint | upload_record_id | SET NULL | 保留指纹供懒验证/对账 |
 | image_upload_record | upload_source_snapshot | source_upload_id | 无current FK | active freeze /永久归档原键 |

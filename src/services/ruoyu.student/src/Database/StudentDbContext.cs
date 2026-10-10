@@ -21,11 +21,20 @@ public class StudentDbContext : DbContext
     public DbSet<ImageFingerprintEntity> ImageFingerprints { get; set; } = null!;
     public DbSet<UploadRecordRemovalTombstoneEntity> UploadRecordRemovalTombstones { get; set; } = null!;
     public DbSet<ReturnedRecordOperationEntity> ReturnedRecordOperations { get; set; } = null!;
+    public DbSet<MemoryCardEntity> MemoryCards => Set<MemoryCardEntity>();
+    public DbSet<MemoryReviewLogEntity> MemoryReviewLogs => Set<MemoryReviewLogEntity>();
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         int count;
         try { count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false); }
+        catch (DbUpdateException error) when (TouchesMemoryCard(error) && IsMemoryCardWriteConflict(error))
+        {
+            // Concurrent reviews of the same card: optimistic version check failed
+            // or two first ratings raced on the composite primary key.
+            ChangeTracker.Clear();
+            throw new Ruoyu.Study.Student.Domain.Services.MemoryCardConflictException();
+        }
         catch (DbUpdateException error) when (error.InnerException is Npgsql.PostgresException { SqlState: "P0001", MessageText: "source_frozen" })
         {
             ChangeTracker.Clear();
@@ -114,5 +123,35 @@ public class StudentDbContext : DbContext
                   .HasForeignKey(e => e.UploadRecordId)
                   .OnDelete(DeleteBehavior.SetNull);
         });
+
+        modelBuilder.Entity<MemoryCardEntity>(entity =>
+        {
+            entity.HasKey(e => new { e.StudentId, e.WordKey, e.MeaningKey });
+            entity.HasIndex(e => new { e.StudentId, e.DueAt });
+            entity.Property(e => e.State).HasColumnType("smallint");
+            entity.Property(e => e.Version).IsConcurrencyToken();
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MemoryReviewLogEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Rating).HasColumnType("smallint");
+            entity.HasIndex(e => new { e.StudentId, e.WordKey, e.MeaningKey });
+            entity.HasOne<MemoryCardEntity>()
+                  .WithMany()
+                  .HasForeignKey(e => new { e.StudentId, e.WordKey, e.MeaningKey })
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
     }
+
+    private static bool TouchesMemoryCard(DbUpdateException error) =>
+        error.Entries.Any(entry => entry.Metadata.ClrType == typeof(MemoryCardEntity));
+
+    private static bool IsMemoryCardWriteConflict(DbUpdateException error) =>
+        error is DbUpdateConcurrencyException ||
+        error.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 }
