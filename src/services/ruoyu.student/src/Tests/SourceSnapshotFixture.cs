@@ -182,14 +182,6 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     }
     internal X509Certificate2 TlsCertificate => _server;
 
-    internal string WriteTrustedCa()
-    {
-        var path = Path.Combine(Root, "trusted-ca.pem");
-        File.WriteAllText(path, _ca.ExportCertificatePem());
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        return path;
-    }
-
     internal HttpClientHandler CreateTrustedHandler()
     {
         var handler = new HttpClientHandler { UseProxy = false };
