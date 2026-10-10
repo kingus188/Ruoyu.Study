@@ -39,8 +39,15 @@ public static class VocabularyPlanHttpEndpoints
 
     private static async Task<IResult> GetCatalogBooks(ILexarborClient lexarbor, CancellationToken cancellationToken)
     {
-        var books = await lexarbor.GetBooksAsync(cancellationToken).ConfigureAwait(false);
-        return Results.Ok(new { success = true, data = new { books } });
+        try
+        {
+            var books = await lexarbor.GetBooksAsync(cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = new { books } });
+        }
+        catch (Exception error)
+        {
+            return MapDomainError(error);
+        }
     }
 
     private static async Task<IResult> GetCatalogBookUnits(
@@ -53,8 +60,15 @@ public static class VocabularyPlanHttpEndpoints
             return Error(400, "VOCAB_BOOK_ID_REQUIRED", "Book id is required.");
         }
 
-        var units = await lexarbor.GetUnitsAsync(bookId.Trim(), cancellationToken).ConfigureAwait(false);
-        return Results.Ok(new { success = true, data = new { units } });
+        try
+        {
+            var units = await lexarbor.GetUnitsAsync(bookId.Trim(), cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = new { units } });
+        }
+        catch (Exception error)
+        {
+            return MapDomainError(error);
+        }
     }
 
     // ===== 计划 =====
