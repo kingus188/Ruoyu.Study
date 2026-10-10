@@ -82,14 +82,40 @@ public class IdentitySmsCodeResponse
 
 /// <summary>
 /// Input to <c>IIdentityTokenExchange.ExchangeAsync</c>.
-/// <c>SmsCode</c> is used for SMS login; <c>RefreshToken</c> is used for SSO.
+/// Use the grant-specific factories for new callers. The four-argument constructor
+/// remains compatible with existing SMS and SSO callers; ambiguous inputs are rejected
+/// by the exchange before HTTP is sent.
 /// <c>ClientType</c> identifies the calling portal ("user"/"teacher"/"assistant").
 /// </summary>
 public sealed record IdentityTokenRequest(
     string Phone,
     string? SmsCode,
     string? RefreshToken,
-    string ClientType);
+    string ClientType)
+{
+    public IdentityTokenGrant Grant { get; init; } = !string.IsNullOrWhiteSpace(SmsCode)
+        ? IdentityTokenGrant.Sms
+        : IdentityTokenGrant.RefreshToken;
+    public string? Username { get; init; }
+    public string? Password { get; init; }
+
+    public static IdentityTokenRequest ForPassword(string username, string password, string clientType) =>
+        new(string.Empty, null, null, clientType)
+        {
+            Grant = IdentityTokenGrant.Password,
+            Username = username,
+            Password = password
+        };
+
+    public static IdentityTokenRequest ForSms(string phone, string code, string clientType) =>
+        new(phone, code, null, clientType) { Grant = IdentityTokenGrant.Sms };
+
+    public static IdentityTokenRequest ForRefreshToken(string refreshToken, string clientType) =>
+        new(string.Empty, null, refreshToken, clientType) { Grant = IdentityTokenGrant.RefreshToken };
+
+    // Record-generated ToString would expose credentials if a caller logs the request.
+    public override string ToString() => $"IdentityTokenRequest {{ Grant = {Grant} }}";
+}
 
 /// <summary>
 /// Output of <c>IIdentityTokenExchange.ExchangeAsync</c>.
