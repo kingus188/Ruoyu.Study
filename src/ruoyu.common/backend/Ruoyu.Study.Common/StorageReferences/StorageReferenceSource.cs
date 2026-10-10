@@ -27,6 +27,10 @@ public sealed class StorageReferenceSource(string provider)
             UNION ALL SELECT 'key',source_path FROM source_return_object
             UNION ALL SELECT 'key',target_key FROM source_return_object
             UNION ALL SELECT 'key',object_key FROM source_return_attempt
+            UNION ALL SELECT 'original',original_item FROM legacy_return
+            UNION ALL SELECT 'returned',payload FROM legacy_return WHERE payload IS NOT NULL
+            UNION ALL SELECT 'key',source_path FROM legacy_return_object
+            UNION ALL SELECT 'key',object_key FROM legacy_return_attempt
             UNION ALL SELECT 'targets',targets FROM source_handoff
             """,
         "homework" => """
