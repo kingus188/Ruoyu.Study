@@ -12,7 +12,7 @@ tests/integration/
 │   ├── Ruoyu.Study.MockIdentity/ # 集成测试用 JWT Mock
 │   ├── Ruoyu.Study.MockS3Server/ # 集成测试用 S3 Mock
 │   ├── Ruoyu.Study.TestInfrastructure/
-│   └── Ruoyu.Study.Mistake.Provider.Tests/ # 真实 Student HTTPS/PG/S3 联合验证
+│   └── Ruoyu.Study.Mistake.Provider.Tests/ # 真实 Student HTTPS/PG/S3 联合验证及 Portal consumer 模式
 ├── scripts/
 │   ├── pre-commit.sh             # 文档、编译、UT、Docker 检查入口
 │   ├── docker-check.sh           # Dockerfile 语法检查
@@ -38,4 +38,4 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e
 ```
 
-Mistake provider suite 保留原真实入库/目标/退回/交接测试；portable core 留在 Mistake Service.Tests。provider 不随最小包导出，但在 pre-commit 原 UNIT 阶段强制执行，--skip-integration 不省略它。只使用任务自有 PG15/S3 与正常 TLS；变量及失败/恢复矩阵见 [SourceIntake](../../../src/services/ruoyu.mistake/docs/modules/SourceIntake.md) 及其相邻能力入口。provider 使用独立 test-only BaseOutputPath 与 core 同层，以不改共享内部 RunHostAsync 的源码方式定位真实 Host；两套输出独立，原测试 namespace/ID/断言不变。
+Mistake provider suite 保留原真实入库/目标/退回/交接测试；portable core 留在 Mistake Service.Tests。`MistakeConsumerHostModesTests` 及 BFF consumer alias 位于 provider，保留三个 strict/resource 组合与原测试名称、真实生产者/客户端断言，复用 core 内部 Host fixture。provider 不随最小包导出，但在 pre-commit 原 UNIT 阶段强制执行，--skip-integration 不省略它。只使用任务自有 PG15/S3 与正常 TLS；变量及失败/恢复矩阵见 [SourceIntake](../../../src/services/ruoyu.mistake/docs/modules/SourceIntake.md) 及其相邻能力入口。provider 使用独立 test-only BaseOutputPath 与 core 同层，以不改共享内部 RunHostAsync 的源码方式定位真实 Host；两套输出独立，原测试 namespace/ID/断言不变。
