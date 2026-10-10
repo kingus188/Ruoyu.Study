@@ -1,7 +1,7 @@
 <template>
-  <BaseDrawer :visible="showLoginDialog" max-width="420px" @close="hideLogin">
+  <BaseDrawer :visible="showLoginDialog" max-width="420px" @close="closeLogin">
     <template #header>
-      <CloseButton @click="hideLogin" />
+      <CloseButton @click="closeLogin" />
     </template>
 
     <div class="login-header">
@@ -17,45 +17,40 @@
     </div>
 
     <form @submit.prevent="handleLogin">
-      <div class="input-group">
-        <label class="input-label">手机号</label>
-        <input
-          v-model="phone"
-          type="tel"
-          class="input-field"
-          placeholder="请输入手机号"
-          maxlength="11"
-        />
+      <div class="login-methods" role="group" aria-label="登录方式">
+        <button type="button" :aria-pressed="method === 'password'" :disabled="isSubmitting" @click="switchMethod('password')">账号密码登录</button>
+        <button type="button" :aria-pressed="method === 'sms'" :disabled="isSubmitting" @click="switchMethod('sms')">手机号登录</button>
       </div>
 
-      <div class="input-group">
-        <label class="input-label">验证码</label>
-        <div class="verify-row">
-          <input
-            v-model="code"
-            type="text"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            class="input-field"
-            placeholder="6位验证码"
-            maxlength="6"
-          />
-          <button
-            type="button"
-            class="verify-btn"
-            :disabled="isCountingDown"
-            @click="sendCode"
-          >
-            {{ countdownText }}
-          </button>
+      <template v-if="method === 'password'">
+        <div class="input-group">
+          <label for="login-username" class="input-label">账号</label>
+          <input id="login-username" v-model="username" type="text" autocomplete="username" class="input-field" placeholder="请输入账号" :disabled="isSubmitting" />
         </div>
-      </div>
+        <div class="input-group">
+          <label for="login-password" class="input-label">密码</label>
+          <input id="login-password" v-model="password" type="password" autocomplete="current-password" class="input-field" placeholder="请输入密码" :disabled="isSubmitting" />
+        </div>
+      </template>
+      <template v-else>
+        <div class="input-group">
+          <label for="login-phone" class="input-label">手机号</label>
+          <input id="login-phone" v-model="phone" type="tel" autocomplete="tel" class="input-field" placeholder="请输入手机号" maxlength="11" :disabled="isSubmitting" />
+        </div>
+        <div class="input-group">
+          <label for="login-code" class="input-label">验证码</label>
+          <div class="verify-row">
+            <input id="login-code" v-model="code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" class="input-field" placeholder="6位验证码" maxlength="6" :disabled="isSubmitting" />
+            <button type="button" class="verify-btn" :disabled="isCountingDown || isSubmitting" @click="sendCode">{{ countdownText }}</button>
+          </div>
+        </div>
+      </template>
 
       <button type="submit" class="submit-btn" :disabled="isSubmitting">
         {{ submitText }}
       </button>
 
-      <div v-if="errorMessage" class="error-message">
+      <div v-if="errorMessage" class="error-message" role="alert">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/>
           <line x1="12" y1="8" x2="12" y2="12"/>
@@ -65,7 +60,10 @@
       </div>
 
       <div class="login-footer">
-        <p v-if="role === 'student'" class="login-footer-text">
+        <p v-if="method === 'password'" class="login-footer-text">
+          使用已设置的账号和密码登录<span v-if="role !== 'student'"><br>{{ config.footerAccount }}</span>
+        </p>
+        <p v-else-if="role === 'student'" class="login-footer-text">
           未注册手机号将自动创建账户<br>
           登录即表示同意<a href="#">用户协议</a>和<a href="#">隐私政策</a>
         </p>
@@ -79,7 +77,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
+import type { LoginCredentials, LoginMethod } from '@shared/types/auth'
 import { useAuth } from '@/composables/useAuth'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -103,12 +102,49 @@ const pendingAction = computed(() => {
   return a.pendingAction?.value ?? null
 })
 
+const method = ref<LoginMethod>('password')
+const username = ref('')
+const password = ref('')
 const phone = ref('')
 const code = ref('')
 const isCountingDown = ref(false)
 const countdown = ref(0)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
+let activeRequest: AbortController | null = null
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+
+const clearAuthentication = () => {
+  activeRequest?.abort()
+  activeRequest = null
+  isSubmitting.value = false
+  password.value = ''
+  code.value = ''
+  errorMessage.value = ''
+}
+
+const closeLogin = () => {
+  clearAuthentication()
+  hideLogin()
+}
+
+watch(showLoginDialog, visible => {
+  clearAuthentication()
+  if (visible) method.value = 'password'
+}, { immediate: true, flush: 'sync' })
+
+const switchMethod = (next: LoginMethod) => {
+  if (isSubmitting.value) return
+  method.value = next
+  password.value = ''
+  code.value = ''
+  errorMessage.value = ''
+}
+
+onUnmounted(() => {
+  clearAuthentication()
+  if (countdownTimer !== null) clearInterval(countdownTimer)
+})
 
 const countdownText = computed(() => {
   return isCountingDown.value ? `${countdown.value}s` : '获取验证码'
@@ -167,7 +203,7 @@ const contextTipText = computed(() => {
     }
     return '登录后自动保存到个人中心'
   }
-  return config.value.contextTip
+  return method.value === 'password' ? `仅限${props.role === 'teacher' ? '教师' : '助教'}账号登录` : config.value.contextTip
 })
 
 const apiUrlFn = (path: string): string => {
@@ -176,17 +212,18 @@ const apiUrlFn = (path: string): string => {
 }
 
 const sendCode = async () => {
-  if (!phone.value || phone.value.length !== 11) {
+  if (method.value !== 'sms' || isSubmitting.value || isCountingDown.value || !phone.value || phone.value.length !== 11) {
     return
   }
 
   isCountingDown.value = true
   countdown.value = 60
 
-  const timer = setInterval(() => {
+  countdownTimer = setInterval(() => {
     countdown.value--
     if (countdown.value <= 0) {
-      clearInterval(timer)
+      if (countdownTimer !== null) clearInterval(countdownTimer)
+      countdownTimer = null
       isCountingDown.value = false
     }
   }, 1000)
@@ -203,25 +240,74 @@ const sendCode = async () => {
 }
 
 const handleLogin = async () => {
-  if (!phone.value || !code.value) {
+  if (isSubmitting.value || !showLoginDialog.value) return
+  errorMessage.value = ''
+  if (method.value === 'password' && (!username.value.trim() || !password.value.trim())) {
+    errorMessage.value = '请输入账号和密码'
     return
   }
-
+  if (method.value === 'sms' && (!phone.value || phone.value.length !== 11 || !code.value.trim())) {
+    errorMessage.value = '请输入11位手机号和验证码'
+    return
+  }
+  const credentials: LoginCredentials = method.value === 'password'
+    ? { method: 'password', username: username.value, password: password.value }
+    : { method: 'sms', phone: phone.value, code: code.value }
+  const request = new AbortController()
+  activeRequest = request
   isSubmitting.value = true
-  errorMessage.value = ''
 
   try {
-    await login({ phone: phone.value, code: code.value })
-    hideLogin()
+    await login(credentials, request.signal)
+    if (activeRequest !== request || request.signal.aborted) return
+    closeLogin()
   } catch (error: unknown) {
+    if (activeRequest !== request || request.signal.aborted) return
     errorMessage.value = (error instanceof Error ? error.message : null) || '登录失败'
   } finally {
-    isSubmitting.value = false
+    if (activeRequest === request) {
+      activeRequest = null
+      isSubmitting.value = false
+    }
   }
 }
+
 </script>
 
 <style scoped>
+.login-methods {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-md);
+  margin-bottom: 24px;
+}
+
+.login-methods button {
+  flex: 1;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 8px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.login-methods button[aria-pressed="true"] {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand);
+  box-shadow: var(--shadow-rest);
+  font-weight: 600;
+}
+
+.login-methods button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .login-header {
   text-align: center;
   margin-bottom: 28px;

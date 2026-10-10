@@ -8,26 +8,25 @@ export interface Student {
 }
 
 export interface TeacherUserInfo {
-  id?: string
-  userId?: string
+  userId: string
   phone: string
   username?: string
+  authMethod?: string
+  roles?: string[]
+  hasSubjects?: boolean
   subjects?: number[]
-  subjectsName?: string[]
+  subjectsName?: string
   [key: string]: unknown
 }
 
-export interface LoginCredentials {
-  phone: string
-  code: string
-}
+export type { LoginCredentials } from '@shared/types/auth'
 
 export interface LoginResponse {
   success: boolean
   message?: string
-  accessToken: string
-  refreshToken?: string
-  userInfo: TeacherUserInfo
+  accessToken: string | null
+  refreshToken?: string | null
+  userInfo: TeacherUserInfo | null
   isTeacher: boolean
   students: Student[]
   hasStudent: boolean

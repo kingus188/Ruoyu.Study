@@ -1,4 +1,5 @@
 import { ref, provide, computed } from 'vue'
+import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { AssistantUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -144,33 +145,10 @@ const setDefaultStudent = async (studentId: string | null) => {
 }
 
 export function useAuth() {
-  const login = async (credentials: LoginCredentials): Promise<LoginResponse> => {
-    let response: Response
-    try {
-      response = await fetch(apiUrl('api/auth/sms-login'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: credentials.phone,
-          code: credentials.code
-        })
-      })
-    } catch {
-      throw new Error('网络连接异常，请检查网络后重试')
-    }
+  const login = async (credentials: LoginCredentials, signal?: AbortSignal): Promise<LoginResponse> => {
+    const data = await requestLogin<LoginResponse>(credentials, apiUrl, signal)
+    signal?.throwIfAborted()
 
-    let data: LoginResponse
-    try {
-      data = await response.json()
-    } catch {
-      throw new Error('服务器响应异常，请稍后重试')
-    }
-
-    if (!data.success) {
-      throw new Error(data.message || '登录失败')
-    }
-
-    // 助教端登录校验由后端 callback 机制保证，前端不再检查 isTeacher/isAssistant
     isLoggedIn.value = true
     authToken.value = data.accessToken
     userInfo.value = data.userInfo

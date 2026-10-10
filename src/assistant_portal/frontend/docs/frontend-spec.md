@@ -104,8 +104,10 @@ Mistake 模块前端已实现（错题上传 + 错题审核 + 错题查看），
 ## 鉴权流程
 
 1. 用户访问 `/`，前端检测无 Token，展示登录对话框（LoginDialog）
-2. 用户输入手机号 + 验证码，POST `/api/auth/sms-login`
+2. 每次打开默认账号密码，可切换手机号验证码；仅向本门户 BFF 发送对应凭据，接口合同见[助教认证](../../docs/modules/Auth/Authentication.md)
 3. 登录成功后 Token 存 `localStorage`（`assistantAuthToken`），`apiFetch` 自动注入 `Authorization: Bearer` 头
 4. 401 时清除 Token 并回到登录态
 
-详见后端 [Auth 模块文档](../../docs/modules/)。
+两种方式共用原唯一 Token、关联学生和授权科目初始化。共享 [LoginDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md) 在切换、关闭、成功、卸载时清空密码；关闭取消在途认证，迟到结果不保存状态或污染重开弹窗。使用相对 API 路径，支持 `/assistant/` 部署；密码不进入存储或日志。
+
+本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。

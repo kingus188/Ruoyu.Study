@@ -1,0 +1,210 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..')
+const portalRequire = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+const ts = portalRequire('typescript')
+const vue = portalRequire('vue')
+const { parse, compileScript } = portalRequire('@vue/compiler-sfc')
+const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
+const password = { method: 'password', username: 'demo.account', password: '  demo secret  ' }
+const sms = { method: 'sms', phone: '13800000000', code: '123456' }
+const reply = (overrides = {}) => ({ success: true, accessToken: 'test-token', refreshToken: 'test-refresh', userInfo: { userId: 'identity-1', username: 'demo.account', subjects: [2], roles: ['teacher', 'assistant'] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false, ...overrides })
+const response = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
+
+// Execute actual source with the existing compiler and Vue reactivity. Only browser
+// storage/network and component lifecycle registration are replaced, not auth logic.
+function harness(portal, fetchImpl, lifecycle = []) {
+  const storage = new Map()
+  const sandbox = { exports: {}, console, Response, AbortController, Error, FormData, atob, setInterval, clearInterval, setTimeout, clearTimeout, requestAnimationFrame: fn => { fn(); return 1 }, cancelAnimationFrame: () => {}, window: { innerHeight: 800 }, document: { addEventListener: () => {}, removeEventListener: () => {} }, fetch: fetchImpl,
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key) } }
+  const context = vm.createContext(sandbox)
+  const cache = new Map()
+  const vueMock = { ...vue, provide: () => {}, onUnmounted: fn => lifecycle.push(fn), onMounted: fn => fn() }
+  function load(filename, source = fs.readFileSync(filename, 'utf8')) {
+    if (cache.has(filename)) return cache.get(filename)
+    const exports = {}
+    cache.set(filename, exports)
+    const transformed = ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', JSON.stringify(portal === 'user' ? '/' : './')), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    function resolve(name) {
+      if (name === 'vue') return vueMock
+      if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
+      if (name.endsWith('.vue')) return {}
+      if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('test-context') }
+      if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
+      if (name === '@/composables/useAuth') return load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`))
+      throw new Error(`Unexpected test import: ${name}`)
+    }
+    vm.runInContext(`(function(require,exports){${transformed}\n})`, context)(resolve, exports)
+    return exports
+  }
+  const auth = load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`)).useAuth()
+  return { auth, storage, load, context }
+}
+
+for (const portal of ['user', 'teacher', 'assistant']) {
+  test(`${portal}: both methods keep the same student, subject and persistence flow`, async () => {
+    const requests = []
+    let data
+    const h = harness(portal, async (url, options) => { requests.push({ url, options }); return response(url.includes('check-teacher') ? { isTeacher: true } : structuredClone(data)) })
+    const prefix = portal === 'user' ? '/' : './'
+    const tokenKey = portal === 'user' ? 'authToken' : `${portal}AuthToken`
+    for (const list of [[], [{ id: 'one', name: 'One', isDefault: false }], [{ id: 'first', name: 'First', isDefault: false }, { id: 'default', name: 'Default', isDefault: true }]]) {
+      for (const credentials of [password, sms]) {
+        h.auth.logout()
+        data = reply({ students: list, hasStudent: list.length > 0 })
+        await h.auth.login(credentials)
+        assert.equal(h.auth.isLoggedIn.value, true)
+        assert.equal(h.auth.userInfo.value.userId, 'identity-1')
+        assert.equal(h.auth.selectedStudent.value?.id ?? null, list.length === 2 ? 'default' : list[0]?.id ?? null)
+        assert.equal(h.auth.defaultStudentId.value, list.length === 2 ? 'default' : list[0]?.id ?? null)
+        if (portal !== 'user') {
+          assert.deepEqual([...h.auth[`${portal}Subjects`].value], [2])
+          assert.equal(h.auth.selectedSubject.value, 2)
+        }
+        assert.equal(h.storage.get(tokenKey), 'test-token')
+        assert.ok(!JSON.stringify([...h.storage]).includes(password.password))
+        const sent = requests.findLast(r => r.url.includes('-login'))
+        assert.equal(sent.url, `${prefix}api/auth/${credentials.method === 'password' ? 'password' : 'sms'}-login`)
+        assert.deepEqual(JSON.parse(sent.options.body), credentials.method === 'password' ? { username: password.username, password: password.password } : { phone: sms.phone, code: sms.code })
+      }
+    }
+    h.auth.logout()
+    const lastKey = portal === 'user' ? 'lastSelectedStudentId' : `${portal}LastSelectedStudentId`
+    h.storage.set(lastKey, 'last')
+    data = reply({ students: [{ id: 'first', name: 'First' }, { id: 'last', name: 'Last' }] })
+    await h.auth.login(password)
+    assert.equal(h.auth.selectedStudent.value.id, 'last')
+    assert.equal(h.auth.defaultStudentId.value, null)
+  })
+
+  test(`${portal}: failed, malformed and cancelled responses never initialize or persist`, async () => {
+    const outcomes = [() => response(reply({ success: false, message: password.password })), () => new Response('bad', { status: 502 }), () => new Response('{bad'), () => response(null), () => response(reply({ students: {} })), () => response(reply({ userInfo: { userId: 'identity-1', subjects: 'bad' } })), () => response(reply({ accessToken: ' ' })), () => response(reply({ userInfo: { userId: '' } })), () => { throw new Error(password.password) }]
+    if (portal === 'teacher') outcomes.push(() => response(reply({ isTeacher: false })))
+    for (const outcome of outcomes) {
+      const h = harness(portal, outcome)
+      for (const credentials of [password, sms]) {
+        await assert.rejects(h.auth.login(credentials), error => !error.message.includes(password.password))
+        assert.equal(h.auth.isLoggedIn.value, false)
+        assert.equal(h.auth.userInfo.value, null)
+        assert.equal(h.storage.size, 0)
+      }
+    }
+    const late = deferred()
+    const h = harness(portal, () => late.promise)
+    const controller = new AbortController()
+    const promise = h.auth.login(password, controller.signal)
+    controller.abort()
+    late.resolve(response(reply()))
+    await assert.rejects(promise, error => error.name === 'AbortError')
+    assert.equal(h.storage.size, 0)
+    assert.equal(h.auth.isLoggedIn.value, false)
+    let calls = 0
+    const empty = harness(portal, () => { calls++; return response(reply()) })
+    await assert.rejects(empty.auth.login({ ...password, password: '  ' }))
+    assert.equal(calls, 0)
+  })
+
+  test(`${portal}: refresh restore, logout and 401 retain existing storage isolation`, async () => {
+    let unauthorized = false
+    const h = harness(portal, async url => unauthorized ? new Response('', { status: 401 }) : response(url.includes('check-teacher') ? { isTeacher: true } : reply()))
+    await h.auth.login(password)
+    h.auth.isLoggedIn.value = false
+    await h.auth.restoreSession()
+    assert.equal(h.auth.isLoggedIn.value, true)
+    unauthorized = true
+    await assert.rejects(h.auth.apiFetch('/api/test'))
+    assert.equal(h.auth.isLoggedIn.value, false)
+    h.auth.logout()
+    assert.equal(h.storage.size, 0)
+  })
+}
+
+for (const role of ['student', 'teacher', 'assistant']) {
+  test(`LoginDialog ${role}: defaults, validation, secret cleanup and request ownership`, async () => {
+    const lifecycle = []
+    const h = harness(role === 'student' ? 'user' : role, () => response(reply()), lifecycle)
+    const pending = []
+    const calls = []
+    h.auth.login = (credentials, signal) => { calls.push({ credentials, signal }); const d = deferred(); pending.push(d); return d.promise }
+    // The component imports the same module; replace its exported composable only.
+    const authModule = h.load(path.join(root, `src/${role === 'student' ? 'user' : role}_portal/frontend/src/composables/useAuth.ts`))
+    authModule.useAuth = () => h.auth
+    const filename = path.join(shared, 'components/common/LoginDialog.vue')
+    const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+    const component = h.load(filename + '.test', compileScript(descriptor, { id: 'login-test' }).content).default
+    const ui = component.setup({ role }, { expose: () => {} })
+    h.auth.showLogin()
+    assert.equal(ui.method.value, 'password')
+    await ui.handleLogin()
+    assert.match(ui.errorMessage.value, /账号和密码/)
+    ui.password.value = 'do not retain'
+    ui.switchMethod('sms')
+    assert.equal(ui.password.value, '')
+    assert.equal(ui.errorMessage.value, '')
+    ui.closeLogin()
+    h.auth.showLogin()
+    assert.equal(ui.method.value, 'password')
+    ui.username.value = password.username
+    ui.password.value = password.password
+    const old = ui.handleLogin()
+    await ui.handleLogin()
+    ui.switchMethod('sms')
+    assert.equal(calls.length, 1)
+    assert.equal(ui.method.value, 'password')
+    assert.equal(calls[0].credentials.password, password.password)
+    ui.closeLogin()
+    assert.equal(calls[0].signal.aborted, true)
+    assert.equal(ui.password.value, '')
+    h.auth.showLogin()
+    ui.username.value = 'new-account'
+    ui.password.value = 'new-password'
+    const newer = ui.handleLogin()
+    pending[0].resolve(reply())
+    await old
+    assert.equal(h.auth.showLoginDialog.value, true)
+    assert.equal(ui.isSubmitting.value, true)
+    pending[1].reject(new Error('Retry allowed'))
+    await newer
+    assert.equal(ui.errorMessage.value, 'Retry allowed')
+    assert.equal(ui.isSubmitting.value, false)
+    ui.switchMethod('sms')
+    ui.phone.value = sms.phone
+    ui.code.value = sms.code
+    const success = ui.handleLogin()
+    pending[2].resolve(reply())
+    await success
+    assert.equal(h.auth.showLoginDialog.value, false)
+    assert.equal(ui.password.value, '')
+    assert.equal(ui.code.value, '')
+    h.auth.showLogin()
+    ui.username.value = password.username
+    ui.password.value = password.password
+    const unmounted = ui.handleLogin()
+    lifecycle.forEach(fn => fn())
+    assert.equal(calls[3].signal.aborted, true)
+    assert.equal(ui.password.value, '')
+    pending[3].reject(new Error('late failure'))
+    await unmounted
+    assert.equal(ui.errorMessage.value, '')
+  })
+}
+
+test('Mobile drawer swipe emits the existing shared close event', async () => {
+  const h = harness('user', () => response(reply()))
+  const filename = path.join(shared, 'components/data/BaseDrawer.vue')
+  const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const component = h.load(filename + '.test', compileScript(descriptor, { id: 'drawer-test' }).content).default
+  let closed = false
+  const drawer = component.setup({ visible: true }, { expose: () => {}, emit: event => { if (event === 'close') { closed = true } } })
+  drawer.drawerRef.value = { style: {} }
+  drawer.handleTouchStart({ touches: [{ clientY: 0 }] })
+  drawer.handleTouchMove({ touches: [{ clientY: 200 }] })
+  drawer.handleTouchEnd()
+  await new Promise(resolve => setTimeout(resolve, 350))
+  assert.equal(closed, true)
+})

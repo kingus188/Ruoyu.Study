@@ -131,11 +131,16 @@ src/teacher_portal/frontend/src/
 
 | 功能 | 说明 |
 |------|------|
-| 短信登录 | 手机号 + 验证码，调用 `/api/auth/sms-login` |
+| 账号密码登录 | 每次打开默认；使用 SignaCore 账号与密码 |
+| 手机号登录 | 切换后输入手机号与验证码 |
 | SSO 登录 | 从 User Portal 跳转，POST refreshToken 到 `/api/auth/sso` |
 | Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
 | Token 过期检测 | 解码 JWT 检查 exp |
 | 教师身份验证 | 登录后验证 `isTeacher` 字段 |
+
+共享 [LoginDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md) 负责方式切换、当前表单校验与敏感值生命周期。两种方式只分流本门户认证请求，完整成功后复用原唯一 Token/用户/学生/科目初始化；关闭或卸载取消在途认证，迟到结果不保存状态。学生端走根路径，教职端沿用相对路径，支持子目录部署。账户凭据由 SignaCore 配置。
+
+本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 
 **登录后分类跳转**：
 - 未登录时点击任意功能按钮（待审核/错题本/作业本），`activeCategory` 立即切换到对应分类，然后弹出登录窗口。
@@ -253,8 +258,7 @@ src/teacher_portal/frontend/src/
 
 | API | 方法 | 说明 |
 |-----|------|------|
-| `/api/auth/sms-login` | POST | 短信验证码登录 |
-| `/api/auth/send-sms-code` | POST | 发送验证码 |
+| 登录与发送验证码 | — | 合同见[后端认证能力](../../docs/modules/Auth/Login.md) |
 | `/api/auth/sso` | POST | SSO 登录（接收 refreshToken） |
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/mistake/pending-items` | GET | 获取待审核错题条目列表 |
