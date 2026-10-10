@@ -8,11 +8,11 @@
 > - 上传记录管理 `/api/upload-record/*` / `/api/pending/*` → [MistakeUploadBff.Shared](../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)
 > - 设置默认学生 `POST /api/student/set-default` → [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
 > - 枚举选项 `GET /api/enum-options` → [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
-> - SendSmsCode / SmsLogin 内的 Identity 调用、学生列表拉取 → [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
+> - SendSmsCode / 两种登录入口内的 Identity 调用、学生列表拉取 → [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
 
 | 业务域 | 功能点入口 | 说明 |
 |--------|------------|------|
-| Auth | [SmsLogin](./Auth/SmsLogin/01-FEATURE.md), [TeacherCheck](./Auth/TeacherCheck/01-FEATURE.md) | user_portal 独有业务（学生 SmsLogin 角色 + 反查教师 SSO 跳转） |
+| Auth | [学生端认证](./Auth/Login.md), [TeacherCheck](./Auth/TeacherCheck/01-FEATURE.md) | user_portal 独有业务（密码/短信认证后的学生关联 + 反查教师 SSO 跳转） |
 | Image | [ImageUpload](./Image/ImageUpload/01-FEATURE.md) | user_portal 视角设计取舍（client_hashes 透传），端点在共享库 |
 | Mistake | [MistakeManagement](./Mistake/MistakeManagement/01-FEATURE.md) | user_portal 独有业务（学生端错题 list/get/delete） |
 | UploadRecord | [UploadRecordManagement](./UploadRecord/UploadRecordManagement/01-FEATURE.md) | user_portal 视角验收标准，端点在共享库 |

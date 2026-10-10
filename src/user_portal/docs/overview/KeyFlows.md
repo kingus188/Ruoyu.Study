@@ -1,41 +1,8 @@
 # 关键流程 (KeyFlows)
 
-## 流程 1：SMS 登录
+## 流程 1：学生端认证
 
-触发条件：学生用户通过手机号 + 验证码登录
-
-```
-Frontend          UserPortal         IdentitySvc       StudentSvc
-   |                  |                   |                |
-   | POST /api/auth/  |                   |                |
-   |  send-sms-code   |                   |                |
-   |----------------->|                   |                |
-   |  {success:true}  |                   |                |
-   |<-----------------|                   |                |
-   |                  |                   |                |
-   | POST /api/auth/  |                   |                |
-   |  sms-login       |                   |                |
-   |----------------->|                   |                |
-   |                  | GetToken(sms)     |                |
-   |                  |------------------>|                |
-   |                  | TokenResponse     |                |
-   |                  |<------------------|                |
-   |                  |                   |                |
-   |                  | GetStudentsBy     |                |
-   |                  |  AccountId        |                |
-   |                  |---------------------------------->|
-   |                  |  StudentList      |                |
-   |                  |<----------------------------------|
-   |                  |                   |                |
-   | LoginResponse    |                   |                |
-   | (token+students) |                   |                |
-   |<-----------------|                   |                |
-```
-
-关键点：
-- Identity Service 失败 → 返回 502
-- Student Service 查询失败 → 登录仍成功，`hasStudent: false`
-- 前端根据 `hasStudent` 决定是否跳转学生选择页
+账号密码和短信登录进入同一个认证结果处理及学生查询流程，详见[学生端认证](../modules/Auth/Login.md)。两个入口仅输入校验和共享 grant 构造不同；只依据 SignaCore 返回的账户 ID 查关联学生。Student 查询失败时按既有规则降级为空学生列表。
 
 ## 流程 2：图片上传（两阶段）
 

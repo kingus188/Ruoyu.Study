@@ -1,0 +1,41 @@
+# 学生端认证
+
+学生端支持 SignaCore 账号密码和手机号验证码两种认证入口。两种方式仅输入和 grant 不同，均经过 `AuthController.LoginAsync` 的同一令牌交换、成功结果校验和关联学生处理。User Portal 无账户或学生数据主责，既不设置密码，也不创建或修改账户与学生的授权关联。
+
+## 接口合同
+
+| 入口 | JSON 输入 | 访问权限 |
+|---|---|---|
+| `POST /api/auth/password-login` | `username`、`password` | 匿名 |
+| `POST /api/auth/sms-login` | `phone`、`code` | 匿名 |
+| `POST /api/auth/send-sms-code` | `phone` | 匿名 |
+| `GET /api/auth/me` | Bearer Token | 已认证 |
+
+密码入口的账号、密码和短信入口的手机号、验证码必须非空白，否则返回 400 且不调用下游。密码原样传递，不去除空格。请求中的额外 `userId`、`phone`、`role` 等字段不能改变密码认证或学生查询身份。发送验证码保持现有 11 位手机号校验并调用共享短信服务，真实验证码由 SignaCore 管理。
+
+两种登录使用原 `LoginResponse`，JSON 字段保持 camelCase：`success`、`message`、`accessToken`、`refreshToken`、`expiresIn`、`expiresAt`、`userInfo`、`students`、`hasStudent`。`userInfo` 包含 SignaCore 返回的 `userId`、`username`、`authMethod`；认证方式可以不同，不影响业务身份。
+
+## 共用业务流程与错误语义
+
+1. 对应输入构造共享 `IdentityTokenRequest.ForPassword` 或 `ForSms`，ClientType 为 `user`，由同一个 `IIdentityTokenExchange.ExchangeAsync` 调用 SignaCore。
+2. SignaCore 业务拒绝时返回 200、`success=false` 和原因，丢弃其可能附带的令牌、用户信息，不查询学生。
+3. HTTP、空响应、无效 JSON，或成功结果缺 `userInfo`、非空白 `userId`/`accessToken` 时返回 502，不查询学生、不返回成功令牌。失败日志仅记录固定英文消息，不记录凭据或原始响应。
+4. 完整成功后，只以 SignaCore `userInfo.userId` 调用共享 `IStudentInfoFetcher.FetchAsync`。用户名和手机号不是学生关联的查询依据；不额外要求教师或助教角色。
+5. 共享查询按现有账户映射返回学生 `id`、`name`、`grade`、`gradeName`、`isDefault`，0/1/多学生均保留顺序和默认学生标记，`hasStudent` 等于列表是否非空。Student 服务异常仍登录成功，返回 `students=[]`、`hasStudent=false`；请求取消向外传播，不降级为成功、不重试认证。
+
+`/me` 沿用 JWT 身份声明和同一学生查询。教师检测与教师门户配置/SSO 入口保持原行为，登录成功后的前端初始化由既有流程负责。
+
+共享令牌协议、应用头与配置、学生 HTTP 客户端和降级规则只在[共享认证文档](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)维护。本能力不改变账户配置、持久化、Token 刷新、退出、SSO、数据库或部署配置。
+
+## 验证
+
+`backend/Tests/AuthControllerTests.cs` 保留验证码、短信、`/me`、教师检测和 SSO 配置回归；`backend/Tests/LoginMethodsTests.cs` 通过真实匿名 HTTP 路由与共享服务 Mock，验证两个入口的 grant、JSON 输入/输出、相同身份的 0/1/多学生、伪造字段、业务/协议失败、Student 降级，以及认证和学生查询的取消传递。
+
+在 `src/user_portal/backend/` 执行：
+
+```bash
+dotnet build UserPortal.sln --configuration Release
+dotnet test Tests/WebApi.Tests.csproj --configuration Release
+```
+
+仓库根执行 `python3 tests/documentation/check_docs.py`。快速仓库检查跳过本 Portal 的集成分类测试，不能替代以上直接测试。
