@@ -1,3 +1,4 @@
+extern alias mistakeservice;
 using System.Text.Json;
 using System.Data.Common;
 using System.Diagnostics;
@@ -61,6 +62,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
     internal bool Enabled { get; set; }=true;
     internal bool TargetsEnabled { get; set; }
     internal bool HandoffsEnabled { get; set; }
+    internal bool LegacyReturnsEnabled { get; set; }
     internal bool ReturnsEnabled { get; set; }
     internal Func<string,string,Task>? Copy { get; set; }
     internal WebApplication? App { get; private set; }
@@ -105,6 +107,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
     internal DbContextOptions<MistakeDbContext> DatabaseOptions=>new DbContextOptionsBuilder<MistakeDbContext>().UseNpgsql(Connection).AddInterceptors(Fault).Options;
     internal MistakeDbContext Context()=>new(DatabaseOptions);
     internal SourceIntakeService Service(SourceReturnClient? returnClient=null)=>new(DatabaseOptions,new SourceIntakeOptions(Enabled),Snapshots,Oss.Object,Analyzer.Object,Options.Create(new VlAnalyzerOptions {ApiKey=ConfiguredVl ? "fixture" : ""}),new SourceTargetOptions(TargetsEnabled),new SourceReturnOptions(ReturnsEnabled),returnClient ?? new SourceReturnClient(SnapshotHttp,Identity),new SourceHandoffOptions(HandoffsEnabled),new SourceHandoffClient(SnapshotHttp,Identity));
+    internal LegacyReturnService LegacyService(SourceReturnClient? client = null) => new(DatabaseOptions, new LegacyReturnOptions(LegacyReturnsEnabled), Oss.Object, client ?? new SourceReturnClient(SnapshotHttp, Identity));
     internal async Task<StudentRecord> SeedAsync(string[]? paths=null,string[]? types=null,int[]? rotations=null)
     {
         var record=await Source.SeedAsync(paths,types:types,rotations:rotations);
@@ -152,6 +155,9 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         builder.Services.AddSingleton(new SourceReturnOptions(ReturnsEnabled));builder.Services.AddSingleton(new SourceReturnClient(SnapshotHttp,Identity));
         builder.Services.AddSingleton(new SourceIntakeOptions(Enabled));builder.Services.AddSingleton(new SourceTargetOptions(TargetsEnabled));builder.Services.AddSingleton(Snapshots);builder.Services.AddSingleton(Oss.Object);
         builder.Services.AddSingleton(Analyzer.Object);builder.Services.AddSingleton(Options.Create(new VlAnalyzerOptions{ApiKey=ConfiguredVl ? "fixture" : ""}));
+        builder.Services.AddSingleton(new LegacyReturnOptions(LegacyReturnsEnabled));
+        builder.Services.AddScoped<LegacyReturnService>();
+        builder.Services.AddScoped<ILegacyReturnService>(s=>s.GetRequiredService<LegacyReturnService>());
         builder.Services.AddScoped<SourceIntakeService>();builder.Services.AddScoped<ISourceIntakeService>(s=>s.GetRequiredService<SourceIntakeService>());
         builder.Services.AddScoped<ISourceTargetService>(s=>s.GetRequiredService<SourceIntakeService>());
         builder.Services.AddScoped<ISourceHandoffService>(s=>s.GetRequiredService<SourceIntakeService>());
@@ -177,7 +183,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         if (response.Content.Headers.ContentType?.MediaType is "application/json" or "application/problem+json")
         {
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            MistakeHttpContract.ValidateResponse(method.Method, new Uri(Client.BaseAddress!, path).AbsolutePath,
+            mistakeservice::Ruoyu.Study.Mistake.HttpContracts.MistakeHttpContract.ValidateResponse(method.Method, new Uri(Client.BaseAddress!, path).AbsolutePath,
                 (int)response.StatusCode, json.RootElement);
         }
         return response;

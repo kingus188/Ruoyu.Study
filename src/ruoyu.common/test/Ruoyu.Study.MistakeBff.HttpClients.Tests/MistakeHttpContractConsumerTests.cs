@@ -65,15 +65,16 @@ public sealed class MistakeHttpContractConsumerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ActualReviewParserRetainsManagedPendingAndDurableCompletionMetadataAsync(bool completed)
+    [InlineData(false,"Capturing")]
+    [InlineData(false,"Sending")]
+    [InlineData(true,"Completed")]
+    public async Task ActualReviewParserRetainsManagedPendingAndDurableCompletionMetadataAsync(bool completed,string state)
     {
         var data = Fixture(4);
         data["success"] = completed;
         data["errorMessage"] = completed ? "" : "退回处理中，请稍后重试";
         data["operationId"] = "mistake-return:" + Id;
-        data["returnState"] = completed ? "Completed" : "Sending";
+        data["returnState"] = state;
         data["confirmedRecordId"] = completed ? Id : null;
         data["errorKind"] = completed ? "" : "return_pending";
         using var http = new HttpClient(new WireHandler(4, Envelope(data), completed ? 200 : 202)) { BaseAddress = new Uri("https://mistake.fixture.invalid") };
@@ -81,7 +82,7 @@ public sealed class MistakeHttpContractConsumerTests
             .ReviewMistakeItemAsync(Id, MistakeReviewStatus.Rejected, "actor", null, 0, 0, "reason");
         result.Success.Should().Be(completed);
         result.OperationId.Should().Be("mistake-return:" + Id);
-        result.ReturnState.Should().Be(completed ? "Completed" : "Sending");
+        result.ReturnState.Should().Be(state);
         result.ErrorMessage.Should().Be(completed ? "" : "退回处理中，请稍后重试");
     }
 

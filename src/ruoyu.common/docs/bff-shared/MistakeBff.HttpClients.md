@@ -31,11 +31,11 @@
 
 ## 固定 HTTP 合同与实际消费验证
 
-14 个 Mistake 方法引用 [mistake-http-v1](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md) 的同一 embedded artifact；只 source-link 纯 schema 校验器，不引用服务 DTO、Domain 或 Database。反序列化前检查 required、type/null、数值 enum 与 managed pending；添加字段仍可忽略。producer v1、发布 bytes 与默认认证开关保持不变。
+14 个 Mistake 方法引用 [mistake-http-v2](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md) 的同一 embedded artifact；只 source-link 纯 schema 校验器，不引用服务 DTO、Domain 或 Database。反序列化前检查 required、type/null、数值 enum 与 managed pending；添加字段仍可忽略。当前 producer v2 明确取消旧匿名/先删除退回，新增持久 Capturing 与 Admin 安全状态读取；历史 v1 bytes 原样保留供核对。默认认证开关没有改变，所有 Rejected 仍必须校验操作身份。
 
 ### Docker 构建输入
 
-三个 Portal API 的 Docker 构建上下文必须使用仓库根目录。除 Portal 和共享库源码外，构建阶段还必须复制 `src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs` 与 `src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json`，保留相对于本库 `.csproj` 的 `../../../services/ruoyu.mistake/` 路径。前者参与编译，后者以 `mistake-http-v1.json` 名称嵌入共享库；仅复制 `ruoyu.common` 目录无法完成发布。
+三个 Portal API 的 Docker 构建上下文必须使用仓库根目录。除 Portal 和共享库源码外，构建阶段还必须复制 `src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs` 与 `src/services/ruoyu.mistake/docs/Integration/mistake-http-v2.json`，保留相对于本库 `.csproj` 的 `../../../services/ruoyu.mistake/` 路径。前者参与编译，同时复制原样 `mistake-http-v1.json`；两份分别以对应版本名嵌入共享库；仅复制 `ruoyu.common` 目录无法完成发布。
 
 ## 失败与取消边界
 

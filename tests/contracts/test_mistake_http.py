@@ -89,5 +89,29 @@ class ContractDriftTests(unittest.TestCase):
         self.changed['components']['schemas']['PageMetaDto']['minimum']=1
         self.assertTrue(gate.check(self.changed))
 
+    def test_new_version_only_allows_registered_review_and_state_changes(self):
+        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v1.json').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            baseline, mutation = Path(directory) / 'baseline.json', Path(directory) / 'mutation.json'
+            baseline.write_text(json.dumps(previous))
+            def run():
+                mutation.write_text(json.dumps(self.changed))
+                return subprocess.run([sys.executable,str(Path(gate.__file__)),'--baseline',str(baseline),'--artifact',str(mutation)],capture_output=True,text=True)
+            self.assertEqual(0, run().returncode)
+            self.changed['paths']['/api/mistakes']['get']['security'] = []
+            self.assertEqual(1, run().returncode)
+            self.changed['x-ruoyu']['versionChange']['changedLocations'].append('get /api/mistakes')
+            self.assertEqual(1, run().returncode)
+
+    def test_version_change_cannot_lie_about_previous_version_or_remove_decision(self):
+        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v1.json').read_text())
+        for field,value in [('previousVersion','unreleased'),('reason',''),('previousArtifact','missing.json')]:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                baseline, mutation = Path(directory) / 'baseline.json', Path(directory) / 'mutation.json'
+                baseline.write_text(json.dumps(previous)); changed=copy.deepcopy(self.base)
+                changed['x-ruoyu']['versionChange'][field]=value;mutation.write_text(json.dumps(changed))
+                result=subprocess.run([sys.executable,str(Path(gate.__file__)),'--baseline',str(baseline),'--artifact',str(mutation)],capture_output=True,text=True)
+                self.assertEqual(1,result.returncode,result.stdout+result.stderr)
+
 if __name__ == '__main__':
     unittest.main()

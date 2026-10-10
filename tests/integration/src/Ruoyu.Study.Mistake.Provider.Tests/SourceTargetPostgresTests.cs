@@ -169,7 +169,11 @@ public sealed class SourceTargetPostgresTests
         await using(var db=f.Context())await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
         await f.StartAsync();
         using var complete=await f.SendAsync(HttpMethod.Post,"/api/mistakes/complete-review",new{sourceUploadId=upload,reviewerId=f.Actor.ToString()},f.Token());Assert.Equal(HttpStatusCode.Conflict,complete.StatusCode);
-        using var reject=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{id}/review",new{reviewStatus=3,reviewerId=f.Actor.ToString()},f.Token());Assert.Equal(HttpStatusCode.Conflict,reject.StatusCode);
+        using var disabled=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{id}/review",new{reviewStatus=3,reviewerId=f.Actor.ToString()},f.Token());Assert.Equal(HttpStatusCode.ServiceUnavailable,disabled.StatusCode);
+        f.LegacyReturnsEnabled=true;await f.StartAsync();
+        using var reject=await f.SendAsync(HttpMethod.Post,$"/api/mistakes/{id}/review",new{reviewStatus=3,reviewerId=f.Actor.ToString()},f.Token());Assert.Equal(HttpStatusCode.BadRequest,reject.StatusCode);
+        await using(var db=f.Context())Assert.Empty(await db.LegacyReturns.ToListAsync());
+        Assert.Equal(2,await f.ScalarAsync<int>("SELECT review_status FROM mistake_item"));
         var record=new Ruoyu.Study.Mistake.Service.StudentIntegration.ProcessingUploadRecord{Id=upload,StudentId=f.Student.ToString(),ImageEntries=[new(){Path=path,Type="mistake"}]};
         var worker=new Ruoyu.Study.Mistake.Host.Services.UploadPollingWorker(f.App!.Services,Microsoft.Extensions.Options.Options.Create(new Ruoyu.Study.Mistake.Host.Services.VlImageAnalysis.VlAnalyzerOptions()),NullLogger<Ruoyu.Study.Mistake.Host.Services.UploadPollingWorker>.Instance);
         var method=typeof(Ruoyu.Study.Mistake.Host.Services.UploadPollingWorker).GetMethod("ProcessRecordAsync",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;

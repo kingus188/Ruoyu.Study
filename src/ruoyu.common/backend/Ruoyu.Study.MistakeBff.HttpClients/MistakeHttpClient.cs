@@ -485,7 +485,7 @@ public class MistakeHttpClient : IMistakeHttpClient
         {
             var managed = !string.IsNullOrEmpty(review.OperationId) || !string.IsNullOrEmpty(review.ReturnState);
             if (status == 202 && (!managed || string.IsNullOrWhiteSpace(review.OperationId)
-                || review.ReturnState is not ("Prepared" or "Unknown" or "Sending" or "Conflict")
+                || review.ReturnState is not ("Capturing" or "Prepared" or "Unknown" or "Sending" or "Conflict")
                 || review.Success || review.ConfirmedRecordId.HasValue || review.ErrorKind != "return_pending")
                 || managed && status == 200 && (!review.Success || review.ReturnState != "Completed")
                 || managed && review.Success && string.IsNullOrWhiteSpace(review.OperationId))
