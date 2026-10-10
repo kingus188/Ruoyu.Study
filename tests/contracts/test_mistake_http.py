@@ -90,7 +90,7 @@ class ContractDriftTests(unittest.TestCase):
         self.assertTrue(gate.check(self.changed))
 
     def test_new_version_only_allows_registered_review_and_state_changes(self):
-        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v1.json').read_text())
+        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v2.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             baseline, mutation = Path(directory) / 'baseline.json', Path(directory) / 'mutation.json'
             baseline.write_text(json.dumps(previous))
@@ -104,7 +104,7 @@ class ContractDriftTests(unittest.TestCase):
             self.assertEqual(1, run().returncode)
 
     def test_version_change_cannot_lie_about_previous_version_or_remove_decision(self):
-        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v1.json').read_text())
+        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v2.json').read_text())
         for field,value in [('previousVersion','unreleased'),('reason',''),('previousArtifact','missing.json')]:
             with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
                 baseline, mutation = Path(directory) / 'baseline.json', Path(directory) / 'mutation.json'
@@ -112,6 +112,30 @@ class ContractDriftTests(unittest.TestCase):
                 changed['x-ruoyu']['versionChange'][field]=value;mutation.write_text(json.dumps(changed))
                 result=subprocess.run([sys.executable,str(Path(gate.__file__)),'--baseline',str(baseline),'--artifact',str(mutation)],capture_output=True,text=True)
                 self.assertEqual(1,result.returncode,result.stdout+result.stderr)
+
+
+    def test_v3_transition_cannot_hide_drift_inside_the_review_operation(self):
+        previous = json.loads(gate.ARTIFACT.with_name('mistake-http-v2.json').read_text())
+        changes = [lambda j: j['paths']['/api/mistakes/{id}/review']['post']['x-ruoyu']['semantics'].update(input='changed'),
+            lambda j: j['paths']['/api/mistakes/{id}/review']['post'].update(security=[]),
+            lambda j: j['components']['schemas']['ReviewMistakeItemResponse']['properties']['success'].update(type='string'),
+            lambda j: j['components']['schemas']['SourceReturnView']['properties']['state']['enum'].append('Other'),
+            lambda j: j['paths']['/api/mistakes/{id}/review']['post']['responses'].pop('409'),
+            lambda j: j['paths']['/api/mistakes/{id}/review']['post']['x-ruoyu']['semantics'].update(completion='arbitrary success'),
+            lambda j: j['components']['securitySchemes']['Bearer'].update(scheme='basic')]
+        for change in changes:
+            self.changed = copy.deepcopy(self.base)
+            change(self.changed)
+            with tempfile.TemporaryDirectory() as directory:
+                baseline, mutation = Path(directory)/'base.json', Path(directory)/'new.json'
+                baseline.write_text(json.dumps(previous)); mutation.write_text(json.dumps(self.changed))
+                result = subprocess.run([sys.executable, str(Path(gate.__file__)), '--baseline', str(baseline), '--artifact', str(mutation)], capture_output=True, text=True)
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+
+    def test_historical_v1_to_v2_transition_is_still_supported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run([sys.executable, str(Path(gate.__file__)), '--baseline', str(gate.ARTIFACT.with_name('mistake-http-v1.json')), '--artifact', str(gate.ARTIFACT.with_name('mistake-http-v2.json'))], capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
 if __name__ == '__main__':
     unittest.main()

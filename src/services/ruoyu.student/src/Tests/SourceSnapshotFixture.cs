@@ -45,6 +45,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     internal Mock<IOssService> Oss { get; } = new();
     internal ConcurrentBag<string> Deletes { get; } = [];
     internal ConcurrentBag<string> Downloads { get; } = [];
+    internal Func<Microsoft.AspNetCore.Http.HttpContext, Task>? BeforeRequest { get; set; }
     internal Func<string, Task>? BeforeDownload { get; set; }
     internal Func<string, Task>? BeforeDelete { get; set; }
     internal bool FailDelete { get; set; }
@@ -167,7 +168,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         builder.Services.AddScoped<ProcessingUploadScanService>();
         builder.Services.AddScoped<StudentUserMappingDomainService>(); builder.Services.AddScoped<StudentOpenSubjectDomainService>();
         builder.Services.AddSingleton(Oss.Object); builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
-        App = builder.Build(); App.Use(async (context,next)=>{Requests.Enqueue((context.Request.Method,context.Request.Path.Value ?? ""));await next(context);}); App.UseAuthentication(); App.UseAuthorization();
+        App = builder.Build(); App.Use(async (context,next)=>{Requests.Enqueue((context.Request.Method,context.Request.Path.Value ?? ""));if (BeforeRequest is not null) await BeforeRequest(context);await next(context);}); App.UseAuthentication(); App.UseAuthorization();
         App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapSourceHandoffHttpEndpoints(); App.MapImageUploadHttpEndpoints(); await App.StartAsync();
         var handler = CreateTrustedHandler();
         Client = new HttpClient(handler) { BaseAddress = new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), Timeout = TimeSpan.FromSeconds(40) };
@@ -178,6 +179,12 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         var path = Path.Combine(Root,"private.pem");
         File.WriteAllText(path,_rsa.ExportPkcs8PrivateKeyPem());
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path,UnixFileMode.UserRead|UnixFileMode.UserWrite);
+        return path;
+    }
+    internal string WriteTrustedCa()
+    {
+        var path = Path.Combine(Root, "ca.pem");
+        File.WriteAllText(path, _ca.ExportCertificatePem());
         return path;
     }
     internal X509Certificate2 TlsCertificate => _server;
