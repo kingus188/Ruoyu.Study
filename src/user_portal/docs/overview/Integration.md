@@ -4,8 +4,8 @@
 
 | 编号 | 外部系统 | 接口 | 方向 | 类型 | 用途 |
 |------|----------|------|------|------|------|
-| INT-01 | Identity Service | `POST /api/auth/token` (grant_type=sms) | 出 | HTTP | SMS 登录获取 JWT（Phase 1 已从 gRPC 迁移到 HTTP；AppId/AppSecret 经 `X-Admin-AppId`/`X-Admin-AppSecret` 请求头传递） |
-| INT-02 | Student Service (Management) | `StudentManagementGrpcService.GetStudentsByIdentityAccountId` | 出 | gRPC | 查询用户关联的学生列表 |
+| INT-01 | Identity Service | `POST /api/auth/token` (`grantType=password/sms`) | 出 | HTTP | 密码/短信认证；[学生端认证](../modules/Auth/Login.md)及其共享合同定义应用头与失败语义 |
+| INT-02 | Student Service (Management) | `IStudentHttpClient.GetStudentsByIdentityAccountIdAsync` | 出 | HTTP | 按认证账户 ID 查询关联学生，经共享 StudentInfoFetcher 映射和降级 |
 | INT-03 | Student Service (Management) | `StudentManagementGrpcService.SetDefaultStudent` | 出 | gRPC | 设置默认学生 |
 | INT-04 | Student Service (Learning) | `StudentLearningGrpcService.UploadImagesByPaths` | 出 | gRPC | 提交图片上传 |
 | INT-05 | Student Service (Learning) | `StudentLearningGrpcService.CheckImagesExist` | 出 | gRPC | 图片查重 |
@@ -31,7 +31,7 @@
 | Identity Service 不可用（HTTP） | 捕获 HttpRequestException / 非 2xx，返回 502 Bad Gateway | 登录不可用 |
 | Student Service 不可用 | 返回 502 Bad Gateway | 学生相关功能不可用 |
 | Mistake Service 不可用 | 返回 502 Bad Gateway | 错题功能不可用 |
-| Student Service 查询学生失败（登录时） | 捕获 RpcException，记录 Warning 日志 | 返回 `hasStudent: false`，登录仍成功 |
+| Student Service 查询学生失败（登录时） | 共享 StudentInfoFetcher 记录去敏 Warning；取消传播 | 返回空学生列表和 `hasStudent: false`，登录仍成功 |
 | Teacher Portal 不可用 | 捕获异常，记录 Warning 日志 | 返回 `isTeacher: false` |
 | OSS 上传失败（StageImage gRPC） | 返回 400 Bad Request | 图片上传不可用 |
 | OSS 读取失败（GetPresignedUrl gRPC） | 返回 302 重定向失败或 502 Bad Gateway | 图片显示失败 |

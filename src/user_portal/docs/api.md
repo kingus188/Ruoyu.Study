@@ -22,86 +22,15 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 ## 认证相关 API
 
-### 发送短信验证码
+### 密码登录、短信登录与验证码发送
 
-**接口**: `POST /api/auth/send-sms-code`
+两种登录均允许匿名访问，使用同一 `LoginResponse` 和关联学生流程。请求字段、成功响应及失败语义的唯一合同见[学生端认证](./modules/Auth/Login.md)。
 
-**认证**: 无需认证
-
-**请求参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| phone | string | 是 | 手机号 |
-
-**请求示例**:
-
-```json
-{
-  "phone": "13800138000"
-}
-```
-
-**响应示例**:
-
-```json
-{
-  "success": true,
-  "message": "验证码已发送"
-}
-```
-
----
-
-### 短信登录
-
-**接口**: `POST /api/auth/sms-login`
-
-**认证**: 无需认证
-
-**请求参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| phone | string | 是 | 手机号 |
-| code | string | 是 | 验证码 |
-
-**请求示例**:
-
-```json
-{
-  "phone": "13800138000",
-  "code": "123456"
-}
-```
-
-**响应示例**:
-
-```json
-{
-  "success": true,
-  "message": "登录成功",
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expiresIn": 3600,
-  "expiresAt": 1719876543,
-  "userInfo": {
-    "userId": "user-123",
-    "username": "张三",
-    "authMethod": "sms"
-  },
-  "hasStudent": true,
-  "students": [
-    {
-      "id": "student-456",
-      "name": "张三",
-      "grade": 1,
-      "gradeName": "一年级",
-      "isDefault": true
-    }
-  ]
-}
-```
+| 接口 | JSON 请求示例 |
+|---|---|
+| `POST /api/auth/password-login` | `{ "username": "student-account", "password": "example-password" }` |
+| `POST /api/auth/sms-login` | `{ "phone": "13800138000", "code": "123456" }` |
+| `POST /api/auth/send-sms-code` | `{ "phone": "13800138000" }` |
 
 ---
 

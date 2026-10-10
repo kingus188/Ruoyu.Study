@@ -55,22 +55,41 @@ public class AuthController : ControllerBase
 
     [HttpPost("sms-login")]
     [AllowAnonymous]
-    public async Task<IActionResult> SmsLogin([FromBody] SmsLoginRequest request, CancellationToken cancellationToken)
+    public Task<IActionResult> SmsLogin([FromBody] SmsLoginRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Phone) || string.IsNullOrWhiteSpace(request.Code))
         {
-            return BadRequest(new LoginResponse
+            return Task.FromResult<IActionResult>(BadRequest(new LoginResponse
             {
                 Success = false,
                 Message = "手机号和验证码不能为空"
-            });
+            }));
         }
 
+        return LoginAsync(IdentityTokenRequest.ForSms(request.Phone, request.Code, "user"), cancellationToken);
+    }
+
+    [HttpPost("password-login")]
+    [AllowAnonymous]
+    public Task<IActionResult> PasswordLogin([FromBody] PasswordLoginRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return Task.FromResult<IActionResult>(BadRequest(new LoginResponse
+            {
+                Success = false,
+                Message = "账号和密码不能为空"
+            }));
+        }
+
+        return LoginAsync(IdentityTokenRequest.ForPassword(request.Username, request.Password, "user"), cancellationToken);
+    }
+
+    private async Task<IActionResult> LoginAsync(IdentityTokenRequest request, CancellationToken cancellationToken)
+    {
         try
         {
-            var response = await _tokenExchange.ExchangeAsync(
-                new IdentityTokenRequest(request.Phone, request.Code, RefreshToken: null, ClientType: "user"),
-                cancellationToken);
+            var response = await _tokenExchange.ExchangeAsync(request, cancellationToken);
 
             if (!response.Success)
             {
@@ -81,6 +100,13 @@ public class AuthController : ControllerBase
                 });
             }
 
+            if (response.UserInfo == null || string.IsNullOrWhiteSpace(response.UserInfo.UserId)
+                || string.IsNullOrWhiteSpace(response.AccessToken))
+            {
+                _logger.LogError("Identity token exchange returned an incomplete successful response.");
+                return StatusCode(StatusCodes.Status502BadGateway);
+            }
+
             var loginResult = new LoginResponse
             {
                 Success = true,
@@ -89,7 +115,7 @@ public class AuthController : ControllerBase
                 RefreshToken = response.RefreshToken,
                 ExpiresIn = response.ExpiresIn,
                 ExpiresAt = response.ExpiresAt,
-                UserInfo = response.UserInfo == null ? null : new WebApi.Models.UserInfo
+                UserInfo = new WebApi.Models.UserInfo
                 {
                     UserId = response.UserInfo.UserId,
                     Username = response.UserInfo.Username,
@@ -97,16 +123,16 @@ public class AuthController : ControllerBase
                 }
             };
 
-            var userId = response.UserInfo?.UserId ?? string.Empty;
+            var userId = response.UserInfo.UserId;
             var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
             loginResult.HasStudent = students.Count > 0;
             loginResult.Students = students;
 
             return Ok(loginResult);
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogError(ex, "身份服务调用失败, Phone: {Phone}", request.Phone);
+            _logger.LogError("Identity token exchange failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
