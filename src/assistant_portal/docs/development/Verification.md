@@ -8,13 +8,9 @@
 - [x] 文档完整：docs/ 全套入口文档存在
 - [x] PROJECT.md 已更新
 
-## Auth 模块验证（待实现）
+## Auth 模块验证
 
-- [ ] SmsLogin 端点测试
-- [ ] Callback 端点测试
-- [ ] CheckAssistant 端点测试
-- [ ] 互斥校验测试
-- [ ] 集成测试：完整登录流程
+测试位置、可执行命令和覆盖策略见 [助教认证](../modules/Auth/Authentication.md#验证)。真实 SignaCore 账户和部署后的完整联测需要对应环境与管理员配置，本地模拟测试不代表部署验证。
 
 ## 业务模块验证（待实现）
 

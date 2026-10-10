@@ -4,7 +4,7 @@
 
 `assistant_portal` 是 Ruoyu.Study 平台的**助教门户服务**，面向系统对外助教用户提供：
 
-- 助教身份认证（短信登录 + Identity 回调）
+- [助教身份认证](../modules/Auth/Authentication.md)（账号密码/短信登录 + Identity 回调）
 - 错题上传与审核（复用 Mistake 服务）
 - 文档上传（复用 Doctheca 服务）
 - 题库管理（复用 Quaestura 服务）
