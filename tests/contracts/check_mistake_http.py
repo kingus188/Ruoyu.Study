@@ -7,18 +7,19 @@ require --allow-additive plus updated provider/consumer fixtures; breaking
 changes require another version while the old published path stays available.
 """
 import argparse
+import copy
 import json
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ARTIFACT = ROOT / 'src/services/ruoyu.mistake/docs/Integration/mistake-http-v2.json'
+ARTIFACT = ROOT / 'src/services/ruoyu.mistake/docs/Integration/mistake-http-v3.json'
 METHODS = {'get', 'post', 'put', 'delete', 'patch', 'head', 'options', 'trace'}
 VOCABULARY = {'type', 'properties', 'required', 'additionalProperties', '$ref', 'anyOf', 'items', 'enum', 'const', 'format', 'pattern', 'description'}
 
 def check(document):
     errors = []
-    if document.get('openapi') != '3.1.0' or document.get('info', {}).get('version') not in {'mistake-http-v1', 'mistake-http-v2'}:
+    if document.get('openapi') != '3.1.0' or document.get('info', {}).get('version') not in {'mistake-http-v1', 'mistake-http-v2', 'mistake-http-v3'}:
         errors.append('The artifact must identify OpenAPI3.1 and a supported Mistake contract version.')
     def schema(value, location):
         for key in value:
@@ -175,15 +176,39 @@ def main():
     transition = current.get('x-ruoyu', {}).get('versionChange', {})
     new_version = baseline is not None and baseline.get('info', {}).get('version') != current.get('info', {}).get('version')
     if new_version:
-        approved = {'post /api/mistakes/{id}/review', 'SourceReturnView.state', 'ReviewMistakeItemResponse.returnState'}
-        if (baseline.get('info', {}).get('version'), current.get('info', {}).get('version')) != ('mistake-http-v1', 'mistake-http-v2'):
-            errors.append('Only the reviewed v1 to v2 transition is registered.')
+        pair = (baseline.get('info', {}).get('version'), current.get('info', {}).get('version'))
+        if pair == ('mistake-http-v1', 'mistake-http-v2'):
+            approved = {'post /api/mistakes/{id}/review', 'SourceReturnView.state', 'ReviewMistakeItemResponse.returnState'}
+            previous_artifact = 'mistake-http-v1.json'
+            rejected = any(item['breaking'] and item['location'] not in approved for item in drift)
+        elif pair == ('mistake-http-v2', 'mistake-http-v3'):
+            approved = {'post /api/mistakes/{id}/review.x-ruoyu.semantics.completion',
+                'post /api/mistakes/{id}/review.x-ruoyu.semantics.disabled'}
+            previous_artifact = 'mistake-http-v2.json'
+            # Locations are documentation, never a broad exception for a whole operation.
+            # Reconstruct the only registered document and compare every other member,
+            # including schema annotations, security schemes and publication metadata.
+            expected = copy.deepcopy(baseline)
+            expected['info']['version'] = 'mistake-http-v3'
+            semantics = expected['paths']['/api/mistakes/{id}/review']['post']['x-ruoyu']['semantics']
+            semantics['completion'] = 'managed and enabled legacy accepted Rejected202 innerfalse return_pending while Capturing/Prepared/Sending; only durableCompleted200 innertrue; exact existingCompleted authenticated replay200, canonical conflict409'
+            semantics['disabled'] = 'SourceReturns or LegacyReturns off503 before new effects; legacy new/pending503 without intent/lease/OSS/Student writes; completed exact history replay remains authenticated; enabling legacy requires Student, strict/resource, RS256 service credentials and normal HTTPS before DB/OSS'
+            ops = expected['x-ruoyu']['ops']
+            ops['GET /contracts/mistake-http-v3.json'] = ops.pop('GET /contracts/mistake-http-v2.json')
+            expected['x-ruoyu']['versionChange'] = transition
+            rejected = expected != current
+            if rejected:
+                errors.append('The v2 to v3 transition only changes the two exact reviewed availability semantics and publication version.')
+        else:
+            approved = set()
+            previous_artifact = None
+            rejected = True
+            errors.append('Only the reviewed v1 to v2 and v2 to v3 transitions are registered.')
         if transition.get('previousVersion') != baseline.get('info', {}).get('version'):
             errors.append('A version transition must name its actual previous published version.')
         accepted_locations = set(transition.get('changedLocations', []))
-        if accepted_locations != approved or transition.get('previousArtifact') != 'mistake-http-v1.json' or not transition.get('reason'):
+        if accepted_locations != approved or transition.get('previousArtifact') != previous_artifact or not transition.get('reason'):
             errors.append('The version transition must retain its reviewed locations, previous artifact and decision reason.')
-        rejected = any(item['breaking'] and item['location'] not in accepted_locations for item in drift)
     else:
         rejected = any(item['breaking'] or not args.allow_additive for item in drift)
     print(json.dumps({'errors': errors, 'drift': drift, 'initial_version': initial_version, 'result': 'FAIL' if errors or rejected else 'PASS'}, indent=2))

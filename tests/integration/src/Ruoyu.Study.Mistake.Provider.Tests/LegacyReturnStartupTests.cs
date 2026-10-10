@@ -22,8 +22,8 @@ public sealed class LegacyReturnStartupTests
 {
     [Theory]
     [InlineData("maybe", "Mistake:LegacyReturns:Enabled must be true or false")]
-    [InlineData("true", "Legacy returns are not available in this version")]
-    [InlineData("TRUE", "Legacy returns are not available in this version")]
+    [InlineData("true", "Legacy returns require Student")]
+    [InlineData("TRUE", "Legacy returns require Student")]
     public async Task ActualHostRejectsActivationBeforeDatabaseOrObjectInitializationAsync(string flag,string diagnostic)
     {
         var settings=new Dictionary<string,string?>
@@ -57,7 +57,7 @@ public sealed class LegacyReturnStartupTests
         Assert.Contains($"Endpoint: HTTP={port}",result.Output);
         Assert.DoesNotContain("LegacyReturnWorker",result.Output);
         Assert.NotNull(typeof(DisabledLegacyReturnService).Assembly.GetType("Ruoyu.Study.Mistake.Host.Services.Intake.LegacyReturnService"));
-        Assert.Null(typeof(Ruoyu.Study.Mistake.Host.Services.Intake.DisabledLegacyReturnService).Assembly.GetType("Ruoyu.Study.Mistake.Host.Services.Intake.LegacyReturnWorker"));
+        Assert.NotNull(typeof(DisabledLegacyReturnService).Assembly.GetType("Ruoyu.Study.Mistake.Host.Services.Intake.LegacyReturnWorker"));
     }
 
     [Theory]
@@ -98,6 +98,31 @@ public sealed class LegacyReturnStartupTests
         Assert.Equal(0, probe.RequestCount); Assert.Empty(f.Source.Requests);
     }
 
+    [Fact]
+    public async Task ActualProductionTrueRegistersEngineAndWorkerWithoutOtherIntakeCapabilitiesAsync()
+    {
+        await using var f = await SourceIntakeFixture.CreateAsync();
+        await using var probe = new LocalBootstrapPostgresTests.RequestProbe();
+        var id = await LegacyReturnPostgresTests.ReadyAsync(f);
+        var journal = new LegacyReturnJournal(f.DatabaseOptions);
+        var op = await journal.CreateAsync(id, f.Actor.ToString(), "Reason", null, 8, 2);
+        await journal.ErrorAsync(id, op.OwnerId, op.Fence, "return_receipt_conflict", true);
+        var before = await FactsAsync(f);
+        using var factory = new ProductionFactory(f, "true", probe.Port);
+        using var http = factory.CreateClient();
+        using var scope = factory.Services.CreateScope();
+        Assert.IsType<LegacyReturnService>(scope.ServiceProvider.GetRequiredService<ILegacyReturnService>());
+        Assert.True(scope.ServiceProvider.GetRequiredService<LegacyReturnOptions>().Enabled);
+        Assert.Single(scope.ServiceProvider.GetServices<IHostedService>().OfType<LegacyReturnWorker>());
+        Assert.False(scope.ServiceProvider.GetRequiredService<SourceIntakeOptions>().Enabled);
+        Assert.False(scope.ServiceProvider.GetRequiredService<SourceTargetOptions>().Enabled);
+        Assert.False(scope.ServiceProvider.GetRequiredService<SourceReturnOptions>().Enabled);
+        await Task.Delay(TimeSpan.FromSeconds(21));
+        Assert.Equal(before, await FactsAsync(f));
+        Assert.Equal(0, probe.RequestCount);
+        Assert.Empty(f.Source.Requests);
+    }
+
     private static Task<string> FactsAsync(SourceIntakeFixture f) => f.ScalarAsync<string>("SELECT jsonb_build_object('op',(SELECT jsonb_agg(to_jsonb(t) ORDER BY item_id) FROM legacy_return t),'objects',(SELECT jsonb_agg(to_jsonb(t) ORDER BY item_id,position) FROM legacy_return_object t),'attempts',(SELECT jsonb_agg(to_jsonb(t) ORDER BY attempt_id) FROM legacy_return_attempt t),'items',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM mistake_item t),'logs',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM process_log t),'practices',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM mistake_practice t))::text");
 
     private sealed class ProductionFactory : WebApplicationFactory<Program>
@@ -120,6 +145,15 @@ public sealed class LegacyReturnStartupTests
                 ["IdentityService__Audience"] = "legacy-startup-users", ["IdentityService__RequireHttpsMetadata"] = "true",
                 ["IdentityService__MistakeApiStrictAuth"] = "true", ["IdentityService__MistakeApiResourceAuth"] = "false"
             };
+            if (flag == "true")
+            {
+                settings["Mistake__Student__Enabled"] = "true";
+                settings["IdentityService__MistakeApiResourceAuth"] = "true";
+                settings["Mistake__Local__Student__Url"] = fixture.Source.Client!.BaseAddress!.ToString();
+                settings["Mistake__Student__ServiceAuthentication__Enabled"] = "true";
+                settings["Mistake__Student__ServiceAuthentication__KeyId"] = "fixture";
+                settings["Mistake__Student__ServiceAuthentication__PrivateKeyPath"] = fixture.Source.WritePrivateSigningKey();
+            }
             _previous = settings.Keys.ToDictionary(k => k, Environment.GetEnvironmentVariable);
             foreach (var (key, value) in settings) Environment.SetEnvironmentVariable(key, value);
         }
