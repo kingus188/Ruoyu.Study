@@ -1,3 +1,4 @@
+extern alias mistakeservice;
 using System.Text.Json;
 using System.Data.Common;
 using System.Diagnostics;
@@ -152,6 +153,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         builder.Services.AddSingleton(new SourceReturnOptions(ReturnsEnabled));builder.Services.AddSingleton(new SourceReturnClient(SnapshotHttp,Identity));
         builder.Services.AddSingleton(new SourceIntakeOptions(Enabled));builder.Services.AddSingleton(new SourceTargetOptions(TargetsEnabled));builder.Services.AddSingleton(Snapshots);builder.Services.AddSingleton(Oss.Object);
         builder.Services.AddSingleton(Analyzer.Object);builder.Services.AddSingleton(Options.Create(new VlAnalyzerOptions{ApiKey=ConfiguredVl ? "fixture" : ""}));
+        builder.Services.AddScoped<ILegacyReturnService, DisabledLegacyReturnService>();
         builder.Services.AddScoped<SourceIntakeService>();builder.Services.AddScoped<ISourceIntakeService>(s=>s.GetRequiredService<SourceIntakeService>());
         builder.Services.AddScoped<ISourceTargetService>(s=>s.GetRequiredService<SourceIntakeService>());
         builder.Services.AddScoped<ISourceHandoffService>(s=>s.GetRequiredService<SourceIntakeService>());
@@ -177,7 +179,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         if (response.Content.Headers.ContentType?.MediaType is "application/json" or "application/problem+json")
         {
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            MistakeHttpContract.ValidateResponse(method.Method, new Uri(Client.BaseAddress!, path).AbsolutePath,
+            mistakeservice::Ruoyu.Study.Mistake.HttpContracts.MistakeHttpContract.ValidateResponse(method.Method, new Uri(Client.BaseAddress!, path).AbsolutePath,
                 (int)response.StatusCode, json.RootElement);
         }
         return response;

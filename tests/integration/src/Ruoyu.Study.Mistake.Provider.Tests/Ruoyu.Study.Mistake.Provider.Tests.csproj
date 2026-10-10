@@ -27,7 +27,7 @@
     <ProjectReference Include="../../../../src/services/ruoyu.student/src/Database/Ruoyu.Study.Student.Database.csproj" />
     <ProjectReference Include="../../../../src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj" />
     <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj" />
-    <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Service/Ruoyu.Study.Mistake.Service.csproj" />
+    <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Service/Ruoyu.Study.Mistake.Service.csproj" Aliases="global,mistakeservice" />
     <ProjectReference Include="../../../../src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj" />
   </ItemGroup>
 </Project>

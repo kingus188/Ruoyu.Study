@@ -12,14 +12,14 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ARTIFACT = ROOT / 'src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json'
+ARTIFACT = ROOT / 'src/services/ruoyu.mistake/docs/Integration/mistake-http-v2.json'
 METHODS = {'get', 'post', 'put', 'delete', 'patch', 'head', 'options', 'trace'}
 VOCABULARY = {'type', 'properties', 'required', 'additionalProperties', '$ref', 'anyOf', 'items', 'enum', 'const', 'format', 'pattern', 'description'}
 
 def check(document):
     errors = []
-    if document.get('openapi') != '3.1.0' or document.get('info', {}).get('version') != 'mistake-http-v1':
-        errors.append('The artifact must identify OpenAPI3.1 and mistake-http-v1.')
+    if document.get('openapi') != '3.1.0' or document.get('info', {}).get('version') not in {'mistake-http-v1', 'mistake-http-v2'}:
+        errors.append('The artifact must identify OpenAPI3.1 and a supported Mistake contract version.')
     def schema(value, location):
         for key in value:
             if key not in VOCABULARY and not key.startswith('x-ruoyu'):
@@ -49,7 +49,7 @@ def check(document):
             if method not in METHODS:
                 continue
             operations += 1
-            if path.startswith('/api/mistakes/intakes/'):
+            if path.startswith('/api/mistakes/intakes/') or path.startswith('/api/mistakes/returns/'):
                 authorization = operation.get('x-ruoyu', {}).get('authorization', {})
                 if operation.get('security') != [{'Bearer': []}] or authorization.get('compatibility') != 'always authenticated Admin subject; no anonymous compatibility window':
                     errors.append(f'{method} {path}: intake routes always require an authenticated Admin subject')
@@ -155,15 +155,37 @@ def main():
     initial_version = False
     if args.baseline_ref:
         subprocess.run(['git', 'rev-parse', '--verify', args.baseline_ref], cwd=ROOT, check=True, capture_output=True)
-        path = str(ARTIFACT.relative_to(ROOT))
+        path = str(args.artifact.relative_to(ROOT))
         tree = subprocess.run(['git', 'ls-tree', args.baseline_ref, '--', path], cwd=ROOT, check=True, capture_output=True, text=True)
         if not tree.stdout.strip():
-            initial_version = True
-        else:
+            previous = current.get('x-ruoyu', {}).get('versionChange', {}).get('previousArtifact')
+            if previous and Path(previous).name == previous:
+                path = str(args.artifact.with_name(previous).relative_to(ROOT))
+                tree = subprocess.run(['git', 'ls-tree', args.baseline_ref, '--', path], cwd=ROOT, check=True, capture_output=True, text=True)
+            if not tree.stdout.strip():
+                initial_version = True
+        if tree.stdout.strip():
             source = subprocess.run(['git', 'show', args.baseline_ref + ':' + path], cwd=ROOT, check=True, capture_output=True, text=True)
             baseline = json.loads(source.stdout)
+            if baseline.get('info', {}).get('version') != current.get('info', {}).get('version'):
+                archived = ROOT / path
+                if not archived.exists() or archived.read_text() != source.stdout:
+                    errors.append('A new version must preserve the previous published artifact byte for byte.')
     drift = differences(baseline, current) if baseline else []
-    rejected = any(item['breaking'] or not args.allow_additive for item in drift)
+    transition = current.get('x-ruoyu', {}).get('versionChange', {})
+    new_version = baseline is not None and baseline.get('info', {}).get('version') != current.get('info', {}).get('version')
+    if new_version:
+        approved = {'post /api/mistakes/{id}/review', 'SourceReturnView.state', 'ReviewMistakeItemResponse.returnState'}
+        if (baseline.get('info', {}).get('version'), current.get('info', {}).get('version')) != ('mistake-http-v1', 'mistake-http-v2'):
+            errors.append('Only the reviewed v1 to v2 transition is registered.')
+        if transition.get('previousVersion') != baseline.get('info', {}).get('version'):
+            errors.append('A version transition must name its actual previous published version.')
+        accepted_locations = set(transition.get('changedLocations', []))
+        if accepted_locations != approved or transition.get('previousArtifact') != 'mistake-http-v1.json' or not transition.get('reason'):
+            errors.append('The version transition must retain its reviewed locations, previous artifact and decision reason.')
+        rejected = any(item['breaking'] and item['location'] not in accepted_locations for item in drift)
+    else:
+        rejected = any(item['breaking'] or not args.allow_additive for item in drift)
     print(json.dumps({'errors': errors, 'drift': drift, 'initial_version': initial_version, 'result': 'FAIL' if errors or rejected else 'PASS'}, indent=2))
     return 1 if errors or rejected else 0
 
