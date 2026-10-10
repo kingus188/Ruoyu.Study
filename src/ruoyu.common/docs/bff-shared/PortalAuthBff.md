@@ -23,7 +23,31 @@
 | `PortalSsoControllerBase` | `Controllers/PortalSsoControllerBase.cs` | teacher + assistant | 抽象基类，子类提供 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName` 四个抽象属性；含 SSO/Callback/CheckXxx 三个端点 | ~240 行 |
 | `IRoleStore` | `Services/IRoleStore.cs` | teacher + assistant | 接口含 `IsRoleByUserId(userId)` / `IsRoleByPhone(phone)` / `UpdateUserId(phone, userId)` | — |
 | `IIdentitySmsService` | `Services/IIdentitySmsService.cs` + `Services/IdentitySmsService.cs` | 三端 | 统一采用 `HttpRequestMessage` + 绝对 URL 模式（teacher/assistant 现状）；user_portal 需改造；通过 `clientType: "user"/"teacher"/"assistant"` 参数区分 | ~135 行 |
-| `IIdentityTokenExchange` | `Services/IIdentityTokenExchange.cs` + `Services/IdentityTokenExchange.cs` | 三端 SmsLogin + Sso 共用 | 抽象 token 交换逻辑，接受 `IdentityTokenRequest` 返回 `IdentityTokenResponse` | ~80 行 |
+| `IIdentityTokenExchange` | `Services/IIdentityTokenExchange.cs` + `Services/IdentityTokenExchange.cs` | 三端认证 + Sso 共用 | password / sms / refresh_token 令牌交换，接受 `IdentityTokenRequest` 返回 `IdentityTokenResponse` | ~80 行 |
+
+### SignaCore 令牌请求契约
+
+`IIdentityTokenExchange.ExchangeAsync(request, ct)` 使用名为 `IdentityService` 的 HttpClient，向 `IdentitySmsSettings.Authority` 下的 `POST /api/auth/token` 发送 JSON；每次使用现有 `X-Admin-AppId`、`X-Admin-AppSecret` 请求头。没有新增配置、重试或 `/oauth2/token` 表单协议。
+
+新调用方使用明确的构造方法：
+
+| 构造方法 | 发出的 JSON 字段（camelCase） |
+|---|---|
+| `IdentityTokenRequest.ForPassword(username, password, clientType)` | `grantType: "password"`、`username`、`password` |
+| `IdentityTokenRequest.ForSms(phone, code, clientType)` | `grantType: "sms"`、`phone`、`code` |
+| `IdentityTokenRequest.ForRefreshToken(refreshToken, clientType)` | `grantType: "refresh_token"`、`refreshToken` |
+
+`ClientType` 仍是门户标识，不进入令牌请求 JSON。旧四参构造 `(Phone, SmsCode, RefreshToken, ClientType)` 保持短信与 SSO 的源码兼容：短信使用手机号和验证码，SSO 使用空手机号和 refresh token。`Grant` 明确标识唯一请求方式；空白必需字段、未知方式、混入其他方式字段都在发送 HTTP 前抛出 `ArgumentException`。用户名和密码原样发送，不自动裁剪凭据。每次只序列化选中方式所需字段。
+
+成功的 HTTP 响应仍反序列化为原 `IdentityTokenResponse`（`success`、`message`、`accessToken`、`refreshToken`、`expiresIn`、`expiresAt`、`userInfo` 等 camelCase 字段），没有新增响应字段。HTTP 200 的业务失败保留 `Success=false`，门户继续按原流程处理。非 2xx、网络异常、空响应或非法 JSON 抛出 `HttpRequestException`；调用方沿用既有 HTTP 错误处理。取消由传入的 CancellationToken 传播为 `OperationCanceledException`。失败日志不记录请求对象、凭据或响应正文；JSON 错误不带可能暴露响应数据的解析异常。请求 record 的 `ToString()` 只显示授权方式，避免输出密码、验证码和 refresh token。
+
+共享回归在 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/`：`IdentityTokenExchangeTests` 覆盖三种请求、应用凭据、响应和错误分类、取消与敏感信息；`PortalSsoControllerBaseTests` 覆盖既有 refresh/SSO。验证命令：
+
+```bash
+dotnet test src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/Ruoyu.Study.PortalAuthBff.Shared.Tests.csproj --configuration Release
+```
+
+此共享层只完成认证交换，权限、学科与关联学生初始化仍由各门户在取得 `userId` 后负责。
 
 ### P2 — 工作量大、需 DB 层抽象（暂不推进）
 
@@ -131,7 +155,7 @@ public class EnumOptionsSettings
 | `PortalSsoControllerBase.Callback` | `PortalSsoControllerBaseTests.cs` | 3（UserId 空 / 角色匹配 / 角色不匹配） | P1 |
 | `PortalSsoControllerBase.CheckRoleCore` | `PortalSsoControllerBaseTests.cs` | 4（userId 命中 / phone 命中 / 都未命中 / RoleFieldName 变化） | P1 |
 | `IdentitySmsService.SendAsync` | `IdentitySmsServiceTests.cs` | 4（成功 / Success=false / HttpRequestException / 验证请求路径与体） | P1 |
-| `IdentityTokenExchange.ExchangeAsync` | `IdentityTokenExchangeTests.cs` | 3（成功透传 / 非 200 抛异常 / 验证请求路径与体） | P1 |
+| `IdentityTokenExchange.ExchangeAsync` | `IdentityTokenExchangeTests.cs` | 三种 grant 的精确请求与响应 / 无效或混用输入 / HTTP 和 JSON 错误 / 取消 / 凭据不进入日志 | P1 |
 
 ### 三端重复 UT 清理计划
 
@@ -215,7 +239,7 @@ public class EnumOptionsSettings
 2. **EnumOptionsController 命名风格变化**：user_portal 原为 PascalCase，统一后变 camelCase。需确认前端兼容（user_portal 前端是否依赖大小写）。
 3. **PortalSsoControllerBase 路由**：抽象基类的 `[Route]`/`[ApiController]` 属性继承行为需测试。如不可继承，子类仍需声明路由。
 4. **IRoleStore 实现差异**：teacher_portal 用 `TeacherDbService`，assistant_portal 用 `AssistantDbService`，需在各自 `Program.cs` 注册具体实现。
-5. **IIdentityTokenExchange 跨场景**：SmsLogin 和 Sso 的 token 交换请求/响应结构略有不同（SmsLogin 含 smsCode，Sso 含 refreshToken）。需用泛型或联合参数处理。
+5. **IIdentityTokenExchange 跨场景**：SmsLogin 和 Sso 的 token 交换请求/响应结构略有不同（SmsLogin 含 smsCode，Sso 含 refreshToken）。使用明确 `Grant` 和各方式构造方法，详见上方令牌请求契约。
 6. **测试覆盖**：三端后端 UT 现状不均（teacher_portal/assistant_portal 有 AuthControllerTests，user_portal 是否有需确认）。抽取后需确保现有 UT 仍通过。
 
 ## 同域 SSO 契约（Same-Origin SSO Contract）
@@ -310,7 +334,7 @@ public class EnumOptionsSettings
 | `IdentityTokenRequest` / `IdentityTokenResponse` / `IdentityUserInfo` DTO | ✅ | 共享库 record 类型 DTO，`IdentityTokenRequest` 为位置参数 record `(Phone, SmsCode, RefreshToken, ClientType)` |
 | `CallbackRequest` / `CallbackResponse` / `SsoRequest` / `CheckRoleRequest` DTO | ✅ | 共享库 SSO 相关 DTO |
 | `IIdentitySmsService` + `IdentitySmsService` | ✅ | 使用 `IHttpClientFactory` + `HttpRequestMessage` + 绝对 URL；异常和失败都返回 `IdentitySmsResult(false, "验证码发送失败")`，不抛异常 |
-| `IIdentityTokenExchange` + `IdentityTokenExchange` | ✅ | 根据 `SmsCode` 或 `RefreshToken` 是否非空决定请求体；HTTP 失败抛 `HttpRequestException`，业务失败 `Success=false` |
+| `IIdentityTokenExchange` + `IdentityTokenExchange` | ✅ | 按明确 `Grant` 构造 password / sms / refresh_token 请求体，拒绝空或混用凭据；HTTP/JSON 失败抛 `HttpRequestException`，业务失败 `Success=false` |
 | `IRoleStore` | ✅ | 接口含 `IsRoleByUserIdAsync` / `IsRoleByPhoneAsync` / `UpdateUserIdAsync` |
 | `PortalSsoControllerBase` | ✅ | 直接继承 `ControllerBase`（不再继承 `PortalAdminAuthControllerBase`），含 SSO/Callback 端点 + protected `CheckRoleCore()`；抽象属性 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName`；用 `Dictionary<string, object?>` 构造动态字段名 |
 | teacher_portal `TeacherRoleStore` | ✅ | 包装 `TeacherDbService` |
