@@ -1,0 +1,99 @@
+# ADR-0019：Vocabulary Learning 作为 Student 进程内的独立上下文
+
+- 状态：Accepted
+- 日期：2026-10-11
+- 上下文：Vocabulary Learning / Learner / Homework / 外部 Lexarbor
+- 来源：产品规则与方案由维护者逐项确认，定稿于 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)（背单词训练 tracker，含第 1–19 条产品规则的出处正文）
+
+## 背景
+
+Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS 记忆调度完成每日新词与到期复习，教师可布置背单词打卡作业并查看每个学生的词汇量、记忆阶段分布和易错词。词库由外部开源产品 [Lexarbor](https://github.com/philfanzhou/Lexarbor) 提供——它原是本仓库的 Vocabulary 服务，已按 [ADR-0004](./0004-extract-lexarbor.md) 迁出为通用开源产品，本仓库当前对它没有任何运行时调用，环境中也未部署。
+
+学习数据（计划、记忆状态、作答与判分）放在哪里、上下文如何切分、与 Homework 和 Lexarbor 的边界如何划定，是难以逆转的架构边界选择，需要一份跨上下文决策固定下来；[IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y) 第 1–19 条产品规则是其需求出处（关键项：每个学生同一时间至多一个进行中计划、教师可接管学生计划、学习记录按词义保存按单词统计、FSRS 分阶段、打卡口径只算当日新词加范围内到期复习、Homework 只存 planId、Lexarbor 仅内网匿名调用）。
+
+## 决策
+
+1. **Vocabulary Learning 是独立的 bounded context，代码与数据放在 Student 服务进程内**（`src/services/ruoyu.student/`），不新建微服务。上下文由领域语言和数据主责划分，不与微服务或 Portal 数量机械对应（见 [CONTEXT-MAP](../../CONTEXT-MAP.md)）；Vocabulary Learning 拥有计划、学习记录、FSRS 调度、每日任务、出题编排与判分、统计，术语见 [docs/contexts/vocabulary-learning/CONTEXT.md](../contexts/vocabulary-learning/CONTEXT.md)。
+2. **Homework 只保存打卡任务对应的 `planId`**：背单词打卡是 Homework 的一种作业类型（`homework_type='VocabularyPlan'` 的行，含 `plan_id`、`batch_id`、teacherId、studentId），不保存计划参数、进度或打卡统计，也不计算任何统计；Portal 展示时按 `planId` 向 Student 查询。
+3. **Lexarbor 作为外部词库产品被消费，不承载任何学生数据**：它只负责词库、公共只读词表和出题。Student 走内网匿名调用，用部署配置调高公共 API 限流，不新增服务凭据（产品规则第 19 条）；测试环境接入与外部依赖登记由部署任务承担，不在本决策内。
+4. **Student 新增对 Lexarbor 的出站依赖**。Lexarbor 不可用时的影响范围只有背单词：开始当日学习与发题返回 503 且不改变任何状态，已发出的题目仍可判分（正确答案与选项快照已存于 Student）；Student 其余能力与 Homework 不受影响。
+5. **信任模型沿用 [ADR-0002](./0002-homework-identity-authority.md)**：Student 与 Homework 是受信任的内部服务，不校验用户 JWT。User Portal 从 JWT 解析 Account 后用 `StudentAuthorizationService` 校验 `studentId`；Teacher Portal 校验教师身份、英语学科（`SubjectConstants` 中 3）授权和管辖学生（`IStudentInfoFetcher`），再注入可信 ID。
+6. **不新增 SignaCore 运行时耦合**：保持 [ADR-0008](./0008-signacore-identity-trust-migration.md) 第 7 条对 Student 的约束。与 [ADR-0014](./0014-mistake-student-local-service-identity.md) 的 Mistake → Student 本地服务身份不同，本上下文对 Lexarbor 是内网匿名调用，不引入服务身份机制。
+7. **与 PD-007 方案 A 一致**：教师侧聚合视图由数据主责服务提供批量查询契约——Portal 按 `planId` 向 Student 批量查询进度与统计，Homework 不做统计代理（见 [pending-decisions.md](../pending-decisions.md) PD-007）。
+
+## 方案取舍
+
+- **新建微服务**：学习数据与 Student 档案强相关（studentId 归属、学生删除联动、BFF 身份注入都已在 Student 边界内），单独的部署单元、数据库、服务发现与监控只为这一项能力引入全量成本，平台当前没有这个粒度的拆分需求。拒绝。
+- **放 Lexarbor**：Lexarbor 是通用开源词库产品（ADR-0004），没有学生身份概念，也不应承载任何学习者的私有数据；把学习记录放进去会把数据主责外移到外部产品并形成反向耦合。拒绝。
+- **放 Homework**：Homework 拥有的是布置、提交、评审生命周期；计划参数、FSRS 记忆状态与记忆卡是跨作业的长期学习资产，打卡只是对计划的观察。放 Homework 会让它持有学习状态并新增对 Lexarbor 的依赖，违背其上下文边界。拒绝（Homework 只保留 `planId` 引用与批次）。
+- **放 Student（选定）**：学生档案、删除联动与身份信任边界（ADR-0002）已由 Student 承担；新增的出站依赖只有 Lexarbor，且其不可用的影响范围被限制在背单词能力内。代价是 Student 服务新增一组数据主责与词汇学习模块，由其内部文档与实现任务另行承载。
+
+## 统一语义模型迁移说明
+
+本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，除一处受控调整（「能力启用阶段」小节去掉对未完成 Portal 任务的临时指称，语义不变）外逐字保留。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
+
+## 统一语义模型（唯一权威位置）
+
+### 产物
+
+| 产物 | 归属 | 关键字段 | 不变量 |
+|---|---|---|---|
+| 计划 Plan | Student | id、studentId、scope（bookId + 可选 unitIds 有序列表）、dailyNewWords、controller（Student/Teacher）、controllerTeacherId、status（Active/Completed/Ended）、startDate（学生本地日期）、totalWords（创建或改范围时快照）、version | 每个 studentId 至多一个 Active（数据库部分唯一索引）；Completed/Ended 不可再修改 |
+| 计划变更记录 PlanChange | Student | planId、actor（student/teacher+id）、时间、前后值 | 只追加 |
+| 记忆卡 Card | Student | studentId、wordKey、meaningKey、FSRS 状态（stability、difficulty、due、reps、lapses、state、lastReviewedAt）、firstLearnedAt、firstLearnedPlanId | (studentId, wordKey, meaningKey) 唯一；wordKey = Lexarbor `lower(trim(word))`，meaningKey = `lower(trim(meaning))`，不含词性 |
+| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案只存在 Student，不进入浏览器；每题至多被判分一次 |
+| 作答 Attempt | Student | issuedQuestionId、结果（correct/wrong/unknown）、所选选项、用时、answeredAt、FSRS 评分 | 与 IssuedQuestion 一对一 |
+| 计划日 PlanDay | Student | planId、localDate、newWordsTarget、newWordsLearned、dueReviewsInScope（当日首次生成时快照的卡集合）、reviewedInScope、completedAt | (planId, localDate) 唯一；completedAt 一旦写入不撤销 |
+| 背单词作业 | Homework | homework 行 `homework_type='VocabularyPlan'`、`plan_id`、`batch_id`、teacherId、studentId | 不保存计划参数和统计 |
+
+### 事件 × 产物 × 结果
+
+| 事件（入口） | 前置 | 结果 |
+|---|---|---|
+| 学生建计划（User Portal） | 无 Active 计划 | 新 Plan(controller=Student)；已有 Active → 409，不写 |
+| 教师指派（Teacher Portal） | 学生无 Active | 新 Plan(controller=Teacher) → 建 Homework 行引用 planId |
+| 教师接管（Teacher Portal） | 学生已有 Active | Plan.controller 改为 Teacher，记录变更 → 建 Homework 行；不新建 Plan |
+| 修改计划 | Active；权限见规则 12 | version 校验后更新，写 PlanChange；学生对教师计划只能提高 dailyNewWords，其他字段 403 |
+| 结束计划 | Active；学生只能结束自建未接管的 | status=Ended |
+| 开始当日学习 | 有 Active 计划 | 生成/读取 PlanDay；按顺序挑新词（未学过 = 不存在对应 Card，含跨书同键）与范围内到期卡 |
+| 发题 | — | 调 Lexarbor 出题，存 IssuedQuestion，返回不含对错标记的题目 |
+| 作答（含“不认识”） | IssuedQuestion 未判分且未过期 | 写 Attempt，更新 Card 的 FSRS 状态；同题重复提交返回首次结果，不重复更新 |
+| 最后一个新词学完 | — | Plan.status=Completed |
+| 再学一组 | 当天打卡已完成 | 提前学后续新词，计入 newWordsLearned 与进度 |
+| Lexarbor 中词义被删 | — | 不再进入选词和计划总数；Card 与历史作答保留，已掌握仍计入词汇量 |
+| Lexarbor 中释义文字被改 | — | meaningKey 变化，视为新词义 |
+| 学生被删除 | — | 本上下文数据随 Student 删除；Homework 行保留，Portal 显示“计划不存在” |
+
+### 入口 × 外部输入 / 敏感值 × 信任边界
+
+| 入口 | 外部输入 | 信任处理 |
+|---|---|---|
+| User Portal → Student | studentId、时区偏移、选项选择、用时 | studentId 由 BFF 校验后注入；时区偏移沿用 Homework 的 -720～+840 分钟范围；用时只作评分参考，服务端以 issuedAt/answeredAt 兜底 |
+| Teacher Portal → Student/Homework | teacherId、studentId、计划参数 | teacherId 来自 JWT；英语学科与管辖学生校验后注入 |
+| Student → Lexarbor | 词库内容 | 内网匿名；内容可变（删/改），按上表处理；Lexarbor 不可用时开始学习/发题返回 503，不改状态 |
+| 正确答案 | — | 只存 IssuedQuestion，任何响应都不返回给浏览器 |
+
+### 能力启用阶段
+
+新接口在对应 Portal 入口上线前没有调用方；能力对用户可见以 User Portal 入口上线为准，不另设功能开关。Lexarbor 新接口为向后兼容的新增。
+
+### 端到端场景（唯一结果）
+
+1. 成功：学生选书建计划（每日 20）→ 当天学完 20 个新词 → 范围内无到期复习 → PlanDay.completedAt 写入，打卡率 1/1。
+2. 并发建计划：两请求同时建 → 部分唯一索引使其一成功，另一 409。
+3. 教师接管与学生修改并发 → version 冲突一方 409，重试后按新 controller 判权限。
+4. 重复提交作答（双击/重试）→ 第二次返回第一次的判分结果，Card 只更新一次。
+5. 学习中途关闭页面 → 已答题已持久化，未答题过期；当天未完成，次日计划顺延。
+6. Lexarbor 不可用 → 开始学习/发题 503，无状态变化；已发出的题仍可判分。
+7. 发题后词义被删 → 仍按已存答案判分并更新 Card。
+8. 学生想调低教师计划每日数量 → 403，计划不变。
+9. 最后一个新词学完 → Completed；学生可新建计划；Homework 行展示“已完成”（由 Portal 按 planId 查询）。
+10. 学生跨时区或跨零点作答 → 以请求携带的本地日期归属 PlanDay，不回溯修改已完成的日。
+
+## 后果
+
+- 状态规则只有一处权威来源（本 ADR 的语义模型节 + [术语文件](../contexts/vocabulary-learning/CONTEXT.md)）；IKKT3Y 不再保留模型副本。
+- Student 服务新增 Vocabulary Learning 数据主责（计划、记忆卡、作答、计划日）与 Lexarbor 出站依赖；部署需保证内网可达 Lexarbor 并按第 3 条调高限流（部署接入与 `PROJECT.md` 登记由部署任务承担，不在本变更内）。
+- Lexarbor 内容可变的语义被固定：词义删除后不再进入选词与计划总数、Card 与历史作答保留；释义文字变化使 meaningKey 改变、视为新词义。
+- 学生被删除时本上下文数据随 Student 删除；Homework 行保留，Portal 按 `planId` 查询时显示“计划不存在”。
+- 本决定是文档定稿，不代表任何能力已实现或已启用；能力可见性以 User Portal 入口上线为准，不设功能开关。
