@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Ruoyu.Study.Homework.Domain.Models;
 using Ruoyu.Study.Homework.Domain.Repositories;
 
@@ -39,6 +41,11 @@ public class HomeworkDomainService
     private const int MaxAssignmentInstructionsLength = 2000;
     private const decimal DefaultMaxScore = 100m;
     private const decimal MaximumAllowedScore = 10_000m;
+
+    /// <summary>英语 subject code (SubjectConstants EnglishNames: 3 = ENGLISH).</summary>
+    private const int VocabularyPlanSubjectEnglish = 3;
+
+    private const int MaxVocabularyPlanLookupCount = 100;
 
     private readonly IHomeworkRepository _homeworkRepository;
     private readonly IHomeworkDetailRepository _homeworkDetailRepository;
@@ -790,6 +797,244 @@ public class HomeworkDomainService
         if (size <= 0) size = 500;
         if (size > 1000) size = 1000;
         return _homeworkRepository.GetImageReferencesAsync(page, size);
+    }
+
+    #endregion
+
+    #region VocabularyPlan
+
+    /// <summary>
+    /// Creates one VocabularyPlan homework row per (student, plan) item. Homework references the
+    /// vocabulary learning plan by id only; plan parameters, progress and statistics stay owned by
+    /// the Vocabulary Learning context (ADR-0019). Plan existence and ownership are validated by
+    /// the Teacher Portal BFF before the request reaches this service.
+    ///
+    /// Idempotency: all rows of one request share a new BatchId and the request's operationId.
+    /// Replaying the same operationId with the same (studentId, planId) set and title returns the
+    /// originally created homework ids; a replay with a different payload is rejected (409). The
+    /// same planId can only be assigned once while its homework row exists (UX_homework_plan_id);
+    /// concurrent races are arbitrated by the partial unique indexes and surface as 409 too.
+    /// </summary>
+    public async Task<List<Guid>> CreateVocabularyPlanHomeworkAsync(
+        Guid teacherId,
+        string? title,
+        string? assignmentInstructions,
+        List<VocabularyPlanAssignmentItem>? items,
+        Guid operationId)
+    {
+        if (teacherId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_TEACHER_ID_REQUIRED", "Teacher ID is required");
+
+        if (operationId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_REQUEST", "Operation ID is required");
+
+        var normalizedItems = NormalizeVocabularyPlanItems(items);
+
+        var normalizedInstructions = NormalizeAssignmentInstructions(assignmentInstructions);
+
+        // Replay: rows created by this operation already exist.
+        var existingOperationRows = await _homeworkRepository.GetByOperationIdAsync(operationId);
+        if (existingOperationRows.Count > 0)
+        {
+            return ResolveOperationReplay(existingOperationRows, normalizedItems, title);
+        }
+
+        // Duplicate assignment: any requested plan already has a VocabularyPlan homework row.
+        var requestedPlanIds = normalizedItems.Select(item => item.PlanId).Distinct().ToList();
+        var existingPlanRows = await _homeworkRepository.GetByPlanIdsAsync(requestedPlanIds);
+        if (existingPlanRows.Count > 0)
+        {
+            var assignedPlanIds = string.Join(", ",
+                existingPlanRows.Select(row => row.PlanId!.Value.ToString("D")).Distinct().OrderBy(value => value));
+            throw new HomeworkValidationException(
+                "HOMEWORK_PLAN_ALREADY_ASSIGNED",
+                $"Vocabulary plan is already assigned: {assignedPlanIds}");
+        }
+
+        var batchId = Guid.NewGuid();
+        var homeworkIds = new List<Guid>();
+
+        foreach (var item in normalizedItems)
+        {
+            var homework = new HomeworkModel
+            {
+                Id = Guid.NewGuid(),
+                StudentId = item.StudentId,
+                Subject = VocabularyPlanSubjectEnglish,
+                Title = title,
+                AssignmentInstructions = normalizedInstructions,
+                Status = (int)HomeworkStatus.Pending,
+                HomeworkType = HomeworkTypeConstants.VocabularyPlan,
+                TeacherId = teacherId,
+                BatchId = batchId,
+                PlanId = item.PlanId,
+                OperationId = operationId,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
+
+            await _homeworkRepository.AddAsync(homework);
+            homeworkIds.Add(homework.Id);
+
+            _logger.LogInformation(
+                "VocabularyPlan homework created: Id={HomeworkId}, Student={StudentId}, Plan={PlanId}, Teacher={TeacherId}, Batch={BatchId}, Operation={OperationId}",
+                homework.Id, item.StudentId, item.PlanId, teacherId, batchId, operationId);
+        }
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            // A concurrent request inserted the plan or operation first; the partial unique
+            // indexes (UX_homework_plan_id / UX_homework_operation_student) arbitrate the race.
+            var mapped = MapUniqueViolation(ex);
+            if (mapped != null) throw mapped;
+            throw;
+        }
+
+        return homeworkIds;
+    }
+
+    /// <summary>
+    /// Validates and normalizes request items: trims student ids, rejects empty ids and empty
+    /// plan ids, drops exact duplicate (studentId, planId) pairs, and rejects one student with
+    /// two plans or one plan with two students in a single request (both would violate the
+    /// partial unique indexes).
+    /// </summary>
+    private static List<VocabularyPlanAssignmentItem> NormalizeVocabularyPlanItems(
+        List<VocabularyPlanAssignmentItem>? items)
+    {
+        var result = new List<VocabularyPlanAssignmentItem>();
+        if (items == null || items.Count == 0)
+            throw new HomeworkValidationException("HOMEWORK_STUDENT_IDS_REQUIRED", "Student IDs cannot be empty");
+
+        var seenPairs = new HashSet<(string StudentId, Guid PlanId)>();
+        var seenStudents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPlans = new HashSet<Guid>();
+
+        foreach (var item in items)
+        {
+            if (item == null
+                || string.IsNullOrWhiteSpace(item.StudentId)
+                || !Guid.TryParse(item.StudentId, out var studentGuid)
+                || studentGuid == Guid.Empty)
+            {
+                throw new HomeworkValidationException(
+                    "HOMEWORK_STUDENT_IDS_REQUIRED", "Student IDs cannot be empty");
+            }
+
+            if (item.PlanId == Guid.Empty)
+                throw new HomeworkValidationException("HOMEWORK_INVALID_REQUEST", "Plan ID is invalid");
+
+            var studentId = item.StudentId.Trim();
+
+            if (!seenPairs.Add((studentId, item.PlanId)))
+                continue; // exact duplicate pair: keep one row
+
+            if (!seenStudents.Add(studentId))
+                throw new HomeworkValidationException(
+                    "HOMEWORK_INVALID_REQUEST",
+                    "One student cannot receive two plans in the same request");
+
+            if (!seenPlans.Add(item.PlanId))
+                throw new HomeworkValidationException(
+                    "HOMEWORK_PLAN_ALREADY_ASSIGNED",
+                    "One vocabulary plan can only be assigned to one student");
+
+            result.Add(new VocabularyPlanAssignmentItem { StudentId = studentId, PlanId = item.PlanId });
+        }
+
+        if (result.Count == 0)
+            throw new HomeworkValidationException("HOMEWORK_STUDENT_IDS_REQUIRED", "Student IDs cannot be empty");
+
+        return result;
+    }
+
+    /// <summary>
+    /// Compares the rows persisted for an operation with the replayed payload. Matching payloads
+    /// return the originally created ids; anything else (different set, title or corrupted
+    /// operation state) is a conflict. Student ids are compared case-insensitively because
+    /// canonical GUID strings may vary in case.
+    /// </summary>
+    private static List<Guid> ResolveOperationReplay(
+        List<HomeworkModel> existingRows,
+        List<VocabularyPlanAssignmentItem> requestedItems,
+        string? title)
+    {
+        static (string StudentId, Guid PlanId) PayloadKey(string studentId, Guid planId)
+            => (studentId.Trim().ToUpperInvariant(), planId);
+
+        var consistentBatch =
+            existingRows.All(row => row.HomeworkType == HomeworkTypeConstants.VocabularyPlan)
+            && existingRows.Select(row => row.BatchId).Distinct().Count() == 1;
+
+        var existingPayload = existingRows
+            .Select(row => PayloadKey(row.StudentId, row.PlanId!.Value))
+            .ToHashSet();
+        var requestedPayload = requestedItems
+            .Select(item => PayloadKey(item.StudentId, item.PlanId))
+            .ToHashSet();
+
+        var existingTitle = existingRows.Count == 0 ? null : existingRows[0].Title;
+
+        if (!consistentBatch
+            || !existingPayload.SetEquals(requestedPayload)
+            || !string.Equals(existingTitle, title, StringComparison.Ordinal))
+        {
+            throw new HomeworkValidationException(
+                "HOMEWORK_OPERATION_CONFLICT",
+                "Operation was already used with a different payload");
+        }
+
+        return existingRows.Select(row => row.Id).ToList();
+    }
+
+    /// <summary>
+    /// Maps a database unique-constraint violation raised while persisting a VocabularyPlan
+    /// creation to the matching domain conflict. Returns null when the exception is not a
+    /// PostgreSQL unique violation (23505) so the caller rethrows the original exception.
+    /// </summary>
+    private static HomeworkValidationException? MapUniqueViolation(DbUpdateException exception)
+    {
+        for (Exception? current = exception; current != null; current = current.InnerException)
+        {
+            if (current is not PostgresException postgresException
+                || postgresException.SqlState != "23505")
+            {
+                continue;
+            }
+
+            // The indexes are created unquoted, so PostgreSQL reports their names lowercased.
+            return postgresException.ConstraintName?.ToUpperInvariant() switch
+            {
+                "UX_HOMEWORK_OPERATION_STUDENT" => new HomeworkValidationException(
+                    "HOMEWORK_OPERATION_CONFLICT",
+                    "Operation was already used with a different payload"),
+                _ => new HomeworkValidationException(
+                    "HOMEWORK_PLAN_ALREADY_ASSIGNED",
+                    $"Vocabulary plan is already assigned: {postgresException.ConstraintName}"),
+            };
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Lists VocabularyPlan homework rows for the given plan ids so the Portal can decide which
+    /// plans are already assigned. Capped at 100 plan ids per request.
+    /// </summary>
+    public async Task<List<HomeworkModel>> GetVocabularyPlanByPlanIdsAsync(List<Guid> planIds)
+    {
+        if (planIds.Count == 0)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_REQUEST", "Plan IDs cannot be empty");
+
+        if (planIds.Count > MaxVocabularyPlanLookupCount)
+            throw new HomeworkValidationException(
+                "HOMEWORK_INVALID_REQUEST",
+                $"At most {MaxVocabularyPlanLookupCount} plan ids are allowed per request");
+
+        return await _homeworkRepository.GetByPlanIdsAsync(planIds);
     }
 
     #endregion

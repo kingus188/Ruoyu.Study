@@ -6,7 +6,7 @@
 
 ## 用途
 
-作业主表，支持 Normal（一次性作业）和 PeriodicCheckIn（周期性打卡）两种类型。
+作业主表，支持 Normal（一次性作业）、PeriodicCheckIn（周期性打卡）和 VocabularyPlan（背单词作业，只引用词汇学习计划 ID）三种类型。
 
 ## DDL
 
@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS homework (
     start_date      DATE NULL,
     teacher_id      UUID NULL,
     batch_id        UUID NULL,
+    plan_id         UUID NULL,
+    operation_id    UUID NULL,
     CONSTRAINT PK_homework PRIMARY KEY (id)
 );
 -- 注意：batch_id 列和 IX_homework_batch_id 索引必须同时存在。
@@ -40,6 +42,10 @@ CREATE INDEX IF NOT EXISTS IX_homework_created_at ON homework (created_at);
 CREATE INDEX IF NOT EXISTS IX_homework_homework_type ON homework (homework_type);
 CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
+CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_plan_id
+    ON homework (plan_id) WHERE plan_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
+    ON homework (operation_id, student_id) WHERE operation_id IS NOT NULL;
 ```
 
 ## 字段说明
@@ -48,20 +54,22 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 |------|------|------|------|
 | `id` | UUID | PK | 主键 |
 | `student_id` | VARCHAR(36) | NOT NULL | 学生 ID |
-| `subject` | INT | NOT NULL | 学科代码（0-9） |
+| `subject` | INT | NOT NULL | 学科代码（0-9）|
 | `title` | VARCHAR(200) | NULL | 作业标题 |
 | `assignment_instructions` | TEXT | NULL | 教师填写的任务详情及要求，Normal 与 PeriodicCheckIn 共用；新建内容最多 2000 字符 |
-| `grading_type` | VARCHAR(30) | NULL | Normal 批阅方式：`Percentage` / `Points` / `CommentOnly`；PeriodicCheckIn 为 NULL |
+| `grading_type` | VARCHAR(30) | NULL | Normal 批阅方式：`Percentage` / `Points` / `CommentOnly`；PeriodicCheckIn 与 VocabularyPlan 为 NULL |
 | `max_score` | NUMERIC(10,2) | NULL | `Points` 的满分，范围 0.01–10000；其他批阅方式为 NULL |
 | `status` | INT | NOT NULL | 状态：0=Unspecified, 1=Pending, 2=Submitted, 3=Reviewed |
-| `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用） |
+| `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用）|
 | `created_at` | TIMESTAMPTZ | NOT NULL | 创建时间 |
 | `updated_at` | TIMESTAMPTZ | NULL | 更新时间 |
-| `homework_type` | VARCHAR(30) | NOT NULL DEFAULT 'Normal' | 作业类型：Normal / PeriodicCheckIn / PrintThenSubmit(reserved) |
-| `period_days` | INT | NULL | 连续打卡天数（仅 PeriodicCheckIn） |
-| `start_date` | DATE | NULL | 打卡开始日期（仅 PeriodicCheckIn） |
-| `teacher_id` | UUID | NULL | 指派教师 ID（仅 PeriodicCheckIn） |
-| `batch_id` | UUID | NULL | 稳定批次标识（仅 PeriodicCheckIn）。同一 CreatePeriodic 请求创建的所有学生 homework 行共享同一 batch_id；Normal 类型与旧数据为 NULL |
+| `homework_type` | VARCHAR(30) | NOT NULL DEFAULT 'Normal' | 作业类型：Normal / PeriodicCheckIn / VocabularyPlan / PrintThenSubmit(reserved) |
+| `period_days` | INT | NULL | 连续打卡天数（仅 PeriodicCheckIn）|
+| `start_date` | DATE | NULL | 打卡开始日期（仅 PeriodicCheckIn）|
+| `teacher_id` | UUID | NULL | 指派教师 ID（PeriodicCheckIn 与 VocabularyPlan 记录创建者，仅审计）|
+| `batch_id` | UUID | NULL | 稳定批次标识（PeriodicCheckIn 与 VocabularyPlan）。同一创建请求的所有学生 homework 行共享同一 batch_id；Normal 类型与旧数据为 NULL |
+| `plan_id` | UUID | NULL | 引用的词汇学习计划 ID（仅 VocabularyPlan）。Homework 只存引用，不拥有计划参数与进度（ADR-0019）；已有库补列后历史行为 NULL |
+| `operation_id` | UUID | NULL | VocabularyPlan 创建请求的幂等键，同一请求的所有行共享；已有库补列后历史行为 NULL |
 
 ## 类型多态契约
 
@@ -69,6 +77,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 |---------------|--------|---------|
 | Normal | homework_detail | 一次性 |
 | PeriodicCheckIn | homework_daily_submission | 每天一行 |
+| VocabularyPlan | （无子存储，仅引用 plan_id）| 由计划决定，Homework 不保存 |
 | PrintThenSubmit | (reserved) | 每天 + print_job |
 
 ## 兼容性
@@ -76,6 +85,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 - 历史 Normal 行：`homework_type` 默认 `'Normal'`，打卡相关列均为 NULL，不影响现有查询。
 - 服务启动时把历史 Normal 的空批阅方式幂等回填为 `Points`、满分 100；新建 Normal 默认同样为 100 分制。
 - 新建任务把详情及要求写入 `homework.assignment_instructions`；为兼容旧 Normal 数据，详情读取会回退到 `homework_detail.assignment_instructions`，新建 Normal 同时保留该明细镜像。
+- `plan_id` / `operation_id` 经 `EnsureColumnAsync` 幂等补列（UUID NULL），全新库与已有库结构一致；已有数据保持 NULL，两个部分唯一索引对 NULL 行不生效，其他类型不受影响。回滚到旧版本时旧代码不感知新列，可直接忽略。
 
 ## 索引
 
@@ -87,4 +97,6 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 | `IX_homework_created_at` | `created_at` | 按时间排序 |
 | `IX_homework_homework_type` | `homework_type` | 按类型过滤 |
 | `IX_homework_teacher_id` | `teacher_id` | 按教师查询 |
-| `IX_homework_batch_id` | `batch_id` | 按批次聚合（教师列表/学生进度查询） |
+| `IX_homework_batch_id` | `batch_id` | 按批次聚合（教师列表/学生进度查询）|
+| `UX_homework_plan_id` | `plan_id`（partial: `plan_id IS NOT NULL`）| 唯一：一个计划同一时间只能有一条 homework 行；删除行即释放 |
+| `UX_homework_operation_student` | `operation_id, student_id`（partial: `operation_id IS NOT NULL`）| 唯一：同一操作对每名学生只创建一行（幂等并发兜底）|

@@ -50,6 +50,8 @@ public class HomeworkRepository : IHomeworkRepository
         entity.StartDate = model.StartDate;
         entity.TeacherId = model.TeacherId;
         entity.BatchId = model.BatchId;
+        entity.PlanId = model.PlanId;
+        entity.OperationId = model.OperationId;
 
         _dbContext.Homeworks.Update(entity);
         return true;
@@ -277,6 +279,27 @@ public class HomeworkRepository : IHomeworkRepository
                 ThumbnailImagePath = normalThumbnailByHomework.GetValueOrDefault(h.Id),
             }));
 
+        // VocabularyPlan rows reference one plan per student; expose them one row per item with
+        // the referenced plan id so the Portal can correlate homework with plans. They never
+        // produce thumbnails (no images are submitted for this type).
+        summaries.AddRange(rows
+            .Where(h => h.HomeworkType == HomeworkTypeConstants.VocabularyPlan)
+            .Select(h => new TeacherTaskSummaryModel
+            {
+                Id = h.Id,
+                BatchId = h.BatchId,
+                StudentId = h.StudentId,
+                TeacherId = h.TeacherId,
+                Subject = h.Subject,
+                Title = h.Title ?? string.Empty,
+                Status = h.Status,
+                StudentCount = 1,
+                Deadline = h.Deadline,
+                CreatedAt = h.CreatedAt,
+                HomeworkType = HomeworkTypeConstants.VocabularyPlan,
+                PlanId = h.PlanId,
+            }));
+
         var periodicGroups = rows
             .Where(h => h.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn)
             .GroupBy(h => h.BatchId.HasValue
@@ -329,5 +352,40 @@ public class HomeworkRepository : IHomeworkRepository
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         return (paths, hasMore);
+    }
+
+    /// <summary>
+    /// Returns every homework row created by the VocabularyPlan assignment operation with the
+    /// given idempotency key, in creation order. Only VocabularyPlan rows carry operation ids.
+    /// </summary>
+    public async Task<List<HomeworkModel>> GetByOperationIdAsync(Guid operationId)
+    {
+        var entities = await _dbContext.Homeworks
+            .AsNoTracking()
+            .Where(h => h.OperationId == operationId)
+            .OrderBy(h => h.CreatedAt)
+            .ThenBy(h => h.Id)
+            .ToListAsync();
+        return entities.Adapt<List<HomeworkModel>>();
+    }
+
+    /// <summary>
+    /// Returns VocabularyPlan homework rows referencing the given plan ids, ordered
+    /// deterministically. Used for assignment-conflict checks and Portal plan-lookup queries.
+    /// </summary>
+    public async Task<List<HomeworkModel>> GetByPlanIdsAsync(List<Guid> planIds)
+    {
+        if (planIds.Count == 0) return new List<HomeworkModel>();
+
+        var entities = await _dbContext.Homeworks
+            .AsNoTracking()
+            .Where(h => h.PlanId != null
+                     && planIds.Contains(h.PlanId!.Value)
+                     && h.HomeworkType == HomeworkTypeConstants.VocabularyPlan)
+            .OrderBy(h => h.PlanId)
+            .ThenBy(h => h.CreatedAt)
+            .ThenBy(h => h.Id)
+            .ToListAsync();
+        return entities.Adapt<List<HomeworkModel>>();
     }
 }
