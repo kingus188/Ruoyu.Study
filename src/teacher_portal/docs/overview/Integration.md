@@ -4,10 +4,10 @@
 
 | 编号 | 外部系统 | 接口 | 方向 | 类型 | 用途 |
 |------|----------|------|------|------|------|
-| INT-01 | Identity Service | AuthGrpcService.GetToken | 出 | gRPC | SMS 登录获取 Token、SSO Token 交换 |
+| INT-01 | Identity Service | POST /api/auth/token | 出 | HTTP | 密码/短信登录与原 SSO 令牌交换，详见 [Identity 集成](../Integration/IdentityService.md) |
 | INT-02 | Identity Service | HTTP /api/gateway/users/search | 出 | HTTP | 搜索 Identity 用户 |
 | INT-03 | Identity Service | HTTP /api/gateway/users/batch | 出 | HTTP | 批量获取用户信息 |
-| INT-04 | Student Service | StudentManagementGrpcService.GetStudentsByIdentityAccountId | 出 | gRPC | 获取教师关联的学生列表 |
+| INT-04 | Student Service | IStudentHttpClient.GetStudentsByIdentityAccountIdAsync | 出 | HTTP | 按认证 userId 获取教师关联的学生列表 |
 | INT-05 | Student Service | StudentManagementGrpcService.SetDefaultStudent | 出 | gRPC | 设置默认学生 |
 | INT-06 | Student Service | StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 退回后标记上传记录为已退回 |
 | INT-07 | Student Service | StudentLearningGrpcService.RemoveImagesFromRecord | 出 | gRPC | 确认审核后从上传记录移除已处理图片 |
@@ -37,7 +37,7 @@
 | 场景 | 失败处理 |
 |------|----------|
 | Identity HTTP 调用失败（登录/Token 交换） | 返回 502 Bad Gateway |
-| Student gRPC 调用失败（登录时获取学生列表） | 降级：返回登录成功但 HasStudent=false，不阻塞登录 |
+| Student HTTP 调用失败（登录时获取学生列表） | 降级：返回登录成功但 HasStudent=false，不阻塞登录 |
 | Student gRPC 调用失败（审核后清理） | 仅记录 Warning 日志，不阻塞审核主流程 |
 | Mistake gRPC 调用失败（查询） | 返回 502 Bad Gateway |
 | Mistake gRPC 调用失败（单条审核） | 记录为失败 ID，继续处理其余条目 |

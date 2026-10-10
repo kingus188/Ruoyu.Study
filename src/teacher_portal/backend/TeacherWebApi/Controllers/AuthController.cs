@@ -70,95 +70,110 @@ public class AuthController : PortalSsoControllerBase
             });
         }
 
-        var knownByPhone = _teacherDb.IsTeacherByPhone(request.Phone);
+        return await LoginAsync(
+            IdentityTokenRequest.ForSms(request.Phone, request.Code, "teacher"),
+            request.Phone, cancellationToken);
+    }
 
+    [HttpPost("password-login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> PasswordLogin([FromBody] PasswordLoginRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return BadRequest(new TeacherLoginResponse
+            {
+                Success = false,
+                Message = "账号和密码不能为空"
+            });
+        }
+
+        return await LoginAsync(
+            IdentityTokenRequest.ForPassword(request.Username, request.Password, "teacher"),
+            verifiedPhone: null, cancellationToken);
+    }
+
+    private async Task<IActionResult> LoginAsync(
+        IdentityTokenRequest request, string? verifiedPhone, CancellationToken cancellationToken)
+    {
+        IdentityTokenResponse response;
         try
         {
-            var response = await TokenExchange.ExchangeAsync(
-                new IdentityTokenRequest(request.Phone, request.Code, RefreshToken: null, ClientType: "teacher"),
-                cancellationToken);
-
-            if (!response.Success)
-            {
-                return Ok(new TeacherLoginResponse
-                {
-                    Success = false,
-                    Message = response.Message
-                });
-            }
-
-            // Check teacher status: phone match first, then userId fallback.
-            var isTeacher = knownByPhone;
-            var userId = response.UserInfo?.UserId;
-
-            if (!isTeacher && !string.IsNullOrWhiteSpace(userId))
-            {
-                isTeacher = _teacherDb.IsTeacherByUserId(userId);
-            }
-
-            if (!isTeacher)
-            {
-                return Ok(new TeacherLoginResponse
-                {
-                    Success = false,
-                    Message = "该账号暂无教师权限，请联系管理员开通",
-                    IsTeacher = false
-                });
-            }
-
-            // Back-fill phone and userId into the teacher record.
-            if (!string.IsNullOrWhiteSpace(userId))
-            {
-                _teacherDb.UpdateUserId(request.Phone, userId);
-            }
-
-            var isTeacherFromJwt = response.UserInfo != null && response.UserInfo.Roles.Any(r =>
-                string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase));
-
-            if (!isTeacherFromJwt)
-            {
-                _logger.LogError("Teacher role not found in JWT for phone {Phone}, callback may not be registered or failed", request.Phone);
-                return Ok(new TeacherLoginResponse
-                {
-                    Success = false,
-                    Message = "教师权限验证失败，请确认回调服务已正确配置",
-                    IsTeacher = false
-                });
-            }
-
-            var teacherSubjects = _teacherDb.GetSubjectsByUserId(response.UserInfo!.UserId);
-            var loginResult = new TeacherLoginResponse
-            {
-                Success = true,
-                Message = response.Message,
-                AccessToken = response.AccessToken,
-                RefreshToken = response.RefreshToken,
-                ExpiresIn = response.ExpiresIn,
-                ExpiresAt = response.ExpiresAt,
-                IsTeacher = isTeacher,
-                UserInfo = response.UserInfo == null ? null : new TeacherUserInfo
-                {
-                    UserId = response.UserInfo.UserId,
-                    Username = response.UserInfo.Username,
-                    Phone = request.Phone,
-                    AuthMethod = response.UserInfo.AuthMethod,
-                    Roles = response.UserInfo.Roles.ToList(),
-                    Subjects = teacherSubjects,
-                    SubjectsName = Mappings.SubjectsToNames(teacherSubjects)
-                }
-            };
-
-            var students = await _studentInfoFetcher.FetchAsync(userId ?? string.Empty, cancellationToken);
-            loginResult.HasStudent = students.Count > 0;
-            loginResult.Students = students;
-
-            return Ok(loginResult);
+            response = await TokenExchange.ExchangeAsync(request, cancellationToken);
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogError(ex, "Identity service call failed, Phone: {Phone}", request.Phone);
+            _logger.LogError("Identity service login request failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+
+        if (!response.Success)
+        {
+            return Ok(new TeacherLoginResponse { Success = false, Message = response.Message });
+        }
+
+        var userInfo = response.UserInfo;
+        if (userInfo == null || string.IsNullOrWhiteSpace(userInfo.UserId)
+            || string.IsNullOrWhiteSpace(response.AccessToken))
+        {
+            _logger.LogError("Identity service returned an incomplete successful login response.");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+
+        var userId = userInfo.UserId;
+        var isTeacher = _teacherDb.IsTeacherByUserId(userId)
+            || (verifiedPhone != null && _teacherDb.IsTeacherByPhone(verifiedPhone));
+        if (!isTeacher)
+        {
+            return Ok(new TeacherLoginResponse
+            {
+                Success = false,
+                Message = "该账号暂无教师权限，请联系管理员开通",
+                IsTeacher = false
+            });
+        }
+
+        if (userInfo.Roles?.Any(r => string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase)) != true)
+        {
+            _logger.LogError("Teacher role not found in Identity login response.");
+            return Ok(new TeacherLoginResponse
+            {
+                Success = false,
+                Message = "教师权限验证失败，请确认回调服务已正确配置",
+                IsTeacher = false
+            });
+        }
+
+        // Only a successfully authenticated SMS phone may update the existing mapping.
+        if (verifiedPhone != null)
+        {
+            _teacherDb.UpdateUserId(verifiedPhone, userId);
+        }
+
+        var teacherSubjects = _teacherDb.GetSubjectsByUserId(userId);
+        var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+        return Ok(new TeacherLoginResponse
+        {
+            Success = true,
+            Message = response.Message,
+            AccessToken = response.AccessToken,
+            RefreshToken = response.RefreshToken,
+            ExpiresIn = response.ExpiresIn,
+            ExpiresAt = response.ExpiresAt,
+            IsTeacher = true,
+            UserInfo = new TeacherUserInfo
+            {
+                UserId = userId,
+                Username = userInfo.Username,
+                Phone = verifiedPhone ?? _teacherDb.GetByUserId(userId)?.Phone ?? string.Empty,
+                AuthMethod = userInfo.AuthMethod,
+                Roles = userInfo.Roles.ToList(),
+                Subjects = teacherSubjects,
+                SubjectsName = Mappings.SubjectsToNames(teacherSubjects)
+            },
+            HasStudent = students.Count > 0,
+            Students = students
+        });
     }
 
     [HttpGet("check-teacher")]

@@ -4,7 +4,7 @@
 
 | 编号 | 需求 | 详细文档 |
 |------|------|----------|
-| REQ-01 | 教师通过手机号+验证码登录系统 | [modules/Auth/SmsLogin/01-FEATURE.md](../modules/Auth/SmsLogin/01-FEATURE.md) |
+| REQ-01 | 教师通过账号密码或手机号验证码登录系统 | [教师登录](../modules/Auth/Login.md) |
 | REQ-02 | 教师通过 SSO 从其他系统跳转登录 | [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md) |
 | REQ-03 | Identity Service 回调验证教师角色 | [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md) |
 | REQ-04 | 管理员管理教师账号 | [modules/Admin/TeacherManagement/01-FEATURE.md](../modules/Admin/TeacherManagement/01-FEATURE.md) |

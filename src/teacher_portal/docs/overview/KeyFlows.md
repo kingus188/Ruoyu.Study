@@ -1,41 +1,10 @@
 # 关键流程 (KeyFlows)
 
-## 流程 1：教师 SMS 登录
+## 流程 1：教师登录
 
-触发条件：教师在登录页输入手机号和验证码
-参与服务：Teacher Portal → Identity Service, Student Service
+教师提交账号密码或手机号验证码，Portal 调用 SignaCore 对应 password/sms grant。两种方式进入同一个认证后处理：校验成功必要字段 → 认证 userId 的本地教师身份（仅短信保留已验证手机号兼容）→ teacher 角色 → 短信资料回填 → userId 科目与学生查询 → 现有登录响应。
 
-```
-Teacher Frontend     Teacher Portal        Identity Service    Student Service
-     |                     |                      |                  |
-     | POST /api/auth/     |                      |                  |
-     |   sms-login         |                      |                  |
-     |-------------------->|                      |                  |
-     |                     | IsTeacherByPhone?    |                  |
-     |                     |----(local DB)        |                  |
-     |                     |                      |                  |
-     |                     | GetToken(sms)        |                  |
-     |                     |--------------------->|                  |
-     |                     |  token + userInfo    |                  |
-     |                     |<---------------------|                  |
-     |                     |                      |                  |
-     |                     | UpdateUserId(phone,  |                  |
-     |                     |   userId) --(local)  |                  |
-     |                     |                      |                  |
-     |                     | GetStudentsByAccountId|                 |
-     |                     |---------------------------------------->|
-     |                     |  student list        |                  |
-     |                     |<----------------------------------------|
-     |                     |                      |                  |
-     |  login response     |                      |                  |
-     |  (token + students) |                      |                  |
-     |<--------------------|                      |                  |
-```
-
-关键点：
-- 如果手机号不在 teacher_accounts 表中，直接返回"无教师权限"
-- 如果 Identity 返回的角色中没有 teacher，返回"教师权限验证失败"
-- Student Service 查询失败时降级处理，不阻塞登录
+拒绝不返回令牌、不查学生、不回填资料。密码登录的展示手机号取本地记录，已有映射与科目不变；学生服务故障保留原空列表降级，无科目保持可登录。详细输入、输出、错误语义和验证见 [教师登录](../modules/Auth/Login.md)，共享 SSO、回调和 /me 行为沿用原契约。
 
 ## 流程 2：教师审核错题（确认）
 
