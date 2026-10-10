@@ -406,6 +406,52 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     .IsRequired();
                 b.ToTable("vocab_review_log");
             });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", b =>
+            {
+                b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<string>("BookId").IsRequired().HasColumnType("text").HasColumnName("book_id");
+                b.Property<string>("UnitIds").HasColumnType("text").HasColumnName("unit_ids");
+                b.Property<int>("DailyNewWords").HasColumnType("integer").HasColumnName("daily_new_words");
+                b.Property<int>("Controller").HasColumnType("smallint").HasColumnName("controller");
+                b.Property<Guid?>("ControllerTeacherId").HasColumnType("uuid").HasColumnName("controller_teacher_id");
+                b.Property<int>("Status").HasColumnType("smallint").HasColumnName("status");
+                b.Property<DateOnly>("StartDate").HasColumnType("date").HasColumnName("start_date");
+                b.Property<int>("TotalWords").HasColumnType("integer").HasColumnName("total_words");
+                b.Property<int>("Version").HasColumnType("integer").HasColumnName("version").IsConcurrencyToken();
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                b.HasKey("Id");
+                b.HasIndex("StudentId").IsUnique().HasDatabaseName("IX_vocab_plan_student_id_active").HasFilter("status = 1");
+                b.HasIndex("StudentId", "Status", "UpdatedAt");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Student");
+                b.ToTable("vocab_plan");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabPlanChangeEntity", b =>
+            {
+                b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                b.Property<Guid>("PlanId").HasColumnType("uuid").HasColumnName("plan_id");
+                b.Property<int>("ActorType").HasColumnType("smallint").HasColumnName("actor_type");
+                b.Property<Guid?>("ActorTeacherId").HasColumnType("uuid").HasColumnName("actor_teacher_id");
+                b.Property<string>("Action").IsRequired().HasColumnType("text").HasColumnName("action");
+                b.Property<string>("BeforeValues").HasColumnType("text").HasColumnName("before_values");
+                b.Property<string>("AfterValues").HasColumnType("text").HasColumnName("after_values");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.HasKey("Id");
+                b.HasIndex("PlanId", "CreatedAt");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", "Plan")
+                    .WithMany()
+                    .HasForeignKey("PlanId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Plan");
+                b.ToTable("vocab_plan_change");
+            });
 Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Configure(modelBuilder);
 #pragma warning restore 612, 618
         }

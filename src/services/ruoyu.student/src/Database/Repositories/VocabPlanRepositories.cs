@@ -1,0 +1,164 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Student.Database.Entities;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+
+namespace Ruoyu.Study.Student.Database.Repositories;
+
+public class VocabPlanRepository : IVocabPlanRepository
+{
+    private static readonly JsonSerializerOptions UnitIdsJsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly StudentDbContext _dbContext;
+
+    public VocabPlanRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<VocabPlanModel?> FindByIdAsync(Guid planId, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabPlans.FindAsync(new object[] { planId }, cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public virtual Task<VocabPlanModel?> FindActiveByStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+        FirstByStudentAsync(studentId, (int)VocabPlanStatus.Active, cancellationToken);
+
+    public Task<VocabPlanModel?> FindLatestFinishedByStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+        FirstByStudentAsync(studentId, null, cancellationToken);
+
+    private async Task<VocabPlanModel?> FirstByStudentAsync(Guid studentId, int? status, CancellationToken cancellationToken)
+    {
+        var query = _dbContext.VocabPlans.AsNoTracking().Where(p => p.StudentId == studentId);
+        if (status.HasValue)
+        {
+            query = query.Where(p => p.Status == status.Value);
+        }
+        else
+        {
+            // 最近一个已结束计划：Completed/Ended 中 UpdatedAt 最大者。
+            query = query.Where(p => p.Status != (int)VocabPlanStatus.Active);
+        }
+
+        var entity = await query
+            .OrderByDescending(p => p.UpdatedAt)
+            .ThenByDescending(p => p.Id)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public async Task<List<VocabPlanModel>> ListByIdsAsync(IReadOnlyCollection<Guid> planIds, CancellationToken cancellationToken = default)
+    {
+        if (planIds.Count == 0)
+        {
+            return [];
+        }
+
+        var entities = await _dbContext.VocabPlans.AsNoTracking()
+            .Where(p => planIds.Contains(p.Id))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.Select(ToModel).ToList();
+    }
+
+    public Task AddAsync(VocabPlanModel plan, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.VocabPlans.AddAsync(ToEntity(plan), cancellationToken).AsTask();
+    }
+
+    public async Task UpdateAsync(VocabPlanModel plan, CancellationToken cancellationToken = default)
+    {
+        // 与 MemoryCardRepository 相同的乐观版本约定：
+        // 实体版本 = 读到的版本 + 1，并把 OriginalValue 固定为读到的版本。
+        var entity = await _dbContext.VocabPlans.FindAsync(new object[] { plan.Id }, cancellationToken).ConfigureAwait(false);
+        if (entity is null)
+        {
+            throw new InvalidOperationException($"Vocabulary plan {plan.Id} is not loaded and cannot be updated.");
+        }
+
+        entity.BookId = plan.BookId;
+        entity.UnitIds = SerializeUnitIds(plan.UnitIds);
+        entity.DailyNewWords = plan.DailyNewWords;
+        entity.Controller = (int)plan.Controller;
+        entity.ControllerTeacherId = plan.ControllerTeacherId;
+        entity.Status = (int)plan.Status;
+        entity.TotalWords = plan.TotalWords;
+        entity.UpdatedAt = plan.UpdatedAt;
+        entity.Version = plan.Version + 1;
+        _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = plan.Version;
+        plan.Version = entity.Version;
+    }
+
+    private static string? SerializeUnitIds(List<string>? unitIds) =>
+        unitIds is null || unitIds.Count == 0 ? null : JsonSerializer.Serialize(unitIds, UnitIdsJsonOptions);
+
+    private static List<string>? DeserializeUnitIds(string? unitIds)
+    {
+        if (string.IsNullOrEmpty(unitIds))
+        {
+            return null;
+        }
+        var parsed = JsonSerializer.Deserialize<List<string>>(unitIds, UnitIdsJsonOptions);
+        return parsed is null || parsed.Count == 0 ? null : parsed;
+    }
+
+    private static VocabPlanEntity ToEntity(VocabPlanModel model) => new()
+    {
+        Id = model.Id,
+        StudentId = model.StudentId,
+        BookId = model.BookId,
+        UnitIds = SerializeUnitIds(model.UnitIds),
+        DailyNewWords = model.DailyNewWords,
+        Controller = (int)model.Controller,
+        ControllerTeacherId = model.ControllerTeacherId,
+        Status = (int)model.Status,
+        StartDate = model.StartDate,
+        TotalWords = model.TotalWords,
+        Version = model.Version,
+        CreatedAt = model.CreatedAt,
+        UpdatedAt = model.UpdatedAt,
+    };
+
+    private static VocabPlanModel ToModel(VocabPlanEntity entity) => new()
+    {
+        Id = entity.Id,
+        StudentId = entity.StudentId,
+        BookId = entity.BookId,
+        UnitIds = DeserializeUnitIds(entity.UnitIds),
+        DailyNewWords = entity.DailyNewWords,
+        Controller = (VocabPlanController)entity.Controller,
+        ControllerTeacherId = entity.ControllerTeacherId,
+        Status = (VocabPlanStatus)entity.Status,
+        StartDate = entity.StartDate,
+        TotalWords = entity.TotalWords,
+        Version = entity.Version,
+        CreatedAt = entity.CreatedAt,
+        UpdatedAt = entity.UpdatedAt,
+    };
+}
+
+public class VocabPlanChangeRepository : IVocabPlanChangeRepository
+{
+    private readonly StudentDbContext _dbContext;
+
+    public VocabPlanChangeRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public Task AddAsync(VocabPlanChangeModel change, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.VocabPlanChanges.AddAsync(new VocabPlanChangeEntity
+        {
+            Id = change.Id,
+            PlanId = change.PlanId,
+            ActorType = (int)change.ActorType,
+            ActorTeacherId = change.ActorTeacherId,
+            Action = change.Action,
+            BeforeValues = change.BeforeValues,
+            AfterValues = change.AfterValues,
+            CreatedAt = change.CreatedAt,
+        }, cancellationToken).AsTask();
+    }
+}
