@@ -38,6 +38,15 @@ RUOYU_ADMIN_IMAGE="${RUOYU_ADMIN_IMAGE:-ghcr.io/philfanzhou/ruoyu.admin:latest}"
 RUOYU_ADMIN_CONTAINER_NAME="${RUOYU_ADMIN_CONTAINER_NAME:-ruoyu-admin}"
 RUOYU_ADMIN_PORT="${RUOYU_ADMIN_PORT:-5020}"
 
+# Lexarbor（IKKT4R）：原 Vocabulary 已迁出为外部仓库通用开源产品，测试环境将其作为
+# 外部依赖重新部署（与 StructaDoc / Ruoyu.Admin 同一模式：拉 GHCR 官方镜像，不构建）。
+# LEXARBOR_IMAGE 可固定具体版本（Lexarbor #239/#240 发布后应固定；latest 不保证包含
+# Student 后续所需新接口）。/api 匿名，仅限内网开放；管理端经 SignaCore 托管登录。
+LEXARBOR_IMAGE="${LEXARBOR_IMAGE:-ghcr.io/philfanzhou/lexarbor:latest}"
+LEXARBOR_CONTAINER_NAME="${LEXARBOR_CONTAINER_NAME:-lexarbor}"
+LEXARBOR_PORT="${LEXARBOR_PORT:-5008}"
+LEXARBOR_PUBLIC_API_PERMIT_LIMIT="${LEXARBOR_PUBLIC_API_PERMIT_LIMIT:-3000}"
+
 cd "$REPO_ROOT"
 
 echo "================================================"
@@ -109,7 +118,7 @@ BUSINESS_CONTAINERS=(
     ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
     ruoyu-homework ruoyu-mistake ruoyu-student "$SIGNACORE_CONTAINER_NAME"
-    structadoc
+    structadoc "$LEXARBOR_CONTAINER_NAME"
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
     docker stop "$c" 2>/dev/null || true
@@ -255,6 +264,80 @@ else
 fi
 echo ""
 
+# 3.2b Lexarbor（外部依赖服务，原 Vocabulary；GHCR 官方镜像，IKKT4R）
+#     词库与出题，/api 匿名（仅限内网开放，RateLimits__PublicApi__PermitLimit 默认调至
+#     3000/60s）；管理端经 SignaCore 托管登录，Confidential Code 客户端与 PerApplication
+#     受众由 register-apps.sh 的 LEXARBOR 应用收敛，凭据在 3.1 已 source 进本脚本。
+#     数据自持 SQLite 于 /app/data（含 Data Protection 根密钥文件），绑定挂载保留数据。
+echo "--- 3.2b 启动 Lexarbor（外部镜像）---"
+if ! docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
+    echo "  解析 Lexarbor 镜像: $LEXARBOR_IMAGE"
+    docker pull "$LEXARBOR_IMAGE" >/dev/null 2>&1 || true
+fi
+if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
+    # 绑定挂载保持宿主属主：容器须以运行本脚本的用户运行，且数据目录必须 owner-only
+    # （Lexarbor Data Protection 根密钥源拒绝任何 group/other 位，见其 Deployment.md
+    # "Data Protection key storage"；镜像自有 0700，这里对已有目录做一次性收敛）。
+    mkdir -p "$REPO_ROOT/data/lexarbor"
+    chmod 700 "$REPO_ROOT/data/lexarbor"
+    # Authority 供容器内 OIDC 发现（须从容器可达）；Issuer 必须与发现文档 issuer 精确
+    # 一致（Authority 为 http 且非 loopback 时需 LEXARBOR_REQUIRE_HTTPS_METADATA=false，
+    # 见 Lexarbor Deployment.md "Administrator sign-in"）。
+    LEXARBOR_IDENTITY_AUTHORITY="${LEXARBOR_IDENTITY_AUTHORITY:-${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}}"
+    LEXARBOR_IDENTITY_ISSUER="${LEXARBOR_IDENTITY_ISSUER:-$LEXARBOR_IDENTITY_AUTHORITY}"
+    # 容器只接受单个 Redirect/PostLogout URI：默认取 register-apps.sh 已注册集合的
+    # 第一个 URI（单一来源，避免两处不一致）；注册了多个 URI 时必须显式覆盖。
+    LEXARBOR_REDIRECT_URI="${LEXARBOR_REDIRECT_URI:-${LEXARBOR_REDIRECT_URIS%% *}}"
+    LEXARBOR_POST_LOGOUT_REDIRECT_URI="${LEXARBOR_POST_LOGOUT_REDIRECT_URI:-${LEXARBOR_POST_LOGOUT_URIS%% *}}"
+    LEXARBOR_ENV=(
+      -e "IdentityService__Authority=$LEXARBOR_IDENTITY_AUTHORITY"
+      -e "IdentityService__Issuer=$LEXARBOR_IDENTITY_ISSUER"
+      -e "IdentityService__Audience=${IDENTITY_APP_ID_LEXARBOR}"
+      -e "AdminAuthentication__OidcCode__ClientId=${IDENTITY_APP_ID_LEXARBOR}"
+      -e "AdminAuthentication__OidcCode__ClientSecret=${IDENTITY_APP_SECRET_LEXARBOR}"
+      -e "AdminAuthentication__OidcCode__RedirectUri=${LEXARBOR_REDIRECT_URI:?LEXARBOR_REDIRECT_URI is required (or set LEXARBOR_REDIRECT_URIS, as registered by register-apps.sh)}"
+      -e "RateLimits__PublicApi__PermitLimit=$LEXARBOR_PUBLIC_API_PERMIT_LIMIT"
+    )
+    if [ -n "${LEXARBOR_POST_LOGOUT_REDIRECT_URI:-}" ]; then
+        LEXARBOR_ENV+=(-e "AdminAuthentication__OidcCode__PostLogoutRedirectUri=$LEXARBOR_POST_LOGOUT_REDIRECT_URI")
+    fi
+    if [ -n "${LEXARBOR_REQUIRE_HTTPS_METADATA:-}" ]; then
+        LEXARBOR_ENV+=(-e "IdentityService__RequireHttpsMetadata=$LEXARBOR_REQUIRE_HTTPS_METADATA")
+    fi
+    docker rm -f "$LEXARBOR_CONTAINER_NAME" 2>/dev/null || true
+    docker run -d \
+      --name "$LEXARBOR_CONTAINER_NAME" \
+      --restart unless-stopped \
+      --user "$(id -u):$(id -g)" \
+      -p "${LEXARBOR_PORT}:5008" \
+      -v "$REPO_ROOT/data/lexarbor:/app/data" \
+      -e TZ=Asia/Shanghai \
+      "${LEXARBOR_ENV[@]}" \
+      "$LEXARBOR_IMAGE" >/dev/null
+    # 首次启动含 SQLite 建库与迁移（容器 HEALTHCHECK 亦延迟 30 秒），做有界重试；
+    # 失败只告警并打印日志尾部，不阻断其他服务（与 StructaDoc、Admin 一致）。
+    LEXARBOR_READY=false
+    for attempt in $(seq 1 30); do
+        if curl -fsS --max-time 3 "http://localhost:${LEXARBOR_PORT}/health/ready" >/dev/null 2>&1; then
+            LEXARBOR_READY=true
+            break
+        fi
+        sleep 2
+    done
+    if [ "$LEXARBOR_READY" = true ]; then
+        echo "  [OK] $LEXARBOR_CONTAINER_NAME ready on :${LEXARBOR_PORT}"
+    else
+        echo "  [WARN] Lexarbor 未在 :${LEXARBOR_PORT} 通过 /health/ready（可稍后复查；管理登录与词书导入将不可用）"
+        docker logs --tail 20 "$LEXARBOR_CONTAINER_NAME" 2>&1
+    fi
+else
+    echo "  [WARN] Lexarbor 镜像 $LEXARBOR_IMAGE 不可用，跳过部署。"
+    echo "         镜像来自外部仓库 Lexarbor 的 GHCR 官方发布；检查网络与 GHCR 可达性，"
+    echo "         或用 LEXARBOR_IMAGE 指定替代镜像。"
+    echo "         影响：词库与出题服务不可用；不影响其他服务。"
+fi
+echo ""
+
 # 3.3 Student/Mistake/Homework
 echo "--- 3.3 启动微服务 ---"
 MICROSERVICES=(
@@ -368,12 +451,12 @@ sleep 15
 # 3.7 容器状态总览
 echo ""
 echo "--- 3.7 容器状态总览 ---"
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|structadoc|NAMES"
-CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=structadoc' | wc -l)
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|structadoc|lexarbor|NAMES"
+CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=structadoc' --filter 'name=lexarbor' | wc -l)
 echo ""
-echo "  Total containers (ruoyu + structadoc): $CONTAINER_COUNT"
-if [ "$CONTAINER_COUNT" -lt 19 ]; then
-    echo "  [WARN] Expected at least 19 containers (18 ruoyu + 1 structadoc), got $CONTAINER_COUNT"
+echo "  Total containers (ruoyu + structadoc + lexarbor): $CONTAINER_COUNT"
+if [ "$CONTAINER_COUNT" -lt 20 ]; then
+    echo "  [WARN] Expected at least 20 containers (18 ruoyu + 1 structadoc + 1 lexarbor), got $CONTAINER_COUNT"
     echo "         检查未启动的容器日志：docker logs <name>"
 fi
 echo ""

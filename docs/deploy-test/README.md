@@ -47,6 +47,10 @@ export ASSISTANT_SMS_PROFILE_KEY='...'
 export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
 export ASSISTANT_CALLBACK_URL=https://assistant.test.ruoyu.study/api/auth/callback
 export ADMIN_CALLBACK_URL=https://admin.test.ruoyu.study/api/auth/callback
+# Lexarbor（外部依赖，IKKT4R）：SignaCore Confidential Code 客户端的精确回调，
+# 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
+export LEXARBOR_REDIRECT_URIS='http://192.168.55.10:5008/admin/auth/callback'
+export LEXARBOR_POST_LOGOUT_URIS='http://192.168.55.10:5008/admin/auth/logout/return'
 # 已有应用还必须分别从部署 secret 注入：
 export IDENTITY_APP_ID_USER='...'
 export IDENTITY_APP_SECRET_USER='...'
@@ -58,6 +62,13 @@ export IDENTITY_APP_ID_ADMIN='...'
 export IDENTITY_APP_SECRET_ADMIN='...'
 export IDENTITY_APP_ID_DOCLIBRARY='...'
 export IDENTITY_APP_SECRET_DOCLIBRARY='...'
+export IDENTITY_APP_ID_LEXARBOR='...'
+export IDENTITY_APP_SECRET_LEXARBOR='...'
+# Lexarbor 容器侧 OIDC 发现（可选覆盖；Redirect/PostLogout 默认取上方已注册集合的第一个 URI）。
+# Authority 须从容器网络可达；http 且非 loopback 时需 LEXARBOR_REQUIRE_HTTPS_METADATA=false。
+# export LEXARBOR_IDENTITY_AUTHORITY='http://192.168.55.10:5002'
+# export LEXARBOR_IDENTITY_ISSUER='https://identity.test.ruoyu.study'
+# export LEXARBOR_REQUIRE_HTTPS_METADATA=false
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
@@ -82,6 +93,16 @@ SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可�
 测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。四个 Portal 与 DocLibrary 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
 
 四个 Portal 与 DocLibrary 使用五个独立应用。其中 `ADMIN` 应用的消费方已于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**两者的应用注册仍由本仓库的 `register-apps.sh` 负责**：它们是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN` 与 `IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给对应外部仓库的 `start.sh`（或 `rebuild-and-test.sh` 的 `docker run`）。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher、Assistant、Admin 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 仍需逐应用显式指定，AudienceMode 保持 `Shared`。
+
+## Lexarbor 部署（外部依赖，IKKT4R）
+
+Lexarbor（原 Vocabulary，已迁出为外部仓库通用开源产品）在测试环境作为外部依赖重新部署：`rebuild-and-test.sh` 的 3.2b 节拉取其 GHCR 官方镜像（`ghcr.io/philfanzhou/lexarbor`，`LEXARBOR_IMAGE` 可固定版本）并以单容器启动（容器名 `lexarbor`，宿主机端口 5008 → 容器 5008，数据目录 `data/lexarbor` 绑定挂载到 `/app/data`，owner-only）。镜像不可用或 `/health/ready` 失败时只告警，不阻断其他服务。它不使用 Consul，不依赖本仓库数据库。
+
+SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidential Code 客户端、PerApplication 受众、精确回调与 post-logout URI，禁用短信），凭据写入同一 0600 交接文件并由部署脚本注入容器环境。Lexarbor 管理端要求访问令牌含 `role=admin`，由 SignaCore bootstrap 管理员天然满足。**首次部署后**：打开 `http://<测试机>:5008/admin/auth/start`，经 SignaCore 托管登录进入 Lexarbor 管理端创建并导入词书——Lexarbor 镜像不随附任何词书数据，`/api/vocabulary-books/all` 返回空书单属正常。冒烟检查：`curl http://<测试机>:5008/health/ready` 返回 200；`curl http://<测试机>:5008/api/vocabulary-books/all` 返回统一信封。
+
+私网 HTTP 管理登录只用于隔离测试网络：SignaCore 0.1.16+ 对 http 与 https Redirect URI 在所有环境等效输入，Lexarbor 亦接受 `http://` 回调（无需任何 Testing 环境开关；历史 `LEXARBOR_HOSTED_LOGIN_HTTP_TEST_ORIGINS` 变量已移除，设置它会阻止启动）。**生产部署必须注册并使用 HTTPS 回调**，不得沿用测试机的私网 HTTP 回调；Lexarbor `/api` 匿名，5008 只能在内网开放（调高的匿名限流 `RateLimits__PublicApi__PermitLimit` 对所有能访问 5008 的地址生效）。
+
+数据与备份：Lexarbor 自持 SQLite（`/app/data` 内 `vocabulary.db`）与 Data Protection 根密钥文件（`/app/data/data-protection-root-key`，owner-only）。两者必须按 [Lexarbor Deployment.md](https://github.com/philfanzhou/Lexarbor/blob/main/docs/development/Deployment.md) 的 "Database" 与 "Data Protection key storage" 一致性要求一起备份、分开存放（停写后复制或使用 SQLite 在线备份；丢失根密钥只使管理员会话失效，词书数据不受影响）。回滚 = 删除 `lexarbor` 容器与脚本 3.2b 节，`data/lexarbor` 目录可保留。
 
 **Admin 受众迁移顺序（IKJ8MO，兼容窗口 IKJ8PJ + 切换 IKJCMI）**：迁移由同一脚本 `register-apps.sh` 的参数表达为两步运行，先窗口后切换。第一步（兼容窗口）：Teacher Portal 与 Assistant Portal 以 `IDENTITY_ADMIN_APP_ID=<IDENTITY_APP_ID_ADMIN>` 启动——`rebuild-and-test.sh` 在 source 凭据文件后自动传递，两个 `start-api.sh` 将其映射为容器环境 `IdentityService__AdminAudience`（为空则不传，Portal 失败关闭行为不变）——它们的管理端（Ruoyu.Admin 代理的 `api/admin/*`）进入同时接受共享受众与 Admin AppId 受众的兼容窗口，普通业务端点不受影响。第二步（切换）：`ADMIN_AUDIENCE_MODE=PerApplication ADMIN_REDIRECT_URIS='<空格分隔的 HTTPS Redirect URI>' [ADMIN_POST_LOGOUT_URIS='<可选 PostLogout URI>']` 运行 `register-apps.sh`，脚本按固定顺序收敛：先注册缺失 URI（code flow 关闭期间），再翻转受众为 PerApplication，再启用 Confidential 授权码策略（openid+profile、无 refresh token），最后按注册 id 删除多余 URI；重复运行幂等（读现状做差集，不重放已注册 URI），URI 被 SignaCore 拒绝（非 HTTPS、localhost、超长等）时脚本在受众翻转前显式失败，不产生半切换。回滚：改回 `ADMIN_AUDIENCE_MODE=Shared` 重跑（只翻转受众，URI 与策略保留为惰性注册）；回退 Shared 且授权码仍启用期间，SignaCore 以 400 冻结 URI 增删，逃生门是恢复 `PerApplication` 或先经 oidc-policy 关闭授权码（`allowAuthorizationCode=false`）。Redirect URI 必须精确且 HTTPS（Production 拒绝 http 与 localhost），生产同构测试环境对应 Ruoyu.Admin 的实际回调地址。第三步（收紧，IKJE0J 已实现、启用时点属父项）：跨服务 E2E 通过且旧共享 admin 令牌过期后，以 `IDENTITY_ADMIN_API_STRICT=true`（或任何非空值）重启两个 Portal——`rebuild-and-test.sh` 按条件透传 `IDENTITY_ADMIN_API_STRICT`（默认不传），两个 `start-api.sh` 将其映射为容器环境 `IdentityService__AdminApiStrictAudience`——管理端进入只接受 Admin AppId 受众的收紧模式，共享受众令牌一律 401，普通业务端点不受影响；`true` 且 `IDENTITY_ADMIN_APP_ID` 为空时 Portal 启动显式失败（`OptionsValidationException`，消息只含配置键）。收紧回滚：去掉 `IDENTITY_ADMIN_API_STRICT`（或置 `false`）重启即恢复双受众窗口；收紧与回滚都是启动快照。两个 Portal 的启动日志只记录 `AdminAudienceConfigured` 与 `AdminApiStrictAudience` 两个布尔值，受众值不进入日志。
 

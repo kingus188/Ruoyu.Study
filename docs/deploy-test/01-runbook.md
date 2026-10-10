@@ -181,6 +181,8 @@ bash src/assistant_portal/start-api.sh &
 
 Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不在本仓库构建。测试环境直接拉取其 CI 的 GHCR 官方镜像：`docs/deploy-test/scripts/rebuild-and-test.sh` 默认解析 `ghcr.io/philfanzhou/ruoyu.admin:latest` 并启动（`RUOYU_ADMIN_IMAGE` 可固定版本）；镜像不可用时脚本降级为警告并跳过，此时 **E2E 整套用例都会失败**——所有 case 都以 Admin API 为准备与断言通道。
 
+Lexarbor（原 Vocabulary，外部依赖，IKKT4R）同样不在本仓库构建：`rebuild-and-test.sh` 的 3.2b 节默认拉取 `ghcr.io/philfanzhou/lexarbor:latest` 并启动（`LEXARBOR_IMAGE` 可固定版本；容器名 `lexarbor`，5008 → 5008，数据目录 `data/lexarbor` owner-only 挂载）。镜像不可用或 `/health/ready` 失败只告警不阻断其他服务。其 `LEXARBOR` SignaCore 应用由 `register-apps.sh` 注册/校验（Confidential Code 客户端、PerApplication 受众、精确私网 HTTP 回调）；首次部署后经 SignaCore 托管登录其管理端导入词书，生产部署必须改用 HTTPS 回调——详见 [`README.md`](./README.md) 的「Lexarbor 部署」。
+
 > ✅ **N2 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`。
 
 > ✅ **N3 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
@@ -322,7 +324,7 @@ bash tests/e2e/run.sh
 | Admin Portal（外部部署，GHCR 镜像） | 5020 | 5020 |
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
-**局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
+**局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、Lexarbor 5008（外部依赖）、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
 
 **可能未发布到宿主机的服务**：
 

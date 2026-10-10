@@ -34,11 +34,21 @@ done
 
 # ADMIN audience convergence (IKJCMI). Shared (the default) keeps the historical five-app
 # behavior; a PerApplication run additionally converges the interactive OIDC client
-# configuration. Redirect URIs must be absolute HTTPS; SignaCore rejects http and localhost
-# values outside a Development environment.
+# configuration. Production ADMIN deployments register absolute HTTPS Redirect URIs;
+# SignaCore 0.1.16+ additionally accepts exact http URIs (isolated test networks only,
+# e.g. the Lexarbor callbacks below).
 ADMIN_AUDIENCE_MODE="${ADMIN_AUDIENCE_MODE:-Shared}"
 ADMIN_REDIRECT_URIS="${ADMIN_REDIRECT_URIS-}"
 ADMIN_POST_LOGOUT_URIS="${ADMIN_POST_LOGOUT_URIS-}"
+
+# Lexarbor (external repository, IKKT4R) always runs PerApplication with a Confidential
+# authorization-code client; its exact callbacks are required inputs. On the test machine
+# the private-HTTP callbacks (http://<host>:5008/admin/auth/callback and
+# .../admin/auth/logout/return) are registered as-is: SignaCore 0.1.16+ treats http and
+# https redirect URIs as equal inputs in every environment. Production must register
+# HTTPS callbacks instead (see docs/deploy-test/README.md).
+LEXARBOR_REDIRECT_URIS="${LEXARBOR_REDIRECT_URIS:?LEXARBOR_REDIRECT_URIS is required (e.g. 'http://<test-host>:5008/admin/auth/callback')}"
+LEXARBOR_POST_LOGOUT_URIS="${LEXARBOR_POST_LOGOUT_URIS-}"
 
 if [ "$ADMIN_AUDIENCE_MODE" != "Shared" ] && [ "$ADMIN_AUDIENCE_MODE" != "PerApplication" ]; then
     echo "FAIL: ADMIN_AUDIENCE_MODE must be Shared or PerApplication" >&2
@@ -143,9 +153,10 @@ admin_write() {
     return 1
 }
 
-# Converges the ADMIN application onto a PerApplication audience with the Confidential
+# Converges an application onto a PerApplication audience with the Confidential
 # authorization-code client (openid+profile, no refresh token, unbounded session age).
-# The order is fixed so every intermediate state stays policy-valid:
+# Generalized from the ADMIN convergence (IKJCMI); the display name only labels the
+# script output. The order is fixed so every intermediate state stays policy-valid:
 #   1. POST missing Redirect URIs, then missing PostLogout URIs, while the code flow is off;
 #   2. PUT audience-mode PerApplication;
 #   3. PUT oidc-policy enabling the code flow;
@@ -161,10 +172,11 @@ admin_write() {
 # policy registrations stay. While the audience is Shared with the code flow still on,
 # SignaCore freezes URI additions and removals with 400; the escape hatches are restoring
 # PerApplication or first disabling the code flow via an oidc-policy PUT.
-converge_admin_oidc() {
-    local app_id="$1"
-    local redirect_uris="$2"
-    local post_logout_uris="$3"
+converge_oidc() {
+    local display_name="$1"
+    local app_id="$2"
+    local redirect_uris="$3"
+    local post_logout_uris="$4"
 
     curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
     python3 - "$OIDC_FILE" "$redirect_uris" "$post_logout_uris" > "$OIDC_PLAN_FILE" <<'PY'
@@ -239,12 +251,12 @@ PY
     if [ -n "$(printf '%s' "$add_redirect" | tr -d '[:space:]')" ]; then
         admin_write POST "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris" \
             "$(python3 -c 'import json,sys; print(json.dumps({"kind":"Redirect","uris":sys.argv[1].split()}))' "$add_redirect")"
-        echo "  registered $(printf '%s' "$add_redirect" | wc -w | tr -d ' ') redirect URI(s) for Admin Portal"
+        echo "  registered $(printf '%s' "$add_redirect" | wc -w | tr -d ' ') redirect URI(s) for $display_name"
     fi
     if [ -n "$(printf '%s' "$add_post_logout" | tr -d '[:space:]')" ]; then
         admin_write POST "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris" \
             "$(python3 -c 'import json,sys; print(json.dumps({"kind":"PostLogout","uris":sys.argv[1].split()}))' "$add_post_logout")"
-        echo "  registered $(printf '%s' "$add_post_logout" | wc -w | tr -d ' ') post-logout URI(s) for Admin Portal"
+        echo "  registered $(printf '%s' "$add_post_logout" | wc -w | tr -d ' ') post-logout URI(s) for $display_name"
     fi
 
     admin_write PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" '{"mode":"PerApplication"}'
@@ -253,11 +265,11 @@ PY
 
     for registration_id in $delete_ids; do
         admin_write DELETE "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris/$registration_id"
-        echo "  removed surplus OIDC registration $registration_id for Admin Portal"
+        echo "  removed surplus OIDC registration $registration_id for $display_name"
     done
 
     curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
-    python3 - "$OIDC_FILE" "$OIDC_PLAN_FILE" <<'PY'
+    python3 - "$OIDC_FILE" "$OIDC_PLAN_FILE" "$display_name" <<'PY'
 import json, sys
 
 oidc = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -278,8 +290,8 @@ if redirect != sorted(plan["redirectTargets"]):
 if post_logout != sorted(plan["postLogoutTargets"]):
     errors.append(f"post-logout URIs {post_logout} != {sorted(plan['postLogoutTargets'])}")
 if errors:
-    raise SystemExit("FAIL: Admin Portal OIDC state did not converge: " + "; ".join(errors))
-print(f"  Admin Portal OIDC converged: audience=PerApplication, code flow on, "
+    raise SystemExit(f"FAIL: {sys.argv[3]} OIDC state did not converge: " + "; ".join(errors))
+print(f"  {sys.argv[3]} OIDC converged: audience=PerApplication, code flow on, "
       f"{len(redirect)} redirect URI(s), {len(post_logout)} post-logout URI(s)")
 PY
 }
@@ -353,7 +365,7 @@ PY
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$sms_payload" >/dev/null
     fi
     if [ "$audience_mode" = "PerApplication" ]; then
-        converge_admin_oidc "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
+        converge_oidc "$app_name" "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
     else
         curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data '{"mode":"Shared"}' >/dev/null
@@ -385,11 +397,17 @@ ensure_app ADMIN "Admin Portal" "$ADMIN_CALLBACK_URL" "Disabled" "" \
 # 凭据变量键仍为 IDENTITY_APP_ID_DOCLIBRARY / _SECRET_DOCLIBRARY，应用改名与凭据轮换
 # 属独立的运维迁移任务，不随本次代码迁出执行。
 ensure_app DOCLIBRARY "DocLibrary" "" "Disabled" ""
+# Lexarbor（IKKT4R）：外部仓库，测试环境作为外部依赖重新部署；管理端经 SignaCore
+# 托管登录（Confidential Code 客户端、PerApplication 受众、精确回调，Lexarbor
+# Deployment.md "Connecting to SignaCore"）。不配置应用级 callback、禁用短信；
+# 凭据写入同一 0600 交接文件，交由 rebuild-and-test.sh 注入容器环境。
+ensure_app LEXARBOR "Lexarbor" "" "Disabled" "" \
+    "PerApplication" "$LEXARBOR_REDIRECT_URIS" "$LEXARBOR_POST_LOGOUT_URIS"
 
 umask 077
 {
     echo "# Generated by register-apps.sh; contains deployment secrets."
-    for key in USER TEACHER ASSISTANT ADMIN DOCLIBRARY; do
+    for key in USER TEACHER ASSISTANT ADMIN DOCLIBRARY LEXARBOR; do
         id_var="IDENTITY_APP_ID_${key}"
         secret_var="IDENTITY_APP_SECRET_${key}"
         printf 'export %s=%q\n' "$id_var" "${!id_var}"
