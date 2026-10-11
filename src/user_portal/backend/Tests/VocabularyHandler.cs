@@ -8,6 +8,9 @@ public sealed class VocabularyHandler : HttpMessageHandler
 {
     public sealed record Captured(string Path, JsonObject? Body, bool HasCredentials);
     public List<Captured> Requests { get; } = new();
+    public Dictionary<string, JsonNode?> RoutedData { get; } = new();
+    public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public JsonObject? Plan { get; set; }
     public JsonNode? Data { get; set; }
     public int Status { get; set; } = 200;
@@ -18,6 +21,12 @@ public sealed class VocabularyHandler : HttpMessageHandler
         var body = request.Content == null ? null : JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject;
         Requests.Add(new(request.RequestUri!.PathAndQuery, body, request.Headers.Authorization != null
             || request.Headers.Any(header => header.Key.Contains("Secret", StringComparison.OrdinalIgnoreCase))));
+        if (Failure == "cancel")
+        {
+            Entered.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            catch (OperationCanceledException) { Cancelled.TrySetResult(); throw; }
+        }
         if (Failure == "network") throw new HttpRequestException("private");
         if (Failure == "timeout") throw new TaskCanceledException("private");
         if (Failure == "malformed") return new(HttpStatusCode.OK) { Content = new StringContent("private malformed") };
@@ -26,6 +35,7 @@ public sealed class VocabularyHandler : HttpMessageHandler
             request.RequestUri.AbsolutePath.EndsWith("/plan") ? new JsonObject { ["active"] = Plan?.DeepClone(), ["latestFinished"] = null } :
             request.RequestUri.AbsolutePath.EndsWith("/units") ? new JsonObject { ["units"] = new JsonArray() } :
             new JsonObject { ["books"] = new JsonArray() });
+        foreach (var pair in RoutedData) if (request.RequestUri.AbsolutePath.EndsWith(pair.Key)) data = pair.Value?.DeepClone();
         var result = Status == 200 ? new JsonObject { ["success"] = true, ["data"] = data } :
             new JsonObject { ["success"] = false, ["code"] = Code, ["message"] = "private upstream body" };
         return new((HttpStatusCode)Status) { Content = new StringContent(result.ToJsonString(), Encoding.UTF8, "application/json") };

@@ -12,6 +12,18 @@
 
       <h3 class="card-title">{{ item.title || '未命名作业' }}</h3>
 
+      <div v-if="item.homeworkType === 'VocabularyPlan'" class="vocabulary-progress">
+        <template v-if="planStats && !planStats.missing">
+          <p>学习进度 {{ vocabularyPercent(planStats.learningProgress) }} · {{ planStats.learnedWords }}/{{ planStats.totalWords }} 词</p>
+          <p>打卡 {{ planStats.checkInDays }}/{{ planStats.elapsedDays }} 天 · {{ vocabularyPercent(planStats.checkInRate) }}</p>
+          <p>此前计划已学 {{ planStats.previouslyLearnedWords }} 词</p>
+        </template>
+        <p v-else-if="!item.planId || planStats?.missing">计划不存在</p>
+        <p v-else-if="statsLoading">正在读取词汇进度…</p>
+        <p v-else>词汇进度暂时不可用</p>
+        <p v-if="statsError">进度未刷新，可重试</p>
+        <span>进入每日学习 →</span>
+      </div>
       <div class="info-footer">
         <span v-if="item.deadline" class="deadline-text">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,11 +40,15 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { vocabularyPercent, vocabularyPlanStatus, type VocabularyPlanStats } from '../types/vocabularyStats'
 import type { HomeworkView } from '@/composables/useHomework'
 import { getSubjectClass } from '@/utils/record'
 
 const props = defineProps<{
   item: HomeworkView
+  planStats?: VocabularyPlanStats
+  statsLoading?: boolean
+  statsError?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -52,12 +68,13 @@ const statusKey = computed(() => {
 })
 
 const statusLabel = computed(() => {
+  if (props.item.homeworkType === 'VocabularyPlan') return props.planStats && !props.planStats.missing ? vocabularyPlanStatus(props.planStats.status) : '背单词计划'
   const map: Record<number, string> = { 1: '待提交', 2: '已提交', 3: '已批阅' }
   return map[props.item.status] || '待提交'
 })
 
 const iconType = computed(() => props.item.homeworkType === 'PeriodicCheckIn' ? 'periodic' : 'normal')
-const iconEmoji = computed(() => props.item.homeworkType === 'PeriodicCheckIn' ? '📅' : '📝')
+const iconEmoji = computed(() => props.item.homeworkType === 'VocabularyPlan' ? '📖' : props.item.homeworkType === 'PeriodicCheckIn' ? '📅' : '📝')
 
 const formatDeadline = computed(() => {
   if (!props.item.deadline) return ''
@@ -71,6 +88,9 @@ const handleClick = () => {
 </script>
 
 <style scoped>
+.vocabulary-progress { font-size: 12px; color: var(--color-text-secondary); line-height: 1.6; }
+.vocabulary-progress p { margin: 0; }
+.vocabulary-progress span { color: var(--color-brand); }
 .homework-card {
   display: flex;
   gap: 14px;

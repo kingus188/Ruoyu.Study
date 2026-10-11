@@ -8,7 +8,7 @@
 `POST /api/vocabulary/plans/stats`，JSON body：`{"planIds":["非空 GUID"],"tzOffsetMinutes":0}`。
 
 沿用 ADR-0019 的受信任内部边界：Student 不校验 JWT；Portal 必须先验证所有请求计划的学生归属，
-不能直接转发未经授权的客户端 IDs。接口目前无 Portal 调用方，Homework 仍只保存 planId。
+不能直接转发未经授权的客户端 IDs。User Portal 的[统计展示与作业进度](../../../../../user_portal/docs/modules/Vocabulary/Statistics.md)消费此接口；Homework 仍只保存 planId。
 原始输入限 1..100 个，重复项也占限额；按 GUID 去重，保持首次出现顺序。时区默认 0，整数范围 -720..840。
 
 成功为 `{success:true,data:[...]}`，每个请求 ID 返回一项：

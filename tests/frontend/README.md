@@ -35,3 +35,7 @@ node tests/frontend/login-fixture.cjs
 在仓库根执行 `node --test tests/frontend/vocabulary-learning.test.cjs`（先在学生端运行 `npm ci`）。测试执行实际 Vue composable 与 SFC 编译器，覆盖判分结果保留、同题载荷重试、日期与时区、取消及迟到响应。
 
 学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-learning-fixture.cjs`，日志给出动态 loopback 地址；仅使用虚构账户和学习响应，Chrome 可验证登录、新词/不认识、复习/答错重现、打卡、再学一组、410、503 和计划入口。`POST /__control` 可设置 reset/noPlan/expired/fail/failToday，`GET /__evidence` 可查看请求与判分次数；不访问任何真实下游。停止 Node 进程即可清理。
+
+## 学生统计与背单词作业进度
+
+学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、批量计划、普通/周期兼容和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“背单词→我的统计”和“上传与记录→作业本”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示、作业进度与每日入口。退出自有fixture即清理，不访问真实后端或替代部署联测。
