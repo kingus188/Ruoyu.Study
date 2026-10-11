@@ -9,7 +9,8 @@ cd /mnt/data1/Ruoyu.Study
 export SIGNACORE_IMAGE=signacore:latest
 export SIGNACORE_CONFIG_DIR=/srv/signacore/config
 export SIGNACORE_DATA_DIR=/srv/signacore/data
-# SignaCore 管理员凭据、四个 Portal App 与 DocLibrary（现外部仓库 Doctheca，ADR-0012）App 凭据从部署 secret 注入。
+# SignaCore 管理员凭据、四个 Portal App 与 DocLibrary（现外部仓库 Doctheca，ADR-0012）App
+# 凭据及 Lexarbor App 凭据（IKKT4R，见 ../README.md「Lexarbor 部署」）从部署 secret 注入。
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
@@ -20,8 +21,8 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | 脚本 | 作用 |
 |------|------|
 | [start-oidc-tls-proxy.sh](./start-oidc-tls-proxy.sh) | 独立Identity/Admin TLS入口；owner/证书校验、幂等、取消恢复、rollback/stop，见[运行合同](../OIDC-TLS.md) |
-| [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务 |
-| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin/DocLibrary 五个 SignaCore App、回调、短信策略和 Shared audience；创建必须显式授权。其中 DocLibrary App 供已迁出的外部仓库 Doctheca（ADR-0012）在测试环境登录使用 |
+| [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务（含外部依赖 StructaDoc、Lexarbor 与外部消费方 Ruoyu.Admin 的单容器部署） |
+| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin/DocLibrary/Lexarbor 六个 SignaCore App、回调、短信策略和 audience 策略；PerApplication 应用按固定顺序收敛 OIDC 客户端。创建必须显式授权。其中 DocLibrary App 供已迁出的外部仓库 Doctheca（ADR-0012）在测试环境登录使用；Lexarbor App（IKKT4R，Confidential Code 客户端、PerApplication 受众、精确回调）供外部依赖 Lexarbor 的管理端托管登录使用，见 [../README.md](../README.md) |
 
 部署完成后，配置测试账号并运行 E2E：
 

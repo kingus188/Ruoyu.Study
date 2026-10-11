@@ -27,7 +27,7 @@ export SIGNACORE_DATA_DIR=/srv/signacore/data
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
-脚本会按依赖顺序停止业务容器、调用 `script/build-script/00-all.build.sh`、解析指定 SignaCore 镜像、等待 liveness/readiness、幂等校验四个 Portal App 与 DocLibrary App，再调用各服务的 `start.sh`。如果 SignaCore 仅 live 而未 ready，说明仍在 bootstrap 配置或首次应用设置阶段；脚本保留容器、停止下游启动，并要求配置完成后重跑。它不会运行 E2E；完整部署结束后服务应保持运行。
+脚本会按依赖顺序停止业务容器、调用 `script/build-script/00-all.build.sh`、解析指定 SignaCore 镜像、等待 liveness/readiness、幂等校验四个 Portal App 与 DocLibrary App 及 Lexarbor App（外部依赖，见 [`README.md`](./README.md) 的「Lexarbor 部署」），再调用各服务的 `start.sh`。如果 SignaCore 仅 live 而未 ready，说明仍在 bootstrap 配置或首次应用设置阶段；脚本保留容器、停止下游启动，并要求配置完成后重跑。它不会运行 E2E；完整部署结束后服务应保持运行。
 
 如果只更新单个服务，使用对应 build 脚本和服务目录中的 `start.sh`，不要复制临时脚本到 `/tmp`。
 
@@ -43,6 +43,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | Identity | `http://192.168.55.10:5002` |
 | Student | `http://192.168.55.10:5005` |
 | Mistake | `http://192.168.55.10:5007` |
+| Lexarbor（外部依赖，GHCR 镜像） | `http://192.168.55.10:5008` |
 | SeaweedFS S3 | `http://192.168.55.10:8333` |
 | Consul | `http://192.168.55.10:8500` |
 | Loki | `http://192.168.55.10:3100` |
@@ -50,10 +51,11 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 先做只读健康检查：
 
 ```bash
-for port in 5002 5003 5004 5005 5007 5020 8333 8500; do
+for port in 5002 5003 5004 5005 5007 5008 5020 8333 8500; do
   curl -sS -o /dev/null -w "192.168.55.10:$port -> %{http_code}\n" \
     --max-time 5 "http://192.168.55.10:$port/" || true
 done
+curl -sS --max-time 5 http://192.168.55.10:5008/health/ready || true
 ```
 
 若某个服务失败，先查看对应容器状态和日志；不要为了测试创建 `ruoyu-net` 或临时 curl 容器。
