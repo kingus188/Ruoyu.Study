@@ -328,6 +328,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         using var token = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service(context).GetFreeReviewsAsync(fixture.StudentId, FreeReviewFixture.Day, token.Token));
         await transaction.RollbackAsync();
+        Assert.Equal(1, await context.Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\"").SingleAsync());
         Assert.Equal(before, await fixture.FingerprintAsync());
     }
 
