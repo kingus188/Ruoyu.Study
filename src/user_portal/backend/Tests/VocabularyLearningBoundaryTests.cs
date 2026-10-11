@@ -102,6 +102,16 @@ public sealed class VocabularyLearningBoundaryTests
         var second = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(body));
         first.StatusCode.Should().Be(HttpStatusCode.OK); (await first.Content.ReadAsStringAsync()).Should().Be(await second.Content.ReadAsStringAsync());
         foreach (var request in f.Handler.Requests) { request.Body!.Count.Should().Be(5); request.Body["studentId"]!.GetValue<string>().Should().Be(Student); request.HasCredentials.Should().BeFalse(); }
+        var unknownBody = "{\"unknown\":true,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}";
+        f.Handler.Data!["result"] = "Unknown";
+        var unknown = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(unknownBody));
+        unknown.StatusCode.Should().Be(HttpStatusCode.OK); (await unknown.Content.ReadAsStringAsync()).Should().Contain("Unknown").And.Contain("correctOptionId");
+        f.Handler.Requests.Last().Body!["unknown"]!.GetValue<bool>().Should().BeTrue();
+        f.Handler.Requests.Last().Body!["studentId"]!.GetValue<string>().Should().Be(Student);
+        f.Handler.Requests.Last().Body!.ContainsKey("optionId").Should().BeFalse();
+        var beforeInvalid = f.Handler.Requests.Count;
+        (await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(unknownBody.TrimEnd('}') + $",\"optionId\":\"{Option}\"}}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        f.Handler.Requests.Count.Should().Be(beforeInvalid);
         // Student owns question lookup: a forged question still carries the authorized student, never a client-supplied owner.
         f.Handler.Status = 404; f.Handler.Code = "VOCAB_QUESTION_NOT_FOUND";
         (await c.PostAsync($"/api/vocabulary/questions/{Other}/answer?studentId={Student}", Json(Answer))).StatusCode.Should().Be(HttpStatusCode.NotFound);

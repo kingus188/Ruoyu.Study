@@ -9,7 +9,7 @@ const students = [{ id: a, name: '验收学生甲', isDefault: true }, { id: b, 
 const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: '验收词书乙', category: '进阶', educationLevel: '初中', grade: '七年级' }]
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
-let noPlan = false, expired = false, learned = 0, reviewed = 0, issued = 0, answerCount = 0, failToday = false; const scores = new Map()
+let noPlan = false, expired = false, learned = 0, reviewed = 0, issued = 0, answerCount = 0, failToday = false, reviewRepeat = false; const scores = new Map()
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
 const requests = []
 const server = http.createServer(async (req, res) => {
@@ -18,7 +18,7 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); noPlan = false; expired = false; failToday = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
+  if (url.pathname === '/__control') { noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests, learned, reviewed, answerCount }); return }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, method: req.method, fields: Object.keys(body) })
@@ -37,7 +37,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.endsWith('/questions/next')) {
         if(noPlan){json({success:false,errorCode:'VOCAB_PLAN_NOT_FOUND'},404);return}
         if(body.mode==='new'&&learned>=1){ok({status:'done',reason:'new-words-completed'});return}
-        if(body.mode==='review'&&reviewed>=1){ok({status:'done',reason:'no-due-reviews'});return}
+        if(body.mode==='review'&&reviewed>=1&&!reviewRepeat){ok({status:'done',reason:'no-due-reviews'});return}
         const id=`question-${++issued}`,kind=body.mode==='review'?'Review':body.mode==='extra'?'Extra':'New'
         scores.set(id,{kind});ok({status:'question',question:{id,kind,direction:'EnglishToChinese',prompt:kind==='Review'?'hello（复习）':kind==='Extra'?'extra':'hello',options:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}});return
       }
@@ -45,7 +45,7 @@ const server = http.createServer(async (req, res) => {
         const id=url.pathname.split('/').at(-2),row=scores.get(id)
         if(expired){json({success:false,errorCode:'VOCAB_QUESTION_EXPIRED'},410);return}
         if(!row){json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return}
-        if(!row.result){answerCount++;if(row.kind==='Review')reviewed++;else learned++;row.result={questionId:id,result:body.unknown?'Unknown':body.optionId==='a'?'Correct':'Wrong',correctOptionId:'a',rating:'Again',dueAt:'2030-01-01T12:00:00Z'}}
+        if(!row.result){answerCount++;if(row.kind==='Review'){reviewed=1;reviewRepeat=!!body.unknown||body.optionId!=='a'}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':body.optionId==='a'?'Correct':'Wrong',correctOptionId:'a',rating:body.optionId==='a'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
         ok(row.result);return
       }
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')

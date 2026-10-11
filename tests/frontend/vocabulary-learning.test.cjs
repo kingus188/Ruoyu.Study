@@ -77,3 +77,7 @@ for(const phase of ['today','next','answer'])for(const action of ['switch','logo
 test('an expired question remains replaceable when an unrelated refresh also fails',async()=>{
  let failToday=false;const h=harness((url,options)=>url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):url.includes('/today?')&&failToday?response(null,503):basic(url,options));await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.expired.value,true);failToday=true;await h.state.refresh();assert.equal(h.state.expired.value,true);failToday=false;await h.state.next();assert.equal(h.state.expired.value,false);h.dispose()
 })
+
+test('a wrong review may be issued again by Student and corrected without leaking a previous score',async()=>{
+ let count=0;const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,id:'review-'+(++count),kind:'Review'}}):url.includes('/answer?')?response({...score(JSON.parse(options.body).optionId==='a'?'Correct':'Wrong'),questionId:'review-'+count}):response(snapshot()));await flush();await h.state.next('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');await h.state.next('review');assert.equal(h.state.question.value.prompt,'hello');assert.equal(h.state.question.value.id,'review-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.result.value.questionId,'review-2');h.dispose()
+})
