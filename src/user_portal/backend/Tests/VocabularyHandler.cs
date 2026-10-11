@@ -9,6 +9,7 @@ public sealed class VocabularyHandler : HttpMessageHandler
     public sealed record Captured(string Path, JsonObject? Body, bool HasCredentials);
     public List<Captured> Requests { get; } = new();
     public JsonObject? Plan { get; set; }
+    public JsonNode? Data { get; set; }
     public int Status { get; set; } = 200;
     public string Code { get; set; } = "VOCAB_PLAN_VERSION_CONFLICT";
     public string? Failure { get; set; }
@@ -20,11 +21,11 @@ public sealed class VocabularyHandler : HttpMessageHandler
         if (Failure == "network") throw new HttpRequestException("private");
         if (Failure == "timeout") throw new TaskCanceledException("private");
         if (Failure == "malformed") return new(HttpStatusCode.OK) { Content = new StringContent("private malformed") };
-        JsonNode? data = request.RequestUri.AbsolutePath.EndsWith("batch-get") ?
+        JsonNode? data = Data?.DeepClone() ?? (request.RequestUri.AbsolutePath.EndsWith("batch-get") ?
             new JsonObject { ["plans"] = Plan == null ? new JsonArray() : new JsonArray(Plan.DeepClone()) } :
             request.RequestUri.AbsolutePath.EndsWith("/plan") ? new JsonObject { ["active"] = Plan?.DeepClone(), ["latestFinished"] = null } :
             request.RequestUri.AbsolutePath.EndsWith("/units") ? new JsonObject { ["units"] = new JsonArray() } :
-            new JsonObject { ["books"] = new JsonArray() };
+            new JsonObject { ["books"] = new JsonArray() });
         var result = Status == 200 ? new JsonObject { ["success"] = true, ["data"] = data } :
             new JsonObject { ["success"] = false, ["code"] = Code, ["message"] = "private upstream body" };
         return new((HttpStatusCode)Status) { Content = new StringContent(result.ToJsonString(), Encoding.UTF8, "application/json") };

@@ -42,7 +42,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 计划变更记录 PlanChange | Student | planId、actor（student/teacher+id）、时间、前后值 | 只追加 |
 | 记忆卡 Card | Student | studentId、wordKey、meaningKey、FSRS 状态（stability、difficulty、due、reps、lapses、state、lastReviewedAt）、firstLearnedAt、firstLearnedPlanId | (studentId, wordKey, meaningKey) 唯一；wordKey = Lexarbor `lower(trim(word))`，meaningKey = `lower(trim(meaning))`，不含词性 |
 | 评分日志 ReviewLog | Student | cardKey、rating、reviewedAt、stateBefore、stateAfter、评分前后 FSRS 值 | 只追加；成功评分与卡更新同次保存；状态为实际输入/结果，新版本首次评分 stateBefore=New；历史缺证据或旧写方不提供时为 NULL，不重建历史 |
-| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案只存在 Student，不进入浏览器；每题至多被判分一次 |
+| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；未判分题目不含答案，授权学生作答判分后可查看该题正确选项；每题至多被判分一次 |
 | 作答 Attempt | Student | issuedQuestionId、结果（correct/wrong/unknown）、所选选项、用时、answeredAt、FSRS 评分 | 与 IssuedQuestion 一对一 |
 | 计划日 PlanDay | Student | planId、localDate、newWordsTarget、newWordsLearned、dueReviewsInScope（当日首次生成时快照的卡集合）、reviewedInScope、completedAt | (planId, localDate) 唯一；completedAt 一旦写入不撤销 |
 | 背单词作业 | Homework | homework 行 `homework_type='VocabularyPlan'`、`plan_id`、`batch_id`、teacherId、studentId | 不保存计划参数和统计 |
@@ -72,7 +72,9 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | User Portal → Student | studentId、时区偏移、选项选择、用时 | studentId 由 BFF 校验后注入；时区偏移沿用 Homework 的 -720～+840 分钟范围；用时只作评分参考，服务端以 issuedAt/answeredAt 兜底 |
 | Teacher Portal → Student/Homework | teacherId、studentId、计划参数 | teacherId 来自 JWT；英语学科与管辖学生校验后注入 |
 | Student → Lexarbor | 词库内容 | 内网匿名；内容可变（删/改），按上表处理；Lexarbor 不可用时开始学习/发题返回 503，不改状态 |
-| 正确答案 | — | 只存 IssuedQuestion，任何响应都不返回给浏览器 |
+| 正确答案 | — | 只存 IssuedQuestion；发题与未判分响应不返回答案，仅向已校验归属的学生返回其已判分作答的正确选项 |
+
+原 [IKKT4X](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT4X) 的做题目标要求“作答后显示正确答案”，[IKKT4V](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT4V) 的判分契约据此返回正确选项。本表限定禁泄露的阶段为发题与未判分响应；答后展示仍以账户关联与题目归属校验为前提。
 
 ### 能力启用阶段
 

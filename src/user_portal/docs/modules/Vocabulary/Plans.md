@@ -1,6 +1,6 @@
 # 学生词汇计划管理
 
-学生端“背单词”入口提供选书、选单元、创建、查看、修改和结束计划。浏览器只访问 User Portal BFF；本入口不提供每日学习、发题、统计或作业卡片。
+学生端“背单词”入口提供选书、选单元、创建、查看、修改和结束计划。浏览器只访问 User Portal BFF；每日学习与发题见[每日学习](./DailyLearning.md)，统计与作业卡片尚未提供。
 
 计划状态与控制权规则引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)；下游 DTO、错误码、整书和省略字段语义引用 [Student VocabularyPlan](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/VocabularyPlan.md)，不在本门户维护第二套规则。创建入口沿用 Student 的 UTC 开始日期，未传时区。
 

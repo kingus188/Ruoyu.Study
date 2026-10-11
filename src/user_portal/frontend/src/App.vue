@@ -55,7 +55,14 @@
       <button :class="{ active: portalSection === 'vocabulary' }" @click="portalSection = 'vocabulary'">背单词</button>
     </nav>
     <RecordList v-show="portalSection === 'records'" ref="recordListRef" @need-select-student="openStudentSelector" />
-    <VocabularyPlans v-if="portalSection === 'vocabulary'" />
+    <div v-if="portalSection === 'vocabulary'">
+      <nav class="portal-navigation" aria-label="词汇功能">
+        <button :class="{ active: vocabularySection === 'learning' }" @click="vocabularySection = 'learning'">每日学习</button>
+        <button :class="{ active: vocabularySection === 'plans' }" @click="vocabularySection = 'plans'">计划管理</button>
+      </nav>
+      <VocabularyLearning v-if="vocabularySection === 'learning'" />
+      <VocabularyPlans v-else />
+    </div>
 
     <LoginDialog role="student" />
     <StudentSelector @confirm="handleStudentSelected" />
@@ -88,12 +95,14 @@ import FloatingParticles from '@shared/components/common/FloatingParticles.vue'
 import BrandHeader from '@shared/components/common/BrandHeader.vue'
 import RecordList from './components/RecordList.vue'
 import VocabularyPlans from './components/VocabularyPlans.vue'
+import VocabularyLearning from './components/VocabularyLearning.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
 const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
+const vocabularySection = ref<'learning' | 'plans'>('learning')
 const portalSection = ref<'records' | 'vocabulary'>('records')
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)

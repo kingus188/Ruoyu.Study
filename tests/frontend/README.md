@@ -29,3 +29,9 @@ node tests/frontend/login-fixture.cjs
 仓库根执行 `node --test tests/frontend/vocabulary-plans.test.cjs`，先在学生端 `npm ci`。专项使用实际 useVocabularyPlans 与 Vue 响应式，替换 HTTP 与生命周期，覆盖原文筛选、有序单元、创建/修改/结束、Active/Completed/Ended、教师权限、错误重试、409 刷新、双击与学生切换/退出/卸载后的迟到响应。
 
 学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-fixture.cjs`；打开动态 loopback 地址，用虚构 `fixture-account`/任意虚构密码登录。点击“背单词”，选择词书甲和单元创建、修改或结束计划；点击学生名称切换到乙，检查教师计划只能提高每日数量、无法修改词书与结束。`POST /__control`、JSON `{ "conflict": true }` 模拟下一次修改遇到教师接管与 409，核对重新读取后的版本和只读限制；`{ "fail": true }` 模拟 503，改回 false 后重试。`/__evidence` 仅记录字段名和虚构计划状态，不记录凭据值。检查手机宽度布局、最近结束只读、退出清空与上传/记录入口；停止自有服务并关闭自有标签页。此 fixture 不连接真实后端，也不代替 HTTP 权限专项测试或部署联测。
+
+## 学生每日词汇学习
+
+在仓库根执行 `node --test tests/frontend/vocabulary-learning.test.cjs`（先在学生端运行 `npm ci`）。测试执行实际 Vue composable 与 SFC 编译器，覆盖判分结果保留、同题载荷重试、日期与时区、取消及迟到响应。
+
+学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-learning-fixture.cjs`，日志给出动态 loopback 地址；仅使用虚构账户和学习响应，Chrome 可验证登录、新词/不认识、复习/答错重现、打卡、再学一组、410、503 和计划入口。`POST /__control` 可设置 reset/noPlan/expired/fail/failToday，`GET /__evidence` 可查看请求与判分次数；不访问任何真实下游。停止 Node 进程即可清理。

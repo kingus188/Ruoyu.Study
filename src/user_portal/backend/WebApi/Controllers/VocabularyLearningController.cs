@@ -1,0 +1,143 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.Common.Services;
+using WebApi.Services;
+
+namespace WebApi.Controllers;
+
+/// <summary>Authorized daily learning boundary with canonical requests and answer-free questions.</summary>
+[ApiController]
+[Authorize]
+[Route("api/vocabulary")]
+public sealed class VocabularyLearningController(
+    StudentAuthorizationService authorization, StudentVocabularyProxyService proxy) : ControllerBase
+{
+    [HttpGet("students/{studentId}/today")]
+    public async Task<IActionResult> TodayAsync(string studentId, CancellationToken ct)
+        => await DailyAsync(studentId, false, ct);
+
+    [HttpPost("students/{studentId}/questions/next")]
+    public async Task<IActionResult> NextAsync(string studentId, CancellationToken ct)
+        => await DailyAsync(studentId, true, ct);
+
+    [HttpPost("questions/{questionId}/answer")]
+    public async Task<IActionResult> AnswerAsync(string questionId, CancellationToken ct)
+    {
+        var (student, error) = await VerifyAsync(Query("studentId"), ct);
+        if (error != null) return error;
+        if (!Guid.TryParse(questionId, out var question) || question == Guid.Empty) return Invalid();
+        var body = await ParseAsync(new[]
+        {
+            new HomeworkJsonParser.FieldDefinition("optionId", HomeworkJsonParser.FieldType.String),
+            
+            new HomeworkJsonParser.FieldDefinition("elapsedMs", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("localDate", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("tzOffsetMinutes", HomeworkJsonParser.FieldType.Int)
+        }, ct);
+        if (body == null || !body.ContainsKey("elapsedMs") || !body.ContainsKey("tzOffsetMinutes")
+            || !ValidDate(Text(body["localDate"])) || body["tzOffsetMinutes"]!.GetValue<int>() is < -720 or > 840
+            || body["elapsedMs"]!.GetValue<int>() is < 0 or > 86400000) return Invalid();
+        var unknown = body["unknown"]?.GetValue<bool>() == true;
+        if (unknown == body.ContainsKey("optionId")) return Invalid();
+        if (!unknown && (!Guid.TryParse(Text(body["optionId"]), out var option) || option == Guid.Empty)) return Invalid();
+        body["studentId"] = student;
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
+            $"questions/{question}/answer", body, ct));
+    }
+
+    private async Task<IActionResult> DailyAsync(string studentId, bool next, CancellationToken ct)
+    {
+        var (student, error) = await VerifyAsync(studentId, ct);
+        if (error != null) return error;
+        var date = Query("localDate");
+        if (!Single("localDate") || !Single("tzOffsetMinutes") || !ValidDate(date)
+            || !int.TryParse(Query("tzOffsetMinutes"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var offset)
+            || offset is < -720 or > 840) return Invalid();
+        JsonObject? body = null;
+        if (next)
+        {
+            body = await ParseAsync(new[] { new HomeworkJsonParser.FieldDefinition("mode", HomeworkJsonParser.FieldType.String) }, ct);
+            var mode = Text(body?["mode"])?.Trim().ToLowerInvariant();
+            if (body == null || mode is not ("new" or "review" or "extra")) return Invalid();
+            body["mode"] = mode;
+        }
+        var response = await proxy.SendAsync(next ? HttpMethod.Post : HttpMethod.Get,
+            $"students/{Uri.EscapeDataString(student!)}/{(next ? "questions/next" : "today")}?localDate={date}&tzOffsetMinutes={offset}", body, ct);
+        if (next && response.Status == 200)
+        {
+            // Only public question fields can cross the browser boundary, even if an upstream adds metadata.
+            if (response.Body["data"] is not JsonObject data) return Unavailable();
+            if (Text(data["status"]) == "question")
+            {
+                if (data["question"] is not JsonObject question || question["options"] is not JsonArray options
+                    || options.Count != 4 || options.Any(option => option is not JsonObject
+                        || string.IsNullOrEmpty(Text(option["optionId"])) || Text(option["text"]) == null)
+                    || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)) return Unavailable();
+                var safe = new JsonObject();
+                foreach (var key in new[] { "id", "kind", "direction", "prompt", "expiresAt" }) safe[key] = question[key]?.DeepClone();
+                safe["options"] = new JsonArray(options.Select(option => (JsonNode)new JsonObject
+                { ["optionId"] = option!["optionId"]?.DeepClone(), ["text"] = option["text"]?.DeepClone() }).ToArray());
+                response.Body["data"] = new JsonObject { ["status"] = "question", ["question"] = safe };
+            }
+            else if (Text(data["status"]) == "done") response.Body["data"] = new JsonObject
+                { ["status"] = "done", ["reason"] = data["reason"]?.DeepClone() };
+            else return Unavailable();
+        }
+        return StudentVocabularyProxyService.ToResult(response);
+    }
+
+    private async Task<(string? Student, IActionResult? Error)> VerifyAsync(string? requested, CancellationToken ct)
+    {
+        if (!Single("studentId", false)) return (null, Invalid());
+        if (string.IsNullOrWhiteSpace(requested)) return (null, Fail(403, "VOCAB_FORBIDDEN", "请选择关联学生"));
+        if (!Guid.TryParse(requested, out var id) || id == Guid.Empty) return (null, Invalid());
+        var student = await authorization.ValidateAsync(User, requested, ct);
+        return student == null ? (null, Fail(403, "VOCAB_FORBIDDEN", "无权访问该学生的学习记录")) : (student, null);
+    }
+    private string? Query(string key) => Request.Query.FirstOrDefault(pair => pair.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value.FirstOrDefault();
+    private bool Single(string key, bool required = true)
+    {
+        var count = Request.Query.Where(pair => pair.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Sum(pair => pair.Value.Count);
+        return required ? count == 1 : count <= 1;
+    }
+    private async Task<JsonObject?> ParseAsync(HomeworkJsonParser.FieldDefinition[] fields, CancellationToken ct)
+    {
+        using var reader = new StreamReader(Request.Body);
+        try
+        {
+            using var document = JsonDocument.Parse(await reader.ReadToEndAsync(ct));
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var raw = new JsonObject();
+            bool? unknown = null;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (fields.Any(field => field.CanonicalName == "optionId") && property.Name.Equals("unknown", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+                    var value = property.Value.GetBoolean();
+                    if (unknown.HasValue && unknown.Value != value) return null;
+                    unknown = value;
+                    continue;
+                }
+                var field = fields.FirstOrDefault(field => field.CanonicalName.Equals(property.Name, StringComparison.OrdinalIgnoreCase));
+                if (field == null) continue;
+                var node = JsonNode.Parse(property.Value.GetRawText());
+                if (raw.ContainsKey(field.CanonicalName) && !JsonNode.DeepEquals(raw[field.CanonicalName], node)) return null;
+                raw[field.CanonicalName] = node;
+            }
+            var parsed = HomeworkJsonParser.ParseRaw(raw, fields, false);
+            if (!parsed.IsValid || parsed.Normalized == null) return null;
+            if (unknown.HasValue && fields.Any(field => field.CanonicalName == "optionId")) parsed.Normalized["unknown"] = unknown.Value;
+            return parsed.Normalized;
+        }
+        catch (Exception error) when (error is ArgumentException or JsonException) { return null; }
+    }
+    private static bool ValidDate(string? date) => DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    private static IActionResult Fail(int status, string code, string message) => StudentVocabularyProxyService.ToResult(StudentVocabularyProxyService.Error(status, code, message));
+    private static IActionResult Invalid() => Fail(400, "VOCAB_INVALID_REQUEST", "学习参数无效，请检查后重试");
+    private static IActionResult Unavailable() => Fail(503, "VOCAB_UNAVAILABLE", "词汇服务暂时不可用，请重试");
+}

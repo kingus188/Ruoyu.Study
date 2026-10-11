@@ -1,0 +1,124 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..'), portal = createRequire(path.join(root,'src/user_portal/frontend/package.json'))
+const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/compiler-sfc')
+const { renderToString } = portal('@vue/server-renderer')
+const flush = async () => { for(let i=0;i<12;i++) { await new Promise(r=>setImmediate(r)); await vue.nextTick() } }
+const response = (data,status=200,code='') => new Response(JSON.stringify({success:status===200,data,errorCode:code}),{status})
+const snapshot = done => ({planId:'plan',localDate:'2026-10-11',newWords:{target:1,learned:done?1:0},review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:5},dayCompleted:!!done,completedAt:done?'2026-10-11T12:00:00Z':null,canLearnExtra:!!done})
+const question = {id:'question',kind:'New',direction:'EnglishToChinese',prompt:'hello',options:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}
+const score = result => ({questionId:'question',result,correctOptionId:'a',rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
+function harness(fetcher) {
+ const lifecycle=[], requests=[]; const auth={isLoggedIn:vue.ref(true),selectedStudent:vue.ref({id:'student-a'}),apiFetch:(url,options)=>{requests.push({url,options});return fetcher(url,options)}}
+ const context=vm.createContext({exports:{},console,AbortController,URLSearchParams,Date})
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/composables/useVocabularyLearning.ts'),'utf8')
+ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?{...vue,onUnmounted:fn=>lifecycle.push(fn)}:{useAuth:()=>auth},context.exports)
+ const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
+ return {state,auth,requests,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
+}
+const basic = (url,options) => response(url.includes('/today?')?snapshot():url.includes('/questions/next?')?{status:'question',question}:score('Correct'))
+test('actual Vue learning component compiles and exposes options and correct answer only after scoring',()=>{
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
+ const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0);compiler.compileScript(parsed.descriptor,{id:'learning'})
+ const template=compiler.compileTemplate({source:parsed.descriptor.template.content,filename:'VocabularyLearning.vue',id:'learning'});assert.equal(template.errors.length,0)
+})
+test('new words unknown/wrong, due review and extra obey server snapshots and modes',async()=>{
+ let done=false, answers=0
+ const h=harness((url,options)=>{
+  if(url.includes('/today?'))return response(snapshot(done))
+  if(url.includes('/questions/next?'))return response({status:'question',question:{...question,kind:JSON.parse(options.body).mode==='review'?'Review':'New'}})
+  done=++answers>=2;return response(score(answers===1?'Unknown':'Wrong'))
+ });await flush();assert.equal(h.state.today.value.review.allDue,5);assert.equal(h.state.today.value.review.inScopeRequired,1)
+ await h.state.next('new');await h.state.answer(null);assert.equal(h.state.result.value.result,'Unknown');assert.equal(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).unknown,true)
+ await h.state.next('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');assert.equal(h.state.today.value.dayCompleted,true)
+ await h.state.next('extra');assert.equal(JSON.parse(h.requests.filter(r=>r.url.includes('/next?')).at(-1).options.body).mode,'extra')
+ for(const r of h.requests.filter(r=>r.url.includes('/answer?'))) {const body=JSON.parse(r.options.body);assert.match(body.localDate,/^\d{4}-\d{2}-\d{2}$/);assert.ok(body.tzOffsetMinutes>=-720&&body.tzOffsetMinutes<=840);assert.ok(body.elapsedMs>=0)}
+ h.dispose()
+})
+test('double submission sends once, network retry preserves original choice and idempotent question',async()=>{
+ let resolve, failed=true;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,options)=>url.includes('/answer?')?(failed?pending:response(score('Correct'))):basic(url,options));await flush();await h.state.next()
+ const first=h.state.answer('b'),second=h.state.answer('a');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ resolve(response(null,503));await Promise.all([first,second]);assert.ok(h.state.error.value);failed=false;await h.state.retry()
+ const calls=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(calls.length,2);assert.equal(calls[0].options.body,calls[1].options.body);assert.equal(h.state.selectedOption.value,'b');assert.equal(h.state.result.value.correctOptionId,'a');h.dispose()
+})
+test('score survives failed today refresh and next failure, retry refresh does not rescore',async()=>{
+ let refreshFails=false,nextFails=false;const h=harness((url,options)=>{
+  if(url.includes('/today?')&&refreshFails)return response(null,503)
+  if(url.includes('/next?')&&nextFails)return response(null,503)
+  if(url.includes('/answer?'))refreshFails=true
+  return basic(url,options)
+ });await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.ok(h.state.error.value)
+ refreshFails=false;await h.state.retry();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ nextFails=true;await h.state.next();assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.question.value.id,'question');h.dispose()
+})
+for(const [status,code] of [[410,'VOCAB_QUESTION_EXPIRED'],[404,'VOCAB_QUESTION_NOT_FOUND']])test(`question ${status} can fetch another without scoring`,async()=>{
+ let failure=true;const h=harness((url,options)=>url.includes('/answer?')&&failure?response(null,status,code):basic(url,options));await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.expired.value,true);failure=false;await h.state.next();assert.equal(h.state.expired.value,false);assert.equal(h.state.result.value,null);h.dispose()
+})
+for(const code of ['VOCAB_PLAN_NOT_FOUND'])test('no active/ended plan has explicit empty state and no free review',async()=>{
+ const h=harness(()=>response(null,404,code));await flush();assert.equal(h.state.noPlan.value,true);assert.match(h.state.error.value,/已结束计划/);await h.state.next('review');assert.equal(h.requests.length,1);h.dispose()
+})
+test('done reasons and unavailable reads are recoverable',async()=>{
+ let fail=true;const h=harness((url,options)=>fail?Promise.reject(Error('private')):url.includes('/next?')?response({status:'done',reason:'no-due-reviews'}):response(snapshot(true)));await flush();assert.ok(h.state.error.value);fail=false;await h.state.retry();await h.state.next('review');assert.match(h.state.notice.value,/没有到期复习/);h.dispose()
+})
+for(const phase of ['today','next','answer'])for(const action of ['switch','logout','dispose'])test(`${action} cancels ${phase}, late results cannot restore old student`,async()=>{
+ let delay=phase==='today',resolve;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,options)=>delay&&url.includes(phase==='today'?'/today?':phase==='next'?'/next?':'/answer?')?pending:basic(url,options));
+ if(phase!=='today')await flush();if(phase==='answer')await h.state.next();delay=true
+ const operation=phase==='next'?h.state.next():phase==='answer'?h.state.answer('a'):Promise.resolve();await flush();delay=false
+ if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose();await flush()
+ resolve(response(phase==='today'?snapshot(true):phase==='next'?{status:'question',question:{...question,id:'old-question'}}:score('Wrong')));await operation;await flush()
+ assert.ok(h.requests.some(r=>r.options.signal.aborted));assert.equal(h.state.question.value,null);assert.equal(h.state.result.value,null)
+ if(action==='switch')assert.equal(h.state.today.value.dayCompleted,false);else assert.equal(h.state.today.value,null);h.dispose()
+})
+
+test('an expired question remains replaceable when an unrelated refresh also fails',async()=>{
+ let failToday=false;const h=harness((url,options)=>url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):url.includes('/today?')&&failToday?response(null,503):basic(url,options));await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.expired.value,true);failToday=true;await h.state.refresh();assert.equal(h.state.expired.value,true);failToday=false;await h.state.next();assert.equal(h.state.expired.value,false);h.dispose()
+})
+
+test('a wrong review may be issued again by Student and corrected without leaking a previous score',async()=>{
+ let count=0;const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,id:'review-'+(++count),kind:'Review'}}):url.includes('/answer?')?response({...score(JSON.parse(options.body).optionId==='a'?'Correct':'Wrong'),questionId:'review-'+count}):response(snapshot()));await flush();await h.state.next('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');await h.state.next('review');assert.equal(h.state.question.value.prompt,'hello');assert.equal(h.state.question.value.id,'review-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.result.value.questionId,'review-2');h.dispose()
+})
+
+// Render the production template with the real composable state, including refresh races.
+async function rendered(state) {
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
+ const parsed=compiler.parse(source)
+ const template=compiler.compileTemplate({source:parsed.descriptor.template.content,filename:'VocabularyLearning.vue',id:'learning'})
+ assert.equal(template.errors.length,0)
+ const code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>vue,context.exports)
+ return renderToString(vue.createSSRApp({setup:()=>state,render:context.exports.render}))
+}
+for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer remains rendered when plan ends during ${phase}`,async()=>{
+ let ended=false
+ const h=harness((url,options)=>ended&&(url.includes('/today?')||url.includes('/next?'))?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,options))
+ await flush();await h.state.next()
+ assert.doesNotMatch(await rendered(h.state),/✓ 正确答案/)
+ if(phase==='after-answer')ended=true
+ await h.state.answer('a')
+ if(phase==='manual-refresh'){ended=true;await h.state.refresh()}
+ if(phase==='next'){ended=true;await h.state.next()}
+ assert.equal(h.state.noPlan.value,true)
+ const html=await rendered(h.state)
+ assert.match(html,/答对了/);assert.match(html,/✓ 正确答案/);assert.match(html,/没有进行中的计划/)
+ assert.match(html,/<button disabled[^>]*>下一题<\/button>/)
+ assert.doesNotMatch(html,/学习今日新词|复习到期词|再学一组|>不认识<\/button>/)
+ const count=h.requests.length;await h.state.answer('b');await h.state.next('review');assert.equal(h.requests.length,count)
+ h.auth.selectedStudent.value={id:'student-b'};await flush()
+ const switched=await rendered(h.state);assert.doesNotMatch(switched,/答对了|✓ 正确答案|class="question"/)
+ h.dispose()
+})
+test('ended plan hides an unanswered question and leaving clears the retained score',async()=>{
+ let ended=false
+ const h=harness((url,options)=>ended&&url.includes('/today?')?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,options))
+ await flush();await h.state.next();ended=true;await h.state.refresh()
+ assert.doesNotMatch(await rendered(h.state),/class="question"|✓ 正确答案|>不认识<\/button>/)
+ ended=false;await h.state.refresh();await h.state.answer('a');ended=true;await h.state.refresh()
+ assert.match(await rendered(h.state),/✓ 正确答案/)
+ h.dispose();assert.equal(h.state.result.value,null);assert.equal(h.state.question.value,null)
+})
