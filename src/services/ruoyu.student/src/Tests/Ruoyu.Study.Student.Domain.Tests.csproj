@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <Compile Include="../../../ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Fixtures/BigTiffFixture.cs" Link="Fixtures/BigTiffFixture.cs" />
+    <Compile Include="../../../ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Fixtures/RasterFixture.cs" Link="Fixtures/RasterFixture.cs" />
   </ItemGroup>
 
 </Project>

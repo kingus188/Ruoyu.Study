@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using SixLabors.ImageSharp;
 
 namespace Ruoyu.Study.Common.Oss;
 
@@ -9,36 +8,34 @@ namespace Ruoyu.Study.Common.Oss;
 /// </summary>
 public static class GuardedImageDecoder
 {
-    public static Image Load(byte[] bytes)
+    public static DecodedImage Load(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes, writable: false);
         ValidateBigTiff(stream);
-        return Image.Load(bytes);
+        return new DecodedImage(bytes);
     }
 
-    public static async Task<Image> LoadAsync(Stream stream, CancellationToken cancellationToken = default)
+    public static async Task<DecodedImage> LoadAsync(Stream stream, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (stream.CanSeek && stream.Position == 0)
-        {
-            ValidateBigTiff(stream, cancellationToken);
-            return await Image.LoadAsync(stream, cancellationToken).ConfigureAwait(false);
-        }
-
-        // TIFF offsets are relative to the image start. Normalize nonzero origins as well
-        // as forward-only inputs so validation and decoding see the same coordinate system.
+        // Normalize all inputs into one immutable byte buffer. Validation and native
+        // decoding must see exactly the same bytes, including nonzero TIFF origins.
         var start = stream.CanSeek ? stream.Position : (long?)null;
         using var buffer = new MemoryStream();
+        var completed = false;
         try
         {
             await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             buffer.Position = 0;
             ValidateBigTiff(buffer, cancellationToken);
-            return await Image.LoadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var image = new DecodedImage(buffer.ToArray());
+            completed = true;
+            return image;
         }
         finally
         {
-            if (start.HasValue) stream.Position = start.Value;
+            if (start.HasValue && (start.Value != 0 || !completed)) stream.Position = start.Value;
         }
     }
 

@@ -1,4 +1,4 @@
-﻿# ImageFingerprint — 任务与验证 (TASKS)
+# ImageFingerprint — 任务与验证 (TASKS)
 
 > 说明：ImageFingerprint 的生产代码已实现完成。以下任务面向代码审查、可测性验证与回归保障，每个任务都有一条可自动执行的命令或一组断言。
 
@@ -92,7 +92,7 @@
       "src/Domain/Services/ImageUploadDomainService.cs"
     ],
     "acceptance": "dotnet test --filter FullyQualifiedName~RotateUploadImageAsync",
-    "notes": "SixLabors.ImageSharp 的调用位于此方法；注意 OSS 下载失败时的日志记录。"
+    "notes": "Common GuardedImageDecoder 的调用位于此方法；注意 OSS 下载失败时的日志记录。"
   },
   {
     "id": "T10",

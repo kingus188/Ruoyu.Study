@@ -1,3 +1,5 @@
+using Ruoyu.Study.TestFixtures;
+using ImageMagick;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Minio;
@@ -5,8 +7,6 @@ using Minio.DataModel.Args;
 using Moq;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Domain.Services;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 namespace Ruoyu.Study.Mistake.Service.Tests;
 
 public sealed class SourceReturnS3Tests
@@ -27,7 +27,7 @@ public sealed class SourceReturnS3Tests
             var record=await f.SeedAsync(["uploads/a.jpg","uploads/b.jpg"]);
             foreach(var (entry,index) in record.ImagePaths.Select((entry,index)=>(entry,index)))
             {
-                using var image=new Image<Rgba32>(4+index,6+index,new Rgba32((byte)(index*80),90,210));using var bytes=new MemoryStream();await image.SaveAsJpegAsync(bytes);bytes.Position=0;
+                using var image=RasterFixture.Create(4+index,6+index,(byte)(index*80),90,210);using var bytes=new MemoryStream();await image.WriteAsync(bytes, MagickFormat.Jpeg);bytes.Position=0;
                 await minio.PutObjectAsync(new PutObjectArgs().WithBucket(bucket).WithObject(entry.Path).WithStreamData(bytes).WithObjectSize(bytes.Length).WithContentType("image/jpeg"));
             }
             f.Oss.Setup(o=>o.DownloadAsync(It.IsAny<string>())).Returns((string p)=>oss.DownloadAsync(p));f.Copy=(a,b)=>oss.CopyObjectAsync(a,b);

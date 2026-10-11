@@ -1,3 +1,4 @@
+using ImageMagick;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
@@ -12,9 +13,6 @@ using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 using Xunit;
 using Ruoyu.Study.TestFixtures;
 
@@ -54,17 +52,18 @@ public sealed class ImageObjectWritesPostgresTests
 
     [Theory]
     [MemberData(nameof(Pictures))]
-    public async Task SupportedPictures_RotationProducesUnchangedJpegAndRetainsOriginal(byte[] bytes)
+    public async Task SupportedPictures_RotationProducesCompatibleJpegAndRetainsOriginal(byte[] bytes)
     {
         await using var fixture = await Fixture.CreateAsync();
         await using var context = fixture.CreateContext();
         var id = await fixture.SeedAsync(context, bytes: bytes);
         Assert.True(await fixture.Service(context).RotateUploadImageAsync(id, "student-a", 0, 90));
-        using var expected = Image.Load(bytes);
-        expected.Mutate(x => x.Rotate(RotateMode.Rotate90));
+        using var expected = RasterFixture.Read(bytes);
+        expected.Rotate(90);
+        expected.Quality = expected.Format == MagickFormat.Jpeg ? expected.Quality : 75;
         using var jpeg = new MemoryStream();
-        await expected.SaveAsJpegAsync(jpeg);
-        Assert.Equal(jpeg.ToArray(), fixture.Objects[Assert.Single(fixture.Writes)]);
+        await expected.WriteAsync(jpeg, MagickFormat.Jpeg);
+        RasterFixture.AssertJpeg(fixture.Objects[Assert.Single(fixture.Writes)], jpeg.ToArray());
         Assert.Equal(bytes, fixture.Objects[Fixture.Legacy]);
         await AssertPublishedAsync(fixture, id);
     }
@@ -132,14 +131,14 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.Equal(legacy, fixture.Objects[Fixture.Legacy]);
         Assert.DoesNotContain(Fixture.Legacy, fixture.Deletes);
         Assert.Equal(Fixture.Legacy, (await fresh.ImageFingerprints.SingleAsync(e => e.UploadRecordId == other)).OssPath);
-        using var expected = Image.Load(legacy);
-        expected.Mutate(x => x.Rotate(angle == -90 ? 270 : angle));
-        using var actual = Image.Load(fixture.Objects[path]);
+        using var expected = new MagickImage(legacy);
+        expected.Rotate(angle == -90 ? 270 : angle);
+        using var actual = new MagickImage(fixture.Objects[path]);
         Assert.Equal(expected.Width, actual.Width);
         Assert.Equal(expected.Height, actual.Height);
         using var expectedStream = new MemoryStream();
-        await expected.SaveAsJpegAsync(expectedStream);
-        Assert.Equal(expectedStream.ToArray(), fixture.Objects[path]);
+        await expected.WriteAsync(expectedStream, MagickFormat.Jpeg);
+        RasterFixture.AssertJpeg(fixture.Objects[path], expectedStream.ToArray());
         await AssertPublishedAsync(fixture, id);
         Assert.Contains(fixture.Observations, text => text.Contains("OldObjectMayHaveInflightReferences"));
         Assert.DoesNotContain(fixture.Observations, text => text.Contains(Fixture.Legacy) || text.Contains(Hash(legacy)));
@@ -399,11 +398,10 @@ public sealed class ImageObjectWritesPostgresTests
 
     private static byte[] Jpeg(int variant)
     {
-        using var image = new Image<Rgb24>(13, 7);
-        for (var y = 0; y < image.Height; y++)
-            for (var x = 0; x < image.Width; x++) image[x, y] = new Rgb24((byte)(x * 17), (byte)(y * 31), (byte)(variant * 35));
+        using var image = RasterFixture.Create(13, 7, 0, 0, (byte)(variant * 35));
         using var stream = new MemoryStream();
-        image.SaveAsJpeg(stream);
+        image.Quality = 75;
+        image.Write(stream, MagickFormat.Jpeg);
         return stream.ToArray();
     }
 

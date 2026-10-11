@@ -1,4 +1,6 @@
 extern alias consumer;
+using Ruoyu.Study.TestFixtures;
+using ImageMagick;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -14,8 +16,6 @@ using Moq;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Common.StorageReferences;
 using Ruoyu.Study.MistakeReviewBff.Shared;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using MistakeHttpClient = consumer::Ruoyu.Study.MistakeBff.HttpClients.MistakeHttpClient;
 using IStudentHttpClient = consumer::Ruoyu.Study.MistakeBff.HttpClients.IStudentHttpClient;
 
@@ -42,7 +42,7 @@ public sealed class LegacyReturnProductionTests
             var original = new Dictionary<string, byte[]>();
             foreach (var (entry, index) in record.ImagePaths.Select((entry, index) => (entry, index)))
             {
-                using var image = new Image<Rgba32>(4 + index, 6 + index, new Rgba32(70, 90, 210)); using var bytes = new MemoryStream(); await image.SaveAsJpegAsync(bytes); original[entry.Path] = bytes.ToArray(); bytes.Position = 0;
+                using var image = RasterFixture.Create(4 + index, 6 + index, 70, 90, 210); using var bytes = new MemoryStream(); await image.WriteAsync(bytes, MagickFormat.Jpeg); original[entry.Path] = bytes.ToArray(); bytes.Position = 0;
                 await minio.PutObjectAsync(new PutObjectArgs().WithBucket(bucket).WithObject(entry.Path).WithStreamData(bytes).WithObjectSize(bytes.Length).WithContentType("image/jpeg"));
             }
             f.Source.Oss.Setup(o => o.DownloadAsync(It.IsAny<string>())).Returns((string path) => oss.DownloadAsync(path));

@@ -6,7 +6,7 @@
 
 先按 `id + studentId` 查询并检查索引，再将角度 `% 360` 规范化为非负值，仅接受 0/90/180/270。合法 0 度直接成功，无 OSS/数据库写入；非零旋转对 Processing 记录在任何 OSS 操作前拒绝。其他状态沿用既有编辑规则。
 
-固定独立 `oldPath` → 下载并通过[共享图片解码入口](../../../../../ruoyu.common/docs/shared-services.md#guardedimagedecoder)核对 BigTIFF 主目录边界后用 ImageSharp 解码 → 旋转 → JPEG 编码 → 用[新对象键规则](./UploadRecordRevision.md#新对象键与发布边界)上传。更新当前图片的 Path 和 UpdatedAt，保留 Type、顺序、图片数、状态、ImageRotations；只删除 `upload_record_id = id AND oss_path = oldPath` 的指纹，再写当前索引的新 SHA-256 指纹。记录更新与指纹替换由一次 SaveChanges 原子提交，Version 保持现有乐观并发控制。
+固定独立 `oldPath` → 下载并通过[共享图片解码入口](../../../../../ruoyu.common/docs/shared-services.md#guardedimagedecoder)核对 BigTIFF 主目录边界后用 Common GuardedImageDecoder 解码 → 旋转 → JPEG 编码 → 用[新对象键规则](./UploadRecordRevision.md#新对象键与发布边界)上传。更新当前图片的 Path 和 UpdatedAt，保留 Type、顺序、图片数、状态、ImageRotations；只删除 `upload_record_id = id AND oss_path = oldPath` 的指纹，再写当前索引的新 SHA-256 指纹。记录更新与指纹替换由一次 SaveChanges 原子提交，Version 保持现有乐观并发控制。
 
 不得用可变 ImagePathEntry 的别名代替独立 oldPath，也不得按路径全局删除其他记录/学生的指纹。旧 `upload_{index}.jpg` 路径继续可读，无重命名或 schema 迁移。
 

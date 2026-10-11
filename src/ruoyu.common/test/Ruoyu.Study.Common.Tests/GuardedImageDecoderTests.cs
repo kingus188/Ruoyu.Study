@@ -1,7 +1,6 @@
+using ImageMagick;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.TestFixtures;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 
 namespace Ruoyu.Study.Common.Tests;
@@ -28,18 +27,20 @@ public sealed class GuardedImageDecoderTests
     public async Task ValidBigTiff_PreservesEveryFrameAndPixel(bool little, int frames)
     {
         var bytes = BigTiffFixture.Valid(little, frames);
-        using var expected = Image.Load<Rgba32>(bytes);
-        using var syncDecoded = GuardedImageDecoder.Load(bytes);
-        using var sync = syncDecoded.CloneAs<Rgba32>();
+        using var sync = GuardedImageDecoder.Load(bytes);
         using var stream = new MemoryStream(bytes);
-        using var decoded = await GuardedImageDecoder.LoadAsync(stream);
-        using var asyncImage = decoded.CloneAs<Rgba32>();
+        using var asyncImage = await GuardedImageDecoder.LoadAsync(stream);
         foreach (var actual in new[] { sync, asyncImage })
         {
-            Assert.Equal(expected.Width, actual.Width);
-            Assert.Equal(expected.Height, actual.Height);
-            Assert.Equal(frames, actual.Frames.Count);
-            for (var i = 0; i < frames; i++) Assert.Equal(expected.Frames[i][0, 0], actual.Frames[i][0, 0]);
+            Assert.Equal(1, actual.Width);
+            Assert.Equal(1, actual.Height);
+            Assert.Equal(frames, actual.FrameCount);
+            for (var frame = 0; frame < frames; frame++)
+            {
+                using var jpeg = new MagickImage(actual.FrameToJpeg(frame));
+                var channels = jpeg.GetPixels().GetPixel(0, 0).ToArray();
+                Assert.InRange(channels[0], 62 + frame * 64, 66 + frame * 64);
+            }
         }
     }
 
@@ -84,7 +85,7 @@ public sealed class GuardedImageDecoderTests
         using var stream = new MemoryStream(new byte[7].Concat(bytes).ToArray());
         stream.Position = 7;
         using var image = await GuardedImageDecoder.LoadAsync(stream);
-        Assert.Equal(2, image.Frames.Count);
+        Assert.Equal(2, image.FrameCount);
         Assert.Equal(1, image.Width);
         Assert.Equal(7, stream.Position);
     }
@@ -120,7 +121,7 @@ public sealed class GuardedImageDecoderTests
         else
         {
             using var image = await GuardedImageDecoder.LoadAsync(stream);
-            Assert.Equal(2, image.Frames.Count);
+            Assert.Equal(2, image.FrameCount);
         }
         Assert.False(stream.Disposed);
         Assert.Equal(bytes.Length, stream.BytesRead);

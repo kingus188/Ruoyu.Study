@@ -9,8 +9,6 @@ using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
 
 namespace Ruoyu.Study.Student.Domain.Services;
 
@@ -1497,24 +1495,8 @@ public class ImageUploadDomainService
             using var stream = await _ossService.DownloadAsync(oldPath);
             using var image = await GuardedImageDecoder.LoadAsync(stream);
 
-            // Rotate the decoded image.
-            var rotateMode = rotation switch
-            {
-                90 => RotateMode.Rotate90,
-                180 => RotateMode.Rotate180,
-                270 => RotateMode.Rotate270,
-                _ => RotateMode.None
-            };
-
-            if (rotateMode != RotateMode.None)
-            {
-                image.Mutate(x => x.Rotate(rotateMode));
-            }
-
-            // Save rotated image to memory stream
-            using var outputStream = new MemoryStream();
-            await image.SaveAsJpegAsync(outputStream);
-            var imageBytes = outputStream.ToArray();
+            image.Rotate(rotation);
+            var imageBytes = image.ToJpeg();
 
             // Copy-on-write: allocate a new key before replacing the database reference.
             var folder = BuildOssFolder(studentId, id);

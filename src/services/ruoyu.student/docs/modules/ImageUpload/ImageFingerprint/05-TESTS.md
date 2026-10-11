@@ -57,7 +57,7 @@
 | UT-35 | `RemoveImagesFromRecordAsync` 移除最后一张 | record.ImagePaths = [pA]，移除 [pA] | 调用 | `RemoveByUploadRecordIdAsync(id)` 被调用；`DeleteAsync(id)` 被调用；`RecordDeleted == true` | REQ-DELETE-02 |
 | UT-36 | `RemoveImageFromRecordAsync` 按索引删除中间一张 | 3 张图，删除 index=1 | 调用 | `RemoveByOssPathAsync(paths[1])` 被调用；返回 `RemainingImageCount == 2` | REQ-DELETE-03 |
 | UT-37 | `RemoveImageFromRecordAsync` 越界索引 | 2 张图，index=5 | 调用 | `Success == false`；`Message` 非空；仓储未被调用 | REQ-DELETE-03 |
-| UT-38 | `RotateUploadImageAsync` 旋转合法角度 | 单张图；mock ImageSharp 旋转后 bytes 与原 bytes 不同 | `RotateUploadImageAsync(id, sid, 0, 90)` | `RemoveByOssPathAsync(oldPath)` 被调用；`AddRangeAsync` 被调用且新 hash != 旧 hash；`UpdateAsync(record)` 被调用 | REQ-DELETE-04 |
+| UT-38 | `RotateUploadImageAsync` 旋转合法角度 | 单张图；mock Common GuardedImageDecoder 旋转后 bytes 与原 bytes 不同 | `RotateUploadImageAsync(id, sid, 0, 90)` | `RemoveByOssPathAsync(oldPath)` 被调用；`AddRangeAsync` 被调用且新 hash != 旧 hash；`UpdateAsync(record)` 被调用 | REQ-DELETE-04 |
 | UT-39 | `RotateUploadImageAsync` 非法角度 | rotation=45 | 调用 | 返回 false；无仓储调用 | REQ-DELETE-04 |
 | UT-40 | `RotateUploadImageAsync` OSS 下载失败 | `IOssService.DownloadAsync` 抛 | 调用 | 返回 false；`logger.LogError` 被调用；指纹未变更 | N/A |
 

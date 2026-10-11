@@ -292,7 +292,7 @@ UploadPollingWorker (mistake) ──gRPC──▶ ImageUploadDomainService.Remov
 ```
 RotateUploadImageAsync(id, studentId, imageIndex, rotation)
     │
-    ├─ 1. 下载 OSS 原图 → ImageSharp 旋转 → 保存回 byte[]
+    ├─ 1. 下载 OSS 原图 → Common GuardedImageDecoder 旋转 → 保存回 byte[]
     │
     ├─ 2. 重新上传到 OSS（可能覆盖原路径）
     │
@@ -438,7 +438,7 @@ FingerprintCleanupWorker.CleanupAsync
 | `Ruoyu.Study.Student.Domain.Repositories.IImageUploadRecordRepository` | 本仓库 Domain | `AddAsync`, `GetByIdAndStudentIdAsync`, `UpdateAsync`, `DeleteAsync`, `GetListAsync` |
 | `Ruoyu.Study.Student.Domain.IUnitOfWork` | 本仓库 Domain | `SaveChangesAsync` |
 | `System.Security.Cryptography.SHA256` | BCL | `HashData(byte[])` |
-| `SixLabors.ImageSharp` (仅 Rotate 路径) | NuGet | `Image.LoadAsync`, `Mutate + Rotate`, `SaveAsJpegAsync` |
+| `Common GuardedImageDecoder` (仅 Rotate 路径) | NuGet | `LoadAsync`, `Rotate`, `ToJpeg` |
 | `Microsoft.Extensions.Logging.ILogger<>` | ASP.NET Core | `LogInformation`, `LogWarning`, `LogError` |
 
 ---

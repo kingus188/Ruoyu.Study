@@ -1,4 +1,4 @@
-﻿# ruoyu.student 集成关系
+# ruoyu.student 集成关系
 
 > **消费方迁出说明（2026-09-24）**：本文中的 `Ruoyu.Admin`（原 `admin_portal` / Admin Portal）已于 [ADR-0010](../../../../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立开源仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)。**本文件描述的端点契约仍由本仓库该服务主责**，消费方改为外部仓库；契约变更不会在该仓库产生编译错误（它持有手写镜像 DTO），因此变更时必须把 Ruoyu.Admin 视为受影响方并同步通知。
 >
@@ -66,7 +66,7 @@
   - 缩放模式：`ResizeMode.Max`（保持宽高比，长边不超过指定像素）
   - 缩略图与原图同目录，路径格式 `{dirname}/{stem}_{size}.jpg`（示例：原图 `uploads/2025/06/14/abc/image.jpg` → 缩略图 `uploads/2025/06/14/abc/image_small.jpg`）
   - 缓存命中：直接返回预签名 URL
-  - 缓存未命中：下载原图 → SixLabors.ImageSharp 缩放 → 上传到 OSS → 返回预签名 URL
+  - 缓存未命中：下载原图 → Common GuardedImageDecoder 缩放 → 上传到 OSS → 返回预签名 URL
   - 降级策略：缩略图生成失败时返回原图 URL + Warning 日志
   - 路径前缀校验：仅允许 `uploads/` 和 `mistakes/`
 - **MigrateImagesToMistake**：将 uploads/ 路径图片迁移到 mistakes/（供 Mistake 服务调用）
