@@ -317,6 +317,20 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         Assert.Equal("no-due-reviews", (await DataAsync(next)).GetProperty("reason").GetString()); Assert.Equal(before, await fixture.FingerprintAsync());
     }
 
+    [Fact]
+    public async Task BlockedStudentLookupPropagatesCancellationWithoutWriting()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync(); var before = await fixture.FingerprintAsync();
+        await using var context = fixture.Context();
+        await using var blocker = fixture.Context();
+        await using var transaction = await blocker.Database.BeginTransactionAsync();
+        await blocker.Database.ExecuteSqlRawAsync("LOCK TABLE student_profile IN ACCESS EXCLUSIVE MODE");
+        using var token = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service(context).GetFreeReviewsAsync(fixture.StudentId, FreeReviewFixture.Day, token.Token));
+        await transaction.RollbackAsync();
+        Assert.Equal(before, await fixture.FingerprintAsync());
+    }
+
     private sealed class CancelAfterSave(IUnitOfWork inner, CancellationTokenSource token) : IUnitOfWork
     {
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) { var result = await inner.SaveChangesAsync(cancellationToken); token.Cancel(); return result; }

@@ -177,7 +177,7 @@ public sealed class VocabularyLearningService
     private async Task RequireNoActivePlanAsync(Guid studentId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (await _studentRepository.GetByIdAsync(studentId).ConfigureAwait(false) is null) throw new VocabStudentNotFoundException();
+        if (!await _studentRepository.ExistsAsync(studentId, cancellationToken).ConfigureAwait(false)) throw new VocabStudentNotFoundException();
         cancellationToken.ThrowIfCancellationRequested();
         if (await _planRepository.FindActiveByStudentAsync(studentId, cancellationToken).ConfigureAwait(false) is not null)
             throw new VocabPlanActiveExistsException();
