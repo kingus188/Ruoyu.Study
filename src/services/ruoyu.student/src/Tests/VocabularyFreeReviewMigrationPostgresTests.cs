@@ -9,6 +9,7 @@ using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
+[Collection(FreeReviewCollection.Name)]
 public sealed class VocabularyFreeReviewMigrationPostgresTests
 {
     private const string Previous = "20261011030000_AddVocabularyReviewState";

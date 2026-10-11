@@ -13,6 +13,7 @@ using Xunit.Abstractions;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
+[Collection(FreeReviewCollection.Name)]
 public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
 {
     [Theory]
