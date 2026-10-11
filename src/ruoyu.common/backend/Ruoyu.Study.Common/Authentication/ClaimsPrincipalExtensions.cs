@@ -17,7 +17,7 @@ public static class ClaimsPrincipalExtensions
     /// Returns the user id from the JWT, preferring <see cref="ClaimTypes.NameIdentifier"/>
     /// with a fallback to the short "sub" claim. Returns null if not present.
     /// </summary>
-    public static string? GetUserId(this ClaimsPrincipal user)
+    public static string? GetUserId(this ClaimsPrincipal? user)
     {
         if (user is null) return null;
         return user.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -59,7 +59,7 @@ public static class ClaimsPrincipalExtensions
     /// <see cref="ClaimsPrincipal"/> already declares an instance method with that signature,
     /// which would shadow the extension. Use <see cref="IsInAnyRole"/> or <see cref="IsStaff"/>.
     /// </summary>
-    public static bool IsInAnyRole(this ClaimsPrincipal user, params string[] roles)
+    public static bool IsInAnyRole(this ClaimsPrincipal? user, params string[] roles)
     {
         if (user is null || roles is null || roles.Length == 0) return false;
         var userRoles = user.GetRoles();
