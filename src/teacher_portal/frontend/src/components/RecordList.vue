@@ -382,8 +382,18 @@ watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value]
   invalidateList()
   if (!next[0] || next[1] !== previous?.[1]) clearStudentData()
   currentPage.value = 1
-  if (next[0]) void loadRecords()
+  if (next[0]) {
+    const generation = listGeneration
+    // Login sets the token and student after isLoggedIn in the same synchronous turn.
+    void nextTick(() => {
+      if (!disposed && isLoggedIn.value && generation === listGeneration) void loadRecords()
+    })
+  }
 }, { flush: 'sync' })
+
+watch(isLoggedIn, loggedIn => {
+  if (loggedIn && !disposed) void loadEnumOptions()
+}, { flush: 'post' })
 
 const setCategory = (category: string) => {
  if (!isLoggedIn.value) {

@@ -187,8 +187,10 @@ const { isLoggedIn, selectedStudent } = useAuth()
 const { stats, error: statsError, loading: statsLoading, refresh: refreshStats } = useVocabularyPlanStats(computed(() => props.planId), computed(() => props.visible))
 let loadController: AbortController | null = null
 let loadGeneration = 0
+// Refreshing reads does not change which detail context owns an operation lock.
+let contextGeneration = 0
 let disposed = false
-const invalidatePlan = () => { loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
+const invalidatePlan = () => { contextGeneration++; loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
 const loading = ref(false)
 const loadError = ref('')
 const plan = ref<VocabPlan | null>(null)
@@ -314,6 +316,7 @@ const cancelEdit = () => {
 const saveEdit = async () => {
   if (!plan.value || !canSaveEdit.value || saving.value) return
   const generation = loadGeneration
+  const operationGeneration = contextGeneration
   saving.value = true
   try {
     const scopeChanged = editBookId.value !== plan.value.bookId
@@ -329,7 +332,7 @@ const saveEdit = async () => {
     }
 
     const result = await updateVocabPlan(plan.value.id, payload)
-    if (generation !== loadGeneration || !props.visible || !isLoggedIn.value) return
+    if (generation !== loadGeneration || disposed || !props.visible || !isLoggedIn.value) return
     if (result.success) {
       plan.value = result.data ?? plan.value
       editing.value = false
@@ -341,29 +344,31 @@ const saveEdit = async () => {
       if (result.errorCode === 'VOCAB_PLAN_VERSION_CONFLICT') {
         // 计划被并发修改：重新拉取最新版本供教师基于新数据重试。
         await loadPlan()
-        editing.value = false
+        if (operationGeneration === contextGeneration && !disposed && props.visible && isLoggedIn.value) editing.value = false
       }
     }
   } catch {
-    if (generation === loadGeneration && props.visible && isLoggedIn.value) showToast('修改失败，请重试', 'warning')
+    if (generation === loadGeneration && !disposed && props.visible && isLoggedIn.value) showToast('修改失败，请重试', 'warning')
   } finally {
-    if (generation === loadGeneration) saving.value = false
+    if (operationGeneration === contextGeneration) saving.value = false
   }
 }
 
 const executeEnd = async () => {
   if (!plan.value || actionBusy.value) return
   const generation = loadGeneration
+  const operationGeneration = contextGeneration
   actionBusy.value = true
   try {
     const result = await endVocabPlan(plan.value.id)
-    if (generation !== loadGeneration || !props.visible || !isLoggedIn.value) return
+    if (generation !== loadGeneration || disposed || !props.visible || !isLoggedIn.value) return
     if (result.success) {
       showToast('计划已结束', 'success')
       showEndConfirm.value = false
       await loadPlan()
+      if (operationGeneration !== contextGeneration || disposed || !props.visible || !isLoggedIn.value) return
       await refreshStats()
-      emit('changed')
+      if (operationGeneration === contextGeneration && !disposed && props.visible && isLoggedIn.value) emit('changed')
     } else {
       showToast(result.message || '结束失败，请重试', 'warning')
       if (result.errorCode === 'VOCAB_PLAN_VERSION_CONFLICT' || result.errorCode === 'VOCAB_PLAN_NOT_ACTIVE') {
@@ -371,19 +376,20 @@ const executeEnd = async () => {
       }
     }
   } catch {
-    if (generation === loadGeneration && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
+    if (generation === loadGeneration && !disposed && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
   } finally {
-    if (generation === loadGeneration) actionBusy.value = false
+    if (operationGeneration === contextGeneration) actionBusy.value = false
   }
 }
 
 const executeRevoke = async () => {
   if (!plan.value || actionBusy.value) return
   const generation = loadGeneration
+  const operationGeneration = contextGeneration
   actionBusy.value = true
   try {
     const result = await revokeVocabAssignment(plan.value.id)
-    if (generation !== loadGeneration || !props.visible || !isLoggedIn.value) return
+    if (generation !== loadGeneration || disposed || !props.visible || !isLoggedIn.value) return
     if (result.success) {
       showToast('已撤销指派，计划控制权已归还学生', 'success')
       showRevokeConfirm.value = false
@@ -393,9 +399,9 @@ const executeRevoke = async () => {
       showToast(getVocabErrorMessage(result.errorCode, result.message || '撤销失败，请重试'), 'warning')
     }
   } catch {
-    if (generation === loadGeneration && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
+    if (generation === loadGeneration && !disposed && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
   } finally {
-    if (generation === loadGeneration) actionBusy.value = false
+    if (operationGeneration === contextGeneration) actionBusy.value = false
   }
 }
 

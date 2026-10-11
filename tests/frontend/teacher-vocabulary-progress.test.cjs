@@ -6,7 +6,7 @@ const student='22222222-2222-2222-2222-222222222222',other='44444444-4444-4444-4
 const plan=(owner=student)=>({id:planId,studentId:owner,bookId:'fixture-book',unitIds:[],dailyNewWords:20,controller:'Teacher',status:'Active',version:1,totalWords:10})
 const stats=(owner=student)=>({planId,missing:false,studentId:owner,status:'Active',totalWords:10,learnedWords:12,learningProgress:1.2,checkInDays:3,elapsedDays:2,checkInRate:1.5,previouslyLearnedWords:4})
 const response=(data,status=200)=>new Response(JSON.stringify({success:status===200,data,total:1,totalPages:1}),{status})
-function harness(){
+function harness({realEnums=false,realLogin=false}={}){
  const values=new Map(), requests=[], lifecycle=[],toasts=[], cache=new Map()
  const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}
  let auth,handler
@@ -16,13 +16,14 @@ function harness(){
  function resolve(name){
   if(name==='vue')return runtime
   if(name==='@shared/utils/url')return {apiUrl:u=>u,resolveImageUrl:u=>u}
-  if(name==='@shared/utils/login')return {requestLogin:async()=>{throw new Error('Unused login')}}
+  if(name==='@shared/utils/login')return realLogin?load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/utils/login.ts','utf8')):{requestLogin:async()=>{throw new Error('Unused login')}}
   if(name==='@shared/composables/useStudentContext')return {STUDENT_CONTEXT_KEY:'fixture'}
   if(name==='@shared/composables/useToast')return {useToast:()=>({showToast:(...args)=>toasts.push(args)})}
   if(name==='@shared/utils/record')return {formatTime:()=>'',getSubjectClass:()=>''}
   if(name==='@shared/composables/useLazyImage')return {useLazyImage:()=>({state:{loading:vue.ref(false),shouldLoad:vue.ref(false)},onLoad(){},onError(){}})}
-  if(name==='@/composables/useEnumOptions')return {useEnumOptions:()=>({enumOptions:vue.ref({subjects:[]}),loadEnumOptions:async()=>{},getSubjectName:()=> '英语'})}
+  if(!realEnums && name==='@/composables/useEnumOptions')return {useEnumOptions:()=>({enumOptions:vue.ref({subjects:[]}),loadEnumOptions:async()=>{},getSubjectName:()=> '英语'})}
   if(name==='@/composables/useReanalyzePolling')return {useReanalyzePolling:()=>({onJobDone:()=>()=>{},loadActiveOnMount:async()=>{},getStatusForItem:()=>null})}
+  if(name==='./useAuth')return {useAuth:()=>auth}
   if(name==='@/composables/useAuth')return {useAuth:()=>auth}
   if(name.startsWith('@/composables/')){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/'+name.slice(2)+'.ts','utf8')));return cache.get(name)}
   if(name.endsWith('VocabularyPlanStatistics.vue')){const file=frontend+'/src/components/VocabularyPlanStatistics.vue';const d=compiler.parse(fs.readFileSync(file,'utf8'),{filename:file}).descriptor;return load(compiler.compileScript(d,{id:'real-statistics',inlineTemplate:true}).content)}
@@ -93,3 +94,37 @@ for(const operation of ['saveEdit','executeEnd','executeRevoke'])test(`detail ${
 })
 test('category failure cannot reveal rows from the previous category',async()=>{const h=harness(),state=h.component('RecordList');state.setCategory('homework');await settle();await new Promise(r=>setTimeout(r,260));assert.equal(state.recordList.value.length,1);h.setHandler(()=>{throw new Error('Unknown failure')});state.setCategory('mistake');await settle();assert.equal(state.recordList.value.length,0);assert.equal(state.listError.value,'列表暂不可用，请重试');h.dispose()})
 test('VocabularyPlan without planId and null detail never request parameters or statistics',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);const detail=h.component('VocabPlanDetailModal',vue.reactive({visible:true,planId:null,studentId:student}));await settle();assert.equal(h.requests.length,1);assert.equal(detail.plan.value,null);h.dispose()})
+
+for(const operation of ['saveEdit','executeEnd'])test(`detail ${operation} conflict reload unlocks controls and permits retry`,async()=>{
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let writes=0
+ h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?(writes++,new Response(JSON.stringify({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT'}),{status:409})):basic(url,init))
+ await state[operation]();assert.equal(state.plan.value.status,'Active');assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);await state[operation]();assert.equal(writes,2);h.dispose()
+})
+test('successful end reload also releases action busy',async()=>{const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();h.setHandler((url,init)=>url.endsWith('/end')?response(null):url.endsWith('/batch-get')?response({plans:[{...plan(),status:'Ended'}]}):basic(url,init));await state.executeEnd();assert.equal(state.plan.value.status,'Ended');assert.equal(state.actionBusy.value,false);h.dispose()})
+for(const operation of ['saveEdit','executeEnd'])test(`old ${operation} finally cannot unlock a new student's operation`,async()=>{
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic(),releases=[]
+ h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?new Promise(resolve=>releases.push(()=>resolve(response(null,503)))):basic(url,init))
+ const old=state[operation]();await settle();props.studentId=other;h.auth.selectedStudent.value={id:other};await settle();const next=state[operation]();await settle();assert.equal(releases.length,2);releases[0]();await old;assert.equal(operation==='saveEdit'?state.saving.value:state.actionBusy.value,true);assert.equal(state.plan.value.studentId,other);releases[1]();await next;assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
+})
+for(const operation of ['saveEdit','executeEnd'])test(`old ${operation} result cannot overwrite a newer plan reload`,async()=>{
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let release
+ h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?new Promise(resolve=>release=()=>resolve(response({...plan(),version:1}))):url.endsWith('/batch-get')?response({plans:[{...plan(),version:5}]}):basic(url,init))
+ const pending=state[operation]();await settle();await state.loadPlan();release();await pending;assert.equal(state.plan.value.version,5);assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
+})
+for(const category of ['pending','mistake'])test(`cold login directly into ${category} loads actual authorized enum filters`,async()=>{
+ const h=harness({realEnums:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic()
+ h.setHandler((url,init)=>url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,name:'English',displayName:'英语'},{value:1,name:'Chinese',displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
+ assert.equal(h.requests.length,0);h.storage.setItem('teacherAuthToken','e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture');h.auth.teacherSubjects.value=[3,1];h.auth.selectedStudent.value={id:student};h.auth.isLoggedIn.value=true;await settle();assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.deepEqual(Array.from(state.filteredSubjectOptions.value,x=>x.displayName),['英语','语文']);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before);h.dispose()
+})
+
+for(const operation of ['saveEdit','executeEnd'])test(`old ${operation} conflict refresh cannot change the replacement detail`,async()=>{
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let release,delayed=false
+ h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?(delayed=true,new Response(JSON.stringify({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT'}),{status:409})):delayed&&url.endsWith('/batch-get')?new Promise(resolve=>release=()=>resolve(response({plans:[plan()]}))):basic(url,init))
+ const old=state[operation]();await settle();assert.equal(typeof release,'function');h.setHandler(basic);props.studentId=other;h.auth.selectedStudent.value={id:other};await settle();state.editing.value=true;release();await old;assert.equal(state.plan.value.studentId,other);assert.equal(state.editing.value,true);assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
+})
+
+for(const category of ['pending','mistake'])test(`real cold ${category} login initializes token before authenticated loading`,async()=>{
+ const h=harness({realEnums:true,realLogin:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic(),errors=[],listener=error=>errors.push(error);process.on('unhandledRejection',listener)
+ h.setHandler((url,init)=>url.includes('password-login')?new Response(JSON.stringify({success:true,accessToken:'e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture',isTeacher:true,userInfo:{userId:'fixture-teacher',subjects:[3,1]},students:[{id:student,name:'Alice',isDefault:true}],hasStudent:true})):url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,displayName:'英语'},{value:1,displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
+ try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes(category==='pending'?'pending-items':'mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before)}finally{process.off('unhandledRejection',listener);h.dispose()}
+})

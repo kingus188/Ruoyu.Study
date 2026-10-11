@@ -3,9 +3,9 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const students = [{ id: '22222222-2222-2222-2222-222222222222', name: 'Fixture Alice', isDefault: true }, { id: '33333333-3333-3333-3333-333333333333', name: 'Fixture Bob' }]
-let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary'
+let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary', mutationScenario = 'normal'
 const requests = []
-const identity = { id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
+const identity = { userId: '11111111-1111-1111-1111-111111111111', id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
 const token = `e30.${Buffer.from(JSON.stringify({sub:identity.id,exp:4102444800})).toString('base64url')}.fixture`
 const session = () => ({ success: true, accessToken: token, refreshToken: 'synthetic-refresh', userInfo: identity, students, isTeacher: true, hasStudent: true })
 function plan(student, status) { return { id: student === students[1].id ? '55555555-5555-5555-5555-555555555555' : '44444444-4444-4444-4444-444444444444', studentId: student, bookId: 'fixture-book', unitIds: ['unit-1'], dailyNewWords: 20, controller: 'Teacher', controllerTeacherId: identity.id, status, startDate: '2026-10-01', totalWords: 10, version: 2, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' } }
@@ -15,7 +15,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/__control') {
     let raw = ''; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw || '{}'); scenario = body.scenario ?? scenario; delay = body.delay ?? delay; errorScenario = body.errorScenario ?? errorScenario; errorDelay = body.errorDelay ?? errorDelay
-    statsScenario = body.statsScenario ?? statsScenario; stageDelay = body.stageDelay ?? stageDelay; stageWait = body.stageWait ?? stageWait; homeworkScenario = body.homeworkScenario ?? homeworkScenario
+    statsScenario = body.statsScenario ?? statsScenario; stageDelay = body.stageDelay ?? stageDelay; stageWait = body.stageWait ?? stageWait; homeworkScenario = body.homeworkScenario ?? homeworkScenario; mutationScenario = body.mutationScenario ?? mutationScenario; identity.subjects = body.authSubjects ?? identity.subjects
     json({ scenario, delay }); return
   }
   if (pathname === '/__evidence') { json({ scenario, requests }); return }
@@ -28,11 +28,12 @@ const server = http.createServer(async (req, res) => {
     if(api==='/api/homework') { const student=url.searchParams.get('studentId');const kinds=captureHomework==='ordinary'?['Normal','PeriodicCheckIn']:['VocabularyPlan'];json({success:true,data:{items:kinds.map((kind,i)=>({id:kind+'-'+student,title:kind==='VocabularyPlan'?'Fixture assignment '+(student===students[1].id?'Bob':'Alice'):kind,studentId:student,subject:3,homeworkType:kind,planId:kind==='VocabularyPlan'?plan(student,'Active').id:null,createdAt:'2026-10-01T00:00:00Z'})),pageMeta:{totalCount:kinds.length,totalPages:2}}});return }
     if(api.endsWith('/plans/batch-get')){json({success:true,data:{plans:JSON.parse(raw).planIds.map(id=>plan(id.startsWith('5555')?students[1].id:students[0].id,captureScenario))}});return}
     if(api.endsWith('/plans/stats')){if(captureStats==='failure'){json({success:false,errorCode:'VOCAB_SERVICE_UNAVAILABLE'},503);return}const student=url.searchParams.get('studentId'),body=JSON.parse(raw);json({success:true,data:body.planIds.map(planId=>captureStats==='missing'?{planId,missing:true}:{planId,missing:false,studentId:student,status:captureScenario,totalWords:captureStats==='zero'?0:10,learnedWords:12,learningProgress:captureStats==='zero'?0:1.2,checkInDays:3,elapsedDays:2,checkInRate:1.5,previouslyLearnedWords:4})});return}
+    if(mutationScenario==='conflict' && ((req.method==='PUT' && api.includes('/vocabulary/plans/')) || api.endsWith('/end'))){json({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT',message:'Fixture version conflict'},409);return}
     if(req.method==='PUT' && api.includes('/vocabulary/plans/')){json({success:true,data:{...plan(students[0].id,'Active'),...JSON.parse(raw)}});return}
     if(api.endsWith('/end')){scenario='Ended';json({success:true});return}
     if(api.endsWith('/revoke')){homeworkScenario='ordinary';json({success:true});return}
     if (api === '/api/auth/me' || api === '/api/auth/password-login' || api === '/api/auth/sms-login') { json(session()); return }
-    if (api === '/api/enum-options') { json({ subjects: [{ value:3, displayName:'英语' }], grades:[],uploadStatuses:[],reviewStatuses:[] }); return }
+    if (api === '/api/enum-options') { json({ subjects: [{ value:3, displayName:'英语' },{ value:1, displayName:'语文' }], grades:[],uploadStatuses:[],reviewStatuses:[] }); return }
     const errorMatch = api.match(/\/vocabulary\/students\/([^/]+)\/error-prone/)
     if (errorMatch) {
       const capture=errorScenario, wait=errorDelay, student=errorMatch[1], page=Number(url.searchParams.get('page')||1), size=Number(url.searchParams.get('size')||20)
