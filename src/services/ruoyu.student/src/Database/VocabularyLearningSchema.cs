@@ -47,6 +47,8 @@ internal static class VocabularyLearningSchema
           difficulty_after double precision NOT NULL,
           due_after timestamp with time zone NOT NULL,
           elapsed_days integer NOT NULL,
+          state_before smallint NULL,
+          state_after smallint NULL,
           CONSTRAINT PK_vocab_review_log PRIMARY KEY (id),
           CONSTRAINT FK_vocab_review_log_vocab_memory_card_student_id_word_key_meaning_key
             FOREIGN KEY (student_id, word_key, meaning_key)
@@ -54,6 +56,17 @@ internal static class VocabularyLearningSchema
         );
         CREATE INDEX IF NOT EXISTS IX_vocab_review_log_student_id_word_key_meaning_key
           ON vocab_review_log (student_id, word_key, meaning_key);
+        """;
+
+    // No defaults or backfill: absent historical evidence must remain unknown.
+    internal const string ReviewStateSql = """
+        ALTER TABLE vocab_review_log ADD COLUMN IF NOT EXISTS state_before smallint NULL;
+        ALTER TABLE vocab_review_log ADD COLUMN IF NOT EXISTS state_after smallint NULL;
+        """;
+
+    internal const string ReviewStateDown = """
+        ALTER TABLE vocab_review_log DROP COLUMN IF EXISTS state_before;
+        ALTER TABLE vocab_review_log DROP COLUMN IF EXISTS state_after;
         """;
 
     internal const string Sql = CardSql + "\n" + LogSql;

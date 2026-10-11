@@ -48,6 +48,7 @@ public sealed class MigrationDiscoveryPostgresTests
         "20261011000000_AddVocabularyLearningCards",
         "20261011010000_AddVocabularyLearningPlans",
         "20261011020000_AddVocabularyLearningDaily",
+        "20261011030000_AddVocabularyReviewState",
     };
 
     [Fact]
@@ -58,7 +59,7 @@ public sealed class MigrationDiscoveryPostgresTests
         await using (var context = database.CreateContext())
         {
             var discoverable = context.Database.GetMigrations().ToList();
-            Assert.Equal(20, discoverable.Count);
+            Assert.Equal(21, discoverable.Count);
             Assert.Equal(ExpectedChain, discoverable);
             await context.Database.MigrateAsync();
         }
@@ -115,7 +116,7 @@ public sealed class MigrationDiscoveryPostgresTests
         // created) with only the ten previously discoverable history rows.
         await database.ExecuteAsync(
             $"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" IN ('{SubjectGradeMigration}','{ImageRotationsMigration}','{RemoveCheckInMigration}')");
-        Assert.Equal("17", await database.ScalarAsync("SELECT count(*) FROM \"__EFMigrationsHistory\""));
+        Assert.Equal("18", await database.ScalarAsync("SELECT count(*) FROM \"__EFMigrationsHistory\""));
 
         // Without the guards this run would fail with 42701 duplicate column.
         await using (var context = database.CreateContext())

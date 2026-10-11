@@ -70,7 +70,9 @@ public sealed class VocabularyMemoryServiceTests : IDisposable
         card = await _service.RecordAsync(student, "apple", "苹果", ReviewRating.Good, Base + TimeSpan.FromMinutes(1), plan2);
         Assert.Equal(2, card.Reps);
         Assert.Equal(plan1, card.FirstLearnedPlanId);
-        Assert.Equal(2, await _dbContext.MemoryReviewLogs.CountAsync());
+        var logs = await _dbContext.MemoryReviewLogs.OrderBy(l => l.Id).ToListAsync();
+        Assert.Equal(new int?[] { 0, 1 }, logs.Select(l => l.StateBefore));
+        Assert.Equal(new int?[] { 1, 2 }, logs.Select(l => l.StateAfter));
     }
 
     [Fact]
