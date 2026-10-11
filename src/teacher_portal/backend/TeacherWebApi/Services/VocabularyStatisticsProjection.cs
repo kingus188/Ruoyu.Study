@@ -30,6 +30,49 @@ internal static class VocabularyStatisticsProjection
         }
         return result;
     }
+    public static JsonNode ErrorProne(JsonNode? node, Guid student, int page, int size)
+    {
+        var data = Object(node);
+        RequireOwner(data, student);
+        var result = Fields(data, "studentId:g requestNow:t windowStart:t windowEnd:t page:n size:n total:n");
+        if (data["page"]!.GetValue<int>() != page || data["size"]!.GetValue<int>() != size) throw Invalid();
+        result["thresholds"] = Fields(Object(data["thresholds"]), "windowDays:n minimumAttempts:n errorRateThreshold:q minimumForgetCount:n");
+        var thresholds = result["thresholds"]!;
+        if (thresholds["windowDays"]!.GetValue<int>() is < 1 or > 3650 || thresholds["minimumAttempts"]!.GetValue<int>() < 1
+            || thresholds["minimumForgetCount"]!.GetValue<int>() < 1) throw Invalid();
+        AddCoverage(data, result);
+        if (data["items"] is not JsonArray items || items.Count > size) throw Invalid();
+        var projected = new JsonArray();
+        foreach (var item in items)
+        {
+            var row = Object(item);
+            var output = Fields(row, "wordKey:s meaningKey:s word:s meaning:s snapshotIncomplete:b attemptCount:l errorCount:l errorRate:q? lastAnsweredAt:t? recordedForgetCount:l forgetCount:l?");
+            AddCoverage(row, output);
+            output["englishToChinese"] = Fields(Object(row["englishToChinese"]), "attempts:l errors:l correctRate:q?");
+            output["chineseToEnglish"] = Fields(Object(row["chineseToEnglish"]), "attempts:l errors:l correctRate:q?");
+            if (row["reasons"] is not JsonArray reasons || reasons.Any(reason => reason?.ToString() is not ("high-error-rate" or "recorded-forgetting"))) throw Invalid();
+            if (reasons.Count == 0 || reasons.Select(reason => reason!.ToString()).Distinct().Count() != reasons.Count) throw Invalid();
+            if (row["errorCount"]!.GetValue<long>() > row["attemptCount"]!.GetValue<long>()) throw Invalid();
+            foreach (var key in new[] { "englishToChinese", "chineseToEnglish" })
+            {
+                var direction = row[key]!;
+                if (direction["errors"]!.GetValue<long>() > direction["attempts"]!.GetValue<long>()
+                    || (direction["attempts"]!.GetValue<long>() == 0) != (direction["correctRate"] is null)) throw Invalid();
+            }
+            if ((row["attemptCount"]!.GetValue<long>() == 0) != (row["errorRate"] is null)
+                || (row["attemptCount"]!.GetValue<long>() == 0) != (row["lastAnsweredAt"] is null)
+                || row["historyInsufficient"]!.GetValue<bool>() != (row["forgetCount"] is null)) throw Invalid();
+            output["reasons"] = reasons.DeepClone();
+            projected.Add(output);
+        }
+        result["items"] = projected;
+        return result;
+    }
+    private static void AddCoverage(JsonObject source, JsonObject target)
+    {
+        foreach (var pair in Fields(source, "stateCoverageStart:t? answerCoverageStart:t? knownStateLogCount:l unknownStateLogCount:l historyInsufficient:b"))
+            target[pair.Key] = pair.Value?.DeepClone();
+    }
     private static JsonObject Plan(JsonObject data, Guid student)
     {
         RequireOwner(data, student);
@@ -64,6 +107,8 @@ internal static class VocabularyStatisticsProjection
             "g" => TryId(node, out _), "b" => value.TryGetValue<bool>(out _),
             "i" => value.TryGetValue<int>(out _),
             "n" => value.TryGetValue<int>(out var count) && count >= 0,
+            "l" => value.TryGetValue<long>(out var longCount) && longCount >= 0,
+            "q" => value.TryGetValue<double>(out var ratio) && double.IsFinite(ratio) && ratio is >= 0 and <= 1,
             "r" => value.TryGetValue<double>(out var rate) && double.IsFinite(rate) && rate >= 0,
             "t" => value.TryGetValue<string>(out var instant) && DateTimeOffset.TryParse(instant, out _),
             "d" => value.TryGetValue<string>(out var date) && DateOnly.TryParseExact(date, "yyyy-MM-dd", out _),

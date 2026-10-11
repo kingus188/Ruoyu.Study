@@ -22,7 +22,7 @@ public sealed class VocabularyStatisticsProxyService(HttpClient client)
                 && data["code"] is JsonValue code && code.TryGetValue<string>(out var text))
             {
                 var status = (int)response.StatusCode;
-                if (status == 400 && text is "VOCAB_STUDENT_ID_INVALID" or "VOCAB_TIMEZONE_INVALID")
+                if (status == 400 && text is "VOCAB_STUDENT_ID_INVALID" or "VOCAB_TIMEZONE_INVALID" or "VOCAB_PAGING_INVALID")
                     return Error(400, text, "统计参数无效");
                 if (status == 403 && text == "VOCAB_PLAN_FORBIDDEN") return Error(403, text, "无权访问该学生的词汇统计");
                 if (status == 404 && text == "VOCAB_STUDENT_NOT_FOUND") return Error(404, text, "学生不存在");

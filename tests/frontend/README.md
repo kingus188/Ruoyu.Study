@@ -45,3 +45,9 @@ node tests/frontend/login-fixture.cjs
 在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/Completed/Ended/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
 
 运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到错题本或作业本，打开“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。
+
+## 教师易错词与历史覆盖
+
+教师端npm ci/build后，仓库根运行`node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（登录测试还需学生端npm ci）。实际Vue/composable/模板覆盖服务端理由/阈值、双向nullable比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry与学生切换/退出/关闭/卸载的迟到响应。
+
+`node tests/frontend/teacher-vocabulary-error-prone-fixture.cjs`启动实际Teacher dist动态loopback `/teacher/`，虚构账号响应。打开“背单词概览”验证手机390×844/桌面1365×900独立易错区域；POST `/__control`的`errorScenario`可设normal/no-answers/empty/failure，`errorDelay`为毫秒，`scenario`/`delay`控制既有概览。检查双理由、两级覆盖/无起点、NULL非零、空页全局提示、分页/503保留与重试、概览独立、切学生/关闭/退出后的延迟不串数据；GET `/__evidence`仅记录虚构路径/字段名。停止自有fixture及浏览器。不连接真实Student，也不代替BFF HTTP权限或真实部署演示。原RecordList退出的既有未捕获认证错误归IKKVIE，新增区域必须独立取消且不引入错误。
