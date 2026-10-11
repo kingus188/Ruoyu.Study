@@ -389,6 +389,8 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
                 b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
                 b.Property<int>("Rating").HasColumnType("smallint").HasColumnName("rating");
+                b.Property<int?>("StateBefore").HasColumnType("smallint").HasColumnName("state_before");
+                b.Property<int?>("StateAfter").HasColumnType("smallint").HasColumnName("state_after");
                 b.Property<DateTimeOffset>("ReviewedAt").HasColumnType("timestamp with time zone").HasColumnName("reviewed_at");
                 b.Property<double?>("StabilityBefore").HasColumnType("double precision").HasColumnName("stability_before");
                 b.Property<double?>("DifficultyBefore").HasColumnType("double precision").HasColumnName("difficulty_before");

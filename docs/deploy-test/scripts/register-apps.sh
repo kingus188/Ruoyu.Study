@@ -34,11 +34,21 @@ done
 
 # ADMIN audience convergence (IKJCMI). Shared (the default) keeps the historical five-app
 # behavior; a PerApplication run additionally converges the interactive OIDC client
-# configuration. Redirect URIs must be absolute HTTPS; SignaCore rejects http and localhost
-# values outside a Development environment.
+# configuration. Production ADMIN deployments register absolute HTTPS Redirect URIs;
+# SignaCore 0.1.16+ additionally accepts exact http URIs (isolated test networks only,
+# e.g. the Lexarbor callbacks below).
 ADMIN_AUDIENCE_MODE="${ADMIN_AUDIENCE_MODE:-Shared}"
 ADMIN_REDIRECT_URIS="${ADMIN_REDIRECT_URIS-}"
 ADMIN_POST_LOGOUT_URIS="${ADMIN_POST_LOGOUT_URIS-}"
+
+# Lexarbor (external repository, IKKT4R) always runs PerApplication with a Confidential
+# authorization-code client; its exact callbacks are required inputs. On the test machine
+# the private-HTTP callbacks (http://<host>:5008/admin/auth/callback and
+# .../admin/auth/logout/return) are registered as-is: SignaCore 0.1.16+ treats http and
+# https redirect URIs as equal inputs in every environment. Production must register
+# HTTPS callbacks instead (see docs/deploy-test/README.md).
+LEXARBOR_REDIRECT_URIS="${LEXARBOR_REDIRECT_URIS:?LEXARBOR_REDIRECT_URIS is required (e.g. 'http://<test-host>:5008/admin/auth/callback')}"
+LEXARBOR_POST_LOGOUT_URIS="${LEXARBOR_POST_LOGOUT_URIS-}"
 
 if [ "$ADMIN_AUDIENCE_MODE" != "Shared" ] && [ "$ADMIN_AUDIENCE_MODE" != "PerApplication" ]; then
     echo "FAIL: ADMIN_AUDIENCE_MODE must be Shared or PerApplication" >&2
@@ -56,23 +66,45 @@ if [ "$ADMIN_AUDIENCE_MODE" = "Shared" ] \
     exit 1
 fi
 
-COOKIE_FILE="${TMPDIR:-/tmp}/signacore-admin-cookies-$$.txt"
-HEADERS_FILE="${TMPDIR:-/tmp}/signacore-app-headers-$$.txt"
-OIDC_FILE="${TMPDIR:-/tmp}/signacore-admin-oidc-$$.json"
-OIDC_PLAN_FILE="${TMPDIR:-/tmp}/signacore-oidc-plan-$$.json"
-ADMIN_BODY_FILE="${TMPDIR:-/tmp}/signacore-admin-body-$$.txt"
 if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
     : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
 fi
 CREDS_FILE="${PORTAL_CREDS_FILE:-${TMPDIR:-/tmp}/portal-creds.sh}"
-APPS_FILE="${TMPDIR:-/tmp}/signacore-apps-$$.json"
-SETTINGS_FILE="${TMPDIR:-/tmp}/signacore-settings-$$.json"
-trap 'rm -f "$COOKIE_FILE" "$HEADERS_FILE" "$APPS_FILE" "$SETTINGS_FILE" "$OIDC_FILE" "$OIDC_PLAN_FILE" "$ADMIN_BODY_FILE"' EXIT
-
-# SignaCore builds that share the ServiceMantle management API reject post-login writes
-# (PUT/POST/DELETE) unless the fixed guard header is present; builds that do not know the
-# header ignore it, so every admin write carries it unconditionally at no cost.
+# Protect every temporary response (including newly issued application secrets) from
+# the start. The management bearer remains in memory, never in these files or argv.
+umask 077
+SESSION_DIR=$(mktemp -d "${TMPDIR:-/tmp}/signacore-register.XXXXXXXX")
+HEADERS_FILE="$SESSION_DIR/app-headers.txt"
+OIDC_FILE="$SESSION_DIR/oidc.json"
+OIDC_PLAN_FILE="$SESSION_DIR/oidc-plan.json"
+ADMIN_BODY_FILE="$SESSION_DIR/admin-body.txt"
+APPS_FILE="$SESSION_DIR/apps.json"
+SETTINGS_FILE="$SESSION_DIR/settings.json"
+ADMIN_BEARER=''
 GUARD_HEADER='X-ServiceMantle-Request: 1'
+
+admin_curl() {
+    # curl reads the header from an anonymous pipe: no bearer in process arguments,
+    # persistent files, URLs, or logs. All callers use the same Identity authority.
+    curl -H @<(printf 'Authorization: Bearer %s\n' "$ADMIN_BEARER") "$@"
+}
+
+cleanup() {
+    local status=$?
+    if [ -n "$ADMIN_BEARER" ]; then
+        if ! admin_curl -fsS --max-time 10 -X POST \
+            "$IDENTITY_AUTHORITY/api/admin/session/bearer/logout" \
+            -H "$GUARD_HEADER" >/dev/null 2>&1; then
+            echo "WARN: SignaCore management session revocation failed; local bearer discarded" >&2
+        fi
+    fi
+    unset ADMIN_BEARER
+    rm -rf -- "$SESSION_DIR"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mask_id() {
     local value="$1"
@@ -92,20 +124,30 @@ for attempt in $(seq 1 60); do
     sleep 2
 done
 
-rm -f "$COOKIE_FILE"
-login_payload=$(printf '%s' "$SIGNACORE_ADMIN_PASSWORD" | python3 -c 'import json,sys; print(json.dumps({"username":sys.argv[1],"password":sys.stdin.read(),"rememberMe":False}))' "$ADMIN_USER")
-curl -fsS -c "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/session/login" \
-    -H 'Content-Type: application/json' \
-    --data "$login_payload" >/dev/null
-curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/settings" > "$SETTINGS_FILE"
+login_response=$(printf '%s' "$SIGNACORE_ADMIN_PASSWORD" | python3 -c 'import json,sys; print(json.dumps({"username":sys.argv[1],"password":sys.stdin.read()}))' "$ADMIN_USER" \
+    | curl -fsS --max-time 15 -X POST "$IDENTITY_AUTHORITY/api/admin/session/bearer/login" \
+        -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data-binary @-)
+ADMIN_BEARER=$(printf '%s' "$login_response" | python3 -c '
+import json, re, sys
+try:
+    result = json.load(sys.stdin)
+    token = result.get("accessToken")
+    if result.get("tokenType") != "Bearer" or not isinstance(token, str) or not re.fullmatch(r"scm1\.[A-Za-z0-9_-]{43}", token):
+        raise ValueError()
+except (ValueError, AttributeError):
+    raise SystemExit("FAIL: SignaCore returned an invalid management bearer response")
+print(token)
+')
+unset login_response
+admin_curl -fsS "$IDENTITY_AUTHORITY/management/v1/settings" > "$SETTINGS_FILE"
 python3 - "$SETTINGS_FILE" "$IDENTITY_EXPECTED_ISSUER" "$IDENTITY_EXPECTED_AUDIENCE" <<'PY'
 import json, sys
 
 payload = json.load(open(sys.argv[1], encoding="utf-8"))
-values = {item["key"]: item.get("value") for item in payload.get("items", [])}
+values = {item["key"]: item.get("value") for item in payload.get("values", [])}
 expected = {
-    "Jwt:Issuer": sys.argv[2],
-    "Jwt:Audience": sys.argv[3],
+    "jwt.issuer": sys.argv[2],
+    "jwt.audience": sys.argv[3],
 }
 errors = [
     f"{key}={values.get(key)!r}, expected {value!r}"
@@ -118,7 +160,7 @@ if errors:
         + "; ".join(errors)
     )
 PY
-curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
+admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
 
 # One admin write with diagnosable failures: SignaCore rejects invalid OIDC input with a
 # JSON message in the response body, which curl -f would swallow.
@@ -128,12 +170,12 @@ admin_write() {
     local payload="${3:-}"
     local status
     if [ -n "$payload" ]; then
-        status=$(curl -sS -b "$COOKIE_FILE" -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
+        status=$(admin_curl -sS -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
             -X "$method" "$url" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" \
             --data "$payload") || return 1
     else
-        status=$(curl -sS -b "$COOKIE_FILE" -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
+        status=$(admin_curl -sS -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
             -X "$method" "$url" -H "$GUARD_HEADER") || return 1
     fi
     if [ "$status" -ge 200 ] && [ "$status" -lt 300 ]; then
@@ -143,16 +185,17 @@ admin_write() {
     return 1
 }
 
-# Converges the ADMIN application onto a PerApplication audience with the Confidential
+# Converges an application onto a PerApplication audience with the Confidential
 # authorization-code client (openid+profile, no refresh token, unbounded session age).
-# The order is fixed so every intermediate state stays policy-valid:
+# Generalized from the ADMIN convergence (IKJCMI); the display name only labels the
+# script output. The order is fixed so every intermediate state stays policy-valid:
 #   1. POST missing Redirect URIs, then missing PostLogout URIs, while the code flow is off;
 #   2. PUT audience-mode PerApplication;
 #   3. PUT oidc-policy enabling the code flow;
 #   4. DELETE surplus registrations by their stable registration ids. The code flow is on
 #      here and SignaCore rejects removing the last Redirect URI, which the never-empty
 #      target set with adds before deletes cannot trigger.
-# A URI SignaCore refuses (non-HTTPS, localhost, over-long, ...) fails the run at step 1,
+# A URI SignaCore refuses (localhost, over-long, ...) fails the run at step 1,
 # before the audience flips, so an interrupted run leaves no half-switched application;
 # rerunning the script converges it. SignaCore stores canonical values and answers a
 # re-POST of an already registered value with 400, so the diff is computed client-side on
@@ -161,12 +204,13 @@ admin_write() {
 # policy registrations stay. While the audience is Shared with the code flow still on,
 # SignaCore freezes URI additions and removals with 400; the escape hatches are restoring
 # PerApplication or first disabling the code flow via an oidc-policy PUT.
-converge_admin_oidc() {
-    local app_id="$1"
-    local redirect_uris="$2"
-    local post_logout_uris="$3"
+converge_oidc() {
+    local display_name="$1"
+    local app_id="$2"
+    local redirect_uris="$3"
+    local post_logout_uris="$4"
 
-    curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
+    admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
     python3 - "$OIDC_FILE" "$redirect_uris" "$post_logout_uris" > "$OIDC_PLAN_FILE" <<'PY'
 import json, sys
 
@@ -239,12 +283,12 @@ PY
     if [ -n "$(printf '%s' "$add_redirect" | tr -d '[:space:]')" ]; then
         admin_write POST "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris" \
             "$(python3 -c 'import json,sys; print(json.dumps({"kind":"Redirect","uris":sys.argv[1].split()}))' "$add_redirect")"
-        echo "  registered $(printf '%s' "$add_redirect" | wc -w | tr -d ' ') redirect URI(s) for Admin Portal"
+        echo "  registered $(printf '%s' "$add_redirect" | wc -w | tr -d ' ') redirect URI(s) for $display_name"
     fi
     if [ -n "$(printf '%s' "$add_post_logout" | tr -d '[:space:]')" ]; then
         admin_write POST "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris" \
             "$(python3 -c 'import json,sys; print(json.dumps({"kind":"PostLogout","uris":sys.argv[1].split()}))' "$add_post_logout")"
-        echo "  registered $(printf '%s' "$add_post_logout" | wc -w | tr -d ' ') post-logout URI(s) for Admin Portal"
+        echo "  registered $(printf '%s' "$add_post_logout" | wc -w | tr -d ' ') post-logout URI(s) for $display_name"
     fi
 
     admin_write PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" '{"mode":"PerApplication"}'
@@ -253,11 +297,11 @@ PY
 
     for registration_id in $delete_ids; do
         admin_write DELETE "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc/redirect-uris/$registration_id"
-        echo "  removed surplus OIDC registration $registration_id for Admin Portal"
+        echo "  removed surplus OIDC registration $registration_id for $display_name"
     done
 
-    curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
-    python3 - "$OIDC_FILE" "$OIDC_PLAN_FILE" <<'PY'
+    admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
+    python3 - "$OIDC_FILE" "$OIDC_PLAN_FILE" "$display_name" <<'PY'
 import json, sys
 
 oidc = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -278,8 +322,8 @@ if redirect != sorted(plan["redirectTargets"]):
 if post_logout != sorted(plan["postLogoutTargets"]):
     errors.append(f"post-logout URIs {post_logout} != {sorted(plan['postLogoutTargets'])}")
 if errors:
-    raise SystemExit("FAIL: Admin Portal OIDC state did not converge: " + "; ".join(errors))
-print(f"  Admin Portal OIDC converged: audience=PerApplication, code flow on, "
+    raise SystemExit(f"FAIL: {sys.argv[3]} OIDC state did not converge: " + "; ".join(errors))
+print(f"  {sys.argv[3]} OIDC converged: audience=PerApplication, code flow on, "
       f"{len(redirect)} redirect URI(s), {len(post_logout)} post-logout URI(s)")
 PY
 }
@@ -328,7 +372,7 @@ PY
             return 1
         fi
         create_payload=$(python3 -c 'import json,sys; print(json.dumps({"appName":sys.argv[1],"callbackUrl":sys.argv[2] or None,"ttlSeconds":-1,"clientType":"Confidential"}))' "$app_name" "$callback_url")
-        create_response=$(curl -fsS -b "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/apps" \
+        create_response=$(admin_curl -fsS -X POST "$IDENTITY_AUTHORITY/api/admin/apps" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$create_payload")
         app_id=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appId"])')
         configured_secret=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appSecret"])')
@@ -344,18 +388,18 @@ PY
     fi
 
     callback_payload=$(python3 -c 'import json,sys; print(json.dumps({"callbackUrl":sys.argv[1] or None,"ttlSeconds":-1,"isActive":True}))' "$callback_url")
-    curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
+    admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
         -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$callback_payload" >/dev/null
 
     if [ "$sms_mode" != "Disabled" ]; then
         sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2]}))' "$sms_mode" "$sms_profile")
-        curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
+        admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$sms_payload" >/dev/null
     fi
     if [ "$audience_mode" = "PerApplication" ]; then
-        converge_admin_oidc "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
+        converge_oidc "$app_name" "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
     else
-        curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
+        admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data '{"mode":"Shared"}' >/dev/null
     fi
 
@@ -385,11 +429,17 @@ ensure_app ADMIN "Admin Portal" "$ADMIN_CALLBACK_URL" "Disabled" "" \
 # 凭据变量键仍为 IDENTITY_APP_ID_DOCLIBRARY / _SECRET_DOCLIBRARY，应用改名与凭据轮换
 # 属独立的运维迁移任务，不随本次代码迁出执行。
 ensure_app DOCLIBRARY "DocLibrary" "" "Disabled" ""
+# Lexarbor（IKKT4R）：外部仓库，测试环境作为外部依赖重新部署；管理端经 SignaCore
+# 托管登录（Confidential Code 客户端、PerApplication 受众、精确回调，Lexarbor
+# Deployment.md "Connecting to SignaCore"）。不配置应用级 callback、禁用短信；
+# 凭据写入同一 0600 交接文件，交由 rebuild-and-test.sh 注入容器环境。
+ensure_app LEXARBOR "Lexarbor" "" "Disabled" "" \
+    "PerApplication" "$LEXARBOR_REDIRECT_URIS" "$LEXARBOR_POST_LOGOUT_URIS"
 
 umask 077
 {
     echo "# Generated by register-apps.sh; contains deployment secrets."
-    for key in USER TEACHER ASSISTANT ADMIN DOCLIBRARY; do
+    for key in USER TEACHER ASSISTANT ADMIN DOCLIBRARY LEXARBOR; do
         id_var="IDENTITY_APP_ID_${key}"
         secret_var="IDENTITY_APP_SECRET_${key}"
         printf 'export %s=%q\n' "$id_var" "${!id_var}"

@@ -17,6 +17,12 @@ public sealed class MemoryReviewLogModel
     /// <summary>评分时间（UTC）。</summary>
     public required DateTimeOffset ReviewedAt { get; init; }
 
+    /// <summary>Actual input state; null for historical logs without state evidence.</summary>
+    public MemoryCardState? StateBefore { get; init; }
+
+    /// <summary>Actual scheduled result state; null for historical logs without state evidence.</summary>
+    public MemoryCardState? StateAfter { get; init; }
+
     public double? StabilityBefore { get; init; }
 
     public double? DifficultyBefore { get; init; }

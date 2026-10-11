@@ -45,6 +45,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|-----------|--------|
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。本仓库仓内服务不再直接消费它，测试环境仍为 Doctheca 部署 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
+| Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库与出题：公共只读词书 API（匿名，仅限内网开放）与管理端（SignaCore 托管登录）；测试环境以其 GHCR 官方镜像作为外部依赖重新部署 | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
 
 > 原基础服务 doc-converter（LibreOffice 文档转 PDF）已随 ADR-0009 废弃删除，其能力由 StructaDoc 内置转换回退覆盖。
 >
@@ -54,7 +55,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 项目 | 仓库 | 说明 |
 |------|------|------|
-| Lexarbor | [philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) | 原 Vocabulary 服务；已迁为通用开源产品，本仓库不再构建、部署或拥有其数据 |
+| Lexarbor | [philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) | 原 Vocabulary 服务；已迁为通用开源产品并作为外部依赖重新部署（见「外部依赖服务」）。本仓库不再构建或拥有其数据；测试环境部署其 GHCR 官方镜像并由本仓库脚本注册 SignaCore 应用 |
 | Ruoyu.Admin | [philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin) | 原 Admin Portal（`src/admin_portal`）；MIT 开源，主责 Storage Audit 上下文与 `ruoyu_admin` 数据。本仓库不再构建或部署它，但继续为它提供 Student / Mistake / Homework / Portal HTTP 契约（ADR-0010） |
 | Quaestura | [philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura) | 原 QuestionBank 服务（`src/services/ruoyu.questionBank`）；MIT 开源，主责 Question Catalog 上下文与题库数据。迁出前未在任何环境部署、无本仓库消费方；本仓库不再构建或部署它（ADR-0011） |
 | Doctheca | [philfanzhou/Doctheca](https://github.com/philfanzhou/Doctheca) | 原 DocLibrary 服务（`src/services/ruoyu.doclibrary`，更早名 `ruoyu.docretrieval`）；MIT 开源，主责 Document Library 上下文、文档检索数据与 OpenSearch 索引；解析委托外部 StructaDoc。迁出前无本仓库入站消费方，但已在测试环境部署运行——本仓库不再构建或部署它，其数据主责、StructaDoc/OpenSearch 消费与 SignaCore 管理员 OIDC 应用随之转移（ADR-0012） |
@@ -148,6 +149,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5004 | Teacher Portal API | HTTP | 对外 |
 | 5005 | Student | HTTP | 内部（host 映射，地址由 Consul 配置） |
 | 5007 | Mistake | HTTP | 内部（host 映射，地址由 Consul 配置） |
+| 5008 | Lexarbor（外部仓库） | HTTP | 内部（/api 匿名，仅限内网开放） |
 | 5009 | Homework | HTTP | 内部 |
 | 5012 | Doctheca API / Admin（外部仓库） | HTTP | 内部 |
 | 5020 | Ruoyu.Admin API（外部仓库） | HTTP | 对外 |
@@ -225,7 +227,9 @@ StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/st
 
 Ruoyu.Admin 作为外部消费方以单容器部署（镜像由该仓库 CI 发布到 GHCR：`ghcr.io/philfanzhou/ruoyu.admin`，tag `X.Y.Z-rc.N` 为测试版、`X.Y.Z` 为正式版并同时移动 `X.Y` 与 `latest`；容器名 `ruoyu-admin`，宿主机端口 5020 → 容器 5020）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`RUOYU_ADMIN_IMAGE` 可固定版本），镜像不可用时降级为警告并跳过；`docs/deploy-test/scripts/register-apps.sh` 仍负责在 Identity 注册其 `ADMIN` 应用并签发 `IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN`。
 
-部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc）→ 微服务 → Portal → 外部消费方/共部署（Ruoyu.Admin、Doctheca）。
+Lexarbor 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/lexarbor`；容器名 `lexarbor`，宿主机端口 5008 → 容器 5008，`/app/data` 绑定挂载自持 SQLite 与 Data Protection 根密钥）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`LEXARBOR_IMAGE` 可固定版本），镜像不可用或健康检查失败时降级为警告，不阻断其他服务；`docs/deploy-test/scripts/register-apps.sh` 负责在 Identity 注册其 `LEXARBOR` 应用（Confidential Code 客户端、PerApplication 受众）并签发 `IDENTITY_APP_ID_LEXARBOR` / `IDENTITY_APP_SECRET_LEXARBOR`。首次部署后由 SignaCore 引导管理员登录其管理端导入词书；生产部署必须使用 HTTPS 回调（见 `docs/deploy-test/README.md`）。
+
+部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc、Lexarbor）→ 微服务 → Portal → 外部消费方/共部署（Ruoyu.Admin、Doctheca）。
 
 各服务配置详见对应项目的 `docs/development/` 目录。
 

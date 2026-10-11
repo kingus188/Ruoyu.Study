@@ -22,6 +22,8 @@ public class MemoryReviewLogRepository : IMemoryReviewLogRepository
             MeaningKey = log.MeaningKey,
             Rating = (int)log.Rating,
             ReviewedAt = log.ReviewedAt,
+            StateBefore = (int?)log.StateBefore,
+            StateAfter = (int?)log.StateAfter,
             StabilityBefore = log.StabilityBefore,
             DifficultyBefore = log.DifficultyBefore,
             DueBefore = log.DueBefore,

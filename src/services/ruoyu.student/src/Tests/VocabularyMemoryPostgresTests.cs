@@ -50,8 +50,28 @@ public sealed class VocabularyMemoryPostgresTests
 
         Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM vocab_memory_card"));
         var logs = await database.ReadListAsync(
-            "SELECT rating || '|' || elapsed_days || '|' || (stability_before IS NULL) || '|' || (due_before IS NULL) FROM vocab_review_log ORDER BY id");
-        Assert.Equal(new[] { "3|0|true|true", "3|0|false|false" }, logs);
+            "SELECT rating || '|' || elapsed_days || '|' || (stability_before IS NULL) || '|' || (due_before IS NULL) || '|' || state_before || '|' || state_after FROM vocab_review_log ORDER BY id");
+        Assert.Equal(new[] { "3|0|true|true|0|1", "3|0|false|false|1|2" }, logs);
+    }
+
+    [Theory]
+    [InlineData(false, "2|3", "3|3")]
+    [InlineData(true, "2|2", "2|2")]
+    public async Task AgainLogsDistinguishActualReviewAndRelearningStates(bool emptyRelearning, string firstAgain, string secondAgain)
+    {
+        await using var database = await IsolatedDatabase.CreateAsync();
+        await database.MigrateAndSeedStudentAsync();
+        await using var context = database.CreateContext();
+        var options = new VocabularyFsrsOptions();
+        if (emptyRelearning) options.RelearningStepsMinutes = [];
+        var service = new VocabularyMemoryService(new MemoryCardRepository(context),
+            new MemoryReviewLogRepository(context), new UnitOfWork(context), Options.Create(options));
+        await service.RecordAsync(database.StudentId, "apple", "苹果", ReviewRating.Good, Base);
+        await service.RecordAsync(database.StudentId, "apple", "苹果", ReviewRating.Good, Base + TimeSpan.FromMinutes(1));
+        await service.RecordAsync(database.StudentId, "apple", "苹果", ReviewRating.Again, Base + TimeSpan.FromDays(3));
+        await service.RecordAsync(database.StudentId, "apple", "苹果", ReviewRating.Again, Base + TimeSpan.FromDays(3) + TimeSpan.FromMinutes(1));
+        Assert.Equal(new[] { "0|1", "1|2", firstAgain, secondAgain }, await database.ReadListAsync(
+            "SELECT state_before || '|' || state_after FROM vocab_review_log ORDER BY id"));
     }
 
     [Fact]
@@ -78,6 +98,7 @@ public sealed class VocabularyMemoryPostgresTests
         Assert.Equal(3, final.Reps);
         Assert.Equal(2, final.Version);
         Assert.Equal("3", await database.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
+        Assert.Equal(new[] { "0|1", "1|2", "2|2" }, await database.ReadListAsync("SELECT state_before || '|' || state_after FROM vocab_review_log ORDER BY id"));
         Assert.Equal("3", await database.ScalarAsync("SELECT reps FROM vocab_memory_card"));
         Assert.Equal("2", await database.ScalarAsync("SELECT version FROM vocab_memory_card"));
     }
@@ -116,6 +137,46 @@ public sealed class VocabularyMemoryPostgresTests
         // 库中只有初始评分与 B 的两次评分：A 未写任何半条数据。
         Assert.Equal("3", await database.ScalarAsync("SELECT reps FROM vocab_memory_card"));
         Assert.Equal("3", await database.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
+        Assert.Equal(new[] { "0|1", "1|1", "1|2" }, await database.ReadListAsync("SELECT state_before || '|' || state_after FROM vocab_review_log ORDER BY id"));
+    }
+
+    [Fact]
+    public async Task CancellationAtSaveBoundaryWritesNoCardOrLog()
+    {
+        await using var database = await IsolatedDatabase.CreateAsync();
+        await database.MigrateAndSeedStudentAsync();
+        await using var context = database.CreateContext();
+        using var cancellation = new CancellationTokenSource();
+        var service = new VocabularyMemoryService(new MemoryCardRepository(context),
+            new MemoryReviewLogRepository(context), new CancelingUnitOfWork(new UnitOfWork(context), cancellation),
+            Options.Create(new VocabularyFsrsOptions()));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.RecordAsync(
+            database.StudentId, "apple", "苹果", ReviewRating.Good, Base, cancellationToken: cancellation.Token));
+        Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_memory_card"));
+        Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
+    }
+
+    private sealed class CancelingUnitOfWork(IUnitOfWork inner, CancellationTokenSource cancellation) : IUnitOfWork
+    {
+        public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            cancellation.Cancel();
+            return await inner.SaveChangesAsync(cancellationToken);
+        }
+        public void DiscardChanges() => inner.DiscardChanges();
+    }
+
+    [Fact]
+    public async Task DatabaseSaveFailureRollsBackCardAndLog()
+    {
+        await using var database = await IsolatedDatabase.CreateAsync();
+        await database.MigrateAndSeedStudentAsync();
+        await database.ExecuteAsync("ALTER TABLE vocab_review_log ADD CONSTRAINT fail_test CHECK (rating < 0)");
+        await using var context = database.CreateContext();
+        await Assert.ThrowsAsync<DbUpdateException>(() => CreateService(context).RecordAsync(
+            database.StudentId, "apple", "苹果", ReviewRating.Good, Base));
+        Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_memory_card"));
+        Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
     }
 
     [Fact]
