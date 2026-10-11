@@ -288,6 +288,7 @@ if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
     # 容器只接受单个 Redirect/PostLogout URI：默认取 register-apps.sh 已注册集合的
     # 第一个 URI（单一来源，避免两处不一致）；注册了多个 URI 时必须显式覆盖。
     LEXARBOR_REDIRECT_URI="${LEXARBOR_REDIRECT_URI:-${LEXARBOR_REDIRECT_URIS%% *}}"
+    LEXARBOR_POST_LOGOUT_URIS="${LEXARBOR_POST_LOGOUT_URIS:-}"
     LEXARBOR_POST_LOGOUT_REDIRECT_URI="${LEXARBOR_POST_LOGOUT_REDIRECT_URI:-${LEXARBOR_POST_LOGOUT_URIS%% *}}"
     LEXARBOR_ENV=(
       -e "IdentityService__Authority=$LEXARBOR_IDENTITY_AUTHORITY"
