@@ -50,7 +50,12 @@
       <BrandHeader />
     </div>
 
-    <RecordList ref="recordListRef" @need-select-student="openStudentSelector" />
+    <nav class="portal-navigation" aria-label="学生功能">
+      <button :class="{ active: portalSection === 'records' }" @click="portalSection = 'records'">上传与记录</button>
+      <button :class="{ active: portalSection === 'vocabulary' }" @click="portalSection = 'vocabulary'">背单词</button>
+    </nav>
+    <RecordList v-show="portalSection === 'records'" ref="recordListRef" @need-select-student="openStudentSelector" />
+    <VocabularyPlans v-if="portalSection === 'vocabulary'" />
 
     <LoginDialog role="student" />
     <StudentSelector @confirm="handleStudentSelected" />
@@ -82,12 +87,14 @@ import type { SharedStudent } from '@shared/composables/useStudentContext'
 import FloatingParticles from '@shared/components/common/FloatingParticles.vue'
 import BrandHeader from '@shared/components/common/BrandHeader.vue'
 import RecordList from './components/RecordList.vue'
+import VocabularyPlans from './components/VocabularyPlans.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
 const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
+const portalSection = ref<'records' | 'vocabulary'>('records')
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
@@ -142,6 +149,10 @@ watch(isLoggedIn, (newVal) => {
 </style>
 
 <style scoped>
+.portal-navigation { display: flex; gap: 8px; margin: 16px 0; }
+.portal-navigation button { border: 1px solid var(--color-border); padding: 10px 16px; background: var(--color-surface-elevated); color: var(--color-text-secondary); border-radius: var(--radius-full); cursor: pointer; }
+.portal-navigation button.active { background: var(--color-brand); color: var(--color-surface-elevated); }
+
 .no-student-tip {
   position: fixed;
   top: 20px;

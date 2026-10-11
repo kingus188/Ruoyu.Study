@@ -23,3 +23,9 @@ node tests/frontend/login-fixture.cjs
 验收步骤：打开登录，检查默认密码、角色与页脚；输入账号密码按 Enter；退出后切手机号、发送验证码并登录，核对同一学生/科目和三个门户各自存储键。手机号模式关闭重开应默认密码；空表单提示只属于当前方式。
 
 通过本地 `POST /__control`、JSON `{ "scenario": "failure" }` 可模拟权限/业务失败。其他值：`502`、`invalid`、`delay`（6 秒）、`401`、`success`。仅改变 fixture 响应，不修改产品配置。分别验证失败仍可重试且不写新 Token，延迟时重复提交/切换被阻止，关闭（关闭按钮、Esc、遮罩、移动拖拽）后立刻重开并提交，旧请求不隐藏/解锁新弹窗或保存状态；成功后密码清空。刷新检查恢复，401 检查退出；未登录点击功能后登录，检查原分类加载请求。最后停止自有服务、关闭自有标签页。真实账户、权限映射及 SignaCore 部署由运营配置，不使用本 fixture 代替后端权限测试。
+
+## 学生词汇计划
+
+仓库根执行 `node --test tests/frontend/vocabulary-plans.test.cjs`，先在学生端 `npm ci`。专项使用实际 useVocabularyPlans 与 Vue 响应式，替换 HTTP 与生命周期，覆盖原文筛选、有序单元、创建/修改/结束、Active/Completed/Ended、教师权限、错误重试、409 刷新、双击与学生切换/退出/卸载后的迟到响应。
+
+学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-fixture.cjs`；打开动态 loopback 地址，用虚构 `fixture-account`/任意虚构密码登录。点击“背单词”，选择词书甲和单元创建、修改或结束计划；点击学生名称切换到乙，检查教师计划只能提高每日数量、无法修改词书与结束。`POST /__control`、JSON `{ "conflict": true }` 模拟下一次修改遇到教师接管与 409，核对重新读取后的版本和只读限制；`{ "fail": true }` 模拟 503，改回 false 后重试。`/__evidence` 仅记录字段名和虚构计划状态，不记录凭据值。检查手机宽度布局、最近结束只读、退出清空与上传/记录入口；停止自有服务并关闭自有标签页。此 fixture 不连接真实后端，也不代替 HTTP 权限专项测试或部署联测。
