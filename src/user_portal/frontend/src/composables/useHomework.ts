@@ -6,7 +6,7 @@ import { useAuth } from '@/composables/useAuth'
 export type HomeworkStatus = 0 | 1 | 2 | 3
 
 /** 作业类型：Normal 普通作业 / PeriodicCheckIn 打卡任务 */
-export type HomeworkType = 'Normal' | 'PeriodicCheckIn'
+export type HomeworkType = 'Normal' | 'PeriodicCheckIn' | 'VocabularyPlan'
 
 /** 日历每日状态 */
 export type CalendarDayStatus = 'absent' | 'submitted'
@@ -38,6 +38,7 @@ export interface HomeworkView {
   deadline?: string | null
   createdAt: string
   updatedAt?: string | null
+  planId?: string | null
   homeworkType: HomeworkType
   detail: HomeworkDetailView | null
 }
@@ -120,7 +121,7 @@ export function useHomework() {
     subject?: number
     page?: number
     size?: number
-  }): Promise<HomeworkResult<HomeworkListData>> => {
+  }, signal?: AbortSignal): Promise<HomeworkResult<HomeworkListData>> => {
     const studentId = getStudentId()
     const query = new URLSearchParams({ studentId })
     if (params.status && params.status > 0) query.set('status', String(params.status))
@@ -128,7 +129,7 @@ export function useHomework() {
     if (params.page) query.set('page', String(params.page))
     if (params.size) query.set('size', String(params.size))
 
-    const response = await apiFetch(`/api/homework?${query.toString()}`)
+    const response = await apiFetch(`/api/homework?${query.toString()}`, { signal })
     const result = await response.json()
 
     if (response.ok && result.success) {

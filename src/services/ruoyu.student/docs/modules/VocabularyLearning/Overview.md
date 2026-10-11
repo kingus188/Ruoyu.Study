@@ -9,7 +9,7 @@
 `GET /api/vocabulary/students/{studentId}/overview?tzOffsetMinutes=0`
 
 信任边界沿用 ADR-0019：Student 不校验 JWT，Portal 必须先校验学生归属后注入 studentId。
-接口尚无 Portal 调用方。studentId 必须是非空 GUID；时区默认 0，整数范围 -720..840，
+User Portal 的[统计展示与作业进度](../../../../../user_portal/docs/modules/Vocabulary/Statistics.md)消费此接口；Homework 仍只保存 planId。studentId 必须是非空 GUID；时区默认 0，整数范围 -720..840，
 接受整数前后空白与正负号；空值、非整数及重复参数（包括相同值）均拒绝。
 
 成功为 `{success:true,data:...}`，data 包含：

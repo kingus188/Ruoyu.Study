@@ -16,7 +16,9 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_DAILY_NEW_WORDS_INVALID", "VOCAB_VERSION_REQUIRED",
         "VOCAB_QUESTION_NOT_FOUND", "VOCAB_QUESTION_EXPIRED", "VOCAB_DAY_NOT_COMPLETED",
         "VOCAB_OPTION_INVALID", "VOCAB_MODE_INVALID", "VOCAB_LOCAL_DATE_INVALID",
-        "VOCAB_TIMEZONE_INVALID", "VOCAB_ELAPSED_INVALID"
+        "VOCAB_TIMEZONE_INVALID", "VOCAB_ELAPSED_INVALID",
+        "VOCAB_STUDENT_ID_INVALID", "VOCAB_STUDENT_NOT_FOUND", "VOCAB_PAGING_INVALID",
+        "VOCAB_PLAN_IDS_INVALID", "VOCAB_STATISTICS_UNAVAILABLE"
     };
 
     public async Task<(int Status, JsonObject Body)> SendAsync(
@@ -32,6 +34,8 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
             if (status == 200 && parsed?["success"] is JsonValue success
                 && success.TryGetValue<bool>(out var ok) && ok && parsed.ContainsKey("data"))
                 return (200, parsed);
+            if (status == 500 && parsed?["code"]?.ToString() == "VOCAB_STATISTICS_UNAVAILABLE")
+                return Error(503, "VOCAB_STATISTICS_UNAVAILABLE", "词汇统计暂时不可用，请重试");
             if (status is 400 or 403 or 404 or 409 or 410 or 422 or 503)
             {
                 var code = parsed?["code"] is JsonValue value && value.TryGetValue<string>(out var text)

@@ -14,6 +14,8 @@
       </button>
     </div>
 
+    <p v-if="listError" role="alert">{{ listError }} <button @click="loadList">重试作业</button></p>
+    <p v-if="statsError" role="alert">{{ statsError }} <button @click="loadStats">重试进度</button></p>
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
       <div v-if="isLoading" key="loading">
@@ -38,6 +40,9 @@
               v-for="item in group.items"
               :key="item.id"
               :item="item"
+              :plan-stats="item.planId ? planStats[item.planId] : undefined"
+              :stats-loading="statsLoading"
+              :stats-error="!!statsError"
               @click="openDetail(item)"
             />
           </div>
@@ -87,24 +92,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { useHomework, type HomeworkView } from '@/composables/useHomework'
-import { useToast } from '@shared/composables/useToast'
+import { ref, computed, watch } from 'vue'
+import type { HomeworkView } from '@/composables/useHomework'
+import { useHomeworkList } from '@/composables/useHomeworkList'
 import HomeworkCard from './HomeworkCard.vue'
 import HomeworkDetail from './HomeworkDetail.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
-const { fetchHomeworkList } = useHomework()
-const { showToast } = useToast()
-
-const allItems = ref<HomeworkView[]>([])
-const isLoading = ref(false)
-const selectedStatus = ref(0) // 0=All, 1=Pending, 2=Submitted, 3=Reviewed
-const currentPage = ref(1)
-const pageSize = ref(20)
-const totalCount = ref(0)
-const totalPages = ref(0)
+const emit = defineEmits<{ (e: 'vocabulary-learning'): void }>()
+const { studentId, allItems, planStats, isLoading, statsLoading, listError, statsError, selectedStatus, currentPage, totalPages, loadList, loadStats, setStatus, goToPage } = useHomeworkList()
 
 const showDetail = ref(false)
 const detailHomeworkId = ref<string | null>(null)
@@ -159,43 +156,8 @@ const visiblePages = computed(() => {
   return pages
 })
 
-const loadList = async () => {
-  isLoading.value = true
-  try {
-    const result = await fetchHomeworkList({
-      status: selectedStatus.value,
-      page: currentPage.value,
-      size: pageSize.value,
-    })
-    if (result.success && result.data) {
-      allItems.value = result.data.items || []
-      totalCount.value = result.data.pageMeta?.totalCount || 0
-      totalPages.value = result.data.pageMeta?.totalPages || 0
-    } else {
-      showToast(result.message || '获取作业列表失败', 'warning')
-      allItems.value = []
-    }
-  } catch {
-    showToast('获取作业列表失败，请稍后重试', 'warning')
-    allItems.value = []
-  } finally {
-    isLoading.value = false
-  }
-}
-
-const setStatus = (status: number) => {
-  selectedStatus.value = status
-  currentPage.value = 1
-  loadList()
-}
-
-const goToPage = (page: number) => {
-  if (page < 1 || page > totalPages.value) return
-  currentPage.value = page
-  loadList()
-}
-
 const openDetail = (item: HomeworkView) => {
+  if (item.homeworkType === 'VocabularyPlan') { emit('vocabulary-learning'); return }
   detailHomeworkId.value = item.id
   showDetail.value = true
 }
@@ -205,9 +167,7 @@ const closeDetail = () => {
   detailHomeworkId.value = null
 }
 
-onMounted(() => {
-  loadList()
-})
+watch(studentId, closeDetail, { flush: 'sync' })
 
 // Expose refresh for parent components
 defineExpose({
