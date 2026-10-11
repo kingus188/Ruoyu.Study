@@ -36,11 +36,13 @@
         <p>{{ recentPlan.bookId }} · {{ recentPlan.unitIds?.length ? `${recentPlan.unitIds.length} 个单元` : '整本书' }} · 每日 {{ recentPlan.dailyNewWords }} 词 · 总词数 {{ recentPlan.totalWords }} · {{ recentPlan.controller === 'Teacher' ? '教师控制' : '学生控制' }}</p>
       </div>
       <p v-else-if="plans && !plans.active && !overview?.plan" class="scope-note">没有历史计划</p>
+      <VocabularyErrorProne />
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
+import VocabularyErrorProne from '@/components/VocabularyErrorProne.vue'
 import { useVocabularyOverview } from '@/composables/useVocabularyOverview'
 defineEmits<{ close: [] }>()
 const { overview, plans, recentPlan, overviewError, planError, overviewLoading, planLoading,

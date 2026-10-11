@@ -269,6 +269,10 @@ src/teacher_portal/frontend/src/
 - 切学生/退出/失去英语授权/关闭/卸载取消清空并拒绝迟到响应。`VocabularyOverview.vue`、`useVocabularyOverview.ts` 使用原 apiFetch 与 Teacher tokens，支持 `/teacher/` 部署前缀。
 - 权限、字段与统计口径见[教师概览能力](../../docs/modules/Vocabulary/TeacherVocabularyOverview.md)。
 
+### 4.5 学生易错词
+
+背单词概览中的独立易错词区域显示分页、服务端理由/阈值、真实双向作答与nullable比例、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
+
 ### 5. 学生选择器
 
 | 功能 | 说明 |
@@ -293,6 +297,7 @@ src/teacher_portal/frontend/src/
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
 | `/api/admin/vocabulary/assign` | POST | 指派/接管背单词计划并布置作业（BFF 编排，逐学生结果） |
+| `/api/admin/vocabulary/students/{id}/error-prone` | GET | 易错词义分页与真实历史覆盖 |
 | `/api/admin/vocabulary/students/{id}/overview` | GET | 学生词汇量、记忆阶段、全部到期与当前计划概览 |
 | `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗"将接管该计划"提示） |
 | `/api/admin/vocabulary/plans/batch-get` | POST | 按 planId 批量查询计划参数（卡片显示） |

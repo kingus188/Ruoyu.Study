@@ -36,7 +36,8 @@ async function render(state) {
   const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'overview' })
   assert.deepEqual(template.errors, [])
   const module = load(template.code, () => vue)
-  return renderToString(vue.createSSRApp({ setup: () => state, render: module.render }))
+  // This overview-only suite isolates the independently tested error-prone child.
+  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null } }, setup: () => state, render: module.render }))
 }
 test('real template shows scope, active parameters and true snapshot counts without progress placeholders', async () => {
   const h = harness(basic); await flush()
