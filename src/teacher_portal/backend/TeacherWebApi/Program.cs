@@ -88,6 +88,13 @@ builder.Services.AddHttpClient<VocabularyPlanProxyService>(client =>
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 
+builder.Services.AddHttpClient<VocabularyStatisticsProxyService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+});
+builder.Services.AddScoped<TeacherVocabularyAuthorization>();
+
 builder.Services.AddSingleton<TeacherDbService>();
 builder.Services.AddSingleton<ISubjectResolver, TeacherSubjectResolver>();
 

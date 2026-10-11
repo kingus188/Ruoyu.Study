@@ -51,7 +51,9 @@ public class AdminVocabularyOrchestrationTests
             _mockTeacherDb.Object,
             _mockStudentFetcher.Object,
             _mockSubjectResolver.Object,
-            Mock.Of<ILogger<AdminVocabularyController>>());
+            Mock.Of<ILogger<AdminVocabularyController>>(),
+            new TeacherVocabularyAuthorization(_mockTeacherDb.Object, _mockSubjectResolver.Object, _mockStudentFetcher.Object),
+            new VocabularyStatisticsProxyService(Mock.Of<HttpClient>()));
     }
 
     /// <summary>
