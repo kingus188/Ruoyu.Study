@@ -222,10 +222,11 @@ public sealed class VocabularyPlanService
     /// <summary>
     /// 最后一个新词学完时由每日学习任务调用（本项只提供状态转换与并发保护）：
     /// Active → Completed 并写 complete 变更；已 Completed 幂等返回；已 Ended 保持 Ended 不复活。
-    /// 并发下的状态转换由 version 乐观并发保护。
+    /// 并发下的状态转换由 version 乐观并发保护。refreshedTotalWords 提供时随本次 complete
+    /// 一并刷新 total_words（学习编排发现范围内全部单词都已有卡时传入当前范围词数）。
     /// </summary>
     public async Task<VocabPlanModel?> MarkCompletedIfAllLearnedAsync(
-        Guid planId, CancellationToken cancellationToken = default)
+        Guid planId, int? refreshedTotalWords = null, CancellationToken cancellationToken = default)
     {
         var plan = await _planRepository.FindByIdAsync(planId, cancellationToken).ConfigureAwait(false);
         if (plan is null || plan.Status != VocabPlanStatus.Active)
@@ -235,6 +236,10 @@ public sealed class VocabularyPlanService
 
         var before = SerializeSnapshot(plan);
         plan.Status = VocabPlanStatus.Completed;
+        if (refreshedTotalWords is not null && refreshedTotalWords.Value != plan.TotalWords)
+        {
+            plan.TotalWords = refreshedTotalWords.Value;
+        }
 
         await ApplyChangeAsync(plan, VocabPlanActor.AsStudent(), VocabPlanChangeActions.Complete, before, SerializeSnapshot(plan), cancellationToken).ConfigureAwait(false);
         return plan;

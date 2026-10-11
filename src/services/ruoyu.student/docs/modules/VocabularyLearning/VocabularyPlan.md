@@ -65,8 +65,9 @@
 
 ## 不包含（由后续任务实现，见 IKKT3Y 拆分）
 
-选词与出题、判分、PlanDay、每日学习编排、统计、Portal 页面、Homework 背单词作业类型（IKKT4T）、
-FSRS 参数优化器。书内少于 4 个单词时 Lexarbor 无法出题：本项在建计划时不阻止（已知限制，由出题任务处理）。
+每日学习编排、选词与出题、判分、PlanDay（见 [DailyLearning](./DailyLearning.md)，IKKT4V）、统计、
+Portal 页面、Homework 背单词作业类型（IKKT4T）、FSRS 参数优化器。
+书内少于 4 个单词时 Lexarbor 无法出题：建计划时不阻止，出题侧按单元退整书重试/跳过处理（见 DailyLearning）。
 
 ## 数据库依赖
 

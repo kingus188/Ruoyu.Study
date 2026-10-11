@@ -452,6 +452,81 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.Navigation("Plan");
                 b.ToTable("vocab_plan_change");
             });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabPlanDayEntity", b =>
+            {
+                b.Property<Guid>("PlanId").HasColumnType("uuid").HasColumnName("plan_id");
+                b.Property<DateOnly>("LocalDate").HasColumnType("date").HasColumnName("local_date");
+                b.Property<int>("NewWordsTarget").HasColumnType("integer").HasColumnName("new_words_target");
+                b.Property<int>("NewWordsLearned").HasColumnType("integer").HasColumnName("new_words_learned");
+                b.Property<string>("DueInScope").IsRequired().HasColumnType("text").HasColumnName("due_in_scope");
+                b.Property<string>("ReviewedInScope").IsRequired().HasColumnType("text").HasColumnName("reviewed_in_scope");
+                b.Property<DateTimeOffset?>("CompletedAt").HasColumnType("timestamp with time zone").HasColumnName("completed_at");
+                b.Property<int>("Version").HasColumnType("integer").HasColumnName("version").IsConcurrencyToken();
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                b.HasKey("PlanId", "LocalDate");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", "Plan")
+                    .WithMany()
+                    .HasForeignKey("PlanId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Plan");
+                b.ToTable("vocab_plan_day");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabIssuedQuestionEntity", b =>
+            {
+                b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<Guid>("PlanId").HasColumnType("uuid").HasColumnName("plan_id");
+                b.Property<int>("Kind").HasColumnType("smallint").HasColumnName("kind");
+                b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
+                b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
+                b.Property<string>("WordId").IsRequired().HasColumnType("text").HasColumnName("word_id");
+                b.Property<string>("MeaningId").IsRequired().HasColumnType("text").HasColumnName("meaning_id");
+                b.Property<string>("BookId").IsRequired().HasColumnType("text").HasColumnName("book_id");
+                b.Property<string>("UnitId").HasColumnType("text").HasColumnName("unit_id");
+                b.Property<int>("Direction").HasColumnType("smallint").HasColumnName("direction");
+                b.Property<string>("Prompt").IsRequired().HasColumnType("text").HasColumnName("prompt");
+                b.Property<string>("OptionsSnapshot").IsRequired().HasColumnType("text").HasColumnName("options_snapshot");
+                b.Property<Guid>("CorrectOptionId").HasColumnType("uuid").HasColumnName("correct_option_id");
+                b.Property<DateTimeOffset>("IssuedAt").HasColumnType("timestamp with time zone").HasColumnName("issued_at");
+                b.Property<DateTimeOffset>("ExpiresAt").HasColumnType("timestamp with time zone").HasColumnName("expires_at");
+                b.Property<DateTimeOffset?>("AnsweredAt").HasColumnType("timestamp with time zone").HasColumnName("answered_at");
+                b.HasKey("Id");
+                b.HasIndex("StudentId", "Kind", "IssuedAt");
+                b.HasIndex("StudentId", "WordKey", "Kind");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", "Plan")
+                    .WithMany()
+                    .HasForeignKey("PlanId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Student");
+                b.Navigation("Plan");
+                b.ToTable("vocab_issued_question");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabAttemptEntity", b =>
+            {
+                b.Property<Guid>("IssuedQuestionId").HasColumnType("uuid").HasColumnName("issued_question_id");
+                b.Property<int>("Result").HasColumnType("smallint").HasColumnName("result");
+                b.Property<Guid?>("SelectedOptionId").HasColumnType("uuid").HasColumnName("selected_option_id");
+                b.Property<int>("ElapsedMs").HasColumnType("integer").HasColumnName("elapsed_ms");
+                b.Property<int>("Rating").HasColumnType("smallint").HasColumnName("rating");
+                b.Property<DateTimeOffset>("AnsweredAt").HasColumnType("timestamp with time zone").HasColumnName("answered_at");
+                b.Property<DateOnly>("LocalDate").HasColumnType("date").HasColumnName("local_date");
+                b.HasKey("IssuedQuestionId");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabIssuedQuestionEntity", "Question")
+                    .WithMany()
+                    .HasForeignKey("IssuedQuestionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Question");
+                b.ToTable("vocab_attempt");
+            });
 Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Configure(modelBuilder);
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,255 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Services;
+using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
+
+namespace Ruoyu.Study.Student.Service;
+
+/// <summary>
+/// 每日学习编排端点（IKKT4V）。受信任内部调用（ADR-0002/ADR-0019）：本组端点不新增认证，
+/// studentId 由 Portal 在请求边界校验身份后注入，并原样传递学生本地日期与时区偏移；
+/// 浏览器不得直连 Lexarbor。返回给 Portal 的题目只含题干、选项文本与不透明选项 ID，
+/// 不含对错字段（isCorrect、正确 wordId、正确选项标记均不出域）。
+/// </summary>
+public static class VocabularyLearningHttpEndpoints
+{
+    private const int MinTimezoneOffsetMinutes = -720;
+    private const int MaxTimezoneOffsetMinutes = 840;
+    private const long MaxElapsedMs = 86_400_000;
+
+    public static IEndpointRouteBuilder MapVocabularyLearningHttpEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/vocabulary");
+
+        group.MapGet("/students/{studentId:guid}/today", GetToday);
+        group.MapPost("/students/{studentId:guid}/questions/next", GetNextQuestion);
+        group.MapPost("/questions/{questionId:guid}/answer", AnswerQuestion);
+
+        return app;
+    }
+
+    private static async Task<IResult> GetToday(
+        Guid studentId,
+        DateOnly? localDate,
+        int? tzOffsetMinutes,
+        VocabularyLearningService learningService,
+        CancellationToken cancellationToken)
+    {
+        if (localDate is null || tzOffsetMinutes is null || !IsTimezoneInRange(tzOffsetMinutes.Value))
+        {
+            return Error(400, "VOCAB_LOCAL_DATE_INVALID", "A valid localDate and tzOffsetMinutes (-720..840) are required.");
+        }
+
+        try
+        {
+            var snapshot = await learningService.GetTodayAsync(studentId, localDate.Value, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = ToDto(snapshot) });
+        }
+        catch (Exception error)
+        {
+            return MapDomainError(error);
+        }
+    }
+
+    private static async Task<IResult> GetNextQuestion(
+        Guid studentId,
+        DateOnly? localDate,
+        int? tzOffsetMinutes,
+        [FromBody] NextVocabQuestionRequest request,
+        VocabularyLearningService learningService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseMode(request.Mode, out var mode))
+        {
+            return Error(400, "VOCAB_MODE_INVALID", "Mode must be 'new', 'review' or 'extra'.");
+        }
+        if (localDate is null || tzOffsetMinutes is null || !IsTimezoneInRange(tzOffsetMinutes.Value))
+        {
+            return Error(400, "VOCAB_LOCAL_DATE_INVALID", "A valid localDate and tzOffsetMinutes (-720..840) are required.");
+        }
+
+        try
+        {
+            var outcome = await learningService.GetNextAsync(studentId, mode, localDate.Value, cancellationToken).ConfigureAwait(false);
+            if (outcome.Question is not null)
+            {
+                return Results.Ok(new { success = true, data = new { status = "question", question = ToDto(outcome.Question) } });
+            }
+            return Results.Ok(new { success = true, data = new { status = "done", reason = outcome.DoneReason } });
+        }
+        catch (Exception error)
+        {
+            return MapDomainError(error);
+        }
+    }
+
+    private static async Task<IResult> AnswerQuestion(
+        Guid questionId,
+        [FromBody] AnswerVocabQuestionRequest request,
+        VocabularyLearningService learningService,
+        CancellationToken cancellationToken)
+    {
+        if (request.StudentId == Guid.Empty)
+        {
+            return Error(400, "VOCAB_STUDENT_ID_REQUIRED", "Student id is required.");
+        }
+        if (request.Unknown && request.OptionId is not null)
+        {
+            return Error(400, "VOCAB_OPTION_INVALID", "Send either optionId or unknown, not both.");
+        }
+        if (!request.Unknown && request.OptionId is null)
+        {
+            return Error(400, "VOCAB_OPTION_INVALID", "Either optionId or unknown is required.");
+        }
+        if (request.ElapsedMs < 0 || request.ElapsedMs > MaxElapsedMs)
+        {
+            return Error(400, "VOCAB_ELAPSED_INVALID", "Elapsed milliseconds must be between 0 and 86400000.");
+        }
+        if (!DateOnly.TryParse(request.LocalDate, out var localDate))
+        {
+            return Error(400, "VOCAB_LOCAL_DATE_INVALID", "A valid localDate (YYYY-MM-DD) is required.");
+        }
+        if (request.TzOffsetMinutes < MinTimezoneOffsetMinutes || request.TzOffsetMinutes > MaxTimezoneOffsetMinutes)
+        {
+            return Error(400, "VOCAB_TIMEZONE_INVALID", "Timezone offset is out of range.");
+        }
+
+        try
+        {
+            var result = await learningService.AnswerAsync(
+                questionId, request.StudentId, request.OptionId, request.Unknown,
+                (int)Math.Min(request.ElapsedMs, int.MaxValue), localDate, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = ToDto(result) });
+        }
+        catch (Exception error)
+        {
+            return MapDomainError(error);
+        }
+    }
+
+    // ===== 请求解析 =====
+
+    private static bool IsTimezoneInRange(int tzOffsetMinutes) =>
+        tzOffsetMinutes >= MinTimezoneOffsetMinutes && tzOffsetMinutes <= MaxTimezoneOffsetMinutes;
+
+    private static bool TryParseMode(string? mode, out VocabQuestionMode parsed)
+    {
+        switch ((mode ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "new":
+                parsed = VocabQuestionMode.New;
+                return true;
+            case "review":
+                parsed = VocabQuestionMode.Review;
+                return true;
+            case "extra":
+                parsed = VocabQuestionMode.Extra;
+                return true;
+            default:
+                parsed = VocabQuestionMode.New;
+                return false;
+        }
+    }
+
+    // ===== 响应 =====
+
+    private static object ToDto(VocabTodaySnapshot snapshot) => new
+    {
+        snapshot.PlanId,
+        snapshot.LocalDate,
+        newWords = new
+        {
+            target = snapshot.NewWordsTarget,
+            learned = snapshot.NewWordsLearned,
+        },
+        review = new
+        {
+            inScopeRequired = snapshot.ReviewRequired,
+            inScopeCompleted = snapshot.ReviewCompleted,
+            allDue = snapshot.AllDueCount,
+        },
+        dayCompleted = snapshot.CompletedAt is not null,
+        completedAt = snapshot.CompletedAt,
+        canLearnExtra = snapshot.CanLearnExtra,
+    };
+
+    /// <summary>题目视图：只含题干、方向、种类与不透明选项；任何对错字段都不出现。</summary>
+    private static object ToDto(VocabIssuedQuestionModel question) => new
+    {
+        question.Id,
+        kind = question.Kind.ToString(),
+        direction = question.Direction.ToString(),
+        question.Prompt,
+        options = question.Options.Select(option => new
+        {
+            optionId = option.OptionId,
+            text = option.Text,
+        }).ToList(),
+        expiresAt = question.ExpiresAt,
+    };
+
+    private static object ToDto(VocabAnswerResult result) => new
+    {
+        questionId = result.QuestionId,
+        result = result.Result.ToString(),
+        correctOptionId = result.CorrectOptionId,
+        rating = result.Rating.ToString(),
+        dueAt = result.DueAt,
+    };
+
+    private static IResult Error(int statusCode, string code, string message) =>
+        Results.Json(new { success = false, code, message }, statusCode: statusCode);
+
+    private static IResult MapDomainError(Exception error) => error switch
+    {
+        VocabQuestionNotFoundException => Error(404, "VOCAB_QUESTION_NOT_FOUND", error.Message),
+        VocabQuestionExpiredException => Error(410, "VOCAB_QUESTION_EXPIRED", error.Message),
+        VocabOptionInvalidException => Error(400, "VOCAB_OPTION_INVALID", error.Message),
+        VocabDayNotCompletedException => Error(409, "VOCAB_DAY_NOT_COMPLETED", error.Message),
+        VocabCatalogUnavailableException => Error(503, CatalogUnavailable, error.Message),
+        VocabPlanNotFoundException => Error(404, "VOCAB_PLAN_NOT_FOUND", error.Message),
+        VocabPlanActiveExistsException => Error(409, "VOCAB_PLAN_ACTIVE_EXISTS", error.Message),
+        VocabPlanVersionConflictException => Error(409, "VOCAB_PLAN_VERSION_CONFLICT", error.Message),
+        VocabPlanNotActiveException => Error(409, "VOCAB_PLAN_NOT_ACTIVE", error.Message),
+        VocabPlanForbiddenException => Error(403, "VOCAB_PLAN_FORBIDDEN", error.Message),
+        VocabPlanScopeEmptyException => Error(400, "VOCAB_PLAN_SCOPE_EMPTY", error.Message),
+        LexarborCatalogException catalog => catalog.ErrorCode switch
+        {
+            BookNotFound => Error(404, catalog.ErrorCode, catalog.Message),
+            BookDisabled => Error(422, catalog.ErrorCode, catalog.Message),
+            UnitNotFound => Error(404, catalog.ErrorCode, catalog.Message),
+            _ => Error(503, catalog.ErrorCode, catalog.Message),
+        },
+        _ => Error(500, "VOCAB_LEARNING_INTERNAL", "An unexpected error occurred."),
+    };
+}
+
+// ===== 请求 DTO =====
+
+public sealed class NextVocabQuestionRequest
+{
+    /// <summary>"new" / "review" / "extra"（不区分大小写）。</summary>
+    public string? Mode { get; set; }
+}
+
+public sealed class AnswerVocabQuestionRequest
+{
+    public Guid StudentId { get; set; }
+
+    /// <summary>所选选项；unknown=true 时必须省略。</summary>
+    public Guid? OptionId { get; set; }
+
+    /// <summary>不认识（等同答错）。</summary>
+    public bool Unknown { get; set; }
+
+    public long ElapsedMs { get; set; }
+
+    /// <summary>学生本地日期（YYYY-MM-DD），PlanDay 归属口径。</summary>
+    public string? LocalDate { get; set; }
+
+    /// <summary>分钟数（加到 UTC 得本地时间），范围 -720..840（与 Homework 同）。</summary>
+    public int TzOffsetMinutes { get; set; }
+}

@@ -15,6 +15,13 @@ public interface ILexarborClient
     /// 带 unitId 时书已由调用方经 units 校验，404 归因单元读取中途被删。
     /// </summary>
     Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 单题生成（IKKT4V）。404 → VOCAB_QUESTION_TARGET_NOT_FOUND（词/词义/单元目标不存在）；
+    /// 422 → VOCAB_QUESTION_INSUFFICIENT_CANDIDATES（单元内同类候选不足）；
+    /// 429/5xx/超时/网络故障 → VOCAB_CATALOG_UNAVAILABLE（可重试）。
+    /// </summary>
+    Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

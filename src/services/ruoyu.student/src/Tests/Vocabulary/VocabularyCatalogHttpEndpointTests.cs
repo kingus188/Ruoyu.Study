@@ -158,6 +158,9 @@ public sealed class VocabularyCatalogHttpEndpointTests
 
         public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("Catalog browse endpoints do not read entries.");
+
+        public Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("Catalog browse endpoints do not generate questions.");
     }
 
     private sealed class Fixture : IAsyncDisposable

@@ -149,6 +149,11 @@ public static class DatabaseInitializer
             // plan and plan change tables for stamped/legacy databases.
             "vocab_plan" => VocabularyPlanSchema.PlanSql,
             "vocab_plan_change" => VocabularyPlanSchema.ChangeSql,
+            // Vocabulary learning (IKKT4V): dual-track idempotent creation of the
+            // plan day, issued question and attempt tables for stamped/legacy databases.
+            "vocab_plan_day" => VocabularyDailySchema.DaySql,
+            "vocab_issued_question" => VocabularyDailySchema.QuestionSql,
+            "vocab_attempt" => VocabularyDailySchema.AttemptSql,
             _ => null
         };
     }

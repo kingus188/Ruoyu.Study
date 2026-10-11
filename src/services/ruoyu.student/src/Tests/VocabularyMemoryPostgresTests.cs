@@ -214,6 +214,12 @@ public sealed class VocabularyMemoryPostgresTests
 
         public Task<List<MemoryCardModel>> GetDueAsync(Guid studentId, DateTimeOffset now, IReadOnlyCollection<CardKey>? keys = null, int limit = 100, CancellationToken cancellationToken = default) =>
             inner.GetDueAsync(studentId, now, keys, limit, cancellationToken);
+
+        public Task<HashSet<CardKey>> FindExistingKeysAsync(Guid studentId, IReadOnlyCollection<CardKey> keys, CancellationToken cancellationToken = default) =>
+            inner.FindExistingKeysAsync(studentId, keys, cancellationToken);
+
+        public Task<int> CountDueAsync(Guid studentId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            inner.CountDueAsync(studentId, now, cancellationToken);
     }
 
     private sealed class IsolatedDatabase : IAsyncDisposable

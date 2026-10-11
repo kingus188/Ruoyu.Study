@@ -46,6 +46,81 @@ public sealed class LexarborClient : ILexarborClient
         return GetAsync<LexarborEntryPage>($"api/vocabulary-books/{EscapeSegment(bookId)}/entries{query}", notFound, cancellationToken);
     }
 
+    /// <summary>
+    /// 单题生成（Lexarbor POST /api/vocabulary/question，#240）。404 → 词/词义/单元目标不存在；
+    /// 422 → 单元内同类候选不足（Lexarbor 不自动回退整书，调用方决定重试）；
+    /// 429/5xx/超时/网络故障 → VOCAB_CATALOG_UNAVAILABLE（可重试）。响应中的 isCorrect
+    /// 只流向服务端落库（IKKT4V 保证：正确答案不出现在任何返回给 Portal 的响应中）。
+    /// </summary>
+    public async Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default)
+    {
+        var baseUrl = (_options.BaseUrl ?? string.Empty).TrimEnd('/');
+        if (baseUrl.Length == 0)
+        {
+            throw new LexarborCatalogException(CatalogUnavailable, retryable: false,
+                "The vocabulary catalog is not configured (Lexarbor:BaseUrl is empty).");
+        }
+
+        var payload = JsonSerializer.Serialize(request, WriteJsonOptions);
+        HttpResponseMessage response;
+        try
+        {
+            response = await _httpClient.PostAsync(
+                baseUrl + "/api/vocabulary/question",
+                new StringContent(payload, System.Text.Encoding.UTF8, "application/json"),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger?.LogWarning("Vocabulary question request timed out.");
+            throw new LexarborCatalogException(CatalogUnavailable, retryable: true,
+                "The vocabulary catalog did not respond in time.");
+        }
+        catch (HttpRequestException)
+        {
+            _logger?.LogWarning("Vocabulary question request failed.");
+            throw new LexarborCatalogException(CatalogUnavailable, retryable: true,
+                "The vocabulary catalog is unreachable.");
+        }
+
+        using (response)
+        {
+            var status = (int)response.StatusCode;
+            switch (status)
+            {
+                case 200:
+                    var envelope = await ReadEnvelopeAsync<LexarborQuestion>(response, cancellationToken).ConfigureAwait(false);
+                    if (envelope is null || !envelope.Success || envelope.Data is null)
+                    {
+                        throw new LexarborCatalogException(CatalogUnavailable, retryable: false,
+                            "The vocabulary catalog returned an unreadable response.");
+                    }
+                    return envelope.Data!;
+
+                case 404:
+                    throw new LexarborCatalogException(QuestionTargetNotFound, retryable: false,
+                        "The vocabulary question target was not found.");
+
+                case 422:
+                    throw new LexarborCatalogException(QuestionCandidatesInsufficient, retryable: false,
+                        "The vocabulary unit has too few candidate options.");
+
+                case 429:
+                case >= 500:
+                    _logger?.LogWarning("Vocabulary question endpoint answered {Status}.", status);
+                    throw new LexarborCatalogException(CatalogUnavailable, retryable: true,
+                        "The vocabulary catalog is temporarily unavailable.");
+
+                default:
+                    _logger?.LogWarning("Vocabulary question endpoint answered unexpected {Status}.", status);
+                    throw new LexarborCatalogException(CatalogUnavailable, retryable: false,
+                        "The vocabulary catalog answered an unexpected status.");
+            }
+        }
+    }
+
+    private static readonly JsonSerializerOptions WriteJsonOptions = new(JsonSerializerDefaults.Web);
+
     private async Task<TResult> GetListAsync<TList, TResult>(string relativeUrl, string notFoundError, Func<TList, TResult> select, CancellationToken cancellationToken)
         where TList : class
     {
