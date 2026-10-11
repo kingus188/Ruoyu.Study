@@ -179,7 +179,7 @@ public sealed class LexarborClientTests
 
         Assert.Equal(500, scope.WordCount);
         // 整书范围只取首页计数，不逐页拉取。
-        Assert.Equal(1, client.EntriesCalls.Count);
+        Assert.Single(client.EntriesCalls);
         Assert.Null(client.EntriesCalls[0].UnitId);
         Assert.Equal(1, client.EntriesCalls[0].Page);
     }
