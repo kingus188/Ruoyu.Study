@@ -60,7 +60,7 @@
             </div>
             <select v-model="editBookId" class="subject-select">
               <option :value="plan.bookId" disabled>{{ bookDisplayName }}</option>
-              <option v-for="book in editBooks" :key="book.id" :value="book.id">{{ book.name }}</option>
+              <option v-for="book in editBooks" :key="book.id" :value="book.id">{{ book.bookName }}</option>
             </select>
           </div>
 
@@ -82,7 +82,7 @@
                   :checked="editUnitIds.includes(unit.id)"
                   @change="toggleEditUnit(unit.id)"
                 />
-                <span>{{ unit.name }}</span>
+                <span>{{ getVocabUnitDisplayName(unit) }}</span>
               </label>
             </div>
           </div>
@@ -150,6 +150,7 @@ import { ref, computed, watch } from 'vue'
 import {
   useVocabulary,
   getVocabErrorMessage,
+  getVocabUnitDisplayName,
   type VocabPlan,
   type VocabCatalogBook,
   type VocabCatalogUnit,
@@ -222,7 +223,7 @@ const planStatusClass = computed(() => {
 const bookDisplayName = computed(() => {
   if (!plan.value) return ''
   const book = editBooks.value.find(b => b.id === plan.value?.bookId)
-  return book?.name || plan.value.bookId
+  return book?.bookName || plan.value.bookId
 })
 
 const canSaveEdit = computed(() => {
