@@ -24,3 +24,5 @@ export interface VocabularyAnswer {
   rating: string
   dueAt: string
 }
+
+export interface VocabularyReviews { studentId: string; localDate: string; allDue: number }

@@ -23,6 +23,14 @@ public sealed class VocabularyLearningController(
     public async Task<IActionResult> NextAsync(string studentId, CancellationToken ct)
         => await DailyAsync(studentId, true, ct);
 
+    [HttpGet("students/{studentId}/reviews")]
+    public async Task<IActionResult> ReviewsAsync(string studentId, CancellationToken ct)
+        => await DailyAsync(studentId, false, ct, true);
+
+    [HttpPost("students/{studentId}/reviews/next")]
+    public async Task<IActionResult> ReviewNextAsync(string studentId, CancellationToken ct)
+        => await DailyAsync(studentId, true, ct, true);
+
     [HttpPost("questions/{questionId}/answer")]
     public async Task<IActionResult> AnswerAsync(string questionId, CancellationToken ct)
     {
@@ -48,7 +56,7 @@ public sealed class VocabularyLearningController(
             $"questions/{question}/answer", body, ct));
     }
 
-    private async Task<IActionResult> DailyAsync(string studentId, bool next, CancellationToken ct)
+    private async Task<IActionResult> DailyAsync(string studentId, bool next, CancellationToken ct, bool freeReview = false)
     {
         var (student, error) = await VerifyAsync(studentId, ct);
         if (error != null) return error;
@@ -59,13 +67,23 @@ public sealed class VocabularyLearningController(
         JsonObject? body = null;
         if (next)
         {
-            body = await ParseAsync(new[] { new HomeworkJsonParser.FieldDefinition("mode", HomeworkJsonParser.FieldType.String) }, ct);
+            body = await ParseAsync(freeReview ? Array.Empty<HomeworkJsonParser.FieldDefinition>() : new[] { new HomeworkJsonParser.FieldDefinition("mode", HomeworkJsonParser.FieldType.String) }, ct);
             var mode = Text(body?["mode"])?.Trim().ToLowerInvariant();
-            if (body == null || mode is not ("new" or "review" or "extra")) return Invalid();
-            body["mode"] = mode;
+            if (body == null || !freeReview && mode is not ("new" or "review" or "extra")) return Invalid();
+            if (!freeReview) body["mode"] = mode;
         }
         var response = await proxy.SendAsync(next ? HttpMethod.Post : HttpMethod.Get,
-            $"students/{Uri.EscapeDataString(student!)}/{(next ? "questions/next" : "today")}?localDate={date}&tzOffsetMinutes={offset}", body, ct);
+            $"students/{Uri.EscapeDataString(student!)}/{(freeReview ? next ? "reviews/next" : "reviews" : next ? "questions/next" : "today")}?localDate={date}&tzOffsetMinutes={offset}", body, ct);
+        if (freeReview && !next && response.Status == 200)
+        {
+            if (response.Body["data"] is not JsonObject review
+                || Text(review["studentId"]) is not string owner || !Guid.TryParse(owner, out var ownerId)
+                || ownerId != Guid.Parse(student!) || Text(review["localDate"]) != date
+                || review["allDue"] is not JsonValue count || !count.TryGetValue<int>(out var due) || due < 0)
+                return Unavailable();
+            response.Body = new JsonObject { ["success"] = true, ["data"] = new JsonObject
+                { ["studentId"] = student, ["localDate"] = date, ["allDue"] = due } };
+        }
         if (next && response.Status == 200)
         {
             // Only public question fields can cross the browser boundary, even if an upstream adds metadata.
@@ -76,15 +94,23 @@ public sealed class VocabularyLearningController(
                     || options.Count != 4 || options.Any(option => option is not JsonObject
                         || string.IsNullOrEmpty(Text(option["optionId"])) || Text(option["text"]) == null)
                     || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)) return Unavailable();
+                if (freeReview && (Text(question["kind"]) != "Review"
+                    || Text(question["direction"]) is not ("EnglishToChinese" or "ChineseToEnglish")
+                    || !Guid.TryParse(Text(question["id"]), out var questionId) || questionId == Guid.Empty
+                    || !DateTimeOffset.TryParse(Text(question["expiresAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                    || options.Any(option => !Guid.TryParse(Text(option!["optionId"]), out var optionId) || optionId == Guid.Empty)
+                    || options.Select(option => Guid.Parse(Text(option!["optionId"])!)).Distinct().Count() != 4)) return Unavailable();
                 var safe = new JsonObject();
                 foreach (var key in new[] { "id", "kind", "direction", "prompt", "expiresAt" }) safe[key] = question[key]?.DeepClone();
                 safe["options"] = new JsonArray(options.Select(option => (JsonNode)new JsonObject
                 { ["optionId"] = option!["optionId"]?.DeepClone(), ["text"] = option["text"]?.DeepClone() }).ToArray());
                 response.Body["data"] = new JsonObject { ["status"] = "question", ["question"] = safe };
             }
-            else if (Text(data["status"]) == "done") response.Body["data"] = new JsonObject
-                { ["status"] = "done", ["reason"] = data["reason"]?.DeepClone() };
+            else if (Text(data["status"]) == "done" && Text(data["reason"]) is string reason
+                && (!freeReview || reason is "no-due-reviews" or "no-reviewable-due-cards"))
+                response.Body["data"] = new JsonObject { ["status"] = "done", ["reason"] = reason };
             else return Unavailable();
+            response.Body = new JsonObject { ["success"] = true, ["data"] = response.Body["data"]?.DeepClone() };
         }
         return StudentVocabularyProxyService.ToResult(response);
     }

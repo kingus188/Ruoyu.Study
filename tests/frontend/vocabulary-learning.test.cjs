@@ -19,7 +19,8 @@ function harness(fetcher) {
  const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
  return {state,auth,requests,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
-const basic = (url,options) => response(url.includes('/today?')?snapshot():url.includes('/questions/next?')?{status:'question',question}:score('Correct'))
+const reviewSnapshot = count => ({studentId:'student-a',localDate:'2026-10-11',allDue:count})
+const basic = (url,options) => response(url.includes('/reviews?')?reviewSnapshot(3):url.includes('/today?')?snapshot():url.includes('/questions/next?')?{status:'question',question}:score('Correct'))
 test('actual Vue learning component compiles and exposes options and correct answer only after scoring',()=>{
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
  const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0);compiler.compileScript(parsed.descriptor,{id:'learning'})
@@ -57,9 +58,6 @@ test('score survives failed today refresh and next failure, retry refresh does n
 })
 for(const [status,code] of [[410,'VOCAB_QUESTION_EXPIRED'],[404,'VOCAB_QUESTION_NOT_FOUND']])test(`question ${status} can fetch another without scoring`,async()=>{
  let failure=true;const h=harness((url,options)=>url.includes('/answer?')&&failure?response(null,status,code):basic(url,options));await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.expired.value,true);failure=false;await h.state.next();assert.equal(h.state.expired.value,false);assert.equal(h.state.result.value,null);h.dispose()
-})
-for(const code of ['VOCAB_PLAN_NOT_FOUND'])test('no active/ended plan has explicit empty state and no free review',async()=>{
- const h=harness(()=>response(null,404,code));await flush();assert.equal(h.state.noPlan.value,true);assert.match(h.state.error.value,/已结束计划/);await h.state.next('review');assert.equal(h.requests.length,1);h.dispose()
 })
 test('done reasons and unavailable reads are recoverable',async()=>{
  let fail=true;const h=harness((url,options)=>fail?Promise.reject(Error('private')):url.includes('/next?')?response({status:'done',reason:'no-due-reviews'}):response(snapshot(true)));await flush();assert.ok(h.state.error.value);fail=false;await h.state.retry();await h.state.next('review');assert.match(h.state.notice.value,/没有到期复习/);h.dispose()
@@ -106,9 +104,9 @@ for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer 
  assert.equal(h.state.noPlan.value,true)
  const html=await rendered(h.state)
  assert.match(html,/答对了/);assert.match(html,/✓ 正确答案/);assert.match(html,/没有进行中的计划/)
- assert.match(html,/<button disabled[^>]*>下一题<\/button>/)
- assert.doesNotMatch(html,/学习今日新词|复习到期词|再学一组|>不认识<\/button>/)
- const count=h.requests.length;await h.state.answer('b');await h.state.next('review');assert.equal(h.requests.length,count)
+ assert.match(html,/>下一题<\/button>/)
+ assert.doesNotMatch(html,/>学习今日新词<|>复习到期词<|>再学一组<|>不认识<\/button>/)
+ const count=h.requests.filter(r=>r.url.includes('/answer?')).length;await h.state.answer('b');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,count)
  h.auth.selectedStudent.value={id:'student-b'};await flush()
  const switched=await rendered(h.state);assert.doesNotMatch(switched,/答对了|✓ 正确答案|class="question"/)
  h.dispose()
@@ -121,4 +119,46 @@ test('ended plan hides an unanswered question and leaving clears the retained sc
  ended=false;await h.state.refresh();await h.state.answer('a');ended=true;await h.state.refresh()
  assert.match(await rendered(h.state),/✓ 正确答案/)
  h.dispose();assert.equal(h.state.result.value,null);assert.equal(h.state.question.value,null)
+})
+
+const free = (url, options) => url.includes('/today?') ? response(null,404,'VOCAB_PLAN_NOT_FOUND') : url.includes('/reviews?') ? response(reviewSnapshot(3)) : url.includes('/reviews/next?') ? response({status:'question',question:{...question,kind:'Review'}}) : response(score('Correct'))
+for (const history of ['none','Completed','Ended']) test(`free review with ${history} history needs no plan or check-in`,async()=>{
+ const h=harness(free); await flush();assert.equal(h.state.noPlan.value,true);assert.equal(h.state.reviews.value.allDue,3)
+ let html=await rendered(h.state);assert.match(html,/开始复习|创建新计划/);assert.doesNotMatch(html,/学习今日新词|再学一组|今天已打卡|计划范围内复习/)
+ await h.state.next('new');assert.equal(h.state.freeQuestion.value,true);assert.equal(h.requests.find(r=>r.url.includes('/reviews/next?')).options.body,'{}');assert.equal(h.state.mode.value,'review')
+ html=await rendered(h.state);assert.match(html,/hello|>不认识<\/button>/);assert.doesNotMatch(html,/正确答案/)
+ await h.state.answer('a');html=await rendered(h.state);assert.match(html,/正确答案|答对了/);assert.equal(h.state.today.value,null);h.dispose()
+})
+test('empty and unlocatable due cards are distinct',async()=>{
+ let count=0;const h=harness((url,o)=>url.includes('/reviews?')?response(reviewSnapshot(count)):url.includes('/reviews/next?')?response({status:'done',reason:'no-reviewable-due-cards'}):free(url,o));await flush()
+ let html=await rendered(h.state);assert.match(html,/暂无到期复习/);assert.match(html,/<button disabled[^>]*>开始复习<\/button>/)
+ count=3;await h.state.refresh();await h.state.next('review');html=await rendered(h.state);assert.match(html,/当前词库内容无法出题/);assert.doesNotMatch(html,/全部复习完毕|今天已打卡/);h.dispose()
+})
+for(const direction of ['EnglishToChinese','ChineseToEnglish'])test(`free ${direction} unknown/wrong may recur`,async()=>{
+ let issued=0;const h=harness((url,o)=>url.includes('/reviews/next?')?response({status:'question',question:{...question,id:'review-'+(++issued),kind:'Review',direction}}):url.includes('/answer?')?response({...score(JSON.parse(o.body).unknown?'Unknown':'Wrong'),questionId:'review-'+issued}):free(url,o));await flush();await h.state.next();await h.state.answer(null)
+ assert.equal(h.state.result.value.result,'Unknown');await h.state.next();assert.equal(h.state.result.value,null);await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');assert.equal(issued,2);h.dispose()
+})
+for(const status of [503,404])test(`free scored answer survives ${status} snapshot/next`,async()=>{
+ let fail=false;const h=harness((url,o)=>fail&&(url.includes('/reviews?')||url.includes('/reviews/next?'))?response(null,status,status===404?'VOCAB_STUDENT_NOT_FOUND':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.next();fail=true;await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.match(await rendered(h.state),/正确答案/);assert.ok(h.state.error.value)
+ await h.state.next();assert.match(await rendered(h.state),/正确答案/);fail=false;await h.state.retry();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
+})
+for(const phase of ['snapshot','next'])test(`active race during free ${phase} refreshes daily flow`,async()=>{
+ let active=false;const h=harness((url,o)=>url.includes('/today?')&&active?response(snapshot()):url.includes(phase==='snapshot'?'/reviews?':'/reviews/next?')?(active=true,response(null,409,'VOCAB_PLAN_ACTIVE_EXISTS')):free(url,o));await flush();if(phase==='next')await h.state.next()
+ assert.equal(h.state.noPlan.value,false);assert.equal(h.state.today.value.planId,'plan');assert.equal(h.state.question.value,null);assert.match(h.state.notice.value,/已有进行中的计划/);h.dispose()
+})
+test('free question remains answerable after plan creation without planId or fake progress',async()=>{
+ let active=false;const h=harness((url,o)=>active&&url.includes('/today?')?response(snapshot()):free(url,o));await flush();await h.state.next();active=true;await h.state.refresh();assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.noPlan.value,false)
+ await h.state.answer(null);const payload=JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body);assert.equal(payload.unknown,true);assert.equal('planId' in payload,false);assert.equal(h.state.today.value.newWords.learned,0);assert.equal(h.state.today.value.dayCompleted,false);h.dispose()
+})
+for(const phase of ['reviews','next','answer'])for(const action of ['switch','logout','dispose'])test(`free ${action} cancels ${phase} ignoring late data`,async()=>{
+ let delay=phase==='reviews',resolve;const pending=new Promise(r=>resolve=r);const target=phase==='reviews'?'/reviews?':phase==='next'?'/reviews/next?':'/answer?'
+ const h=harness((url,o)=>delay&&url.includes(target)?pending:free(url,o));if(phase!=='reviews')await flush();if(phase==='answer')await h.state.next();delay=true
+ const operation=phase==='next'?h.state.next():phase==='answer'?h.state.answer('a'):Promise.resolve();await flush();delay=false
+ if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose();await flush()
+ resolve(response(phase==='reviews'?reviewSnapshot(99):phase==='next'?{status:'question',question:{...question,id:'old'}}:score('Wrong')));await operation;await flush()
+ assert.ok(h.requests.some(r=>r.options.signal.aborted));assert.equal(h.state.question.value,null);assert.equal(h.state.result.value,null);if(action==='switch')assert.equal(h.state.reviews.value.allDue,3);else assert.equal(h.state.reviews.value,null);h.dispose()
+})
+test('free expiry replacement and exact original answer retry',async()=>{
+ let status=503;const h=harness((url,o)=>url.includes('/answer?')&&status!==200?response(null,status,status===410?'VOCAB_QUESTION_EXPIRED':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.next();await h.state.answer('b');await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(calls[0].options.body,calls[1].options.body)
+ status=410;await h.state.retry();assert.equal(h.state.expired.value,true);status=200;await h.state.next();assert.equal(h.state.expired.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');h.dispose()
 })

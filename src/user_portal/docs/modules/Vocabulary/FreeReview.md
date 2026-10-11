@@ -1,0 +1,28 @@
+# 学生无计划到期复习
+
+既有“背单词 → 每日学习”在没有进行中计划时展示全部到期卡、“开始复习”和“创建新计划”。历史 Completed/Ended 不影响入口。业务事实与两事务边界唯一引用 Student [FreeReview](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
+
+## 授权 BFF
+
+浏览器只调用 User Portal `/api/vocabulary`，两新路径需要认证账户关联路径中的学生。
+
+| 方法与路径 | 参数 |
+|---|---|
+| GET `students/{studentId}/reviews` | query 严格 `localDate=yyyy-MM-dd` 和 `tzOffsetMinutes=-720..840` |
+| POST `students/{studentId}/reviews/next` | 相同 query，JSON 对象规范为空 `{}` |
+
+非法/空 GUID、重复日期/偏移/查询 studentId、错误日期与偏移返回400；未认证401、无关联403且不调用 Student。BFF只重建白名单路径/查询与空对象，丢弃 actor、teacherId、studentId、mode 及未知字段。复用已注册无凭据 StudentVocabulary HttpClient，不转浏览器 JWT 或 Identity 凭据。
+
+reviews只返回 studentId/localDate/allDue，响应学生/日期须与请求一致，到期数须为非负整数。next只返回 status/question 或 status/reason；四个唯一合法 optionId 和 text、id/kind/direction/prompt/expiresAt 为白名单。自由题须为 Review；正确项、词库定位与额外元数据不进入浏览器。done仅接受 no-due-reviews 与 no-reviewable-due-cards。无效响应、网络和超时为固定503；预期400/403/404/409/410/503保留状态及已知脱敏 code，取消继续传播。作答复用原授权 answer，不要求 planId，不放宽题目归属，仅判分后显示正确项。
+
+## 页面与竞态
+
+today 返回无Active后读取只读 reviews，不把404学生不存在当作无计划。无到期显示“暂无到期复习”并禁用开始；有到期但无法定位出题说明词库内容无法出题，不能表示全部完成。四选项、不认识、用时和原答案载荷重试沿用每日学习。无计划页不显示当天打卡要求或再学一组。
+
+reviews/next遇409 Active已存在会有界刷新到既有今日流程；不会补写计划日。自由题签发后新建计划，原题仍保持自由题事实、可以作答；刷新显示新计划真实快照，不推算进度。已判分题在同学生刷新/下一题503或404后保留结果及正确答案，正常done也保留最后答案。未判分过期题可替换。创建计划按钮进入既有计划管理；离开组件、切换学生、退出、卸载清空并取消，迟到响应不能恢复原学生内容。
+
+## 验证与启用
+
+`VocabularyFreeReviewBoundaryTests` 验证实际BFF HTTP授权、规范化、投影、错误与取消；原 answer 专项继续覆盖伪造题目。`node --test tests/frontend/vocabulary-learning.test.cjs` 执行实际 Vue composable/模板，原计划、统计/作业及登录测试继续回归。UserPortal Release build/test 与学生 npm ci/build 必须通过；受控手机/桌面浏览器使用[前端测试入口](../../../../../tests/frontend/README.md)。fixture 不访问真实下游，不代替部署联测。
+
+Portal无数据库迁移、新依赖或配置。先按 Student [升级与回退](../../../../services/ruoyu.student/docs/development/Deployment.md#自由复习升级与回退) 完成全部 Student schema 和二进制升级，再启用此入口。回滚可撤下 Portal 入口，不能因此回退含NULL计划题的Student schema或旧二进制；保留真实题目、作答、卡与日志。
