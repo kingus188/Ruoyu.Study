@@ -479,7 +479,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
             {
                 b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
                 b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
-                b.Property<Guid>("PlanId").HasColumnType("uuid").HasColumnName("plan_id");
+                b.Property<Guid?>("PlanId").HasColumnType("uuid").HasColumnName("plan_id");
                 b.Property<int>("Kind").HasColumnType("smallint").HasColumnName("kind");
                 b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
                 b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
@@ -505,11 +505,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", "Plan")
                     .WithMany()
                     .HasForeignKey("PlanId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .OnDelete(DeleteBehavior.Cascade);
                 b.Navigation("Student");
                 b.Navigation("Plan");
-                b.ToTable("vocab_issued_question");
+                b.ToTable("vocab_issued_question", table => table.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2"));
             });
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabAttemptEntity", b =>
             {

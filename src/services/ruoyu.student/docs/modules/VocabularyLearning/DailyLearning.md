@@ -31,7 +31,7 @@
 [vocab_issued_question](../../database/tables/vocab_issued_question.md)。
 
 `done` 的 reason：`new-words-completed`（当日新词目标已达成）、`no-due-reviews`（无到期复习）、
-`scope-exhausted`（范围内全部单词都已有卡，此时计划 Completed 并刷新 total_words）。
+`scope-exhausted`（范围内全部单词都已有卡，此时计划 Completed 并刷新 total_words）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
 
 ## 错误码
 
@@ -67,7 +67,7 @@
   （主键兜底）：并发重复提交第二次整体失败后重读首次结果，卡只更新一次；过期（410）不判分。
 - **出题容错**：单元 404/422 → 去掉 `unitId` 用整书重试一次；仍失败或词/词义 404 → 该词义本次
   跳过并记录告警（不计入打卡要求，不卡死当天）。复习题不带 `unitId`（目标卡可能跨书，
-  定位信息复用该卡最近一次已发题目）。所有请求固定 `sameEntryKind=true`，
+  定位信息复用该学生同卡最近一次已发题目的完整bookId/wordId/meaningId，不使用当前计划书ID）。所有请求固定 `sameEntryKind=true`，
   未分类词条由词库侧按单词处理。
 - **方向**：新词/再学一组（卡首次出现）固定英译中；复习题两方向随机（服务端掷硬币）。
 - **PlanDay 归属**：作答按请求 `localDate` 归属（跨时区/跨零点）；`completedAt` 一旦写入不撤销，
@@ -89,9 +89,7 @@
 ## 不包含（由后续任务实现，见 IKKT3Y 拆分）
 
 易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型、
-FSRS 参数优化器。**无进行中计划时的自由复习**（IKKT3Y 第 14 条尾句）未包含：本模块三个入口
-均以 Active 计划为前提（与 ADR-0019 事件表一致），PlanDay/IssuedQuestion 均挂接计划；
-如需支持，需先修订 ADR-0019 模型（已在 Issue 留言提请维护者决策）。
+FSRS 参数优化器。无进行中计划的到期复习使用独立入口，见 [FreeReview](./FreeReview.md)，不生成计划日。
 
 ## 数据库依赖
 

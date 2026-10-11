@@ -58,6 +58,7 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         Options.Create(new VocabularyFsrsOptions()));
 
     private VocabularyLearningService CreateService() => new(
+        new StudentProfileRepository(_dbContext),
         new VocabPlanRepository(_dbContext),
         new VocabPlanDayRepository(_dbContext),
         _questionRepo,

@@ -262,6 +262,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             builder.Services.AddScoped<IVocabIssuedQuestionRepository>(_ => new VocabIssuedQuestionRepository(dbContext));
             builder.Services.AddScoped<IVocabAttemptRepository>(_ => new VocabAttemptRepository(dbContext));
             builder.Services.AddScoped<IVocabPlanChangeRepository>(_ => new VocabPlanChangeRepository(dbContext));
+            builder.Services.AddScoped<IStudentProfileRepository>(_ => new StudentProfileRepository(dbContext));
             builder.Services.AddScoped<IMemoryCardRepository>(_ => new MemoryCardRepository(dbContext));
             builder.Services.AddScoped<IMemoryReviewLogRepository>(_ => new MemoryReviewLogRepository(dbContext));
             builder.Services.AddScoped<IUnitOfWork>(_ => new UnitOfWork(dbContext));

@@ -30,7 +30,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 ## 统一语义模型迁移说明
 
-本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，除一处受控调整（「能力启用阶段」小节去掉对未完成 Portal 任务的临时指称，语义不变）外逐字保留。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
+本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，迁入时仅受控调整能力启用阶段的临时指称；其后按 [IKKUVW](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKUVW) 补全产品规则第14条的独立复习生命周期。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
 
 ## 统一语义模型（唯一权威位置）
 
@@ -42,7 +42,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 计划变更记录 PlanChange | Student | planId、actor（student/teacher+id）、时间、前后值 | 只追加 |
 | 记忆卡 Card | Student | studentId、wordKey、meaningKey、FSRS 状态（stability、difficulty、due、reps、lapses、state、lastReviewedAt）、firstLearnedAt、firstLearnedPlanId | (studentId, wordKey, meaningKey) 唯一；wordKey = Lexarbor `lower(trim(word))`，meaningKey = `lower(trim(meaning))`，不含词性 |
 | 评分日志 ReviewLog | Student | cardKey、rating、reviewedAt、stateBefore、stateAfter、评分前后 FSRS 值 | 只追加；成功评分与卡更新同次保存；状态为实际输入/结果，新版本首次评分 stateBefore=New；历史缺证据或旧写方不提供时为 NULL，不重建历史 |
-| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；未判分题目不含答案，授权学生作答判分后可查看该题正确选项；每题至多被判分一次 |
+| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；未判分题目不含答案，授权学生作答判分后可查看该题正确选项；每题至多被判分一次；planId 可空且空时只能是 Review，直接属于 Student |
 | 作答 Attempt | Student | issuedQuestionId、结果（correct/wrong/unknown）、所选选项、用时、answeredAt、FSRS 评分 | 与 IssuedQuestion 一对一 |
 | 计划日 PlanDay | Student | planId、localDate、newWordsTarget、newWordsLearned、dueReviewsInScope（当日首次生成时快照的卡集合）、reviewedInScope、completedAt | (planId, localDate) 唯一；completedAt 一旦写入不撤销 |
 | 背单词作业 | Homework | homework 行 `homework_type='VocabularyPlan'`、`plan_id`、`batch_id`、teacherId、studentId | 不保存计划参数和统计 |
@@ -57,8 +57,10 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 修改计划 | Active；权限见规则 12 | version 校验后更新，写 PlanChange；学生对教师计划只能提高 dailyNewWords，其他字段 403 |
 | 结束计划 | Active；学生只能结束自建未接管的 | status=Ended |
 | 开始当日学习 | 有 Active 计划 | 生成/读取 PlanDay；按顺序挑新词（未学过 = 不存在对应 Card，含跨书同键）与范围内到期卡 |
+| 无 Active 查询复习 | Student 存在且无 Active | 只读全部到期卡数；存在 Active → 409，不转换成日学习 |
+| 无 Active 复习发题 | Student 存在且无 Active | 新或复用 NULL-plan Review 题；无 Plan/PlanDay/PlanChange 写入 |
 | 发题 | — | 调 Lexarbor 出题，存 IssuedQuestion，返回不含对错标记的题目 |
-| 作答（含“不认识”） | IssuedQuestion 未判分且未过期 | 写 Attempt，更新 Card 的 FSRS 状态并追加该次评分的实际状态快照日志；同题重复提交返回首次结果，不重复更新 |
+| 作答（含“不认识”） | IssuedQuestion 未判分且未过期 | 写 Attempt，更新 Card 的 FSRS 状态并追加该次评分的实际状态快照日志；同题重复提交返回首次结果，不重复更新；NULL-plan 题跳过全部 PlanDay 与计划进度/打卡操作 |
 | 最后一个新词学完 | — | Plan.status=Completed |
 | 再学一组 | 当天打卡已完成 | 提前学后续新词，计入 newWordsLearned 与进度 |
 | Lexarbor 中词义被删 | — | 不再进入选词和计划总数；Card 与历史作答保留，已掌握仍计入词汇量 |
@@ -75,6 +77,16 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 正确答案 | — | 只存 IssuedQuestion；发题与未判分响应不返回答案，仅向已校验归属的学生返回其已判分作答的正确选项 |
 
 原 [IKKT4X](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT4X) 的做题目标要求“作答后显示正确答案”，[IKKT4V](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT4V) 的判分契约据此返回正确选项。本表限定禁泄露的阶段为发题与未判分响应；答后展示仍以账户关联与题目归属校验为前提。
+
+### 独立复习生命周期与边界
+
+独立复习只对已存在且到期的卡出题，不获取新词、不创建替代计划或 session。NULL-plan Review Question → Attempt 直接属于 Student；非NULL Question 保留计划级联，删除其他计划不删除自由题。待答队列按 student、kind 和是否关联计划（NULL/非NULL）隔离；题目签发后创建新计划也不能将自由题归到新计划。
+
+Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习两方向随机、sameEntryKind=true、无 unitId。按到期时刻与两列精确卡键分页扫描全部到期卡，同次请求固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。无到期与到期但全不可出题有不同 done 原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
+
+作答先在既有事务保存 Attempt/AnsweredAt，再由 MemoryService 自有事务保存卡与真实状态日志；这两个事务并非整体原子。写前取消不写，题目已提交则重试复用；Attempt已提交后取消/故障可能没有对应评分，不删除或补造已提交事实，重试仍返回首次结果。卡与其日志同次保存，既有卡首次学习来源不改；跨设备不同题仍沿用卡乐观并发重试，不保证题序。
+
+NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写方、备份、升级 schema 与全部 Student 实例，确认新版本后才允许 Portal 消费新入口；混跑不兼容。停入口可保留新服务/schema/历史；Down 无 NULL 时才可恢复 NOT NULL，有 NULL 固定失败并保全数据，不允许静默删除题/作答以回退。具体维护顺序见 [Student 部署](../../src/services/ruoyu.student/docs/development/Deployment.md#自由复习升级与回退)。
 
 ### 易错词与可验证历史
 
@@ -105,7 +117,11 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 7. 发题后词义被删 → 仍按已存答案判分并更新 Card。
 8. 学生想调低教师计划每日数量 → 403，计划不变。
 9. 最后一个新词学完 → Completed；学生可新建计划；Homework 行展示“已完成”（由 Portal 按 planId 查询）。
-10. 学生跨时区或跨零点作答 → 以请求携带的本地日期归属 PlanDay，不回溯修改已完成的日。
+10. 学生跨时区或跨零点作答 → 有计划题以请求本地日期归属 PlanDay，不回溯修改已完成的日；自由题仅保存作答本地日期事实。
+11. book-A 卡到期 → 结束计划 → 独立复习 → NULL题和真实作答/评分，无计划日或打卡；其后建立book-B也不改变旧题NULL关联。
+12. book-B进行中复习旧book-A卡 → 出站完整目标仍是最新book-A快照；范围外复习不影响book-B打卡。
+13. 前100张到期卡无定位或词义删除、第101张有效 → 分页继续，签发有效题；全不可定位 → done/no-reviewable-due-cards，保留历史。
+14. 自由题双击/并发作答 → 一条Attempt、一次成功评分；Attempt已提交后取消 → 保留真实Attempt而不伪造日志。
 
 ## 后果
 

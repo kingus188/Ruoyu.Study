@@ -19,6 +19,9 @@ public interface IMemoryCardRepository
     /// <summary>读取学生的到期卡（due_at &lt;= now），可限定卡键集合与数量，按到期时间升序。</summary>
     Task<List<MemoryCardModel>> GetDueAsync(Guid studentId, DateTimeOffset now, IReadOnlyCollection<CardKey>? keys = null, int limit = 100, CancellationToken cancellationToken = default);
 
+    /// <summary>Read a due page strictly after the complete cursor, using the same stable ordering.</summary>
+    Task<List<MemoryCardModel>> GetDuePageAsync(Guid studentId, DateTimeOffset now, MemoryCardCursor? after, int limit, CancellationToken cancellationToken = default);
+
     /// <summary>给定卡键集合中该学生已存在的卡键（选词时排除已学单词，IKKT4V）。</summary>
     Task<HashSet<CardKey>> FindExistingKeysAsync(Guid studentId, IReadOnlyCollection<CardKey> keys, CancellationToken cancellationToken = default);
 

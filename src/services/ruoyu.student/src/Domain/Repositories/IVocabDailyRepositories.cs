@@ -22,8 +22,8 @@ public interface IVocabIssuedQuestionRepository
     /// <summary>在已跟踪实体上标记判分时刻（与 attempt 同一保存事务）。</summary>
     Task MarkAnsweredAsync(Guid id, DateTimeOffset answeredAt, CancellationToken cancellationToken = default);
 
-    /// <summary>学生下一个待答（未判分且未过期）的指定种类题目，按签发顺序。</summary>
-    Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, DateTimeOffset now, CancellationToken cancellationToken = default);
+    /// <summary>Next pending question of the requested kind, ordered by issuance. Free and plan-associated queues remain separate.</summary>
+    Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, bool freeReview, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>存在待答新词/再学一组题目的 wordKey 集合（选词时跳过在途单词）。</summary>
     Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, CancellationToken cancellationToken = default);

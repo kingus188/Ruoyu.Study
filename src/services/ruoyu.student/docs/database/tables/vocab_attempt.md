@@ -18,7 +18,7 @@
 | elapsed_ms | INT | NOT NULL | 评分采用的实际用时（客户端上报与服务端 issuedAt→answeredAt 取较大值） |
 | rating | SMALLINT | NOT NULL | FSRS 评分（ReviewRating）：1=Again、2=Hard、3=Good（Easy 不使用） |
 | answered_at | TIMESTAMPTZ | NOT NULL | 判分时间（UTC） |
-| local_date | DATE | NOT NULL | 作答时学生本地日期（PlanDay 归属与统计口径） |
+| local_date | DATE | NOT NULL | 作答时学生本地日期（有计划题归属PlanDay；自由题仅为真实作答事实） |
 
 ## 索引
 

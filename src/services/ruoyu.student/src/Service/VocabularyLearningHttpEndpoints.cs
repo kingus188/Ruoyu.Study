@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -24,11 +26,53 @@ public static class VocabularyLearningHttpEndpoints
     {
         var group = app.MapGroup("/api/vocabulary");
 
+        group.MapGet("/students/{studentId}/reviews", GetFreeReviews);
+        group.MapPost("/students/{studentId}/reviews/next", GetNextFreeReview);
         group.MapGet("/students/{studentId:guid}/today", GetToday);
         group.MapPost("/students/{studentId:guid}/questions/next", GetNextQuestion);
         group.MapPost("/questions/{questionId:guid}/answer", AnswerQuestion);
 
         return app;
+    }
+
+    private static bool TryFreeReviewQuery(Guid studentId, HttpRequest request, out DateOnly localDate)
+    {
+        localDate = default;
+        var query = request.Query;
+        return studentId != Guid.Empty && query.Count == 2
+            && query.TryGetValue("localDate", out var dates) && dates.Count == 1
+            && DateOnly.TryParseExact(dates[0], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out localDate)
+            && query.TryGetValue("tzOffsetMinutes", out var offsets) && offsets.Count == 1
+            && int.TryParse(offsets[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var offset)
+            && IsTimezoneInRange(offset);
+    }
+
+    private static async Task<IResult> GetFreeReviews(Guid studentId, HttpRequest request,
+        VocabularyLearningService learningService, CancellationToken cancellationToken)
+    {
+        if (!TryFreeReviewQuery(studentId, request, out var localDate))
+            return Error(400, "VOCAB_REVIEW_QUERY_INVALID", "A student id, strict localDate and one valid tzOffsetMinutes are required.");
+        try
+        {
+            var snapshot = await learningService.GetFreeReviewsAsync(studentId, localDate, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = snapshot });
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { return MapDomainError(error); }
+    }
+
+    private static async Task<IResult> GetNextFreeReview(Guid studentId, HttpRequest request,
+        [FromBody] JsonElement body, VocabularyLearningService learningService, CancellationToken cancellationToken)
+    {
+        if (!TryFreeReviewQuery(studentId, request, out _) || body.ValueKind != JsonValueKind.Object || body.EnumerateObject().Any())
+            return Error(400, "VOCAB_REVIEW_QUERY_INVALID", "Valid review query parameters and an empty object are required.");
+        try
+        {
+            var outcome = await learningService.GetNextFreeReviewAsync(studentId, cancellationToken).ConfigureAwait(false);
+            return outcome.Question is not null
+                ? Results.Ok(new { success = true, data = new { status = "question", question = ToDto(outcome.Question) } })
+                : Results.Ok(new { success = true, data = new { status = "done", reason = outcome.DoneReason } });
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { return MapDomainError(error); }
     }
 
     private static async Task<IResult> GetToday(
@@ -205,6 +249,7 @@ public static class VocabularyLearningHttpEndpoints
 
     private static IResult MapDomainError(Exception error) => error switch
     {
+        VocabStudentNotFoundException => Error(404, "VOCAB_STUDENT_NOT_FOUND", error.Message),
         VocabQuestionNotFoundException => Error(404, "VOCAB_QUESTION_NOT_FOUND", error.Message),
         VocabQuestionExpiredException => Error(410, "VOCAB_QUESTION_EXPIRED", error.Message),
         VocabOptionInvalidException => Error(400, "VOCAB_OPTION_INVALID", error.Message),

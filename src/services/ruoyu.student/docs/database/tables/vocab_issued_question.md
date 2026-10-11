@@ -14,7 +14,7 @@
 |------|------|------|------|
 | id | UUID | NOT NULL, PK | 题目 ID（应用生成） |
 | student_id | UUID | NOT NULL, 外键 | 学生 ID → `student_profile(id)` ON DELETE CASCADE |
-| plan_id | UUID | NOT NULL, 外键 | 签发计划 ID → `vocab_plan(id)` ON DELETE CASCADE |
+| plan_id | UUID | NULL, 外键 | 自由Review为NULL，其他题为签发计划 ID → `vocab_plan(id)` ON DELETE CASCADE |
 | kind | SMALLINT | NOT NULL | 种类：1=New（新词）、2=Review（复习）、3=Extra（再学一组） |
 | word_key | TEXT | NOT NULL | 卡键的单词部分（Lexarbor normalizedWord 原值） |
 | meaning_key | TEXT | NOT NULL | 卡键的词义部分（Lexarbor meaningKey 原值） |
@@ -41,7 +41,8 @@
 ## 约束
 
 - 外键：`student_id` → `student_profile(id)` ON DELETE CASCADE（学生删除直删）
-- 外键：`plan_id` → `vocab_plan(id)` ON DELETE CASCADE
+- 外键：非NULL `plan_id` → `vocab_plan(id)` ON DELETE CASCADE；删除其他计划不删除NULL题
+- CHECK `CK_vocab_issued_question_free_review`：`plan_id IS NOT NULL OR kind=2`，NULL只允许Review
 
 ## 业务规则
 
@@ -49,8 +50,11 @@
   `isCorrect` 仅用于服务端落库 `correct_option_id`，映射后即丢弃
 - 选项 ID 为服务端生成的不透明 UUID，与词库字段无对应关系
 - 过期题目不可判分（410）；待答（未判分且未过期）题目被同模式 next 复用，跨日自然过期
+- 待答队列按student+kind+是否关联计划（NULL/非NULL）隔离，NULL题作答不触及任何PlanDay
 - 复习题的词库定位（word_id/meaning_id/book_id）复用该卡最近一次已发题目（卡键不存词库 ID）
 
 ## 迁移
 
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
+
+- 可空计划关联与CHECK：`20261011040000_AddVocabularyFreeReviews`；受控Down拒绝任何NULL题，见 [迁移与回退](../migrations.md#自由复习迁移与回退)。

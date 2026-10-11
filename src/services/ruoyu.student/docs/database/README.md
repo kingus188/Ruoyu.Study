@@ -36,7 +36,7 @@
 - 一个学生档案可以有多张词汇记忆卡 vocab_memory_card（一对多，级联删除）；每张卡对应 0..N 条评分日志 vocab_review_log（一对多，级联删除）
 - 一个学生档案可以有多个词汇学习计划 vocab_plan（一对多，级联删除；同一时间至多一个 Active，由部分唯一索引约束）；每个计划对应 0..N 条变更记录 vocab_plan_change（一对多，级联删除）
 - 一个学生档案可以有 0..N 道已发词汇题目 vocab_issued_question（一对多，级联删除）；每道题对应 0..1 条作答记录 vocab_attempt（一对一，主键兜底，随题目级联删除）
-- 每个词汇学习计划对应 0..N 个计划日 vocab_plan_day（一对多，复合主键 (plan_id, local_date)，随计划级联删除）；已发题目同时外键引用计划（级联删除）与学生
+- 每个词汇学习计划对应 0..N 个计划日 vocab_plan_day（一对多，复合主键 (plan_id, local_date)，随计划级联删除）；已发题目外键引用学生，并可空引用计划（非NULL随计划级联删除）；NULL仅允许自由Review题
 
 详细关系图见 [relations.md](./relations.md)
 

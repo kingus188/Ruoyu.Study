@@ -172,3 +172,9 @@ Student__Integration__Mistake__SourceHandoffsEnabled=false是严格bool启动快
 新消费只从同acquired身份和真实全部targets证明原子位置投影；mixed remainder可后续编辑/清理，all-mistake记录同tx墓碑+delete。archive仍永久保护原snapshot和固定target键，旧recordId不复活，student owner不改。关闭仅拒绝新consume，历史GET/同canonicalPUT、guards与pins永远有效；不能清receipt/pin或部署guardless旧binary。
 
 灾难恢复停写、完整pg_dump→自有隔离restore，核对所有receipt/snapshot/原ID/payload/result、当前/fingerprint/tombstone和全部函数/trigger/FK；保留同对象桶。prepared/sending/conflict/complete消费者状态也一并恢复；原receipt提交而current已修改/删除时仅历史GET完成旧op，零再消费。unknown commit先同payload历史查询，不Delete/Copy补偿。非空receiptDown拒绝，回退采用仍具guards的新binary停处理或完整已核验备份恢复。测试输入沿上述snapshot专项变量，真实S3联合验证见SourceHandoff。
+
+## 自由复习升级与回退
+
+自由复习可产生NULL plan_id的已发题，旧Student二进制不能安全读取。维护窗口先停止旧Student写方、完整备份学习数据，应用FreeReview迁移并升级全部Student实例，确认新schema/CHECK与新端点正常后，才允许后续Portal入口启用；不支持新旧Student混跑。保持Student/Lexarbor内网边界，Portal仍负责账户→学生授权，不向浏览器暴露内部路由。
+
+停入口时保留新Student/schema/既有题和真实作答/评分历史。普通旧binary回退与无条件Down不安全；仅无NULL题且全部写方停机/已备份时受控Down恢复NOT NULL。有NULL时Down固定失败，不删除记录换取回退；恢复旧部署需另行维护与已核验备份。结构及测试见 [迁移](../database/migrations.md#自由复习迁移与回退)、[FreeReview](../modules/VocabularyLearning/FreeReview.md)。

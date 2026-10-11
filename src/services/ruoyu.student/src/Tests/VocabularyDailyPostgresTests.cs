@@ -201,6 +201,7 @@ public sealed class VocabularyDailyPostgresTests
                 new EmptyScopeReader(),
                 unitOfWork);
             return new VocabularyLearningService(
+                new StudentProfileRepository(context),
                 new VocabPlanRepository(context),
                 new VocabPlanDayRepository(context),
                 new VocabIssuedQuestionRepository(context),

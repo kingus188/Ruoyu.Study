@@ -123,11 +123,12 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         entity.AnsweredAt = answeredAt;
     }
 
-    public async Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, bool freeReview, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var entity = await _dbContext.VocabIssuedQuestions.AsNoTracking()
             .Where(question => question.StudentId == studentId
                 && question.Kind == (int)kind
+                && (freeReview ? question.PlanId == null : question.PlanId != null)
                 && question.AnsweredAt == null
                 && question.ExpiresAt > now)
             .OrderBy(question => question.IssuedAt)

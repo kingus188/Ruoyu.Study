@@ -9,6 +9,7 @@
 
 为 Vocabulary Learning 上下文提供记忆卡存储与 FSRS-6 自适应复习调度核心（IKKT4S）：同一词义的每次评分在一个事务内推进卡的稳定性/难度/到期时间，并追加一行评分日志，包含该次调度的实际输入/结果状态。历史或旧写方缺状态的日志保留 NULL，迁移不补猜测值；详见[日志表](../../database/tables/vocab_review_log.md)。
 
+[FreeReview](./FreeReview.md) 提供无进行中计划的到期复习。
 [Overview](./Overview.md) 提供只读词汇量、阶段、到期卡与当前计划概览。
 [ErrorProne](./ErrorProne.md) 提供只读易错词义与真实历史覆盖统计。
 [PlanStats](./PlanStats.md) 提供只读批量计划进度、打卡率与其他计划已学词统计。
