@@ -7,7 +7,7 @@
 
 ## 功能与一句话概括
 
-为 Vocabulary Learning 上下文提供记忆卡存储与 FSRS-6 自适应复习调度核心（IKKT4S）：同一词义的每次评分在一个事务内推进卡的稳定性/难度/到期时间，并追加一行评分日志。
+为 Vocabulary Learning 上下文提供记忆卡存储与 FSRS-6 自适应复习调度核心（IKKT4S）：同一词义的每次评分在一个事务内推进卡的稳定性/难度/到期时间，并追加一行评分日志，包含该次调度的实际输入/结果状态。历史或旧写方缺状态的日志保留 NULL，迁移不补猜测值；详见[日志表](../../database/tables/vocab_review_log.md)。
 
 ## 范围
 
@@ -50,5 +50,6 @@ python3 -m venv .venv && .venv/bin/pip install fsrs==6.3.2
 - FSRS 对照：`Tests/Vocabulary/FsrsSchedulerTests.cs`（60 组参考数据 + 新卡/遗忘/Hard≤Good 行为）。
 - 领域行为：`Tests/Vocabulary/VocabularyMemoryServiceTests.cs`、`Tests/Vocabulary/VocabularyFsrsOptionsTests.cs`。
 - PostgreSQL：`Tests/VocabularyMemoryPostgresTests.cs`（建卡/追加日志/并发/二次冲突/级联删除/取消/到期查询）、
+  `Tests/VocabularyReviewStateMigrationPostgresTests.cs`（状态快照升级/旧写方/缺列修复/受控 Down）、
   `Tests/VocabularyMigrationPostgresTests.cs`（迁移三形态结构一致 + Down 只删新表）。
 - 需要环境变量 `STUDENT_SCAN_TEST_CONNECTION`（与其他 Student PostgreSQL 套件相同的专用 PG15 管理员连接串）。

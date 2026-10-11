@@ -259,6 +259,8 @@ public sealed class FsrsScheduler
             MeaningKey = card.MeaningKey,
             Rating = rating,
             ReviewedAt = now,
+            StateBefore = card.State,
+            StateAfter = updated.State,
             StabilityBefore = card.Stability,
             DifficultyBefore = card.Difficulty,
             DueBefore = wasNew ? null : card.DueAt,

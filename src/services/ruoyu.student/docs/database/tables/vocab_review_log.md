@@ -17,6 +17,8 @@
 | meaning_key | TEXT | NOT NULL, 外键成员 | 词义键 |
 | rating | SMALLINT | NOT NULL | 评分：1=Again、2=Hard、3=Good（4=Easy 保留枚举但领域服务拒绝） |
 | reviewed_at | TIMESTAMPTZ | NOT NULL | 评分时间（UTC） |
+| state_before | SMALLINT | NULL，无默认值 | 实际评分输入状态：0=New、1=Learning、2=Review、3=Relearning；历史无证据为 NULL |
+| state_after | SMALLINT | NULL，无默认值 | 同次调度结果状态；历史无证据为 NULL |
 | stability_before | DOUBLE PRECISION | NULL | 评分前稳定性（首次建卡为 NULL） |
 | difficulty_before | DOUBLE PRECISION | NULL | 评分前难度（首次建卡为 NULL） |
 | due_before | TIMESTAMPTZ | NULL | 评分前到期时间（首次建卡为 NULL） |
@@ -40,8 +42,10 @@
 
 - 只追加：应用层从不 UPDATE/DELETE；行的唯一移除路径是学生删除的级联删除
 - 与卡更新在同一保存事务内写入，失败时两者都不写
+- 新版本评分填入实际输入/结果状态；旧行和未提供字段的旧版本写方保持 NULL，不从当前卡、lapses 或历史配置推测。状态规则见 [ADR-0019](../../../../../../docs/adr/0019-vocabulary-learning-context.md)。
 - 用途：后续按历史数据优化 FSRS 参数、统计易错词（本表只提供原始数据，不做聚合）
 
 ## 迁移
 
+- 状态快照：`20261011030000_AddVocabularyReviewState`；升级、盖章缺列修复与受控 Down 见 [migrations.md](../migrations.md#评分状态快照升级与回退)。
 - 创建：`20261011000000_AddVocabularyLearningCards`（见 [migrations.md](../migrations.md)）

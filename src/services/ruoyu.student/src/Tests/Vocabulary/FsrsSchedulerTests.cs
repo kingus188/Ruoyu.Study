@@ -36,7 +36,9 @@ public sealed class FsrsSchedulerTests
         var scheduler = new FsrsScheduler(new VocabularyFsrsOptions());
         foreach (var reference in LoadCases())
         {
-            var (actual, _) = scheduler.Schedule(reference.Input, reference.Rating, reference.Now);
+            var (actual, log) = scheduler.Schedule(reference.Input, reference.Rating, reference.Now);
+            Assert.Equal(reference.Input.State, log.StateBefore);
+            Assert.Equal(actual.State, log.StateAfter);
 
             Assert.True(
                 actual.Stability is { } stability && Math.Abs(stability - reference.ExpectedStability) <= Tolerance,
@@ -116,6 +118,40 @@ public sealed class FsrsSchedulerTests
         var (hard, _) = scheduler.Schedule(card, ReviewRating.Hard, reviewAt);
         var (good, _) = scheduler.Schedule(card, ReviewRating.Good, reviewAt);
         Assert.True(hard.DueAt <= good.DueAt, $"Hard due {hard.DueAt:O} must not exceed Good due {good.DueAt:O}");
+    }
+
+    [Theory]
+    [InlineData(MemoryCardState.New, false, MemoryCardState.Learning)]
+    [InlineData(MemoryCardState.New, true, MemoryCardState.Review)]
+    [InlineData(MemoryCardState.Learning, false, MemoryCardState.Learning)]
+    [InlineData(MemoryCardState.Learning, true, MemoryCardState.Review)]
+    [InlineData(MemoryCardState.Review, false, MemoryCardState.Relearning)]
+    [InlineData(MemoryCardState.Review, true, MemoryCardState.Review)]
+    [InlineData(MemoryCardState.Relearning, false, MemoryCardState.Relearning)]
+    [InlineData(MemoryCardState.Relearning, true, MemoryCardState.Review)]
+    public void LogCapturesActualStatesIncludingEmptySteps(MemoryCardState before, bool emptySteps, MemoryCardState after)
+    {
+        var input = NewCard();
+        input.State = before;
+        if (before != MemoryCardState.New)
+        {
+            input.Stability = 5;
+            input.Difficulty = 5;
+            input.LastReviewedAt = Base - TimeSpan.FromDays(3);
+            input.LearningStep = before == MemoryCardState.Review ? null : 0;
+        }
+        var original = JsonSerializer.Serialize(input);
+        var options = new VocabularyFsrsOptions();
+        if (emptySteps)
+        {
+            options.LearningStepsMinutes = [];
+            options.RelearningStepsMinutes = [];
+        }
+        var (card, log) = new FsrsScheduler(options).Schedule(input, ReviewRating.Again, Base);
+        Assert.Equal(before, log.StateBefore);
+        Assert.Equal(after, card.State);
+        Assert.Equal(after, log.StateAfter);
+        Assert.Equal(original, JsonSerializer.Serialize(input));
     }
 
     private static MemoryCardModel NewCard() => new()
