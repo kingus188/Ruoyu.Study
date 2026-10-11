@@ -66,8 +66,8 @@ public sealed class LexarborQuestionClientTests
         Assert.Equal("book-1", root.GetProperty("bookId").GetString());
         Assert.Equal("meaning-1", root.GetProperty("meaningId").GetString());
         Assert.Equal("unit-1", root.GetProperty("unitId").GetString());
-        Assert.Equal(false, root.GetProperty("chineseToEnglish").GetBoolean());
-        Assert.Equal(true, root.GetProperty("sameEntryKind").GetBoolean());
+        Assert.False(root.GetProperty("chineseToEnglish").GetBoolean());
+        Assert.True(root.GetProperty("sameEntryKind").GetBoolean());
     }
 
     [Fact]

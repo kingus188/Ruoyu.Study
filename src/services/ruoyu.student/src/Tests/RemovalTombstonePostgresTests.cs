@@ -133,7 +133,7 @@ public sealed class RemovalTombstonePostgresTests
             await command.ExecuteNonQueryAsync();
         }
 
-        public async Task<string> ScalarAsync(string sql)
+        public async Task<string?> ScalarAsync(string sql)
         {
             await using var connection = new NpgsqlConnection(_connection);
             await connection.OpenAsync();

@@ -247,11 +247,11 @@ public sealed class VocabularyDailyPostgresTests
         private sealed class EmptyScopeReader : IVocabularyScopeEntryReader, IVocabularyPlanScopeReader
         {
             Task<IReadOnlyList<VocabularyScopeEntry>> IVocabularyScopeEntryReader.ReadOrderedScopeEntriesAsync(
-                string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) =>
+                string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken) =>
                 Task.FromResult<IReadOnlyList<VocabularyScopeEntry>>([]);
 
             Task<VocabularyPlanScope> IVocabularyPlanScopeReader.ReadScopeAsync(
-                string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) =>
+                string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken) =>
                 Task.FromResult(new VocabularyPlanScope(5));
         }
 

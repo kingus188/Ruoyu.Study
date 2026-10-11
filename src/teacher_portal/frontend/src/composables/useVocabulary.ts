@@ -28,14 +28,20 @@ export interface VocabStudentPlanPair {
 
 export interface VocabCatalogBook {
   id: string
-  name: string
+  bookName: string
   [key: string]: unknown
 }
 
 export interface VocabCatalogUnit {
   id: string
-  name: string
-  [key: string]: unknown
+  number: number
+  title: string | null
+  wordCount: number
+  meaningCount: number
+}
+
+export function getVocabUnitDisplayName(unit: VocabCatalogUnit): string {
+  return unit.title?.trim() || `第${unit.number}单元`
 }
 
 export interface VocabAssignResultItem {

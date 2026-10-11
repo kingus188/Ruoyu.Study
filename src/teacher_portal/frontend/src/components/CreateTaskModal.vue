@@ -193,7 +193,7 @@
           <select v-model="selectedBookId" class="subject-select">
             <option :value="''" disabled>{{ vocabBooksLoading ? '词书加载中...' : '请选择词书' }}</option>
             <option v-for="book in vocabBooks" :key="book.id" :value="book.id">
-              {{ book.name }}
+              {{ book.bookName }}
             </option>
           </select>
         </div>
@@ -218,7 +218,7 @@
                 :checked="selectedUnitIds.includes(unit.id)"
                 @change="toggleUnit(unit.id)"
               />
-              <span>{{ unit.name }}</span>
+              <span>{{ getVocabUnitDisplayName(unit) }}</span>
             </label>
           </div>
         </div>
@@ -313,6 +313,7 @@ import { useHomework, type GradingType, type TaskType } from '@/composables/useH
 import {
   useVocabulary,
   getVocabErrorMessage,
+  getVocabUnitDisplayName,
   type VocabCatalogBook,
   type VocabCatalogUnit,
   type VocabPlan,
