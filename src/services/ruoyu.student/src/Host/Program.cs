@@ -87,6 +87,8 @@ builder.Services.AddScoped<VocabularyPlanService>();
 builder.Services.AddScoped<VocabularyLearningService>();
 builder.Services.AddScoped<IVocabularyOverviewRepository, VocabularyOverviewRepository>();
 builder.Services.AddScoped<VocabularyOverviewService>();
+builder.Services.AddScoped<IVocabularyPlanStatsRepository, VocabularyPlanStatsRepository>();
+builder.Services.AddScoped<VocabularyPlanStatsService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
@@ -175,6 +177,7 @@ app.MapSourceHandoffHttpEndpoints();
 app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();
+app.MapVocabularyPlanStatsHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");
