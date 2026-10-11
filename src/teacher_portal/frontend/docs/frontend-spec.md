@@ -235,13 +235,31 @@ src/teacher_portal/frontend/src/
 - 通用作业与打卡任务使用相同的标题字号、字重和位置，标题下方再展示各自的状态或周期信息。
 - 学科标签必须显示枚举名称，不直接显示 `subject` 数字值。
 - 仅当列表项返回 `thumbnailImagePath` 时显示左侧首图缩略图；没有学生上传图片时卡片内容占满整行，不渲染空白图片框。
-- 点击作业缩略图与点击卡片行为一致：通用作业进入批阅详情，打卡任务进入进度详情。
+- 点击作业缩略图与点击卡片行为一致：通用作业进入批阅详情，打卡任务进入进度详情，背单词进入计划详情。
 
 ### 4.2 通用作业详情
 
 - 详情抽屉一次只展示当前选中的一张中等压缩图片（`size=medium`），多图提交通过图片上的前后按钮或底部缩略图条切换，不平铺所有图片。
 - 详情图片本身是进入批阅模式的唯一图片入口，不为每张图片重复显示“在线批改”按钮；批阅模式再读取原图。
 - 从详情页当前选中的图片进入批阅时，批阅编辑器必须定位到同一图片；编辑器内切换图片时同步详情页的当前索引。
+
+### 4.3 背单词任务（IKKT4Z）
+
+**创建（CreateTaskModal「背单词」类型）**
+
+- 任务类型切换增加「背单词」；学科固定为英语（3），不显示学科选择器；教师无英语学科授权时显示提示并禁用提交。
+- 参数：词书（必选，`GET /api/admin/vocabulary/catalog/books`）、单元（可选多选，选书后加载，不选 = 整本书）、每日新词数量（1–200）。
+- 选中学生时逐一查询其当前计划并提示："将接管该计划（每日 N 词）" 或 "无进行中计划，将新建"。
+- 提交 `POST /api/admin/vocabulary/assign`，逐学生显示结果：已新建计划 / 已接管计划 / 已指派（作业已存在）/ 失败原因。
+- 失败重试沿用同一 `operationId`（BFF 编排幂等：adopt 无变化、Homework 按 operationId 重放）；教师修改参数后前端自动更换 operationId。
+
+**列表卡片（RecordCard）**
+
+- VocabularyPlan 作业行带 `planId`；RecordList 加载后按 planId 批量查询计划参数（`POST /api/admin/vocabulary/plans/batch-get`）就地写入卡片。
+- 卡片显示「背单词」标签、范围（整本书/N 个单元）、每日词数/总词数、计划状态与控制方；学习进度与打卡率待批量统计接口上线后补充（IKKT4W）。
+- 点击卡片打开 `VocabPlanDetailModal.vue`：查看计划概览、修改参数（version 透传，409 提示刷新并重取）、结束计划、撤销指派（删除作业行并释放控制权，二次确认）。
+
+**composable**：`src/composables/useVocabulary.ts`（计划查询、词库、指派、修改、结束、撤销与 VOCAB_* 错误码中文映射）。
 
 ### 5. 学生选择器
 
@@ -266,6 +284,13 @@ src/teacher_portal/frontend/src/
 | `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
+| `/api/admin/vocabulary/assign` | POST | 指派/接管背单词计划并布置作业（BFF 编排，逐学生结果） |
+| `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗"将接管该计划"提示） |
+| `/api/admin/vocabulary/plans/batch-get` | POST | 按 planId 批量查询计划参数（卡片显示） |
+| `/api/admin/vocabulary/plans/{id}` | PUT | 修改计划参数（version 透传） |
+| `/api/admin/vocabulary/plans/{id}/end` | POST | 结束计划 |
+| `/api/admin/vocabulary/plans/{id}/revoke` | POST | 撤销指派（删作业行 + 控制权归还学生） |
+| `/api/admin/vocabulary/catalog/books` / `.../units` | GET | 词书与单元列表 |
 | `/api/student/set-default` | POST | 设置默认学生 |
 | `/api/enum-options` | GET | 获取枚举选项 |
 | `/api/image/?path=...` | GET | 获取图片 |

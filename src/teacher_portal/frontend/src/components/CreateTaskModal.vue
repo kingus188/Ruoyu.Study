@@ -10,7 +10,7 @@
       <p class="modal-subtitle">为学生指派作业或打卡任务</p>
     </div>
 
-    <!-- Segmented: 通用作业 / 打卡任务 -->
+    <!-- Segmented: 通用作业 / 打卡任务 / 背单词 -->
     <div class="segmented-bar">
       <button
         class="segmented-btn"
@@ -25,6 +25,13 @@
         @click="switchTaskType('periodic')"
       >
         打卡任务
+      </button>
+      <button
+        class="segmented-btn"
+        :class="{ active: taskType === 'vocabulary' }"
+        @click="switchTaskType('vocabulary')"
+      >
+        背单词
       </button>
     </div>
 
@@ -145,7 +152,7 @@
     </template>
 
     <!-- Periodic: task parameters -->
-    <template v-else>
+    <template v-else-if="taskType === 'periodic'">
       <div class="form-row task-specific-section">
         <div class="form-section form-col">
           <div class="section-label">
@@ -170,6 +177,86 @@
           />
         </div>
       </div>
+    </template>
+
+    <!-- Vocabulary: 背单词计划参数 -->
+    <template v-else>
+      <div v-if="!hasEnglishSubject" class="empty-hint vocab-subject-hint">
+        背单词任务需要英语学科权限，当前账号未授权英语学科
+      </div>
+      <template v-else>
+        <div class="form-section task-specific-section">
+          <div class="section-label">
+            <span>选择词书 <span class="required-mark">*</span></span>
+            <span class="section-hint">词库来自背单词词库</span>
+          </div>
+          <select v-model="selectedBookId" class="subject-select">
+            <option :value="''" disabled>{{ vocabBooksLoading ? '词书加载中...' : '请选择词书' }}</option>
+            <option v-for="book in vocabBooks" :key="book.id" :value="book.id">
+              {{ book.name }}
+            </option>
+          </select>
+        </div>
+
+        <div v-if="selectedBookId" class="form-section">
+          <div class="section-label">
+            <span>单元范围（可选）</span>
+            <span class="section-hint">不选 = 整本书</span>
+          </div>
+          <div v-if="vocabUnitsLoading" class="empty-hint">单元加载中...</div>
+          <div v-else-if="vocabUnits.length === 0" class="empty-hint">该书没有可选单元，将按整本书学习</div>
+          <div v-else class="unit-chip-list">
+            <label
+              v-for="unit in vocabUnits"
+              :key="unit.id"
+              class="unit-chip"
+              :class="{ checked: selectedUnitIds.includes(unit.id) }"
+            >
+              <input
+                type="checkbox"
+                :value="unit.id"
+                :checked="selectedUnitIds.includes(unit.id)"
+                @change="toggleUnit(unit.id)"
+              />
+              <span>{{ unit.name }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="section-label">
+            <span>每日新词数量 <span class="required-mark">*</span></span>
+            <span class="section-hint">1 - 200</span>
+          </div>
+          <input
+            v-model.number="dailyNewWords"
+            type="number"
+            min="1"
+            max="200"
+            class="text-input"
+            placeholder="如 20"
+          />
+        </div>
+
+        <!-- 选中学生时显示其已有计划（教师将接管） -->
+        <div v-if="vocabPlanHints.length > 0" class="form-section">
+          <div class="section-label">
+            <span>已有计划</span>
+            <span class="section-hint">指派后将由教师接管</span>
+          </div>
+          <div class="plan-hint-list">
+            <div v-for="hint in vocabPlanHints" :key="hint.studentId" class="plan-hint-item">
+              <span class="plan-hint-name">{{ hint.studentName }}</span>
+              <span v-if="hint.state === 'loading'" class="plan-hint-text">查询中...</span>
+              <span v-else-if="hint.state === 'error'" class="plan-hint-text plan-hint-error">计划信息获取失败</span>
+              <span v-else-if="hint.plan" class="plan-hint-text">
+                将接管该计划（每日 {{ hint.plan.dailyNewWords }} 词{{ hint.plan.controller === 'Teacher' ? '，当前由教师控制' : '' }}）
+              </span>
+              <span v-else class="plan-hint-text">无进行中计划，将新建</span>
+            </div>
+          </div>
+        </div>
+      </template>
     </template>
 
     <!-- Submit button -->
@@ -204,7 +291,8 @@
         <div v-for="(item, idx) in resultPanel.results" :key="idx" class="result-item">
           <span class="result-student-name">{{ item.studentName }}</span>
           <div class="result-item-right">
-            <span v-if="item.success" class="result-homework-id">{{ item.homeworkId }}</span>
+            <span v-if="item.statusLabel" class="result-status-label">{{ item.statusLabel }}</span>
+            <span v-else-if="item.success" class="result-homework-id">{{ item.homeworkId }}</span>
             <span v-else class="result-error-text">{{ item.errorMessage || '创建失败' }}</span>
           </div>
         </div>
@@ -222,6 +310,14 @@ import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type GradingType, type TaskType } from '@/composables/useHomework'
+import {
+  useVocabulary,
+  getVocabErrorMessage,
+  type VocabCatalogBook,
+  type VocabCatalogUnit,
+  type VocabPlan,
+  type VocabAssignStatus,
+} from '@/composables/useVocabulary'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -239,6 +335,12 @@ const { students, teacherSubjects } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 const { createNormalHomework, createPeriodicTask } = useHomework()
+const {
+  fetchStudentPlan,
+  fetchCatalogBooks,
+  fetchCatalogUnits,
+  assignVocabularyPlans,
+} = useVocabulary()
 
 const taskType = ref<TaskType>('normal')
 const selectedStudentIds = ref<string[]>([])
@@ -258,6 +360,33 @@ const gradingOptions: { value: GradingType; label: string }[] = [
 const periodDays = ref<number>(7)
 const startDate = ref('')
 
+// Vocabulary fields
+const vocabBooks = ref<VocabCatalogBook[]>([])
+const vocabBooksLoading = ref(false)
+const vocabBooksLoaded = ref(false)
+const vocabUnits = ref<VocabCatalogUnit[]>([])
+const vocabUnitsLoading = ref(false)
+const selectedBookId = ref('')
+const selectedUnitIds = ref<string[]>([])
+const dailyNewWords = ref<number>(20)
+const vocabOperationId = ref('')
+const vocabAttemptFailed = ref(false)
+
+interface VocabPlanHint {
+  studentId: string
+  studentName: string
+  state: 'loading' | 'ready' | 'error'
+  plan: VocabPlan | null
+}
+const vocabPlanHints = ref<VocabPlanHint[]>([])
+
+const hasEnglishSubject = computed(() => teacherSubjects.value.includes(3))
+
+const newOperationId = (): string =>
+  (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+
 const todayDateString = (): string => {
   const d = new Date()
   const y = d.getFullYear()
@@ -275,9 +404,16 @@ const isSubmitting = ref(false)
 const resultPanel = ref<{
   success: boolean
   createdCount: number
-  results: { studentName: string; success: boolean; homeworkId?: string; errorMessage?: string }[]
+  results: { studentName: string; success: boolean; homeworkId?: string; errorMessage?: string; statusLabel?: string }[]
   errorMessage?: string
 } | null>(null)
+
+const VOCAB_STATUS_LABELS: Record<VocabAssignStatus, string> = {
+  created: '已新建计划',
+  adopted: '已接管计划',
+  alreadyAssigned: '已指派（作业已存在）',
+  failed: '',
+}
 
 // Auto-fill subject when only one subject
 watch(teacherSubjects, (subjects) => {
@@ -293,8 +429,15 @@ const getSubjectName = (subj: number): string => {
 
 const canSubmit = computed(() => {
   if (selectedStudentIds.value.length === 0) return false
-  if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
   if (!title.value.trim()) return false
+  if (taskType.value === 'vocabulary') {
+    // 背单词固定为英语学科，教师须有英语授权；学科选择器不适用。
+    if (!hasEnglishSubject.value) return false
+    if (!selectedBookId.value) return false
+    if (!Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200) return false
+    return true
+  }
+  if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
   if (taskType.value === 'normal' && gradingType.value === 'Points') {
     if (!Number.isFinite(maxScore.value) || maxScore.value < 0.01 || maxScore.value > 10000) return false
     const scaledMaxScore = maxScore.value * 100
@@ -321,6 +464,98 @@ const toggleStudent = (studentId: string) => {
   }
 }
 
+const toggleUnit = (unitId: string) => {
+  const idx = selectedUnitIds.value.indexOf(unitId)
+  if (idx >= 0) {
+    selectedUnitIds.value = selectedUnitIds.value.filter(id => id !== unitId)
+  } else {
+    selectedUnitIds.value = [...selectedUnitIds.value, unitId]
+  }
+}
+
+// 背单词：懒加载词书列表（首次切到该类型时）。
+watch(taskType, (type) => {
+  if (type === 'vocabulary' && !vocabBooksLoaded.value && !vocabBooksLoading.value) {
+    vocabBooksLoading.value = true
+    fetchCatalogBooks()
+      .then((result) => {
+        if (result.success) vocabBooks.value = result.data ?? []
+        else showToast(result.message || '词书列表加载失败', 'warning')
+      })
+      .finally(() => {
+        vocabBooksLoading.value = false
+        vocabBooksLoaded.value = true
+      })
+  }
+})
+
+// 背单词：切换词书后重置单元选择并加载单元。
+watch(selectedBookId, (bookId) => {
+  selectedUnitIds.value = []
+  vocabUnits.value = []
+  if (!bookId) return
+  vocabUnitsLoading.value = true
+  fetchCatalogUnits(bookId)
+    .then((result) => {
+      if (result.success) vocabUnits.value = result.data ?? []
+      else showToast(result.message || '单元列表加载失败', 'warning')
+    })
+    .finally(() => {
+      vocabUnitsLoading.value = false
+    })
+})
+
+// 背单词：选中学生变化时查询其当前计划，提示"将接管该计划"。
+watch(
+  () => [taskType.value, selectedStudentIds.value.slice()] as const,
+  ([type, studentIds]) => {
+    if (type !== 'vocabulary') {
+      vocabPlanHints.value = []
+      return
+    }
+    const selected = studentIds.map((id) => ({
+      studentId: id,
+      studentName: students.value.find(s => s.id === id)?.name || id,
+      state: 'loading' as const,
+      plan: null as VocabPlan | null,
+    }))
+    vocabPlanHints.value = selected
+    if (selected.length === 0) return
+
+    void Promise.all(
+      selected.map(async (hint) => {
+        const result = await fetchStudentPlan(hint.studentId)
+        const target = vocabPlanHints.value.find(h => h.studentId === hint.studentId)
+        if (!target) return
+        if (result.success) {
+          target.state = 'ready'
+          target.plan = result.data?.active ?? null
+        } else {
+          target.state = 'error'
+        }
+      })
+    )
+  }
+)
+
+// 背单词：失败后修改任何参数都会改变重放内容，需要新的 operationId；纯重试保持原值。
+watch(
+  () => [
+    selectedStudentIds.value.slice(),
+    selectedBookId.value,
+    selectedUnitIds.value.slice(),
+    dailyNewWords.value,
+    title.value,
+    assignmentInstructions.value,
+  ] as const,
+  () => {
+    if (vocabAttemptFailed.value) {
+      vocabOperationId.value = newOperationId()
+    }
+  },
+  { deep: false }
+)
+
 const handleClose = () => {
   emit('close')
 }
@@ -335,6 +570,12 @@ const resetForm = () => {
   maxScore.value = 100
   periodDays.value = 7
   startDate.value = todayDateString()
+  selectedBookId.value = ''
+  selectedUnitIds.value = []
+  vocabUnits.value = []
+  dailyNewWords.value = 20
+  vocabPlanHints.value = []
+  vocabAttemptFailed.value = false
   resultPanel.value = null
 }
 
@@ -352,6 +593,8 @@ watch(() => props.visible, (newVal) => {
   if (newVal) {
     resultPanel.value = null
     isSubmitting.value = false
+    vocabAttemptFailed.value = false
+    vocabOperationId.value = newOperationId()
     if (!startDate.value) {
       startDate.value = todayDateString()
     }
@@ -421,7 +664,7 @@ const handleSubmit = async () => {
           showToast(results[0]?.errorMessage || '创建作业失败', 'warning')
         }
       }
-    } else {
+    } else if (taskType.value === 'periodic') {
       // Periodic: POST /api/admin/homework/periodic (batch)
       const result = await createPeriodicTask({
         studentIds: selectedStudentIds.value,
@@ -457,6 +700,67 @@ const handleSubmit = async () => {
         }
 
         showToast(result.message || '创建打卡任务失败', 'warning')
+      }
+    } else {
+      // Vocabulary: POST /api/admin/vocabulary/assign（BFF 编排：建/接管计划 + 布置作业）
+      const operationId = vocabOperationId.value || newOperationId()
+      const result = await assignVocabularyPlans({
+        studentIds: selectedStudentIds.value,
+        bookId: selectedBookId.value,
+        unitIds: selectedUnitIds.value.slice(),
+        dailyNewWords: dailyNewWords.value,
+        title: title.value.trim(),
+        assignmentInstructions: assignmentInstructions.value.trim() || undefined,
+        operationId,
+      })
+      if (result.operationId) {
+        vocabOperationId.value = result.operationId
+      }
+
+      const results = result.results.map(item => ({
+        studentName: item.studentName,
+        success: item.status !== 'failed',
+        homeworkId: item.homeworkId,
+        statusLabel: item.status === 'failed' ? undefined : VOCAB_STATUS_LABELS[item.status],
+        errorMessage: item.status === 'failed'
+          ? item.message || getVocabErrorMessage(item.errorCode, '指派失败，请重试')
+          : undefined,
+      }))
+
+      const successCount = results.filter(r => r.success).length
+      const failedCount = results.length - successCount
+
+      if (failedCount === 0) {
+        vocabAttemptFailed.value = false
+        finishWithSuccess(`已给 ${successCount} 名学生指派背单词任务`)
+      } else {
+        // 保留面板展示逐学生结果；重试沿用同一 operationId（已成功的学生从选择中移除）。
+        vocabAttemptFailed.value = true
+        selectedStudentIds.value = selectedStudentIds.value.filter(id => {
+          const item = result.results.find(r => r.studentId === id)
+          return !item || item.status === 'failed'
+        })
+
+        resultPanel.value = {
+          success: successCount > 0,
+          createdCount: successCount,
+          results,
+        }
+
+        if (successCount > 0) {
+          showToast(`已指派 ${successCount} 名学生，${failedCount} 名失败`, 'warning')
+          emit('created')
+        } else if (results.length === 0) {
+          resultPanel.value = {
+            success: false,
+            createdCount: 0,
+            results: [],
+            errorMessage: result.message || '指派失败，请稍后重试',
+          }
+          showToast(result.message || '指派失败，请稍后重试', 'warning')
+        } else {
+          showToast(results.find(r => !r.success)?.errorMessage || '指派失败，请重试', 'warning')
+        }
       }
     }
   } catch {
@@ -719,6 +1023,92 @@ const handleSubmit = async () => {
   border-radius: var(--radius-full);
 }
 
+.vocab-subject-hint {
+  text-align: left;
+  color: var(--color-accent-orange);
+  border-color: var(--color-accent-orange-border);
+  background: var(--color-accent-orange-bg);
+}
+
+.unit-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.unit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.unit-chip:hover {
+  border-color: var(--color-border-hover);
+}
+
+.unit-chip.checked {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.unit-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.unit-chip.checked::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-brand);
+}
+
+.plan-hint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.plan-hint-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.plan-hint-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  flex-shrink: 0;
+}
+
+.plan-hint-text {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.plan-hint-error {
+  color: var(--color-accent-red);
+}
+
 .subject-select-wrapper {
   position: relative;
 }
@@ -914,6 +1304,12 @@ const handleSubmit = async () => {
   font-size: 12px;
   color: var(--color-text-muted);
   font-family: monospace;
+}
+
+.result-status-label {
+  font-size: 12px;
+  color: var(--color-accent-green);
+  font-weight: 500;
 }
 
 .result-error-text {

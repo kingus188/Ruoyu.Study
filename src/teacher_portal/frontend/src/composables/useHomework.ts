@@ -2,7 +2,7 @@ import { useAuth } from '@/composables/useAuth'
 
 // ===== Types =====
 
-export type TaskType = 'normal' | 'periodic'
+export type TaskType = 'normal' | 'periodic' | 'vocabulary'
 export type GradingType = 'Percentage' | 'Points' | 'CommentOnly'
 
 export interface NormalHomeworkPayload {
@@ -74,6 +74,8 @@ export interface HomeworkListItem {
   createdAt: string
   updatedAt?: string | null
   homeworkType: string
+  /** VocabularyPlan 作业引用的词汇学习计划编号；其他类型为空。 */
+  planId?: string | null
   assignmentInstructions?: string | null
   gradingType?: GradingType | null
   maxScore?: number | null
