@@ -61,7 +61,7 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData("teacher-failure", 503)]
     [InlineData("subject-failure", 503)]
     [InlineData("student-failure", 503)]
-    public async Task Http_DeniedOrIdentityFailure_NeverCallsStatistics(string scenario, int status)
+    public async Task Http_DeniedOrIdentityFailure_NeverCallsStatisticsAsync(string scenario, int status)
     {
         using var factory = new Factory();
         if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Returns(false);
@@ -85,7 +85,7 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData("?tzOffsetMinutes=1.5")]
     [InlineData("?tzOffsetMinutes=-721")]
     [InlineData("?tzOffsetMinutes=841")]
-    public async Task Http_InvalidQuery_Is400WithZeroDownstreamCalls(string query)
+    public async Task Http_InvalidQuery_Is400WithZeroDownstreamCallsAsync(string query)
     {
         using var factory = new Factory(); using var client = factory.Client();
         using var response = await client.GetAsync(Path + query);
@@ -94,7 +94,7 @@ public sealed class VocabularyOverviewBoundaryTests
     [Theory]
     [InlineData("garbage")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
-    public async Task Http_InvalidStudent_Is400(string student)
+    public async Task Http_InvalidStudent_Is400Async(string student)
     {
         using var factory = new Factory(); using var client = factory.Client();
         using var response = await client.GetAsync($"/api/admin/vocabulary/students/{student}/overview");
@@ -105,7 +105,7 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData("?TZOFFSETMINUTES=%20%2B480%20&actor=admin&studentId=garbage&teacherId=garbage", "480")]
     [InlineData("?tzOffsetMinutes=-720", "-720")]
     [InlineData("?tzOffsetMinutes=840", "840")]
-    public async Task Http_CanonicalCredentialFreeOutbound_WhitelistSuccess(string query, string offset)
+    public async Task Http_CanonicalCredentialFreeOutbound_WhitelistSuccessAsync(string query, string offset)
     {
         using var factory = new Factory();
         factory.Reply = (_, _) => { var value = Overview(); value["tzOffsetMinutes"] = int.Parse(offset); return Task.FromResult(Response(200, value)); };
@@ -129,13 +129,14 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData("missing-plan")]
     [InlineData("wrong-offset")]
     [InlineData("wrong-type")]
+    [InlineData("overflow-count")]
     [InlineData("invalid-unit")]
     [InlineData("false-success")]
     [InlineData("wrong-status")]
     [InlineData("invalid-json")]
     [InlineData("network")]
     [InlineData("timeout")]
-    public async Task Http_UnsafeOrFailedUpstream_IsFixed503(string scenario)
+    public async Task Http_UnsafeOrFailedUpstream_IsFixed503Async(string scenario)
     {
         using var factory = new Factory(); var value = Overview();
         switch (scenario)
@@ -151,6 +152,7 @@ public sealed class VocabularyOverviewBoundaryTests
             case "missing-plan": value.Remove("plan"); break;
             case "wrong-offset": value["tzOffsetMinutes"] = 480; break;
             case "wrong-type": value["stages"]!["mastered"] = "3"; break;
+            case "overflow-count": value["vocabularySize"] = (long)int.MaxValue + 1; break;
             case "invalid-unit": value["plan"]!["unitIds"] = new JsonArray(123); break;
         }
         factory.Reply = (_, _) => scenario switch
@@ -171,7 +173,7 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData(503, "VOCAB_CATALOG_UNAVAILABLE", 503)]
     [InlineData(500, "VOCAB_STATISTICS_UNAVAILABLE", 503)]
     [InlineData(404, "SQL_SECRET", 503)]
-    public async Task Http_KnownErrorsHaveFixedMessages_UnknownErrorsAreUnavailable(int status, string code, int expected)
+    public async Task Http_KnownErrorsHaveFixedMessages_UnknownErrorsAreUnavailableAsync(int status, string code, int expected)
     {
         using var factory = new Factory(); factory.Reply = (_, _) => Task.FromResult(ErrorResponse(status, code));
         using var client = factory.Client(); using var response = await client.GetAsync(Path);
@@ -179,7 +181,7 @@ public sealed class VocabularyOverviewBoundaryTests
         (await response.Content.ReadAsStringAsync()).Should().NotContain("secret").And.NotContain("SQL_SECRET");
     }
     [Fact]
-    public async Task Http_NoActiveAndNoCards_IsRealZeroSnapshot()
+    public async Task Http_NoActiveAndNoCards_IsRealZeroSnapshotAsync()
     {
         using var factory = new Factory(); var value = Overview(); value["plan"] = null;
         value["vocabularySize"] = 0; value["dueReviews"] = 0;
@@ -191,7 +193,7 @@ public sealed class VocabularyOverviewBoundaryTests
         data["plan"].Should().BeNull(); data["vocabularySize"]!.GetValue<int>().Should().Be(0);
     }
     [Fact]
-    public async Task Http_AbortDuringIdentityFetch_NeverCallsStatistics()
+    public async Task Http_AbortDuringIdentityFetch_NeverCallsStatisticsAsync()
     {
         using var factory = new Factory(); var called = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -212,7 +214,7 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData("Completed")]
     [InlineData("Ended")]
     [InlineData("None")]
-    public async Task Http_ExistingPlanRoute_ProjectsOwnedRecentTerminalPlan(string status)
+    public async Task Http_ExistingPlanRoute_ProjectsOwnedRecentTerminalPlanAsync(string status)
     {
         using var factory = new Factory();
         factory.Reply = (_, _) => Task.FromResult(Response(200, new JsonObject { ["active"] = null, ["latestFinished"] = status == "None" ? null : Plan(status), ["options"] = "secret" }));
@@ -221,7 +223,7 @@ public sealed class VocabularyOverviewBoundaryTests
         factory.Calls.Should().ContainSingle().Which.Should().EndWith("/plan");
     }
     [Fact]
-    public async Task Http_PlanPairWrongOwner_IsUnavailable()
+    public async Task Http_PlanPairWrongOwner_IsUnavailableAsync()
     {
         using var factory = new Factory(); var value = Plan("Ended"); value["studentId"] = Other.ToString();
         factory.Reply = (_, _) => Task.FromResult(Response(200, new JsonObject { ["active"] = null, ["latestFinished"] = value }));
@@ -229,7 +231,7 @@ public sealed class VocabularyOverviewBoundaryTests
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }
     [Fact]
-    public async Task Http_Abort_PropagatesToStatisticsWithoutSuccess()
+    public async Task Http_Abort_PropagatesToStatisticsWithoutSuccessAsync()
     {
         using var factory = new Factory(); var called = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

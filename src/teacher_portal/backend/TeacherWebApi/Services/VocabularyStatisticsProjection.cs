@@ -63,7 +63,7 @@ internal static class VocabularyStatisticsProjection
             "s" => value.TryGetValue<string>(out var text) && text != null,
             "g" => TryId(node, out _), "b" => value.TryGetValue<bool>(out _),
             "i" => value.TryGetValue<int>(out _),
-            "n" => value.TryGetValue<long>(out var count) && count >= 0,
+            "n" => value.TryGetValue<int>(out var count) && count >= 0,
             "r" => value.TryGetValue<double>(out var rate) && double.IsFinite(rate) && rate >= 0,
             "t" => value.TryGetValue<string>(out var instant) && DateTimeOffset.TryParse(instant, out _),
             "d" => value.TryGetValue<string>(out var date) && DateOnly.TryParseExact(date, "yyyy-MM-dd", out _),
