@@ -31,6 +31,12 @@ public class MemoryReviewLogEntity
     [Column("reviewed_at")]
     public DateTimeOffset ReviewedAt { get; set; }
 
+    [Column("state_before")]
+    public int? StateBefore { get; set; }
+
+    [Column("state_after")]
+    public int? StateAfter { get; set; }
+
     [Column("stability_before")]
     public double? StabilityBefore { get; set; }
 

@@ -171,6 +171,8 @@ public class StudentDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Rating).HasColumnType("smallint");
+            entity.Property(e => e.StateBefore).HasColumnType("smallint");
+            entity.Property(e => e.StateAfter).HasColumnType("smallint");
             entity.HasIndex(e => new { e.StudentId, e.WordKey, e.MeaningKey });
             entity.HasOne<MemoryCardEntity>()
                   .WithMany()

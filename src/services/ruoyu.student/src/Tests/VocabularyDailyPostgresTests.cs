@@ -39,6 +39,7 @@ public sealed class VocabularyDailyPostgresTests
         Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM vocab_memory_card"));
         Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
         Assert.Equal("1", await database.ScalarAsync("SELECT reps FROM vocab_memory_card"));
+        Assert.Equal("0|1", await database.ScalarAsync("SELECT state_before || '|' || state_after FROM vocab_review_log"));
     }
 
     [Fact]
