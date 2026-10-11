@@ -66,23 +66,45 @@ if [ "$ADMIN_AUDIENCE_MODE" = "Shared" ] \
     exit 1
 fi
 
-COOKIE_FILE="${TMPDIR:-/tmp}/signacore-admin-cookies-$$.txt"
-HEADERS_FILE="${TMPDIR:-/tmp}/signacore-app-headers-$$.txt"
-OIDC_FILE="${TMPDIR:-/tmp}/signacore-admin-oidc-$$.json"
-OIDC_PLAN_FILE="${TMPDIR:-/tmp}/signacore-oidc-plan-$$.json"
-ADMIN_BODY_FILE="${TMPDIR:-/tmp}/signacore-admin-body-$$.txt"
 if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
     : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
 fi
 CREDS_FILE="${PORTAL_CREDS_FILE:-${TMPDIR:-/tmp}/portal-creds.sh}"
-APPS_FILE="${TMPDIR:-/tmp}/signacore-apps-$$.json"
-SETTINGS_FILE="${TMPDIR:-/tmp}/signacore-settings-$$.json"
-trap 'rm -f "$COOKIE_FILE" "$HEADERS_FILE" "$APPS_FILE" "$SETTINGS_FILE" "$OIDC_FILE" "$OIDC_PLAN_FILE" "$ADMIN_BODY_FILE"' EXIT
-
-# SignaCore builds that share the ServiceMantle management API reject post-login writes
-# (PUT/POST/DELETE) unless the fixed guard header is present; builds that do not know the
-# header ignore it, so every admin write carries it unconditionally at no cost.
+# Protect every temporary response (including newly issued application secrets) from
+# the start. The management bearer remains in memory, never in these files or argv.
+umask 077
+SESSION_DIR=$(mktemp -d "${TMPDIR:-/tmp}/signacore-register.XXXXXXXX")
+HEADERS_FILE="$SESSION_DIR/app-headers.txt"
+OIDC_FILE="$SESSION_DIR/oidc.json"
+OIDC_PLAN_FILE="$SESSION_DIR/oidc-plan.json"
+ADMIN_BODY_FILE="$SESSION_DIR/admin-body.txt"
+APPS_FILE="$SESSION_DIR/apps.json"
+SETTINGS_FILE="$SESSION_DIR/settings.json"
+ADMIN_BEARER=''
 GUARD_HEADER='X-ServiceMantle-Request: 1'
+
+admin_curl() {
+    # curl reads the header from an anonymous pipe: no bearer in process arguments,
+    # persistent files, URLs, or logs. All callers use the same Identity authority.
+    curl -H @<(printf 'Authorization: Bearer %s\n' "$ADMIN_BEARER") "$@"
+}
+
+cleanup() {
+    local status=$?
+    if [ -n "$ADMIN_BEARER" ]; then
+        if ! admin_curl -fsS --max-time 10 -X POST \
+            "$IDENTITY_AUTHORITY/api/admin/session/bearer/logout" \
+            -H "$GUARD_HEADER" >/dev/null 2>&1; then
+            echo "WARN: SignaCore management session revocation failed; local bearer discarded" >&2
+        fi
+    fi
+    unset ADMIN_BEARER
+    rm -rf -- "$SESSION_DIR"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mask_id() {
     local value="$1"
@@ -102,20 +124,30 @@ for attempt in $(seq 1 60); do
     sleep 2
 done
 
-rm -f "$COOKIE_FILE"
-login_payload=$(printf '%s' "$SIGNACORE_ADMIN_PASSWORD" | python3 -c 'import json,sys; print(json.dumps({"username":sys.argv[1],"password":sys.stdin.read(),"rememberMe":False}))' "$ADMIN_USER")
-curl -fsS -c "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/session/login" \
-    -H 'Content-Type: application/json' \
-    --data "$login_payload" >/dev/null
-curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/settings" > "$SETTINGS_FILE"
+login_response=$(printf '%s' "$SIGNACORE_ADMIN_PASSWORD" | python3 -c 'import json,sys; print(json.dumps({"username":sys.argv[1],"password":sys.stdin.read()}))' "$ADMIN_USER" \
+    | curl -fsS --max-time 15 -X POST "$IDENTITY_AUTHORITY/api/admin/session/bearer/login" \
+        -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data-binary @-)
+ADMIN_BEARER=$(printf '%s' "$login_response" | python3 -c '
+import json, re, sys
+try:
+    result = json.load(sys.stdin)
+    token = result.get("accessToken")
+    if result.get("tokenType") != "Bearer" or not isinstance(token, str) or not re.fullmatch(r"scm1\.[A-Za-z0-9_-]{43}", token):
+        raise ValueError()
+except (ValueError, AttributeError):
+    raise SystemExit("FAIL: SignaCore returned an invalid management bearer response")
+print(token)
+')
+unset login_response
+admin_curl -fsS "$IDENTITY_AUTHORITY/management/v1/settings" > "$SETTINGS_FILE"
 python3 - "$SETTINGS_FILE" "$IDENTITY_EXPECTED_ISSUER" "$IDENTITY_EXPECTED_AUDIENCE" <<'PY'
 import json, sys
 
 payload = json.load(open(sys.argv[1], encoding="utf-8"))
-values = {item["key"]: item.get("value") for item in payload.get("items", [])}
+values = {item["key"]: item.get("value") for item in payload.get("values", [])}
 expected = {
-    "Jwt:Issuer": sys.argv[2],
-    "Jwt:Audience": sys.argv[3],
+    "jwt.issuer": sys.argv[2],
+    "jwt.audience": sys.argv[3],
 }
 errors = [
     f"{key}={values.get(key)!r}, expected {value!r}"
@@ -128,7 +160,7 @@ if errors:
         + "; ".join(errors)
     )
 PY
-curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
+admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
 
 # One admin write with diagnosable failures: SignaCore rejects invalid OIDC input with a
 # JSON message in the response body, which curl -f would swallow.
@@ -138,12 +170,12 @@ admin_write() {
     local payload="${3:-}"
     local status
     if [ -n "$payload" ]; then
-        status=$(curl -sS -b "$COOKIE_FILE" -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
+        status=$(admin_curl -sS -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
             -X "$method" "$url" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" \
             --data "$payload") || return 1
     else
-        status=$(curl -sS -b "$COOKIE_FILE" -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
+        status=$(admin_curl -sS -o "$ADMIN_BODY_FILE" -w '%{http_code}' \
             -X "$method" "$url" -H "$GUARD_HEADER") || return 1
     fi
     if [ "$status" -ge 200 ] && [ "$status" -lt 300 ]; then
@@ -163,7 +195,7 @@ admin_write() {
 #   4. DELETE surplus registrations by their stable registration ids. The code flow is on
 #      here and SignaCore rejects removing the last Redirect URI, which the never-empty
 #      target set with adds before deletes cannot trigger.
-# A URI SignaCore refuses (non-HTTPS, localhost, over-long, ...) fails the run at step 1,
+# A URI SignaCore refuses (localhost, over-long, ...) fails the run at step 1,
 # before the audience flips, so an interrupted run leaves no half-switched application;
 # rerunning the script converges it. SignaCore stores canonical values and answers a
 # re-POST of an already registered value with 400, so the diff is computed client-side on
@@ -178,7 +210,7 @@ converge_oidc() {
     local redirect_uris="$3"
     local post_logout_uris="$4"
 
-    curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
+    admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
     python3 - "$OIDC_FILE" "$redirect_uris" "$post_logout_uris" > "$OIDC_PLAN_FILE" <<'PY'
 import json, sys
 
@@ -268,7 +300,7 @@ PY
         echo "  removed surplus OIDC registration $registration_id for $display_name"
     done
 
-    curl -fsS -b "$COOKIE_FILE" "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
+    admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/oidc" > "$OIDC_FILE"
     python3 - "$OIDC_FILE" "$OIDC_PLAN_FILE" "$display_name" <<'PY'
 import json, sys
 
@@ -340,7 +372,7 @@ PY
             return 1
         fi
         create_payload=$(python3 -c 'import json,sys; print(json.dumps({"appName":sys.argv[1],"callbackUrl":sys.argv[2] or None,"ttlSeconds":-1,"clientType":"Confidential"}))' "$app_name" "$callback_url")
-        create_response=$(curl -fsS -b "$COOKIE_FILE" -X POST "$IDENTITY_AUTHORITY/api/admin/apps" \
+        create_response=$(admin_curl -fsS -X POST "$IDENTITY_AUTHORITY/api/admin/apps" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$create_payload")
         app_id=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appId"])')
         configured_secret=$(printf '%s' "$create_response" | python3 -c 'import json,sys; print(json.load(sys.stdin)["appSecret"])')
@@ -356,18 +388,18 @@ PY
     fi
 
     callback_payload=$(python3 -c 'import json,sys; print(json.dumps({"callbackUrl":sys.argv[1] or None,"ttlSeconds":-1,"isActive":True}))' "$callback_url")
-    curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
+    admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
         -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$callback_payload" >/dev/null
 
     if [ "$sms_mode" != "Disabled" ]; then
         sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2]}))' "$sms_mode" "$sms_profile")
-        curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
+        admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$sms_payload" >/dev/null
     fi
     if [ "$audience_mode" = "PerApplication" ]; then
         converge_oidc "$app_name" "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
     else
-        curl -fsS -b "$COOKIE_FILE" -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
+        admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/audience-mode" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data '{"mode":"Shared"}' >/dev/null
     fi
 
