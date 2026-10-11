@@ -85,6 +85,9 @@ builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddScoped<VocabularyMemoryService>();
 builder.Services.AddScoped<VocabularyPlanService>();
 builder.Services.AddScoped<VocabularyLearningService>();
+builder.Services.AddScoped<IVocabularyOverviewRepository, VocabularyOverviewRepository>();
+builder.Services.AddScoped<VocabularyOverviewService>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 // Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
 // 基地址来自 Consul/环境变量/appsettings 的 Lexarbor:BaseUrl（空默认值 = 未配置）。
@@ -171,6 +174,7 @@ app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();
 app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
+app.MapVocabularyOverviewHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");

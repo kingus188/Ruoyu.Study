@@ -12,7 +12,7 @@ namespace Ruoyu.Study.Student.Service;
 /// 429/5xx/超时/网络故障 → VOCAB_CATALOG_UNAVAILABLE（可重试）。异常消息为固定英文描述，
 /// 不包含 Lexarbor 响应体内容。
 /// </summary>
-public sealed class LexarborClient : ILexarborClient
+public sealed partial class LexarborClient : ILexarborClient
 {
     private static readonly JsonSerializerOptions ReadJsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -202,7 +202,8 @@ public sealed class LexarborClient : ILexarborClient
         try
         {
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            return await JsonSerializer.DeserializeAsync<LexarborEnvelope<T>>(stream, ReadJsonOptions, cancellationToken).ConfigureAwait(false);
+            var options = typeof(T) == typeof(LexarborEntryPage) ? EntryPageJsonContext.Default.Options : ReadJsonOptions;
+            return await JsonSerializer.DeserializeAsync<LexarborEnvelope<T>>(stream, options, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonException)
         {

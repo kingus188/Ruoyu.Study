@@ -164,6 +164,45 @@ public sealed class LexarborClientTests
         Assert.Equal(UnitNotFound, unitError.ErrorCode);
     }
 
+    [Fact]
+    public async Task GeneratedEntriesMetadataPreservesWebJsonAndOpaqueKeys()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, """
+            {"SUCCESS":true,"DATA":{"ITEMS":[{"WORDID":"id","WORD":"word","NORMALIZEDWORD":"a\nb",
+            "MEANINGID":"mid","MEANING":"text","MEANINGKEY":"c","POSITIONS":[{"UNITID":"u","UNITNUMBER":"2","SECTION":"A"}]}],
+            "TOTALPAGE":"1","TOTALCOUNT":"1","WORDCOUNT":"1"}}
+            """);
+        var page = await CreateClient(handler).GetEntriesAsync("book", null, 1, 100);
+        Assert.Equal(1, page.TotalPage);
+        Assert.Equal(1, page.WordCount);
+        var entry = Assert.Single(page.Items);
+        Assert.Equal("a\nb", entry.NormalizedWord);
+        Assert.Equal("c", entry.MeaningKey);
+        Assert.Null(entry.PhoneticUk);
+        Assert.Null(entry.PartOfSpeech);
+        Assert.Equal(2, Assert.Single(entry.Positions).UnitNumber);
+    }
+
+    [Theory]
+    [InlineData("not-json")]
+    [InlineData("{\"success\":false,\"message\":\"secret diagnostic\"}")]
+    [InlineData("{\"success\":true,\"data\":null}")]
+    public async Task GeneratedEntriesMetadataKeepsUnavailableEnvelopeMapping(string body)
+    {
+        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() =>
+            CreateClient(new StubHandler(HttpStatusCode.OK, body)).GetEntriesAsync("book", null, 1, 100));
+        Assert.Equal(CatalogUnavailable, error.ErrorCode);
+        Assert.DoesNotContain("secret diagnostic", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GeneratedEntriesMetadataPropagatesRequestCancellation()
+    {
+        using var canceled = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        var client = CreateClient(new StubHandler(HttpStatusCode.OK, "{}") { Delay = TimeSpan.FromSeconds(5) });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetEntriesAsync("book", null, 1, 100, canceled.Token));
+    }
+
     // ===== 范围读取器（伪造 ILexarborClient） =====
 
     [Fact]
