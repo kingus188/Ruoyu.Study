@@ -193,7 +193,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
 | Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`；内网匿名调用，ADR-0019） |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
-| Student（预留） | Lexarbor（外部） | HTTP | 5008 | 公共只读词书与出题（内网匿名）；由词汇学习计划任务接入，当前无仓内调用方 |
 | Mistake | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
