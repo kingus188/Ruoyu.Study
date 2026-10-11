@@ -11,7 +11,7 @@
         <strong>{{ today.dayCompleted ? '今天已打卡' : '完成今日新词与范围内复习即可打卡' }}</strong>
       </div>
       <p v-if="loading" role="status">正在读取…</p>
-      <div v-if="question && !noPlan" class="question">
+      <div v-if="question && (!noPlan || result)" class="question">
         <p>{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p><h3>{{ question.prompt }}</h3>
         <div class="options"><button v-for="option in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
           :class="{ correct: result?.correctOptionId === option.optionId, selected: selectedOption === option.optionId }"
@@ -19,7 +19,7 @@
         <button v-if="!result" :disabled="loading || expired || answerLocked" @click="answer(null)">不认识</button>
         <p>不认识不扣分，蒙错会更频繁复习。</p>
         <p v-if="result" role="status">{{ result.result === 'Correct' ? '答对了' : result.result === 'Unknown' ? '已记录不认识，系统会安排再次复习' : '答错了，系统会安排再次复习' }}</p>
-        <button v-if="result || expired" :disabled="loading" @click="next()">下一题</button>
+        <button v-if="result || expired" :disabled="loading || noPlan" @click="next()">下一题</button>
       </div>
       <div v-if="!question && !noPlan" class="actions">
         <button :disabled="loading || !today" @click="next('new')">学习今日新词</button>

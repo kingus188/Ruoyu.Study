@@ -4,6 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const { createRequire } = require('node:module')
 const root = path.resolve(__dirname, '../..'), portal = createRequire(path.join(root,'src/user_portal/frontend/package.json'))
 const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/compiler-sfc')
+const { renderToString } = portal('@vue/server-renderer')
 const flush = async () => { for(let i=0;i<12;i++) { await new Promise(r=>setImmediate(r)); await vue.nextTick() } }
 const response = (data,status=200,code='') => new Response(JSON.stringify({success:status===200,data,errorCode:code}),{status})
 const snapshot = done => ({planId:'plan',localDate:'2026-10-11',newWords:{target:1,learned:done?1:0},review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:5},dayCompleted:!!done,completedAt:done?'2026-10-11T12:00:00Z':null,canLearnExtra:!!done})
@@ -80,4 +81,44 @@ test('an expired question remains replaceable when an unrelated refresh also fai
 
 test('a wrong review may be issued again by Student and corrected without leaking a previous score',async()=>{
  let count=0;const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,id:'review-'+(++count),kind:'Review'}}):url.includes('/answer?')?response({...score(JSON.parse(options.body).optionId==='a'?'Correct':'Wrong'),questionId:'review-'+count}):response(snapshot()));await flush();await h.state.next('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');await h.state.next('review');assert.equal(h.state.question.value.prompt,'hello');assert.equal(h.state.question.value.id,'review-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.result.value.questionId,'review-2');h.dispose()
+})
+
+// Render the production template with the real composable state, including refresh races.
+async function rendered(state) {
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
+ const parsed=compiler.parse(source)
+ const template=compiler.compileTemplate({source:parsed.descriptor.template.content,filename:'VocabularyLearning.vue',id:'learning'})
+ assert.equal(template.errors.length,0)
+ const code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>vue,context.exports)
+ return renderToString(vue.createSSRApp({setup:()=>state,render:context.exports.render}))
+}
+for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer remains rendered when plan ends during ${phase}`,async()=>{
+ let ended=false
+ const h=harness((url,options)=>ended&&(url.includes('/today?')||url.includes('/next?'))?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,options))
+ await flush();await h.state.next()
+ assert.doesNotMatch(await rendered(h.state),/✓ 正确答案/)
+ if(phase==='after-answer')ended=true
+ await h.state.answer('a')
+ if(phase==='manual-refresh'){ended=true;await h.state.refresh()}
+ if(phase==='next'){ended=true;await h.state.next()}
+ assert.equal(h.state.noPlan.value,true)
+ const html=await rendered(h.state)
+ assert.match(html,/答对了/);assert.match(html,/✓ 正确答案/);assert.match(html,/没有进行中的计划/)
+ assert.match(html,/<button disabled[^>]*>下一题<\/button>/)
+ assert.doesNotMatch(html,/学习今日新词|复习到期词|再学一组|>不认识<\/button>/)
+ const count=h.requests.length;await h.state.answer('b');await h.state.next('review');assert.equal(h.requests.length,count)
+ h.auth.selectedStudent.value={id:'student-b'};await flush()
+ const switched=await rendered(h.state);assert.doesNotMatch(switched,/答对了|✓ 正确答案|class="question"/)
+ h.dispose()
+})
+test('ended plan hides an unanswered question and leaving clears the retained score',async()=>{
+ let ended=false
+ const h=harness((url,options)=>ended&&url.includes('/today?')?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,options))
+ await flush();await h.state.next();ended=true;await h.state.refresh()
+ assert.doesNotMatch(await rendered(h.state),/class="question"|✓ 正确答案|>不认识<\/button>/)
+ ended=false;await h.state.refresh();await h.state.answer('a');ended=true;await h.state.refresh()
+ assert.match(await rendered(h.state),/✓ 正确答案/)
+ h.dispose();assert.equal(h.state.result.value,null);assert.equal(h.state.question.value,null)
 })
