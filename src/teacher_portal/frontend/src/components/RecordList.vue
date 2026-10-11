@@ -54,6 +54,8 @@
     </div>
 
     <template v-else>
+    <button v-if="activeCategory !== 'pending'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">背单词概览</button>
+    <VocabularyOverview v-if="showVocabularyOverview && activeCategory !== 'pending'" @close="showVocabularyOverview = false" />
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -205,6 +207,7 @@ import CreateTaskModal from './CreateTaskModal.vue'
 import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import VocabPlanDetailModal from './VocabPlanDetailModal.vue'
+import VocabularyOverview from './VocabularyOverview.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
@@ -224,6 +227,7 @@ const { fetchTeacherTasks } = useHomework()
 const { fetchPlansByIds } = useVocabulary()
 const { showToast } = useToast()
 
+const showVocabularyOverview = ref(false)
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
 const totalCount = ref(0)
@@ -699,6 +703,8 @@ const openImageViewer = (item: RecordItem) => {
 </script>
 
 <style scoped>
+.vocabulary-toggle { margin: 8px 0; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); cursor: pointer; }
+.vocabulary-toggle:hover { background: var(--color-surface-subtle); }
 .record-list-wrapper {
   width: min(720px, 92vw);
   display: flex;

@@ -39,3 +39,9 @@ node tests/frontend/login-fixture.cjs
 ## 学生统计与背单词作业进度
 
 学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、批量计划、普通/周期兼容和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“背单词→我的统计”和“上传与记录→作业本”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示、作业进度与每日入口。退出自有fixture即清理，不访问真实后端或替代部署联测。
+
+## 教师词汇概览
+
+在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/Completed/Ended/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
+
+运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到错题本或作业本，打开“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。

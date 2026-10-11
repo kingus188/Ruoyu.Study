@@ -1,0 +1,50 @@
+// Serve the actual Teacher dist with synthetic BFF responses on an isolated loopback port.
+// No downstream services or real accounts are contacted.
+const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
+const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
+const students = [{ id: '22222222-2222-2222-2222-222222222222', name: 'Fixture Alice', isDefault: true }, { id: '33333333-3333-3333-3333-333333333333', name: 'Fixture Bob' }]
+let scenario = 'Active', delay = 0
+const requests = []
+const identity = { id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
+const token = `e30.${Buffer.from(JSON.stringify({sub:identity.id,exp:4102444800})).toString('base64url')}.fixture`
+const session = () => ({ success: true, accessToken: token, refreshToken: 'synthetic-refresh', userInfo: identity, students, isTeacher: true, hasStudent: true })
+function plan(student, status) { return { id: '44444444-4444-4444-4444-444444444444', studentId: student, bookId: 'fixture-book', unitIds: ['unit-1'], dailyNewWords: 20, controller: 'Teacher', controllerTeacherId: identity.id, status, startDate: '2026-10-01', totalWords: 10, version: 2, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' } }
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://fixture'), pathname = url.pathname
+  const json = (body, status = 200) => { if (res.destroyed) return; res.writeHead(status, {'Content-Type': 'application/json'}); res.end(JSON.stringify(body)) }
+  if (pathname === '/__control') {
+    let raw = ''; for await (const chunk of req) raw += chunk
+    const body = JSON.parse(raw || '{}'); scenario = body.scenario ?? scenario; delay = body.delay ?? delay
+    json({ scenario, delay }); return
+  }
+  if (pathname === '/__evidence') { json({ scenario, requests }); return }
+  const api = pathname.replace(/^\/teacher/, '')
+  if (api.startsWith('/api/')) {
+    let raw = ''; for await (const chunk of req) raw += chunk
+    requests.push({ path: pathname, method: req.method, fields: raw ? Object.keys(JSON.parse(raw)) : [] })
+    if (api === '/api/auth/me' || api === '/api/auth/password-login' || api === '/api/auth/sms-login') { json(session()); return }
+    if (api === '/api/enum-options') { json({ subjects: [{ value:3, displayName:'英语' }], grades:[] }); return }
+    const match = api.match(/\/vocabulary\/students\/([^/]+)\/(overview|plan)/)
+    if (match) {
+      const capture = scenario, wait = delay, student = match[1]
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait))
+      if (capture === 'failure') { json({ success:false, errorCode:'VOCAB_SERVICE_UNAVAILABLE', message:'Fixture unavailable' },503); return }
+      const active = capture === 'Active' ? plan(student, 'Active') : null
+      if (match[2] === 'plan') { json({ success:true, data: { active, latestFinished:['Completed','Ended'].includes(capture)?plan(student,capture):null } }); return }
+      const empty = capture === 'empty', bob = student === students[1].id
+      json({ success:true, data: { studentId:student, requestNow:'2026-10-11T00:00:00Z', localDate:'2026-10-11', tzOffsetMinutes:Number(url.searchParams.get('tzOffsetMinutes')||0), vocabularySize:empty?0:bob?11:3, dueReviews:empty?0:8, stages:{new:active?7:0,learning:empty?0:2,familiar:empty?0:1,mastered:empty?0:bob?11:3},plan:active } }); return
+    }
+    if (api === '/api/mistake/pending-items' || api === '/api/mistake/list') { json({success:true,data:[],total:0,totalPages:0}); return }
+    if (api.includes('/catalog/books')) { json({success:true,data:{books:[{id:'fixture-book',bookName:'Fixture book'}],units:[{id:'unit-1',number:1,title:'Fixture unit',wordCount:10,meaningCount:10}]}}); return }
+    json({ success: true, data: { items: [], totalCount: 0, total: 0, plans: [] }, items: [], jobs: [] }); return
+  }
+  const route = pathname.replace(/^\/teacher\/?/, '')
+  const file = path.resolve(dist, route || 'index.html')
+  if (!file.startsWith(dist + path.sep) && file !== path.join(dist,'index.html')) { res.writeHead(404); res.end(); return }
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end(); return }
+  const type = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[path.extname(file)]||'application/octet-stream'
+  res.writeHead(200,{'Content-Type':type}); fs.createReadStream(file).pipe(res)
+})
+server.listen(0, '127.0.0.1', () => console.log(`Fixture: http://127.0.0.1:${server.address().port}/teacher/`))
+process.on('SIGINT', () => server.close(() => process.exit(0)))
+process.on('SIGTERM', () => server.close(() => process.exit(0)))

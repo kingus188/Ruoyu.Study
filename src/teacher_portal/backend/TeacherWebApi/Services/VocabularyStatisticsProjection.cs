@@ -1,0 +1,89 @@
+using System.Text.Json.Nodes;
+
+namespace TeacherWebApi.Services;
+
+/// <summary>Validate consumed DTO shapes and discard unlisted upstream fields.</summary>
+internal static class VocabularyStatisticsProjection
+{
+    public static JsonNode Overview(JsonNode? node, Guid student, int requestedOffset)
+    {
+        var data = Object(node);
+        RequireOwner(data, student);
+        var result = Fields(data, "studentId:g requestNow:t localDate:d tzOffsetMinutes:i vocabularySize:n dueReviews:n");
+        result["stages"] = Fields(Object(data["stages"]), "new:n learning:n familiar:n mastered:n");
+        if (!data.ContainsKey("plan")) throw Invalid();
+        result["plan"] = data["plan"] is null ? null : Plan(Object(data["plan"]), student);
+        if (data["plan"] is JsonObject plan && plan["status"]!.GetValue<string>() != "Active") throw Invalid();
+        var offset = data["tzOffsetMinutes"]!.GetValue<int>();
+        if (offset != requestedOffset || offset is < -720 or > 840) throw Invalid();
+        return result;
+    }
+    public static JsonNode PlanPair(JsonNode? node, Guid student)
+    {
+        var data = Object(node);
+        if (!data.ContainsKey("active") || !data.ContainsKey("latestFinished")) throw Invalid();
+        var result = new JsonObject();
+        foreach (var key in new[] { "active", "latestFinished" })
+        {
+            result[key] = data[key] is null ? null : Plan(Object(data[key]), student);
+            if (data[key] is JsonObject plan && (plan["status"]!.GetValue<string>() == "Active") != (key == "active")) throw Invalid();
+        }
+        return result;
+    }
+    private static JsonObject Plan(JsonObject data, Guid student)
+    {
+        RequireOwner(data, student);
+        var result = Fields(data, "id:g studentId:g bookId:s dailyNewWords:n controller:s controllerTeacherId:g? status:s startDate:d totalWords:n version:n createdAt:t updatedAt:t");
+        RequireEnum(data, "status", "Active", "Completed", "Ended");
+        RequireEnum(data, "controller", "Student", "Teacher");
+        if (data["dailyNewWords"]!.GetValue<int>() is < 1 or > 200) throw Invalid();
+        if ((data["controller"]!.GetValue<string>() == "Teacher") != (data["controllerTeacherId"] is not null)) throw Invalid();
+        if (!data.ContainsKey("unitIds") || (data["unitIds"] is not null && data["unitIds"] is not JsonArray)) throw Invalid();
+        if (data["unitIds"] is JsonArray units && units.Any(unit => !Valid(unit, "s"))) throw Invalid();
+        result["unitIds"] = data["unitIds"]?.DeepClone();
+        return result;
+    }
+    private static JsonObject Fields(JsonObject source, string definitions)
+    {
+        var result = new JsonObject();
+        foreach (var field in definitions.Split(' '))
+        {
+            var parts = field.Split(':');
+            if (!source.ContainsKey(parts[0]) || !Valid(source[parts[0]], parts[1])) throw Invalid();
+            result[parts[0]] = source[parts[0]]?.DeepClone();
+        }
+        return result;
+    }
+    private static bool Valid(JsonNode? node, string type)
+    {
+        if (node is null) return type.EndsWith('?');
+        if (node is not JsonValue value) return false;
+        return type.TrimEnd('?') switch
+        {
+            "s" => value.TryGetValue<string>(out var text) && text != null,
+            "g" => TryId(node, out _), "b" => value.TryGetValue<bool>(out _),
+            "i" => value.TryGetValue<int>(out _),
+            "n" => value.TryGetValue<long>(out var count) && count >= 0,
+            "r" => value.TryGetValue<double>(out var rate) && double.IsFinite(rate) && rate >= 0,
+            "t" => value.TryGetValue<string>(out var instant) && DateTimeOffset.TryParse(instant, out _),
+            "d" => value.TryGetValue<string>(out var date) && DateOnly.TryParseExact(date, "yyyy-MM-dd", out _),
+            _ => false
+        };
+    }
+    public static bool TryId(JsonNode? node, out Guid id)
+    {
+        id = Guid.Empty;
+        return node is JsonValue value && value.TryGetValue<string>(out var text)
+            && Guid.TryParse(text, out id) && id != Guid.Empty;
+    }
+    private static void RequireOwner(JsonObject data, Guid student)
+    {
+        if (!TryId(data["studentId"], out var owner) || owner != student) throw Invalid();
+    }
+    private static void RequireEnum(JsonObject data, string key, params string[] values)
+    {
+        if (!Valid(data[key], "s") || !values.Contains(data[key]!.GetValue<string>())) throw Invalid();
+    }
+    private static JsonObject Object(JsonNode? node) => node as JsonObject ?? throw Invalid();
+    private static InvalidOperationException Invalid() => new("Invalid statistics response.");
+}
