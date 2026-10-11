@@ -88,7 +88,7 @@
 
 ## 不包含（由后续任务实现，见 IKKT3Y 拆分）
 
-统计查询（词汇量/易错词/打卡率，IKKT4W）、User Portal 页面（IKKT4X）、拼写/听音题型、
+易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型、
 FSRS 参数优化器。**无进行中计划时的自由复习**（IKKT3Y 第 14 条尾句）未包含：本模块三个入口
 均以 Active 计划为前提（与 ADR-0019 事件表一致），PlanDay/IssuedQuestion 均挂接计划；
 如需支持，需先修订 ADR-0019 模型（已在 Issue 留言提请维护者决策）。
