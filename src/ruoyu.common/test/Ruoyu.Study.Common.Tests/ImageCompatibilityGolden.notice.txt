@@ -1,0 +1,8 @@
+The raster pixels in ImageCompatibilityGolden.json were generated locally.
+The embedded ICC profile in the icc-exif6 cases is the unmodified ICC sRGB2014.icc,
+including its original identification and copyright information.
+Profile source: https://registry.color.org/rgb-registry/profiles/sRGB2014.icc
+Licensing: https://registry.color.org/profile-library/#licensing
+ICC permits unrestricted use, copying, distribution and embedding of its profiles.
+This fixture acknowledges that ICC supplies the profile without a performance warranty.
+Profile SHA-256: 384b832de3412066743b52a75ee906b6fb9fb8d9e09e936fc2c43223815c6e0a
