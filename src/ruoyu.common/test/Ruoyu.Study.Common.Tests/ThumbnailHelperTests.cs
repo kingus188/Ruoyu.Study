@@ -8,11 +8,55 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
+using Ruoyu.Study.TestFixtures;
+using SixLabors.ImageSharp.Processing;
 
 namespace Ruoyu.Study.Common.Tests;
 
 public class ThumbnailHelperTests
 {
+    public static System.Collections.Generic.IEnumerable<object[]> MalformedBigTiff() => BigTiffFixture.Malformed();
+    public static System.Collections.Generic.IEnumerable<object[]> Pictures() => BigTiffFixture.Pictures();
+
+    [Theory]
+    [MemberData(nameof(MalformedBigTiff))]
+    public async Task MalformedBigTiff_RejectsBeforeUploadAndFallsBackToOriginal(byte[] bytes)
+    {
+        var oss = new Mock<IOssService>(MockBehavior.Strict);
+        oss.Setup(x => x.ObjectExistsAsync("uploads/photo_small.jpg")).ReturnsAsync(false);
+        oss.Setup(x => x.DownloadAsync("uploads/photo.jpg")).ReturnsAsync(() => new MemoryStream(bytes));
+        oss.Setup(x => x.GetPresignedUrlAsync("uploads/photo.jpg", 3600)).ReturnsAsync("original-url");
+        using var stream = new MemoryStream(bytes);
+        await Assert.ThrowsAsync<InvalidDataException>(() => ThumbnailHelper.GenerateThumbnailAsync(stream, "uploads/photo.jpg", "small", oss.Object));
+        var (url, expiry) = await ThumbnailHelper.GetOrGenerateThumbnailAsync("uploads/photo.jpg", "small", oss.Object);
+        Assert.Equal("original-url", url);
+        Assert.Equal(3600, expiry);
+        oss.Verify(x => x.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OssBucket>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Theory]
+    [MemberData(nameof(Pictures))]
+    public async Task SupportedPictures_ProduceUnchangedJpegThumbnail(byte[] bytes)
+    {
+        using var expected = Image.Load(bytes);
+        expected.Mutate(x => x.Resize(new ResizeOptions { Size = new Size(400, 400), Mode = ResizeMode.Max }));
+        using var jpeg = new MemoryStream();
+        await expected.SaveAsJpegAsync(jpeg);
+        byte[]? uploaded = null;
+        var oss = new Mock<IOssService>();
+        oss.Setup(x => x.UploadAsync(It.IsAny<Stream>(), "photo_small.jpg", "image/jpeg", OssBucket.Uploads, It.IsAny<string?>()))
+            .Returns(async (Stream stream, string file, string type, OssBucket bucket, string? folder) =>
+            {
+                using var copy = new MemoryStream();
+                await stream.CopyToAsync(copy);
+                uploaded = copy.ToArray();
+                return "uploads/photo_small.jpg";
+            });
+        using var input = new MemoryStream(bytes);
+        Assert.Equal("uploads/photo_small.jpg", await ThumbnailHelper.GenerateThumbnailAsync(input, "uploads/photo.jpg", "small", oss.Object));
+        Assert.Equal(jpeg.ToArray(), uploaded);
+    }
+
     #region GetThumbnailPath
 
     [Fact]

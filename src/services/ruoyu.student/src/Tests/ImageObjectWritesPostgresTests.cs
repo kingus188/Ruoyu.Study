@@ -16,11 +16,59 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using Xunit;
+using Ruoyu.Study.TestFixtures;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
 public sealed class ImageObjectWritesPostgresTests
 {
+    public static IEnumerable<object[]> MalformedBigTiff() => BigTiffFixture.Malformed();
+    public static IEnumerable<object[]> Pictures() => BigTiffFixture.Pictures();
+
+    [Theory]
+    [MemberData(nameof(MalformedBigTiff))]
+    public async Task MalformedBigTiff_RotationPreservesObjectRecordAndFingerprint(byte[] bytes)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await using var context = fixture.CreateContext();
+        var id = await fixture.SeedAsync(context, bytes: bytes);
+        var before = (await new ImageUploadRecordRepository(context).GetByIdAsync(id))!;
+        Assert.False(await fixture.Service(context).RotateUploadImageAsync(id, "student-a", 0, 90));
+        Assert.Empty(fixture.Writes);
+        Assert.Empty(fixture.Deletes);
+        Assert.Equal(bytes, fixture.Objects[Fixture.Legacy]);
+        Assert.Empty(context.ChangeTracker.Entries());
+        Assert.Equal(0, await context.SaveChangesAsync());
+        await using var fresh = fixture.CreateContext();
+        var after = (await new ImageUploadRecordRepository(fresh).GetByIdAsync(id))!;
+        Assert.Equal(before.ContentRevision, after.ContentRevision);
+        Assert.Equal(before.Version, after.Version);
+        Assert.Equal(before.UpdatedAt, after.UpdatedAt);
+        Assert.Equal(before.Status, after.Status);
+        Assert.Equal(Fixture.Legacy, after.ImagePaths[0].Path);
+        Assert.Equal("homework", after.ImagePaths[0].Type);
+        var fingerprint = Assert.Single(await fresh.ImageFingerprints.ToListAsync());
+        Assert.Equal(Fixture.Legacy, fingerprint.OssPath);
+        Assert.Equal(Hash(bytes), fingerprint.Hash);
+    }
+
+    [Theory]
+    [MemberData(nameof(Pictures))]
+    public async Task SupportedPictures_RotationProducesUnchangedJpegAndRetainsOriginal(byte[] bytes)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await using var context = fixture.CreateContext();
+        var id = await fixture.SeedAsync(context, bytes: bytes);
+        Assert.True(await fixture.Service(context).RotateUploadImageAsync(id, "student-a", 0, 90));
+        using var expected = Image.Load(bytes);
+        expected.Mutate(x => x.Rotate(RotateMode.Rotate90));
+        using var jpeg = new MemoryStream();
+        await expected.SaveAsJpegAsync(jpeg);
+        Assert.Equal(jpeg.ToArray(), fixture.Objects[Assert.Single(fixture.Writes)]);
+        Assert.Equal(bytes, fixture.Objects[Fixture.Legacy]);
+        await AssertPublishedAsync(fixture, id);
+    }
+
     [Fact]
     public async Task FourWritePaths_DeletedMiddleThenAppendAndRepeatedRotate_DoNotOverwriteExistingBytes()
     {
@@ -404,9 +452,9 @@ public sealed class ImageObjectWritesPostgresTests
             return path;
         }
 
-        public async Task<Guid> SeedAsync(StudentDbContext context, string student = "student-a")
+        public async Task<Guid> SeedAsync(StudentDbContext context, string student = "student-a", byte[]? bytes = null)
         {
-            Objects[Legacy] = Jpeg(1);
+            Objects[Legacy] = bytes ?? Jpeg(1);
             var record = new ImageUploadRecordModel
             {
                 Id = Guid.NewGuid(), StudentId = student, Status = (int)UploadStatus.Returned,
