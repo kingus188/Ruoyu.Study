@@ -27,4 +27,8 @@
     <ProjectReference Include="..\..\backend\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../../services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Fixtures/BigTiffFixture.cs" Link="Fixtures/BigTiffFixture.cs" />
+  </ItemGroup>
+
 </Project>

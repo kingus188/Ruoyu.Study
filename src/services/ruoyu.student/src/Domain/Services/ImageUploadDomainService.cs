@@ -1495,7 +1495,7 @@ public class ImageUploadDomainService
         try
         {
             using var stream = await _ossService.DownloadAsync(oldPath);
-            using var image = await Image.LoadAsync(stream);
+            using var image = await GuardedImageDecoder.LoadAsync(stream);
 
             // Rotate the decoded image.
             var rotateMode = rotation switch

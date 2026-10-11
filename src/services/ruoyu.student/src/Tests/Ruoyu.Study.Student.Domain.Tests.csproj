@@ -32,4 +32,8 @@
     <EmbeddedResource Include="Vocabulary\FsrsReference\fsrs_vectors.json" LogicalName="fsrs_vectors.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../../ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Fixtures/BigTiffFixture.cs" Link="Fixtures/BigTiffFixture.cs" />
+  </ItemGroup>
+
 </Project>

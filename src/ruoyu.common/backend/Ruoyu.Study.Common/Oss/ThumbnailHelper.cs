@@ -73,8 +73,8 @@ public static class ThumbnailHelper
         if (!SizeMap.TryGetValue(size, out var maxPixel))
             maxPixel = 800;
 
-        originalStream.Position = 0;
-        using var image = await Image.LoadAsync(originalStream);
+        if (originalStream.CanSeek) originalStream.Position = 0;
+        using var image = await GuardedImageDecoder.LoadAsync(originalStream);
 
         image.Mutate(x => x.Resize(new ResizeOptions
         {

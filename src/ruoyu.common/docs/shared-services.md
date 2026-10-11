@@ -119,6 +119,22 @@ public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 
 缩略图生成过程中发生异常时，降级返回原图预签名 URL，记录 Warning 日志。
 
+## GuardedImageDecoder
+
+路径：`Oss/GuardedImageDecoder.cs`。缩略图、Student 图片旋转和 Mistake VL 压缩共用这个自动解码入口。
+
+`Load(byte[])` 与 `LoadAsync(Stream, CancellationToken)` 在调用 ImageSharp 前按实际字节识别 BigTIFF（大小端魔数 43），验证完整主 IFD 链的 header、目录位置、entry count 与实际剩余长度、完整 next 指针及严格前进限制。count 先通过除法比较再计算目录末尾，防止乘法/加法溢出；目录数量沿用解码器的上限。结构不合法抛出固定英文 `InvalidDataException`，不记录图片内容或摘要。
+
+普通 TIFF 和其它图片格式仍交给原 ImageSharp 解码，元数据、帧、尺寸和 JPEG 变换保持现有语义。流从当前起点读取；检查保存并恢复位置。非零起点及不可寻址流只缓冲一次，检查和解码使用同一份从零开始的图片字节，缓冲在成功、失败和取消时均释放，调用者继续拥有原流。缩略图对可寻址原流仍从零开始，缓存命中和生成失败返回原图 URL 的行为保持。
+
+调用方须在一次处理期间独占输入，不并发改写流或数组。该检查只缓解 BigTIFF 主目录 count 与物理字节不匹配的解码循环，不是完整图像验证器，不提供通用 CPU/内存上限或硬实时取消，也不替代 ImageSharp 安全升级与许可证要求。回滚此检查会重新暴露该风险。
+
+恶意输入回归必须以外层进程超时运行，避免检查回归后无限解码挂住测试进程：
+
+```bash
+timeout --kill-after=5s 120s dotnet test src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj --configuration Release --filter 'FullyQualifiedName~GuardedImageDecoderTests|FullyQualifiedName~ThumbnailHelperTests'
+```
+
 ## PathPrefixValidator
 
 路径：`Oss/PathPrefixValidator.cs`
