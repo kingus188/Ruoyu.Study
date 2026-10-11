@@ -1,0 +1,34 @@
+# 教师查看学生词汇概览
+
+教师在既有学生列表选择学生后，打开“背单词概览”，查看当前计划参数、控制方、系统内词汇量、四个记忆阶段与全部到期卡。最近 Completed/Ended 计划复用已有计划查询，只读显示。没有计划、没有历史卡、学生不存在与读取失败分别呈现；本能力不写学习记录、不发题、不计算学习进度或打卡率。
+
+统计口径唯一引用 Student [Overview](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)及[ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)。New 仅当前 Active 范围，其他阶段属于全部历史；四项相加不代表计划总词数，系统内词汇量不是真实词汇量估算。
+
+## HTTP 与权限边界
+
+- `GET /api/admin/vocabulary/students/{studentId}/overview?tzOffsetMinutes=0`：成功 `{success:true,data}`，字段及嵌套 Active plan 与 Student Overview 一致。
+- `GET /api/admin/vocabulary/students/{studentId}/plan`：复用既有路由及 `{active,latestFinished}` 成功合同，读取经相同只读授权与白名单适配，不重复注册端点。
+- 先校验 JWT `sub`/NameIdentifier 非空 GUID、TeacherDb 教师身份、英语学科 3 与 IStudentInfoFetcher 管辖学生；拒绝请求不调用词汇下游。未登录 401，无身份/英语/学生权限 403；身份依赖异常失败关闭为固定 503，取消继续向下传播。
+- overview 学生 ID 必须非空 GUID；时区默认 0、整数 -720..840，可含空白/正负号，重复（含大小写与相同值）、空或非整数 400。其他客户端 actor/teacherId/studentId 参数不参与授权或出站。
+- 使用已有 `StudentService:Url`，只发送规范学生 ID 与唯一 offset，不携浏览器 JWT 或 Identity 凭据。所有成功 DTO 含嵌套计划必须校验形状、枚举与学生归属，再只返回列明字段；未知题目、答案、SQL 等字段丢弃。overview 校验当前计划为 Active，plan 对分别校验 Active 与 Completed/Ended。
+- 明确 HTTP 200 且 success=true 才成功。合法 Student 400/403/404 保留状态与固定中文提示；词库不可用 503 保留已知错误码，其余非200、success=false、畸形数据、归属不符、网络与超时均固定 503。原始异常/正文不返回浏览器。
+
+## 前端与兼容
+
+`VocabularyOverview.vue` 与 `useVocabularyOverview.ts` 挂于 RecordList，无新路由。使用 Teacher CSS tokens 及已有 apiFetch，支持 `/teacher/` 前缀；浏览器不直连 Student。
+
+概览与最近计划独立读取、独立重试，失败互不阻塞。同学生临时读取失败保留上次成功快照并显示“未刷新”；403/404清空对应结果。切学生、退出、失去英语权限、关闭入口或卸载立即取消与清空；每次请求独立代次，迟到响应不能恢复旧学生数据。返回审核分类时卸载面板。指派/接管/编辑/结束/撤销与作业、审核导航沿用原入口。
+
+无新增数据库、迁移、依赖、配置或凭据。撤除本入口与只读适配即可回滚，Student/Homework 的历史保持原主责；两个读取响应不保证分布式原子快照或实时更新。
+
+## 验证入口
+
+```bash
+cd src/teacher_portal/backend
+dotnet build TeacherPortal.sln --configuration Release
+dotnet test TeacherPortal.sln --configuration Release
+```
+
+HTTP 权限/输入/出站/上游白名单/异常与取消见 `Tests/VocabularyOverviewBoundaryTests.cs`，进程内 Student handler 与独立 InMemory 教师库，不访问真实服务。原编排测试仍运行。
+
+在 Teacher frontend 执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（登录测试还需学生端 npm ci）。专项使用实际 Vue/composable/模板，覆盖终态、无计划/卡、错误重试与迟到清空。受控浏览器方法见[前端验证入口](../../../../../tests/frontend/README.md#教师词汇概览)。受控数据不代替真实部署的学生→教师整体演示。

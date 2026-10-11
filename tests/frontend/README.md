@@ -45,3 +45,9 @@ node tests/frontend/login-fixture.cjs
 使用学生端真实构建和 `node tests/frontend/vocabulary-learning-fixture.cjs` 的独立动态 loopback 服务，虚构账户登录后进入每日学习。`POST /__control` 设置 `{ "noPlan": true, "history": "Ended" }`（亦可 Completed）验证历史到期入口；reviewsAllDue=0 验证无卡，unlocatable=true 验证无法出题，activeRace=true 模拟409后切回今日计划。默认两方向交替；不认识/错误保留到期词，再次出现后正确作答减少到期数。fail/failToday验证503及正确答案保留；expired验证410重取。创建计划按钮进入既有管理，统计/作业入口仍独立。
 
 实际浏览器用独立用户配置检查手机与桌面布局、四项未判分无正确标记、答后正确项、空态/无法出题、409、创建计划、离开/切学生/退出清空；GET /__evidence只记录虚构请求字段、计数与状态，自由作答不增加learned/reviewed。fixture不连接真实Student/Lexarbor，不能代替整体部署演示。停止自有Node服务与浏览器即可清理。
+
+## 教师词汇概览
+
+在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/Completed/Ended/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
+
+运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到错题本或作业本，打开“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。

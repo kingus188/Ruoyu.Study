@@ -261,6 +261,14 @@ src/teacher_portal/frontend/src/
 
 **composable**：`src/composables/useVocabulary.ts`（计划查询、词库、指派、修改、结束、撤销与 VOCAB_* 错误码中文映射）。
 
+### 4.4 学生背单词概览
+
+- RecordList 错题本/作业本分类的“背单词概览”按钮打开只读面板，无新路由；沿用当前学生。无英语权限/未选学生显示提示并不读取。
+- 显示系统内词汇量、New/Learning/Familiar/Mastered、全部到期卡、当前 Active 参数与控制方；最近 Completed/Ended 复用现有计划端点。无计划/无卡明确显示，不造进度或打卡率零值。
+- New 仅当前范围，其他阶段全历史；四阶段相加不代表计划总词数。概览与最近计划独立错误/重试，同学生503保留快照并标“未刷新”，403/404清空。
+- 切学生/退出/失去英语授权/关闭/卸载取消清空并拒绝迟到响应。`VocabularyOverview.vue`、`useVocabularyOverview.ts` 使用原 apiFetch 与 Teacher tokens，支持 `/teacher/` 部署前缀。
+- 权限、字段与统计口径见[教师概览能力](../../docs/modules/Vocabulary/TeacherVocabularyOverview.md)。
+
 ### 5. 学生选择器
 
 | 功能 | 说明 |
@@ -285,6 +293,7 @@ src/teacher_portal/frontend/src/
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
 | `/api/admin/vocabulary/assign` | POST | 指派/接管背单词计划并布置作业（BFF 编排，逐学生结果） |
+| `/api/admin/vocabulary/students/{id}/overview` | GET | 学生词汇量、记忆阶段、全部到期与当前计划概览 |
 | `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗"将接管该计划"提示） |
 | `/api/admin/vocabulary/plans/batch-get` | POST | 按 planId 批量查询计划参数（卡片显示） |
 | `/api/admin/vocabulary/plans/{id}` | PUT | 修改计划参数（version 透传） |

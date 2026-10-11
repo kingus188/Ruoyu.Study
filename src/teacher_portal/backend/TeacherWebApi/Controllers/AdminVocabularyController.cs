@@ -39,6 +39,8 @@ public class AdminVocabularyController : ControllerBase
     private const int MaxBatchPlanCount = 100;
 
     private readonly VocabularyPlanProxyService _vocabulary;
+    private readonly TeacherVocabularyAuthorization _statisticsAuthorization;
+    private readonly VocabularyStatisticsProxyService _statistics;
     private readonly HomeworkProxyService _homework;
     private readonly TeacherDbService _teacherDb;
     private readonly IStudentInfoFetcher _studentInfoFetcher;
@@ -51,7 +53,9 @@ public class AdminVocabularyController : ControllerBase
         TeacherDbService teacherDb,
         IStudentInfoFetcher studentInfoFetcher,
         ISubjectResolver subjectResolver,
-        ILogger<AdminVocabularyController> logger)
+        ILogger<AdminVocabularyController> logger,
+        TeacherVocabularyAuthorization statisticsAuthorization,
+        VocabularyStatisticsProxyService statistics)
     {
         _vocabulary = vocabulary;
         _homework = homework;
@@ -59,6 +63,8 @@ public class AdminVocabularyController : ControllerBase
         _studentInfoFetcher = studentInfoFetcher;
         _subjectResolver = subjectResolver;
         _logger = logger;
+        _statisticsAuthorization = statisticsAuthorization;
+        _statistics = statistics;
     }
 
     // POST /api/admin/vocabulary/assign: create or take over plans and assign homework rows.
@@ -215,19 +221,11 @@ public class AdminVocabularyController : ControllerBase
     [HttpGet("students/{studentId:guid}/plan")]
     public async Task<IActionResult> GetStudentPlanAsync(Guid studentId, CancellationToken ct)
     {
-        var gate = await ValidateRequestGateAsync(loadManagedStudents: true, ct);
-        if (gate.Error != null)
-        {
-            return gate.Error;
-        }
-
-        if (!IsManagedStudent(gate.ManagedStudents!, studentId.ToString()))
-        {
-            return ErrorResult(403, "VOCAB_FORBIDDEN", "无权查看未管辖学生的词汇学习计划");
-        }
-
-        var result = await _vocabulary.GetStudentPlanAsync(studentId, ct);
-        return ToVocabularyActionResult(result);
+        if (studentId == Guid.Empty) return ErrorResult(400, "VOCAB_INVALID_REQUEST", "学生编号无效");
+        var denied = await _statisticsAuthorization.VerifyAsync(User, studentId, ct);
+        if (denied != null) return denied;
+        return await _statistics.ReadAsync($"students/{studentId}/plan",
+            node => VocabularyStatisticsProjection.PlanPair(node, studentId), ct);
     }
 
     // POST /api/admin/vocabulary/plans/batch-get: plan parameters for list cards, filtered to
