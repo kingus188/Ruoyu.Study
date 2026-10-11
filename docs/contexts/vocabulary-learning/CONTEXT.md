@@ -21,8 +21,12 @@ _Avoid_: Mistake Item、Practice
 _Avoid_: Grade、Review
 
 **Due Review**:
-今天到期需要复习的 Memory Card，包括以前计划遗留的到期卡；其中只有当前计划范围内的部分计入当天完成要求。
+今天到期需要复习的 Memory Card，包括以前计划遗留的到期卡；其中只有当前计划范围内的部分计入当天完成要求；无进行中计划时仍可独立复习。
 _Avoid_: Daily Submission、Practice
+
+**Free Review**:
+没有进行中计划时，对既有到期 Memory Card 的独立复习；题目直接属于 Student，不生成计划日、不增加任何计划进度或打卡。
+_Avoid_: New Learning、Plan Day、Session
 
 **Plan Day / Check-in Day**:
 Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，记录当日新词完成与范围内到期复习完成情况；完成当日要求即视为当天打卡。

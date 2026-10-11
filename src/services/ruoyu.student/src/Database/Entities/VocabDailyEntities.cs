@@ -62,7 +62,7 @@ public class VocabIssuedQuestionEntity
     public Guid StudentId { get; set; }
 
     [Column("plan_id")]
-    public Guid PlanId { get; set; }
+    public Guid? PlanId { get; set; }
 
     /// <summary>题目种类（VocabQuestionKind，smallint）：1=新词、2=复习、3=再学一组。</summary>
     [Column("kind")]
@@ -120,7 +120,7 @@ public class VocabIssuedQuestionEntity
 
     public StudentProfileEntity Student { get; set; } = null!;
 
-    public VocabPlanEntity Plan { get; set; } = null!;
+    public VocabPlanEntity? Plan { get; set; }
 }
 
 /// <summary>

@@ -220,6 +220,7 @@ public class StudentDbContext : DbContext
 
         modelBuilder.Entity<VocabIssuedQuestionEntity>(entity =>
         {
+            entity.ToTable("vocab_issued_question", table => table.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2"));
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Kind).HasColumnType("smallint");
             entity.Property(e => e.Direction).HasColumnType("smallint");

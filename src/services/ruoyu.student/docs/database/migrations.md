@@ -22,6 +22,7 @@
 | AddVocabularyLearningCards | 2026-10-11 | 新增 `vocab_memory_card`、`vocab_review_log` 两张表（词汇学习记忆卡与评分日志，IKKT4S）：卡主键 (student_id, word_key, meaning_key)、(student_id, due_at) 索引、学生级联删除；日志只追加、bigint identity 主键、随卡级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyLearningPlans | 2026-10-11 | 新增 `vocab_plan`、`vocab_plan_change` 两张表（词汇学习计划与变更记录，IKKT4U）：计划含部分唯一索引 `IX_vocab_plan_student_id_active (student_id) WHERE status = 1`（每学生至多一个 Active 的数据库兜底）、学生级联删除、version 乐观并发；变更记录只追加、随计划级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyLearningDaily | 2026-10-11 | 新增 `vocab_plan_day`、`vocab_issued_question`、`vocab_attempt` 三张表（每日学习编排、出题与判分，IKKT4V）：计划日复合主键 (plan_id, local_date) 并随计划级联删除；已发题目含选项快照与正确选项 ID（只存服务端），直挂学生级联删除；作答记录主键 = issued_question_id（一对一兜底每题至多判分一次），随题目级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
+| AddVocabularyFreeReviews | 2026-10-11 | `vocab_issued_question.plan_id` 可空，CHECK只允许NULL Review；幂等追加迁移与启动收敛，不改已有行；NULL题存在时Down拒绝 |
 | AddVocabularyReviewState | 2026-10-11 | 新增 `vocab_review_log.state_before/state_after` 可空 smallint 状态快照，无默认值/历史回填；迁移与启动收敛共用幂等补列 SQL，旧版本写方可继续写 NULL |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
@@ -71,7 +72,7 @@
 [vocab_attempt](./tables/vocab_attempt.md)。与计划迁移相同：全新库纯迁移链、盖章缺表库（`DatabaseInitializer` 双轨修复）
 与重复启动三种形态收敛到相同结构（门禁：`Tests/VocabularyDailyMigrationPostgresTests.cs`，全程用 `information_schema` 比对）。
 
-回退代码后新表保留不影响旧版本（旧二进制不读写这三张表）。需要删除结构时：先停写并备份（作答记录是学习历史），
+仅原Daily迁移阶段的旧代码回退可保留这三张表；应用FreeReview并产生NULL题后，旧Student读取不兼容，必须遵循下文自由复习回退边界。需要删除结构时：先停写并备份（作答记录是学习历史），
 确认所有学习写方停机后执行 Down——Down 只删除这三张新增表，其余表（含 IKKT4S/IKKT4U 的四张词表）不受影响；
 删除后学生的当日进度、已发题目与作答历史不可恢复。
 
@@ -102,3 +103,9 @@
 第16条AddSourceHandoffReceipt（20261003020000）创建[原消费receipt](./tables/source_handoff_receipt.md)、唯一身份和RESTRICT snapshot FK；移除snapshot→current FK，以active/archived最终guards替换永久current冻结。原snapshot/keys及历史owner永不变，所有receipt targets永久pin。正规EF链、model snapshot、盖章修复和共用initializer覆盖同SQL；并发重复启动不恢复旧FK/freeze。旧snapshot仍存在而current已删除的归档库合法。
 
 receipt与精确消费最终元组同tx、deferred guards拒绝部分COMMIT；原current/fingerprint/tombstone保留既有规则。非空receipt禁止Down和旧binary/helper回退，空receipt也须停所有写方/消费者、完整备份并先处理旧snapshot不可逆边界。完整dump/restore含snapshot/receipt/current/fingerprint/tombstone与函数/trigger/FK，原对象桶保留；恢复后历史同payload回放与active/archived保护核对，见[部署](../development/Deployment.md#来源交接启用与恢复)。
+
+## 自由复习迁移与回退
+
+`20261011040000_AddVocabularyFreeReviews` 晚于ReviewState，复用原题目表、student FK与非NULL plan FK。Up只去掉plan_id非空并添加 `plan_id IS NOT NULL OR kind=2` CHECK，不改既有题目/作答/卡/日志。initializer先修缺表，再在现有session advisory lock和事务下收敛，盖章仍NOT NULL、缺表、重复/并发启动均修复；model snapshot同步可空导航与CHECK。
+
+Down在独占表锁下先检查NULL题，有则固定异常失败并保留数据/约束/迁移历史；无NULL才恢复NOT NULL并移除CHECK。旧二进制读NULL不兼容，不能一般性代码回退；[部署](../development/Deployment.md#自由复习升级与回退)定义先全部升级再启用入口的顺序。专项测试核验存量指纹、CHECK/FK与级联；MigrationDiscovery独立完整ID链与SourceSnapshot恢复断言持续保留。

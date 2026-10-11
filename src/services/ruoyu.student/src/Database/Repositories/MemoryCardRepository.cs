@@ -73,6 +73,20 @@ public class MemoryCardRepository : IMemoryCardRepository
         return entities.Select(ToModel).ToList();
     }
 
+    public async Task<List<MemoryCardModel>> GetDuePageAsync(Guid studentId, DateTimeOffset now, MemoryCardCursor? after, int limit, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.MemoryCards.AsNoTracking().Where(card => card.StudentId == studentId && card.DueAt <= now);
+        if (after is not null)
+        {
+            query = query.Where(card => card.DueAt > after.DueAt
+                || (card.DueAt == after.DueAt && (string.Compare(card.WordKey, after.WordKey) > 0
+                    || (card.WordKey == after.WordKey && string.Compare(card.MeaningKey, after.MeaningKey) > 0))));
+        }
+        var entities = await query.OrderBy(card => card.DueAt).ThenBy(card => card.WordKey).ThenBy(card => card.MeaningKey)
+            .Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.Select(ToModel).ToList();
+    }
+
     public async Task<HashSet<CardKey>> FindExistingKeysAsync(Guid studentId, IReadOnlyCollection<CardKey> keys, CancellationToken cancellationToken = default)
     {
         if (keys.Count == 0)

@@ -26,6 +26,7 @@ public static class DatabaseInitializer
             await context.Database.ExecuteSqlRawAsync(SourceHandoffSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
             await context.Database.ExecuteSqlRawAsync(Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyLearningSchema.ReviewStateSql, cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally

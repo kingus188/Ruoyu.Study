@@ -71,7 +71,7 @@ public sealed class VocabIssuedQuestionModel
 
     public Guid StudentId { get; set; }
 
-    public Guid PlanId { get; set; }
+    public Guid? PlanId { get; set; }
 
     public VocabQuestionKind Kind { get; set; }
 
@@ -155,3 +155,5 @@ public sealed record VocabAnswerResult(
     Guid CorrectOptionId,
     ReviewRating Rating,
     DateTimeOffset DueAt);
+
+public sealed record VocabFreeReviewSnapshot(Guid StudentId, DateOnly LocalDate, int AllDue);

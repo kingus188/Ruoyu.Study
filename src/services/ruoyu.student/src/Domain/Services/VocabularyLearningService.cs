@@ -27,12 +27,13 @@ public sealed class VocabularyLearningService
     /// <summary>选词扫描时按单词分批查询已有卡/在途题的批大小。</summary>
     private const int WordChunkSize = 16;
 
-    /// <summary>复习发题一次读取的到期卡上限（按到期时间升序）。</summary>
+    /// <summary>Due-card page size; the cursor advances through all pages.</summary>
     private const int ReviewScanLimit = 100;
 
     /// <summary>生成当日快照时读取到期卡的上限。</summary>
     private const int DaySnapshotDueLimit = 500;
 
+    private readonly IStudentProfileRepository _studentRepository;
     private readonly IVocabPlanRepository _planRepository;
     private readonly IVocabPlanDayRepository _planDayRepository;
     private readonly IVocabIssuedQuestionRepository _questionRepository;
@@ -48,6 +49,7 @@ public sealed class VocabularyLearningService
     private readonly Func<bool> _directionFlip;
 
     public VocabularyLearningService(
+        IStudentProfileRepository studentRepository,
         IVocabPlanRepository planRepository,
         IVocabPlanDayRepository planDayRepository,
         IVocabIssuedQuestionRepository questionRepository,
@@ -62,6 +64,7 @@ public sealed class VocabularyLearningService
         ILogger<VocabularyLearningService>? logger = null,
         Func<bool>? directionFlip = null)
     {
+        _studentRepository = studentRepository;
         _planRepository = planRepository;
         _planDayRepository = planDayRepository;
         _questionRepository = questionRepository;
@@ -119,7 +122,7 @@ public sealed class VocabularyLearningService
         var day = await _planDayRepository.FindAsync(plan.Id, localDate, cancellationToken).ConfigureAwait(false);
         var kind = ToKind(mode);
 
-        var pending = await _questionRepository.FindPendingByKindAsync(studentId, kind, now, cancellationToken).ConfigureAwait(false);
+        var pending = await _questionRepository.FindPendingByKindAsync(studentId, kind, false, now, cancellationToken).ConfigureAwait(false);
         if (pending is not null)
         {
             return VocabNextQuestionOutcome.Next(pending);
@@ -127,7 +130,7 @@ public sealed class VocabularyLearningService
 
         if (mode == VocabQuestionMode.Review)
         {
-            return await ServeNextReviewAsync(plan, now, cancellationToken).ConfigureAwait(false);
+            return await ServeNextReviewAsync(studentId, plan.Id, now, cancellationToken).ConfigureAwait(false);
         }
 
         if (mode == VocabQuestionMode.Extra && day?.CompletedAt is null)
@@ -152,6 +155,32 @@ public sealed class VocabularyLearningService
         await _questionRepository.AddRangeAsync(batch, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return VocabNextQuestionOutcome.Next(batch[0]);
+    }
+
+    public async Task<VocabFreeReviewSnapshot> GetFreeReviewsAsync(Guid studentId, DateOnly localDate, CancellationToken cancellationToken = default)
+    {
+        await RequireNoActivePlanAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+        var count = await _cardRepository.CountDueAsync(studentId, now, cancellationToken).ConfigureAwait(false);
+        return new VocabFreeReviewSnapshot(studentId, localDate, count);
+    }
+
+    public async Task<VocabNextQuestionOutcome> GetNextFreeReviewAsync(Guid studentId, CancellationToken cancellationToken = default)
+    {
+        await RequireNoActivePlanAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+        var pending = await _questionRepository.FindPendingByKindAsync(studentId, VocabQuestionKind.Review, true, now, cancellationToken).ConfigureAwait(false);
+        return pending is not null ? VocabNextQuestionOutcome.Next(pending)
+            : await ServeNextReviewAsync(studentId, null, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RequireNoActivePlanAsync(Guid studentId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await _studentRepository.GetByIdAsync(studentId).ConfigureAwait(false) is null) throw new VocabStudentNotFoundException();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await _planRepository.FindActiveByStudentAsync(studentId, cancellationToken).ConfigureAwait(false) is not null)
+            throw new VocabPlanActiveExistsException();
     }
 
     // ===== 判分 =====
@@ -330,14 +359,15 @@ public sealed class VocabularyLearningService
     /// <summary>作答后的 PlanDay 增量：新词计数（按单词）、范围内复习集合、完成判定。</summary>
     private async Task ApplyDayProgressAsync(VocabIssuedQuestionModel question, VocabAttemptModel attempt, CancellationToken cancellationToken)
     {
+        if (question.PlanId is not { } planId) return;
         var now = DateTimeOffset.UtcNow;
         for (var attemptIndex = 0; ; attemptIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var day = await _planDayRepository.FindAsync(question.PlanId, attempt.LocalDate, cancellationToken).ConfigureAwait(false);
+            var day = await _planDayRepository.FindAsync(planId, attempt.LocalDate, cancellationToken).ConfigureAwait(false);
             if (day is null)
             {
-                var plan = await _planRepository.FindByIdAsync(question.PlanId, cancellationToken).ConfigureAwait(false);
+                var plan = await _planRepository.FindByIdAsync(planId, cancellationToken).ConfigureAwait(false);
                 if (plan is null)
                 {
                     return;
@@ -490,7 +520,7 @@ public sealed class VocabularyLearningService
             var entry = meanings[index];
             var issuedAt = now.AddTicks(10 * (index + 1));
             var unitId = plan.UnitIds is null ? null : entry.UnitId;
-            var question = await CreateQuestionAsync(plan, kind, entry, direction, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
+            var question = await CreateQuestionAsync(plan.StudentId, plan.Id, plan.BookId, kind, entry, direction, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
             if (question is not null)
             {
                 questions.Add(question);
@@ -501,7 +531,9 @@ public sealed class VocabularyLearningService
     }
 
     private async Task<VocabIssuedQuestionModel?> CreateQuestionAsync(
-        VocabPlanModel plan,
+        Guid studentId,
+        Guid? planId,
+        string bookId,
         VocabQuestionKind kind,
         VocabularyScopeEntry entry,
         VocabQuestionDirection direction,
@@ -509,7 +541,7 @@ public sealed class VocabularyLearningService
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var spec = new VocabQuestionSpec(entry.WordId, plan.BookId, entry.MeaningId, unitId, direction);
+        var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, direction);
         var generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
         if (generated is null && unitId is not null)
         {
@@ -523,15 +555,17 @@ public sealed class VocabularyLearningService
             // 词/词义 404 或重试仍失败：该词义本次跳过并记录原因（不计入打卡要求，不卡死当天）。
             _logger?.LogWarning(
                 "Vocabulary question generation skipped for word {WordId} meaning {MeaningId} (kind {Kind}, plan {PlanId}).",
-                entry.WordId, entry.MeaningId, kind, plan.Id);
+                entry.WordId, entry.MeaningId, kind, planId);
             return null;
         }
 
-        return BuildIssuedQuestion(plan, kind, entry, direction, unitId, generated, now);
+        return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, direction, unitId, generated, now);
     }
 
     private VocabIssuedQuestionModel BuildIssuedQuestion(
-        VocabPlanModel plan,
+        Guid studentId,
+        Guid? planId,
+        string bookId,
         VocabQuestionKind kind,
         VocabularyScopeEntry entry,
         VocabQuestionDirection direction,
@@ -560,14 +594,14 @@ public sealed class VocabularyLearningService
         return new VocabIssuedQuestionModel
         {
             Id = Guid.NewGuid(),
-            StudentId = plan.StudentId,
-            PlanId = plan.Id,
+            StudentId = studentId,
+            PlanId = planId,
             Kind = kind,
             WordKey = entry.NormalizedWord,
             MeaningKey = entry.MeaningKey,
             WordId = entry.WordId,
             MeaningId = entry.MeaningId,
-            BookId = plan.BookId,
+            BookId = bookId,
             UnitId = unitId,
             Direction = direction,
             Prompt = generated.Prompt,
@@ -584,45 +618,34 @@ public sealed class VocabularyLearningService
     /// 词库目标复用该卡最近一次已发题目的 wordId/meaningId/bookId（方向两路随机）。
     /// </summary>
     private async Task<VocabNextQuestionOutcome> ServeNextReviewAsync(
-        VocabPlanModel plan, DateTimeOffset now, CancellationToken cancellationToken)
+        Guid studentId, Guid? planId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var dueCards = await _memoryService.GetDueAsync(plan.StudentId, now, limit: ReviewScanLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (dueCards.Count == 0)
+        MemoryCardCursor? cursor = null;
+        var sawDue = false;
+        while (true)
         {
-            return VocabNextQuestionOutcome.Done("no-due-reviews");
-        }
-
-        var pendingCardKeys = await _questionRepository.FindPendingReviewCardKeysAsync(plan.StudentId, now, cancellationToken).ConfigureAwait(false);
-        foreach (var card in dueCards)
-        {
-            var key = new CardKey(card.WordKey, card.MeaningKey);
-            if (pendingCardKeys.Contains(key))
+            cancellationToken.ThrowIfCancellationRequested();
+            var dueCards = await _cardRepository.GetDuePageAsync(studentId, now, cursor, ReviewScanLimit, cancellationToken).ConfigureAwait(false);
+            if (dueCards.Count == 0) return VocabNextQuestionOutcome.Done(sawDue ? "no-reviewable-due-cards" : "no-due-reviews");
+            sawDue = true;
+            foreach (var card in dueCards)
             {
-                continue;
-            }
-
-            var latest = await _questionRepository.FindLatestByCardKeyAsync(plan.StudentId, card.WordKey, card.MeaningKey, cancellationToken).ConfigureAwait(false);
-            if (latest is null)
-            {
-                // 无词库定位信息（异常数据）：跳过并记录。
-                _logger?.LogWarning(
-                    "Vocabulary review skipped for card ({WordKey}, {MeaningKey}) of student {StudentId}: no issued question to reuse.",
-                    card.WordKey, card.MeaningKey, plan.StudentId);
-                continue;
-            }
-
-            var entry = new VocabularyScopeEntry(latest.WordId, card.WordKey, latest.MeaningId, card.MeaningKey, UnitId: null);
-            var direction = _directionFlip() ? VocabQuestionDirection.ChineseToEnglish : VocabQuestionDirection.EnglishToChinese;
-            var question = await CreateQuestionAsync(plan, VocabQuestionKind.Review, entry, direction, unitId: null, now, cancellationToken).ConfigureAwait(false);
-            if (question is not null)
-            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var latest = await _questionRepository.FindLatestByCardKeyAsync(studentId, card.WordKey, card.MeaningKey, cancellationToken).ConfigureAwait(false);
+                if (latest is null || string.IsNullOrWhiteSpace(latest.BookId)
+                    || string.IsNullOrWhiteSpace(latest.WordId) || string.IsNullOrWhiteSpace(latest.MeaningId)) continue;
+                var entry = new VocabularyScopeEntry(latest.WordId, card.WordKey, latest.MeaningId, card.MeaningKey, null);
+                var direction = _directionFlip() ? VocabQuestionDirection.ChineseToEnglish : VocabQuestionDirection.EnglishToChinese;
+                var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, direction, null, now, cancellationToken).ConfigureAwait(false);
+                if (question is null) continue;
+                cancellationToken.ThrowIfCancellationRequested();
                 await _questionRepository.AddRangeAsync([question], cancellationToken).ConfigureAwait(false);
                 await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 return VocabNextQuestionOutcome.Next(question);
             }
+            var last = dueCards[^1];
+            cursor = new MemoryCardCursor(last.DueAt, last.WordKey, last.MeaningKey);
         }
-
-        return VocabNextQuestionOutcome.Done("no-due-reviews");
     }
 
     /// <summary>范围内全部单词都已有卡：刷新 total_words 为当前范围词数并完成计划（幂等，单条 complete 留痕）。</summary>
