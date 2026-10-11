@@ -73,6 +73,9 @@ builder.Services.AddScoped<IMemoryCardRepository, MemoryCardRepository>();
 builder.Services.AddScoped<IMemoryReviewLogRepository, MemoryReviewLogRepository>();
 builder.Services.AddScoped<IVocabPlanRepository, VocabPlanRepository>();
 builder.Services.AddScoped<IVocabPlanChangeRepository, VocabPlanChangeRepository>();
+builder.Services.AddScoped<IVocabPlanDayRepository, VocabPlanDayRepository>();
+builder.Services.AddScoped<IVocabIssuedQuestionRepository, VocabIssuedQuestionRepository>();
+builder.Services.AddScoped<IVocabAttemptRepository, VocabAttemptRepository>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
@@ -81,6 +84,7 @@ builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddScoped<VocabularyMemoryService>();
 builder.Services.AddScoped<VocabularyPlanService>();
+builder.Services.AddScoped<VocabularyLearningService>();
 
 // Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
 // 基地址来自 Consul/环境变量/appsettings 的 Lexarbor:BaseUrl（空默认值 = 未配置）。
@@ -88,12 +92,19 @@ builder.Services.Configure<LexarborOptions>(builder.Configuration.GetSection(Lex
 builder.Services.AddHttpClient<ILexarborClient, LexarborClient>()
     .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
+builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader>();
+builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
 
 // VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
 // 错误只引用对应的配置键。
 builder.Services.AddOptions<VocabularyFsrsOptions>()
     .Bind(builder.Configuration.GetSection(VocabularyFsrsOptions.SectionName));
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyFsrsOptions>, VocabularyFsrsOptionsValidation>();
+
+// VocabularyLearning:SlowAnswerMs / QuestionExpiryMinutes（IKKT4V）— 同模式的启动校验。
+builder.Services.AddOptions<VocabularyLearningOptions>()
+    .Bind(builder.Configuration.GetSection(VocabularyLearningOptions.SectionName));
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyLearningOptions>, VocabularyLearningOptionsValidation>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddScoped<IImageClassifier, SimpleImageClassifier>();
@@ -138,9 +149,10 @@ app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOption
 app.Logger.LogInformation("ImageClassificationWorker: Enabled=true");
 app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");
 
-// Fail fast on invalid VocabularyLearning:Fsrs configuration, before the
-// database initialization and endpoint mapping below.
+// Fail fast on invalid VocabularyLearning:Fsrs and learning orchestration
+// configuration, before the database initialization and endpoint mapping below.
 _ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyFsrsOptions>>().Value;
+_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyLearningOptions>>().Value;
 
 using (var scope = app.Services.CreateScope())
 {
@@ -158,6 +170,7 @@ app.MapOssHttpEndpoints();
 app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();
 app.MapVocabularyPlanHttpEndpoints();
+app.MapVocabularyLearningHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");

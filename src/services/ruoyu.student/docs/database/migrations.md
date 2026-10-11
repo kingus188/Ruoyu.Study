@@ -21,6 +21,7 @@
 | AddUploadRecordRemovalTombstone | 2026-09-30 | 新增 `upload_record_removal_tombstone` 表（上传记录删除墓碑，IKJEY6）：record_id 主键、removed_at、removed_image_count；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写与回填；回滚 = 部署回退旧版本 |
 | AddVocabularyLearningCards | 2026-10-11 | 新增 `vocab_memory_card`、`vocab_review_log` 两张表（词汇学习记忆卡与评分日志，IKKT4S）：卡主键 (student_id, word_key, meaning_key)、(student_id, due_at) 索引、学生级联删除；日志只追加、bigint identity 主键、随卡级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyLearningPlans | 2026-10-11 | 新增 `vocab_plan`、`vocab_plan_change` 两张表（词汇学习计划与变更记录，IKKT4U）：计划含部分唯一索引 `IX_vocab_plan_student_id_active (student_id) WHERE status = 1`（每学生至多一个 Active 的数据库兜底）、学生级联删除、version 乐观并发；变更记录只追加、随计划级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
+| AddVocabularyLearningDaily | 2026-10-11 | 新增 `vocab_plan_day`、`vocab_issued_question`、`vocab_attempt` 三张表（每日学习编排、出题与判分，IKKT4V）：计划日复合主键 (plan_id, local_date) 并随计划级联删除；已发题目含选项快照与正确选项 ID（只存服务端），直挂学生级联删除；作答记录主键 = issued_question_id（一对一兜底每题至多判分一次），随题目级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
 
@@ -55,6 +56,17 @@
 回退代码后新表保留不影响旧版本（旧二进制不读写这两张表）。需要删除结构时：先停写并备份（变更记录是计划的修改历史），
 确认所有计划写方停机后执行 Down——Down 只删除这两张新增表，其余表（含 IKKT4S 的两张词表）不受影响；
 删除后学生的计划与变更历史不可恢复。
+
+## 每日学习迁移与回退
+
+`AddVocabularyLearningDaily`（20261011020000，第 20 条可发现迁移，晚于 IKKT4U 的 20261011010000）以单条幂等 SQL 创建
+[vocab_plan_day](./tables/vocab_plan_day.md)、[vocab_issued_question](./tables/vocab_issued_question.md) 与
+[vocab_attempt](./tables/vocab_attempt.md)。与计划迁移相同：全新库纯迁移链、盖章缺表库（`DatabaseInitializer` 双轨修复）
+与重复启动三种形态收敛到相同结构（门禁：`Tests/VocabularyDailyMigrationPostgresTests.cs`，全程用 `information_schema` 比对）。
+
+回退代码后新表保留不影响旧版本（旧二进制不读写这三张表）。需要删除结构时：先停写并备份（作答记录是学习历史），
+确认所有学习写方停机后执行 Down——Down 只删除这三张新增表，其余表（含 IKKT4S/IKKT4U 的四张词表）不受影响；
+删除后学生的当日进度、已发题目与作答历史不可恢复。
 
 ## 已移除的表
 

@@ -73,6 +73,27 @@ public class MemoryCardRepository : IMemoryCardRepository
         return entities.Select(ToModel).ToList();
     }
 
+    public async Task<HashSet<CardKey>> FindExistingKeysAsync(Guid studentId, IReadOnlyCollection<CardKey> keys, CancellationToken cancellationToken = default)
+    {
+        if (keys.Count == 0)
+        {
+            return [];
+        }
+
+        var tokens = keys.Select(k => k.WordKey + "\n" + k.MeaningKey).ToList();
+        var entities = await _dbContext.MemoryCards.AsNoTracking()
+            .Where(e => e.StudentId == studentId && tokens.Contains(e.WordKey + "\n" + e.MeaningKey))
+            .Select(e => new { e.WordKey, e.MeaningKey })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.Select(e => new CardKey(e.WordKey, e.MeaningKey)).ToHashSet();
+    }
+
+    public Task<int> CountDueAsync(Guid studentId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.MemoryCards.AsNoTracking()
+            .CountAsync(e => e.StudentId == studentId && e.DueAt <= now, cancellationToken);
+    }
+
     private static MemoryCardEntity ToEntity(MemoryCardModel model) => new()
     {
         StudentId = model.StudentId,

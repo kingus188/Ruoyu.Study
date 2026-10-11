@@ -1,0 +1,295 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Student.Database.Entities;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+
+namespace Ruoyu.Study.Student.Database.Repositories;
+
+public class VocabPlanDayRepository : IVocabPlanDayRepository
+{
+    private static readonly JsonSerializerOptions KeysJsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly StudentDbContext _dbContext;
+
+    public VocabPlanDayRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<VocabPlanDayModel?> FindAsync(Guid planId, DateOnly localDate, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabPlanDays.FindAsync(
+            new object[] { planId, localDate }, cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public Task AddAsync(VocabPlanDayModel day, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.VocabPlanDays.AddAsync(ToEntity(day), cancellationToken).AsTask();
+    }
+
+    public async Task UpdateAsync(VocabPlanDayModel day, CancellationToken cancellationToken = default)
+    {
+        // 与 MemoryCardRepository 相同的乐观版本约定：
+        // 实体版本 = 读到的版本 + 1，并把 OriginalValue 固定为读到的版本。
+        var entity = await _dbContext.VocabPlanDays.FindAsync(
+            new object[] { day.PlanId, day.LocalDate }, cancellationToken).ConfigureAwait(false);
+        if (entity is null)
+        {
+            throw new InvalidOperationException(
+                $"Vocabulary plan day ({day.PlanId}, {day.LocalDate}) is not loaded and cannot be updated.");
+        }
+
+        entity.NewWordsTarget = day.NewWordsTarget;
+        entity.NewWordsLearned = day.NewWordsLearned;
+        entity.DueInScope = SerializeKeys(day.DueInScope);
+        entity.ReviewedInScope = SerializeKeys(day.ReviewedInScope);
+        entity.CompletedAt = day.CompletedAt;
+        entity.UpdatedAt = day.UpdatedAt;
+        entity.Version = day.Version + 1;
+        _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = day.Version;
+        day.Version = entity.Version;
+    }
+
+    private static VocabPlanDayEntity ToEntity(VocabPlanDayModel model) => new()
+    {
+        PlanId = model.PlanId,
+        LocalDate = model.LocalDate,
+        NewWordsTarget = model.NewWordsTarget,
+        NewWordsLearned = model.NewWordsLearned,
+        DueInScope = SerializeKeys(model.DueInScope),
+        ReviewedInScope = SerializeKeys(model.ReviewedInScope),
+        CompletedAt = model.CompletedAt,
+        Version = model.Version,
+        CreatedAt = model.CreatedAt,
+        UpdatedAt = model.UpdatedAt,
+    };
+
+    private static VocabPlanDayModel ToModel(VocabPlanDayEntity entity) => new()
+    {
+        PlanId = entity.PlanId,
+        LocalDate = entity.LocalDate,
+        NewWordsTarget = entity.NewWordsTarget,
+        NewWordsLearned = entity.NewWordsLearned,
+        DueInScope = DeserializeKeys(entity.DueInScope),
+        ReviewedInScope = DeserializeKeys(entity.ReviewedInScope),
+        CompletedAt = entity.CompletedAt,
+        Version = entity.Version,
+        CreatedAt = entity.CreatedAt,
+        UpdatedAt = entity.UpdatedAt,
+    };
+
+    private static string SerializeKeys(List<CardKey> keys) =>
+        JsonSerializer.Serialize(keys.Select(key => new CardKeyJson(key.WordKey, key.MeaningKey)), KeysJsonOptions);
+
+    private static List<CardKey> DeserializeKeys(string json)
+    {
+        if (string.IsNullOrEmpty(json))
+        {
+            return [];
+        }
+        var parsed = JsonSerializer.Deserialize<List<CardKeyJson>>(json, KeysJsonOptions) ?? [];
+        return parsed.Select(key => new CardKey(key.W, key.M)).ToList();
+    }
+
+    private sealed record CardKeyJson(string W, string M);
+}
+
+public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
+{
+    private static readonly JsonSerializerOptions OptionsJson = new(JsonSerializerDefaults.Web);
+
+    private readonly StudentDbContext _dbContext;
+
+    public VocabIssuedQuestionRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<VocabIssuedQuestionModel?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabIssuedQuestions.FindAsync(new object[] { id }, cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public async Task MarkAnsweredAsync(Guid id, DateTimeOffset answeredAt, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabIssuedQuestions.FindAsync(new object[] { id }, cancellationToken).ConfigureAwait(false);
+        if (entity is null)
+        {
+            throw new InvalidOperationException($"Vocabulary question {id} is not loaded and cannot be marked answered.");
+        }
+        entity.AnsweredAt = answeredAt;
+    }
+
+    public async Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabIssuedQuestions.AsNoTracking()
+            .Where(question => question.StudentId == studentId
+                && question.Kind == (int)kind
+                && question.AnsweredAt == null
+                && question.ExpiresAt > now)
+            .OrderBy(question => question.IssuedAt)
+            .ThenBy(question => question.Id)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public async Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        if (wordKeys.Count == 0)
+        {
+            return [];
+        }
+
+        var entities = await _dbContext.VocabIssuedQuestions.AsNoTracking()
+            .Where(question => question.StudentId == studentId
+                && (question.Kind == (int)VocabQuestionKind.New || question.Kind == (int)VocabQuestionKind.Extra)
+                && question.AnsweredAt == null
+                && question.ExpiresAt > now
+                && wordKeys.Contains(question.WordKey))
+            .Select(question => question.WordKey)
+            .Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.ToHashSet(StringComparer.Ordinal);
+    }
+
+    public async Task<HashSet<CardKey>> FindPendingReviewCardKeysAsync(Guid studentId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var entities = await _dbContext.VocabIssuedQuestions.AsNoTracking()
+            .Where(question => question.StudentId == studentId
+                && question.Kind == (int)VocabQuestionKind.Review
+                && question.AnsweredAt == null
+                && question.ExpiresAt > now)
+            .Select(question => new { question.WordKey, question.MeaningKey })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return entities.Select(key => new CardKey(key.WordKey, key.MeaningKey)).ToHashSet();
+    }
+
+    public async Task<VocabIssuedQuestionModel?> FindLatestByCardKeyAsync(Guid studentId, string wordKey, string meaningKey, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabIssuedQuestions.AsNoTracking()
+            .Where(question => question.StudentId == studentId
+                && question.WordKey == wordKey
+                && question.MeaningKey == meaningKey)
+            .OrderByDescending(question => question.IssuedAt)
+            .ThenByDescending(question => question.Id)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public Task<bool> HasPendingForWordAsync(Guid studentId, string wordKey, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.VocabIssuedQuestions.AsNoTracking()
+            .AnyAsync(question => question.StudentId == studentId
+                && question.WordKey == wordKey
+                && (question.Kind == (int)VocabQuestionKind.New || question.Kind == (int)VocabQuestionKind.Extra)
+                && question.AnsweredAt == null
+                && question.ExpiresAt > now, cancellationToken);
+    }
+
+    public Task AddRangeAsync(IReadOnlyCollection<VocabIssuedQuestionModel> questions, CancellationToken cancellationToken = default)
+    {
+        if (questions.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+        return _dbContext.VocabIssuedQuestions.AddRangeAsync(
+            questions.Select(ToEntity), cancellationToken);
+    }
+
+    private static VocabIssuedQuestionEntity ToEntity(VocabIssuedQuestionModel model) => new()
+    {
+        Id = model.Id,
+        StudentId = model.StudentId,
+        PlanId = model.PlanId,
+        Kind = (int)model.Kind,
+        WordKey = model.WordKey,
+        MeaningKey = model.MeaningKey,
+        WordId = model.WordId,
+        MeaningId = model.MeaningId,
+        BookId = model.BookId,
+        UnitId = model.UnitId,
+        Direction = (int)model.Direction,
+        Prompt = model.Prompt,
+        OptionsSnapshot = JsonSerializer.Serialize(
+            model.Options.Select(option => new OptionJson(option.OptionId.ToString("N"), option.Text)), OptionsJson),
+        CorrectOptionId = model.CorrectOptionId,
+        IssuedAt = model.IssuedAt,
+        ExpiresAt = model.ExpiresAt,
+        AnsweredAt = model.AnsweredAt,
+    };
+
+    private static VocabIssuedQuestionModel ToModel(VocabIssuedQuestionEntity entity) => new()
+    {
+        Id = entity.Id,
+        StudentId = entity.StudentId,
+        PlanId = entity.PlanId,
+        Kind = (VocabQuestionKind)entity.Kind,
+        WordKey = entity.WordKey,
+        MeaningKey = entity.MeaningKey,
+        WordId = entity.WordId,
+        MeaningId = entity.MeaningId,
+        BookId = entity.BookId,
+        UnitId = entity.UnitId,
+        Direction = (VocabQuestionDirection)entity.Direction,
+        Prompt = entity.Prompt,
+        Options = DeserializeOptions(entity.OptionsSnapshot),
+        CorrectOptionId = entity.CorrectOptionId,
+        IssuedAt = entity.IssuedAt,
+        ExpiresAt = entity.ExpiresAt,
+        AnsweredAt = entity.AnsweredAt,
+    };
+
+    private static List<VocabQuestionOption> DeserializeOptions(string json)
+    {
+        var parsed = string.IsNullOrEmpty(json)
+            ? []
+            : JsonSerializer.Deserialize<List<OptionJson>>(json, OptionsJson) ?? [];
+        return parsed.Select(option => new VocabQuestionOption(Guid.ParseExact(option.OptionId, "N"), option.Text)).ToList();
+    }
+
+    private sealed record OptionJson(string OptionId, string Text);
+}
+
+public class VocabAttemptRepository : IVocabAttemptRepository
+{
+    private readonly StudentDbContext _dbContext;
+
+    public VocabAttemptRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<VocabAttemptModel?> FindByQuestionIdAsync(Guid questionId, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.VocabAttempts.FindAsync(new object[] { questionId }, cancellationToken).ConfigureAwait(false);
+        return entity is null ? null : ToModel(entity);
+    }
+
+    public Task AddAsync(VocabAttemptModel attempt, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.VocabAttempts.AddAsync(new VocabAttemptEntity
+        {
+            IssuedQuestionId = attempt.IssuedQuestionId,
+            Result = (int)attempt.Result,
+            SelectedOptionId = attempt.SelectedOptionId,
+            ElapsedMs = attempt.ElapsedMs,
+            Rating = (int)attempt.Rating,
+            AnsweredAt = attempt.AnsweredAt,
+            LocalDate = attempt.LocalDate,
+        }, cancellationToken).AsTask();
+    }
+
+    private static VocabAttemptModel ToModel(VocabAttemptEntity entity) => new()
+    {
+        IssuedQuestionId = entity.IssuedQuestionId,
+        Result = (VocabAttemptResult)entity.Result,
+        SelectedOptionId = entity.SelectedOptionId,
+        ElapsedMs = entity.ElapsedMs,
+        Rating = (ReviewRating)entity.Rating,
+        AnsweredAt = entity.AnsweredAt,
+        LocalDate = entity.LocalDate,
+    };
+}

@@ -31,12 +31,16 @@ public sealed class VocabularyPlanMigrationPostgresTests
         var freshShape = await fresh.ReadStructureAsync();
 
         // 形态 2：盖章库（历史已标记应用、表不存在）→ 双轨修复 + 形态 3：重复启动。
+        // IKKT4V 起 plan_day/issued_question/attempt 依赖 vocab_plan，须先删（initializer 会一并修复）。
         await using var stamped = await IsolatedDatabase.CreateAsync();
         await using (var context = stamped.CreateContext())
         {
             await context.Database.MigrateAsync();
         }
 
+        await stamped.ExecuteAsync("DROP TABLE vocab_attempt");
+        await stamped.ExecuteAsync("DROP TABLE vocab_issued_question");
+        await stamped.ExecuteAsync("DROP TABLE vocab_plan_day");
         await stamped.ExecuteAsync("DROP TABLE vocab_plan_change");
         await stamped.ExecuteAsync("DROP TABLE vocab_plan");
         await using (var context = stamped.CreateContext())

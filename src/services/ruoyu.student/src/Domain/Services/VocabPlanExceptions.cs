@@ -4,6 +4,11 @@ namespace Ruoyu.Study.Student.Domain.Services;
 public sealed class VocabPlanNotFoundException : Exception
 {
     public VocabPlanNotFoundException(Guid planId) : base($"Vocabulary plan {planId} was not found.") { }
+
+    private VocabPlanNotFoundException(string message) : base(message) { }
+
+    /// <summary>该学生没有进行中计划（学习编排入口需要 Active 计划）。→ 404 VOCAB_PLAN_NOT_FOUND。</summary>
+    public static VocabPlanNotFoundException NoActivePlan() => new("No active vocabulary plan exists for this student.");
 }
 
 /// <summary>已有进行中计划（每个学生至多一个 Active，数据库部分唯一索引兜底）。→ 409 VOCAB_PLAN_ACTIVE_EXISTS。</summary>

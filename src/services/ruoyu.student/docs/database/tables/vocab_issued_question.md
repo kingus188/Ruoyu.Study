@@ -1,0 +1,56 @@
+# vocab_issued_question — 已发题目表
+
+## 基本信息
+
+- 表名：`vocab_issued_question`
+- 所属数据库：`ruoyu_study_student`
+- 实体类：`VocabIssuedQuestionEntity`
+- 模块：[DailyLearning](../../modules/VocabularyLearning/DailyLearning.md)
+- 状态规则权威：[ADR-0019 统一语义模型](../../../../../../docs/adr/0019-vocabulary-learning-context.md)（IssuedQuestion）
+
+## 字段定义
+
+| 字段 | 类型 | 约束 | 说明 |
+|------|------|------|------|
+| id | UUID | NOT NULL, PK | 题目 ID（应用生成） |
+| student_id | UUID | NOT NULL, 外键 | 学生 ID → `student_profile(id)` ON DELETE CASCADE |
+| plan_id | UUID | NOT NULL, 外键 | 签发计划 ID → `vocab_plan(id)` ON DELETE CASCADE |
+| kind | SMALLINT | NOT NULL | 种类：1=New（新词）、2=Review（复习）、3=Extra（再学一组） |
+| word_key | TEXT | NOT NULL | 卡键的单词部分（Lexarbor normalizedWord 原值） |
+| meaning_key | TEXT | NOT NULL | 卡键的词义部分（Lexarbor meaningKey 原值） |
+| word_id | TEXT | NOT NULL | 出题目标的 Lexarbor 词条 ID |
+| meaning_id | TEXT | NOT NULL | 出题目标的 Lexarbor 词义 ID |
+| book_id | TEXT | NOT NULL | 出题时的词书 ID |
+| unit_id | TEXT | NULL | 出题时命中的单元（单元范围计划）；整书或复习题为 NULL |
+| direction | SMALLINT | NOT NULL | 方向：1=EnglishToChinese（英译中）、2=ChineseToEnglish（中译英） |
+| prompt | TEXT | NOT NULL | 题干文本（英译中为单词，中译英为释义） |
+| options_snapshot | TEXT | NOT NULL | 选项快照 JSON：`[{optionId,text}]`，**不含对错标记与词库 wordId** |
+| correct_option_id | UUID | NOT NULL | 正确选项的不透明 ID；**只存于本表，不进入任何出题响应** |
+| issued_at | TIMESTAMPTZ | NOT NULL | 签发时间（UTC；批内按词义顺序微秒递增） |
+| expires_at | TIMESTAMPTZ | NOT NULL | 过期时间（默认签发后 30 分钟，可配置） |
+| answered_at | TIMESTAMPTZ | NULL | 判分时刻；NULL = 待答 |
+
+## 索引
+
+| 索引名 | 字段 | 类型 | 说明 |
+|--------|------|------|------|
+| PK_vocab_issued_question | (id) | 主键 | 题目唯一 |
+| IX_vocab_issued_question_student_kind_issued_at | (student_id, kind, issued_at) | B-tree | 待答队列按签发顺序复用 |
+| IX_vocab_issued_question_student_word_kind | (student_id, word_key, kind) | B-tree | 选词时查在途单词 / 复习定位复用 |
+
+## 约束
+
+- 外键：`student_id` → `student_profile(id)` ON DELETE CASCADE（学生删除直删）
+- 外键：`plan_id` → `vocab_plan(id)` ON DELETE CASCADE
+
+## 业务规则
+
+- 保证（ADR-0019）：正确答案不出现在任何返回给 Portal 的出题响应中；Lexarbor 响应中的
+  `isCorrect` 仅用于服务端落库 `correct_option_id`，映射后即丢弃
+- 选项 ID 为服务端生成的不透明 UUID，与词库字段无对应关系
+- 过期题目不可判分（410）；待答（未判分且未过期）题目被同模式 next 复用，跨日自然过期
+- 复习题的词库定位（word_id/meaning_id/book_id）复用该卡最近一次已发题目（卡键不存词库 ID）
+
+## 迁移
+
+- 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
