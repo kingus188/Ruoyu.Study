@@ -82,7 +82,7 @@
 ## 前端
 
 - `CreateTaskModal.vue`：任务类型增加「背单词」——选书/单元、每日数量；选中学生时显示其已有计划（"将接管该计划"）；教师无英语学科时禁用提交；失败重试沿用同一 operationId。
-- `RecordList.vue` + `RecordCard.vue`：作业本列表显示背单词作业卡片（计划参数：范围、每日/总词数、状态与控制方；学习进度与打卡率待批量统计接口，见 IKKT4W）；点击卡片打开 `VocabPlanDetailModal.vue`（查看计划、修改参数、结束计划、撤销指派）。
+- `RecordList.vue` + `RecordCard.vue`：作业本列表显示背单词作业卡片（计划参数：范围、每日/总词数、状态与控制方；学习进度、打卡率与跨计划已学词数见[只读统计能力](./TeacherVocabularyPlanStatistics.md)）；点击卡片打开 `VocabPlanDetailModal.vue`（查看计划、修改参数、结束计划、撤销指派）。
 - 作业列表数据仍来自 `GET /api/homework?studentId=`（VocabularyPlan 行含 `planId`），计划参数经 `plans/batch-get` 就地补充。
 
 ## 验证

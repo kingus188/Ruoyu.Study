@@ -314,14 +314,14 @@ export function useHomework() {
     status?: number
     page?: number
     size?: number
-  }): Promise<HomeworkListResult> => {
+  }, signal?: AbortSignal): Promise<HomeworkListResult> => {
     const query = new URLSearchParams()
     query.set('studentId', params.studentId)
     if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
     if (params.status !== undefined && params.status > 0) query.set('status', String(params.status))
     query.set('page', String(params.page ?? 1))
     query.set('size', String(params.size ?? 20))
-    const response = await apiFetch(`/api/homework?${query.toString()}`)
+    const response = await apiFetch(`/api/homework?${query.toString()}`, { signal })
     const result = await response.json()
     if (response.ok && result.success) {
       return {

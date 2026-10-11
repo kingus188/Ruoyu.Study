@@ -25,14 +25,15 @@ const settle = async () => { for (let i = 0; i < 5; i++) { await Promise.resolve
 function harness({ catalog = books, catalogSuccess = true, catalogUnits = units } = {}) {
   const requests = []
   const events = []
-  const context = vm.createContext({ console, Response, crypto: require('node:crypto').webcrypto })
-  const auth = { students: vue.ref([{ id: 'student-1', name: 'Fixture student' }]), teacherSubjects: vue.ref([3]), apiFetch: async (url, init = {}) => {
+  const context = vm.createContext({ console, Response, AbortController, crypto: require('node:crypto').webcrypto })
+  const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-1' }), students: vue.ref([{ id: 'student-1', name: 'Fixture student' }]), teacherSubjects: vue.ref([3]), apiFetch: async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined
     requests.push({ url, method: init.method || 'GET', body })
     let data
     if (url.endsWith('/units')) data = { units: catalogUnits }
     else if (url.endsWith('/catalog/books')) return new Response(JSON.stringify({ success: catalogSuccess, data: { books: catalog }, message: 'Fixture unavailable' }))
     else if (url.endsWith('/batch-get')) data = { plans: [plan] }
+    else if (url.includes('/plans/stats?')) data = [{ planId: 'plan-1', missing: true }]
     else if (url.endsWith('/plan')) data = { active: null, latestFinished: null }
     else if (url.endsWith('/assign')) data = { operationId: body.operationId, results: [{ studentId: 'student-1', studentName: 'Fixture student', status: 'created' }] }
     else data = { ...plan, ...body }
@@ -43,8 +44,12 @@ function harness({ catalog = books, catalogSuccess = true, catalogUnits = units 
     const exports = {}
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const resolve = name => {
-      if (name === 'vue') return vue
+      if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
+      if (name === '@/composables/useVocabularyPlanStats') {
+        if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src/composables/useVocabularyPlanStats.ts')))
+        return cache.get(name)
+      }
       if (name === '@/composables/useVocabulary') {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src/composables/useVocabulary.ts')))
         return cache.get(name)
