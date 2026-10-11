@@ -1,0 +1,11 @@
+namespace Ruoyu.Study.Student.Domain.Models;
+
+public sealed record VocabularyErrorProneItem(string WordKey, string MeaningKey, string Word, string Meaning,
+    bool SnapshotIncomplete, long AttemptCount, long ErrorCount, double? ErrorRate,
+    VocabularyErrorProneItem.Direction EnglishToChinese, VocabularyErrorProneItem.Direction ChineseToEnglish,
+    DateTimeOffset? LastAnsweredAt, long RecordedForgetCount, long? ForgetCount,
+    DateTimeOffset? StateCoverageStart, DateTimeOffset? AnswerCoverageStart,
+    long KnownStateLogCount, long UnknownStateLogCount, bool HistoryInsufficient, IReadOnlyList<string> Reasons)
+{
+    public sealed record Direction(long Attempts, long Errors, double? CorrectRate);
+}

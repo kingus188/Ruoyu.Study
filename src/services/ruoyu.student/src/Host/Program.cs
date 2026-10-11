@@ -89,6 +89,11 @@ builder.Services.AddScoped<IVocabularyOverviewRepository, VocabularyOverviewRepo
 builder.Services.AddScoped<VocabularyOverviewService>();
 builder.Services.AddScoped<IVocabularyPlanStatsRepository, VocabularyPlanStatsRepository>();
 builder.Services.AddScoped<VocabularyPlanStatsService>();
+builder.Services.AddScoped<IVocabularyErrorProneRepository, VocabularyErrorProneRepository>();
+builder.Services.AddScoped<VocabularyErrorProneService>();
+builder.Services.AddOptions<VocabularyErrorProneOptions>()
+    .Bind(builder.Configuration.GetSection(VocabularyErrorProneOptions.SectionName));
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyErrorProneOptions>, VocabularyErrorProneOptionsValidation>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
@@ -157,6 +162,7 @@ app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");
 // Fail fast on invalid VocabularyLearning:Fsrs and learning orchestration
 // configuration, before the database initialization and endpoint mapping below.
 _ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyFsrsOptions>>().Value;
+_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyErrorProneOptions>>().Value;
 _ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyLearningOptions>>().Value;
 
 using (var scope = app.Services.CreateScope())
@@ -178,6 +184,7 @@ app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();
 app.MapVocabularyPlanStatsHttpEndpoints();
+app.MapVocabularyErrorProneHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");
