@@ -7,4 +7,5 @@
 | StudentOpenSubject | [AvailableSubjectList](./StudentOpenSubject/AvailableSubjectList/01-FEATURE.md), [OpenSubjectQuery](./StudentOpenSubject/OpenSubjectQuery/01-FEATURE.md), [OpenSubjectSet](./StudentOpenSubject/OpenSubjectSet/01-FEATURE.md) |
 | StudentProfile | [StudentCreate](./StudentProfile/StudentCreate/01-FEATURE.md), [StudentQuery](./StudentProfile/StudentQuery/01-FEATURE.md), [StudentUpdate](./StudentProfile/StudentUpdate/01-FEATURE.md) |
 | StudentUserMapping | [UserStudentLink](./StudentUserMapping/UserStudentLink/01-FEATURE.md) |
+| VocabularyLearning | [VocabularyLearning](./VocabularyLearning/README.md) — 记忆卡存储与 FSRS-6 调度核心（无 HTTP，供后续每日学习与统计任务调用）; [VocabularyPlan](./VocabularyLearning/VocabularyPlan.md) — 词汇学习计划与 Lexarbor 词库客户端（`/api/vocabulary`，IKKT4U） |
 | ImageClassification | ImageClassificationWorker — 简单分类器，将所有图片标记为 "mistake"，设置状态为 Processing，等待 Mistake 轮询 |

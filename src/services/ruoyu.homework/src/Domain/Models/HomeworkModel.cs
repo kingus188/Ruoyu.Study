@@ -29,6 +29,31 @@ public class HomeworkModel
     /// PeriodicCheckIn rows created before this column existed.
     /// </summary>
     public Guid? BatchId { get; set; }
+
+    /// <summary>
+    /// Referenced vocabulary learning plan (VocabularyPlan homework only). Homework stores the
+    /// identifier only; plan parameters, progress and check-in statistics are owned by the
+    /// Vocabulary Learning context (see ADR-0019). Null for every other homework type.
+    /// </summary>
+    public Guid? PlanId { get; set; }
+
+    /// <summary>
+    /// Idempotency key of the creating VocabularyPlan assignment request. All rows created by
+    /// one request share it; replaying the same operationId returns the originally created rows.
+    /// Null for every other homework type and for rows created before this column existed.
+    /// </summary>
+    public Guid? OperationId { get; set; }
+}
+
+/// <summary>
+/// One VocabularyPlan assignment target: the student that receives the homework and the
+/// vocabulary learning plan the homework references. Plan existence and ownership are validated
+/// by the Teacher Portal BFF before the request reaches this service.
+/// </summary>
+public class VocabularyPlanAssignmentItem
+{
+    public string StudentId { get; set; } = string.Empty;
+    public Guid PlanId { get; set; }
 }
 
 public class HomeworkDetailModel
@@ -96,4 +121,8 @@ public class TeacherTaskSummaryModel
     public DateTimeOffset CreatedAt { get; set; }
     public string HomeworkType { get; set; } = HomeworkTypeConstants.Normal;
     public string? ThumbnailImagePath { get; set; }
+
+    /// <summary>Referenced vocabulary learning plan; only set for VocabularyPlan homework.
+    /// Null for every other type.</summary>
+    public Guid? PlanId { get; set; }
 }

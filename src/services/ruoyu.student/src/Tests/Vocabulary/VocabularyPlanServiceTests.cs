@@ -1,0 +1,354 @@
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Student.Database;
+using Ruoyu.Study.Student.Database.Repositories;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+using Ruoyu.Study.Student.Domain.Services;
+using Xunit;
+
+namespace Ruoyu.Study.Student.Domain.Tests;
+
+/// <summary>
+/// IKKT4U 计划领域服务测试（InMemory）：权限矩阵（IKKT3Y 第 12 条）、每次成功修改写一条
+/// PlanChange、version 冲突不写变更、adopt/release/end/complete 状态转换、范围重算、取消不写数据。
+/// 「每学生至多一个 Active」的数据库兜底在 VocabularyPlanPostgresTests 验证（InMemory 不支持
+/// 部分唯一索引过滤）。认证说明：本服务为受信任内部调用（ADR-0002/ADR-0019），studentId/teacherId
+/// 由 Portal 注入，领域层不校验身份，actor 类型即全部授权输入。
+/// </summary>
+public sealed class VocabularyPlanServiceTests : IDisposable
+{
+    private static readonly Guid TeacherA = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
+    private static readonly Guid TeacherB = Guid.Parse("00000000-0000-0000-0000-0000000000b2");
+
+    private readonly StudentDbContext _dbContext;
+    private readonly ScopeReaderStub _scopeReader;
+    private readonly VocabularyPlanService _service;
+
+    public VocabularyPlanServiceTests()
+    {
+        var options = new DbContextOptionsBuilder<StudentDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        _dbContext = new StudentDbContext(options);
+        _dbContext.Database.EnsureCreated();
+        _scopeReader = new ScopeReaderStub(10);
+        _service = CreateService();
+    }
+
+    public void Dispose() => _dbContext.Dispose();
+
+    private VocabularyPlanService CreateService() => new(
+        new VocabPlanRepository(_dbContext),
+        new VocabPlanChangeRepository(_dbContext),
+        _scopeReader,
+        new UnitOfWork(_dbContext));
+
+    private Task<VocabPlanModel> CreateStudentPlanAsync(Guid? student = null, string bookId = "book-1", List<string>? unitIds = null) =>
+        _service.CreateAsync(student ?? Guid.NewGuid(), VocabPlanActor.AsStudent(), bookId, unitIds, 20);
+
+    private async Task<VocabPlanModel> CreateTeacherControlledPlanAsync(Guid? student = null)
+    {
+        var s = student ?? Guid.NewGuid();
+        return await _service.CreateAsync(s, VocabPlanActor.AsTeacher(TeacherA), "book-1", null, 20);
+    }
+
+    [Fact]
+    public async Task StudentCreateMakesStudentControlledActivePlanWithCreateChange()
+    {
+        var student = Guid.NewGuid();
+
+        var plan = await CreateStudentPlanAsync(student);
+
+        Assert.Equal(VocabPlanController.Student, plan.Controller);
+        Assert.Null(plan.ControllerTeacherId);
+        Assert.Equal(VocabPlanStatus.Active, plan.Status);
+        Assert.Equal(0, plan.Version);
+        Assert.Equal(10, plan.TotalWords);
+        Assert.Equal(DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime), plan.StartDate);
+        var change = Assert.Single(await _dbContext.VocabPlanChanges.ToListAsync());
+        Assert.Equal(VocabPlanChangeActions.Create, change.Action);
+        Assert.Null(change.BeforeValues);
+        Assert.Contains("\"totalWords\":10", change.AfterValues);
+    }
+
+    [Fact]
+    public async Task TeacherCreateMakesTeacherControlledPlan()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+
+        Assert.Equal(VocabPlanController.Teacher, plan.Controller);
+        Assert.Equal(TeacherA, plan.ControllerTeacherId);
+    }
+
+    [Fact]
+    public async Task SecondActiveCreateIsRejectedBeforeAnyWrite()
+    {
+        var student = Guid.NewGuid();
+        await CreateStudentPlanAsync(student);
+
+        await Assert.ThrowsAsync<VocabPlanActiveExistsException>(() =>
+            _service.CreateAsync(student, VocabPlanActor.AsStudent(), "book-2", null, 15));
+
+        Assert.Single(await _dbContext.VocabPlans.ToListAsync());
+        Assert.Single(await _dbContext.VocabPlanChanges.ToListAsync());
+    }
+
+    [Fact]
+    public async Task EmptyScopeIsRejected()
+    {
+        _scopeReader.NextWordCount = 0;
+
+        await Assert.ThrowsAsync<VocabPlanScopeEmptyException>(() => CreateStudentPlanAsync());
+
+        Assert.Empty(await _dbContext.VocabPlans.ToListAsync());
+        Assert.Empty(await _dbContext.VocabPlanChanges.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ScopeReaderErrorsLeaveNoPlanBehind()
+    {
+        _scopeReader.NextError = new LexarborReaderException();
+
+        await Assert.ThrowsAsync<LexarborReaderException>(() => CreateStudentPlanAsync());
+
+        Assert.Empty(await _dbContext.VocabPlans.ToListAsync());
+        Assert.Empty(await _dbContext.VocabPlanChanges.ToListAsync());
+    }
+
+    // ===== 权限矩阵（IKKT3Y 第 12 条） =====
+
+    [Fact]
+    public async Task StudentCanFullyModifyOwnStudentControlledPlan()
+    {
+        var plan = await CreateStudentPlanAsync();
+
+        var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version,
+            "book-2", ["u2"], 30);
+
+        Assert.Equal("book-2", updated.BookId);
+        Assert.Equal(new List<string> { "u2" }, updated.UnitIds);
+        Assert.Equal(30, updated.DailyNewWords);
+        Assert.Equal(1, updated.Version);
+        Assert.Equal(_scopeReader.NextWordCount, updated.TotalWords);
+        Assert.Equal(2, await _dbContext.VocabPlanChanges.CountAsync());
+    }
+
+    [Fact]
+    public async Task StudentOnTeacherPlanCanOnlyRaiseDailyNewWords()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+
+        // 提高：允许。
+        var raised = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, null, null, 30);
+        Assert.Equal(30, raised.DailyNewWords);
+
+        // 降低：403。
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.UpdateAsync(raised.Id, VocabPlanActor.AsStudent(), raised.Version, null, null, 25));
+
+        // 改范围：403。
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.UpdateAsync(raised.Id, VocabPlanActor.AsStudent(), raised.Version, "book-2", null, null));
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.UpdateAsync(raised.Id, VocabPlanActor.AsStudent(), raised.Version, null, ["u1"], null));
+
+        // 结束教师计划：403。
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.EndAsync(raised.Id, VocabPlanActor.AsStudent()));
+
+        // 只有 create 与成功的那次提高留痕；三次 403 都不写变更。
+        var actions = (await _dbContext.VocabPlanChanges.ToListAsync()).Select(c => c.Action).ToList();
+        Assert.Equal([VocabPlanChangeActions.Create, VocabPlanChangeActions.Update], actions);
+    }
+
+    [Fact]
+    public async Task TeacherCanFullyModifyTeacherControlledPlanIncludingLowering()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+
+        var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherB), plan.Version,
+            "book-2", null, 5);
+
+        Assert.Equal(5, updated.DailyNewWords);
+        Assert.Equal("book-2", updated.BookId);
+        // 教师修改不改变控制人。
+        Assert.Equal(TeacherA, updated.ControllerTeacherId);
+    }
+
+    [Fact]
+    public async Task TeacherCannotModifyStudentControlledPlanWithoutAdopting()
+    {
+        var plan = await CreateStudentPlanAsync();
+
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 30));
+        // 教师可以结束任意计划（IKKT3Y 第 12 条）。
+        var ended = await _service.EndAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA));
+        Assert.Equal(VocabPlanStatus.Ended, ended.Status);
+    }
+
+    [Fact]
+    public async Task StudentCanEndOwnStudentControlledPlan()
+    {
+        var plan = await CreateStudentPlanAsync();
+
+        var ended = await _service.EndAsync(plan.Id, VocabPlanActor.AsStudent());
+
+        Assert.Equal(VocabPlanStatus.Ended, ended.Status);
+        var lastChange = (await _dbContext.VocabPlanChanges.ToListAsync()).Single(c => c.Action == VocabPlanChangeActions.End);
+        Assert.Equal((int)VocabPlanActorType.Student, lastChange.ActorType);
+    }
+
+    // ===== version 冲突与状态保护 =====
+
+    [Fact]
+    public async Task VersionConflictWritesNoChange()
+    {
+        var plan = await CreateStudentPlanAsync();
+        await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, null, null, 25);
+
+        await Assert.ThrowsAsync<VocabPlanVersionConflictException>(() =>
+            _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), expectedVersion: 0, null, null, 30));
+
+        var changes = await _dbContext.VocabPlanChanges.ToListAsync();
+        Assert.Equal(2, changes.Count);
+    }
+
+    [Fact]
+    public async Task AdoptTakesOverAndSecondAdoptByAnotherTeacherUpdatesController()
+    {
+        var plan = await CreateStudentPlanAsync();
+
+        var adopted = await _service.AdoptAsync(plan.Id, TeacherA, plan.Version);
+        Assert.Equal(VocabPlanController.Teacher, adopted.Controller);
+        Assert.Equal(TeacherA, adopted.ControllerTeacherId);
+
+        var readopted = await _service.AdoptAsync(adopted.Id, TeacherB, adopted.Version);
+        Assert.Equal(TeacherB, readopted.ControllerTeacherId);
+
+        var actions = (await _dbContext.VocabPlanChanges.ToListAsync()).Select(c => c.Action).ToList();
+        Assert.Equal([VocabPlanChangeActions.Create, VocabPlanChangeActions.Adopt, VocabPlanChangeActions.Adopt], actions);
+    }
+
+    [Fact]
+    public async Task ReleaseReturnsControlToStudentAndSecondReleaseIsNoOp()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+
+        var released = await _service.ReleaseAsync(plan.Id, TeacherA, plan.Version);
+        Assert.Equal(VocabPlanController.Student, released.Controller);
+        Assert.Null(released.ControllerTeacherId);
+
+        var again = await _service.ReleaseAsync(released.Id, TeacherA, released.Version);
+        Assert.Equal(VocabPlanController.Student, again.Controller);
+
+        var actions = (await _dbContext.VocabPlanChanges.ToListAsync()).Select(c => c.Action).ToList();
+        Assert.Equal([VocabPlanChangeActions.Create, VocabPlanChangeActions.Release], actions);
+    }
+
+    [Fact]
+    public async Task EndedPlanRejectsFurtherModification()
+    {
+        var plan = await CreateStudentPlanAsync();
+        await _service.EndAsync(plan.Id, VocabPlanActor.AsStudent());
+
+        await Assert.ThrowsAsync<VocabPlanNotActiveException>(() =>
+            _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), 0, null, null, 30));
+        await Assert.ThrowsAsync<VocabPlanNotActiveException>(() =>
+            _service.AdoptAsync(plan.Id, TeacherA, 0));
+    }
+
+    [Fact]
+    public async Task UnknownPlanIsReportedAsNotFound()
+    {
+        await Assert.ThrowsAsync<VocabPlanNotFoundException>(() =>
+            _service.UpdateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), 0, null, null, 30));
+        await Assert.ThrowsAsync<VocabPlanNotFoundException>(() =>
+            _service.AdoptAsync(Guid.NewGuid(), TeacherA, 0));
+    }
+
+    [Fact]
+    public async Task MarkCompletedTransitionsOnlyActivePlans()
+    {
+        var plan = await CreateStudentPlanAsync();
+        var ended = await CreateStudentPlanAsync();
+        await _service.EndAsync(ended.Id, VocabPlanActor.AsStudent());
+
+        var completed = await _service.MarkCompletedIfAllLearnedAsync(plan.Id);
+        Assert.Equal(VocabPlanStatus.Completed, completed!.Status);
+
+        var completedAgain = await _service.MarkCompletedIfAllLearnedAsync(plan.Id);
+        Assert.Equal(VocabPlanStatus.Completed, completedAgain!.Status);
+        Assert.Single(await _dbContext.VocabPlanChanges.Where(c => c.Action == VocabPlanChangeActions.Complete).ToListAsync());
+
+        // Ended 计划不会被复活为 Completed。
+        var stillEnded = await _service.MarkCompletedIfAllLearnedAsync(ended.Id);
+        Assert.Equal(VocabPlanStatus.Ended, stillEnded!.Status);
+
+        Assert.Null(await _service.MarkCompletedIfAllLearnedAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task GetStudentPlansReturnsActiveAndLatestFinished()
+    {
+        var student = Guid.NewGuid();
+        var first = await CreateStudentPlanAsync(student);
+        await _service.EndAsync(first.Id, VocabPlanActor.AsStudent());
+        var second = await CreateStudentPlanAsync(student);
+
+        var (active, latestFinished) = await _service.GetStudentPlansAsync(student);
+
+        Assert.Equal(second.Id, active!.Id);
+        Assert.Equal(first.Id, latestFinished!.Id);
+        var other = await _service.GetStudentPlansAsync(Guid.NewGuid());
+        Assert.Null(other.Active);
+        Assert.Null(other.LatestFinished);
+    }
+
+    [Fact]
+    public async Task ScopeChangeOnUpdateRecomputesTotalWordsAndEmptyScopeIsRejected()
+    {
+        var plan = await CreateStudentPlanAsync();
+        _scopeReader.NextWordCount = 42;
+
+        var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, "book-2", null, null);
+        Assert.Equal(42, updated.TotalWords);
+
+        _scopeReader.NextWordCount = 0;
+        await Assert.ThrowsAsync<VocabPlanScopeEmptyException>(() =>
+            _service.UpdateAsync(updated.Id, VocabPlanActor.AsStudent(), updated.Version, "book-3", null, null));
+        // 失败的范围变更不落库。
+        Assert.Equal("book-2", (await _dbContext.VocabPlans.SingleAsync()).BookId);
+    }
+
+    [Fact]
+    public async Task CanceledTokenWritesNothing()
+    {
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), "book-1", null, 20, canceled.Token));
+
+        Assert.Empty(await _dbContext.VocabPlans.ToListAsync());
+        Assert.Empty(await _dbContext.VocabPlanChanges.ToListAsync());
+    }
+
+    private sealed class ScopeReaderStub(int initialWordCount) : IVocabularyPlanScopeReader
+    {
+        public int NextWordCount { get; set; } = initialWordCount;
+
+        public Exception? NextError { get; set; }
+
+        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default)
+        {
+            if (NextError is not null)
+            {
+                throw NextError;
+            }
+            return Task.FromResult(new VocabularyPlanScope(NextWordCount));
+        }
+    }
+
+    private sealed class LexarborReaderException : Exception;
+}

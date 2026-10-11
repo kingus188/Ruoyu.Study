@@ -18,10 +18,13 @@ docs/
 │   ├── 0007-homework-annotation-current-document.md
 │   ├── 0008-signacore-identity-trust-migration.md
 │   ├── 0009-doclibrary-structadoc-parse-migration.md
-│   └── 0010-extract-ruoyu-admin.md
+│   ├── 0010-extract-ruoyu-admin.md
+│   └── 0019-vocabulary-learning-context.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
-├── contexts/          → 跨多个部署单元的上下文术语
-│   └── teaching-staff/
+├── contexts/          → 上下文术语（跨部署单元或按平台级 ADR 划定的上下文）
+│   ├── teaching-staff/
+│   │   └── CONTEXT.md
+│   └── vocabulary-learning/
 │       └── CONTEXT.md
 ├── env/               → 环境 / 基础设施 / 部署相关
 │   ├── README.md
@@ -55,7 +58,7 @@ docs/
 | 入口 | 作用 |
 |------|------|
 | [`CONTEXT-MAP.md`](../CONTEXT-MAP.md) | bounded context、语义关系、Shared Kernel 与适配层索引 |
-| [`docs/contexts/`](./contexts/) | 跨多个部署单元的上下文术语；当前为 Teaching Staff |
+| [`docs/contexts/`](./contexts/) | 跨部署单元或按平台级 ADR 划定的上下文术语；当前为 Teaching Staff 与 Vocabulary Learning |
 | [`docs/adr/`](./adr/) | 跨上下文边界、数据主责和集成模式决策 |
 | [`pending-decisions.md`](./pending-decisions.md) | 当前仍需用户或架构取舍的决定；只阻塞声明范围 |
 | `<context>/CONTEXT.md` | 单个上下文的领域术语 |

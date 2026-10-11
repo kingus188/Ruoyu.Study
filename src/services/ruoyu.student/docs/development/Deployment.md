@@ -60,6 +60,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 | `Database:Name` | 数据库名（`ruoyu_study_student`） | 环境变量 / appsettings.json |
 | `ConnectionStrings:StudentDb` | 连接串兜底（开发环境） | appsettings.json |
 | `FingerprintCleanup` | 指纹清理配置 | appsettings.json |
+| `Lexarbor:BaseUrl` | Lexarbor 词库基地址（内网匿名调用，超时 5 秒，不带凭据；空 = 未配置，词库接口返回 503 `VOCAB_CATALOG_UNAVAILABLE`） | Consul / 环境变量 / appsettings.json（空默认值） |
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。
 

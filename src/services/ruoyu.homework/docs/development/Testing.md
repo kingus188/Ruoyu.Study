@@ -8,8 +8,8 @@
 
 | 项目 | 路径 | 覆盖范围 |
 |------|------|---------|
-| `Ruoyu.Study.Homework.Domain.Tests` | `src/Tests/Ruoyu.Study.Homework.Domain.Tests/` | Domain 层 `HomeworkDomainService`（Normal 9 + PeriodicCheckIn 5 + CalculateScore） |
-| `Ruoyu.Study.Homework.Service.Tests` | `src/Tests/Ruoyu.Study.Homework.Service.Tests/` | Service 层 `NormalHttpEndpoints`（HTTP 端点错误码映射） |
+| `Ruoyu.Study.Homework.Domain.Tests` | `src/Tests/Ruoyu.Study.Homework.Domain.Tests/` | Domain 层 `HomeworkDomainService`（Normal 9 + PeriodicCheckIn 5 + CalculateScore + VocabularyPlan） |
+| `Ruoyu.Study.Homework.Service.Tests` | `src/Tests/Ruoyu.Study.Homework.Service.Tests/` | Service 层端点错误码映射（Normal / PeriodicCheckIn / VocabularyPlan）、仓储批次查询（EF InMemory）与可选 PostgreSQL 集成测试 |
 
 ## 测试框架与依赖
 
@@ -51,6 +51,22 @@
 覆盖 PeriodicCheckIn 5 个方法 + CalculateScore 评分引擎：
 - CreatePeriodicTask / GetCalendar / DailySubmit / GetStudentsProgress / ReviewPeriodic
 - CalculateScore（8 个评分场景：全勤、半勤、缺勤、迟到、window absence、overdue 等）
+
+### VocabularyPlanDomainServiceTests
+
+覆盖 VocabularyPlan 布置语义与类型守卫：
+- 创建（共享 BatchId、subject=3、planId 引用、请求内去重与冲突）
+- operationId 幂等重放（同载荷返回原 ids / 载荷不同 HOMEWORK_OPERATION_CONFLICT）
+- 同 planId 重复布置 HOMEWORK_PLAN_ALREADY_ASSIGNED、by-plan-ids 查询边界（空、>100）
+- 守卫：提交/批阅/批注返回 HOMEWORK_NOT_NORMAL，日历/每日提交/学生进度返回 HOMEWORK_NOT_PERIODIC，且不写数据
+- 删除沿用 Pending-only 规则
+
+## PostgreSQL 集成测试（可选，需真实实例）
+
+设置 `HOMEWORK_REFERENCE_TEST_CONNECTION`（指向可自由建库的管理连接串，PostgreSQL 15）后运行，未设置时自动跳过：
+
+- `StorageReferencePostgresTests`：StorageReferences 快照初始化、字节上限与不兼容 schema 拒绝；含 VocabularyPlan 行不产生引用的验证。
+- `VocabularyPlanPostgresTests`：全新库补列与部分唯一索引（UX_homework_plan_id / UX_homework_operation_student）幂等创建、唯一约束生效与 NULL 豁免、旧库升级后结构与全新库一致且历史行 plan_id 为 NULL、同 planId 并发只成功一个（409）、同 operationId 并发只创建一组行、删除 homework 行后 planId 可重新布置。
 
 ## 运行方式
 

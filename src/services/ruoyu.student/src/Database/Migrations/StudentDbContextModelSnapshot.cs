@@ -356,6 +356,102 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.HasOne("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity",null).WithMany().HasForeignKey("SnapshotId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 b.ToTable("source_handoff_receipt");
             });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.MemoryCardEntity", b =>
+            {
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
+                b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
+                b.Property<int>("State").HasColumnType("smallint").HasColumnName("state");
+                b.Property<double?>("Stability").HasColumnType("double precision").HasColumnName("stability");
+                b.Property<double?>("Difficulty").HasColumnType("double precision").HasColumnName("difficulty");
+                b.Property<DateTimeOffset>("DueAt").HasColumnType("timestamp with time zone").HasColumnName("due_at");
+                b.Property<int>("Reps").HasColumnType("integer").HasColumnName("reps");
+                b.Property<int>("Lapses").HasColumnType("integer").HasColumnName("lapses");
+                b.Property<DateTimeOffset>("LastReviewedAt").HasColumnType("timestamp with time zone").HasColumnName("last_reviewed_at");
+                b.Property<DateTimeOffset>("FirstLearnedAt").HasColumnType("timestamp with time zone").HasColumnName("first_learned_at");
+                b.Property<Guid?>("FirstLearnedPlanId").HasColumnType("uuid").HasColumnName("first_learned_plan_id");
+                b.Property<int?>("LearningStep").HasColumnType("integer").HasColumnName("learning_step");
+                b.Property<int>("Version").HasColumnType("integer").HasColumnName("version").IsConcurrencyToken();
+                b.HasKey("StudentId", "WordKey", "MeaningKey");
+                b.HasIndex("StudentId", "DueAt");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Student");
+                b.ToTable("vocab_memory_card");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.MemoryReviewLogEntity", b =>
+            {
+                b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint").HasColumnName("id");
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<string>("WordKey").IsRequired().HasColumnType("text").HasColumnName("word_key");
+                b.Property<string>("MeaningKey").IsRequired().HasColumnType("text").HasColumnName("meaning_key");
+                b.Property<int>("Rating").HasColumnType("smallint").HasColumnName("rating");
+                b.Property<DateTimeOffset>("ReviewedAt").HasColumnType("timestamp with time zone").HasColumnName("reviewed_at");
+                b.Property<double?>("StabilityBefore").HasColumnType("double precision").HasColumnName("stability_before");
+                b.Property<double?>("DifficultyBefore").HasColumnType("double precision").HasColumnName("difficulty_before");
+                b.Property<DateTimeOffset?>("DueBefore").HasColumnType("timestamp with time zone").HasColumnName("due_before");
+                b.Property<double>("StabilityAfter").HasColumnType("double precision").HasColumnName("stability_after");
+                b.Property<double>("DifficultyAfter").HasColumnType("double precision").HasColumnName("difficulty_after");
+                b.Property<DateTimeOffset>("DueAfter").HasColumnType("timestamp with time zone").HasColumnName("due_after");
+                b.Property<int>("ElapsedDays").HasColumnType("integer").HasColumnName("elapsed_days");
+                b.HasKey("Id");
+                b.HasIndex("StudentId", "WordKey", "MeaningKey");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.MemoryCardEntity", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId", "WordKey", "MeaningKey")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.ToTable("vocab_review_log");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", b =>
+            {
+                b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                b.Property<Guid>("StudentId").HasColumnType("uuid").HasColumnName("student_id");
+                b.Property<string>("BookId").IsRequired().HasColumnType("text").HasColumnName("book_id");
+                b.Property<string>("UnitIds").HasColumnType("text").HasColumnName("unit_ids");
+                b.Property<int>("DailyNewWords").HasColumnType("integer").HasColumnName("daily_new_words");
+                b.Property<int>("Controller").HasColumnType("smallint").HasColumnName("controller");
+                b.Property<Guid?>("ControllerTeacherId").HasColumnType("uuid").HasColumnName("controller_teacher_id");
+                b.Property<int>("Status").HasColumnType("smallint").HasColumnName("status");
+                b.Property<DateOnly>("StartDate").HasColumnType("date").HasColumnName("start_date");
+                b.Property<int>("TotalWords").HasColumnType("integer").HasColumnName("total_words");
+                b.Property<int>("Version").HasColumnType("integer").HasColumnName("version").IsConcurrencyToken();
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                b.HasKey("Id");
+                b.HasIndex("StudentId").IsUnique().HasDatabaseName("IX_vocab_plan_student_id_active").HasFilter("status = 1");
+                b.HasIndex("StudentId", "Status", "UpdatedAt");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Student");
+                b.ToTable("vocab_plan");
+            });
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabPlanChangeEntity", b =>
+            {
+                b.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+                b.Property<Guid>("PlanId").HasColumnType("uuid").HasColumnName("plan_id");
+                b.Property<int>("ActorType").HasColumnType("smallint").HasColumnName("actor_type");
+                b.Property<Guid?>("ActorTeacherId").HasColumnType("uuid").HasColumnName("actor_teacher_id");
+                b.Property<string>("Action").IsRequired().HasColumnType("text").HasColumnName("action");
+                b.Property<string>("BeforeValues").HasColumnType("text").HasColumnName("before_values");
+                b.Property<string>("AfterValues").HasColumnType("text").HasColumnName("after_values");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.HasKey("Id");
+                b.HasIndex("PlanId", "CreatedAt");
+                b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabPlanEntity", "Plan")
+                    .WithMany()
+                    .HasForeignKey("PlanId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+                b.Navigation("Plan");
+                b.ToTable("vocab_plan_change");
+            });
 Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Configure(modelBuilder);
 #pragma warning restore 612, 618
         }

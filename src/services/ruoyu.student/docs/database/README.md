@@ -17,6 +17,10 @@
 | image_fingerprint | 图片指纹 | [tables/image_fingerprint.md](./tables/image_fingerprint.md) |
 | returned_record_operation | 退回记录幂等操作 | [tables/returned_record_operation.md](./tables/returned_record_operation.md) |
 | upload_record_removal_tombstone | 上传记录删除墓碑 | [tables/upload_record_removal_tombstone.md](./tables/upload_record_removal_tombstone.md) |
+| vocab_memory_card | 词汇学习记忆卡 | [tables/vocab_memory_card.md](./tables/vocab_memory_card.md) |
+| vocab_review_log | 记忆卡评分日志（只追加） | [tables/vocab_review_log.md](./tables/vocab_review_log.md) |
+| vocab_plan | 词汇学习计划 | [tables/vocab_plan.md](./tables/vocab_plan.md) |
+| vocab_plan_change | 计划变更记录（只追加） | [tables/vocab_plan_change.md](./tables/vocab_plan_change.md) |
 
 ## 实体关系
 
@@ -26,6 +30,8 @@
 - 一条上传记录对应多个图片指纹（一对多，删除来源时 SET NULL 保留指纹）
 - upload_source_snapshot 永久保留原来源历史；未消费时冻结current，消费后由source_handoff_receipt永久归档保护，无current FK或物理释放
 - 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id，无外键）
+- 一个学生档案可以有多张词汇记忆卡 vocab_memory_card（一对多，级联删除）；每张卡对应 0..N 条评分日志 vocab_review_log（一对多，级联删除）
+- 一个学生档案可以有多个词汇学习计划 vocab_plan（一对多，级联删除；同一时间至多一个 Active，由部分唯一索引约束）；每个计划对应 0..N 条变更记录 vocab_plan_change（一对多，级联删除）
 
 详细关系图见 [relations.md](./relations.md)
 

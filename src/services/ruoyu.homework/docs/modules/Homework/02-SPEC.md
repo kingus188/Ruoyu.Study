@@ -2,16 +2,17 @@
 
 ## 功能概述
 
-Homework 服务提供两大能力：
+Homework 服务提供三大能力：
 
 1. **Normal 作业**：一次性作业提交-批阅链路（原 gRPC 9 RPC → 迁移为 HTTP）。教师布置时选择正确率、分数制或仅评语；学生上传图片/备注完成作业，教师按该方案批阅并可再次修改结果。
 2. **PeriodicCheckIn 周期性打卡**：教师指派连续 N 天打卡任务，学生每日上传图片，双方查看完成统计；无评分、无补交、仅 `submitted`/`absent` 两种每日状态。
+3. **VocabularyPlan 背单词作业**：教师把词汇学习计划布置为作业。Homework 只保存 `planId` 引用，不拥有计划参数、进度或打卡统计（Vocabulary Learning 上下文所有，ADR-0019）；计划存在性与归属由 Teacher Portal 在调用前校验。该类型不能提交、批阅、批注或每日打卡。
 
 本模块的 WebAPI-Only 目标态已冻结在 ADR-003。**所有 API 仅通过 HTTP 协议暴露，禁止新增 gRPC 端点。**
 
 ## 1. 接口变更
 
-### 1.1 WebAPI 端点清单（全部 15 个）
+### 1.1 WebAPI 端点清单（全部 17 个）
 
 #### Normal 作业（9 个，由 gRPC 迁移）
 
@@ -37,6 +38,15 @@ Homework 服务提供两大能力：
 | 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 指定管辖学生进度（studentId 由 BFF 校验并注入）|
 | 14 | GET | `/api/admin/homework/teacher/periodic-tasks` | 教师 | 当前教师打卡任务列表（teacherId 由 BFF 注入）|
 | 15 | GET | `/api/admin/homework/{id}/student-calendar` | 教师 | 单个学生的打卡日历（含每日图片路径，studentId 由 BFF 校验并注入）|
+
+#### VocabularyPlan 背单词作业（2 个，纯 HTTP）
+
+| # | HTTP | 端点 | 身份 | 说明 |
+|---|------|------|------|------|
+| 16 | POST | `/api/admin/homework/vocabulary-plan` | 教师/管理员 | 布置背单词作业（每名学生一行 homework，引用 planId；operationId 幂等）|
+| 17 | POST | `/api/admin/homework/vocabulary-plan/by-plan-ids` | 教师/管理员 | 按 planId 列表查询已布置的 homework 行（≤100 个，供 Portal 判断计划是否已布置）|
+
+> 类型守卫：提交（#6）、批阅（#7）、批注、日历（#11/#15）、每日打卡（#12）、学生进度（#13）对 `VocabularyPlan` 行分别返回 `HOMEWORK_NOT_NORMAL` 或 `HOMEWORK_NOT_PERIODIC`（复用现有错误码，不新增守卫错误码），且不写任何数据。删除沿用 `DELETE /api/homework/{id}`（仅 Pending 可删；删除 homework 行即释放 planId，可重新布置）。教师任务列表（`GET /api/admin/homework/teacher/tasks`）与学生任务列表（`GET /api/homework`）包含 `VocabularyPlan` 行并返回 `planId`（其他类型为 null）；教师打卡批次列表（#14）只含 PeriodicCheckIn。
 
 ### 1.2 对应关系（gRPC → HTTP）
 
@@ -100,7 +110,8 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "deadline": "2026-07-20T23:59:59Z",
   "created_at": "...",
   "updated_at": "...",
-  "homework_type": "Normal | PeriodicCheckIn",
+  "homework_type": "Normal | PeriodicCheckIn | VocabularyPlan",
+  "planId": "uuid | null",
   "detail": {
     "image_paths": ["uploads/.../photo1.jpg"],
     "comments": "completed",
@@ -109,6 +120,8 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   }
 }
 ```
+
+`planId` 仅 `VocabularyPlan` 行非空（引用的词汇学习计划）；其他类型为 null。`VocabularyPlan` 行 `gradingType`/`maxScore`/`deadline` 为 null，`detail` 为 null（该类型无提交图片）。
 
 #### UpdateHomework（body，全部可选）
 
@@ -294,6 +307,42 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 - 列表按 `startDate` 降序 + `createdAt` 降序 + `representativeHomeworkId` 稳定排序。
 - `subject` 过滤在批次查询中生效。
 
+### 2.3 VocabularyPlan DTO
+
+#### CreateVocabularyPlan（body）
+
+```json
+{
+  "teacherId": "uuid",
+  "title": "Unit 1-4 背单词",
+  "assignmentInstructions": "每天完成计划内单词复习",
+  "items": [
+    { "studentId": "uuid", "planId": "uuid" }
+  ],
+  "operationId": "uuid"
+}
+```
+
+响应：`{ "homework_ids": ["uuid", ...] }`（每名学生一行 homework，同一请求共享一个新 `batch_id`）
+
+- `teacherId` 与 PeriodicCheckIn 相同，只能由 Teacher Portal BFF 从 JWT claims 注入；BFF 还须在调用前校验教师英语学科权限、管辖学生以及计划归属（Homework 不校验计划存在性，ADR-0002 信任模型）。
+- `subject` 固定为英语（3），`startDate`/`periodDays`/`deadline`/`gradingType`/`maxScore` 为空：完成窗口与要求由计划本身决定，Homework 不保存计划参数。
+- `items` 为空、`studentId` 空或非 GUID → 400 `HOMEWORK_STUDENT_IDS_REQUIRED`；`planId`/`operationId` 缺失或非法 GUID → 400 `HOMEWORK_INVALID_REQUEST`。
+- 同一请求内：完全重复的 `(studentId, planId)` 对去重；同一 `studentId` 出现两个不同 `planId` → 400 `HOMEWORK_INVALID_REQUEST`；同一 `planId` 出现给两名学生 → 409 `HOMEWORK_PLAN_ALREADY_ASSIGNED`。
+- **operationId 幂等**：同一 `operationId` 重放时按其已有行比对 `(studentId, planId)` 集合与 `title`（studentId 大小写不敏感）：一致 → 返回首次创建的 `homework_ids`，不写任何数据；不一致 → 409 `HOMEWORK_OPERATION_CONFLICT`。
+- **防重复布置**：同一 `planId` 已有 `VocabularyPlan` homework 行 → 409 `HOMEWORK_PLAN_ALREADY_ASSIGNED`（部分唯一索引 `UX_homework_plan_id` 兜底并发窗口；homework 行删除即释放该 planId）。
+- 请求在保存前校验失败不写任何数据；保存本身是单个 EF 事务，冲突或失败时整体回滚。
+
+#### ByPlanIds（body）
+
+```json
+{ "planIds": ["uuid", "uuid"] }
+```
+
+响应：`{ "items": [HomeworkModel...], "totalCount": n }`（只返回 `VocabularyPlan` 行，确定性按 planId → createdAt → id 排序）
+
+- 供 Teacher Portal 判断某计划是否已被布置。`planIds` 为空 → 400；超过 100 个 → 400；非法 GUID → 400（均 `HOMEWORK_INVALID_REQUEST`）。
+
 ## 3. 错误码表
 
 | HTTP | errorCode | 触发场景 |
@@ -306,10 +355,12 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 | 400 | `HOMEWORK_OUT_OF_RANGE` | DailySubmit 日期不在任务窗口内 |
 | 400 | `HOMEWORK_NOT_TODAY` | DailySubmit 日期不是今天（按用户本地时区）|
 | 400 | `HOMEWORK_INVALID_DATE` | startDate/subDate 不是严格 `yyyy-MM-dd` 或日期不存在 |
-| 400 | `HOMEWORK_INVALID_REQUEST` | 日期字段为 null/非字符串，或其他 JSON 类型/重复字段冲突 |
+| 400 | `HOMEWORK_INVALID_REQUEST` | 日期字段为 null/非字符串，或其他 JSON 类型/重复字段冲突；VocabularyPlan 的 planId/operationId 缺失或非法 GUID、同请求一名学生两个计划、by-plan-ids 越界 |
 | 400 | `HOMEWORK_INVALID_IMAGE_COUNT` | Normal 单次新增超过 9 张、累计超过 30 张，或 DailySubmit 图片超过 9 张 |
 | 400 | `HOMEWORK_INVALID_TIMEZONE` | DailySubmit 时区偏移超出合法范围（-720 ~ +840 分钟）|
-| 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId |
+| 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId，或 VocabularyPlan 创建缺少/非法 teacherId |
+| 409 | `HOMEWORK_PLAN_ALREADY_ASSIGNED` | VocabularyPlan：同一 planId 已有 homework 行（含并发竞态由 `UX_homework_plan_id` 兜底）|
+| 409 | `HOMEWORK_OPERATION_CONFLICT` | VocabularyPlan：同一 operationId 以不同载荷重放（含并发竞态由 `UX_homework_operation_student` 兜底）|
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | 403 | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
 | 400 | `HOMEWORK_INVALID_GRADING_TYPE` | 批阅方式不是 Percentage / Points / CommentOnly |

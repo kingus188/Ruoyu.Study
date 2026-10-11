@@ -21,11 +21,34 @@ public class StudentDbContext : DbContext
     public DbSet<ImageFingerprintEntity> ImageFingerprints { get; set; } = null!;
     public DbSet<UploadRecordRemovalTombstoneEntity> UploadRecordRemovalTombstones { get; set; } = null!;
     public DbSet<ReturnedRecordOperationEntity> ReturnedRecordOperations { get; set; } = null!;
+    public DbSet<MemoryCardEntity> MemoryCards => Set<MemoryCardEntity>();
+    public DbSet<MemoryReviewLogEntity> MemoryReviewLogs => Set<MemoryReviewLogEntity>();
+    public DbSet<VocabPlanEntity> VocabPlans => Set<VocabPlanEntity>();
+    public DbSet<VocabPlanChangeEntity> VocabPlanChanges => Set<VocabPlanChangeEntity>();
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         int count;
         try { count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false); }
+        catch (DbUpdateException error) when (TouchesMemoryCard(error) && IsMemoryCardWriteConflict(error))
+        {
+            // Concurrent reviews of the same card: optimistic version check failed
+            // or two first ratings raced on the composite primary key.
+            ChangeTracker.Clear();
+            throw new Ruoyu.Study.Student.Domain.Services.MemoryCardConflictException();
+        }
+        catch (DbUpdateException error) when (TouchesVocabPlan(error) && IsVocabPlanWriteConflict(error))
+        {
+            // Concurrent plan writes: optimistic version check failed, or two
+            // creations raced on the partial unique index that keeps at most
+            // one Active plan per student.
+            ChangeTracker.Clear();
+            if (error is DbUpdateConcurrencyException)
+            {
+                throw new Ruoyu.Study.Student.Domain.Services.VocabPlanVersionConflictException();
+            }
+            throw new Ruoyu.Study.Student.Domain.Services.VocabPlanActiveExistsException();
+        }
         catch (DbUpdateException error) when (error.InnerException is Npgsql.PostgresException { SqlState: "P0001", MessageText: "source_frozen" })
         {
             ChangeTracker.Clear();
@@ -114,5 +137,70 @@ public class StudentDbContext : DbContext
                   .HasForeignKey(e => e.UploadRecordId)
                   .OnDelete(DeleteBehavior.SetNull);
         });
+
+        modelBuilder.Entity<MemoryCardEntity>(entity =>
+        {
+            entity.HasKey(e => new { e.StudentId, e.WordKey, e.MeaningKey });
+            entity.HasIndex(e => new { e.StudentId, e.DueAt });
+            entity.Property(e => e.State).HasColumnType("smallint");
+            entity.Property(e => e.Version).IsConcurrencyToken();
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MemoryReviewLogEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Rating).HasColumnType("smallint");
+            entity.HasIndex(e => new { e.StudentId, e.WordKey, e.MeaningKey });
+            entity.HasOne<MemoryCardEntity>()
+                  .WithMany()
+                  .HasForeignKey(e => new { e.StudentId, e.WordKey, e.MeaningKey })
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VocabPlanEntity>(entity =>
+        {
+            // 「每个 student_id 至多一个 Active」由部分唯一索引兜底（status = 1 = Active）。
+            entity.HasIndex(e => e.StudentId)
+                .IsUnique()
+                .HasDatabaseName("IX_vocab_plan_student_id_active")
+                .HasFilter("status = 1");
+            entity.HasIndex(e => new { e.StudentId, e.Status, e.UpdatedAt });
+            entity.Property(e => e.Controller).HasColumnType("smallint");
+            entity.Property(e => e.Status).HasColumnType("smallint");
+            entity.Property(e => e.Version).IsConcurrencyToken();
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VocabPlanChangeEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ActorType).HasColumnType("smallint");
+            entity.HasIndex(e => new { e.PlanId, e.CreatedAt });
+            entity.HasOne(e => e.Plan)
+                  .WithMany()
+                  .HasForeignKey(e => e.PlanId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
     }
+
+    private static bool TouchesMemoryCard(DbUpdateException error) =>
+        error.Entries.Any(entry => entry.Metadata.ClrType == typeof(MemoryCardEntity));
+
+    private static bool IsMemoryCardWriteConflict(DbUpdateException error) =>
+        error is DbUpdateConcurrencyException ||
+        error.InnerException is Npgsql.PostgresException { SqlState: "23505" };
+
+    private static bool TouchesVocabPlan(DbUpdateException error) =>
+        error.Entries.Any(entry => entry.Metadata.ClrType == typeof(VocabPlanEntity));
+
+    private static bool IsVocabPlanWriteConflict(DbUpdateException error) =>
+        error is DbUpdateConcurrencyException ||
+        error.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 }

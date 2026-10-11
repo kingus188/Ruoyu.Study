@@ -141,6 +141,14 @@ public static class DatabaseInitializer
                 UploadContentRevisionSchema.Sql + UploadSourceSnapshotSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             "source_handoff_receipt" => ("BEGIN;" + SourceHandoffSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             "storage_reference_snapshot" => Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql,
+            // Vocabulary learning (IKKT4S): dual-track idempotent creation of the
+            // memory card and review log tables for stamped/legacy databases.
+            "vocab_memory_card" => VocabularyLearningSchema.CardSql,
+            "vocab_review_log" => VocabularyLearningSchema.LogSql,
+            // Vocabulary learning (IKKT4U): dual-track idempotent creation of the
+            // plan and plan change tables for stamped/legacy databases.
+            "vocab_plan" => VocabularyPlanSchema.PlanSql,
+            "vocab_plan_change" => VocabularyPlanSchema.ChangeSql,
             _ => null
         };
     }

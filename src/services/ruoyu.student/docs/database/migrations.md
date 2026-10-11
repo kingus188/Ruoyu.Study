@@ -19,6 +19,8 @@
 | AddUploadSourceSnapshot | 2026-10-02 | 新增不可变 manifest/exact-key 引用、RESTRICT FK 和来源内容/删除 guards，默认不取得历史快照 |
 | AddUploadContentRevision | 2026-10-02 | 新增非空 UUID 与内容投影函数/触发器；现有记录仅回填新字段，保留内容、Version 与 scan fence，启动双轨幂等修复缺失结构 |
 | AddUploadRecordRemovalTombstone | 2026-09-30 | 新增 `upload_record_removal_tombstone` 表（上传记录删除墓碑，IKJEY6）：record_id 主键、removed_at、removed_image_count；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写与回填；回滚 = 部署回退旧版本 |
+| AddVocabularyLearningCards | 2026-10-11 | 新增 `vocab_memory_card`、`vocab_review_log` 两张表（词汇学习记忆卡与评分日志，IKKT4S）：卡主键 (student_id, word_key, meaning_key)、(student_id, due_at) 索引、学生级联删除；日志只追加、bigint identity 主键、随卡级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
+| AddVocabularyLearningPlans | 2026-10-11 | 新增 `vocab_plan`、`vocab_plan_change` 两张表（词汇学习计划与变更记录，IKKT4U）：计划含部分唯一索引 `IX_vocab_plan_student_id_active (student_id) WHERE status = 1`（每学生至多一个 Active 的数据库兜底）、学生级联删除、version 乐观并发；变更记录只追加、随计划级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
 
@@ -31,6 +33,28 @@
 - 快照 `StudentDbContextModelSnapshot.cs` 移除 `ImageUploadRecordEntity` 的 `Classification`/`Grade`/`Subject` 陈旧属性映射，与当前模型一致，避免下次 `migrations add` 生成虚假 DropColumn。
 
 不对已初始化生产库补写/修正 EF 历史（initializer 的 stamp/遗留路径语义零改动）；废弃列（classification/subject/grade）的收敛权威仍是启动期 `EnsureUploadRecordSchemaAsync`。门禁测试：`Tests/MigrationDiscoveryPostgresTests.cs`（纯链 13 条 + 实体写入 + 幂等 + 盖章/缺列两种形态），全程不调用 `DatabaseInitializer`。
+
+## 词汇学习记忆卡迁移与回退
+
+`AddVocabularyLearningCards`（20261011000000，第 18 条可发现迁移）以单条幂等 SQL 创建
+[vocab_memory_card](./tables/vocab_memory_card.md) 与 [vocab_review_log](./tables/vocab_review_log.md)。
+全新库纯迁移链、盖章缺表库（`DatabaseInitializer` 双轨修复）与重复启动三种形态收敛到相同结构
+（门禁：`Tests/VocabularyMigrationPostgresTests.cs`，全程用 `information_schema` 比对）。
+
+回退代码后新表保留不影响旧版本（旧二进制不读写这两张表）。需要删除结构时：先停写并备份
+（评分日志是学习历史），确认所有学习写方停机后执行 Down——Down 只删除这两张新增表，
+其余表不受影响；删除后学习记录不可恢复，重新升级从空卡重新开始。
+
+## 词汇学习计划迁移与回退
+
+`AddVocabularyLearningPlans`（20261011010000，第 19 条可发现迁移，晚于 IKKT4S 的 20261011000000）以单条幂等 SQL 创建
+[vocab_plan](./tables/vocab_plan.md) 与 [vocab_plan_change](./tables/vocab_plan_change.md)。
+与记忆卡迁移相同：全新库纯迁移链、盖章缺表库（`DatabaseInitializer` 双轨修复）与重复启动三种形态收敛到相同结构
+（门禁：`Tests/VocabularyPlanMigrationPostgresTests.cs`，全程用 `information_schema` 比对）。
+
+回退代码后新表保留不影响旧版本（旧二进制不读写这两张表）。需要删除结构时：先停写并备份（变更记录是计划的修改历史），
+确认所有计划写方停机后执行 Down——Down 只删除这两张新增表，其余表（含 IKKT4S 的两张词表）不受影响；
+删除后学生的计划与变更历史不可恢复。
 
 ## 已移除的表
 
