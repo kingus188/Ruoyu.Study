@@ -40,6 +40,12 @@ node tests/frontend/login-fixture.cjs
 
 学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、批量计划、普通/周期兼容和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“背单词→我的统计”和“上传与记录→作业本”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示、作业进度与每日入口。退出自有fixture即清理，不访问真实后端或替代部署联测。
 
+## 学生无计划复习
+
+使用学生端真实构建和 `node tests/frontend/vocabulary-learning-fixture.cjs` 的独立动态 loopback 服务，虚构账户登录后进入每日学习。`POST /__control` 设置 `{ "noPlan": true, "history": "Ended" }`（亦可 Completed）验证历史到期入口；reviewsAllDue=0 验证无卡，unlocatable=true 验证无法出题，activeRace=true 模拟409后切回今日计划。默认两方向交替；不认识/错误保留到期词，再次出现后正确作答减少到期数。fail/failToday验证503及正确答案保留；expired验证410重取。创建计划按钮进入既有管理，统计/作业入口仍独立。
+
+实际浏览器用独立用户配置检查手机与桌面布局、四项未判分无正确标记、答后正确项、空态/无法出题、409、创建计划、离开/切学生/退出清空；GET /__evidence只记录虚构请求字段、计数与状态，自由作答不增加learned/reviewed。fixture不连接真实Student/Lexarbor，不能代替整体部署演示。停止自有Node服务与浏览器即可清理。
+
 ## 教师词汇概览
 
 在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/Completed/Ended/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。

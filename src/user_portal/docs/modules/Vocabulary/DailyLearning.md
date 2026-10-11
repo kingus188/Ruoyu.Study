@@ -1,6 +1,6 @@
 # 学生每日词汇学习
 
-“背单词”下的“每日学习”提供今日新词、全部到期复习和再学一组。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）显示创建计划引导，暂不提供自由复习。
+“背单词”下的“每日学习”提供今日新词、全部到期复习和再学一组。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
 
 ## BFF
 

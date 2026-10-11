@@ -62,7 +62,7 @@
         <button :class="{ active: vocabularySection === 'plans' }" @click="vocabularySection = 'plans'">计划管理</button>
       </nav>
       <VocabularyStats v-if="vocabularySection === 'statistics'" />
-      <VocabularyLearning v-else-if="vocabularySection === 'learning'" />
+      <VocabularyLearning v-else-if="vocabularySection === 'learning'" @create-plan="vocabularySection = 'plans'" />
       <VocabularyPlans v-else />
     </div>
 
