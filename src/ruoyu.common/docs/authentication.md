@@ -80,6 +80,8 @@ Admin 与 Doctheca（原 DocLibrary，已迁出，ADR-0012）的 Cookie Token �
 
 SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。角色字符串由 `RoleConstants` 统一定义：`student`、`teacher`、`assistant`、`admin`。`ClaimsPrincipalExtensions` 为控制器提供用户 ID、角色与 staff 判断的兼容读取。
 
+`GetUserId` 与 `IsInAnyRole` 接受可空的 `ClaimsPrincipal`，保持既有容错契约：主体为 null 时分别返回 null 和 false；这不改变认证或授权策略。
+
 `AddRuoyuJwtBearer` 建立 `RequireAuthenticatedUser` fallback policy。健康检查、登录、回调、静态 SPA fallback 等匿名入口必须显式 `.AllowAnonymous()`；Doctheca（原 DocLibrary，已迁出，ADR-0012）额外保留要求 `role=admin` 的 Admin policy。
 
 ## Admin AppId 受众兼容窗口（IKJ8PJ）
