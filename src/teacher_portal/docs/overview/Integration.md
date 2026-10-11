@@ -27,6 +27,8 @@
 | INT-21 | Homework Service | POST /api/homework/periodic（创建打卡任务）| 出 | HTTP | 教师给学生创建 N 天打卡任务（按学生数批量落 homework 行）|
 | INT-22 | Homework Service | GET /api/homework/{id}/students-progress | 出 | HTTP | 查看打卡任务全部学生进度 |
 | INT-23 | Homework Service | GET /api/admin/homework/{id}/student-calendar | 出 | HTTP | 查看单个学生的打卡日历与每日图片路径；BFF 注入 teacherId 并先校验学生归属 |
+| INT-24 | Student Service | GET/POST/PUT /api/vocabulary/*（计划生命周期与词库转发）| 出 | HTTP | 词汇学习计划的建/接管/改/结束/释放、计划查询与词书单元浏览（IKKT4Z）|
+| INT-25 | Homework Service | POST /api/admin/homework/vocabulary-plan（含 by-plan-ids、DELETE /api/homework/{id}）| 出 | HTTP | 背单词作业行的创建（operationId 幂等）、按计划查询与删除（撤销指派）|
 
 > 注：INT-20~23 现经教师 BFF（5004）同源访问，BFF 承担鉴权不透传 JWT，body/query 原样转发 → homework:5009。详见下方 BFF 配置。
 >
@@ -58,3 +60,12 @@ Homework 服务（5009）通过命名 HttpClient `HomeworkService` 调用（定�
 - 路由：前端 `/api/homework`、`/api/admin/homework`（BFF 同源）→ BFF `ForwardAsync` 的 path 必须含 `api/` 前缀（如 `api/homework`、`api/admin/homework/periodic`）→ `HomeworkService:Url` 的 `/api/*` 路由
 
 > Consul 配置在进程启动时加载。修改 `HomeworkService:Url` 后需要重启 Teacher Portal API 才会生效。
+
+## Vocabulary BFF 配置（IKKT4Z）
+
+词汇学习计划端点经类型化 HttpClient `VocabularyPlanProxyService` 调用 Student 服务（定义在 `backend/Program.cs`）：
+
+- BaseAddress: `StudentService:Url`（本地开发默认 `http://localhost:5005`，与 `IStudentHttpClient` 同源配置）
+- 鉴权与 Homework BFF 相同：BFF 是唯一鉴权边界，不透传用户 JWT；教师身份、英语学科（SubjectConstants 3）与管辖学生在 `AdminVocabularyController` 校验后注入可信 teacherId/studentId
+- 出站 JSON 由 BFF 重建（`HomeworkJsonParser` 规范化），Homework 侧背单词作业行复用 `HomeworkService` 命名 HttpClient
+- 端点契约与编排语义详见 [modules/Vocabulary/TeacherVocabularyPlans.md](../modules/Vocabulary/TeacherVocabularyPlans.md)

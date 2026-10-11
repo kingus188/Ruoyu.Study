@@ -179,6 +179,15 @@
       @close="showNormalHomework = false"
       @reviewed="loadRecords"
     />
+    <VocabPlanDetailModal
+      :visible="showVocabPlanDetail"
+      :plan-id="vocabPlanId"
+      :homework-id="vocabHomeworkId"
+      :student-name="selectedStudent?.name ?? null"
+      :task-title="vocabPlanTitle"
+      @close="showVocabPlanDetail = false"
+      @changed="loadRecords"
+    />
   </div>
 </template>
 
@@ -187,6 +196,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework } from '@/composables/useHomework'
+import { useVocabulary, type VocabPlan } from '@/composables/useVocabulary'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -194,6 +204,7 @@ import RecordCard from './RecordCard.vue'
 import CreateTaskModal from './CreateTaskModal.vue'
 import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
+import VocabPlanDetailModal from './VocabPlanDetailModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
@@ -210,6 +221,7 @@ interface CategoryFilter {
 const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks } = useHomework()
+const { fetchPlansByIds } = useVocabulary()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -239,6 +251,11 @@ const progressHomeworkId = ref<string | null>(null)
 const progressTaskTitle = ref('')
 const showNormalHomework = ref(false)
 const normalHomeworkId = ref<string | null>(null)
+
+const showVocabPlanDetail = ref(false)
+const vocabPlanId = ref<string | null>(null)
+const vocabHomeworkId = ref<string | null>(null)
+const vocabPlanTitle = ref('')
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
@@ -504,9 +521,13 @@ const loadHomeworkRecords = async () => {
       studentCount: item.studentCount,
       type: 'homework',
       taskType: item.homeworkType,
+      planId: item.planId ?? undefined,
     }))
     totalCount.value = result.totalCount ?? 0
     totalPages.value = result.totalPages ?? 0
+
+    // 背单词作业卡片显示计划参数：按 planId 批量查询（进度/打卡率待批量统计接口，IKKT4W）。
+    await enrichVocabularyPlans()
   } else {
     recordList.value = []
     totalCount.value = 0
@@ -515,6 +536,29 @@ const loadHomeworkRecords = async () => {
       showToast(result.message || '获取作业列表失败', 'warning')
     }
   }
+}
+
+/**
+ * 背单词作业卡片参数补充：收集列表中的 planId 一次性批量查询，
+ * 把计划参数就地写入对应卡片。查询失败时静默降级（卡片不显示参数）。
+ */
+const enrichVocabularyPlans = async () => {
+  const planIds = Array.from(new Set(
+    recordList.value
+      .filter(item => item.type === 'homework' && item.taskType === 'VocabularyPlan' && typeof item.planId === 'string')
+      .map(item => item.planId as string)
+  ))
+  if (planIds.length === 0) return
+
+  const result = await fetchPlansByIds(planIds)
+  if (!result.success || !result.data) return
+
+  const planById = new Map<string, VocabPlan>(result.data.map(plan => [plan.id, plan]))
+  recordList.value = recordList.value.map(item => {
+    if (item.type !== 'homework' || item.taskType !== 'VocabularyPlan') return item
+    const plan = typeof item.planId === 'string' ? planById.get(item.planId) : undefined
+    return { ...item, vocabPlan: plan ?? null }
+  })
 }
 
 const handleCardClick = (item: RecordItem) => {
@@ -527,6 +571,12 @@ const handleCardClick = (item: RecordItem) => {
     // 点击打卡任务卡片应打开学生进度查看面板。
     if (item.taskType === 'PeriodicCheckIn' || item.homeworkType === 'PeriodicCheckIn') {
       handleViewProgress(item.id, item.title ?? '')
+    } else if (item.taskType === 'VocabularyPlan' || item.homeworkType === 'VocabularyPlan') {
+      // 背单词作业卡片：打开计划详情（修改参数 / 结束 / 撤销指派入口）。
+      vocabPlanId.value = typeof item.planId === 'string' ? item.planId : null
+      vocabHomeworkId.value = item.id
+      vocabPlanTitle.value = item.title ?? ''
+      showVocabPlanDetail.value = true
     } else {
       normalHomeworkId.value = item.id
       showNormalHomework.value = true

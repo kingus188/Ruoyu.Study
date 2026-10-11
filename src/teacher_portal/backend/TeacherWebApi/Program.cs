@@ -79,6 +79,15 @@ builder.Services.AddHttpClient("HomeworkService", client =>
 });
 builder.Services.AddScoped<HomeworkProxyService>();
 
+// ========== Vocabulary plan BFF（IKKT4Z，Student 服务词汇端点） ==========
+// BFF 是唯一鉴权边界：教师身份、英语学科与管辖学生在 controller 内校验后注入可信 ID；
+// Student 词汇端点为受信任内部调用（ADR-0002/ADR-0019），不透传用户 JWT。
+builder.Services.AddHttpClient<VocabularyPlanProxyService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+});
+
 builder.Services.AddSingleton<TeacherDbService>();
 builder.Services.AddSingleton<ISubjectResolver, TeacherSubjectResolver>();
 
