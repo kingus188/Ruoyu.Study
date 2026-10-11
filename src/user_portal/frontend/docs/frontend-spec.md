@@ -438,6 +438,6 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ## 词汇计划入口
 
-App 导航提供“上传与记录”和“背单词”；背单词使用 VocabularyPlans 组件与 useVocabularyPlans，不引入路由。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。当前不显示每日学习或统计入口。
+App 导航提供“上传与记录”和“背单词”；背单词使用 VocabularyPlans 组件与 useVocabularyPlans，不引入路由。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、四选项、判分答案和再学一组；状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。当前不显示统计入口。
 
 BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Vocabulary/Plans.md)。前端专项：`node --test tests/frontend/vocabulary-plans.test.cjs`（仓库根，先学生端 npm ci）；受控浏览器说明见[测试入口](../../../../tests/frontend/README.md)。

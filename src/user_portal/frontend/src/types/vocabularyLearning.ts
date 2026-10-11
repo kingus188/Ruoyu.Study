@@ -1,0 +1,26 @@
+export interface VocabularyToday {
+  planId: string
+  localDate: string
+  newWords: { target: number; learned: number }
+  review: { inScopeRequired: number; inScopeCompleted: number; allDue: number }
+  dayCompleted: boolean
+  completedAt: string | null
+  canLearnExtra: boolean
+}
+export type VocabularyMode = 'new' | 'review' | 'extra'
+export interface VocabularyQuestion {
+  id: string
+  kind: 'New' | 'Review' | 'Extra'
+  direction: 'EnglishToChinese' | 'ChineseToEnglish'
+  prompt: string
+  options: { optionId: string; text: string }[]
+  expiresAt: string
+}
+export type VocabularyNext = { status: 'question'; question: VocabularyQuestion } | { status: 'done'; reason: string }
+export interface VocabularyAnswer {
+  questionId: string
+  result: 'Correct' | 'Wrong' | 'Unknown'
+  correctOptionId: string
+  rating: string
+  dueAt: string
+}

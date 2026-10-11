@@ -13,7 +13,10 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_PLAN_NOT_FOUND", "VOCAB_PLAN_ACTIVE_EXISTS", "VOCAB_PLAN_VERSION_CONFLICT",
         "VOCAB_PLAN_NOT_ACTIVE", "VOCAB_PLAN_FORBIDDEN", "VOCAB_PLAN_SCOPE_EMPTY",
         "VOCAB_CATALOG_UNAVAILABLE", "VOCAB_BOOK_ID_REQUIRED", "VOCAB_UNIT_IDS_INVALID",
-        "VOCAB_DAILY_NEW_WORDS_INVALID", "VOCAB_VERSION_REQUIRED"
+        "VOCAB_DAILY_NEW_WORDS_INVALID", "VOCAB_VERSION_REQUIRED",
+        "VOCAB_QUESTION_NOT_FOUND", "VOCAB_QUESTION_EXPIRED", "VOCAB_DAY_NOT_COMPLETED",
+        "VOCAB_OPTION_INVALID", "VOCAB_MODE_INVALID", "VOCAB_LOCAL_DATE_INVALID",
+        "VOCAB_TIMEZONE_INVALID", "VOCAB_ELAPSED_INVALID"
     };
 
     public async Task<(int Status, JsonObject Body)> SendAsync(
@@ -29,14 +32,16 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
             if (status == 200 && parsed?["success"] is JsonValue success
                 && success.TryGetValue<bool>(out var ok) && ok && parsed.ContainsKey("data"))
                 return (200, parsed);
-            if (status is 400 or 403 or 404 or 409 or 422)
+            if (status is 400 or 403 or 404 or 409 or 410 or 422 or 503)
             {
                 var code = parsed?["code"] is JsonValue value && value.TryGetValue<string>(out var text)
                     && text != null && KnownCodes.Contains(text) ? text : "VOCAB_INVALID_REQUEST";
                 return Error(status, code, status switch
                 {
                     403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",
-                    409 => "计划已变化，请刷新后重试", 422 => "词书已停用，请重新选书",
+                    503 => "词汇服务暂时不可用，请重试",
+                    410 => "题目已过期，请重新获取下一题",
+                    409 => "计划或当日要求已变化，请刷新后重试", 422 => "词书已停用，请重新选书",
                     _ => "计划参数或范围无效"
                 });
             }

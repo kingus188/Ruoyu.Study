@@ -1,0 +1,121 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Xunit;
+
+namespace WebApi.Tests;
+
+public sealed class VocabularyLearningBoundaryTests
+{
+    private const string Student = "11111111-1111-1111-1111-111111111111";
+    private const string Other = "22222222-2222-2222-2222-222222222222";
+    private const string Question = "33333333-3333-3333-3333-333333333333";
+    private const string Option = "44444444-4444-4444-4444-444444444444";
+    private const string DateQuery = "localDate=2026-10-11&tzOffsetMinutes=480";
+    private static HttpClient Client(VocabularyFactory factory, bool authenticated = true)
+    {
+        factory.AllowedStudents = new() { new StudentInfo { Id = Student, Name = "Fixture student" } };
+        var client = factory.CreateClient();
+        if (authenticated) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(claims: new[] { new Claim("sub", "fixture-account") })));
+        return client;
+    }
+    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+    private static string Answer => $"{{\"optionId\":\"{Option}\",\"elapsedMs\":50,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":480}}";
+
+    [Fact]
+    public async Task AuthenticationAndMappingApplyToAllThreeRoutesAsync()
+    {
+        using var f = new VocabularyFactory(); using var anonymous = Client(f, false); using var client = Client(f);
+        foreach (var authenticated in new[] { false, true })
+        {
+            var c = authenticated ? client : anonymous; var student = authenticated ? Other : Student;
+            var expected = authenticated ? HttpStatusCode.Forbidden : HttpStatusCode.Unauthorized;
+            (await c.GetAsync($"/api/vocabulary/students/{student}/today?{DateQuery}")).StatusCode.Should().Be(expected);
+            (await c.PostAsync($"/api/vocabulary/students/{student}/questions/next?{DateQuery}", Json("{\"mode\":\"new\"}"))).StatusCode.Should().Be(expected);
+            (await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={student}", Json(Answer))).StatusCode.Should().Be(expected);
+        }
+        f.Handler.Requests.Should().BeEmpty();
+    }
+    [Theory]
+    [InlineData("localDate=2026-02-30&tzOffsetMinutes=480")]
+    [InlineData("localDate=2026-1-1&tzOffsetMinutes=480")]
+    [InlineData("localDate=2026-10-11&tzOffsetMinutes=841")]
+    [InlineData("localDate=2026-10-11&tzOffsetMinutes=-721")]
+    [InlineData("localDate=2026-10-11&tzOffsetMinutes=0&tzOffsetMinutes=1")]
+    [InlineData("localDate=2026-10-11&LocalDate=2026-10-12&tzOffsetMinutes=0")]
+    [InlineData("localDate=2026-10-11")]
+    public async Task InvalidDateAndRepeatedQueryNeverCallDownstreamAsync(string query)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        (await c.GetAsync($"/api/vocabulary/students/{Student}/today?{query}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{query}", Json("{\"mode\":\"new\"}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        f.Handler.Requests.Should().BeEmpty();
+    }
+    [Theory]
+    [InlineData("{\"mode\":\"new\",\"Mode\":\"review\"}")]
+    [InlineData("{\"mode\":\"new\",\"mode\":\"extra\"}")]
+    [InlineData("{\"mode\":12}")]
+    [InlineData("{\"mode\":\"invalid\"}")]
+    public async Task NextRejectsConflictingOrInvalidFieldsAsync(string body)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        (await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}", Json(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest); f.Handler.Requests.Should().BeEmpty();
+    }
+    [Fact]
+    public async Task NextCanonicalizesAndProjectsOnlyAnswerFreeQuestionAsync()
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject { ["status"] = "question", ["correctOptionId"] = Option, ["question"] = new JsonObject
+        { ["id"] = Question, ["kind"] = "New", ["direction"] = "EnglishToChinese", ["prompt"] = "hello", ["expiresAt"] = "2026-10-11T12:00:00Z", ["correctOptionId"] = Option,
+          ["options"] = new JsonArray(Enumerable.Range(0,4).Select(i => (JsonNode)new JsonObject { ["optionId"] = Option, ["text"] = $"Option {i}", ["isCorrect"] = true }).ToArray()) } };
+        var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}&secret=ignored", Json("{\"Mode\":\" NEW \",\"mode\":\" NEW \",\"actor\":{\"type\":\"teacher\"},\"studentId\":\"fake\"}"));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync(); text.Should().NotContain("correctOptionId").And.NotContain("isCorrect").And.Contain("hello");
+        f.Handler.Requests.Single().Body!.ToJsonString().Should().Be("{\"mode\":\"new\"}");
+        f.Handler.Requests.Single().Path.Should().Be($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}");
+        f.Handler.Requests.Single().HasCredentials.Should().BeFalse();
+    }
+    [Theory]
+    [InlineData("{\"unknown\":true,\"Unknown\":false,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
+    [InlineData("{\"unknown\":\"true\",\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
+    [InlineData("{\"unknown\":false,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
+    [InlineData("{\"unknown\":true,\"elapsedMs\":-1,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
+    [InlineData("{\"unknown\":true,\"elapsedMs\":86400001,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
+    [InlineData("{\"unknown\":true,\"elapsedMs\":0,\"localDate\":\"2026-02-30\",\"tzOffsetMinutes\":0}")]
+    public async Task InvalidAnswerDoesNotReachScoringAsync(string body)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        (await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest); f.Handler.Requests.Should().BeEmpty();
+    }
+    [Fact]
+    public async Task AnswerInjectsOnlyAuthorizedOwnerAndPreservesIdempotentResultAsync()
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject { ["questionId"] = Question, ["result"] = "Correct", ["correctOptionId"] = Option, ["rating"] = "Good", ["dueAt"] = "2026-10-12T12:00:00Z" };
+        var body = Answer.TrimEnd('}') + $",\"studentId\":\"{Other}\",\"actor\":{{\"type\":\"teacher\"}}}}";
+        var first = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(body));
+        var second = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(body));
+        first.StatusCode.Should().Be(HttpStatusCode.OK); (await first.Content.ReadAsStringAsync()).Should().Be(await second.Content.ReadAsStringAsync());
+        foreach (var request in f.Handler.Requests) { request.Body!.Count.Should().Be(5); request.Body["studentId"]!.GetValue<string>().Should().Be(Student); request.HasCredentials.Should().BeFalse(); }
+        // Student owns question lookup: a forged question still carries the authorized student, never a client-supplied owner.
+        f.Handler.Status = 404; f.Handler.Code = "VOCAB_QUESTION_NOT_FOUND";
+        (await c.PostAsync($"/api/vocabulary/questions/{Other}/answer?studentId={Student}", Json(Answer))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        f.Handler.Requests.Last().Body!["studentId"]!.GetValue<string>().Should().Be(Student);
+    }
+    [Theory]
+    [InlineData(404,"VOCAB_PLAN_NOT_FOUND")]
+    [InlineData(410,"VOCAB_QUESTION_EXPIRED")]
+    [InlineData(409,"VOCAB_DAY_NOT_COMPLETED")]
+    [InlineData(503,"VOCAB_CATALOG_UNAVAILABLE")]
+    public async Task DailyErrorsAreSafeAndRetainStatusAsync(int status,string code)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); f.Handler.Status = status; f.Handler.Code = code;
+        var response = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}",Json(Answer));
+        ((int)response.StatusCode).Should().Be(status); var text=await response.Content.ReadAsStringAsync(); text.Should().Contain("errorCode").And.NotContain("private upstream");
+    }
+}
