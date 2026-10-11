@@ -55,6 +55,7 @@
               <span v-if="record.deadline" class="meta-item">截止：{{ formatDate(record.deadline) }}</span>
             </template>
           </div>
+          <VocabularyPlanStatistics v-if="isVocabularyPlan(record)" :stats="record.vocabStats" :error="record.vocabStatsError" @retry="$emit('retry-statistics')" />
         </div>
       </template>
 
@@ -104,6 +105,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import type { RecordItem, ReanalyzeJobUiStatus } from '@/types'
 import type { VocabPlan } from '@/composables/useVocabulary'
 import { formatTime, getSubjectClass } from '@shared/utils/record'
@@ -115,6 +117,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  'retry-statistics': []
   'view-detail': [record: RecordItem]
   'view-images': [record: RecordItem]
 }>()

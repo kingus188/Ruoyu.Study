@@ -68,6 +68,44 @@ internal static class VocabularyStatisticsProjection
         result["items"] = projected;
         return result;
     }
+    public static JsonNode BatchOwners(JsonNode? node, IReadOnlySet<Guid> requested)
+    {
+        var data = Object(node);
+        if (data["plans"] is not JsonArray plans) throw Invalid();
+        var found = new HashSet<Guid>();
+        var result = new JsonArray();
+        foreach (var nodePlan in plans)
+        {
+            var plan = Object(nodePlan);
+            if (!TryId(plan["id"], out var id) || !requested.Contains(id) || !found.Add(id)) throw Invalid();
+            result.Add(Fields(plan, "id:g studentId:g"));
+        }
+        return result;
+    }
+    public static JsonNode PlanStats(JsonNode? node, IReadOnlySet<Guid> requested, IReadOnlySet<Guid> authorized, Guid student)
+    {
+        if (node is not JsonArray rows) throw Invalid();
+        var seen = new HashSet<Guid>();
+        var result = new JsonArray();
+        foreach (var nodeRow in rows)
+        {
+            var row = Object(nodeRow);
+            if (!TryId(row["planId"], out var id) || !requested.Contains(id) || !seen.Add(id) || !Valid(row["missing"], "b")) throw Invalid();
+            if (row["missing"]!.GetValue<bool>())
+            {
+                result.Add(Fields(row, "planId:g missing:b"));
+                continue;
+            }
+            if (!authorized.Contains(id)) throw Invalid();
+            RequireOwner(row, student);
+            RequireEnum(row, "status", "Active", "Completed", "Ended");
+            var output = Fields(row, "planId:g missing:b studentId:g status:s totalWords:n learnedWords:n learningProgress:r checkInDays:n elapsedDays:n checkInRate:r previouslyLearnedWords:n");
+            if (row["elapsedDays"]!.GetValue<int>() < 1 || row["previouslyLearnedWords"]!.GetValue<int>() > row["learnedWords"]!.GetValue<int>()) throw Invalid();
+            result.Add(output);
+        }
+        if (!seen.SetEquals(requested)) throw Invalid();
+        return result;
+    }
     private static void AddCoverage(JsonObject source, JsonObject target)
     {
         foreach (var pair in Fields(source, "stateCoverageStart:t? answerCoverageStart:t? knownStateLogCount:l unknownStateLogCount:l historyInsufficient:b"))

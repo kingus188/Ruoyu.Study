@@ -55,7 +55,7 @@
 
     <template v-else>
     <button v-if="activeCategory !== 'pending'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">背单词概览</button>
-    <VocabularyOverview v-if="showVocabularyOverview && activeCategory !== 'pending'" @close="showVocabularyOverview = false" />
+    <VocabularyOverview ref="overviewPanel" v-if="showVocabularyOverview && activeCategory !== 'pending'" @close="showVocabularyOverview = false" />
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -72,6 +72,7 @@
       </button>
     </div>
 
+    <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading">
@@ -96,6 +97,7 @@
             :key="item.id"
             :record="item"
             :style="{ '--stagger-index': index }"
+            @retry-statistics="loadRecords"
             @view-detail="handleCardClick"
             @view-images="openImageViewer"
           />
@@ -165,7 +167,7 @@
     <CreateTaskModal
       :visible="showCreateTask"
       @close="showCreateTask = false"
-      @created="loadRecords"
+      @created="refreshVocabularyRecords"
     />
 
     <TaskProgressModal
@@ -184,11 +186,12 @@
     <VocabPlanDetailModal
       :visible="showVocabPlanDetail"
       :plan-id="vocabPlanId"
+      :student-id="selectedStudent?.id ?? null"
       :homework-id="vocabHomeworkId"
       :student-name="selectedStudent?.name ?? null"
       :task-title="vocabPlanTitle"
       @close="showVocabPlanDetail = false"
-      @changed="loadRecords"
+      @changed="refreshVocabularyRecords"
     />
   </div>
 </template>
@@ -198,6 +201,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework } from '@/composables/useHomework'
+import { fetchVocabularyPlanStats, VocabularyPlanStatsError } from '@/composables/useVocabularyPlanStats'
 import { useVocabulary, type VocabPlan } from '@/composables/useVocabulary'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
@@ -228,8 +232,21 @@ const { fetchPlansByIds } = useVocabulary()
 const { showToast } = useToast()
 
 const showVocabularyOverview = ref(false)
+const overviewPanel = ref<{ refresh: () => Promise<void> } | null>(null)
+const refreshVocabularyRecords = async () => { await Promise.all([loadRecords(), overviewPanel.value?.refresh()]) }
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
+const listError = ref('')
+let listGeneration = 0
+let listController: AbortController | null = null
+let disposed = false
+interface ListRequest { signal: AbortSignal; current: () => boolean; student: string | null; subject: number | null; page: number }
+const invalidateList = () => { listGeneration++; listController?.abort(); listController = null; isLoading.value = false }
+const clearStudentData = () => {
+  recordList.value = []; totalCount.value = 0; totalPages.value = 0; listError.value = ''
+  showVocabPlanDetail.value = false; vocabPlanId.value = null; vocabHomeworkId.value = null
+}
+
 const totalCount = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(20)
@@ -313,6 +330,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  disposed = true
+  invalidateList()
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
   if (unsubscribeJobDone) unsubscribeJobDone()
@@ -359,22 +378,12 @@ const emptyStateDesc = computed(() => {
   return map[activeCategory.value] || ''
 })
 
-watch(selectedStudent, () => {
+watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value] as const, (next, previous) => {
+  invalidateList()
+  if (!next[0] || next[1] !== previous?.[1]) clearStudentData()
   currentPage.value = 1
-  loadRecords()
-})
-
-watch(isLoggedIn, async (newVal) => {
-  if (newVal) {
-    await loadEnumOptions()
-    loadRecords()
-  }
-})
-
-watch(selectedSubject, () => {
-  currentPage.value = 1
-  loadRecords()
-})
+  if (next[0]) void loadRecords()
+}, { flush: 'sync' })
 
 const setCategory = (category: string) => {
  if (!isLoggedIn.value) {
@@ -382,6 +391,7 @@ const setCategory = (category: string) => {
     showLogin()
     return
   }
+  if (activeCategory.value !== category) clearStudentData()
   activeCategory.value = category
   currentPage.value = 1
   loadRecords()
@@ -396,38 +406,47 @@ const goToPage = (page: number) => {
 const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
+  invalidateList()
+  if (!isLoggedIn.value || disposed) { clearStudentData(); return }
+  const controller = new AbortController()
+  listController = controller
+  const generation = listGeneration
+  const student = selectedStudent.value?.id ?? null
+  const subject = selectedSubject.value
+  const page = currentPage.value
+  const category = activeCategory.value
+  const context: ListRequest = { signal: controller.signal, student, subject, page,
+    current: () => !disposed && !controller.signal.aborted && isLoggedIn.value && generation === listGeneration &&
+      student === (selectedStudent.value?.id ?? null) && subject === selectedSubject.value && page === currentPage.value && category === activeCategory.value }
   const startTime = Date.now()
   isLoading.value = true
+  listError.value = ''
   try {
-    if (activeCategory.value === 'pending') {
-      await loadPendingItems()
-    } else if (activeCategory.value === 'mistake') {
-      await loadMistakeRecords()
-    } else if (activeCategory.value === 'homework') {
-      await loadHomeworkRecords()
-    }
+    if (category === 'pending') await loadPendingItems(context)
+    else if (category === 'mistake') await loadMistakeRecords(context)
+    else if (category === 'homework') await loadHomeworkRecords(context)
+    if (!context.current()) return
     const elapsed = Date.now() - startTime
-    if (elapsed < MIN_LOADING_TIME) {
-      await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
-    }
-  } finally {
-    isLoading.value = false
-  }
+    if (elapsed < MIN_LOADING_TIME) await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
+  } catch (error) {
+    if (context.current() && !(error instanceof DOMException && error.name === 'AbortError')) listError.value = '列表暂不可用，请重试'
+  } finally { if (context.current()) isLoading.value = false }
 }
 
 defineExpose({ refresh: loadRecords })
 
-const loadPendingItems = async () => {
+const loadPendingItems = async (context: ListRequest) => {
   const params = new URLSearchParams({
-    page: currentPage.value.toString(),
+    page: context.page.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (selectedSubject.value != null) {
-    params.append('subjects', selectedSubject.value.toString())
+  if (context.subject != null) {
+    params.append('subjects', context.subject.toString())
   }
 
-  const response = await apiFetch(`/api/mistake/pending-items?${params}`)
+  const response = await apiFetch(`/api/mistake/pending-items?${params}`, { signal: context.signal })
   const result = await response.json()
+  if (!context.current()) return
 
   if (result.success) {
     recordList.value = (result.data || []).map((item: RecordItem) => ({
@@ -442,25 +461,22 @@ const loadPendingItems = async () => {
     }))
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
-  } else {
-    recordList.value = []
-    totalCount.value = 0
-    totalPages.value = 0
-  }
+  } else { throw new Error('List unavailable.') }
 }
 
-const loadMistakeRecords = async () => {
+const loadMistakeRecords = async (context: ListRequest) => {
   const params = new URLSearchParams({
-    page: currentPage.value.toString(),
+    page: context.page.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-  if (selectedSubject.value != null) {
-    params.append('subject', selectedSubject.value.toString())
+  if (context.student) params.append('studentId', context.student)
+  if (context.subject != null) {
+    params.append('subject', context.subject.toString())
   }
 
-  const response = await apiFetch(`/api/mistake/list?${params}`)
+  const response = await apiFetch(`/api/mistake/list?${params}`, { signal: context.signal })
   const result = await response.json()
+  if (!context.current()) return
 
   if (result.success) {
     recordList.value = (result.data || []).map((item: RecordItem) => ({
@@ -475,15 +491,11 @@ const loadMistakeRecords = async () => {
     }))
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
-  } else {
-    recordList.value = []
-    totalCount.value = 0
-    totalPages.value = 0
-  }
+  } else { throw new Error('List unavailable.') }
 }
 
-const loadHomeworkRecords = async () => {
-  if (!selectedStudent.value?.id) {
+const loadHomeworkRecords = async (context: ListRequest) => {
+  if (!context.student) {
     recordList.value = []
     totalCount.value = 0
     totalPages.value = 0
@@ -491,19 +503,22 @@ const loadHomeworkRecords = async () => {
   }
 
   await loadEnumOptions()
+  if (!context.current()) return
 
   // 作业列表以当前学生为主体；BFF 校验当前教师确实管辖该学生。
   const result = await fetchTeacherTasks({
-    studentId: selectedStudent.value.id,
+    studentId: context.student,
     // 单学科教师没有可见筛选器，不能让隐式默认科目遮蔽其他教师给该生布置的任务。
     subject: teacherSubjects.value.length > 1
-      ? selectedSubject.value ?? undefined
+      ? context.subject ?? undefined
       : undefined,
-    page: currentPage.value,
+    page: context.page,
     size: pageSize.value,
-  })
+  }, context.signal)
+  if (!context.current()) return
 
   if (result.success && result.items) {
+    const previousStats = new Map(recordList.value.map(item => [item.planId, item.vocabStats]))
     recordList.value = result.items.map((item): RecordItem => ({
       id: item.id,
       title: item.title ?? '',
@@ -526,43 +541,39 @@ const loadHomeworkRecords = async () => {
       type: 'homework',
       taskType: item.homeworkType,
       planId: item.planId ?? undefined,
+      vocabStats: previousStats.get(item.planId ?? undefined),
     }))
     totalCount.value = result.totalCount ?? 0
     totalPages.value = result.totalPages ?? 0
 
-    // 背单词作业卡片显示计划参数：按 planId 批量查询（进度/打卡率待批量统计接口，IKKT4W）。
-    await enrichVocabularyPlans()
-  } else {
-    recordList.value = []
-    totalCount.value = 0
-    totalPages.value = 0
-    if (result.errorCode && result.errorCode !== 'HOMEWORK_NOT_FOUND') {
-      showToast(result.message || '获取作业列表失败', 'warning')
-    }
-  }
+    await enrichVocabularyPlans(context)
+  } else { throw new Error('Homework list unavailable.') }
 }
 
-/**
- * 背单词作业卡片参数补充：收集列表中的 planId 一次性批量查询，
- * 把计划参数就地写入对应卡片。查询失败时静默降级（卡片不显示参数）。
- */
-const enrichVocabularyPlans = async () => {
-  const planIds = Array.from(new Set(
-    recordList.value
-      .filter(item => item.type === 'homework' && item.taskType === 'VocabularyPlan' && typeof item.planId === 'string')
-      .map(item => item.planId as string)
-  ))
-  if (planIds.length === 0) return
-
-  const result = await fetchPlansByIds(planIds)
-  if (!result.success || !result.data) return
-
-  const planById = new Map<string, VocabPlan>(result.data.map(plan => [plan.id, plan]))
-  recordList.value = recordList.value.map(item => {
-    if (item.type !== 'homework' || item.taskType !== 'VocabularyPlan') return item
-    const plan = typeof item.planId === 'string' ? planById.get(item.planId) : undefined
-    return { ...item, vocabPlan: plan ?? null }
-  })
+/** Fetch each page once, preserving only same-plan successful statistics on a retry failure. */
+const enrichVocabularyPlans = async (context: ListRequest) => {
+  const planIds = Array.from(new Set(recordList.value
+    .filter(item => item.type === 'homework' && item.taskType === 'VocabularyPlan' && typeof item.planId === 'string')
+    .map(item => item.planId as string)))
+  if (!planIds.length || !context.student || !context.current()) return
+  try {
+    const result = await fetchPlansByIds(planIds, context.signal)
+    if (!context.current()) return
+    if (result.success && result.data) {
+      const byId = new Map<string, VocabPlan>(result.data.map(plan => [plan.id.toLowerCase(), plan]))
+      recordList.value = recordList.value.map(item => item.taskType === 'VocabularyPlan'
+        ? { ...item, vocabPlan: byId.get(String(item.planId).toLowerCase()) ?? null } : item)
+    }
+    const stats = await fetchVocabularyPlanStats(context.student, planIds, context.signal)
+    if (!context.current()) return
+    const byId = new Map(stats.map(row => [row.planId.toLowerCase(), row]))
+    recordList.value = recordList.value.map(item => item.taskType === 'VocabularyPlan'
+      ? { ...item, vocabStats: byId.get(String(item.planId).toLowerCase()) ?? null, vocabStatsError: '' } : item)
+  } catch (failure) {
+    const status = failure instanceof VocabularyPlanStatsError ? failure.status : 503
+    if (context.current()) recordList.value = recordList.value.map(item => item.taskType === 'VocabularyPlan'
+      ? { ...item, vocabStats: [403, 404].includes(status) ? null : item.vocabStats, vocabStatsError: status === 404 ? '计划不存在' : status === 403 ? '无权查看该计划统计' : '统计暂不可用，请重试' } : item)
+  }
 }
 
 const handleCardClick = (item: RecordItem) => {

@@ -19,6 +19,7 @@
         <p class="scope-note">新词仅统计当前计划范围；其他阶段来自全部学习历史。四阶段相加不代表计划总词数。系统内词汇量不是真实词汇量估算。</p>
         <div v-if="overview.plan" class="plan-summary">
           <h3>当前计划 · 进行中</h3>
+          <VocabularyPlanStatistics :stats="stats" :error="error" :loading="loading" @retry="refresh" />
           <dl><div><dt>词书</dt><dd>{{ overview.plan.bookId }}</dd></div><div><dt>范围</dt><dd>{{ overview.plan.unitIds?.length ? `${overview.plan.unitIds.length} 个单元` : '整本书' }}</dd></div><div><dt>每日新词</dt><dd>{{ overview.plan.dailyNewWords }}</dd></div><div><dt>计划总词数</dt><dd>{{ overview.plan.totalWords }}</dd></div><div><dt>控制方</dt><dd>{{ overview.plan.controller === 'Teacher' ? '教师' : '学生' }}</dd></div></dl>
         </div>
         <p v-else>没有进行中的计划</p>
@@ -42,11 +43,16 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
+import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import VocabularyErrorProne from '@/components/VocabularyErrorProne.vue'
 import { useVocabularyOverview } from '@/composables/useVocabularyOverview'
 defineEmits<{ close: [] }>()
 const { overview, plans, recentPlan, overviewError, planError, overviewLoading, planLoading,
-  hasEnglish, isLoggedIn, selectedStudent, loadOverview, loadPlan } = useVocabularyOverview()
+  hasEnglish, isLoggedIn, selectedStudent, loadOverview, loadPlan, refresh: refreshOverview } = useVocabularyOverview()
+const { stats, error, loading, refresh } = useVocabularyPlanStats(computed(() => overview.value?.plan?.id), computed(() => hasEnglish.value))
+defineExpose({ refresh: async () => { await refreshOverview(); await refresh() } })
 </script>
 
 <style scoped>

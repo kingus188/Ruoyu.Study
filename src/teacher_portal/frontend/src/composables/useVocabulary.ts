@@ -207,12 +207,12 @@ export function useVocabulary() {
 
   /** 批量查询计划参数（卡片显示用，BFF 已按管辖学生过滤）。 */
   const fetchPlansByIds = async (
-    planIds: string[]
+    planIds: string[], signal?: AbortSignal
   ): Promise<{ success: boolean; data?: VocabPlan[]; errorCode?: string; message?: string }> => {
     if (planIds.length === 0) return { success: true, data: [] }
     const result = await requestVocab<{ plans: VocabPlan[] }>('/api/admin/vocabulary/plans/batch-get', {
       method: 'POST',
-      body: JSON.stringify({ planIds }),
+      body: JSON.stringify({ planIds }), signal,
     })
     return result.ok
       ? { success: true, data: result.data?.plans ?? [] }

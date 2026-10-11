@@ -57,3 +57,9 @@ node tests/frontend/login-fixture.cjs
 教师端npm ci/build后，仓库根运行`node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（登录测试还需学生端npm ci）。实际Vue/composable/模板覆盖服务端理由/阈值、双向nullable比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry与学生切换/退出/关闭/卸载的迟到响应。
 
 `node tests/frontend/teacher-vocabulary-error-prone-fixture.cjs`启动实际Teacher dist动态loopback `/teacher/`，虚构账号响应。打开“背单词概览”验证手机390×844/桌面1365×900独立易错区域；POST `/__control`的`errorScenario`可设normal/no-answers/empty/failure，`errorDelay`为毫秒，`scenario`/`delay`控制既有概览。检查双理由、两级覆盖/无起点、NULL非零、空页全局提示、分页/503保留与重试、概览独立、切学生/关闭/退出后的延迟不串数据；GET `/__evidence`仅记录虚构路径/字段名。停止自有fixture及浏览器。不连接真实Student，也不代替BFF HTTP权限或真实部署演示。原RecordList退出的既有未捕获认证错误归IKKVIE，新增区域必须独立取消且不引入错误。
+
+## 教师计划进度与打卡统计
+
+Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回归需要）；仓库根运行 `node --test tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实Vue/composable与useAuth，断言真实统计显示、Homework→batch→stats全链迟到/取消、三分类注销零unhandled与普通/周期详情保留。
+
+`node tests/frontend/teacher-vocabulary-progress-fixture.cjs` 在动态loopback `/teacher/` 服务实际Teacher dist，以虚构教师/学生/BFF响应验收390×844和1365×900：卡片/详情/概览、终态/零总数/超过100%、missing/503重试、修改与切学生、各阶段延迟注销pageerror严格0，不能过滤旧错误。`/__control` 可设置 `scenario` Active/Completed/Ended、`statsScenario` normal/zero/missing/failure、`stageDelay` homework/batch-get/stats/pending/mistake、`stageWait` 毫秒、`homeworkScenario` vocabulary/ordinary；`/__evidence` 保存虚构请求。停止只清理fixture自有进程，不访问真实服务；不代替父级真实部署整体演示。

@@ -256,7 +256,7 @@ src/teacher_portal/frontend/src/
 **列表卡片（RecordCard）**
 
 - VocabularyPlan 作业行带 `planId`；RecordList 加载后按 planId 批量查询计划参数（`POST /api/admin/vocabulary/plans/batch-get`）就地写入卡片。
-- 卡片显示「背单词」标签、范围（整本书/N 个单元）、每日词数/总词数、计划状态与控制方；学习进度与打卡率待批量统计接口上线后补充（IKKT4W）。
+- 卡片显示「背单词」标签、范围（整本书/N 个单元）、每日词数/总词数、计划状态与控制方；学习进度、打卡率及跨计划已学词数读取[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)，不存在/失败明确提示与重试，不填零或夹到100%。
 - 点击卡片打开 `VocabPlanDetailModal.vue`：查看计划概览、修改参数（version 透传，409 提示刷新并重取）、结束计划、撤销指派（删除作业行并释放控制权，二次确认）。
 
 **composable**：`src/composables/useVocabulary.ts`（计划查询、词库、指派、修改、结束、撤销与 VOCAB_* 错误码中文映射）。
@@ -272,6 +272,10 @@ src/teacher_portal/frontend/src/
 ### 4.5 学生易错词
 
 背单词概览中的独立易错词区域显示分页、服务端理由/阈值、真实双向作答与nullable比例、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
+
+### 4.6 计划进度与打卡统计
+
+作业本当前页按planId一次批量stats，详情与概览当前计划区独立读取相同统计。RecordList从Homework外层到计划参数/stats全链signal与请求代次保护；切学生/退出关闭旧词汇详情且清空，迟到不回写；pending/mistake/homework注销不发无token请求、不产生未处理错误，未知失败明确重试。修改/结束/撤销/指派后刷新卡片与打开的概览，普通/周期详情保留。完整HTTP权限、两阶段归属及页面合同见[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)。
 
 ### 5. 学生选择器
 
@@ -300,6 +304,7 @@ src/teacher_portal/frontend/src/
 | `/api/admin/vocabulary/students/{id}/error-prone` | GET | 易错词义分页与真实历史覆盖 |
 | `/api/admin/vocabulary/students/{id}/overview` | GET | 学生词汇量、记忆阶段、全部到期与当前计划概览 |
 | `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗"将接管该计划"提示） |
+| `/api/admin/vocabulary/plans/stats?studentId=…` | POST | 选中学生的批量计划进度/打卡统计（先完整计划归属校验） |
 | `/api/admin/vocabulary/plans/batch-get` | POST | 按 planId 批量查询计划参数（卡片显示） |
 | `/api/admin/vocabulary/plans/{id}` | PUT | 修改计划参数（version 透传） |
 | `/api/admin/vocabulary/plans/{id}/end` | POST | 结束计划 |

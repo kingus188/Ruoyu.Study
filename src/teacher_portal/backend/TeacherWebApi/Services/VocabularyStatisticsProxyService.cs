@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,10 +9,17 @@ namespace TeacherWebApi.Services;
 public sealed class VocabularyStatisticsProxyService(HttpClient client)
 {
     public async Task<IActionResult> ReadAsync(string path, Func<JsonNode?, JsonNode> project, CancellationToken ct)
+    => await SendAsync(HttpMethod.Get, path, null, project, ct);
+
+    public Task<IActionResult> PostAsync(string path, object body, Func<JsonNode?, JsonNode> project, CancellationToken ct) =>
+        SendAsync(HttpMethod.Post, path, body, project, ct);
+
+    private async Task<IActionResult> SendAsync(HttpMethod method, string path, object? body, Func<JsonNode?, JsonNode> project, CancellationToken ct)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "api/vocabulary/" + path);
+            using var request = new HttpRequestMessage(method, "api/vocabulary/" + path);
+            if (body != null) request.Content = JsonContent.Create(body);
             using var response = await client.SendAsync(request, ct);
             var data = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)) as JsonObject;
             ct.ThrowIfCancellationRequested();
@@ -22,10 +30,10 @@ public sealed class VocabularyStatisticsProxyService(HttpClient client)
                 && data["code"] is JsonValue code && code.TryGetValue<string>(out var text))
             {
                 var status = (int)response.StatusCode;
-                if (status == 400 && text is "VOCAB_STUDENT_ID_INVALID" or "VOCAB_TIMEZONE_INVALID" or "VOCAB_PAGING_INVALID")
+                if (status == 400 && text is "VOCAB_STUDENT_ID_INVALID" or "VOCAB_TIMEZONE_INVALID" or "VOCAB_PAGING_INVALID" or "VOCAB_PLAN_IDS_INVALID" or "VOCAB_PLAN_IDS_REQUIRED" or "VOCAB_PLAN_IDS_TOO_MANY")
                     return Error(400, text, "统计参数无效");
                 if (status == 403 && text == "VOCAB_PLAN_FORBIDDEN") return Error(403, text, "无权访问该学生的词汇统计");
-                if (status == 404 && text == "VOCAB_STUDENT_NOT_FOUND") return Error(404, text, "学生不存在");
+                if (status == 404 && text is "VOCAB_STUDENT_NOT_FOUND" or "VOCAB_PLAN_NOT_FOUND") return Error(404, text, text == "VOCAB_PLAN_NOT_FOUND" ? "计划不存在" : "学生不存在");
                 if (status == 503 && text is "VOCAB_CATALOG_UNAVAILABLE" or "VOCAB_STATISTICS_UNAVAILABLE")
                     return Error(503, text, "词汇统计暂时不可用，请重试");
             }

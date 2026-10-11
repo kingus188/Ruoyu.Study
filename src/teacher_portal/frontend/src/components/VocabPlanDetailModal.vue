@@ -12,9 +12,11 @@
     <div v-if="loading" class="empty-hint">计划加载中...</div>
     <div v-else-if="!plan" class="empty-hint vocab-error-hint">
       {{ loadError || '计划不存在或已失效' }}
+      <button v-if="loadError" type="button" class="secondary-btn" @click="loadPlan">重试计划</button>
     </div>
 
     <template v-else>
+      <p v-if="loadError" role="alert">{{ loadError }} · 未刷新，保留上次数据 <button type="button" class="secondary-btn" @click="loadPlan">重试计划</button></p>
       <!-- 概览 -->
       <div class="plan-summary">
         <div class="summary-header">
@@ -43,7 +45,7 @@
           单元范围：{{ plan.unitIds.length }} 个单元
         </div>
         <div v-else class="summary-units">单元范围：整本书</div>
-        <!-- 学习进度与打卡率依赖批量计划统计接口（IKKT4W），合并后在此补充展示。 -->
+        <VocabularyPlanStatistics :stats="stats" :error="statsError" :loading="statsLoading" @retry="refreshStats" />
       </div>
 
       <!-- 修改参数 -->
@@ -146,7 +148,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
+import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import {
   useVocabulary,
   getVocabErrorMessage,
@@ -163,6 +168,7 @@ import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 const props = defineProps<{
   visible: boolean
   planId: string | null
+  studentId?: string | null
   homeworkId?: string | null
   studentName?: string | null
   taskTitle?: string | null
@@ -177,6 +183,12 @@ const { showToast } = useToast()
 const { fetchPlansByIds, updateVocabPlan, endVocabPlan, revokeVocabAssignment, fetchCatalogBooks, fetchCatalogUnits } =
   useVocabulary()
 
+const { isLoggedIn, selectedStudent } = useAuth()
+const { stats, error: statsError, loading: statsLoading, refresh: refreshStats } = useVocabularyPlanStats(computed(() => props.planId), computed(() => props.visible))
+let loadController: AbortController | null = null
+let loadGeneration = 0
+let disposed = false
+const invalidatePlan = () => { loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
 const loading = ref(false)
 const loadError = ref('')
 const plan = ref<VocabPlan | null>(null)
@@ -233,33 +245,33 @@ const canSaveEdit = computed(() => {
 })
 
 const loadPlan = async () => {
-  if (!props.planId) return
+  const id = props.planId
+  if (!id || !props.visible || !isLoggedIn.value || disposed) return
+  loadController?.abort(); loadController = new AbortController()
+  const signal = loadController.signal
+  const generation = ++loadGeneration
+  const student = props.studentId ?? selectedStudent.value?.id
+  const current = () => !disposed && !signal.aborted && generation === loadGeneration && props.visible && props.planId === id && isLoggedIn.value && (props.studentId ?? selectedStudent.value?.id) === student
   loading.value = true
   loadError.value = ''
   try {
-    const result = await fetchPlansByIds([props.planId])
+    const result = await fetchPlansByIds([id], signal)
+    if (!current()) return
     if (result.success) {
-      plan.value = result.data?.[0] ?? null
-      if (!plan.value) loadError.value = '计划不存在（学生可能已被删除）'
-    } else {
-      loadError.value = result.message || '计划加载失败'
-    }
-  } finally {
-    loading.value = false
-  }
+      const loaded = result.data?.find(row => row.id.toLowerCase() === id.toLowerCase()) ?? null
+      if (loaded && loaded.studentId.toLowerCase() !== student?.toLowerCase()) throw new Error('Invalid plan owner.')
+      plan.value = loaded
+      if (!loaded) loadError.value = '计划不存在'
+    } else loadError.value = result.message || '计划加载失败'
+  } catch { if (current()) loadError.value = '计划暂不可用，请重试' }
+  finally { if (current()) loading.value = false }
 }
 
-watch(
-  () => [props.visible, props.planId] as const,
-  ([visible]) => {
-    if (visible) {
-      editing.value = false
-      showEndConfirm.value = false
-      showRevokeConfirm.value = false
-      void loadPlan()
-    }
-  }
-)
+watch(() => [props.visible, props.planId, props.studentId, selectedStudent.value?.id, isLoggedIn.value] as const, () => {
+  invalidatePlan()
+  if (props.visible && isLoggedIn.value) void loadPlan()
+}, { flush: 'sync', immediate: true })
+onUnmounted(() => { disposed = true; invalidatePlan() })
 
 const startEdit = () => {
   if (!plan.value) return
@@ -301,6 +313,7 @@ const cancelEdit = () => {
 
 const saveEdit = async () => {
   if (!plan.value || !canSaveEdit.value || saving.value) return
+  const generation = loadGeneration
   saving.value = true
   try {
     const scopeChanged = editBookId.value !== plan.value.bookId
@@ -316,11 +329,13 @@ const saveEdit = async () => {
     }
 
     const result = await updateVocabPlan(plan.value.id, payload)
+    if (generation !== loadGeneration || !props.visible || !isLoggedIn.value) return
     if (result.success) {
       plan.value = result.data ?? plan.value
       editing.value = false
       showToast('计划参数已更新', 'success')
       emit('changed')
+      await refreshStats()
     } else {
       showToast(result.message || '修改失败，请重试', 'warning')
       if (result.errorCode === 'VOCAB_PLAN_VERSION_CONFLICT') {
@@ -329,20 +344,25 @@ const saveEdit = async () => {
         editing.value = false
       }
     }
+  } catch {
+    if (generation === loadGeneration && props.visible && isLoggedIn.value) showToast('修改失败，请重试', 'warning')
   } finally {
-    saving.value = false
+    if (generation === loadGeneration) saving.value = false
   }
 }
 
 const executeEnd = async () => {
   if (!plan.value || actionBusy.value) return
+  const generation = loadGeneration
   actionBusy.value = true
   try {
     const result = await endVocabPlan(plan.value.id)
+    if (generation !== loadGeneration || !props.visible || !isLoggedIn.value) return
     if (result.success) {
       showToast('计划已结束', 'success')
       showEndConfirm.value = false
       await loadPlan()
+      await refreshStats()
       emit('changed')
     } else {
       showToast(result.message || '结束失败，请重试', 'warning')
@@ -350,16 +370,20 @@ const executeEnd = async () => {
         await loadPlan()
       }
     }
+  } catch {
+    if (generation === loadGeneration && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
   } finally {
-    actionBusy.value = false
+    if (generation === loadGeneration) actionBusy.value = false
   }
 }
 
 const executeRevoke = async () => {
   if (!plan.value || actionBusy.value) return
+  const generation = loadGeneration
   actionBusy.value = true
   try {
     const result = await revokeVocabAssignment(plan.value.id)
+    if (generation !== loadGeneration || !props.visible || !isLoggedIn.value) return
     if (result.success) {
       showToast('已撤销指派，计划控制权已归还学生', 'success')
       showRevokeConfirm.value = false
@@ -368,12 +392,15 @@ const executeRevoke = async () => {
     } else {
       showToast(getVocabErrorMessage(result.errorCode, result.message || '撤销失败，请重试'), 'warning')
     }
+  } catch {
+    if (generation === loadGeneration && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
   } finally {
-    actionBusy.value = false
+    if (generation === loadGeneration) actionBusy.value = false
   }
 }
 
 const handleClose = () => {
+  invalidatePlan()
   emit('close')
 }
 </script>
