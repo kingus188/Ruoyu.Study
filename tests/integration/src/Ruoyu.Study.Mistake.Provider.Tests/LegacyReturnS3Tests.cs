@@ -1,11 +1,11 @@
+using Ruoyu.Study.TestFixtures;
+using ImageMagick;
 using Microsoft.EntityFrameworkCore;
 using Minio;
 using Minio.DataModel.Args;
 using Moq;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Domain.Services;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 namespace Ruoyu.Study.Mistake.Service.Tests;
 
 public sealed class LegacyReturnS3Tests
@@ -26,7 +26,7 @@ public sealed class LegacyReturnS3Tests
             var record=await f.SeedAsync(["uploads/a.jpg","uploads/b.jpg"]);
             foreach(var (entry,index) in record.ImagePaths.Select((entry,index)=>(entry,index)))
             {
-                using var image=new Image<Rgba32>(4+index,6+index,new Rgba32((byte)(index*80),90,210));using var bytes=new MemoryStream();await image.SaveAsJpegAsync(bytes);bytes.Position=0;
+                using var image=RasterFixture.Create(4+index,6+index,(byte)(index*80),90,210);using var bytes=new MemoryStream();await image.WriteAsync(bytes, MagickFormat.Jpeg);bytes.Position=0;
                 await minio.PutObjectAsync(new PutObjectArgs().WithBucket(bucket).WithObject(entry.Path).WithStreamData(bytes).WithObjectSize(bytes.Length).WithContentType("image/jpeg"));
             }
             f.Oss.Setup(o=>o.DownloadAsync(It.IsAny<string>())).Returns((string p)=>oss.DownloadAsync(p));f.Copy=(a,b)=>oss.CopyObjectAsync(a,b);
@@ -56,7 +56,7 @@ public sealed class LegacyReturnS3Tests
             Assert.All(await db.LegacyReturnObjects.ToListAsync(),o=>Assert.NotEqual(abandoned,candidates.Single(a=>a.AttemptId==o.SelectedAttemptId).ObjectKey));
             await using var student=f.Source.Context();var returned=await f.Source.Domain(student).GetUploadRecordAsync(op.ConfirmedRecordId!.Value,record.StudentId);Assert.NotNull(returned);
             var published=returned!.ImagePaths[0].Path;using var original=await oss.DownloadAsync(published);using var sourceBytes=new MemoryStream();await original.CopyToAsync(sourceBytes);
-            using(var full=Image.Load(sourceBytes.ToArray())){Assert.Equal(4,full.Width);Assert.Equal(6,full.Height);}
+            using(var full=new MagickImage(sourceBytes.ToArray())){Assert.Equal(4U,full.Width);Assert.Equal(6U,full.Height);}
             Assert.True(await f.Source.Domain(student).RotateUploadImageAsync(returned.Id,record.StudentId,0,90));
             var edited=await f.Source.Domain(student).GetUploadRecordAsync(returned.Id,record.StudentId);Assert.NotEqual(published,edited!.ImagePaths[0].Path);
             var newKey=edited.ImagePaths[0].Path;using var newStream=await oss.DownloadAsync(newKey);using var newBytes=new MemoryStream();await newStream.CopyToAsync(newBytes);

@@ -1,7 +1,7 @@
+using Ruoyu.Study.TestFixtures;
+using ImageMagick;
 using Moq;
 using Ruoyu.Study.Common.Oss;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -252,9 +252,9 @@ public sealed class LegacyReturnEnginePostgresTests
     {
         await using var f = await FixtureAsync(); var id = await LegacyReturnPostgresTests.ReadyAsync(f);
         // Unlike the protocol-only fixture's text bytes, Student rotation requires a real image.
-        using (var image = new Image<Rgba32>(4, 6, new Rgba32(40, 90, 210)))
+        using (var image = RasterFixture.Create(4, 6, 40, 90, 210))
         {
-            using var encoded = new MemoryStream(); await image.SaveAsJpegAsync(encoded);
+            using var encoded = new MemoryStream(); await image.WriteAsync(encoded, MagickFormat.Jpeg);
             await using var originalDb = f.Context();
             var path = (await originalDb.MistakeItems.SingleAsync()).SourceRegions[0].SourceImagePath;
             await f.Source.Files.WriteAsync(path, encoded.ToArray());

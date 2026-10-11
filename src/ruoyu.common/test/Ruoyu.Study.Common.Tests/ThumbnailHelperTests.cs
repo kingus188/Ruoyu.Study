@@ -1,15 +1,13 @@
+using ImageMagick;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Ruoyu.Study.Common.Oss;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using Ruoyu.Study.TestFixtures;
-using SixLabors.ImageSharp.Processing;
 
 namespace Ruoyu.Study.Common.Tests;
 
@@ -36,12 +34,14 @@ public class ThumbnailHelperTests
 
     [Theory]
     [MemberData(nameof(Pictures))]
-    public async Task SupportedPictures_ProduceUnchangedJpegThumbnail(byte[] bytes)
+    public async Task SupportedPictures_ProduceCompatibleJpegThumbnail(byte[] bytes)
     {
-        using var expected = Image.Load(bytes);
-        expected.Mutate(x => x.Resize(new ResizeOptions { Size = new Size(400, 400), Mode = ResizeMode.Max }));
+        using var expected = RasterFixture.Read(bytes);
+        expected.FilterType = FilterType.Catrom;
+        expected.Resize(400, 400);
+        expected.Quality = expected.Format == MagickFormat.Jpeg ? expected.Quality : 75;
         using var jpeg = new MemoryStream();
-        await expected.SaveAsJpegAsync(jpeg);
+        await expected.WriteAsync(jpeg, MagickFormat.Jpeg);
         byte[]? uploaded = null;
         var oss = new Mock<IOssService>();
         oss.Setup(x => x.UploadAsync(It.IsAny<Stream>(), "photo_small.jpg", "image/jpeg", OssBucket.Uploads, It.IsAny<string?>()))
@@ -54,7 +54,7 @@ public class ThumbnailHelperTests
             });
         using var input = new MemoryStream(bytes);
         Assert.Equal("uploads/photo_small.jpg", await ThumbnailHelper.GenerateThumbnailAsync(input, "uploads/photo.jpg", "small", oss.Object));
-        Assert.Equal(jpeg.ToArray(), uploaded);
+        RasterFixture.AssertJpeg(uploaded!, jpeg.ToArray());
     }
 
     #region GetThumbnailPath
@@ -196,10 +196,10 @@ public class ThumbnailHelperTests
     [Fact]
     public async Task GenerateThumbnailAsync_WithValidImage_CallsUploadAsyncWithCorrectParams()
     {
-        // Arrange: create a small test image using ImageSharp
-        using var image = new Image<Rgba32>(100, 100);
+        // Arrange: create a small test image using raw pixels
+        using var image = RasterFixture.Create(100, 100);
         using var originalStream = new MemoryStream();
-        await image.SaveAsJpegAsync(originalStream);
+        await image.WriteAsync(originalStream, MagickFormat.Jpeg);
         originalStream.Position = 0;
 
         var mockOss = new Mock<IOssService>();
@@ -231,9 +231,9 @@ public class ThumbnailHelperTests
     [Fact]
     public async Task GenerateThumbnailAsync_WithMistakesPath_UsesMistakesBucket()
     {
-        using var image = new Image<Rgba32>(100, 100);
+        using var image = RasterFixture.Create(100, 100);
         using var originalStream = new MemoryStream();
-        await image.SaveAsJpegAsync(originalStream);
+        await image.WriteAsync(originalStream, MagickFormat.Jpeg);
         originalStream.Position = 0;
 
         var mockOss = new Mock<IOssService>();
@@ -293,9 +293,9 @@ public class ThumbnailHelperTests
         mockOss.Setup(s => s.ObjectExistsAsync("uploads/photo_small.jpg")).ReturnsAsync(false);
 
         // DownloadAsync returns a valid JPEG stream
-        using var testImage = new Image<Rgba32>(100, 100);
+        using var testImage = RasterFixture.Create(100, 100);
         using var testStream = new MemoryStream();
-        await testImage.SaveAsJpegAsync(testStream);
+        await testImage.WriteAsync(testStream, MagickFormat.Jpeg);
         testStream.Position = 0;
         mockOss.Setup(s => s.DownloadAsync("uploads/photo.jpg")).ReturnsAsync(testStream);
 

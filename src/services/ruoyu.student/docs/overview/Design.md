@@ -97,7 +97,7 @@ Host --> Service --> Domain
 | ORM | Entity Framework Core | 8.0.11 |
 | 数据库 | PostgreSQL | (通过 Npgsql 8.0.11) |
 | 映射 | 手动映射（MapToDto / MapToUploadRecordDto） | - |
-| 图片处理 | SixLabors.ImageSharp | 3.1.12 |
+| 图片处理 | Magick.NET-Q8-AnyCPU（由 Common 封装） | 15.0.0 |
 | 测试 | xUnit + Moq | 2.6.6 |
 
 ## 7. 数据库

@@ -57,7 +57,7 @@ BFF (get-image) → StudentLearningGrpcService.GetPresignedUrl(objectPath, expir
        ThumbnailHelper.GetOrGenerateThumbnailAsync(objectPath, size)
          → thumbnailPath = ThumbnailHelper.GetThumbnailPath(objectPath, size)
          → if IOssService.ObjectExistsAsync(thumbnailPath): 返回 thumbnailPath
-         → else: 下载原图 → SixLabors.ImageSharp 缩放 → 上传缩略图 → 返回 thumbnailPath
+         → else: 下载原图 → Common GuardedImageDecoder 缩放 → 上传缩略图 → 返回 thumbnailPath
        IOssService.GeneratePresignedUrlAsync(thumbnailPath, expirySeconds)
   → else:
        IOssService.GeneratePresignedUrlAsync(objectPath, expirySeconds)

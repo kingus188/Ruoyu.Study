@@ -1,4 +1,6 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend-build
+ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:8.0
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:8.0
+FROM ${SDK_IMAGE} AS backend-build
 WORKDIR /src
 
 COPY src/teacher_portal/backend/TeacherWebApi/TeacherWebApi.csproj ./backend/TeacherWebApi/
@@ -24,7 +26,7 @@ COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v2.json /services/
 COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v3.json /services/ruoyu.mistake/docs/Integration/
 RUN dotnet publish "backend/TeacherWebApi/TeacherWebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM ${ASPNET_IMAGE} AS final
 WORKDIR /app
 COPY --from=backend-build /app/publish .
 

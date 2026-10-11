@@ -217,7 +217,7 @@ fi
 grep -qx '\*\*/bin' "$TARGET/.dockerignore" && grep -qx '\*\*/obj' "$TARGET/.dockerignore" \
   || die "export root .dockerignore must contain '**/bin' and '**/obj' context exclusions"
 step_ok ".dockerignore context exclusion patterns present"
-docker build -f "$TARGET/$DOCKERFILE_REL" -t "$IMAGE_TAG" "$TARGET" > "$TARGET/.rehearsal/docker-build.log" 2>&1 \
+docker build --build-arg HTTPS_PROXY --build-arg HTTP_PROXY --build-arg NO_PROXY --build-arg "ASPNET_IMAGE=${ASPNET_IMAGE:-mcr.microsoft.com/dotnet/aspnet:8.0}" --build-arg "SDK_IMAGE=${SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:8.0}" -f "$TARGET/$DOCKERFILE_REL" -t "$IMAGE_TAG" "$TARGET" > "$TARGET/.rehearsal/docker-build.log" 2>&1 \
   || { tail -20 "$TARGET/.rehearsal/docker-build.log" >&2; die "docker build failed in export tree (log: .rehearsal/docker-build.log)"; }
 step_ok "docker image built from export tree: $IMAGE_TAG"
 docker run --rm --entrypoint /bin/sh "$IMAGE_TAG" -c 'cd /app && find . -type f | sort' > "$TARGET/.rehearsal/image-files.txt" 2>/dev/null \

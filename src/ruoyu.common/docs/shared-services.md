@@ -123,11 +123,15 @@ public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 
 路径：`Oss/GuardedImageDecoder.cs`。缩略图、Student 图片旋转和 Mistake VL 压缩共用这个自动解码入口。
 
-`Load(byte[])` 与 `LoadAsync(Stream, CancellationToken)` 在调用 ImageSharp 前按实际字节识别 BigTIFF（大小端魔数 43），验证完整主 IFD 链的 header、目录位置、entry count 与实际剩余长度、完整 next 指针及严格前进限制。count 先通过除法比较再计算目录末尾，防止乘法/加法溢出；目录数量沿用解码器的上限。结构不合法抛出固定英文 `InvalidDataException`，不记录图片内容或摘要。
+`Load(byte[])` 与 `LoadAsync(Stream, CancellationToken)` 在调用 Magick.NET 原生解码前按实际字节识别 BigTIFF（大小端魔数 43），验证完整主 IFD 链的 header、目录位置、entry count 与实际剩余长度、完整 next 指针及严格前进限制。count 先通过除法比较再计算目录末尾，防止乘法/加法溢出；目录数量沿用解码器的上限。结构不合法抛出固定英文 `InvalidDataException`，不记录图片内容或摘要。
 
-普通 TIFF 和其它图片格式仍交给原 ImageSharp 解码，元数据、帧、尺寸和 JPEG 变换保持现有语义。流从当前起点读取；检查保存并恢复位置。非零起点及不可寻址流只缓冲一次，检查和解码使用同一份从零开始的图片字节，缓冲在成功、失败和取消时均释放，调用者继续拥有原流。缩略图对可寻址原流仍从零开始，缓存命中和生成失败返回原图 URL 的行为保持。
+普通 TIFF 和 PNG/JPEG/GIF/BMP/PBM/PGM/PPM/TGA/WebP/QOI 交给固定 Magick.NET-Q8-AnyCPU 15.0.0 解码。`DecodedImage` 只公开尺寸、帧数、等比例缩放、直角旋转与 JPEG 字节，不公开原生对象。读取所有帧并以第一帧输出 JPEG；不自动转正或转换 ICC 色域，保留 PNG 内嵌 ICC 字节；手动直角旋转移除 EXIF orientation 而保留其余元数据，丢弃 alpha 通道而保留 RGB（未赋色的透明像素为黑）。缩略图允许放大小图，采用 Catrom 重采样和既有尺寸取整；VL 只缩小超过 768 的长边，质量 85。默认 JPEG 质量沿用 JPEG 输入质量，其余输入为 75。16 位输入最终转为 8 位 JPEG，固定旧输出样本验证平均 RGB 误差不超过 3。流从当前起点读取；检查保存并恢复位置。非零起点及不可寻址流只缓冲一次，检查和解码使用同一份从零开始的图片字节，缓冲在成功、失败和取消时均释放，调用者继续拥有原流。缩略图对可寻址原流仍从零开始，缓存命中和生成失败返回原图 URL 的行为保持。
 
-调用方须在一次处理期间独占输入，不并发改写流或数组。该检查只缓解 BigTIFF 主目录 count 与物理字节不匹配的解码循环，不是完整图像验证器，不提供通用 CPU/内存上限或硬实时取消，也不替代 ImageSharp 安全升级与许可证要求。回滚此检查会重新暴露该风险。
+调用方须在一次处理期间独占输入，不并发改写流或数组。该检查只缓解 BigTIFF 主目录 count 与物理字节不匹配的解码循环，不是完整图像验证器，不提供通用 CPU/内存上限或硬实时取消，也不证明所有原生组件没有漏洞。Magick.NET 15.0.0 含 ImageMagick 7.1.2-33；[上游发布](https://github.com/dlemstra/Magick.NET/releases/tag/15.0.0)和[安全公告](https://github.com/ImageMagick/ImageMagick/security/advisories)需持续核对。回滚此检查会重新暴露该风险。
+
+安全策略由 Common 内部一次初始化，在首次读取前加载，之后不按请求放宽。module/coder 默认全拒绝，仅开放上述栅格与必要别名；禁止 delegates、网络模块和 `@` 间接路径。只接收字节/流，不把用户输入用作 filename/URI。内存缓存 256 MiB、映射缓存 512 MiB、磁盘缓存 2 GiB，线程 1；Area=128MP 是缓存转磁盘阈值而非硬像素上限，宽高边界沿 Int32 表示范围，帧链上限沿既有 65533。原生处理时间策略为每幅图像 120 秒，不是任意原生循环都能强制中断的保证。缓存用系统临时目录，不写业务存储；总进程内存仍包含输入缓冲、编码结果与其它服务工作，不能等同缓存上限。
+
+所有实际发布产物携带包自带的 `Magick.NET.Notice.txt`（包含 Magick.NET、ImageMagick 和第三方组件许可）；原生 RID 资产由 NuGet 传递到 Host publish，Linux glibc 目标须在对应 .NET 8 容器验收，不依赖全局 ImageMagick。固定 golden JSON 来自迁移前编码器输出，测试无旧运行依赖。代码回退会恢复已移除依赖的风险；既有 BigTIFF 校验必须保留，不重写历史图片、缩略图或来源快照。
 
 恶意输入回归必须以外层进程超时运行，避免检查回归后无限解码挂住测试进程：
 

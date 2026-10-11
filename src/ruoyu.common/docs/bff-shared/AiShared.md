@@ -23,7 +23,7 @@
 | 项 | 理由 |
 |------|------|
 | `LlmSegmentationService` 业务逻辑 | 与 `DocumentProfile`/`SegmentResult` 等业务模型深度耦合，Prompt 由 doclibrary 独立维护 |
-| `VlUploadAnalyzer` 业务逻辑 | 与 `VlAnalysisResult`/`VlImageGroup` 等业务模型深度耦合，图片预处理（SixLabors.ImageSharp）是 mistake 独有需求 |
+| `VlUploadAnalyzer` 业务逻辑 | 与 `VlAnalysisResult`/`VlImageGroup` 等业务模型深度耦合，VL 图片参数保留在 mistake，解码与像素变换共用 Common GuardedImageDecoder |
 | `LlmSegmentationOptions` | 含 `ContextLength`/`ChunkSize`/`MaxConcurrency` 等 doclibrary 业务字段，非通用 |
 | `VlAnalyzerOptions` | 含 `RetryDelayMs` 等 mistake 业务字段，与 doclibrary 重试策略不同 |
 | `MinerUPrecisionClient` | MinerU 是文档解析 SaaS，非 OpenAI 兼容 LLM API，不属于 AI 共享库范畴 |
@@ -45,7 +45,7 @@ src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/
 
 - 引用 `Ruoyu.Study.Common`（基础常量）
 - 不引用任何业务服务（避免循环依赖）
-- 不依赖 SixLabors.ImageSharp（图片预处理保留在 mistake 业务层）
+- 不直接处理图像；mistake 的 VL 参数通过 Common GuardedImageDecoder 实施
 
 ## OpenAiCompatibleClient 设计
 

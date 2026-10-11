@@ -1,6 +1,4 @@
 using Microsoft.Extensions.Logging;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -76,14 +74,8 @@ public static class ThumbnailHelper
         if (originalStream.CanSeek) originalStream.Position = 0;
         using var image = await GuardedImageDecoder.LoadAsync(originalStream);
 
-        image.Mutate(x => x.Resize(new ResizeOptions
-        {
-            Size = new Size(maxPixel, maxPixel),
-            Mode = ResizeMode.Max
-        }));
-
-        using var thumbnailStream = new MemoryStream();
-        await image.SaveAsJpegAsync(thumbnailStream);
+        image.ResizeMax(maxPixel);
+        using var thumbnailStream = new MemoryStream(image.ToJpeg());
         thumbnailStream.Position = 0;
 
         var thumbnailPath = GetThumbnailPath(objectPath, size);
