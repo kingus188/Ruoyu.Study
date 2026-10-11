@@ -1,0 +1,55 @@
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.Common.Services;
+
+namespace WebApi.Services;
+
+/// <summary>Credential-free Student vocabulary adapter with stable public errors.</summary>
+public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
+{
+    private static readonly HashSet<string> KnownCodes = new(StringComparer.Ordinal)
+    {
+        "VOCAB_BOOK_NOT_FOUND", "VOCAB_BOOK_DISABLED", "VOCAB_UNIT_NOT_FOUND",
+        "VOCAB_PLAN_NOT_FOUND", "VOCAB_PLAN_ACTIVE_EXISTS", "VOCAB_PLAN_VERSION_CONFLICT",
+        "VOCAB_PLAN_NOT_ACTIVE", "VOCAB_PLAN_FORBIDDEN", "VOCAB_PLAN_SCOPE_EMPTY",
+        "VOCAB_CATALOG_UNAVAILABLE", "VOCAB_BOOK_ID_REQUIRED", "VOCAB_UNIT_IDS_INVALID",
+        "VOCAB_DAILY_NEW_WORDS_INVALID", "VOCAB_VERSION_REQUIRED"
+    };
+
+    public async Task<(int Status, JsonObject Body)> SendAsync(
+        HttpMethod method, string path, JsonObject? body, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, "api/vocabulary/" + path);
+            if (body != null) request.Content = HomeworkJsonParser.ToJsonContent(body);
+            using var response = await clients.CreateClient("StudentVocabulary").SendAsync(request, ct);
+            var status = (int)response.StatusCode;
+            var parsed = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)) as JsonObject;
+            if (status == 200 && parsed?["success"] is JsonValue success
+                && success.TryGetValue<bool>(out var ok) && ok && parsed.ContainsKey("data"))
+                return (200, parsed);
+            if (status is 400 or 403 or 404 or 409 or 422)
+            {
+                var code = parsed?["code"] is JsonValue value && value.TryGetValue<string>(out var text)
+                    && text != null && KnownCodes.Contains(text) ? text : "VOCAB_INVALID_REQUEST";
+                return Error(status, code, status switch
+                {
+                    403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",
+                    409 => "计划已变化，请刷新后重试", 422 => "词书已停用，请重新选书",
+                    _ => "计划参数或范围无效"
+                });
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException
+            or System.Text.Json.JsonException or InvalidOperationException or ArgumentException) { }
+        return Error(503, "VOCAB_UNAVAILABLE", "词汇服务暂时不可用，请重试");
+    }
+
+    public static (int Status, JsonObject Body) Error(int status, string code, string message)
+        => (status, new JsonObject { ["success"] = false, ["errorCode"] = code, ["message"] = message });
+
+    public static IActionResult ToResult((int Status, JsonObject Body) response)
+        => new ObjectResult(response.Body) { StatusCode = response.Status };
+}

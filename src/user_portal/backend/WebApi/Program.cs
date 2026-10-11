@@ -73,6 +73,14 @@ builder.Services.AddScoped<WebApi.Services.HomeworkProxyService>();
 // Verify that client-selected studentId values belong to the authenticated account.
 builder.Services.AddScoped<StudentAuthorizationService>();
 
+builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddScoped<StudentVocabularyProxyService>();
+
 builder.Services.Configure<FormOptions>(options =>
 {
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;

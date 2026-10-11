@@ -23,8 +23,10 @@ src/user_portal/frontend/src/
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 单条记录卡片（user_portal 独有：task 分支/processing 徽章/3 action）
 │   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
-│   └── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
+│   ├── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
+│   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
+│   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
 │   ├── useImageFingerprint.ts       # 图片 SHA256 指纹去重
 │   └── useModalManager.ts           # 模态框管理
@@ -432,3 +434,10 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 - 右侧三行占位条：标题行 60% 宽、标签行 40% 宽、描述行两行 100%/80% 宽
 - 占位色使用 `--color-surface-subtle`
 - shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环
+
+
+## 词汇计划入口
+
+App 导航提供“上传与记录”和“背单词”；背单词使用 VocabularyPlans 组件与 useVocabularyPlans，不引入路由。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。当前不显示每日学习或统计入口。
+
+BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Vocabulary/Plans.md)。前端专项：`node --test tests/frontend/vocabulary-plans.test.cjs`（仓库根，先学生端 npm ci）；受控浏览器说明见[测试入口](../../../../tests/frontend/README.md)。

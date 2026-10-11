@@ -1,0 +1,176 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..')
+const requirePortal = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+const ts = requirePortal('typescript')
+const vue = requirePortal('vue')
+const { parse, compileScript } = requirePortal('@vue/compiler-sfc')
+const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
+const reply = (data, status = 200) => new Response(JSON.stringify({ success: status === 200, data }), { status })
+const studentA = { id: 'student-a' }, studentB = { id: 'student-b' }
+const plan = overrides => ({ id: 'plan-a', studentId: 'student-a', bookId: 'book-a', unitIds: ['unit-b', 'unit-a'], dailyNewWords: 20, controller: 'Student', version: 1, status: 'Active', ...overrides })
+const books = [{ id: 'book-a', bookName: 'Fixture A', category: 'Original Category', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: 'Fixture B', category: 'another', educationLevel: 'unknown', grade: '4' }]
+const units = [{ id: 'unit-a', number: 1, title: 'First', wordCount: 20 }, { id: 'unit-b', number: 2, title: 'Second', wordCount: 30 }]
+const flush = async () => { for (let i = 0; i < 15; i++) { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() } }
+
+function harness(fetchImpl) {
+  const lifecycle = [], requests = []
+  const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref(studentA), apiFetch: async (url, options) => { requests.push({ url, options }); return fetchImpl(url, options) }, showLogin() {}, openStudentSelector() {} }
+  const context = vm.createContext({ exports: {}, console, AbortController, Response })
+  const cache = new Map()
+  function load(filename, source = fs.readFileSync(filename, 'utf8')) {
+    if (cache.has(filename)) return cache.get(filename)
+    const exports = {}; cache.set(filename, exports)
+    const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    vm.runInContext(`(function(require,exports){${compiled}\n})`, context)(name => {
+      if (name === 'vue') return { ...vue, onUnmounted: fn => lifecycle.push(fn) }
+      if (name.endsWith('useAuth')) return { useAuth: () => auth }
+      if (name.endsWith('useVocabularyPlans')) return load(path.join(root, 'src/user_portal/frontend/src/composables/useVocabularyPlans.ts'))
+      if (name.endsWith('.vue')) return {}
+      throw Error(`Unexpected import ${name}`)
+    }, exports)
+    return exports
+  }
+  const scope = vue.effectScope()
+  const state = scope.run(() => load(path.join(root, 'src/user_portal/frontend/src/composables/useVocabularyPlans.ts')).useVocabularyPlans())
+  return { state, auth, requests, lifecycle, load, dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
+}
+function backend(state = { active: null, latestFinished: null }, failure) {
+  return (url, options) => failure?.(url, options) ?? reply(url.endsWith('/plan') ? state : url.includes('/units?') ? { units } : { books })
+}
+
+test('catalog filters preserve source values, create uses only selected parameters and double click sends once', async () => {
+  const pending = deferred()
+  let active = null
+  const h = harness((url, options) => options.method === 'POST' ? pending.promise : backend({ active, latestFinished: null })(url, options))
+  await flush()
+  assert.equal(h.state.ready.value, true)
+  assert.deepEqual([...h.state.values('grade')], ['Grade IV', '4'])
+  h.state.category.value = 'Original Category'
+  h.state.educationLevel.value = '小学'
+  h.state.grade.value = 'Grade IV'
+  assert.deepEqual(h.state.filteredBooks.value.map(b => b.id), ['book-a'])
+  h.state.grade.value = '4'
+  assert.equal(h.state.filteredBooks.value.length, 0)
+  await h.state.selectBook('book-a')
+  h.state.unitIds.value = ['unit-b', 'unit-a']; h.state.dailyNewWords.value = 30
+  const first = h.state.save(); const second = h.state.save()
+  const posts = h.requests.filter(r => r.options.method === 'POST')
+  assert.equal(posts.length, 1)
+  assert.deepEqual(JSON.parse(posts[0].options.body), { bookId: 'book-a', unitIds: ['unit-b', 'unit-a'], dailyNewWords: 30 })
+  active = plan({ dailyNewWords: 30 })
+  pending.resolve(reply(active)); await Promise.all([first, second]); await flush()
+  assert.equal(h.state.plans.value.active.dailyNewWords, 30)
+  assert.match(h.state.notice.value, /已创建/)
+  h.dispose()
+})
+
+test('active/finished state, changing whole-book scope and ending use Student contract', async () => {
+  let state = { active: plan(), latestFinished: plan({ id: 'old', status: 'Completed' }) }
+  const h = harness((url, options) => {
+    if (options.method === 'PUT') { state.active = plan({ unitIds: [], version: 2 }); return reply(state.active) }
+    if (url.includes('/end?')) { state = { active: null, latestFinished: plan({ status: 'Ended' }) }; return reply(state.latestFinished) }
+    return backend(state)(url, options)
+  })
+  await flush()
+  assert.equal(h.state.plans.value.latestFinished.status, 'Completed')
+  assert.deepEqual([...h.state.unitIds.value], ['unit-b', 'unit-a'])
+  h.state.unitIds.value = []; await h.state.save()
+  const put = h.requests.find(r => r.options.method === 'PUT')
+  assert.deepEqual(JSON.parse(put.options.body), { version: 1, bookId: 'book-a', unitIds: [], dailyNewWords: 20 })
+  await h.state.end()
+  assert.equal(h.state.plans.value.active, null)
+  assert.equal(h.state.plans.value.latestFinished.status, 'Ended')
+  assert.deepEqual(JSON.parse(h.requests.find(r => r.url.includes('/end?')).options.body), {})
+  h.dispose()
+})
+
+test('teacher plans only increase daily quantity, fields and end are read-only', async () => {
+  const h = harness(backend({ active: plan({ controller: 'Teacher' }), latestFinished: null }))
+  await flush()
+  await h.state.selectBook('book-b')
+  assert.equal(h.state.bookId.value, 'book-a')
+  for (const count of [10, 20]) { h.state.dailyNewWords.value = count; await h.state.save() }
+  await h.state.end()
+  assert.equal(h.requests.filter(r => r.options.method !== 'GET').length, 0)
+  h.state.dailyNewWords.value = 30; await h.state.save()
+  assert.deepEqual(JSON.parse(h.requests.find(r => r.options.method === 'PUT').options.body), { version: 1, dailyNewWords: 30 })
+  h.dispose()
+})
+
+test('conflict rereads plan and changes permissions/version before another operation', async () => {
+  let state = { active: plan(), latestFinished: null }, first = true
+  const h = harness((url, options) => {
+    if (options.method === 'PUT') {
+      if (first) { first = false; state.active = plan({ controller: 'Teacher', version: 5 }); return reply(null, 409) }
+      return reply(plan({ version: 6 }))
+    }
+    return backend(state)(url, options)
+  })
+  await flush(); h.state.dailyNewWords.value = 30; await h.state.save()
+  assert.equal(h.state.plans.value.active.version, 5)
+  assert.equal(h.state.teacherControlled.value, true)
+  assert.match(h.state.notice.value, /已重新读取/)
+  h.state.dailyNewWords.value = 40; await h.state.save()
+  assert.equal(JSON.parse(h.requests.filter(r => r.options.method === 'PUT')[1].options.body).version, 5)
+  h.dispose()
+})
+
+for (const status of [400, 403, 404, 422, 503]) test(`HTTP ${status}: failure is safe and retry can restore`, async () => {
+  let failing = true
+  const h = harness((url, options) => failing ? new Response('private raw body', { status }) : backend()(url, options))
+  await flush()
+  assert.equal(h.state.ready.value, false)
+  assert.ok(h.state.error.value); assert.ok(!h.state.error.value.includes('private'))
+  failing = false; await h.state.reload()
+  assert.equal(h.state.ready.value, true); assert.equal(h.state.error.value, '')
+  h.dispose()
+})
+
+test('empty catalog/units and failed mutation leave recoverable state', async () => {
+  let failure = true
+  const h = harness((url, options) => options.method === 'POST' ? reply(null, failure ? 503 : 200) : reply(url.endsWith('/plan') ? { active: null, latestFinished: null } : url.includes('/units?') ? { units: [] } : { books: [] }))
+  await flush()
+  assert.equal(h.state.books.value.length, 0)
+  await h.state.selectBook('book-a')
+  assert.equal(h.state.units.value.length, 0)
+  await h.state.save(); assert.equal(h.state.saving.value, false); assert.ok(h.state.error.value)
+  failure = false; await h.state.save(); assert.match(h.state.notice.value, /已创建/)
+  h.dispose()
+})
+
+test('switch student cancels old loads, units and mutations and late responses never replace new state', async () => {
+  for (const operation of ['load', 'units', 'save']) {
+    const late = deferred(); let delay = operation === 'load'
+    const h = harness((url, options) => {
+      if (delay && (operation === 'load' || operation === 'units' && url.includes('/units?') || operation === 'save' && options.method === 'POST')) return late.promise
+      return backend({ active: null, latestFinished: null })(url, options)
+    })
+    if (operation !== 'load') await flush()
+    delay = true
+    const inflight = operation === 'units' ? h.state.selectBook('book-a') : operation === 'save' ? (await h.state.selectBook('book-a'), h.state.save()) : Promise.resolve()
+    await flush(); delay = false; h.auth.selectedStudent.value = studentB; await flush()
+    assert.ok(h.requests.some(r => r.options.signal.aborted))
+    late.resolve(reply(operation === 'units' ? { units: [{ id: 'old' }] } : operation === 'save' ? plan() : { books: [{ id: 'old' }], active: plan(), latestFinished: null }))
+    await inflight; await flush()
+    assert.equal(h.state.studentId.value, 'student-b'); assert.equal(h.state.plans.value.active, null)
+    assert.equal(h.state.units.value.length, 0)
+    assert.ok(!h.state.books.value.some(b => b.id === 'old'))
+    h.dispose()
+  }
+})
+
+test('unmount/logout aborts and late responses cannot resurrect data', async () => {
+  for (const action of ['logout', 'dispose']) {
+    const late = deferred(); const h = harness(() => late.promise)
+    if (action === 'logout') h.auth.isLoggedIn.value = false; else h.dispose()
+    late.resolve(reply({ books, active: plan(), latestFinished: null })); await flush()
+    assert.equal(h.state.books.value.length, 0); assert.equal(h.state.plans.value.active, null)
+    assert.equal(h.state.loading.value, false); assert.ok(h.requests.every(r => r.options.signal.aborted))
+    h.dispose()
+  }
+})
