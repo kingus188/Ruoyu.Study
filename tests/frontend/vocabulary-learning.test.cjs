@@ -162,3 +162,43 @@ test('free expiry replacement and exact original answer retry',async()=>{
  let status=503;const h=harness((url,o)=>url.includes('/answer?')&&status!==200?response(null,status,status===410?'VOCAB_QUESTION_EXPIRED':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.next();await h.state.answer('b');await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(calls[0].options.body,calls[1].options.body)
  status=410;await h.state.retry();assert.equal(h.state.expired.value,true);status=200;await h.state.next();assert.equal(h.state.expired.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');h.dispose()
 })
+
+for(const mode of ['extra','review','new'])test(`daily done retains feedback and exposes ${mode} without resetting the component`,async()=>{
+ let done=false, issueDone=false, issued=0
+ const h=harness((url,o)=>{
+  if(url.includes('/today?'))return response(snapshot(done))
+  if(url.includes('/next?'))return response(issueDone?{status:'done',reason:'new-words-completed'}:{status:'question',question:{...question,id:'question-'+(++issued)}})
+  done=true;return response(score('Correct'))
+ });await flush();await h.state.next('new')
+ assert.doesNotMatch(await rendered(h.state),/>学习今日新词<|>复习到期词<|>再学一组</)
+ const count=h.requests.length;await h.state.next(mode);assert.equal(h.requests.length,count)
+ await h.state.answer('a');issueDone=true;await h.state.next('new')
+ const html=await rendered(h.state);assert.match(html,/hello|今天已打卡|答对了|✓ 正确答案/)
+ for(const label of ['学习今日新词','复习到期词','再学一组'])assert.match(html,new RegExp('<button>'+label+'</button>'))
+ issueDone=false;await h.state.next(mode)
+ assert.equal(JSON.parse(h.requests.filter(r=>r.url.includes('/next?')).at(-1).options.body).mode,mode)
+ assert.equal(h.state.question.value.id,'question-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false)
+ assert.doesNotMatch(await rendered(h.state),/答对了|✓ 正确答案|>再学一组</)
+ assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
+})
+test('scored mode actions honor canLearnExtra and disable every entry during a request',async()=>{
+ let hold=false,resolve;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,o)=>hold&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.next();await h.state.answer('a')
+ let html=await rendered(h.state);assert.match(html,/<button disabled[^>]*>再学一组<\/button>/);assert.match(html,/<button>复习到期词<\/button>/)
+ hold=true;const op=h.state.next('review');await flush();html=await rendered(h.state)
+ for(const label of ['学习今日新词','复习到期词','再学一组','下一题'])assert.match(html,new RegExp('<button disabled[^>]*>'+label+'</button>'))
+ const count=h.requests.length;await h.state.next('extra');await h.state.answer('b');assert.equal(h.requests.length,count)
+ resolve(response({status:'question',question:{...question,id:'review-2',kind:'Review'}}));await op;h.dispose()
+})
+for(const mode of ['extra','review'])for(const phase of ['next','done-snapshot'])test(`${mode} ${phase} failure keeps scored feedback and retries the same mode`,async()=>{
+ let fail=false,attempt=0
+ const h=harness((url,o)=>{
+  if(url.includes('/today?'))return response(fail&&phase==='done-snapshot'?null:snapshot(true),fail&&phase==='done-snapshot'?503:200)
+  if(url.includes('/next?'))return fail?(phase==='next'?response(null,503):response({status:'done',reason:'no-due-reviews'})):response({status:'question',question:{...question,id:'q-'+(++attempt)}})
+  return response(score('Correct'))
+ });await flush();await h.state.next();await h.state.answer('a');fail=true;await h.state.next(mode)
+ assert.match(await rendered(h.state),/hello|答对了|✓ 正确答案/);assert.ok(h.state.error.value)
+ fail=false;await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/next?'))
+ assert.equal(JSON.parse(calls.at(-1).options.body).mode,mode);assert.equal(h.state.question.value.id,'q-2');assert.equal(h.state.result.value,null)
+ assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
+})
