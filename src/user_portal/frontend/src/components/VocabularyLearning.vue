@@ -27,7 +27,7 @@
         <p v-if="result" role="status">{{ result.result === 'Correct' ? '答对了' : result.result === 'Unknown' ? '已记录不认识，系统会安排再次复习' : '答错了，系统会安排再次复习' }}</p>
         <button v-if="result || expired" :disabled="loading || (noPlan && !reviews)" @click="next()">下一题</button>
       </div>
-      <div v-if="!question && !noPlan" class="actions">
+      <div v-if="!noPlan && (!question || result || expired)" class="actions">
         <button :disabled="loading || !today" @click="next('new')">学习今日新词</button>
         <button :disabled="loading || !today" @click="next('review')">复习到期词</button>
         <button :disabled="loading || !today?.canLearnExtra" @click="next('extra')">再学一组</button>
