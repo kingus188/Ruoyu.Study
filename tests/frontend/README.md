@@ -63,3 +63,9 @@ node tests/frontend/login-fixture.cjs
 Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回归需要）；仓库根运行 `node --test tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实Vue/composable与useAuth，断言真实统计显示、Homework→batch→stats全链迟到/取消、三分类注销零unhandled与普通/周期详情保留。
 
 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs` 在动态loopback `/teacher/` 服务实际Teacher dist，以虚构教师/学生/BFF响应验收390×844和1365×900：卡片/详情/概览、终态/零总数/超过100%、missing/503重试、修改与切学生、各阶段延迟注销pageerror严格0，不能过滤旧错误。`/__control` 可设置 `scenario` Active/Completed/Ended、`statsScenario` normal/zero/missing/failure、`stageDelay` homework/batch-get/stats/pending/mistake、`stageWait` 毫秒、`homeworkScenario` vocabulary/ordinary；`/__evidence` 保存虚构请求。停止只清理fixture自有进程，不访问真实服务；不代替父级真实部署整体演示。
+
+## 教师修改计划时保持单元范围
+
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 VocabPlanDetailModal 模板与 useVocabulary，断言打开修改后原单元保持选中、只改每日数量的 PUT 不含 unitIds、同书改单元按选择顺序发送、换书清空并加载新书单元、单元加载失败保留原范围且新书未加载时不能保存，以及快速换书、取消、关闭重开后的迟到单元响应不写回表单。
+
+浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`：计划原有 `unit-1`，词书目录含 Fixture book 与 Fixture book two。`POST /__control` 的 `unitScenario` 可设 normal/failure（单元列表 503），`mutationScenario` 设 conflict 验证 409 提示；`GET /__evidence` 核对 PUT 是否携带 unitIds。

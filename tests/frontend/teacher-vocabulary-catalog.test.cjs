@@ -134,7 +134,7 @@ test('Detail renders bookId before catalog load, then bookName and real unit lab
     assert.equal(c.ui.bookDisplayName.value, 'book-1')
     c.ui.startEdit(); await settle(); checkCatalog(c)
     assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
-    c.ui.editBookId.value = 'book-2'; await settle()
+    c.ui.changeEditBook('book-2'); await settle()
     c.ui.toggleEditUnit('unit-4'); c.ui.toggleEditUnit('unit-1')
     await c.ui.saveEdit()
     const request = h.requests.find(x => x.method === 'PUT')

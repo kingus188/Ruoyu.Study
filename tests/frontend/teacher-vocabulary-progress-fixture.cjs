@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const students = [{ id: '22222222-2222-2222-2222-222222222222', name: 'Fixture Alice', isDefault: true }, { id: '33333333-3333-3333-3333-333333333333', name: 'Fixture Bob' }]
-let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary', mutationScenario = 'normal'
+let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary', mutationScenario = 'normal', unitScenario = 'normal'
 const requests = []
 const identity = { userId: '11111111-1111-1111-1111-111111111111', id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
 const token = `e30.${Buffer.from(JSON.stringify({sub:identity.id,exp:4102444800})).toString('base64url')}.fixture`
@@ -15,7 +15,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/__control') {
     let raw = ''; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw || '{}'); scenario = body.scenario ?? scenario; delay = body.delay ?? delay; errorScenario = body.errorScenario ?? errorScenario; errorDelay = body.errorDelay ?? errorDelay
-    statsScenario = body.statsScenario ?? statsScenario; stageDelay = body.stageDelay ?? stageDelay; stageWait = body.stageWait ?? stageWait; homeworkScenario = body.homeworkScenario ?? homeworkScenario; mutationScenario = body.mutationScenario ?? mutationScenario; identity.subjects = body.authSubjects ?? identity.subjects
+    statsScenario = body.statsScenario ?? statsScenario; stageDelay = body.stageDelay ?? stageDelay; stageWait = body.stageWait ?? stageWait; homeworkScenario = body.homeworkScenario ?? homeworkScenario; mutationScenario = body.mutationScenario ?? mutationScenario; unitScenario = body.unitScenario ?? unitScenario; identity.subjects = body.authSubjects ?? identity.subjects
     json({ scenario, delay }); return
   }
   if (pathname === '/__evidence') { json({ scenario, requests }); return }
@@ -55,7 +55,12 @@ const server = http.createServer(async (req, res) => {
       json({ success:true, data: { studentId:student, requestNow:'2026-10-11T00:00:00Z', localDate:'2026-10-11', tzOffsetMinutes:Number(url.searchParams.get('tzOffsetMinutes')||0), vocabularySize:empty?0:bob?11:3, dueReviews:empty?0:8, stages:{new:active?7:0,learning:empty?0:2,familiar:empty?0:1,mastered:empty?0:bob?11:3},plan:active } }); return
     }
     if (api === '/api/mistake/pending-items' || api === '/api/mistake/list') { json({success:true,data:[],total:0,totalPages:0}); return }
-    if (api.includes('/catalog/books')) { json({success:true,data:{books:[{id:'fixture-book',bookName:'Fixture book'}],units:[{id:'unit-1',number:1,title:'Fixture unit',wordCount:10,meaningCount:10}]}}); return }
+    if (api.includes('/catalog/books')) {
+      const unitBook = api.match(/\/catalog\/books\/([^/]+)\/units$/)?.[1]
+      if (unitBook && unitScenario === 'failure') { json({success:false,errorCode:'VOCAB_SERVICE_UNAVAILABLE'},503); return }
+      const units = unitBook === 'fixture-book-two' ? [{id:'unit-two-1',number:1,title:'Second book unit',wordCount:8,meaningCount:8}] : [{id:'unit-1',number:1,title:'Fixture unit',wordCount:10,meaningCount:10},{id:'unit-2',number:2,title:'Fixture unit two',wordCount:6,meaningCount:6}]
+      json({success:true,data:{books:[{id:'fixture-book',bookName:'Fixture book'},{id:'fixture-book-two',bookName:'Fixture book two'}],units}}); return
+    }
     json({ success: true, data: { items: [], totalCount: 0, total: 0, plans: [] }, items: [], jobs: [] }); return
   }
   const route = pathname.replace(/^\/teacher\/?/, '')
