@@ -9,7 +9,7 @@ using Xunit;
 namespace Ruoyu.Study.Student.Domain.Tests;
 
 /// <summary>
-/// IKKT4U 计划领域服务测试（InMemory）：权限矩阵（IKKT3Y 第 12 条）、每次成功修改写一条
+/// IKKT4U 计划领域服务测试（InMemory）：权限矩阵（ADR-0019「修改计划」，IKLY0I 修订）、每次成功修改写一条
 /// PlanChange、version 冲突不写变更、adopt/release/end/complete 状态转换、范围重算、取消不写数据。
 /// 「每学生至多一个 Active」的数据库兜底在 VocabularyPlanPostgresTests 验证（InMemory 不支持
 /// 部分唯一索引过滤）。认证说明：本服务为受信任内部调用（ADR-0002/ADR-0019），studentId/teacherId
@@ -115,7 +115,7 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         Assert.Empty(await _dbContext.VocabPlanChanges.ToListAsync());
     }
 
-    // ===== 权限矩阵（IKKT3Y 第 12 条） =====
+    // ===== 权限矩阵（ADR-0019「修改计划」，IKLY0I 修订） =====
 
     [Fact]
     public async Task StudentCanFullyModifyOwnStudentControlledPlan()
@@ -176,13 +176,129 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TeacherCannotModifyStudentControlledPlanWithoutAdopting()
+    public async Task TeacherCanModifyStudentControlledPlanWithoutTransferringControl()
+    {
+        var plan = await CreateStudentPlanAsync(unitIds: ["u1"]);
+        _scopeReader.NextWordCount = 37;
+
+        // 教师直接修改学生自建计划的书、单元与每日数量（ADR-0019「修改计划」，IKLY0I）。
+        var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version,
+            "book-2", ["u3", "u4"], 5);
+
+        Assert.Equal("book-2", updated.BookId);
+        Assert.Equal(new List<string> { "u3", "u4" }, updated.UnitIds);
+        Assert.Equal(5, updated.DailyNewWords);
+        Assert.Equal(37, updated.TotalWords);
+        Assert.Equal(1, updated.Version);
+        // 修改不转移控制权。
+        Assert.Equal(VocabPlanController.Student, updated.Controller);
+        Assert.Null(updated.ControllerTeacherId);
+
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
+        Assert.Equal((int)VocabPlanController.Student, stored.Controller);
+        Assert.Null(stored.ControllerTeacherId);
+        Assert.Equal(37, stored.TotalWords);
+
+        var change = Assert.Single(await _dbContext.VocabPlanChanges.Where(c => c.Action == VocabPlanChangeActions.Update).ToListAsync());
+        Assert.Equal((int)VocabPlanActorType.Teacher, change.ActorType);
+        Assert.Equal(TeacherA, change.ActorTeacherId);
+        Assert.Contains("\"controller\":\"Student\"", change.BeforeValues);
+        Assert.Contains("\"controller\":\"Student\"", change.AfterValues);
+        Assert.Equal(2, await _dbContext.VocabPlanChanges.CountAsync());
+    }
+
+    [Fact]
+    public async Task TeacherDailyOnlyChangeOnStudentPlanKeepsScopeAndTotalWords()
+    {
+        var plan = await CreateStudentPlanAsync();
+        _scopeReader.NextWordCount = 99;
+
+        var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 30);
+
+        Assert.Equal(30, updated.DailyNewWords);
+        Assert.Equal("book-1", updated.BookId);
+        // 未改范围时不重读词库、不重算 totalWords。
+        Assert.Equal(10, updated.TotalWords);
+        Assert.Equal(VocabPlanController.Student, updated.Controller);
+    }
+
+    [Fact]
+    public async Task StudentCanFullyModifyOwnPlanAfterTeacherAdjustedIt()
+    {
+        var plan = await CreateStudentPlanAsync();
+        var byTeacher = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version,
+            "book-2", ["u2"], 5);
+        _scopeReader.NextWordCount = 12;
+
+        // 学生仍控制该计划：可以把书、单元和每日数量全部改回（以最后一次保存为准）。
+        var byStudent = await _service.UpdateAsync(byTeacher.Id, VocabPlanActor.AsStudent(), byTeacher.Version,
+            "book-1", [], 20);
+
+        Assert.Equal("book-1", byStudent.BookId);
+        Assert.Null(byStudent.UnitIds);
+        Assert.Equal(20, byStudent.DailyNewWords);
+        Assert.Equal(12, byStudent.TotalWords);
+        Assert.Equal(2, byStudent.Version);
+        Assert.Equal(VocabPlanController.Student, byStudent.Controller);
+
+        var changes = (await _dbContext.VocabPlanChanges.OrderBy(c => c.CreatedAt).ToListAsync())
+            .Select(c => (c.Action, c.ActorType)).ToList();
+        Assert.Equal(
+            [
+                (VocabPlanChangeActions.Create, (int)VocabPlanActorType.Student),
+                (VocabPlanChangeActions.Update, (int)VocabPlanActorType.Teacher),
+                (VocabPlanChangeActions.Update, (int)VocabPlanActorType.Student),
+            ],
+            changes);
+    }
+
+    [Fact]
+    public async Task TeacherStaleVersionOnStudentPlanConflictsAndWritesNothing()
+    {
+        var plan = await CreateStudentPlanAsync();
+        // 学生先保存一次，version 0 → 1。
+        await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, null, null, 25);
+
+        await Assert.ThrowsAsync<VocabPlanVersionConflictException>(() =>
+            _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), expectedVersion: 0, "book-2", null, 5));
+
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
+        Assert.Equal("book-1", stored.BookId);
+        Assert.Equal(25, stored.DailyNewWords);
+        Assert.Equal(1, stored.Version);
+        Assert.DoesNotContain(await _dbContext.VocabPlanChanges.ToListAsync(),
+            c => c.ActorType == (int)VocabPlanActorType.Teacher);
+    }
+
+    [Fact]
+    public async Task TeacherUpdateOnStudentPlanFailurePathsWriteNothing()
     {
         var plan = await CreateStudentPlanAsync();
 
-        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
-            _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 30));
-        // 教师可以结束任意计划（IKKT3Y 第 12 条）。
+        // 空范围：400 且不落库。
+        _scopeReader.NextWordCount = 0;
+        await Assert.ThrowsAsync<VocabPlanScopeEmptyException>(() =>
+            _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, "book-2", null, null));
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
+        Assert.Equal("book-1", stored.BookId);
+        Assert.Equal(0, stored.Version);
+        Assert.Single(await _dbContext.VocabPlanChanges.ToListAsync());
+
+        // 非 Active：409。
+        _scopeReader.NextWordCount = 10;
+        await _service.EndAsync(plan.Id, VocabPlanActor.AsStudent());
+        await Assert.ThrowsAsync<VocabPlanNotActiveException>(() =>
+            _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), 1, null, null, 30));
+        Assert.DoesNotContain(await _dbContext.VocabPlanChanges.ToListAsync(),
+            c => c.ActorType == (int)VocabPlanActorType.Teacher);
+    }
+
+    [Fact]
+    public async Task TeacherCanEndStudentControlledPlan()
+    {
+        var plan = await CreateStudentPlanAsync();
+
+        // 教师可以结束任意计划（结束权限按维护者决定保持不变）。
         var ended = await _service.EndAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA));
         Assert.Equal(VocabPlanStatus.Ended, ended.Status);
     }

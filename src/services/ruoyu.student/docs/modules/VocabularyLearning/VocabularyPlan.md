@@ -22,8 +22,8 @@
 | `GET /api/vocabulary/catalog/books/{bookId}/units` | 词库浏览转发：书的单元列表（含 wordCount/meaningCount） |
 | `GET /api/vocabulary/students/{studentId}/plan` | 当前 Active 计划（无则 null）与最近一个已结束计划 |
 | `POST /api/vocabulary/students/{studentId}/plans` | 创建计划：`{actor, bookId, unitIds?, dailyNewWords}`；actor=teacher 时 controller=Teacher |
-| `PUT /api/vocabulary/plans/{planId}` | 修改计划：`{actor, version, bookId?, unitIds?, dailyNewWords?}`；省略字段不变，`unitIds: []` 回到整书 |
-| `POST /api/vocabulary/plans/{planId}/adopt` | 教师接管：`{teacherId, version}`；已是 Teacher 时更新 controllerTeacherId |
+| `PUT /api/vocabulary/plans/{planId}` | 修改计划：`{actor, version, bookId?, unitIds?, dailyNewWords?}`；省略字段不变，`unitIds: []` 回到整书；教师修改不改变 controller |
+| `POST /api/vocabulary/plans/{planId}/adopt` | 教师接管（兼容保留，Portal 不再调用）：`{teacherId, version}`；已是 Teacher 时更新 controllerTeacherId |
 | `POST /api/vocabulary/plans/{planId}/release` | 教师释放控制权（撤销指派）：`{teacherId, version}`；已是 Student 时无操作 |
 | `POST /api/vocabulary/plans/{planId}/end` | 结束计划：`{actor}`；学生只能结束 controller=Student 的计划，教师可结束任意 |
 | `POST /api/vocabulary/plans/batch-get` | ≤100 个 planId 批量读取（Portal 列表用） |
@@ -42,7 +42,7 @@
 | `VOCAB_PLAN_ACTIVE_EXISTS` | 409 | 该学生已有进行中计划（含并发创建撞部分唯一索引） |
 | `VOCAB_PLAN_VERSION_CONFLICT` | 409 | version 不匹配，修改被拒绝且不写变更 |
 | `VOCAB_PLAN_NOT_ACTIVE` | 409 | 计划已 Completed/Ended，不可再修改 |
-| `VOCAB_PLAN_FORBIDDEN` | 403 | 权限不足（学生对教师计划改范围/结束/调低每日数量，或教师修改未接管的计划） |
+| `VOCAB_PLAN_FORBIDDEN` | 403 | 权限不足（学生对教师计划改范围/结束/调低每日数量） |
 | `VOCAB_PLAN_SCOPE_EMPTY` | 400 | 计划范围为空（书或所选单元没有任何词条） |
 | 参数类（`VOCAB_ACTOR_INVALID` 等） | 400 | 请求参数校验失败 |
 
