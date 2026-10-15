@@ -10,12 +10,17 @@ const response = (data,status=200,code='') => new Response(JSON.stringify({succe
 const snapshot = done => ({planId:'plan',localDate:'2026-10-11',newWords:{target:1,learned:done?1:0},review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:5},dayCompleted:!!done,completedAt:done?'2026-10-11T12:00:00Z':null,canLearnExtra:!!done})
 const question = {id:'question',kind:'New',direction:'EnglishToChinese',prompt:'hello',options:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}
 const score = result => ({questionId:'question',result,correctOptionId:'a',rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
+// The real vocabulary types module supplies the teacher-adjustment date helper.
+function vocabularyTypes() {
+ const context=vm.createContext({exports:{},Date}),code=ts.transpileModule(fs.readFileSync(path.join(root,'src/user_portal/frontend/src/types/vocabulary.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>({}),context.exports);return context.exports
+}
 function harness(fetcher) {
  const lifecycle=[], requests=[]; const auth={isLoggedIn:vue.ref(true),selectedStudent:vue.ref({id:'student-a'}),apiFetch:(url,options)=>{requests.push({url,options});return fetcher(url,options)}}
  const context=vm.createContext({exports:{},console,AbortController,URLSearchParams,Date})
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/composables/useVocabularyLearning.ts'),'utf8')
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
- vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?{...vue,onUnmounted:fn=>lifecycle.push(fn)}:{useAuth:()=>auth},context.exports)
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?{...vue,onUnmounted:fn=>lifecycle.push(fn)}:name.endsWith('/types/vocabulary')?vocabularyTypes():{useAuth:()=>auth},context.exports)
  const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
  return {state,auth,requests,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
@@ -228,4 +233,43 @@ test('keyboard shortcuts only act on the visible question card',async()=>{
 test('keyboard shortcuts answer a visible free review question',async()=>{
  const h=harness(free);await flush();await h.state.next();assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.questionVisible.value,true)
  assert.equal(h.state.shortcut('1'),true);await flush();assert.equal(h.state.result.value.result,'Correct');h.dispose()
+})
+
+// Teacher adjustment notice (IKLY0V): local date, 7-day client window, never on free review or for another student.
+const daysAgo = days => new Date(Date.now()-days*86400000).toISOString()
+const localDay = value => { const d=new Date(value); return `${d.getMonth()+1} 月 ${d.getDate()} 日` }
+for(const [label,value,shown] of [['missing',undefined,false],['null',null,false],['6 days',daysAgo(6),true],['8 days',daysAgo(8),false],['future',daysAgo(-1),false],['.NET offset',daysAgo(1).replace('Z','0000+00:00'),true],['invalid text','not-a-date',false],['impossible date','2026-02-30T08:00:00Z',false],['number',1792044000000,false]])test(`daily notice with ${label} teacherAdjustedAt`,async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),...(value===undefined?{}:{teacherAdjustedAt:value})}):basic(url,o));await flush()
+ const html=await rendered(h.state)
+ assert.match(html,/今日任务/);assert.match(html,/今日新词/);assert.match(html,/<button data-recommended="true">学习今日新词<\/button>/)
+ if(shown){assert.equal(h.state.teacherAdjusted.value,localDay(value));assert.ok(html.includes(`老师在 ${localDay(value)}调整了你的计划`))}
+ else{assert.equal(h.state.teacherAdjusted.value,'');assert.doesNotMatch(html,/老师在|调整了你的计划/)}
+ h.dispose()
+})
+test('daily notice uses the student local time zone and an inclusive 7-day window',async()=>{
+ const original=process.env.TZ,day=new Date(Date.now()-2*86400000).toISOString().slice(0,10),value=`${day}T16:30:00Z`
+ const [y,m,d]=day.split('-').map(Number),next=new Date(Date.UTC(y,m-1,d+1))
+ try{
+  process.env.TZ='Asia/Shanghai'
+  const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),teacherAdjustedAt:value}):basic(url,o));await flush()
+  assert.equal(h.state.teacherAdjusted.value,`${next.getUTCMonth()+1} 月 ${next.getUTCDate()} 日`)
+  process.env.TZ='UTC';await h.state.refresh();assert.equal(h.state.teacherAdjusted.value,`${m} 月 ${d} 日`)
+  assert.ok((await rendered(h.state)).includes(`老师在 ${m} 月 ${d} 日调整了你的计划`));h.dispose()
+  const types=vocabularyTypes(),now=Date.parse('2026-10-15T00:00:00Z')
+  assert.equal(types.teacherAdjustedDay('2026-10-08T00:00:00Z',7,now),'10 月 8 日');assert.equal(types.teacherAdjustedDay('2026-10-07T23:59:59Z',7,now),'')
+  assert.equal(types.teacherAdjustedDay('2026-10-07T23:59:59Z',undefined,now),'10 月 7 日');assert.equal(types.teacherAdjustedDay('2026-10-15T08:00:00+08:00',7,now),'10 月 15 日')
+ }finally{if(original===undefined)delete process.env.TZ;else process.env.TZ=original}
+})
+test('free review never shows the teacher notice',async()=>{
+ const h=harness(free);await flush();const html=await rendered(h.state);assert.match(html,/自由复习/);assert.equal(h.state.teacherAdjusted.value,'');assert.doesNotMatch(html,/调整了你的计划/);h.dispose()
+})
+for(const action of ['switch','logout','dispose'])test(`teacher notice clears on ${action} and a late old-student snapshot cannot restore it`,async()=>{
+ let hold=false,resolve;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,o)=>url.includes('/today?')?(hold?pending:response({...snapshot(),teacherAdjustedAt:url.includes('student-a')?daysAgo(1):null})):basic(url,o));await flush()
+ assert.match(await rendered(h.state),/调整了你的计划/)
+ hold=true;const op=h.state.refresh();await flush();hold=false
+ if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose();await flush()
+ resolve(response({...snapshot(),teacherAdjustedAt:daysAgo(1)}));await op;await flush()
+ assert.equal(h.state.teacherAdjusted.value,'');assert.doesNotMatch(await rendered(h.state),/调整了你的计划/)
+ if(action==='switch')assert.equal(h.state.today.value.teacherAdjustedAt,null);else assert.equal(h.state.today.value,null);h.dispose()
 })

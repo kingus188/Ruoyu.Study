@@ -1,6 +1,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from './useAuth'
 import type { VocabularyToday, VocabularyMode, VocabularyQuestion, VocabularyNext, VocabularyAnswer, VocabularyReviews } from '../types/vocabularyLearning'
+import { teacherAdjustedDay } from '../types/vocabulary'
 
 class LearningError extends Error {
   constructor(public status: number, public code: string) { super('Learning request failed') }
@@ -33,6 +34,8 @@ export function useVocabularyLearning() {
     if (value.review.inScopeCompleted < value.review.inScopeRequired || value.review.allDue > 0) return 'review'
     return value.canLearnExtra ? 'extra' : null
   })
+  // Teacher adjustment notice stays only for 7 days by the client clock; free review has no snapshot.
+  const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))
   // An unanswered plan question stays hidden once the plan ends; free questions and scored results remain visible.
   const questionVisible = computed(() => !!question.value && (!noPlan.value || freeQuestion.value || !!result.value))
   const current = (epoch: number, id: string) => !disposed && generation === epoch && studentId.value === id
@@ -158,5 +161,5 @@ export function useVocabularyLearning() {
   }
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

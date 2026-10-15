@@ -12,7 +12,7 @@
 |---|---|
 | `GET catalog/books?studentId=…` | 启用词书目录；分类、学段、年级按词库原文在前端筛选 |
 | `GET catalog/books/{bookId}/units?studentId=…` | 词书单元 |
-| `GET students/{studentId}/plan` | `{active, latestFinished}`，最近结束计划只读 |
+| `GET students/{studentId}/plan` | `{active, latestFinished}`，最近结束计划只读；原样透传 `active.teacherAdjustedAt` |
 | `POST students/{studentId}/plans` | `{bookId, unitIds?, dailyNewWords}` |
 | `PUT plans/{planId}?studentId=…` | `{version, bookId?, unitIds?, dailyNewWords?}` |
 | `POST plans/{planId}/end?studentId=…` | 无请求参数；也接受空 JSON 对象 |
@@ -25,7 +25,7 @@
 
 ## 页面行为
 
-App 入口沿用组合式组件；上传与记录保持原组件。无 Active 时可创建；Active 显示词书、范围、每日数量、总词数快照、控制方和开始日期，最近 Completed/Ended 只读。词书以可筛选卡片单选（筛选隐藏当前选择时仍保留该卡），单元卡片显示勾选顺序号并可一键清空回到整书；所选范围词数按单元 wordCount 求和，标注为约数（服务端跨单元去重）。每日数量提供加减与 10/20/30/50 快捷值，创建时按约数提示预计天数，仅作参考。教师控制时换书、范围与结束只读并解释原因；每日量达到 200 显示上限。结束使用既有确认弹窗。
+App 入口沿用组合式组件；上传与记录保持原组件。无 Active 时可创建；Active 显示词书、范围、每日数量、总词数快照、控制方和开始日期，最近 Completed/Ended 只读。词书以可筛选卡片单选（筛选隐藏当前选择时仍保留该卡），单元卡片显示勾选顺序号并可一键清空回到整书；所选范围词数按单元 wordCount 求和，标注为约数（服务端跨单元去重）。每日数量提供加减与 10/20/30/50 快捷值，创建时按约数提示预计天数，仅作参考。进行中计划的 `teacherAdjustedAt` 是合法 ISO 时间时，卡片显示一行“老师在 M 月 D 日调整了这个计划”（学生本地时区日期，不限时间远近）；为 null、字段缺失或不是合法时间时不显示，不列具体改动或教师姓名，最近结束计划不显示。教师控制时换书、范围与结束只读并解释原因；每日量达到 200 显示上限。结束使用既有确认弹窗。
 
 目录/单元空态有提示；单元读取失败时禁止提交未确认范围，刷新可重试。提交期间锁定表单，双击只发一次。409 重新读取计划并提示核对后操作；刷新失败仍显示可重试错误。切换学生、退出、切换离开背单词组件时取消请求，迟到响应不更新新学生状态。网络失败后不推定服务端未写入，重试前可刷新核对。
 
@@ -33,7 +33,7 @@ App 入口沿用组合式组件；上传与记录保持原组件。无 Active �
 
 - UserPortal backend：`dotnet build UserPortal.sln --configuration Release`、`dotnet test UserPortal.sln --configuration Release`。专项 `Tests/VocabularyPlanBoundaryTests.cs` 使用进程内 Student stub 验证鉴权、归属、规范化、固定身份、权限及错误处理；既有测试验证原页面相关 BFF。
 - 学生 frontend：`npm ci`、`npm run build`。
-- 仓库根：`node --test tests/frontend/vocabulary-plans.test.cjs tests/frontend/portal-login.test.cjs`；执行实际 composable，覆盖范围顺序、状态、教师权限、冲突、双击、取消与迟到响应。
+- 仓库根：`node --test tests/frontend/vocabulary-plans.test.cjs tests/frontend/portal-login.test.cjs`；执行实际 composable，覆盖范围顺序、状态、教师权限、冲突、双击、取消与迟到响应；并渲染实际 VocabularyPlans 脚本与模板，验证教师调整行的显示条件、本地日期及切换学生/退出/卸载后不残留。
 - 受控浏览器：[测试入口](../../../../../tests/frontend/README.md)。虚构学生与数据验证构建页面，不替代真实部署联测。
 
 新增能力没有迁移；回滚可撤除新入口及控制器，保留 Student 已有计划数据。

@@ -6,6 +6,8 @@ export interface VocabularyToday {
   dayCompleted: boolean
   completedAt: string | null
   canLearnExtra: boolean
+  /** Latest teacher parameter change of this plan (UTC ISO); absent from older Student versions. */
+  teacherAdjustedAt?: string | null
 }
 export type VocabularyMode = 'new' | 'review' | 'extra'
 export interface VocabularyQuestion {

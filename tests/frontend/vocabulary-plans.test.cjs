@@ -8,7 +8,8 @@ const root = path.resolve(__dirname, '../..')
 const requirePortal = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
 const ts = requirePortal('typescript')
 const vue = requirePortal('vue')
-const { parse, compileScript } = requirePortal('@vue/compiler-sfc')
+const { parse, compileScript, compileTemplate } = requirePortal('@vue/compiler-sfc')
+const { renderToString } = requirePortal('@vue/server-renderer')
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 const reply = (data, status = 200) => new Response(JSON.stringify({ success: status === 200, data }), { status })
 const studentA = { id: 'student-a' }, studentB = { id: 'student-b' }
@@ -30,7 +31,8 @@ function harness(fetchImpl) {
       if (name === 'vue') return { ...vue, onUnmounted: fn => lifecycle.push(fn) }
       if (name.endsWith('useAuth')) return { useAuth: () => auth }
       if (name.endsWith('useVocabularyPlans')) return load(path.join(root, 'src/user_portal/frontend/src/composables/useVocabularyPlans.ts'))
-      if (name.endsWith('.vue')) return {}
+      if (name.endsWith('/types/vocabulary')) return load(path.join(root, 'src/user_portal/frontend/src/types/vocabulary.ts'))
+      if (name.endsWith('.vue')) return { __esModule: true, default: { render: () => null } }
       throw Error(`Unexpected import ${name}`)
     }, exports)
     return exports
@@ -173,4 +175,55 @@ test('unmount/logout aborts and late responses cannot resurrect data', async () 
     assert.equal(h.state.loading.value, false); assert.ok(h.requests.every(r => r.options.signal.aborted))
     h.dispose()
   }
+})
+
+// Teacher adjustment line (IKLY0V): render the real VocabularyPlans script and template with the actual composable.
+function page(fetchImpl) {
+  const h = harness(fetchImpl)
+  const filename = path.join(root, 'src/user_portal/frontend/src/components/VocabularyPlans.vue')
+  const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const script = compileScript(descriptor, { id: 'plans' })
+  const template = compileTemplate({ source: descriptor.template.content, filename, id: 'plans', compilerOptions: { bindingMetadata: script.bindings } })
+  assert.deepEqual(template.errors, [])
+  const scope = vue.effectScope()
+  const ui = scope.run(() => h.load(filename, script.content).default.setup({}, { expose() {}, emit() {} }))
+  const render = h.load(filename + '.render', template.code).render
+  return { ...h, ui, html: () => renderToString(vue.createSSRApp({ setup: () => ui, render })), dispose() { scope.stop(); h.dispose() } }
+}
+const localDay = value => { const d = new Date(value); return `${d.getMonth() + 1} 月 ${d.getDate()} 日` }
+for (const [label, value, shown] of [['missing', undefined, false], ['null', null, false], ['UTC instant', '2026-10-15T06:00:00Z', true], ['.NET offset', '2026-09-01T23:30:00.1234567+00:00', true], ['old adjustment', '2025-01-02T03:04:05Z', true], ['invalid text', 'yesterday', false], ['impossible month', '2026-13-01T00:00:00Z', false], ['impossible day', '2026-02-30T08:00:00Z', false], ['date only', '2026-10-15', false]]) test(`active plan teacher line with ${label} teacherAdjustedAt`, async () => {
+  const active = plan({ controller: 'Teacher', totalWords: 50, startDate: '2026-10-01', ...(value === undefined ? {} : { teacherAdjustedAt: value }) })
+  const p = page(backend({ active, latestFinished: plan({ id: 'old', status: 'Ended', teacherAdjustedAt: '2026-10-15T06:00:00Z' }) }))
+  await flush()
+  const html = await p.html()
+  assert.match(html, /进行中/); assert.match(html, /老师控制/); assert.match(html, /2026-10-01/); assert.match(html, /最近已结束计划/)
+  if (shown) assert.ok(html.includes(`老师在 ${localDay(value)}调整了这个计划`))
+  else assert.doesNotMatch(html, /老师在|调整了这个计划/)
+  assert.equal((html.match(/调整了这个计划/g) ?? []).length, shown ? 1 : 0)
+  p.dispose()
+})
+test('teacher line follows the student local time zone', async () => {
+  const original = process.env.TZ
+  try {
+    const p = page(backend({ active: plan({ teacherAdjustedAt: '2026-10-14T16:30:00Z' }), latestFinished: null }))
+    await flush()
+    process.env.TZ = 'Asia/Shanghai'; await p.ui.reload(); await flush()
+    let html = await p.html(); assert.ok(html.includes('老师在 10 月 15 日调整了这个计划'))
+    process.env.TZ = 'UTC'; await p.ui.reload(); await flush()
+    html = await p.html(); assert.ok(html.includes('老师在 10 月 14 日调整了这个计划'))
+    p.dispose()
+  } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original }
+})
+for (const action of ['switch', 'logout', 'dispose']) test(`teacher line clears on ${action} and a late old-student plan cannot restore it`, async () => {
+  let hold = false; const late = deferred()
+  const p = page((url, options) => hold && url.endsWith('/plan') ? late.promise : backend({ active: url.includes('student-a') ? plan({ teacherAdjustedAt: '2026-10-15T06:00:00Z' }) : null, latestFinished: null })(url, options))
+  await flush()
+  assert.match(await p.html(), /调整了这个计划/)
+  hold = true; const op = p.ui.reload(); await flush(); hold = false
+  if (action === 'switch') p.auth.selectedStudent.value = studentB; else if (action === 'logout') p.auth.isLoggedIn.value = false; else { p.lifecycle.forEach(fn => fn()) }
+  await flush()
+  late.resolve(reply({ active: plan({ teacherAdjustedAt: '2026-10-15T06:00:00Z' }), latestFinished: null })); await op; await flush()
+  assert.equal(p.ui.plans.value.active, null)
+  assert.doesNotMatch(await p.html(), /调整了这个计划/)
+  p.dispose()
 })

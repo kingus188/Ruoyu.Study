@@ -10,6 +10,8 @@ const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', 
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
 let reviewsAllDue = 3, unlocatable = false, activeRace = false;
+// teacherAdjustedAt: undefined omits the field (older Student), otherwise sent on today and the active plan.
+let teacherAdjustedAt;
 let noPlan = false, expired = false, learned = 0, reviewed = 0, issued = 0, answerCount = 0, failToday = false, reviewRepeat = false; const scores = new Map()
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
 const requests = []
@@ -19,7 +21,7 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
+  if (url.pathname === '/__control') { if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests, learned, reviewed, answerCount, reviewsAllDue }); return }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
@@ -33,7 +35,7 @@ const server = http.createServer(async (req, res) => {
       if (fail) { json({ success: false, errorCode: 'VOCAB_UNAVAILABLE' }, 503); return }
       if (url.pathname.endsWith('/catalog/books')) { ok(books.length ? { books } : { books: [] }); return }
       if (url.pathname.endsWith('/units')) { ok({ units }); return }
-      const daily = () => ({planId:'33333333-3333-3333-3333-333333333333',localDate:'2026-10-11',newWords:{target:1,learned},review:{inScopeRequired:1,inScopeCompleted:reviewed,allDue:5-reviewed},dayCompleted:learned>=1&&reviewed>=1,completedAt:learned&&reviewed?'2026-10-11T12:00:00Z':null,canLearnExtra:learned>=1&&reviewed>=1})
+      const daily = () => ({planId:'33333333-3333-3333-3333-333333333333',localDate:'2026-10-11',newWords:{target:1,learned},review:{inScopeRequired:1,inScopeCompleted:reviewed,allDue:5-reviewed},dayCompleted:learned>=1&&reviewed>=1,completedAt:learned&&reviewed?'2026-10-11T12:00:00Z':null,canLearnExtra:learned>=1&&reviewed>=1,teacherAdjustedAt})
       if (url.pathname.endsWith('/today')) { if(noPlan){json({success:false,errorCode:'VOCAB_PLAN_NOT_FOUND'},404);return} if(failToday){json({success:false,errorCode:'VOCAB_UNAVAILABLE'},503);return}ok(daily());return }
       if (url.pathname.endsWith('/reviews')) {
         if(activeRace || !noPlan){noPlan=false;json({success:false,errorCode:'VOCAB_PLAN_ACTIVE_EXISTS'},409);return}
@@ -63,7 +65,7 @@ const server = http.createServer(async (req, res) => {
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')
       const state = states[selected]
       if (!state) { json({ success: false }, 403); return }
-      if (url.pathname.endsWith('/plan')) { ok(state); return }
+      if (url.pathname.endsWith('/plan')) { ok({ ...state, active: state.active && { ...state.active, teacherAdjustedAt } }); return }
       if (conflict && req.method === 'PUT') { conflict = false; state.active.version++; state.active.controller = 'Teacher'; json({ success: false, errorCode: 'VOCAB_PLAN_VERSION_CONFLICT' }, 409); return }
       if (url.pathname.endsWith('/plans')) {
         noPlan = false; state.active = { id: '33333333-3333-3333-3333-333333333333', studentId: selected, ...body, controller: 'Student', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }; ok(state.active); return
