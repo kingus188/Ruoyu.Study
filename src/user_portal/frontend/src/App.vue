@@ -55,11 +55,11 @@
       <button :class="{ active: portalSection === 'vocabulary' }" @click="portalSection = 'vocabulary'">背单词</button>
     </nav>
     <RecordList v-show="portalSection === 'records'" ref="recordListRef" @need-select-student="openStudentSelector" @vocabulary-learning="openVocabularyLearning" />
-    <div v-if="portalSection === 'vocabulary'">
-      <nav class="portal-navigation" aria-label="词汇功能">
-        <button :class="{ active: vocabularySection === 'learning' }" @click="vocabularySection = 'learning'">每日学习</button>
-        <button :class="{ active: vocabularySection === 'statistics' }" @click="vocabularySection = 'statistics'">我的统计</button>
-        <button :class="{ active: vocabularySection === 'plans' }" @click="vocabularySection = 'plans'">计划管理</button>
+    <div v-if="portalSection === 'vocabulary'" class="vocabulary-area">
+      <nav class="vocabulary-tabs" aria-label="词汇功能">
+        <button :class="{ active: vocabularySection === 'learning' }" :aria-current="vocabularySection === 'learning' ? 'page' : undefined" @click="vocabularySection = 'learning'">每日学习</button>
+        <button :class="{ active: vocabularySection === 'statistics' }" :aria-current="vocabularySection === 'statistics' ? 'page' : undefined" @click="vocabularySection = 'statistics'">我的统计</button>
+        <button :class="{ active: vocabularySection === 'plans' }" :aria-current="vocabularySection === 'plans' ? 'page' : undefined" @click="vocabularySection = 'plans'">计划管理</button>
       </nav>
       <VocabularyStats v-if="vocabularySection === 'statistics'" />
       <VocabularyLearning v-else-if="vocabularySection === 'learning'" @create-plan="vocabularySection = 'plans'" />
@@ -166,6 +166,11 @@ watch(isLoggedIn, (newVal) => {
 .portal-navigation { display: flex; gap: 8px; margin: 16px 0; }
 .portal-navigation button { border: 1px solid var(--color-border); padding: 10px 16px; background: var(--color-surface-elevated); color: var(--color-text-secondary); border-radius: var(--radius-full); cursor: pointer; }
 .portal-navigation button.active { background: var(--color-brand); color: var(--color-surface-elevated); }
+.vocabulary-area { width: min(720px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 16px; }
+.vocabulary-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px; background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); }
+.vocabulary-tabs button { padding: 10px 6px; border: none; background: transparent; border-radius: var(--radius-md); font-size: 14px; font-weight: 500; color: var(--color-text-tertiary); cursor: pointer; transition: background 0.3s var(--ease-out-quart), color 0.2s var(--ease-out-quart); }
+.vocabulary-tabs button:hover { color: var(--color-text-secondary); }
+.vocabulary-tabs button.active { background: var(--color-brand); color: var(--color-surface-elevated); box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 15%, transparent); }
 
 .no-student-tip {
   position: fixed;

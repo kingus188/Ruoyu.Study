@@ -202,3 +202,13 @@ for(const mode of ['extra','review'])for(const phase of ['next','done-snapshot']
  assert.equal(JSON.parse(calls.at(-1).options.body).mode,mode);assert.equal(h.state.question.value.id,'q-2');assert.equal(h.state.result.value,null)
  assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
 })
+test('start screen highlights one server-derived next step and scored questions keep plain mode switches',async()=>{
+ let state={learned:0,completed:0,allDue:5,extra:false}
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:1,learned:state.learned},review:{inScopeRequired:1,inScopeCompleted:state.completed,allDue:state.allDue},canLearnExtra:state.extra}):basic(url,o));await flush()
+ assert.equal(h.state.recommended.value,'new');assert.match(await rendered(h.state),/<button data-recommended="true">学习今日新词<\/button>/)
+ state.learned=1;await h.state.refresh();assert.equal(h.state.recommended.value,'review')
+ state={learned:1,completed:1,allDue:0,extra:true};await h.state.refresh();assert.equal(h.state.recommended.value,'extra')
+ state.extra=false;await h.state.refresh();assert.equal(h.state.recommended.value,null)
+ state.extra=true;await h.state.refresh();await h.state.next('extra');assert.equal(h.state.recommended.value,null);await h.state.answer('a')
+ const html=await rendered(h.state);assert.doesNotMatch(html,/data-recommended/);assert.match(html,/<button>再学一组<\/button>/);h.dispose()
+})

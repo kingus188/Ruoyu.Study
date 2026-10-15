@@ -25,6 +25,14 @@ export function useVocabularyLearning() {
   let pendingAnswer: object | null = null
   let retryAction: (() => Promise<void>) | null = null
   const requests = new Set<AbortController>()
+  // Suggest the next step only on the start screen; scored questions keep the plain mode switches.
+  const recommended = computed<VocabularyMode | null>(() => {
+    const value = today.value
+    if (!value || question.value) return null
+    if (value.newWords.learned < value.newWords.target) return 'new'
+    if (value.review.inScopeCompleted < value.review.inScopeRequired || value.review.allDue > 0) return 'review'
+    return value.canLearnExtra ? 'extra' : null
+  })
   const current = (epoch: number, id: string) => !disposed && generation === epoch && studentId.value === id
   function localTime() {
     const now = new Date()
@@ -137,5 +145,5 @@ export function useVocabularyLearning() {
   }
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, refresh, next, answer, retry: async () => { if (retryAction) await retryAction() } }
+  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, refresh, next, answer, retry: async () => { if (retryAction) await retryAction() } }
 }
