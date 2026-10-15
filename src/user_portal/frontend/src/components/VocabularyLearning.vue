@@ -11,6 +11,7 @@
           <h2>今日任务</h2>
           <button :disabled="loading" class="link" @click="refresh">刷新今日进度</button>
         </div>
+        <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
         <div class="meters">
           <div class="meter">
             <div class="meter-label"><span>今日新词</span><b>{{ today.newWords.learned }} / {{ today.newWords.target }}</b></div>
@@ -75,7 +76,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 defineEmits<{ 'create-plan': [] }>()
-const { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 const questionCard = ref<HTMLElement | null>(null)
 watch(() => question.value?.id, id => {
   if (id) void nextTick(() => questionCard.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
@@ -97,6 +98,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .empty { align-items: flex-start; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.teacher-note { padding: 8px 12px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
 .meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .meter { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .meter-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }

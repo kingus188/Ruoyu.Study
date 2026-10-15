@@ -17,6 +17,7 @@
             <div><dt>总词数</dt><dd>{{ plans.active.totalWords }}</dd></div>
             <div><dt>开始日期</dt><dd>{{ plans.active.startDate }}</dd></div>
           </dl>
+          <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了这个计划</p>
           <p v-if="teacherControlled" class="hint">老师控制的计划只能提高每日数量；换书、改范围和结束计划请联系老师。</p>
         </article>
         <form class="card" @submit.prevent="save">
@@ -92,6 +93,7 @@ import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import { useAuth } from '../composables/useAuth'
 import { useVocabularyPlans } from '../composables/useVocabularyPlans'
 import type { VocabularyBook, VocabularyPlan } from '../types/vocabulary'
+import { teacherAdjustedDay } from '../types/vocabulary'
 const { isLoggedIn, showLogin, openStudentSelector } = useAuth()
 const { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
   bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled,
@@ -99,6 +101,7 @@ const { studentId, books, units, plans, loading, saving, unitsLoading, unitsRead
 const showEndConfirm = ref(false)
 const presets = [10, 20, 30, 50]
 watch(studentId, () => { showEndConfirm.value = false }, { flush: 'sync' })
+const teacherAdjusted = computed(() => teacherAdjustedDay(plans.value.active?.teacherAdjustedAt))
 const bookName = (id: string) => books.value.find(book => book.id === id)?.bookName ?? id
 const bookTags = (book: VocabularyBook) => [book.category, book.educationLevel, book.grade].filter((tag): tag is string => !!tag)
 // Keep the current selection visible even when the filters hide it.
@@ -135,6 +138,7 @@ p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .badge.active { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .badge[data-teacher] { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 .plan-summary h3 { font-size: 20px; }
+.teacher-note { font-size: 13px; color: var(--color-accent-blue); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
 .facts dt { font-size: 12px; color: var(--color-text-tertiary); } .facts dd { margin-top: 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .finished { opacity: 0.8; box-shadow: none; background: var(--color-surface-subtle); }

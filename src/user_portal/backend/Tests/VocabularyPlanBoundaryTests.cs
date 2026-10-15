@@ -118,6 +118,24 @@ public sealed class VocabularyPlanBoundaryTests
     }
 
     [Theory]
+    [InlineData("2026-10-15T06:00:00.1234567+00:00")]
+    [InlineData(null)]
+    public async Task GetPlanPassesActiveTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
+    {
+        using var factory = new VocabularyFactory(); using var client = Client(factory);
+        var active = Plan(); active["teacherAdjustedAt"] = adjustedAt;
+        factory.Handler.Plan = active;
+        var response = await client.GetAsync($"/api/vocabulary/students/{StudentId}/plan");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!.AsObject();
+        data["active"]!.AsObject().ContainsKey("teacherAdjustedAt").Should().BeTrue();
+        var passed = data["active"]!["teacherAdjustedAt"]?.GetValue<string>();
+        passed.Should().Be(adjustedAt);
+        data["latestFinished"].Should().BeNull();
+        factory.Handler.Requests.Should().ContainSingle().Which.Path.Should().Be($"/api/vocabulary/students/{StudentId}/plan");
+    }
+
+    [Theory]
     [InlineData("{\"version\":1,\"dailyNewWords\":10}")]
     [InlineData("{\"version\":1,\"dailyNewWords\":20}")]
     [InlineData("{\"version\":1,\"dailyNewWords\":30,\"bookId\":\"book\"}")]

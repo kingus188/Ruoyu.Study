@@ -34,7 +34,7 @@ node tests/frontend/login-fixture.cjs
 
 在仓库根执行 `node --test tests/frontend/vocabulary-learning.test.cjs`（先在学生端运行 `npm ci`）。测试执行实际 Vue composable 与 SFC 编译器，覆盖判分结果保留、同题载荷重试、日期与时区、取消及迟到响应。
 
-学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-learning-fixture.cjs`，日志给出动态 loopback 地址；仅使用虚构账户和学习响应，Chrome 可验证登录、新词/不认识、复习/答错重现、打卡、再学一组、410、503 和计划入口。`POST /__control` 可设置 reset/noPlan/expired/fail/failToday/reviewRepeat，`GET /__evidence` 可查看请求模式与判分次数；不访问任何真实下游。先完成范围内复习与今日新词，点击下一题收到完成提示后，在同一页面核对末题正确答案与“再学一组”“复习到期词”同时显示；503 后重试保留反馈，新题成功才替换。reviewRepeat=true 可继续发复习题，检查切模式不重复判分。未判分题不能跳题，extra 权限仍由今日快照决定。停止 Node 进程即可清理。
+学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-learning-fixture.cjs`，日志给出动态 loopback 地址；仅使用虚构账户和学习响应，Chrome 可验证登录、新词/不认识、复习/答错重现、打卡、再学一组、410、503 和计划入口。`POST /__control` 可设置 reset/noPlan/expired/fail/failToday/reviewRepeat，`GET /__evidence` 可查看请求模式与判分次数；不访问任何真实下游。先完成范围内复习与今日新词，点击下一题收到完成提示后，在同一页面核对末题正确答案与“再学一组”“复习到期词”同时显示；503 后重试保留反馈，新题成功才替换。reviewRepeat=true 可继续发复习题，检查切模式不重复判分。未判分题不能跳题，extra 权限仍由今日快照决定。教师调整提示：`POST /__control` 的 `teacherAdjustedDaysAgo`（天数）或 `teacherAdjustedAt`（ISO 字符串、null 或非法文本）同时写入 today 与计划 `active` 的 `teacherAdjustedAt`，reset 后恢复为不返回该字段（模拟 Student 未升级）；在手机 390×844 与桌面下核对每日学习 7 天内显示、超过 7 天/null/非法值不显示、自由复习不显示，计划管理（学生乙的教师计划）有值即显示，退出与切换学生后不残留。停止 Node 进程即可清理。
 
 ## 学生统计与背单词作业进度
 

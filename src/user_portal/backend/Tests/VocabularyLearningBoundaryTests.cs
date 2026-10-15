@@ -118,6 +118,25 @@ public sealed class VocabularyLearningBoundaryTests
         f.Handler.Requests.Last().Body!["studentId"]!.GetValue<string>().Should().Be(Student);
     }
     [Theory]
+    [InlineData("2026-10-15T06:00:00.1234567+00:00")]
+    [InlineData(null)]
+    public async Task TodayPassesTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject { ["planId"] = Question, ["localDate"] = "2026-10-11", ["newWords"] = new JsonObject { ["target"] = 1, ["learned"] = 0 },
+            ["review"] = new JsonObject { ["inScopeRequired"] = 1, ["inScopeCompleted"] = 0, ["allDue"] = 5 }, ["dayCompleted"] = false, ["completedAt"] = null,
+            ["canLearnExtra"] = false, ["teacherAdjustedAt"] = adjustedAt };
+        var response = await c.GetAsync($"/api/vocabulary/students/{Student}/today?{DateQuery}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!.AsObject();
+        data.ContainsKey("teacherAdjustedAt").Should().BeTrue();
+        var passed = data["teacherAdjustedAt"]?.GetValue<string>();
+        passed.Should().Be(adjustedAt);
+        data["newWords"]!["target"]!.GetValue<int>().Should().Be(1);
+        f.Handler.Requests.Single().Path.Should().Be($"/api/vocabulary/students/{Student}/today?{DateQuery}");
+        f.Handler.Requests.Single().HasCredentials.Should().BeFalse();
+    }
+    [Theory]
     [InlineData(404,"VOCAB_PLAN_NOT_FOUND")]
     [InlineData(410,"VOCAB_QUESTION_EXPIRED")]
     [InlineData(409,"VOCAB_DAY_NOT_COMPLETED")]
