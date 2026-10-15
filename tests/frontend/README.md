@@ -69,3 +69,9 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 VocabPlanDetailModal 模板与 useVocabulary，断言打开修改后原单元保持选中、只改每日数量的 PUT 不含 unitIds、同书改单元按选择顺序发送、换书清空并加载新书单元、单元加载失败保留原范围且新书未加载时不能保存，以及快速换书、取消、关闭重开后的迟到单元响应不写回表单。
 
 浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`：计划原有 `unit-1`，词书目录含 Fixture book 与 Fixture book two。`POST /__control` 的 `unitScenario` 可设 normal/failure（单元列表 503），`mutationScenario` 设 conflict 验证 409 提示；`GET /__evidence` 核对 PUT 是否携带 unitIds。
+
+## 教师指派时的已有计划与概览调整
+
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal、VocabularyOverview、VocabPlanDetailModal 与 useVocabulary/useVocabularyOverview，断言：切到背单词时读取全部学生计划状态且最多 4 个并发；有计划的学生不可选、已选的自动取消并提示一次，提示位于参数之前；读取失败仍可选；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；概览“调整计划”/“去新建任务”入口；详情按控制方显示操作（学生控制的计划不显示撤销指派），概览入口直接进入编辑并以原 version 保存。
+
+浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`。`POST /__control` 新增：`controller` 设 Teacher/Student（计划控制方），`bobScenario` 设 None/Active 等（Fixture Bob 单独的计划状态，null 跟随 `scenario`），`planReadScenario` 设 normal/failure（只让 `/students/{id}/plan` 返回 503）。fixture 的 assign 对有进行中计划的学生返回 `hasActivePlan`，其余返回 `created`。例如 `{ "controller": "Student", "bobScenario": "None" }` 后：新建任务 → 背单词中 Alice 显示“已有计划”不可选、Bob 可选；概览中 Alice 显示“调整计划”，Bob 显示“去新建任务”；调整保存后检查 `GET /__evidence` 中 PUT 携带 version，且没有任何 adopt 请求。

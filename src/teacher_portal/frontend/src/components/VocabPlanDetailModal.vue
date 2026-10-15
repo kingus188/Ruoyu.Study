@@ -45,6 +45,7 @@
           单元范围：{{ plan.unitIds.length }} 个单元
         </div>
         <div v-else class="summary-units">单元范围：整本书</div>
+        <p v-if="isStudentControlled" class="controller-note">这是学生自己建的计划，调整后仍由学生管理，学生也可以再改。</p>
         <VocabularyPlanStatistics :stats="stats" :error="statsError" :loading="statsLoading" @retry="refreshStats" />
       </div>
 
@@ -109,7 +110,7 @@
           </div>
         </template>
         <template v-else>
-          <button class="secondary-btn full-width" :disabled="actionBusy" @click="startEdit">修改计划参数</button>
+          <button class="secondary-btn full-width" :disabled="actionBusy" @click="startEdit">{{ isStudentControlled ? '调整计划' : '修改计划参数' }}</button>
         </template>
       </div>
 
@@ -118,7 +119,8 @@
         <button class="secondary-btn full-width" :disabled="actionBusy" @click="showEndConfirm = true">
           结束计划
         </button>
-        <button class="danger-btn full-width" :disabled="actionBusy" @click="showRevokeConfirm = true">
+        <!-- 学生自建的计划不是教师指派的，没有可撤销的指派 -->
+        <button v-if="!isStudentControlled" class="danger-btn full-width" :disabled="actionBusy" @click="showRevokeConfirm = true">
           撤销指派（作业与控制权归还学生）
         </button>
       </div>
@@ -176,6 +178,8 @@ const props = defineProps<{
   homeworkId?: string | null
   studentName?: string | null
   taskTitle?: string | null
+  /** 打开后计划加载完成即进入编辑（背单词概览“调整计划”入口）。 */
+  startEditing?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -217,6 +221,9 @@ const editUnitsError = ref('')
 const editDailyNewWords = ref<number>(20)
 
 const isActive = computed(() => plan.value?.status === 'Active')
+const isStudentControlled = computed(() => plan.value?.controller === 'Student')
+// Opening from the overview enters the editor once per opened plan, after the first successful load.
+let autoEditPending = false
 
 const planStatusLabel = computed(() => {
   switch (plan.value?.status) {
@@ -282,13 +289,18 @@ const loadPlan = async () => {
       if (loaded && loaded.studentId.toLowerCase() !== student?.toLowerCase()) throw new Error('Invalid plan owner.')
       plan.value = loaded
       if (!loaded) loadError.value = '计划不存在'
+      if (loaded && autoEditPending) {
+        autoEditPending = false
+        if (loaded.status === 'Active' && !editing.value) startEdit()
+      }
     } else loadError.value = result.message || '计划加载失败'
   } catch { if (current()) loadError.value = '计划暂不可用，请重试' }
   finally { if (current()) loading.value = false }
 }
 
-watch(() => [props.visible, props.planId, props.studentId, selectedStudent.value?.id, isLoggedIn.value] as const, () => {
+watch(() => [props.visible, props.planId, props.studentId, props.startEditing, selectedStudent.value?.id, isLoggedIn.value] as const, () => {
   invalidatePlan()
+  autoEditPending = !!props.startEditing
   if (props.visible && isLoggedIn.value) void loadPlan()
 }, { flush: 'sync', immediate: true })
 onUnmounted(() => { disposed = true; invalidatePlan() })
@@ -526,6 +538,17 @@ const handleClose = () => {
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
+}
+
+.controller-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  background: var(--color-accent-blue-bg);
+  border: 1px solid var(--color-accent-blue-border);
+  border-radius: var(--radius-sm);
 }
 
 .controller-pill {

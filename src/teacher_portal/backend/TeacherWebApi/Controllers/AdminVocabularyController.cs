@@ -13,20 +13,23 @@ using TeacherWebApi.Services;
 namespace TeacherWebApi.Controllers;
 
 /// <summary>
-/// Teacher Portal BFF for vocabulary learning plan assignment, takeover, modification,
-/// revocation and catalog browsing (IKKT4Z). The BFF is the authorization boundary
+/// Teacher Portal BFF for vocabulary learning plan assignment, modification, revocation and
+/// catalog browsing (IKKT4Z, IKLY0R). The BFF is the authorization boundary
 /// (ADR-0002/ADR-0019): every endpoint verifies the Teacher identity, the English subject
 /// assignment and the managed-student relationship before any downstream call; the Student
 /// and Homework services trust the injected ids and never see the user JWT. Outbound JSON is
 /// always rebuilt from verified values (ADR-0002).
 ///
-/// Assignment orchestration per student: read the current plan; create (actor=teacher) when
-/// none is active, otherwise adopt with the observed version — adopt bumps the version, so a
-/// follow-up parameter change must PUT with the version returned by adopt (a direct PUT on a
-/// student-controlled plan is rejected by the Student service). Afterwards one Homework
-/// request with a shared operationId creates the check-in rows; HOMEWORK_PLAN_ALREADY_ASSIGNED
-/// is reported as already-assigned instead of a failure, and a retried request with the same
-/// operationId replays the original rows without creating duplicates.
+/// Assignment orchestration per student (IKLY0R): read the current plan and create one
+/// (actor=teacher) only when none is active. An existing active plan is never adopted or
+/// modified by the assignment: it is reported as already-assigned when it has a homework row,
+/// resumed (homework row only) when it is the unfinished result of this teacher's earlier
+/// assignment with the same parameters, and otherwise reported as hasActivePlan without any
+/// write; teachers adjust such plans through PUT plans/{planId}. A create rejected with
+/// VOCAB_PLAN_ACTIVE_EXISTS (a concurrent create won) is also hasActivePlan. One Homework
+/// request with a shared operationId then creates the check-in rows;
+/// HOMEWORK_PLAN_ALREADY_ASSIGNED is reported as already-assigned instead of a failure, and a
+/// retried request with the same operationId replays the original rows without duplicates.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -67,7 +70,7 @@ public class AdminVocabularyController : ControllerBase
         _statistics = statistics;
     }
 
-    // POST /api/admin/vocabulary/assign: create or take over plans and assign homework rows.
+    // POST /api/admin/vocabulary/assign: create plans for students without one and assign homework rows.
     [HttpPost("assign")]
     public async Task<IActionResult> AssignAsync(CancellationToken ct)
     {
@@ -151,7 +154,7 @@ public class AdminVocabularyController : ControllerBase
 
         var results = new List<JsonObject>();
         var entryByStudent = new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
-        var pendingHomework = new List<(string StudentId, Guid PlanId)>();
+        var resolvedPlans = new List<(string StudentId, StudentPlanResolution Plan)>();
 
         foreach (var studentId in canonicalStudentIds)
         {
@@ -171,32 +174,40 @@ public class AdminVocabularyController : ControllerBase
                 continue;
             }
 
-            var planId = await ResolveTeacherControlledPlanAsync(
+            var resolution = await ResolveStudentPlanAsync(
                 gate.TeacherId!.Value, studentGuid, bookId!, unitIds, dailyNewWords, entry, ct);
-            if (planId == null)
+            if (resolution == null)
             {
-                continue; // failure details already written to the entry
+                continue; // final status (failed / hasActivePlan) already written to the entry
             }
 
-            pendingHomework.Add((studentId, planId.Value));
-            entry["planId"] = planId.Value.ToString();
+            resolvedPlans.Add((studentId, resolution));
+            entry["planId"] = resolution.PlanId.ToString();
         }
 
-        // Mark students whose plan already has a homework row (any teacher's row blocks a new one).
+        // Classify by homework rows: a plan with a row (any teacher's) is already assigned; a new
+        // plan or a resumable earlier assignment gets a row; any other active plan is left as is.
         var assignedHomeworkByPlanId = await FindAssignedHomeworkAsync(
-            pendingHomework.Select(item => item.PlanId).ToList(), ct);
+            resolvedPlans.Select(item => item.Plan.PlanId).ToList(), ct);
         var toAssign = new List<(string StudentId, Guid PlanId)>();
-        foreach (var (studentId, planId) in pendingHomework)
+        foreach (var (studentId, resolution) in resolvedPlans)
         {
             var entry = entryByStudent[studentId];
-            if (assignedHomeworkByPlanId.TryGetValue(planId, out var existingHomeworkId))
+            if (assignedHomeworkByPlanId.TryGetValue(resolution.PlanId, out var existingHomeworkId))
             {
                 entry["status"] = "alreadyAssigned";
                 entry["homeworkId"] = existingHomeworkId;
+                entry["plan"] = resolution.Snapshot.DeepClone();
+            }
+            else if (resolution.Created || resolution.Resumable)
+            {
+                entry["status"] = "created";
+                entry["plan"] = resolution.Snapshot.DeepClone();
+                toAssign.Add((studentId, resolution.PlanId));
             }
             else
             {
-                toAssign.Add((studentId, planId));
+                entry["status"] = "hasActivePlan";
             }
         }
 
@@ -556,13 +567,30 @@ public class AdminVocabularyController : ControllerBase
         return new PlanGate { StudentId = studentId, Version = version };
     }
 
+    /// <summary>Student-side outcome of the assignment for one student.</summary>
+    private sealed class StudentPlanResolution
+    {
+        public Guid PlanId { get; init; }
+
+        public required JsonObject Snapshot { get; init; }
+
+        /// <summary>The plan was created by this request.</summary>
+        public bool Created { get; init; }
+
+        /// <summary>
+        /// The active plan is the unfinished result of this teacher's earlier assignment with the
+        /// same parameters (controller=Teacher, controllerTeacherId=current teacher); it only
+        /// needs its homework row when it has none yet.
+        /// </summary>
+        public bool Resumable { get; init; }
+    }
+
     /// <summary>
-    /// Student-side part of the assignment for one student: create a plan when none is active,
-    /// otherwise adopt it (a student-created plan cannot be PUT directly by a teacher), and
-    /// apply the requested parameters when they differ. Returns the plan id, or null after
-    /// writing the failure details into the result entry.
+    /// Student-side part of the assignment for one student (IKLY0R): create a plan when none is
+    /// active; an existing active plan is only read, never adopted or modified. Returns null after
+    /// writing the final status (failed or hasActivePlan) into the result entry.
     /// </summary>
-    private async Task<Guid?> ResolveTeacherControlledPlanAsync(
+    private async Task<StudentPlanResolution?> ResolveStudentPlanAsync(
         Guid teacherId,
         Guid studentId,
         string bookId,
@@ -580,90 +608,77 @@ public class AdminVocabularyController : ControllerBase
             return null;
         }
 
-        Guid planId;
-        int version;
-        JsonObject planSnapshot;
-        bool created = false;
-
         if (currentData["active"] is JsonObject active)
         {
             if (active["id"] is not JsonValue idValue
                 || !idValue.TryGetValue<string>(out var planIdText)
-                || !Guid.TryParse(planIdText, out planId))
+                || !Guid.TryParse(planIdText, out var activePlanId))
             {
                 entry["status"] = "failed";
                 entry["errorCode"] = "VOCAB_SERVICE_UNAVAILABLE";
                 entry["message"] = "学生当前计划数据无效";
                 return null;
             }
-            var activeVersion = active["version"] is JsonValue versionValue && versionValue.TryGetValue<int>(out var parsed)
-                ? parsed
-                : -1;
 
-            var adopt = await _vocabulary.AdoptPlanAsync(planId, teacherId, activeVersion, ct);
-            if (!adopt.Success || adopt.Data is not JsonObject adoptedPlan)
+            return new StudentPlanResolution
             {
-                entry["status"] = "failed";
-                entry["errorCode"] = adopt.ErrorCode ?? "VOCAB_SERVICE_UNAVAILABLE";
-                entry["message"] = adopt.Message ?? "接管学生计划失败，请重试";
-                return null;
-            }
-
-            version = adoptedPlan["version"] is JsonValue adoptedVersion
-                && adoptedVersion.TryGetValue<int>(out var newVersion)
-                    ? newVersion
-                    : activeVersion;
-            planSnapshot = adoptedPlan;
-
-            // Adopt bumps the version; the follow-up PUT must use the returned version.
-            if (ParametersDiffer(active, bookId, unitIds, dailyNewWords))
-            {
-                var update = await _vocabulary.UpdatePlanAsync(planId, teacherId, version, bookId, unitIds, dailyNewWords, ct);
-                if (!update.Success || update.Data is not JsonObject updatedPlan)
-                {
-                    entry["status"] = "failed";
-                    entry["errorCode"] = update.ErrorCode ?? "VOCAB_SERVICE_UNAVAILABLE";
-                    entry["message"] = update.Message ?? "修改计划参数失败，请重试";
-                    return null;
-                }
-
-                planSnapshot = updatedPlan;
-            }
+                PlanId = activePlanId,
+                Snapshot = active,
+                Resumable = IsControlledByTeacher(active, teacherId)
+                    && !ParametersDiffer(active, bookId, unitIds, dailyNewWords),
+            };
         }
-        else
+
+        var create = await _vocabulary.CreatePlanAsync(studentId, teacherId, bookId, unitIds, dailyNewWords, ct);
+        if (!create.Success
+            && create.StatusCode == 409
+            && create.ErrorCode == "VOCAB_PLAN_ACTIVE_EXISTS")
         {
-            var create = await _vocabulary.CreatePlanAsync(studentId, teacherId, bookId, unitIds, dailyNewWords, ct);
-            if (!create.Success || create.Data is not JsonObject createdPlan)
-            {
-                entry["status"] = "failed";
-                entry["errorCode"] = create.ErrorCode ?? "VOCAB_SERVICE_UNAVAILABLE";
-                entry["message"] = create.Message ?? "创建词汇学习计划失败，请重试";
-                return null;
-            }
-
-            if (createdPlan["id"] is not JsonValue createdId
-                || !createdId.TryGetValue<string>(out var createdIdText)
-                || !Guid.TryParse(createdIdText, out planId))
-            {
-                entry["status"] = "failed";
-                entry["errorCode"] = "VOCAB_SERVICE_UNAVAILABLE";
-                entry["message"] = "创建词汇学习计划失败：响应缺少计划编号";
-                return null;
-            }
-            version = createdPlan["version"] is JsonValue createdVersion
-                && createdVersion.TryGetValue<int>(out var createdVersionValue)
-                    ? createdVersionValue
-                    : 0;
-            planSnapshot = createdPlan;
-            created = true;
+            // A concurrent create (the student or another teacher) won; nothing was written here.
+            entry["status"] = "hasActivePlan";
+            return null;
         }
 
-        entry["status"] = created ? "created" : "adopted";
-        entry["plan"] = planSnapshot.DeepClone();
-        return planId;
+        if (!create.Success || create.Data is not JsonObject createdPlan)
+        {
+            entry["status"] = "failed";
+            entry["errorCode"] = create.ErrorCode ?? "VOCAB_SERVICE_UNAVAILABLE";
+            entry["message"] = create.Message ?? "创建词汇学习计划失败，请重试";
+            return null;
+        }
+
+        if (createdPlan["id"] is not JsonValue createdId
+            || !createdId.TryGetValue<string>(out var createdIdText)
+            || !Guid.TryParse(createdIdText, out var createdPlanId))
+        {
+            entry["status"] = "failed";
+            entry["errorCode"] = "VOCAB_SERVICE_UNAVAILABLE";
+            entry["message"] = "创建词汇学习计划失败：响应缺少计划编号";
+            return null;
+        }
+
+        return new StudentPlanResolution { PlanId = createdPlanId, Snapshot = createdPlan, Created = true };
     }
 
-    /// <summary>Compares the requested parameters with the active plan read before the adopt.</summary>
+    /// <summary>True when the plan is controlled by the given teacher.</summary>
+    private static bool IsControlledByTeacher(JsonObject plan, Guid teacherId)
+    {
+        var controller = plan["controller"] is JsonValue controllerValue
+            && controllerValue.TryGetValue<string>(out var parsedController)
+                ? parsedController
+                : null;
+        if (!string.Equals(controller, "Teacher", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return plan["controllerTeacherId"] is JsonValue teacherValue
+            && teacherValue.TryGetValue<string>(out var teacherIdText)
+            && Guid.TryParse(teacherIdText, out var controllerTeacherId)
+            && controllerTeacherId == teacherId;
+    }
+
+    /// <summary>Compares the requested parameters with the active plan.</summary>
     private static bool ParametersDiffer(JsonObject active, string bookId, List<string>? unitIds, int dailyNewWords)
     {
         var planBookId = active["bookId"] is JsonValue bookValue && bookValue.TryGetValue<string>(out var parsed)
@@ -695,8 +710,8 @@ public class AdminVocabularyController : ControllerBase
             }
         }
 
-        return !planUnits.OrderBy(u => u, StringComparer.OrdinalIgnoreCase)
-            .SequenceEqual(requestedUnits.OrderBy(u => u, StringComparer.OrdinalIgnoreCase));
+        return !new HashSet<string>(planUnits, StringComparer.OrdinalIgnoreCase)
+            .SetEquals(requestedUnits);
     }
 
     /// <summary>

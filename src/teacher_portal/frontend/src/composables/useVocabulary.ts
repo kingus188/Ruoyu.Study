@@ -2,7 +2,11 @@ import { useAuth } from '@/composables/useAuth'
 
 // ===== Types =====
 
-export type VocabAssignStatus = 'created' | 'adopted' | 'alreadyAssigned' | 'failed'
+/**
+ * 指派结果（逐学生）：created 新建计划（或续做本教师中断的指派）并布置作业；
+ * hasActivePlan 学生已有进行中计划，未指派也未改动；alreadyAssigned 计划已有作业行；failed 可重试。
+ */
+export type VocabAssignStatus = 'created' | 'hasActivePlan' | 'alreadyAssigned' | 'failed'
 
 /** Student 服务返回的词汇学习计划（教师视角只读快照） */
 export interface VocabPlan {
@@ -77,7 +81,7 @@ const VOCAB_ERROR_MESSAGES: Record<string, string> = {
   VOCAB_PLAN_NOT_FOUND: '词汇学习计划不存在',
   VOCAB_PLAN_VERSION_CONFLICT: '计划已被其他人修改，请刷新后重试',
   VOCAB_PLAN_NOT_ACTIVE: '计划已不在进行中，请刷新列表',
-  VOCAB_PLAN_FORBIDDEN: '当前无权修改该计划（需先接管）',
+  VOCAB_PLAN_FORBIDDEN: '当前无权修改该计划',
   VOCAB_PLAN_ACTIVE_EXISTS: '该学生已有进行中的计划',
   VOCAB_PLAN_SCOPE_EMPTY: '所选范围没有可学的词，请调整词书或单元',
   VOCAB_SERVICE_UNAVAILABLE: '词汇学习服务暂时不可用，请稍后重试',
@@ -130,10 +134,12 @@ export function useVocabulary() {
    * GET /api/admin/vocabulary/students/{studentId}/plan → BFF(5004) → Student:5005
    */
   const fetchStudentPlan = async (
-    studentId: string
+    studentId: string,
+    signal?: AbortSignal
   ): Promise<{ success: boolean; data?: VocabStudentPlanPair; errorCode?: string; message?: string }> => {
     const result = await requestVocab<VocabStudentPlanPair>(
-      `/api/admin/vocabulary/students/${encodeURIComponent(studentId)}/plan`
+      `/api/admin/vocabulary/students/${encodeURIComponent(studentId)}/plan`,
+      signal ? { signal } : undefined
     )
     return result.ok
       ? { success: true, data: result.data ?? { active: null, latestFinished: null } }
@@ -166,9 +172,10 @@ export function useVocabulary() {
   }
 
   /**
-   * 指派/接管背单词计划并布置打卡作业（BFF 编排，逐学生返回结果）。
+   * 指派背单词计划并布置打卡作业（BFF 编排，逐学生返回结果）。
    * POST /api/admin/vocabulary/assign
-   * 失败后重试应携带同一 operationId：Student 侧 adopt 幂等，Homework 侧按 operationId 重放。
+   * 只给没有进行中计划的学生新建计划；已有计划的学生返回 hasActivePlan，不接管、不改参数。
+   * 失败后重试可携带同一 operationId：BFF 续做本教师中断的指派，Homework 侧按 operationId 重放。
    */
   const assignVocabularyPlans = async (payload: {
     studentIds: string[]

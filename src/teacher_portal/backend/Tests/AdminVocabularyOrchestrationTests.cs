@@ -18,9 +18,11 @@ using Xunit;
 namespace TeacherWebApi.Tests;
 
 /// <summary>
-/// Orchestration and authorization tests for AdminVocabularyController (IKKT4Z):
-/// assign (create/adopt + homework), retry with the same operationId, modify/end/revoke,
-/// permission gates with zero downstream calls, and managed-student filtering.
+/// Orchestration and authorization tests for AdminVocabularyController (IKKT4Z, IKLY0R):
+/// assign (create for students without a plan, never adopt or modify an existing plan, resume
+/// an interrupted assignment, report hasActivePlan / alreadyAssigned), retry with the same
+/// operationId, modify/end/revoke, permission gates with zero downstream calls, and
+/// managed-student filtering.
 /// </summary>
 public class AdminVocabularyOrchestrationTests
 {
@@ -28,6 +30,8 @@ public class AdminVocabularyOrchestrationTests
     private const string NonTeacherUserId = "00000000-0000-0000-0000-000000000002";
     private const string EnglishSubjectStudentId = "00000000-0000-0000-0001-000000000001";
     private const string OtherStudentId = "00000000-0000-0000-0001-000000000002";
+    private const string SecondManagedStudentId = "00000000-0000-0000-0001-000000000003";
+    private const string OtherTeacherUserId = "00000000-0000-0000-0000-000000000009";
 
     private readonly Mock<TeacherDbService> _mockTeacherDb;
     private readonly Mock<IStudentInfoFetcher> _mockStudentFetcher;
@@ -155,11 +159,19 @@ public class AdminVocabularyOrchestrationTests
         string bookId = "book-1",
         int dailyNewWords = 20,
         string? operationId = null,
+        List<string>? unitIds = null) =>
+        AssignBody(new[] { studentId }, bookId, dailyNewWords, operationId, unitIds);
+
+    private static string AssignBody(
+        IEnumerable<string> studentIds,
+        string bookId = "book-1",
+        int dailyNewWords = 20,
+        string? operationId = null,
         List<string>? unitIds = null)
     {
         var payload = new JsonObject
         {
-            ["studentIds"] = new JsonArray(studentId),
+            ["studentIds"] = new JsonArray(studentIds.Select(id => JsonValue.Create(id)!).ToArray()),
             ["bookId"] = bookId,
             ["dailyNewWords"] = dailyNewWords,
             ["title"] = "背单词打卡",
@@ -189,7 +201,8 @@ public class AdminVocabularyOrchestrationTests
         string controller = "Student",
         int dailyNewWords = 20,
         string? unitIdsJson = null,
-        string status = "Active") =>
+        string status = "Active",
+        string? controllerTeacherId = null) =>
         $$"""
         {
           "id": "{{planId}}",
@@ -198,7 +211,7 @@ public class AdminVocabularyOrchestrationTests
           "unitIds": {{unitIdsJson ?? "null"}},
           "dailyNewWords": {{dailyNewWords}},
           "controller": "{{controller}}",
-          "controllerTeacherId": null,
+          "controllerTeacherId": {{(controllerTeacherId is null ? "null" : $"\"{controllerTeacherId}\"")}},
           "status": "{{status}}",
           "startDate": "2026-10-11",
           "totalWords": 1200,
@@ -340,7 +353,7 @@ public class AdminVocabularyOrchestrationTests
         entry["planId"]!.GetValue<string>().Should().Be(planId.ToString());
         entry["homeworkId"]!.GetValue<string>().Should().Be("hw-1");
 
-        _mockVocabulary.Verify(v => v.AdoptPlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockVocabulary.Verify(v => v.UpdatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
 
         var createCall = _homeworkProxy.Calls.Single(c => c.Path == "api/admin/homework/vocabulary-plan" && c.Method == "POST");
         using var body = JsonDocument.Parse(createCall.Body!);
@@ -352,70 +365,181 @@ public class AdminVocabularyOrchestrationTests
         items[0].GetProperty("planId").GetString().Should().Be(planId.ToString());
     }
 
-    // ===== 已有学生自建计划 → 接管 + 作业（不新建计划）=====
+    // ===== 已有进行中计划且不是本教师未完成的指派 → hasActivePlan，零写入（IKLY0R）=====
 
-    [Fact]
-    public async Task Assign_StudentControlledPlan_AdoptsWithoutCreating_NewPlanNeverCalled()
+    public static TheoryData<string, string?, string, int> NotResumableActivePlans => new()
+    {
+        // 学生自建计划（参数与请求一致也不接管）
+        { "Student", null, "book-1", 20 },
+        // 其他教师控制的计划（尚无作业行）
+        { "Teacher", OtherTeacherUserId, "book-1", 20 },
+        // 本教师控制但参数不同（不再 PUT 改参数）
+        { "Teacher", TeacherUserId, "book-2", 40 },
+    };
+
+    [Theory]
+    [MemberData(nameof(NotResumableActivePlans))]
+    public async Task Assign_ExistingActivePlanNotResumable_ReturnsHasActivePlan_WithoutAnyWrite(
+        string controller, string? controllerTeacherId, string planBookId, int planDailyNewWords)
     {
         var planId = Guid.NewGuid();
         SetTeacherUser(TeacherUserId);
         SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
         SetRequestBody(AssignBody(EnglishSubjectStudentId, bookId: "book-1", dailyNewWords: 20));
-        _homeworkProxy.CreateResponses.Enqueue((System.Net.HttpStatusCode.OK,
-            """{"success":true,"data":{"homework_ids":["hw-2"]}}"""));
 
         _mockVocabulary
-            .Setup(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(planId, version: 3, controller: "Student"))));
-        _mockVocabulary
-            .Setup(v => v.AdoptPlanAsync(planId, Guid.Parse(TeacherUserId), 3, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanJson(planId, version: 4, controller: "Teacher")));
+            .Setup(v => v.GetStudentPlanAsync(Guid.Parse(EnglishSubjectStudentId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(
+                planId, bookId: planBookId, version: 3, controller: controller,
+                dailyNewWords: planDailyNewWords, controllerTeacherId: controllerTeacherId))));
 
         var result = await _controller.AssignAsync(CancellationToken.None);
 
         var entry = ResponseData(result)["results"]![0]!.AsObject();
-        entry["status"]!.GetValue<string>().Should().Be("adopted");
+        entry["status"]!.GetValue<string>().Should().Be("hasActivePlan");
+        entry["planId"]!.GetValue<string>().Should().Be(planId.ToString());
+        entry.ContainsKey("homeworkId").Should().BeFalse();
+        entry.ContainsKey("errorCode").Should().BeFalse();
 
-        _mockVocabulary.Verify(v => v.CreatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        // 参数与当前计划一致：不再调用 PUT。
-        _mockVocabulary.Verify(v => v.UpdatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
-        _homeworkProxy.Calls.Should().Contain(c => c.Path == "api/admin/homework/vocabulary-plan" && c.Method == "POST");
+        // Student：只读当前计划；不新建、不 PUT（adopt 已不存在于代理）。
+        _mockVocabulary.Verify(v => v.GetStudentPlanAsync(Guid.Parse(EnglishSubjectStudentId), It.IsAny<CancellationToken>()), Times.Once);
+        _mockVocabulary.VerifyNoOtherCalls();
+        // Homework：只查是否已有作业行，不建作业行。
+        _homeworkProxy.Calls.Should().OnlyContain(c => c.Path == "api/admin/homework/vocabulary-plan/by-plan-ids");
     }
 
-    // ===== 接管并改参数：先 adopt，再以 adopt 返回的 version 调 PUT =====
+    // ===== 本教师此前因 Homework 失败而中断的指派 → 续做：只补建作业行 =====
 
-    [Fact]
-    public async Task Assign_ParametersDiffer_AdoptsThenPutsWithAdoptReturnedVersion()
+    [Theory]
+    [InlineData("u2,u1", "[\"u1\",\"u2\"]")]
+    [InlineData("U2,U1", "[\"u1\",\"u2\"]")]
+    [InlineData("u2,u1,u2", "[\"u1\",\"u2\"]")]
+    public async Task Assign_ResumableTeacherPlanWithoutHomework_CreatesOnlyHomeworkRow(
+        string requestedUnits, string activeUnitsJson)
     {
         var planId = Guid.NewGuid();
         SetTeacherUser(TeacherUserId);
         SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
-        // 当前计划：book-1 每日 20；请求：book-2 每日 40。
-        SetRequestBody(AssignBody(EnglishSubjectStudentId, bookId: "book-2", dailyNewWords: 40));
+        SetRequestBody(AssignBody(EnglishSubjectStudentId, bookId: "book-1", dailyNewWords: 20,
+            unitIds: requestedUnits.Split(',').ToList()));
         _homeworkProxy.CreateResponses.Enqueue((System.Net.HttpStatusCode.OK,
-            """{"success":true,"data":{"homework_ids":["hw-3"]}}"""));
+            """{"success":true,"data":{"homework_ids":["hw-resumed"]}}"""));
 
         _mockVocabulary
-            .Setup(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(planId, bookId: "book-1", version: 3, controller: "Student", dailyNewWords: 20))));
-        _mockVocabulary
-            .Setup(v => v.AdoptPlanAsync(planId, Guid.Parse(TeacherUserId), 3, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanJson(planId, bookId: "book-1", version: 4, controller: "Teacher", dailyNewWords: 20)));
-        _mockVocabulary
-            .Setup(v => v.UpdatePlanAsync(planId, Guid.Parse(TeacherUserId), 4, "book-2", null, 40, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanJson(planId, bookId: "book-2", version: 5, controller: "Teacher", dailyNewWords: 40)));
+            .Setup(v => v.GetStudentPlanAsync(Guid.Parse(EnglishSubjectStudentId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(
+                planId, bookId: "BOOK-1", version: 0, controller: "Teacher", dailyNewWords: 20,
+                unitIdsJson: activeUnitsJson, controllerTeacherId: TeacherUserId.ToUpperInvariant()))));
 
         var result = await _controller.AssignAsync(CancellationToken.None);
 
         var entry = ResponseData(result)["results"]![0]!.AsObject();
-        entry["status"]!.GetValue<string>().Should().Be("adopted");
+        entry["status"]!.GetValue<string>().Should().Be("created");
+        entry["planId"]!.GetValue<string>().Should().Be(planId.ToString());
+        entry["homeworkId"]!.GetValue<string>().Should().Be("hw-resumed");
 
-        _mockVocabulary.Verify(v => v.UpdatePlanAsync(planId, Guid.Parse(TeacherUserId), 4, "book-2", null, 40, It.IsAny<CancellationToken>()), Times.Once);
-        // PUT 不得使用 adopt 之前的 version。
-        _mockVocabulary.Verify(v => v.UpdatePlanAsync(planId, Guid.Parse(TeacherUserId), 3, It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockVocabulary.Verify(v => v.GetStudentPlanAsync(Guid.Parse(EnglishSubjectStudentId), It.IsAny<CancellationToken>()), Times.Once);
+        _mockVocabulary.VerifyNoOtherCalls();
+        var post = _homeworkProxy.Calls.Single(c => c.Path == "api/admin/homework/vocabulary-plan" && c.Method == "POST");
+        using var body = JsonDocument.Parse(post.Body!);
+        body.RootElement.GetProperty("items")[0].GetProperty("planId").GetString().Should().Be(planId.ToString());
     }
 
-    // ===== 已被布置 → 返回"已指派"且无新行 =====
+    // ===== 并发：create 返回 409 VOCAB_PLAN_ACTIVE_EXISTS → hasActivePlan，不建作业行 =====
+
+    [Fact]
+    public async Task Assign_CreateRacedByConcurrentPlan_MapsToHasActivePlan_NoHomework()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
+        SetRequestBody(AssignBody(EnglishSubjectStudentId));
+
+        _mockVocabulary
+            .Setup(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentOk(PlanPairJson(null)));
+        _mockVocabulary
+            .Setup(v => v.CreatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), "book-1", null, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentFail(409, "VOCAB_PLAN_ACTIVE_EXISTS", "Student already has an active plan"));
+
+        var result = await _controller.AssignAsync(CancellationToken.None);
+
+        var entry = ResponseData(result)["results"]![0]!.AsObject();
+        entry["status"]!.GetValue<string>().Should().Be("hasActivePlan");
+        entry.ContainsKey("errorCode").Should().BeFalse();
+        _mockVocabulary.Verify(v => v.UpdatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _homeworkProxy.Calls.Should().BeEmpty();
+    }
+
+    // ===== 多个学生：只给新建计划的学生建作业行，已有计划的学生不受影响 =====
+
+    [Fact]
+    public async Task Assign_MixedStudents_HomeworkOnlyForCreatedPlan()
+    {
+        var createdPlanId = Guid.NewGuid();
+        var existingPlanId = Guid.NewGuid();
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 3 }, new List<StudentInfo>
+        {
+            new() { Id = EnglishSubjectStudentId, Name = "小明", Grade = 7, IsDefault = true },
+            new() { Id = SecondManagedStudentId, Name = "小红", Grade = 7 },
+        });
+        SetRequestBody(AssignBody(new[] { EnglishSubjectStudentId, SecondManagedStudentId }));
+        _homeworkProxy.CreateResponses.Enqueue((System.Net.HttpStatusCode.OK,
+            """{"success":true,"data":{"homework_ids":["hw-new"]}}"""));
+
+        _mockVocabulary
+            .Setup(v => v.GetStudentPlanAsync(Guid.Parse(EnglishSubjectStudentId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentOk(PlanPairJson(null)));
+        _mockVocabulary
+            .Setup(v => v.GetStudentPlanAsync(Guid.Parse(SecondManagedStudentId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(existingPlanId, studentId: SecondManagedStudentId, controller: "Student"))));
+        _mockVocabulary
+            .Setup(v => v.CreatePlanAsync(Guid.Parse(EnglishSubjectStudentId), Guid.Parse(TeacherUserId), "book-1", null, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StudentOk(PlanJson(createdPlanId, version: 0, controller: "Teacher", controllerTeacherId: TeacherUserId)));
+
+        var result = await _controller.AssignAsync(CancellationToken.None);
+
+        var results = ResponseData(result)["results"]!.AsArray();
+        results[0]!["status"]!.GetValue<string>().Should().Be("created");
+        results[0]!["homeworkId"]!.GetValue<string>().Should().Be("hw-new");
+        results[1]!["status"]!.GetValue<string>().Should().Be("hasActivePlan");
+        results[1]!["planId"]!.GetValue<string>().Should().Be(existingPlanId.ToString());
+
+        _mockVocabulary.Verify(v => v.CreatePlanAsync(Guid.Parse(SecondManagedStudentId), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        var post = _homeworkProxy.Calls.Single(c => c.Path == "api/admin/homework/vocabulary-plan" && c.Method == "POST");
+        using var body = JsonDocument.Parse(post.Body!);
+        var items = body.RootElement.GetProperty("items");
+        items.GetArrayLength().Should().Be(1);
+        items[0].GetProperty("planId").GetString().Should().Be(createdPlanId.ToString());
+    }
+
+    // ===== 取消：沿用 CancellationToken 传播，不当作成功或失败条目 =====
+
+    [Fact]
+    public async Task Assign_Cancelled_PropagatesWithoutWrites()
+    {
+        using var cancellation = new CancellationTokenSource();
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
+        SetRequestBody(AssignBody(EnglishSubjectStudentId));
+
+        _mockVocabulary
+            .Setup(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns<Guid, CancellationToken>((_, token) =>
+            {
+                cancellation.Cancel();
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult(StudentOk(PlanPairJson(null)));
+            });
+
+        var act = () => _controller.AssignAsync(cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _mockVocabulary.Verify(v => v.CreatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        _homeworkProxy.Calls.Should().BeEmpty();
+    }
+
+    // ===== 其他教师已指派（已有作业行）→ alreadyAssigned，不改参数、不接管 =====
 
     [Fact]
     public async Task Assign_PlanAlreadyAssigned_ReportsAlreadyAssigned_NoCreateCall()
@@ -423,16 +547,13 @@ public class AdminVocabularyOrchestrationTests
         var planId = Guid.NewGuid();
         SetTeacherUser(TeacherUserId);
         SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
-        SetRequestBody(AssignBody(EnglishSubjectStudentId));
+        SetRequestBody(AssignBody(EnglishSubjectStudentId, bookId: "book-2", dailyNewWords: 40));
         _homeworkProxy.ByPlanIdsResponses.Enqueue(
             HomeworkItemsResponse(("hw-existing", EnglishSubjectStudentId, planId.ToString())));
 
         _mockVocabulary
             .Setup(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(planId, version: 2, controller: "Teacher"))));
-        _mockVocabulary
-            .Setup(v => v.AdoptPlanAsync(planId, Guid.Parse(TeacherUserId), 2, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanJson(planId, version: 3, controller: "Teacher")));
+            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(planId, version: 2, controller: "Teacher", controllerTeacherId: OtherTeacherUserId))));
 
         var result = await _controller.AssignAsync(CancellationToken.None);
 
@@ -440,6 +561,8 @@ public class AdminVocabularyOrchestrationTests
         entry["status"]!.GetValue<string>().Should().Be("alreadyAssigned");
         entry["homeworkId"]!.GetValue<string>().Should().Be("hw-existing");
         _homeworkProxy.Calls.Should().NotContain(c => c.Path == "api/admin/homework/vocabulary-plan" && c.Method == "POST");
+        _mockVocabulary.Verify(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockVocabulary.VerifyNoOtherCalls();
     }
 
     // ===== 失败注入：Homework 失败后重试同 operationId，最终一份计划、一行作业 =====
@@ -469,13 +592,11 @@ public class AdminVocabularyOrchestrationTests
         firstEntry["status"]!.GetValue<string>().Should().Be("failed");
         firstEntry["errorCode"]!.GetValue<string>().Should().Be("VOCAB_SERVICE_UNAVAILABLE");
 
-        // 第二次（重试，同 operationId）：计划已存在（教师控制），再次 adopt 无变化；Homework 重放成功。
+        // 第二次（重试，同 operationId）：计划已存在（本教师控制、参数一致、尚无作业行）→ 续做，
+        // 只补建作业行；Homework 按 operationId 重放成功。
         _mockVocabulary
             .Setup(v => v.GetStudentPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(planId, version: 1, controller: "Teacher"))));
-        _mockVocabulary
-            .Setup(v => v.AdoptPlanAsync(planId, Guid.Parse(TeacherUserId), 1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(PlanJson(planId, version: 2, controller: "Teacher")));
+            .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(planId, version: 0, controller: "Teacher", controllerTeacherId: TeacherUserId))));
         _homeworkProxy.CreateResponses.Enqueue((System.Net.HttpStatusCode.OK,
             """{"success":true,"data":{"homework_ids":["hw-replay"]}}"""));
 
@@ -483,13 +604,14 @@ public class AdminVocabularyOrchestrationTests
         var second = await _controller.AssignAsync(CancellationToken.None);
 
         var secondEntry = ResponseData(second)["results"]![0]!.AsObject();
-        secondEntry["status"]!.GetValue<string>().Should().Be("adopted");
+        secondEntry["status"]!.GetValue<string>().Should().Be("created");
         secondEntry["homeworkId"]!.GetValue<string>().Should().Be("hw-replay");
 
         // 重试没有再创建计划：CreatePlanAsync 只被调用过第一次的 1 次。
         _mockVocabulary.Verify(
             v => v.CreatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<List<string>?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
             Times.Once);
+        _mockVocabulary.Verify(v => v.UpdatePlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<List<string>?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
         // 两次 POST 使用同一 operationId（Homework 侧幂等重放，不产生重复行）。
         var posts = _homeworkProxy.Calls.Where(c => c.Path == "api/admin/homework/vocabulary-plan" && c.Method == "POST").ToList();
         posts.Should().HaveCount(2);

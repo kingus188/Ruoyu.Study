@@ -76,18 +76,6 @@ public class VocabularyPlanProxyService
         return SendAsync("POST", $"api/vocabulary/students/{studentId}/plans", body, ct);
     }
 
-    // POST /api/vocabulary/plans/{planId}/adopt: teacher takes over an existing plan.
-    public virtual Task<VocabularyPlanServiceResult> AdoptPlanAsync(
-        Guid planId, Guid teacherId, int version, CancellationToken ct)
-    {
-        var body = new JsonObject
-        {
-            ["teacherId"] = teacherId.ToString(),
-            ["version"] = version,
-        };
-        return SendAsync("POST", $"api/vocabulary/plans/{planId}/adopt", body, ct);
-    }
-
     // PUT /api/vocabulary/plans/{planId}: modify plan parameters (actor=teacher).
     public virtual Task<VocabularyPlanServiceResult> UpdatePlanAsync(
         Guid planId, Guid teacherId, int version, string? bookId, List<string>? unitIds, int? dailyNewWords, CancellationToken ct)

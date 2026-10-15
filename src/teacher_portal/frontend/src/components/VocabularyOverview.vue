@@ -21,8 +21,16 @@
           <h3>当前计划 · 进行中</h3>
           <VocabularyPlanStatistics :stats="stats" :error="error" :loading="loading" @retry="refresh" />
           <dl><div><dt>词书</dt><dd>{{ overview.plan.bookId }}</dd></div><div><dt>范围</dt><dd>{{ overview.plan.unitIds?.length ? `${overview.plan.unitIds.length} 个单元` : '整本书' }}</dd></div><div><dt>每日新词</dt><dd>{{ overview.plan.dailyNewWords }}</dd></div><div><dt>计划总词数</dt><dd>{{ overview.plan.totalWords }}</dd></div><div><dt>控制方</dt><dd>{{ overview.plan.controller === 'Teacher' ? '教师' : '学生' }}</dd></div></dl>
+          <div class="plan-actions">
+            <button type="button" class="primary-action" @click="$emit('adjust-plan', overview.plan.id)">调整计划</button>
+            <small v-if="overview.plan.controller === 'Student'">学生自建的计划，调整后仍由学生管理</small>
+          </div>
         </div>
-        <p v-else>没有进行中的计划</p>
+        <div v-else class="no-plan">
+          <p>没有进行中的计划</p>
+          <button type="button" class="primary-action" @click="$emit('create-task')">去新建任务</button>
+          <small>在作业本“新建任务 → 背单词”中为学生指派计划</small>
+        </div>
         <p v-if="overview.stages.learning + overview.stages.familiar + overview.stages.mastered === 0" class="scope-note">暂无历史记忆卡</p>
         <p class="scope-note">概览日期：{{ overview.localDate }} · 请求快照：{{ overview.requestNow }}</p>
         <button type="button" :disabled="overviewLoading" @click="loadOverview">刷新概览</button>
@@ -48,7 +56,7 @@ import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
 import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import VocabularyErrorProne from '@/components/VocabularyErrorProne.vue'
 import { useVocabularyOverview } from '@/composables/useVocabularyOverview'
-defineEmits<{ close: [] }>()
+defineEmits<{ close: []; 'adjust-plan': [planId: string]; 'create-task': [] }>()
 const { overview, plans, recentPlan, overviewError, planError, overviewLoading, planLoading,
   hasEnglish, isLoggedIn, selectedStudent, loadOverview, loadPlan, refresh: refreshOverview } = useVocabularyOverview()
 const { stats, error, loading, refresh } = useVocabularyPlanStats(computed(() => overview.value?.plan?.id), computed(() => hasEnglish.value))
@@ -69,6 +77,11 @@ button:hover { background: var(--color-surface-subtle); } button:disabled { opac
 dt { color: var(--color-text-tertiary); font-size: 12px; } dd { margin: 5px 0 0; overflow-wrap: anywhere; }
 .plan-summary { border-top: 1px solid var(--color-border); margin-top: 14px; padding-top: 8px; }
 .plan-summary dl { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.plan-actions, .no-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.no-plan { border-top: 1px solid var(--color-border); padding-top: 8px; }
+.no-plan p { margin: 0; flex-basis: 100%; }
+.primary-action { color: var(--color-surface-elevated); background: var(--color-brand); border-color: var(--color-brand); }
+.primary-action:hover { background: var(--color-brand-light); }
 .read-error { margin-top: 14px; padding: 10px; border-radius: var(--radius-sm); background: var(--color-accent-orange-bg); color: var(--color-accent-orange); font-size: 13px; }
 .read-error button { margin-left: 8px; }
 @media (max-width: 480px) { .vocabulary-overview { padding: 14px; } .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -47,19 +47,29 @@
           v-for="student in students"
           :key="student.id"
           class="student-checkbox-item"
-          :class="{ checked: selectedStudentIds.includes(student.id) }"
+          :class="{ checked: selectedStudentIds.includes(student.id), disabled: hasActiveVocabPlan(student.id) }"
         >
           <input
             type="checkbox"
             :value="student.id"
             :checked="selectedStudentIds.includes(student.id)"
+            :disabled="hasActiveVocabPlan(student.id)"
             @change="toggleStudent(student.id)"
           />
           <span class="checkbox-mark"></span>
           <span class="student-name-text">{{ student.name }}</span>
           <span v-if="student.isDefault" class="default-badge">默认</span>
+          <template v-if="taskType === 'vocabulary'">
+            <span v-if="vocabPlanStates[student.id] === 'hasPlan'" class="plan-state-badge has-plan">已有计划</span>
+            <span v-else-if="vocabPlanStates[student.id] === 'loading'" class="plan-state-badge">查询中</span>
+            <span v-else-if="vocabPlanStates[student.id] === 'error'" class="plan-state-badge plan-state-error">计划状态未获取</span>
+          </template>
         </label>
       </div>
+      <!-- 背单词：已有进行中计划的学生不能再指派，只能在概览中调整（显示在参数之前） -->
+      <p v-if="taskType === 'vocabulary' && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
+        {{ vocabStudentsWithPlan.join('、') }} 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整。
+      </p>
     </div>
 
     <!-- Subject selector (only when multiple subjects) -->
@@ -237,25 +247,6 @@
             placeholder="如 20"
           />
         </div>
-
-        <!-- 选中学生时显示其已有计划（教师将接管） -->
-        <div v-if="vocabPlanHints.length > 0" class="form-section">
-          <div class="section-label">
-            <span>已有计划</span>
-            <span class="section-hint">指派后将由教师接管</span>
-          </div>
-          <div class="plan-hint-list">
-            <div v-for="hint in vocabPlanHints" :key="hint.studentId" class="plan-hint-item">
-              <span class="plan-hint-name">{{ hint.studentName }}</span>
-              <span v-if="hint.state === 'loading'" class="plan-hint-text">查询中...</span>
-              <span v-else-if="hint.state === 'error'" class="plan-hint-text plan-hint-error">计划信息获取失败</span>
-              <span v-else-if="hint.plan" class="plan-hint-text">
-                将接管该计划（每日 {{ hint.plan.dailyNewWords }} 词{{ hint.plan.controller === 'Teacher' ? '，当前由教师控制' : '' }}）
-              </span>
-              <span v-else class="plan-hint-text">无进行中计划，将新建</span>
-            </div>
-          </div>
-        </div>
       </template>
     </template>
 
@@ -272,11 +263,15 @@
     </div>
 
     <!-- Result panel -->
-    <div v-if="resultPanel" class="result-panel" :class="{ success: resultPanel.success, fail: !resultPanel.success }">
+    <div v-if="resultPanel" class="result-panel" :class="{ success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
       <div class="result-header">
         <div class="result-icon">
           <svg v-if="resultPanel.success" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          <svg v-else-if="resultPanel.notice" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="8" x2="12" y2="13"/>
+            <line x1="12" y1="16.5" x2="12" y2="16.5"/>
           </svg>
           <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <circle cx="12" cy="12" r="10"/>
@@ -284,10 +279,10 @@
             <line x1="9" y1="9" x2="15" y2="15"/>
           </svg>
         </div>
-        <span class="result-title">{{ resultPanel.success ? `已给 ${resultPanel.createdCount} 名学生创建任务` : '创建失败' }}</span>
+        <span class="result-title">{{ resultPanel.success ? `已给 ${resultPanel.createdCount} 名学生创建任务` : resultPanel.notice || '创建失败' }}</span>
       </div>
 
-      <div v-if="resultPanel.success" class="result-list">
+      <div v-if="resultPanel.success || resultPanel.notice" class="result-list">
         <div v-for="(item, idx) in resultPanel.results" :key="idx" class="result-item">
           <span class="result-student-name">{{ item.studentName }}</span>
           <div class="result-item-right">
@@ -306,7 +301,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type GradingType, type TaskType } from '@/composables/useHomework'
@@ -316,7 +311,6 @@ import {
   getVocabUnitDisplayName,
   type VocabCatalogBook,
   type VocabCatalogUnit,
-  type VocabPlan,
   type VocabAssignStatus,
 } from '@/composables/useVocabulary'
 import { useToast } from '@shared/composables/useToast'
@@ -325,6 +319,8 @@ import CloseButton from '@shared/components/common/CloseButton.vue'
 
 const props = defineProps<{
   visible: boolean
+  /** 打开时切到的任务类型（背单词概览“去新建任务”入口传 vocabulary）。 */
+  initialTaskType?: TaskType
 }>()
 
 const emit = defineEmits<{
@@ -373,13 +369,14 @@ const dailyNewWords = ref<number>(20)
 const vocabOperationId = ref('')
 const vocabAttemptFailed = ref(false)
 
-interface VocabPlanHint {
-  studentId: string
-  studentName: string
-  state: 'loading' | 'ready' | 'error'
-  plan: VocabPlan | null
-}
-const vocabPlanHints = ref<VocabPlanHint[]>([])
+// 背单词：列表中每名学生的进行中计划状态（只在切到背单词或学生列表变化时读取）。
+// hasPlan 的学生不能被选中；读取失败（error）的学生仍可选，最终以 BFF 结果为准。
+type VocabPlanState = 'loading' | 'none' | 'hasPlan' | 'error'
+const vocabPlanStates = ref<Record<string, VocabPlanState>>({})
+const VOCAB_PLAN_READ_CONCURRENCY = 4
+let vocabPlanGeneration = 0
+let vocabPlanController: AbortController | null = null
+let disposed = false
 
 const hasEnglishSubject = computed(() => teacherSubjects.value.includes(3))
 
@@ -407,11 +404,13 @@ const resultPanel = ref<{
   createdCount: number
   results: { studentName: string; success: boolean; homeworkId?: string; errorMessage?: string; statusLabel?: string }[]
   errorMessage?: string
+  /** 没有失败也没有指派成功（例如学生都已有计划）时的标题。 */
+  notice?: string
 } | null>(null)
 
 const VOCAB_STATUS_LABELS: Record<VocabAssignStatus, string> = {
   created: '已新建计划',
-  adopted: '已接管计划',
+  hasActivePlan: '已有计划，未指派',
   alreadyAssigned: '已指派（作业已存在）',
   failed: '',
 }
@@ -456,7 +455,18 @@ const switchTaskType = (type: TaskType) => {
   resultPanel.value = null
 }
 
+const studentName = (studentId: string): string =>
+  students.value.find(s => s.id === studentId)?.name || studentId
+
+const hasActiveVocabPlan = (studentId: string): boolean =>
+  taskType.value === 'vocabulary' && vocabPlanStates.value[studentId] === 'hasPlan'
+
+const vocabStudentsWithPlan = computed(() =>
+  students.value.filter(s => vocabPlanStates.value[s.id] === 'hasPlan').map(s => s.name || s.id)
+)
+
 const toggleStudent = (studentId: string) => {
+  if (hasActiveVocabPlan(studentId) && !selectedStudentIds.value.includes(studentId)) return
   const idx = selectedStudentIds.value.indexOf(studentId)
   if (idx >= 0) {
     selectedStudentIds.value = selectedStudentIds.value.filter(id => id !== studentId)
@@ -506,38 +516,71 @@ watch(selectedBookId, (bookId) => {
     })
 })
 
-// 背单词：选中学生变化时查询其当前计划，提示"将接管该计划"。
-watch(
-  () => [taskType.value, selectedStudentIds.value.slice()] as const,
-  ([type, studentIds]) => {
-    if (type !== 'vocabulary') {
-      vocabPlanHints.value = []
-      return
-    }
-    const selected = studentIds.map((id) => ({
-      studentId: id,
-      studentName: students.value.find(s => s.id === id)?.name || id,
-      state: 'loading' as const,
-      plan: null as VocabPlan | null,
-    }))
-    vocabPlanHints.value = selected
-    if (selected.length === 0) return
+// 背单词：取消进行中的计划状态读取；迟到的结果按代次丢弃，不写回。
+const cancelVocabPlanReads = () => {
+  vocabPlanGeneration++
+  vocabPlanController?.abort()
+  vocabPlanController = null
+}
 
-    void Promise.all(
-      selected.map(async (hint) => {
-        const result = await fetchStudentPlan(hint.studentId)
-        const target = vocabPlanHints.value.find(h => h.studentId === hint.studentId)
-        if (!target) return
-        if (result.success) {
-          target.state = 'ready'
-          target.plan = result.data?.active ?? null
-        } else {
-          target.state = 'error'
-        }
-      })
-    )
+const clearVocabPlanStates = () => {
+  cancelVocabPlanReads()
+  vocabPlanStates.value = {}
+}
+
+// 背单词：读取列表中所有学生的进行中计划（最多 4 个并发）。已选中但已有计划的学生自动取消选择并提示。
+const loadVocabPlanStates = () => {
+  cancelVocabPlanReads()
+  const generation = vocabPlanGeneration
+  const controller = new AbortController()
+  vocabPlanController = controller
+  const current = () =>
+    !disposed && generation === vocabPlanGeneration && !controller.signal.aborted &&
+    props.visible && taskType.value === 'vocabulary'
+  const queue = students.value.map(s => s.id)
+  vocabPlanStates.value = Object.fromEntries(queue.map(id => [id, 'loading' as VocabPlanState]))
+  const deselected: string[] = []
+
+  const worker = async () => {
+    while (queue.length > 0) {
+      const studentId = queue.shift()!
+      let state: VocabPlanState
+      try {
+        const result = await fetchStudentPlan(studentId, controller.signal)
+        state = result.success ? (result.data?.active ? 'hasPlan' : 'none') : 'error'
+      } catch {
+        state = 'error'
+      }
+      if (!current()) return
+      vocabPlanStates.value = { ...vocabPlanStates.value, [studentId]: state }
+      if (state === 'hasPlan' && selectedStudentIds.value.includes(studentId)) {
+        selectedStudentIds.value = selectedStudentIds.value.filter(id => id !== studentId)
+        deselected.push(studentName(studentId))
+      }
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(VOCAB_PLAN_READ_CONCURRENCY, queue.length) }, () => worker())
+  void Promise.all(workers).then(() => {
+    if (current() && deselected.length > 0) {
+      showToast(`${deselected.join('、')} 已有进行中的计划，已取消选择；可在背单词概览中直接调整`, 'warning')
+    }
+  })
+}
+
+// 只在切到背单词、学生列表变化或重新打开弹窗时读取；离开背单词、关闭弹窗或卸载时取消并清空。
+watch(
+  () => [props.visible, taskType.value, students.value.map(s => s.id).join('|')] as const,
+  ([visible, type, studentIds], previous) => {
+    if (previous && visible === previous[0] && type === previous[1] && studentIds === previous[2]) return
+    if (visible && type === 'vocabulary') loadVocabPlanStates()
+    else clearVocabPlanStates()
   }
 )
+onUnmounted(() => {
+  disposed = true
+  clearVocabPlanStates()
+})
 
 // 背单词：失败后修改任何参数都会改变重放内容，需要新的 operationId；纯重试保持原值。
 watch(
@@ -575,7 +618,6 @@ const resetForm = () => {
   selectedUnitIds.value = []
   vocabUnits.value = []
   dailyNewWords.value = 20
-  vocabPlanHints.value = []
   vocabAttemptFailed.value = false
   resultPanel.value = null
 }
@@ -592,6 +634,7 @@ const finishWithSuccess = (message: string) => {
 // Reset form when modal opens
 watch(() => props.visible, (newVal) => {
   if (newVal) {
+    if (props.initialTaskType) taskType.value = props.initialTaskType
     resultPanel.value = null
     isSubmitting.value = false
     vocabAttemptFailed.value = false
@@ -703,7 +746,7 @@ const handleSubmit = async () => {
         showToast(result.message || '创建打卡任务失败', 'warning')
       }
     } else {
-      // Vocabulary: POST /api/admin/vocabulary/assign（BFF 编排：建/接管计划 + 布置作业）
+      // Vocabulary: POST /api/admin/vocabulary/assign（BFF 编排：无计划的学生新建计划 + 布置作业）
       const operationId = vocabOperationId.value || newOperationId()
       const result = await assignVocabularyPlans({
         studentIds: selectedStudentIds.value,
@@ -718,25 +761,50 @@ const handleSubmit = async () => {
         vocabOperationId.value = result.operationId
       }
 
+      const isAssigned = (status: string) => status === 'created' || status === 'alreadyAssigned'
       const results = result.results.map(item => ({
         studentName: item.studentName,
-        success: item.status !== 'failed',
+        success: isAssigned(item.status),
         homeworkId: item.homeworkId,
-        statusLabel: item.status === 'failed' ? undefined : VOCAB_STATUS_LABELS[item.status],
+        statusLabel: item.status === 'failed'
+          ? undefined
+          : VOCAB_STATUS_LABELS[item.status] || `未知结果（${String(item.status)}）`,
         errorMessage: item.status === 'failed'
           ? item.message || getVocabErrorMessage(item.errorCode, '指派失败，请重试')
           : undefined,
       }))
 
       const successCount = results.filter(r => r.success).length
-      const failedCount = results.length - successCount
+      const failedCount = result.results.filter(item => item.status === 'failed').length
+      // hasActivePlan（及未知状态）既不算失败也没有指派：保留面板让教师看到原因。
+      const skippedCount = result.results.length - successCount - failedCount
 
-      if (failedCount === 0) {
+      // 已有计划（含刚指派成功）的学生在本次弹窗中标为“已有计划”，不能再选。
+      const nowWithPlan = result.results
+        .filter(item => isAssigned(item.status) || item.status === 'hasActivePlan')
+        .map(item => item.studentId)
+      if (nowWithPlan.length > 0) {
+        vocabPlanStates.value = {
+          ...vocabPlanStates.value,
+          ...Object.fromEntries(nowWithPlan.map(id => [id, 'hasPlan' as VocabPlanState])),
+        }
+      }
+
+      if (failedCount === 0 && skippedCount === 0 && results.length > 0) {
         vocabAttemptFailed.value = false
         finishWithSuccess(`已给 ${successCount} 名学生指派背单词任务`)
-      } else {
-        // 保留面板展示逐学生结果；重试沿用同一 operationId（已成功的学生从选择中移除）。
+      } else if (results.length === 0) {
         vocabAttemptFailed.value = true
+        resultPanel.value = {
+          success: false,
+          createdCount: 0,
+          results: [],
+          errorMessage: result.message || '指派失败，请稍后重试',
+        }
+        showToast(result.message || '指派失败，请稍后重试', 'warning')
+      } else {
+        // 保留面板展示逐学生结果；只保留失败的学生以便重试（已指派、已有计划的学生移出选择）。
+        vocabAttemptFailed.value = failedCount > 0
         selectedStudentIds.value = selectedStudentIds.value.filter(id => {
           const item = result.results.find(r => r.studentId === id)
           return !item || item.status === 'failed'
@@ -746,21 +814,19 @@ const handleSubmit = async () => {
           success: successCount > 0,
           createdCount: successCount,
           results,
+          notice: successCount === 0 && failedCount === 0 ? '已有计划，未指派' : undefined,
         }
 
+        const parts: string[] = []
+        if (skippedCount > 0) parts.push(`${skippedCount} 名已有计划未指派`)
+        if (failedCount > 0) parts.push(`${failedCount} 名失败`)
         if (successCount > 0) {
-          showToast(`已指派 ${successCount} 名学生，${failedCount} 名失败`, 'warning')
+          showToast(`已指派 ${successCount} 名学生，${parts.join('，')}`, 'warning')
           emit('created')
-        } else if (results.length === 0) {
-          resultPanel.value = {
-            success: false,
-            createdCount: 0,
-            results: [],
-            errorMessage: result.message || '指派失败，请稍后重试',
-          }
-          showToast(result.message || '指派失败，请稍后重试', 'warning')
+        } else if (failedCount === 0) {
+          showToast('所选学生已有进行中的计划，未指派；可在背单词概览中直接调整', 'warning')
         } else {
-          showToast(results.find(r => !r.success)?.errorMessage || '指派失败，请重试', 'warning')
+          showToast(results.find(r => r.errorMessage)?.errorMessage || '指派失败，请重试', 'warning')
         }
       }
     }
@@ -1024,6 +1090,52 @@ const handleSubmit = async () => {
   border-radius: var(--radius-full);
 }
 
+.student-checkbox-item.disabled {
+  cursor: not-allowed;
+  background: var(--color-surface-subtle);
+}
+
+.student-checkbox-item.disabled:hover {
+  border-color: var(--color-border);
+}
+
+.student-checkbox-item.disabled .student-name-text,
+.student-checkbox-item.disabled .checkbox-mark {
+  opacity: 0.55;
+}
+
+.plan-state-badge {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.plan-state-badge.has-plan {
+  color: var(--color-accent-yellow);
+  background: var(--color-accent-yellow-bg);
+  border: 1px solid var(--color-accent-yellow-border);
+}
+
+.plan-state-badge.plan-state-error {
+  color: var(--color-accent-orange);
+  background: var(--color-accent-orange-bg);
+}
+
+.vocab-plan-notice {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-accent-yellow);
+  background: var(--color-accent-yellow-bg);
+  border: 1px solid var(--color-accent-yellow-border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
 .vocab-subject-hint {
   text-align: left;
   color: var(--color-accent-orange);
@@ -1074,40 +1186,6 @@ const handleSubmit = async () => {
   height: 6px;
   border-radius: 50%;
   background: var(--color-brand);
-}
-
-.plan-hint-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 140px;
-  overflow-y: auto;
-}
-
-.plan-hint-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
-}
-
-.plan-hint-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-  flex-shrink: 0;
-}
-
-.plan-hint-text {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.plan-hint-error {
-  color: var(--color-accent-red);
 }
 
 .subject-select-wrapper {
@@ -1240,6 +1318,11 @@ const handleSubmit = async () => {
   border-color: var(--color-accent-red-border);
 }
 
+.result-panel.notice {
+  background: var(--color-accent-yellow-bg);
+  border-color: var(--color-accent-yellow-border);
+}
+
 .result-header {
   display: flex;
   align-items: center;
@@ -1264,6 +1347,11 @@ const handleSubmit = async () => {
 
 .result-panel.fail .result-icon {
   background: var(--color-accent-red);
+  color: var(--color-surface-elevated);
+}
+
+.result-panel.notice .result-icon {
+  background: var(--color-accent-yellow);
   color: var(--color-surface-elevated);
 }
 
@@ -1311,6 +1399,10 @@ const handleSubmit = async () => {
   font-size: 12px;
   color: var(--color-accent-green);
   font-weight: 500;
+}
+
+.result-panel.notice .result-status-label {
+  color: var(--color-accent-yellow);
 }
 
 .result-error-text {
