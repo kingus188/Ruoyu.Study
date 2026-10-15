@@ -27,7 +27,7 @@
 | INT-21 | Homework Service | POST /api/homework/periodic（创建打卡任务）| 出 | HTTP | 教师给学生创建 N 天打卡任务（按学生数批量落 homework 行）|
 | INT-22 | Homework Service | GET /api/homework/{id}/students-progress | 出 | HTTP | 查看打卡任务全部学生进度 |
 | INT-23 | Homework Service | GET /api/admin/homework/{id}/student-calendar | 出 | HTTP | 查看单个学生的打卡日历与每日图片路径；BFF 注入 teacherId 并先校验学生归属 |
-| INT-24 | Student Service | GET/POST/PUT /api/vocabulary/*（计划生命周期与词库转发）| 出 | HTTP | 词汇学习计划的建/接管/改/结束/释放、计划查询与词书单元浏览（IKKT4Z）|
+| INT-24 | Student Service | GET/POST/PUT /api/vocabulary/*（计划生命周期与词库转发）| 出 | HTTP | 词汇学习计划的建/改/结束/释放、计划查询与词书单元浏览（IKKT4Z；IKLY0R 起不再调用 adopt）|
 | INT-25 | Homework Service | POST /api/admin/homework/vocabulary-plan（含 by-plan-ids、DELETE /api/homework/{id}）| 出 | HTTP | 背单词作业行的创建（operationId 幂等）、按计划查询与删除（撤销指派）|
 
 > 注：INT-20~23 现经教师 BFF（5004）同源访问，BFF 承担鉴权不透传 JWT，body/query 原样转发 → homework:5009。详见下方 BFF 配置。

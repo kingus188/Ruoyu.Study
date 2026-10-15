@@ -55,14 +55,14 @@
 
     <template v-else>
     <button v-if="activeCategory !== 'pending'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">背单词概览</button>
-    <VocabularyOverview ref="overviewPanel" v-if="showVocabularyOverview && activeCategory !== 'pending'" @close="showVocabularyOverview = false" />
+    <VocabularyOverview ref="overviewPanel" v-if="showVocabularyOverview && activeCategory !== 'pending'" @close="showVocabularyOverview = false" @adjust-plan="openVocabPlanAdjust" @create-task="openCreateTask('vocabulary')" />
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
       <button
         v-if="activeCategory === 'homework'"
         class="create-task-btn"
-        @click="showCreateTask = true"
+        @click="openCreateTask()"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"/>
@@ -166,6 +166,7 @@
 
     <CreateTaskModal
       :visible="showCreateTask"
+      :initial-task-type="createTaskInitialType"
       @close="showCreateTask = false"
       @created="refreshVocabularyRecords"
     />
@@ -190,6 +191,7 @@
       :homework-id="vocabHomeworkId"
       :student-name="selectedStudent?.name ?? null"
       :task-title="vocabPlanTitle"
+      :start-editing="vocabPlanStartEditing"
       @close="showVocabPlanDetail = false"
       @changed="refreshVocabularyRecords"
     />
@@ -200,7 +202,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
-import { useHomework } from '@/composables/useHomework'
+import { useHomework, type TaskType } from '@/composables/useHomework'
 import { fetchVocabularyPlanStats, VocabularyPlanStatsError } from '@/composables/useVocabularyPlanStats'
 import { useVocabulary, type VocabPlan } from '@/composables/useVocabulary'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
@@ -267,6 +269,7 @@ const showReviewDetail = ref(false)
 const reviewDetailItemId = ref<string | null>(null)
 
 const showCreateTask = ref(false)
+const createTaskInitialType = ref<TaskType | undefined>(undefined)
 const showTaskProgress = ref(false)
 const progressHomeworkId = ref<string | null>(null)
 const progressTaskTitle = ref('')
@@ -277,6 +280,22 @@ const showVocabPlanDetail = ref(false)
 const vocabPlanId = ref<string | null>(null)
 const vocabHomeworkId = ref<string | null>(null)
 const vocabPlanTitle = ref('')
+const vocabPlanStartEditing = ref(false)
+
+// 背单词概览“调整计划”：打开同一个计划详情并直接进入编辑（不经过作业卡片）。
+const openVocabPlanAdjust = (planId: string) => {
+  vocabPlanId.value = planId
+  vocabHomeworkId.value = null
+  vocabPlanTitle.value = ''
+  vocabPlanStartEditing.value = true
+  showVocabPlanDetail.value = true
+}
+
+// 新建任务；概览没有计划时的“去新建任务”直接切到背单词类型。
+const openCreateTask = (type?: TaskType) => {
+  createTaskInitialType.value = type
+  showCreateTask.value = true
+}
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
@@ -601,6 +620,7 @@ const handleCardClick = (item: RecordItem) => {
       vocabPlanId.value = typeof item.planId === 'string' ? item.planId : null
       vocabHomeworkId.value = item.id
       vocabPlanTitle.value = item.title ?? ''
+      vocabPlanStartEditing.value = false
       showVocabPlanDetail.value = true
     } else {
       normalHomeworkId.value = item.id

@@ -293,7 +293,7 @@ for (const action of ['cancel', 'close', 'reopen'])
   })
 
 for (const [status, errorCode, message] of [
-  [403, 'VOCAB_PLAN_FORBIDDEN', '当前无权修改该计划（需先接管）'],
+  [403, 'VOCAB_PLAN_FORBIDDEN', '当前无权修改该计划'],
   [503, 'VOCAB_SERVICE_UNAVAILABLE', '词汇学习服务暂时不可用，请稍后重试'],
 ])
   test(`save failure ${status} keeps the existing warning and the unchanged scope`, async () => {

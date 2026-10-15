@@ -3,19 +3,21 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const students = [{ id: '22222222-2222-2222-2222-222222222222', name: 'Fixture Alice', isDefault: true }, { id: '33333333-3333-3333-3333-333333333333', name: 'Fixture Bob' }]
-let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary', mutationScenario = 'normal', unitScenario = 'normal'
+let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary', mutationScenario = 'normal', unitScenario = 'normal', controller = 'Teacher', bobScenario = null, planReadScenario = 'normal'
 const requests = []
 const identity = { userId: '11111111-1111-1111-1111-111111111111', id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
 const token = `e30.${Buffer.from(JSON.stringify({sub:identity.id,exp:4102444800})).toString('base64url')}.fixture`
 const session = () => ({ success: true, accessToken: token, refreshToken: 'synthetic-refresh', userInfo: identity, students, isTeacher: true, hasStudent: true })
-function plan(student, status) { return { id: student === students[1].id ? '55555555-5555-5555-5555-555555555555' : '44444444-4444-4444-4444-444444444444', studentId: student, bookId: 'fixture-book', unitIds: ['unit-1'], dailyNewWords: 20, controller: 'Teacher', controllerTeacherId: identity.id, status, startDate: '2026-10-01', totalWords: 10, version: 2, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' } }
+function plan(student, status) { return { id: student === students[1].id ? '55555555-5555-5555-5555-555555555555' : '44444444-4444-4444-4444-444444444444', studentId: student, bookId: 'fixture-book', unitIds: ['unit-1'], dailyNewWords: 20, controller, controllerTeacherId: controller === 'Teacher' ? identity.id : null, status, startDate: '2026-10-01', totalWords: 10, version: 2, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' } }
+// Bob may follow a different scenario (for example None) so assign can mix created and hasActivePlan.
+const scenarioFor = (student, capture = scenario) => student === students[1].id && bobScenario ? bobScenario : capture
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture'), pathname = url.pathname
   const json = (body, status = 200) => { if (res.destroyed) return; res.writeHead(status, {'Content-Type': 'application/json'}); res.end(JSON.stringify(body)) }
   if (pathname === '/__control') {
     let raw = ''; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw || '{}'); scenario = body.scenario ?? scenario; delay = body.delay ?? delay; errorScenario = body.errorScenario ?? errorScenario; errorDelay = body.errorDelay ?? errorDelay
-    statsScenario = body.statsScenario ?? statsScenario; stageDelay = body.stageDelay ?? stageDelay; stageWait = body.stageWait ?? stageWait; homeworkScenario = body.homeworkScenario ?? homeworkScenario; mutationScenario = body.mutationScenario ?? mutationScenario; unitScenario = body.unitScenario ?? unitScenario; identity.subjects = body.authSubjects ?? identity.subjects
+    statsScenario = body.statsScenario ?? statsScenario; stageDelay = body.stageDelay ?? stageDelay; stageWait = body.stageWait ?? stageWait; homeworkScenario = body.homeworkScenario ?? homeworkScenario; mutationScenario = body.mutationScenario ?? mutationScenario; unitScenario = body.unitScenario ?? unitScenario; controller = body.controller ?? controller; bobScenario = body.bobScenario !== undefined ? body.bobScenario : bobScenario; planReadScenario = body.planReadScenario ?? planReadScenario; identity.subjects = body.authSubjects ?? identity.subjects
     json({ scenario, delay }); return
   }
   if (pathname === '/__evidence') { json({ scenario, requests }); return }
@@ -31,6 +33,7 @@ const server = http.createServer(async (req, res) => {
     if(mutationScenario==='conflict' && ((req.method==='PUT' && api.includes('/vocabulary/plans/')) || api.endsWith('/end'))){json({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT',message:'Fixture version conflict'},409);return}
     if(req.method==='PUT' && api.includes('/vocabulary/plans/')){json({success:true,data:{...plan(students[0].id,'Active'),...JSON.parse(raw)}});return}
     if(api.endsWith('/end')){scenario='Ended';json({success:true});return}
+    if(api.endsWith('/vocabulary/assign')){const body=JSON.parse(raw);json({success:true,data:{operationId:body.operationId,results:body.studentIds.map(student=>{const name=students.find(s=>s.id===student)?.name??student;if(scenarioFor(student,captureScenario)==='Active')return{studentId:student,studentName:name,status:'hasActivePlan',planId:plan(student,'Active').id};return{studentId:student,studentName:name,status:'created',planId:plan(student,'Active').id,homeworkId:'hw-'+student}})}});return}
     if(api.endsWith('/revoke')){homeworkScenario='ordinary';json({success:true});return}
     if (api === '/api/auth/me' || api === '/api/auth/password-login' || api === '/api/auth/sms-login') { json(session()); return }
     if (api === '/api/enum-options') { json({ subjects: [{ value:3, displayName:'英语' },{ value:1, displayName:'语文' }], grades:[],uploadStatuses:[],reviewStatuses:[] }); return }
@@ -46,9 +49,9 @@ const server = http.createServer(async (req, res) => {
     }
     const match = api.match(/\/vocabulary\/students\/([^/]+)\/(overview|plan)/)
     if (match) {
-      const capture = scenario, wait = delay, student = match[1]
+      const student = match[1], capture = scenarioFor(student), wait = delay
       if (wait) await new Promise(resolve => setTimeout(resolve, wait))
-      if (capture === 'failure') { json({ success:false, errorCode:'VOCAB_SERVICE_UNAVAILABLE', message:'Fixture unavailable' },503); return }
+      if (capture === 'failure' || (match[2] === 'plan' && planReadScenario === 'failure')) { json({ success:false, errorCode:'VOCAB_SERVICE_UNAVAILABLE', message:'Fixture unavailable' },503); return }
       const active = capture === 'Active' ? plan(student, 'Active') : null
       if (match[2] === 'plan') { json({ success:true, data: { active, latestFinished:['Completed','Ended'].includes(capture)?plan(student,capture):null } }); return }
       const empty = capture === 'empty', bob = student === students[1].id

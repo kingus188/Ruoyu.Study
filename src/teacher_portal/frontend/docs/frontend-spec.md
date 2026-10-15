@@ -249,22 +249,24 @@ src/teacher_portal/frontend/src/
 
 - 任务类型切换增加「背单词」；学科固定为英语（3），不显示学科选择器；教师无英语学科授权时显示提示并禁用提交。
 - 参数：词书（必选，`GET /api/admin/vocabulary/catalog/books`）、单元（可选多选，选书后加载，不选 = 整本书）、每日新词数量（1–200）。
-- 选中学生时逐一查询其当前计划并提示："将接管该计划（每日 N 词）" 或 "无进行中计划，将新建"。
-- 提交 `POST /api/admin/vocabulary/assign`，逐学生显示结果：已新建计划 / 已接管计划 / 已指派（作业已存在）/ 失败原因。
-- 失败重试沿用同一 `operationId`（BFF 编排幂等：adopt 无变化、Homework 按 operationId 重放）；教师修改参数后前端自动更换 operationId。
+- 已有计划规则（IKLY0R）：学生已有进行中计划时教师不能再指派，只能在背单词概览中调整。切到背单词、学生列表变化或重新打开弹窗时读取列表中每名学生的计划状态（`fetchStudentPlan`，最多 4 个并发，代次 + AbortController 丢弃迟到结果；离开背单词、关闭或卸载即取消并清空）。有进行中计划的学生显示“已有计划”且不能选中，学生列表下方（参数之前）提示“可在背单词概览中直接调整”；已选中的这类学生自动取消选择并提示一次；读取失败的学生显示“计划状态未获取”，仍可选，以 BFF 结果为准。
+- 提交 `POST /api/admin/vocabulary/assign`，逐学生显示结果：已新建计划 / 已有计划，未指派 / 已指派（作业已存在）/ 失败原因。全部是“已有计划”时面板以提示样式显示“已有计划，未指派”，不关闭弹窗。
+- 失败重试沿用同一 `operationId`（BFF 续做本教师中断的指派、Homework 按 operationId 重放）；教师修改参数后前端自动更换 operationId。
 
 **列表卡片（RecordCard）**
 
 - VocabularyPlan 作业行带 `planId`；RecordList 加载后按 planId 批量查询计划参数（`POST /api/admin/vocabulary/plans/batch-get`）就地写入卡片。
 - 卡片显示「背单词」标签、范围（整本书/N 个单元）、每日词数/总词数、计划状态与控制方；学习进度、打卡率及跨计划已学词数读取[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)，不存在/失败明确提示与重试，不填零或夹到100%。
 - 点击卡片打开 `VocabPlanDetailModal.vue`：查看计划概览、修改参数（version 透传，409 提示刷新并重取）、结束计划、撤销指派（删除作业行并释放控制权，二次确认）。
+- 详情按控制方显示操作，从作业卡片或概览进入一致：教师控制的计划可修改、结束、撤销指派；学生控制的计划可“调整计划”和结束，并说明“这是学生自己建的计划，调整后仍由学生管理，学生也可以再改”，不显示撤销指派。传入 `startEditing` 时（概览入口）计划加载后直接进入编辑。
 
-**composable**：`src/composables/useVocabulary.ts`（计划查询、词库、指派、修改、结束、撤销与 VOCAB_* 错误码中文映射）。
+**composable**：`src/composables/useVocabulary.ts`（计划查询、词库、指派、修改、结束、撤销与 VOCAB_* 错误码中文映射；指派状态 `created | hasActivePlan | alreadyAssigned | failed`）。
 
 ### 4.4 学生背单词概览
 
 - RecordList 错题本/作业本分类的“背单词概览”按钮打开只读面板，无新路由；沿用当前学生。无英语权限/未选学生显示提示并不读取。
 - 显示系统内词汇量、New/Learning/Familiar/Mastered、全部到期卡、当前 Active 参数与控制方；最近 Completed/Ended 复用现有计划端点。无计划/无卡明确显示，不造进度或打卡率零值。
+- 有进行中计划时显示“调整计划”，RecordList 打开 `VocabPlanDetailModal` 并直接进入编辑，保存后刷新概览；没有计划时显示“去新建任务”，打开 `CreateTaskModal` 并切到背单词（IKLY0R）。
 - New 仅当前范围，其他阶段全历史；四阶段相加不代表计划总词数。概览与最近计划独立错误/重试，同学生503保留快照并标“未刷新”，403/404清空。
 - 切学生/退出/失去英语授权/关闭/卸载取消清空并拒绝迟到响应。`VocabularyOverview.vue`、`useVocabularyOverview.ts` 使用原 apiFetch 与 Teacher tokens，支持 `/teacher/` 部署前缀。
 - 权限、字段与统计口径见[教师概览能力](../../docs/modules/Vocabulary/TeacherVocabularyOverview.md)。
@@ -300,13 +302,13 @@ src/teacher_portal/frontend/src/
 | `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
-| `/api/admin/vocabulary/assign` | POST | 指派/接管背单词计划并布置作业（BFF 编排，逐学生结果） |
+| `/api/admin/vocabulary/assign` | POST | 指派背单词计划并布置作业（只给无进行中计划的学生新建；BFF 编排，逐学生结果） |
 | `/api/admin/vocabulary/students/{id}/error-prone` | GET | 易错词义分页与真实历史覆盖 |
 | `/api/admin/vocabulary/students/{id}/overview` | GET | 学生词汇量、记忆阶段、全部到期与当前计划概览 |
-| `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗"将接管该计划"提示） |
+| `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗“已有计划”标记） |
 | `/api/admin/vocabulary/plans/stats?studentId=…` | POST | 选中学生的批量计划进度/打卡统计（先完整计划归属校验） |
 | `/api/admin/vocabulary/plans/batch-get` | POST | 按 planId 批量查询计划参数（卡片显示） |
-| `/api/admin/vocabulary/plans/{id}` | PUT | 修改计划参数（version 透传） |
+| `/api/admin/vocabulary/plans/{id}` | PUT | 修改/调整计划参数（version 透传；含学生自建计划，控制方不变） |
 | `/api/admin/vocabulary/plans/{id}/end` | POST | 结束计划 |
 | `/api/admin/vocabulary/plans/{id}/revoke` | POST | 撤销指派（删作业行 + 控制权归还学生） |
 | `/api/admin/vocabulary/catalog/books` / `.../units` | GET | 词书与单元列表 |
