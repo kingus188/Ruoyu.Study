@@ -410,14 +410,18 @@ public class AdminVocabularyOrchestrationTests
 
     // ===== 本教师此前因 Homework 失败而中断的指派 → 续做：只补建作业行 =====
 
-    [Fact]
-    public async Task Assign_ResumableTeacherPlanWithoutHomework_CreatesOnlyHomeworkRow()
+    [Theory]
+    [InlineData("u2,u1", "[\"u1\",\"u2\"]")]
+    [InlineData("U2,U1", "[\"u1\",\"u2\"]")]
+    [InlineData("u2,u1,u2", "[\"u1\",\"u2\"]")]
+    public async Task Assign_ResumableTeacherPlanWithoutHomework_CreatesOnlyHomeworkRow(
+        string requestedUnits, string activeUnitsJson)
     {
         var planId = Guid.NewGuid();
         SetTeacherUser(TeacherUserId);
         SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
         SetRequestBody(AssignBody(EnglishSubjectStudentId, bookId: "book-1", dailyNewWords: 20,
-            unitIds: new List<string> { "u2", "u1" }));
+            unitIds: requestedUnits.Split(',').ToList()));
         _homeworkProxy.CreateResponses.Enqueue((System.Net.HttpStatusCode.OK,
             """{"success":true,"data":{"homework_ids":["hw-resumed"]}}"""));
 
@@ -425,7 +429,7 @@ public class AdminVocabularyOrchestrationTests
             .Setup(v => v.GetStudentPlanAsync(Guid.Parse(EnglishSubjectStudentId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(StudentOk(PlanPairJson(PlanJson(
                 planId, bookId: "BOOK-1", version: 0, controller: "Teacher", dailyNewWords: 20,
-                unitIdsJson: """["u1","u2"]""", controllerTeacherId: TeacherUserId.ToUpperInvariant()))));
+                unitIdsJson: activeUnitsJson, controllerTeacherId: TeacherUserId.ToUpperInvariant()))));
 
         var result = await _controller.AssignAsync(CancellationToken.None);
 

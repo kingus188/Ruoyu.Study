@@ -710,8 +710,8 @@ public class AdminVocabularyController : ControllerBase
             }
         }
 
-        return !planUnits.OrderBy(u => u, StringComparer.OrdinalIgnoreCase)
-            .SequenceEqual(requestedUnits.OrderBy(u => u, StringComparer.OrdinalIgnoreCase));
+        return !new HashSet<string>(planUnits, StringComparer.OrdinalIgnoreCase)
+            .SetEquals(requestedUnits);
     }
 
     /// <summary>
