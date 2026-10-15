@@ -83,6 +83,7 @@
 
 - `CreateTaskModal.vue`：任务类型增加「背单词」——选书/单元、每日数量；选中学生时显示其已有计划（"将接管该计划"）；教师无英语学科时禁用提交；失败重试沿用同一 operationId。
 - `RecordList.vue` + `RecordCard.vue`：作业本列表显示背单词作业卡片（计划参数：范围、每日/总词数、状态与控制方；学习进度、打卡率与跨计划已学词数见[只读统计能力](./TeacherVocabularyPlanStatistics.md)）；点击卡片打开 `VocabPlanDetailModal.vue`（查看计划、修改参数、结束计划、撤销指派）。
+- `VocabPlanDetailModal.vue` 修改参数：打开时保留计划原有单元选择，只有教师主动换书才清空单元并加载新书单元；书和单元都未改动时 `PUT` 不携带 `unitIds`，Student 保持原范围（空数组只在教师明确清空单元或换书后未选单元时发送，表示整本书）。单元列表加载失败时保留原选择并可重试；换书后新书单元未加载成功前不能保存；换书、取消或关闭后的迟到单元响应不写回表单（IKLY0L）。
 - 作业列表数据仍来自 `GET /api/homework?studentId=`（VocabularyPlan 行含 `planId`），计划参数经 `plans/batch-get` 就地补充。
 
 ## 验证
@@ -90,5 +91,6 @@
 - 后端：`cd src/teacher_portal/backend && dotnet build TeacherPortal.sln --configuration Release`；`dotnet test`（编排/鉴权/重试/撤销用例见 `Tests/AdminVocabularyOrchestrationTests.cs`，下游用 Moq + 进程内 Fake 模拟，不占外部环境）。
 - 前端：`cd src/teacher_portal/frontend && npm ci && npm run build`（vue-tsc 类型检查 + 构建）。
 - 词库显示隔离回归：仓库根执行 `node --test tests/frontend/teacher-vocabulary-catalog.test.cjs`，用真实 Vue 编译器与无 `name` 别名的 Student DTO 覆盖新建/修改标签、无标题单元、书名回退和出站 ID。
+- 修改范围保持回归：仓库根执行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs`，步骤与浏览器 fixture 开关见 [tests/frontend/README.md](../../../../../tests/frontend/README.md)。
 - 受控浏览器：仓库根执行 `node tests/frontend/teacher-vocabulary-fixture.cjs`，访问控制台显示的动态 loopback 地址。点击 Open create → 背单词，选词书/单元并创建；点击 Open detail → 修改计划参数，换书/单元并保存。检查 `fixture-book`/`fixture-unit` 与 `第N单元` 标签及 `/__evidence` 的虚构请求 ID/顺序。仅使用隔离 fixture，不代理真实服务；停止进程会清理自有临时目录。
 - 端到端依赖测试环境部署 Student/Homework/Lexarbor（外部等待项见 IKKT4R/IKKT3Y 记录）。

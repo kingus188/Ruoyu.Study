@@ -60,13 +60,17 @@
             <div class="section-label">
               <span>选择词书</span>
             </div>
-            <select v-model="editBookId" class="subject-select">
+            <select :value="editBookId" class="subject-select" @change="onEditBookChange">
               <option :value="plan.bookId" disabled>{{ bookDisplayName }}</option>
               <option v-for="book in editBooks" :key="book.id" :value="book.id">{{ book.bookName }}</option>
             </select>
           </div>
 
-          <div v-if="editUnits.length > 0" class="form-section">
+          <div v-if="editUnitsError" class="form-section vocab-error-hint" role="alert">
+            {{ editScopeChanged ? '单元列表加载失败，加载成功后才能保存' : '单元列表加载失败，已保留原单元范围' }}
+            <button type="button" class="secondary-btn" @click="retryEditUnits">重试单元</button>
+          </div>
+          <div v-else-if="editUnits.length > 0" class="form-section">
             <div class="section-label">
               <span>单元范围（可选）</span>
               <span class="section-hint">不选 = 整本书</span>
@@ -189,8 +193,10 @@ let loadController: AbortController | null = null
 let loadGeneration = 0
 // Refreshing reads does not change which detail context owns an operation lock.
 let contextGeneration = 0
+// Unit catalog requests belong to one edit session and one selected book.
+let unitsGeneration = 0
 let disposed = false
-const invalidatePlan = () => { contextGeneration++; loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
+const invalidatePlan = () => { contextGeneration++; unitsGeneration++; loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
 const loading = ref(false)
 const loadError = ref('')
 const plan = ref<VocabPlan | null>(null)
@@ -206,6 +212,8 @@ const editBooks = ref<VocabCatalogBook[]>([])
 const editUnits = ref<VocabCatalogUnit[]>([])
 const editBookId = ref('')
 const editUnitIds = ref<string[]>([])
+const editUnitsBookId = ref('')
+const editUnitsError = ref('')
 const editDailyNewWords = ref<number>(20)
 
 const isActive = computed(() => plan.value?.status === 'Active')
@@ -240,9 +248,19 @@ const bookDisplayName = computed(() => {
   return book?.bookName || plan.value.bookId
 })
 
+const sameUnitIds = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && left.every((id, index) => id === right[index])
+
+const editBookChanged = computed(() => !!plan.value && editBookId.value !== plan.value.bookId)
+const editScopeChanged = computed(() =>
+  !!plan.value && (editBookChanged.value || !sameUnitIds(editUnitIds.value, plan.value.unitIds ?? []))
+)
+
 const canSaveEdit = computed(() => {
   if (!Number.isInteger(editDailyNewWords.value)) return false
   if (editDailyNewWords.value < 1 || editDailyNewWords.value > 200) return false
+  // A changed scope is submitted only after the selected book's unit list has loaded.
+  if (editScopeChanged.value && editUnitsBookId.value !== editBookId.value) return false
   return true
 })
 
@@ -275,30 +293,55 @@ watch(() => [props.visible, props.planId, props.studentId, selectedStudent.value
 }, { flush: 'sync', immediate: true })
 onUnmounted(() => { disposed = true; invalidatePlan() })
 
+const loadEditUnits = (bookId: string) => {
+  const generation = ++unitsGeneration
+  const context = contextGeneration
+  const current = () => !disposed && generation === unitsGeneration && context === contextGeneration && editing.value && editBookId.value === bookId
+  editUnitsError.value = ''
+  void fetchCatalogUnits(bookId).then((result) => {
+    if (!current()) return
+    if (result.success) {
+      editUnits.value = result.data ?? []
+      editUnitsBookId.value = bookId
+    } else editUnitsError.value = result.message || '单元列表加载失败'
+  }).catch(() => {
+    if (current()) editUnitsError.value = '单元列表加载失败'
+  })
+}
+
 const startEdit = () => {
   if (!plan.value) return
   editing.value = true
   editBookId.value = plan.value.bookId
   editUnitIds.value = plan.value.unitIds ? [...plan.value.unitIds] : []
+  editUnits.value = []
+  editUnitsBookId.value = ''
   editDailyNewWords.value = plan.value.dailyNewWords
 
-  // 词书列表用于换书与书名显示；加载后按当前书补单元。
+  // 词书列表用于换书与书名显示；单元按计划原书加载，保留原单元选择。
   void fetchCatalogBooks().then((result) => {
     if (result.success) editBooks.value = result.data ?? []
   })
-  void fetchCatalogUnits(plan.value.bookId).then((result) => {
-    if (result.success) editUnits.value = result.data ?? []
-  })
+  loadEditUnits(plan.value.bookId)
 }
 
-watch(editBookId, (bookId) => {
-  if (!editing.value || !bookId) return
+// 只有教师主动换书才清空单元并加载新书单元。
+const changeEditBook = (bookId: string) => {
+  if (!editing.value || !bookId || bookId === editBookId.value) return
+  editBookId.value = bookId
   editUnitIds.value = []
   editUnits.value = []
-  void fetchCatalogUnits(bookId).then((result) => {
-    if (result.success) editUnits.value = result.data ?? []
-  })
-})
+  editUnitsBookId.value = ''
+  loadEditUnits(bookId)
+}
+
+const onEditBookChange = (event: Event) => {
+  changeEditBook((event.target as HTMLSelectElement).value)
+}
+
+const retryEditUnits = () => {
+  if (editing.value && editBookId.value) loadEditUnits(editBookId.value)
+}
 
 const toggleEditUnit = (unitId: string) => {
   const idx = editUnitIds.value.indexOf(unitId)
@@ -310,6 +353,7 @@ const toggleEditUnit = (unitId: string) => {
 }
 
 const cancelEdit = () => {
+  unitsGeneration++
   editing.value = false
 }
 
@@ -319,17 +363,13 @@ const saveEdit = async () => {
   const operationGeneration = contextGeneration
   saving.value = true
   try {
-    const scopeChanged = editBookId.value !== plan.value.bookId
     const payload: { version: number; bookId?: string; unitIds?: string[]; dailyNewWords?: number } = {
       version: plan.value.version,
       dailyNewWords: editDailyNewWords.value,
     }
-    if (scopeChanged) {
-      payload.bookId = editBookId.value
-      payload.unitIds = editUnitIds.value.slice()
-    } else if (editUnits.value.length > 0) {
-      payload.unitIds = editUnitIds.value.slice()
-    }
+    // 未改动的范围不发送 unitIds，Student 保持原范围；空数组只表示教师明确选择整本书。
+    if (editBookChanged.value) payload.bookId = editBookId.value
+    if (editScopeChanged.value) payload.unitIds = editUnitIds.value.slice()
 
     const result = await updateVocabPlan(plan.value.id, payload)
     if (generation !== loadGeneration || disposed || !props.visible || !isLoggedIn.value) return
