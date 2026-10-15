@@ -68,7 +68,7 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
-      if (['@/composables/useVocabulary', '@/composables/useVocabularyPlanStats', '@/composables/useVocabularyOverview'].includes(name)) {
+      if (['@/composables/useVocabulary', '@/composables/useVocabularyPlanStats', '@/composables/useVocabularyOverview', '@/composables/useVocabularyPlanCatalog'].includes(name)) {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src', name.slice(2) + '.ts')))
         return cache.get(name)
       }
@@ -341,5 +341,20 @@ test('opening from the overview enters the editor directly and saves the student
     props.visible = false; props.startEditing = false; await settle()
     props.visible = true; await settle()
     assert.equal(c.ui.editing.value, false)
+  } finally { c.stop() }
+})
+
+
+test('overview renders true four-stage proportions and catalog names with explanations collapsed', async () => {
+  const h = harness()
+  const c = h.component('VocabularyOverview')
+  try {
+    await settle()
+    const segments = c.ui.stageSegments.value
+    assert.deepEqual([...segments.map(stage => stage.count)], [2, 1, 0, 0])
+    assert.ok(Math.abs(segments.reduce((sum, stage) => sum + stage.width, 0) - 100) < 1e-9)
+    assert.equal(segments[2].width, 0)
+    assert.equal(segments[0].width, 2 / 3 * 100)
+    assert.match(c.render().text, /数据说明/)
   } finally { c.stop() }
 })

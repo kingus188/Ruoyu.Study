@@ -75,3 +75,9 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal、VocabularyOverview、VocabPlanDetailModal 与 useVocabulary/useVocabularyOverview，断言：切到背单词时读取全部学生计划状态且最多 4 个并发；有计划的学生不可选、已选的自动取消并提示一次，提示位于参数之前；读取失败仍可选；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；概览“调整计划”/“去新建任务”入口；详情按控制方显示操作（学生控制的计划不显示撤销指派），概览入口直接进入编辑并以原 version 保存。
 
 浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`。`POST /__control` 新增：`controller` 设 Teacher/Student（计划控制方），`bobScenario` 设 None/Active 等（Fixture Bob 单独的计划状态，null 跟随 `scenario`），`planReadScenario` 设 normal/failure（只让 `/students/{id}/plan` 返回 503）。fixture 的 assign 对有进行中计划的学生返回 `hasActivePlan`，其余返回 `created`。例如 `{ "controller": "Student", "bobScenario": "None" }` 后：新建任务 → 背单词中 Alice 显示“已有计划”不可选、Bob 可选；概览中 Alice 显示“调整计划”，Bob 显示“去新建任务”；调整保存后检查 `GET /__evidence` 中 PUT 携带 version，且没有任何 adopt 请求。
+
+## 教师背单词界面
+
+作业本显示绑定当前学生的“背单词概览”摘要卡，错题本不显示入口。沿用教师词汇进度与易错词专项及实际 dist fixture；另运行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs`。目录专项同时覆盖名称回退、独立重试、保留已有名称和切学生/关闭/卸载/计划清空/新请求后的取消与迟到隔离；编辑专项验证约数、清空与数量控件，原“只改数量不改范围”断言保留。
+
+`teacher-vocabulary-progress-fixture.cjs` 新增 `catalogScenario: normal/failure` 与 `catalogDelay`（毫秒），模拟目录失败与迟到；概览和易错词仍各自用原开关。桌面1365×900、手机390×844检查书名/单元名/本地时间、四阶段条与折叠说明、详情/编辑单元卡与数量快捷值、易错词详细记录及失败重试。两个 fixture 在 HTML 中只监听 `error`/`unhandledrejection` 并写入 `GET /__evidence` 的 `clientErrors`，不抑制浏览器错误，不修改应用构建脚本。浏览器证据只验证真实前端与受控响应，不宣称已完成真实 Student/Homework 跨端持久化联测。

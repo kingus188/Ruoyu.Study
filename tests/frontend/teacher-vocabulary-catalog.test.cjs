@@ -18,7 +18,7 @@ const units = [
   { id: 'unit-4', number: 4, title: '  ', wordCount: 11, meaningCount: 12 },
 ]
 const plan = { id: 'plan-1', studentId: 'student-1', bookId: 'book-1', unitIds: [], dailyNewWords: 20, controller: 'Teacher', status: 'Active', version: 7 }
-const settle = async () => { for (let i = 0; i < 5; i++) { await Promise.resolve(); await vue.nextTick() } }
+const settle = async () => { for (let i = 0; i < 12; i++) { await Promise.resolve(); await vue.nextTick() } }
 
 // Compile and execute the actual script and template. Only neighboring components,
 // auth and BFF responses are replaced; catalog parsing and request bodies stay real.
@@ -46,8 +46,8 @@ function harness({ catalog = books, catalogSuccess = true, catalogUnits = units 
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
-      if (name === '@/composables/useVocabularyPlanStats') {
-        if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src/composables/useVocabularyPlanStats.ts')))
+      if (name === '@/composables/useVocabularyPlanStats' || name === '@/composables/useVocabularyPlanCatalog') {
+        if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src', name.slice(2) + '.ts')))
         return cache.get(name)
       }
       if (name === '@/composables/useVocabulary') {
@@ -125,13 +125,13 @@ test('CreateTaskModal renders real DTOs and assigns original book/unit ids in se
   } finally { c.stop() }
 })
 
-test('Detail renders bookId before catalog load, then bookName and real unit labels; saves original ids', async () => {
+test('Detail loads bookName and real unit labels before editing and saves original ids', async () => {
   const h = harness()
   const props = vue.reactive({ visible: false, planId: 'plan-1' })
   const c = h.component('VocabPlanDetailModal', props)
   try {
     props.visible = true; await settle()
-    assert.equal(c.ui.bookDisplayName.value, 'book-1')
+    assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
     c.ui.startEdit(); await settle(); checkCatalog(c)
     assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
     c.ui.changeEditBook('book-2'); await settle()
@@ -165,4 +165,56 @@ test('Create empty unit catalog retains the existing whole-book hint', async () 
     assert.ok(labels(c).text.includes('该书没有可选单元，将按整本书学习'))
     assert.equal(labels(c).checkboxes.filter(x => String(x.props.value).startsWith('unit-')).length, 0)
   } finally { c.stop() }
+})
+
+function catalogHarness() {
+  const requests = [], cache = new Map(), context = vm.createContext({ console, Response, AbortController })
+  let handler = url => new Response(JSON.stringify({ success: true, data: url.endsWith('/units') ? { units } : { books } }))
+  const auth = { apiFetch: (url, init) => { requests.push({ url, signal: init.signal }); return handler(url, init) } }
+  function load(name) {
+    if (cache.has(name)) return cache.get(name)
+    const exports = {}, code = ts.transpileModule(fs.readFileSync(path.join(frontend, 'src/composables', name + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === 'vue' ? { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) } : id.endsWith('useAuth') ? { useAuth: () => auth } : load(id.split('/').at(-1)), exports)
+    cache.set(name, exports); return exports
+  }
+  const scope = vue.effectScope(), owner = vue.ref('student-1'), plans = vue.ref([{ ...plan, unitIds: ['unit-2', 'unit-1'] }])
+  const ui = scope.run(() => load('useVocabularyPlanCatalog').useVocabularyPlanCatalog(plans, owner))
+  return { ui, plans, owner, requests, setHandler(fn) { handler = fn }, stop() { scope.stop() } }
+}
+test('plan label catalog retains unit order and real names, supports independent failure/retry without changing identifiers', async () => {
+  const h = catalogHarness()
+  try {
+    await settle()
+    assert.equal(h.ui.bookName(h.plans.value[0]), 'fixture-book')
+    assert.deepEqual([...h.ui.unitNames(h.plans.value[0])], ['第2单元', 'fixture-unit'])
+    assert.equal(h.ui.bookNameMissing(h.plans.value[0]), false)
+    h.setHandler(() => new Response(JSON.stringify({ success: false }), { status: 503 }))
+    await h.ui.refreshCatalog()
+    assert.match(h.ui.catalogError.value, /未刷新/)
+    assert.equal(h.ui.bookName(h.plans.value[0]), 'fixture-book')
+    assert.deepEqual([...h.plans.value[0].unitIds], ['unit-2', 'unit-1'])
+    h.setHandler(url => new Response(JSON.stringify({ success: true, data: url.endsWith('/units') ? { units } : { books } })))
+    await h.ui.refreshCatalog()
+    assert.equal(h.ui.catalogError.value, '')
+  } finally { h.stop() }
+})
+for (const action of ['switch', 'close', 'clear-plan', 'unmount', 'retry']) test(`catalog ${action} aborts and discards a late response`, async () => {
+  const h = catalogHarness()
+  try {
+    await settle()
+    const held = []
+    h.setHandler(() => new Promise(resolve => held.push(resolve)))
+    const pending = h.ui.refreshCatalog(); const old = h.requests.slice(-2)
+    h.setHandler(url => new Response(JSON.stringify({ success: true, data: url.endsWith('/units') ? { units: [] } : { books: [] } })))
+    if (action === 'switch') h.owner.value = 'student-2'
+    else if (action === 'close') h.owner.value = null
+    else if (action === 'clear-plan') h.plans.value = []
+    else if (action === 'retry') await h.ui.refreshCatalog()
+    else h.stop()
+    await settle()
+    assert.ok(old.every(request => request.signal.aborted))
+    held.forEach(resolve => resolve(new Response(JSON.stringify({ success: true, data: { books: [{ id: 'book-1', bookName: 'LATE' }], units } }))))
+    await pending; await settle()
+    assert.ok(!h.ui.books.value.some(book => book.bookName === 'LATE'))
+  } finally { if (action !== 'unmount') h.stop() }
 })

@@ -147,13 +147,13 @@ export function useVocabulary() {
   }
 
   /** 词书列表（Student 转发 Lexarbor 公共只读接口）。 */
-  const fetchCatalogBooks = async (): Promise<{
+  const fetchCatalogBooks = async (signal?: AbortSignal): Promise<{
     success: boolean
     data?: VocabCatalogBook[]
     errorCode?: string
     message?: string
   }> => {
-    const result = await requestVocab<{ books: VocabCatalogBook[] }>('/api/admin/vocabulary/catalog/books')
+    const result = await requestVocab<{ books: VocabCatalogBook[] }>('/api/admin/vocabulary/catalog/books', { signal })
     return result.ok
       ? { success: true, data: result.data?.books ?? [] }
       : { success: false, errorCode: result.errorCode, message: result.message }
@@ -161,10 +161,10 @@ export function useVocabulary() {
 
   /** 某本词书的单元列表。 */
   const fetchCatalogUnits = async (
-    bookId: string
+    bookId: string, signal?: AbortSignal
   ): Promise<{ success: boolean; data?: VocabCatalogUnit[]; errorCode?: string; message?: string }> => {
     const result = await requestVocab<{ units: VocabCatalogUnit[] }>(
-      `/api/admin/vocabulary/catalog/books/${encodeURIComponent(bookId)}/units`
+      `/api/admin/vocabulary/catalog/books/${encodeURIComponent(bookId)}/units`, { signal }
     )
     return result.ok
       ? { success: true, data: result.data?.units ?? [] }

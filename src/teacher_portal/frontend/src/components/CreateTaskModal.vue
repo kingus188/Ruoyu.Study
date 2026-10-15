@@ -195,6 +195,7 @@
         背单词任务需要英语学科权限，当前账号未授权英语学科
       </div>
       <template v-else>
+        <div class="vocab-parameters"><h3>学习安排</h3>
         <div class="form-section task-specific-section">
           <div class="section-label">
             <span>选择词书 <span class="required-mark">*</span></span>
@@ -228,7 +229,7 @@
                 :checked="selectedUnitIds.includes(unit.id)"
                 @change="toggleUnit(unit.id)"
               />
-              <span>{{ getVocabUnitDisplayName(unit) }}</span>
+              <span class="unit-order">{{ selectedUnitIds.includes(unit.id) ? selectedUnitIds.indexOf(unit.id) + 1 : '+' }}</span><span>{{ getVocabUnitDisplayName(unit) }}<small>{{ unit.wordCount }} 词</small></span>
             </label>
           </div>
         </div>
@@ -246,6 +247,7 @@
             class="text-input"
             placeholder="如 20"
           />
+        </div>
         </div>
       </template>
     </template>
@@ -845,6 +847,18 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
+.vocab-parameters { border: 1px solid var(--color-border); background: var(--color-surface); padding: 16px; border-radius: var(--radius-md); margin-bottom: 18px; }
+.vocab-parameters h3 { color: var(--color-text-primary); font-size: 15px; margin: 0 0 16px; }
+.vocab-parameters .unit-chip-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vocab-parameters .unit-chip { border-radius: var(--radius-md); padding: 10px; }
+.vocab-parameters .unit-chip.checked::before { display: none; }
+.unit-order { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
+.unit-chip.checked .unit-order { background: var(--color-brand); color: var(--color-surface-elevated); }
+.unit-chip small { display: block; color: var(--color-text-tertiary); font-size: 11px; font-weight: 400; margin-top: 4px; }
+.unit-chip > span { min-width: 0; overflow-wrap: anywhere; }
+.unit-chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (max-width: 480px) { .vocab-parameters { padding: 12px; } .vocab-parameters .unit-chip-list { grid-template-columns: minmax(0, 1fr); } }
+
 :global(.create-task-drawer) {
   width: min(560px, 100%);
   height: min(760px, 90vh);

@@ -37,12 +37,12 @@ async function render(state) {
   assert.deepEqual(template.errors, [])
   const module = load(template.code, () => vue)
   // This overview-only suite isolates the independently tested error-prone child.
-  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null }, VocabularyPlanStatistics: { render: () => null } }, setup: () => ({ ...state, stats: null, error: '', loading: false, refresh: () => {} }), render: module.render }))
+  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null }, VocabularyPlanStatistics: { render: () => null } }, setup: () => ({ ...state, stageSegments: [], bookName: plan => plan.bookId, bookNameMissing: () => true, unitNames: plan => plan.unitIds, catalogError: '', catalogLoading: false, refreshCatalog() {}, localDate: value => new Date(`${value}T00:00:00`).toLocaleDateString(), localTime: value => new Date(value).toLocaleString(), stats: null, error: '', loading: false, refresh: () => {} }), render: module.render }))
 }
 test('real template shows scope, active parameters and true snapshot counts without progress placeholders', async () => {
   const h = harness(basic); await flush()
   const html = await render(h.state)
-  for (const text of ['Alice', '系统内词汇量', '全部到期复习', '当前计划', '进行中', 'book-1', '1 个单元', '20', '10', '教师', '其他阶段来自全部学习历史', '四阶段相加不代表计划总词数', '不是真实词汇量估算']) assert.ok(html.includes(text), text)
+  for (const text of ['Alice', '系统内词汇量', '全部到期复习', '当前计划', '进行中', 'book-1', 'unit', '20', '10', '教师', '其他阶段来自全部学习历史', '四阶段相加不代表计划总词数', '不是真实词汇量估算']) assert.ok(html.includes(text), text)
   assert.doesNotMatch(html, /打卡率|学习进度|0%/)
   assert.equal(h.requests.length, 2)
   assert.ok(h.requests.every(r => r.options.signal instanceof AbortSignal))
