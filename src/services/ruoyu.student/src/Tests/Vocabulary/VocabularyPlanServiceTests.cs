@@ -421,6 +421,87 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         Assert.Null(other.LatestFinished);
     }
 
+    // ===== teacherAdjustedAt (IKLY0N: latest teacher update time, read-only value derived from PlanChange) =====
+
+    [Fact]
+    public async Task TeacherAdjustedAtIgnoresCreateAdoptReleaseStudentUpdateEndAndComplete()
+    {
+        var studentPlan = await CreateStudentPlanAsync();
+        Assert.Null(await _service.GetTeacherAdjustedAtAsync(studentPlan.Id));
+
+        var adopted = await _service.AdoptAsync(studentPlan.Id, TeacherA, studentPlan.Version);
+        var released = await _service.ReleaseAsync(adopted.Id, TeacherA, adopted.Version);
+        var raised = await _service.UpdateAsync(released.Id, VocabPlanActor.AsStudent(), released.Version, null, null, 30);
+        await _service.EndAsync(raised.Id, VocabPlanActor.AsTeacher(TeacherA));
+        Assert.Null(await _service.GetTeacherAdjustedAtAsync(studentPlan.Id));
+
+        var teacherPlan = await CreateTeacherControlledPlanAsync();
+        Assert.Null(await _service.GetTeacherAdjustedAtAsync(teacherPlan.Id));
+        await _service.MarkCompletedIfAllLearnedAsync(teacherPlan.Id);
+        Assert.Null(await _service.GetTeacherAdjustedAtAsync(teacherPlan.Id));
+
+        // All six actions were recorded, none of them is a teacher update.
+        Assert.Equal(
+            new[] { "adopt", "complete", "create", "end", "release", "update" },
+            (await _dbContext.VocabPlanChanges.Select(c => c.Action).Distinct().ToListAsync()).OrderBy(a => a, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task TeacherAdjustedAtIsTheLatestTeacherUpdateOnStudentPlan()
+    {
+        var plan = await CreateStudentPlanAsync();
+
+        var byTeacher = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 25);
+        var first = await LatestChangeAtAsync(plan.Id, VocabPlanActorType.Teacher);
+        Assert.Equal(first, await _service.GetTeacherAdjustedAtAsync(plan.Id));
+        Assert.Equal(TimeSpan.Zero, (await _service.GetTeacherAdjustedAtAsync(plan.Id))!.Value.Offset);
+        Assert.Equal(VocabPlanController.Student, byTeacher.Controller);
+
+        // A later student update keeps the teacher's time.
+        await Task.Delay(5);
+        var byStudent = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), byTeacher.Version, "book-2", null, null);
+        Assert.True(await LatestChangeAtAsync(plan.Id, VocabPlanActorType.Student) > first);
+        Assert.Equal(first, await _service.GetTeacherAdjustedAtAsync(plan.Id));
+
+        // Another teacher update (any teacher) moves it forward.
+        await Task.Delay(5);
+        await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherB), byStudent.Version, null, ["u1"], null);
+        var second = await LatestChangeAtAsync(plan.Id, VocabPlanActorType.Teacher);
+        Assert.True(second > first);
+        Assert.Equal(second, await _service.GetTeacherAdjustedAtAsync(plan.Id));
+    }
+
+    [Fact]
+    public async Task TeacherUpdateOnTeacherControlledPlanCountsAndIsPerPlan()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+        var other = await CreateStudentPlanAsync();
+
+        await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 10);
+
+        Assert.Equal(await LatestChangeAtAsync(plan.Id, VocabPlanActorType.Teacher), await _service.GetTeacherAdjustedAtAsync(plan.Id));
+        Assert.Null(await _service.GetTeacherAdjustedAtAsync(other.Id));
+        Assert.Null(await _service.GetTeacherAdjustedAtAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task TeacherAdjustedAtQueryHonorsCancellation()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+        await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 10);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.GetTeacherAdjustedAtAsync(plan.Id, canceled.Token));
+    }
+
+    private async Task<DateTimeOffset> LatestChangeAtAsync(Guid planId, VocabPlanActorType actorType) =>
+        (await _dbContext.VocabPlanChanges
+            .Where(c => c.PlanId == planId && c.ActorType == (int)actorType && c.Action == VocabPlanChangeActions.Update)
+            .ToListAsync())
+        .Max(c => c.CreatedAt);
+
     [Fact]
     public async Task ScopeChangeOnUpdateRecomputesTotalWordsAndEmptyScopeIsRejected()
     {

@@ -40,6 +40,13 @@ public sealed class VocabularyPlanService
         return (active, finished);
     }
 
+    /// <summary>
+    /// teacherAdjustedAt (IKLY0N): time (UTC) of the plan's latest teacher update change, or null.
+    /// Read-only value derived from PlanChange (ADR-0019); used only by GET plan (active) and GET today.
+    /// </summary>
+    public Task<DateTimeOffset?> GetTeacherAdjustedAtAsync(Guid planId, CancellationToken cancellationToken = default) =>
+        _changeRepository.FindLatestTeacherUpdateAtAsync(planId, cancellationToken);
+
     /// <summary>≤100 个 planId 批量读取（Portal 列表用）；上限由 HTTP 入口校验。</summary>
     public Task<List<VocabPlanModel>> ListByIdsAsync(IReadOnlyCollection<Guid> planIds, CancellationToken cancellationToken = default) =>
         _planRepository.ListByIdsAsync(planIds, cancellationToken);

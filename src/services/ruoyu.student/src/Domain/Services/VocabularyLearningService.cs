@@ -94,6 +94,7 @@ public sealed class VocabularyLearningService
         await TryCompleteDayAsync(day, cancellationToken).ConfigureAwait(false);
 
         var allDue = await _cardRepository.CountDueAsync(studentId, now, cancellationToken).ConfigureAwait(false);
+        var teacherAdjustedAt = await _planService.GetTeacherAdjustedAtAsync(plan.Id, cancellationToken).ConfigureAwait(false);
         return new VocabTodaySnapshot(
             plan.Id,
             localDate,
@@ -103,7 +104,8 @@ public sealed class VocabularyLearningService
             day.ReviewedInScope.Count,
             allDue,
             day.CompletedAt,
-            day.CompletedAt is not null);
+            day.CompletedAt is not null,
+            teacherAdjustedAt);
     }
 
     // ===== 发题 =====

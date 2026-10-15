@@ -218,6 +218,7 @@ public static class VocabularyLearningHttpEndpoints
         dayCompleted = snapshot.CompletedAt is not null,
         completedAt = snapshot.CompletedAt,
         canLearnExtra = snapshot.CanLearnExtra,
+        teacherAdjustedAt = snapshot.TeacherAdjustedAt,
     };
 
     /// <summary>题目视图：只含题干、方向、种类与不透明选项；任何对错字段都不出现。</summary>

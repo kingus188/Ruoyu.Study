@@ -113,6 +113,78 @@ public sealed class VocabularyLearningHttpEndpointTests
     }
 
     [Fact]
+    public async Task TodayCarriesTeacherAdjustedAtOfItsPlan()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var plan = await fixture.CreatePlanAsync(dailyNewWords: 1, scopeWordCount: 1);
+        var path = $"/api/vocabulary/students/{plan.StudentId}/today?localDate={Day:yyyy-MM-dd}&tzOffsetMinutes=0";
+
+        using (var before = await fixture.Client.GetAsync(path))
+        {
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+            var data = (await before.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("data");
+            Assert.Equal(plan.Id, data.GetProperty("planId").GetGuid());
+            Assert.Equal(JsonValueKind.Null, data.GetProperty("teacherAdjustedAt").ValueKind);
+        }
+
+        await fixture.UpdateAsTeacherAsync(plan, dailyNewWords: 2);
+        var expected = await fixture.LatestTeacherUpdateRowAsync(plan.Id);
+
+        using var after = await fixture.Client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+        var adjusted = (await after.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("data").GetProperty("teacherAdjustedAt");
+        Assert.Equal(expected, adjusted.GetDateTimeOffset());
+        Assert.Equal(TimeSpan.Zero, adjusted.GetDateTimeOffset().Offset);
+    }
+
+    [Fact]
+    public async Task TodayTeacherAdjustedAtQueryFailureMapsTo500WithoutPartialData()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var plan = await fixture.CreatePlanAsync(dailyNewWords: 1, scopeWordCount: 1);
+        fixture.Changes.BeforeQuery = _ => throw new InvalidOperationException("query failed");
+
+        using var response = await fixture.Client.GetAsync(
+            $"/api/vocabulary/students/{plan.StudentId}/today?localDate={Day:yyyy-MM-dd}&tzOffsetMinutes=0");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.False(envelope.TryGetProperty("data", out _));
+        Assert.Equal("VOCAB_LEARNING_INTERNAL", envelope.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task TodayRequestCancellationReachesTheTeacherAdjustedAtQuery()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var plan = await fixture.CreatePlanAsync(dailyNewWords: 1, scopeWordCount: 1);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Changes.BeforeQuery = async token =>
+        {
+            started.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            catch (OperationCanceledException)
+            {
+                canceled.SetResult();
+                throw;
+            }
+        };
+
+        using var cancel = new CancellationTokenSource();
+        var request = fixture.Client.GetAsync(
+            $"/api/vocabulary/students/{plan.StudentId}/today?localDate={Day:yyyy-MM-dd}&tzOffsetMinutes=0", cancel.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        await canceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task CatalogUnavailableMapsTo503Envelope()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -225,17 +297,20 @@ public sealed class VocabularyLearningHttpEndpointTests
         private readonly WebApplication _app;
         private readonly StudentDbContext _dbContext;
 
-        private Fixture(WebApplication app, HttpClient client, StudentDbContext dbContext, StubScope scope)
+        private Fixture(WebApplication app, HttpClient client, StudentDbContext dbContext, StubScope scope, ProbeChangeRepository changes)
         {
             _app = app;
             _dbContext = dbContext;
             Client = client;
             Scope = scope;
+            Changes = changes;
         }
 
         public HttpClient Client { get; }
 
         public StubScope Scope { get; }
+
+        public ProbeChangeRepository Changes { get; }
 
         public static async Task<Fixture> CreateAsync()
         {
@@ -246,6 +321,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             dbContext.Database.EnsureCreated();
             var scope = new StubScope();
             var generator = new StubGenerator();
+            var changes = new ProbeChangeRepository(dbContext);
 
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -261,7 +337,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             builder.Services.AddScoped<IVocabPlanDayRepository>(_ => new VocabPlanDayRepository(dbContext));
             builder.Services.AddScoped<IVocabIssuedQuestionRepository>(_ => new VocabIssuedQuestionRepository(dbContext));
             builder.Services.AddScoped<IVocabAttemptRepository>(_ => new VocabAttemptRepository(dbContext));
-            builder.Services.AddScoped<IVocabPlanChangeRepository>(_ => new VocabPlanChangeRepository(dbContext));
+            builder.Services.AddScoped<IVocabPlanChangeRepository>(_ => changes);
             builder.Services.AddScoped<IStudentProfileRepository>(_ => new StudentProfileRepository(dbContext));
             builder.Services.AddScoped<IMemoryCardRepository>(_ => new MemoryCardRepository(dbContext));
             builder.Services.AddScoped<IMemoryReviewLogRepository>(_ => new MemoryReviewLogRepository(dbContext));
@@ -278,7 +354,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             app.MapVocabularyLearningHttpEndpoints();
             await app.StartAsync();
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
-            return new Fixture(app, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) }, dbContext, scope);
+            return new Fixture(app, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) }, dbContext, scope, changes);
         }
 
         public async Task<VocabPlanModel> CreatePlanAsync(int dailyNewWords, int scopeWordCount)
@@ -290,6 +366,22 @@ public sealed class VocabularyLearningHttpEndpointTests
                 new UnitOfWork(_dbContext));
             return await service.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), "book-1", null, dailyNewWords);
         }
+
+        public async Task<VocabPlanModel> UpdateAsTeacherAsync(VocabPlanModel plan, int dailyNewWords)
+        {
+            var service = new VocabularyPlanService(
+                new VocabPlanRepository(_dbContext),
+                new VocabPlanChangeRepository(_dbContext),
+                new FixedCountScopeReader(1),
+                new UnitOfWork(_dbContext));
+            return await service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(Guid.NewGuid()), plan.Version, null, null, dailyNewWords);
+        }
+
+        public async Task<DateTimeOffset> LatestTeacherUpdateRowAsync(Guid planId) =>
+            (await _dbContext.VocabPlanChanges.AsNoTracking()
+                .Where(c => c.PlanId == planId && c.ActorType == (int)VocabPlanActorType.Teacher && c.Action == VocabPlanChangeActions.Update)
+                .ToListAsync())
+            .Max(c => c.CreatedAt);
 
         public async Task ExpireQuestionAsync(Guid questionId)
         {

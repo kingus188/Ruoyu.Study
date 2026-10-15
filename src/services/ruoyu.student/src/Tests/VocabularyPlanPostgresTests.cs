@@ -260,6 +260,54 @@ public sealed class VocabularyPlanPostgresTests
         }
     }
 
+    [Fact]
+    public async Task LatestTeacherUpdateAtReadsOnlyTeacherUpdateRowsOfThePlan()
+    {
+        await using var database = await IsolatedDatabase.CreateAsync();
+        await database.MigrateAndSeedStudentAsync();
+        var other = await database.SeedStudentAsync();
+
+        VocabPlanModel plan;
+        VocabPlanModel otherPlan;
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+            plan = await service.CreateAsync(database.StudentId, VocabPlanActor.AsTeacher(TeacherA), "book-1", null, 20);
+            otherPlan = await service.CreateAsync(other, VocabPlanActor.AsStudent(), "book-1", null, 20);
+            var adopted = await service.AdoptAsync(plan.Id, TeacherB, plan.Version);
+            var released = await service.ReleaseAsync(adopted.Id, TeacherB, adopted.Version);
+            plan = await service.UpdateAsync(released.Id, VocabPlanActor.AsStudent(), released.Version, null, null, 30);
+            Assert.Null(await new VocabPlanChangeRepository(context).FindLatestTeacherUpdateAtAsync(plan.Id));
+
+            plan = await service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version, null, null, 25);
+            await Task.Delay(5);
+            plan = await service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherB), plan.Version, "book-2", null, null);
+            await Task.Delay(5);
+            plan = await service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, null, null, 35);
+            // A teacher update on another plan must not leak into this plan's value.
+            await Task.Delay(5);
+            await service.UpdateAsync(otherPlan.Id, VocabPlanActor.AsTeacher(TeacherA), otherPlan.Version, null, null, 40);
+        }
+
+        var expected = await database.ScalarAsync(
+            $"SELECT to_char(max(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') FROM vocab_plan_change WHERE plan_id = '{plan.Id}' AND actor_type = 2 AND action = 'update'");
+        await using (var context = database.CreateContext())
+        {
+            var repository = new VocabPlanChangeRepository(context);
+            var latest = await repository.FindLatestTeacherUpdateAtAsync(plan.Id);
+            Assert.NotNull(latest);
+            Assert.Equal(TimeSpan.Zero, latest!.Value.Offset);
+            Assert.Equal(expected, latest.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff", System.Globalization.CultureInfo.InvariantCulture));
+            Assert.True(latest < await repository.FindLatestTeacherUpdateAtAsync(otherPlan.Id));
+            Assert.Null(await repository.FindLatestTeacherUpdateAtAsync(Guid.NewGuid()));
+
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                repository.FindLatestTeacherUpdateAtAsync(plan.Id, canceled.Token));
+        }
+    }
+
     private static VocabularyPlanService CreateService(StudentDbContext context) => new(
         new VocabPlanRepository(context),
         new VocabPlanChangeRepository(context),
