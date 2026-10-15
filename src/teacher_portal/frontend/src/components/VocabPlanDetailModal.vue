@@ -26,7 +26,7 @@
         <div class="summary-grid">
           <div class="summary-item">
             <span class="summary-label">词书</span>
-            <span class="summary-value">{{ bookDisplayName }}</span>
+            <span class="summary-value">{{ bookDisplayName }}</span><small v-if="plan && bookNameMissing(plan)">书名暂不可用，显示编号</small>
           </div>
           <div class="summary-item">
             <span class="summary-label">每日新词</span>
@@ -38,13 +38,14 @@
           </div>
           <div class="summary-item">
             <span class="summary-label">开始日期</span>
-            <span class="summary-value">{{ plan.startDate || '—' }}</span>
+            <span class="summary-value">{{ plan.startDate ? new Date(`${plan.startDate}T00:00:00`).toLocaleDateString() : '—' }}</span>
           </div>
         </div>
         <div v-if="plan.unitIds && plan.unitIds.length > 0" class="summary-units">
-          单元范围：{{ plan.unitIds.length }} 个单元
+          单元范围：{{ unitNames(plan).join('、') }}
         </div>
         <div v-else class="summary-units">单元范围：整本书</div>
+        <p v-if="catalogError" class="vocab-error-hint" role="alert">{{ catalogError }} <button type="button" class="secondary-btn" :disabled="catalogLoading" @click="refreshCatalog">重试词书名称</button></p>
         <p v-if="isStudentControlled" class="controller-note">这是学生自己建的计划，调整后仍由学生管理，学生也可以再改。</p>
         <VocabularyPlanStatistics :stats="stats" :error="statsError" :loading="statsLoading" @retry="refreshStats" />
       </div>
@@ -53,7 +54,7 @@
       <div v-if="isActive" class="form-section">
         <div class="section-label">
           <span>修改参数</span>
-          <span class="section-hint">version 冲突时会提示刷新</span>
+          <span class="section-hint">按学生的学习节奏调整</span>
         </div>
 
         <template v-if="editing">
@@ -76,6 +77,7 @@
               <span>单元范围（可选）</span>
               <span class="section-hint">不选 = 整本书</span>
             </div>
+            <button type="button" class="clear-units secondary-btn" @click="editUnitIds = []">清空，学整本书</button>
             <div class="unit-chip-list">
               <label
                 v-for="unit in editUnits"
@@ -89,17 +91,20 @@
                   :checked="editUnitIds.includes(unit.id)"
                   @change="toggleEditUnit(unit.id)"
                 />
-                <span>{{ getVocabUnitDisplayName(unit) }}</span>
+                <span class="unit-order">{{ editUnitIds.includes(unit.id) ? editUnitIds.indexOf(unit.id) + 1 : '+' }}</span>
+                <span>{{ getVocabUnitDisplayName(unit) }}<small>{{ unit.wordCount }} 词</small></span>
               </label>
             </div>
           </div>
 
+          <p v-if="estimatedWords !== null" class="scope-estimate">所选范围约 {{ estimatedWords }} 词</p>
           <div class="form-section">
             <div class="section-label">
               <span>每日新词数量</span>
               <span class="section-hint">1 - 200</span>
             </div>
-            <input v-model.number="editDailyNewWords" type="number" min="1" max="200" class="text-input" />
+            <div class="daily-stepper"><button type="button" class="secondary-btn" aria-label="减少每日新词" :disabled="editDailyNewWords <= 1" @click="setDailyWords(editDailyNewWords - 1)">−</button><input v-model.number="editDailyNewWords" aria-label="每日新词数量" type="number" min="1" max="200" class="text-input" /><button type="button" class="secondary-btn" aria-label="增加每日新词" :disabled="editDailyNewWords >= 200" @click="setDailyWords(editDailyNewWords + 1)">+</button></div>
+            <div class="daily-shortcuts"><button v-for="count in [10, 20, 30, 50]" :key="count" type="button" class="secondary-btn" :aria-pressed="editDailyNewWords === count" @click="setDailyWords(count)">{{ count }} 词</button></div>
           </div>
 
           <div class="edit-actions">
@@ -110,7 +115,7 @@
           </div>
         </template>
         <template v-else>
-          <button class="secondary-btn full-width" :disabled="actionBusy" @click="startEdit">{{ isStudentControlled ? '调整计划' : '修改计划参数' }}</button>
+          <button class="primary-btn full-width" :disabled="actionBusy" @click="startEdit">{{ isStudentControlled ? '调整计划' : '修改计划参数' }}</button>
         </template>
       </div>
 
@@ -156,6 +161,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useVocabularyPlanCatalog } from '@/composables/useVocabularyPlanCatalog'
 import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
 import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import {
@@ -163,7 +169,6 @@ import {
   getVocabErrorMessage,
   getVocabUnitDisplayName,
   type VocabPlan,
-  type VocabCatalogBook,
   type VocabCatalogUnit,
 } from '@/composables/useVocabulary'
 import { useToast } from '@shared/composables/useToast'
@@ -188,7 +193,7 @@ const emit = defineEmits<{
 }>()
 
 const { showToast } = useToast()
-const { fetchPlansByIds, updateVocabPlan, endVocabPlan, revokeVocabAssignment, fetchCatalogBooks, fetchCatalogUnits } =
+const { fetchPlansByIds, updateVocabPlan, endVocabPlan, revokeVocabAssignment, fetchCatalogUnits } =
   useVocabulary()
 
 const { isLoggedIn, selectedStudent } = useAuth()
@@ -200,7 +205,7 @@ let contextGeneration = 0
 // Unit catalog requests belong to one edit session and one selected book.
 let unitsGeneration = 0
 let disposed = false
-const invalidatePlan = () => { contextGeneration++; unitsGeneration++; loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
+const invalidatePlan = () => { contextGeneration++; unitsGeneration++; editUnitsController?.abort(); loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
 const loading = ref(false)
 const loadError = ref('')
 const plan = ref<VocabPlan | null>(null)
@@ -212,13 +217,22 @@ const showRevokeConfirm = ref(false)
 // Edit state
 const editing = ref(false)
 const saving = ref(false)
-const editBooks = ref<VocabCatalogBook[]>([])
+const { books: editBooks, bookNameMissing, unitNames, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
+  computed(() => [plan.value]), computed(() => props.visible && isLoggedIn.value ? props.studentId ?? selectedStudent.value?.id ?? null : null))
 const editUnits = ref<VocabCatalogUnit[]>([])
 const editBookId = ref('')
 const editUnitIds = ref<string[]>([])
 const editUnitsBookId = ref('')
 const editUnitsError = ref('')
 const editDailyNewWords = ref<number>(20)
+const estimatedWords = computed(() => {
+  if (editUnitsBookId.value !== editBookId.value) return null
+  const selected = editUnitIds.value.length ? editUnits.value.filter(unit => editUnitIds.value.includes(unit.id)) : editUnits.value
+  if (editUnitIds.value.length && selected.length !== editUnitIds.value.length) return null
+  return selected.reduce((total, unit) => total + unit.wordCount, 0)
+})
+const setDailyWords = (count: number) => { editDailyNewWords.value = Math.max(1, Math.min(200, count)) }
+let editUnitsController: AbortController | null = null
 
 const isActive = computed(() => plan.value?.status === 'Active')
 const isStudentControlled = computed(() => plan.value?.controller === 'Student')
@@ -306,11 +320,13 @@ watch(() => [props.visible, props.planId, props.studentId, props.startEditing, s
 onUnmounted(() => { disposed = true; invalidatePlan() })
 
 const loadEditUnits = (bookId: string) => {
+  editUnitsController?.abort(); editUnitsController = new AbortController()
+  const signal = editUnitsController.signal
   const generation = ++unitsGeneration
   const context = contextGeneration
-  const current = () => !disposed && generation === unitsGeneration && context === contextGeneration && editing.value && editBookId.value === bookId
+  const current = () => !disposed && !signal.aborted && generation === unitsGeneration && context === contextGeneration && editing.value && editBookId.value === bookId
   editUnitsError.value = ''
-  void fetchCatalogUnits(bookId).then((result) => {
+  void fetchCatalogUnits(bookId, signal).then((result) => {
     if (!current()) return
     if (result.success) {
       editUnits.value = result.data ?? []
@@ -330,10 +346,7 @@ const startEdit = () => {
   editUnitsBookId.value = ''
   editDailyNewWords.value = plan.value.dailyNewWords
 
-  // 词书列表用于换书与书名显示；单元按计划原书加载，保留原单元选择。
-  void fetchCatalogBooks().then((result) => {
-    if (result.success) editBooks.value = result.data ?? []
-  })
+  // Preserve the stored scope until the teacher explicitly changes it.
   loadEditUnits(plan.value.bookId)
 }
 
@@ -366,6 +379,7 @@ const toggleEditUnit = (unitId: string) => {
 
 const cancelEdit = () => {
   unitsGeneration++
+  editUnitsController?.abort()
   editing.value = false
 }
 
@@ -610,8 +624,8 @@ const handleClose = () => {
 }
 
 .unit-chip-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -622,7 +636,7 @@ const handleClose = () => {
   padding: 6px 12px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   font-size: 13px;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -646,13 +660,20 @@ const handleClose = () => {
   pointer-events: none;
 }
 
-.unit-chip.checked::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-brand);
-}
+.unit-order { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
+.unit-chip.checked .unit-order { color: var(--color-surface-elevated); background: var(--color-brand); }
+.unit-chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.unit-chip small { display: block; font-weight: 400; color: var(--color-text-tertiary); margin-top: 4px; }
+.unit-chip > span { min-width: 0; overflow-wrap: anywhere; }
+.clear-units { margin-bottom: 10px; }
+.scope-estimate { font-size: 13px; color: var(--color-text-secondary); margin: 10px 0 18px; }
+.daily-stepper { display: flex; gap: 8px; }
+.daily-stepper input { min-width: 0; text-align: center; }
+.daily-stepper button { flex: 0 0 42px; padding: 8px; }
+.daily-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.daily-shortcuts button { padding: 6px 10px; }
+.daily-shortcuts [aria-pressed="true"] { border-color: var(--color-brand); background: var(--color-surface-subtle); }
+@media (max-width: 480px) { .unit-chip-list { grid-template-columns: minmax(0, 1fr); } }
 
 .subject-select {
   width: 100%;

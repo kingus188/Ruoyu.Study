@@ -13,7 +13,7 @@ const { parse, compileScript, compileTemplate } = requirePortal('@vue/compiler-s
 
 const books = [{ id: 'book-1', bookName: 'fixture-book' }, { id: 'book-2', bookName: 'fixture-book-two' }, { id: 'book-3', bookName: 'fixture-book-three' }]
 const catalogUnits = {
-  'book-1': [{ id: 'unit-1', number: 1, title: 'unit one' }, { id: 'unit-2', number: 2, title: 'unit two' }, { id: 'unit-3', number: 3, title: 'unit three' }],
+  'book-1': [{ id: 'unit-1', number: 1, title: 'unit one', wordCount: 5, meaningCount: 5 }, { id: 'unit-2', number: 2, title: 'unit two', wordCount: 7, meaningCount: 7 }, { id: 'unit-3', number: 3, title: 'unit three', wordCount: 9, meaningCount: 9 }],
   'book-2': [{ id: 'unit-b1', number: 1, title: 'book two unit' }],
   'book-3': [{ id: 'unit-c1', number: 1, title: 'book three unit' }],
 }
@@ -54,7 +54,7 @@ function harness({ plan = basePlan } = {}) {
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
-      if (name === '@/composables/useVocabularyPlanStats' || name === '@/composables/useVocabulary') {
+      if (name === '@/composables/useVocabularyPlanStats' || name === '@/composables/useVocabulary' || name === '@/composables/useVocabularyPlanCatalog') {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src', name.slice(2) + '.ts')))
         return cache.get(name)
       }
@@ -105,6 +105,7 @@ function rendered(render) {
   const checkboxes = nodes.filter(x => x?.type === 'input' && x.props?.type === 'checkbox')
   return {
     text: nodes.filter(x => typeof x === 'string').join(' '),
+    button: name => nodes.find(node => node?.type === 'button' && collect(node).filter(x => typeof x === 'string').join(' ').includes(name)),
     select: nodes.find(x => x?.type === 'select'),
     units: checkboxes.map(x => x.props.value),
     checked: checkboxes.filter(x => x.props.checked).map(x => x.props.value),
@@ -310,3 +311,23 @@ for (const [status, errorCode, message] of [
       assert.deepEqual(plain(h.ui.editUnitIds.value), ['unit-2', 'unit-1'])
     } finally { h.stop() }
   })
+
+
+test('unit cards show selection order and approximate totals; clear and daily controls keep the scope explicit', async () => {
+  const h = harness()
+  try {
+    await openEditor(h)
+    assert.ok(h.render().text.includes('所选范围约 12 词'))
+    assert.equal(h.ui.estimatedWords.value, 12)
+    h.ui.setDailyWords(0); assert.equal(h.ui.editDailyNewWords.value, 1)
+    h.ui.setDailyWords(201); assert.equal(h.ui.editDailyNewWords.value, 200)
+    h.ui.setDailyWords(30)
+    assert.deepEqual(plain(h.ui.editUnitIds.value), ['unit-2', 'unit-1'])
+    h.render().button('清空，学整本书').props.onClick()
+    assert.deepEqual(plain(h.ui.editUnitIds.value), [])
+    assert.equal(h.ui.estimatedWords.value, 21)
+    assert.doesNotMatch(h.render().text, /version/)
+    await h.ui.saveEdit()
+    assert.deepEqual(h.puts()[0].body, { version: 3, dailyNewWords: 30, unitIds: [] })
+  } finally { h.stop() }
+})

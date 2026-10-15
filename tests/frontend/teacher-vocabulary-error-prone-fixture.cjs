@@ -4,8 +4,8 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const students = [{ id: '22222222-2222-2222-2222-222222222222', name: 'Fixture Alice', isDefault: true }, { id: '33333333-3333-3333-3333-333333333333', name: 'Fixture Bob' }]
 let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0
-const requests = []
-const identity = { id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
+const requests = [], clientErrors = []
+const identity = { userId: '11111111-1111-1111-1111-111111111111', id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
 const token = `e30.${Buffer.from(JSON.stringify({sub:identity.id,exp:4102444800})).toString('base64url')}.fixture`
 const session = () => ({ success: true, accessToken: token, refreshToken: 'synthetic-refresh', userInfo: identity, students, isTeacher: true, hasStudent: true })
 function plan(student, status) { return { id: '44444444-4444-4444-4444-444444444444', studentId: student, bookId: 'fixture-book', unitIds: ['unit-1'], dailyNewWords: 20, controller: 'Teacher', controllerTeacherId: identity.id, status, startDate: '2026-10-01', totalWords: 10, version: 2, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' } }
@@ -17,7 +17,8 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(raw || '{}'); scenario = body.scenario ?? scenario; delay = body.delay ?? delay; errorScenario = body.errorScenario ?? errorScenario; errorDelay = body.errorDelay ?? errorDelay
     json({ scenario, delay }); return
   }
-  if (pathname === '/__evidence') { json({ scenario, requests }); return }
+  if (pathname === '/__client-error' && req.method === 'POST') { let raw = ''; for await (const chunk of req) raw += chunk; clientErrors.push(JSON.parse(raw)); json({success:true}); return }
+  if (pathname === '/__evidence') { json({ scenario, requests, clientErrors }); return }
   const api = pathname.replace(/^\/teacher/, '')
   if (api.startsWith('/api/')) {
     let raw = ''; for await (const chunk of req) raw += chunk
@@ -53,7 +54,12 @@ const server = http.createServer(async (req, res) => {
   if (!file.startsWith(dist + path.sep) && file !== path.join(dist,'index.html')) { res.writeHead(404); res.end(); return }
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end(); return }
   const type = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[path.extname(file)]||'application/octet-stream'
-  res.writeHead(200,{'Content-Type':type}); fs.createReadStream(file).pipe(res)
+  res.writeHead(200,{'Content-Type':type})
+  if (path.extname(file) === '.html') {
+    // Observe uncaught errors without suppressing browser reporting or changing the app bundle.
+    const observer = `<script>for(const kind of ['error','unhandledrejection']) window.addEventListener(kind,event=>{fetch('/__client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,message:String(event.message??event.reason),url:location.pathname})})})</script>`
+    res.end(fs.readFileSync(file,'utf8').replace('<head>', '<head>'+observer))
+  } else fs.createReadStream(file).pipe(res)
 })
 server.listen(0, '127.0.0.1', () => console.log(`Fixture: http://127.0.0.1:${server.address().port}/teacher/`))
 process.on('SIGINT', () => server.close(() => process.exit(0)))

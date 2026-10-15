@@ -54,8 +54,10 @@
     </div>
 
     <template v-else>
-    <button v-if="activeCategory !== 'pending'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">背单词概览</button>
-    <VocabularyOverview ref="overviewPanel" v-if="showVocabularyOverview && activeCategory !== 'pending'" @close="showVocabularyOverview = false" @adjust-plan="openVocabPlanAdjust" @create-task="openCreateTask('vocabulary')" />
+    <button v-if="activeCategory === 'homework'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">
+      <span><strong>背单词概览</strong><small>{{ selectedStudent?.name || '请选择学生' }} · 学习进度、当前计划与易错词</small></span><span aria-hidden="true">{{ showVocabularyOverview ? '收起 ↑' : '查看 →' }}</span>
+    </button>
+    <VocabularyOverview ref="overviewPanel" v-if="showVocabularyOverview && activeCategory === 'homework'" @close="showVocabularyOverview = false" @adjust-plan="openVocabPlanAdjust" @create-task="openCreateTask('vocabulary')" />
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -744,7 +746,10 @@ const openImageViewer = (item: RecordItem) => {
 </script>
 
 <style scoped>
-.vocabulary-toggle { margin: 8px 0; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); cursor: pointer; }
+.vocabulary-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; margin: 12px 0; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); cursor: pointer; }
+.vocabulary-toggle strong { display: block; color: var(--color-text-primary); font-size: 15px; margin-bottom: 5px; }
+.vocabulary-toggle small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
+.vocabulary-toggle > span { min-width: 0; overflow-wrap: anywhere; }
 .vocabulary-toggle:hover { background: var(--color-surface-subtle); }
 .record-list-wrapper {
   width: min(720px, 92vw);
