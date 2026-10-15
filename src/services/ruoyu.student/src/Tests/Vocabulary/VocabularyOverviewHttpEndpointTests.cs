@@ -38,6 +38,8 @@ public sealed class VocabularyOverviewHttpEndpointTests
         Assert.Equal(Now, data.GetProperty("requestNow").GetDateTimeOffset());
         var plan = data.GetProperty("plan");
         Assert.Equal(13, plan.EnumerateObject().Count());
+        // IKLY0N: teacherAdjustedAt is only returned by GET plan (active) and GET today.
+        Assert.DoesNotContain("teacherAdjustedAt", raw, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(repository.ActivePlan.Id, plan.GetProperty("id").GetGuid());
         Assert.Equal("Teacher", plan.GetProperty("controller").GetString());
         Assert.Equal("Active", plan.GetProperty("status").GetString());

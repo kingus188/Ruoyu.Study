@@ -20,7 +20,7 @@
 |---|---|
 | `GET /api/vocabulary/catalog/books` | 词库浏览转发：Lexarbor 全部启用词书（浏览器不能直连 Lexarbor） |
 | `GET /api/vocabulary/catalog/books/{bookId}/units` | 词库浏览转发：书的单元列表（含 wordCount/meaningCount） |
-| `GET /api/vocabulary/students/{studentId}/plan` | 当前 Active 计划（无则 null）与最近一个已结束计划 |
+| `GET /api/vocabulary/students/{studentId}/plan` | 当前 Active 计划（无则 null）与最近一个已结束计划；`active` 额外带 `teacherAdjustedAt`（见下） |
 | `POST /api/vocabulary/students/{studentId}/plans` | 创建计划：`{actor, bookId, unitIds?, dailyNewWords}`；actor=teacher 时 controller=Teacher |
 | `PUT /api/vocabulary/plans/{planId}` | 修改计划：`{actor, version, bookId?, unitIds?, dailyNewWords?}`；省略字段不变，`unitIds: []` 回到整书；教师修改不改变 controller |
 | `POST /api/vocabulary/plans/{planId}/adopt` | 教师接管（兼容保留，Portal 不再调用）：`{teacherId, version}`；已是 Teacher 时更新 controllerTeacherId |
@@ -29,6 +29,22 @@
 | `POST /api/vocabulary/plans/batch-get` | ≤100 个 planId 批量读取（Portal 列表用） |
 
 成功响应沿用 `{success:true, data:…}` 信封；失败响应为 `{success:false, code, message}`（`code` 为下方固定错误码）。
+
+### 教师调整时间 teacherAdjustedAt
+
+IKLY0N 起，`GET …/plan` 的 `data.active` 在计划字段之外增加 `teacherAdjustedAt`：该计划最近一次
+**教师修改参数**（`vocab_plan_change` 中 actor=teacher 且 action=update）的 `created_at`，ISO-8601 UTC；
+没有这类变更时为 `null`。
+
+- 只算教师 update：create（含教师指派新建）、adopt、release、end、complete 与学生的修改都不计入；
+  教师修改学生自建计划或教师控制的计划都计入，多位教师时取最新一次。
+- 只读派生值（[ADR-0019](../../../../../../docs/adr/0019-vocabulary-learning-context.md) PlanChange），不新增表、列或迁移；
+  不返回差异内容、教师 ID 或姓名，不提供"学生已读"状态。
+- 只出现在本端点的 `active` 与每日学习的 `GET …/today`（见 [DailyLearning](./DailyLearning.md)）；`latestFinished`、
+  create/update/adopt/release/end/batch-get、overview、plan-stats 的响应形状不变（回归测试断言）。
+- 查询沿用请求的取消令牌；查询失败时整个请求失败（本端点无领域错误映射，返回 500），不返回部分数据。
+- 兼容与回滚：新增可选字段，旧调用方忽略即可；回滚只需删除该字段，不影响数据。User Portal 对 plan 与 today
+  两个 GET 原样透传。
 
 ## 错误码
 
@@ -77,9 +93,10 @@ Portal 页面、Homework 背单词作业类型（IKKT4T）、FSRS 参数优化�
 
 ## 验证入口
 
-- 领域行为（InMemory）：`Tests/Vocabulary/VocabularyPlanServiceTests.cs`（权限矩阵、留痕、version、adopt/release/end/complete、取消）。
+- 领域行为（InMemory）：`Tests/Vocabulary/VocabularyPlanServiceTests.cs`（权限矩阵、留痕、version、adopt/release/end/complete、取消、teacherAdjustedAt 口径）。
+- 计划端点 HTTP（自建 Kestrel + InMemory）：`Tests/Vocabulary/VocabularyPlanHttpEndpointTests.cs`（`active.teacherAdjustedAt`、其他响应形状不变、查询失败与请求取消）。
 - Lexarbor 客户端（伪造 HTTP）：`Tests/Vocabulary/LexarborClientTests.cs`（错误映射、不泄露原文、跨页去重、范围口径）。
-- PostgreSQL：`Tests/VocabularyPlanPostgresTests.cs`（建计划/409/并发/级联删除/取消/幂等启动）、
+- PostgreSQL：`Tests/VocabularyPlanPostgresTests.cs`（建计划/409/并发/级联删除/取消/幂等启动/最近教师修改时间查询）、
   `Tests/VocabularyPlanMigrationPostgresTests.cs`（迁移三形态 + Down 只删新表）。
 - 需要环境变量 `STUDENT_SCAN_TEST_CONNECTION`（与其他 Student PostgreSQL 套件相同的专用 PG15 管理员连接串）。
 - 真实镜像冒烟：本地容器 `ghcr.io/philfanzhou/lexarbor:edge`（须含 Lexarbor #239），浏览书与单元、建计划、

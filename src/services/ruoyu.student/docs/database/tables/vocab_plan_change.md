@@ -26,7 +26,7 @@
 | 索引名 | 字段 | 类型 | 说明 |
 |--------|------|------|------|
 | PK_vocab_plan_change | (id) | 主键 | 记录唯一 |
-| IX_vocab_plan_change_plan_id_created_at | (plan_id, created_at) | B-tree | 按计划回放变更历史 |
+| IX_vocab_plan_change_plan_id_created_at | (plan_id, created_at) | B-tree | 按计划回放变更历史；按计划取最近一次教师修改时间（teacherAdjustedAt） |
 
 ## 约束
 
@@ -34,9 +34,12 @@
 
 ## 业务规则
 
-- **只追加**：仓储只提供 `Add`，不提供更新或删除（ADR-0019「PlanChange 只追加」不变量）
+- **只追加**：仓储只提供 `Add` 与只读查询，不提供更新或删除（ADR-0019「PlanChange 只追加」不变量）
 - 每次成功修改（含创建、接管、释放、结束、完成）写一行；version 冲突或权限拒绝不写
 - 多位教师先后操作时后写生效，历史按 `created_at` 排序回放
+- **只读查询 teacherAdjustedAt**（IKLY0N）：`max(created_at) WHERE plan_id = ? AND actor_type = 2 AND action = 'update'`，
+  无匹配行为 NULL；供 GET plan 的 active 与 GET today 返回，口径见
+  [VocabularyPlan](../../modules/VocabularyLearning/VocabularyPlan.md)「教师调整时间 teacherAdjustedAt」节。不改表结构、不需要迁移
 
 ## 迁移
 

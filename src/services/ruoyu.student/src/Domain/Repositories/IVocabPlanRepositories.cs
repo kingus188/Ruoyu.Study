@@ -26,4 +26,10 @@ public interface IVocabPlanChangeRepository
 {
     /// <summary>追加一条变更记录；表 vocab_plan_change 只追加，不提供更新或删除。</summary>
     Task AddAsync(VocabPlanChangeModel change, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// created_at (UTC) of the plan's latest teacher update change (actor_type=teacher and action=update),
+    /// or null when there is none. create/adopt/release/end/complete do not count (IKLY0N teacherAdjustedAt).
+    /// </summary>
+    Task<DateTimeOffset?> FindLatestTeacherUpdateAtAsync(Guid planId, CancellationToken cancellationToken = default);
 }

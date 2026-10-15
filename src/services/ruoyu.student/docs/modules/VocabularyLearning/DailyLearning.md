@@ -19,11 +19,16 @@
 
 | 方法与路径 | 用途 |
 |---|---|
-| `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：新词目标/已学、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组 |
+| `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：新词目标/已学、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
 | `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
 | `POST /api/vocabulary/questions/{questionId}/answer` | `{studentId, optionId \| unknown: true, elapsedMs, localDate, tzOffsetMinutes}`：判分并返回正确选项 ID 与结果 |
 
 成功响应沿用 `{success:true, data:…}` 信封；失败响应为 `{success:false, code, message}`。
+
+**today 的 `teacherAdjustedAt`**（IKLY0N）：`data.teacherAdjustedAt` 是 `planId` 对应计划最近一次教师修改
+（`vocab_plan_change` 中 actor=teacher 且 action=update）的时间，ISO-8601 UTC；从未被教师修改时为 `null`。
+口径与 [VocabularyPlan](./VocabularyPlan.md)「教师调整时间 teacherAdjustedAt」节相同；查询沿用请求的取消令牌，查询失败按
+`VOCAB_LEARNING_INTERNAL`（500）整体失败，不返回部分数据。
 
 **出题响应保证**：题目只含 `id/kind/direction/prompt/options[{optionId,text}]/expiresAt`，
 不含 `isCorrect`、词库 `wordId`、正确选项标记或 `correctOptionId`（契约测试序列化断言）；

@@ -39,7 +39,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 产物 | 归属 | 关键字段 | 不变量 |
 |---|---|---|---|
 | 计划 Plan | Student | id、studentId、scope（bookId + 可选 unitIds 有序列表）、dailyNewWords、controller（Student/Teacher）、controllerTeacherId、status（Active/Completed/Ended）、startDate（学生本地日期）、totalWords（创建或改范围时快照）、version | 每个 studentId 至多一个 Active（数据库部分唯一索引）；Completed/Ended 不可再修改 |
-| 计划变更记录 PlanChange | Student | planId、actor（student/teacher+id）、时间、前后值 | 只追加 |
+| 计划变更记录 PlanChange | Student | planId、actor（student/teacher+id）、时间、前后值 | 只追加；teacherAdjustedAt（该计划最近一次 actor=teacher 且 action=update 的时间，无则 null）是从 PlanChange 派生的只读值，只由 GET plan 的 active 与 GET today 返回，不是新产物或持久化字段（[IKLY0N](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKLY0N)） |
 | 记忆卡 Card | Student | studentId、wordKey、meaningKey、FSRS 状态（stability、difficulty、due、reps、lapses、state、lastReviewedAt）、firstLearnedAt、firstLearnedPlanId | (studentId, wordKey, meaningKey) 唯一；wordKey = Lexarbor `lower(trim(word))`，meaningKey = `lower(trim(meaning))`，不含词性 |
 | 评分日志 ReviewLog | Student | cardKey、rating、reviewedAt、stateBefore、stateAfter、评分前后 FSRS 值 | 只追加；成功评分与卡更新同次保存；状态为实际输入/结果，新版本首次评分 stateBefore=New；历史缺证据或旧写方不提供时为 NULL，不重建历史 |
 | 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；未判分题目不含答案，授权学生作答判分后可查看该题正确选项；每题至多被判分一次；planId 可空且空时只能是 Review，直接属于 Student |

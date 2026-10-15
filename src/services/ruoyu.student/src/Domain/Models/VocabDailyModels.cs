@@ -136,7 +136,8 @@ public sealed record VocabTodaySnapshot(
     int ReviewCompleted,
     int AllDueCount,
     DateTimeOffset? CompletedAt,
-    bool CanLearnExtra);
+    bool CanLearnExtra,
+    DateTimeOffset? TeacherAdjustedAt);
 
 /// <summary>questions/next 的结果：下一题，或 done 及原因。</summary>
 public sealed record VocabNextQuestionOutcome(

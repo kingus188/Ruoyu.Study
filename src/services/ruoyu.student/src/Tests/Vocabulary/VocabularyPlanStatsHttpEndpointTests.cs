@@ -55,6 +55,7 @@ public sealed class VocabularyPlanStatsHttpEndpointTests
         Assert.Equal(2, data.GetArrayLength()); Assert.Equal(2, data[0].EnumerateObject().Count());
         Assert.True(data[0].GetProperty("missing").GetBoolean());
         Assert.Equal("Active", data[1].GetProperty("status").GetString()); Assert.Equal(11, data[1].EnumerateObject().Count());
+        Assert.DoesNotContain("teacherAdjustedAt", raw, StringComparison.OrdinalIgnoreCase); // IKLY0N: not part of plan-stats
         Assert.DoesNotContain("correct", raw, StringComparison.OrdinalIgnoreCase);
         scope.BeforeRead = _ => throw new VocabCatalogUnavailableException();
         using var fail = await host.Client.PostAsJsonAsync("/api/vocabulary/plans/stats", new { planIds = new[] { p.Id } });

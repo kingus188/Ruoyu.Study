@@ -161,4 +161,15 @@ public class VocabPlanChangeRepository : IVocabPlanChangeRepository
             CreatedAt = change.CreatedAt,
         }, cancellationToken).AsTask();
     }
+
+    public async Task<DateTimeOffset?> FindLatestTeacherUpdateAtAsync(Guid planId, CancellationToken cancellationToken = default)
+    {
+        // max(created_at) over one plan's rows; served by IX_vocab_plan_change_plan_id_created_at.
+        var latest = await _dbContext.VocabPlanChanges.AsNoTracking()
+            .Where(c => c.PlanId == planId
+                && c.ActorType == (int)VocabPlanActorType.Teacher
+                && c.Action == VocabPlanChangeActions.Update)
+            .MaxAsync(c => (DateTimeOffset?)c.CreatedAt, cancellationToken).ConfigureAwait(false);
+        return latest?.ToUniversalTime();
+    }
 }

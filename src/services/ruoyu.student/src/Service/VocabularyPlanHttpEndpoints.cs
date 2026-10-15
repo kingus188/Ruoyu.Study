@@ -79,12 +79,15 @@ public static class VocabularyPlanHttpEndpoints
         CancellationToken cancellationToken)
     {
         var (active, latestFinished) = await planService.GetStudentPlansAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var teacherAdjustedAt = active is null
+            ? null
+            : await planService.GetTeacherAdjustedAtAsync(active.Id, cancellationToken).ConfigureAwait(false);
         return Results.Ok(new
         {
             success = true,
             data = new
             {
-                active = ToDto(active),
+                active = ToActiveDto(active, teacherAdjustedAt),
                 latestFinished = ToDto(latestFinished),
             },
         });
@@ -303,6 +306,28 @@ public static class VocabularyPlanHttpEndpoints
         plan.Version,
         plan.CreatedAt,
         plan.UpdatedAt,
+    };
+
+    /// <summary>
+    /// Active view for GET plan: every ToDto field plus teacherAdjustedAt (IKLY0N). Used only by that endpoint;
+    /// latestFinished and create/update/adopt/release/end/batch-get keep ToDto so their shape is unchanged.
+    /// </summary>
+    private static object? ToActiveDto(VocabPlanModel? plan, DateTimeOffset? teacherAdjustedAt) => plan is null ? null : new
+    {
+        plan.Id,
+        plan.StudentId,
+        plan.BookId,
+        unitIds = plan.UnitIds,
+        plan.DailyNewWords,
+        controller = plan.Controller.ToString(),
+        plan.ControllerTeacherId,
+        status = plan.Status.ToString(),
+        plan.StartDate,
+        plan.TotalWords,
+        plan.Version,
+        plan.CreatedAt,
+        plan.UpdatedAt,
+        teacherAdjustedAt,
     };
 
     private static IResult Error(int statusCode, string code, string message) =>
