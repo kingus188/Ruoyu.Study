@@ -39,7 +39,7 @@
           <button :disabled="loading" class="secondary" @click="$emit('create-plan')">创建新计划</button>
         </div>
       </div>
-      <div v-if="question && (!noPlan || freeQuestion || result)" ref="questionCard" class="question">
+      <div v-if="question && questionVisible" ref="questionCard" class="question">
         <div class="question-meta">
           <span class="kind">{{ question.kind === 'New' ? '新词' : question.kind === 'Extra' ? '加练' : '复习' }}</span>
           <span>{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</span>
@@ -75,7 +75,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 defineEmits<{ 'create-plan': [] }>()
-const { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, refresh, next, answer, retry } = useVocabularyLearning()
+const { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 const questionCard = ref<HTMLElement | null>(null)
 watch(() => question.value?.id, id => {
   if (id) void nextTick(() => questionCard.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
@@ -84,14 +84,9 @@ function onKeydown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
   const target = event.target as HTMLElement | null
   if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
-  const current = question.value
-  if (!current) return
-  const index = Number(event.key) - 1
-  if (index >= 0 && index < current.options.length && !result.value && !expired.value && !answerLocked.value && !loading.value) {
-    event.preventDefault(); void answer(current.options[index].optionId)
-  } else if (event.key === 'Enter' && (result.value || expired.value) && !target?.closest('button')) {
-    event.preventDefault(); void next()
-  }
+  // Enter on a focused button keeps its native click.
+  if (event.key === 'Enter' && target?.closest('button')) return
+  if (shortcut(event.key)) event.preventDefault()
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
