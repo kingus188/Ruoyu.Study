@@ -202,3 +202,30 @@ for(const mode of ['extra','review'])for(const phase of ['next','done-snapshot']
  assert.equal(JSON.parse(calls.at(-1).options.body).mode,mode);assert.equal(h.state.question.value.id,'q-2');assert.equal(h.state.result.value,null)
  assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
 })
+test('start screen highlights one server-derived next step and scored questions keep plain mode switches',async()=>{
+ let state={learned:0,completed:0,allDue:5,extra:false}
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:1,learned:state.learned},review:{inScopeRequired:1,inScopeCompleted:state.completed,allDue:state.allDue},canLearnExtra:state.extra}):basic(url,o));await flush()
+ assert.equal(h.state.recommended.value,'new');assert.match(await rendered(h.state),/<button data-recommended="true">学习今日新词<\/button>/)
+ state.learned=1;await h.state.refresh();assert.equal(h.state.recommended.value,'review')
+ state={learned:1,completed:1,allDue:0,extra:true};await h.state.refresh();assert.equal(h.state.recommended.value,'extra')
+ state.extra=false;await h.state.refresh();assert.equal(h.state.recommended.value,null)
+ state.extra=true;await h.state.refresh();await h.state.next('extra');assert.equal(h.state.recommended.value,null);await h.state.answer('a')
+ const html=await rendered(h.state);assert.doesNotMatch(html,/data-recommended/);assert.match(html,/<button>再学一组<\/button>/);h.dispose()
+})
+test('keyboard shortcuts only act on the visible question card',async()=>{
+ let ended=false
+ const h=harness((url,o)=>ended&&url.includes('/today?')?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,o));await flush();await h.state.next()
+ ended=true;await h.state.refresh();assert.equal(h.state.questionVisible.value,false);assert.doesNotMatch(await rendered(h.state),/class="question"/)
+ for(const key of ['1','4','Enter'])assert.equal(h.state.shortcut(key),false)
+ await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ ended=false;await h.state.refresh();assert.equal(h.state.questionVisible.value,true)
+ for(const key of ['0','5','x','Enter'])assert.equal(h.state.shortcut(key),false)
+ assert.equal(h.state.shortcut('2'),true);await flush()
+ const answers=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(answers.length,1);assert.equal(JSON.parse(answers[0].options.body).optionId,'b')
+ assert.equal(h.state.shortcut('1'),false);await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ const nexts=h.requests.filter(r=>r.url.includes('/next?')).length;assert.equal(h.state.shortcut('Enter'),true);await flush();assert.equal(h.requests.filter(r=>r.url.includes('/next?')).length,nexts+1);h.dispose()
+})
+test('keyboard shortcuts answer a visible free review question',async()=>{
+ const h=harness(free);await flush();await h.state.next();assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.questionVisible.value,true)
+ assert.equal(h.state.shortcut('1'),true);await flush();assert.equal(h.state.result.value.result,'Correct');h.dispose()
+})

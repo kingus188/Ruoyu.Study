@@ -25,6 +25,16 @@ export function useVocabularyLearning() {
   let pendingAnswer: object | null = null
   let retryAction: (() => Promise<void>) | null = null
   const requests = new Set<AbortController>()
+  // Suggest the next step only on the start screen; scored questions keep the plain mode switches.
+  const recommended = computed<VocabularyMode | null>(() => {
+    const value = today.value
+    if (!value || question.value) return null
+    if (value.newWords.learned < value.newWords.target) return 'new'
+    if (value.review.inScopeCompleted < value.review.inScopeRequired || value.review.allDue > 0) return 'review'
+    return value.canLearnExtra ? 'extra' : null
+  })
+  // An unanswered plan question stays hidden once the plan ends; free questions and scored results remain visible.
+  const questionVisible = computed(() => !!question.value && (!noPlan.value || freeQuestion.value || !!result.value))
   const current = (epoch: number, id: string) => !disposed && generation === epoch && studentId.value === id
   function localTime() {
     const now = new Date()
@@ -130,6 +140,17 @@ export function useVocabularyLearning() {
       await snapshot(controller, id, valid)
     }, () => result.value ? refresh() : answer())
   }
+  // Keyboard shortcuts act only on the visible question card: 1-4 answer, Enter requests the next question.
+  function shortcut(key: string): boolean {
+    const current = question.value
+    if (!current || !questionVisible.value || loading.value) return false
+    const index = Number(key) - 1
+    if (Number.isInteger(index) && index >= 0 && index < current.options.length && !result.value && !expired.value && !answerLocked.value) {
+      void answer(current.options[index].optionId); return true
+    }
+    if (key === 'Enter' && (result.value || expired.value)) { void next(); return true }
+    return false
+  }
   function reset() {
     generation++; requests.forEach(controller => controller.abort()); requests.clear()
     today.value = null; reviews.value = null; freeQuestion.value = false; question.value = null; result.value = null; pendingAnswer = null; retryAction = null
@@ -137,5 +158,5 @@ export function useVocabularyLearning() {
   }
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, refresh, next, answer, retry: async () => { if (retryAction) await retryAction() } }
+  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }
