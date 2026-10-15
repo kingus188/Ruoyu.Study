@@ -9,7 +9,7 @@ Vocabulary Learning 定义学生的词汇学习计划、记忆状态与复习调
 _Avoid_: Homework、Periodic Check-In
 
 **Plan Controller**:
-当前拥有 Vocabulary Learning Plan 控制权的主体（Student 自建未被接管时为 Student，教师指派或接管后为 Teacher）。控制权决定谁可以换书、改范围、调整每日数量或结束计划；学生对教师控制的计划只能调高每日新词数量。
+当前拥有 Vocabulary Learning Plan 控制权的主体：学生自建的计划为 Student；只有教师新建的计划（以及历史上被接管过的计划）为 Teacher。控制权决定谁可以结束计划，以及学生能改什么：学生对自建计划可改全部参数，对教师控制的计划只能调高每日新词数量。教师可以调整任意进行中计划的参数，但调整不改变控制权。
 _Avoid_: Teacher、Staff Membership
 
 **Memory Card**:

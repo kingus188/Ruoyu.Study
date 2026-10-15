@@ -7,8 +7,8 @@ namespace Ruoyu.Study.Student.Domain.Services;
 /// <summary>
 /// 词汇学习计划领域服务（IKKT4U）。状态规则以 ADR-0019 统一语义模型为唯一权威：
 /// 每个 studentId 至多一个 Active（数据库部分唯一索引兜底）；所有修改按 version 串行并写一条
-/// vocab_plan_change；学生对教师控制的计划只能提高 dailyNewWords，其余修改 403；
-/// 词库故障在写入任何计划数据前抛出（不产生半条计划）。
+/// vocab_plan_change；教师可修改任意进行中计划且不改变控制权（IKLY0I）；学生对教师控制的计划
+/// 只能提高 dailyNewWords，其余修改 403；词库故障在写入任何计划数据前抛出（不产生半条计划）。
 /// </summary>
 public sealed class VocabularyPlanService
 {
@@ -108,9 +108,10 @@ public sealed class VocabularyPlanService
     }
 
     /// <summary>
-    /// 修改计划。权限（IKKT3Y 第 12 条）：controller=Student 时仅学生可改全部字段；
-    /// controller=Teacher 时教师可改全部（不需是控制教师，多教师后改生效），学生只能提高
-    /// dailyNewWords，其余或降低 → 403。version 不匹配 → 409 且不写变更。
+    /// 修改计划。权限（ADR-0019「修改计划」，IKLY0I 修订 IKKT3Y 第 12 条）：教师可改任意进行中计划的
+    /// 全部字段（含学生自建计划；不需是控制教师，多教师后改生效），修改不改变 controller 与
+    /// controllerTeacherId；学生对自建计划可改全部字段，对教师控制的计划只能提高 dailyNewWords，
+    /// 其余或降低 → 403。version 不匹配 → 409 且不写变更。
     /// 改范围（bookId/unitIds）时重读词库并重算 total_words。
     /// </summary>
     public async Task<VocabPlanModel> UpdateAsync(
@@ -267,12 +268,9 @@ public sealed class VocabularyPlanService
     private static void EnsureUpdateAllowed(
         VocabPlanActor actor, VocabPlanModel plan, string? bookId, IReadOnlyList<string>? unitIds, int? dailyNewWords)
     {
+        // Teacher actor: may modify any active plan; modification never transfers control (ADR-0019).
         if (actor.Type == VocabPlanActorType.Teacher)
         {
-            if (plan.Controller == VocabPlanController.Student)
-            {
-                throw new VocabPlanForbiddenException("A teacher must adopt a student-controlled plan before modifying it.");
-            }
             return;
         }
 
@@ -282,7 +280,7 @@ public sealed class VocabularyPlanService
             return;
         }
 
-        // Student on a teacher-controlled plan may only raise dailyNewWords (IKKT3Y rule 12).
+        // Student on a teacher-controlled plan may only raise dailyNewWords (ADR-0019).
         if (bookId is not null || unitIds is not null)
         {
             throw new VocabPlanForbiddenException("A student cannot change the scope of a teacher-controlled plan.");

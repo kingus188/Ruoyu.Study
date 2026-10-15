@@ -23,7 +23,7 @@ public sealed class VocabPlanVersionConflictException : Exception
     public VocabPlanVersionConflictException() : base("The vocabulary plan was modified concurrently; reload and retry.") { }
 }
 
-/// <summary>actor 无权执行该修改（学生对教师控制的计划改范围/结束/调低每日数量，或教师修改学生控制的计划未先接管）。→ 403 VOCAB_PLAN_FORBIDDEN。</summary>
+/// <summary>actor 无权执行该修改（学生对教师控制的计划改范围、调低每日数量或结束计划）。→ 403 VOCAB_PLAN_FORBIDDEN。</summary>
 public sealed class VocabPlanForbiddenException : Exception
 {
     public VocabPlanForbiddenException(string message) : base(message) { }

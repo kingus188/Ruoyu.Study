@@ -42,7 +42,7 @@
 ## 业务规则
 
 - 学生自建与教师指派是同一种计划；并发创建撞部分唯一索引时整体失败（409 `VOCAB_PLAN_ACTIVE_EXISTS`，不产生半条计划）
-- 修改权限（IKKT3Y 第 12 条）：controller=Student 时仅学生可改全部字段；controller=Teacher 时教师可改全部，学生只能提高 `daily_new_words`
+- 修改权限以 ADR-0019「修改计划」为准：教师可改任意进行中计划的全部字段且不改变 `controller`/`controller_teacher_id`；学生对 controller=Student 的计划可改全部字段，对 controller=Teacher 的计划只能提高 `daily_new_words`
 - Completed/Ended 不可再修改；所有成功修改留痕于 `vocab_plan_change`
 - `Completed` 由每日学习任务经 `MarkCompletedIfAllLearnedAsync` 在最后一个新词学完时写入
 

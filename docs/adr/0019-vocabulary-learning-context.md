@@ -30,7 +30,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 ## 统一语义模型迁移说明
 
-本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，迁入时仅受控调整能力启用阶段的临时指称；其后按 [IKKUVW](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKUVW) 补全产品规则第14条的独立复习生命周期。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
+本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，迁入时仅受控调整能力启用阶段的临时指称；其后按 [IKKUVW](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKUVW) 补全产品规则第14条的独立复习生命周期；再按 [IKLY0I](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKLY0I) 修订产品规则第 12 条的修改权限（维护者 2026-10-15 确认：教师可调整学生自建计划且不转移控制权；学生已有进行中计划时教师只能调整、不能新增），涉及事件表的「教师指派」「教师接管」「修改计划」与端到端场景第 3、15 条。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
 
 ## 统一语义模型（唯一权威位置）
 
@@ -52,9 +52,9 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 事件（入口） | 前置 | 结果 |
 |---|---|---|
 | 学生建计划（User Portal） | 无 Active 计划 | 新 Plan(controller=Student)；已有 Active → 409，不写 |
-| 教师指派（Teacher Portal） | 学生无 Active | 新 Plan(controller=Teacher) → 建 Homework 行引用 planId |
-| 教师接管（Teacher Portal） | 学生已有 Active | Plan.controller 改为 Teacher，记录变更 → 建 Homework 行；不新建 Plan |
-| 修改计划 | Active；权限见规则 12 | version 校验后更新，写 PlanChange；学生对教师计划只能提高 dailyNewWords，其他字段 403 |
+| 教师指派（Teacher Portal） | 学生无 Active | 新 Plan(controller=Teacher) → 建 Homework 行引用 planId。学生已有 Active（不论控制方）时不新建、不接管、不覆盖参数、不建 Homework 行，由 Teacher Portal 执行；Student 侧创建遇到已有 Active 仍 409 |
+| 教师接管（Student adopt 端点） | 学生已有 Active | Plan.controller 改为 Teacher，记录变更；不新建 Plan。仅为兼容旧调用保留，语义不变，无 Portal 入口 |
+| 修改计划 | Active | version 校验后更新，写 PlanChange（actor 为实际修改方）；教师可修改任意进行中计划（含学生自建）的全部字段，不改变 controller 与 controllerTeacherId；学生对自建计划可改全部字段，对教师计划只能提高 dailyNewWords，其他字段 403 |
 | 结束计划 | Active；学生只能结束自建未接管的 | status=Ended |
 | 开始当日学习 | 有 Active 计划 | 生成/读取 PlanDay；按顺序挑新词（未学过 = 不存在对应 Card，含跨书同键）与范围内到期卡 |
 | 无 Active 查询复习 | Student 存在且无 Active | 只读全部到期卡数；存在 Active → 409，不转换成日学习 |
@@ -110,7 +110,7 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 
 1. 成功：学生选书建计划（每日 20）→ 当天学完 20 个新词 → 范围内无到期复习 → PlanDay.completedAt 写入，打卡率 1/1。
 2. 并发建计划：两请求同时建 → 部分唯一索引使其一成功，另一 409。
-3. 教师接管与学生修改并发 → version 冲突一方 409，重试后按新 controller 判权限。
+3. 教师与学生同时修改同一计划 → version 冲突的一方收到 409，重试后按 controller 判断权限。
 4. 重复提交作答（双击/重试）→ 第二次返回第一次的判分结果，Card 只更新一次。
 5. 学习中途关闭页面 → 已答题已持久化，未答题过期；当天未完成，次日计划顺延。
 6. Lexarbor 不可用 → 开始学习/发题 503，无状态变化；已发出的题仍可判分。
@@ -122,6 +122,7 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 12. book-B进行中复习旧book-A卡 → 出站完整目标仍是最新book-A快照；范围外复习不影响book-B打卡。
 13. 前100张到期卡无定位或词义删除、第101张有效 → 分页继续，签发有效题；全不可定位 → done/no-reviewable-due-cards，保留历史。
 14. 自由题双击/并发作答 → 一条Attempt、一次成功评分；Attempt已提交后取消 → 保留真实Attempt而不伪造日志。
+15. 教师修改学生自建计划（换书与单元）→ 重算 totalWords，controller 仍为 Student，写一条教师 update 变更；学生可以再改回，以最后一次保存为准。
 
 ## 后果
 
