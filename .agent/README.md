@@ -14,7 +14,6 @@
 
 ## Runtime adapters
 
-- Claude Code：根目录 `CLAUDE.md` 导入 `AGENTS.md`。
 - Trae：`.trae/rules/00-baseline.md` 指向 `AGENTS.md`。
 - Codex：直接读取 `AGENTS.md`。
 

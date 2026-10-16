@@ -107,3 +107,14 @@
 - 子项目内部文档入口：`<project>/docs/README.md`
 - 集成测试入口：`tests/integration/docs/README.md`
 - Agent 配置说明：`.agent/README.md`
+
+## Instructions moved from CLAUDE.md
+
+# Claude Code
+
+- 项目专用 Agent 定义位于 `.claude/agents/`。
+- 使用 `/memory` 验证本文件和 `AGENTS.md` 已加载。
+
+## Hosting-platform collaboration language
+
+Write Issue and Change Request titles and bodies, Comments, Discussions, and Review Feedback replies in English unless a maintainer explicitly requests another language. Quoted code, logs, and external source text may retain their original language.
