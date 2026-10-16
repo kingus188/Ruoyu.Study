@@ -162,6 +162,22 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "User Portal API v1"));
 }
 
+// Signed playback responses must remain uncacheable, including authorization failures.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/vocabulary/questions", out var remaining))
+    {
+        var segments = remaining.Value?.Trim('/').Split('/');
+        if (segments is { Length: 2 } && segments[1].Equals("audio", StringComparison.OrdinalIgnoreCase))
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Task.CompletedTask;
+            });
+    }
+    await next(context);
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 

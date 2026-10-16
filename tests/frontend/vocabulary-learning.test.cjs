@@ -15,14 +15,24 @@ function vocabularyTypes() {
  const context=vm.createContext({exports:{},Date}),code=ts.transpileModule(fs.readFileSync(path.join(root,'src/user_portal/frontend/src/types/vocabulary.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>({}),context.exports);return context.exports
 }
-function harness(fetcher) {
+function harness(fetcher, media = {}) {
  const lifecycle=[], requests=[]; const auth={isLoggedIn:vue.ref(true),selectedStudent:vue.ref({id:'student-a'}),apiFetch:(url,options)=>{requests.push({url,options});return fetcher(url,options)}}
- const context=vm.createContext({exports:{},console,AbortController,URLSearchParams,Date})
+ const audio=[], storage=[], logs=[], timers=new Map();let timerId=0
+ class AudioStub {
+  constructor(url){this.src=url;this.onerror=null;this.playCount=0;this.pauseCount=0;this.loadCount=0;audio.push(this)}
+  play(){this.playCount++;return media.play ? media.play(this) : Promise.resolve()}
+  pause(){this.pauseCount++}
+  removeAttribute(name){if(name==='src')this.src=''}
+  load(){this.loadCount++}
+ }
+ const captureStorage={setItem:(...args)=>storage.push(args),getItem:()=>null,removeItem:()=>{}}
+ const context=vm.createContext({exports:{},console:{log:(...args)=>logs.push(args),error:(...args)=>logs.push(args),warn:(...args)=>logs.push(args)},localStorage:captureStorage,sessionStorage:captureStorage,Audio:AudioStub,AbortController,URLSearchParams,Date,
+  setTimeout:(fn,ms)=>{assert.equal(ms,3000);timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id)})
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/composables/useVocabularyLearning.ts'),'utf8')
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?{...vue,onUnmounted:fn=>lifecycle.push(fn)}:name.endsWith('/types/vocabulary')?vocabularyTypes():{useAuth:()=>auth},context.exports)
  const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
- return {state,auth,requests,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
+ return {state,auth,requests,audio,storage,logs,timers,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
 const reviewSnapshot = count => ({studentId:'student-a',localDate:'2026-10-11',allDue:count})
 const basic = (url,options) => response(url.includes('/reviews?')?reviewSnapshot(3):url.includes('/today?')?snapshot():url.includes('/questions/next?')?{status:'question',question}:score('Correct'))
@@ -272,4 +282,67 @@ for(const action of ['switch','logout','dispose'])test(`teacher notice clears on
  resolve(response({...snapshot(),teacherAdjustedAt:daysAgo(1)}));await op;await flush()
  assert.equal(h.state.teacherAdjusted.value,'');assert.doesNotMatch(await rendered(h.state),/调整了你的计划/)
  if(action==='switch')assert.equal(h.state.today.value.teacherAdjustedAt,null);else assert.equal(h.state.today.value,null);h.dispose()
+})
+
+
+const audioResult = (locale='en-GB', status='ready') => ({locale,status,url:status==='missing'?null:'https://audio.invalid/pronunciation.mp3?signature=fixture-secret',expiresAt:status==='missing'?null:'2030-01-01T12:00:00Z'})
+const isAudio = url => url.includes('/audio?')
+for(const freeMode of [false,true])for(const direction of ['EnglishToChinese','ChineseToEnglish'])for(const outcome of ['Correct','Wrong','Unknown'])test(`audio ${freeMode?'free':'daily'} ${direction} ${outcome} visibility and manual locale playback`,async()=>{
+ const h=harness((url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):url.includes('/next?')?response({status:'question',question:{...question,direction,kind:freeMode?'Review':'New'}}):url.includes('/answer?')?response(score(outcome)):(freeMode?free:basic)(url,o))
+ await flush();await h.state.next();assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
+ let html=await rendered(h.state)
+ if(direction==='EnglishToChinese')assert.match(html,/aria-label="播放英音"/)
+ else {assert.doesNotMatch(html,/播放英音|正确答案读音/);await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)}
+ await h.state.answer(outcome==='Unknown'?null:outcome==='Wrong'?'b':'a')
+ html=await rendered(h.state);assert.match(html,/aria-label="播放英音"/);if(direction==='ChineseToEnglish')assert.match(html,/正确答案读音：/)
+ assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
+ const answers=h.requests.filter(r=>r.url.includes('/answer?')).length,nexts=h.requests.filter(r=>r.url.includes('/next?')).length
+ for(const locale of ['en-GB','en-US','en-GB'])await h.state.playAudio(locale)
+ assert.deepEqual(h.requests.filter(r=>isAudio(r.url)).map(r=>new URL('http://fixture'+r.url).searchParams.get('locale')),['en-GB','en-US','en-GB'])
+ assert.equal(h.audio.length,3);assert.equal(h.audio[0].src,'');assert.equal(h.audio[0].pauseCount,1);assert.equal(h.audio[2].playCount,1)
+ assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,answers);assert.equal(h.requests.filter(r=>r.url.includes('/next?')).length,nexts)
+ assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);h.dispose();assert.equal(h.audio[2].src,'')
+})
+test('English audio before scoring and after expiry, stale playback, and no automatic request on next',async()=>{
+ const h=harness((url,o)=>isAudio(url)?response(audioResult('en-GB','stale')):url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):basic(url,o));await flush();await h.state.next();await h.state.playAudio('en-GB');assert.equal(h.audio[0].playCount,1)
+ await h.state.answer('b');assert.equal(h.state.expired.value,true);assert.match(await rendered(h.state),/播放英音/);await h.state.playAudio('en-GB');assert.equal(h.audio.length,2)
+ await h.state.next();assert.equal(h.audio[1].src,'');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,2);h.dispose()
+})
+for(const failure of ['missing','409','503','404','network','play','media'])test(`audio ${failure} gives temporary accessible feedback without changing learning`,async()=>{
+ const h=harness((url,o)=>isAudio(url)?failure==='network'?Promise.reject(Error('private')):response(audioResult('en-GB',failure==='missing'?'missing':'ready'),['409','503','404'].includes(failure)?Number(failure):200):basic(url,o),failure==='play'?{play:()=>Promise.reject(Error('NotAllowedError'))}:{})
+ await flush();await h.state.next();await h.state.playAudio('en-GB');if(failure==='media')h.audio[0].onerror()
+ assert.equal(h.state.audioMessage.value,failure==='missing'?'暂无发音':'发音暂不可用');assert.match(await rendered(h.state),/aria-live="polite"/)
+ assert.equal(h.state.error.value,'');assert.equal(h.state.loading.value,false)
+ assert.equal(h.timers.size,1);[...h.timers.values()][0]();assert.equal(h.state.audioMessage.value,'')
+ await h.state.answer('a');await h.state.next();assert.equal(h.state.result.value,null);assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);h.dispose()
+})
+for(const action of ['next','switch','logout','dispose'])test(`audio ${action} aborts pending response and releases player, ignores late callbacks`,async()=>{
+ let resolve,delay=false;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,o)=>isAudio(url)?delay?pending:response(audioResult()):basic(url,o));await flush();await h.state.next();await h.state.playAudio('en-GB')
+ const old=h.audio[0],lateError=old.onerror;delay=true;const op=h.state.playAudio('en-GB');await flush();const req=h.requests.filter(r=>isAudio(r.url)).at(-1)
+ if(action==='next'){await h.state.answer('a');await h.state.next()}else if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose()
+ await flush();assert.equal(req.options.signal.aborted,true);assert.equal(old.src,'');assert.ok(old.pauseCount);assert.ok(old.loadCount)
+ resolve(response(audioResult()));await op;lateError();assert.equal(h.audio.length,1);assert.equal(h.state.audioMessage.value,'');h.dispose()
+})
+test('only last audio click plays; loading one locale keeps the other and learning enabled',async()=>{
+ let firstResolve,answerResolve;const first=new Promise(r=>firstResolve=r),answer=new Promise(r=>answerResolve=r)
+ const h=harness((url,o)=>isAudio(url)?url.endsWith('en-GB')?first:response(audioResult('en-US')):url.includes('/answer?')?answer:basic(url,o));await flush();await h.state.next()
+ const op=h.state.playAudio('en-GB');await flush();assert.equal(h.state.loading.value,false);assert.equal(h.state.audioLoading.value,'en-GB')
+ let html=await rendered(h.state);assert.match(html,/aria-label="播放英音" disabled/);assert.doesNotMatch(html,/aria-label="播放美音" disabled/)
+ const scoring=h.state.answer('a');await flush();assert.equal(h.state.loading.value,true)
+ await h.state.playAudio('en-US');firstResolve(response(audioResult()));await op;assert.equal(h.audio.length,1);assert.equal(h.requests.filter(r=>isAudio(r.url))[0].options.signal.aborted,true)
+ answerResolve(response(score('Correct')));await scoring;await h.state.next();assert.equal(h.audio[0].src,'');h.dispose()
+})
+for(const action of ['click','next','switch','logout','dispose'])test(`late play rejection after ${action} cannot show obsolete feedback`,async()=>{
+ let reject;const play=new Promise((_,r)=>reject=r);let held=true
+ const h=harness((url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):basic(url,o),{play:()=>held?play:Promise.resolve()})
+ await flush();await h.state.next();const pending=h.state.playAudio('en-GB');await flush();held=false
+ if(action==='click')await h.state.playAudio('en-US');else if(action==='next'){await h.state.answer('a');await h.state.next()}else if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose()
+ await flush();reject(Error('private signed media failure'));await pending;assert.equal(h.state.audioMessage.value,'');assert.equal(h.logs.length,0);h.dispose()
+})
+test('audio during next is stopped when new question replaces the still-visible scored card',async()=>{
+ let resolve,delay=false;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,o)=>isAudio(url)?response(audioResult()):delay&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.next();await h.state.answer('a');delay=true
+ const next=h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.audio.length,1)
+ resolve(response({status:'question',question:{...question,id:'replacement'}}));await next;assert.equal(h.audio[0].src,'');h.dispose()
 })

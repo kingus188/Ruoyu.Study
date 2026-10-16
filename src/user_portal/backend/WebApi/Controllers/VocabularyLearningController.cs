@@ -56,6 +56,33 @@ public sealed class VocabularyLearningController(
             $"questions/{question}/answer", body, ct));
     }
 
+    [HttpGet("questions/{questionId}/audio")]
+    public async Task<IActionResult> AudioAsync(string questionId, CancellationToken ct)
+    {
+        var (student, error) = await VerifyAsync(Query("studentId"), ct);
+        if (error != null) return error;
+        if (!Guid.TryParse(questionId, out var question) || question == Guid.Empty
+            || !Single("locale") || Query("locale") is not ("en-GB" or "en-US")) return Invalid();
+        var locale = Query("locale")!;
+        var response = await proxy.SendAsync(HttpMethod.Get,
+            $"questions/{question}/audio?studentId={Uri.EscapeDataString(student!)}&locale={locale}", null, ct);
+        if (response.Status != 200) return StudentVocabularyProxyService.ToResult(response);
+        if (response.Body["data"] is not JsonObject data || Text(data["locale"]) != locale
+            || Text(data["status"]) is not ("missing" or "ready" or "stale")
+            || !data.ContainsKey("url") || !data.ContainsKey("expiresAt")) return Unavailable();
+        if (Text(data["status"]) == "missing")
+        {
+            if (data["url"] != null || data["expiresAt"] != null) return Unavailable();
+        }
+        else if (!Uri.TryCreate(Text(data["url"]), UriKind.Absolute, out var url)
+            || url.Scheme is not ("http" or "https")
+            || !DateTimeOffset.TryParse(Text(data["expiresAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            return Unavailable();
+        var safe = new JsonObject();
+        foreach (var key in new[] { "locale", "status", "url", "expiresAt" }) safe[key] = data[key]?.DeepClone();
+        return StudentVocabularyProxyService.ToResult((200, new JsonObject { ["success"] = true, ["data"] = safe }));
+    }
+
     private async Task<IActionResult> DailyAsync(string studentId, bool next, CancellationToken ct, bool freeReview = false)
     {
         var (student, error) = await VerifyAsync(studentId, ct);
