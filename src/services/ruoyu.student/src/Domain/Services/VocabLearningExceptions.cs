@@ -1,5 +1,16 @@
 namespace Ruoyu.Study.Student.Domain.Services;
 
+public sealed class VocabAudioLockedException : Exception
+{
+    public VocabAudioLockedException() : base("Pronunciation is available after answering the question.") { }
+}
+
+public sealed class VocabAudioUnavailableException : Exception
+{
+    public VocabAudioUnavailableException() : base("Pronunciation is temporarily unavailable.") { }
+}
+
+
 /// <summary>题目不存在或不属于该学生（不区分，避免探测）。→ 404 VOCAB_QUESTION_NOT_FOUND。</summary>
 public sealed class VocabQuestionNotFoundException : Exception
 {

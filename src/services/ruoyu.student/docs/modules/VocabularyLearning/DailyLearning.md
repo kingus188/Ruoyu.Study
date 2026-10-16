@@ -38,6 +38,42 @@
 `done` 的 reason：`new-words-completed`（当日新词目标已达成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡，此时计划 Completed 并刷新 total_words）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
 
+## 题目发音
+
+`GET /api/vocabulary/questions/{questionId:guid}/audio?studentId={guid}&locale={en-GB|en-US}`
+是受信任的内部只读入口。BFF 必须先校验登录账户与 studentId 的关联；Student 校验已存题目归属，
+不接受任意 wordId。英译中随时可听，中译英必须等已保存 `AnsweredAt`，包括答错和“不认识”；
+过期不改变发音权限，自由复习同样适用。状态和并发规则的权威见
+[ADR-0019 题目发音](../../../../../../docs/adr/0019-vocabulary-learning-context.md#题目发音只读)。
+
+studentId 必须恰好一次、是非空 GUID；locale 必须恰好一次，且区分大小写为 en-GB 或 en-US。
+参数非法分别返回400 `VOCAB_STUDENT_ID_REQUIRED` / `VOCAB_AUDIO_LOCALE_INVALID`；无题与他人题均404
+`VOCAB_QUESTION_NOT_FOUND`；中译英未答409 `VOCAB_AUDIO_LOCKED`，不调用 Lexarbor。
+
+允许时用题目保存的完整 wordId/bookId/meaningId 调用
+`GET {Lexarbor:BaseUrl}/api/vocabulary/{wordId}/audio?bookId=&meaningId=&locale=`，全部值转义，
+只请求一个口音。使用既有匿名内网 HttpClient 和5秒超时，不新增配置。200响应严格投影
+`{success:true,data:{locale,status,url,expiresAt}}`，只有这四个 data 字段。ready/stale 原样返回绝对
+HTTP(S) URL 和 UTC ISO 时间，stale 可直接播放；missing 的 URL/时间均 null。上游404也成功返回missing。
+其他状态（含400/422/429/5xx）、网络/超时、错误信封、非JSON、条目不恰好一个、口音不匹配、
+未知status、缺字段/非法类型、非HTTP(S) URL或非法/非UTC时间统一503 `VOCAB_AUDIO_UNAVAILABLE`，
+固定英文消息不含上游正文。请求取消沿仓储、HTTP和正文读取传播，不转成503。
+所有成功与业务失败响应带 `Cache-Control: no-store`。
+
+不写题目、Attempt、Card或PlanDay，不改FSRS、进度或打卡，也不缓存链接。日志/异常不记录签名URL。
+URL是短期凭证，只经本响应→BFF白名单→当前浏览器媒体请求；Student不抓取音频，BFF不代理下载，
+浏览器媒体请求不携带BFF Bearer。BFF/前端不得写storage、分析日志或持久化，每次点击现取，不自动播放。
+签出后无法撤销，拿到链接者在 Lexarbor `Audio:PlaybackTtlSeconds`（默认900秒）内可下载。
+Lexarbor已知wordId的内网匿名公开接口仍可直取；这属于部署边界，前端隐藏按钮不能代替服务端校验。
+签名前存储检查最长60秒，超过Student5秒超时会503；本项不调整。
+
+Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配置S3并上传MP3；实际部署和手机播放
+需独立验收，受控测试不代表已上线。旧Portal无需调用新路由；无迁移，可回退Student路由而不改数据。
+本能力是题目发音，下面“不包含”的听音题型仍不包含。
+
+验证：`Tests/Vocabulary/VocabularyAudioTests.cs` 使用随机端口Kestrel、严格仓储替身与受控HTTP覆盖
+门禁、四字段响应、上游校验、无写入、固定错误与取消；已有出题/作答合同保持。
+
 ## 错误码
 
 | code | HTTP | 语义 |

@@ -53,6 +53,8 @@
 - 待答队列按student+kind+是否关联计划（NULL/非NULL）隔离，NULL题作答不触及任何PlanDay
 - 复习题的词库定位（word_id/meaning_id/book_id）复用该卡最近一次已发题目（卡键不存词库 ID）
 
+发音查询只读 `id/student_id` 校验归属、`direction/answered_at` 判定权限、`word_id/meaning_id/book_id` 定位词库；不读取过期时间决定权限，不写入任何列或签名链接。
+
 ## 迁移
 
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）

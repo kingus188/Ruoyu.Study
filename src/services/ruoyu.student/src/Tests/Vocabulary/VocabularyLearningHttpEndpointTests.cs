@@ -78,6 +78,42 @@ public sealed class VocabularyLearningHttpEndpointTests
         Assert.Equal("Good", answerEnvelope.GetProperty("data").GetProperty("rating").GetString());
     }
 
+    [Theory]
+    [InlineData("correct", false)]
+    [InlineData("wrong", false)]
+    [InlineData("unknown", false)]
+    [InlineData("correct", true)]
+    [InlineData("wrong", true)]
+    [InlineData("unknown", true)]
+    public async Task EverySavedAnswerUnlocksChinesePronunciationIncludingFreeReview(string result, bool free)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var plan = await fixture.CreatePlanAsync(1, 1);
+        fixture.Scope.Entries = [ScopeEntry("w1", "m1")];
+        using var next = await fixture.Client.PostAsJsonAsync(
+            $"/api/vocabulary/students/{plan.StudentId}/questions/next?localDate={Day:yyyy-MM-dd}&tzOffsetMinutes=0", new { mode = "new" });
+        using var nextBody = JsonDocument.Parse(await next.Content.ReadAsStringAsync());
+        var question = nextBody.RootElement.GetProperty("data").GetProperty("question");
+        var id = question.GetProperty("id").GetGuid();
+        await fixture.MakeChineseReviewAsync(id, free);
+        var audioPath = $"/api/vocabulary/questions/{id}/audio?studentId={plan.StudentId}&locale=en-GB";
+        using (var locked = await fixture.Client.GetAsync(audioPath))
+            Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
+        Guid? option = result == "unknown" ? null : question.GetProperty("options")[result == "correct" ? 1 : 0].GetProperty("optionId").GetGuid();
+        using var answer = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/questions/{id}/answer", new
+        {
+            studentId = plan.StudentId, optionId = option, unknown = result == "unknown", elapsedMs = 500,
+            localDate = Day.ToString("yyyy-MM-dd"), tzOffsetMinutes = 0,
+        });
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        using var answerBody = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+        Assert.Equal(result, answerBody.RootElement.GetProperty("data").GetProperty("result").GetString()!.ToLowerInvariant());
+        await fixture.ExpireQuestionAsync(id);
+        using var unlocked = await fixture.Client.GetAsync(audioPath);
+        Assert.Equal(HttpStatusCode.OK, unlocked.StatusCode);
+        Assert.True(unlocked.Headers.CacheControl!.NoStore);
+    }
+
     [Fact]
     public async Task InvalidTimezoneLocalDateOrModeIsRejectedWith400()
     {
@@ -349,6 +385,11 @@ public sealed class VocabularyLearningHttpEndpointTests
             builder.Services.AddScoped<IVocabularyQuestionGenerator>(_ => generator);
             builder.Services.AddSingleton(Options.Create(new VocabularyLearningOptions()));
             builder.Services.AddScoped<VocabularyLearningService>();
+            builder.Services.AddScoped<VocabularyAudioService>();
+            var audio = new Moq.Mock<IVocabularyAudioSource>();
+            audio.Setup(x => x.GetAsync(Moq.It.IsAny<string>(), Moq.It.IsAny<string>(), Moq.It.IsAny<string>(), Moq.It.IsAny<string>(), Moq.It.IsAny<CancellationToken>()))
+                .Returns(Task.FromResult(new VocabAudio("en-GB", "missing", null, null)));
+            builder.Services.AddSingleton(audio.Object);
 
             var app = builder.Build();
             app.MapVocabularyLearningHttpEndpoints();
@@ -382,6 +423,15 @@ public sealed class VocabularyLearningHttpEndpointTests
                 .Where(c => c.PlanId == planId && c.ActorType == (int)VocabPlanActorType.Teacher && c.Action == VocabPlanChangeActions.Update)
                 .ToListAsync())
             .Max(c => c.CreatedAt);
+
+        public async Task MakeChineseReviewAsync(Guid questionId, bool free)
+        {
+            var entity = await _dbContext.VocabIssuedQuestions.SingleAsync(q => q.Id == questionId);
+            entity.Direction = (int)VocabQuestionDirection.ChineseToEnglish;
+            entity.Kind = (int)VocabQuestionKind.Review;
+            if (free) entity.PlanId = null;
+            await _dbContext.SaveChangesAsync();
+        }
 
         public async Task ExpireQuestionAsync(Guid questionId)
         {

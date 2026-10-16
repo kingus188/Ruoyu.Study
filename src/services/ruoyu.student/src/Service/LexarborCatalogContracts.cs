@@ -6,6 +6,7 @@ public static class VocabularyCatalogErrorCodes
     public const string BookNotFound = "VOCAB_BOOK_NOT_FOUND";
     public const string BookDisabled = "VOCAB_BOOK_DISABLED";
     public const string UnitNotFound = "VOCAB_UNIT_NOT_FOUND";
+    public const string AudioUnavailable = "VOCAB_AUDIO_UNAVAILABLE";
     public const string CatalogUnavailable = "VOCAB_CATALOG_UNAVAILABLE";
 
     /// <summary>出题接口 404：词/词义不属于该书，或 unitId 缺失/属其他书（Lexarbor 不区分）。</summary>

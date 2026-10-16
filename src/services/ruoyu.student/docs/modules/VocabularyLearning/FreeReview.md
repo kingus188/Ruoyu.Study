@@ -16,6 +16,8 @@
 
 GET只计全部到期卡，不读词库、不写数据库。next优先复用该学生未答未过期的NULL-plan Review题。无到期为 `done/no-due-reviews`，到期但缺定位或全部词义404/422为 `done/no-reviewable-due-cards`。固定503 `VOCAB_CATALOG_UNAVAILABLE` 不含上游内容；调用取消传播。旧题过期410、归属404、非法选项400继续沿用answer契约。
 
+题目发音同样适用 [DailyLearning 的发音契约](./DailyLearning.md#题目发音)，NULL plan 不改变归属和答后解锁规则。
+
 ## 实现与数据依赖
 
 `VocabularyLearningService` 共用复习签发链，以最新题目完整三键定位跨书内容；`MemoryCardRepository.GetDuePageAsync` 按dueAt、wordKey、meaningKey的同一数据库顺序每批100张游标读取，两列键不拼接。latest按issuedAt、id倒序精确匹配student与词/词义；空定位跳过。无unitId、随机两方向及sameEntryKind=true保持原复习规则。
