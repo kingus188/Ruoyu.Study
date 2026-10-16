@@ -60,9 +60,11 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 页面以“今日任务”卡片分开显示今日新词已学/目标、范围内复习已完成/要求两条进度和全部到期数；范围外到期不改变打卡要求，已打卡显示完成标记。完成状态与再学一组权限以 today 为准。today 的 `teacherAdjustedAt` 是合法 ISO 时间且在客户端当前时间往前 7 天内（含 7 天整）时，卡片内显示提示条“老师在 M 月 D 日调整了你的计划”（学生本地时区日期）；为 null、字段缺失（Student 尚未升级）、超过 7 天或不是合法时间时不显示，页面其余部分照常。只提示调整日期，不显示改动内容、教师姓名，也不提供已读隐藏；无计划的自由复习页不显示。7 天按客户端时钟计算，不保证与服务器一致。未出题时三个模式入口中只高亮一个建议项（依次为未完成的新词、未完成的范围内复习或仍有到期、可再学一组），仅为视觉提示，不自动出题；已判分后模式入口作为次要切换保留。新题出现时滚动到题目卡。四选项及“不认识”提交后显示正确答案，所选错误项标红，说明“不认识不扣分，蒙错会更频繁复习”只在作答前显示。桌面可按 1–4 选择选项、Enter 进入下一题；快捷键只作用于当前可见的题目卡（计划结束后被隐藏的未判分题不响应），焦点在输入控件时不响应，焦点在按钮上时 Enter 保持按钮本身行为，触屏设备不显示按键提示。客户端记录展示到作答用时，服务端仍按自身时间兜底。
 
+FillLetters uses the Chinese prompt, the label “填写缺少的字母” and one Unicode-letter box per null pattern entry; visible spaces, punctuation and supplementary scalars are preserved. Input, paste, empty Backspace and IME composition follow the [frontend specification](../../../frontend/docs/frontend-spec.md#词汇计划入口). A complete answer submits the original-case letters in blank order; “不认识” submits unknown. Inputs lock during submission and after scoring; retry retains the original payload/timing. The full word is shown only from the scored response, with each blank marked by the same simple invariant scalar uppercase comparison as Student (no one-to-many expansion). Number shortcuts are inert for fill questions; Enter submits a complete answer or advances after scoring. Student switch, logout, question replacement and unmount clear all typed letters. Client state and buttons never replace Student authorization or judging.
+
 同一时间只发一个学习请求；发音请求独立。作答失败后的重试保留原题与原选项、日期、计时，不偷偷改成另一答案；已判分结果在进度刷新或下一题失败后保留。过期/不存在题目可重新获取；503/网络失败有重试。切换学生、退出、离开每日学习组件会取消请求，并拒绝迟到响应更新新学生。页面不保证离线恢复或客户端计时精确度。
 
-英译中题在题干旁显示“英 🔊”“美 🔊”（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英只在收到当前题目的判分结果（答对、答错或不认识）后，在选项下显示“正确答案读音”两个按钮。按钮不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
+英译中题在题干旁显示“英 🔊”“美 🔊”（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英与填字母只在收到当前题目的判分结果（答对、答错或不认识）后，在选项下显示“正确答案读音”两个按钮。按钮不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
 
 每次手动点击现取一个口音，ready/stale 使用一个 Audio 播放器；不缓存、不自动播放、不合成语音。missing 在按钮旁的 polite live 区域提示“暂无发音”，HTTP/网络、媒体策略拒绝或解码错误提示“发音暂不可用”，约3秒后清空。仅当前请求的口音按钮禁用，学习操作继续可用。新点击取消旧发音请求并停止播放器；换题、隐藏题卡、切学生、退出、离开组件/卸载均取消并 pause、清空 src，迟到响应及媒体回调不得影响新题/学生。URL 只在当前请求与播放器内存中，不写 storage、console 或埋点；媒体播放不附加浏览器 JWT 或 Identity 凭据。
 

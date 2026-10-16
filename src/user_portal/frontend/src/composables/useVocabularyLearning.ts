@@ -22,6 +22,11 @@ export function useVocabularyLearning() {
   const mode = ref<VocabularyMode>('new')
   const selectedOption = ref<string | null>(null)
   const answerLocked = ref(false)
+  const letters = ref<string[]>([])
+  const composing = ref(false)
+  const canSubmitLetters = computed(() => question.value?.direction === 'FillLetters'
+    && letters.value.length > 0 && letters.value.length === question.value.pattern?.filter(value => value === null).length
+    && letters.value.every(value => /^\p{L}$/u.test(value)))
   let generation = 0, disposed = false, started = 0
   let pendingAnswer: object | null = null
   let retryAction: (() => Promise<void>) | null = null
@@ -42,7 +47,7 @@ export function useVocabularyLearning() {
   async function playAudio(locale: VocabularyAudio['locale']) {
     const issued = question.value
     if (!issued || !questionVisible.value || !studentId.value
-      || issued.direction === 'ChineseToEnglish' && !result.value) return
+      || issued.direction !== 'EnglishToChinese' && !result.value) return
     clearAudio()
     const epoch = audioGeneration, id = studentId.value, questionId = issued.id
     const controller = new AbortController()
@@ -171,29 +176,32 @@ export function useVocabularyLearning() {
       await snapshot(controller, id, valid)
     }, () => question.value && !result.value && !expired.value ? refresh() : next(selectedMode))
   }
-  async function answer(optionId: string | null = null) {
-    if (!question.value || result.value || expired.value || loading.value) return
+  async function answer(optionId: string | null = null, fillLetters = false) {
+    if (!question.value || !questionVisible.value || result.value || expired.value || loading.value || composing.value) return
+    if (fillLetters && !canSubmitLetters.value || optionId && question.value.direction === 'FillLetters') return
     if (!pendingAnswer) {
       selectedOption.value = optionId; answerLocked.value = true
-      pendingAnswer = { ...(optionId ? { optionId } : { unknown: true }), elapsedMs: Math.min(86400000, Math.max(0, Date.now() - started)), ...localTime() }
+      pendingAnswer = { ...(fillLetters ? { letters: [...letters.value] } : optionId ? { optionId } : { unknown: true }), elapsedMs: Math.min(86400000, Math.max(0, Date.now() - started)), ...localTime() }
     }
     const issued = question.value.id, body = pendingAnswer
     await run(async (controller, id, valid) => {
       const scored = await request<VocabularyAnswer>(`questions/${encodeURIComponent(issued)}/answer?studentId=${encodeURIComponent(id)}`, controller, body)
-      if (!valid()) return
+      if (!valid() || question.value?.id !== issued) return
       result.value = scored
       // Refresh failure must retain the committed answer and its correct option.
       await snapshot(controller, id, valid)
     }, () => result.value ? refresh() : answer())
   }
+  async function submitLetters() { await answer(null, true) }
   // Keyboard shortcuts act only on the visible question card: 1-4 answer, Enter requests the next question.
   function shortcut(key: string): boolean {
     const current = question.value
-    if (!current || !questionVisible.value || loading.value) return false
+    if (!current || !questionVisible.value || loading.value || composing.value) return false
     const index = Number(key) - 1
-    if (Number.isInteger(index) && index >= 0 && index < current.options.length && !result.value && !expired.value && !answerLocked.value) {
-      void answer(current.options[index].optionId); return true
+    if (Number.isInteger(index) && index >= 0 && index < (current.options?.length ?? 0) && current.direction !== 'FillLetters' && !result.value && !expired.value && !answerLocked.value) {
+      void answer(current.options![index]!.optionId); return true
     }
+    if (key === 'Enter' && !result.value && !expired.value && !answerLocked.value && canSubmitLetters.value) { void submitLetters(); return true }
     if (key === 'Enter' && (result.value || expired.value)) { void next(); return true }
     return false
   }
@@ -203,9 +211,12 @@ export function useVocabularyLearning() {
     today.value = null; reviews.value = null; freeQuestion.value = false; question.value = null; result.value = null; pendingAnswer = null; retryAction = null
     loading.value = false; error.value = ''; notice.value = ''; noPlan.value = false; expired.value = false; selectedOption.value = null; answerLocked.value = false
   }
-  watch(question, clearAudio, { flush: 'sync' })
+  watch(question, value => {
+    clearAudio(); composing.value = false
+    letters.value = value?.direction === 'FillLetters' ? (value.pattern ?? []).filter(char => char === null).map(() => '') : []
+  }, { flush: 'sync' })
   watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

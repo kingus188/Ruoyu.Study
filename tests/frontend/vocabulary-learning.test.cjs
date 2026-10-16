@@ -346,3 +346,110 @@ test('audio during next is stopped when new question replaces the still-visible 
  const next=h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.audio.length,1)
  resolve(response({status:'question',question:{...question,id:'replacement'}}));await next;assert.equal(h.audio[0].src,'');h.dispose()
 })
+
+// Mount the real SFC on a small in-memory host. Vue owns the refs, render updates and
+// lifecycle; only native element focus/selection/scroll and browser events are replaced.
+function learningUI(h) {
+ const document={activeElement:null},listeners=new Map(),viewport=new Map(),scrolls=[]
+ const browser={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),visualViewport:{addEventListener:(name,fn)=>viewport.set(name,fn),removeEventListener:name=>viewport.delete(name)}}
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
+ const parsed=compiler.parse(source),script=compiler.compileScript(parsed.descriptor,{id:'learning-input',inlineTemplate:true})
+ const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{},window:browser,document,console:{warn:(...v)=>h.logs.push(v),error:(...v)=>h.logs.push(v),log:(...v)=>h.logs.push(v)}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>h.state},context.exports)
+ const make=(tag,text='')=>vue.markRaw({tag,text,props:{},children:[],parent:null,value:'',selected:0,focus(){if(this.props.disabled)return;document.activeElement=this;this.props.onFocus?.({target:this})},select(){this.selected++},scrollIntoView(options){scrolls.push({tag:this.tag,options})},contains(node){return this===node||this.children.some(child=>child.contains(node))}})
+ const renderer=vue.createRenderer({
+  createElement:tag=>make(tag),createText:text=>make('#text',text),createComment:text=>make('#comment',text),
+  setText:(node,text)=>node.text=text,setElementText:(node,text)=>{node.text=text;node.children=[]},
+  patchProp:(node,key,old,value)=>{node.props[key]=value;if(key==='value')node.value=value},
+  insert:(node,parent,anchor=null)=>{if(node.parent){const i=node.parent.children.indexOf(node);if(i>=0)node.parent.children.splice(i,1)}node.parent=parent;const i=anchor?parent.children.indexOf(anchor):-1;if(i<0)parent.children.push(node);else parent.children.splice(i,0,node)},
+  remove:node=>{const i=node.parent?.children.indexOf(node);if(i>=0)node.parent.children.splice(i,1);node.parent=null},
+  parentNode:node=>node.parent,nextSibling:node=>node.parent?.children[node.parent.children.indexOf(node)+1]??null,
+ })
+ const container=make('root'),app=renderer.createApp(context.exports.default);app.mount(container)
+ const all=()=>{const out=[];const visit=node=>{out.push(node);node.children.forEach(visit)};visit(container);return out}
+ const text=node=>node.text+node.children.map(text).join('')
+ const event=(node,extra={})=>({target:node,isComposing:false,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true},...extra})
+ return {document,listeners,viewport,scrolls,all,text,inputs:()=>all().filter(node=>node.tag==='input'),button:label=>all().find(node=>node.tag==='button'&&text(node)===label),
+  input(index,value,extra={}){const node=this.inputs()[index];node.value=value;node.props.onInput(event(node,extra))},
+  paste(index,value){const node=this.inputs()[index],e=event(node,{clipboardData:{getData:()=>value}});node.props.onPaste(e);return e},
+  key(index,key,extra={}){const node=this.inputs()[index],e=event(node,{key,...extra});node.props.onKeydown(e);return e},
+  start(index){const node=this.inputs()[index];node.props.onCompositionstart(event(node))},
+  end(index,value){const node=this.inputs()[index];node.value=value;node.props.onCompositionend(event(node))},
+  click(label){const node=this.button(label);assert.ok(node,label);if(!node.props.disabled)return node.props.onClick()},
+  global(key,extra={}){const e=event(null,{key,...extra});listeners.get('keydown')?.(e);return e},
+  dispose(){app.unmount()}}
+}
+const fillQuestion={id:'fill-question',kind:'Review',direction:'FillLetters',prompt:'交谈；会话',pattern:['c','o',null,'v',null,'r',null,'a',null,'i',null,'n'],expiresAt:'2030-01-01T12:00:00Z'}
+const fillScore=(result='Correct',word='conversation')=>({questionId:fillQuestion.id,result,correctOptionId:null,correctWord:word,rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
+const fillFetch=(url,o)=>isAudio(url)?response(audioResult()):url.includes('/next?')?response({status:'question',question:fillQuestion}):url.includes('/answer?')?response(fillScore(JSON.parse(o.body).unknown?'Unknown':'Correct')):basic(url,o)
+test('fill real SFC renders visible scalar pattern, blank accessibility and initial focus; submit starts disabled',async()=>{
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush()
+ assert.match(ui.text(ui.all()[0]),/填写缺少的字母|交谈；会话/);assert.equal(ui.inputs().length,5);assert.equal(ui.document.activeElement,ui.inputs()[0]);assert.ok(ui.inputs()[0].selected)
+ for(const [index,input] of ui.inputs().entries()){
+  assert.equal(input.props['aria-label'],`第 ${index+1} 个空`)
+  for(const key of ['autocomplete','autocapitalize','autocorrect'])assert.equal(input.props[key],'off')
+  assert.equal(input.props.spellcheck,false);assert.equal(input.props.inputmode,'text');assert.equal(input.props.enterkeyhint,'done');assert.equal('maxlength' in input.props,false)
+ }
+ assert.equal(ui.button('提交').props.disabled,true);assert.equal(ui.all().find(n=>n.tag==='h3').props.lang,'zh')
+ assert.doesNotMatch(ui.text(ui.all()[0]),/conversation|正确单词|正确答案读音/);assert.ok(ui.scrolls.some(n=>n.tag==='button'))
+ ui.dispose();h.dispose()
+})
+test('fill typing, nonletters, supplementary scalar, empty backspace and paste use actual input handlers',async()=>{
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush()
+ ui.input(0,'1-🦊');await flush();assert.equal(h.state.letters.value[0],'');assert.equal(ui.inputs()[0].value,'')
+ ui.input(0,'𐐨');await flush();assert.equal(h.state.letters.value[0],'𐐨');assert.equal(ui.document.activeElement,ui.inputs()[1]);assert.equal(ui.inputs()[0].value,'𐐨')
+ const back=ui.key(1,'Backspace');await flush();assert.equal(back.prevented,true);assert.equal(h.state.letters.value[0],'');assert.equal(ui.document.activeElement,ui.inputs()[0])
+ const paste=ui.paste(0,'N1 E-𐐨🦊To!overflow');await flush();assert.equal(paste.prevented,true);assert.deepEqual([...h.state.letters.value],['N','E','𐐨','T','o']);assert.equal(ui.document.activeElement,ui.inputs()[4]);assert.equal(ui.button('提交').props.disabled,false)
+ ui.input(2,'');await flush();assert.equal(ui.button('提交').props.disabled,true);ui.key(2,'Enter');await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ ui.dispose();h.dispose()
+})
+test('fill composition defers input and suppresses Enter, shortcuts and unknown until compositionend',async()=>{
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush();ui.paste(0,'Nesto');await flush()
+ ui.start(0);ui.input(0,'拼音',{isComposing:true});ui.key(0,'Enter',{isComposing:true});ui.global('Enter',{isComposing:true});ui.global('1');await h.state.answer(null);await h.state.submitLetters();await flush()
+ assert.equal(h.state.composing.value,true);assert.equal(h.state.letters.value[0],'N');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ ui.end(0,'𐐨');await flush();assert.equal(h.state.composing.value,false);assert.equal(h.state.letters.value[0],'𐐨');assert.equal(ui.inputs()[0].value,'𐐨');assert.equal(ui.document.activeElement,ui.inputs()[1])
+ ui.key(1,'Enter',{keyCode:229});ui.global('Enter',{keyCode:229});await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ ui.dispose();h.dispose()
+})
+test('fill exact original-case request, duplicate click and network retry preserve the complete immutable action',async()=>{
+ let resolve,hold=true;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,o)=>url.includes('/answer?')&&hold?pending:fillFetch(url,o)),ui=learningUI(h);await flush();await h.state.next();await flush();ui.paste(0,'NeStO');await flush()
+ const op=ui.click('提交');await ui.click('提交');await h.state.submitLetters();await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);assert.ok(ui.inputs().every(n=>n.props.disabled));assert.equal(ui.button('提交').props.disabled,true);assert.equal(ui.button('不认识').props.disabled,true)
+ ui.input(0,'x');resolve(response(null,503));await op;await flush();hold=false;await h.state.retry();await flush()
+ const calls=h.requests.filter(r=>r.url.includes('/answer?')),body=JSON.parse(calls[0].options.body)
+ assert.deepEqual(Object.keys(body).sort(),['elapsedMs','letters','localDate','tzOffsetMinutes']);assert.deepEqual(body.letters,['N','e','S','t','O']);assert.match(body.localDate,/^\d{4}-\d{2}-\d{2}$/);assert.ok(body.elapsedMs>=0&&body.elapsedMs<=86400000);assert.ok(body.tzOffsetMinutes>=-720&&body.tzOffsetMinutes<=840);assert.equal(calls[0].options.body,calls[1].options.body)
+ assert.equal(h.state.result.value.result,'Correct');assert.ok(ui.inputs().every(n=>n.props.disabled));assert.equal(ui.inputs().filter(n=>n.props.class.includes('correct')).length,5);assert.match(ui.text(ui.all()[0]),/正确单词：conversation|答对了/)
+ assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose()
+})
+for(const [typed,expected,equal] of [['𐐨','𐐀',true],['ᾀ','ᾈ',true],['ß','ẞ',false],['ß','ß',true],['ı','I',false],['ſ','S',true]])test(`fill scalar marking ${typed}/${expected} matches invariant simple uppercase`,async()=>{
+ const q={...fillQuestion,pattern:['a',null,'-','𐐀',' ',"'"]}
+ const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:q}):url.includes('/answer?')?response(fillScore(equal?'Correct':'Wrong',`a${expected}-𐐀 '`)):fillFetch(url,o)),ui=learningUI(h)
+ await flush();await h.state.next();await flush();assert.equal(ui.inputs().length,1);assert.equal(ui.all().filter(n=>n.props.class==='visible-letter').map(ui.text).join(''),"a-𐐀 '")
+ ui.input(0,typed);await flush();await ui.click('提交');await flush();assert.ok(ui.inputs()[0].props.class.includes(equal?'correct':'wrong'));assert.match(ui.text(ui.all()[0]),equal?/答对了/:/答错了/)
+ ui.dispose();h.dispose()
+})
+for(const freeMode of [false,true])for(const result of ['Correct','Wrong','Unknown'])test(`fill ${freeMode?'free':'daily'} ${result}: unknown action, audio unlock and result remain server owned`,async()=>{
+ const h=harness((url,o)=>url.includes('/today?')&&freeMode?response(null,404,'VOCAB_PLAN_NOT_FOUND'):url.includes('/answer?')?response(fillScore(result)):fillFetch(url,o)),ui=learningUI(h)
+ await flush();await h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0);assert.doesNotMatch(ui.text(ui.all()[0]),/正确答案读音/)
+ if(result==='Unknown')await ui.click('不认识');else{ui.paste(0,result==='Wrong'?'Xesto':'Nesto');await flush();await ui.click('提交')}await flush()
+ assert.equal(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).unknown,result==='Unknown'?true:undefined)
+ assert.match(ui.text(ui.all()[0]),/正确单词：conversation|正确答案读音/);assert.equal(h.state.result.value.result,result)
+ await h.state.playAudio('en-GB');assert.equal(h.audio.length,1);assert.equal(h.audio[0].playCount,1)
+ assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose();assert.equal(h.audio[0].src,'')
+})
+test('fill number shortcuts are inert; Enter on a full input submits once and scored Enter gets a clear new question',async()=>{
+ let issued=0;const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:{...fillQuestion,id:'fill-'+(++issued)}}):fillFetch(url,o)),ui=learningUI(h)
+ await flush();await h.state.next();await flush();for(const key of ['1','2','3','4']){assert.equal(h.state.shortcut(key),false);ui.global(key)}ui.global('Enter');await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ ui.paste(0,'Nesto');await flush();const enter=ui.key(4,'Enter');assert.equal(enter.prevented,true);assert.equal(enter.stopped,true);await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ ui.global('Enter');await flush();assert.equal(issued,2);assert.deepEqual([...h.state.letters.value],['','','','','']);assert.equal(h.state.result.value,null);assert.equal(ui.document.activeElement,ui.inputs()[0]);ui.dispose();h.dispose()
+})
+for(const action of ['switch','logout','dispose'])test(`fill ${action} clears letters/composition and refuses a late scored word`,async()=>{
+ let resolve;const pending=new Promise(r=>resolve=r);const h=harness((url,o)=>url.includes('/answer?')?pending:fillFetch(url,o)),ui=learningUI(h)
+ await flush();await h.state.next();await flush();ui.paste(0,'NeStO');await flush();const op=ui.click('提交');await flush()
+ if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else{ui.dispose();h.dispose()}await flush()
+ assert.deepEqual([...h.state.letters.value],[]);assert.equal(h.state.composing.value,false);resolve(response(fillScore('Wrong','STALEWORDCANARY')));await op;await flush();assert.equal(h.state.result.value,null);assert.doesNotMatch(ui.text(ui.all()[0]),/STALEWORDCANARY/);assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose()
+})
+test('fill viewport resize after keyboard focus scrolls submit into view and removes listeners on unmount',async()=>{
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush();const count=ui.scrolls.length;ui.viewport.get('resize')();await flush();assert.ok(ui.scrolls.length>count);assert.equal(ui.scrolls.at(-1).tag,'button');ui.dispose();assert.equal(ui.viewport.size,0);assert.equal(ui.listeners.size,0);h.dispose()
+})

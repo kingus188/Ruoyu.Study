@@ -13,16 +13,18 @@ export type VocabularyMode = 'new' | 'review' | 'extra'
 export interface VocabularyQuestion {
   id: string
   kind: 'New' | 'Review' | 'Extra'
-  direction: 'EnglishToChinese' | 'ChineseToEnglish'
+  direction: 'EnglishToChinese' | 'ChineseToEnglish' | 'FillLetters'
   prompt: string
-  options: { optionId: string; text: string }[]
+  options?: { optionId: string; text: string }[]
+  pattern?: (string | null)[]
   expiresAt: string
 }
 export type VocabularyNext = { status: 'question'; question: VocabularyQuestion } | { status: 'done'; reason: string }
 export interface VocabularyAnswer {
   questionId: string
   result: 'Correct' | 'Wrong' | 'Unknown'
-  correctOptionId: string
+  correctOptionId: string | null
+  correctWord?: string
   rating: string
   dueAt: string
 }
