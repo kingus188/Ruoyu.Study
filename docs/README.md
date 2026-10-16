@@ -94,7 +94,6 @@ docs/
 | `PROJECT.md` | 仓库结构事实索引 |
 | `CONTEXT-MAP.md` | 领域上下文、术语入口和关系索引 |
 | `AGENTS.md` | 跨 Agent 核心规则 |
-| `CLAUDE.md` | Claude Code 对 `AGENTS.md` 的导入入口 |
 | `.agent/rules/documentation-policy.md` | 文档权威位置与同步条件 |
 | `.agent/rules/coding-policy.md` | .NET 与 Vue/TypeScript 编码规范 |
 | `.agent/designs/` | 已批准的治理设计 |
