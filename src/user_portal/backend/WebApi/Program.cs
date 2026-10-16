@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared;
 using Microsoft.AspNetCore.Http.Features;
 using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.Consul.Shared;
@@ -121,6 +122,7 @@ builder.Services.Configure<IdentitySmsSettings>(opts =>
 });
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
+builder.Services.AddIdentityPasswordChange();
 
 builder.Services.AddControllers();
 
@@ -178,6 +180,7 @@ app.Use(async (context, next) =>
     await next(context);
 });
 
+app.UsePasswordChangeNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 

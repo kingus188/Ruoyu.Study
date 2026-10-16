@@ -34,6 +34,12 @@ BFF 使用共享 [IdentityTokenExchange](../../../../ruoyu.common/docs/bff-share
 
 Identity 回调、check-assistant、`/me` 与共享 SSO 行为继续沿用现有实现；本能力不改变会话存储、刷新、退出、授权模型或数据库结构。教师/助教互斥仍属于现有身份管理流程，登录接口不另发一次远程互斥请求。
 
+## Self-service password change
+
+`POST /api/auth/change-password` accepts `currentPassword` and `newPassword` for an authenticated session whose validated `auth_method` is exactly `Password`. The Portal stores no password; the shared endpoint proxies the change to SignaCore. The result codes, fixed messages, no-store headers, cancellation/unknown-outcome behavior and caller logout responsibility are defined in the [shared password-change contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change).
+
+`backend/Tests/PasswordChangeBoundaryTests.cs` exercises this endpoint through the real default JWT validator, with static test signing keys and a fake outbound client; it does not require a real account or Identity service.
+
 ## 验证
 
 `backend/Tests/AuthControllerTests.cs` 保留既有短信和 `/me` 回归；`backend/Tests/AuthLoginTests.cs` 覆盖两个匿名入口、grant 请求内容、相同 userId 的业务资料一致性、权限拒绝、历史短信回填、无手机号/科目、学生服务降级、上游异常与取消。

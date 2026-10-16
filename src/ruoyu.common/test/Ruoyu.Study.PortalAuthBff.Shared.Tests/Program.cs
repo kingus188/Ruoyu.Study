@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Ruoyu.Study.PortalAuthBff.Shared.Controllers;
@@ -21,9 +22,13 @@ builder.Services.AddHttpClient("IdentityService");
 // Shared services (concrete implementations from PortalAuthBff.Shared)
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
+builder.Services.AddIdentityPasswordChange();
 builder.Services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>();
 
 var app = builder.Build();
+app.UsePasswordChangeNoStore();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.Run();
 

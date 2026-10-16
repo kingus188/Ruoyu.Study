@@ -62,6 +62,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddHttpClient("IdentityService")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
+            services.AddHttpClient(IdentityPasswordChangeClient.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
+
             // IStudentHttpClient mock (replaces former gRPC client)
             services.RemoveAll(typeof(IStudentHttpClient));
             services.AddSingleton(MockStudentClient.Object);
