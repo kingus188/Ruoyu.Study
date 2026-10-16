@@ -163,14 +163,22 @@ public static class VocabularyLearningHttpEndpoints
         {
             return Error(400, "VOCAB_STUDENT_ID_REQUIRED", "Student id is required.");
         }
-        if (request.Unknown && request.OptionId is not null)
+        List<string>? letters = null;
+        if (request.Letters.ValueKind != JsonValueKind.Undefined)
         {
+            if (request.Letters.ValueKind != JsonValueKind.Array || request.OptionId is not null || request.Unknown)
+                return MapDomainError(new VocabLettersInvalidException());
+            letters = [];
+            foreach (var entry in request.Letters.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.String)
+                    return MapDomainError(new VocabLettersInvalidException());
+                try { letters.Add(entry.GetString()!); }
+                catch (InvalidOperationException) { return MapDomainError(new VocabLettersInvalidException()); }
+            }
+        }
+        if (letters is null && request.Unknown && request.OptionId is not null)
             return Error(400, "VOCAB_OPTION_INVALID", "Send either optionId or unknown, not both.");
-        }
-        if (!request.Unknown && request.OptionId is null)
-        {
-            return Error(400, "VOCAB_OPTION_INVALID", "Either optionId or unknown is required.");
-        }
         if (request.ElapsedMs < 0 || request.ElapsedMs > MaxElapsedMs)
         {
             return Error(400, "VOCAB_ELAPSED_INVALID", "Elapsed milliseconds must be between 0 and 86400000.");
@@ -188,8 +196,12 @@ public static class VocabularyLearningHttpEndpoints
         {
             var result = await learningService.AnswerAsync(
                 questionId, request.StudentId, request.OptionId, request.Unknown,
-                (int)Math.Min(request.ElapsedMs, int.MaxValue), localDate, cancellationToken).ConfigureAwait(false);
+                (int)Math.Min(request.ElapsedMs, int.MaxValue), localDate, cancellationToken, letters).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = ToDto(result) });
+        }
+        catch (VocabOptionInvalidException) when (!request.Unknown && request.OptionId is null && letters is null)
+        {
+            return Error(400, "VOCAB_OPTION_INVALID", "Either optionId or unknown is required.");
         }
         catch (Exception error)
         {
@@ -244,8 +256,18 @@ public static class VocabularyLearningHttpEndpoints
         teacherAdjustedAt = snapshot.TeacherAdjustedAt,
     };
 
-    /// <summary>题目视图：只含题干、方向、种类与不透明选项；任何对错字段都不出现。</summary>
-    private static object ToDto(VocabIssuedQuestionModel question) => new
+    /// <summary>Safe pending view: choices or scalar pattern, without stored answers.</summary>
+    private static object ToDto(VocabIssuedQuestionModel question) => question.Direction == VocabQuestionDirection.FillLetters
+        ? new
+        {
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            pattern = question.LetterPattern,
+            expiresAt = question.ExpiresAt,
+        }
+        : new
     {
         question.Id,
         kind = question.Kind.ToString(),
@@ -259,7 +281,17 @@ public static class VocabularyLearningHttpEndpoints
         expiresAt = question.ExpiresAt,
     };
 
-    private static object ToDto(VocabAnswerResult result) => new
+    private static object ToDto(VocabAnswerResult result) => result.CorrectWord is not null
+        ? new
+        {
+            questionId = result.QuestionId,
+            result = result.Result.ToString(),
+            correctOptionId = result.CorrectOptionId,
+            correctWord = result.CorrectWord,
+            rating = result.Rating.ToString(),
+            dueAt = result.DueAt,
+        }
+        : new
     {
         questionId = result.QuestionId,
         result = result.Result.ToString(),
@@ -278,6 +310,7 @@ public static class VocabularyLearningHttpEndpoints
         VocabStudentNotFoundException => Error(404, "VOCAB_STUDENT_NOT_FOUND", error.Message),
         VocabQuestionNotFoundException => Error(404, "VOCAB_QUESTION_NOT_FOUND", error.Message),
         VocabQuestionExpiredException => Error(410, "VOCAB_QUESTION_EXPIRED", error.Message),
+        VocabLettersInvalidException => Error(400, "VOCAB_LETTERS_INVALID", error.Message),
         VocabOptionInvalidException => Error(400, "VOCAB_OPTION_INVALID", error.Message),
         VocabDayNotCompletedException => Error(409, "VOCAB_DAY_NOT_COMPLETED", error.Message),
         VocabCatalogUnavailableException => Error(503, CatalogUnavailable, error.Message),
@@ -315,6 +348,9 @@ public sealed class AnswerVocabQuestionRequest
 
     /// <summary>不认识（等同答错）。</summary>
     public bool Unknown { get; set; }
+
+    /// <summary>Unparsed to return the fixed domain error for invalid letter shapes.</summary>
+    public JsonElement Letters { get; set; }
 
     public long ElapsedMs { get; set; }
 

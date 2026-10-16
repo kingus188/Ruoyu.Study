@@ -104,7 +104,7 @@ public sealed class VocabIssuedQuestionModel
     /// <summary>Visible characters and null blanks; persisted only, never an answer DTO.</summary>
     public List<string?>? LetterPattern { get; set; }
 
-    /// <summary>Exact answer word, kept internal until answer handling supports this direction.</summary>
+    /// <summary>Exact answer word, revealed only after saved judgement.</summary>
     public string? AnswerWord { get; set; }
 
     public DateTimeOffset IssuedAt { get; set; }
@@ -167,6 +167,7 @@ public sealed record VocabAnswerResult(
     VocabAttemptResult Result,
     Guid? CorrectOptionId,
     ReviewRating Rating,
-    DateTimeOffset DueAt);
+    DateTimeOffset DueAt,
+    string? CorrectWord = null);
 
 public sealed record VocabFreeReviewSnapshot(Guid StudentId, DateOnly LocalDate, int AllDue);

@@ -12,6 +12,9 @@ public sealed class VocabularyLearningOptions
     /// <summary>答对但用时超过该阈值（毫秒）评 Hard；默认 8000。服务端以 issuedAt→answeredAt 兜底取较大值。</summary>
     public int SlowAnswerMs { get; set; } = 8000;
 
+    /// <summary>Correct fill-in-letters answers above this duration receive Hard.</summary>
+    public int FillLettersSlowAnswerMs { get; set; } = 15000;
+
     /// <summary>题目有效期（分钟）；过期后作答返回 410，不判分。默认 30。</summary>
     public int QuestionExpiryMinutes { get; set; } = 30;
 
@@ -21,6 +24,11 @@ public sealed class VocabularyLearningOptions
         if (options.SlowAnswerMs <= 0)
         {
             yield return $"{SectionName}:SlowAnswerMs must be greater than 0.";
+        }
+
+        if (options.FillLettersSlowAnswerMs <= 0)
+        {
+            yield return $"{SectionName}:FillLettersSlowAnswerMs must be greater than 0.";
         }
 
         if (options.QuestionExpiryMinutes < 1)
