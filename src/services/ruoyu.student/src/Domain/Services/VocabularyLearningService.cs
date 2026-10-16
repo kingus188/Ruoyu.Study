@@ -47,7 +47,7 @@ public sealed class VocabularyLearningService
     private readonly IUnitOfWork _unitOfWork;
     private readonly VocabularyLearningOptions _options;
     private readonly ILogger<VocabularyLearningService>? _logger;
-    private readonly Func<bool> _directionFlip;
+    private readonly Func<int, int> _pickIndex;
 
     public VocabularyLearningService(
         IStudentProfileRepository studentRepository,
@@ -63,7 +63,7 @@ public sealed class VocabularyLearningService
         IUnitOfWork unitOfWork,
         IOptions<VocabularyLearningOptions> options,
         ILogger<VocabularyLearningService>? logger = null,
-        Func<bool>? directionFlip = null)
+        Func<int, int>? pickIndex = null)
     {
         _studentRepository = studentRepository;
         _planRepository = planRepository;
@@ -78,7 +78,7 @@ public sealed class VocabularyLearningService
         _unitOfWork = unitOfWork;
         _options = options.Value;
         _logger = logger;
-        _directionFlip = directionFlip is null ? static () => Random.Shared.Next(2) == 1 : directionFlip;
+        _pickIndex = pickIndex ?? Random.Shared.Next;
     }
 
     // ===== 今日快照 =====
@@ -606,6 +606,20 @@ public sealed class VocabularyLearningService
             return null;
         }
 
+        if (direction == VocabQuestionDirection.FillLetters)
+        {
+            var answer = generated.Options.FirstOrDefault(option => option.IsCorrect)?.Text
+                ?? throw new VocabCatalogUnavailableException();
+            if (!LetterHiding.IsEligible(answer))
+            {
+                // Changed catalog content can disagree with the saved card key.
+                direction = (VocabQuestionDirection)(_pickIndex(2) + 1);
+                if (direction == VocabQuestionDirection.EnglishToChinese)
+                    return await CreateQuestionAsync(studentId, planId, bookId, kind, entry, direction, unitId, now, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
         return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, direction, unitId, generated, now);
     }
 
@@ -620,8 +634,9 @@ public sealed class VocabularyLearningService
         VocabGeneratedQuestion generated,
         DateTimeOffset now)
     {
-        // 不透明选项 ID 在服务端生成；isCorrect 只用于落库正确选项 ID，随后即丢弃。
-        var options = generated.Options
+        var fillLetters = direction == VocabQuestionDirection.FillLetters;
+        // Only choice questions retain options; fill-in-letters keeps the answer and pattern.
+        var options = fillLetters ? [] : generated.Options
             .Select(option => new VocabQuestionOption(Guid.NewGuid(), option.Text))
             .ToList();
         var correctIndex = -1;
@@ -633,7 +648,7 @@ public sealed class VocabularyLearningService
                 break;
             }
         }
-        if (correctIndex < 0 || options.Count < 2)
+        if (correctIndex < 0 || (!fillLetters && options.Count < 2))
         {
             throw new VocabCatalogUnavailableException();
         }
@@ -653,7 +668,9 @@ public sealed class VocabularyLearningService
             Direction = direction,
             Prompt = generated.Prompt,
             Options = options,
-            CorrectOptionId = options[correctIndex].OptionId,
+            CorrectOptionId = fillLetters ? null : options[correctIndex].OptionId,
+            AnswerWord = fillLetters ? generated.Options[correctIndex].Text : null,
+            LetterPattern = fillLetters ? LetterHiding.Create(generated.Options[correctIndex].Text, _pickIndex) : null,
             IssuedAt = now,
             ExpiresAt = now.AddMinutes(_options.QuestionExpiryMinutes),
             AnsweredAt = null,
@@ -662,7 +679,7 @@ public sealed class VocabularyLearningService
 
     /// <summary>
     /// 复习发题：按到期时间升序服务该学生全部到期卡（不限书），跳过在途复习题；
-    /// 词库目标复用该卡最近一次已发题目的 wordId/meaningId/bookId（方向两路随机）。
+    /// The saved target is reused; eligible reviews can use three directions when enabled.
     /// </summary>
     private async Task<VocabNextQuestionOutcome> ServeNextReviewAsync(
         Guid studentId, Guid? planId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -682,7 +699,8 @@ public sealed class VocabularyLearningService
                 if (latest is null || string.IsNullOrWhiteSpace(latest.BookId)
                     || string.IsNullOrWhiteSpace(latest.WordId) || string.IsNullOrWhiteSpace(latest.MeaningId)) continue;
                 var entry = new VocabularyScopeEntry(latest.WordId, card.WordKey, latest.MeaningId, card.MeaningKey, null);
-                var direction = _directionFlip() ? VocabQuestionDirection.ChineseToEnglish : VocabQuestionDirection.EnglishToChinese;
+                var typeCount = _options.FillLettersEnabled && LetterHiding.IsEligible(card.WordKey) ? 3 : 2;
+                var direction = (VocabQuestionDirection)(_pickIndex(typeCount) + 1);
                 var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, direction, null, now, cancellationToken).ConfigureAwait(false);
                 if (question is null) continue;
                 cancellationToken.ThrowIfCancellationRequested();

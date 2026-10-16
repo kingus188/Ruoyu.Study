@@ -57,10 +57,30 @@ failure or cancellation. Retry returns the saved answer without inventing missin
 progress. Replay dueAt remains the current card due date, or the saved answer time when no card
 exists; concurrent card updates can change it. Lifecycle authority remains ADR-0019.
 
-This slice reads and judges saved FillLetters questions; production issuance is not enabled.
-Generation and its default-off switch, audio locking and Portal support remain separate tasks
-under [IKMCXG](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKMCXG). Follow the ADR rollout
-order and retain a binary capable of reading direction 3 history when issuance is stopped.
+New FillLetters review issuance is controlled by `VocabularyLearning:FillLettersEnabled`
+(default `false`). With the switch off, reviews draw uniformly between directions 1–2 with the
+existing Lexarbor request. With it on, eligible card keys draw uniformly among all three types;
+other keys still use directions 1–2. New and extra-set words always use EnglishToChinese.
+
+FillLetters requests the existing Lexarbor question with `chineseToEnglish=true`, taking its
+prompt and correct option text as the saved answer word and discarding every option. Eligibility
+and hiding use Unicode letter scalars (`Rune.IsLetter`), with one pattern slot per scalar. Words
+need at least three letters and one hideable letter. Each space/hyphen segment's first letter
+and all nonletters (including punctuation and combining marks) remain visible. Hidden count is
+40% of the letters rounded away from zero, at least one and capped at the hideable count;
+positions are sampled uniformly without replacement. `explode` has three blanks; the `l`/`a` in
+`look after` and `w`/`k` plus hyphen in `well-known` stay visible.
+
+If returned content is ineligible despite the saved key, draw uniformly between directions 1–2:
+ChineseToEnglish reuses that response; EnglishToChinese fetches once more with the same target.
+Missing correct options use the existing catalog-unavailable failure. Failures, timeouts and
+cancellation in either fetch write no learning state. The distribution is uniform per issued
+question, with no balancing per card. Pattern and answer remain only in the saved question;
+pending reuse does not draw or regenerate. Disabling the switch stops new FillLetters issuance
+while saved questions remain reusable, judgeable and subject to the existing audio guard.
+Statistics and Portal support retain their owners under
+[IKMCXG](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKMCXG). Follow the
+[deployment conditions](../../development/Deployment.md#填字母存储升级与回退) before enabling it.
 
 `done` 的 reason：`new-words-completed`（当日新词目标已达成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡，此时计划 Completed 并刷新 total_words）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
@@ -139,7 +159,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
   跳过并记录告警（不计入打卡要求，不卡死当天）。复习题不带 `unitId`（目标卡可能跨书，
   定位信息复用该学生同卡最近一次已发题目的完整bookId/wordId/meaningId，不使用当前计划书ID）。所有请求固定 `sameEntryKind=true`，
   未分类词条由词库侧按单词处理。
-- **方向**：新词/再学一组（卡首次出现）固定英译中；复习题两方向随机（服务端掷硬币）。
+- **方向**：新词/再学一组固定英译中；复习按上面的开关与资格规则随机选择题型。
 - **PlanDay 归属**：作答按请求 `localDate` 归属（跨时区/跨零点）；`completedAt` 一旦写入不撤销，
   后续进度仍可计入同日但完成时刻不变。作答路径生成当日行时若词库不可用，退化为空复习快照
   （已发出的题仍可判分；该日范围内复习要求因此缺失，属已知边界）；`today`/`next` 首次生成
@@ -152,6 +172,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `VocabularyLearning:SlowAnswerMs` | 8000 | 答对但用时超过该毫秒数评 Hard |
+| `VocabularyLearning:FillLettersEnabled` | false | Enable new FillLetters review issuance only after the coordinated Student and Portal rollout; saved questions remain usable when false |
 | `VocabularyLearning:FillLettersSlowAnswerMs` | 15000 | Correct fill-in-letters answers above this duration receive Hard; must be strictly positive |
 | `VocabularyLearning:QuestionExpiryMinutes` | 30 | 题目有效期（分钟），过期作答 410 |
 
@@ -159,7 +180,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 
 ## 不包含（由后续任务实现，见 IKKT3Y 拆分）
 
-易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型（填字母已支持存储题目的投影与判分，生成/开关、发音门禁与 Portal 支持仍见 IKMCXG）、
+易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、听音题型（填字母已支持存储、投影、判分、默认关闭的签发与发音门禁；统计与 Portal 支持仍见 IKMCXG）、
 FSRS 参数优化器。无进行中计划的到期复习使用独立入口，见 [FreeReview](./FreeReview.md)，不生成计划日。
 
 ## 数据库依赖
@@ -178,6 +199,7 @@ FSRS 参数优化器。无进行中计划的到期复习使用独立入口，见
   再学一组、范围学完 Completed + total_words 刷新、判分映射、重复提交、过期、单元重试、
   跳过、词库故障不改状态、本地日期归属）。
 - FillLetters: `Tests/VocabularyFillLettersAnswerPostgresTests.cs` covers real PostgreSQL/HTTP projection, scalar judging, invalid-input no-write fingerprints, concurrency and both save boundaries; `Tests/Vocabulary/VocabularyLearningOptionsTests.cs` covers startup validation.
+- Issuance: `Tests/Vocabulary/VocabularyFillLettersIssuanceTests.cs` uses real PostgreSQL and controlled Lexarbor HTTP for switch/type selection, saved safe projection, both fallback directions, pending reuse after disablement and no-write failures/cancellation in either fetch. `Tests/Vocabulary/LetterHidingTests.cs` checks scalar/segment/count properties across seeds and uniform subset selection.
 - HTTP 契约（Kestrel）：`Tests/Vocabulary/VocabularyLearningHttpEndpointTests.cs`
   （出题响应不含对错字段的序列化断言、参数校验、404/409/410/503 信封）。
 - Lexarbor 客户端与适配器（伪造 HTTP）：`Tests/Vocabulary/LexarborQuestionClientTests.cs`

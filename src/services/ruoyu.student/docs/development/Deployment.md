@@ -181,6 +181,10 @@ Student__Integration__Mistake__SourceHandoffsEnabled=false是严格bool启动快
 
 ## 填字母存储升级与回退
 
-`AddVocabularyFillLetters`增加字母题的内部存储并放宽选择题两列。当前版本没有生产方向3签发能力，不能据此启用题型。先在维护窗口停止旧Student写方，备份完整学习数据，应用迁移并升级全部Student实例；核验NULL安全读取和互斥CHECK后再恢复写入。旧二进制不能安全读取方向3，不支持新旧实例混跑。后续业务/Portal均支持后，才按[ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#填字母题型)启用签发；本变更没有开启签发或新增配置开关。
+`AddVocabularyFillLetters`增加字母题的内部存储并放宽选择题两列。签发由`VocabularyLearning:FillLettersEnabled`控制，默认false。先在维护窗口停止旧Student写方，备份完整学习数据，应用迁移并升级全部Student实例，保持开关关闭；核验NULL安全读取和互斥CHECK后再恢复写入。旧二进制不能安全读取方向3，不支持新旧实例混跑。
+
+只有全部Student实例都已包含IKMD51存储、IKMCXH判分/投影、IKMD52发音门禁、IKMCXI签发和IKMCXJ统计，并且User/Teacher Portal已部署IKMCXK、IKMCXL、IKMCXM及其拆分IKMD5W/IKMD5X后，才可把开关设为true并按现有部署流程重启实例。原始任务与实际部署/手机验收仍由[IKMCXG](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKMCXG)跟踪；发布此默认关闭能力不表示上述启用条件已满足。配置与实现见[DailyLearning](../modules/VocabularyLearning/DailyLearning.md)。
+
+回退新签发时将开关恢复false并重启，保留能读取方向3的新Student版本；已有待答题仍复用原模式、正常判分和按已保存作答解锁发音，统计继续包含它们。开关不删除历史或撤销已签发题。完整兼容边界见[ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#填字母题型)。
 
 停用未来签发入口时保留新Student/schema和学习历史。存在方向3时Down在独占锁下固定失败并保全题目、作答、列与迁移历史；不得删除学习历史以回退。仅无方向3、全部写方停机且完整备份核验后，受控Down移除本迁移的列/CHECK并恢复选择题NOT NULL。旧代码回退还必须满足自由复习等已有迁移边界。schema与专项验证见[迁移](../database/migrations.md#填字母存储迁移与回退)。

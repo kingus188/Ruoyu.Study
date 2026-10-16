@@ -57,7 +57,7 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         new UnitOfWork(_dbContext),
         Options.Create(new VocabularyFsrsOptions()));
 
-    private VocabularyLearningService CreateService() => new(
+    private VocabularyLearningService CreateService(VocabularyLearningOptions? options = null, Func<int, int>? pickIndex = null) => new(
         new StudentProfileRepository(_dbContext),
         new VocabPlanRepository(_dbContext),
         new VocabPlanDayRepository(_dbContext),
@@ -69,8 +69,8 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         _scopeReader,
         _generator,
         new UnitOfWork(_dbContext),
-        Options.Create(new VocabularyLearningOptions()),
-        directionFlip: () => false);
+        Options.Create(options ?? new VocabularyLearningOptions()),
+        pickIndex: pickIndex ?? (_ => 0));
 
     private async Task<VocabPlanModel> CreatePlanAsync(int dailyNewWords)
     {
@@ -101,6 +101,21 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         var outcome = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day);
         Assert.NotNull(outcome.Question);
         return outcome.Question!;
+    }
+
+    [Fact]
+    public async Task EnabledFillLettersKeepsNewAndExtraQuestionsEnglishToChinese()
+    {
+        _scopeReader.Entries = [Entry("explode", "burst"), Entry("look after", "care")];
+        var plan = await CreatePlanAsync(1);
+        var service = CreateService(new VocabularyLearningOptions { FillLettersEnabled = true },
+            _ => throw new InvalidOperationException("New and extra words must not draw a review type."));
+        var first = (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
+        Assert.Equal(VocabQuestionDirection.EnglishToChinese, first.Direction);
+        await service.AnswerAsync(first.Id, plan.StudentId, first.CorrectOptionId, false, 100, Day);
+        var extra = (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day)).Question!;
+        Assert.Equal(VocabQuestionDirection.EnglishToChinese, extra.Direction);
+        Assert.All(_generator.Requests, request => Assert.False(request.ChineseToEnglish));
     }
 
     // ===== 场景：学完当日新词 → 无范围内复习时当天完成 =====
