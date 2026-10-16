@@ -21,7 +21,7 @@
         <p v-if="item.snapshotIncomplete" class="history-warning">词义快照不完整，使用词键／词义键回退显示。</p>
         <div class="reason-tags"><span v-for="reason in item.reasons" :key="reason">{{ reason === 'high-error-rate' ? '高错误率' : '已记录真实遗忘' }}</span></div>
         <p>作答 {{ item.attemptCount }} 次 · 错误 {{ item.errorCount }} 次 · 错误率 {{ percent(item.errorRate) }}</p>
-        <div class="direction" v-for="direction in [{ label: '英 → 中', value: item.englishToChinese }, { label: '中 → 英', value: item.chineseToEnglish }]" :key="direction.label">
+        <div class="direction" v-for="direction in [{ label: '英 → 中', value: item.englishToChinese }, { label: '中 → 英', value: item.chineseToEnglish }, { label: '填字母', value: item.fillLetters }]" :key="direction.label">
           <p>{{ direction.label }}：{{ direction.value.attempts }} 次作答，{{ direction.value.errors }} 次错误，正确率 {{ percent(direction.value.correctRate) }}</p>
           <div class="rate-track" :aria-label="`${direction.label}正确率 ${percent(direction.value.correctRate)}`"><span v-if="direction.value.correctRate !== null" :style="{ width: `${direction.value.correctRate * 100}%` }"></span></div>
         </div>

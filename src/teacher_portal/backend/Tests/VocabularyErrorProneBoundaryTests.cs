@@ -32,8 +32,9 @@ public sealed class VocabularyErrorProneBoundaryTests
     {"studentId":"{{Student}}","requestNow":"2026-10-11T00:00:00Z","windowStart":"2026-09-11T00:00:00Z","windowEnd":"2026-10-11T00:00:00Z",
      "page":{{page}},"size":{{size}},"total":21,"thresholds":{"windowDays":30,"minimumAttempts":3,"errorRateThreshold":0.4,"minimumForgetCount":2,"secret":"secret"},
      "stateCoverageStart":null,"answerCoverageStart":"2026-09-12T00:00:00Z","knownStateLogCount":2147483648,"unknownStateLogCount":1,"historyInsufficient":true,"correctOptionId":"secret",
-     "items":[{"wordKey":"word","meaningKey":"meaning","word":"Word","meaning":"Meaning","snapshotIncomplete":true,"attemptCount":4,"errorCount":3,"errorRate":0.75,
+     "items":[{"wordKey":"word","meaningKey":"meaning","word":"Word","meaning":"Meaning","snapshotIncomplete":true,"attemptCount":8,"errorCount":4,"errorRate":0.5,
        "englishToChinese":{"attempts":4,"errors":3,"correctRate":0.25,"options":["secret"]},"chineseToEnglish":{"attempts":0,"errors":0,"correctRate":null,"correctOptionId":"secret"},
+       "fillLetters":{"attempts":4,"errors":1,"correctRate":0.75,"answerWord":"secret","letterPattern":"secret","filledLetters":["secret"]},
        "lastAnsweredAt":"2026-10-10T00:00:00Z","recordedForgetCount":2,"forgetCount":null,"stateCoverageStart":null,"answerCoverageStart":"2026-09-12T00:00:00Z",
        "knownStateLogCount":2,"unknownStateLogCount":1,"historyInsufficient":true,"reasons":["high-error-rate","recorded-forgetting"],"questionId":"secret"}]}
     """)!.AsObject();
@@ -133,6 +134,18 @@ public sealed class VocabularyErrorProneBoundaryTests
         var data = JsonNode.Parse(text)!["data"]!;
         data["knownStateLogCount"]!.GetValue<long>().Should().Be(2147483648L);
         data["items"]![0]!["forgetCount"].Should().BeNull(); data["stateCoverageStart"].Should().BeNull();
+        var expected = Snapshot(page, size)["items"]![0]!;
+        var item = data["items"]![0]!;
+        foreach (var key in new[] { "attemptCount", "errorCount", "errorRate", "englishToChinese", "chineseToEnglish" })
+        {
+            var value = expected[key]!.DeepClone();
+            if (value is JsonObject direction) { direction.Remove("options"); direction.Remove("correctOptionId"); }
+            JsonNode.DeepEquals(item[key], value).Should().BeTrue(key);
+        }
+        item["fillLetters"]!.AsObject().Count.Should().Be(3);
+        item["fillLetters"]!["attempts"]!.GetValue<long>().Should().Be(4L);
+        item["fillLetters"]!["errors"]!.GetValue<long>().Should().Be(1L);
+        item["fillLetters"]!["correctRate"]!.GetValue<double>().Should().Be(0.75);
     }
     [Theory]
     [InlineData("owner")][InlineData("page")][InlineData("size")][InlineData("threshold")]
@@ -189,6 +202,7 @@ public sealed class VocabularyErrorProneBoundaryTests
         using var factory = new Factory(); var data = Snapshot(); var row = data["items"]![0]!;
         row["attemptCount"]=0; row["errorCount"]=0; row["errorRate"]=null; row["lastAnsweredAt"]=null;
         row["englishToChinese"] = new JsonObject { ["attempts"]=0,["errors"]=0,["correctRate"]=null };
+        row["fillLetters"] = new JsonObject { ["attempts"]=0,["errors"]=0,["correctRate"]=null };
         row["reasons"] = new JsonArray("recorded-forgetting");
         if(empty) data["items"]=new JsonArray();
         factory.Reply = (_, _) => Task.FromResult(Response(200,data));
@@ -197,6 +211,62 @@ public sealed class VocabularyErrorProneBoundaryTests
         var output=JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
         output["historyInsufficient"]!.GetValue<bool>().Should().BeTrue();
         output["items"]!.AsArray().Count.Should().Be(empty?0:1);
+    }
+    [Fact]
+    public async Task Http_OlderResponseWithoutFillLetters_UsesNoAnswersAsync()
+    {
+        using var factory = new Factory(); var data = Snapshot();
+        data["items"]![0]!.AsObject().Remove("fillLetters");
+        factory.Reply = (_, _) => Task.FromResult(Response(200, data));
+        using var client = factory.Client(); using var response = await client.GetAsync(Path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var direction = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["items"]![0]!["fillLetters"]!;
+        direction["attempts"]!.GetValue<long>().Should().Be(0);
+        direction["errors"]!.GetValue<long>().Should().Be(0);
+        direction["correctRate"].Should().BeNull();
+    }
+    [Theory]
+    [InlineData("null")][InlineData("array")][InlineData("missing-attempts")][InlineData("missing-rate")]
+    [InlineData("negative-attempts")][InlineData("negative-errors")][InlineData("fractional-count")][InlineData("overflow-count")]
+    [InlineData("errors-exceed-attempts")][InlineData("negative-rate")][InlineData("rate-over-one")][InlineData("string-rate")]
+    [InlineData("answered-null-rate")][InlineData("unanswered-with-rate")]
+    public async Task Http_InvalidFillLetters_Fixed503Async(string scenario)
+    {
+        using var factory = new Factory(); var data = Snapshot(); var row = data["items"]![0]!;
+        var direction = row["fillLetters"]!.AsObject();
+        switch (scenario)
+        {
+            case "null": row["fillLetters"] = null; break;
+            case "array": row["fillLetters"] = new JsonArray(); break;
+            case "missing-attempts": direction.Remove("attempts"); break;
+            case "missing-rate": direction.Remove("correctRate"); break;
+            case "negative-attempts": direction["attempts"] = -1; break;
+            case "negative-errors": direction["errors"] = -1; break;
+            case "fractional-count": direction["attempts"] = 1.5; break;
+            case "overflow-count": direction["attempts"] = 9223372036854775808m; break;
+            case "errors-exceed-attempts": direction["errors"] = 5; break;
+            case "negative-rate": direction["correctRate"] = -0.1; break;
+            case "rate-over-one": direction["correctRate"] = 1.1; break;
+            case "string-rate": direction["correctRate"] = "NaN"; break;
+            case "answered-null-rate": direction["correctRate"] = null; break;
+            case "unanswered-with-rate": direction["attempts"] = 0; direction["errors"] = 0; break;
+        }
+        factory.Reply = (_, _) => Task.FromResult(Response(200, data));
+        using var client = factory.Client(); using var response = await client.GetAsync(Path);
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_SERVICE_UNAVAILABLE").And.NotContain("secret");
+    }
+    [Fact]
+    public async Task Http_FillLettersCountsAcceptNonnegativeInt64Async()
+    {
+        using var factory = new Factory(); var data = Snapshot();
+        data["items"]![0]!["fillLetters"] = new JsonObject { ["attempts"] = long.MaxValue, ["errors"] = 2147483648L, ["correctRate"] = 0.5 };
+        factory.Reply = (_, _) => Task.FromResult(Response(200, data));
+        using var client = factory.Client(); using var response = await client.GetAsync(Path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var direction = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["items"]![0]!["fillLetters"]!;
+        direction["attempts"]!.GetValue<long>().Should().Be(long.MaxValue);
+        direction["errors"]!.GetValue<long>().Should().Be(2147483648L);
     }
     private sealed class Factory : WebApplicationFactory<Program>
     {

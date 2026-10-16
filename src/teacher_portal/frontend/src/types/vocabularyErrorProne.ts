@@ -10,7 +10,7 @@ export interface VocabularyErrorProneItem extends VocabularyCoverage {
   wordKey: string; meaningKey: string; word: string; meaning: string
   snapshotIncomplete: boolean
   attemptCount: number; errorCount: number; errorRate: number | null
-  englishToChinese: VocabularyDirection; chineseToEnglish: VocabularyDirection
+  englishToChinese: VocabularyDirection; chineseToEnglish: VocabularyDirection; fillLetters: VocabularyDirection
   lastAnsweredAt: string | null
   recordedForgetCount: number; forgetCount: number | null
   reasons: ('high-error-rate' | 'recorded-forgetting')[]
