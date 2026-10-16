@@ -31,8 +31,31 @@ public static class VocabularyLearningHttpEndpoints
         group.MapGet("/students/{studentId:guid}/today", GetToday);
         group.MapPost("/students/{studentId:guid}/questions/next", GetNextQuestion);
         group.MapPost("/questions/{questionId:guid}/answer", AnswerQuestion);
+        group.MapGet("/questions/{questionId:guid}/audio", GetQuestionAudio);
 
         return app;
+    }
+
+    private static async Task<IResult> GetQuestionAudio(Guid questionId, HttpContext context,
+        [FromServices] VocabularyAudioService audio, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        var query = context.Request.Query;
+        if (!query.TryGetValue("studentId", out var students) || students.Count != 1
+            || !Guid.TryParse(students[0], out var studentId) || studentId == Guid.Empty)
+            return Error(400, "VOCAB_STUDENT_ID_REQUIRED", "Student id is required.");
+        if (!query.TryGetValue("locale", out var locales) || locales.Count != 1
+            || locales[0] is not ("en-GB" or "en-US"))
+            return Error(400, "VOCAB_AUDIO_LOCALE_INVALID", "Locale must be 'en-GB' or 'en-US'.");
+        try
+        {
+            var item = await audio.GetAsync(questionId, studentId, locales[0]!, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = new { item.Locale, item.Status, item.Url, item.ExpiresAt } });
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return MapDomainError(error);
+        }
     }
 
     private static bool TryFreeReviewQuery(Guid studentId, HttpRequest request, out DateOnly localDate)
@@ -250,6 +273,8 @@ public static class VocabularyLearningHttpEndpoints
 
     private static IResult MapDomainError(Exception error) => error switch
     {
+        VocabAudioLockedException => Error(409, "VOCAB_AUDIO_LOCKED", error.Message),
+        VocabAudioUnavailableException => Error(503, AudioUnavailable, error.Message),
         VocabStudentNotFoundException => Error(404, "VOCAB_STUDENT_NOT_FOUND", error.Message),
         VocabQuestionNotFoundException => Error(404, "VOCAB_QUESTION_NOT_FOUND", error.Message),
         VocabQuestionExpiredException => Error(410, "VOCAB_QUESTION_EXPIRED", error.Message),

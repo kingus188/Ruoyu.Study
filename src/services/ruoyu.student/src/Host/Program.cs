@@ -85,6 +85,8 @@ builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddScoped<VocabularyMemoryService>();
 builder.Services.AddScoped<VocabularyPlanService>();
 builder.Services.AddScoped<VocabularyLearningService>();
+builder.Services.AddScoped<VocabularyAudioService>();
+builder.Services.AddScoped<IVocabularyAudioSource, LexarborAudioSource>();
 builder.Services.AddScoped<IVocabularyOverviewRepository, VocabularyOverviewRepository>();
 builder.Services.AddScoped<VocabularyOverviewService>();
 builder.Services.AddScoped<IVocabularyPlanStatsRepository, VocabularyPlanStatsRepository>();

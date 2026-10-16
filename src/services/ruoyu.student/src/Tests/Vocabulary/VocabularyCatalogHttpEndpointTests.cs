@@ -137,6 +137,8 @@ public sealed class VocabularyCatalogHttpEndpointTests
 
     private sealed class StubCatalogClient : ILexarborClient
     {
+        public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public IReadOnlyList<LexarborBook> Books { get; set; } = [];
 
         public LexarborCatalogException? BooksError { get; set; }

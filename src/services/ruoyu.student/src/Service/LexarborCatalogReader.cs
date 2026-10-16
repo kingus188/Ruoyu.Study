@@ -5,6 +5,9 @@ namespace Ruoyu.Study.Student.Service;
 
 public interface ILexarborClient
 {
+    Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default);
 
     /// <summary>书不存在 → VOCAB_BOOK_NOT_FOUND；书停用 → VOCAB_BOOK_DISABLED。</summary>

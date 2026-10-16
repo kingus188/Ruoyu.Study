@@ -332,6 +332,8 @@ public sealed class LexarborClientTests
 
     private sealed class StubCatalogClient : ILexarborClient
     {
+        public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public List<LexarborUnit> Units { get; set; } = [];
 
         public LexarborCatalogException? UnitsError { get; set; }

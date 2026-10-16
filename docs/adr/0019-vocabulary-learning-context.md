@@ -15,7 +15,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 1. **Vocabulary Learning 是独立的 bounded context，代码与数据放在 Student 服务进程内**（`src/services/ruoyu.student/`），不新建微服务。上下文由领域语言和数据主责划分，不与微服务或 Portal 数量机械对应（见 [CONTEXT-MAP](../../CONTEXT-MAP.md)）；Vocabulary Learning 拥有计划、学习记录、FSRS 调度、每日任务、出题编排与判分、统计，术语见 [docs/contexts/vocabulary-learning/CONTEXT.md](../contexts/vocabulary-learning/CONTEXT.md)。
 2. **Homework 只保存打卡任务对应的 `planId`**：背单词打卡是 Homework 的一种作业类型（`homework_type='VocabularyPlan'` 的行，含 `plan_id`、`batch_id`、teacherId、studentId），不保存计划参数、进度或打卡统计，也不计算任何统计；Portal 展示时按 `planId` 向 Student 查询。
-3. **Lexarbor 作为外部词库产品被消费，不承载任何学生数据**：它只负责词库、公共只读词表和出题。Student 走内网匿名调用，用部署配置调高公共 API 限流，不新增服务凭据（产品规则第 19 条）；测试环境接入与外部依赖登记由部署任务承担，不在本决策内。
+3. **Lexarbor 作为外部词库产品被消费，不承载任何学生数据**：它只负责词库、公共只读词表、出题与只读发音播放。Student 走内网匿名调用，用部署配置调高公共 API 限流，不新增服务凭据（产品规则第 19 条）；测试环境接入与外部依赖登记由部署任务承担，不在本决策内。
 4. **Student 新增对 Lexarbor 的出站依赖**。Lexarbor 不可用时的影响范围只有背单词：开始当日学习与发题返回 503 且不改变任何状态，已发出的题目仍可判分（正确答案与选项快照已存于 Student）；Student 其余能力与 Homework 不受影响。
 5. **信任模型沿用 [ADR-0002](./0002-homework-identity-authority.md)**：Student 与 Homework 是受信任的内部服务，不校验用户 JWT。User Portal 从 JWT 解析 Account 后用 `StudentAuthorizationService` 校验 `studentId`；Teacher Portal 校验教师身份、英语学科（`SubjectConstants` 中 3）授权和管辖学生（`IStudentInfoFetcher`），再注入可信 ID。
 6. **不新增 SignaCore 运行时耦合**：保持 [ADR-0008](./0008-signacore-identity-trust-migration.md) 第 7 条对 Student 的约束。与 [ADR-0014](./0014-mistake-student-local-service-identity.md) 的 Mistake → Student 本地服务身份不同，本上下文对 Lexarbor 是内网匿名调用，不引入服务身份机制。
@@ -61,6 +61,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 无 Active 复习发题 | Student 存在且无 Active | 新或复用 NULL-plan Review 题；无 Plan/PlanDay/PlanChange 写入 |
 | 发题 | — | 调 Lexarbor 出题，存 IssuedQuestion，返回不含对错标记的题目 |
 | 作答（含“不认识”） | IssuedQuestion 未判分且未过期 | 写 Attempt，更新 Card 的 FSRS 状态并追加该次评分的实际状态快照日志；同题重复提交返回首次结果，不重复更新；NULL-plan 题跳过全部 PlanDay 与计划进度/打卡操作 |
+| 取发音（只读，不改状态） | 已发题目属于该学生；中译英须已存 AnsweredAt | 单口音临时链接或missing；拒绝/不可用见下文，不写题目、Attempt、Card或PlanDay |
 | 最后一个新词学完 | — | Plan.status=Completed |
 | 再学一组 | 当天打卡已完成 | 提前学后续新词，计入 newWordsLearned 与进度 |
 | Lexarbor 中词义被删 | — | 不再进入选词和计划总数；Card 与历史作答保留，已掌握仍计入词汇量 |
@@ -73,7 +74,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 |---|---|---|
 | User Portal → Student | studentId、时区偏移、选项选择、用时 | studentId 由 BFF 校验后注入；时区偏移沿用 Homework 的 -720～+840 分钟范围；用时只作评分参考，服务端以 issuedAt/answeredAt 兜底 |
 | Teacher Portal → Student/Homework | teacherId、studentId、计划参数 | teacherId 来自 JWT；英语学科与管辖学生校验后注入 |
-| Student → Lexarbor | 词库内容 | 内网匿名；内容可变（删/改），按上表处理；Lexarbor 不可用时开始学习/发题返回 503，不改状态 |
+| Student → Lexarbor | 词库内容、单口音发音播放 | 内网匿名；内容可变（删/改），按上表处理；Lexarbor 不可用时开始学习/发题返回 503，不改状态 |
 | 正确答案 | — | 只存 IssuedQuestion；发题与未判分响应不返回答案，仅向已校验归属的学生返回其已判分作答的正确选项 |
 
 原 [IKKT4X](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT4X) 的做题目标要求“作答后显示正确答案”，[IKKT4V](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT4V) 的判分契约据此返回正确选项。本表限定禁泄露的阶段为发题与未判分响应；答后展示仍以账户关联与题目归属校验为前提。
@@ -101,6 +102,28 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 始终报告已记录真实遗忘次数，它是肯定依据：即使不足，真实两次也可入选。只有该卡窗口历史完整才报告完整遗忘总数，否则总数为空，不能将未知当零或据未知入选。覆盖仅描述已保存记录，不证明没有未记录事件，不足可能漏掉缺失历史才达到阈值的卡。
 
 统计单词与释义可从最近已保存题目快照展示（签发时刻、题目 ID 稳定选取），没有或损坏时以键回退并明确标记；无需词库在线。学习统计明确允许显示释义文本，仍不返回正确选项 ID、选项数组、选择 ID 或对错标记，也不放宽未作答题目响应的答案保护。所有统计数据库事实在同一只读快照，Portal 先校验学生归属后调用。
+
+### 题目发音（只读）
+
+取发音只接受已保存的题目，由Student校验studentId归属；无题与他人题均404，不泄露存在性。
+英译中允许未答、已答、过期题；中译英只看读取时已存AnsweredAt，未答包括过期均409且零词库调用。
+已答（正确/错误/不认识）即解锁，包括NULL-plan自由题；不等待或补写FSRS，原作答两事务边界保持。
+与作答并发时观察未答返回409，提交后重试解锁，无新事务或跨请求锁。
+
+用已存wordId/bookId/meaningId和一个合法locale匿名调用Lexarbor。合法单条ready/stale→四字段临时响应；
+合法missing或目标404→missing；其他上游状态、错误信封、非法字段/条目/口音、非JSON和网络/超时→固定503。
+请求取消在查题、HTTP或读正文阶段传播。所有路径只读，不写题目、Attempt、Card、PlanDay，不影响其他学习功能。
+详细接口、校验和错误码唯一记录在 [DailyLearning](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)。
+
+敏感值：Lexarbor以S3配置签名→Student仅接受HTTP(S) URL→BFF四字段白名单→当前授权浏览器媒体请求。
+不记录URL到异常/日志，不缓存/持久化/storage/埋点；Student不抓取URL，BFF不代理音频下载，媒体请求不带BFF凭据。
+链接到期前持有者可下载，签出后不能撤销；Lexarbor已知ID的内网匿名直取仍受部署边界约束。
+BFF先验证账户关联、注入可信studentId。按钮隐藏不是服务端授权。前端每次手动点击只请求一个口音，
+ready/stale播放、missing/失败提示，不自动播放；新点击、换题、切学生、退出和卸载取消旧请求与播放器，
+迟到结果/媒体事件不播放、不恢复提示，不撤销已提交学习事实。
+
+没有新表、迁移、配置或功能开关。Student内部接口单独上线不启用学生按钮；Student先、Portal后部署，
+Lexarbor音频存储和真实手机播放另行验收，不能由受控fixtures替代。
 
 ### 能力启用阶段
 

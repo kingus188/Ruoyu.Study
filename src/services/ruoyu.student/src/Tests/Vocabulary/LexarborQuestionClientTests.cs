@@ -149,6 +149,8 @@ public sealed class LexarborQuestionClientTests
 
     private sealed class StubCatalog(ICollection<LexarborEntry> entries) : ILexarborClient
     {
+        public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LexarborUnit>> GetUnitsAsync(string bookId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -216,6 +218,8 @@ public sealed class LexarborQuestionClientTests
 
     private sealed class ThrowingCatalog : ILexarborClient
     {
+        public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LexarborUnit>> GetUnitsAsync(string bookId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
