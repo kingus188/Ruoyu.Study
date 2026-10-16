@@ -18,6 +18,7 @@ public sealed class VocabularyErrorProneServiceTests
         Assert.NotNull(result); Assert.Equal(4, result.Total); Assert.Equal(new[] { "b", "e" }, result.Items.Select(x => x.WordKey));
         Assert.Equal(0.4, result.Items[0].ErrorRate); Assert.Equal(0.6, result.Items[0].EnglishToChinese.CorrectRate);
         Assert.Null(result.Items[0].ChineseToEnglish.CorrectRate);
+        Assert.Equal(new VocabularyErrorProneItem.Direction(0, 0, null), result.Items[0].FillLetters);
         var second = await BuildService(repo).GetAsync(Guid.NewGuid(), 2, 2);
         Assert.NotNull(second); Assert.Equal(new[] { "f", "d" }, second.Items.Select(x => x.WordKey));
         var forgotten = second.Items[1]; Assert.Null(forgotten.ErrorRate); Assert.Equal(2, forgotten.ForgetCount);
@@ -67,6 +68,22 @@ public sealed class VocabularyErrorProneServiceTests
         var repo = new Repository { Rows = [Row("a\nb", "c", direction: direction, prompt: "prompt", snapshot: snapshot, correct: Guid.NewGuid())] };
         var result = await BuildService(repo).GetAsync(Guid.NewGuid()); Assert.NotNull(result); var item = Assert.Single(result.Items);
         Assert.True(item.SnapshotIncomplete); Assert.Equal("a\nb", item.Word); Assert.Equal("c", item.Meaning);
+    }
+    [Theory]
+    [InlineData("Saved word", "Saved meaning", false)]
+    [InlineData(null, "Saved meaning", true)]
+    [InlineData("", "Saved meaning", true)]
+    [InlineData("  ", "Saved meaning", true)]
+    [InlineData("Saved word", null, true)]
+    [InlineData("Saved word", "", true)]
+    [InlineData("Saved word", "  ", true)]
+    public async Task FillLettersDisplayRequiresOnlySavedWordAndPrompt(string? word, string? prompt, bool incomplete)
+    {
+        var repo = new Repository { Rows = [Row("opaque-word", "opaque-meaning", direction: 3, prompt: prompt, answerWord: word)] };
+        var result = await BuildService(repo).GetAsync(Guid.NewGuid()); Assert.NotNull(result); var item = Assert.Single(result.Items);
+        Assert.Equal(incomplete, item.SnapshotIncomplete);
+        Assert.Equal(incomplete ? "opaque-word" : word, item.Word);
+        Assert.Equal(incomplete ? "opaque-meaning" : prompt, item.Meaning);
     }
     [Fact]
     public async Task MissingStudentCancellationAndFailureDisposeAndInvalidInputNeverOpens()
