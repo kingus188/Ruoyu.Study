@@ -28,3 +28,10 @@ export interface VocabularyAnswer {
 }
 
 export interface VocabularyReviews { studentId: string; localDate: string; allDue: number }
+
+export interface VocabularyAudio {
+  locale: 'en-GB' | 'en-US'
+  status: 'missing' | 'ready' | 'stale'
+  url: string | null
+  expiresAt: string | null
+}

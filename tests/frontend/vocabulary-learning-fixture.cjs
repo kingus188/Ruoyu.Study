@@ -9,6 +9,7 @@ const students = [{ id: a, name: '验收学生甲', isDefault: true }, { id: b, 
 const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: '验收词书乙', category: '进阶', educationLevel: '初中', grade: '七年级' }]
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
+let audioScenario = 'ready', audioDelay = 0, audioStub = false, directionOverride = null;
 let reviewsAllDue = 3, unlocatable = false, activeRace = false;
 // teacherAdjustedAt: undefined omits the field (older Student), otherwise sent on today and the active plan.
 let teacherAdjustedAt;
@@ -21,10 +22,10 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
+  if (url.pathname === '/__control') { audioScenario = body.audioScenario ?? audioScenario; audioDelay = body.audioDelay ?? audioDelay; audioStub = body.audioStub ?? audioStub; directionOverride = body.direction ?? directionOverride; if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { audioScenario = 'ready'; audioDelay = 0; audioStub = false; directionOverride = null; teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests, learned, reviewed, answerCount, reviewsAllDue }); return }
   if (url.pathname.startsWith('/api/')) {
-    requests.push({ path: url.pathname, method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
+    requests.push({ path: url.pathname, ...(url.pathname.endsWith('/audio') ? { locale: url.searchParams.get('locale') } : {}), method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
     if (url.pathname.endsWith('-login') || url.pathname === '/api/auth/me') {
       json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, isTeacher: false }); return
     }
@@ -36,6 +37,16 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.endsWith('/catalog/books')) { ok(books.length ? { books } : { books: [] }); return }
       if (url.pathname.endsWith('/units')) { ok({ units }); return }
       const daily = () => ({planId:'33333333-3333-3333-3333-333333333333',localDate:'2026-10-11',newWords:{target:1,learned},review:{inScopeRequired:1,inScopeCompleted:reviewed,allDue:5-reviewed},dayCompleted:learned>=1&&reviewed>=1,completedAt:learned&&reviewed?'2026-10-11T12:00:00Z':null,canLearnExtra:learned>=1&&reviewed>=1,teacherAdjustedAt})
+      if (url.pathname.endsWith('/audio')) {
+        res.setHeader('Cache-Control', 'no-store')
+        if (audioDelay) await new Promise(resolve => setTimeout(resolve, audioDelay))
+        const row = scores.get(url.pathname.split('/').at(-2))
+        if (!row) { json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return }
+        if (row.direction === 'ChineseToEnglish' && !row.result || audioScenario === 'locked') { json({success:false,errorCode:'VOCAB_AUDIO_LOCKED'},409);return }
+        if (audioScenario === 'failure') { json({success:false,errorCode:'VOCAB_AUDIO_UNAVAILABLE'},503);return }
+        const status = audioScenario === 'missing' ? 'missing' : audioScenario === 'stale' ? 'stale' : 'ready'
+        ok({locale:url.searchParams.get('locale'),status,url:status==='missing'?null:`http://${req.headers.host}/__audio/${audioScenario}`,expiresAt:status==='missing'?null:'2030-01-01T12:00:00Z'});return
+      }
       if (url.pathname.endsWith('/today')) { if(noPlan){json({success:false,errorCode:'VOCAB_PLAN_NOT_FOUND'},404);return} if(failToday){json({success:false,errorCode:'VOCAB_UNAVAILABLE'},503);return}ok(daily());return }
       if (url.pathname.endsWith('/reviews')) {
         if(activeRace || !noPlan){noPlan=false;json({success:false,errorCode:'VOCAB_PLAN_ACTIVE_EXISTS'},409);return}
@@ -45,15 +56,15 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.endsWith('/reviews/next')) {
         if(activeRace || !noPlan){noPlan=false;json({success:false,errorCode:'VOCAB_PLAN_ACTIVE_EXISTS'},409);return}
         if(!reviewsAllDue||unlocatable){ok({status:'done',reason:unlocatable?'no-reviewable-due-cards':'no-due-reviews'});return}
-        const id=`free-${++issued}`,direction=issued%2?'EnglishToChinese':'ChineseToEnglish'
-        scores.set(id,{kind:'Review',free:true});ok({status:'question',question:{id,kind:'Review',direction,prompt:direction==='EnglishToChinese'?'hello':'你好',options:direction==='EnglishToChinese'?[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}]:[{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}],expiresAt:'2030-01-01T12:00:00Z'}});return
+        const id=`free-${++issued}`,direction=directionOverride ?? (issued%2?'EnglishToChinese':'ChineseToEnglish')
+        scores.set(id,{kind:'Review',free:true,direction});ok({status:'question',question:{id,kind:'Review',direction,prompt:direction==='EnglishToChinese'?'hello':'你好',options:direction==='EnglishToChinese'?[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}]:[{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}],expiresAt:'2030-01-01T12:00:00Z'}});return
       }
       if (url.pathname.endsWith('/questions/next')) {
         if(noPlan){json({success:false,errorCode:'VOCAB_PLAN_NOT_FOUND'},404);return}
         if(body.mode==='new'&&learned>=1){ok({status:'done',reason:'new-words-completed'});return}
         if(body.mode==='review'&&reviewed>=1&&!reviewRepeat){ok({status:'done',reason:'no-due-reviews'});return}
-        const id=`question-${++issued}`,kind=body.mode==='review'?'Review':body.mode==='extra'?'Extra':'New'
-        scores.set(id,{kind});ok({status:'question',question:{id,kind,direction:'EnglishToChinese',prompt:kind==='Review'?'hello（复习）':kind==='Extra'?'extra':'hello',options:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}});return
+        const id=`question-${++issued}`,direction=directionOverride ?? 'EnglishToChinese',kind=body.mode==='review'?'Review':body.mode==='extra'?'Extra':'New'
+        scores.set(id,{kind,direction});ok({status:'question',question:{id,kind,direction,prompt:direction==='ChineseToEnglish'?'你好':kind==='Review'?'hello（复习）':kind==='Extra'?'extra':'hello',options:direction==='ChineseToEnglish'?[{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}]:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}});return
       }
       if(url.pathname.endsWith('/answer')) {
         const id=url.pathname.split('/').at(-2),row=scores.get(id)
@@ -79,6 +90,11 @@ const server = http.createServer(async (req, res) => {
   if (!requested.startsWith(directory + path.sep) && requested !== directory) { res.statusCode = 403; res.end(); return }
   const filename = fs.existsSync(requested) && fs.statSync(requested).isFile() ? requested : path.join(directory, 'index.html')
   res.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff' })[path.extname(filename)] || 'application/octet-stream')
+  if (audioStub && path.extname(filename) === '.html') {
+    // This controlled-only media substitute records events, never playback URLs or credentials.
+    const script = `<script>window.__audioEvidence=[];window.Audio=class{constructor(src){this.src=src;this.onerror=null}play(){window.__audioEvidence.push('play');if(this.src.endsWith('/play-rejected'))return Promise.reject(new Error('Fixture media policy'));if(this.src.endsWith('/media-error'))queueMicrotask(()=>this.onerror?.());return Promise.resolve()}pause(){window.__audioEvidence.push('pause')}removeAttribute(name){if(name==='src'){this.src='';window.__audioEvidence.push('clear')}}load(){window.__audioEvidence.push('load')}};<\/script>`
+    res.end(fs.readFileSync(filename,'utf8').replace('<head>','<head>'+script));return
+  }
   fs.createReadStream(filename).pipe(res)
 })
 server.listen(0, '127.0.0.1', () => console.log(`Vocabulary fixture: http://127.0.0.1:${server.address().port}`))

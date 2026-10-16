@@ -18,6 +18,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_OPTION_INVALID", "VOCAB_MODE_INVALID", "VOCAB_LOCAL_DATE_INVALID",
         "VOCAB_TIMEZONE_INVALID", "VOCAB_ELAPSED_INVALID",
         "VOCAB_STUDENT_ID_INVALID", "VOCAB_STUDENT_NOT_FOUND", "VOCAB_PAGING_INVALID",
+        "VOCAB_AUDIO_LOCKED", "VOCAB_AUDIO_UNAVAILABLE", "VOCAB_AUDIO_LOCALE_INVALID",
         "VOCAB_PLAN_IDS_INVALID", "VOCAB_STATISTICS_UNAVAILABLE", "VOCAB_REVIEW_QUERY_INVALID"
     };
 
@@ -40,13 +41,19 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
             {
                 var code = parsed?["code"] is JsonValue value && value.TryGetValue<string>(out var text)
                     && text != null && KnownCodes.Contains(text) ? text : "VOCAB_INVALID_REQUEST";
-                return Error(status, code, status switch
+                return Error(status, code, code switch
                 {
-                    403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",
-                    503 => "词汇服务暂时不可用，请重试",
-                    410 => "题目已过期，请重新获取下一题",
-                    409 => "计划或当日要求已变化，请刷新后重试", 422 => "词书已停用，请重新选书",
-                    _ => "计划参数或范围无效"
+                    "VOCAB_AUDIO_LOCKED" => "作答后才能听这道题的发音",
+                    "VOCAB_AUDIO_UNAVAILABLE" => "发音暂不可用，请稍后再试",
+                    "VOCAB_AUDIO_LOCALE_INVALID" => "发音口音无效",
+                    _ => status switch
+                    {
+                        403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",
+                        503 => "词汇服务暂时不可用，请重试",
+                        410 => "题目已过期，请重新获取下一题",
+                        409 => "计划或当日要求已变化，请刷新后重试", 422 => "词书已停用，请重新选书",
+                        _ => "计划参数或范围无效"
+                    }
                 });
             }
         }

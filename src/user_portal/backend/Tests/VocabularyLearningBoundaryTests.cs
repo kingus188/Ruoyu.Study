@@ -147,4 +147,136 @@ public sealed class VocabularyLearningBoundaryTests
         var response = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}",Json(Answer));
         ((int)response.StatusCode).Should().Be(status); var text=await response.Content.ReadAsStringAsync(); text.Should().Contain("errorCode").And.NotContain("private upstream");
     }
+    private static string AudioPath(string question = Question, string query = "locale=en-GB")
+        => $"/api/vocabulary/questions/{question}/audio?studentId={Student}&{query}";
+    private static void NoStore(HttpResponseMessage response) => response.Headers.CacheControl!.NoStore.Should().BeTrue();
+    private static JsonObject AudioData(string status = "ready") => new()
+    {
+        ["locale"] = "en-GB", ["status"] = status,
+        ["url"] = status == "missing" ? null : "https://audio.invalid/test.mp3?signature=private",
+        ["expiresAt"] = status == "missing" ? null : "2030-01-01T12:00:00Z"
+    };
+
+    [Fact]
+    public async Task AudioAuthenticationAndMappingAreUncacheableAsync()
+    {
+        using var f = new VocabularyFactory(); using var anonymous = Client(f, false); using var client = Client(f);
+        using var denied = await anonymous.GetAsync(AudioPath());
+        denied.StatusCode.Should().Be(HttpStatusCode.Unauthorized); NoStore(denied);
+        using var unrelated = await client.GetAsync(AudioPath().Replace(Student, Other));
+        unrelated.StatusCode.Should().Be(HttpStatusCode.Forbidden); NoStore(unrelated);
+        f.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("invalid", "locale=en-GB")]
+    [InlineData("00000000-0000-0000-0000-000000000000", "locale=en-GB")]
+    [InlineData(Question, "")]
+    [InlineData(Question, "locale=en-gb")]
+    [InlineData(Question, "locale=en-GB&locale=en-US")]
+    [InlineData(Question, "locale=en-GB&Locale=en-GB")]
+    [InlineData(Question, "locale=en-GB&studentId=" + Other)]
+    public async Task AudioInvalidInputNeverCallsStudentAsync(string question, string query)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        using var response = await c.GetAsync(AudioPath(question, query));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest); NoStore(response);
+        f.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("ready", "en-GB")]
+    [InlineData("stale", "en-US")]
+    [InlineData("missing", "en-GB")]
+    public async Task AudioProjectsOnlyFourFieldsAndCanonicalOwnerAsync(string status, string locale)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var data = AudioData(status); data["locale"] = locale;
+        data["wordId"] = "private-word"; data["assetId"] = "private-asset"; data["source"] = "private-source";
+        f.Handler.Data = data;
+        using var response = await c.GetAsync(AudioPath(query: $"locale={locale}&actor=ignored"));
+        response.StatusCode.Should().Be(HttpStatusCode.OK); NoStore(response);
+        var result = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!.AsObject();
+        result.Select(pair => pair.Key).Should().BeEquivalentTo("locale", "status", "url", "expiresAt");
+        result["status"]!.GetValue<string>().Should().Be(status);
+        result["locale"]!.GetValue<string>().Should().Be(locale);
+        result["url"]?.GetValue<string>().Should().Be(status == "missing" ? null : data["url"]!.GetValue<string>());
+        var request = f.Handler.Requests.Single();
+        request.Path.Should().Be($"/api/vocabulary/questions/{Question}/audio?studentId={Student}&locale={locale}");
+        request.Body.Should().BeNull(); request.HasCredentials.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("locale", "\"en-US\"")]
+    [InlineData("locale", "42")]
+    [InlineData("status", "\"unknown\"")]
+    [InlineData("status", "42")]
+    [InlineData("url", "null")]
+    [InlineData("url", "42")]
+    [InlineData("url", "\"/relative.mp3\"")]
+    [InlineData("url", "\"file:///private.mp3\"")]
+    [InlineData("expiresAt", "null")]
+    [InlineData("expiresAt", "42")]
+    [InlineData("expiresAt", "\"invalid\"")]
+    [InlineData("expiresAt", "remove")]
+    [InlineData("url", "remove")]
+    public async Task AudioRejectsMalformedFieldsAsync(string key, string raw)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var data = AudioData(); if (raw == "remove") data.Remove(key); else data[key] = JsonNode.Parse(raw);
+        f.Handler.Data = data;
+        using var response = await c.GetAsync(AudioPath());
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_UNAVAILABLE").And.NotContain("signature");
+    }
+
+    [Theory]
+    [InlineData("url")]
+    [InlineData("expiresAt")]
+    public async Task MissingAudioRejectsNonNullFieldsAsync(string field)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var data = AudioData("missing"); data[field] = "private"; f.Handler.Data = data;
+        using var response = await c.GetAsync(AudioPath());
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+    }
+
+    [Theory]
+    [InlineData("malformed")]
+    [InlineData("timeout")]
+    [InlineData("network")]
+    public async Task AudioTransportFailuresAreSafeAsync(string failure)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); f.Handler.Failure = failure;
+        using var response = await c.GetAsync(AudioPath());
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_UNAVAILABLE").And.NotContain("private");
+    }
+
+    [Theory]
+    [InlineData(404, "VOCAB_QUESTION_NOT_FOUND", "词书、单元或计划不存在")]
+    [InlineData(409, "VOCAB_AUDIO_LOCKED", "作答后才能听这道题的发音")]
+    [InlineData(503, "VOCAB_AUDIO_UNAVAILABLE", "发音暂不可用，请稍后再试")]
+    [InlineData(400, "VOCAB_AUDIO_LOCALE_INVALID", "发音口音无效")]
+    [InlineData(409, "VOCAB_DAY_NOT_COMPLETED", "计划或当日要求已变化，请刷新后重试")]
+    public async Task AudioErrorsUseFixedCodeMessagesAsync(int status, string code, string message)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); f.Handler.Status = status; f.Handler.Code = code;
+        using var response = await c.GetAsync(AudioPath());
+        ((int)response.StatusCode).Should().Be(status); NoStore(response);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        data["errorCode"]!.GetValue<string>().Should().Be(code); data["message"]!.GetValue<string>().Should().Be(message);
+    }
+
+    [Fact]
+    public async Task AudioCancellationReachesStudentAsync()
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); f.Handler.Failure = "cancel";
+        using var cancellation = new CancellationTokenSource();
+        var pending = c.GetAsync(AudioPath(), cancellation.Token);
+        await f.Handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
+        await f.Handler.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
 }

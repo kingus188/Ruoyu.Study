@@ -45,11 +45,24 @@
           <span class="kind">{{ question.kind === 'New' ? '新词' : question.kind === 'Extra' ? '加练' : '复习' }}</span>
           <span>{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</span>
         </div>
-        <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+        <div class="prompt-row">
+          <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+          <div v-if="question.direction === 'EnglishToChinese'" class="audio-row">
+            <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
+            <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
+            <span aria-live="polite">{{ audioMessage }}</span>
+          </div>
+        </div>
         <div class="options">
           <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
             :class="{ correct: result?.correctOptionId === option.optionId, wrong: !!result && selectedOption === option.optionId && result.correctOptionId !== option.optionId, selected: selectedOption === option.optionId }"
             @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="result?.correctOptionId === option.optionId" class="mark"> ✓ 正确答案</span></button>
+        </div>
+        <div v-if="question.direction === 'ChineseToEnglish' && result" class="audio-row">
+          <span>正确答案读音：</span>
+          <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
+          <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
+          <span aria-live="polite">{{ audioMessage }}</span>
         </div>
         <div v-if="!result" class="unknown">
           <button :disabled="loading || expired || answerLocked" class="secondary" @click="answer(null)">不认识</button>
@@ -76,7 +89,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 defineEmits<{ 'create-plan': [] }>()
-const { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const { audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 const questionCard = ref<HTMLElement | null>(null)
 watch(() => question.value?.id, id => {
   if (id) void nextTick(() => questionCard.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
@@ -124,6 +137,10 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .kind { padding: 2px 10px; font-size: 12px; font-weight: 600; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border-radius: var(--radius-full); }
 h3 { padding: 12px 0 4px; text-align: center; font-size: clamp(26px, 8vw, 36px); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 h3:lang(zh) { font-size: clamp(22px, 6vw, 28px); }
+.prompt-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 16px; }
+.prompt-row h3 { min-width: 0; }
+.audio-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
+button.audio { padding: 6px 10px; white-space: nowrap; }
 .options { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .options button { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
 .options button:disabled { opacity: 1; color: var(--color-text-tertiary); }

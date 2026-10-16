@@ -1,6 +1,6 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from './useAuth'
-import type { VocabularyToday, VocabularyMode, VocabularyQuestion, VocabularyNext, VocabularyAnswer, VocabularyReviews } from '../types/vocabularyLearning'
+import type { VocabularyToday, VocabularyMode, VocabularyQuestion, VocabularyNext, VocabularyAnswer, VocabularyReviews, VocabularyAudio } from '../types/vocabularyLearning'
 import { teacherAdjustedDay } from '../types/vocabulary'
 
 class LearningError extends Error {
@@ -26,6 +26,48 @@ export function useVocabularyLearning() {
   let pendingAnswer: object | null = null
   let retryAction: (() => Promise<void>) | null = null
   const requests = new Set<AbortController>()
+  const audioLoading = ref<VocabularyAudio['locale'] | null>(null)
+  const audioMessage = ref('')
+  let audioGeneration = 0
+  let audioRequest: AbortController | null = null
+  let player: HTMLAudioElement | null = null
+  let audioTimer: ReturnType<typeof setTimeout> | null = null
+  function clearAudio() {
+    audioGeneration++
+    audioRequest?.abort(); audioRequest = null
+    if (player) { player.onerror = null; player.pause(); player.removeAttribute('src'); player.load(); player = null }
+    if (audioTimer !== null) clearTimeout(audioTimer)
+    audioTimer = null; audioLoading.value = null; audioMessage.value = ''
+  }
+  async function playAudio(locale: VocabularyAudio['locale']) {
+    const issued = question.value
+    if (!issued || !questionVisible.value || !studentId.value
+      || issued.direction === 'ChineseToEnglish' && !result.value) return
+    clearAudio()
+    const epoch = audioGeneration, id = studentId.value, questionId = issued.id
+    const controller = new AbortController()
+    audioRequest = controller; audioLoading.value = locale
+    const valid = () => !disposed && epoch === audioGeneration && studentId.value === id
+      && question.value?.id === questionId && questionVisible.value && !controller.signal.aborted
+    const message = (text: string) => {
+      if (!valid()) return
+      audioMessage.value = text
+      if (audioTimer !== null) clearTimeout(audioTimer)
+      audioTimer = setTimeout(() => { if (valid()) audioMessage.value = ''; audioTimer = null }, 3000)
+    }
+    try {
+      const data = await request<VocabularyAudio>(`questions/${encodeURIComponent(questionId)}/audio?studentId=${encodeURIComponent(id)}&locale=${locale}`, controller)
+      if (!valid()) return
+      if (data.status === 'missing') { message('暂无发音'); return }
+      if (data.locale !== locale || !['ready', 'stale'].includes(data.status) || typeof data.url !== 'string'
+        || !/^https?:\/\//i.test(data.url) || typeof data.expiresAt !== 'string' || !Number.isFinite(Date.parse(data.expiresAt))) throw new Error('Invalid audio response')
+      const audio = new Audio(data.url)
+      player = audio
+      audio.onerror = () => message('发音暂不可用')
+      await audio.play()
+    } catch { message('发音暂不可用') }
+    finally { if (valid()) { audioLoading.value = null; audioRequest = null } }
+  }
   // Suggest the next step only on the start screen; scored questions keep the plain mode switches.
   const recommended = computed<VocabularyMode | null>(() => {
     const value = today.value
@@ -102,6 +144,7 @@ export function useVocabularyLearning() {
   async function next(selectedMode: VocabularyMode = mode.value) {
     if (loading.value || noPlan.value && !reviews.value || (question.value && !result.value && !expired.value && (!noPlan.value || freeQuestion.value))) return
     if (noPlan.value) selectedMode = 'review'
+    clearAudio()
     mode.value = selectedMode
     await run(async (controller, id, valid) => {
       const free = noPlan.value
@@ -155,11 +198,14 @@ export function useVocabularyLearning() {
     return false
   }
   function reset() {
+    clearAudio()
     generation++; requests.forEach(controller => controller.abort()); requests.clear()
     today.value = null; reviews.value = null; freeQuestion.value = false; question.value = null; result.value = null; pendingAnswer = null; retryAction = null
     loading.value = false; error.value = ''; notice.value = ''; noPlan.value = false; expired.value = false; selectedOption.value = null; answerLocked.value = false
   }
+  watch(question, clearAudio, { flush: 'sync' })
+  watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

@@ -21,6 +21,8 @@ today 返回无Active后读取只读 reviews，不把404学生不存在当作无
 
 reviews/next遇409 Active已存在会有界刷新到既有今日流程；不会补写计划日。自由题签发后新建计划，原题仍保持自由题事实、可以作答；刷新显示新计划真实快照，不推算进度。已判分题在同学生刷新/下一题503或404后保留结果及正确答案，正常done也保留最后答案。未判分过期题可替换。创建计划按钮进入既有计划管理；离开组件、切换学生、退出、卸载清空并取消，迟到响应不能恢复原学生内容。
 
+[每日学习的题目发音](./DailyLearning.md#页面)同样适用：英译中随时可听，中译英收到判分结果后可听；每次手动现取口音并独立取消，不影响自由复习判分或新增打卡。
+
 ## 验证与启用
 
 `VocabularyFreeReviewBoundaryTests` 验证实际BFF HTTP授权、规范化、投影、错误与取消；原 answer 专项继续覆盖伪造题目。`node --test tests/frontend/vocabulary-learning.test.cjs` 执行实际 Vue composable/模板，原计划、统计/作业及登录测试继续回归。UserPortal Release build/test 与学生 npm ci/build 必须通过；受控手机/桌面浏览器使用[前端测试入口](../../../../../tests/frontend/README.md)。fixture 不访问真实下游，不代替部署联测。
