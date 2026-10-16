@@ -138,6 +138,115 @@ public sealed class VocabularyStatsBoundaryTests
         }
     }
     [Theory]
+    [InlineData("{\"attempts\":0,\"errors\":0,\"correctRate\":null}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":4,\"errors\":1,\"correctRate\":0.75}")]
+    [InlineData("{\"attempts\":2,\"errors\":2,\"correctRate\":0}")]
+    [InlineData("{\"attempts\":9007199254740993,\"errors\":4294967296,\"correctRate\":0.1234567890123456}")]
+    [InlineData("{\"attempts\":9223372036854775807,\"errors\":9223372036854775807,\"correctRate\":0}")]
+    public async Task FillLettersCountsAndRatesArePreservedWithOnlyWhitelistedFieldsAsync(string direction)
+    {
+        using var factory = new VocabularyFactory(); Configure(factory); using var client = Client(factory);
+        var data = factory.Handler.RoutedData["/error-prone"]!;
+        var row = data["items"]![0]!;
+        var expected = Parse(direction);
+        row["fillLetters"] = expected.DeepClone();
+        foreach (var field in new[] { "answerWord", "correctWord", "letters", "pattern", "options", "questionId", "wordId", "meaningId", "correctOptionId", "selectedOptionId" })
+        {
+            row[field] = "private-answer-canary";
+            row["fillLetters"]![field] = "private-answer-canary";
+        }
+        var response = await client.GetAsync($"/api/vocabulary/students/{Student}/error-prone?secret=private-answer-canary");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        var projected = Parse(text)["data"]!["items"]![0]!["fillLetters"]!;
+        JsonNode.DeepEquals(projected, expected).Should().BeTrue();
+        projected.AsObject().Select(pair => pair.Key).Should().BeEquivalentTo("attempts", "errors", "correctRate");
+        foreach (var field in new[] { "answerWord", "correctWord", "letters", "pattern", "options", "questionId", "wordId", "meaningId", "correctOptionId", "selectedOptionId" })
+            text.Should().NotContain('"' + field + '"');
+        text.Should().NotContain("private");
+        factory.Handler.Requests.Should().ContainSingle().Which.Should().Match<VocabularyHandler.Captured>(request =>
+            !request.HasCredentials && request.Body == null
+            && request.Path == $"/api/vocabulary/students/{Student}/error-prone?page=1&size=20");
+    }
+    [Fact]
+    public async Task MissingFillLettersDefaultsOnEveryItemAndPreservesExistingFieldsAsync()
+    {
+        using var factory = new VocabularyFactory(); Configure(factory); using var client = Client(factory);
+        var data = factory.Handler.RoutedData["/error-prone"]!;
+        var items = data["items"]!.AsArray();
+        items.Add(items[0]!.DeepClone());
+        items[1]!["wordKey"] = "second-word";
+        data["total"] = 2;
+        var legacyResponse = await client.GetAsync($"/api/vocabulary/students/{Student}/error-prone");
+        legacyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var legacy = Parse(await legacyResponse.Content.ReadAsStringAsync())["data"]!;
+        foreach (var item in legacy["items"]!.AsArray())
+        {
+            JsonNode.DeepEquals(item!["fillLetters"], Parse("{\"attempts\":0,\"errors\":0,\"correctRate\":null}")).Should().BeTrue();
+            JsonNode.DeepEquals(item["englishToChinese"], Parse("{\"attempts\":0,\"errors\":0,\"correctRate\":null}")).Should().BeTrue();
+            JsonNode.DeepEquals(item["chineseToEnglish"], Parse("{\"attempts\":0,\"errors\":0,\"correctRate\":null}")).Should().BeTrue();
+        }
+        foreach (var item in items) item!["fillLetters"] = Parse("{\"attempts\":3,\"errors\":1,\"correctRate\":0.6666666666666666}");
+        var currentResponse = await client.GetAsync($"/api/vocabulary/students/{Student}/error-prone");
+        currentResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var current = Parse(await currentResponse.Content.ReadAsStringAsync())["data"]!;
+        foreach (var document in new[] { legacy, current })
+            foreach (var item in document["items"]!.AsArray()) item!.AsObject().Remove("fillLetters");
+        JsonNode.DeepEquals(current, legacy).Should().BeTrue();
+    }
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("true")]
+    [InlineData("\"private\"")]
+    [InlineData("{}")]
+    [InlineData("{\"attempts\":1,\"errors\":0}")]
+    [InlineData("{\"attempts\":1,\"correctRate\":1}")]
+    [InlineData("{\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":null,\"errors\":0,\"correctRate\":null}")]
+    [InlineData("{\"attempts\":1,\"errors\":null,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":\"1\",\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":\"0\",\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":\"1\"}")]
+    [InlineData("{\"attempts\":true,\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":[],\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":{}}")]
+    [InlineData("{\"attempts\":1.5,\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":0.5,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":9223372036854775808,\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":9223372036854775807,\"errors\":9223372036854775808,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":-1,\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":-1,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":2,\"correctRate\":0}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":-0.01}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":1.01}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":1e999}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":-1e999}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":\"NaN\"}")]
+    [InlineData("{\"attempts\":0,\"errors\":0,\"correctRate\":0}")]
+    [InlineData("{\"attempts\":0,\"errors\":0,\"correctRate\":1}")]
+    [InlineData("{\"attempts\":1,\"errors\":0,\"correctRate\":null}")]
+    public async Task InvalidFillLettersRejectsTheWholePageWithoutPartialOutputAsync(string direction)
+    {
+        using var factory = new VocabularyFactory(); Configure(factory); using var client = Client(factory);
+        var data = factory.Handler.RoutedData["/error-prone"]!;
+        var items = data["items"]!.AsArray();
+        items[0]!["fillLetters"] = Parse("{\"attempts\":1,\"errors\":0,\"correctRate\":1}");
+        items[0]!["word"] = "first-valid-private-canary";
+        items.Add(items[0]!.DeepClone());
+        items[1]!["fillLetters"] = JsonNode.Parse(direction);
+        data["total"] = 2;
+        var response = await client.GetAsync($"/api/vocabulary/students/{Student}/error-prone");
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        var text = await response.Content.ReadAsStringAsync();
+        var error = Parse(text).AsObject();
+        error["success"]!.GetValue<bool>().Should().BeFalse();
+        error["errorCode"]!.GetValue<string>().Should().Be("VOCAB_UNAVAILABLE");
+        error.ContainsKey("data").Should().BeFalse();
+        text.Should().NotContain("private").And.NotContain("fillLetters").And.NotContain("items");
+    }
+    [Theory]
     [InlineData("foreign")]
     [InlineData("unknown")]
     [InlineData("duplicate")]
@@ -198,6 +307,17 @@ public sealed class VocabularyStatsBoundaryTests
         factory.Handler.Failure = "cancel";
         using var cancellation = new CancellationTokenSource();
         var request = client.GetAsync($"/api/vocabulary/students/{Student}/overview", cancellation.Token);
+        await factory.Handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        await factory.Handler.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+    [Fact]
+    public async Task ErrorProneCancellationReachesOutboundRequestAsync()
+    {
+        using var factory = new VocabularyFactory(); using var client = Client(factory);
+        factory.Handler.Failure = "cancel";
+        using var cancellation = new CancellationTokenSource();
+        var request = client.GetAsync($"/api/vocabulary/students/{Student}/error-prone", cancellation.Token);
         await factory.Handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
         await factory.Handler.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));

@@ -16,6 +16,16 @@
 
 批量统计先 batch-get 校验全部存在计划的学生归属。外学生计划返回403且不发统计请求；异常 ID、重复计划或无效归属失败关闭为503。缺失计划允许返回 missing；统计响应再次复核归属与 ID 全集，删除竞态允许 missing，新出现而未校验的存在计划拒绝返回。成功只投影消费 DTO 白名单，包括嵌套字段，missing 项仅 planId/missing，不透传题目选项或额外敏感字段。
 
+Each error-prone item includes `fillLetters:{attempts,errors,correctRate}` alongside the existing
+two directions. Counts are nonnegative Int64 values with errors no greater than attempts;
+correctRate is finite and in 0..1, and is null exactly when attempts is zero. The BFF preserves
+Student's values without calculating accuracy. An older Student response that omits fillLetters
+receives `0/0/null` on every item. A present null, missing nested field or malformed value fails
+the whole response with 503 `VOCAB_UNAVAILABLE`; it never becomes a successful empty result.
+Only these three nested fields are exposed: raw answers, submitted letters, patterns, options,
+question or Lexarbor IDs and other upstream extras are discarded. Existing ownership, paging,
+coverage, error and cancellation behavior is unchanged. This contract adds no learning writes.
+
 未认证401、未关联403；已知下游400/403/404保留状态与固定脱敏消息。统计查询500/VOCAB_STATISTICS_UNAVAILABLE归一503；网络、超时、畸形成功与异常形状均503且可重试。取消传至 HTTP。统计不写学习状态，不新增配置、数据库结构或浏览器直连。
 
 ## 显示与隔离
