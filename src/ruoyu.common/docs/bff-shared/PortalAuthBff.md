@@ -49,6 +49,36 @@ dotnet test src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/Ruoyu.S
 
 此共享层只完成认证交换，权限、学科与关联学生初始化仍由各门户在取得 `userId` 后负责。
 
+### Self-service password change
+
+`PasswordChangeController` provides `POST /api/auth/change-password` in all three Portals. It uses each host's default validated Bearer principal, with no additional staff-role requirement. Only an exact, ordinal `auth_method=Password` claim can proceed; `Sms`, `RefreshToken` (including SSO), `WeChat`, `LDAP`, missing claims and other case/value variants cannot. An account's historical password credentials do not establish eligibility for its current session.
+
+Input is JSON `{ currentPassword, newPassword }`. Nullable properties let the action reject missing, null or whitespace passwords after checking the claim. Nonblank credentials remain unchanged. Extra fields such as userId, username, authMethod, role and URL never select the identity or upstream. Syntax/type binding errors and unsupported media types use framework 400/415 responses before the action and make no downstream call.
+
+`IIdentityPasswordChangeClient.ChangeAsync` uses the dedicated named `IdentityPasswordChange` client and the existing `IdentitySmsSettings.Authority`: `POST {Authority}/api/profile/password`, camelCase JSON containing only the two passwords, and the same validated access token as Bearer. It attaches no AppId/AppSecret, uses the existing 10-second Identity deadline (including response-content reads), disables redirects and cookies, and has no retry. All three hosts call `AddIdentityPasswordChange()` beside token-exchange registration. Their `UsePasswordChangeNoStore()` middleware runs after routing and before authentication/authorization; it identifies the routed controller, including normal case and trailing-slash matches, and adds `Cache-Control: no-store` even for early 401/403 and model-binding 400/415.
+
+This is the single result model; business envelopes contain exactly camelCase `{ success, code, message }`, with `success=true` only for row 4. Cancellation takes precedence whenever the incoming request token is cancelled.
+
+| # | Condition | HTTP | code | Fixed message | SignaCore call |
+|---|---|---|---|---|---|
+| 1 | Anonymous or invalid token | 401 | Framework response | Framework response | No |
+| 2 | Validated auth_method is not exactly Password | 403 | PASSWORD_CHANGE_NOT_ALLOWED | 仅账号密码登录的用户可以修改密码，请使用账号密码登录后再试 | No |
+| 3 | Either password is null or whitespace | 400 | PASSWORD_REQUIRED | 请输入当前密码和新密码 | No |
+| 4 | SignaCore 200 with a non-empty valid JSON object and boolean success: true | 200 | PASSWORD_CHANGED | 密码已修改，所有设备都需要重新登录 | Yes |
+| 5 | SignaCore 400 with exact message Wrong current password. | 400 | CURRENT_PASSWORD_INCORRECT | 当前密码不正确，多次输错会暂时锁定账号登录 | Yes |
+| 6 | SignaCore 400 with a string message starting with Password must (ordinal, case-sensitive) | 400 | NEW_PASSWORD_WEAK | 新密码至少 8 位，且须包含大写字母、小写字母和数字 | Yes |
+| 7 | SignaCore 401 | 401 | SESSION_EXPIRED | 登录已失效，请重新登录 | Yes |
+| 8 | Other status (including all 3xx), unknown 400 message, invalid/empty JSON, invalid 200 success field, timeout, network or response-read failure | 502 | PASSWORD_CHANGE_UNAVAILABLE | 暂时无法修改密码，请稍后再试 | Yes |
+| 9 | Incoming request cancelled before send, during send or during content read | No business response | None | Propagate OperationCanceledException | Possibly |
+
+A 200 body that is null, an array/non-object, or has a missing, false or non-boolean success field is row 8. Only a string 400 message is considered; unknown error text is never returned. A client timeout/OperationCanceledException without incoming cancellation is row 8. No failure is retried. The client redacts request `ToString()`, removes the dedicated HttpClient's default loggers, and emits only fixed English failure messages, with no exception object, credentials, bearer token or downstream body.
+
+Every row writes zero Ruoyu state, files, credentials or cache entries. SignaCore owns credential validation, policy, login-failure counters, transaction ordering and auditing. On success its existing transaction writes the new hash and revokes all identity sessions, refresh-token families and legacy refresh tokens, including the caller's. Already-issued access tokens remain usable until their expiry; this endpoint adds no blacklist or BFF rate limiter. Independent concurrent requests each send once with their own credentials, with no additional BFF ordering guarantee. A 502 or cancellation can happen after SignaCore commits, so the outcome is unknown; a caller can try signing in with the new password. Successful callers must immediately clear their local Portal session. Remote revocation and browser logout are not atomic.
+
+No new configuration, migration, external implementation, login/SSO/JWT change or password-policy duplication is required. Deploy the three backend hosts before frontends that use this endpoint. Rollback removes this additive endpoint and its registrations. The separate frontend task owns the drawer/form and successful local logout; deployed SignaCore behavior and real-account acceptance require separate operational verification.
+
+`IdentityPasswordChangeClientTests` and `PasswordChangeControllerTests` cover each result, cancellation/send/read/timeout failures, secrets, one-send behavior, unknown fields and no-store through a shared HTTP test host. Production handler tests use isolated loopback port 0 for 307/308 and cookie replay. Each Portal's `PasswordChangeBoundaryTests` preserves the real default JWT validator with a test signing key/static discovery, covering issuer, signature, expiry, audience (including Admin), claim variants, nullable/binding inputs and DI/controller activation. Teacher/Assistant use random EF InMemory databases; no real SignaCore, PostgreSQL or account is needed. Run the shared test command above and each Portal's documented backend build/test commands.
+
 ### P2 — 工作量大、需 DB 层抽象（暂不推进）
 
 | 共享项 | 当前位置 | 差异处理 | 消除重复 |

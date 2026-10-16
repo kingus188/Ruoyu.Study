@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared;
 using System.Data.Common;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -139,6 +140,7 @@ builder.Services.Configure<IdentitySmsSettings>(opts =>
 });
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
+builder.Services.AddIdentityPasswordChange();
 builder.Services.AddSingleton<IRoleStore, TeacherRoleStore>();
 
 builder.Services.AddControllers();
@@ -207,6 +209,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Teacher Portal API v1"));
 }
 
+app.UsePasswordChangeNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 

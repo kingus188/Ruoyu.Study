@@ -171,11 +171,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 调用方 | 被调用方 | 协议 | 端口 | 主要方法/用途 |
 |--------|----------|------|------|--------------|
-| User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移） |
+| User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
 | User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（选书/创建/修改/结束、每日学习/复习/判分/题目发音） |
 | User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
-| Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索 |
+| Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
@@ -189,7 +189,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Ruoyu.Admin（外部） | Assistant Portal | HTTP | 5021 | 助教端代理 |
 | Ruoyu.Admin（外部） | Teacher Portal | HTTP | 5004 | 教师端代理 |
 | Ruoyu.Admin（外部） | SeaweedFS | S3 API (IOssService) | 8333 | 引用观察列举(ListObjects)；StorageReferences v1的审计Delete/Copy恒拒绝 |
-| Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback） |
+| Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback）、自助改密（POST /api/profile/password） |
 | Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
 | Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；内网匿名调用，ADR-0019 |

@@ -5,6 +5,7 @@ Teacher Portal 使用外部 SignaCore 完成凭据认证与令牌签发，本地
 | 接口 | 方向 | 用途 |
 |------|------|------|
 | `POST /api/auth/token` | 出 | 密码、短信登录与原 SSO 令牌交换 |
+| `POST /api/profile/password` | 出 | Self-service password change using the current Bearer token; [shared contract](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change) |
 | `POST /api/auth/callback` | 入 | 返回本地教师身份对应角色 |
 | `GET /api/gateway/users/search` | 出 | 管理端搜索 Identity 用户 |
 | `POST /api/gateway/users/batch` | 出 | 管理端批量读取 Identity 用户 |

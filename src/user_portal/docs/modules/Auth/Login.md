@@ -1,6 +1,6 @@
 # 学生端认证
 
-学生端支持 SignaCore 账号密码和手机号验证码两种认证入口。两种方式仅输入和 grant 不同，均经过 `AuthController.LoginAsync` 的同一令牌交换、成功结果校验和关联学生处理。User Portal 无账户或学生数据主责，既不设置密码，也不创建或修改账户与学生的授权关联。
+学生端支持 SignaCore 账号密码和手机号验证码两种认证入口。两种方式仅输入和 grant 不同，均经过 `AuthController.LoginAsync` 的同一令牌交换、成功结果校验和关联学生处理。User Portal 无账户或学生数据主责，不保存密码，改密代理到 SignaCore，也不创建或修改账户与学生的授权关联。
 
 ## 接口合同
 
@@ -26,6 +26,12 @@
 `/me` 沿用 JWT 身份声明和同一学生查询。教师检测与教师门户配置/SSO 入口保持原行为，登录成功后的前端初始化由既有流程负责。
 
 共享令牌协议、应用头与配置、学生 HTTP 客户端和降级规则只在[共享认证文档](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)维护。本能力不改变账户配置、持久化、Token 刷新、退出、SSO、数据库或部署配置。
+
+## Self-service password change
+
+`POST /api/auth/change-password` accepts `currentPassword` and `newPassword` for an authenticated session whose validated `auth_method` is exactly `Password`. The Portal stores no password; the shared endpoint proxies the change to SignaCore. The result codes, fixed messages, no-store headers, cancellation/unknown-outcome behavior and caller logout responsibility are defined in the [shared password-change contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change).
+
+`backend/Tests/PasswordChangeBoundaryTests.cs` exercises this endpoint through the real default JWT validator, with static test signing keys and a fake outbound client; it does not require a real account or Identity service.
 
 ## 验证
 

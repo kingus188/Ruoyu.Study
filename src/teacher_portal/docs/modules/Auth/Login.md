@@ -28,6 +28,12 @@
 
 相关依赖见 [Identity 集成](../../Integration/IdentityService.md)、[共享认证能力](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)；教师数据仍由 [teacher_accounts](../../database/tables/teacher_accounts.md)、[teacher_subjects](../../database/tables/teacher_subjects.md) 主责。
 
+## Self-service password change
+
+`POST /api/auth/change-password` accepts `currentPassword` and `newPassword` for an authenticated session whose validated `auth_method` is exactly `Password`. The Portal stores no password; the shared endpoint proxies the change to SignaCore. The result codes, fixed messages, no-store headers, cancellation/unknown-outcome behavior and caller logout responsibility are defined in the [shared password-change contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change).
+
+`backend/Tests/PasswordChangeBoundaryTests.cs` exercises this endpoint through the real default JWT validator, with static test signing keys and a fake outbound client; it does not require a real account or Identity service.
+
 ## 验证
 
 测试位于 `backend/Tests/TeacherLoginMethodsTests.cs`、`TeacherLoginWebApplicationFactory.cs` 和现有 `AuthControllerTests.cs`。HTTP 测试使用真实 Portal 路由、JSON 绑定、共享令牌交换与学生获取逻辑，以内存数据库和模拟出站客户端验证两种方式同一身份/科目/学生结果、失败不返令牌不写映射、短信兼容、原样密码、学生降级；直接控制器测试验证取消实参及传播。无需真实账户或 PostgreSQL。

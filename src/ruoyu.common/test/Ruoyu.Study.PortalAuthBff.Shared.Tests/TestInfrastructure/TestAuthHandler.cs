@@ -43,7 +43,9 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
 
             var identity = new System.Security.Claims.ClaimsIdentity(jwtToken.Claims, Scheme.Name);
             var principal = new System.Security.Claims.ClaimsPrincipal(identity);
-            var ticket = new AuthenticationTicket(principal, Scheme.Name);
+            var properties = new AuthenticationProperties();
+            properties.StoreTokens([new AuthenticationToken { Name = "access_token", Value = token }]);
+            var ticket = new AuthenticationTicket(principal, properties, Scheme.Name);
 
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
