@@ -27,6 +27,7 @@ public static class DatabaseInitializer
             await context.Database.ExecuteSqlRawAsync(Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyLearningSchema.ReviewStateSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(VocabularyFillLettersSchema.Sql, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally

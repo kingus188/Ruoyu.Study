@@ -15,6 +15,7 @@
 | issued_question_id | UUID | NOT NULL, PK, 外键 | 题目 ID → `vocab_issued_question(id)` ON DELETE CASCADE |
 | result | SMALLINT | NOT NULL | 结果：1=Correct、2=Wrong、3=Unknown（不认识，等同答错） |
 | selected_option_id | UUID | NULL | 学生所选选项；不认识时为 NULL |
+| filled_letters | TEXT | NULL | 填字母作答的JSON字符串数组，保留提交原文与大小写；选择题为NULL |
 | elapsed_ms | INT | NOT NULL | 评分采用的实际用时（客户端上报与服务端 issuedAt→answeredAt 取较大值） |
 | rating | SMALLINT | NOT NULL | FSRS 评分（ReviewRating）：1=Again、2=Hard、3=Good（Easy 不使用） |
 | answered_at | TIMESTAMPTZ | NOT NULL | 判分时间（UTC） |
@@ -42,3 +43,5 @@
 ## 迁移
 
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
+
+- 填字母存储列：`20261016000000_AddVocabularyFillLetters`，见[迁移与回退](../migrations.md#填字母存储迁移与回退)。当前只支持持久化，填字母输入判定与判分由后续任务实施。

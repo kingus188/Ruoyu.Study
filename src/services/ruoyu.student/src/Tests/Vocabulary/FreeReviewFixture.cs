@@ -167,7 +167,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         var q = new VocabIssuedQuestionModel { Id = Guid.NewGuid(), StudentId = student ?? StudentId, PlanId = plan, Kind = VocabQuestionKind.Review, WordKey = word, MeaningKey = meaning,
             BookId = book, WordId = wordId, MeaningId = meaningId, Direction = VocabQuestionDirection.EnglishToChinese, Prompt = "take a", CorrectOptionId = Guid.NewGuid(),
             IssuedAt = now, ExpiresAt = answered ? now.AddMinutes(30) : DateTimeOffset.UtcNow.AddMinutes(30), AnsweredAt = answered ? now.AddSeconds(1) : null };
-        q.Options = [new(q.CorrectOptionId, "meaning"), new(Guid.NewGuid(), "distractor")];
+        q.Options = [new(q.CorrectOptionId!.Value, "meaning"), new(Guid.NewGuid(), "distractor")];
         await using var context = Context(); await new VocabIssuedQuestionRepository(context).AddRangeAsync([q]); await context.SaveChangesAsync();
         CatalogEntries[wordId] = (book, meaningId); return q;
     }
@@ -183,7 +183,10 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         await using var connection = new NpgsqlConnection(_connection); await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection); return (await command.ExecuteScalarAsync())?.ToString() ?? string.Empty;
     }
-    internal Task<string> FingerprintAsync() => ScalarAsync("""
+    internal Task<string> FingerprintAsync(bool includeFillLetters = true) => ScalarAsync(includeFillLetters ? FingerprintSql : FingerprintSql
+        .Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question", "(to_jsonb(x) - 'letter_pattern' - 'answer_word') ORDER BY id) FROM vocab_issued_question")
+        .Replace("to_jsonb(x) ORDER BY issued_question_id) FROM vocab_attempt", "(to_jsonb(x) - 'filled_letters') ORDER BY issued_question_id) FROM vocab_attempt"));
+    private const string FingerprintSql = """
         SELECT jsonb_build_array(
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_plan x),
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_plan_change x),
@@ -192,7 +195,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY issued_question_id) FROM vocab_attempt x),
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY student_id,word_key,meaning_key) FROM vocab_memory_card x),
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_review_log x))::text
-        """);
+        """;
     internal Task<string> PlanFactsAsync() => ScalarAsync("SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_plan x),(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_plan_change x),(SELECT jsonb_agg(to_jsonb(x) ORDER BY plan_id,local_date) FROM vocab_plan_day x))::text");
 
     public async ValueTask DisposeAsync()

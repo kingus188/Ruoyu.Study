@@ -196,6 +196,42 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task LatestFillLetterSnapshotUsesKeyFallbackWithoutBreakingOtherHttpItems()
+    {
+        await using var fixture = await ErrorProneDatabase.CreateAsync(); await fixture.AddPlanAsync();
+        await using (var seed = fixture.Context())
+        {
+            seed.MemoryCards.AddRange(Card(fixture.StudentId, "fill-word"), Card(fixture.StudentId, "choice-word"));
+            for (var i = 0; i < 3; i++)
+            {
+                Answer(seed, fixture.StudentId, fixture.PlanId, "fill-word", Now.AddDays(-i - 1), 2);
+                Answer(seed, fixture.StudentId, fixture.PlanId, "choice-word", Now.AddDays(-i - 1), 2);
+            }
+            seed.VocabIssuedQuestions.Add(new VocabIssuedQuestionEntity
+            {
+                Id = Guid.NewGuid(), StudentId = fixture.StudentId, PlanId = fixture.PlanId, Kind = 2, Direction = 3,
+                WordKey = "fill-word", MeaningKey = "m", WordId = "private-word", MeaningId = "private-meaning", BookId = "book",
+                Prompt = "private prompt", LetterPattern = "[\"f\",null]", AnswerWord = "Private answer",
+                IssuedAt = Now, ExpiresAt = Now.AddMinutes(30),
+            });
+            await seed.SaveChangesAsync();
+        }
+        var before = await fixture.FingerprintAsync();
+        await using var host = await ApiHost.CreateAsync(services => Register(services, fixture, new Counter()));
+        using var response = await host.Client.GetAsync($"/api/vocabulary/students/{fixture.StudentId}/error-prone");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var items = json.GetProperty("data").GetProperty("items").EnumerateArray().ToArray(); Assert.Equal(2, items.Length);
+        var fill = items.Single(item => item.GetProperty("wordKey").GetString() == "fill-word");
+        Assert.True(fill.GetProperty("snapshotIncomplete").GetBoolean());
+        Assert.Equal("fill-word", fill.GetProperty("word").GetString()); Assert.Equal("m", fill.GetProperty("meaning").GetString());
+        var choice = items.Single(item => item.GetProperty("wordKey").GetString() == "choice-word");
+        Assert.False(choice.GetProperty("snapshotIncomplete").GetBoolean()); Assert.Equal("Word choice-word", choice.GetProperty("word").GetString());
+        Assert.DoesNotContain("Private answer", json.ToString()); Assert.DoesNotContain("letterPattern", json.ToString());
+        Assert.DoesNotContain("correctOptionId", json.ToString()); Assert.Equal(before, await fixture.FingerprintAsync());
+    }
+
+    [Fact]
     public async Task ColdAndFiveWarmCompleteHttpWith5000Cards20000LogsAnd15000AttemptsStayUnder500ms()
     {
         await using var fixture=await ErrorProneDatabase.CreateAsync();await fixture.AddPlanAsync();

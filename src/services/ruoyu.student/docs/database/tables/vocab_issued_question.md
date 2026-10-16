@@ -22,10 +22,12 @@
 | meaning_id | TEXT | NOT NULL | 出题目标的 Lexarbor 词义 ID |
 | book_id | TEXT | NOT NULL | 出题时的词书 ID |
 | unit_id | TEXT | NULL | 出题时命中的单元（单元范围计划）；整书或复习题为 NULL |
-| direction | SMALLINT | NOT NULL | 方向：1=EnglishToChinese（英译中）、2=ChineseToEnglish（中译英） |
+| direction | SMALLINT | NOT NULL | 方向：1=EnglishToChinese（英译中）、2=ChineseToEnglish（中译英）、3=FillLetters（填字母） |
 | prompt | TEXT | NOT NULL | 题干文本（英译中为单词，中译英为释义） |
-| options_snapshot | TEXT | NOT NULL | 选项快照 JSON：`[{optionId,text}]`，**不含对错标记与词库 wordId** |
-| correct_option_id | UUID | NOT NULL | 正确选项的不透明 ID；**只存于本表，不进入任何出题响应** |
+| options_snapshot | TEXT | NULL（选择题必填） | 选项快照 JSON：`[{optionId,text}]`，**不含对错标记与词库 wordId** |
+| correct_option_id | UUID | NULL（选择题必填） | 正确选项的不透明 ID；**只存于本表，不进入任何出题响应** |
+| letter_pattern | TEXT | NULL（填字母必填） | JSON 字符串/null 数组；显示字符原文，null 为空格位 |
+| answer_word | TEXT | NULL（填字母必填） | 完整答案原文；仅服务端存储，不进入出题响应或日志 |
 | issued_at | TIMESTAMPTZ | NOT NULL | 签发时间（UTC；批内按词义顺序微秒递增） |
 | expires_at | TIMESTAMPTZ | NOT NULL | 过期时间（默认签发后 30 分钟，可配置） |
 | answered_at | TIMESTAMPTZ | NULL | 判分时刻；NULL = 待答 |
@@ -44,6 +46,8 @@
 - 外键：非NULL `plan_id` → `vocab_plan(id)` ON DELETE CASCADE；删除其他计划不删除NULL题
 - CHECK `CK_vocab_issued_question_free_review`：`plan_id IS NOT NULL OR kind=2`，NULL只允许Review
 
+- CHECK `CK_vocab_issued_question_answer_shape`：方向1/2必须同时有 options_snapshot/correct_option_id，且 letter_pattern/answer_word 均NULL；方向3恰好相反。其他方向一律拒绝。这里只约束字段形态，字母生成与输入判定由后续业务实现负责。
+
 ## 业务规则
 
 - 保证（ADR-0019）：正确答案不出现在任何返回给 Portal 的出题响应中；Lexarbor 响应中的
@@ -60,3 +64,5 @@
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
 
 - 可空计划关联与CHECK：`20261011040000_AddVocabularyFreeReviews`；受控Down拒绝任何NULL题，见 [迁移与回退](../migrations.md#自由复习迁移与回退)。
+
+- 填字母存储：`20261016000000_AddVocabularyFillLetters`；NULL选项读为空列表，正确选项ID可空。当前只支持存储，生产签发/作答尚不支持方向3；易错快照方向3按键回退并标记snapshotIncomplete，后续统计任务负责正式展示。升级与受控Down见[迁移](../migrations.md#填字母存储迁移与回退)。

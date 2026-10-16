@@ -489,8 +489,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 b.Property<string>("UnitId").HasColumnType("text").HasColumnName("unit_id");
                 b.Property<int>("Direction").HasColumnType("smallint").HasColumnName("direction");
                 b.Property<string>("Prompt").IsRequired().HasColumnType("text").HasColumnName("prompt");
-                b.Property<string>("OptionsSnapshot").IsRequired().HasColumnType("text").HasColumnName("options_snapshot");
-                b.Property<Guid>("CorrectOptionId").HasColumnType("uuid").HasColumnName("correct_option_id");
+                b.Property<string>("OptionsSnapshot").HasColumnType("text").HasColumnName("options_snapshot");
+                b.Property<Guid?>("CorrectOptionId").HasColumnType("uuid").HasColumnName("correct_option_id");
+                b.Property<string>("LetterPattern").HasColumnType("text").HasColumnName("letter_pattern");
+                b.Property<string>("AnswerWord").HasColumnType("text").HasColumnName("answer_word");
                 b.Property<DateTimeOffset>("IssuedAt").HasColumnType("timestamp with time zone").HasColumnName("issued_at");
                 b.Property<DateTimeOffset>("ExpiresAt").HasColumnType("timestamp with time zone").HasColumnName("expires_at");
                 b.Property<DateTimeOffset?>("AnsweredAt").HasColumnType("timestamp with time zone").HasColumnName("answered_at");
@@ -508,13 +510,18 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     .OnDelete(DeleteBehavior.Cascade);
                 b.Navigation("Student");
                 b.Navigation("Plan");
-                b.ToTable("vocab_issued_question", table => table.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2"));
+                b.ToTable("vocab_issued_question", table =>
+                {
+                    table.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2");
+                    table.HasCheckConstraint("CK_vocab_issued_question_answer_shape", "(direction IN (1,2) AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL) OR (direction=3 AND options_snapshot IS NULL AND correct_option_id IS NULL AND letter_pattern IS NOT NULL AND answer_word IS NOT NULL)");
+                });
             });
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabAttemptEntity", b =>
             {
                 b.Property<Guid>("IssuedQuestionId").HasColumnType("uuid").HasColumnName("issued_question_id");
                 b.Property<int>("Result").HasColumnType("smallint").HasColumnName("result");
                 b.Property<Guid?>("SelectedOptionId").HasColumnType("uuid").HasColumnName("selected_option_id");
+                b.Property<string>("FilledLetters").HasColumnType("text").HasColumnName("filled_letters");
                 b.Property<int>("ElapsedMs").HasColumnType("integer").HasColumnName("elapsed_ms");
                 b.Property<int>("Rating").HasColumnType("smallint").HasColumnName("rating");
                 b.Property<DateTimeOffset>("AnsweredAt").HasColumnType("timestamp with time zone").HasColumnName("answered_at");

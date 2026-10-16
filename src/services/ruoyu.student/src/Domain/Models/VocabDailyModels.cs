@@ -8,7 +8,7 @@ public enum VocabQuestionKind
     Extra = 3,
 }
 
-/// <summary>出题方向。首次出现的卡用英译中，之后两方向随机。</summary>
+/// <summary>Question direction; a card first appears as English to Chinese.</summary>
 public enum VocabQuestionDirection
 {
     /// <summary>英译中：题干为英文单词，选项为中文释义。</summary>
@@ -16,6 +16,9 @@ public enum VocabQuestionDirection
 
     /// <summary>中译英：题干为中文释义，选项为英文单词。</summary>
     ChineseToEnglish = 2,
+
+    /// <summary>Recall hidden letters from a persisted word pattern.</summary>
+    FillLetters = 3,
 }
 
 /// <summary>作答结果：答对 / 答错 / 不认识（不认识等同答错，评分 Again）。</summary>
@@ -96,7 +99,13 @@ public sealed class VocabIssuedQuestionModel
     public List<VocabQuestionOption> Options { get; set; } = [];
 
     /// <summary>正确选项的不透明 ID；只存服务端，不进入任何出题响应。</summary>
-    public Guid CorrectOptionId { get; set; }
+    public Guid? CorrectOptionId { get; set; }
+
+    /// <summary>Visible characters and null blanks; persisted only, never an answer DTO.</summary>
+    public List<string?>? LetterPattern { get; set; }
+
+    /// <summary>Exact answer word, kept internal until answer handling supports this direction.</summary>
+    public string? AnswerWord { get; set; }
 
     public DateTimeOffset IssuedAt { get; set; }
 
@@ -114,6 +123,9 @@ public sealed class VocabAttemptModel
 
     /// <summary>学生所选选项；不认识时为 null。</summary>
     public Guid? SelectedOptionId { get; set; }
+
+    /// <summary>Original submitted letters, preserving case.</summary>
+    public List<string>? FilledLetters { get; set; }
 
     /// <summary>评分采用的实际用时（客户端上报与服务端 issuedAt→answeredAt 取较大值，毫秒）。</summary>
     public int ElapsedMs { get; set; }
@@ -153,7 +165,7 @@ public sealed record VocabNextQuestionOutcome(
 public sealed record VocabAnswerResult(
     Guid QuestionId,
     VocabAttemptResult Result,
-    Guid CorrectOptionId,
+    Guid? CorrectOptionId,
     ReviewRating Rating,
     DateTimeOffset DueAt);
 

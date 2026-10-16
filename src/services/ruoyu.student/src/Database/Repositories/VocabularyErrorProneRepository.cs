@@ -133,7 +133,7 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
             var reader = rows.DbDataReader;
             while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
                 result.Add(new(reader.GetString(0), reader.GetString(1)),
-                    new(reader.GetInt32(2), reader.GetString(3), reader.GetString(4), reader.GetGuid(5)));
+                    new(reader.GetInt32(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetGuid(5)));
             return result;
         }
         private static DateTimeOffset? Date(System.Data.Common.DbDataReader reader, int ordinal) =>

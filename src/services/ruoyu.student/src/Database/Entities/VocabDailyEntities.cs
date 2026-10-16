@@ -92,7 +92,7 @@ public class VocabIssuedQuestionEntity
     [Column("unit_id")]
     public string? UnitId { get; set; }
 
-    /// <summary>方向（VocabQuestionDirection，smallint）：1=英译中、2=中译英。</summary>
+    /// <summary>Direction: 1=English to Chinese, 2=Chinese to English, 3=fill letters.</summary>
     [Column("direction")]
     public int Direction { get; set; }
 
@@ -103,11 +103,16 @@ public class VocabIssuedQuestionEntity
 
     /// <summary>选项快照 JSON：[{optionId,text}]，不含对错标记与词库 wordId。</summary>
     [Column("options_snapshot")]
-    [Required]
-    public string OptionsSnapshot { get; set; } = string.Empty;
+    public string? OptionsSnapshot { get; set; }
 
     [Column("correct_option_id")]
-    public Guid CorrectOptionId { get; set; }
+    public Guid? CorrectOptionId { get; set; }
+
+    [Column("letter_pattern")]
+    public string? LetterPattern { get; set; }
+
+    [Column("answer_word")]
+    public string? AnswerWord { get; set; }
 
     [Column("issued_at")]
     public DateTimeOffset IssuedAt { get; set; }
@@ -139,6 +144,9 @@ public class VocabAttemptEntity
 
     [Column("selected_option_id")]
     public Guid? SelectedOptionId { get; set; }
+
+    [Column("filled_letters")]
+    public string? FilledLetters { get; set; }
 
     /// <summary>评分采用的实际用时（毫秒）。</summary>
     [Column("elapsed_ms")]

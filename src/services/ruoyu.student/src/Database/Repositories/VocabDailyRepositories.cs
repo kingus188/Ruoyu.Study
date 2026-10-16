@@ -214,9 +214,11 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         UnitId = model.UnitId,
         Direction = (int)model.Direction,
         Prompt = model.Prompt,
-        OptionsSnapshot = JsonSerializer.Serialize(
+        OptionsSnapshot = model.Direction == VocabQuestionDirection.FillLetters ? null : JsonSerializer.Serialize(
             model.Options.Select(option => new OptionJson(option.OptionId.ToString("N"), option.Text)), OptionsJson),
         CorrectOptionId = model.CorrectOptionId,
+        LetterPattern = model.LetterPattern is null ? null : JsonSerializer.Serialize(model.LetterPattern),
+        AnswerWord = model.AnswerWord,
         IssuedAt = model.IssuedAt,
         ExpiresAt = model.ExpiresAt,
         AnsweredAt = model.AnsweredAt,
@@ -238,12 +240,14 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         Prompt = entity.Prompt,
         Options = DeserializeOptions(entity.OptionsSnapshot),
         CorrectOptionId = entity.CorrectOptionId,
+        LetterPattern = entity.LetterPattern is null ? null : JsonSerializer.Deserialize<List<string?>>(entity.LetterPattern),
+        AnswerWord = entity.AnswerWord,
         IssuedAt = entity.IssuedAt,
         ExpiresAt = entity.ExpiresAt,
         AnsweredAt = entity.AnsweredAt,
     };
 
-    private static List<VocabQuestionOption> DeserializeOptions(string json)
+    private static List<VocabQuestionOption> DeserializeOptions(string? json)
     {
         var parsed = string.IsNullOrEmpty(json)
             ? []
@@ -276,6 +280,7 @@ public class VocabAttemptRepository : IVocabAttemptRepository
             IssuedQuestionId = attempt.IssuedQuestionId,
             Result = (int)attempt.Result,
             SelectedOptionId = attempt.SelectedOptionId,
+            FilledLetters = attempt.FilledLetters is null ? null : JsonSerializer.Serialize(attempt.FilledLetters),
             ElapsedMs = attempt.ElapsedMs,
             Rating = (int)attempt.Rating,
             AnsweredAt = attempt.AnsweredAt,
@@ -288,6 +293,7 @@ public class VocabAttemptRepository : IVocabAttemptRepository
         IssuedQuestionId = entity.IssuedQuestionId,
         Result = (VocabAttemptResult)entity.Result,
         SelectedOptionId = entity.SelectedOptionId,
+        FilledLetters = entity.FilledLetters is null ? null : JsonSerializer.Deserialize<List<string>>(entity.FilledLetters),
         ElapsedMs = entity.ElapsedMs,
         Rating = (ReviewRating)entity.Rating,
         AnsweredAt = entity.AnsweredAt,
