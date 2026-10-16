@@ -69,13 +69,14 @@ order and retain a binary capable of reading direction 3 history when issuance i
 
 `GET /api/vocabulary/questions/{questionId:guid}/audio?studentId={guid}&locale={en-GB|en-US}`
 是受信任的内部只读入口。BFF 必须先校验登录账户与 studentId 的关联；Student 校验已存题目归属，
-不接受任意 wordId。英译中随时可听，中译英必须等已保存 `AnsweredAt`，包括答错和“不认识”；
-过期不改变发音权限，自由复习同样适用。状态和并发规则的权威见
+不接受任意 wordId。英译中随时可听，中译英和填字母必须等已保存 `AnsweredAt`，包括答错和“不认识”；
+过期未答仍锁定，自由复习同样适用。只读取已提交的 `AnsweredAt`，不等待或补写后续 FSRS；
+作答提交前读到未答返回409，提交后重试解锁，即使后续评分失败或取消。状态和并发规则的权威见
 [ADR-0019 题目发音](../../../../../../docs/adr/0019-vocabulary-learning-context.md#题目发音只读)。
 
 studentId 必须恰好一次、是非空 GUID；locale 必须恰好一次，且区分大小写为 en-GB 或 en-US。
 参数非法分别返回400 `VOCAB_STUDENT_ID_REQUIRED` / `VOCAB_AUDIO_LOCALE_INVALID`；无题与他人题均404
-`VOCAB_QUESTION_NOT_FOUND`；中译英未答409 `VOCAB_AUDIO_LOCKED`，不调用 Lexarbor。
+`VOCAB_QUESTION_NOT_FOUND`；中译英或填字母未答409 `VOCAB_AUDIO_LOCKED`，不调用 Lexarbor。
 
 允许时用题目保存的完整 wordId/bookId/meaningId 调用
 `GET {Lexarbor:BaseUrl}/api/vocabulary/{wordId}/audio?bookId=&meaningId=&locale=`，全部值转义，
