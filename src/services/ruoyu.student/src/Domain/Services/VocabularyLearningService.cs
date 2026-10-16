@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Ruoyu.Study.Student.Domain.Models;
@@ -200,43 +201,63 @@ public sealed class VocabularyLearningService
         bool unknown,
         int elapsedMs,
         DateOnly localDate,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<string>? letters = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var question = await _questionRepository.FindByIdAsync(questionId, cancellationToken).ConfigureAwait(false);
         if (question is null || question.StudentId != studentId)
         {
             throw new VocabQuestionNotFoundException(questionId);
         }
 
-        if (question.AnsweredAt is not null)
-        {
-            return await LoadFirstResultAsync(question, cancellationToken).ConfigureAwait(false);
-        }
-
         var now = DateTimeOffset.UtcNow;
-        if (now > question.ExpiresAt)
+        if (question.AnsweredAt is null && now > question.ExpiresAt)
         {
             throw new VocabQuestionExpiredException();
         }
 
-        if (unknown)
+        var fillLetters = question.Direction == VocabQuestionDirection.FillLetters;
+        if (fillLetters)
+        {
+            if (optionId is not null || (unknown && letters is not null) || (!unknown && letters is null))
+                throw new VocabLettersInvalidException();
+        }
+        else if (letters is not null)
+        {
+            throw new VocabLettersInvalidException();
+        }
+        else if (unknown)
         {
             if (optionId is not null)
             {
                 throw new VocabOptionInvalidException();
             }
         }
-        else if (optionId is null || question.Options.All(option => option.OptionId != optionId.Value))
+        else if (optionId is null)
         {
             throw new VocabOptionInvalidException();
         }
 
-        var isCorrect = !unknown && optionId == question.CorrectOptionId;
+        var isCorrect = !unknown && (fillLetters
+            ? JudgeLetters(question, letters!)
+            : optionId == question.CorrectOptionId);
+        // Validate the new request before replay without changing the saved first answer.
+        if (question.AnsweredAt is not null)
+        {
+            return await LoadFirstResultAsync(question, cancellationToken).ConfigureAwait(false);
+        }
+        if (!fillLetters && !unknown && question.Options.All(option => option.OptionId != optionId))
+        {
+            throw new VocabOptionInvalidException();
+        }
+
         var serverElapsedMs = (long)Math.Max(0, (now - question.IssuedAt).TotalMilliseconds);
         var effectiveElapsedMs = (int)Math.Clamp(Math.Max(elapsedMs, serverElapsedMs), 0, int.MaxValue);
         var result = unknown ? VocabAttemptResult.Unknown : isCorrect ? VocabAttemptResult.Correct : VocabAttemptResult.Wrong;
+        var slowAnswerMs = fillLetters ? _options.FillLettersSlowAnswerMs : _options.SlowAnswerMs;
         var rating = isCorrect
-            ? (effectiveElapsedMs > _options.SlowAnswerMs ? ReviewRating.Hard : ReviewRating.Good)
+            ? (effectiveElapsedMs > slowAnswerMs ? ReviewRating.Hard : ReviewRating.Good)
             : ReviewRating.Again;
 
         var attempt = new VocabAttemptModel
@@ -244,6 +265,7 @@ public sealed class VocabularyLearningService
             IssuedQuestionId = question.Id,
             Result = result,
             SelectedOptionId = optionId,
+            FilledLetters = fillLetters && !unknown ? letters!.ToList() : null,
             ElapsedMs = effectiveElapsedMs,
             Rating = rating,
             AnsweredAt = now,
@@ -268,7 +290,30 @@ public sealed class VocabularyLearningService
             studentId, question.WordKey, question.MeaningKey, rating, now, question.PlanId, cancellationToken).ConfigureAwait(false);
         await ApplyDayProgressAsync(question, attempt, cancellationToken).ConfigureAwait(false);
 
-        return new VocabAnswerResult(question.Id, result, question.CorrectOptionId, rating, card.DueAt);
+        return new VocabAnswerResult(question.Id, result, question.CorrectOptionId, rating, card.DueAt,
+            fillLetters ? question.AnswerWord : null);
+    }
+
+    private static bool JudgeLetters(VocabIssuedQuestionModel question, IReadOnlyList<string> letters)
+    {
+        var pattern = question.LetterPattern;
+        var answer = question.AnswerWord?.EnumerateRunes().ToArray();
+        if (pattern is null || answer is null || pattern.Count != answer.Length
+            || letters.Count == 0 || letters.Count != pattern.Count(value => value is null))
+            throw new VocabLettersInvalidException();
+
+        var correct = true;
+        var index = 0;
+        for (var position = 0; position < pattern.Count; position++)
+        {
+            if (pattern[position] is not null) continue;
+            var value = letters[index++];
+            if (string.IsNullOrEmpty(value) || !Rune.TryGetRuneAt(value, 0, out var submitted)
+                || submitted.Utf16SequenceLength != value.Length || !Rune.IsLetter(submitted))
+                throw new VocabLettersInvalidException();
+            correct &= Rune.ToUpperInvariant(submitted) == Rune.ToUpperInvariant(answer[position]);
+        }
+        return correct;
     }
 
     // ===== 内部：计划与计划日 =====
@@ -663,6 +708,7 @@ public sealed class VocabularyLearningService
         var first = await _attemptRepository.FindByQuestionIdAsync(question.Id, cancellationToken).ConfigureAwait(false)
             ?? throw new VocabQuestionNotFoundException(question.Id);
         var card = await _cardRepository.FindAsync(question.StudentId, question.WordKey, question.MeaningKey, cancellationToken).ConfigureAwait(false);
-        return new VocabAnswerResult(question.Id, first.Result, question.CorrectOptionId, first.Rating, card?.DueAt ?? first.AnsweredAt);
+        return new VocabAnswerResult(question.Id, first.Result, question.CorrectOptionId, first.Rating, card?.DueAt ?? first.AnsweredAt,
+            question.Direction == VocabQuestionDirection.FillLetters ? question.AnswerWord : null);
     }
 }

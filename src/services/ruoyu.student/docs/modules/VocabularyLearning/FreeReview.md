@@ -10,11 +10,13 @@
 |---|---|
 | `GET students/{studentId}/reviews` | query `localDate=YYYY-MM-DD&tzOffsetMinutes=-720..840`；`{success:true,data:{studentId,localDate,allDue}}` |
 | `POST students/{studentId}/reviews/next` | 相同 query、空对象 `{}`；沿用 next 的 `question` 或 `done` 信封与安全题目投影 |
-| `POST questions/{questionId}/answer` | 沿用原 answer 请求、结果、选项ID与判分规则，参见 DailyLearning |
+| `POST questions/{questionId}/answer` | Shares the choice/FillLetters answer request, saved result and answer reveal contract in [DailyLearning](./DailyLearning.md) |
 
 两新入口要求非空学生GUID、两个必填参数各恰好一次（同值重复也拒绝）、严格日期格式和合法整数偏移；未知 query、非空/非对象 next body 为400 `VOCAB_REVIEW_QUERY_INVALID`。学生不存在404 `VOCAB_STUDENT_NOT_FOUND`，有Active409 `VOCAB_PLAN_ACTIVE_EXISTS`。旧 today/next 仍要求Active，不返回自由题。
 
 GET只计全部到期卡，不读词库、不写数据库。next优先复用该学生未答未过期的NULL-plan Review题。无到期为 `done/no-due-reviews`，到期但缺定位或全部词义404/422为 `done/no-reviewable-due-cards`。固定503 `VOCAB_CATALOG_UNAVAILABLE` 不含上游内容；调用取消传播。旧题过期410、归属404、非法选项400继续沿用answer契约。
+
+Saved FillLetters pending questions reuse the same six-field projection and persisted Unicode scalar pattern as daily questions, without exposing the answer. Typed letters/unknown and first-result replay use the shared [DailyLearning contract](./DailyLearning.md); no new production issuance is enabled by this change.
 
 题目发音同样适用 [DailyLearning 的发音契约](./DailyLearning.md#题目发音)，NULL plan 不改变归属和答后解锁规则。
 

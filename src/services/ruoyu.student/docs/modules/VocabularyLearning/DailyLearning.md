@@ -21,7 +21,7 @@
 |---|---|
 | `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：新词目标/已学、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
 | `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
-| `POST /api/vocabulary/questions/{questionId}/answer` | `{studentId, optionId \| unknown: true, elapsedMs, localDate, tzOffsetMinutes}`：判分并返回正确选项 ID 与结果 |
+| `POST /api/vocabulary/questions/{questionId}/answer` | `{studentId, letters \| optionId \| unknown: true, elapsedMs, localDate, tzOffsetMinutes}`：判分并返回正确选项 ID 或完整单词与结果 |
 
 成功响应沿用 `{success:true, data:…}` 信封；失败响应为 `{success:false, code, message}`。
 
@@ -30,10 +30,37 @@
 口径与 [VocabularyPlan](./VocabularyPlan.md)「教师调整时间 teacherAdjustedAt」节相同；查询沿用请求的取消令牌，查询失败按
 `VOCAB_LEARNING_INTERNAL`（500）整体失败，不返回部分数据。
 
-**出题响应保证**：题目只含 `id/kind/direction/prompt/options[{optionId,text}]/expiresAt`，
-不含 `isCorrect`、词库 `wordId`、正确选项标记或 `correctOptionId`（契约测试序列化断言）；
-作答响应在判分后才返回 `correctOptionId`。正确选项 ID 只存于
-[vocab_issued_question](../../database/tables/vocab_issued_question.md)。
+**Question and answer contract**: directions `EnglishToChinese` and `ChineseToEnglish` retain
+`{id,kind,direction,prompt,options:[{optionId,text}],expiresAt}` and answer data
+`{questionId,result,correctOptionId,rating,dueAt}`. A saved `FillLetters` question has exactly
+`{id,kind,direction:"FillLetters",prompt,pattern,expiresAt}`. Each pattern entry is null (a blank)
+or one Unicode scalar string, including supplementary letters; visible punctuation, spaces and
+other nonletters are preserved. Pending daily and free-review reuse returns the saved pattern.
+No options, complete answer, hidden letters, correct-option marker or Lexarbor IDs are returned.
+
+Answer with exactly one action: `letters:["P","O","E"]`, `optionId`, or `unknown:true`.
+`unknown:false` is not an action. FillLetters accepts letters or unknown; directions 1–2 accept
+optionId or unknown. Letters must be an array with exactly one Unicode letter scalar per blank;
+null, empty, wrong-type, multiple-scalar and nonletter entries, wrong counts, conflicting actions
+and letters for a choice question return fixed 400 `VOCAB_LETTERS_INVALID` without changing
+Attempt, AnsweredAt, Card or PlanDay. There is no 64-blank limit. Comparison uses
+`Rune.ToUpperInvariant` per hidden scalar, without normalization, spelling variants or case
+expansion. Attempt retains the original case; unknown and multiple choice save no filled letters.
+
+Only after saved judging, FillLetters answer data is
+`{questionId,result,correctOptionId:null,correctWord,rating,dueAt}`. Correct/Good or Hard,
+Wrong/Again and Unknown/Again all reveal the saved complete word to the owning student.
+Repeated/concurrent answers use the first saved result, rating and word, with one Attempt and
+at most one scoring attempt. The existing two-transaction boundary remains: cancellation before
+the first commit writes nothing; an Attempt/AnsweredAt commit survives later scoring/day
+failure or cancellation. Retry returns the saved answer without inventing missing scoring or
+progress. Replay dueAt remains the current card due date, or the saved answer time when no card
+exists; concurrent card updates can change it. Lifecycle authority remains ADR-0019.
+
+This slice reads and judges saved FillLetters questions; production issuance is not enabled.
+Generation and its default-off switch, audio locking and Portal support remain separate tasks
+under [IKMCXG](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKMCXG). Follow the ADR rollout
+order and retain a binary capable of reading direction 3 history when issuance is stopped.
 
 `done` 的 reason：`new-words-completed`（当日新词目标已达成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡，此时计划 Completed 并刷新 total_words）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
@@ -82,6 +109,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 | `VOCAB_QUESTION_NOT_FOUND` | 404 | 题目不存在或不属于该学生 |
 | `VOCAB_QUESTION_EXPIRED` | 410 | 题目已过期（默认 30 分钟），不判分 |
 | `VOCAB_DAY_NOT_COMPLETED` | 409 | 当天打卡未完成，不能开始再学一组 |
+| `VOCAB_LETTERS_INVALID` | 400 | Invalid letters, action combination or direction; fixed message without submitted content |
 | `VOCAB_OPTION_INVALID` | 400 | 所选选项不属于该题目，或 optionId 与 unknown 同时/均未提供 |
 | `VOCAB_MODE_INVALID` | 400 | mode 不是 new/review/extra |
 | `VOCAB_LOCAL_DATE_INVALID` / `VOCAB_TIMEZONE_INVALID` | 400 | localDate 非法 / 时区偏移超出 -720..840 |
@@ -104,7 +132,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
   不会即时完成计划——完成在下一次 `next`（次日新词或再学一组）触达选词器时被发现；这是为
   避免每次作答都全量扫描词库与保证词库故障时仍可判分的有意取舍。
 - **判分与并发**：错/不认识 → Again；对且实际用时（客户端上报与服务端 issuedAt→answeredAt
-  取较大值）超过 `SlowAnswerMs` → Hard；否则 Good。attempt 与 issued_question 一对一
+  取较大值）超过选择题 `SlowAnswerMs`（填字母用 `FillLettersSlowAnswerMs`）→ Hard；否则 Good。attempt 与 issued_question 一对一
   （主键兜底）：并发重复提交第二次整体失败后重读首次结果，卡只更新一次；过期（410）不判分。
 - **出题容错**：单元 404/422 → 去掉 `unitId` 用整书重试一次；仍失败或词/词义 404 → 该词义本次
   跳过并记录告警（不计入打卡要求，不卡死当天）。复习题不带 `unitId`（目标卡可能跨书，
@@ -123,13 +151,14 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `VocabularyLearning:SlowAnswerMs` | 8000 | 答对但用时超过该毫秒数评 Hard |
+| `VocabularyLearning:FillLettersSlowAnswerMs` | 15000 | Correct fill-in-letters answers above this duration receive Hard; must be strictly positive |
 | `VocabularyLearning:QuestionExpiryMinutes` | 30 | 题目有效期（分钟），过期作答 410 |
 
 与 `VocabularyLearning:Fsrs` 相同模式：启动时校验，非法值使启动失败，错误只引用对应配置键。
 
 ## 不包含（由后续任务实现，见 IKKT3Y 拆分）
 
-易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型（填字母题型已在 [ADR-0019 填字母题型](../../../../../../docs/adr/0019-vocabulary-learning-context.md#填字母题型)定稿，尚未实现）、
+易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型（填字母已支持存储题目的投影与判分，生成/开关、发音门禁与 Portal 支持仍见 IKMCXG）、
 FSRS 参数优化器。无进行中计划的到期复习使用独立入口，见 [FreeReview](./FreeReview.md)，不生成计划日。
 
 ## 数据库依赖
@@ -147,6 +176,7 @@ FSRS 参数优化器。无进行中计划的到期复习使用独立入口，见
   （场景：学完当日新词完成/范围内复习要求/范围外到期词、多词义计 1 词、跨书同键、
   再学一组、范围学完 Completed + total_words 刷新、判分映射、重复提交、过期、单元重试、
   跳过、词库故障不改状态、本地日期归属）。
+- FillLetters: `Tests/VocabularyFillLettersAnswerPostgresTests.cs` covers real PostgreSQL/HTTP projection, scalar judging, invalid-input no-write fingerprints, concurrency and both save boundaries; `Tests/Vocabulary/VocabularyLearningOptionsTests.cs` covers startup validation.
 - HTTP 契约（Kestrel）：`Tests/Vocabulary/VocabularyLearningHttpEndpointTests.cs`
   （出题响应不含对错字段的序列化断言、参数校验、404/409/410/503 信封）。
 - Lexarbor 客户端与适配器（伪造 HTTP）：`Tests/Vocabulary/LexarborQuestionClientTests.cs`
