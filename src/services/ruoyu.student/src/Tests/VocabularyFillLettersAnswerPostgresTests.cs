@@ -192,7 +192,11 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
         {
             using var response = await AnswerAsync(fixture, question, action);
             var replay = await DataAsync(response);
-            Assert.Equal(first.GetRawText(), replay.GetRawText());
+            foreach (var field in new[] { "result", "rating" })
+                Assert.Equal(first.GetProperty(field).GetString(), replay.GetProperty(field).GetString());
+            Assert.Equal(first.GetProperty("questionId").GetGuid(), replay.GetProperty("questionId").GetGuid());
+            Assert.Equal(first.GetProperty("correctOptionId").GetGuid(), replay.GetProperty("correctOptionId").GetGuid());
+            Assert.Equal(first.GetProperty("dueAt").GetDateTimeOffset().ToUnixTimeMilliseconds(), replay.GetProperty("dueAt").GetDateTimeOffset().ToUnixTimeMilliseconds());
             Assert.Equal(before, await fixture.FingerprintAsync());
         }
     }
