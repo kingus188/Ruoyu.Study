@@ -23,6 +23,7 @@
 | AddVocabularyLearningPlans | 2026-10-11 | 新增 `vocab_plan`、`vocab_plan_change` 两张表（词汇学习计划与变更记录，IKKT4U）：计划含部分唯一索引 `IX_vocab_plan_student_id_active (student_id) WHERE status = 1`（每学生至多一个 Active 的数据库兜底）、学生级联删除、version 乐观并发；变更记录只追加、随计划级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyLearningDaily | 2026-10-11 | 新增 `vocab_plan_day`、`vocab_issued_question`、`vocab_attempt` 三张表（每日学习编排、出题与判分，IKKT4V）：计划日复合主键 (plan_id, local_date) 并随计划级联删除；已发题目含选项快照与正确选项 ID（只存服务端），直挂学生级联删除；作答记录主键 = issued_question_id（一对一兜底每题至多判分一次），随题目级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyFreeReviews | 2026-10-11 | `vocab_issued_question.plan_id` 可空，CHECK只允许NULL Review；幂等追加迁移与启动收敛，不改已有行；NULL题存在时Down拒绝 |
+| AddVocabularyFillLetters | 2026-10-16 | 新增字母模式/完整答案与作答字母存储，选择题列可空，互斥CHECK；方向3存在时独占锁下Down拒绝 |
 | AddVocabularyReviewState | 2026-10-11 | 新增 `vocab_review_log.state_before/state_after` 可空 smallint 状态快照，无默认值/历史回填；迁移与启动收敛共用幂等补列 SQL，旧版本写方可继续写 NULL |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
@@ -109,3 +110,13 @@ receipt与精确消费最终元组同tx、deferred guards拒绝部分COMMIT；�
 `20261011040000_AddVocabularyFreeReviews` 晚于ReviewState，复用原题目表、student FK与非NULL plan FK。Up只去掉plan_id非空并添加 `plan_id IS NOT NULL OR kind=2` CHECK，不改既有题目/作答/卡/日志。initializer先修缺表，再在现有session advisory lock和事务下收敛，盖章仍NOT NULL、缺表、重复/并发启动均修复；model snapshot同步可空导航与CHECK。
 
 Down在独占表锁下先检查NULL题，有则固定异常失败并保留数据/约束/迁移历史；无NULL才恢复NOT NULL并移除CHECK。旧二进制读NULL不兼容，不能一般性代码回退；[部署](../development/Deployment.md#自由复习升级与回退)定义先全部升级再启用入口的顺序。专项测试核验存量指纹、CHECK/FK与级联；MigrationDiscovery独立完整ID链与SourceSnapshot恢复断言持续保留。
+
+## 填字母存储迁移与回退
+
+`20261016000000_AddVocabularyFillLetters` 在FreeReview之后追加：题目新增可空text列 `letter_pattern`（JSON字符串/null数组）与 `answer_word`（完整原文），作答新增可空text列 `filled_letters`（原样字符串数组）；`options_snapshot` / `correct_option_id` 改为可空。`CK_vocab_issued_question_answer_shape` 保证方向1/2只有选择题字段，方向3只有字母字段，其他方向不允许。已有行与其文本字节不改写，没有默认值或历史回填。
+
+正规EF链与initializer共用同一幂等SQL；启动先修缺表，再在既有session advisory lock与事务内修复盖章缺列/NOT NULL/CHECK，重复与并发启动收敛。模型/快照同步。当前生产没有方向3签发器，存储就绪不代表题型可用；隐藏字母与答案保持内部，旧方向1/2的HTTP与判分保持原行为。易错快照读取NULL不抛错，方向3暂用词/词义键与snapshotIncomplete=true回退，正式三题型展示另行实现。
+
+旧Student二进制不能读取方向3，升级全部实例前禁止后续签发启用。维护顺序见[部署](../development/Deployment.md#填字母存储升级与回退)。Down在题目表ACCESS EXCLUSIVE锁下先检查方向3；存在则固定错误 `Fill-letter questions prevent schema downgrade.`，数据、结构与迁移历史整体保留，不能删题/作答换取回退。无方向3且已停写/备份才移除本迁移的CHECK/三列，并恢复选择题两列NOT NULL；其他表、行和已有约束保留。该锁使并发INSERT不能越过检查。
+
+验证入口：`Tests/VocabularyFillLettersMigrationPostgresTests.cs`覆盖纯链、存量原值、盖章修复、重复/并发initializer、互斥形态、受控Down与双向并发插入；`Tests/VocabularyFillLettersPostgresTests.cs`覆盖全部题目/作答仓储读法与原文往返，`Tests/VocabularyErrorPronePostgresTests.cs`验证真实HTTP键回退。使用自有PG15及随机测试库，连接见[验证](../development/Verification.md)。

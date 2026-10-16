@@ -182,7 +182,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         // A new plan after issuing cannot claim the free question's answer.
         await fixture.PlanAsync(VocabPlanStatus.Active, "book-B"); var planFacts = await fixture.PlanFactsAsync();
         Guid correct; Guid wrong;
-        await using (var context = fixture.Context()) { var question = await new VocabIssuedQuestionRepository(context).FindByIdAsync(id); correct = question!.CorrectOptionId; wrong = question.Options.Single(x => x.OptionId != correct && x.Text == "option-1").OptionId; }
+        await using (var context = fixture.Context()) { var question = await new VocabIssuedQuestionRepository(context).FindByIdAsync(id); correct = question!.CorrectOptionId!.Value; wrong = question.Options.Single(x => x.OptionId != correct && x.Text == "option-1").OptionId; }
         var body = new { studentId = fixture.StudentId, optionId = choice == "unknown" ? (Guid?)null : choice == "wrong" ? wrong : correct,
             unknown = choice == "unknown", elapsedMs = choice == "slow" ? 9000 : 100, localDate = "2026-10-12", tzOffsetMinutes = -720 };
         using var answer = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/questions/{id}/answer", body); var result = await DataAsync(answer); Assert.Equal(rating, result.GetProperty("rating").GetString());
@@ -338,7 +338,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) { var result = await inner.SaveChangesAsync(cancellationToken); token.Cancel(); return result; }
         public void DiscardChanges() => inner.DiscardChanges();
     }
-    private static object Answer(Guid student, Guid option) => new { studentId = student, optionId = option, elapsedMs = 100, localDate = "2026-10-11", tzOffsetMinutes = 0 };
+    private static object Answer(Guid student, Guid? option) => new { studentId = student, optionId = option, elapsedMs = 100, localDate = "2026-10-11", tzOffsetMinutes = 0 };
     private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); var json = await response.Content.ReadFromJsonAsync<JsonElement>(); Assert.True(json.GetProperty("success").GetBoolean()); return json.GetProperty("data");

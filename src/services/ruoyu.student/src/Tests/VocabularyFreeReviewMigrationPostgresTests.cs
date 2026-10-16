@@ -21,17 +21,25 @@ public sealed class VocabularyFreeReviewMigrationPostgresTests
         await using (var context = fixture.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
         await fixture.SeedStudentAsync(fixture.StudentId);
         var plan = await fixture.PlanAsync(VocabPlanStatus.Ended); await fixture.CardAsync(firstPlan: plan);
-        var question = await fixture.QuestionAsync(plan, answered: false, issued: DateTimeOffset.UtcNow);
-        await using (var context = fixture.Context()) await fixture.Service(context).AnswerAsync(question.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day);
-        var before = await fixture.FingerprintAsync();
+        // Use the actual legacy columns; current EF entities also contain later migrations' fields.
+        var questionId = Guid.NewGuid();
+        await fixture.ExecuteAsync($"""
+            INSERT INTO vocab_issued_question(id,student_id,plan_id,kind,word_key,meaning_key,word_id,meaning_id,book_id,
+                direction,prompt,options_snapshot,correct_option_id,issued_at,expires_at,answered_at)
+            VALUES ('{questionId}','{fixture.StudentId}','{plan}',2,'take a','meaning','word','meaning','book',1,'take a',
+                '[]','00000000-0000-0000-0000-000000000001',now(),now()+interval '30 minutes',now());
+            INSERT INTO vocab_attempt(issued_question_id,result,elapsed_ms,rating,answered_at,local_date)
+            VALUES ('{questionId}',3,100,1,now(),'2026-10-11');
+            """);
+        var before = await fixture.FingerprintAsync(includeFillLetters: false);
         await using (var context = fixture.Context()) await context.Database.MigrateAsync();
-        Assert.Equal(before, await fixture.FingerprintAsync()); Assert.Equal("YES", await NullableAsync(fixture));
+        Assert.Equal(before, await fixture.FingerprintAsync(includeFillLetters: false)); Assert.Equal("YES", await NullableAsync(fixture));
         Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM pg_constraint WHERE conname='CK_vocab_issued_question_free_review'"));
         await using (var context = fixture.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
-        Assert.Equal(before, await fixture.FingerprintAsync()); Assert.Equal("NO", await NullableAsync(fixture));
+        Assert.Equal(before, await fixture.FingerprintAsync(includeFillLetters: false)); Assert.Equal("NO", await NullableAsync(fixture));
         Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM pg_constraint WHERE conname='CK_vocab_issued_question_free_review'"));
         await using (var context = fixture.Context()) await context.Database.MigrateAsync();
-        Assert.Equal(before, await fixture.FingerprintAsync());
+        Assert.Equal(before, await fixture.FingerprintAsync(includeFillLetters: false));
     }
 
     [Fact]
@@ -81,6 +89,8 @@ public sealed class VocabularyFreeReviewMigrationPostgresTests
         await using var fixture = await FreeReviewFixture.CreateAsync(); await fixture.CardAsync();
         var q = await fixture.QuestionAsync(null, answered: false, issued: DateTimeOffset.UtcNow);
         await using (var context = fixture.Context()) await fixture.Service(context).AnswerAsync(q.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day);
+        // Isolate this older migration: later independent Down migrations commit before its guard runs.
+        await using (var context = fixture.Context()) await context.Database.GetService<IMigrator>().MigrateAsync("20261011040000_AddVocabularyFreeReviews");
         var before = await fixture.FingerprintAsync(); var shape = await ShapeAsync(fixture);
         var history = await fixture.ScalarAsync("SELECT jsonb_agg(\"MigrationId\" ORDER BY \"MigrationId\")::text FROM \"__EFMigrationsHistory\"");
         await using (var context = fixture.Context())

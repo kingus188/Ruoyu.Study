@@ -178,3 +178,9 @@ Student__Integration__Mistake__SourceHandoffsEnabled=false是严格bool启动快
 自由复习可产生NULL plan_id的已发题，旧Student二进制不能安全读取。维护窗口先停止旧Student写方、完整备份学习数据，应用FreeReview迁移并升级全部Student实例，确认新schema/CHECK与新端点正常后，才允许后续Portal入口启用；不支持新旧Student混跑。保持Student/Lexarbor内网边界，Portal仍负责账户→学生授权，不向浏览器暴露内部路由。
 
 停入口时保留新Student/schema/既有题和真实作答/评分历史。普通旧binary回退与无条件Down不安全；仅无NULL题且全部写方停机/已备份时受控Down恢复NOT NULL。有NULL时Down固定失败，不删除记录换取回退；恢复旧部署需另行维护与已核验备份。结构及测试见 [迁移](../database/migrations.md#自由复习迁移与回退)、[FreeReview](../modules/VocabularyLearning/FreeReview.md)。
+
+## 填字母存储升级与回退
+
+`AddVocabularyFillLetters`增加字母题的内部存储并放宽选择题两列。当前版本没有生产方向3签发能力，不能据此启用题型。先在维护窗口停止旧Student写方，备份完整学习数据，应用迁移并升级全部Student实例；核验NULL安全读取和互斥CHECK后再恢复写入。旧二进制不能安全读取方向3，不支持新旧实例混跑。后续业务/Portal均支持后，才按[ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#填字母题型)启用签发；本变更没有开启签发或新增配置开关。
+
+停用未来签发入口时保留新Student/schema和学习历史。存在方向3时Down在独占锁下固定失败并保全题目、作答、列与迁移历史；不得删除学习历史以回退。仅无方向3、全部写方停机且完整备份核验后，受控Down移除本迁移的列/CHECK并恢复选择题NOT NULL。旧代码回退还必须满足自由复习等已有迁移边界。schema与专项验证见[迁移](../database/migrations.md#填字母存储迁移与回退)。
