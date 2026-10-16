@@ -129,7 +129,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 
 ## 不包含（由后续任务实现，见 IKKT3Y 拆分）
 
-易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型、
+易错词/打卡率统计（IKKT4W；词汇量概览见 [Overview](./Overview.md)）、User Portal 页面（IKKT4X）、拼写/听音题型（填字母题型已在 [ADR-0019 填字母题型](../../../../../../docs/adr/0019-vocabulary-learning-context.md#填字母题型)定稿，尚未实现）、
 FSRS 参数优化器。无进行中计划的到期复习使用独立入口，见 [FreeReview](./FreeReview.md)，不生成计划日。
 
 ## 数据库依赖

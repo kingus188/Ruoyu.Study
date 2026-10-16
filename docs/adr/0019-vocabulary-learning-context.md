@@ -30,7 +30,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 ## 统一语义模型迁移说明
 
-本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，迁入时仅受控调整能力启用阶段的临时指称；其后按 [IKKUVW](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKUVW) 补全产品规则第14条的独立复习生命周期；再按 [IKLY0I](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKLY0I) 修订产品规则第 12 条的修改权限（维护者 2026-10-15 确认：教师可调整学生自建计划且不转移控制权；学生已有进行中计划时教师只能调整、不能新增），涉及事件表的「教师指派」「教师接管」「修改计划」与端到端场景第 3、15 条。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
+本 ADR 的「统一语义模型」节自 IKKT3Y 原文迁入，迁入时仅受控调整能力启用阶段的临时指称；其后按 [IKKUVW](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKUVW) 补全产品规则第14条的独立复习生命周期；再按 [IKLY0I](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKLY0I) 修订产品规则第 12 条的修改权限（维护者 2026-10-15 确认：教师可调整学生自建计划且不转移控制权；学生已有进行中计划时教师只能调整、不能新增），涉及事件表的「教师指派」「教师接管」「修改计划」与端到端场景第 3、15 条；再新增「填字母题型」节（维护者 2026-10-16 确认隐藏规则、判定、评分与手机输入），涉及 IssuedQuestion、Attempt、发题、作答、取发音、复习题型选择、易错统计与端到端场景第 16–20 条。迁入后 **本节与术语文件是背单词功能状态规则的唯一权威位置**；后续实现任务若需偏离，必须先修订本 ADR。产品规则第 1–19 条的完整出处保留在 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)。
 
 ## 统一语义模型（唯一权威位置）
 
@@ -42,8 +42,8 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 计划变更记录 PlanChange | Student | planId、actor（student/teacher+id）、时间、前后值 | 只追加；teacherAdjustedAt（该计划最近一次 actor=teacher 且 action=update 的时间，无则 null）是从 PlanChange 派生的只读值，只由 GET plan 的 active 与 GET today 返回，不是新产物或持久化字段（[IKLY0N](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKLY0N)） |
 | 记忆卡 Card | Student | studentId、wordKey、meaningKey、FSRS 状态（stability、difficulty、due、reps、lapses、state、lastReviewedAt）、firstLearnedAt、firstLearnedPlanId | (studentId, wordKey, meaningKey) 唯一；wordKey = Lexarbor `lower(trim(word))`，meaningKey = `lower(trim(meaning))`，不含词性 |
 | 评分日志 ReviewLog | Student | cardKey、rating、reviewedAt、stateBefore、stateAfter、评分前后 FSRS 值 | 只追加；成功评分与卡更新同次保存；状态为实际输入/结果，新版本首次评分 stateBefore=New；历史缺证据或旧写方不提供时为 NULL，不重建历史 |
-| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction、选项快照（含选项 ID）、正确选项 ID、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；未判分题目不含答案，授权学生作答判分后可查看该题正确选项；每题至多被判分一次；planId 可空且空时只能是 Review，直接属于 Student |
-| 作答 Attempt | Student | issuedQuestionId、结果（correct/wrong/unknown）、所选选项、用时、answeredAt、FSRS 评分 | 与 IssuedQuestion 一对一 |
+| 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction（题型：英译中/中译英/填字母）、选择题的选项快照（含选项 ID）与正确选项 ID、填字母题的字母模式与隐藏字母答案、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；选择题恰有选项快照与正确选项 ID，填字母题恰有字母模式与答案，二者互斥；未判分题目不含答案，授权学生作答判分后可查看该题正确选项或完整单词；每题至多被判分一次；planId 可空且空时只能是 Review，直接属于 Student |
+| 作答 Attempt | Student | issuedQuestionId、结果（correct/wrong/unknown）、所选选项（选择题）或所填字母（填字母题）、用时、answeredAt、FSRS 评分 | 与 IssuedQuestion 一对一 |
 | 计划日 PlanDay | Student | planId、localDate、newWordsTarget、newWordsLearned、dueReviewsInScope（当日首次生成时快照的卡集合）、reviewedInScope、completedAt | (planId, localDate) 唯一；completedAt 一旦写入不撤销 |
 | 背单词作业 | Homework | homework 行 `homework_type='VocabularyPlan'`、`plan_id`、`batch_id`、teacherId、studentId | 不保存计划参数和统计 |
 
@@ -59,9 +59,9 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 开始当日学习 | 有 Active 计划 | 生成/读取 PlanDay；按顺序挑新词（未学过 = 不存在对应 Card，含跨书同键）与范围内到期卡 |
 | 无 Active 查询复习 | Student 存在且无 Active | 只读全部到期卡数；存在 Active → 409，不转换成日学习 |
 | 无 Active 复习发题 | Student 存在且无 Active | 新或复用 NULL-plan Review 题；无 Plan/PlanDay/PlanChange 写入 |
-| 发题 | — | 调 Lexarbor 出题，存 IssuedQuestion，返回不含对错标记的题目 |
+| 发题 | — | 调 Lexarbor 出题，存 IssuedQuestion，返回不含对错标记的题目；填字母题由 Student 按「填字母题型」节从中译英题生成，只返回释义与字母模式 |
 | 作答（含“不认识”） | IssuedQuestion 未判分且未过期 | 写 Attempt，更新 Card 的 FSRS 状态并追加该次评分的实际状态快照日志；同题重复提交返回首次结果，不重复更新；NULL-plan 题跳过全部 PlanDay 与计划进度/打卡操作 |
-| 取发音（只读，不改状态） | 已发题目属于该学生；中译英须已存 AnsweredAt | 单口音临时链接或missing；拒绝/不可用见下文，不写题目、Attempt、Card或PlanDay |
+| 取发音（只读，不改状态） | 已发题目属于该学生；中译英与填字母须已存 AnsweredAt | 单口音临时链接或missing；拒绝/不可用见下文，不写题目、Attempt、Card或PlanDay |
 | 最后一个新词学完 | — | Plan.status=Completed |
 | 再学一组 | 当天打卡已完成 | 提前学后续新词，计入 newWordsLearned 与进度 |
 | Lexarbor 中词义被删 | — | 不再进入选词和计划总数；Card 与历史作答保留，已掌握仍计入词汇量 |
@@ -83,7 +83,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 独立复习只对已存在且到期的卡出题，不获取新词、不创建替代计划或 session。NULL-plan Review Question → Attempt 直接属于 Student；非NULL Question 保留计划级联，删除其他计划不删除自由题。待答队列按 student、kind 和是否关联计划（NULL/非NULL）隔离；题目签发后创建新计划也不能将自由题归到新计划。
 
-Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习两方向随机、sameEntryKind=true、无 unitId。按到期时刻与两列精确卡键分页扫描全部到期卡，同次请求固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。无到期与到期但全不可出题有不同 done 原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
+Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习在英译中、中译英、填字母三种题型间等概率随机（不满足填字母条件的词义只在两方向间随机），sameEntryKind=true、无 unitId。按到期时刻与两列精确卡键分页扫描全部到期卡，同次请求固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。无到期与到期但全不可出题有不同 done 原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
 
 作答先在既有事务保存 Attempt/AnsweredAt，再由 MemoryService 自有事务保存卡与真实状态日志；这两个事务并非整体原子。写前取消不写，题目已提交则重试复用；Attempt已提交后取消/故障可能没有对应评分，不删除或补造已提交事实，重试仍返回首次结果。卡与其日志同次保存，既有卡首次学习来源不改；跨设备不同题仍沿用卡乐观并发重试，不保证题序。
 
@@ -93,7 +93,7 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 
 维护者补充决定来源：[IKKUIY 评论 51523083](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKUIY#note_51523083)：只统计真实记录，并显示覆盖起点及“历史数据不足”。
 
-易错以学生与精确词/词义键计，包含全部历史计划、跨书同键和短语。请求捕获一次 UTC 时刻，默认观察首尾包含的近30天，未来记录不计。真实 Attempt 与 IssuedQuestion 一对一关联统计两方向作答；Wrong/Unknown 都是错误，不从评分反推答案。默认作答≥3且错误率≥40%，或真实 Review→Relearning≥2 即符合条件；阈值可配置。按该词义当前 FSRS 阶段为 Mastered 时移出；不同词义互不替代。排序为总错误率降序（无作答最后）、错误次数降序、词键与词义键 ordinal 升序，判定后分页。
+易错以学生与精确词/词义键计，包含全部历史计划、跨书同键和短语。请求捕获一次 UTC 时刻，默认观察首尾包含的近30天，未来记录不计。真实 Attempt 与 IssuedQuestion 一对一关联统计全部题型作答；Wrong/Unknown 都是错误，不从评分反推答案。默认作答≥3且错误率≥40%，或真实 Review→Relearning≥2 即符合条件；阈值可配置。按该词义当前 FSRS 阶段为 Mastered 时移出；不同词义互不替代。排序为总错误率降序（无作答最后）、错误次数降序、词键与词义键 ordinal 升序，判定后分页。
 
 遗忘只认可评分日志实际 stateBefore=Review/stateAfter=Relearning。缺任一状态或超出 before 0..3 / after 1..3 均未知，不按 Again、累计 lapses、当前状态、当前调度配置或迁移日期推断。评分保存与 Attempt 保存是两次事务，没有可猜测的日志/题目配对；仅有作答仍计真实作答，仅有状态日志仍可计真实遗忘。
 
@@ -103,10 +103,32 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 
 统计单词与释义可从最近已保存题目快照展示（签发时刻、题目 ID 稳定选取），没有或损坏时以键回退并明确标记；无需词库在线。学习统计明确允许显示释义文本，仍不返回正确选项 ID、选项数组、选择 ID 或对错标记，也不放宽未作答题目响应的答案保护。所有统计数据库事实在同一只读快照，Portal 先校验学生归属后调用。
 
+### 填字母题型
+
+维护者 2026-10-16 确认。填字母题考查拼写回忆：题干为所问中文释义，展示单词并隐藏部分字母，学生逐个填入隐藏字母或选择“不认识”。它是 IssuedQuestion 的第三种 direction，与英译中、中译英并列，沿用同一套签发、过期、判分一次、FSRS 记分和计划日规则。
+
+**出现时机**：新词与再学一组的首题仍只用英译中；复习（含自由复习）在三种题型间等概率随机。不满足下述条件的词义只在两方向间随机，不因此跳过该卡。
+
+**生成**：Student 以 `chineseToEnglish=true` 调用既有 Lexarbor 出题接口，取题干释义和正确选项的单词文本，丢弃其他选项；Lexarbor 不新增接口。字母指 Unicode 字母；空格、连字符、撇号及其他非字母字符始终显示，不成为空格位。以空格和连字符分段，每段第一个字母始终显示。隐藏数 = 字母总数 × 40% 四舍五入，至少 1，且不超过可隐藏字母数；在可隐藏字母中均匀随机选取，每次签发重新选取并与题目一起保存，复用待答题时不重新生成。字母总数小于 3 或没有可隐藏字母的词义不满足条件。
+
+**答案保护**：发题响应只含释义与字母模式（已显示字符与空格位），不含隐藏字母、完整单词或词库 wordId；隐藏字母只存于 IssuedQuestion。判分后才向已校验归属的学生返回完整单词。
+
+**判定**：提交必须恰好为每个空格位提供一个字母，否则为请求错误，不判分、不写 Attempt。每个字母与答案在不区分大小写（文化无关）比较下全部相等为 Correct，任一不等为 Wrong；不接受拼写变体（如英美拼写）。“不认识”为 Unknown。Attempt 保存所填字母原文。
+
+**评分**：Correct 且实际用时超过填字母专用慢答阈值为 Hard，否则 Good；阈值为独立配置（默认 15000 毫秒），不复用选择题的 `SlowAnswerMs`；Wrong 与 Unknown 为 Again。用时取值规则与选择题相同。
+
+**发音与统计**：发音授权与中译英相同，判分前锁定，避免读音泄露拼写。易错词按词义与题型统计，填字母作答计入错误率；Portal 统计展示需能区分三种题型。
+
+**手机输入**：每个空格位一个字母输入框，嵌在单词中；输入一个字母自动跳到下一个空格位，退格回到上一个；关闭自动纠正与自动大写。按钮与输入形态不是服务端授权，判定只以服务端规则为准。
+
+**上线与回退**：新增题型列与可空化选择题列需要迁移；旧 Student 二进制不能安全读取填字母题，混跑不兼容。先停旧写方、备份、升级 schema 与全部 Student 实例，再允许签发填字母题与启用 Portal 入口。存在填字母题时 Down 固定失败并保全数据，不静默删除题目或作答。
+
+**方案取舍**：由 Lexarbor 新增填字母出题接口需要外部仓库变更，而既有中译英题已提供释义与正确单词，拒绝；只提供一个整词输入框会让学生误改已显示字母、判定口径变复杂，拒绝；隐藏全部字母（整词拼写）难度跳跃过大，作为后续可能的独立题型，不在本节范围。
+
 ### 题目发音（只读）
 
 取发音只接受已保存的题目，由Student校验studentId归属；无题与他人题均404，不泄露存在性。
-英译中允许未答、已答、过期题；中译英只看读取时已存AnsweredAt，未答包括过期均409且零词库调用。
+英译中允许未答、已答、过期题；中译英与填字母只看读取时已存AnsweredAt，未答包括过期均409且零词库调用。
 已答（正确/错误/不认识）即解锁，包括NULL-plan自由题；不等待或补写FSRS，原作答两事务边界保持。
 与作答并发时观察未答返回409，提交后重试解锁，无新事务或跨请求锁。
 
@@ -146,6 +168,11 @@ Lexarbor音频存储和真实手机播放另行验收，不能由受控fixtures�
 13. 前100张到期卡无定位或词义删除、第101张有效 → 分页继续，签发有效题；全不可定位 → done/no-reviewable-due-cards，保留历史。
 14. 自由题双击/并发作答 → 一条Attempt、一次成功评分；Attempt已提交后取消 → 保留真实Attempt而不伪造日志。
 15. 教师修改学生自建计划（换书与单元）→ 重算 totalWords，controller 仍为 Student，写一条教师 update 变更；学生可以再改回，以最后一次保存为准。
+16. 复习抽到填字母，单词 explode → 题干为释义、模式如 `e x _ l _ d _`（7 个字母隐藏 3 个，首字母显示）；学生填 `P O E` → Correct，返回完整单词，按专用阈值评 Good 或 Hard。
+17. 填字母任一字母错误 → Wrong、评 Again；只填部分空格位 → 请求错误，题目仍待答，不写 Attempt。
+18. 抽到填字母但词义为 `go`（不足 3 个字母）→ 改在英译中、中译英间随机出题，卡正常复习。
+19. 填字母题判分前取发音 → 409，零词库调用；判分后（含 Wrong/Unknown）可听。
+20. 已存在填字母题时尝试回退 schema → Down 固定失败，题目与作答保留。
 
 ## 后果
 

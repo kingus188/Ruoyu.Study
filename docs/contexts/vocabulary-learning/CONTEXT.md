@@ -40,8 +40,16 @@ _Avoid_: Check-in Rate、Vocabulary Size
 打卡天数 ÷ 从计划开始到今天（或结束日）经过的天数，衡量坚持程度。
 _Avoid_: Learning Progress、Completion Rate
 
+**Question Type**:
+一道题考查词义的方式：英译中、中译英（两者为选择题）与填字母（拼写回忆）。新词首题固定为英译中，复习在题型间随机。
+_Avoid_: Question Kind、Mode
+
+**Fill-in-Letters Question**:
+给出中文释义和隐藏部分字母的单词，由学生填入隐藏字母的题型；考查拼写回忆，而非从选项中识别。
+_Avoid_: Spelling Test、Dictation
+
 **Error-prone Meaning**:
-按近期作答表现（如近 30 天错误率高或遗忘次数多）判定为易错的词义，精确到词义与题型方向，稳定掌握后自动移出。
+按近期作答表现（如近 30 天错误率高或遗忘次数多）判定为易错的词义，精确到词义与题型，稳定掌握后自动移出。
 _Avoid_: Mistake Item、Practice
 
 **Vocabulary Size**:
