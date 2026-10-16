@@ -15,7 +15,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_CATALOG_UNAVAILABLE", "VOCAB_BOOK_ID_REQUIRED", "VOCAB_UNIT_IDS_INVALID",
         "VOCAB_DAILY_NEW_WORDS_INVALID", "VOCAB_VERSION_REQUIRED",
         "VOCAB_QUESTION_NOT_FOUND", "VOCAB_QUESTION_EXPIRED", "VOCAB_DAY_NOT_COMPLETED",
-        "VOCAB_OPTION_INVALID", "VOCAB_MODE_INVALID", "VOCAB_LOCAL_DATE_INVALID",
+        "VOCAB_OPTION_INVALID", "VOCAB_LETTERS_INVALID", "VOCAB_MODE_INVALID", "VOCAB_LOCAL_DATE_INVALID",
         "VOCAB_TIMEZONE_INVALID", "VOCAB_ELAPSED_INVALID",
         "VOCAB_STUDENT_ID_INVALID", "VOCAB_STUDENT_NOT_FOUND", "VOCAB_PAGING_INVALID",
         "VOCAB_AUDIO_LOCKED", "VOCAB_AUDIO_UNAVAILABLE", "VOCAB_AUDIO_LOCALE_INVALID",
@@ -46,6 +46,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
                     "VOCAB_AUDIO_LOCKED" => "作答后才能听这道题的发音",
                     "VOCAB_AUDIO_UNAVAILABLE" => "发音暂不可用，请稍后再试",
                     "VOCAB_AUDIO_LOCALE_INVALID" => "发音口音无效",
+                    "VOCAB_LETTERS_INVALID" => "填入的字母无效，请检查后重试",
                     _ => status switch
                     {
                         403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",

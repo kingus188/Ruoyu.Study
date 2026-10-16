@@ -96,11 +96,13 @@ public sealed class VocabularyLearningBoundaryTests
     public async Task AnswerInjectsOnlyAuthorizedOwnerAndPreservesIdempotentResultAsync()
     {
         using var f = new VocabularyFactory(); using var c = Client(f);
-        f.Handler.Data = new JsonObject { ["questionId"] = Question, ["result"] = "Correct", ["correctOptionId"] = Option, ["rating"] = "Good", ["dueAt"] = "2026-10-12T12:00:00Z" };
+        f.Handler.Data = new JsonObject { ["questionId"] = Question, ["result"] = "Correct", ["correctOptionId"] = Option, ["rating"] = "Good", ["dueAt"] = "2026-10-12T12:00:00Z", ["answer_word"] = "private" };
         var body = Answer.TrimEnd('}') + $",\"studentId\":\"{Other}\",\"actor\":{{\"type\":\"teacher\"}}}}";
         var first = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(body));
         var second = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(body));
-        first.StatusCode.Should().Be(HttpStatusCode.OK); (await first.Content.ReadAsStringAsync()).Should().Be(await second.Content.ReadAsStringAsync());
+        first.StatusCode.Should().Be(HttpStatusCode.OK); (await first.Content.ReadAsStringAsync()).Should().Be(await second.Content.ReadAsStringAsync()).And.NotContain("private");
+        JsonNode.Parse(await first.Content.ReadAsStringAsync())!["data"]!.AsObject().Select(x => x.Key)
+            .Should().BeEquivalentTo("questionId", "result", "correctOptionId", "rating", "dueAt");
         foreach (var request in f.Handler.Requests) { request.Body!.Count.Should().Be(5); request.Body["studentId"]!.GetValue<string>().Should().Be(Student); request.HasCredentials.Should().BeFalse(); }
         var unknownBody = "{\"unknown\":true,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}";
         f.Handler.Data!["result"] = "Unknown";
@@ -277,6 +279,298 @@ public sealed class VocabularyLearningBoundaryTests
         await f.Handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
         await f.Handler.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    private static string NextPath(bool free) => $"/api/vocabulary/students/{Student}/{(free ? "reviews/next" : "questions/next")}?{DateQuery}";
+    private static string NextBody(bool free) => free ? "{}" : "{\"mode\":\"review\"}";
+    private static string AnswerPath => $"/api/vocabulary/questions/{Question}/answer?studentId={Student}";
+    private static JsonObject FillQuestion() => new()
+    {
+        ["id"] = Question, ["kind"] = "Review", ["direction"] = "FillLetters", ["prompt"] = "a meaning",
+        ["expiresAt"] = "2030-01-01T12:00:00Z", ["pattern"] = new JsonArray("𐐀", null, "-", " ", "'", null),
+        ["answer_word"] = "private", ["hiddenLetters"] = new JsonArray("private"), ["wordId"] = "private"
+    };
+    private static JsonObject AnswerData(bool fill = true) => new()
+    {
+        ["questionId"] = Question, ["result"] = "Correct", ["rating"] = "Good", ["dueAt"] = "2030-01-01T12:00:00Z",
+        ["correctOptionId"] = fill ? null : Option
+    };
+    private static string LettersBody(string letters) => "{\"letters\":" + letters + ",\"elapsedMs\":50,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":480}";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FillQuestionProjectsExactlyTheSavedPublicPatternAsync(bool free)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var question = FillQuestion();
+        f.Handler.Data = new JsonObject { ["status"] = "question", ["question"] = question, ["private"] = "secret" };
+        using var response = await c.PostAsync(NextPath(free), Json(NextBody(free)));
+        response.StatusCode.Should().Be(HttpStatusCode.OK); NoStore(response);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!.AsObject();
+        data.Select(x => x.Key).Should().BeEquivalentTo("status", "question");
+        var projected = data["question"]!.AsObject();
+        projected.Select(x => x.Key).Should().BeEquivalentTo("id", "kind", "direction", "prompt", "pattern", "expiresAt");
+        JsonNode.DeepEquals(projected["pattern"], question["pattern"]).Should().BeTrue();
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("private").And.NotContain("secret");
+        f.Handler.Requests.Single().HasCredentials.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("no-blank")]
+    [InlineData("multiple")]
+    [InlineData("number")]
+    [InlineData("object")]
+    [InlineData("missing")]
+    [InlineData("null")]
+    [InlineData("empty")]
+    [InlineData("surrogate")]
+    [InlineData("options")]
+    [InlineData("null-options")]
+    [InlineData("direction")]
+    public async Task InvalidFillQuestionFailsClosedOnBothPathsAsync(string mutation)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var question = FillQuestion();
+        if (mutation == "no-blank") question["pattern"] = new JsonArray("a");
+        if (mutation == "multiple") question["pattern"] = new JsonArray("ab", null);
+        if (mutation == "number") question["pattern"] = new JsonArray(42, null);
+        if (mutation == "object") question["pattern"] = new JsonArray(new JsonObject(), null);
+        if (mutation == "missing") question.Remove("pattern");
+        if (mutation == "null") question["pattern"] = null;
+        if (mutation == "empty") question["pattern"] = new JsonArray();
+        if (mutation == "surrogate") question["pattern"] = JsonNode.Parse("[\"\\uD800\",null]");
+        if (mutation == "options") question["options"] = new JsonArray();
+        if (mutation == "null-options") question["options"] = null;
+        if (mutation == "direction") question["direction"] = "Unknown";
+        f.Handler.Data = new JsonObject { ["status"] = "question", ["question"] = question };
+        foreach (var free in new[] { false, true })
+        {
+            using var response = await c.PostAsync(NextPath(free), Json(NextBody(free)));
+            response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_UNAVAILABLE").And.NotContain("private");
+        }
+    }
+
+    [Theory]
+    [InlineData("EnglishToChinese")]
+    [InlineData("ChineseToEnglish")]
+    public async Task BothChoiceDirectionsKeepTheirPublicShapeAsync(string direction)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var question = FillQuestion(); question.Remove("pattern"); question["direction"] = direction;
+        question["options"] = new JsonArray(Enumerable.Range(1, 4).Select(i => (JsonNode)new JsonObject
+        { ["optionId"] = $"00000000-0000-0000-0000-{i:000000000000}", ["text"] = $"Option {i}", ["isCorrect"] = true }).ToArray());
+        f.Handler.Data = new JsonObject { ["status"] = "question", ["question"] = question };
+        foreach (var free in new[] { false, true })
+        {
+            using var response = await c.PostAsync(NextPath(free), Json(NextBody(free)));
+            response.StatusCode.Should().Be(HttpStatusCode.OK); NoStore(response);
+            var projected = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["question"]!.AsObject();
+            projected.Select(x => x.Key).Should().BeEquivalentTo("id", "kind", "direction", "prompt", "options", "expiresAt");
+            projected["options"]!.AsArray().Should().HaveCount(4);
+            foreach (var option in projected["options"]!.AsArray()) option!.AsObject().Select(x => x.Key).Should().BeEquivalentTo("optionId", "text");
+        }
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("42")]
+    [InlineData("[null]")]
+    [InlineData("[42]")]
+    [InlineData("[\"ab\"]")]
+    [InlineData("[\"\"]")]
+    [InlineData("[\"!\"]")]
+    [InlineData("[\"é\"]")]
+    [InlineData("[\"\\uD800\"]")]
+    [InlineData("[\"\\uDC00\"]")]
+    [InlineData("[\"𐐨\"],\"optionId\":\"" + Option + "\"")]
+    [InlineData("[\"a\"],\"unknown\":true")]
+    [InlineData("[\"a\"],\"Letters\":[\"b\"]")]
+    [InlineData("[\"a\"],\"letters\":[\"b\"]")]
+    [InlineData("[\"a\"],\"Letters\":42")]
+    public async Task InvalidLettersNeverCallStudentAsync(string letters)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        using var response = await c.PostAsync(AnswerPath, Json(LettersBody(letters)));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest); NoStore(response);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_INVALID_REQUEST");
+        f.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(65)]
+    public async Task LettersForwardUnchangedAndFirstResultCanBeReplayedAsync(int count)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var letters = new JsonArray(Enumerable.Range(0, count).Select(i => (JsonNode)JsonValue.Create(i % 2 == 0 ? "𐐨" : "é")!).ToArray());
+        var data = AnswerData(); data["correctWord"] = "𐐀-é"; data["answer_word"] = "private"; data["wordId"] = "private";
+        f.Handler.Data = data;
+        var body = LettersBody(letters.ToJsonString() + ",\"Letters\":" + letters.ToJsonString() + ",\"unknown\":false,\"studentId\":\"" + Other + "\",\"actor\":\"teacher\"");
+        string? first = null;
+        var attempts = count > 64 ? 1 : 2;
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            using var response = await c.PostAsync(AnswerPath, Json(body));
+            response.StatusCode.Should().Be(HttpStatusCode.OK); NoStore(response);
+            var text = await response.Content.ReadAsStringAsync();
+            if (first != null) text.Should().Be(first); first = text;
+            var projected = JsonNode.Parse(text)!["data"]!.AsObject();
+            projected.Select(x => x.Key).Should().BeEquivalentTo("questionId", "result", "correctOptionId", "correctWord", "rating", "dueAt");
+            projected["correctWord"]!.GetValue<string>().Should().Be("𐐀-é"); projected["correctOptionId"].Should().BeNull();
+            var request = f.Handler.Requests.Last();
+            JsonNode.DeepEquals(request.Body!["letters"], letters).Should().BeTrue();
+            request.Body["studentId"]!.GetValue<string>().Should().Be(Student); request.HasCredentials.Should().BeFalse();
+            request.Body.ContainsKey("actor").Should().BeFalse(); request.Body.ContainsKey("Letters").Should().BeFalse();
+        }
+        f.Handler.Requests.Should().HaveCount(attempts);
+    }
+
+    [Theory]
+    [InlineData("Correct", "Good")]
+    [InlineData("Wrong", "Again")]
+    [InlineData("Unknown", "Again")]
+    public async Task FillAnswerExposesOnlyJudgedWordForEachResultAsync(string result, string rating)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var data = AnswerData(); data["correctWord"] = "word"; data["result"] = result; data["rating"] = rating; data["private"] = "secret";
+        f.Handler.Data = data;
+        var body = result == "Unknown" ? LettersBody("[\"a\"]").Replace("\"letters\":[\"a\"]", "\"unknown\":true") : LettersBody("[\"a\"]");
+        using var response = await c.PostAsync(AnswerPath, Json(body));
+        response.StatusCode.Should().Be(HttpStatusCode.OK); NoStore(response);
+        var projected = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!.AsObject();
+        projected.Should().HaveCount(6); projected["result"]!.GetValue<string>().Should().Be(result);
+        projected["correctWord"]!.GetValue<string>().Should().Be("word"); projected.ContainsKey("private").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("questionId", "remove")]
+    [InlineData("questionId", "null")]
+    [InlineData("questionId", "42")]
+    [InlineData("questionId", "\"00000000-0000-0000-0000-000000000000\"")]
+    [InlineData("result", "remove")]
+    [InlineData("result", "42")]
+    [InlineData("result", "\"UnknownValue\"")]
+    [InlineData("rating", "remove")]
+    [InlineData("rating", "1")]
+    [InlineData("rating", "\"UnknownValue\"")]
+    [InlineData("dueAt", "remove")]
+    [InlineData("dueAt", "42")]
+    [InlineData("dueAt", "\"invalid\"")]
+    [InlineData("correctOptionId", "remove")]
+    [InlineData("correctOptionId", "42")]
+    [InlineData("correctOptionId", "\"44444444-4444-4444-4444-444444444444\"")]
+    [InlineData("correctWord", "null")]
+    [InlineData("correctWord", "\"\"")]
+    [InlineData("correctWord", "42")]
+    [InlineData("correctWord", "remove")]
+    public async Task InvalidFillAnswerFailsClosedAsync(string key, string raw)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var data = AnswerData(); data["correctWord"] = "private";
+        if (raw == "remove") data.Remove(key); else data[key] = JsonNode.Parse(raw);
+        f.Handler.Data = data;
+        using var response = await c.PostAsync(AnswerPath, Json(LettersBody("[\"a\"]")));
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_UNAVAILABLE").And.NotContain("private");
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\"00000000-0000-0000-0000-000000000000\"")]
+    [InlineData("42")]
+    [InlineData("remove")]
+    public async Task InvalidChoiceAnswerFailsClosedAsync(string raw)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); var data = AnswerData(false);
+        if (raw == "remove") data.Remove("correctOptionId"); else data["correctOptionId"] = JsonNode.Parse(raw);
+        f.Handler.Data = data;
+        using var response = await c.PostAsync(AnswerPath, Json(Answer));
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+    }
+
+    [Fact]
+    public async Task StudentLettersErrorHasFixedSafeMessageAsync()
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); f.Handler.Status = 400; f.Handler.Code = "VOCAB_LETTERS_INVALID";
+        using var response = await c.PostAsync(AnswerPath, Json(LettersBody("[\"a\"]")));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest); NoStore(response);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        data["errorCode"]!.GetValue<string>().Should().Be("VOCAB_LETTERS_INVALID");
+        data["message"]!.GetValue<string>().Should().Be("填入的字母无效，请检查后重试");
+    }
+
+    [Theory]
+    [InlineData("daily")]
+    [InlineData("free")]
+    [InlineData("answer")]
+    public async Task AllLearningResponsesAreUncacheableIncludingDeniedAndInvalidAsync(string route)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); using var anonymous = Client(f, false);
+        var path = route == "answer" ? AnswerPath : NextPath(route == "free");
+        var body = route == "answer" ? Answer : NextBody(route == "free");
+        using var denied = await anonymous.PostAsync(path, Json(body));
+        denied.StatusCode.Should().Be(HttpStatusCode.Unauthorized); NoStore(denied);
+        using var unrelated = await c.PostAsync(path.Replace(Student, Other), Json(body));
+        unrelated.StatusCode.Should().Be(HttpStatusCode.Forbidden); NoStore(unrelated);
+        using var invalid = await c.PostAsync(path, Json("[]"));
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest); NoStore(invalid);
+        f.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("daily")]
+    [InlineData("free")]
+    [InlineData("answer")]
+    public async Task LearningCancellationReachesStudentAsync(string route)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f); f.Handler.Failure = "cancel";
+        using var cancellation = new CancellationTokenSource();
+        var request = c.PostAsync(route == "answer" ? AnswerPath : NextPath(route == "free"),
+            Json(route == "answer" ? LettersBody("[\"a\"]") : NextBody(route == "free")), cancellation.Token);
+        await f.Handler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        await f.Handler.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Theory]
+    [InlineData("daily")]
+    [InlineData("free")]
+    [InlineData("answer")]
+    public async Task TransportFailuresAndInvalidDataAreSafeOnLearningRoutesAsync(string route)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var path = route == "answer" ? AnswerPath : NextPath(route == "free");
+        var body = route == "answer" ? LettersBody("[\"a\"]") : NextBody(route == "free");
+        foreach (var failure in new[] { "network", "timeout", "malformed" })
+        {
+            f.Handler.Failure = failure;
+            using var response = await c.PostAsync(path, Json(body));
+            response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_UNAVAILABLE").And.NotContain("private");
+        }
+        f.Handler.Failure = null;
+        foreach (var raw in new[] { "[]", "42", "{}", "{\"status\":\"question\",\"question\":42}", "{\"result\":\"Correct\",\"result\":\"Wrong\",\"status\":\"question\"}" })
+        {
+            f.Handler.Data = JsonNode.Parse(raw);
+            using var response = await c.PostAsync(path, Json(body));
+            response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DuplicateQuestionPropertiesFailClosedAsync(bool free)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var raw = FillQuestion().ToJsonString();
+        f.Handler.Data = JsonNode.Parse("{\"status\":\"question\",\"question\":" + raw.TrimEnd('}') + ",\"pattern\":[null]}}");
+        using var response = await c.PostAsync(NextPath(free), Json(NextBody(free)));
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
     }
 
 }

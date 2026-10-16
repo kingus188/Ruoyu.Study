@@ -164,13 +164,17 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "User Portal API v1"));
 }
 
-// Signed playback responses must remain uncacheable, including authorization failures.
+// Learning questions, answers and signed playback must remain uncacheable, including authorization failures.
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/vocabulary/questions", out var remaining))
+    if (context.Request.Path.StartsWithSegments("/api/vocabulary", out var remaining))
     {
         var segments = remaining.Value?.Trim('/').Split('/');
-        if (segments is { Length: 2 } && segments[1].Equals("audio", StringComparison.OrdinalIgnoreCase))
+        if (segments is { Length: 3 } && segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase)
+                && (segments[2].Equals("audio", StringComparison.OrdinalIgnoreCase) || segments[2].Equals("answer", StringComparison.OrdinalIgnoreCase))
+            || segments is { Length: 4 } && segments[0].Equals("students", StringComparison.OrdinalIgnoreCase)
+                && (segments[2].Equals("questions", StringComparison.OrdinalIgnoreCase) || segments[2].Equals("reviews", StringComparison.OrdinalIgnoreCase))
+                && segments[3].Equals("next", StringComparison.OrdinalIgnoreCase))
             context.Response.OnStarting(() =>
             {
                 context.Response.Headers.CacheControl = "no-store";

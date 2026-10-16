@@ -11,11 +11,42 @@
 | `GET students/{studentId}/today` | query: `localDate`, `tzOffsetMinutes` |
 | `POST students/{studentId}/questions/next` | 同上 query；body: `{mode:"new"\|"review"\|"extra"}` |
 | `GET questions/{questionId}/audio?studentId=…&locale=en-GB\|en-US` | 只读题目发音；locale 严格区分大小写且恰好一次 |
-| `POST questions/{questionId}/answer?studentId=…` | body: `{optionId\|unknown:true,elapsedMs,localDate,tzOffsetMinutes}` |
+| `POST questions/{questionId}/answer?studentId=…` | body: `{optionId\|letters\|unknown:true,elapsedMs,localDate,tzOffsetMinutes}` |
 
 每次先以 StudentAuthorizationService 校验账户关联，再用服务端规范 studentId 构建白名单请求。客户端 body 的 studentId/actor/额外字段不透传，浏览器 JWT 与 Identity 凭据不出站。题目 ID 与可信 studentId 同时交给 Student，由其校验题目所有权；伪造他人题目返回 404，不判分。不创建任意题目内容读取 API；题目发音只使用已签发题目的 ID。
 
-日期严格为 `yyyy-MM-dd`，偏移为 UTC 加到本地的分钟数（-720..840），用时为 0..86400000 毫秒。重复 query 或冲突大小写/同名 JSON 字段返回 400；等价 JSON 字段规范为唯一 camelCase；作答必须二选一。出题响应在 BFF 投影题干、种类、方向、到期时间和四个 `{optionId,text}`，丢弃对错元数据；判分后才返回 correctOptionId。ID 当作不透明值，不由文本推断答案。
+日期严格为 `yyyy-MM-dd`，偏移为 UTC 加到本地的分钟数（-720..840），用时为 0..86400000 毫秒。重复 query 或冲突大小写/同名 JSON 字段返回 400；等价 JSON 字段规范为唯一 camelCase。ID 当作不透明值，不由文本推断答案。
+
+Question directions are exactly `EnglishToChinese`, `ChineseToEnglish` and `FillLetters` on both
+next routes. Choice questions retain four `{optionId,text}` entries and only
+`id,kind,direction,prompt,options,expiresAt`. FillLetters returns exactly
+`id,kind,direction,prompt,pattern,expiresAt`: pattern entries are one Unicode scalar string or
+null, with at least one null. Visible punctuation, spaces and supplementary scalars remain
+unchanged. Missing/invalid patterns, an unknown direction, or any `options` field on a fill
+question (including null) fail with 503 `VOCAB_UNAVAILABLE`. Complete answers, hidden-letter
+metadata, Lexarbor IDs and other upstream fields never enter this projection.
+
+Answer with exactly one action: a nonempty GUID `optionId`, `letters:["P","O","E"]`, or
+`unknown:true`. `unknown:false` is not an action. Letters must be a nonempty array of strings,
+each exactly one Unicode letter scalar; supplementary letters are supported without changing
+case or normalizing. Empty/malformed values, nonletters, conflicting duplicate keys or action
+combinations return 400 `VOCAB_INVALID_REQUEST` without a Student call. Equivalent repeated
+keys are canonicalized once. There is no 64-entry ceiling. Student checks the direction and
+number of blanks, judges and owns replay; the BFF forwards the letters unchanged with only the
+validated owner. Retry returns the saved Student result rather than judging locally.
+
+Successful answer data is limited to `questionId,result,correctOptionId,rating,dueAt`, plus
+`correctWord` for a fill answer. The question ID must match the requested nonempty GUID;
+result is `Correct|Wrong|Unknown`, rating is `Again|Hard|Good|Easy`, and dueAt is a valid date-time.
+Fill answers require a nonempty string correctWord and explicit `correctOptionId:null`;
+choice answers require a nonempty GUID correctOptionId and no correctWord field. Missing,
+invalid or mixed shapes fail with 503; unknown extra fields are discarded. The word is available
+after Correct, Wrong or Unknown, including replay. Student 400 `VOCAB_LETTERS_INVALID` is
+preserved with the fixed public message “填入的字母无效，请检查后重试”.
+
+All daily/free next-question and answer responses have `Cache-Control: no-store`, including
+success, protocol failure and authentication/ownership/input failures (401/403/400). Audio
+keeps the same policy.
 
 today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最近一次教师修改参数的 UTC 时间，未被老师调整时为 null，口径见 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)）。
 

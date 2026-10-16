@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
@@ -40,7 +41,7 @@ public sealed class VocabularyLearningController(
         var body = await ParseAsync(new[]
         {
             new HomeworkJsonParser.FieldDefinition("optionId", HomeworkJsonParser.FieldType.String),
-            
+            new HomeworkJsonParser.FieldDefinition("letters", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("elapsedMs", HomeworkJsonParser.FieldType.Int),
             new HomeworkJsonParser.FieldDefinition("localDate", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("tzOffsetMinutes", HomeworkJsonParser.FieldType.Int)
@@ -49,11 +50,15 @@ public sealed class VocabularyLearningController(
             || !ValidDate(Text(body["localDate"])) || body["tzOffsetMinutes"]!.GetValue<int>() is < -720 or > 840
             || body["elapsedMs"]!.GetValue<int>() is < 0 or > 86400000) return Invalid();
         var unknown = body["unknown"]?.GetValue<bool>() == true;
-        if (unknown == body.ContainsKey("optionId")) return Invalid();
-        if (!unknown && (!Guid.TryParse(Text(body["optionId"]), out var option) || option == Guid.Empty)) return Invalid();
+        if ((unknown ? 1 : 0) + (body.ContainsKey("optionId") ? 1 : 0) + (body.ContainsKey("letters") ? 1 : 0) != 1) return Invalid();
+        if (body.ContainsKey("optionId") && (!Guid.TryParse(Text(body["optionId"]), out var option) || option == Guid.Empty)) return Invalid();
+        if (body["letters"] is JsonArray letters && (letters.Count == 0 || letters.Any(letter => !SingleScalar(Text(letter), true)))) return Invalid();
         body["studentId"] = student;
-        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
-            $"questions/{question}/answer", body, ct));
+        var response = await proxy.SendAsync(HttpMethod.Post, $"questions/{question}/answer", body, ct);
+        if (response.Status != 200) return StudentVocabularyProxyService.ToResult(response);
+        var safe = ProjectAnswer(response.Body["data"], question);
+        return safe == null ? Unavailable()
+            : StudentVocabularyProxyService.ToResult((200, new JsonObject { ["success"] = true, ["data"] = safe }));
     }
 
     [HttpGet("questions/{questionId}/audio")]
@@ -113,33 +118,81 @@ public sealed class VocabularyLearningController(
         }
         if (next && response.Status == 200)
         {
-            // Only public question fields can cross the browser boundary, even if an upstream adds metadata.
-            if (response.Body["data"] is not JsonObject data) return Unavailable();
+            var safe = ProjectNext(response.Body["data"], freeReview);
+            if (safe == null) return Unavailable();
+            response.Body = new JsonObject { ["success"] = true, ["data"] = safe };
+        }
+
+        return StudentVocabularyProxyService.ToResult(response);
+    }
+
+    private static JsonObject? ProjectAnswer(JsonNode? node, Guid question)
+    {
+        try
+        {
+            if (node is not JsonObject data
+                || !Guid.TryParse(Text(data["questionId"]), out var answered) || answered != question
+                || Text(data["result"]) is not ("Correct" or "Wrong" or "Unknown")
+                || Text(data["rating"]) is not ("Again" or "Hard" or "Good" or "Easy")
+                || !DateTimeOffset.TryParse(Text(data["dueAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return null;
+            var fill = data.ContainsKey("correctWord");
+            if (fill ? string.IsNullOrEmpty(Text(data["correctWord"])) || !data.ContainsKey("correctOptionId") || data["correctOptionId"] != null
+                : !Guid.TryParse(Text(data["correctOptionId"]), out var correct) || correct == Guid.Empty) return null;
+            var safe = new JsonObject();
+            foreach (var key in new[] { "questionId", "result", "correctOptionId", "rating", "dueAt" }) safe[key] = data[key]?.DeepClone();
+            if (fill) safe["correctWord"] = data["correctWord"]!.DeepClone();
+            return safe;
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
+    }
+
+    private static JsonObject? ProjectNext(JsonNode? node, bool freeReview)
+    {
+        try
+        {
+            if (node is not JsonObject data) return null;
             if (Text(data["status"]) == "question")
             {
-                if (data["question"] is not JsonObject question || question["options"] is not JsonArray options
-                    || options.Count != 4 || options.Any(option => option is not JsonObject
-                        || string.IsNullOrEmpty(Text(option["optionId"])) || Text(option["text"]) == null)
-                    || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)) return Unavailable();
-                if (freeReview && (Text(question["kind"]) != "Review"
-                    || Text(question["direction"]) is not ("EnglishToChinese" or "ChineseToEnglish")
-                    || !Guid.TryParse(Text(question["id"]), out var questionId) || questionId == Guid.Empty
-                    || !DateTimeOffset.TryParse(Text(question["expiresAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
-                    || options.Any(option => !Guid.TryParse(Text(option!["optionId"]), out var optionId) || optionId == Guid.Empty)
-                    || options.Select(option => Guid.Parse(Text(option!["optionId"])!)).Distinct().Count() != 4)) return Unavailable();
-                var safe = new JsonObject();
-                foreach (var key in new[] { "id", "kind", "direction", "prompt", "expiresAt" }) safe[key] = question[key]?.DeepClone();
-                safe["options"] = new JsonArray(options.Select(option => (JsonNode)new JsonObject
-                { ["optionId"] = option!["optionId"]?.DeepClone(), ["text"] = option["text"]?.DeepClone() }).ToArray());
-                response.Body["data"] = new JsonObject { ["status"] = "question", ["question"] = safe };
+                var question = ProjectQuestion(data["question"], freeReview);
+                return question == null ? null : new JsonObject { ["status"] = "question", ["question"] = question };
             }
-            else if (Text(data["status"]) == "done" && Text(data["reason"]) is string reason
-                && (!freeReview || reason is "no-due-reviews" or "no-reviewable-due-cards"))
-                response.Body["data"] = new JsonObject { ["status"] = "done", ["reason"] = reason };
-            else return Unavailable();
-            response.Body = new JsonObject { ["success"] = true, ["data"] = response.Body["data"]?.DeepClone() };
+            return Text(data["status"]) == "done" && Text(data["reason"]) is string reason
+                && (!freeReview || reason is "no-due-reviews" or "no-reviewable-due-cards")
+                ? new JsonObject { ["status"] = "done", ["reason"] = reason } : null;
         }
-        return StudentVocabularyProxyService.ToResult(response);
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
+    }
+
+    private static JsonObject? ProjectQuestion(JsonNode? node, bool freeReview)
+    {
+        try
+        {
+            if (node is not JsonObject question
+                || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)
+                || Text(question["direction"]) is not ("EnglishToChinese" or "ChineseToEnglish" or "FillLetters")) return null;
+            var fill = Text(question["direction"]) == "FillLetters";
+            var options = question["options"] as JsonArray;
+            if (fill)
+            {
+                if (question.ContainsKey("options") || question["pattern"] is not JsonArray pattern
+                    || !pattern.Any(letter => letter == null)
+                    || pattern.Any(letter => letter != null && !SingleScalar(Text(letter)))) return null;
+            }
+            else if (options == null || options.Count != 4 || options.Any(option => option is not JsonObject
+                || string.IsNullOrEmpty(Text(option["optionId"])) || Text(option["text"]) == null)) return null;
+            if (freeReview && (Text(question["kind"]) != "Review"
+                || !Guid.TryParse(Text(question["id"]), out var questionId) || questionId == Guid.Empty
+                || !DateTimeOffset.TryParse(Text(question["expiresAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                || !fill && (options!.Any(option => !Guid.TryParse(Text(option!["optionId"]), out var optionId) || optionId == Guid.Empty)
+                || options!.Select(option => Guid.Parse(Text(option!["optionId"])!)).Distinct().Count() != 4))) return null;
+            var safe = new JsonObject();
+            foreach (var key in new[] { "id", "kind", "direction", "prompt", "expiresAt" }) safe[key] = question[key]?.DeepClone();
+            if (fill) safe["pattern"] = question["pattern"]!.DeepClone();
+            else safe["options"] = new JsonArray(options!.Select(option => (JsonNode)new JsonObject
+            { ["optionId"] = option!["optionId"]?.DeepClone(), ["text"] = option["text"]?.DeepClone() }).ToArray());
+            return safe;
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
     }
 
     private async Task<(string? Student, IActionResult? Error)> VerifyAsync(string? requested, CancellationToken ct)
@@ -186,10 +239,16 @@ public sealed class VocabularyLearningController(
             if (unknown.HasValue && fields.Any(field => field.CanonicalName == "optionId")) parsed.Normalized["unknown"] = unknown.Value;
             return parsed.Normalized;
         }
-        catch (Exception error) when (error is ArgumentException or JsonException) { return null; }
+        catch (Exception error) when (error is ArgumentException or JsonException or InvalidOperationException) { return null; }
     }
     private static bool ValidDate(string? date) => DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
-    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    private static bool SingleScalar(string? text, bool letter = false) => !string.IsNullOrEmpty(text)
+        && Rune.TryGetRuneAt(text, 0, out var rune) && rune.Utf16SequenceLength == text.Length && (!letter || Rune.IsLetter(rune));
+    private static string? Text(JsonNode? node)
+    {
+        try { return node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null; }
+        catch (InvalidOperationException) { return null; }
+    }
     private static IActionResult Fail(int status, string code, string message) => StudentVocabularyProxyService.ToResult(StudentVocabularyProxyService.Error(status, code, message));
     private static IActionResult Invalid() => Fail(400, "VOCAB_INVALID_REQUEST", "学习参数无效，请检查后重试");
     private static IActionResult Unavailable() => Fail(503, "VOCAB_UNAVAILABLE", "词汇服务暂时不可用，请重试");
