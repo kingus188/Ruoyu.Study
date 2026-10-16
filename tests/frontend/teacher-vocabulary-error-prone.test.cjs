@@ -10,7 +10,7 @@ const vue = portal('vue'), ts = portal('typescript'), compiler = portal('@vue/co
 const { renderToString } = portal('@vue/server-renderer')
 const flush = async () => { for (let i = 0; i < 8; i++) { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() } }
 const coverage = {stateCoverageStart:null,answerCoverageStart:'2026-09-12T00:00:00Z',knownStateLogCount:2,unknownStateLogCount:1,historyInsufficient:true}
-const snapshot = (studentId='student-a', page=1) => ({studentId,page,size:20,total:21,requestNow:'2026-10-11T00:00:00Z',windowStart:'2026-09-11T00:00:00Z',windowEnd:'2026-10-11T00:00:00Z',thresholds:{windowDays:30,minimumAttempts:3,errorRateThreshold:.4,minimumForgetCount:2},...coverage,items:[{wordKey:'word',meaningKey:'meaning',word:'Word',meaning:'Meaning',snapshotIncomplete:true,attemptCount:4,errorCount:3,errorRate:.75,englishToChinese:{attempts:4,errors:3,correctRate:.25},chineseToEnglish:{attempts:0,errors:0,correctRate:null},lastAnsweredAt:'2026-10-10T00:00:00Z',recordedForgetCount:2,forgetCount:null,...coverage,reasons:['high-error-rate','recorded-forgetting']}]})
+const snapshot = (studentId='student-a', page=1) => ({studentId,page,size:20,total:21,requestNow:'2026-10-11T00:00:00Z',windowStart:'2026-09-11T00:00:00Z',windowEnd:'2026-10-11T00:00:00Z',thresholds:{windowDays:30,minimumAttempts:3,errorRateThreshold:.4,minimumForgetCount:2},...coverage,items:[{wordKey:'word',meaningKey:'meaning',word:'Word',meaning:'Meaning',snapshotIncomplete:true,attemptCount:8,errorCount:4,errorRate:.5,englishToChinese:{attempts:4,errors:3,correctRate:.25},chineseToEnglish:{attempts:0,errors:0,correctRate:null},fillLetters:{attempts:4,errors:1,correctRate:.75},lastAnsweredAt:'2026-10-10T00:00:00Z',recordedForgetCount:2,forgetCount:null,...coverage,reasons:['high-error-rate','recorded-forgetting']}]})
 const response = (data, status = 200) => new Response(JSON.stringify({ success: status === 200, data }), { status })
 function load(source, imports) {
   const exports = {}, context = vm.createContext({ console, AbortController, Date, Promise })
@@ -36,14 +36,17 @@ async function render(state) {
   return renderToString(vue.createSSRApp({ setup: () => ({...state,percent:value=>value===null?"暂无作答":`${(value*100).toFixed(1)}%`}), render: module.render }))
 }
 
-test('real template shows server reasons, thresholds, nullable directions/counts and both coverage levels',async()=>{
+test('real template shows server reasons, thresholds, all three directions, nullable counts and both coverage levels',async()=>{
  const h=harness(basic);await flush();const html=await render(h.state)
  for(const text of ['高错误率','已记录真实遗忘','至少 3 次','40.0%','75.0%','25.0%','暂无作答','完整遗忘总数：未知','全局历史数据不足','本词义历史数据不足','无可验证起点','词义快照不完整','本页','21']) assert.ok(html.includes(text),text)
+ assert.match(html,/填字母：4 次作答，1 次错误，正确率 75.0%/)
+ assert.match(html,/aria-label="填字母正确率 75.0%"/)
+ assert.equal((html.match(/class="direction"/g)||[]).length,3)
  assert.equal(h.requests.length,1);assert.ok(h.requests[0].options.signal instanceof AbortSignal);h.dispose()
 })
 test('forgottens with no answers remain selected and empty page keeps global insufficiency',async()=>{
- const value=snapshot();Object.assign(value.items[0],{attemptCount:0,errorCount:0,errorRate:null,lastAnsweredAt:null,englishToChinese:{attempts:0,errors:0,correctRate:null},reasons:['recorded-forgetting']})
- const h=harness(()=>response(value));await flush();let html=await render(h.state);assert.match(html,/暂无作答/);assert.match(html,/已记录真实遗忘：2 次/)
+ const value=snapshot();Object.assign(value.items[0],{attemptCount:0,errorCount:0,errorRate:null,lastAnsweredAt:null,englishToChinese:{attempts:0,errors:0,correctRate:null},fillLetters:{attempts:0,errors:0,correctRate:null},reasons:['recorded-forgetting']})
+ const h=harness(()=>response(value));await flush();let html=await render(h.state);assert.match(html,/填字母：0 次作答，0 次错误，正确率 暂无作答/);assert.doesNotMatch(html.match(/aria-label="填字母正确率 暂无作答">([\s\S]*?)<\/div>/)[1],/<span/);assert.match(html,/已记录真实遗忘：2 次/)
  value.items=[];await h.state.load();html=await render(h.state);assert.match(html,/本页暂无易错词义/);assert.match(html,/全局历史数据不足/);h.dispose()
 })
 test('page and retry retain last snapshot with its own page and never clear independent overview',async()=>{
