@@ -47,13 +47,14 @@
           </div>
           <p v-if="item.snapshotIncomplete" class="note">词义快照不完整，已使用保存的词义键显示</p>
           <div class="directions">
-            <div><span>英→中</span><div class="rate"><i :style="{ width: item.englishToChinese.correctRate === null ? '0%' : Math.round(item.englishToChinese.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.englishToChinese.correctRate) }}</b></div>
-            <div><span>中→英</span><div class="rate"><i :style="{ width: item.chineseToEnglish.correctRate === null ? '0%' : Math.round(item.chineseToEnglish.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.chineseToEnglish.correctRate) }}</b></div>
+            <div role="group" :aria-label="`英→中：作答 ${item.englishToChinese.attempts} 次，错误 ${item.englishToChinese.errors} 次，正确率 ${vocabularyPercent(item.englishToChinese.correctRate)}`"><span>英→中</span><div class="rate" aria-hidden="true"><i :style="{ width: item.englishToChinese.correctRate === null ? '0%' : Math.round(item.englishToChinese.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.englishToChinese.correctRate) }}</b></div>
+            <div role="group" :aria-label="`中→英：作答 ${item.chineseToEnglish.attempts} 次，错误 ${item.chineseToEnglish.errors} 次，正确率 ${vocabularyPercent(item.chineseToEnglish.correctRate)}`"><span>中→英</span><div class="rate" aria-hidden="true"><i :style="{ width: item.chineseToEnglish.correctRate === null ? '0%' : Math.round(item.chineseToEnglish.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.chineseToEnglish.correctRate) }}</b></div>
+            <div role="group" :aria-label="`填字母：作答 ${item.fillLetters.attempts} 次，错误 ${item.fillLetters.errors} 次，正确率 ${vocabularyPercent(item.fillLetters.correctRate)}`"><span>填字母</span><div class="rate" aria-hidden="true"><i :style="{ width: item.fillLetters.correctRate === null ? '0%' : Math.round(item.fillLetters.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.fillLetters.correctRate) }}</b></div>
           </div>
           <div class="reasons"><span v-for="reason in item.reasons" :key="reason">{{ reason === 'high-error-rate' ? '错误率高' : '反复遗忘' }}</span><span v-if="item.historyInsufficient" class="warning">历史数据不足</span></div>
           <details>
             <summary>详细记录</summary>
-            <p>真实作答 {{ item.attemptCount }} 次 · 错误 {{ item.errorCount }} 次 · 正确率按方向：英→中 {{ item.englishToChinese.attempts }} 次作答，中→英 {{ item.chineseToEnglish.attempts }} 次作答</p>
+            <p>真实作答 {{ item.attemptCount }} 次 · 错误 {{ item.errorCount }} 次 · 正确率按方向：英→中 {{ item.englishToChinese.attempts }} 次作答，中→英 {{ item.chineseToEnglish.attempts }} 次作答，填字母 {{ item.fillLetters.attempts }} 次作答、错误 {{ item.fillLetters.errors }} 次</p>
             <p>复习→重新学习：已记录 {{ item.recordedForgetCount }} 次；窗口总次数 {{ item.forgetCount === null ? '未知（历史数据不足）' : item.forgetCount + ' 次' }}</p>
             <p>入选依据：{{ item.reasons.map(reason => reason === 'high-error-rate' ? '真实作答错误率达到阈值' : '已记录的真实遗忘达到阈值').join('；') }}</p>
             <p :class="{ warning: item.historyInsufficient }"><strong v-if="item.historyInsufficient">历史数据不足 · </strong>状态覆盖起点：{{ vocabularyTime(item.stateCoverageStart) }}</p>
