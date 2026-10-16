@@ -37,6 +37,13 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal int CatalogStatus { get; set; } = 200;
     internal TimeSpan CatalogDelay { get; set; }
     internal bool Flip { get; set; }
+    internal VocabularyLearningOptions LearningOptions { get; } = new();
+    internal Func<int, int>? PickIndex { get; set; }
+    internal string? CatalogCorrectWord { get; set; }
+    internal string? CatalogPrompt { get; set; }
+    internal bool MissingCorrectOption { get; set; }
+    internal int CatalogStatusAfterFirst { get; set; } = 200;
+    internal TimeSpan CatalogDelayAfterFirst { get; set; }
     internal Dictionary<string, (string Book, string Meaning)> CatalogEntries { get; } = new();
 
     private FreeReviewFixture(string admin, string name)
@@ -75,6 +82,8 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
             using var body = await JsonDocument.ParseAsync(request.Body, cancellationToken: token);
             var target = body.RootElement.Clone();
             Targets.Enqueue(target);
+            if (Targets.Count > 1 && CatalogDelayAfterFirst > TimeSpan.Zero) await Task.Delay(CatalogDelayAfterFirst, token);
+            if (Targets.Count > 1 && CatalogStatusAfterFirst != 200) return Results.Json(new { success = false }, statusCode: CatalogStatusAfterFirst);
             if (CatalogDelay > TimeSpan.Zero) await Task.Delay(CatalogDelay, token);
             if (CatalogStatus != 200) return Results.Json(new { success = false }, statusCode: CatalogStatus);
             var word = target.GetProperty("wordId").GetString()!;
@@ -84,9 +93,9 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
                 return Results.Json(new { success = false }, statusCode: 404);
             return Results.Ok(new { success = true, data = new
             {
-                word, wordId = word, meaningId = entry.Meaning,
+                word = target.GetProperty("chineseToEnglish").GetBoolean() ? CatalogPrompt ?? word : word, wordId = word, meaningId = entry.Meaning,
                 chineseToEnglish = target.GetProperty("chineseToEnglish").GetBoolean(),
-                options = Enumerable.Range(0, 4).Select(i => new { meaning = "option-" + i, isCorrect = i == 0, wordId = "word-" + i, meaningId = entry.Meaning }).ToArray()
+                options = Enumerable.Range(0, 4).Select(i => new { meaning = i == 0 && CatalogCorrectWord is not null ? CatalogCorrectWord : "option-" + i, isCorrect = i == 0 && !MissingCorrectOption, wordId = "word-" + i, meaningId = entry.Meaning }).ToArray()
             }});
         });
         await _catalog.StartAsync();
@@ -136,7 +145,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         return new(new StudentProfileRepository(context), new VocabPlanRepository(context), new VocabPlanDayRepository(context),
             new VocabIssuedQuestionRepository(context), new VocabAttemptRepository(context), new MemoryCardRepository(context), Memory(context, unit),
             new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new EmptyScope(), unit),
-            new EmptyScope(), _generator ?? new UnusedGenerator(), unit, Options.Create(new VocabularyLearningOptions()), directionFlip: () => Flip);
+            new EmptyScope(), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions), pickIndex: PickIndex ?? (_ => Flip ? 1 : 0));
     }
 
     internal async Task SeedStudentAsync(Guid id)

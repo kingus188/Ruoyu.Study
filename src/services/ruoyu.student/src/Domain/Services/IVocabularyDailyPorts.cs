@@ -32,10 +32,10 @@ public sealed record VocabQuestionSpec(
     string? UnitId,
     VocabQuestionDirection Direction)
 {
-    public bool ChineseToEnglish => Direction == VocabQuestionDirection.ChineseToEnglish;
+    public bool ChineseToEnglish => Direction is VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters;
 }
 
-/// <summary>生成结果：题干与四个选项（IsCorrect 仅用于服务端落库正确选项，不外发）。</summary>
+/// <summary>Catalog prompt and options; correctness stays server-side to save the choice ID or answer word.</summary>
 public sealed record VocabGeneratedQuestion(string Prompt, IReadOnlyList<VocabGeneratedOption> Options);
 
 public sealed record VocabGeneratedOption(string Text, bool IsCorrect);

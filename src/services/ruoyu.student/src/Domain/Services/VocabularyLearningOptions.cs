@@ -9,6 +9,9 @@ public sealed class VocabularyLearningOptions
 {
     public const string SectionName = "VocabularyLearning";
 
+    /// <summary>Allow new fill-in-letters review questions after the coordinated rollout.</summary>
+    public bool FillLettersEnabled { get; set; }
+
     /// <summary>答对但用时超过该阈值（毫秒）评 Hard；默认 8000。服务端以 issuedAt→answeredAt 兜底取较大值。</summary>
     public int SlowAnswerMs { get; set; } = 8000;
 
