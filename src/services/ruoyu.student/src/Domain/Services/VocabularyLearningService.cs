@@ -211,13 +211,8 @@ public sealed class VocabularyLearningService
             throw new VocabQuestionNotFoundException(questionId);
         }
 
-        if (question.AnsweredAt is not null)
-        {
-            return await LoadFirstResultAsync(question, cancellationToken).ConfigureAwait(false);
-        }
-
         var now = DateTimeOffset.UtcNow;
-        if (now > question.ExpiresAt)
+        if (question.AnsweredAt is null && now > question.ExpiresAt)
         {
             throw new VocabQuestionExpiredException();
         }
@@ -239,7 +234,7 @@ public sealed class VocabularyLearningService
                 throw new VocabOptionInvalidException();
             }
         }
-        else if (optionId is null || question.Options.All(option => option.OptionId != optionId.Value))
+        else if (optionId is null)
         {
             throw new VocabOptionInvalidException();
         }
@@ -247,6 +242,16 @@ public sealed class VocabularyLearningService
         var isCorrect = !unknown && (fillLetters
             ? JudgeLetters(question, letters!)
             : optionId == question.CorrectOptionId);
+        // Validate the new request before replay without changing the saved first answer.
+        if (question.AnsweredAt is not null)
+        {
+            return await LoadFirstResultAsync(question, cancellationToken).ConfigureAwait(false);
+        }
+        if (!fillLetters && !unknown && question.Options.All(option => option.OptionId != optionId))
+        {
+            throw new VocabOptionInvalidException();
+        }
+
         var serverElapsedMs = (long)Math.Max(0, (now - question.IssuedAt).TotalMilliseconds);
         var effectiveElapsedMs = (int)Math.Clamp(Math.Max(elapsedMs, serverElapsedMs), 0, int.MaxValue);
         var result = unknown ? VocabAttemptResult.Unknown : isCorrect ? VocabAttemptResult.Correct : VocabAttemptResult.Wrong;

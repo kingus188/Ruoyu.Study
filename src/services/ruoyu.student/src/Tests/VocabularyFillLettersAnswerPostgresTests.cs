@@ -96,9 +96,11 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task InvalidActionsAndLetterShapesReturnFixed400AndChangeNoFacts(bool free)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task InvalidActionsAndLetterShapesReturnFixed400AndChangeNoFacts(bool free, bool answered)
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         var plan = free ? (Guid?)null : await fixture.PlanAsync(VocabPlanStatus.Active);
@@ -106,10 +108,17 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
         await fixture.CardAsync(question.WordKey, question.MeaningKey, plan);
         if (plan is not null) await SeedDayAsync(fixture, plan.Value, question);
         await fixture.StartHttpAsync();
+        JsonElement? first = null;
+        if (answered)
+        {
+            using var response = await AnswerAsync(fixture, question, new { unknown = true });
+            first = await DataAsync(response);
+            await fixture.ExecuteAsync($"UPDATE vocab_issued_question SET expires_at=now()-interval '1 second' WHERE id='{question.Id}'");
+        }
         var before = await fixture.FingerprintAsync();
         string[] actions = [
             "\"letters\":null", "\"letters\":\"poe\"", "\"letters\":12", "\"letters\":{}", "\"letters\":[]",
-            "\"letters\":[\"p\",\"o\"]", "\"letters\":[\"p\",\"o\",\"e\",\"a\"]", "\"letters\":[null,\"o\",\"e\"]",
+            "\"letters\":[\"p\"]", "\"letters\":[\"p\",\"o\"]", "\"letters\":[\"p\",\"o\",\"e\",\"a\"]", "\"letters\":[null,\"o\",\"e\"]",
             "\"letters\":[1,\"o\",\"e\"]", "\"letters\":[{},\"o\",\"e\"]", "\"letters\":[true,\"o\",\"e\"]",
             "\"letters\":[\"\",\"o\",\"e\"]", "\"letters\":[\"pp\",\"o\",\"e\"]", "\"letters\":[\"é\",\"o\",\"e\"]",
             "\"letters\":[\"1\",\"o\",\"e\"]", "\"letters\":[\"😀\",\"o\",\"e\"]", "\"letters\":[\"-\",\"o\",\"e\"]",
@@ -124,6 +133,66 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
             var error = await response.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("VOCAB_LETTERS_INVALID", error.GetProperty("code").GetString());
             Assert.Equal(new VocabLettersInvalidException().Message, error.GetProperty("message").GetString());
+            Assert.Equal(before, await fixture.FingerprintAsync());
+        }
+        if (first is not null)
+        {
+            foreach (var action in new object[] { new { letters = new[] { "p", "o", "e" } }, new { letters = new[] { "z", "o", "e" } }, new { unknown = true } })
+            {
+                using var response = await AnswerAsync(fixture, question, action);
+                var replay = await DataAsync(response);
+                foreach (var field in new[] { "result", "rating", "correctWord" })
+                    Assert.Equal(first.Value.GetProperty(field).GetString(), replay.GetProperty(field).GetString());
+                Assert.Equal(before, await fixture.FingerprintAsync());
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(VocabQuestionDirection.EnglishToChinese)]
+    [InlineData(VocabQuestionDirection.ChineseToEnglish)]
+    public async Task AnsweredChoiceQuestionsValidateActionsAndReplayTheFirstResult(VocabQuestionDirection direction)
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var question = await fixture.QuestionAsync(null, answered: false, issued: DateTimeOffset.UtcNow);
+        await fixture.ExecuteAsync($"UPDATE vocab_issued_question SET direction={(int)direction} WHERE id='{question.Id}'");
+        await fixture.StartHttpAsync();
+        using var firstResponse = await AnswerAsync(fixture, question, new { unknown = true });
+        var first = await DataAsync(firstResponse);
+        await fixture.ExecuteAsync($"UPDATE vocab_issued_question SET expires_at=now()-interval '1 second' WHERE id='{question.Id}'");
+        var before = await fixture.FingerprintAsync();
+        foreach (var action in new[] { "", "\"unknown\":false" })
+        {
+            using var response = await AnswerJsonAsync(fixture, question, action);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("VOCAB_OPTION_INVALID", error.GetProperty("code").GetString());
+            Assert.Equal("Either optionId or unknown is required.", error.GetProperty("message").GetString());
+            Assert.Equal(before, await fixture.FingerprintAsync());
+        }
+        using (var response = await AnswerAsync(fixture, question, new { optionId = question.CorrectOptionId, unknown = true }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("VOCAB_OPTION_INVALID", error.GetProperty("code").GetString());
+            Assert.Equal("Send either optionId or unknown, not both.", error.GetProperty("message").GetString());
+            Assert.Equal(before, await fixture.FingerprintAsync());
+        }
+        foreach (var action in new[] { "\"letters\":[\"a\"]", "\"letters\":[\"p\",\"o\",\"e\"]", "\"letters\":null" })
+        {
+            using var response = await AnswerJsonAsync(fixture, question, action);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("VOCAB_LETTERS_INVALID", error.GetProperty("code").GetString());
+            Assert.Equal(new VocabLettersInvalidException().Message, error.GetProperty("message").GetString());
+            Assert.Equal(before, await fixture.FingerprintAsync());
+        }
+        // Saved-result replay has never required the new option to belong to the saved question.
+        foreach (var action in new object[] { new { optionId = question.CorrectOptionId }, new { optionId = Guid.NewGuid() }, new { unknown = true } })
+        {
+            using var response = await AnswerAsync(fixture, question, action);
+            var replay = await DataAsync(response);
+            Assert.Equal(first.GetRawText(), replay.GetRawText());
             Assert.Equal(before, await fixture.FingerprintAsync());
         }
     }
