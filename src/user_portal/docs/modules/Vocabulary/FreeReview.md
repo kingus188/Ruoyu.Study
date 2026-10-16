@@ -13,7 +13,15 @@
 
 非法/空 GUID、重复日期/偏移/查询 studentId、错误日期与偏移返回400；未认证401、无关联403且不调用 Student。BFF只重建白名单路径/查询与空对象，丢弃 actor、teacherId、studentId、mode 及未知字段。复用已注册无凭据 StudentVocabulary HttpClient，不转浏览器 JWT 或 Identity 凭据。
 
-reviews只返回 studentId/localDate/allDue，响应学生/日期须与请求一致，到期数须为非负整数。next只返回 status/question 或 status/reason；四个唯一合法 optionId 和 text、id/kind/direction/prompt/expiresAt 为白名单。自由题须为 Review；正确项、词库定位与额外元数据不进入浏览器。done仅接受 no-due-reviews 与 no-reviewable-due-cards。无效响应、网络和超时为固定503；预期400/403/404/409/410/503保留状态及已知脱敏 code，取消继续传播。作答复用原授权 answer，不要求 planId，不放宽题目归属，仅判分后显示正确项。
+reviews只返回 studentId/localDate/allDue，响应学生/日期须与请求一致，到期数须为非负整数。next只返回 status/question 或 status/reason；自由题须为 Review。Question and answer shapes follow
+[DailyLearning BFF](./DailyLearning.md#bff): `EnglishToChinese` and `ChineseToEnglish` retain
+four unique valid GUID optionId/text pairs; `FillLetters` returns only the saved scalar/null
+pattern with at least one blank and no options field. Unknown directions, invalid patterns and
+fill questions carrying options fail with 503. Correct answers, hidden letters, Lexarbor IDs and
+extra metadata do not enter pending-question responses. All next-question and shared answer
+responses, including 401/403/400, have `Cache-Control: no-store`.
+
+done仅接受 no-due-reviews 与 no-reviewable-due-cards。无效响应、网络和超时为固定503；预期400/403/404/409/410/503保留状态及已知脱敏 code，取消继续传播。作答复用原授权 answer，不要求 planId，不放宽题目归属；letters 原样转发，由 Student 检查空白数和判分。仅判分后显示正确项或完整单词，成功结果严格白名单且重试保留 Student 的已保存结果。
 
 ## 页面与竞态
 
