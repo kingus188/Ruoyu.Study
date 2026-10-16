@@ -216,6 +216,9 @@ export function useAuth() {
 
     const response = await fetch(url, { ...options, headers })
 
+    // A cancelled interaction must not sign out a replacement session.
+    options.signal?.throwIfAborted()
+
     if (response.status === 401) {
       isLoggedIn.value = false
       authToken.value = null

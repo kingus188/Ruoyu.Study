@@ -35,6 +35,7 @@ const props = defineProps<{
   visible: boolean
   maxWidth?: string
   drawerClass?: string
+  dismissalLocked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -49,8 +50,31 @@ const currentTranslateY = ref(0)
 const rafId = ref<number | null>(null)
 const isDragClosing = ref(false)
 const DRAG_THRESHOLD = 80
+let dragTimer: ReturnType<typeof setTimeout> | null = null
+let resetTimer: ReturnType<typeof setTimeout> | null = null
+let dragGeneration = 0
+
+const resetDrag = (preserveClosing = false) => {
+  dragGeneration++
+  if (dragTimer !== null) clearTimeout(dragTimer)
+  if (resetTimer !== null) clearTimeout(resetTimer)
+  dragTimer = null
+  resetTimer = null
+  if (rafId.value !== null) cancelAnimationFrame(rafId.value)
+  rafId.value = null
+  isDragging.value = false
+  currentTranslateY.value = 0
+  if (preserveClosing) return
+  isDragClosing.value = false
+  if (drawerRef.value) {
+    drawerRef.value.style.transition = ''
+    drawerRef.value.style.transform = ''
+    drawerRef.value.style.willChange = ''
+  }
+}
 
 const close = () => {
+  if (props.dismissalLocked || !props.visible) return
   emit('close')
 }
 
@@ -66,18 +90,16 @@ const handleEscapeKey = (e: KeyboardEvent) => {
   }
 }
 
-watch(() => props.visible, (newVal) => {
-  if (newVal) {
-    openModal()
-    if (drawerRef.value) {
-      drawerRef.value.style.transition = ''
-      drawerRef.value.style.transform = ''
-      isDragClosing.value = false
-    }
-  } else {
-    closeModal()
-  }
-}, { immediate: true })
+watch(() => props.visible, visible => {
+  // Keep the completed swipe offscreen during the existing leave transition.
+  resetDrag(!visible && isDragClosing.value)
+  if (visible) openModal()
+  else closeModal()
+}, { immediate: true, flush: 'sync' })
+
+watch(() => props.dismissalLocked, locked => {
+  if (locked) resetDrag()
+}, { flush: 'sync' })
 
 onMounted(() => {
   document.addEventListener('keydown', handleEscapeKey)
@@ -85,15 +107,15 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleEscapeKey)
-  if (rafId.value) {
-    cancelAnimationFrame(rafId.value)
-  }
+  resetDrag()
   // Safety: release the scroll lock if the component is destroyed while
   // visible (parent unmounts, route change, etc.) so the body never stays locked.
   closeModal()
 })
 
 const handleTouchStart = (e: TouchEvent) => {
+  if (props.dismissalLocked || !props.visible) return
+  resetDrag()
   isDragging.value = true
   startY.value = e.touches[0].clientY
   currentTranslateY.value = 0
@@ -108,13 +130,15 @@ const handleTouchStart = (e: TouchEvent) => {
 }
 
 const handleTouchMove = (e: TouchEvent) => {
-  if (!isDragging.value) return
+  if (props.dismissalLocked || !props.visible || !isDragging.value) return
   const deltaY = e.touches[0].clientY - startY.value
   if (deltaY > 0) {
     const resistance = 0.55
     currentTranslateY.value = deltaY * resistance
     if (rafId.value) cancelAnimationFrame(rafId.value)
+    const generation = dragGeneration
     rafId.value = requestAnimationFrame(() => {
+      if (generation !== dragGeneration || props.dismissalLocked || !props.visible) return
       if (drawerRef.value) {
         drawerRef.value.style.transform = `translateY(${currentTranslateY.value}px)`
       }
@@ -123,7 +147,7 @@ const handleTouchMove = (e: TouchEvent) => {
 }
 
 const handleTouchEnd = () => {
-  if (!isDragging.value) return
+  if (props.dismissalLocked || !props.visible || !isDragging.value) return
   isDragging.value = false
   if (rafId.value) {
     cancelAnimationFrame(rafId.value)
@@ -135,10 +159,14 @@ const handleTouchEnd = () => {
       isDragClosing.value = true
       drawerRef.value.style.transition = 'transform 0.35s var(--ease-out-quart)'
       drawerRef.value.style.transform = `translateY(${window.innerHeight}px)`
-      setTimeout(() => {
+      const generation = dragGeneration
+      dragTimer = setTimeout(() => {
+        if (generation !== dragGeneration || props.dismissalLocked || !props.visible) return
+        dragTimer = null
         close()
-        setTimeout(() => {
-          isDragClosing.value = false
+        if (generation !== dragGeneration) return
+        resetTimer = setTimeout(() => {
+          if (generation === dragGeneration) isDragClosing.value = false
         }, 50)
       }, 300)
     } else {

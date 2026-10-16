@@ -441,3 +441,11 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 App 导航提供“上传与记录”和“背单词”；背单词内“每日学习/我的统计/计划管理”使用与记录分类一致的分段导航和统一容器宽度，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、四选项、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。两方向题目提供手动英音/美音：英译中题干旁随时可听，中译英判分后显示正确答案读音；发音请求独立，切题/切学生/退出/离开时取消并释放播放器，缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Vocabulary/Plans.md)。前端专项：`node --test tests/frontend/vocabulary-plans.test.cjs`（仓库根，先学生端 npm ci）；受控浏览器说明见[测试入口](../../../../tests/frontend/README.md)。
+
+## 自助修改密码
+
+顶栏“退出”前仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写）；手机隐藏文字时保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
+
+当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
+
+回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。

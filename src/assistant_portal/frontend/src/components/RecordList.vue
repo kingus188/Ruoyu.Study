@@ -413,6 +413,14 @@ const handleViewRecordList = () => {
 const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
+  // Logout clears student and subject, which can both trigger these watchers.
+  if (!isLoggedIn.value) {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    isLoading.value = false
+    return
+  }
   if (activeCategory.value === 'upload') return
   const startTime = Date.now()
   isLoading.value = true

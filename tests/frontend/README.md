@@ -83,3 +83,11 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 作业本显示绑定当前学生的“背单词概览”摘要卡，错题本不显示入口。沿用教师词汇进度与易错词专项及实际 dist fixture；另运行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs`。目录专项同时覆盖名称回退、独立重试、保留已有名称和切学生/关闭/卸载/计划清空/新请求后的取消与迟到隔离；编辑专项验证约数、清空与数量控件，原“只改数量不改范围”断言保留。
 
 `teacher-vocabulary-progress-fixture.cjs` 新增 `catalogScenario: normal/failure` 与 `catalogDelay`（毫秒），模拟目录失败与迟到；概览和易错词仍各自用原开关。桌面1365×900、手机390×844检查书名/单元名/本地时间、四阶段条与折叠说明、详情/编辑单元卡与数量快捷值、易错词详细记录及失败重试。两个 fixture 在 HTML 中只监听 `error`/`unhandledrejection` 并写入 `GET /__evidence` 的 `clientErrors`，不抑制浏览器错误，不修改应用构建脚本。浏览器证据只验证真实前端与受控响应，不宣称已完成真实 Student/Homework 跨端持久化联测。
+
+## Portal 自助修改密码
+
+学生端 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-change-password.test.cjs`、`node --test tests/frontend/portal-login.test.cjs` 和 `python3 tests/documentation/check_docs.py`；三端分别直接运行 `npm ci && npm run build`，并运行 `./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e`（其 mandatory Mistake provider 仍需隔离 PostgreSQL/S3 与测试 TLS，不能因 skip-docker 假定无需环境）。专项执行真实三份 useAuth/App 编译模板与共享对话框/抽屉，覆盖可见性、恢复、结果表、两字段原文请求、本站退出、清空/隐私、重复及迟到 fetch/JSON、账户与 token 切换、可选抽屉锁定和关闭前动画竞态；助教 pending/mistake/uploads/homework 的实际列表与改密成功注销联合回归，要求不发未登录加载、不产生未处理错误。
+
+构建后运行 `node tests/frontend/login-fixture.cjs`，访问动态 loopback 的 `/`、`/teacher/`、`/assistant/`，用虚构账户和密码。如完整仓库检查同时重建 dist，可先把三份已验证 dist 复制到自有目录的 `user/teacher/assistant` 子目录，再以 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 启动 fixture，确保浏览器只读取稳定输出。fixture 登录与 `/me` 使用真实大小写 `Password`/`Sms`。`POST /__control` 可设置 `{ "authMethod": "RefreshToken", "portal": "teacher" }`（portal省略则三端），刷新核对资格；Password显示按钮，Sms/RefreshToken等不显示。`changeScenario` 支持 success/wrong/weak/required/forbidden/401/502/invalid/network；`changeDelay` 为毫秒。修改响应仅为受控替身，不访问或修改真实密码。
+
+在390×844与桌面逐端检查顶栏/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
