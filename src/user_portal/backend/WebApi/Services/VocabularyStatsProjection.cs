@@ -65,11 +65,23 @@ internal static class VocabularyStatsProjection
             AddCoverage(row, output);
             output["englishToChinese"] = Fields(Object(row["englishToChinese"]), "attempts:n errors:n correctRate:r?");
             output["chineseToEnglish"] = Fields(Object(row["chineseToEnglish"]), "attempts:n errors:n correctRate:r?");
+            output["fillLetters"] = FillLetters(row);
             if (row["reasons"] is not JsonArray reasons || reasons.Any(reason => reason?.ToString() is not ("high-error-rate" or "recorded-forgetting"))) throw Invalid();
             output["reasons"] = reasons.DeepClone();
             projected.Add(output);
         }
         result["items"] = projected;
+        return result;
+    }
+    private static JsonObject FillLetters(JsonObject row)
+    {
+        if (!row.ContainsKey("fillLetters"))
+            return new JsonObject { ["attempts"] = 0L, ["errors"] = 0L, ["correctRate"] = null };
+        var result = Fields(Object(row["fillLetters"]), "attempts:n errors:n correctRate:r?");
+        var attempts = result["attempts"]!.GetValue<long>();
+        var errors = result["errors"]!.GetValue<long>();
+        var rate = result["correctRate"]?.GetValue<double>();
+        if (errors > attempts || rate > 1 || (attempts == 0) != (rate is null)) throw Invalid();
         return result;
     }
     private static void AddCoverage(JsonObject source, JsonObject target)
