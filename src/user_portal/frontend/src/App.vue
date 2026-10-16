@@ -33,6 +33,18 @@
               <span class="btn-label">我是老师</span>
             </button>
             <button
+              v-if="isLoggedIn && userInfo?.authMethod === 'Password'"
+              class="top-bar-btn top-bar-btn--password"
+              aria-label="修改密码"
+              @click="showChangePassword = true"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="5" y="10" width="14" height="11" rx="2"/>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+              </svg>
+              <span class="btn-label">修改密码</span>
+            </button>
+            <button
               class="top-bar-btn top-bar-btn--logout"
               @click="handleLogout"
             >
@@ -67,6 +79,7 @@
     </div>
 
     <LoginDialog role="student" />
+    <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector @confirm="handleStudentSelected" />
 
     <Transition name="toast">
@@ -100,13 +113,15 @@ import VocabularyStats from './components/VocabularyStats.vue'
 import VocabularyPlans from './components/VocabularyPlans.vue'
 import VocabularyLearning from './components/VocabularyLearning.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
+import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
+const { isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
 const vocabularySection = ref<'learning' | 'plans' | 'statistics'>('learning')
 const portalSection = ref<'records' | 'vocabulary'>('records')
+const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
@@ -318,9 +333,14 @@ watch(isLoggedIn, (newVal) => {
   background: var(--color-surface-subtle);
 }
 
+.top-bar-btn--password:hover,
 .top-bar-btn--logout:hover {
   color: var(--color-text-tertiary);
   background: var(--color-surface-subtle);
+}
+
+@media (max-width: 480px) {
+  .top-bar-btn--password .btn-label { display: none; }
 }
 
 @media (min-width: 768px) {

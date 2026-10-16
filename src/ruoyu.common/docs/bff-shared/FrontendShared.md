@@ -35,6 +35,16 @@
 - **验证入口**：`node --test tests/frontend/portal-login.test.cjs` 使用现有 TypeScript/Vue 编译器和 Node 测试执行真实源码，验证三端共用初始化、失败边界和弹窗竞态；浏览器受控验收见[测试说明](../../../../tests/frontend/README.md)，每端仍须直接运行 `npm run build`。
 - **CSS 合并**：`.context-tip` 统一使用 `var(--radius-sm)`（user_portal 原值）；`.login-footer-text a` 链接样式保留（仅 student 页脚含 `<a>`，对 teacher/assistant 无影响）。
 
+#### ChangePasswordDialog
+
+三端顶栏共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
+
+空项/确认不一致不发请求且保留输入供修改。尝试请求后的每种结果清空三项：只有 HTTP200、`code=PASSWORD_CHANGED`、布尔 `success=true` 和字符串 message 才成功，随后关闭、本站既有 logout、固定成功 Toast、打开登录；已知400/403仅接受合同中的 code/status/布尔false/固定message组合，显示固定文本，可重新填写。未知组合、502、网络或解析失败统一提示“暂时无法修改密码，请稍后再试。如果旧密码已无法登录，请使用新密码登录”。401/本地缺失或过期沿用既有 apiFetch 退出行为；取消不能证明服务端未提交。
+
+提交中锁定关闭按钮、遮罩、Esc、拖拽与重复提交。关闭/打开、退出、token/userId/资格变化和卸载同步清空并取消；请求身份和当前会话在 fetch 与 JSON 读取后均校验，迟到的成功/错误/finally不能操作新弹窗或账户。apiFetch 在既有401副作用之前检查调用方 signal，避免取消的旧请求清除新会话。密码不进入存储、URL、日志或提示；成功仅清除本站原有登录数据，不扩展存储模型。
+
+`BaseDrawer` 新增可选 `dismissalLocked?: boolean`（默认false），锁定会同步取消并复位在途拖拽、动画帧和关闭计时器；visible代次及卸载清理阻止旧回调关闭新抽屉。既有消费者默认关闭行为保留。专项 `node --test tests/frontend/portal-change-password.test.cjs` 执行真实脚本和模板；三端构建与受控浏览器步骤见[测试说明](../../../../tests/frontend/README.md)。
+
 ### data/（B 级及以上，已全部抽取完成）
 
 > 三端实现调研结论：teacher_portal 与 assistant_portal 在所有 B 级组件上字节级相同；差异完全来自 user_portal 端的扩展功能。所有 data/ 组件均已抽取至共享路径，三端本地副本已删除。
@@ -43,7 +53,7 @@
 |------|------|---------------|------|---------|
 | `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | B 级第一批 |
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
-| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`；slots: `#header` / `#default`；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
+| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default`；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
 | `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；三端模板字节级相同，`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
 | `ReviewDetail.vue` | `data/ReviewDetail.vue` | props: `visible: boolean`、`itemId: string \| null`；emits: `close`、`reviewed`、`reanalyzed` | 待审核记录详情（teacher + assistant 共用，user 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user + assistant 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
