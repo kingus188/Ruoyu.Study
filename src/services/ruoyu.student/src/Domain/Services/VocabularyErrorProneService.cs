@@ -43,7 +43,7 @@ public sealed class VocabularyErrorProneService(IVocabularyErrorProneRepository 
             cancellationToken.ThrowIfCancellationRequested();
             var row = displays.TryGetValue(new CardKey(projection.WordKey, projection.MeaningKey), out var display)
                 ? projection with { SnapshotDirection = display.Direction, Prompt = display.Prompt,
-                    OptionsSnapshot = display.OptionsSnapshot, CorrectOptionId = display.CorrectOptionId } : projection;
+                    OptionsSnapshot = display.OptionsSnapshot, CorrectOptionId = display.CorrectOptionId, AnswerWord = display.AnswerWord } : projection;
             var (word, meaning, incomplete) = ReadDisplay(row);
             var insufficient = row.Coverage.IsInsufficient(start);
             var reasons = new List<string>();
@@ -51,7 +51,7 @@ public sealed class VocabularyErrorProneService(IVocabularyErrorProneRepository 
             if (row.RecordedForgetCount >= config.MinimumForgetCount) reasons.Add("recorded-forgetting");
             items.Add(new(row.WordKey, row.MeaningKey, word, meaning, incomplete, row.AttemptCount, row.ErrorCount,
                 Rate(row.ErrorCount, row.AttemptCount), Direction(row.EnglishAttempts, row.EnglishErrors),
-                Direction(row.ChineseAttempts, row.ChineseErrors), row.LastAnsweredAt, row.RecordedForgetCount,
+                Direction(row.ChineseAttempts, row.ChineseErrors), Direction(row.FillAttempts, row.FillErrors), row.LastAnsweredAt, row.RecordedForgetCount,
                 insufficient ? null : row.RecordedForgetCount, row.Coverage.StateCoverageStart, row.Coverage.AnswerCoverageStart,
                 row.Coverage.KnownStateLogCount, row.Coverage.UnknownStateLogCount, insufficient, reasons));
         }
@@ -70,6 +70,9 @@ public sealed class VocabularyErrorProneService(IVocabularyErrorProneRepository 
 
     private static (string Word, string Meaning, bool Incomplete) ReadDisplay(VocabularyErrorProneRow row)
     {
+        if (row.SnapshotDirection == 3)
+            return !string.IsNullOrWhiteSpace(row.AnswerWord) && !string.IsNullOrWhiteSpace(row.Prompt)
+                ? (row.AnswerWord, row.Prompt, false) : (row.WordKey, row.MeaningKey, true);
         if (row.SnapshotDirection is not (1 or 2) || string.IsNullOrWhiteSpace(row.Prompt) || row.CorrectOptionId is null || row.OptionsSnapshot is null)
             return (row.WordKey, row.MeaningKey, true);
         try

@@ -84,13 +84,15 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
                         count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 1) AS en_attempts,
                         count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 1 AND a.result IN (2,3)) AS en_errors,
                         count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 2) AS zh_attempts,
-                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 2 AND a.result IN (2,3)) AS zh_errors
+                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 2 AND a.result IN (2,3)) AS zh_errors,
+                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 3) AS fill_attempts,
+                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 3 AND a.result IN (2,3)) AS fill_errors
                     FROM vocab_attempt a JOIN vocab_issued_question q ON q.id = a.issued_question_id
                     WHERE q.student_id = {0} AND a.answered_at <= {1} GROUP BY q.word_key COLLATE "C", q.meaning_key COLLATE "C"
                 )
                 SELECT c.word_key, c.meaning_key, c.stability,
                     COALESCE(a.attempts,0), COALESCE(a.errors,0), COALESCE(a.en_attempts,0), COALESCE(a.en_errors,0),
-                    COALESCE(a.zh_attempts,0), COALESCE(a.zh_errors,0), a.last_answered,
+                    COALESCE(a.zh_attempts,0), COALESCE(a.zh_errors,0), COALESCE(a.fill_attempts,0), COALESCE(a.fill_errors,0), a.last_answered,
                     COALESCE(s.forget_count,0), s.coverage_start, a.coverage_start, COALESCE(s.known_count,0), COALESCE(s.unknown_count,0)
                 FROM vocab_memory_card c
                 LEFT JOIN states s ON s.word_key = c.word_key AND s.meaning_key = c.meaning_key
@@ -102,8 +104,9 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
             while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
                 result.Add(new(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetDouble(2),
                     reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7), reader.GetInt64(8),
-                    Date(reader, 9), reader.GetInt64(10), new(Date(reader, 11), Date(reader, 12), reader.GetInt64(13), reader.GetInt64(14)),
-                    null, null, null, null));
+                    reader.GetInt64(9), reader.GetInt64(10), Date(reader, 11), reader.GetInt64(12),
+                    new(Date(reader, 13), Date(reader, 14), reader.GetInt64(15), reader.GetInt64(16)),
+                    null, null, null, null, null));
             return result;
         }
         public async Task<IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay>> ReadSnapshotsAsync(IReadOnlyList<CardKey> keys,
@@ -123,7 +126,7 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
             }
             await using var rows = await ExecuteReaderAsync(context, """
                 SELECT DISTINCT ON (q.word_key COLLATE "C", q.meaning_key COLLATE "C")
-                    q.word_key, q.meaning_key, q.direction::integer, q.prompt, q.options_snapshot, q.correct_option_id
+                    q.word_key, q.meaning_key, q.direction::integer, q.prompt, q.options_snapshot, q.correct_option_id, q.answer_word
                 FROM jsonb_to_recordset(CAST({2} AS jsonb)) k(word_key text, meaning_key text)
                 JOIN vocab_issued_question q ON q.student_id = {0} AND q.word_key = k.word_key AND q.meaning_key = k.meaning_key
                 WHERE q.issued_at <= {1}
@@ -133,7 +136,8 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
             var reader = rows.DbDataReader;
             while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
                 result.Add(new(reader.GetString(0), reader.GetString(1)),
-                    new(reader.GetInt32(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetGuid(5)));
+                    new(reader.GetInt32(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetGuid(5),
+                        reader.IsDBNull(6) ? null : reader.GetString(6)));
             return result;
         }
         private static DateTimeOffset? Date(System.Data.Common.DbDataReader reader, int ordinal) =>

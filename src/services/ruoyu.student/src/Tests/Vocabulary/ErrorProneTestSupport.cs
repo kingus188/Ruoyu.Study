@@ -17,9 +17,9 @@ internal static class ErrorProneTestSupport
     public static readonly DateTimeOffset Now = OverviewTestSupport.Now;
     public static VocabularyErrorProneRow Row(string word = "word", string meaning = "meaning", long attempts = 5, long errors = 2,
         long forgets = 0, double? stability = 1, VocabularyHistoryCoverage? coverage = null, int? direction = null,
-        string? prompt = null, string? snapshot = null, Guid? correct = null) =>
-        new(word, meaning, stability, attempts, errors, attempts, errors, 0, 0, attempts > 0 ? Now : null, forgets,
-            coverage ?? new(Now.AddDays(-31), Now.AddDays(-31), 3, 0), direction, prompt, snapshot, correct);
+        string? prompt = null, string? snapshot = null, Guid? correct = null, string? answerWord = null) =>
+        new(word, meaning, stability, attempts, errors, attempts, errors, 0, 0, 0, 0, attempts > 0 ? Now : null, forgets,
+            coverage ?? new(Now.AddDays(-31), Now.AddDays(-31), 3, 0), direction, prompt, snapshot, correct, answerWord);
     public static VocabularyErrorProneService BuildService(Repository repository, VocabularyErrorProneOptions? options = null,
         VocabularyFsrsOptions? fsrs = null) => new(repository, OverviewTestSupport.Memory(fsrs), Options.Create(options ?? new()), new OverviewTestSupport.Clock());
     internal sealed class Repository : IVocabularyErrorProneRepository, IVocabularyErrorProneSnapshot
@@ -39,8 +39,8 @@ internal static class ErrorProneTestSupport
         public Task<IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay>> ReadSnapshotsAsync(IReadOnlyList<CardKey> keys, DateTimeOffset now, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay> displays = Rows.Where(row => row.SnapshotDirection is not null && row.Prompt is not null && row.OptionsSnapshot is not null && row.CorrectOptionId is not null)
-                .ToDictionary(row => new CardKey(row.WordKey, row.MeaningKey), row => new VocabularyErrorProneDisplay(row.SnapshotDirection!.Value, row.Prompt!, row.OptionsSnapshot!, row.CorrectOptionId!.Value));
+            IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay> displays = Rows.Where(row => row.SnapshotDirection is not null && row.Prompt is not null)
+                .ToDictionary(row => new CardKey(row.WordKey, row.MeaningKey), row => new VocabularyErrorProneDisplay(row.SnapshotDirection!.Value, row.Prompt!, row.OptionsSnapshot, row.CorrectOptionId, row.AnswerWord));
             return Task.FromResult(displays);
         }
         public ValueTask DisposeAsync() { Disposals++; return ValueTask.CompletedTask; }
