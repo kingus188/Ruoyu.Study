@@ -12,7 +12,8 @@ public sealed class VocabularyAudioService(IVocabIssuedQuestionRepository questi
         var question = await questions.FindByIdAsync(questionId, cancellationToken).ConfigureAwait(false);
         if (question is null || question.StudentId != studentId)
             throw new VocabQuestionNotFoundException(questionId);
-        if (question.Direction == VocabQuestionDirection.ChineseToEnglish && question.AnsweredAt is null)
+        if (question.Direction is VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters
+            && question.AnsweredAt is null)
             throw new VocabAudioLockedException();
         return await audio.GetAsync(question.WordId, question.BookId, question.MeaningId, locale, cancellationToken)
             .ConfigureAwait(false);
