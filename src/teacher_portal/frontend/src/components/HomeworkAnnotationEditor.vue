@@ -125,6 +125,7 @@ import {
 import { useToast } from '@shared/composables/useToast'
 import {
   drawAnnotationMark,
+  newAnnotationId,
   parseAnnotationDocument,
   type AnnotationDocument,
   type AnnotationMark,
@@ -177,7 +178,7 @@ const selectedMarkId = ref<string | null>(null)
 const drawingMark = ref<AnnotationMark | null>(null)
 const history = ref<AnnotationMark[][]>([[]])
 const historyIndex = ref(0)
-const batchId = ref(crypto.randomUUID())
+const batchId = ref(newAnnotationId())
 const baseEditToken = ref<string | undefined>()
 const savedDocumentJson = ref('')
 const hasUnsavedChanges = ref(false)
@@ -230,7 +231,7 @@ const load = async () => {
     tool.value = 'pan'
     selectedMarkId.value = null
     selectionTransform.value = null
-    batchId.value = crypto.randomUUID()
+    batchId.value = newAnnotationId()
     resetViewport()
     marks.value = parseDocument()
     savedDocumentJson.value = serializeDocument()
@@ -361,7 +362,7 @@ const pointerDown = (event: PointerEvent) => {
   }
   if (tool.value === 'pen') {
     drawingMark.value = {
-      id: crypto.randomUUID(),
+      id: newAnnotationId(),
       batchId: batchId.value,
       createdAt: new Date().toISOString(),
       type: 'pen',
@@ -370,10 +371,10 @@ const pointerDown = (event: PointerEvent) => {
       points: [point],
     }
   } else if (tool.value === 'check') {
-    marks.value.push({ id: crypto.randomUUID(), batchId: batchId.value, type: 'check', color: color.value, width: lineWidth.value / Math.max(1, surfaceWidth.value), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }); commit()
+    marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'check', color: color.value, width: lineWidth.value / Math.max(1, surfaceWidth.value), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }); commit()
   } else {
     const value = window.prompt('请输入批注文字')?.trim()
-    if (value) { marks.value.push({ id: crypto.randomUUID(), batchId: batchId.value, type: 'text', color: color.value, width: 0, x: point.x, y: point.y, text: value.slice(0, 200), fontSize: .035, createdAt: new Date().toISOString() }); commit() }
+    if (value) { marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'text', color: color.value, width: 0, x: point.x, y: point.y, text: value.slice(0, 200), fontSize: .035, createdAt: new Date().toISOString() }); commit() }
   }
   redraw()
 }

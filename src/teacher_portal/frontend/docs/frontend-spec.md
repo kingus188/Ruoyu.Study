@@ -116,6 +116,8 @@ PortalShell（共享布局）
 
 作业详情抽屉在图片下方提供明确的「在线批改」按钮，不再只依赖点击图片；按钮仅在 `canManage` 且存在图片路径时显示。进入 `HomeworkAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
 
+批注的批次/图形 ID 统一由 `newAnnotationId()` 生成；非 HTTPS/localhost 等没有 `crypto.randomUUID` 的测试环境会回退到 `crypto.getRandomValues`（再回退到时间随机数），避免进入批改界面时在 setup 阶段抛错。
+
 ### 3. 单条错题审核（核心流程）
 
 | 功能 | 说明 |
