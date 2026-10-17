@@ -36,7 +36,13 @@
             </div>
           </div>
 
-          <p v-if="canManage" class="image-hint">点击当前图片进入原图批阅</p>
+          <div v-if="canManage" class="annotation-entry">
+            <p class="image-hint">点击图片，或直接进入在线批改</p>
+            <button type="button" class="annotation-entry-btn" aria-label="在线批改" @click="openCurrentAnnotation">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-1L19 8.2a2.2 2.2 0 0 0-3.1-3.1L5 16z"/><path d="m14.5 6.5 3 3"/></svg>
+              在线批改
+            </button>
+          </div>
 
           <div v-if="imagePaths.length > 1" class="thumbnail-strip" aria-label="作业图片列表">
             <button
@@ -179,6 +185,7 @@ const openAnnotation = (sourcePath: string) => {
   if (index >= 0) currentImageIndex.value = index
   annotationSourcePath.value = sourcePath
   showAnnotationEditor.value = true
+
 }
 const openCurrentAnnotation = () => {
   if (canManage.value && currentImagePath.value) openAnnotation(currentImagePath.value)
@@ -268,7 +275,15 @@ const submitReview = async () => {
 .image-navigation button:hover { background: rgba(255,255,255,.24); }
 .image-navigation svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .image-navigation span { min-width: 42px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
-.image-hint { margin: 9px 0 0; color: var(--color-text-muted); font-size: 12px; text-align: center; }
+.annotation-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.image-hint { margin: 0; color: var(--color-text-muted); font-size: 11.5px; line-height: 1.5; }
+.annotation-entry-btn { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 8px 11px; border: 1px solid var(--color-brand); border-radius: var(--radius-sm); background: var(--color-brand); color: var(--paper-high); font-size: 12px; cursor: pointer; }
+.annotation-entry-btn:hover { background: var(--color-brand-light); }
+.annotation-entry-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 600px) {
+  .annotation-entry { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .annotation-entry-btn { width: 100%; justify-content: center; }
+}
 .thumbnail-strip { display: flex; gap: 8px; margin-top: 10px; padding: 4px 2px; overflow-x: auto; scrollbar-width: thin; }
 .thumbnail-item { width: 62px; height: 62px; flex: none; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-md); background: var(--color-surface); opacity: .62; cursor: pointer; transition: border-color .2s var(--ease-out-quart), opacity .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .thumbnail-item:hover { opacity: .88; }

@@ -1,6 +1,6 @@
 <template>
-  <div class="record-list-wrapper">
-    <div class="list-toolbar">
+  <div class="record-list-wrapper" :class="{ embedded: props.embedded }">
+    <div v-if="!props.embedded" class="list-toolbar">
       <div class="category-filter-bar">
         <div class="category-slider" :style="sliderStyle"></div>
         <button
@@ -235,6 +235,14 @@ const emit = defineEmits<{
   (e: 'vocabulary-learning'): void
 }>()
 
+const props = withDefaults(defineProps<{
+  category?: string
+  embedded?: boolean
+}>(), {
+  category: 'upload',
+  embedded: false,
+})
+
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const homeworkListRef = ref<InstanceType<typeof HomeworkList> | null>(null)
 
@@ -259,7 +267,7 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalPages = ref(0)
 
-const activeCategory = ref('upload')
+const activeCategory = ref(props.category)
 
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref<RecordItem | null>(null)
@@ -395,6 +403,7 @@ const emptyStateDesc = computed(() => {
 })
 
 const emptyStateAction = computed(() => {
+  if (props.embedded) return ''
   const map: Record<string, string> = {
     pending: '去上传',
     mistake: '',
@@ -404,6 +413,7 @@ const emptyStateAction = computed(() => {
 })
 
 const handleEmptyAction = () => {
+  if (props.embedded) return
   if (activeCategory.value === 'pending') {
     activeCategory.value = 'upload'
   }
@@ -980,10 +990,10 @@ const handleDetailDelete = (record: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border-subtle);
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
 }
 
 .subject-tags {
@@ -1228,6 +1238,21 @@ const handleDetailDelete = (record: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.record-list-wrapper.embedded {
+  width: 100%;
+  max-width: none;
+  gap: 12px;
+}
+
+@media (min-width: 1024px) {
+  .record-list-wrapper.embedded .list-items-wrapper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
 }
 
 .list-enter-active,

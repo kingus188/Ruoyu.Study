@@ -16,7 +16,7 @@
 
 ```
 src/user_portal/frontend/src/
-├── App.vue                          # 主应用，Tab 切换 + 全局布局
+├── App.vue                          # 主应用：PortalShell + PageHead + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
@@ -38,12 +38,14 @@ src/user_portal/frontend/src/
 
 ### @shared 引用（共享组件，路径 `src/ruoyu.common/frontend/shared/`）
 
+> 2026-10 起 App 使用共享 `PortalShell`；`BrandHeader` / `FloatingParticles` 仍保留在共享库但不再由 App 引入。
+>
 > 完整清单与抽取历史见 [`src/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)
 
 | 类别 | 组件 / 文件 | 引用路径 |
 |------|------------|---------|
-| common 组件 | `FloatingParticles.vue` | `@shared/components/common/FloatingParticles.vue` |
-| common 组件 | `BrandHeader.vue` | `@shared/components/common/BrandHeader.vue`（传 `title` props） |
+| 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
+| layout | `PortalShell.vue` / `PageHead.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
 | data 组件 | `UploadZone.vue` | `@shared/components/data/UploadZone.vue`（`studentSelectionMode="selector"`） |
@@ -61,37 +63,22 @@ src/user_portal/frontend/src/
 
 ## 页面布局
 
-### 整体结构
+### 整体结构（2026-10 Ink & Paper）
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│  FloatingParticles（背景动效）                             │
-│  ┌────────────────────────────────────────────────────┐  │
-│  │  BrandHeader（Logo + 标题）                         │  │
-│  │  ┌──────────────────────────────────────────────┐  │  │
-│  │  │ 学生名称（可切换） | 我是老师 | 退出登录       │  │  │
-│  │  └──────────────────────────────────────────────┘  │  │
-│  │  ┌──────────┬──────────┐                           │  │
-│  │  │  上传     │  我的     │  ← Tab 切换              │  │
-│  │  └──────────┴──────────┘                           │  │
-│  └────────────────────────────────────────────────────┘  │
-│                                                          │
-│  ┌────────────────────────────────────────────────────┐  │
-│  │  上传 Tab:                                          │  │
-│  │  UploadZone（拖拽/选择图片上传）                     │  │
-│  └────────────────────────────────────────────────────┘  │
-│  或                                                       │
-│  ┌────────────────────────────────────────────────────┐  │
-│  │  我的 Tab:                                          │  │
-│  │  RecordList（分类筛选 + 记录卡片列表）               │  │
-│  └────────────────────────────────────────────────────┘  │
-│                                                          │
-│  LoginDialog（未登录时弹出）                               │
-│  StudentSelector（多学生切换）                             │
-│  ToastDisplay（全局消息提示）                               │
-│  未绑定学生提示条                                          │
-└──────────────────────────────────────────────────────────┘
+PortalShell（共享布局）
+├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
+└─ 已登录
+   ├─ 顶栏：学生切换 / 账号头像（桌面含角色标签）
+   ├─ PageHead（当前一级页）
+   ├─ 记录：UploadZone（紧凑上传）+ RecordList(category="pending", embedded)
+   ├─ 错题：RecordList(category="mistake", embedded)
+   ├─ 作业：RecordList(category="homework", embedded)
+   ├─ 单词：VocabularyLearning / VocabularyPlans / VocabularyStats
+   └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
+
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 ---
 
@@ -133,10 +120,10 @@ src/user_portal/frontend/src/
 
 本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 
-**登录后分类跳转**：
-- 未登录时点击任意功能按钮（待处理/错题本/作业本），`activeCategory` 立即切换到对应分类，然后弹出登录窗口。
-- 登录成功后已有的 `selectedStudent` watcher 自动触发 `loadRecords()`，加载对应用户点击的分类数据。
-- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制），不受此逻辑影响。
+**登录前后的页面**：
+- 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
+- 登录成功后进入默认一级页“记录”，嵌入的 `RecordList(category="pending")` 挂载并加载数据；退出登录回到 `LoginLanding`，再次登录仍从“记录”开始。
+- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制）；登录后若 `pendingAction` 为 `upload` 或 `view-list`，App 切到“记录”页继续上传或查看列表。
 
 ### 2. 图片上传
 
@@ -157,11 +144,11 @@ src/user_portal/frontend/src/
 5. 调用 `/api/image/upload` 完成上传
 6. 显示 `UploadSuccess` 组件
 
-### 3. 记录列表（我的 Tab）
+### 3. 记录列表（RecordList，嵌在记录 / 错题 / 作业页）
 
 | 功能 | 说明 |
 |------|------|
-| 分类筛选 | 待处理 / 错题本 / 作业本 |
+| 分类来源 | 一级页由 PortalShell 切换；`category` 传入 RecordList，内部一级分类条在嵌入式模式下隐藏 |
 | 学科筛选 | 按学生已开通的学科标签按钮筛选错题记录（仅当学生已开通 ≥2 个学科时显示选择器；只有 1 个学科时不显示，查询时自动使用该唯一学科） |
 | 记录卡片 | 缩略图 + 状态标签 + 学科（彩色）+ 年级 + 时间 + 操作按钮 |
 | 查看详情 | 抽屉展示完整信息和图片 |
@@ -230,7 +217,7 @@ src/user_portal/frontend/src/
 
 | 功能 | 说明 |
 |------|------|
-| 按钮显示 | 仅 `isTeacher=true` 时显示"我是老师"按钮 |
+| 入口显示 | 仅 `isTeacher=true` 时在“我的”页（ProfilePanel）显示“进入教师端”入口 |
 | SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户，相对路径 `/teacher/api/auth/sso` |
 | 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户配置 |
 
@@ -347,7 +334,7 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ### 统一规则
 
 - 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
-- 共享组件（见 `FrontendShared.md` 清单，含 `BrandHeader`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
+- 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
@@ -359,8 +346,8 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ## 设计规范
 
 - **UI 风格**：移动端优先，纯手写 CSS，无第三方 UI 库
-- **背景**：`FloatingParticles` 浮动粒子动效
-- **交互**：Tab 切换使用 `Transition` 动画（fade-slide）
+- **背景**：Ink & Paper 纸面底色（共享 `@shared/styles/ink-paper.css` + 本地角色色），不再使用 `FloatingParticles`
+- **交互**：一级页由 PortalShell 导航（桌面 rail / 移动底部 tabbar）直接切换；Toast 与弹层沿用共享动画
 - **Toast**：自定义 `ToastDisplay` 组件，替代 alert
 - **抽屉**：`RecordDetail` 使用自定义抽屉展示
 - **响应式**：适配移动端和桌面端
@@ -438,7 +425,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ## 词汇计划入口
 
-App 导航提供“上传与记录”和“背单词”；背单词内“每日学习/我的统计/计划管理”使用与记录分类一致的分段导航和统一容器宽度，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型提供手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音；发音请求独立，切题/切学生/退出/离开时取消并释放播放器，缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
+App 一级导航提供记录 / 错题 / 作业 / 单词 / 我的；背单词内“每日学习/我的统计/计划管理”使用统一分段导航，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型提供手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音；发音请求独立，切题/切学生/退出/离开时取消并释放播放器，缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 FillLetters questions display “填写缺少的字母”, the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. Focus and visual viewport changes scroll the submit button into view.
 
@@ -450,7 +437,7 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## 自助修改密码
 
-顶栏“退出”前仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写）；手机隐藏文字时保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
+“我的”页仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写），并保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
 
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 

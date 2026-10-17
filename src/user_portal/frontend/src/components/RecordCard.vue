@@ -224,13 +224,14 @@ const handleDelete = () => {
 
 .record-card.status-processing {
   border-color: var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-surface-elevated);
 }
 
 .record-card.status-failed,
 .record-card.status-returned {
   border-color: var(--color-accent-orange-border);
-  background: var(--color-accent-orange-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-orange), var(--shadow-rest);
 }
 
 .record-card.status-failed:hover,
@@ -241,7 +242,8 @@ const handleDelete = () => {
 
 .record-card.status-pending {
   border-color: var(--color-accent-blue-border);
-  background: var(--color-accent-blue-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-blue), var(--shadow-rest);
 }
 
 .record-card.status-pending:hover {

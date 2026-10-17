@@ -1,0 +1,696 @@
+<template>
+  <div class="portal-shell" :class="`role-${role}`">
+    <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
+      <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
+        <span class="rail-seal">若</span>
+        <span class="rail-brand-copy">
+          <b>若愚智库</b>
+          <small>RUOYU STUDY</small>
+        </span>
+      </button>
+
+      <div class="rail-role">
+        <span class="rail-role-dot"></span>
+        <span class="rail-role-name">{{ roleName }}</span>
+        <span class="rail-role-en">{{ roleEn }}</span>
+      </div>
+
+      <nav class="rail-nav">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          class="rail-nav-item"
+          :class="{ active: activeTab === tab.id }"
+          :aria-current="activeTab === tab.id ? 'page' : undefined"
+          @click="$emit('select', tab.id)"
+        >
+          <span class="rail-nav-icon" v-html="icons[tab.icon] || icons.records"></span>
+          <span class="rail-nav-label">{{ tab.label }}</span>
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <button class="rail-account" type="button" @click="$emit('select', 'me')">
+          <span class="rail-avatar">{{ avatarText }}</span>
+          <span class="rail-account-copy">
+            <b>{{ userName }}</b>
+            <small>{{ userSubtitle }}</small>
+          </span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <p class="rail-signature">INK &amp; PAPER · 2026</p>
+      </div>
+    </aside>
+
+    <div class="portal-main">
+      <header class="portal-topbar" :class="{ 'portal-topbar--bare': !isAuthenticated }">
+        <button class="topbar-brand" type="button" @click="$emit('select', homeTab)" aria-label="若愚智库">
+          <span class="topbar-seal">若</span>
+          <span class="topbar-brand-name">若愚</span>
+        </button>
+
+        <button
+          v-if="isAuthenticated"
+          type="button"
+          class="student-switch"
+          :class="{ clickable: canSwitch }"
+          :aria-label="studentName ? `当前学生 ${studentName}` : '选择学生'"
+          @click="$emit('students')"
+        >
+          <span class="student-avatar">{{ studentInitial }}</span>
+          <span class="student-copy">
+            <b>{{ studentName || '未选择学生' }}</b>
+            <small>{{ studentSub || '选择学生后开始' }}</small>
+          </span>
+          <svg v-if="canSwitch" class="student-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+
+        <div class="topbar-spacer"></div>
+
+        <div class="topbar-role">
+          <span class="topbar-role-dot"></span>
+          {{ roleEn }} · {{ roleName }}
+        </div>
+
+        <slot name="quick" />
+
+        <button
+          v-if="isAuthenticated"
+          type="button"
+          class="topbar-account"
+          :aria-label="`${userName}，进入我的`"
+          @click="$emit('select', 'me')"
+        >
+          {{ avatarText }}
+        </button>
+      </header>
+
+      <main class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
+        <slot />
+      </main>
+
+      <nav v-if="isAuthenticated" class="portal-tabbar" aria-label="底部导航">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          class="tabbar-item"
+          :class="{ active: activeTab === tab.id }"
+          :aria-current="activeTab === tab.id ? 'page' : undefined"
+          @click="$emit('select', tab.id)"
+        >
+          <span class="tabbar-icon" v-html="icons[tab.icon] || icons.records"></span>
+          <span class="tabbar-label">{{ tab.label }}</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+
+export interface PortalTab {
+  id: string
+  label: string
+  icon: string
+}
+
+const props = withDefaults(defineProps<{
+  role: 'parent' | 'teacher' | 'assistant'
+  roleName: string
+  roleEn: string
+  userName: string
+  userSubtitle?: string
+  tabs: PortalTab[]
+  activeTab: string
+  isAuthenticated: boolean
+  studentName?: string
+  studentSub?: string
+  canSwitch?: boolean
+}>(), {
+  userSubtitle: '',
+  studentName: '',
+  studentSub: '',
+  canSwitch: false,
+})
+
+defineEmits<{
+  select: [tab: string]
+  students: []
+}>()
+
+const homeTab = computed(() => props.tabs[0]?.id ?? '')
+const avatarText = computed(() => ({ parent: '家', teacher: '教', assistant: '助' }[props.role] || '若'))
+const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
+
+const icons: Record<string, string> = {
+  records: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>',
+  mistakes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M8 8h7M8 12h5M8 16h3"/></svg>',
+  homework: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4M9 18h2"/></svg>',
+  vocabulary: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h5"/></svg>',
+  me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.1-6 7.5-6s6.9 2 7.5 6"/></svg>',
+  review: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.4 3 7.3 7.5 9.5 4.5-2.2 7.5-5.1 7.5-9.5V6z"/><path d="m8.5 11.8 2.2 2.2 4.8-4.8"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3.5"/><path d="m8 8 4-4 4 4M12 4v12"/></svg>',
+}
+</script>
+
+<style scoped>
+.portal-shell {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: transparent;
+}
+
+.portal-main {
+  flex: 1;
+  min-width: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.portal-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: max(8px, env(safe-area-inset-top)) 16px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  position: relative;
+  z-index: 20;
+}
+
+.topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  padding: 3px 2px;
+}
+
+.topbar-seal {
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--color-text-primary);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 14px;
+  position: relative;
+}
+
+.topbar-seal::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--color-brand-lighter);
+}
+
+.topbar-brand-name {
+  display: inline;
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+
+.student-switch {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px 4px 4px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: default;
+}
+
+.student-switch.clickable {
+  cursor: pointer;
+}
+
+.student-switch.clickable:hover {
+  background: color-mix(in srgb, var(--color-surface-elevated) 70%, transparent);
+}
+
+.student-avatar {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--color-text-primary);
+  color: var(--paper-high);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.student-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.student-copy b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.student-copy small {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.student-chevron {
+  flex: none;
+  margin-left: 1px;
+  color: var(--color-text-muted);
+}
+
+.topbar-spacer {
+  flex: 1;
+}
+
+.topbar-role {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 23px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.topbar-role-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-brand);
+}
+
+.topbar-account {
+  width: 33px;
+  height: 33px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--color-brand) 25%, var(--color-border));
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: var(--paper-high);
+  font-family: var(--font-display);
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--color-brand) 45%, transparent);
+}
+
+.portal-view--bare {
+  display: flex;
+}
+
+.portal-view--bare > * {
+  margin: auto;
+}
+
+.portal-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 14px 26px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-border) 75%, transparent) transparent;
+}
+
+.portal-tabbar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: calc(62px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  z-index: 20;
+}
+
+.tabbar-item {
+  position: relative;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart);
+}
+
+.tabbar-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--color-brand);
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 0.24s var(--ease-out-quart);
+}
+
+.tabbar-item.active {
+  color: var(--color-brand);
+}
+
+.tabbar-item.active::before {
+  transform: translateX(-50%) scaleX(1);
+}
+
+.tabbar-icon {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+}
+
+.tabbar-icon :deep(svg) {
+  width: 21px;
+  height: 21px;
+}
+
+.tabbar-label {
+  font-size: 10px;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.portal-rail { display: none; }
+
+@media (min-width: 480px) {
+  .portal-topbar { padding-left: 22px; padding-right: 22px; }
+  .student-copy b { font-size: 14px; }
+}
+
+@media (min-width: 1024px) {
+  .portal-rail {
+    display: flex;
+    flex-direction: column;
+    width: 274px;
+    flex: none;
+    height: 100dvh;
+    padding: 25px 18px 18px;
+    color: var(--paper);
+    background:
+      radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand) 22%, transparent), transparent 55%),
+      linear-gradient(168deg, #1d2a24 0%, #17211c 72%);
+    border-right: 1px solid rgba(0, 0, 0, 0.16);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .portal-rail::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.32;
+    background-image: linear-gradient(rgba(243, 239, 230, 0.035) 1px, transparent 1px);
+    background-size: 100% 34px;
+    mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 72%, transparent);
+  }
+
+  .portal-rail > * { position: relative; z-index: 1; }
+
+  .rail-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--paper);
+    text-align: left;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+
+  .rail-seal {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--paper) 13%, transparent);
+    border: 1px solid rgba(243, 239, 230, 0.17);
+    font-family: var(--font-display);
+    font-size: 17px;
+    color: #fbf8f0;
+  }
+
+  .rail-brand-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .rail-brand-copy b {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+  }
+
+  .rail-brand-copy small {
+    margin-top: 3px;
+    font-family: var(--font-mono);
+    font-size: 7px;
+    letter-spacing: 0.19em;
+    color: rgba(243, 239, 230, 0.42);
+  }
+
+  .rail-role {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 29px 2px 12px;
+    padding: 8px 9px;
+    border: 1px solid rgba(243, 239, 230, 0.11);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+    color: rgba(243, 239, 230, 0.72);
+  }
+
+  .rail-role-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-brand-lighter);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 18%, transparent);
+  }
+
+  .rail-role-name { font-size: 10px; letter-spacing: 0.06em; }
+  .rail-role-en {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 7px;
+    letter-spacing: 0.08em;
+    color: rgba(243, 239, 230, 0.3);
+  }
+
+  .rail-nav { display: flex; flex-direction: column; gap: 3px; }
+
+  .rail-nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    height: 43px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(243, 239, 230, 0.57);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.2s var(--ease-out-quart), background 0.2s var(--ease-out-quart);
+  }
+
+  .rail-nav-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2px;
+    height: 17px;
+    border-radius: 0 2px 2px 0;
+    background: var(--color-brand-lighter);
+    transform: translateY(-50%) scaleY(0);
+    transition: transform 0.22s var(--ease-out-quart);
+  }
+
+  .rail-nav-item:hover {
+    color: rgba(243, 239, 230, 0.84);
+    background: rgba(255, 255, 255, 0.035);
+  }
+
+  .rail-nav-item.active {
+    color: #fbf8f0;
+    background: rgba(255, 255, 255, 0.065);
+  }
+
+  .rail-nav-item.active::before { transform: translateY(-50%) scaleY(1); }
+
+  .rail-nav-icon {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    opacity: 0.9;
+  }
+
+  .rail-nav-icon :deep(svg) { width: 19px; height: 19px; }
+  .rail-nav-label { letter-spacing: 0.02em; }
+
+  .rail-foot {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid rgba(243, 239, 230, 0.1);
+  }
+
+  .rail-account {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 7px;
+    border: 1px solid rgba(243, 239, 230, 0.11);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.035);
+    color: rgba(243, 239, 230, 0.8);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
+
+  .rail-avatar {
+    width: 27px;
+    height: 27px;
+    flex: none;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--color-brand) 75%, #183126);
+    color: #fbf8f0;
+    font-family: var(--font-display);
+    font-size: 12px;
+  }
+
+  .rail-account-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+
+  .rail-account-copy b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+
+  .rail-account-copy small {
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9px;
+    color: rgba(243, 239, 230, 0.38);
+  }
+
+  .rail-signature {
+    margin-top: 13px;
+    font-family: var(--font-mono);
+    font-size: 6.5px;
+    letter-spacing: 0.1em;
+    color: rgba(243, 239, 230, 0.22);
+  }
+
+  .portal-topbar { min-height: 69px; padding: 0 34px; }
+
+  .portal-topbar::after {
+    content: "";
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, var(--color-border), transparent 72%);
+  }
+
+  .topbar-brand { display: none; }
+  .portal-topbar--bare .topbar-brand { display: inline-flex; }
+  .student-switch { padding-left: 0; }
+  .student-avatar { width: 30px; height: 30px; }
+  .student-copy b { font-size: 14px; }
+  .topbar-role { display: inline-flex; }
+  .topbar-account { width: 36px; height: 36px; }
+  .portal-view { padding: 28px 34px 54px; }
+  .portal-tabbar { display: none; }
+  .tabbar-item, .tabbar-label { display: none; }
+}
+
+@media (min-width: 1280px) {
+  .portal-rail { width: 286px; padding-left: 22px; padding-right: 22px; }
+  .portal-topbar { padding-left: 44px; padding-right: 44px; }
+  .portal-topbar::after { left: 44px; right: 44px; }
+  .portal-view { padding-left: 44px; padding-right: 44px; }
+}
+</style>

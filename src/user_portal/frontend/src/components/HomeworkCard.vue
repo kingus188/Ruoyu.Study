@@ -1,7 +1,15 @@
 <template>
   <div class="homework-card" :class="`status-${statusKey}`" @click="handleClick">
     <div class="card-icon" :class="`icon-${iconType}`">
-      <span class="icon-emoji">{{ iconEmoji }}</span>
+      <svg v-if="iconType === 'vocabulary'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h5"/>
+      </svg>
+      <svg v-else-if="iconType === 'periodic'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17M8 14h3M8 17h6"/>
+      </svg>
+      <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h4"/>
+      </svg>
     </div>
 
     <div class="card-info">
@@ -73,8 +81,10 @@ const statusLabel = computed(() => {
   return map[props.item.status] || '待提交'
 })
 
-const iconType = computed(() => props.item.homeworkType === 'PeriodicCheckIn' ? 'periodic' : 'normal')
-const iconEmoji = computed(() => props.item.homeworkType === 'VocabularyPlan' ? '📖' : props.item.homeworkType === 'PeriodicCheckIn' ? '📅' : '📝')
+const iconType = computed(() => {
+  if (props.item.homeworkType === 'VocabularyPlan') return 'vocabulary'
+  return props.item.homeworkType === 'PeriodicCheckIn' ? 'periodic' : 'normal'
+})
 
 const formatDeadline = computed(() => {
   if (!props.item.deadline) return ''
@@ -112,17 +122,20 @@ const handleClick = () => {
 
 .homework-card.status-pending {
   border-color: var(--color-accent-orange-border);
-  background: var(--color-accent-orange-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-orange), var(--shadow-rest);
 }
 
 .homework-card.status-submitted {
   border-color: var(--color-accent-blue-border);
-  background: var(--color-accent-blue-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-blue), var(--shadow-rest);
 }
 
 .homework-card.status-reviewed {
   border-color: var(--color-accent-green-border);
-  background: var(--color-accent-green-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-green), var(--shadow-rest);
 }
 
 .card-icon {
@@ -143,6 +156,17 @@ const handleClick = () => {
 .card-icon.icon-periodic {
   background: var(--color-surface-elevated);
   border: 1px solid var(--color-accent-green-border);
+}
+
+.card-icon.icon-vocabulary {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+}
+
+.card-icon svg {
+  width: 22px;
+  height: 22px;
+  color: var(--color-brand);
 }
 
 .icon-emoji {
@@ -198,7 +222,9 @@ const handleClick = () => {
 .status-tag.tag-reviewed { background: var(--color-accent-green); color: var(--color-surface-elevated); }
 
 .card-title {
-  font-size: 15px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.02em;
   font-weight: 600;
   color: var(--color-text-primary);
   margin: 0;

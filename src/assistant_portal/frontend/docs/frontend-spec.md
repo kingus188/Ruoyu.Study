@@ -16,77 +16,45 @@
 ## 开发约定
 
 - 通过 `@shared` 别名引用共享组件库（`src/ruoyu.common/frontend/shared/`），保持结构与样式与三端一致；本地仅保留 Portal 独有组件
-- 路由：单页应用，登录后通过 category tab 切换功能
+- 路由：单页应用；登录后通过一级 tab（上传 / 记录 / 审核 / 错题 / 我的）切换，`RecordList` 通过 `category` 属性接收当前数据分类
 - 状态：composables（useAuth / useEnumOptions / useReanalyzePolling / useImageFingerprint / useModalManager）；useToast / useLazyImage 走 `@shared/composables/*`
 - HTTP：原生 `fetch`，通过 `useAuth().apiFetch` 注入 JWT Bearer 头；`apiUrl` / `resolveImageUrl` 走 `@shared/utils/url`；`getSubjectClass` / `formatTime` / `formatDateTime` 走 `@shared/utils/record`
-- 样式：CSS 变量 + 全局样式表（`src/styles/global.css`）
+- 样式：共享 `@shared/styles/ink-paper.css` + 本地角色色 `src/styles/global.css`
 
-## 设计系统（色板选择）
+## 设计系统（2026-10 Ink & Paper）
 
-三端 Portal 共用同一套 CSS 变量名（共 30+ 个变量），仅在 `:root` 取值上差异化，**颜色不通过 props 传入**。组件 CSS 文件三端逐字一致。
+三端共用 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，各 Portal 在 `main.ts` 中先引入它，再引入本地 `styles/global.css`。共享主题提供纸/墨/朱砂色板、Noto Serif SC + Inter 字体栈、旧 CSS 变量映射、Toast/Spinner/弹层动画和 `.ip-page` / `.ip-panel` 等通用类；本地 `global.css` 只覆盖角色主色和页面底色。
 
-| Portal | 色系 | 主色 `--color-brand` | 设计气质 |
-|--------|------|----------------------|---------|
-| user_portal（学生） | Stone 暖色 | `#44403c` | 亲和、学习感 |
-| teacher_portal（教师） | Slate 冷色 | `#1e293b` | 专业、审慎 |
-| **assistant_portal（助教）** | **Indigo 蓝紫** | **`#4338ca`** | **辅助、智能** |
+| Portal | 角色色 | 主色 |
+|--------|--------|------|
+| user_portal（家长 / 学生） | 松烟绿 | `#2f6350` |
+| teacher_portal（教师） | 靛青 | `#3f5b79` |
+| **assistant_portal（助教）** | **赭石** | **`#896531`** |
 
-### 助教端 Indigo 色板取值
+### 布局与组件
 
-| 变量 | 取值 | 用途 |
-|------|------|------|
-| `--color-brand` | `#4338ca` | 主品牌色（header、按钮主色） |
-| `--color-brand-light` | `#6366f1` | 主色浅调（hover 态） |
-| `--color-brand-lighter` | `#818cf8` | 主色更浅（placeholder、轻提示） |
-| `--color-surface` | `#f8fafc` | 全局背景（保持冷调浅色） |
-| `--color-surface-subtle` | `#eef2ff` | 卡片次级背景（Indigo 染色） |
-| `--color-border` | `#e0e7ff` | 边框（Indigo 浅调） |
-| `--color-border-hover` | `#a5b4fc` | 边框 hover（Indigo 中调） |
-| `--color-text-primary` | `#1e1b4b` | 主文本（Indigo 深调） |
-| `--color-text-secondary` | `#3730a3` | 次级文本 |
-| `--color-text-tertiary` | `#6366f1` | 三级文本 |
-| `--color-text-muted` | `#818cf8` | 弱化文本 |
-| `--color-overlay` | `rgba(67, 56, 202, 0.35)` | 遮罩层 |
-| body 背景图 | `rgba(224, 231, 255, 0.5)` + `rgba(199, 210, 254, 0.3)` | 双层 radial-gradient |
-| shadow 基色 | `rgba(30, 27, 75, ...)` | 阴影 Indigo 深调 |
+- `PortalShell.vue`：响应式应用壳。桌面 `≥1024px` 显示左侧墨色 rail + 顶栏；更窄显示顶栏 + 底部五项 tabbar。未登录时隐藏导航，展示 `LoginLanding`。
+- `PageHead.vue`：页面标题、双语小标、说明与右侧注记。
+- `ProfilePanel.vue`：“我的”页的账号、关联学生、改密与退出。
+- `LoginLanding.vue`：未登录欢迎页；登录仍走共享 `LoginDialog`。
 
-### 与教师端 Slate 的视觉区分
+三端共用同一套变量名；助教端不再使用 Indigo 蓝紫色板。强调色映射到低饱和的纸感状态色，功能性状态不依赖颜色单独表达。共享样式与组件清单见 [`FrontendShared.md`](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)。
 
-- 教师端 Slate 色板偏灰冷（`#1e293b` → `#94a3b8`）
-- 助教端 Indigo 色板偏蓝紫（`#4338ca` → `#818cf8`）
-- 强调色（橙/绿/红/蓝/黄）三端完全一致，避免功能性状态色混淆
-
-### 协作原则（三端共享）
-
-- 三端共用同一套 CSS 变量名（`:root` 中定义）
-- 圆角 / 阴影 / 缓动 / 动画时长三端完全一致
-- 共享组件库（`src/ruoyu.common/frontend/shared/components/`）三端通用
-- 若新增端，需选定第四种独立色系，避免与现有色板冲突
-
-## 页面结构
+## 页面结构（2026-10 Ink & Paper）
 
 ```
-┌─────────────────────────────────────────┐
-│  Assistant Portal SPA (App.vue)          │
-│  ┌─────────────────────────────────────┐ │
-│  │  BrandHeader（若愚智库 · 助教）      │ │
-│  └─────────────────────────────────────┘ │
-│  ┌─────────────────────────────────────┐ │
-│  │  RecordList（4 个 category tab）     │ │
-│  │  ┌────────────────────────────────┐ │ │
-│  │  │ 错题上传 │ 待审核 │ 错题本 │作业│ │ │
-│  │  └────────────────────────────────┘ │ │
-│  │                                      │ │
-│  │  · 错题上传: UploadZone（共享组件）  │ │
-│  │    + 顶部学生选择器（StudentSelector）│ │
-│  │  · 待审核: RecordCard → ReviewDetail │ │
-│  │  · 错题本: RecordCard → RecordDetail │ │
-│  │    （含 AI 重新分析轮询）            │ │
-│  │  · 作业本: 占位（暂未实现）          │ │
-│  └─────────────────────────────────────┘ │
-│  LoginDialog / StudentSelector / Toast  │
-└─────────────────────────────────────────┘
+PortalShell（共享布局）
+├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
+└─ 已登录
+   ├─ 顶栏：学生切换 / 账号头像（桌面含角色标签）
+   ├─ 上传：PageHead + 代传卡片 + UploadZone + 指纹去重/AI/审核步骤
+   ├─ 记录：PageHead + RecordList(category="uploads", embedded)
+   ├─ 审核：PageHead + RecordList(category="pending", embedded)
+   ├─ 错题：PageHead + RecordList(category="mistake", embedded)
+   └─ 我的：PageHead + ProfilePanel（关联学生、改密、退出）
 ```
+
+移动端使用底部五项导航，桌面 ≥1024px 使用左侧 rail。`RecordList` 保留原上传、记录、审核、错题、详情与重新分析逻辑；`category` 由一级页传入，`embedded` 隐藏内部一级分类条并适配 `.ip-page`。“审核”页的待审核卡片与教师端一致：显示学生姓名和 AI 根因摘要（`description`，重新分析完成后就地更新），没有摘要时显示“逐条核对原图与 AI 错因”提示。助教端真实前端没有作业数据源，原 `homework` 分类不再出现在一级导航；代码中的占位分类不对外暴露。
 
 ### 助教侧关键差异（vs Teacher Portal）
 
@@ -103,7 +71,7 @@ Mistake 模块前端已实现（错题上传 + 错题审核 + 错题查看），
 
 ## 鉴权流程
 
-1. 用户访问 `/`，前端检测无 Token，展示登录对话框（LoginDialog）
+1. 用户访问 `/`，前端检测无 Token，展示 `LoginLanding` 欢迎页（不显示一级导航）；点击登录按钮打开共享登录对话框（LoginDialog），登录后进入默认一级页“上传”
 2. 每次打开默认账号密码，可切换手机号验证码；仅向本门户 BFF 发送对应凭据，接口合同见[助教认证](../../docs/modules/Auth/Authentication.md)
 3. 登录成功后 Token 存 `localStorage`（`assistantAuthToken`），`apiFetch` 自动注入 `Authorization: Bearer` 头
 4. 401 时清除 Token 并回到登录态
@@ -114,7 +82,7 @@ Mistake 模块前端已实现（错题上传 + 错题审核 + 错题查看），
 
 ## 自助修改密码
 
-顶栏“退出”前仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写）；手机隐藏文字时保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。列表共用加载入口在未登录时清空并返回，退出引起的学生/学科 watcher 不会发无 token 请求或产生未处理错误。
+“我的”页仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写），并保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。列表共用加载入口在未登录时清空并返回，退出引起的学生/学科 watcher 不会发无 token 请求或产生未处理错误。
 
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 

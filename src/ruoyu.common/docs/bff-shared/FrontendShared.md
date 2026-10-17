@@ -4,6 +4,41 @@
 
 引用方：user_portal、teacher_portal、assistant_portal（Ruoyu.Admin 使用 Element Plus，不参与手写 CSS 共享）
 
+
+## Ink & Paper 设计系统（2026-10）
+
+三个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。
+
+| 角色 | 主色 | `global.css` 覆盖 |
+|------|------|-------------------|
+| 家长 / 学生 | 松烟绿 `#2f6350` | `--color-brand` 等 |
+| 教师 | 靛青 `#3f5b79` | `--color-brand` 等 |
+| 助教 | 赭石 `#896531` | `--color-brand` 等 |
+
+### 布局组件（`components/layout/`）
+
+| 组件 | props / emits | 用途 |
+|------|---------------|------|
+| `PortalShell.vue` | props：`role`、`roleName`、`roleEn`、`userName`、`userSubtitle`、`tabs`、`activeTab`、`isAuthenticated`、`studentName`、`studentSub`、`canSwitch`；emits：`select`、`students` | 响应式应用壳。`≥1024px` 显示左侧墨色 rail + 顶栏；更窄显示顶栏 + 底部 tabbar。未登录时隐藏导航并展示登录落地页。 |
+| `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side` slot | 统一的页面标题/英文小标/说明和右侧注记。 |
+| `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
+| `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。 |
+
+### 导航与断点
+
+- 家长：记录 / 错题 / 作业 / 单词 / 我的。
+- 教师：审核 / 错题 / 作业 / 单词 / 我的。
+- 助教：上传 / 记录 / 审核 / 错题 / 我的。
+- `>= 1024px`：左侧 rail 固定，主内容独立滚动；`< 1024px`：h-64 顶栏 + 底部 5 项 tabbar，主内容 `.portal-view` 独立滚动并保留安全区。
+- 账号修改密码/退出、家长进入教师端均放在“我的”页；顶栏头像和 rail 账号按钮只负责跳转“我的”。
+
+### 共享样式边界
+
+- 保留旧变量名（`--color-surface`、`--color-brand`、`--radius-*`、`--shadow-*`）供既有组件直接使用，减少组件级改造。
+- 新增共享类：`.ip-page`、`.ip-page--narrow`、`.ip-panel`、`.ip-overline`、`.ip-serif`。
+- 状态色映射到纸感低饱和色；页面上不引入通知、统计或未实现能力。
+- 旧的 `FloatingParticles` / `BrandHeader` 组件仍保留在共享库中，但三端 App 不再使用。
+
 ## 共享组件清单
 
 ### common/（S 级，字节级相同，零风险抽取）
@@ -37,7 +72,7 @@
 
 #### ChangePasswordDialog
 
-三端顶栏共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
+三端“我的”页（`ProfilePanel` 的“修改密码”入口）共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
 
 空项/确认不一致不发请求且保留输入供修改。尝试请求后的每种结果清空三项：只有 HTTP200、`code=PASSWORD_CHANGED`、布尔 `success=true` 和字符串 message 才成功，随后关闭、本站既有 logout、固定成功 Toast、打开登录；已知400/403仅接受合同中的 code/status/布尔false/固定message组合，显示固定文本，可重新填写。未知组合、502、网络或解析失败统一提示“暂时无法修改密码，请稍后再试。如果旧密码已无法登录，请使用新密码登录”。401/本地缺失或过期沿用既有 apiFetch 退出行为；取消不能证明服务端未提交。
 
@@ -110,9 +145,9 @@ import LoginDialog from '@shared/components/common/LoginDialog.vue'
 
 ### 跨目录 npm 包解析
 
-共享目录 `src/ruoyu.common/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（目前 `FloatingParticles.vue` 与 `LoginDialog.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
+共享目录 `src/ruoyu.common/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（例如 `LoginDialog.vue`、`layout/PortalShell.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
 
-三端均引用了从 `vue` 导入的共享组件（user_portal 引用 `FloatingParticles.vue` + `LoginDialog.vue`；teacher_portal / assistant_portal 引用 `LoginDialog.vue`），因此三端的 `tsconfig.app.json` 的 `paths` 中均需追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
+三端均引用了从 `vue` 导入的共享组件（三端都引用 `LoginDialog.vue` 与 `layout/` 下的 PortalShell / ProfilePanel），因此三端的 `tsconfig.app.json` 的 `paths` 中均需追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
 
 - user_portal：已配置（`FloatingParticles.vue` 抽取时添加）。
 - teacher_portal / assistant_portal：随 `LoginDialog.vue` 抽取新增配置。

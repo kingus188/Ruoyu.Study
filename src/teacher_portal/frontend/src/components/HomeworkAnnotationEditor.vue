@@ -54,7 +54,17 @@
       </div>
 
       <main class="editor-main">
+        <div v-if="loadError" class="editor-load-error" role="alert">
+          <span class="editor-load-error-mark">!</span>
+          <h2>原图加载失败</h2>
+          <p>暂时无法读取这张作业原图，请重试或关闭批改界面。</p>
+          <div class="editor-load-error-actions">
+            <button type="button" @click="load">重试</button>
+            <button type="button" class="secondary" @click="requestClose">关闭</button>
+          </div>
+        </div>
         <div
+          v-else
           ref="shellRef"
           class="canvas-shell"
           @wheel.prevent="handleWheel"
@@ -115,6 +125,7 @@ import {
 import { useToast } from '@shared/composables/useToast'
 import {
   drawAnnotationMark,
+  newAnnotationId,
   parseAnnotationDocument,
   type AnnotationDocument,
   type AnnotationMark,
@@ -157,6 +168,7 @@ const shellRef = ref<HTMLElement | null>(null)
 const image = ref<HTMLImageElement | null>(null)
 const imageObjectUrl = ref<string | null>(null)
 const loading = ref(false)
+const loadError = ref(false)
 const saving = ref(false)
 const tool = ref<Tool>('pan')
 const color = ref('#dc2626')
@@ -166,7 +178,7 @@ const selectedMarkId = ref<string | null>(null)
 const drawingMark = ref<AnnotationMark | null>(null)
 const history = ref<AnnotationMark[][]>([[]])
 const historyIndex = ref(0)
-const batchId = ref(crypto.randomUUID())
+const batchId = ref(newAnnotationId())
 const baseEditToken = ref<string | undefined>()
 const savedDocumentJson = ref('')
 const hasUnsavedChanges = ref(false)
@@ -214,11 +226,12 @@ const parseDocument = (): AnnotationMark[] => {
 const load = async () => {
   if (!props.visible || !props.homeworkId || !props.sourceImagePath) return
   loading.value = true
+  loadError.value = false
   try {
     tool.value = 'pan'
     selectedMarkId.value = null
     selectionTransform.value = null
-    batchId.value = crypto.randomUUID()
+    batchId.value = newAnnotationId()
     resetViewport()
     marks.value = parseDocument()
     savedDocumentJson.value = serializeDocument()
@@ -238,8 +251,8 @@ const load = async () => {
     await nextTick()
     resizeCanvas()
   } catch {
+    loadError.value = true
     showToast('原图加载失败，暂时无法批注', 'warning')
-    emit('close')
   } finally { loading.value = false }
 }
 
@@ -349,7 +362,7 @@ const pointerDown = (event: PointerEvent) => {
   }
   if (tool.value === 'pen') {
     drawingMark.value = {
-      id: crypto.randomUUID(),
+      id: newAnnotationId(),
       batchId: batchId.value,
       createdAt: new Date().toISOString(),
       type: 'pen',
@@ -358,10 +371,10 @@ const pointerDown = (event: PointerEvent) => {
       points: [point],
     }
   } else if (tool.value === 'check') {
-    marks.value.push({ id: crypto.randomUUID(), batchId: batchId.value, type: 'check', color: color.value, width: lineWidth.value / Math.max(1, surfaceWidth.value), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }); commit()
+    marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'check', color: color.value, width: lineWidth.value / Math.max(1, surfaceWidth.value), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }); commit()
   } else {
     const value = window.prompt('请输入批注文字')?.trim()
-    if (value) { marks.value.push({ id: crypto.randomUUID(), batchId: batchId.value, type: 'text', color: color.value, width: 0, x: point.x, y: point.y, text: value.slice(0, 200), fontSize: .035, createdAt: new Date().toISOString() }); commit() }
+    if (value) { marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'text', color: color.value, width: 0, x: point.x, y: point.y, text: value.slice(0, 200), fontSize: .035, createdAt: new Date().toISOString() }); commit() }
   }
   redraw()
 }
@@ -622,6 +635,14 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .width-control { height: 38px; min-width: 80px; max-width: 320px; flex: 1 1 140px; display: flex; align-items: center; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control input { min-width: 0; width: 100%; accent-color: #ef4444; cursor: pointer; }
 .save.saving { opacity: .75; }.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
 .editor-main { flex: 1; min-height: 0; display: flex; }
+.editor-load-error { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: radial-gradient(70% 70% at 50% 30%, rgba(255,255,255,.06), transparent 70%); }
+.editor-load-error-mark { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 4px; border: 1px solid rgba(248,113,113,.55); border-radius: 50%; color: #fca5a5; font-family: var(--font-mono); font-size: 20px; }
+.editor-load-error h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 500; letter-spacing: .04em; color: #f8fafc; }
+.editor-load-error p { max-width: 360px; margin: 0; color: #94a3b8; font-size: 12px; line-height: 1.7; }
+.editor-load-error-actions { display: flex; gap: 8px; margin-top: 8px; }
+.editor-load-error-actions button { padding: 9px 15px; border: 1px solid #2563eb; border-radius: var(--radius-sm); background: #2563eb; color: #fff; font-size: 12px; cursor: pointer; }
+.editor-load-error-actions button.secondary { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #e2e8f0; }
+.editor-load-error-actions button:hover { filter: brightness(1.08); }
 .canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
 .viewport-controls { position: absolute; top: 12px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding) - 1px); z-index: 3; display: flex; gap: 6px; padding: var(--viewport-controls-padding); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); }
 .viewport-button { width: 38px; height: 38px; border-color: transparent; background: rgba(255,255,255,.08); }
