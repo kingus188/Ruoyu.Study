@@ -54,7 +54,7 @@ PortalShell（共享布局）
    └─ 我的：PageHead + ProfilePanel（关联学生、改密、退出）
 ```
 
-移动端使用底部五项导航，桌面 ≥1024px 使用左侧 rail。`RecordList` 保留原上传、记录、审核、错题、详情与重新分析逻辑；`category` 由一级页传入，`embedded` 隐藏内部一级分类条并适配 `.ip-page`。助教端真实前端没有作业数据源，原 `homework` 分类不再出现在一级导航；代码中的占位分类不对外暴露。
+移动端使用底部五项导航，桌面 ≥1024px 使用左侧 rail。`RecordList` 保留原上传、记录、审核、错题、详情与重新分析逻辑；`category` 由一级页传入，`embedded` 隐藏内部一级分类条并适配 `.ip-page`。“审核”页的待审核卡片与教师端一致：显示学生姓名和 AI 根因摘要（`description`，重新分析完成后就地更新），没有摘要时显示“逐条核对原图与 AI 错因”提示。助教端真实前端没有作业数据源，原 `homework` 分类不再出现在一级导航；代码中的占位分类不对外暴露。
 
 ### 助教侧关键差异（vs Teacher Portal）
 
@@ -71,7 +71,7 @@ Mistake 模块前端已实现（错题上传 + 错题审核 + 错题查看），
 
 ## 鉴权流程
 
-1. 用户访问 `/`，前端检测无 Token，展示登录对话框（LoginDialog）
+1. 用户访问 `/`，前端检测无 Token，展示 `LoginLanding` 欢迎页（不显示一级导航）；点击登录按钮打开共享登录对话框（LoginDialog），登录后进入默认一级页“上传”
 2. 每次打开默认账号密码，可切换手机号验证码；仅向本门户 BFF 发送对应凭据，接口合同见[助教认证](../../docs/modules/Auth/Authentication.md)
 3. 登录成功后 Token 存 `localStorage`（`assistantAuthToken`），`apiFetch` 自动注入 `Authorization: Bearer` 头
 4. 401 时清除 Token 并回到登录态

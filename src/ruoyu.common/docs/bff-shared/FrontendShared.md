@@ -72,7 +72,7 @@
 
 #### ChangePasswordDialog
 
-三端顶栏共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
+三端“我的”页（`ProfilePanel` 的“修改密码”入口）共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
 
 空项/确认不一致不发请求且保留输入供修改。尝试请求后的每种结果清空三项：只有 HTTP200、`code=PASSWORD_CHANGED`、布尔 `success=true` 和字符串 message 才成功，随后关闭、本站既有 logout、固定成功 Toast、打开登录；已知400/403仅接受合同中的 code/status/布尔false/固定message组合，显示固定文本，可重新填写。未知组合、502、网络或解析失败统一提示“暂时无法修改密码，请稍后再试。如果旧密码已无法登录，请使用新密码登录”。401/本地缺失或过期沿用既有 apiFetch 退出行为；取消不能证明服务端未提交。
 
@@ -145,9 +145,9 @@ import LoginDialog from '@shared/components/common/LoginDialog.vue'
 
 ### 跨目录 npm 包解析
 
-共享目录 `src/ruoyu.common/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（目前 `FloatingParticles.vue` 与 `LoginDialog.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
+共享目录 `src/ruoyu.common/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（例如 `LoginDialog.vue`、`layout/PortalShell.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
 
-三端均引用了从 `vue` 导入的共享组件（user_portal 引用 `FloatingParticles.vue` + `LoginDialog.vue`；teacher_portal / assistant_portal 引用 `LoginDialog.vue`），因此三端的 `tsconfig.app.json` 的 `paths` 中均需追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
+三端均引用了从 `vue` 导入的共享组件（三端都引用 `LoginDialog.vue` 与 `layout/` 下的 PortalShell / ProfilePanel），因此三端的 `tsconfig.app.json` 的 `paths` 中均需追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
 
 - user_portal：已配置（`FloatingParticles.vue` 抽取时添加）。
 - teacher_portal / assistant_portal：随 `LoginDialog.vue` 抽取新增配置。

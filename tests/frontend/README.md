@@ -22,13 +22,13 @@ node tests/frontend/login-fixture.cjs
 
 验收步骤：打开登录，检查默认密码、角色与页脚；输入账号密码按 Enter；退出后切手机号、发送验证码并登录，核对同一学生/科目和三个门户各自存储键。手机号模式关闭重开应默认密码；空表单提示只属于当前方式。
 
-通过本地 `POST /__control`、JSON `{ "scenario": "failure" }` 可模拟权限/业务失败。其他值：`502`、`invalid`、`delay`（6 秒）、`401`、`success`。仅改变 fixture 响应，不修改产品配置。分别验证失败仍可重试且不写新 Token，延迟时重复提交/切换被阻止，关闭（关闭按钮、Esc、遮罩、移动拖拽）后立刻重开并提交，旧请求不隐藏/解锁新弹窗或保存状态；成功后密码清空。刷新检查恢复，401 检查退出；未登录点击功能后登录，检查原分类加载请求。最后停止自有服务、关闭自有标签页。真实账户、权限映射及 SignaCore 部署由运营配置，不使用本 fixture 代替后端权限测试。
+通过本地 `POST /__control`、JSON `{ "scenario": "failure" }` 可模拟权限/业务失败。其他值：`502`、`invalid`、`delay`（6 秒）、`401`、`success`。仅改变 fixture 响应，不修改产品配置。分别验证失败仍可重试且不写新 Token，延迟时重复提交/切换被阻止，关闭（关闭按钮、Esc、遮罩、移动拖拽）后立刻重开并提交，旧请求不隐藏/解锁新弹窗或保存状态；成功后密码清空。刷新检查恢复，401 检查退出；未登录时只显示登录欢迎页且没有一级导航，登录后检查默认一级页（学生端“记录”、教师端“审核”、助教端“上传”）的加载请求。最后停止自有服务、关闭自有标签页。真实账户、权限映射及 SignaCore 部署由运营配置，不使用本 fixture 代替后端权限测试。
 
 ## 学生词汇计划
 
 仓库根执行 `node --test tests/frontend/vocabulary-plans.test.cjs`，先在学生端 `npm ci`。专项使用实际 useVocabularyPlans 与 Vue 响应式，替换 HTTP 与生命周期，覆盖原文筛选、有序单元、创建/修改/结束、Active/Completed/Ended、教师权限、错误重试、409 刷新、双击与学生切换/退出/卸载后的迟到响应。
 
-学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-fixture.cjs`；打开动态 loopback 地址，用虚构 `fixture-account`/任意虚构密码登录。点击“背单词”，选择词书甲和单元创建、修改或结束计划；点击学生名称切换到乙，检查教师计划只能提高每日数量、无法修改词书与结束。`POST /__control`、JSON `{ "conflict": true }` 模拟下一次修改遇到教师接管与 409，核对重新读取后的版本和只读限制；`{ "fail": true }` 模拟 503，改回 false 后重试。`/__evidence` 仅记录字段名和虚构计划状态，不记录凭据值。检查手机宽度布局、最近结束只读、退出清空与上传/记录入口；停止自有服务并关闭自有标签页。此 fixture 不连接真实后端，也不代替 HTTP 权限专项测试或部署联测。
+学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-fixture.cjs`；打开动态 loopback 地址，用虚构 `fixture-account`/任意虚构密码登录。点击一级导航“单词”→“计划管理”，选择词书甲和单元创建、修改或结束计划；点击学生名称切换到乙，检查教师计划只能提高每日数量、无法修改词书与结束。`POST /__control`、JSON `{ "conflict": true }` 模拟下一次修改遇到教师接管与 409，核对重新读取后的版本和只读限制；`{ "fail": true }` 模拟 503，改回 false 后重试。`/__evidence` 仅记录字段名和虚构计划状态，不记录凭据值。检查手机宽度布局、最近结束只读、退出清空与“记录”页上传/列表入口；停止自有服务并关闭自有标签页。此 fixture 不连接真实后端，也不代替 HTTP 权限专项测试或部署联测。
 
 ## 学生每日词汇学习
 
@@ -44,7 +44,7 @@ After a fresh student build, POST `/__control` with `{ "direction": "FillLetters
 
 ## 学生统计与背单词作业进度
 
-学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、批量计划、普通/周期兼容和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“背单词→我的统计”和“上传与记录→作业本”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示、作业进度与每日入口。退出自有fixture即清理，不访问真实后端或替代部署联测。
+学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、批量计划、普通/周期兼容和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“单词→我的统计”和一级页“作业”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示、作业进度与每日入口。退出自有fixture即清理，不访问真实后端或替代部署联测。
 
 Fill-letter statistics use that same stats fixture and test. Normal shows all three rows with fillLetters 4 attempts, 1 error and 75%; `statsScenario: "zero"` shows 4 errors and 0%; `insufficient` shows 0/0/null, “暂无作答” and an empty bar. At 390×844 and desktop width inspect count/error/accuracy group labels, three readable rows without horizontal overflow, details, paging, failed refresh/retry and delayed student/logout isolation. The product has one token palette in both system schemes; the stats fixture query `?fixtureDark=1` applies a fixture-only dark token override to check readability but does not establish a shipped dark theme. This fixture and `vocabulary-learning-fixture.cjs` remain controlled UI replays, not a real deployment or physical-phone acceptance.
 
@@ -58,13 +58,13 @@ Fill-letter statistics use that same stats fixture and test. Normal shows all th
 
 在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/Completed/Ended/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
 
-运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到错题本或作业本，打开“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。
+运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到一级导航“单词”查看“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。
 
 ## 教师易错词与历史覆盖
 
 教师端npm ci/build后，仓库根运行`node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（登录测试还需学生端npm ci）。实际Vue/composable/模板覆盖服务端理由/阈值、双向nullable比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry与学生切换/退出/关闭/卸载的迟到响应。
 
-`node tests/frontend/teacher-vocabulary-error-prone-fixture.cjs`启动实际Teacher dist动态loopback `/teacher/`，虚构账号响应。打开“背单词概览”验证手机390×844/桌面1365×900独立易错区域；POST `/__control`的`errorScenario`可设normal/no-answers/empty/failure，`errorDelay`为毫秒，`scenario`/`delay`控制既有概览。检查双理由、两级覆盖/无起点、NULL非零、空页全局提示、分页/503保留与重试、概览独立、切学生/关闭/退出后的延迟不串数据；GET `/__evidence`仅记录虚构路径/字段名。停止自有fixture及浏览器。不连接真实Student，也不代替BFF HTTP权限或真实部署演示。原RecordList退出的既有未捕获认证错误归IKKVIE，新增区域必须独立取消且不引入错误。
+`node tests/frontend/teacher-vocabulary-error-prone-fixture.cjs`启动实际Teacher dist动态loopback `/teacher/`，虚构账号响应。进入“单词”一级页验证手机390×844/桌面1365×900独立易错区域；POST `/__control`的`errorScenario`可设normal/no-answers/empty/failure，`errorDelay`为毫秒，`scenario`/`delay`控制既有概览。检查双理由、两级覆盖/无起点、NULL非零、空页全局提示、分页/503保留与重试、概览独立、切学生/关闭/退出后的延迟不串数据；GET `/__evidence`仅记录虚构路径/字段名。停止自有fixture及浏览器。不连接真实Student，也不代替BFF HTTP权限或真实部署演示。原RecordList退出的既有未捕获认证错误归IKKVIE，新增区域必须独立取消且不引入错误。
 
 ## 教师计划进度与打卡统计
 
@@ -86,9 +86,13 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 教师背单词界面
 
-作业本显示绑定当前学生的“背单词概览”摘要卡，错题本不显示入口。沿用教师词汇进度与易错词专项及实际 dist fixture；另运行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs`。目录专项同时覆盖名称回退、独立重试、保留已有名称和切学生/关闭/卸载/计划清空/新请求后的取消与迟到隔离；编辑专项验证约数、清空与数量控件，原“只改数量不改范围”断言保留。
+“背单词概览”位于教师端“单词”一级页，“作业”“错题”页不显示概览入口。沿用教师词汇进度与易错词专项及实际 dist fixture；另运行 `node --test tests/frontend/teacher-vocabulary-plan-edit.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs`。目录专项同时覆盖名称回退、独立重试、保留已有名称和切学生/关闭/卸载/计划清空/新请求后的取消与迟到隔离；编辑专项验证约数、清空与数量控件，原“只改数量不改范围”断言保留。
 
 `teacher-vocabulary-progress-fixture.cjs` 新增 `catalogScenario: normal/failure` 与 `catalogDelay`（毫秒），模拟目录失败与迟到；概览和易错词仍各自用原开关。桌面1365×900、手机390×844检查书名/单元名/本地时间、四阶段条与折叠说明、详情/编辑单元卡与数量快捷值、易错词详细记录及失败重试。两个 fixture 在 HTML 中只监听 `error`/`unhandledrejection` 并写入 `GET /__evidence` 的 `clientErrors`，不抑制浏览器错误，不修改应用构建脚本。浏览器证据只验证真实前端与受控响应，不宣称已完成真实 Student/Homework 跨端持久化联测。
+
+## 教师端与助教端待审核卡片
+
+教师端与助教端分别 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-pending-record-card.test.cjs`。专项用各自门户的 Vue 编译并服务端渲染真实 RecordCard，断言待审核卡片同时显示学生姓名与 AI 根因摘要（`description`），没有摘要时显示核对提示，错题卡片仍显示原描述。
 
 ## Portal 自助修改密码
 
@@ -96,4 +100,4 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 构建后运行 `node tests/frontend/login-fixture.cjs`，访问动态 loopback 的 `/`、`/teacher/`、`/assistant/`，用虚构账户和密码。如完整仓库检查同时重建 dist，可先把三份已验证 dist 复制到自有目录的 `user/teacher/assistant` 子目录，再以 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 启动 fixture，确保浏览器只读取稳定输出。fixture 登录与 `/me` 使用真实大小写 `Password`/`Sms`。`POST /__control` 可设置 `{ "authMethod": "RefreshToken", "portal": "teacher" }`（portal省略则三端），刷新核对资格；Password显示按钮，Sms/RefreshToken等不显示。`changeScenario` 支持 success/wrong/weak/required/forbidden/401/502/invalid/network；`changeDelay` 为毫秒。修改响应仅为受控替身，不访问或修改真实密码。
 
-在390×844与桌面逐端检查顶栏/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
+在390×844与桌面逐端检查“我的”页入口/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。

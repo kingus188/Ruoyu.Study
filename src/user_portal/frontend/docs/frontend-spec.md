@@ -46,8 +46,6 @@ src/user_portal/frontend/src/
 |------|------------|---------|
 | 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
 | layout | `PortalShell.vue` / `PageHead.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
-| common 组件 | `FloatingParticles.vue` | `@shared/components/common/FloatingParticles.vue` |
-| common 组件 | `BrandHeader.vue` | `@shared/components/common/BrandHeader.vue`（传 `title` props） |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
 | data 组件 | `UploadZone.vue` | `@shared/components/data/UploadZone.vue`（`studentSelectionMode="selector"`） |
@@ -122,10 +120,10 @@ PortalShell（共享布局）
 
 本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 
-**登录后分类跳转**：
-- 未登录时点击任意功能按钮（待处理/错题本/作业本），`activeCategory` 立即切换到对应分类，然后弹出登录窗口。
-- 登录成功后已有的 `selectedStudent` watcher 自动触发 `loadRecords()`，加载对应用户点击的分类数据。
-- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制），不受此逻辑影响。
+**登录前后的页面**：
+- 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
+- 登录成功后进入默认一级页“记录”，嵌入的 `RecordList(category="pending")` 挂载并加载数据；退出登录回到 `LoginLanding`，再次登录仍从“记录”开始。
+- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制）；登录后若 `pendingAction` 为 `upload` 或 `view-list`，App 切到“记录”页继续上传或查看列表。
 
 ### 2. 图片上传
 
@@ -219,7 +217,7 @@ PortalShell（共享布局）
 
 | 功能 | 说明 |
 |------|------|
-| 按钮显示 | 仅 `isTeacher=true` 时显示"我是老师"按钮 |
+| 入口显示 | 仅 `isTeacher=true` 时在“我的”页（ProfilePanel）显示“进入教师端”入口 |
 | SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户，相对路径 `/teacher/api/auth/sso` |
 | 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户配置 |
 
@@ -336,7 +334,7 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ### 统一规则
 
 - 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
-- 共享组件（见 `FrontendShared.md` 清单，含 `BrandHeader`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
+- 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
@@ -348,8 +346,8 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ## 设计规范
 
 - **UI 风格**：移动端优先，纯手写 CSS，无第三方 UI 库
-- **背景**：`FloatingParticles` 浮动粒子动效
-- **交互**：Tab 切换使用 `Transition` 动画（fade-slide）
+- **背景**：Ink & Paper 纸面底色（共享 `@shared/styles/ink-paper.css` + 本地角色色），不再使用 `FloatingParticles`
+- **交互**：一级页由 PortalShell 导航（桌面 rail / 移动底部 tabbar）直接切换；Toast 与弹层沿用共享动画
 - **Toast**：自定义 `ToastDisplay` 组件，替代 alert
 - **抽屉**：`RecordDetail` 使用自定义抽屉展示
 - **响应式**：适配移动端和桌面端
