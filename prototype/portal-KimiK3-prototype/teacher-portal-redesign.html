@@ -239,16 +239,6 @@ body{
 .conf{font-size:11px;color:var(--ink-3)}
 .conf b{color:var(--ok)}
 .rv.leaving-card{transition:all .35s var(--eo);opacity:0;transform:translateX(24px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:0;overflow:hidden}
-.batch-bar{
-  position:absolute;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:25;
-  background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;
-  display:flex;align-items:center;gap:10px;box-shadow:var(--sh-pop);
-  transform:translateY(140%);opacity:0;transition:transform .38s var(--spring),opacity .3s var(--eo);
-}
-.batch-bar.show{transform:none;opacity:1}
-.batch-bar .cnt-w{font-size:13px;font-weight:600}
-.batch-bar .cnt-w b{color:#A5B4FC}
-.batch-bar button{border:none;cursor:pointer;border-radius:8px;font-weight:600;font-family:inherit;transition:all .18s var(--eo)}
 .bb-ok{background:var(--brand);color:#fff;padding:9px 16px;font-size:13px;margin-left:auto}
 .bb-cancel{background:rgba(255,255,255,.12);color:#fff;padding:9px 12px;font-size:13px}
 
@@ -768,17 +758,11 @@ fieldset.fs[disabled]{opacity:.62}
 .pick[disabled]{opacity:.4;pointer-events:none}
 .btn-sm .spin{width:11px;height:11px}
 </style>
+<link rel="stylesheet" href="assets/k3.css">
 </head>
 <body>
 <div class="stage">
-  <aside class="stage-note">
-    <b>若愚智库 · 教师端</b>
-    待审核是主战场：<br>
-    · 确认/退回下沉到卡片，支持批量<br>
-    · 退回用预设原因，成本最低<br>
-    · 布置任务 / 打卡进度一站完成<br>
-    支持 hash 深链，如 <code>#/review</code>
-  </aside>
+  <aside class="stage-note"><b>K3 · 能力核对版</b>三端界面按当前实现整理。<br>所有数据与操作均为本地演示。<br><a href="index.html">六端入口与功能对照 →</a></aside>
 
   <div class="device" id="device">
     <header class="appbar" id="appbar"></header>
@@ -795,13 +779,7 @@ fieldset.fs[disabled]{opacity:.62}
     <div class="toast-zone" id="toastZone"></div>
   </div>
 
-  <aside class="stage-note">
-    <b>同系列演示</b>
-    <a href="user-portal-redesign.html">家长端 →</a> 拍照上传 · 错题 · 作业<br>
-    <a href="assistant-portal-redesign.html">助教端 →</a> 代传 · 审核 · 记录<br><br>
-    <b>SSO 演示</b>
-    从家长端「我的 → 我是老师」可免密跳入本端。
-  </aside>
+  <aside class="stage-note"><b>K3 · 能力核对版</b>三端界面按当前实现整理。<br>所有数据与操作均为本地演示。<br><a href="index.html">六端入口与功能对照 →</a></aside>
 </div>
 
 <script>
@@ -820,13 +798,13 @@ const DB = {
   t:{ name:'王立群', title:'数学 / 英语', school:'南山第二外国语学校', phone:'139****8210' },
   students:['陈若愚','李雨桐','张昊然','王思远','刘梦琪','赵子轩'],
   queue:[
-    { id:'q1', stu:'陈若愚', subj:2, know:'二次函数', ai:'配方时漏掉一次项系数一半的平方，顶点坐标错误。', conf:96, time:'5 分钟前', imgs:2 },
-    { id:'q2', stu:'李雨桐', subj:3, know:'时态', ai:'since 引导时间状语，主句误用一般过去时，应为现在完成时。', conf:93, time:'12 分钟前', imgs:1 },
-    { id:'q3', stu:'张昊然', subj:2, know:'几何证明', ai:'误用 SSA 判定全等，需补充夹角条件。', conf:88, time:'26 分钟前', imgs:1 },
-    { id:'q4', stu:'王思远', subj:3, know:'完形填空', ai:'however 转折逻辑未识别，错选递进连词 moreover。', conf:91, time:'40 分钟前', imgs:1 },
-    { id:'q5', stu:'刘梦琪', subj:2, know:'概率', ai:'不放回抽样按放回计算，条件概率分母错误。', conf:84, time:'1 小时前', imgs:3 },
-    { id:'q6', stu:'赵子轩', subj:2, know:'因式分解', ai:'十字相乘常数项符号处理错误。', conf:97, time:'2 小时前', imgs:1 },
-    { id:'q7', stu:'陈若愚', subj:3, know:'阅读理解', ai:'推断题过度引申，原文仅支持弱结论。', conf:79, time:'3 小时前', imgs:2 }
+    { id:'q1', stu:'陈若愚', subj:2, know:'二次函数', ai:'配方时漏掉一次项系数一半的平方，顶点坐标错误。', time:'5 分钟前', imgs:2 },
+    { id:'q2', stu:'李雨桐', subj:3, know:'时态', ai:'since 引导时间状语，主句误用一般过去时，应为现在完成时。', time:'12 分钟前', imgs:1 },
+    { id:'q3', stu:'张昊然', subj:2, know:'几何证明', ai:'误用 SSA 判定全等，需补充夹角条件。', time:'26 分钟前', imgs:1 },
+    { id:'q4', stu:'王思远', subj:3, know:'完形填空', ai:'however 转折逻辑未识别，错选递进连词 moreover。', time:'40 分钟前', imgs:1 },
+    { id:'q5', stu:'刘梦琪', subj:2, know:'概率', ai:'不放回抽样按放回计算，条件概率分母错误。', time:'1 小时前', imgs:3 },
+    { id:'q6', stu:'赵子轩', subj:2, know:'因式分解', ai:'十字相乘常数项符号处理错误。', time:'2 小时前', imgs:1 },
+    { id:'q7', stu:'陈若愚', subj:3, know:'阅读理解', ai:'推断题过度引申，原文仅支持弱结论。', time:'3 小时前', imgs:2 }
   ],
   mistakes:[
     { id:'m1', stu:'陈若愚', subj:2, know:'二次函数', cause:'配方时漏掉一次项系数一半的平方，导致顶点坐标计算错误。', time:'今天 09:24', imgs:2 },
@@ -909,7 +887,7 @@ function openSheet({ title, body, foot }){
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = body;
   const f = $('#sheetFoot');
-  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.style.display = 'none'; }
+  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.innerHTML = ''; f.style.display = 'none'; }
   $('#scrim').classList.add('show');
   $('#sheet').classList.add('show');
   sheetOpenFlag = true;
@@ -979,7 +957,7 @@ Object.assign(IC, {
 const pctText = (v, digits=1) => v == null ? '暂无作答' : `${(Math.round(v * 1000) / 10).toFixed(digits).replace(/\.0$/, '')}%`;
 const rateOf = d => d.a ? (d.a - d.e) / d.a : null;
 const DAY = 86400000;
-function today0(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function today0(){ return new Date(2026,9,18); }
 function addDays(d, n){ return new Date(d.getTime() + n * DAY); }
 function ymd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function mdText(d){ return `${d.getMonth()+1} 月 ${d.getDate()} 日`; }
@@ -1127,13 +1105,13 @@ function openChangePassword(){
   $('#pwCancel').onclick = closeSheet;
   $('#pwOk').onclick = () => {
     $('#pwOk').innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 修改中…'; $('#pwOk').disabled = true;
-    setTimeout(() => { closeSheet(); toast('密码已修改，下次请使用新密码登录'); }, 800);
+    setTimeout(() => { closeSheet(); toast('密码已修改，请重新登录'); openLogin(); }, 800);
   };
 }
 EXT_AFTER_FNS.push(() => { const b = $('#pwdBtn'); if (b) b.onclick = openChangePassword; });
 
 /* ---------- 打卡月历（CalendarGrid / StudentCheckInCalendar） ----------
- * model: { start:Date, total:Number, status:i => 'ok'|'late'|'miss'|'today'|'future', onDay:(date, i) => void } */
+ * model: { start:Date, total:Number, status:i => 'ok'|'ok'|'miss'|'today'|'future', onDay:(date, i) => void } */
 function mountCalendar(el, model){
   const t0 = today0();
   const end = addDays(model.start, model.total - 1);
@@ -1143,7 +1121,7 @@ function mountCalendar(el, model){
   const maxM = new Date(end.getFullYear(), end.getMonth(), 1);
   const stats = (() => {
     let done = 0;
-    for (let i = 0; i < model.total; i++){ const s = model.status(i); if (s === 'ok' || s === 'late') done++; }
+    for (let i = 0; i < model.total; i++){ const s = model.status(i); if (s === 'ok') done++; }
     return { done, rate: Math.round(done / model.total * 100) };
   })();
   const draw = () => {
@@ -1158,7 +1136,7 @@ function mountCalendar(el, model){
       const inRange = idx >= 0 && idx < model.total;
       const s = inRange ? model.status(idx) : null;
       const cls = !inRange ? '' : s === 'future' ? 'in' : s === 'today' ? 'in today' : s;
-      const lbl = !inRange ? '' : s === 'ok' ? '<i>✓</i>' : s === 'late' ? '<i>补</i>' : s === 'miss' ? '<i>缺</i>' : s === 'today' ? '<i>今</i>' : '';
+      const lbl = !inRange ? '' : s === 'ok' ? '<i>✓</i>' : s === 'miss' ? '<i>缺</i>' : s === 'today' ? '<i>今</i>' : '';
       cells += `<button class="d ${cls}" ${inRange ? `data-i="${idx}"` : 'disabled'} aria-label="${m+1}月${d}日">${d}${lbl}</button>`;
     }
     el.innerHTML = `
@@ -1170,9 +1148,9 @@ function mountCalendar(el, model){
       <div class="cal-head">${y} 年 ${m + 1} 月
         <div class="nav"><button data-nav="-1" ${cur <= minM ? 'disabled' : ''} aria-label="上个月">${ic('right',12)}</button><button data-nav="1" ${cur >= maxM ? 'disabled' : ''} aria-label="下个月">${ic('right',12)}</button></div></div>
       <div class="cal">${['一','二','三','四','五','六','日'].map(w => `<span class="wd">${w}</span>`).join('')}${cells}</div>
-      <div class="cal-legend"><span style="--c:var(--ok-bg)">已打卡（点击看照片）</span><span style="--c:var(--warn-bg)">补交</span><span style="--c:var(--bad-bg)">未提交</span><span style="--c:var(--surface-2)">待打卡</span></div>`;
+      <div class="cal-legend"><span style="--c:var(--ok-bg)">已打卡（点击看照片）</span><span style="--c:var(--bad-bg)">未提交</span><span style="--c:var(--surface-2)">待打卡</span></div>`;
     el.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + +b.dataset.nav, 1); draw(); });
-    el.querySelectorAll('.d.ok,.d.late').forEach(b => b.onclick = () => {
+    el.querySelectorAll('.d.ok').forEach(b => b.onclick = () => {
       const i = +b.dataset.i; if (model.onDay) model.onDay(addDays(model.start, i), i);
     });
   };
@@ -1398,7 +1376,7 @@ function openReviewDetail(id, panel){
     <div class="d-thumbs">${Array.from({ length:item.imgs }, (_, i) => `<button class="d-thumb ${i===0?'on':''}" data-th="${i}" style="${thumbStyle(item.subj, i)}" aria-label="第 ${i+1} 张"></button>`).join('')}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
       <span class="rv-stu"><span class="mini-av" style="background:${avColor(item.stu)}">${item.stu[0]}</span>${item.stu}</span>
-      <span class="know-tag">${esc(item.know)}</span><span style="margin-left:auto;font-size:11px;color:var(--ink-4)">${item.time} · 置信度 ${item.conf}%</span>
+      <span style="margin-left:auto;font-size:11px;color:var(--ink-4)">${item.time}</span>
     </div>
     <div class="f-row">
       <label><span class="d-label" style="display:block">科目</span><select class="f-select" id="rdSubj">${subjOpts.map(k => `<option value="${k}" ${+k===item.subj?'selected':''}>${SUBJ[k].n}</option>`).join('')}</select></label>
@@ -1436,7 +1414,7 @@ function openReviewDetail(id, panel){
         $('#rdRe').disabled = false;
         const ta = $('#rdCause');
         ta.value = `${item.ai.replace(/。$/, '')}${desc ? `；结合老师补充「${desc}」，` : '；'}建议回到对应例题，先圈出题目关键条件再列式。`;
-        ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
+        item.ai = ta.value; render(true); ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
         job.innerHTML = `<span class="job ok">${ic('check',12)} AI 重新分析完成 ✓</span>`;
       }, 2100);
     };
@@ -1446,10 +1424,10 @@ function openReviewDetail(id, panel){
       <h5>退回错题</h5>
       <div class="ip-sub">请填写退回原因，学生会在退回记录中看到该原因（必填）。</div>
       <div class="reason-chips" style="margin-bottom:8px">${RETURN_HINTS.map(h => `<button class="pick" data-h="${h}">${h}</button>`).join('')}</div>
-      <textarea class="f-textarea" id="rjReason" rows="2" placeholder="请输入退回原因"></textarea>
+      <textarea class="f-textarea" id="rjReason" rows="2" maxlength="500" placeholder="请输入退回原因"></textarea>
       <div class="ip-acts"><button class="btn btn-ghost btn-sm" data-x>取消</button><button class="btn btn-danger-soft btn-sm" id="rjGo" disabled>确认退回</button></div></div>`;
     const ta = $('#rjReason'), go = $('#rjGo');
-    const sync = () => { go.disabled = !ta.value.trim(); };
+    const sync = () => { go.disabled = !ta.value.trim() || ta.value.trim().length > 500; };
     ta.oninput = sync;
     $$('#rdPanel [data-h]').forEach(b => b.onclick = () => { ta.value = b.dataset.h; sync(); ta.focus(); });
     $('#rdPanel [data-x]').onclick = () => { $('#rdPanel').innerHTML = ''; };
@@ -1467,7 +1445,7 @@ function openReviewDetail(id, panel){
     const changed = [ns !== item.subj && '科目', ng !== item.grade && '年级', nc !== item.ai && '根因'].filter(Boolean);
     $('#rdOk').innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 处理中…'; $('#rdOk').disabled = true;
     setTimeout(() => {
-      closeSheet(); removeQueueItems([id]);
+      closeSheet(); DB.mistakes.unshift({id:'confirmed-'+id,stu:item.stu,subj:ns,grade:ng,cause:nc,imgs:item.imgs,time:'刚刚'}); removeQueueItems([id]);
       toast(changed.length ? `已确认入库（已修正${changed.join('、')}）· ${item.stu}` : `已确认入库 · ${item.stu}`);
       setTimeout(render, 380);
     }, 450);
@@ -1487,8 +1465,9 @@ EXT_OPEN.pwd = openChangePassword;
  * - 背单词：学生概览（词汇量、记忆阶段、当前/最近计划、易错词义）、计划详情（统计、修改参数、结束、撤销指派）
  * ============================================================ */
 window.LOGIN_CFG = { portal:'教师端', sub:'仅限已授权教师账号', grad:'linear-gradient(135deg,#312E81,#4F46E5)', selfSignup:false };
-window.REVIEW_SUBJECTS = [1,2,3,4,5];
+
 const T_SUBJECTS = [2,3];
+window.REVIEW_SUBJECTS = T_SUBJECTS;
 
 /* ---------- Mock：学生背单词（字段对齐 vocabularyOverview / vocabularyPlanStats / vocabularyErrorProne） ---------- */
 const VT = {
@@ -1603,261 +1582,19 @@ function openAssign(initialType){
   $('#asOk').onclick = () => {
     if (!m.stu.size){ toast('请选择学生', 'err'); return; }
     if (m.type !== 'vocab' && !m.title.trim()){ toast('请输入作业标题', 'err'); $('#caTitle').focus(); return; }
-    if (m.type === 'checkin' && !(m.days >= 1)){ toast('请填写连续天数', 'err'); return; }
-    if (m.type === 'normal' && m.grading === 'Points' && !(m.max > 0)){ toast('请填写满分', 'err'); return; }
-    if (m.type === 'vocab' && !m.bookId){ toast('请选择词书', 'err'); return; }
+    if (m.type === 'checkin' && !(Number.isInteger(m.days) && m.days >= 1 && m.days <= 365)){ toast('请填写连续天数', 'err'); return; }
+    if (m.type === 'normal' && m.grading === 'Points' && !(m.max >= .01 && m.max <= 10000)){ toast('请填写满分', 'err'); return; }
+    if (m.type === 'vocab' && (!m.bookId || !Number.isInteger(m.daily) || m.daily < 1 || m.daily > 200)){ toast('请选择词书', 'err'); return; }
     const ok = $('#asOk'); ok.disabled = true; ok.innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 创建中…';
     setTimeout(() => showAssignResult(m), 800);
   };
-}
-function showAssignResult(m){
-  const names = [...m.stu];
-  const results = names.map(n => ({ n, ok: !(m.type === 'vocab' && n === '刘梦琪'), err:'该学生刚刚已有进行中的计划' }));
-  const okN = results.filter(r => r.ok).length;
-  const book = bookById(m.bookId);
-  results.filter(r => r.ok).forEach(r => {
-    if (m.type === 'vocab'){
-      VT[r.n] = { ...vt(r.n), plan:{ bookId:m.bookId, unitIds:[...m.unitIds], dailyNewWords:m.daily, controller:'Teacher', status:'Active', startDate:ymd(today0()), totalWords:scopeWords(m.bookId, m.unitIds) },
-        stats:{ learnedWords:0, learningProgress:0, checkInDays:0, elapsedDays:0, checkInRate:0, previouslyLearnedWords:vt(r.n).ov.stages.mastered || 0 } };
-      DB.asgDoing.unshift({ id:'a' + Date.now() + r.n, type:'vocab', subj:3, title:`背单词 · ${book.bookName}${m.unitIds.length ? ' ' + scopeText({ bookId:m.bookId, unitIds:m.unitIds }) : '（整本书）'}`, stuName:r.n });
-    }
-  });
-  if (m.type === 'normal' && okN) DB.asgDoing.unshift({ id:'a' + Date.now(), type:'normal', subj:m.subj, title:m.title, ddl: m.ddl ? `${m.ddl.slice(5).replace('-', '/')} 24:00` : '不限', submitted:0, total:okN,
-    gradingType:m.grading, maxScore:m.max, requirements:m.req, subs: results.filter(r => r.ok).map(r => ({ n:r.n, state:'none', time:'', imgs:0, note:'', score:null, comment:'', anno:{} })) });
-  if (m.type === 'checkin' && okN) DB.asgDoing.unshift({ id:'a' + Date.now(), type:'checkin', subj:m.subj, title:m.title, day:1, total:m.days, avg:0, requirements:m.req,
-    stu: results.filter(r => r.ok).map(r => ({ n:r.n, p:0, actual:0 })) });
-  openSheet({ title:'新建任务', body:`
-    <div class="res-hero ${okN < names.length ? 'part' : ''}"><div class="big">${ic(okN < names.length ? 'alert' : 'okC', 28)}</div>
-      <h4>${okN ? `已给 ${okN} 名学生创建任务` : '创建失败'}</h4><p>${okN < names.length ? `${names.length - okN} 名学生创建失败，可调整后重试` : '学生端即时可见'}</p></div>
-    <div class="res-list">${results.map(r => `<div class="res ${r.ok?'ok':'bad'}"><span class="r-ic">${ic(r.ok?'check':'x',12)}</span>${r.n}<span class="r-m">${r.ok ? '创建成功' : r.err}</span></div>`).join('')}</div>`,
-    foot:`<button class="btn btn-primary btn-block" id="resOk">完成</button>` });
-  $('#resOk').onclick = () => { closeSheet(); state.tAsgSeg = 'doing'; if (state.tab === 'work') render(); else if (state.tab === 'vocab') render(); };
 }
 
 /* ---------- 一次性作业：提交列表 → 批阅（NormalHomeworkReviewModal） ---------- */
 const gradingLabel = a => a.gradingType === 'Percentage' ? '按正确率批阅（0–100%）' : a.gradingType === 'CommentOnly' ? '仅评语，不打分' : `按分数批阅（满分 ${a.maxScore} 分）`;
 const scoreText = (a, s) => s.state !== 'done' ? '' : a.gradingType === 'Percentage' ? `${s.score}%` : a.gradingType === 'CommentOnly' ? '已评语' : `${s.score} 分`;
-function openAsgDetail(a){
-  if (!a.subs) a.subs = [];
-  const sub = a.subs.filter(s => s.state !== 'none').length;
-  const pct = a.total ? Math.round(sub / a.total * 100) : 0;
-  const row = (s, i) => `
-    <div class="stu-row" style="cursor:${s.state==='none'?'default':'pointer'}" data-sub="${i}">
-      <span class="mini-av" style="background:${avColor(s.n)};width:24px;height:24px">${s.n[0]}</span>
-      <span class="stu-name">${s.n}</span><span style="font-size:11px;color:var(--ink-4)">${s.time || ''}${s.imgs ? ` · ${s.imgs} 张` : ''}</span>
-      <span style="margin-left:auto">${s.state === 'none' ? '<span class="pill" style="background:var(--surface-2);color:var(--ink-3)">未提交</span>'
-        : s.state === 'done' ? `<span class="pill" style="background:var(--ok-bg);color:var(--ok)">已批阅 · ${scoreText(a, s)}</span>`
-        : '<span class="pill" style="background:var(--warn-bg);color:var(--warn)">待批阅</span>'}</span>
-      ${s.state === 'none' ? '' : `<button class="btn ${s.state==='done'?'btn-ghost':'btn-primary'} btn-sm" data-g="${i}">${s.state==='done'?'查看':'批阅'}</button>`}
-    </div>`;
-  openSheet({ title:'作业详情', body:`
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${subjPill(a.subj)}<span style="font-size:15px;font-weight:700;min-width:0">${esc(a.title)}</span></div>
-    <div class="hw-meta" style="margin-bottom:12px"><span style="display:inline-flex;align-items:center;gap:4px">${ic('clock',13)}<span class="warn-c">截止 ${a.ddl}</span></span><span>${gradingLabel(a)}</span></div>
-    <div class="asg-prog" style="margin-top:0;margin-bottom:16px"><div class="asg-bar ${pct>=100?'full':''}"><i data-w="${pct}"></i></div><span class="asg-num num">${sub} / ${a.total} 已交</span></div>
-    ${a.requirements ? `<div class="d-row"><div class="d-label">作业要求</div><div class="d-text" style="font-size:13px">${esc(a.requirements)}</div></div>` : ''}
-    <div class="d-label">提交情况</div>
-    <div class="card" style="padding:2px 14px">${a.subs.length ? a.subs.map(row).join('') : '<div class="empty" style="padding:24px">暂无学生提交</div>'}</div>` });
-  animateBars($('#sheetBody'));
-  $$('#sheetBody [data-sub]').forEach(r => r.onclick = () => { const s = a.subs[+r.dataset.sub]; if (s.state !== 'none') openHwReview(a, s); });
-}
-function openHwReview(a, s, imgIdx=0){
-  const n = Math.max(1, s.imgs), marks = Object.values(s.anno).reduce((t, x) => t + x.length, 0);
-  const editable = true;
-  openSheet({ title:'批阅作业', body:`
-    <button class="back-link" data-back>${ic('right',12)} 返回提交列表</button>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-      <span class="rv-stu"><span class="mini-av" style="background:${avColor(s.n)}">${s.n[0]}</span>${s.n}</span>${subjPill(a.subj)}
-      <span style="font-size:12px;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.title)}</span></div>
-    <div class="anno-thumb" id="hrOpen" style="${thumbStyle(a.subj, imgIdx)}" title="点击当前图片进入原图批阅">
-      <span style="color:${SUBJ[a.subj].c};opacity:.55">${ic('image',40)}</span>
-      ${marks ? `<span class="marks">批注 ${marks}</span>` : ''}<span class="open">${ic('brush',12)} 打开在线批改</span></div>
-    <div class="d-thumbs" style="margin-top:8px">${Array.from({ length:n }, (_, i) => `<button class="d-thumb ${i===imgIdx?'on':''}" data-i="${i}" style="${thumbStyle(a.subj, i)}" aria-label="查看第 ${i+1} 张图片"></button>`).join('')}</div>
-    <div class="f-hint" style="margin:-6px 0 14px">点击当前图片进入原图批阅 · 共 ${n} 张</div>
-    <div class="d-row"><div class="d-label">批阅方式</div><div class="d-text" style="font-size:13px">${gradingLabel(a)}</div></div>
-    ${s.note ? `<div class="d-row"><div class="d-label">学生备注</div><div class="d-cause" style="background:var(--surface-2);border-color:var(--border-soft)">${esc(s.note)}</div></div>` : ''}
-    ${a.gradingType === 'Percentage' ? `<div class="f-label">正确率</div><div class="grade-in"><input class="f-input num" id="hrVal" type="number" min="0" max="100" step="0.01" value="${s.score ?? ''}" placeholder="0–100"><span>%</span></div>`
-      : a.gradingType === 'Points' ? `<div class="f-label">得分</div><div class="grade-in"><input class="f-input num" id="hrVal" type="number" min="0" max="${a.maxScore}" step="0.01" value="${s.score ?? ''}" placeholder="0–${a.maxScore}"><span>/ ${a.maxScore} 分</span></div>` : ''}
-    <div class="f-label">评语</div><textarea class="f-textarea" id="hrCmt" maxlength="1000" placeholder="写点鼓励或改进建议">${esc(s.comment || '')}</textarea>`,
-    foot:`<button class="btn btn-primary btn-block" id="hrOk" ${editable ? '' : 'disabled'}>${s.state === 'done' ? '更新批阅' : '完成批阅'}</button>` });
-  bindBack(() => openAsgDetail(a));
-  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => openHwReview(a, s, +b.dataset.i));
-  $('#hrOpen').onclick = () => openAnno({ title:a.title, who:s.n, count:n, start:imgIdx, subj:a.subj, store:s.anno,
-    onClose: () => openHwReview(a, s, imgIdx) });
-  const val = $('#hrVal'), ok = $('#hrOk');
-  const valid = () => {
-    if (!val) return true;
-    const v = val.value === '' ? NaN : +val.value, max = a.gradingType === 'Percentage' ? 100 : a.maxScore;
-    return v >= 0 && v <= max;
-  };
-  const sync = () => { ok.disabled = !valid(); };
-  if (val) val.oninput = sync; sync();
-  ok.onclick = () => {
-    s.score = val ? +val.value : null; s.comment = $('#hrCmt').value.trim();
-    const first = s.state !== 'done'; s.state = 'done';
-    toast(first ? `已完成批阅 · ${s.n}` : `批阅已更新 · ${s.n}`);
-    openAsgDetail(a);
-  };
-}
 
 /* ---------- 在线批改（HomeworkAnnotationEditor） ---------- */
-function openAnno({ title, who, count, start=0, subj, store, onClose }){
-  let host = $('#anno');
-  if (!host){ host = document.createElement('div'); host.id = 'anno'; host.className = 'anno'; document.body.appendChild(host); }
-  const W = 620, H = 820;
-  let idx = start, tool = 'pen', color = '#E5484D', width = 4, sel = -1, zoom = 1, panX = 0, panY = 0, fit = 1, dirty = false;
-  const draft = {}; for (let i = 0; i < count; i++) draft[i] = (store[i] || []).map(x => JSON.parse(JSON.stringify(x)));
-  host.innerHTML = `
-    <div class="anno-bar" role="toolbar" aria-label="批改操作">
-      <div class="ttl">${esc(who)} · 原图批阅<small>${esc(title)}</small></div>
-      <div class="dv"></div>
-      <button class="ab" data-t="pan" title="拖动" aria-label="拖动">${ic('hand',16)}</button>
-      <button class="ab" data-t="sel" title="选择批注" aria-label="选择批注">${ic('cursor',15)}</button>
-      <div class="dv"></div>
-      <input type="color" id="anColor" value="${color}" title="批注颜色" aria-label="批注颜色">
-      <input type="range" id="anWidth" min="2" max="16" value="${width}" title="画笔粗细" aria-label="画笔粗细">
-      <button class="ab on" data-t="pen" title="画笔" aria-label="画笔">${ic('brush',15)}</button>
-      <button class="ab" data-t="check" title="打勾" aria-label="打勾">${ic('check',16)}</button>
-      <button class="ab" data-t="text" title="文字" aria-label="文字" style="font-weight:800;font-size:14px">T</button>
-      <div class="dv"></div>
-      <button class="ab" id="anUndo" title="撤销 (⌘Z)" aria-label="撤销">${ic('undo',15)}</button>
-      <button class="ab" id="anDel" title="删除所选批注" aria-label="删除所选批注" disabled>${ic('trash',15)}</button>
-      <span class="sp"></span>
-      <button class="ab" id="anClose" title="关闭" aria-label="关闭">${ic('x',15)} 关闭</button>
-      <button class="ab pri" id="anSave">${ic('check',14)} 保存批注</button>
-    </div>
-    <div class="anno-stage" id="anStage">
-      <div class="anno-paper" id="anPaper" style="left:0;top:0"><canvas id="anCv"></canvas></div>
-      <div class="anno-tip" id="anTip"></div>
-      <div class="anno-vp" role="group" aria-label="图片缩放">
-        <button class="ab" id="anZo" title="缩小" aria-label="缩小">${ic('zoomOut',15)}</button>
-        <button class="ab" id="anZi" title="放大" aria-label="放大">${ic('zoomIn',15)}</button>
-        <button class="ab" id="anZr" title="回到初始大小" aria-label="回到初始大小">${ic('reset',15)}</button>
-      </div>
-      ${count > 1 ? `<div class="anno-nav" role="group" aria-label="切换作业图片"><button class="ab" id="anPrev" aria-label="上一张">${ic('right',14)}</button><span id="anIdx"></span><button class="ab" id="anNext" aria-label="下一张">${ic('right',14)}</button></div>` : ''}
-    </div>`;
-  requestAnimationFrame(() => host.classList.add('show'));
-  const stage = $('#anStage'), paper = $('#anPaper'), cv = $('#anCv'), ctx = cv.getContext('2d');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  const layout = () => {
-    const r = stage.getBoundingClientRect();
-    fit = Math.min((r.width - 40) / W, (r.height - 90) / H);
-    const s = fit * zoom;
-    paper.style.transform = `translate(${(r.width - W * s) / 2 + panX}px, ${(r.height - H * s) / 2 + panY - 10}px) scale(${s})`;
-    $('#anTip').textContent = `${Math.round(zoom * 100)}% · ${{ pan:'拖动画面', sel:'点击选择批注，Delete 删除', pen:'按住拖动书写', check:'点击打勾', text:'点击放置文字' }[tool]}`;
-  };
-  const toPaper = e => {
-    const r = paper.getBoundingClientRect(), s = r.width / W;
-    return { x:(e.clientX - r.left) / s, y:(e.clientY - r.top) / s };
-  };
-  const drawBase = () => {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#FFFEFA'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#E3E7F0'; ctx.lineWidth = 1;
-    for (let y = 120; y < H - 30; y += 34){ ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(W - 40, y); ctx.stroke(); }
-    ctx.strokeStyle = '#F2C6C6'; ctx.beginPath(); ctx.moveTo(70, 40); ctx.lineTo(70, H - 30); ctx.stroke();
-    ctx.fillStyle = '#131A2A'; ctx.font = '700 20px -apple-system,"PingFang SC",sans-serif';
-    ctx.fillText(`${SUBJ[subj].n}作业 · 第 ${idx + 1} 页`, 84, 70);
-    ctx.font = '13px -apple-system,"PingFang SC",sans-serif'; ctx.fillStyle = '#8B93A7'; ctx.fillText(`${who}   ${title}`.slice(0, 44), 84, 96);
-    const lines = [
-      ['1. 解方程 x² − 6x + 5 = 0', '(x − 1)(x − 5) = 0，x₁ = 1，x₂ = 5'],
-      ['2. 求抛物线 y = x² − 4x + 3 的顶点', 'y = (x − 2)² − 1，顶点 (2, 1)'],
-      ['3. 已知 x² + 2x = 3，求 2x² + 4x − 1', '2(x² + 2x) − 1 = 5'],
-      ['4. 配方：x² + 6x + 4', '= (x + 3)² − 5'],
-      ['5. 若 y = ax² 过点 (2, 8)，求 a', 'a = 2']
-    ];
-    const rot = idx % lines.length;
-    lines.slice(rot).concat(lines.slice(0, rot)).forEach(([q, ans], i) => {
-      const y = 145 + i * 136;
-      ctx.fillStyle = '#131A2A'; ctx.font = '600 15px -apple-system,"PingFang SC",sans-serif'; ctx.fillText(q, 84, y);
-      ctx.fillStyle = '#2B3A8F'; ctx.font = 'italic 18px "Kaiti SC","STKaiti","KaiTi",serif'; ctx.fillText(ans, 104, y + 40);
-      ctx.fillText('∴ 答：' + ans.split('，').pop(), 104, y + 74);
-    });
-  };
-  const drawAnno = (a, i) => {
-    ctx.strokeStyle = ctx.fillStyle = a.color; ctx.lineWidth = a.w; ctx.lineCap = ctx.lineJoin = 'round';
-    if (a.type === 'pen'){ ctx.beginPath(); a.pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
-    if (a.type === 'check'){ const s = 10 + a.w * 3; ctx.beginPath(); ctx.moveTo(a.x - s, a.y); ctx.lineTo(a.x - s * .3, a.y + s * .7); ctx.lineTo(a.x + s, a.y - s * .9); ctx.stroke(); }
-    if (a.type === 'text'){ ctx.font = `700 ${12 + a.w * 2}px -apple-system,"PingFang SC",sans-serif`; ctx.fillText(a.text, a.x, a.y); }
-    if (i === sel){
-      const b = bbox(a); ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#4F46E5'; ctx.lineWidth = 1.5;
-      ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore();
-    }
-  };
-  const bbox = a => {
-    if (a.type === 'pen'){ const xs = a.pts.map(p => p.x), ys = a.pts.map(p => p.y); return { x:Math.min(...xs), y:Math.min(...ys), w:Math.max(...xs) - Math.min(...xs), h:Math.max(...ys) - Math.min(...ys) }; }
-    if (a.type === 'check'){ const s = 10 + a.w * 3; return { x:a.x - s, y:a.y - s, w:s * 2, h:s * 1.7 }; }
-    ctx.font = `700 ${12 + a.w * 2}px -apple-system,sans-serif`; const w = ctx.measureText(a.text).width, h = 12 + a.w * 2; return { x:a.x, y:a.y - h, w, h };
-  };
-  const redraw = () => {
-    drawBase(); draft[idx].forEach(drawAnno);
-    $('#anUndo').disabled = !draft[idx].length; $('#anDel').disabled = sel < 0;
-    const ix = $('#anIdx'); if (ix) ix.textContent = `${idx + 1} / ${count} · 批注 ${draft[idx].length}`;
-  };
-  const setTool = t => { tool = t; sel = t === 'sel' ? sel : -1; host.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    stage.className = 'anno-stage' + (t === 'pan' ? ' pan' : t === 'sel' ? ' sel' : ''); layout(); redraw(); };
-  host.querySelectorAll('[data-t]').forEach(b => b.onclick = () => setTool(b.dataset.t));
-  $('#anColor').oninput = e => { color = e.target.value; };
-  $('#anWidth').oninput = e => { width = +e.target.value; };
-  const undo = () => { if (draft[idx].pop()){ sel = -1; dirty = true; redraw(); } };
-  const del = () => { if (sel > -1){ draft[idx].splice(sel, 1); sel = -1; dirty = true; redraw(); } };
-  $('#anUndo').onclick = undo; $('#anDel').onclick = del;
-  const zoomBy = f => { zoom = Math.max(.5, Math.min(4, zoom * f)); layout(); };
-  $('#anZi').onclick = () => zoomBy(1.25); $('#anZo').onclick = () => zoomBy(.8); $('#anZr').onclick = () => { zoom = 1; panX = panY = 0; layout(); };
-  stage.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : .9); }, { passive:false });
-  const nav = d => { idx = (idx + d + count) % count; sel = -1; redraw(); };
-  if (count > 1){ $('#anPrev').onclick = () => nav(-1); $('#anNext').onclick = () => nav(1); }
-  let drag = null;
-  stage.onpointerdown = e => {
-    if (e.target.closest('.anno-vp,.anno-nav,input')) return;
-    const p = toPaper(e);
-    if (tool === 'pan'){ drag = { x:e.clientX, y:e.clientY, px:panX, py:panY }; stage.setPointerCapture(e.pointerId); return; }
-    if (tool === 'sel'){
-      sel = -1;
-      draft[idx].forEach((a, i) => { const b = bbox(a); if (p.x >= b.x - 10 && p.x <= b.x + b.w + 10 && p.y >= b.y - 10 && p.y <= b.y + b.h + 10) sel = i; });
-      redraw(); return;
-    }
-    if (tool === 'check'){ draft[idx].push({ type:'check', x:p.x, y:p.y, color, w:width }); dirty = true; redraw(); return; }
-    if (tool === 'text'){
-      const r = stage.getBoundingClientRect();
-      const inp = document.createElement('input');
-      inp.className = 'f-input'; inp.placeholder = '输入批注，回车确认';
-      Object.assign(inp.style, { position:'absolute', left:(e.clientX - r.left) + 'px', top:(e.clientY - r.top - 18) + 'px', width:'180px', zIndex:3 });
-      stage.appendChild(inp); setTimeout(() => inp.focus(), 0);
-      const commit = () => { const t = inp.value.trim(); inp.remove(); if (t){ draft[idx].push({ type:'text', x:p.x, y:p.y, text:t, color, w:width }); dirty = true; redraw(); } };
-      inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') commit(); if (ev.key === 'Escape') inp.remove(); };
-      inp.onblur = commit;
-      return;
-    }
-    drag = { pen:{ type:'pen', pts:[p], color, w:width } }; draft[idx].push(drag.pen); stage.setPointerCapture(e.pointerId);
-  };
-  stage.onpointermove = e => {
-    if (!drag) return;
-    if (drag.pen){ drag.pen.pts.push(toPaper(e)); redraw(); }
-    else { panX = drag.px + e.clientX - drag.x; panY = drag.py + e.clientY - drag.y; layout(); }
-  };
-  stage.onpointerup = stage.onpointercancel = () => { if (drag && drag.pen){ if (drag.pen.pts.length < 2) draft[idx].pop(); else dirty = true; redraw(); } drag = null; };
-  const onKey = e => {
-    if (!host.classList.contains('show')) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && sel > -1){ e.preventDefault(); del(); }
-    if (e.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKey);
-  const close = (saved) => {
-    host.classList.remove('show'); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', layout);
-    if (!saved && dirty) toast('未保存的批注已丢弃', 'err');
-    setTimeout(() => { host.innerHTML = ''; if (onClose) onClose(); }, 250);
-  };
-  $('#anClose').onclick = () => close(false);
-  $('#anSave').onclick = () => {
-    Object.keys(draft).forEach(k => { store[k] = draft[k]; });
-    const total = Object.values(draft).reduce((t, x) => t + x.length, 0);
-    toast(`批注已保存（共 ${total} 处）`); close(true);
-  };
-  window.addEventListener('resize', layout);
-  closeSheet(); layout(); redraw();
-}
 
 /* ---------- 打卡任务进度（TaskProgressModal → StudentCheckInCalendar） ---------- */
 function openCkProgress(a){
@@ -1879,7 +1616,7 @@ function openStuCalendar(a, s){
   const elapsed = a.day, seed = [...s.n].reduce((t, c) => t + c.charCodeAt(0), 0);
   const missIdx = new Set(); let need = Math.max(0, elapsed - 1 - s.actual);
   for (let i = 0; need > 0 && i < 400; i++){ const k = (seed + i * 7) % Math.max(1, elapsed - 1); if (!missIdx.has(k)){ missIdx.add(k); need--; } }
-  const model = { start: addDays(today0(), -(elapsed - 1)), total:a.total,
+  const model = { start: a.start ? new Date(a.start + 'T00:00') : addDays(today0(), -(elapsed - 1)), total:a.total,
     status: i => i > elapsed - 1 ? 'future' : i === elapsed - 1 ? (s.actual >= elapsed ? 'ok' : 'today') : missIdx.has(i) ? 'miss' : 'ok',
     onDay: date => openDayPhotos(`${s.n} · 打卡照片`, date, 1 + date.getDate() % 3, a.subj, () => openStuCalendar(a, s)) };
   openSheet({ title:`${s.n} · 打卡日历`, body:`<button class="back-link" data-back>${ic('right',12)} 返回进度</button>
@@ -1923,6 +1660,7 @@ function openPlanDetail(name, editing=false){
     bindBookUnitForm(em, { prefix:'pd' });
     $('#pdCancel').onclick = () => openPlanDetail(name, false);
     $('#pdSave').onclick = () => {
+      if (!em.bookId || !Number.isInteger(em.daily) || em.daily < 1 || em.daily > 200) return toast('每日新词数量须为 1–200', 'err');
       Object.assign(p, { bookId:em.bookId, unitIds:[...em.unitIds], dailyNewWords:em.daily, totalWords:scopeWords(em.bookId, em.unitIds) });
       toast(`已保存 ${name} 的计划参数，学生端将提示「老师调整了你的计划」`); openPlanDetail(name, false); if (state.tab === 'vocab' || state.tab === 'work') render(true);
     };
@@ -1977,7 +1715,7 @@ EXT_VIEWS.vocab = {
       : `<div style="display:grid;gap:14px">${overview}${plan}${recent}${ep}</div>`}</section>`;
   },
   bind(view){
-    view.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { state.vStu = b.dataset.vs; state.vEpPage = 1; render(); });
+    view.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { state.vStu = b.dataset.vs; state.workStu = state.vStu; state.vEpPage = 1; render(); });
     view.querySelectorAll('[data-vrf]').forEach(b => b.onclick = () => toast('已刷新（演示数据）'));
     const vp = view.querySelector('[data-vplan]'); if (vp) vp.onclick = () => openPlanDetail(state.vStu);
     const vn = view.querySelector('[data-vnew]'); if (vn) vn.onclick = () => openAssign('vocab');
@@ -1996,7 +1734,7 @@ EXT_AFTER_FNS.push(view => {
 });
 EXT_OPEN.assignvocab = () => openAssign('vocab');
 EXT_OPEN.grade = () => { const a = DB.asgDoing.find(x => x.id === 'a1'); if (a) openHwReview(a, a.subs[0]); };
-EXT_OPEN.anno = () => { const a = DB.asgDoing.find(x => x.id === 'a1'); if (a) openAnno({ title:a.title, who:a.subs[0].n, count:3, subj:a.subj, store:a.subs[0].anno, onClose:() => openHwReview(a, a.subs[0]) }); };
+EXT_OPEN.anno = () => { const a = DB.asgDoing.find(x => x.id === 'a1'); if (a) openAnno({ title:a.title, who:a.subs[0].n, count:3, subj:a.subj, store:a.subs[0].anno, onClose:index => openHwReview(a, a.subs[0], index) }); };
 EXT_OPEN.ckprogress = () => { const a = DB.asgDoing.find(x => x.type === 'checkin'); if (a) openCkProgress(a); };
 EXT_OPEN.stucal = () => { const a = DB.asgDoing.find(x => x.type === 'checkin'); if (a) openStuCalendar(a, a.stu[2]); };
 EXT_OPEN.plan = () => openPlanDetail('陈若愚');
@@ -2013,44 +1751,14 @@ const PORTALS = [
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-redesign.html' }
 ];
-const TABS = [
-  { id:'review', label:'待审核', icon:'okC' },
-  { id:'mistake', label:'错题本', icon:'book', title:'错题本' },
-  { id:'work',   label:'作业',  icon:'pen' },
-  { id:'vocab',  label:'单词',   icon:'abc', title:'背单词概览' },
-  { id:'me',     label:'我的',  icon:'user' }
-];
-const state = { tab:'review', rvSubj:0, rvStu:'all', batch:false, sel:new Set(), tAsgSeg:'doing', mkStu:'all', mkSubj:0 };
+const state = { tab:'review', rvSubj:0,  tAsgSeg:'doing', mkStu:'all', mkSubj:0 };
 
-function parseHash(){
-  const m = location.hash.match(/^#\/([a-z]+)/);
-  state.tab = m ? m[1] : 'review';
-  if (!['review','mistake','work','vocab','me'].includes(state.tab)) state.tab = 'review';
-}
 function go(tab){ location.hash = `#/${tab}`; }
 window.addEventListener('hashchange', () => { parseHash(); render(); });
 
 /* ============================================================
  * 顶栏
  * ============================================================ */
-function renderAppbar(){
-  const t = DB.t;
-  $('#appbar').innerHTML = `
-    <button class="who" id="whoBtn">
-      <span class="avatar" style="background:linear-gradient(135deg,#312E81,#4F46E5)">${t.name[0]}</span>
-      <span class="who-meta">
-        <span class="who-name">${t.name} 老师</span>
-        <span class="who-sub">${t.title} · ${DB.students.length} 名学生</span>
-      </span>
-    </button>
-    <div class="appbar-right">
-      <button class="icon-btn" id="bellBtn" aria-label="通知">${ic('bell',17)}<span class="dot"></span></button>
-      <button class="portal-tag" id="portalTag">${PORTAL.name}${ic('chevD',11)}</button>
-    </div>`;
-  $('#whoBtn').onclick = openWhoSheet;
-  $('#bellBtn').onclick = () => toast('暂无新通知', 'ok');
-  $('#portalTag').onclick = openPortalSheet;
-}
 function openPortalSheet(){
   openSheet({ title:'演示门户', body:`
     <div class="card me-list">
@@ -2064,152 +1772,15 @@ function openPortalSheet(){
     <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">三个角色共用同一条错题流水线</p>` });
   $$('#sheetBody [data-file]').forEach(b => b.onclick = () => { location.href = b.dataset.file; });
 }
-function openWhoSheet(){
-  openSheet({ title:'教师身份', body:`
-    <div class="card" style="padding:18px">
-      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
-        <span class="avatar" style="width:44px;height:44px;font-size:17px;background:linear-gradient(135deg,#312E81,#4F46E5)">王</span>
-        <div><div style="font-weight:700;font-size:15px">王立群 老师</div>
-        <div style="font-size:12px;color:var(--ink-3)">${DB.t.school}</div></div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${subjPill(2)}${subjPill(3)}<span class="pill" style="background:var(--surface-2);color:var(--ink-2)">任教 2 个科目</span></div>
-    </div>
-    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">可授权科目与学生名单由管理端统一配置</p>` });
-}
 
 /* ============================================================
  * 底部导航
  * ============================================================ */
-function renderTabbar(){
-  const badge = { review: DB.queue.length };
-  let html = '<span class="ind" id="tabInd"></span>';
-  TABS.forEach(d => {
-    const b = badge[d.id];
-    html += `<button class="tab-btn ${state.tab===d.id?'on':''}" data-tab="${d.id}">
-      ${ic(d.icon,21)}<span>${d.label}</span>${b?`<span class="bdg">${b}</span>`:''}</button>`;
-  });
-  $('#tabbar').innerHTML = html;
-  $$('#tabbar [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
-  requestAnimationFrame(moveTabInd);
-}
-function moveTabInd(){
-  const ind = $('#tabInd');
-  if (!ind) return;
-  const active = $$('#tabbar .tab-btn').find(b => b.classList.contains('on'));
-  if (!active){ ind.classList.remove('show'); return; }
-  ind.style.left = active.offsetLeft + 2 + 'px';
-  ind.style.width = active.offsetWidth - 4 + 'px';
-  ind.classList.add('show');
-}
-window.addEventListener('resize', moveTabInd);
 
 /* ============================================================
  * 待审核（裁决下沉到卡片 + 批量模式）
  * ============================================================ */
-function rReview(){
-  const q = DB.queue;
-  const subjects = [...new Set(q.map(i => i.subj))];
-  const counts = s => s === 0 ? q.length : q.filter(i => i.subj === s).length;
-  let shown = state.rvSubj === 0 ? q : q.filter(i => i.subj === state.rvSubj);
-  if (state.rvStu !== 'all') shown = shown.filter(i => i.stu === state.rvStu);
-  return `
-  <section class="sec">
-    <div class="queue-head">
-      <div><div class="qh-num num" data-count="${q.length}">0</div><div class="qh-label">条错题待审核</div></div>
-      <div class="qh-side"><div style="font-size:15px;font-weight:700;margin-bottom:2px">今日已审 <span class="num" data-count="23">0</span> 条</div>AI 已完成错因初判<br>确认即入库，退回将通知重拍</div>
-    </div>
-    <div class="chips">
-      <button class="chip ${state.rvSubj===0?'on':''}" data-rsubj="0">全部 <span class="n">${counts(0)}</span></button>
-      ${subjects.map(s => `<button class="chip ${state.rvSubj===s?'on':''}" data-rsubj="${s}">${SUBJ[s].n} <span class="n">${counts(s)}</span></button>`).join('')}
-      <button class="chip" id="batchToggle" style="margin-left:auto;${state.batch?'background:var(--ink);color:#fff;border-color:var(--ink)':''}">
-        ${state.batch ? '退出批量' : '批量处理'}</button>
-    </div>
-    <div class="chips">
-      <button class="chip ${state.rvStu==='all'?'on':''}" data-rstu="all">全部学生 <span class="n">${q.length}</span></button>
-      ${DB.students.map(s => `<button class="chip ${state.rvStu===s?'on':''}" data-rstu="${s}">${s} <span class="n">${q.filter(i => i.stu === s).length}</span>`).join('')}
-    </div>
-    <div id="rvList">
-      ${shown.length ? shown.map(rvCard).join('') : emptyCard('okC', '队列已清空，喝杯茶吧')}
-    </div>
-  </section>`;
-}
-function rvCard(i){
-  return `
-  <div class="card rv hoverable ${state.batch?'selecting':''}" data-rv="${i.id}">
-    ${state.batch ? `<button class="rv-check ${state.sel.has(i.id)?'on':''}" data-check="${i.id}">${state.sel.has(i.id)?ic('check',12):''}</button>` : ''}
-    <div class="rv-top">
-      <span class="rv-stu"><span class="mini-av" style="background:${avColor(i.stu)}">${i.stu[0]}</span>${i.stu}</span>
-      ${subjPill(i.subj)}<span class="know-tag">${esc(i.know)}</span>
-      <span class="rv-time">${i.time}</span>
-    </div>
-    <div class="rv-cause"><span class="ai-tag">${ic('spark',11)} AI 初判</span>${esc(i.ai)}</div>
-    <div class="rv-acts">
-      <span class="conf">置信度 <b>${i.conf}%</b> · ${i.imgs} 图</span>
-      <span class="spacer"></span>
-      <button class="btn btn-ghost btn-sm" data-act="rdetail" data-id="${i.id}">详情</button>
-      <button class="btn btn-danger-soft btn-sm" data-act="return" data-id="${i.id}">${ic('back',13)} 退回</button>
-      <button class="btn btn-primary btn-sm" data-act="confirm" data-id="${i.id}">${ic('check',13)} 确认</button>
-    </div>
-  </div>`;
-}
-function bindReview(root){
-  root.querySelectorAll('[data-rsubj]').forEach(b => b.onclick = () => { state.rvSubj = +b.dataset.rsubj; render(); });
-  root.querySelectorAll('[data-rstu]').forEach(b => b.onclick = () => { state.rvStu = b.dataset.rstu; render(); });
-  const bt = $('#batchToggle');
-  if (bt) bt.onclick = () => { state.batch = !state.batch; state.sel.clear(); render(); };
-  root.querySelectorAll('[data-check]').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    const id = b.dataset.check;
-    state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id);
-    b.classList.toggle('on'); b.innerHTML = state.sel.has(id) ? ic('check',12) : '';
-    updateBatchBar();
-  });
-  if (state.batch){
-    root.querySelectorAll('.rv.selecting').forEach(card => card.onclick = () => {
-      const chk = card.querySelector('[data-check]');
-      if (chk) chk.click();
-    });
-  }
-  updateBatchBar();
-}
-function updateBatchBar(){
-  const zone = $('#floatZone');
-  if (state.tab !== 'review' || !state.batch){ zone.innerHTML = ''; return; }
-  zone.innerHTML = `<div class="batch-bar show">
-    <span class="cnt-w">已选 <b>${state.sel.size}</b> 条</span>
-    <button class="bb-ok" id="bbOk">${ic('check',14)} 批量确认</button>
-    <button class="bb-cancel" id="bbCancel">取消</button></div>`;
-  $('#bbOk').onclick = () => {
-    if (!state.sel.size){ toast('请先勾选要确认的错题', 'err'); return; }
-    const n = state.sel.size;
-    removeQueueItems([...state.sel]);
-    state.sel.clear(); state.batch = false;
-    toast(`已批量确认 ${n} 条错题`);
-    setTimeout(render, 380);
-  };
-  $('#bbCancel').onclick = () => { state.batch = false; state.sel.clear(); render(); };
-}
-function removeQueueItems(ids){
-  ids.forEach(id => {
-    const el = document.querySelector(`[data-rv="${id}"]`);
-    if (el) el.classList.add('leaving-card');
-  });
-  setTimeout(() => {
-    DB.queue = DB.queue.filter(i => !ids.includes(i.id));
-  }, 320);
-}
-function confirmOne(id){
-  const item = DB.queue.find(i => i.id === id);
-  removeQueueItems([id]);
-  toast(`已确认入库 · ${item ? item.stu : ''}`);
-  setTimeout(render, 380);
-}
 /* openReturn：已由功能补全层提供（退回需填写原因） */
-function confirmReturn(id){
-  removeQueueItems([id]);
-  toast('已退回并通知上传人', 'ok');
-  setTimeout(render, 380);
-}
 /* openReviewDetail：已由功能补全层提供（科目/年级修正、AI 重新分析、必填退回原因） */
 </script>
 
@@ -2217,152 +1788,12 @@ function confirmReturn(id){
 /* ============================================================
  * 作业（进度可视化 + 布置）
  * ============================================================ */
-function rWork(){
-  const segs = [
-    { id:'doing', label:'进行中', n: DB.asgDoing.length },
-    { id:'done',  label:'已结束', n: DB.asgDone.length }
-  ];
-  const segHtml = `<div class="seg" id="asgSeg"><span class="seg-ind"></span>
-    ${segs.map(s => `<button class="${state.tAsgSeg===s.id?'on':''}" data-aseg="${s.id}">${s.label}<span class="cnt">${s.n}</span></button>`).join('')}</div>`;
-  let body = '';
-  if (state.tAsgSeg === 'doing'){
-    body = DB.asgDoing.map(a => {
-      if (a.type === 'vocab') return vocabAsgCard(a);
-      if (a.type === 'checkin'){
-        return `<div class="card asg hoverable pressable" data-ck="${a.id}">
-          <div class="hw-top">${subjPill(a.subj)}<span class="hw-title">${esc(a.title)}</span>
-            <span class="pill" style="background:var(--warn-bg);color:var(--warn)">打卡</span></div>
-          <div class="hw-meta"><span>第 ${a.day} 天 / 共 ${a.total} 天</span><span style="margin-left:auto;font-weight:700;color:var(--warn)">平均完成 ${a.avg}%</span></div>
-          <div style="margin-top:12px">
-            ${a.stu.map(s => `<div class="stu-row"><span class="mini-av" style="background:${avColor(s.n)};width:22px;height:22px">${s.n[0]}</span>
-              <span class="stu-name">${s.n}</span><div class="stu-bar"><i data-w="${s.p}"></i></div><span class="stu-pct num" data-count="${s.p}" data-dur="700">0</span><span style="font-size:11px;color:var(--ink-4)">%</span></div>`).join('')}
-          </div></div>`;
-      }
-      const pct = Math.round(a.submitted / a.total * 100);
-      return `<div class="card asg hoverable pressable" data-asg="${a.id}">
-        <div class="hw-top">${subjPill(a.subj)}<span class="hw-title">${esc(a.title)}</span></div>
-        <div class="hw-meta"><span style="display:inline-flex;align-items:center;gap:4px">${ic('clock',13)}<span class="warn-c">截止 ${a.ddl}</span></span></div>
-        <div class="asg-prog"><div class="asg-bar ${pct>=100?'full':''}"><i data-w="${pct}"></i></div>
-          <span class="asg-num num"><span data-count="${a.submitted}" data-dur="700">0</span> / ${a.total} 已交</span></div>
-      </div>`;
-    }).join('');
-  } else {
-    body = DB.asgDone.map(a => `
-      <div class="card asg">
-        <div class="hw-top">${subjPill(a.subj)}<span class="hw-title">${esc(a.title)}</span>
-          <span class="pill" style="background:var(--ok-bg);color:var(--ok)">全部提交</span></div>
-        <div class="asg-prog"><div class="asg-bar full"><i data-w="100"></i></div>
-          <span class="asg-num">${a.submitted} / ${a.total}</span></div>
-        <div class="hw-meta" style="margin-top:10px"><span>班级平均 <b style="color:var(--brand)">${a.avgScore}</b> 分</span></div>
-      </div>`).join('');
-  }
-  return `<section class="sec">${segHtml}${body}</section>`;
-}
-function bindWork(root){
-  const seg = $('#asgSeg');
-  if (seg){
-    const ind = seg.querySelector('.seg-ind');
-    const btns = [...seg.querySelectorAll('button')];
-    requestAnimationFrame(() => {
-      const on = btns.find(b => b.classList.contains('on'));
-      if (on){ ind.style.left = on.offsetLeft + 'px'; ind.style.width = on.offsetWidth + 'px'; }
-    });
-    btns.forEach(b => b.onclick = () => { state.tAsgSeg = b.dataset.aseg; render(); });
-    root.querySelectorAll('[data-asg]').forEach(c => c.onclick = () => {
-      const a = DB.asgDoing.find(x => x.id === c.dataset.asg);
-      if (a) openAsgDetail(a);
-    });
-  }
-  $('#floatZone').innerHTML = `<button class="fab" id="fabAssign">${ic('plus',17)} 布置任务</button>`;
-  $('#fabAssign').onclick = openAssign;
-}
 /* openAssign：已由功能补全层提供（通用作业 / 打卡任务 / 背单词） */
 
 /* ============================================================
  * 错题本（学科 + 学生双筛选）
  * ============================================================ */
-function rMistake(){
-  const list = DB.mistakes;
-  const subjects = [...new Set(list.map(m => m.subj))];
-  let shown = list;
-  if (state.mkSubj !== 0) shown = shown.filter(m => m.subj === state.mkSubj);
-  if (state.mkStu !== 'all') shown = shown.filter(m => m.stu === state.mkStu);
-  const cards = shown.map((m,i) => `
-    <div class="card mk hoverable pressable" data-mk="${m.id}">
-      <div class="mk-thumb" style="${thumbStyle(m.subj, i)}">
-        <span style="color:${SUBJ[m.subj].c}">${ic('image',24)}</span>
-        <span class="imgs">${m.imgs} 图</span>
-      </div>
-      <div class="mk-main">
-        <div class="mk-tags">
-          <span class="rv-stu"><span class="mini-av" style="background:${avColor(m.stu)};width:20px;height:20px;font-size:9px">${m.stu[0]}</span><span style="font-size:12px">${m.stu}</span></span>
-          ${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span>
-        </div>
-        <div class="mk-cause">${esc(m.cause)}</div>
-        <div class="mk-foot"><span class="ai">${ic('spark',11)} AI 错因</span><span style="margin-left:auto">${m.time}</span></div>
-      </div>
-    </div>`).join('');
-  return `
-  <section class="sec">
-    <div class="chips">
-      <button class="chip ${state.mkSubj===0?'on':''}" data-msubj="0">全部 <span class="n">${list.length}</span></button>
-      ${subjects.map(s => `<button class="chip ${state.mkSubj===s?'on':''}" data-msubj="${s}">${SUBJ[s].n} <span class="n">${list.filter(m=>m.subj===s).length}</span>`).join('')}
-    </div>
-    <div class="chips">
-      <button class="chip ${state.mkStu==='all'?'on':''}" data-mstu="all">全部学生 <span class="n">${list.length}</span></button>
-      ${DB.students.map(s => `<button class="chip ${state.mkStu===s?'on':''}" data-mstu="${s}">${s} <span class="n">${list.filter(m=>m.stu===s).length}</span>`).join('')}
-    </div>
-    ${shown.length ? `<div class="mk-list">${cards}</div>` : emptyCard('book', '没有符合条件的错题')}
-  </section>`;
-}
-function bindMistake(root){
-  root.querySelectorAll('[data-msubj]').forEach(b => b.onclick = () => { state.mkSubj = +b.dataset.msubj; render(); });
-  root.querySelectorAll('[data-mstu]').forEach(b => b.onclick = () => { state.mkStu = b.dataset.mstu; render(); });
-  root.querySelectorAll('[data-mk]').forEach(c => c.onclick = () => openMistake(c.dataset.mk));
-}
-function openMistake(id){
-  const m = DB.mistakes.find(x => x.id === id);
-  if (!m) return;
-  const s = SUBJ[m.subj];
-  openSheet({
-    title:'错题详情',
-    body:`
-      <div class="d-fig" id="mkFig" style="${thumbStyle(m.subj, 1)}">
-        <span style="color:${s.c};opacity:.55">${ic('image',40)}</span>
-        <div class="bbox" style="left:18%;top:30%;width:44%;height:34%"><em>AI 框选</em></div>
-      </div>
-      <div class="d-thumbs">${Array.from({length:m.imgs}, (_, i) => `<button class="d-thumb ${i===0?'on':''}" data-th="${i}" style="${thumbStyle(m.subj, i)}" aria-label="图 ${i+1}"></button>`).join('')}</div>
-      <div class="d-row"><div class="d-label">学生 / 学科 / 知识点</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <span class="rv-stu"><span class="mini-av" style="background:${avColor(m.stu)}">${m.stu[0]}</span>${m.stu}</span>
-          ${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span></div></div>
-      <div class="d-row"><div class="d-label">AI 错因分析</div>
-        <div class="d-cause" id="mdCause">${esc(m.cause)}</div></div>
-      <div class="d-row"><div class="d-label">收录信息</div>
-        <div class="d-text" style="color:var(--ink-3);font-size:13px">${m.time} 入库 · ${m.imgs} 张原图 · 审核通过</div></div>`,
-    foot:`<button class="btn btn-ghost" id="dRe">${ic('refresh',14)} AI 重新分析</button>
-          <button class="btn btn-primary" style="flex:1" id="dOk">${ic('check',14)} 确认无误</button>`
-  });
-  bindThumbs('mkFig', m.subj);
-  $('#dOk').onclick = () => { closeSheet(); toast('已核对，无需调整'); };
-  $('#dRe').onclick = () => {
-    $('#dRe').innerHTML = '<span class="spin"></span> 分析中…';
-    setTimeout(() => {
-      $('#mdCause').textContent = m.cause + '（重新分析后补充：建议安排同类题巩固。）';
-      $('#dRe').innerHTML = `${ic('refresh',14)} AI 重新分析`;
-      toast('AI 重新分析完成');
-    }, 1300);
-  };
-}
 /* Shared binder: thumbnail row swaps the main figure gradient */
-function bindThumbs(figId, subj){
-  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => {
-    $$('#sheetBody .d-thumb').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    const fig = document.getElementById(figId);
-    if (fig) fig.setAttribute('style', thumbStyle(subj, +b.dataset.th));
-  });
-}
 
 /* ============================================================
  * 作业详情 & 批阅（普通作业闭环）
@@ -2372,40 +1803,6 @@ function bindThumbs(figId, subj){
 /* ============================================================
  * 我的
  * ============================================================ */
-function rMe(){
-  const t = DB.t;
-  return `
-  <section class="sec">
-    <div class="card me-hero">
-      <span class="avatar" style="border-radius:16px;background:linear-gradient(135deg,#312E81,#4F46E5)">${t.name[0]}</span>
-      <div style="flex:1"><div class="me-name">${t.name} 老师</div>
-      <div class="me-sub">${t.phone} · ${t.school}</div></div>
-    </div>
-  </section>
-  <section class="sec">
-    <div class="sec-head"><span class="sec-title">任教信息</span></div>
-    <div class="card me-list">
-      <button class="me-item"><span class="mi-ic" style="background:var(--brand-bg);color:var(--brand)">${ic('book',15)}</span><span class="mi-t">授权科目</span><span class="mi-v">${t.title}</span></button>
-      <button class="me-item"><span class="mi-ic" style="background:var(--ok-bg);color:var(--ok)">${ic('users',15)}</span><span class="mi-t">我的学生</span><span class="mi-v num">${DB.students.length} 人</span>${ic('right',14)}</button>
-      <button class="me-item"><span class="mi-ic" style="background:var(--info-bg);color:var(--info)">${ic('spark',15)}</span><span class="mi-t">本周审核</span><span class="mi-v num">47 条</span>${ic('right',14)}</button>
-    </div>
-  </section>
-  <section class="sec">
-    <div class="sec-head"><span class="sec-title">学生名单</span></div>
-    <div class="card">
-      ${DB.students.map(s => `
-        <div class="kid-card"><span class="avatar" style="width:36px;height:36px;font-size:14px;background:${avColor(s)}">${s[0]}</span>
-        <div class="kid-main"><div class="kid-name">${s}</div><div class="kid-sub">错题 ${8 + s.length * 3} 道 · 本周打卡 ${4 + s.length % 3} 天</div></div>
-        <span style="color:var(--ink-4)">${ic('right',15)}</span></div>`).join('')}
-    </div>
-  </section>
-  <section class="sec">
-    <div class="sec-head"><span class="sec-title">通用</span></div>
-    <div class="card me-list">
-      ${pwdItem()}<button class="me-item" id="logout"><span class="mi-ic" style="background:var(--bad-bg);color:var(--bad)">${ic('back',15)}</span><span class="mi-t" style="color:var(--bad)">退出登录</span></button>
-    </div>
-  </section>`;
-}
 
 /* ============================================================
  * 短信验证码登录（抽屉式，对应共享组件 LoginDialog / sms-login）
@@ -2415,58 +1812,16 @@ function rMe(){
 /* ============================================================
  * 渲染调度（200ms 模糊过渡）
  * ============================================================ */
-function render(instant=false){
-  renderAppbar();
-  renderTabbar();
-  const view = $('#view');
-  const doRender = () => {
-    const ext = EXT_VIEWS[state.tab];
-    const html = ext ? ext.r() : state.tab === 'review' ? rReview()
-               : state.tab === 'mistake' ? rMistake()
-               : state.tab === 'work' ? rWork()
-               : rMe();
-    view.innerHTML = html;
-    view.scrollTop = 0;
-    $('#floatZone').innerHTML = '';
-    if (state.tab === 'review') bindReview(view);
-    if (state.tab === 'mistake') bindMistake(view);
-    if (state.tab === 'work') bindWork(view);
-    view.querySelectorAll('[data-act="confirm"]').forEach(b => b.onclick = () => confirmOne(b.dataset.id));
-    view.querySelectorAll('[data-act="return"]').forEach(b => b.onclick = () => openReturn(b.dataset.id));
-    view.querySelectorAll('[data-act="rdetail"]').forEach(b => b.onclick = () => openReviewDetail(b.dataset.id));
-    const lo = $('#logout'); if (lo) lo.onclick = openLogin;
-    if (ext && ext.bind) ext.bind(view);
-    EXT_AFTER(view);
-    animateNumbers(view);
-    animateBars(view);
-    // 深链自动打开抽屉：#/review?open=rdetail 等
-    const om = location.hash.match(/[?&]open=([a-z]+)/);
-    if (om){
-      const v = om[1];
-      setTimeout(() => {
-        if (EXT_OPEN[v]) EXT_OPEN[v]();
-        else if (v === 'rdetail' && DB.queue[0]) openReviewDetail(DB.queue[0].id);
-        else if (v === 'return' && DB.queue[0]) openReturn(DB.queue[0].id);
-        else if (v === 'assign') openAssign();
-        else if (v === 'assignck') openAssign('checkin');
-        else if (v === 'asg'){ const a = DB.asgDoing.find(x => x.type === 'normal'); if (a) openAsgDetail(a); }
-        else if (v === 'mistake' && DB.mistakes[0]) openMistake(DB.mistakes[0].id);
-        else if (v === 'who') openWhoSheet();
-        else if (v === 'login') openLogin();
-        else if (v === 'batch'){ state.batch = true; render(true); }
-      }, 320);
-    }
-    view.classList.remove('leaving');
-    view.classList.add('entering');
-    setTimeout(() => view.classList.remove('entering'), 300);
-  };
-  if (instant){ doRender(); return; }
-  view.classList.add('leaving');
-  setTimeout(doRender, 200);
-}
 
+</script>
+<script src="assets/k3-common.js"></script>
+<script src="assets/k3-annotation.js"></script>
+<script src="assets/k3-teacher.js"></script>
+<script>
 /* 初始化 */
 EXT_INIT();
+k3Init();
+k3TeacherInit();
 parseHash();
 render(true);
 if (!location.hash || location.hash === '#/') setTimeout(openLogin, 500);

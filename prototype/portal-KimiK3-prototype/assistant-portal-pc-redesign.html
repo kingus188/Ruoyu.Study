@@ -187,7 +187,7 @@ body{
 }
 .seg button.on .cnt{background:var(--brand);color:#fff}
 
-/* 首页（今日 / 工作台） */
+/* Record and card presentation */
 .greet{padding:4px 2px 18px}
 .greet h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
 .greet p{color:var(--ink-3);font-size:13px;margin-top:2px}
@@ -368,16 +368,6 @@ body{
 .conf{font-size:11px;color:var(--ink-3)}
 .conf b{color:var(--ok)}
 .rv.leaving-card{transition:all .35s var(--eo);opacity:0;transform:translateX(24px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:0;overflow:hidden}
-.batch-bar{
-  position:absolute;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:25;
-  background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;
-  display:flex;align-items:center;gap:10px;box-shadow:var(--sh-pop);
-  transform:translateY(140%);opacity:0;transition:transform .38s var(--spring),opacity .3s var(--eo);
-}
-.batch-bar.show{transform:none;opacity:1}
-.batch-bar .cnt-w{font-size:13px;font-weight:600}
-.batch-bar .cnt-w b{color:#A5B4FC}
-.batch-bar button{border:none;cursor:pointer;border-radius:8px;font-weight:600;font-family:inherit;transition:all .18s var(--eo)}
 .bb-ok{background:var(--brand);color:#fff;padding:9px 16px;font-size:13px;margin-left:auto}
 .bb-cancel{background:rgba(255,255,255,.12);color:#fff;padding:9px 12px;font-size:13px}
 
@@ -629,11 +619,6 @@ body{display:block;overflow:hidden}
 .sheet-body{padding:20px 24px}
 
 /* 批量操作栏 PC：悬浮底部居中（避开侧边栏） */
-.batch-bar{
-  position:fixed;left:50%;right:auto;bottom:26px;min-width:400px;margin-left:118px;
-  transform:translate(-50%,140%);
-}
-.batch-bar.show{transform:translate(-50%,0)}
 
 /* Toast PC：右上角 */
 .toast-zone{position:fixed;top:16px;left:auto;right:20px;align-items:flex-end}
@@ -1008,6 +993,7 @@ fieldset.fs[disabled]{opacity:.62}
 .pick[disabled]{opacity:.4;pointer-events:none}
 .btn-sm .spin{width:11px;height:11px}
 </style>
+<link rel="stylesheet" href="assets/k3.css">
 </head>
 <body>
 <div class="app">
@@ -1024,7 +1010,6 @@ fieldset.fs[disabled]{opacity:.62}
       <div><div class="tb-title" id="tbTitle"></div><div class="tb-sub" id="tbSub"></div></div>
       <div class="tb-right">
         <span id="pageActions"></span>
-        <button class="icon-btn" id="bellBtn" aria-label="通知"></button>
         <button class="portal-tag" id="portalTag"></button>
       </div>
     </header>
@@ -1056,12 +1041,12 @@ const DB = {
   a:{ name:'李静雯', phone:'137****5520', org:'南山校区 · 助教组', subjects:[2,4] },
   students:['陈若愚','张昊然','刘梦琪','赵子轩'],
   queue:[
-    { id:'q1', stu:'陈若愚', subj:2, know:'二次函数', ai:'配方时漏掉一次项系数一半的平方，顶点坐标错误。', conf:96, time:'8 分钟前', imgs:2 },
-    { id:'q2', stu:'张昊然', subj:4, know:'浮力', ai:'漂浮状态误认为浮力大于重力，未识别二力平衡。', conf:91, time:'15 分钟前', imgs:1 },
-    { id:'q3', stu:'刘梦琪', subj:2, know:'概率', ai:'不放回抽样按放回计算，条件概率分母错误。', conf:85, time:'32 分钟前', imgs:3 },
-    { id:'q4', stu:'赵子轩', subj:4, know:'电路', ai:'滑动变阻器阻值变化方向判断反了，电流趋势相反。', conf:88, time:'50 分钟前', imgs:1 },
-    { id:'q5', stu:'陈若愚', subj:2, know:'几何证明', ai:'误用 SSA 判定全等，需补充夹角条件。', conf:82, time:'1 小时前', imgs:1 },
-    { id:'q6', stu:'张昊然', subj:4, know:'压强', ai:'固体压强公式中受力面积单位未换算为平方米。', conf:94, time:'2 小时前', imgs:2 }
+    { id:'q1', stu:'陈若愚', subj:2, know:'二次函数', ai:'配方时漏掉一次项系数一半的平方，顶点坐标错误。', time:'8 分钟前', imgs:2 },
+    { id:'q2', stu:'张昊然', subj:4, know:'浮力', ai:'漂浮状态误认为浮力大于重力，未识别二力平衡。', time:'15 分钟前', imgs:1 },
+    { id:'q3', stu:'刘梦琪', subj:2, know:'概率', ai:'不放回抽样按放回计算，条件概率分母错误。', time:'32 分钟前', imgs:3 },
+    { id:'q4', stu:'赵子轩', subj:4, know:'电路', ai:'滑动变阻器阻值变化方向判断反了，电流趋势相反。', time:'50 分钟前', imgs:1 },
+    { id:'q5', stu:'陈若愚', subj:2, know:'几何证明', ai:'误用 SSA 判定全等，需补充夹角条件。', time:'1 小时前', imgs:1 },
+    { id:'q6', stu:'张昊然', subj:4, know:'压强', ai:'固体压强公式中受力面积单位未换算为平方米。', time:'2 小时前', imgs:2 }
   ],
   records:[
     { id:'u1', title:'数学试卷 · 3 张',   stu:'陈若愚', state:'run', pct:64,  text:'AI 识别中',          time:'10:24' },
@@ -1142,7 +1127,7 @@ function openSheet({ title, body, foot }){
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = body;
   const f = $('#sheetFoot');
-  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.style.display = 'none'; }
+  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.innerHTML = ''; f.style.display = 'none'; }
   $('#scrim').classList.add('show');
   $('#sheet').classList.add('show');
   sheetOpenFlag = true;
@@ -1216,7 +1201,7 @@ Object.assign(IC, {
 const pctText = (v, digits=1) => v == null ? '暂无作答' : `${(Math.round(v * 1000) / 10).toFixed(digits).replace(/\.0$/, '')}%`;
 const rateOf = d => d.a ? (d.a - d.e) / d.a : null;
 const DAY = 86400000;
-function today0(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function today0(){ return new Date(2026,9,18); }
 function addDays(d, n){ return new Date(d.getTime() + n * DAY); }
 function ymd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function mdText(d){ return `${d.getMonth()+1} 月 ${d.getDate()} 日`; }
@@ -1364,13 +1349,13 @@ function openChangePassword(){
   $('#pwCancel').onclick = closeSheet;
   $('#pwOk').onclick = () => {
     $('#pwOk').innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 修改中…'; $('#pwOk').disabled = true;
-    setTimeout(() => { closeSheet(); toast('密码已修改，下次请使用新密码登录'); }, 800);
+    setTimeout(() => { closeSheet(); toast('密码已修改，请重新登录'); openLogin(); }, 800);
   };
 }
 EXT_AFTER_FNS.push(() => { const b = $('#pwdBtn'); if (b) b.onclick = openChangePassword; });
 
 /* ---------- 打卡月历（CalendarGrid / StudentCheckInCalendar） ----------
- * model: { start:Date, total:Number, status:i => 'ok'|'late'|'miss'|'today'|'future', onDay:(date, i) => void } */
+ * model: { start:Date, total:Number, status:i => 'ok'|'ok'|'miss'|'today'|'future', onDay:(date, i) => void } */
 function mountCalendar(el, model){
   const t0 = today0();
   const end = addDays(model.start, model.total - 1);
@@ -1380,7 +1365,7 @@ function mountCalendar(el, model){
   const maxM = new Date(end.getFullYear(), end.getMonth(), 1);
   const stats = (() => {
     let done = 0;
-    for (let i = 0; i < model.total; i++){ const s = model.status(i); if (s === 'ok' || s === 'late') done++; }
+    for (let i = 0; i < model.total; i++){ const s = model.status(i); if (s === 'ok') done++; }
     return { done, rate: Math.round(done / model.total * 100) };
   })();
   const draw = () => {
@@ -1395,7 +1380,7 @@ function mountCalendar(el, model){
       const inRange = idx >= 0 && idx < model.total;
       const s = inRange ? model.status(idx) : null;
       const cls = !inRange ? '' : s === 'future' ? 'in' : s === 'today' ? 'in today' : s;
-      const lbl = !inRange ? '' : s === 'ok' ? '<i>✓</i>' : s === 'late' ? '<i>补</i>' : s === 'miss' ? '<i>缺</i>' : s === 'today' ? '<i>今</i>' : '';
+      const lbl = !inRange ? '' : s === 'ok' ? '<i>✓</i>' : s === 'miss' ? '<i>缺</i>' : s === 'today' ? '<i>今</i>' : '';
       cells += `<button class="d ${cls}" ${inRange ? `data-i="${idx}"` : 'disabled'} aria-label="${m+1}月${d}日">${d}${lbl}</button>`;
     }
     el.innerHTML = `
@@ -1407,9 +1392,9 @@ function mountCalendar(el, model){
       <div class="cal-head">${y} 年 ${m + 1} 月
         <div class="nav"><button data-nav="-1" ${cur <= minM ? 'disabled' : ''} aria-label="上个月">${ic('right',12)}</button><button data-nav="1" ${cur >= maxM ? 'disabled' : ''} aria-label="下个月">${ic('right',12)}</button></div></div>
       <div class="cal">${['一','二','三','四','五','六','日'].map(w => `<span class="wd">${w}</span>`).join('')}${cells}</div>
-      <div class="cal-legend"><span style="--c:var(--ok-bg)">已打卡（点击看照片）</span><span style="--c:var(--warn-bg)">补交</span><span style="--c:var(--bad-bg)">未提交</span><span style="--c:var(--surface-2)">待打卡</span></div>`;
+      <div class="cal-legend"><span style="--c:var(--ok-bg)">已打卡（点击看照片）</span><span style="--c:var(--bad-bg)">未提交</span><span style="--c:var(--surface-2)">待打卡</span></div>`;
     el.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + +b.dataset.nav, 1); draw(); });
-    el.querySelectorAll('.d.ok,.d.late').forEach(b => b.onclick = () => {
+    el.querySelectorAll('.d.ok').forEach(b => b.onclick = () => {
       const i = +b.dataset.i; if (model.onDay) model.onDay(addDays(model.start, i), i);
     });
   };
@@ -1635,7 +1620,7 @@ function openReviewDetail(id, panel){
     <div class="d-thumbs">${Array.from({ length:item.imgs }, (_, i) => `<button class="d-thumb ${i===0?'on':''}" data-th="${i}" style="${thumbStyle(item.subj, i)}" aria-label="第 ${i+1} 张"></button>`).join('')}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
       <span class="rv-stu"><span class="mini-av" style="background:${avColor(item.stu)}">${item.stu[0]}</span>${item.stu}</span>
-      <span class="know-tag">${esc(item.know)}</span><span style="margin-left:auto;font-size:11px;color:var(--ink-4)">${item.time} · 置信度 ${item.conf}%</span>
+      <span style="margin-left:auto;font-size:11px;color:var(--ink-4)">${item.time}</span>
     </div>
     <div class="f-row">
       <label><span class="d-label" style="display:block">科目</span><select class="f-select" id="rdSubj">${subjOpts.map(k => `<option value="${k}" ${+k===item.subj?'selected':''}>${SUBJ[k].n}</option>`).join('')}</select></label>
@@ -1673,7 +1658,7 @@ function openReviewDetail(id, panel){
         $('#rdRe').disabled = false;
         const ta = $('#rdCause');
         ta.value = `${item.ai.replace(/。$/, '')}${desc ? `；结合老师补充「${desc}」，` : '；'}建议回到对应例题，先圈出题目关键条件再列式。`;
-        ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
+        item.ai = ta.value; render(true); ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
         job.innerHTML = `<span class="job ok">${ic('check',12)} AI 重新分析完成 ✓</span>`;
       }, 2100);
     };
@@ -1683,10 +1668,10 @@ function openReviewDetail(id, panel){
       <h5>退回错题</h5>
       <div class="ip-sub">请填写退回原因，学生会在退回记录中看到该原因（必填）。</div>
       <div class="reason-chips" style="margin-bottom:8px">${RETURN_HINTS.map(h => `<button class="pick" data-h="${h}">${h}</button>`).join('')}</div>
-      <textarea class="f-textarea" id="rjReason" rows="2" placeholder="请输入退回原因"></textarea>
+      <textarea class="f-textarea" id="rjReason" rows="2" maxlength="500" placeholder="请输入退回原因"></textarea>
       <div class="ip-acts"><button class="btn btn-ghost btn-sm" data-x>取消</button><button class="btn btn-danger-soft btn-sm" id="rjGo" disabled>确认退回</button></div></div>`;
     const ta = $('#rjReason'), go = $('#rjGo');
-    const sync = () => { go.disabled = !ta.value.trim(); };
+    const sync = () => { go.disabled = !ta.value.trim() || ta.value.trim().length > 500; };
     ta.oninput = sync;
     $$('#rdPanel [data-h]').forEach(b => b.onclick = () => { ta.value = b.dataset.h; sync(); ta.focus(); });
     $('#rdPanel [data-x]').onclick = () => { $('#rdPanel').innerHTML = ''; };
@@ -1704,7 +1689,7 @@ function openReviewDetail(id, panel){
     const changed = [ns !== item.subj && '科目', ng !== item.grade && '年级', nc !== item.ai && '根因'].filter(Boolean);
     $('#rdOk').innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 处理中…'; $('#rdOk').disabled = true;
     setTimeout(() => {
-      closeSheet(); removeQueueItems([id]);
+      closeSheet(); DB.mistakes.unshift({id:'confirmed-'+id,stu:item.stu,subj:ns,grade:ng,cause:nc,imgs:item.imgs,time:'刚刚'}); removeQueueItems([id]);
       toast(changed.length ? `已确认入库（已修正${changed.join('、')}）· ${item.stu}` : `已确认入库 · ${item.stu}`);
       setTimeout(render, 380);
     }, 450);
@@ -1720,83 +1705,12 @@ EXT_OPEN.pwd = openChangePassword;
  * 功能补全层 · 上传记录（家长端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
  * 需要页面提供 window.REC = { list, remove, resubmit, subj, who }
  * ============================================================ */
-function openRecord(id, idx=0){
-  const p = REC.list().find(x => x.id === id); if (!p) return;
-  const subj = REC.subj(p), editable = p.state !== 'run';
-  idx = Math.min(idx, p.imgs - 1);
-  const stLabel = { run:'处理中', err:'识别失败', ret:'已退回' }[p.state];
-  const stCls = { run:'brand', err:'bad', ret:'warn' }[p.state];
-  openSheet({ title:'上传记录详情', body:`
-    <div class="iv" style="${thumbStyle(subj, idx)}">
-      <span style="color:${SUBJ[subj].c};opacity:.55">${ic('image',40)}</span>
-      ${p.imgs > 1 ? `<button class="nv p" data-nav="-1" aria-label="上一张">${ic('right',14)}</button><button class="nv n" data-nav="1" aria-label="下一张">${ic('right',14)}</button>` : ''}
-      <span class="cnt">${idx + 1} / ${p.imgs}</span>
-      ${editable && p.imgs > 1 ? `<button class="del-img" id="rdDelImg">${ic('trash',12)} 删除此图</button>` : ''}
-    </div>
-    <div class="d-thumbs">${Array.from({ length:p.imgs }, (_, i) => `<button class="d-thumb ${i===idx?'on':''}" data-i="${i}" style="${thumbStyle(subj, i)}" aria-label="第 ${i+1} 张"></button>`).join('')}</div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="badge ${stCls}">${stLabel}</span><span style="font-size:12px;color:var(--ink-3)">${REC.who(p)}${esc(p.title)} · ${p.time || '今天 08:12'}</span></div>
-    ${p.state === 'ret' ? `<div class="note-box warn"><b>${p.by || '老师'}退回原因：</b>${esc(p.reason)}</div>` : ''}
-    ${p.state === 'err' ? `<div class="note-box bad"><b>识别失败：</b>${esc(p.text)}，可追加清晰图片或重新上传。</div>` : ''}
-    ${p.state === 'run' ? `<div class="note-box info">${esc(p.text)} · ${p.pct}%，处理完成前不可修改。</div>` : ''}`,
-    foot: editable ? `<button class="btn btn-danger-soft" id="rdDel">${ic('trash',14)} 删除此记录</button>
-        <button class="btn btn-ghost" id="rdApp">${ic('plus',14)} 追加图片</button>
-        ${p.state === 'ret' ? `<button class="btn btn-primary" style="flex:1" id="rdRe">${ic('send',14)} 再次提交</button>` : ''}` : '' });
-  $$('#sheetBody [data-nav]').forEach(b => b.onclick = () => openRecord(id, (idx + +b.dataset.nav + p.imgs) % p.imgs));
-  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => openRecord(id, +b.dataset.i));
-  const di = $('#rdDelImg'); if (di) di.onclick = () => openConfirm({ title:'确认删除', danger:true, okText:'删除', desc:`删除第 ${idx + 1} 张图片后将无法恢复，是否继续？`,
-    onOk: () => { p.imgs--; p.title = p.title.replace(/\d+ 张/, `${p.imgs} 张`); toast('图片已删除'); render(); setTimeout(() => openRecord(id, 0), 260); }, onCancel: () => openRecord(id, idx) });
-  const dl = $('#rdDel'); if (dl) dl.onclick = () => openConfirm({ title:'确认删除', danger:true, okText:'删除', desc:'删除后将无法恢复，是否继续？',
-    onOk: () => { REC.remove(id); toast('记录已删除'); render(); }, onCancel: () => openRecord(id, idx) });
-  const ap = $('#rdApp'); if (ap) ap.onclick = () => openAppend({ title:p.title, imgs:p.imgs, max:9, back: () => openRecord(id, idx),
-    onDone: n => { p.imgs += n; p.title = p.title.replace(/\d+ 张/, `${p.imgs} 张`); render(); } });
-  const re = $('#rdRe'); if (re) re.onclick = () => REC.resubmit(id);
-}
 /* 追加图片（AppendImages）：选择 → 指纹校验 → 重复需移除 */
-function openAppend({ title, imgs, max, back, onDone }){
-  const room = max - imgs; let picked = [];
-  const draw = () => {
-    const dup = picked.filter(x => x.dup).length;
-    $('#apGrid').innerHTML = picked.map((x, i) => `<div class="up-tile" data-tid="${x.id}"><div class="ph" style="${thumbStyle(3, i)}"></div>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${SUBJ[3].c};opacity:.7">${ic('image',20)}</div>
-      <button class="del" data-rm="${x.id}">✕</button>${x.dup ? '<div class="ov dup" style="pointer-events:none">已存在</div>' : ''}</div>`).join('');
-    $('#apGrid').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { picked = picked.filter(x => x.id !== b.dataset.rm); draw(); });
-    $('#apInfo').innerHTML = picked.length ? `已选择 <b>${picked.length}</b> 张${dup ? ` · <span style="color:var(--warn);font-weight:600">${dup} 张重复</span>` : ''}` : `最多 ${room} 张`;
-    $('#apWarn').classList.toggle('show', dup > 0);
-    $('#apOk').disabled = !picked.length || dup > 0;
-  };
-  openSheet({ title:'追加图片', body:`
-    ${back ? `<button class="back-link" data-back>${ic('right',12)} 返回记录</button>` : ''}
-    <div class="d-text" style="font-size:13px;color:var(--ink-3);margin-bottom:10px">${esc(title)} · 当前 ${imgs} 张，还可追加 ${room} 张</div>
-    <div class="drop" id="apDrop">${ic('image',22)}<b>点击选择或拖拽图片</b><span id="apInfo">最多 ${room} 张</span></div>
-    <div class="up-grid" id="apGrid" style="margin-top:12px"></div>
-    <div class="note-box warn dup-warn" id="apWarn">存在重复图片，请移除后再上传</div>`,
-    foot:`<button class="btn btn-ghost" id="apClr">清空</button><button class="btn btn-primary" style="flex:1" id="apOk" disabled>${ic('send',14)} 确认追加</button>` });
-  if (back) bindBack(back);
-  $('#apDrop').onclick = () => {
-    if (picked.length >= room){ toast(`最多追加 ${room} 张`, 'err'); return; }
-    const n = Math.min(2, room - picked.length);
-    for (let i = 0; i < n; i++) picked.push({ id:'ap' + Date.now() + i, dup: picked.length === 1 });
-    draw();
-  };
-  $('#apClr').onclick = () => { picked = []; draw(); };
-  $('#apOk').onclick = () => { const n = picked.length; closeSheet(); if (onDone) onDone(n); toast(`已追加 ${n} 张图片，重新进入处理`); };
-}
 
 /* ---------- 上传：指纹校验（校验中 / 已存在） ---------- */
 let tileSeq = 0;
 function tileOverlay(t){
   return t.checking ? '<div class="ov chk"><span class="spin"></span>校验中</div>' : t.dup ? '<div class="ov dup">已存在</div>' : '';
-}
-function markTileChecks(){
-  upTiles.filter(t => !t.checked).forEach(t => {
-    t.checked = true; t.checking = true; const n = ++tileSeq;
-    setTimeout(() => {
-      t.checking = false; t.dup = n % 4 === 3;
-      const el = document.querySelector(`[data-tid="${t.id}"]`);
-      if (el){ const ov = el.querySelector('.ov'); if (ov) ov.remove(); if (t.dup) el.insertAdjacentHTML('beforeend', tileOverlay(t)); }
-      const w = $('#dupWarn'); if (w) w.classList.toggle('show', upTiles.some(x => x.dup));
-    }, 650 + Math.random() * 300);
-  });
 }
 
 EXT_AFTER_FNS.push(view => {
@@ -1817,7 +1731,7 @@ window.LOGIN_CFG = { portal:'助教端', sub:'仅限已绑定助教账号', grad
 window.REC = {
   list:() => DB.records,
   remove:id => { DB.records = DB.records.filter(x => x.id !== id); },
-  resubmit:id => { closeSheet(); resubmitRecord(id); },
+  resubmit:id => k3Resubmit(id),
   subj:r => r.subj || 2,
   who:r => r.stu ? `${r.stu} · ` : ''
 };
@@ -1831,12 +1745,6 @@ EXT_INIT_FNS.push(() => {
   if (u3) u3.reason = '';
 });
 /* 追加图片：对应 UploadRecordDetail 的「追加图片」入口 */
-function appendImages(id){
-  const r = DB.records.find(x => x.id === id); if (!r) return;
-  openAppend({ title:`${r.stu} · ${r.title}`, imgs:r.imgs, max:9, onDone: n => {
-    r.imgs += n; r.title = r.title.replace(/\d+ 张/, `${r.imgs} 张`); r.state = 'run'; r.text = '追加后重新识别'; r.pct = 12; render();
-  } });
-}
 EXT_OPEN.record = () => { const r = DB.records.find(x => x.state === 'ret'); if (r) openRecord(r.id); };
 </script>
 <script>
@@ -1849,65 +1757,16 @@ const PORTALS = [
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-pc-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-pc-redesign.html' }
 ];
-const TABS = [
-  { id:'home',    label:'工作台',   icon:'home',   title:'工作台' },
-  { id:'review',  label:'待审核',   icon:'okC',    title:'待审核队列' },
-  { id:'upload',  label:'代传上传', icon:'camera', title:'代传上传' },
-  { id:'mistake', label:'错题本',   icon:'book',   title:'错题本' },
-  { id:'me',      label:'我的',     icon:'user',   title:'我的' }
-];
 const state = {
   tab:'home',
-  rvSubj:0, rvStu:'all', batch:false, sel:new Set(),
+  rvSubj:0,
   mkStu:'all', mkSubj:0,
   upStu:'陈若愚'
 };
 
-function parseHash(){
-  const m = location.hash.match(/^#\/([a-z]+)/);
-  state.tab = m ? m[1] : 'home';
-  if (!TABS.some(t => t.id === state.tab)) state.tab = 'home';
-}
 function go(tab){ location.hash = `#/${tab}`; }
 window.addEventListener('hashchange', () => { parseHash(); render(); });
 
-function topSub(){
-  if (EXT_VIEWS[state.tab] && EXT_VIEWS[state.tab].sub) return EXT_VIEWS[state.tab].sub();
-  switch (state.tab){
-    case 'home':    return `${DB.a.subjects.map(s=>SUBJ[s].n).join(' / ')} · 绑定 ${DB.students.length} 名学生`;
-    case 'review':  return `助教初审 · 确认后入学生错题本 · 还剩 ${DB.queue.length} 条`;
-    case 'upload':  return '为绑定学生代传错题图片，计入对应学生流水线';
-    case 'mistake': return `跨学生浏览已入库错题 · 共 ${DB.mistakes.length} 道`;
-    default:        return '授权信息与工作量';
-  }
-}
-function renderChrome(){
-  $('#brandSub').textContent = PORTAL.name + ' · PC 演示';
-  const badge = { review: DB.queue.length };
-  $('#snav').innerHTML = '<span class="snav-ind" id="snavInd"></span>' + TABS.map(d =>
-    `<button class="snav-btn ${state.tab===d.id?'on':''}" data-tab="${d.id}">${ic(d.icon,18)}<span class="lbl">${d.label}</span>${badge[d.id]?`<span class="bdg">${badge[d.id]}</span>`:''}</button>`).join('');
-  $$('#snav [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
-  requestAnimationFrame(moveSnavInd);
-  $('#sideFoot').innerHTML = `<button class="sf-user" id="whoBtn">
-    <span class="avatar" style="background:linear-gradient(135deg,#0E7490,#0E9F6E)">${DB.a.name[0]}</span>
-    <span class="sf-meta"><span class="sf-name">${DB.a.name} · 助教</span><span class="sf-sub">${DB.a.org}</span></span></button>`;
-  $('#whoBtn').onclick = openWhoSheet;
-  const t = TABS.find(x => x.id === state.tab);
-  $('#tbTitle').textContent = t.title;
-  $('#tbSub').textContent = topSub();
-  $('#pageActions').innerHTML = '';
-  const bb = $('#bellBtn'); bb.innerHTML = `${ic('bell',17)}<span class="dot"></span>`; bb.onclick = () => toast('暂无新通知');
-  const pt = $('#portalTag'); pt.innerHTML = `${PORTAL.name}${ic('chevD',11)}`; pt.onclick = openPortalSheet;
-}
-function moveSnavInd(){
-  const ind = $('#snavInd');
-  if (!ind) return;
-  const on = $$('#snav .snav-btn').find(b => b.classList.contains('on'));
-  if (!on){ ind.classList.remove('show'); return; }
-  ind.style.top = on.offsetTop + 'px';
-  ind.classList.add('show');
-}
-window.addEventListener('resize', moveSnavInd);
 
 function openPortalSheet(){
   openSheet({ title:'演示门户（PC 版）', body:`
@@ -1923,203 +1782,15 @@ function openPortalSheet(){
       手机版演示：<a href="${PORTAL.mobile}" style="color:var(--brand);font-weight:600;text-decoration:none">${PORTAL.mobile}</a></p>` });
   $$('#sheetBody [data-file]').forEach(b => b.onclick = () => { location.href = b.dataset.file; });
 }
-function openWhoSheet(){
-  const a = DB.a;
-  openSheet({ title:'助教身份', body:`
-    <div class="card" style="padding:18px">
-      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
-        <span class="avatar" style="width:44px;height:44px;font-size:17px;background:linear-gradient(135deg,#0E7490,#0E9F6E)">${a.name[0]}</span>
-        <div><div style="font-weight:700;font-size:15px">${a.name}</div>
-        <div style="font-size:12px;color:var(--ink-3)">${a.org}</div></div>
-      </div>
-      <div class="d-label">授权科目</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${a.subjects.map(subjPill).join('')}</div>
-      <div class="d-label">绑定学生（${DB.students.length}）</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${DB.students.map(s => `<span class="know-tag" style="padding:4px 10px">${s}</span>`).join('')}</div>
-    </div>
-    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">科目与学生绑定由管理端统一配置</p>` });
-}
 
 /* ============================================================
- * 工作台
+ * 上传记录
  * ============================================================ */
-function rHome(){
-  const needFix = DB.records.filter(r => r.state === 'err' || r.state === 'ret');
-  const running = DB.records.filter(r => r.state === 'run');
-  const preview = DB.queue.slice(0, 4);
-  return `
-  <section class="sec">
-    <div class="greet" style="padding-bottom:16px">
-      <h1>${greetWord()}，${DB.a.name.slice(1)}</h1>
-      <p>今天已代传 12 份 · 待审核 ${DB.queue.length} 条 · 待跟进 ${needFix.length} 条</p>
-    </div>
-    <div class="grid-4">
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--brand-bg);color:var(--brand)">${ic('camera',15)}</span>
-        <div class="v num" data-count="12">0</div><div class="l">今日代传</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--ink-4)">昨日 9 份</div>
-      </div>
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--warn-bg);color:var(--warn)">${ic('okC',15)}</span>
-        <div class="v num" data-count="${DB.queue.length}">0<small>条</small></div><div class="l">待审核</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--warn)">最早 2 小时前</div>
-      </div>
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--bad-bg);color:var(--bad)">${ic('alert',15)}</span>
-        <div class="v num" data-count="${needFix.length}">0<small>条</small></div><div class="l">失败 / 退回待处理</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--ink-4)">今天 16:40 产生</div>
-      </div>
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--ok-bg);color:var(--ok)">${ic('spark',15)}</span>
-        <div class="v num" data-count="47">0<small>条</small></div><div class="l">本周已审核</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--ok)">较上周 +31%</div>
-      </div>
-    </div>
-  </section>
-
-  <div class="col-2-1 sec">
-    <div>
-      <div class="sec-head"><span class="sec-title">最新待审核</span>
-        <button class="sec-more" data-goto="review">进入队列 ${DB.queue.length} 条</button></div>
-      <div class="grid-2">${preview.map(rvCard).join('')}</div>
-    </div>
-    <div>
-      <div class="sec-head"><span class="sec-title">待办</span><span class="sec-sub">失败与退回需要跟进</span></div>
-      <div class="card" style="margin-bottom:24px">
-        ${needFix.length ? needFix.map(r => `
-          <div class="todo">
-            <span class="todo-ic" style="background:${r.state==='err'?'var(--bad-bg)':'var(--warn-bg)'};color:${r.state==='err'?'var(--bad)':'var(--warn)'}">${ic(r.state==='err'?'alert':'back',17)}</span>
-            <div class="todo-main"><div class="todo-t">${esc(r.title)}</div>
-              <div class="todo-s">${r.stu} · ${esc(r.text)} · ${r.time}</div></div>
-            <div class="todo-act">
-              <button class="btn btn-ghost btn-sm" data-act="append" data-id="${r.id}">追加图片</button>
-              <button class="btn btn-primary btn-sm" data-act="resubmit" data-id="${r.id}">重新提交</button>
-            </div>
-          </div>`).join('') :
-          `<div class="empty" style="padding:32px"><div class="eic">${ic('okC',26)}</div>没有待跟进的记录</div>`}
-      </div>
-      <div class="sec-head"><span class="sec-title">识别中</span><span class="sec-sub">${running.length} 条</span></div>
-      <div class="card">
-        ${running.length ? running.map(r => `
-          <div class="proc" data-rec="${r.id}" style="cursor:pointer">
-            <span class="proc-thumb" style="background:var(--brand-bg);color:var(--brand)">${ic('image',18)}</span>
-            <div class="proc-main">
-              <div class="proc-t">${esc(r.title)}<span style="font-weight:400;color:var(--ink-3);font-size:11px"> · ${r.stu}</span></div>
-              <div class="proc-s run">${esc(r.text)} · ${r.pct}%</div>
-              <div class="proc-bar"><i data-w="${r.pct}"></i></div>
-            </div>
-          </div>`).join('') : `<div class="empty" style="padding:28px"><div class="eic">${ic('okC',26)}</div>暂无进行中的识别</div>`}
-      </div>
-    </div>
-  </div>`;
-}
 
 /* ============================================================
  * 待审核（与教师端同构）
  * ============================================================ */
-function rReview(){
-  const q = DB.queue;
-  const subjects = [...new Set(q.map(i => i.subj))];
-  const counts = s => s === 0 ? q.length : q.filter(i => i.subj === s).length;
-  const stuCounts = n => n === 'all' ? q.length : q.filter(i => i.stu === n).length;
-  let shown = state.rvSubj === 0 ? q : q.filter(i => i.subj === state.rvSubj);
-  if (state.rvStu !== 'all') shown = shown.filter(i => i.stu === state.rvStu);
-  return `
-  <section class="sec">
-    <div class="queue-head">
-      <div><div class="qh-num num" data-count="${q.length}">0</div><div class="qh-label">条错题待初审</div></div>
-      <div class="qh-side"><div style="font-size:15px;font-weight:700;margin-bottom:2px">今日已审 <span class="num" data-count="18">0</span> 条</div>助教初审后入学生错题本<br>疑难件可退回让学生重拍</div>
-    </div>
-    <div class="chips">
-      <button class="chip ${state.rvSubj===0?'on':''}" data-rsubj="0">全部 <span class="n">${counts(0)}</span></button>
-      ${subjects.map(s => `<button class="chip ${state.rvSubj===s?'on':''}" data-rsubj="${s}">${SUBJ[s].n} <span class="n">${counts(s)}</span></button>`).join('')}
-      <button class="chip" id="batchToggle" style="margin-left:auto;${state.batch?'background:var(--ink);color:#fff;border-color:var(--ink)':''}">
-        ${state.batch ? '退出批量' : '批量处理'}</button>
-    </div>
-    <div class="chips">
-      <button class="chip ${state.rvStu==='all'?'on':''}" data-rstu="all">全部学生 <span class="n">${stuCounts('all')}</span></button>
-      ${DB.students.map(s => `<button class="chip ${state.rvStu===s?'on':''}" data-rstu="${s}">${s} <span class="n">${stuCounts(s)}</span></button>`).join('')}
-    </div>
-    ${shown.length ? `<div class="grid-2" id="rvList">${shown.map(rvCard).join('')}</div>` : emptyCard('okC', '队列已清空，喝杯茶吧')}
-  </section>`;
-}
-function rvCard(i){
-  return `
-  <div class="card rv hoverable ${state.batch?'selecting':''}" data-rv="${i.id}">
-    ${state.batch ? `<button class="rv-check ${state.sel.has(i.id)?'on':''}" data-check="${i.id}">${state.sel.has(i.id)?ic('check',12):''}</button>` : ''}
-    <div class="rv-top">
-      <span class="rv-stu"><span class="mini-av" style="background:${avColor(i.stu)}">${i.stu[0]}</span>${i.stu}</span>
-      ${subjPill(i.subj)}<span class="know-tag">${esc(i.know)}</span>
-      <span class="rv-time">${i.time}</span>
-    </div>
-    <div class="rv-cause"><span class="ai-tag">${ic('spark',11)} AI 初判</span>${esc(i.ai)}</div>
-    <div class="rv-acts">
-      <span class="conf">置信度 <b>${i.conf}%</b> · ${i.imgs} 图</span>
-      <span class="spacer"></span>
-      <button class="btn btn-ghost btn-sm" data-act="rdetail" data-id="${i.id}">详情</button>
-      <button class="btn btn-danger-soft btn-sm" data-act="return" data-id="${i.id}">${ic('back',13)} 退回</button>
-      <button class="btn btn-primary btn-sm" data-act="confirm" data-id="${i.id}">${ic('check',13)} 确认</button>
-    </div>
-  </div>`;
-}
-function bindReview(root){
-  root.querySelectorAll('[data-rsubj]').forEach(b => b.onclick = () => { state.rvSubj = +b.dataset.rsubj; render(); });
-  root.querySelectorAll('[data-rstu]').forEach(b => b.onclick = () => { state.rvStu = b.dataset.rstu; render(); });
-  const bt = $('#batchToggle');
-  if (bt) bt.onclick = () => { state.batch = !state.batch; state.sel.clear(); render(); };
-  root.querySelectorAll('[data-check]').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    const id = b.dataset.check;
-    state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id);
-    b.classList.toggle('on'); b.innerHTML = state.sel.has(id) ? ic('check',12) : '';
-    updateBatchBar();
-  });
-  if (state.batch){
-    root.querySelectorAll('.rv.selecting').forEach(card => card.onclick = () => {
-      const chk = card.querySelector('[data-check]');
-      if (chk) chk.click();
-    });
-  }
-  updateBatchBar();
-}
-function updateBatchBar(){
-  const zone = $('#floatZone');
-  if (state.tab !== 'review' || !state.batch){ zone.innerHTML = ''; return; }
-  zone.innerHTML = `<div class="batch-bar show">
-    <span class="cnt-w">已选 <b>${state.sel.size}</b> 条</span>
-    <button class="bb-ok" id="bbOk">${ic('check',14)} 批量确认</button>
-    <button class="bb-cancel" id="bbCancel">取消</button></div>`;
-  $('#bbOk').onclick = () => {
-    if (!state.sel.size){ toast('请先勾选要确认的错题', 'err'); return; }
-    const n = state.sel.size;
-    removeQueueItems([...state.sel]);
-    state.sel.clear(); state.batch = false;
-    toast(`已批量确认 ${n} 条错题`);
-    setTimeout(render, 380);
-  };
-  $('#bbCancel').onclick = () => { state.batch = false; state.sel.clear(); render(); };
-}
-function removeQueueItems(ids){
-  ids.forEach(id => {
-    const el = document.querySelector(`[data-rv="${id}"]`);
-    if (el) el.classList.add('leaving-card');
-  });
-  setTimeout(() => {
-    DB.queue = DB.queue.filter(i => !ids.includes(i.id));
-  }, 320);
-}
-function confirmOne(id){
-  const item = DB.queue.find(i => i.id === id);
-  removeQueueItems([id]);
-  toast(`已确认入库 · ${item ? item.stu : ''}`);
-  setTimeout(render, 380);
-}
 /* openReturn：已由功能补全层提供（退回需填写原因） */
-function confirmReturn(id){
-  removeQueueItems([id]);
-  toast('已退回并通知上传人', 'ok');
-  setTimeout(render, 380);
-}
 /* openReviewDetail：已由功能补全层提供（科目/年级修正、AI 重新分析、必填退回原因） */
 
 /* ============================================================
@@ -2127,255 +1798,16 @@ function confirmReturn(id){
  * ============================================================ */
 let upTiles = [];
 let upRunning = false;
-function rUpload(){
-  return `
-  <section class="sec">
-    <div class="chips" id="stuChips" style="margin-bottom:14px">
-      <span style="font-size:12px;color:var(--ink-3);align-self:center;flex:none">代谁上传：</span>
-      ${DB.students.map(s => `<button class="chip ${state.upStu===s?'on':''}" data-stu="${s}">${s}</button>`).join('')}
-    </div>
-    <div class="col-1-2">
-      <div>
-        <div class="card up-hero" style="margin-bottom:16px">
-          <button class="up-cam" id="camBig">${ic('camera',30)}</button>
-          <div class="up-title">为 ${esc(state.upStu)} 拍错题</div>
-          <div class="up-sub">自动去重 · 分片上传 · AI 识别错因 · 审核后入库</div>
-          <div class="up-alt"><button class="btn btn-ghost btn-sm" id="albumBtn">${ic('image',14)} 从相册选择</button></div>
-        </div>
-        <div class="card" id="tileCard" style="padding:18px;display:${upTiles.length?'block':'none'}">
-          <div class="sec-head" style="margin-bottom:10px"><span class="sec-title">已选图片</span><span class="sec-sub" id="tileCnt">${upTiles.length} / 9</span>
-            <button class="sec-more" id="clearTiles">清空</button></div>
-          <div class="up-grid" id="upGrid"></div>
-          <button class="btn btn-primary btn-block" style="margin-top:14px" id="startUp">${ic('send',15)} 开始上传</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="in-head">上传记录 <span class="sec-sub">${DB.records.length} 条</span></div>
-        ${DB.records.length ? DB.records.map(r => `
-          <div class="proc" data-rec="${r.id}" style="cursor:pointer">
-            <span class="proc-thumb" style="background:${r.state==='err'?'var(--bad-bg)':r.state==='ret'?'var(--warn-bg)':'var(--brand-bg)'};color:${r.state==='err'?'var(--bad)':r.state==='ret'?'var(--warn)':'var(--brand)'}">${ic(r.state==='err'?'alert':r.state==='ret'?'back':'image',18)}</span>
-            <div class="proc-main">
-              <div class="proc-t">${esc(r.title)}<span style="font-weight:400;color:var(--ink-3);font-size:11px"> · ${r.stu}</span></div>
-              <div class="proc-s ${r.state==='err'?'err':r.state==='ret'?'ret':'run'}">${r.state==='run' ? esc(r.text)+' · '+r.pct+'%' : esc(r.text)} · ${r.time}</div>
-              <div class="proc-bar ${r.state==='err'?'err':r.state==='ret'?'ret':''}"><i data-w="${r.pct}"></i></div>
-            </div>
-            ${r.state!=='run' ? `<button class="btn btn-ghost btn-sm" data-act="resubmit" data-id="${r.id}">重提</button><button class="btn btn-danger-soft btn-sm" data-act="delrec" data-id="${r.id}">删除</button>` : ''}
-          </div>`).join('') : `<div class="empty" style="padding:28px"><div class="eic">${ic('okC',26)}</div>暂无上传记录</div>`}
-      </div>
-    </div>
-  </section>`;
-}
-function bindUpload(root){
-  root.querySelectorAll('[data-stu]').forEach(b => b.onclick = () => { state.upStu = b.dataset.stu; render(); });
-  const drawTiles = () => {
-    const g = $('#upGrid'); if (!g) return;
-    g.innerHTML = upTiles.map((t, i) => `
-      <div class="up-tile ${t.done?'done':''}" data-tid="${t.id}" style="animation-delay:${i*40}ms">
-        <div class="ph" style="${thumbStyle(t.subj, i)}"></div>
-        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${SUBJ[t.subj].c};opacity:.7">${ic('image',22)}</div>
-        ${!upRunning ? `<button class="del" data-del="${t.id}">✕</button>` : ''}
-        <div class="prog"><i style="width:${t.pct}%"></i></div>
-        <div class="done-mark">${ic('check',26)}</div>${tileOverlay(t)}
-      </div>`).join('');
-    if (!upRunning){
-      g.innerHTML += `<button class="up-add" id="addMore">${ic('plus',18)}<span>添加</span></button>`;
-      const am = $('#addMore'); if (am) am.onclick = () => addTiles(1);
-      g.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-        upTiles = upTiles.filter(t => t.id !== b.dataset.del); render();
-      });
-    }
-    const cnt = $('#tileCnt'); if (cnt) cnt.textContent = `${upTiles.length} / 9`;
-    const sec = $('#tileCard'); if (sec) sec.style.display = upTiles.length ? 'block' : 'none';
-  };
-  const addTiles = n => {
-    if (upRunning) return;
-    const subjKeys = DB.a.subjects.length ? DB.a.subjects : Object.keys(SUBJ).map(Number);
-    for (let i = 0; i < n && upTiles.length < 9; i++){
-      upTiles.push({ id:'t' + Date.now() + i, subj:subjKeys[Math.floor(Math.random()*subjKeys.length)], pct:0, done:false });
-    }
-    markTileChecks();
-    render();
-  };
-  const cb = $('#camBig');   if (cb) cb.onclick = () => { addTiles(1); toast('已拍摄 1 张', 'ok'); };
-  const ab = $('#albumBtn'); if (ab) ab.onclick = () => addTiles(3);
-  const cl = $('#clearTiles'); if (cl) cl.onclick = () => { upTiles = []; render(); };
-  const st = $('#startUp');
-  if (st) st.onclick = () => {
-    if (!upTiles.length){ toast('请先拍照或选择图片', 'err'); return; }
-    if (upTiles.some(t => t.dup || t.checking)){ toast('存在重复图片，请移除标记为「已存在」的图片后再上传', 'err'); return; }
-    upRunning = true;
-    st.disabled = true; st.innerHTML = '<span class="spin"></span> 上传中…';
-    drawTiles();
-    upTiles.forEach((t, i) => {
-      const iv = setInterval(() => {
-        t.pct = Math.min(100, t.pct + 8 + Math.random() * 14);
-        const bar = $$('#upGrid .up-tile')[i];
-        if (bar) bar.querySelector('.prog i').style.width = t.pct + '%';
-        if (t.pct >= 100){ clearInterval(iv); t.done = true; if (bar) bar.classList.add('done'); }
-      }, 160);
-    });
-    setTimeout(() => {
-      DB.records.unshift({ id:'u' + Date.now(), title:`新上传错题 · ${upTiles.length} 张`, stu:state.upStu, pct:8, state:'run', text:'排队等待 AI 识别', time:'刚刚' });
-      upTiles = []; upRunning = false;
-      toast(`已为 ${state.upStu} 提交，AI 识别排队中`);
-      setTimeout(render, 500);
-    }, 2400);
-  };
-  drawTiles();
-}
-function resubmitRecord(id){
-  const r = DB.records.find(x => x.id === id);
-  if (r){ r.state = 'run'; r.text = '重新提交中'; r.pct = 15; }
-  toast('已重新提交，进入上传队列');
-  render();
-}
 /* Delete an upload record after a confirm sheet (mirrors DELETE /api/upload-record/{id}) */
-function deleteRecord(id){
-  const r = DB.records.find(x => x.id === id);
-  if (!r) return;
-  openSheet({
-    title:'删除上传记录',
-    body:`<div class="d-text" style="margin-bottom:10px"><b>${esc(r.title)}</b><span style="color:var(--ink-3);font-size:13px"> · ${r.stu}</span></div>
-      <div class="d-text" style="color:var(--ink-3);font-size:13px">删除后不可恢复，AI 识别结果将一并清除</div>`,
-    foot:`<button class="btn btn-ghost" id="delCancel">取消</button>
-          <button class="btn btn-danger-soft" style="flex:1" id="delOk">确认删除</button>`
-  });
-  $('#delCancel').onclick = closeSheet;
-  $('#delOk').onclick = () => {
-    closeSheet();
-    DB.records = DB.records.filter(x => x.id !== id);
-    toast('上传记录已删除');
-    render();
-  };
-}
-/* appendImages：已由功能补全层提供（追加图片 + 指纹校验） */
+/* Upload recovery is provided by assets/k3-records.js. */
 
 /* ============================================================
  * 错题本（学生 + 学科双筛选）
  * ============================================================ */
-function rMistake(){
-  const list = DB.mistakes;
-  const subjects = [...new Set(list.map(m => m.subj))];
-  let shown = list;
-  if (state.mkStu !== 'all') shown = shown.filter(m => m.stu === state.mkStu);
-  if (state.mkSubj !== 0) shown = shown.filter(m => m.subj === state.mkSubj);
-  return `
-  <section class="sec">
-    <div class="chips">
-      <button class="chip ${state.mkStu==='all'?'on':''}" data-mstu="all">全部学生 <span class="n">${list.length}</span></button>
-      ${DB.students.map(s => `<button class="chip ${state.mkStu===s?'on':''}" data-mstu="${s}">${s} <span class="n">${list.filter(m=>m.stu===s).length}</span></button>`).join('')}
-    </div>
-    <div class="chips">
-      <button class="chip ${state.mkSubj===0?'on':''}" data-msubj="0">全部学科</button>
-      ${subjects.map(s => `<button class="chip ${state.mkSubj===s?'on':''}" data-msubj="${s}">${SUBJ[s].n}</button>`).join('')}
-    </div>
-    ${shown.length ? `<div class="grid-3">${shown.map((m,i) => `
-      <div class="card mk hoverable pressable" data-mk="${m.id}">
-        <div class="mk-thumb" style="${thumbStyle(m.subj, i)}">
-          <span style="color:${SUBJ[m.subj].c}">${ic('image',24)}</span>
-          <span class="imgs">${m.imgs} 图</span>
-        </div>
-        <div class="mk-main">
-          <div class="mk-tags">
-            <span class="rv-stu"><span class="mini-av" style="background:${avColor(m.stu)};width:20px;height:20px;font-size:9px">${m.stu[0]}</span><span style="font-size:12px">${m.stu}</span></span>
-            ${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span>
-          </div>
-          <div class="mk-cause">${esc(m.cause)}</div>
-          <div class="mk-foot"><span class="ai">${ic('spark',11)} AI 错因</span><span style="margin-left:auto">${m.time}</span></div>
-        </div>
-      </div>`).join('')}</div>` : emptyCard('book', '没有符合条件的错题')}
-  </section>`;
-}
-function bindMistake(root){
-  root.querySelectorAll('[data-mstu]').forEach(b => b.onclick = () => { state.mkStu = b.dataset.mstu; render(); });
-  root.querySelectorAll('[data-msubj]').forEach(b => b.onclick = () => { state.mkSubj = +b.dataset.msubj; render(); });
-  root.querySelectorAll('[data-mk]').forEach(c => c.onclick = () => openMistake(c.dataset.mk));
-}
-function openMistake(id){
-  const m = DB.mistakes.find(x => x.id === id);
-  if (!m) return;
-  const s = SUBJ[m.subj];
-  openSheet({
-    title:'错题详情',
-    body:`
-      <div class="d-fig" id="mdFig" style="${thumbStyle(m.subj, 1)}">
-        <span style="color:${s.c};opacity:.55">${ic('image',40)}</span>
-        <div class="bbox" style="left:18%;top:30%;width:44%;height:34%"><em>错题框选区域</em></div>
-      </div>
-      <div class="d-thumbs">
-        ${Array.from({length:m.imgs}, (_,i) => `<button class="d-thumb${i===0?' on':''}" data-th="${i}" style="${thumbStyle(m.subj, i)}" aria-label="第 ${i+1} 张"></button>`).join('')}
-      </div>
-      <div class="d-row"><div class="d-label">学生 / 学科 / 知识点</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <span class="rv-stu"><span class="mini-av" style="background:${avColor(m.stu)}">${m.stu[0]}</span>${m.stu}</span>
-          ${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span></div></div>
-      <div class="d-row"><div class="d-label">AI 错因分析</div>
-        <div class="d-cause" id="mdCause">${esc(m.cause)}</div></div>
-      <div class="d-row"><div class="d-label">收录信息</div>
-        <div class="d-text" style="color:var(--ink-3);font-size:13px">${m.time} · ${m.imgs} 张原图 · 助教代传入库</div></div>`,
-    foot:`<button class="btn btn-ghost" id="dRe">${ic('refresh',14)} AI 重新分析</button>
-          <button class="btn btn-primary" style="flex:1" id="dOk">确认无误</button>`
-  });
-  /* Thumb strip: switch main figure gradient and move the .on marker */
-  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => {
-    $$('#sheetBody .d-thumb').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    $('#mdFig').setAttribute('style', thumbStyle(m.subj, +b.dataset.th));
-  });
-  $('#dOk').onclick = () => { closeSheet(); toast('已核对，无需调整'); };
-  $('#dRe').onclick = () => {
-    $('#dRe').innerHTML = '<span class="spin"></span> 分析中…';
-    setTimeout(() => {
-      $('#mdCause').textContent = m.cause + '（重新分析后补充：建议安排同类题巩固。）';
-      $('#dRe').innerHTML = `${ic('refresh',14)} AI 重新分析`;
-      toast('AI 重新分析完成');
-    }, 1300);
-  };
-}
 
 /* ============================================================
  * 我的
  * ============================================================ */
-function rMe(){
-  const a = DB.a;
-  return `
-  <section class="sec">
-    <div class="card me-hero">
-      <span class="avatar" style="border-radius:16px;background:linear-gradient(135deg,#0E7490,#0E9F6E)">${a.name[0]}</span>
-      <div style="flex:1"><div class="me-name">${a.name}</div>
-      <div class="me-sub">${a.phone} · ${a.org}</div></div>
-    </div>
-  </section>
-  <div class="col-2-1 sec">
-    <div>
-      <div class="sec-head"><span class="sec-title">绑定学生</span></div>
-      <div class="card">
-        ${DB.students.map(s => `
-          <div class="kid-card"><span class="avatar" style="width:36px;height:36px;font-size:14px;background:${avColor(s)}">${s[0]}</span>
-          <div class="kid-main"><div class="kid-name">${s}</div>
-          <div class="kid-sub">错题 ${DB.mistakes.filter(m=>m.stu===s).length} 道 · 待审 ${DB.queue.filter(q=>q.stu===s).length} 条</div></div>
-          <span style="color:var(--ink-4)">${ic('right',15)}</span></div>`).join('')}
-      </div>
-    </div>
-    <div>
-      <div class="sec-head"><span class="sec-title">授权信息</span></div>
-      <div class="card me-list" style="margin-bottom:24px">
-        <button class="me-item"><span class="mi-ic" style="background:var(--brand-bg);color:var(--brand)">${ic('book',15)}</span><span class="mi-t">授权科目</span><span class="mi-v">${a.subjects.map(s=>SUBJ[s].n).join(' / ')}</span></button>
-        <button class="me-item"><span class="mi-ic" style="background:var(--ok-bg);color:var(--ok)">${ic('users',15)}</span><span class="mi-t">绑定学生</span><span class="mi-v num">${DB.students.length} 人</span>${ic('right',14)}</button>
-        <button class="me-item"><span class="mi-ic" style="background:var(--info-bg);color:var(--info)">${ic('spark',15)}</span><span class="mi-t">本周工作量</span><span class="mi-v num">代传 86 · 审核 47</span>${ic('right',14)}</button>
-      </div>
-      <div class="sec-head"><span class="sec-title">通用</span></div>
-      <div class="card me-list">
-        <button class="me-item" id="bellSet"><span class="mi-ic" style="background:var(--surface-2);color:var(--ink-2)">${ic('bell',15)}</span><span class="mi-t">消息通知</span>${ic('right',14)}</button>
-        ${pwdItem()}<button class="me-item" id="logout"><span class="mi-ic" style="background:var(--bad-bg);color:var(--bad)">${ic('back',15)}</span><span class="mi-t" style="color:var(--bad)">退出登录</span></button>
-      </div>
-    </div>
-  </div>`;
-}
-function bindMe(root){
-  const bs = $('#bellSet'); if (bs) bs.onclick = () => toast('通知设置（演示）', 'ok');
-  const lo = $('#logout'); if (lo) lo.onclick = openLogin;
-}
 
 /* ============================================================
  * 短信验证码登录（抽屉式，对应共享组件 LoginDialog / sms-login）
@@ -2385,57 +1817,14 @@ function bindMe(root){
 /* ============================================================
  * 渲染调度
  * ============================================================ */
-function render(instant=false){
-  renderChrome();
-  const view = $('#view');
-  const doRender = () => {
-    const ext = EXT_VIEWS[state.tab];
-    const html = ext ? ext.r() : state.tab === 'home' ? rHome()
-               : state.tab === 'review' ? rReview()
-               : state.tab === 'upload' ? rUpload()
-               : state.tab === 'mistake' ? rMistake()
-               : rMe();
-    view.innerHTML = html;
-    $('#floatZone').innerHTML = '';
-    if (state.tab === 'review') bindReview(view);
-    if (state.tab === 'upload') bindUpload(view);
-    if (state.tab === 'mistake') bindMistake(view);
-    if (state.tab === 'me') bindMe(view);
-    view.querySelectorAll('[data-act="confirm"]').forEach(b => b.onclick = () => confirmOne(b.dataset.id));
-    view.querySelectorAll('[data-act="return"]').forEach(b => b.onclick = () => openReturn(b.dataset.id));
-    view.querySelectorAll('[data-act="rdetail"]').forEach(b => b.onclick = () => openReviewDetail(b.dataset.id));
-    view.querySelectorAll('[data-act="resubmit"]').forEach(b => b.onclick = () => resubmitRecord(b.dataset.id));
-    view.querySelectorAll('[data-act="delrec"]').forEach(b => b.onclick = () => deleteRecord(b.dataset.id));
-    view.querySelectorAll('[data-act="append"]').forEach(b => b.onclick = () => appendImages(b.dataset.id));
-    view.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => go(b.dataset.goto));
-    if (ext && ext.bind) ext.bind(view);
-    EXT_AFTER(view);
-    animateNumbers(view);
-    animateBars(view);
-    const om = location.hash.match(/[?&]open=([a-z]+)/);
-    if (om){
-      const v = om[1];
-      setTimeout(() => {
-        if (EXT_OPEN[v]) EXT_OPEN[v]();
-        else if (v === 'rdetail' && DB.queue[0]) openReviewDetail(DB.queue[0].id);
-        else if (v === 'return' && DB.queue[0]) openReturn(DB.queue[0].id);
-        else if (v === 'mistake' && DB.mistakes[0]) openMistake(DB.mistakes[0].id);
-        else if (v === 'who') openWhoSheet();
-        else if (v === 'login') openLogin();
-        else if (v === 'batch'){ state.batch = true; render(true); }
-      }, 320);
-    }
-    view.classList.remove('leaving');
-    view.classList.add('entering');
-    setTimeout(() => view.classList.remove('entering'), 300);
-  };
-  if (instant){ doRender(); return; }
-  view.classList.add('leaving');
-  setTimeout(doRender, 200);
-}
 
+</script>
+<script src="assets/k3-common.js"></script>
+<script src="assets/k3-records.js"></script>
+<script>
 /* 初始化 */
 EXT_INIT();
+k3Init();
 parseHash();
 render(true);
 if (!location.hash || location.hash === '#/') setTimeout(openLogin, 500);

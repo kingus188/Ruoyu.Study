@@ -187,7 +187,7 @@ body{
 }
 .seg button.on .cnt{background:var(--brand);color:#fff}
 
-/* 首页（今日 / 工作台） */
+/* Record and card presentation */
 .greet{padding:4px 2px 18px}
 .greet h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
 .greet p{color:var(--ink-3);font-size:13px;margin-top:2px}
@@ -368,16 +368,6 @@ body{
 .conf{font-size:11px;color:var(--ink-3)}
 .conf b{color:var(--ok)}
 .rv.leaving-card{transition:all .35s var(--eo);opacity:0;transform:translateX(24px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:0;overflow:hidden}
-.batch-bar{
-  position:absolute;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:25;
-  background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;
-  display:flex;align-items:center;gap:10px;box-shadow:var(--sh-pop);
-  transform:translateY(140%);opacity:0;transition:transform .38s var(--spring),opacity .3s var(--eo);
-}
-.batch-bar.show{transform:none;opacity:1}
-.batch-bar .cnt-w{font-size:13px;font-weight:600}
-.batch-bar .cnt-w b{color:#A5B4FC}
-.batch-bar button{border:none;cursor:pointer;border-radius:8px;font-weight:600;font-family:inherit;transition:all .18s var(--eo)}
 .bb-ok{background:var(--brand);color:#fff;padding:9px 16px;font-size:13px;margin-left:auto}
 .bb-cancel{background:rgba(255,255,255,.12);color:#fff;padding:9px 12px;font-size:13px}
 
@@ -629,11 +619,6 @@ body{display:block;overflow:hidden}
 .sheet-body{padding:20px 24px}
 
 /* 批量操作栏 PC：悬浮底部居中（避开侧边栏） */
-.batch-bar{
-  position:fixed;left:50%;right:auto;bottom:26px;min-width:400px;margin-left:118px;
-  transform:translate(-50%,140%);
-}
-.batch-bar.show{transform:translate(-50%,0)}
 
 /* Toast PC：右上角 */
 .toast-zone{position:fixed;top:16px;left:auto;right:20px;align-items:flex-end}
@@ -1008,6 +993,7 @@ fieldset.fs[disabled]{opacity:.62}
 .pick[disabled]{opacity:.4;pointer-events:none}
 .btn-sm .spin{width:11px;height:11px}
 </style>
+<link rel="stylesheet" href="assets/k3.css">
 </head>
 <body>
 <div class="app">
@@ -1024,7 +1010,6 @@ fieldset.fs[disabled]{opacity:.62}
       <div><div class="tb-title" id="tbTitle"></div><div class="tb-sub" id="tbSub"></div></div>
       <div class="tb-right">
         <span id="pageActions"></span>
-        <button class="icon-btn" id="bellBtn" aria-label="通知"></button>
         <button class="portal-tag" id="portalTag"></button>
       </div>
     </header>
@@ -1058,14 +1043,6 @@ const DB = {
     { id:'c1', name:'陈若愚', grade:'初二', school:'南山第二外国语学校', color:'#4F46E5', isDefault:true },
     { id:'c2', name:'陈若曦', grade:'五年级', school:'育才第三小学', color:'#0E7490', isDefault:false }
   ],
-  stats:{
-    c1:{ weekNew:30, todoHw:2, reviewing:3, streak:12 },
-    c2:{ weekNew:12, todoHw:1, reviewing:1, streak:5 }
-  },
-  trend:{
-    c1:[2,4,3,6,5,7,3],
-    c2:[1,2,1,3,2,2,1]
-  },
   mistakes:{
     c1:[
       { id:'m1', subj:2, know:'二次函数', cause:'配方时漏掉一次项系数一半的平方，导致顶点坐标计算错误。', time:'今天 09:24', imgs:2 },
@@ -1089,8 +1066,8 @@ const DB = {
         { id:'h1', type:'normal', subj:2, title:'《二次函数》练习册 P45–47', deadline:'今天 21:00', teacher:'王老师', urgent:true },
         { id:'h4', type:'normal', subj:4, title:'电路分析预习题（3 道）', deadline:'明天 18:00', teacher:'李老师', urgent:false }
       ],
-      checkin:{ id:'h0', subj:3, title:'21 天英语单词打卡', streak:12, total:21, done:12,
-        week:['ok','ok','ok','late','ok','ok','miss','ok','ok','ok','late','ok','today','future'] },
+      checkin:{ id:'h0', subj:3, title:'21 天英语单词打卡', total:21, done:12,
+        week:['ok','ok','ok','ok','ok','ok','miss','ok','ok','ok','ok','ok','today','future'] },
       submitted:[
         { id:'h2', subj:4, title:'浮力专题卷（拍照 3 张）', time:'昨天 20:14', state:'待批阅', note:'第 3 题不太确定，麻烦老师重点看下' }
       ],
@@ -1100,7 +1077,7 @@ const DB = {
     },
     c2:{
       todo:[ { id:'h5', type:'normal', subj:2, title:'分数口算天天练 P12', deadline:'今天 20:00', teacher:'周老师', urgent:true } ],
-      checkin:{ id:'h6', subj:3, title:'14 天课文朗读打卡', streak:5, total:14, done:5,
+      checkin:{ id:'h6', subj:3, title:'14 天课文朗读打卡', total:14, done:5,
         week:['ok','ok','miss','ok','ok','today','future','future','future','future','future','future','future','future'] },
       submitted:[],
       reviewed:[ { id:'h7', subj:2, title:'期中模拟卷', score:88, comment:'计算题全对，应用题审题要圈关键词。', time:'上周' } ]
@@ -1187,7 +1164,7 @@ function openSheet({ title, body, foot }){
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = body;
   const f = $('#sheetFoot');
-  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.style.display = 'none'; }
+  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.innerHTML = ''; f.style.display = 'none'; }
   $('#scrim').classList.add('show');
   $('#sheet').classList.add('show');
   sheetOpenFlag = true;
@@ -1259,7 +1236,7 @@ Object.assign(IC, {
 const pctText = (v, digits=1) => v == null ? '暂无作答' : `${(Math.round(v * 1000) / 10).toFixed(digits).replace(/\.0$/, '')}%`;
 const rateOf = d => d.a ? (d.a - d.e) / d.a : null;
 const DAY = 86400000;
-function today0(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function today0(){ return new Date(2026,9,18); }
 function addDays(d, n){ return new Date(d.getTime() + n * DAY); }
 function ymd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function mdText(d){ return `${d.getMonth()+1} 月 ${d.getDate()} 日`; }
@@ -1407,13 +1384,13 @@ function openChangePassword(){
   $('#pwCancel').onclick = closeSheet;
   $('#pwOk').onclick = () => {
     $('#pwOk').innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 修改中…'; $('#pwOk').disabled = true;
-    setTimeout(() => { closeSheet(); toast('密码已修改，下次请使用新密码登录'); }, 800);
+    setTimeout(() => { closeSheet(); toast('密码已修改，请重新登录'); openLogin(); }, 800);
   };
 }
 EXT_AFTER_FNS.push(() => { const b = $('#pwdBtn'); if (b) b.onclick = openChangePassword; });
 
 /* ---------- 打卡月历（CalendarGrid / StudentCheckInCalendar） ----------
- * model: { start:Date, total:Number, status:i => 'ok'|'late'|'miss'|'today'|'future', onDay:(date, i) => void } */
+ * model: { start:Date, total:Number, status:i => 'ok'|'ok'|'miss'|'today'|'future', onDay:(date, i) => void } */
 function mountCalendar(el, model){
   const t0 = today0();
   const end = addDays(model.start, model.total - 1);
@@ -1423,7 +1400,7 @@ function mountCalendar(el, model){
   const maxM = new Date(end.getFullYear(), end.getMonth(), 1);
   const stats = (() => {
     let done = 0;
-    for (let i = 0; i < model.total; i++){ const s = model.status(i); if (s === 'ok' || s === 'late') done++; }
+    for (let i = 0; i < model.total; i++){ const s = model.status(i); if (s === 'ok') done++; }
     return { done, rate: Math.round(done / model.total * 100) };
   })();
   const draw = () => {
@@ -1438,7 +1415,7 @@ function mountCalendar(el, model){
       const inRange = idx >= 0 && idx < model.total;
       const s = inRange ? model.status(idx) : null;
       const cls = !inRange ? '' : s === 'future' ? 'in' : s === 'today' ? 'in today' : s;
-      const lbl = !inRange ? '' : s === 'ok' ? '<i>✓</i>' : s === 'late' ? '<i>补</i>' : s === 'miss' ? '<i>缺</i>' : s === 'today' ? '<i>今</i>' : '';
+      const lbl = !inRange ? '' : s === 'ok' ? '<i>✓</i>' : s === 'miss' ? '<i>缺</i>' : s === 'today' ? '<i>今</i>' : '';
       cells += `<button class="d ${cls}" ${inRange ? `data-i="${idx}"` : 'disabled'} aria-label="${m+1}月${d}日">${d}${lbl}</button>`;
     }
     el.innerHTML = `
@@ -1450,19 +1427,15 @@ function mountCalendar(el, model){
       <div class="cal-head">${y} 年 ${m + 1} 月
         <div class="nav"><button data-nav="-1" ${cur <= minM ? 'disabled' : ''} aria-label="上个月">${ic('right',12)}</button><button data-nav="1" ${cur >= maxM ? 'disabled' : ''} aria-label="下个月">${ic('right',12)}</button></div></div>
       <div class="cal">${['一','二','三','四','五','六','日'].map(w => `<span class="wd">${w}</span>`).join('')}${cells}</div>
-      <div class="cal-legend"><span style="--c:var(--ok-bg)">已打卡（点击看照片）</span><span style="--c:var(--warn-bg)">补交</span><span style="--c:var(--bad-bg)">未提交</span><span style="--c:var(--surface-2)">待打卡</span></div>`;
+      <div class="cal-legend"><span style="--c:var(--ok-bg)">已打卡（点击看照片）</span><span style="--c:var(--bad-bg)">未提交</span><span style="--c:var(--surface-2)">待打卡</span></div>`;
     el.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + +b.dataset.nav, 1); draw(); });
-    el.querySelectorAll('.d.ok,.d.late').forEach(b => b.onclick = () => {
+    el.querySelectorAll('.d.ok').forEach(b => b.onclick = () => {
       const i = +b.dataset.i; if (model.onDay) model.onDay(addDays(model.start, i), i);
     });
   };
   draw();
 }
 /* week[] 旧 mock（ok/late/miss/today/future）→ 日历模型 */
-function calendarFromWeek(c){
-  const ti = Math.max(0, c.week.indexOf('today'));
-  return { start: addDays(today0(), -ti), total: c.total, status: i => c.week[i] || 'future' };
-}
 function openDayPhotos(title, date, n, subj, back){
   openSheet({ title, body:`
     ${back ? `<button class="back-link" data-back>${ic('right',12)} 返回日历</button>` : ''}
@@ -1655,83 +1628,12 @@ function epListHtml(items, page, size, idPrefix){
  * 功能补全层 · 上传记录（家长端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
  * 需要页面提供 window.REC = { list, remove, resubmit, subj, who }
  * ============================================================ */
-function openRecord(id, idx=0){
-  const p = REC.list().find(x => x.id === id); if (!p) return;
-  const subj = REC.subj(p), editable = p.state !== 'run';
-  idx = Math.min(idx, p.imgs - 1);
-  const stLabel = { run:'处理中', err:'识别失败', ret:'已退回' }[p.state];
-  const stCls = { run:'brand', err:'bad', ret:'warn' }[p.state];
-  openSheet({ title:'上传记录详情', body:`
-    <div class="iv" style="${thumbStyle(subj, idx)}">
-      <span style="color:${SUBJ[subj].c};opacity:.55">${ic('image',40)}</span>
-      ${p.imgs > 1 ? `<button class="nv p" data-nav="-1" aria-label="上一张">${ic('right',14)}</button><button class="nv n" data-nav="1" aria-label="下一张">${ic('right',14)}</button>` : ''}
-      <span class="cnt">${idx + 1} / ${p.imgs}</span>
-      ${editable && p.imgs > 1 ? `<button class="del-img" id="rdDelImg">${ic('trash',12)} 删除此图</button>` : ''}
-    </div>
-    <div class="d-thumbs">${Array.from({ length:p.imgs }, (_, i) => `<button class="d-thumb ${i===idx?'on':''}" data-i="${i}" style="${thumbStyle(subj, i)}" aria-label="第 ${i+1} 张"></button>`).join('')}</div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="badge ${stCls}">${stLabel}</span><span style="font-size:12px;color:var(--ink-3)">${REC.who(p)}${esc(p.title)} · ${p.time || '今天 08:12'}</span></div>
-    ${p.state === 'ret' ? `<div class="note-box warn"><b>${p.by || '老师'}退回原因：</b>${esc(p.reason)}</div>` : ''}
-    ${p.state === 'err' ? `<div class="note-box bad"><b>识别失败：</b>${esc(p.text)}，可追加清晰图片或重新上传。</div>` : ''}
-    ${p.state === 'run' ? `<div class="note-box info">${esc(p.text)} · ${p.pct}%，处理完成前不可修改。</div>` : ''}`,
-    foot: editable ? `<button class="btn btn-danger-soft" id="rdDel">${ic('trash',14)} 删除此记录</button>
-        <button class="btn btn-ghost" id="rdApp">${ic('plus',14)} 追加图片</button>
-        ${p.state === 'ret' ? `<button class="btn btn-primary" style="flex:1" id="rdRe">${ic('send',14)} 再次提交</button>` : ''}` : '' });
-  $$('#sheetBody [data-nav]').forEach(b => b.onclick = () => openRecord(id, (idx + +b.dataset.nav + p.imgs) % p.imgs));
-  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => openRecord(id, +b.dataset.i));
-  const di = $('#rdDelImg'); if (di) di.onclick = () => openConfirm({ title:'确认删除', danger:true, okText:'删除', desc:`删除第 ${idx + 1} 张图片后将无法恢复，是否继续？`,
-    onOk: () => { p.imgs--; p.title = p.title.replace(/\d+ 张/, `${p.imgs} 张`); toast('图片已删除'); render(); setTimeout(() => openRecord(id, 0), 260); }, onCancel: () => openRecord(id, idx) });
-  const dl = $('#rdDel'); if (dl) dl.onclick = () => openConfirm({ title:'确认删除', danger:true, okText:'删除', desc:'删除后将无法恢复，是否继续？',
-    onOk: () => { REC.remove(id); toast('记录已删除'); render(); }, onCancel: () => openRecord(id, idx) });
-  const ap = $('#rdApp'); if (ap) ap.onclick = () => openAppend({ title:p.title, imgs:p.imgs, max:9, back: () => openRecord(id, idx),
-    onDone: n => { p.imgs += n; p.title = p.title.replace(/\d+ 张/, `${p.imgs} 张`); render(); } });
-  const re = $('#rdRe'); if (re) re.onclick = () => REC.resubmit(id);
-}
 /* 追加图片（AppendImages）：选择 → 指纹校验 → 重复需移除 */
-function openAppend({ title, imgs, max, back, onDone }){
-  const room = max - imgs; let picked = [];
-  const draw = () => {
-    const dup = picked.filter(x => x.dup).length;
-    $('#apGrid').innerHTML = picked.map((x, i) => `<div class="up-tile" data-tid="${x.id}"><div class="ph" style="${thumbStyle(3, i)}"></div>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${SUBJ[3].c};opacity:.7">${ic('image',20)}</div>
-      <button class="del" data-rm="${x.id}">✕</button>${x.dup ? '<div class="ov dup" style="pointer-events:none">已存在</div>' : ''}</div>`).join('');
-    $('#apGrid').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { picked = picked.filter(x => x.id !== b.dataset.rm); draw(); });
-    $('#apInfo').innerHTML = picked.length ? `已选择 <b>${picked.length}</b> 张${dup ? ` · <span style="color:var(--warn);font-weight:600">${dup} 张重复</span>` : ''}` : `最多 ${room} 张`;
-    $('#apWarn').classList.toggle('show', dup > 0);
-    $('#apOk').disabled = !picked.length || dup > 0;
-  };
-  openSheet({ title:'追加图片', body:`
-    ${back ? `<button class="back-link" data-back>${ic('right',12)} 返回记录</button>` : ''}
-    <div class="d-text" style="font-size:13px;color:var(--ink-3);margin-bottom:10px">${esc(title)} · 当前 ${imgs} 张，还可追加 ${room} 张</div>
-    <div class="drop" id="apDrop">${ic('image',22)}<b>点击选择或拖拽图片</b><span id="apInfo">最多 ${room} 张</span></div>
-    <div class="up-grid" id="apGrid" style="margin-top:12px"></div>
-    <div class="note-box warn dup-warn" id="apWarn">存在重复图片，请移除后再上传</div>`,
-    foot:`<button class="btn btn-ghost" id="apClr">清空</button><button class="btn btn-primary" style="flex:1" id="apOk" disabled>${ic('send',14)} 确认追加</button>` });
-  if (back) bindBack(back);
-  $('#apDrop').onclick = () => {
-    if (picked.length >= room){ toast(`最多追加 ${room} 张`, 'err'); return; }
-    const n = Math.min(2, room - picked.length);
-    for (let i = 0; i < n; i++) picked.push({ id:'ap' + Date.now() + i, dup: picked.length === 1 });
-    draw();
-  };
-  $('#apClr').onclick = () => { picked = []; draw(); };
-  $('#apOk').onclick = () => { const n = picked.length; closeSheet(); if (onDone) onDone(n); toast(`已追加 ${n} 张图片，重新进入处理`); };
-}
 
 /* ---------- 上传：指纹校验（校验中 / 已存在） ---------- */
 let tileSeq = 0;
 function tileOverlay(t){
   return t.checking ? '<div class="ov chk"><span class="spin"></span>校验中</div>' : t.dup ? '<div class="ov dup">已存在</div>' : '';
-}
-function markTileChecks(){
-  upTiles.filter(t => !t.checked).forEach(t => {
-    t.checked = true; t.checking = true; const n = ++tileSeq;
-    setTimeout(() => {
-      t.checking = false; t.dup = n % 4 === 3;
-      const el = document.querySelector(`[data-tid="${t.id}"]`);
-      if (el){ const ov = el.querySelector('.ov'); if (ov) ov.remove(); if (t.dup) el.insertAdjacentHTML('beforeend', tileOverlay(t)); }
-      const w = $('#dupWarn'); if (w) w.classList.toggle('show', upTiles.some(x => x.dup));
-    }, 650 + Math.random() * 300);
-  });
 }
 
 EXT_AFTER_FNS.push(view => {
@@ -1748,7 +1650,7 @@ EXT_OPEN.append = () => { const r = REC.list().find(x => x.state !== 'run'); if 
  * - 作业：背单词任务卡、作业详情（要求 / 批阅方式 / 已提交 x/30 / 教师批阅）、打卡月历
  * - 上传：指纹校验「已存在」、待处理记录详情（退回原因 / 删除单图 / 追加图片 / 再次提交 / 删除记录）
  * ============================================================ */
-window.REC = { list:() => DB.processing, remove:id => { DB.processing = DB.processing.filter(x => x.id !== id); }, resubmit:id => resubmitRec(id), subj:() => 2, who:() => '' };
+window.REC = { list:() => DB.processing, remove:id => { DB.processing = DB.processing.filter(x => x.id !== id); }, resubmit:id => k3Resubmit(id), subj:() => 2, who:() => '' };
 window.LOGIN_CFG = { portal:'家长端', sub:'查看孩子学习情况 · 拍照上传错题', grad:'linear-gradient(135deg,#5B52EA,var(--brand-deep))', selfSignup:true };
 
 /* ---------- Mock：背单词（字段对齐 types/vocabulary*.ts） ---------- */
@@ -1936,7 +1838,7 @@ function vNext(mode){
   if (t && VQ.mode === 'new' && t.newWords.learned >= t.newWords.target){ VQ.q = { done:'今日新词已全部学完' }; return drawQ(); }
   if (t && VQ.mode === 'review' && t.review.allDue <= 0){ VQ.q = { done:'暂无到期复习' }; return drawQ(); }
   if (!t && v.freeDue <= 0){ VQ.q = { done:'到期复习已全部完成' }; return drawQ(); }
-  const pool = QPOOL[VQ.mode], src = pool[VQ.i[VQ.mode]++ % pool.length];
+  const pool = VQ.mode === 'new' ? QPOOL.new.filter(q => q.direction === 'EnglishToChinese') : QPOOL[VQ.mode], src = pool[VQ.i[VQ.mode]++ % pool.length];
   VQ.q = { ...src, kind: VQ.mode === 'new' ? 'New' : VQ.mode === 'extra' ? 'Extra' : 'Review' };
   VQ.result = null; VQ.sel = null; VQ.letters = []; VQ.seq++;
   drawQ();
@@ -2070,6 +1972,7 @@ function bindVPlans(){
     save.disabled = !m.bookId || m.daily < 1 || (tc && m.daily <= a.dailyNewWords);
   } });
   save.onclick = () => {
+    if (!planModel.bookId || !Number.isInteger(planModel.daily) || planModel.daily < 1 || planModel.daily > 200 || (tc && planModel.daily <= a.dailyNewWords)) return toast('请填写有效的每日新词数量（1–200）', 'err');
     save.innerHTML = '<span class="spin" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span> 提交中…'; save.disabled = true;
     setTimeout(() => {
       if (a){
@@ -2100,7 +2003,7 @@ function vocabHwCard(h){
     <div class="hw-top">${subjPill(h.subj)}<span class="hw-title">${esc(h.title)}</span><span class="pill" style="background:var(--brand-bg);color:var(--brand-deep)">背单词</span></div>
     <div class="meter" style="margin-top:10px"><div class="meter-l">学习进度 ${pctText(s.learningProgress)}<b class="num" style="font-size:12px">${s.learnedWords}/${s.totalWords} 词</b></div>
       <div class="mbar"><i data-w="${Math.round(s.learningProgress * 100)}"></i></div></div>
-    <div class="hw-meta" style="margin-top:10px"><span>打卡 ${s.checkInDays}/${s.elapsedDays} 天 · ${pctText(s.checkInRate)}</span><span>${h.teacher}</span>
+    <div class="hw-meta" style="margin-top:10px"><span>打卡 ${s.checkInDays}/${s.elapsedDays} 天 · ${pctText(s.checkInRate)}</span>
       <button class="btn btn-primary btn-sm" style="margin-left:auto" data-goto="vocab">进入每日学习 →</button></div>
   </div>`;
 }
@@ -2112,86 +2015,12 @@ function findHw(id){
   for (const k of ['todo','submitted','reviewed']){ const h = hw[k].find(x => x.id === id); if (h) return { h, kind:k }; }
   return null;
 }
-function openHwDetail(id){
-  const f = findHw(id); if (!f) return;
-  const { h, kind } = f, MAX = 30;
-  if (h.type === 'vocab'){
-    const s = h.stats;
-    openSheet({ title:'作业详情', body:`
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">${subjPill(h.subj)}<span class="pill" style="background:var(--brand-bg);color:var(--brand-deep)">背单词</span><b style="font-size:15px">${esc(h.title)}</b></div>
-      <dl class="facts" style="margin-bottom:14px"><div><dt>学习进度</dt><dd>${pctText(s.learningProgress)} · ${s.learnedWords}/${s.totalWords} 词</dd></div>
-        <div><dt>打卡</dt><dd>${s.checkInDays}/${s.elapsedDays} 天 · ${pctText(s.checkInRate)}</dd></div>
-        <div><dt>此前计划已学</dt><dd>${s.previouslyLearnedWords} 词</dd></div><div><dt>布置老师</dt><dd>${h.teacher}</dd></div></dl>
-      <div class="note-box">完成每日新词与计划范围内复习即自动打卡；计划参数由老师控制。</div>`,
-      foot:`<button class="btn btn-primary btn-block" id="hdGo">进入每日学习 →</button>` });
-    $('#hdGo').onclick = () => { closeSheet(); go('vocab'); };
-    return;
-  }
-  const isCk = kind === 'checkin';
-  const imgs = h.imgs || 0;
-  const reviewTxt = kind === 'reviewed' ? (h.gradingType === 'Percentage' ? `正确率 <b class="num" style="font-size:20px;color:var(--brand)">${h.score}%</b>`
-    : h.gradingType === 'CommentOnly' ? '<b>已批阅（仅评语）</b>' : `得分 <b class="num" style="font-size:20px;color:var(--brand)">${h.score}</b> / ${h.maxScore} 分`) : '';
-  openSheet({ title:'作业详情', body:`
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">${subjPill(h.subj)}${isCk ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn)">打卡任务</span>' : ''}<b style="font-size:15px">${esc(h.title)}</b></div>
-    ${h.deadline ? `<div class="hw-meta" style="margin-bottom:14px">${ic('clock',13)}<span class="${h.urgent?'warn-c':''}">截止：${h.deadline}</span><span>${h.teacher || ''}</span></div>` : '<div style="height:10px"></div>'}
-    ${h.requirements ? `<div class="d-row"><div class="d-label">详情及要求</div><div class="d-text" style="font-size:13.5px">${esc(h.requirements)}</div></div>` : ''}
-    ${!isCk ? `<div class="d-row"><div class="d-label">批阅方式</div><div class="d-text" style="font-size:13.5px">${gradingDesc(h)}</div></div>` : ''}
-    ${!isCk && imgs ? `<div class="d-row"><div class="d-label">已提交内容（${imgs}/${MAX} 张）</div>
-      <div class="photo-grid">${Array.from({ length:imgs }, (_, i) => `<div class="ph" style="${thumbStyle(h.subj, i)};position:relative"><span style="color:${SUBJ[h.subj].c};opacity:.6">${ic('image',22)}</span>
-        ${kind === 'reviewed' && i === 0 ? `<span style="position:absolute;left:6px;top:6px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;border-radius:5px;padding:0 6px">批注 ${h.marks}</span>` : ''}</div>`).join('')}</div>
-      ${h.note ? `<div class="d-text" style="color:var(--ink-3);font-size:12.5px;margin-top:8px">备注：${esc(h.note)}</div>` : ''}</div>` : ''}
-    ${kind === 'reviewed' ? `<div class="d-row"><div class="d-label">教师批阅</div><div class="d-cause">${reviewTxt}<div style="margin-top:6px">${esc(h.comment || '无评语')}</div></div></div>` : ''}
-    ${isCk ? `<div class="d-row"><div class="d-label">打卡日历</div><div id="hdCal"></div><div class="f-hint">点击已打卡的日期可查看当天提交的照片</div></div>` : ''}`,
-    foot: isCk ? (h.week.includes('today')
-        ? `<button class="btn btn-primary btn-block" id="hdAct">${ic('flame',15)} 今日打卡</button>`
-        : `<button class="btn btn-ghost btn-block" id="hdAct">查看今日打卡</button>`)
-      : kind === 'todo' ? `<button class="btn btn-primary btn-block" id="hdAct">${ic('camera',15)} 提交作业</button>`
-      : imgs < MAX && kind !== 'reviewed' ? `<button class="btn btn-ghost btn-block" id="hdAct">${ic('plus',15)} 继续上传</button>`
-      : kind === 'reviewed' ? '' : `<div class="f-hint" style="margin:0 auto">已达到单个作业 ${MAX} 张图片上限</div>` });
-  if (isCk){
-    const model = calendarFromWeek(h);
-    model.onDay = (date) => openDayPhotos('打卡照片', date, 1 + date.getDate() % 2, h.subj, () => openHwDetail(id));
-    mountCalendar($('#hdCal'), model);
-  }
-  const act = $('#hdAct');
-  if (act) act.onclick = () => {
-    closeSheet();
-    if (isCk){ if (h.week.includes('today')) setTimeout(openCheckin, 250); else toast('今天已打卡，照片仅可查看'); }
-    else if (kind === 'todo') setTimeout(() => openSubmit(h.id), 250);
-    else setTimeout(() => openAppend({ title:h.title, imgs, max:MAX, onDone:n => { h.imgs = imgs + n; } }), 250);
-  };
-}
 
 /* ---------- 待处理记录：退回 / 失败 / 处理中 ---------- */
-function procRow(p){
-  const tone = p.state === 'err' ? 'bad' : p.state === 'ret' ? 'warn' : 'brand';
-  const icn = p.state === 'err' ? 'alert' : p.state === 'ret' ? 'back' : 'image';
-  return `
-    <div class="proc pressable" data-rec="${p.id}" style="cursor:pointer">
-      <span class="proc-thumb" style="background:var(--${tone}-bg);color:var(--${tone})">${ic(icn,18)}</span>
-      <div class="proc-main">
-        <div class="proc-t">${esc(p.title)}</div>
-        <div class="proc-s ${p.state==='run'?'run':p.state}">${p.state==='run' ? esc(p.text)+' · '+p.pct+'%' : esc(p.text)}</div>
-        <div class="proc-bar ${p.state==='run'?'':p.state}"><i data-w="${p.pct}"></i></div>
-      </div>
-      ${p.state==='err' ? `<div style="display:flex;gap:6px;flex:none"><button class="btn btn-ghost btn-sm" data-act="append" data-id="${p.id}">追加图片</button><button class="btn btn-ghost btn-sm" data-act="retry" data-id="${p.id}">重传</button></div>`
-        : p.state==='ret' ? `<button class="btn btn-primary btn-sm" style="flex:none" data-act="resubmit" data-id="${p.id}">再次提交</button>` : `<span style="color:var(--ink-4)">${ic('right',14)}</span>`}
-    </div>`;
-}
-function resubmitRec(id){
-  const p = DB.processing.find(x => x.id === id); if (!p) return;
-  p.state = 'run'; p.text = '再次提交 · 排队识别'; p.pct = 10;
-  closeSheet(); toast('已再次提交，状态重置为「处理中」'); render();
-}
 /* ---------- 渲染后绑定 ---------- */
 EXT_AFTER_FNS.push(view => {
   view.querySelectorAll('[data-hwd]').forEach(c => c.addEventListener('click', e => { if (e.target.closest('button')) return; openHwDetail(c.dataset.hwd); }));
   view.querySelectorAll('[data-goto]').forEach(b => b.onclick = e => { e.stopPropagation(); go(b.dataset.goto); });
-  view.querySelectorAll('[data-act="append"]').forEach(b => b.onclick = () => {
-    const p = DB.processing.find(x => x.id === b.dataset.id);
-    if (p) openAppend({ title:p.title, imgs:p.imgs, max:9, onDone: n => { p.imgs += n; p.state = 'run'; p.text = '追加后重新识别'; p.pct = 12; render(); } });
-  });
-  view.querySelectorAll('[data-act="resubmit"]').forEach(b => b.onclick = () => resubmitRec(b.dataset.id));
   const me = $('#meBtn'); if (me) me.onclick = () => go('me');
 });
 EXT_OPEN.vocab = () => go('vocab');
@@ -2210,67 +2039,13 @@ const PORTALS = [
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-pc-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-pc-redesign.html' }
 ];
-const TABS = [
-  { id:'home',     label:'今日',     icon:'home',   title:'今日概览' },
-  { id:'mistake',  label:'错题本',   icon:'book',   title:'错题本' },
-  { id:'homework', label:'作业',     icon:'pen',    title:'作业与打卡' },
-  { id:'vocab',    label:'背单词',   icon:'abc',    title:'背单词' },
-  { id:'upload',   label:'拍照上传', icon:'camera', title:'拍照上传' },
-  { id:'me',       label:'我的',     icon:'user',   title:'我的' }
-];
 const state = { tab:'home', child:'c1', hwSeg:'todo', mkSubj:0 };
 
-function parseHash(){
-  const m = location.hash.match(/^#\/([a-z]+)/);
-  state.tab = m ? m[1] : 'home';
-  if (!TABS.some(t => t.id === state.tab)) state.tab = 'home';
-}
 function go(tab){ location.hash = `#/${tab}`; }
 window.addEventListener('hashchange', () => { parseHash(); render(); });
 
-function topSub(){
-  if (EXT_VIEWS[state.tab] && EXT_VIEWS[state.tab].sub) return EXT_VIEWS[state.tab].sub();
-  const kid = DB.children.find(k => k.id === state.child);
-  const hwk = DB.homework[state.child];
-  switch (state.tab){
-    case 'home':     return `${kid.name} · ${kid.grade} · ${kid.school}`;
-    case 'mistake':  return `共 ${DB.mistakes[state.child].length} 道 · AI 错因均经人工审核`;
-    case 'homework': return `待提交 ${hwk.todo.length + (hwk.checkin ? 1 : 0)} 项 · 临近截止会提醒`;
-    case 'upload':   return '自动去重 · 分片上传 · AI 识别错因 · 审核后入库';
-    default:         return '账号与孩子管理';
-  }
-}
 
 /* 壳：侧边栏 + 顶栏 */
-function renderChrome(){
-  $('#brandSub').textContent = PORTAL.name + ' · PC 演示';
-  const kid = DB.children.find(k => k.id === state.child) || DB.children[0];
-  const hwk = DB.homework[state.child];
-  const badge = { homework: hwk.todo.length + (hwk.checkin ? 1 : 0) };
-  $('#snav').innerHTML = '<span class="snav-ind" id="snavInd"></span>' + TABS.map(d =>
-    `<button class="snav-btn ${state.tab===d.id?'on':''}" data-tab="${d.id}">${ic(d.icon,18)}<span class="lbl">${d.label}</span>${badge[d.id]?`<span class="bdg">${badge[d.id]}</span>`:''}</button>`).join('');
-  $$('#snav [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
-  requestAnimationFrame(moveSnavInd);
-  $('#sideFoot').innerHTML = `<button class="sf-user" id="whoBtn">
-    <span class="avatar" style="background:linear-gradient(135deg,${kid.color},${kid.color}BB)">${kid.name[0]}</span>
-    <span class="sf-meta"><span class="sf-name">${kid.name}的家长</span><span class="sf-sub">切换孩子 / 账号</span></span></button>`;
-  $('#whoBtn').onclick = openWhoSheet;
-  const t = TABS.find(x => x.id === state.tab);
-  $('#tbTitle').textContent = t.title;
-  $('#tbSub').textContent = topSub();
-  $('#pageActions').innerHTML = '';
-  const bb = $('#bellBtn'); bb.innerHTML = `${ic('bell',17)}<span class="dot"></span>`; bb.onclick = () => toast('暂无新通知');
-  const pt = $('#portalTag'); pt.innerHTML = `${PORTAL.name}${ic('chevD',11)}`; pt.onclick = openPortalSheet;
-}
-function moveSnavInd(){
-  const ind = $('#snavInd');
-  if (!ind) return;
-  const on = $$('#snav .snav-btn').find(b => b.classList.contains('on'));
-  if (!on){ ind.classList.remove('show'); return; }
-  ind.style.top = on.offsetTop + 'px';
-  ind.classList.add('show');
-}
-window.addEventListener('resize', moveSnavInd);
 
 function openPortalSheet(){
   openSheet({ title:'演示门户（PC 版）', body:`
@@ -2286,208 +2061,14 @@ function openPortalSheet(){
       手机版演示：<a href="${PORTAL.mobile}" style="color:var(--brand);font-weight:600;text-decoration:none">${PORTAL.mobile}</a></p>` });
   $$('#sheetBody [data-file]').forEach(b => b.onclick = () => { location.href = b.dataset.file; });
 }
-function openWhoSheet(){
-  const rows = DB.children.map(k => `
-    <button class="me-item" data-kid="${k.id}">
-      <span class="avatar" style="width:38px;height:38px;font-size:15px;background:linear-gradient(135deg,${k.color},${k.color}BB)">${k.name[0]}</span>
-      <span class="mi-t">${k.name} ${k.isDefault?'<span class="default-tag">默认</span>':''} <span style="color:var(--ink-3);font-size:12px">${k.grade}</span></span>
-      ${k.id === state.child ? `<span style="color:var(--brand)">${ic('check',18)}</span>` : `<span class="mi-v">切换</span>`}
-    </button>`).join('');
-  openSheet({ title:'切换孩子', body:`<div class="card me-list">${rows}</div>
-    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">一个账号可绑定多个孩子，数据互不影响</p>` });
-  $$('#sheetBody [data-kid]').forEach(b => b.onclick = () => {
-    state.child = b.dataset.kid; closeSheet(); renderChrome(); render(true);
-    // sync default child exclusively (mirrors POST /api/student/set-default)
-    DB.children.forEach(k => k.isDefault = k.id === state.child);
-    toast(`已切换到 ${DB.children.find(k=>k.id===state.child).name}（下次登录默认选中）`);
-  });
-}
 
 /* ============================================================
  * 今日
  * ============================================================ */
-function rHome(){
-  const kid = DB.children.find(k => k.id === state.child);
-  const st = DB.stats[state.child];
-  const hw = DB.homework[state.child];
-  const trend = DB.trend[state.child];
-  const max = Math.max(...trend);
-  const total = trend.reduce((a,b) => a+b, 0);
-  const W = 340, H = 110, px = 8, py = 12;
-  const xs = i => px + i * (W - 2*px) / 6;
-  const ys = v => H - py - (v / (max + 1)) * (H - 2*py - 10);
-  const pts = trend.map((v,i) => `${xs(i).toFixed(1)},${ys(v).toFixed(1)}`);
-  const line = 'M' + pts.join(' L');
-  const area = line + ` L${xs(6)},${H-py} L${xs(0)},${H-py} Z`;
-  const hotIdx = trend.indexOf(max);
-  const todos = [
-    ...hw.todo.map(h => ({
-      icon:'pen', bg:'var(--warn-bg)', color:'var(--warn)',
-      t:h.title, s:`${SUBJ[h.subj].n} · 截止 ${h.deadline}`,
-      act: h.type === 'vocab' ? `<button class="btn btn-primary btn-sm" data-goto="vocab">去学习</button>` : `<button class="btn btn-primary btn-sm" data-act="submit" data-id="${h.id}">去提交</button>`
-    })),
-    ...DB.processing.filter(p => p.state === 'err' || p.state === 'ret').map(p => ({
-      icon:'alert', bg:'var(--bad-bg)', color:'var(--bad)',
-      t:p.title, s: p.state === 'ret' ? p.text : '识别失败：图片模糊，请重新拍摄',
-      act: p.state === 'ret' ? `<button class="btn btn-primary btn-sm" data-act="resubmit" data-id="${p.id}">再次提交</button>` : `<button class="btn btn-ghost btn-sm" data-act="append" data-id="${p.id}">追加图片</button><button class="btn btn-ghost btn-sm" data-act="retry" data-id="${p.id}">重传</button>`
-    }))
-  ];
-  const recent = DB.mistakes[state.child].slice(0, 6);
-
-  return `
-  <section class="sec">
-    <div class="greet" style="padding-bottom:16px">
-      <h1>${greetWord()}，${kid.name.slice(0,1)}家长</h1>
-      <p>本周已收录 ${total} 道错题 · 待办 ${todos.length} 件</p>
-    </div>
-    <div class="grid-4">
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--brand-bg);color:var(--brand)">${ic('book',15)}</span>
-        <div class="v num" data-count="${st.weekNew}">0</div><div class="l">本周新增错题</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--ok)">较上周 +12%</div>
-      </div>
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--warn-bg);color:var(--warn)">${ic('pen',15)}</span>
-        <div class="v num" data-count="${st.todoHw}">0<small>项</small></div><div class="l">待完成作业</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--warn)">1 项今天截止</div>
-      </div>
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--info-bg);color:var(--info)">${ic('spark',15)}</span>
-        <div class="v num" data-count="${st.reviewing}">0<small>条</small></div><div class="l">AI 处理 / 待审核</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--ink-4)">预计 2 小时内完成</div>
-      </div>
-      <div class="card stat hoverable">
-        <span class="ic" style="background:var(--ok-bg);color:var(--ok)">${ic('flame',15)}</span>
-        <div class="v num" data-count="${st.streak}">0<small>天</small></div><div class="l">连续打卡</div>
-        <div style="font-size:11px;margin-top:3px;color:var(--ink-4)">距离纪录还差 3 天</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec col-2-1">
-    <div class="card trend-card">
-      <div class="trend-head"><span class="trend-total num" data-count="${total}">0</span><span class="trend-delta">较上周 +18%</span></div>
-      <div class="trend-sub">本周错题趋势 · 高峰在周${'一二三四五六日'[hotIdx]}</div>
-      <div class="trend">
-        <svg viewBox="0 0 ${W} ${H}">
-          <defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#4F46E5" stop-opacity=".18"/><stop offset="1" stop-color="#4F46E5" stop-opacity="0"/>
-          </linearGradient></defs>
-          <path class="trend-area" d="${area}" opacity="0"><animate attributeName="opacity" to="1" dur=".8s" begin=".4s" fill="freeze"/></path>
-          <path class="trend-line" d="${line}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-          ${trend.map((v,i) => `<circle class="trend-pt" cx="${xs(i)}" cy="${ys(v)}" r="3.2"/>`).join('')}
-          <text x="${xs(hotIdx).toFixed(1)}" y="${(ys(max) - 8).toFixed(1)}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:var(--brand)">峰值 ${max} 道</text>
-          ${trend.map((v,i) => `<text class="trend-x" x="${xs(i)}" y="${H - 1}" text-anchor="middle">${'一二三四五六日'[i]}</text>`).join('')}
-        </svg>
-      </div>
-    </div>
-    <div class="card">
-      <div class="in-head">待办 <span class="sec-sub">${todos.length} 件需要处理</span></div>
-      ${todos.length ? todos.map(d => `
-        <div class="todo">
-          <span class="todo-ic" style="background:${d.bg};color:${d.color}">${ic(d.icon,17)}</span>
-          <div class="todo-main"><div class="todo-t">${esc(d.t)}</div><div class="todo-s">${esc(d.s)}</div></div>
-          <div class="todo-act">${d.act}</div>
-        </div>`).join('') :
-        `<div class="empty" style="padding:32px"><div class="eic">${ic('okC',26)}</div>全部完成</div>`}
-    </div>
-  </section>
-
-  <section class="sec">
-    <div class="sec-head"><span class="sec-title">最新错题</span>
-      <button class="sec-more" data-goto="mistake">查看全部 ${DB.mistakes[state.child].length} 道</button></div>
-    <div class="grid-3">${recent.map((m,i) => mkCard(m,i)).join('')}</div>
-  </section>`;
-}
-function mkCard(m, i=0){
-  return `
-  <div class="card mk hoverable pressable" data-mk="${m.id}">
-    <div class="mk-thumb" style="${thumbStyle(m.subj, i)}">
-      <span style="color:${SUBJ[m.subj].c}">${ic('image',24)}</span>
-      <span class="imgs">${m.imgs} 图</span>
-    </div>
-    <div class="mk-main">
-      <div class="mk-tags">${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span></div>
-      <div class="mk-cause">${esc(m.cause)}</div>
-      <div class="mk-foot"><span class="ai">${ic('spark',11)} AI 错因</span><span style="margin-left:auto">${m.time}</span></div>
-    </div>
-  </div>`;
-}
 
 /* ============================================================
  * 错题本
  * ============================================================ */
-function rMistake(){
-  const list = DB.mistakes[state.child];
-  const subjects = [...new Set(list.map(m => m.subj))];
-  const counts = s => s === 0 ? list.length : list.filter(m => m.subj === s).length;
-  const shown = state.mkSubj === 0 ? list : list.filter(m => m.subj === state.mkSubj);
-  return `
-  <section class="sec">
-    <div class="chips">
-      <button class="chip ${state.mkSubj===0?'on':''}" data-subj="0">全部 <span class="n">${counts(0)}</span></button>
-      ${subjects.map(s => `<button class="chip ${state.mkSubj===s?'on':''}" data-subj="${s}">${SUBJ[s].n} <span class="n">${counts(s)}</span></button>`).join('')}
-    </div>
-    ${shown.length ? `<div class="grid-3">${shown.map((m,i) => mkCard(m,i)).join('')}</div>` : emptyCard('book', '该学科暂无错题，拍一张试试') + `<div style="text-align:center"><button class="btn btn-primary btn-sm" data-goto="upload">去上传</button></div>`}
-  </section>`;
-}
-function bindMistake(root){
-  root.querySelectorAll('[data-subj]').forEach(b => b.onclick = () => { state.mkSubj = +b.dataset.subj; render(); });
-}
-function openMistake(id){
-  const m = DB.mistakes[state.child].find(x => x.id === id);
-  if (!m) return;
-  const s = SUBJ[m.subj];
-  const onIdx = Math.min(1, m.imgs - 1);
-  openSheet({
-    title:'错题详情',
-    body:`
-      <div class="d-fig" style="${thumbStyle(m.subj, onIdx)}">
-        <span style="color:${s.c};opacity:.55">${ic('image',40)}</span>
-        <div class="bbox" style="left:18%;top:30%;width:44%;height:34%"><em>错题框选区域</em></div>
-      </div>
-      <div class="d-thumbs">
-        ${Array.from({ length: m.imgs }, (_, i) => `<button class="d-thumb ${i===onIdx?'on':''}" data-i="${i}" style="${thumbStyle(m.subj, i)}"></button>`).join('')}
-      </div>
-      <div class="d-row"><div class="d-label">学科 / 知识点</div>
-        <div style="display:flex;gap:6px">${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span></div></div>
-      <div class="d-row"><div class="d-label">AI 错因分析</div>
-        <div class="d-cause">${esc(m.cause)}</div></div>
-      <div class="d-row"><div class="d-label">收录信息</div>
-        <div class="d-text" style="color:var(--ink-3);font-size:13px">${m.time} · ${m.imgs} 张原图 · 已经人工审核确认</div></div>`,
-    foot:`<button class="btn btn-danger-soft" id="dDel">${ic('trash',14)} 删除</button>
-          <button class="btn btn-ghost" id="dRe">${ic('refresh',14)} AI 重新分析</button>
-          <button class="btn btn-primary" style="flex:1" id="dOk">加入复习计划</button>`
-  });
-  // thumbnail strip: click swaps the main figure background (thumbStyle returns "background:...")
-  const fig = $('#sheetBody .d-fig');
-  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => {
-    $$('#sheetBody .d-thumb').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    fig.style.background = thumbStyle(m.subj, +b.dataset.i).replace(/^background:/, '');
-  });
-  $('#dOk').onclick = () => { closeSheet(); toast('已加入本周复习计划'); };
-  $('#dRe').onclick = () => {
-    $('#dRe').innerHTML = '<span class="spin"></span> 分析中…';
-    setTimeout(() => { closeSheet(); toast('AI 重新分析完成，错因已更新'); }, 1300);
-  };
-  // two-step delete with 3s re-arm window (mirrors DELETE /api/mistake/{id})
-  const dDel = $('#dDel');
-  let delArmed = false, delTimer = null;
-  dDel.onclick = () => {
-    if (!delArmed){
-      delArmed = true;
-      dDel.innerHTML = '再次点击确认删除';
-      delTimer = setTimeout(() => { delArmed = false; dDel.innerHTML = `${ic('trash',14)} 删除`; }, 3000);
-      return;
-    }
-    clearTimeout(delTimer);
-    const arr = DB.mistakes[state.child];
-    const ix = arr.findIndex(x => x.id === m.id);
-    if (ix > -1) arr.splice(ix, 1);
-    closeSheet(); toast('错题已删除'); render();
-  };
-}
 
 /* ============================================================
  * 作业
@@ -2511,7 +2092,7 @@ function rHomework(){
           <div class="hw-top">${subjPill(h.subj)}<span class="hw-title">${esc(h.title)}</span></div>
           <div class="hw-meta">
             <span style="display:inline-flex;align-items:center;gap:4px">${ic('clock',13)}<span class="${h.urgent?'warn-c':''}">截止 ${h.deadline}</span></span>
-            <span>${h.teacher}</span>
+
             <button class="btn btn-primary btn-sm" style="margin-left:auto" data-act="submit" data-id="${h.id}">拍照提交</button>
           </div>
         </div>`).join('')}
@@ -2521,7 +2102,7 @@ function rHomework(){
     body = hw.submitted.length ? `<div class="grid-2">${hw.submitted.map(h => `
       <div class="card hw hoverable pressable" data-hwd="${h.id}">
         <div class="hw-top">${subjPill(h.subj)}<span class="hw-title">${esc(h.title)}</span><span class="pill" style="background:var(--info-bg);color:var(--info)">${h.state}</span></div>
-        <div class="hw-meta"><span>提交于 ${h.time}</span><span style="margin-left:auto;color:var(--ink-4);font-size:11px">老师批阅后将通知你</span></div>
+        <div class="hw-meta"><span>提交于 ${h.time}</span><span style="margin-left:auto;color:var(--ink-4);font-size:11px">老师批阅后可在此查看结果</span></div>
         ${h.note?`<div style="color:var(--ink-3);font-size:12px;margin-top:6px">留言：${esc(h.note)}</div>`:''}
       </div>`).join('')}</div>` : emptyCard('send', '还没有提交记录');
   } else {
@@ -2534,25 +2115,6 @@ function rHomework(){
       </div>`).join('')}</div>` : emptyCard('okC', '暂无批阅记录');
   }
   return `<section class="sec">${segHtml}${body}</section>`;
-}
-function checkinCard(c){
-  const pct = Math.round(c.done / c.total * 100);
-  return `
-  <div class="card checkin hoverable pressable" data-hwd="${c.id}">
-    <div class="ci-head">
-      <span class="ci-flame">${ic('flame',18)}</span>
-      <div><div class="ci-name">${esc(c.title)}</div><div class="ci-sub">第 ${c.done} 天 / 共 ${c.total} 天 · ${SUBJ[c.subj].n}</div></div>
-      <div class="ci-streak"><div class="v num" data-count="${c.streak}">0</div><div class="l">连续天数</div></div>
-    </div>
-    <div class="ci-days">
-      ${c.week.map(d => `<div class="ci-day ${d==='today'?'today':d}"><b>${d==='future'?'·':d==='today'?'今':d==='ok'?'✓':d==='late'?'迟':'缺'}</b></div>`).join('')}
-    </div>
-    <div class="ci-foot">
-      <div class="ci-prog"><i data-w="${pct}"></i></div>
-      <span class="ci-pct num" data-count="${pct}" data-dur="700">0</span><span style="font-size:11px;color:var(--ink-3)">%</span>
-      <button class="btn btn-primary btn-sm" style="margin-left:auto" data-act="checkin">今日打卡</button>
-    </div>
-  </div>`;
 }
 function bindHomework(root){
   const seg = $('#hwSeg');
@@ -2572,231 +2134,15 @@ function bindHomework(root){
  * ============================================================ */
 let upTiles = [];
 let upRunning = false;
-function rUpload(){
-  const proc = DB.processing;
-  return `
-  <div class="col-1-2 sec">
-    <div>
-      <div class="card up-hero" style="margin-bottom:16px">
-        <button class="up-cam" id="camBig">${ic('camera',30)}</button>
-        <div class="up-title">拍错题，其余交给 AI</div>
-        <div class="up-sub">自动去重 · 分片上传 · AI 识别错因 · 老师审核后入库</div>
-        <div class="up-alt"><button class="btn btn-ghost btn-sm" id="albumBtn">${ic('image',14)} 从相册选择</button></div>
-      </div>
-      <div class="card" id="tileCard" style="padding:18px;display:${upTiles.length?'block':'none'}">
-        <div class="sec-head" style="margin-bottom:10px"><span class="sec-title">已选图片</span><span class="sec-sub" id="tileCnt">${upTiles.length} / 9</span>
-          <button class="sec-more" id="clearTiles">清空</button></div>
-        <div class="up-grid" id="upGrid"></div>
-        <button class="btn btn-primary btn-block" style="margin-top:14px" id="startUp">${ic('send',15)} 开始上传</button>
-      </div>
-    </div>
-    <div>
-      <div class="card pipe" id="pipe" style="margin-bottom:16px">
-        ${['去重校验|SHA-256 指纹比对，避免重复上传','分片上传|弱网环境断点续传','AI 识别|框选错题区域，分析错因与知识点','人工审核|老师确认后进入错题本'].map((s,i) => {
-          const [t, d] = s.split('|');
-          return `<div class="pipe-step" data-step="${i}">
-            <span class="st-ic">${i+1}</span>
-            <div><div class="st-t">${t}</div><div class="st-s">${d}</div></div></div>`;
-        }).join('')}
-      </div>
-      <div class="card">
-        <div class="in-head">处理中 <span class="sec-sub">${proc.length} 条记录</span></div>
-        ${proc.length ? proc.map(procRow).join('') : `<div class="empty" style="padding:28px"><div class="eic">${ic('okC',26)}</div>没有正在处理的图片</div>`}
-      </div>
-    </div>
-  </div>`;
-}
-function bindUpload(root){
-  const drawTiles = () => {
-    const g = $('#upGrid'); if (!g) return;
-    g.innerHTML = upTiles.map((t, i) => `
-      <div class="up-tile ${t.done?'done':''}" data-tid="${t.id}" style="animation-delay:${i*40}ms">
-        <div class="ph" style="${thumbStyle(t.subj, i)}"></div>
-        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${SUBJ[t.subj].c};opacity:.7">${ic('image',22)}</div>
-        ${!upRunning ? `<button class="del" data-del="${t.id}">✕</button>` : ''}
-        <div class="prog"><i style="width:${t.pct}%"></i></div>
-        <div class="done-mark">${ic('check',26)}</div>${tileOverlay(t)}
-      </div>`).join('');
-    if (!upRunning){
-      g.innerHTML += `<button class="up-add" id="addMore">${ic('plus',18)}<span>添加</span></button>`;
-      const am = $('#addMore'); if (am) am.onclick = () => addTiles(1);
-      g.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-        upTiles = upTiles.filter(t => t.id !== b.dataset.del); render();
-      });
-    }
-    const cnt = $('#tileCnt'); if (cnt) cnt.textContent = `${upTiles.length} / 9`;
-    const sec = $('#tileCard'); if (sec) sec.style.display = upTiles.length ? 'block' : 'none';
-  };
-  const addTiles = n => {
-    if (upRunning) return;
-    const subjKeys = Object.keys(SUBJ);
-    for (let i = 0; i < n && upTiles.length < 9; i++){
-      upTiles.push({ id:'t' + Date.now() + i, subj:+subjKeys[Math.floor(Math.random()*subjKeys.length)], pct:0, done:false });
-    }
-    markTileChecks();
-    render();
-  };
-  const cb = $('#camBig');   if (cb) cb.onclick = () => { addTiles(1); toast('已拍摄 1 张', 'ok'); };
-  const ab = $('#albumBtn'); if (ab) ab.onclick = () => addTiles(3);
-  const cl = $('#clearTiles'); if (cl) cl.onclick = () => { upTiles = []; render(); };
-  const st = $('#startUp');
-  if (st) st.onclick = () => {
-    if (!upTiles.length){ toast('请先拍照或选择图片', 'err'); return; }
-    if (upTiles.some(t => t.dup || t.checking)){ toast('存在重复图片，请移除标记为「已存在」的图片后再上传', 'err'); return; }
-    upRunning = true;
-    st.disabled = true; st.innerHTML = '<span class="spin"></span> 上传中…';
-    drawTiles();
-    const steps = $$('#pipe .pipe-step');
-    const setStep = (idx, cls) => steps.forEach((s,i) => {
-      s.classList.toggle('done', i < idx || (cls==='done' && i===idx));
-      s.classList.toggle('run', i === idx && cls === 'run');
-      if (i === idx && cls === 'run') s.querySelector('.st-ic').innerHTML = '<span class="spin"></span>';
-      if (s.classList.contains('done')) s.querySelector('.st-ic').innerHTML = ic('check',13);
-    });
-    setStep(0, 'run');
-    setTimeout(() => { setStep(0, 'done'); setStep(1, 'run'); }, 700);
-    upTiles.forEach((t, i) => {
-      const iv = setInterval(() => {
-        t.pct = Math.min(100, t.pct + 8 + Math.random() * 14);
-        const bar = $$('#upGrid .up-tile')[i];
-        if (bar) bar.querySelector('.prog i').style.width = t.pct + '%';
-        if (t.pct >= 100){ clearInterval(iv); t.done = true; if (bar) bar.classList.add('done'); }
-      }, 160);
-    });
-    setTimeout(() => { setStep(1, 'done'); setStep(2, 'run'); }, 2200);
-    setTimeout(() => {
-      setStep(2, 'done'); setStep(3, 'run');
-      DB.processing.unshift({ id:'p' + Date.now(), title:`新上传错题 · ${upTiles.length} 张`, pct:8, state:'run', text:'排队等待 AI 识别' });
-      DB.stats[state.child].reviewing++;
-      upTiles = []; upRunning = false;
-      toast('上传完成，AI 识别已排队');
-      setTimeout(render, 600);
-    }, 3600);
-  };
-  drawTiles();
-}
 
 /* ============================================================
  * 我的
  * ============================================================ */
-function rMe(){
-  const kid = DB.children.find(k => k.id === state.child);
-  const mTotal = DB.mistakes[state.child].length;
-  return `
-  <section class="sec">
-    <div class="card me-hero">
-      <span class="avatar" style="background:linear-gradient(135deg,${kid.color},${kid.color}BB)">${kid.name[0]}</span>
-      <div style="flex:1">
-        <div class="me-name">${kid.name}的家长</div>
-        <div class="me-sub">${DB.user.phone} · 已绑定 ${DB.children.length} 个孩子</div>
-      </div>
-      <button class="btn btn-ghost btn-sm" id="meSwitch">切换孩子</button>
-    </div>
-  </section>
-  <div class="col-2-1 sec">
-    <div>
-      <div class="sec-head"><span class="sec-title">学习档案</span></div>
-      <div class="card me-list" style="margin-bottom:24px">
-        <button class="me-item"><span class="mi-ic" style="background:var(--brand-bg);color:var(--brand)">${ic('book',15)}</span><span class="mi-t">错题总数</span><span class="mi-v num">${mTotal} 道</span>${ic('right',14)}</button>
-        <button class="me-item"><span class="mi-ic" style="background:var(--ok-bg);color:var(--ok)">${ic('flame',15)}</span><span class="mi-t">打卡记录</span><span class="mi-v">连续 ${DB.stats[state.child].streak} 天</span>${ic('right',14)}</button>
-        <button class="me-item"><span class="mi-ic" style="background:var(--info-bg);color:var(--info)">${ic('doc',15)}</span><span class="mi-t">学情周报</span><span class="mi-v">每周日生成</span>${ic('right',14)}</button>
-      </div>
-      <div class="sec-head"><span class="sec-title">孩子管理</span></div>
-      <div class="card">
-        ${DB.children.map(k => `
-          <div class="kid-card">
-            <span class="avatar" style="width:38px;height:38px;font-size:15px;background:linear-gradient(135deg,${k.color},${k.color}BB)">${k.name[0]}</span>
-            <div class="kid-main"><div class="kid-name">${k.name}${k.id===state.child?'<span class="default-tag">当前</span>':''}${k.isDefault?'<span class="default-tag">默认</span>':''}</div>
-            <div class="kid-sub">${k.grade} · ${k.school}</div></div>
-          </div>`).join('')}
-        <button class="me-item" id="addKid"><span class="mi-ic" style="background:var(--surface-2);color:var(--ink-2)">${ic('plus',15)}</span><span class="mi-t" style="color:var(--ink-2)">绑定另一个孩子</span></button>
-      </div>
-    </div>
-    <div>
-      <div class="sec-head"><span class="sec-title">通用</span></div>
-      <div class="card me-list">
-        <button class="me-item" id="teacherSso"><span class="mi-ic" style="background:var(--brand-bg);color:var(--brand)">${ic('users',15)}</span><span class="mi-t">我是老师</span><span class="mi-v">免密跳转教师端</span>${ic('right',14)}</button>
-        <button class="me-item"><span class="mi-ic" style="background:var(--surface-2);color:var(--ink-2)">${ic('bell',15)}</span><span class="mi-t">消息通知</span>${ic('right',14)}</button>
-        ${pwdItem()}<button class="me-item" id="logout"><span class="mi-ic" style="background:var(--bad-bg);color:var(--bad)">${ic('back',15)}</span><span class="mi-t" style="color:var(--bad)">退出登录</span></button>
-      </div>
-    </div>
-  </div>`;
-}
-function bindMe(root){
-  const sw = $('#meSwitch'); if (sw) sw.onclick = openWhoSheet;
-  const ak = $('#addKid'); if (ak) ak.onclick = () => toast('请通过班主任邀请码绑定', 'ok');
-  const ts = $('#teacherSso'); if (ts) ts.onclick = () => { location.href = 'teacher-portal-pc-redesign.html#/review?from=sso'; };
-  const lo = $('#logout'); if (lo) lo.onclick = openLogin;
-}
 
 /* ============================================================
  * 作业提交 / 打卡 sheet
  * ============================================================ */
 let submitTiles = 0;
-function openSubmit(id){
-  const hw = DB.homework[state.child].todo.find(h => h.id === id);
-  submitTiles = 0;
-  openSheet({
-    title:'提交作业',
-    body:`<div style="font-size:13px;color:var(--ink-2);margin-bottom:14px">${hw ? esc(hw.title) : ''}</div>
-      <div class="add-grid" id="subGrid"></div>
-      <div class="f-label">给老师的留言（可选）</div><input class="f-input" id="sbNote" placeholder="例如：第 3 题不太确定">`,
-    foot:`<button class="btn btn-ghost" id="sbCancel">取消</button>
-          <button class="btn btn-primary" style="flex:1" id="sbOk">${ic('send',14)} 提交 <span id="sbCnt"></span></button>`
-  });
-  const draw = () => {
-    $('#subGrid').innerHTML =
-      Array.from({ length: submitTiles }, (_, i) => `
-        <div class="up-tile" style="animation-delay:${i * 50}ms">
-          <div class="ph" style="${thumbStyle(2 + (i % 3), i)}"></div>
-          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${SUBJ[2 + (i % 3)].c};opacity:.7">${ic('image',20)}</div>
-        </div>`).join('') +
-      (submitTiles < 9 ? `<button class="up-add" id="sbAdd">${ic('camera',18)}<span>拍照</span></button>` : '');
-    const a = $('#sbAdd'); if (a) a.onclick = () => { submitTiles++; draw(); };
-    $('#sbCnt').textContent = submitTiles ? `（${submitTiles} 张）` : '';
-  };
-  draw();
-  $('#sbCancel').onclick = closeSheet;
-  $('#sbOk').onclick = () => {
-    if (!submitTiles){ toast('请先拍照', 'err'); return; }
-    const hwk = DB.homework[state.child];
-    const idx = hwk.todo.findIndex(h => h.id === id);
-    if (idx > -1){
-      const [h] = hwk.todo.splice(idx, 1);
-      // note maps to detail.comments in the real submit payload
-      hwk.submitted.unshift({ id:h.id, subj:h.subj, title:h.title, time:'刚刚', state:'待批阅', note:$('#sbNote').value.trim() });
-    }
-    DB.stats[state.child].todoHw = Math.max(0, DB.stats[state.child].todoHw - 1);
-    closeSheet(); toast('已提交，等待老师批阅');
-    state.hwSeg = 'sub'; setTimeout(render, 300);
-  };
-}
-function openCheckin(){
-  const c = DB.homework[state.child].checkin;
-  openSheet({
-    title:'今日打卡',
-    body:`<div style="text-align:center;padding:6px 0 16px">
-        <div style="font-size:14px;font-weight:600">${esc(c.title)}</div>
-        <div style="font-size:12px;color:var(--ink-3);margin-top:4px">连续 ${c.streak} 天 · 完成后进入第 ${c.done + 1} 天</div></div>
-      <div class="add-grid" id="ckGrid"><button class="up-add" id="ckAdd" style="grid-column:1/-1;height:110px">${ic('camera',22)}<span>拍摄今日学习照片</span></button></div>`,
-    foot:`<button class="btn btn-primary btn-block" id="ckOk">${ic('flame',15)} 完成打卡</button>`
-  });
-  let added = false;
-  $('#ckAdd').onclick = () => {
-    if (added) return; added = true;
-    $('#ckGrid').innerHTML = `<div class="up-tile" style="grid-column:1/-1;height:110px"><div class="ph" style="${thumbStyle(3, 1)}"></div>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${SUBJ[3].c}">${ic('okC',26)}</div></div>`;
-  };
-  $('#ckOk').onclick = () => {
-    if (!added){ toast('请先拍摄今日学习照片', 'err'); return; }
-    c.streak++; c.done++;
-    c.week[c.week.indexOf('today')] = 'ok';
-    const nx = c.week.indexOf('future'); if (nx > -1) c.week[nx] = 'today';
-    DB.stats[state.child].streak = c.streak;
-    closeSheet(); toast(`打卡成功，已连续 ${c.streak} 天`);
-    setTimeout(render, 300);
-  };
-}
 
 /* ============================================================
  * 短信验证码登录（抽屉式，对应共享组件 LoginDialog / sms-login）
@@ -2806,59 +2152,16 @@ function openCheckin(){
 /* ============================================================
  * 渲染调度（200ms 模糊过渡）
  * ============================================================ */
-function render(instant=false){
-  renderChrome();
-  const view = $('#view');
-  const doRender = () => {
-    const ext = EXT_VIEWS[state.tab];
-    const html = ext ? ext.r() : state.tab === 'home' ? rHome()
-               : state.tab === 'mistake' ? rMistake()
-               : state.tab === 'homework' ? rHomework()
-               : state.tab === 'upload' ? rUpload()
-               : rMe();
-    view.innerHTML = html;
-    $('#floatZone').innerHTML = '';
-    if (state.tab === 'mistake') bindMistake(view);
-    if (state.tab === 'homework') bindHomework(view);
-    if (state.tab === 'upload') bindUpload(view);
-    if (state.tab === 'me') bindMe(view);
-    view.querySelectorAll('[data-mk]').forEach(c => c.onclick = () => openMistake(c.dataset.mk));
-    view.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => go(b.dataset.goto));
-    view.querySelectorAll('[data-act="submit"]').forEach(b => b.onclick = () => openSubmit(b.dataset.id));
-    view.querySelectorAll('[data-act="checkin"]').forEach(b => b.onclick = openCheckin);
-    view.querySelectorAll('[data-act="retry"]').forEach(b => b.onclick = () => {
-      const p = DB.processing.find(x => x.id === b.dataset.id);
-      if (p){ p.state = 'run'; p.text = '重新上传中'; p.pct = 12; }
-      toast('已重新提交，正在上传'); render();
-    });
-    view.querySelectorAll('[data-act="append"]').forEach(b => b.onclick = () => toast('已打开追加入口（演示）'));
-    if (ext && ext.bind) ext.bind(view);
-    EXT_AFTER(view);
-    animateNumbers(view);
-    animateBars(view);
-    const om = location.hash.match(/[?&]open=([a-z]+)/);
-    if (om){
-      const v = om[1];
-      setTimeout(() => {
-        if (EXT_OPEN[v]) EXT_OPEN[v]();
-        else if (v === 'mistake') openMistake(DB.mistakes[state.child][0].id);
-        else if (v === 'submit') openSubmit(DB.homework[state.child].todo[0].id);
-        else if (v === 'checkin') openCheckin();
-        else if (v === 'who') openWhoSheet();
-        else if (v === 'login') openLogin();
-      }, 320);
-    }
-    view.classList.remove('leaving');
-    view.classList.add('entering');
-    setTimeout(() => view.classList.remove('entering'), 300);
-  };
-  if (instant){ doRender(); return; }
-  view.classList.add('leaving');
-  setTimeout(doRender, 200);
-}
 
+</script>
+<script src="assets/k3-common.js"></script>
+<script src="assets/k3-records.js"></script>
+<script src="assets/k3-family.js"></script>
+<script>
 /* 初始化 */
 EXT_INIT();
+k3Init();
+k3FamilyInit();
 parseHash();
 render(true);
 if (!location.hash || location.hash === '#/') setTimeout(openLogin, 500);
