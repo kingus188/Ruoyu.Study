@@ -46,7 +46,7 @@
 - 外键：非NULL `plan_id` → `vocab_plan(id)` ON DELETE CASCADE；删除其他计划不删除NULL题
 - CHECK `CK_vocab_issued_question_free_review`：`plan_id IS NOT NULL OR kind=2`，NULL只允许Review
 
-- CHECK `CK_vocab_issued_question_answer_shape`：方向1/2必须同时有 options_snapshot/correct_option_id，且 letter_pattern/answer_word 均NULL；方向3恰好相反。其他方向一律拒绝。这里只约束字段形态，字母生成与输入判定由后续业务实现负责。
+- CHECK `CK_vocab_issued_question_answer_shape`：方向1/2必须同时有 options_snapshot/correct_option_id，且 letter_pattern/answer_word 均NULL；方向3恰好相反。其他方向一律拒绝。这里只约束字段形态，字母生成与输入判定由现有学习服务负责，见 DailyLearning。
 
 ## 业务规则
 
@@ -65,4 +65,4 @@
 
 - 可空计划关联与CHECK：`20261011040000_AddVocabularyFreeReviews`；受控Down拒绝任何NULL题，见 [迁移与回退](../migrations.md#自由复习迁移与回退)。
 
-- 填字母存储：`20261016000000_AddVocabularyFillLetters`；NULL选项读为空列表，正确选项ID可空。当前只支持存储，生产签发/作答尚不支持方向3；易错快照方向3按键回退并标记snapshotIncomplete，后续统计任务负责正式展示。升级与受控Down见[迁移](../migrations.md#填字母存储迁移与回退)。
+- 填字母存储：`20261016000000_AddVocabularyFillLetters`；NULL选项读为空列表，正确选项ID可空。升级后的 Student 自动为符合条件的复习参与方向3抽取，支持已保存模式复用、判分和发音门禁；真实作答统计与 Portal 消费已支持三题型。易错展示使用已保存的完整单词/释义，损坏快照按键回退并标记 snapshotIncomplete。升级与受控Down见[迁移](../migrations.md#填字母存储迁移与回退)。

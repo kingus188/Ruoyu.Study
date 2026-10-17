@@ -11,7 +11,7 @@ public sealed class VocabularyLearningOptionsTests
     public void DefaultFillLettersThresholdIsIndependentAndValid()
     {
         var options = new VocabularyLearningOptions();
-        Assert.False(options.FillLettersEnabled);
+        Assert.Null(typeof(VocabularyLearningOptions).GetProperty("FillLettersEnabled"));
         Assert.Equal(15000, options.FillLettersSlowAnswerMs);
         Assert.Equal(8000, options.SlowAnswerMs);
         Assert.Empty(VocabularyLearningOptions.Validate(options));

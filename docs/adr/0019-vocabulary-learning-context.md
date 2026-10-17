@@ -121,7 +121,9 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 
 **手机输入**：每个空格位一个字母输入框，嵌在单词中；输入一个字母自动跳到下一个空格位，退格回到上一个；关闭自动纠正与自动大写。按钮与输入形态不是服务端授权，判定只以服务端规则为准。
 
-**上线与回退**：新增题型列与可空化选择题列需要迁移；旧 Student 二进制不能安全读取填字母题，混跑不兼容。现有 User Portal 只接受恰好 4 个选项的两方向题，收到填字母题会整体 503，因此签发由 Student 配置 `VocabularyLearning:FillLettersEnabled` 控制，默认关闭。顺序：停旧写方、备份、升级 schema 与全部 Student 实例（开关关闭）→ 部署支持填字母的 Portal → 打开开关。开关关闭时不签发新的填字母题，题型选择退回两方向；已签发的填字母题仍可复用、判分和取发音，统计照常计入。存在填字母题时 Down 固定失败并保全数据，不静默删除题目或作答。
+**上线与回退**：The maintainer's 2026-10-17 decision in [IKMDZC](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKMDZC) supersedes the 2026-10-16 default-off rollout decision. Upgrading Student automatically enables eligible three-way review issuance; there is no enable/disable switch. The removed `VocabularyLearning:FillLettersEnabled` key, including a legacy false value, is ignored. Startup applies pending EF migrations and converges the FillLetters schema through the existing initializer, independently of learning configuration.
+
+Old Student binaries cannot safely read direction 3 and must not run alongside upgraded issuance. Stop review traffic and old writers, back up the complete Student database, deploy compatible User/Teacher backends and User UI before restoring review traffic, upgrade all Student instances and let startup migration finish successfully, then resume learning. Compatible consumers are already implemented; actual deployment and phone acceptance remain with [IKMCXG](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKMCXG). Saved pending patterns are reused without regeneration; existing questions remain judgeable and retain their audio guard and statistics. Repeated initialization preserves answered/expired history. Emergency suspension uses existing traffic/service operations, with no replacement feature switch. Rollback must retain direction-3-capable readers/judgers or use a verified complete backup during maintenance; an arbitrary pre-FillLetters binary is unsafe. Down refuses while direction-3 questions exist and preserves their data; never delete learning history to permit downgrade.
 
 **方案取舍**：由 Lexarbor 新增填字母出题接口需要外部仓库变更，而既有中译英题已提供释义与正确单词，拒绝；只提供一个整词输入框会让学生误改已显示字母、判定口径变复杂，拒绝；隐藏全部字母（整词拼写）难度跳跃过大，作为后续可能的独立题型，不在本节范围。
 
@@ -149,7 +151,7 @@ Lexarbor音频存储和真实手机播放另行验收，不能由受控fixtures�
 
 ### 能力启用阶段
 
-原有词汇学习能力的新接口在对应 Portal 入口上线前没有调用方；这些能力对用户可见以 User Portal 入口上线为准，不另设功能开关。填字母题型例外，其签发开关、上线顺序与回退限制统一见[「填字母题型」节的上线与回退规则](#填字母题型)。Lexarbor 新接口为向后兼容的新增。
+词汇学习能力对用户可见以兼容 User Portal 入口上线为准，不另设功能开关。填字母随 Student 版本升级自动参与符合条件的复习；上线顺序与回退限制统一见[「填字母题型」节的上线与回退规则](#填字母题型)。Lexarbor 新接口为向后兼容的新增。
 
 ### 端到端场景（唯一结果）
 
@@ -168,12 +170,12 @@ Lexarbor音频存储和真实手机播放另行验收，不能由受控fixtures�
 13. 前100张到期卡无定位或词义删除、第101张有效 → 分页继续，签发有效题；全不可定位 → done/no-reviewable-due-cards，保留历史。
 14. 自由题双击/并发作答 → 一条Attempt、一次成功评分；Attempt已提交后取消 → 保留真实Attempt而不伪造日志。
 15. 教师修改学生自建计划（换书与单元）→ 重算 totalWords，controller 仍为 Student，写一条教师 update 变更；学生可以再改回，以最后一次保存为准。
-16. 开关打开后复习抽到填字母，单词 explode → 题干为释义、模式如 `e x _ l _ d _`（7 个字母隐藏 3 个，首字母显示）；学生填 `P O E` → Correct，返回完整单词，按专用阈值评 Good 或 Hard。
+16. 升级 Student 后，符合条件的复习抽到填字母，单词 explode → 题干为释义、模式如 `e x _ l _ d _`（7 个字母隐藏 3 个，首字母显示）；学生填 `P O E` → Correct，返回完整单词，按专用阈值评 Good 或 Hard。
 17. 填字母任一字母错误 → Wrong、评 Again；只填部分空格位 → 请求错误，题目仍待答，不写 Attempt。
 18. 抽到填字母但词义为 `go`（不足 3 个字母）→ 改在英译中、中译英间随机出题，卡正常复习。
 19. 填字母题判分前取发音 → 409，零词库调用；判分后（含 Wrong/Unknown）可听。
 20. 已存在填字母题时尝试回退 schema → Down 固定失败，题目与作答保留。
-21. 开关关闭时已有待答填字母题 → 该题照常复用与判分；之后的复习只在两方向间随机。
+21. 升级时未配置填字母开关或遗留值为 false → 符合条件的复习仍在三题型间等概率随机；已有待答填字母题复用原模式并正常判分，重复初始化不改写已答或过期历史。
 
 ## 后果
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
@@ -15,23 +16,26 @@ public sealed class VocabularyFillLettersIssuanceTests
     [Theory]
     [InlineData(false, 0)]
     [InlineData(false, 1)]
+    [InlineData(false, 2)]
     [InlineData(true, 0)]
     [InlineData(true, 1)]
-    public async Task DefaultSwitchUsesOnlyTheExistingTwoWayRequest(bool free, int pick)
+    [InlineData(true, 2)]
+    public async Task LegacyFalseConfigurationCannotDisableAnyReviewType(bool free, int pick)
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         await SeedAsync(fixture, free);
-        Assert.False(fixture.LearningOptions.FillLettersEnabled);
-        fixture.PickIndex = count => { Assert.Equal(2, count); return pick; };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["VocabularyLearning:FillLettersEnabled"] = "false",
+            ["VocabularyLearning:FillLettersSlowAnswerMs"] = "16000",
+        }).Build();
+        configuration.GetSection(VocabularyLearningOptions.SectionName).Bind(fixture.LearningOptions);
+        Assert.Equal(16000, fixture.LearningOptions.FillLettersSlowAnswerMs);
+        var draws = 0;
+        fixture.PickIndex = count => { if (draws++ == 0) { Assert.Equal(3, count); return pick; } return 0; };
         await fixture.StartHttpAsync();
         var data = await NextAsync(fixture, free);
-        Assert.Equal(pick == 0 ? "EnglishToChinese" : "ChineseToEnglish", data.GetProperty("direction").GetString());
-        var target = Assert.Single(fixture.Targets);
-        Assert.Equal(new[] { "bookId", "chineseToEnglish", "meaningId", "sameEntryKind", "unitId", "wordId" }, target.EnumerateObject().Select(x => x.Name).Order());
-        Assert.Equal(JsonValueKind.Null, target.GetProperty("unitId").ValueKind);
-        Assert.Equal(pick == 1, target.GetProperty("chineseToEnglish").GetBoolean());
-        Assert.True(target.GetProperty("sameEntryKind").GetBoolean());
-        Assert.Equal(4, data.GetProperty("options").GetArrayLength());
+        Assert.Equal(((VocabQuestionDirection)(pick + 1)).ToString(), data.GetProperty("direction").GetString());
     }
 
     [Theory]
@@ -41,17 +45,19 @@ public sealed class VocabularyFillLettersIssuanceTests
     [InlineData(true, 0)]
     [InlineData(true, 1)]
     [InlineData(true, 2)]
-    public async Task EnabledPickerReachesAllThreeTypesAndPersistsOnlyTheChosenContract(bool free, int pick)
+    public async Task DefaultPickerReachesAllThreeTypesAndPersistsOnlyTheChosenContract(bool free, int pick)
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         var plan = await SeedAsync(fixture, free);
-        fixture.LearningOptions.FillLettersEnabled = true;
         var draws = 0;
         fixture.PickIndex = count => { if (draws++ == 0) { Assert.Equal(3, count); return pick; } return 0; };
         await fixture.StartHttpAsync();
         var data = await NextAsync(fixture, free);
         Assert.Equal(((VocabQuestionDirection)(pick + 1)).ToString(), data.GetProperty("direction").GetString());
         var target = Assert.Single(fixture.Targets);
+        Assert.Equal(new[] { "bookId", "chineseToEnglish", "meaningId", "sameEntryKind", "unitId", "wordId" }, target.EnumerateObject().Select(x => x.Name).Order());
+        Assert.Equal(JsonValueKind.Null, target.GetProperty("unitId").ValueKind);
+        Assert.True(target.GetProperty("sameEntryKind").GetBoolean());
         Assert.Equal(pick != 0, target.GetProperty("chineseToEnglish").GetBoolean());
         Assert.Equal("book-A", target.GetProperty("bookId").GetString());
         Assert.Equal("word-A", target.GetProperty("wordId").GetString());
@@ -60,7 +66,7 @@ public sealed class VocabularyFillLettersIssuanceTests
         var saved = (await new VocabIssuedQuestionRepository(context).FindByIdAsync(data.GetProperty("id").GetGuid()))!;
         Assert.Equal(plan, saved.PlanId);
         Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
-        if (pick != 2) { Assert.Null(saved.AnswerWord); Assert.Null(saved.LetterPattern); return; }
+        if (pick != 2) { Assert.Equal(4, data.GetProperty("options").GetArrayLength()); Assert.Null(saved.AnswerWord); Assert.Null(saved.LetterPattern); return; }
         Assert.Equal("explode", saved.AnswerWord);
         Assert.Equal("中文释义", saved.Prompt);
         Assert.Null(saved.CorrectOptionId);
@@ -83,7 +89,6 @@ public sealed class VocabularyFillLettersIssuanceTests
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         await SeedAsync(fixture, true, word);
-        fixture.LearningOptions.FillLettersEnabled = true;
         fixture.PickIndex = count => { Assert.Equal(2, count); return pick; };
         await fixture.StartHttpAsync();
         var data = await NextAsync(fixture, true);
@@ -100,7 +105,6 @@ public sealed class VocabularyFillLettersIssuanceTests
         await using var fixture = await FreeReviewFixture.CreateAsync();
         await SeedAsync(fixture, free);
         fixture.CatalogCorrectWord = "go";
-        fixture.LearningOptions.FillLettersEnabled = true;
         Queue<int> draws = new([2, fallback]);
         Queue<int> sizes = new([3, 2]);
         fixture.PickIndex = count => { Assert.Equal(sizes.Dequeue(), count); return draws.Dequeue(); };
@@ -124,17 +128,15 @@ public sealed class VocabularyFillLettersIssuanceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task TurningOffSwitchStillReusesTheSavedPatternAndJudgesIt(bool free)
+    public async Task PendingQuestionReusesTheSavedPatternWithoutAnotherDrawAndJudgesIt(bool free)
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         await SeedAsync(fixture, free, "𐐀𐐁𐐂abcd");
         fixture.CatalogCorrectWord = "𐐀𐐁𐐂abcd";
-        fixture.LearningOptions.FillLettersEnabled = true;
         fixture.PickIndex = count => count == 3 ? 2 : 0;
         await fixture.StartHttpAsync();
         var first = await NextAsync(fixture, free);
         var before = await fixture.FingerprintAsync();
-        fixture.LearningOptions.FillLettersEnabled = false;
         fixture.PickIndex = _ => throw new InvalidOperationException("Pending reuse must not draw again.");
         var second = await NextAsync(fixture, free);
         foreach (var field in new[] { "id", "kind", "direction", "prompt", "pattern" })
@@ -174,7 +176,6 @@ public sealed class VocabularyFillLettersIssuanceTests
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         await SeedAsync(fixture, free);
-        fixture.LearningOptions.FillLettersEnabled = true;
         if (secondFetch) fixture.CatalogCorrectWord = "go";
         Queue<int> draws = new([2, 0]);
         fixture.PickIndex = _ => draws.Dequeue();
@@ -215,7 +216,6 @@ public sealed class VocabularyFillLettersIssuanceTests
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         await SeedAsync(fixture, true);
-        fixture.LearningOptions.FillLettersEnabled = true;
         fixture.PickIndex = _ => 2;
         fixture.MissingCorrectOption = true;
         await fixture.StartHttpAsync();

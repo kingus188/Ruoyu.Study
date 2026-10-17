@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Ruoyu.Study.Student.Database;
+using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
 using Xunit;
 
@@ -48,6 +49,44 @@ public sealed class VocabularyFillLettersMigrationPostgresTests
             await Task.WhenAll(DatabaseInitializer.InitializeAsync(a, NullLoggerFactory.Instance), DatabaseInitializer.InitializeAsync(b, NullLoggerFactory.Instance));
         Assert.Equal(before, await LegacyFactsAsync(legacy)); Assert.Equal(shape, await ShapeAsync(legacy));
         Assert.Equal("1", await legacy.ScalarAsync($"SELECT count(*) FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\"='{Current}'"));
+    }
+
+    [Fact]
+    public async Task StartupWithoutFeatureConfigurationPreservesAnsweredExpiredLettersAcrossRepeatedInitialization()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync(migrate: false);
+        await InitializeTwiceAsync(fixture);
+        Assert.Contains(Current, await HistoryAsync(fixture));
+        await fixture.SeedStudentAsync(fixture.StudentId);
+        var id = Guid.NewGuid();
+        await fixture.ExecuteAsync(FillInsert(fixture.StudentId, id));
+        await fixture.ExecuteAsync($"""
+            UPDATE vocab_issued_question SET issued_at=now()-interval '2 days',
+                expires_at=now()-interval '1 day',answered_at=now()-interval '47 hours' WHERE id='{id}';
+            INSERT INTO vocab_attempt(issued_question_id,result,filled_letters,elapsed_ms,rating,answered_at,local_date)
+            SELECT id,2,'["O","x"]',15001,1,answered_at,'2026-10-16' FROM vocab_issued_question WHERE id='{id}';
+            """);
+        var before = await fixture.FingerprintAsync();
+        var shape = await ShapeAsync(fixture);
+        var history = await HistoryAsync(fixture);
+        await InitializeTwiceAsync(fixture);
+        await using (var a = fixture.Context()) await using (var b = fixture.Context())
+            await Task.WhenAll(DatabaseInitializer.InitializeAsync(a, NullLoggerFactory.Instance), DatabaseInitializer.InitializeAsync(b, NullLoggerFactory.Instance));
+        Assert.Equal(before, await fixture.FingerprintAsync());
+        Assert.Equal(shape, await ShapeAsync(fixture));
+        Assert.Equal(history, await HistoryAsync(fixture));
+        await using var context = fixture.Context();
+        var question = await new VocabIssuedQuestionRepository(context).FindByIdAsync(id);
+        Assert.NotNull(question);
+        Assert.Equal(VocabQuestionDirection.FillLetters, question.Direction);
+        Assert.Equal("word", question.AnswerWord);
+        Assert.Equal(new string?[] { "w", null, "r", null }, question.LetterPattern);
+        Assert.NotNull(question.AnsweredAt);
+        Assert.True(question.ExpiresAt < DateTimeOffset.UtcNow);
+        var attempt = await new VocabAttemptRepository(context).FindByQuestionIdAsync(id);
+        Assert.NotNull(attempt);
+        Assert.Equal(new[] { "O", "x" }, attempt.FilledLetters);
+        Assert.Equal(VocabAttemptResult.Wrong, attempt.Result);
     }
 
     [Fact]

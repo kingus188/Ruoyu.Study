@@ -679,7 +679,7 @@ public sealed class VocabularyLearningService
 
     /// <summary>
     /// 复习发题：按到期时间升序服务该学生全部到期卡（不限书），跳过在途复习题；
-    /// The saved target is reused; eligible reviews can use three directions when enabled.
+    /// The saved target is reused; eligible reviews use three directions.
     /// </summary>
     private async Task<VocabNextQuestionOutcome> ServeNextReviewAsync(
         Guid studentId, Guid? planId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -699,7 +699,7 @@ public sealed class VocabularyLearningService
                 if (latest is null || string.IsNullOrWhiteSpace(latest.BookId)
                     || string.IsNullOrWhiteSpace(latest.WordId) || string.IsNullOrWhiteSpace(latest.MeaningId)) continue;
                 var entry = new VocabularyScopeEntry(latest.WordId, card.WordKey, latest.MeaningId, card.MeaningKey, null);
-                var typeCount = _options.FillLettersEnabled && LetterHiding.IsEligible(card.WordKey) ? 3 : 2;
+                var typeCount = LetterHiding.IsEligible(card.WordKey) ? 3 : 2;
                 var direction = (VocabQuestionDirection)(_pickIndex(typeCount) + 1);
                 var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, direction, null, now, cancellationToken).ConfigureAwait(false);
                 if (question is null) continue;
