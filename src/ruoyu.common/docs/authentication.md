@@ -143,6 +143,30 @@ Learner-side 的允许学生集经 `IUploadSourceGateway` 调 Student `GetStuden
 
 真实管线验收测试（真实 JwtBearer 管线 + 测试签名密钥 + WebApplicationFactory，含 strict=true/strict=false 正负矩阵与主体解析断言）位于 `src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/MistakeApiStrictAuthTests.cs`；逐资源授权矩阵测试（18 端点 × Learner/Staff/Admin、主体绑定、失败关闭、列表缺省范围）位于同目录 `MistakeApiResourceAuthTests.cs`；启动快照与无 JWKS 访问的子进程测试位于同目录 `MistakeApiStrictAuthStartupTests.cs` 与 `MistakeApiResourceAuthStartupTests.cs`；透传测试位于 `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeBearerPassThroughHandlerTests.cs`。
 
+## 教职 Portal 的共享错题端点授权
+
+Teacher Portal 与 Assistant Portal 承载两个共享库的控制器：`Ruoyu.Study.MistakeReviewBff.Shared`（错题审核、查看、重新分析）和 `Ruoyu.Study.MistakeUploadBff.Shared`（图片上传、上传记录、学生待处理列表）。三个 Portal 接受同一个共享 audience，而共享 fallback policy 只要求已认证用户，所以单靠认证无法区分学生和教职人员（IKMFVO）。两个教职 Portal 在 `AddControllers` 中调用 `options.AddStaffPortalAuthorization(...)`，为这两个共享程序集注册 `StaffPortalAuthorizationFilter`（`Ruoyu.Study.PortalAuthBff.Shared/Authorization/`）。
+
+- **适用范围**：控制器定义在上述两个程序集中的全部 action，标记 `[AllowAnonymous]` 的除外（目前只有图片代理 `GET /api/image`）。Portal 自有控制器、`PortalAuthBff.Shared` 的认证/SSO/改密/枚举/默认学生端点以及 `api/admin/*` 不受影响。User Portal 不注册该过滤器，学生侧归属规则见 [User Portal 学生归属校验](../../user_portal/docs/api.md#学生归属校验)。
+- **判定方式**：账户 ID 取 `ClaimTypes.NameIdentifier`，缺失时取 `sub`；每次请求都调用 Portal 注册的 `IRoleStore.IsRoleByUserIdAsync` 确认（Teacher Portal 查 `teacher_accounts`，Assistant Portal 查 `assistant_accounts`）。JWT 中的 `role` claim 不单独作为依据，因此学生、另一个 Portal 的教职人员、以及已被移除但令牌尚未过期的教职人员都会被拒绝。
+
+| 情形 | 结果 |
+|---|---|
+| 无令牌或令牌无效 | 401（不变） |
+| 已认证，但不是本 Portal 登记的教职人员，或令牌缺少账户 ID | 403 `{ "success": false, "errorCode": "STAFF_FORBIDDEN", "message": "当前账号不具备该门户的教职权限" }` |
+| 教职身份校验抛出异常（调用方取消除外） | 503 `{ "success": false, "errorCode": "STAFF_CHECK_UNAVAILABLE", "message": "权限校验暂不可用，请稍后重试" }`，日志只记录异常类型 |
+| 调用方取消请求 | 取消直接透传，不转换为 403 或 503 |
+| 本 Portal 登记的教职人员 | 进入 action，继续执行科目规则等原有逻辑 |
+
+被拒绝或无法校验的请求在模型绑定之前结束，不会调用 Mistake 或 Student。过滤器不缓存结果，也不持有共享可变状态，并发请求互不影响。
+
+- **科目规则**：通过教职身份校验后，单条错题的读写还要求错题科目在该教职人员的授权科目内，见 [MistakeReviewBff.Shared 授权模型](./bff-shared/MistakeReviewBff.md#授权模型)。教职人员仍可在本 Portal 和授权科目范围内代任意学生操作，这是现行产品规则。
+- **已知边界**：教职记录只有手机号、尚未关联用户 ID（本人从未用短信登录完成关联）时，按用户 ID 校验不通过；这与 Teacher Portal `HomeworkController` 的现有行为一致。关联后（一次短信登录或管理员映射）即可使用。
+- **第二层防护**：Mistake 自身的逐资源授权（`MistakeApiResourceAuth`，见上节）仍默认关闭，本规则不依赖它。
+- **部署与回退**：两个 Portal API 可按任意顺序部署；没有数据、迁移或配置变化，回退时重新部署旧版本即可（旧版本恢复旧的较弱校验）。
+
+过滤器单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`；实际 Program 的端点矩阵测试位于 `src/teacher_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs`。
+
 ## 测试
 
 `Ruoyu.Study.Common.Tests/Authentication/IdentityAuthenticationOptionsTests.cs` 覆盖必填字段、显式 HTTP opt-in、新旧 Issuer、错误 issuer/audience/signature、过期/未生效 Token、Issuer 去重、Cookie/Header 优先级和两种 claim 映射。（原 DocLibrary 测试另外证明中间件与手动验证共享迁移期 Issuer 规则；该测试已随 DocLibrary 迁出至 Doctheca 仓库，ADR-0012。）

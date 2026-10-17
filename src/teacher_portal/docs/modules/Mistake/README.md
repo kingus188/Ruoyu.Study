@@ -27,6 +27,8 @@
 
 4. **独立数据库**：使用独立的 `TeacherDbContext` / `TeacherDbService`，与助教端 `AssistantDbService` 完全解耦。
 
+5. **教师身份校验**：共享错题审核与上传端点（匿名 `GET /api/image` 除外）只对 `teacher_accounts` 中按用户 ID 登记的在职教师开放，由 `Program.cs` 注册的共享 `StaffPortalAuthorizationFilter` 经 `TeacherRoleStore` 在每次请求时校验，详见 [教职 Portal 的共享错题端点授权](../../../../ruoyu.common/docs/authentication.md#教职-portal-的共享错题端点授权)。
+
 ## 本地 Controller 清单（教师侧特有）
 
 teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以下本地 Controller：
@@ -65,9 +67,9 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 - [PendingReview](../MistakeReview/PendingReview/01-FEATURE.md) — 待审核列表
 - [ReturnMistake](../MistakeReview/ReturnMistake.md) — 退回错题
 - [ReviewAction](../MistakeReview/ReviewAction/01-FEATURE.md) — 审核操作
-- [ReviewDetail](../MistakeReview/ReviewDetail/01-FEATURE.md) — 审核详情
+- [ReviewDetail](../MistakeReview/ReviewDetail.md) — 审核详情
 
-`AddMistakeItem` 和 `ReturnMistake` 已收敛为单能力文档。其余历史六件套中对
+`AddMistakeItem`、`ReturnMistake` 和 `ReviewDetail` 已收敛为单能力文档。其余历史六件套中对
 `backend/Controllers/MistakeController.cs` 的引用已过期，当前端点实现在共享库
 `MistakeReviewController.cs`；这些文档在被实质修改时再按仓库规则收敛。共享实现见
 [common 共享库文档](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)。

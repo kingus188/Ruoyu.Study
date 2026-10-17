@@ -7,7 +7,7 @@
 | 共享库 | 路径 | 引用方 | 职责 |
 |--------|------|--------|------|
 | `Ruoyu.Study.MistakeReviewBff.Shared` | `src/Ruoyu.Study.MistakeReviewBff.Shared/` | teacher_portal, assistant_portal | 错题审核 / 查看 / 重新分析端点 |
-| `Ruoyu.Study.MistakeUploadBff.Shared` | `src/Ruoyu.Study.MistakeUploadBff.Shared/` | user_portal, assistant_portal | 图片上传 / 上传记录管理 / 学生待处理端点 |
+| `Ruoyu.Study.MistakeUploadBff.Shared` | `src/Ruoyu.Study.MistakeUploadBff.Shared/` | user_portal, teacher_portal, assistant_portal | 图片上传 / 上传记录管理 / 学生待处理端点 |
 | `Ruoyu.Study.PortalAuthBff.Shared` | `src/Ruoyu.Study.PortalAuthBff.Shared/` | user_portal, teacher_portal, assistant_portal | Portal 认证 / 学生 / 枚举 / SSO 等公共端点 |
 | `Ruoyu.Study.MistakeBff.HttpClients` | `src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/` | 三个 BFF 共享库及 Portal Controller | 共享 Student / Mistake HTTP Client 与 DTO |
 | `Ruoyu.Study.Ai.Shared` | `src/Ruoyu.Study.Ai.Shared/` | mistake（原 doclibrary 已迁出为 Doctheca，ADR-0012） | OpenAI 兼容 API 客户端、SSE 流式读取器、ApiKey 脱敏 |
@@ -28,3 +28,4 @@
 2. **Portal 特有逻辑单独记录**：各 Portal 在自己的 `docs/modules/Mistake/` 中只记录 Portal 适配差异（如助教的 `targetStudentId`、教师的 `teacher_subjects` 表）。
 3. **共享 UT 集中在 common**：共享库的 UT 在 `src/ruoyu.common/test/` 下对应 Tests 项目中，各 Portal 不重复写共享逻辑 UT。
 4. **ISubjectResolver 抽象**：科目权限通过 `ISubjectResolver` 接口解耦，各 Portal 实现自己的 Resolver。
+5. **宿主 Portal 负责调用方授权**：共享控制器不判断调用方是谁。User Portal 用学生归属过滤器，Teacher/Assistant Portal 用共享 `StaffPortalAuthorizationFilter` 要求登记的教职人员，见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。

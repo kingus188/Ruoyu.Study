@@ -21,7 +21,8 @@
 | 共享项 | 路径 | 引用方 | 差异处理 | 消除重复 |
 |--------|------|--------|---------|---------|
 | `PortalSsoControllerBase` | `Controllers/PortalSsoControllerBase.cs` | teacher + assistant | 抽象基类，子类提供 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName` 四个抽象属性；含 SSO/Callback/CheckXxx 三个端点 | ~240 行 |
-| `IRoleStore` | `Services/IRoleStore.cs` | teacher + assistant | 接口含 `IsRoleByUserId(userId)` / `IsRoleByPhone(phone)` / `UpdateUserId(phone, userId)` | — |
+| `IRoleStore` | `Services/IRoleStore.cs` | teacher + assistant | 接口含 `IsRoleByUserId(userId)` / `IsRoleByPhone(phone)` / `UpdateUserId(phone, userId)`；供 SSO 基类和 `StaffPortalAuthorizationFilter` 使用 | — |
+| `StaffPortalAuthorizationFilter` | `Authorization/StaffPortalAuthorizationFilter.cs` + `StaffPortalAuthorizationFilterFactory.cs` + `StaffPortalAuthorizationMvcOptionsExtensions.cs` | teacher + assistant | 共享错题控制器的教职身份校验，见下方[教职 Portal 共享控制器授权](#教职-portal-共享控制器授权) | — |
 | `IIdentitySmsService` | `Services/IIdentitySmsService.cs` + `Services/IdentitySmsService.cs` | 三端 | 统一采用 `HttpRequestMessage` + 绝对 URL 模式（teacher/assistant 现状）；user_portal 需改造；通过 `clientType: "user"/"teacher"/"assistant"` 参数区分 | ~135 行 |
 | `IIdentityTokenExchange` | `Services/IIdentityTokenExchange.cs` + `Services/IdentityTokenExchange.cs` | 三端认证 + Sso 共用 | password / sms / refresh_token 令牌交换，接受 `IdentityTokenRequest` 返回 `IdentityTokenResponse` | ~80 行 |
 
@@ -101,6 +102,10 @@ No new configuration, migration, external implementation, login/SSO/JWT change o
 ```
 src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
 ├── Ruoyu.Study.PortalAuthBff.Shared.csproj
+├── Authorization/
+│   ├── StaffPortalAuthorizationFilter.cs    # 教职 Portal 共享控制器授权（IKMFVO）
+│   ├── StaffPortalAuthorizationFilterFactory.cs
+│   └── StaffPortalAuthorizationMvcOptionsExtensions.cs
 ├── Controllers/
 │   ├── SetDefaultStudentController.cs       # P0
 │   ├── EnumOptionsController.cs              # P0
@@ -161,6 +166,16 @@ public class EnumOptionsSettings
 - teacher/assistant 的 `/api/admin/*` 端点改为 `[Authorize(Roles="admin")]`，依赖 Identity 签发的 JWT（通过 Ruoyu.Admin 的 callback 注入 `role:admin`）
 - `check-teacher` / `check-assistant` 改为 `[Authorize]`（任意已认证用户），由调用方（user_portal / assistant_portal）透传 JWT
 - `PortalAdminAuthControllerBase` 已删除；`PortalSsoControllerBase` 不再继承它，直接继承 `ControllerBase`
+
+## 教职 Portal 共享控制器授权
+
+`StaffPortalAuthorizationFilter` 是 `IAsyncAuthorizationFilter`，在模型绑定之前执行。宿主 Portal 在 `AddControllers` 中调用 `options.AddStaffPortalAuthorization(assemblies...)` 传入要保护的共享控制器程序集；过滤器工厂按请求从请求作用域解析 Portal 注册的 `IRoleStore` 和日志器。
+
+- 只处理控制器定义在传入程序集中的 action；标记 `[AllowAnonymous]` 的 action、其他程序集的控制器（包括本库自身的认证、SSO、改密、枚举和默认学生端点）不受影响。
+- 账户 ID 取 `ClaimTypes.NameIdentifier`，缺失时取 `sub`；缺失时返回 403 `STAFF_FORBIDDEN`，不查询角色存储。
+- `IRoleStore.IsRoleByUserIdAsync` 返回 `false` 时返回 403 `STAFF_FORBIDDEN`；抛出异常（调用方取消除外）时返回 503 `STAFF_CHECK_UNAVAILABLE`，日志只记录异常类型；调用方取消直接透传。
+
+当前 Teacher Portal 与 Assistant Portal 为 `Ruoyu.Study.MistakeReviewBff.Shared` 和 `Ruoyu.Study.MistakeUploadBff.Shared` 注册该过滤器；User Portal 不注册。响应体、端点范围和已知边界以 [认证与授权共享组件](../authentication.md#教职-portal-的共享错题端点授权) 为准。单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`。
 
 ## UT 策略
 
