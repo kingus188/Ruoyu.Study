@@ -96,10 +96,14 @@
       </div>
 
       <div class="info-body">
-        <p v-if="record.type === 'pending'" class="record-comments pending-copy">
-          <span class="pending-student">{{ record.studentName || '学生' }}</span>
-          <span class="pending-hint">逐条核对原图与 AI 错因</span>
-        </p>
+        <!-- Pending cards keep the AI root-cause summary (description); reanalysis updates it in place. -->
+        <template v-if="record.type === 'pending'">
+          <p class="record-comments pending-copy">
+            <span class="pending-student">{{ record.studentName || '学生' }}</span>
+            <span v-if="!record.description" class="pending-hint">逐条核对原图与 AI 错因</span>
+          </p>
+          <p v-if="record.description" class="record-comments pending-summary">{{ record.description }}</p>
+        </template>
         <p v-else-if="record.description" class="record-comments">{{ record.description }}</p>
         <p v-else class="record-comments"></p>
       </div>
@@ -566,6 +570,10 @@ const handleImageClick = () => {
   position: absolute;
   left: 0;
   color: var(--color-border-hover);
+}
+
+.pending-summary {
+  margin-top: 2px;
 }
 
 </style>
