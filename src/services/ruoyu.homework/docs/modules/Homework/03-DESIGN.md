@@ -178,6 +178,8 @@ POST /api/student/homework/{id}/daily-submit
       → _unitOfWork.SaveChangesAsync()
 ```
 
+读取提交行之前的完整校验顺序（含图片路径规则）见 [周期性打卡提交](./PeriodicCheckInSubmission.md)。
+
 ### 教师查看单个学生的打卡照片
 
 教师侧列表拿到的是批次的 `representativeHomeworkId`，而 PeriodicCheckIn 每名学生一行 homework，

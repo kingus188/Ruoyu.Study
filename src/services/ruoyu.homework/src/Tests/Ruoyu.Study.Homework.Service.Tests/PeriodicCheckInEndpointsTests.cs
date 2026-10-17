@@ -355,7 +355,7 @@ public class PeriodicCheckInEndpointsTests
         {
             StudentId = studentId,
             SubDate = today,
-            ImagePaths = new List<string> { "img.jpg" },
+            ImagePaths = new List<string> { $"uploads/homework/{homeworkId:D}/{studentId:D}/{Guid.NewGuid():N}.jpg" },
             TimezoneOffsetMinutes = 840,
         };
 
@@ -365,5 +365,43 @@ public class PeriodicCheckInEndpointsTests
 
         // Should succeed (200) — passes input validation and domain processing.
         result.GetType().Name.Should().NotContain("BadRequest");
+    }
+
+    [Theory]
+    [InlineData("staging")]
+    [InlineData("foreign")]
+    public async Task DailySubmit_PathOutsidePromotedLayout_Returns400_HOMEWORK_INVALID_IMAGE_PATH(string kind)
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var today = Today(480);
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = today,
+            PeriodDays = 10,
+        });
+        var path = kind == "staging"
+            ? $"uploads/staging/{Guid.NewGuid():N}/upload.jpg"
+            : $"uploads/homework/{Guid.NewGuid():D}/{Guid.NewGuid():D}/{Guid.NewGuid():N}.jpg";
+        var req = new DailySubmitRequest
+        {
+            StudentId = studentId,
+            SubDate = today,
+            ImagePaths = new List<string> { path },
+            TimezoneOffsetMinutes = 480,
+        };
+
+        var method = typeof(PeriodicCheckInEndpoints).GetMethod("DailySubmit",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        var result = (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { homeworkId, req, _domainService })!)!;
+
+        result.Should().BeAssignableTo<IStatusCodeHttpResult>()
+            .Which.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        ExtractEnvelope(result).ErrorCode.Should().Be("HOMEWORK_INVALID_IMAGE_PATH");
+        _mockDailySubRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
+        _mockDailySubRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
     }
 }

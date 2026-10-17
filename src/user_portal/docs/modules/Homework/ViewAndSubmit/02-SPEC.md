@@ -108,37 +108,7 @@ Normal 详情在学生提交前显示批阅方式：`Percentage` 显示“正确
 
 ### 1.3 提交普通作业 — POST /api/homework/{id}/submit
 
-**身份**：Student
-
-**Path Parameters**：
-
-| 参数 | 类型 | 说明 |
-|------|------|------|
-| `id` | Guid | 作业 ID |
-
-**Body**（后端 `SubmitHomeworkHttpRequest`，字段名 camelCase）：
-
-```json
-{
-  "studentId": "uuid",
-  "imagePaths": ["uploads/.../photo1.jpg", "uploads/.../photo2.jpg"],
-  "comments": "已完成第一单元"
-}
-```
-
-> 注：后端 DTO 无 `score` 字段（02-SPEC 早期版本曾列 `score: 0`，实际已移除）。
-
-**校验规则**：
-- `imagePaths` 与 `comments` 至少一个非空（`HOMEWORK_IMAGE_OR_COMMENT_REQUIRED`）
-- 每次请求的新增 `imagePaths` 数组长度上限 9；与已有图片合并后，单个作业累计上限 30
-- `studentId` 必填，且必须匹配作业所有者（后端校验）
-- `Pending` 首次提交后更新为 `Submitted`；`Submitted` 和 `Reviewed` 可继续追加图片，追加后保持当前状态和已有批阅结果
-
-**成功响应 (200)**：
-
-```json
-{ "success": true, "data": null }
-```
+请求体、校验、图片转正与补偿见 [一次性作业提交](../NormalHomeworkSubmission.md)。
 
 ### 1.4 打卡日历 — GET /api/student/homework/{id}/calendar
 
@@ -187,38 +157,7 @@ Normal 详情在学生提交前显示批阅方式：`Percentage` 显示“正确
 
 ### 1.5 每日打卡签到 — POST /api/student/homework/{id}/daily-submit
 
-**身份**：Student
-
-**Path Parameters**：
-
-| 参数 | 类型 | 说明 |
-|------|------|------|
-| `id` | Guid | 打卡任务作业 ID |
-
-**Body**（后端 `DailySubmitRequest`，字段名 camelCase）：
-
-```json
-{
-  "studentId": "uuid",
-  "subDate": "2026-07-15",
-  "imagePaths": ["uploads/homework_daily/photo.jpg"]
-}
-```
-
-> 注：后端 DTO 字段为 `SubDate`（序列化为 `subDate`），非 `date`；且无 `comments` 字段（02-SPEC 早期版本曾列 `comments`，实际 DTO 未实现）。
-
-**校验规则**：
-- `studentId` 必填（Guid）
-- `subDate` 必须是严格的 `yyyy-MM-dd` 字符串；BFF 使用 invariant culture 校验并按相同格式转发
-- `subDate` 格式错误或日期不存在返回 `HOMEWORK_INVALID_DATE`；null/非字符串返回 `HOMEWORK_INVALID_REQUEST`
-- `imagePaths` 非空（至少一张图片）
-- 幂等：同 `homework_id + student_id + subDate` 重复提交 → 后端覆盖
-
-**成功响应 (200)**：
-
-```json
-{ "success: true, "data": { "submissionId": "uuid" } }
-```
+请求体、校验、图片转正、补偿与错误码见 [每日打卡提交](../DailyCheckInSubmission.md)。
 
 ## 2. 错误码表
 
@@ -263,7 +202,7 @@ Normal 详情在学生提交前显示批阅方式：`Percentage` 显示“正确
 ## 5. 数据来源
 
 - **列表源**：homework + homework_detail 表（PostgreSQL）
-- **图片源**：SeaweedFS via S3OssService，路径 `uploads/`（Normal 提交）或 `uploads/homework_daily/{homework_id}/{student_id}/{date}`（打卡）
+- **图片源**：SeaweedFS via S3OssService，路径规则见 [一次性作业提交](../NormalHomeworkSubmission.md) 与 [每日打卡提交](../DailyCheckInSubmission.md)
 - **日历源**：homework_daily_submission 表聚合
 
 ## 6. 前后端契约对齐

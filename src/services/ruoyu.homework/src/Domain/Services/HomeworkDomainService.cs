@@ -590,6 +590,11 @@ public class HomeworkDomainService
         if (subDate != userToday)
             throw new HomeworkValidationException("HOMEWORK_NOT_TODAY", "Can only submit for today");
 
+        // Only images that Student promoted for this homework and student may be stored (ADR-0005).
+        // The check also applies to same-day overwrites; existing rows are never rewritten here.
+        if (imagePaths.Any(path => !IsPromotedDailyImagePath(path, homeworkId, studentId)))
+            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "Check-in image path is invalid");
+
         var existing = await _dailySubmissionRepository.GetAsync(homeworkId, studentId, subDate);
 
         if (existing != null)
@@ -752,6 +757,33 @@ public class HomeworkDomainService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Returns true only for <c>uploads/homework/{homeworkId}/{studentId}/{32 hex}.jpg</c>, the exact
+    /// layout Student writes when it promotes a staged image. Comparison ignores case, like the
+    /// one-time submission prefix check; nested, staging and foreign paths are rejected.
+    /// </summary>
+    private static bool IsPromotedDailyImagePath(string? path, Guid homeworkId, Guid studentId)
+    {
+        const int partIdLength = 32;
+        const string suffix = ".jpg";
+        if (path == null)
+            return false;
+
+        var prefix = $"uploads/homework/{homeworkId:D}/{studentId:D}/";
+        if (path.Length != prefix.Length + partIdLength + suffix.Length
+            || !path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        for (var index = prefix.Length; index < prefix.Length + partIdLength; index++)
+        {
+            if (!Uri.IsHexDigit(path[index]))
+                return false;
+        }
+
+        return true;
     }
 
     private static void EnsureStudentOwnsHomework(HomeworkModel homework, Guid requestStudentId)

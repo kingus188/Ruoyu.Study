@@ -118,6 +118,13 @@ public class FakeHomeworkHandler : HttpMessageHandler
         Content = new StringContent("{\"success\":true}"),
     };
 
+    /// <summary>
+    /// Optional per-request responder. When it returns a response, that response is used instead of
+    /// <see cref="NextResponse"/>; it may also throw to simulate a transport failure. The request is
+    /// recorded before the responder runs.
+    /// </summary>
+    public Func<HttpRequestMessage, HttpResponseMessage?>? Responder { get; set; }
+
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -131,6 +138,9 @@ public class FakeHomeworkHandler : HttpMessageHandler
                 cloned.Content.Headers.ContentType = request.Content.Headers.ContentType;
         }
         Requests.Add(cloned);
+        var configured = Responder?.Invoke(cloned);
+        if (configured != null)
+            return Task.FromResult(configured);
         var response = new HttpResponseMessage(NextResponse.StatusCode);
         if (NextResponse.Content != null)
         {

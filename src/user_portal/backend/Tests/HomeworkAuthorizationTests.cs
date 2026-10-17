@@ -30,6 +30,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         // Reset shared fixture state so tests do not depend on execution order.
         _factory.AllowedStudents = allowedStudents;
         _factory.HomeworkHandler.Requests.Clear();
+        _factory.HomeworkHandler.Responder = null;
         _factory.HomeworkHandler.NextResponse = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
         {
             Content = new StringContent("{\"success\":true}"),
@@ -200,7 +201,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         {
             studentId = student.Id,
             subDate = "2026-07-01",
-            imagePaths = new[] { "img.jpg" },
+            partIds = new[] { "11111111111111111111111111111111" },
             timezoneOffsetMinutes = 480,
         });
         var content = new StringContent(body, Encoding.UTF8, "application/json");
@@ -208,7 +209,9 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
 
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
 
-        var req = _factory.HomeworkHandler.Requests[0];
+        _factory.HomeworkHandler.Requests.Should().HaveCount(2);
+        _factory.HomeworkHandler.Requests[0].RequestUri!.Query.Should().Be($"?studentId={student.Id}");
+        var req = _factory.HomeworkHandler.Requests[^1];
         req.Method.Should().Be(HttpMethod.Post);
         req.Content!.Headers.ContentType!.ToString().Should().Contain("application/json");
 
@@ -297,7 +300,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         {
             studentId = "intruder",
             subDate = DateTime.UtcNow.ToString("yyyy-MM-dd"),
-            imagePaths = new[] { "img.jpg" },
+            partIds = new[] { "11111111111111111111111111111111" },
             timezoneOffsetMinutes = 480,
         });
         var content = new StringContent(body, Encoding.UTF8, "application/json");
@@ -328,7 +331,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var body = JsonSerializer.Serialize(new
         {
             subDate = DateTime.UtcNow.ToString("yyyy-MM-dd"),
-            imagePaths = new[] { "img.jpg" },
+            partIds = new[] { "11111111111111111111111111111111" },
             timezoneOffsetMinutes = 480,
         });
         var content = new StringContent(body, Encoding.UTF8, "application/json");

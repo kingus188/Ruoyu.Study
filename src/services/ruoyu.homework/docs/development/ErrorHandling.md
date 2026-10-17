@@ -17,6 +17,7 @@ HTTP 端点（NormalHttpEndpoints / PeriodicCheckInEndpoints / 所有未来功�
 | `400 Bad Request` | `HOMEWORK_INVALID_WINDOW_DAYS` | windowDays < periodDays |
 | `400 Bad Request` | `HOMEWORK_NOT_PERIODIC` | DailySubmit 作业类型不是 PeriodicCheckIn |
 | `400 Bad Request` | `HOMEWORK_INVALID_DATE` | DailySubmit 日期格式错误 |
+| `400 Bad Request` | `HOMEWORK_INVALID_IMAGE_PATH` | Submit / DailySubmit 图片路径不在本作业本学生的专属前缀内 |
 | `400 Bad Request` | `HOMEWORK_VALIDATION_ERROR` | 其他参数校验失败（DomainService 抛 HomeworkValidationException 兜底）|
 | `403 Forbidden` | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | `403 Forbidden` | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |

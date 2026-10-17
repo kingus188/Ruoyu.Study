@@ -69,7 +69,7 @@
 
 - HTTP API **不接受 base64**。前端通过 student 服务 OSS presigned URL 流程上传，获得 `image_paths` 后随 submit body 传回。
 - Normal 作业：图片路径直接落到 `homework_detail.image_paths`。
-- PeriodicCheckIn 打卡：按天落到 `homework_daily_submission.image_paths`，OSS 路径建议 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`。
+- PeriodicCheckIn 打卡：按天落到 `homework_daily_submission.image_paths`，路径规则见 [周期性打卡提交](./PeriodicCheckInSubmission.md)。
 
 ## 代码风格
 
