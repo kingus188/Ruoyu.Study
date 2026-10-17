@@ -58,7 +58,7 @@
 
 ### FR-05：每日打卡签到（DailySubmit）
 - 学生在日历中点击今天（且今天尚未打卡），或点击"今日签到"按钮 → 弹出 DailySubmit Modal。
-- 上传一张图片 + 备注（可选）→ `POST /api/student/homework/{id}/daily-submit`，body: `{ date, image_paths, comments }`。
+- 上传图片 → `POST /api/student/homework/{id}/daily-submit`，请求体见 [每日打卡提交](../DailyCheckInSubmission.md)。
 - 幂等：同天重复提交 → 后端覆盖 `image_paths` + `submitted_at`。
 - **今天已打卡后不再提供提交入口**：主按钮变为"查看今日打卡"，今天的日历格也只能点开查看照片。今天不在打卡周期内时，主按钮禁用并显示"不在打卡周期内"。
 

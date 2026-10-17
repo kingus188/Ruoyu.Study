@@ -39,7 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_hds_calendar
 | `homework_id` | UUID | NOT NULL, FK → homework(id) CASCADE | 关联作业 ID |
 | `student_id` | UUID | NOT NULL | 学生 ID |
 | `sub_date` | DATE | NOT NULL | 提交日期（UTC 日期） |
-| `image_paths` | JSONB | NOT NULL DEFAULT '[]' | 图片路径 JSON 数组 |
+| `image_paths` | JSONB | NOT NULL DEFAULT '[]' | 图片路径 JSON 数组；新写入必须为 `uploads/homework/{homework_id}/{student_id}/{partId}.jpg`，历史行可能保留 `uploads/staging/{partId}/upload.jpg`（见[周期性打卡提交](../../modules/Homework/PeriodicCheckInSubmission.md)） |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'absent' | 提交状态：submitted / absent |
 | `submitted_at` | TIMESTAMPTZ | NULL | 提交时间戳 |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | 创建时间 |

@@ -114,7 +114,7 @@ src/user_portal/frontend/src/
   → SubmitModal 打开
   → 选择图片（OSS 上传）→ 填写备注
   → 点击"提交"
-  → apiFetch(`/api/homework/${id}/submit POST { imagePaths, comments }`)
+  → apiFetch(`/api/homework/${id}/submit POST { studentId, partIds, comments }`)（见 NormalHomeworkSubmission.md）
   → 成功 → toast "提交成功" → 刷新 detail + 列表
   → 失败 → toast errorCode 中文
 ```
@@ -124,9 +124,9 @@ src/user_portal/frontend/src/
 ```
 学生点击今天的日历格（今天未打卡）或 "今日签到"
   → DailySubmitModal 打开
-  → 上传 1 张图片 + 备注（可选）
+  → 上传 1–9 张图片
   → 点击"签到"
-  → apiFetch(`/api/student/homework/${id}/daily-submit POST { date, imagePaths, comments }`)
+  → apiFetch(`/api/student/homework/${id}/daily-submit POST { studentId, subDate, partIds, timezoneOffsetMinutes }`)（见 DailyCheckInSubmission.md）
   → 成功 → toast "签到成功" → 刷新日历
   → 失败 → toast errorCode 中文
 ```

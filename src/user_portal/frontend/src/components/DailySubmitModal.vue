@@ -95,7 +95,7 @@ import PreviewGrid from '@/components/PreviewGrid.vue'
 import type { ImageItem } from '@/components/PreviewGrid.vue'
 
 interface DailyImageItem extends ImageItem {
-  ossPath: string | null
+  partId: string | null
 }
 
 const props = defineProps<{
@@ -181,7 +181,7 @@ const handleFileChange = (e: Event) => {
       id: generateId(),
       file,
       previewUrl,
-      ossPath: null,
+      partId: null,
       status: 'pending',
       progress: 0,
       hash: null,
@@ -217,7 +217,12 @@ const uploadPendingImages = async () => {
       }
 
       const result = await response.json()
-      item.ossPath = result.ossPath
+      if (!result.partId) {
+        item.status = 'error'
+        showToast('图片上传失败', 'warning')
+        continue
+      }
+      item.partId = result.partId
       item.status = 'success'
     }
   } catch {
@@ -230,6 +235,14 @@ const uploadPendingImages = async () => {
   } finally {
     isUploading.value = false
   }
+}
+
+const restageImagesForRetry = () => {
+  for (const item of imageList.value) {
+    item.partId = null
+    item.status = 'pending'
+  }
+  uploadPendingImages()
 }
 
 const removeImage = (index: number) => {
@@ -256,14 +269,14 @@ const timezoneOffsetMinutes = () => {
 const handleSubmit = async () => {
   if (!canSubmit.value || isSubmitting.value) return
 
-  const ossPaths = imageList.value.map(item => item.ossPath).filter((path): path is string => !!path)
-  if (ossPaths.length === 0) return
+  const partIds = imageList.value.map(item => item.partId).filter((partId): partId is string => !!partId)
+  if (partIds.length === 0) return
 
   isSubmitting.value = true
   try {
     const result = await dailySubmit(props.homeworkId, {
       date: props.date,
-      imagePaths: ossPaths,
+      partIds,
       timezoneOffsetMinutes: timezoneOffsetMinutes(),
     })
 
@@ -272,6 +285,8 @@ const handleSubmit = async () => {
       emit('submitted')
       emit('close')
     } else {
+      // A failed submission may already have consumed the staged copies; stage the images again.
+      restageImagesForRetry()
       showToast(result.message || '签到失败', 'warning')
     }
   } catch {

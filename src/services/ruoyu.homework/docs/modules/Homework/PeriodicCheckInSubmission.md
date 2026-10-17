@@ -1,0 +1,18 @@
+# 周期性打卡提交
+
+内部接口 `POST /api/student/homework/{id}/daily-submit` 只供 User Portal BFF 在内网调用，BFF 负责学生授权和图片转正（见 [ADR-0005](../../../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md) 与 [User Portal 每日打卡提交](../../../../../user_portal/docs/modules/Homework/DailyCheckInSubmission.md)）。
+
+## 校验顺序
+
+1. 请求层：`imagePaths` 为 1–9 项（空或缺失返回 `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED`，超过 9 项返回 `HOMEWORK_INVALID_IMAGE_COUNT`）；`timezoneOffsetMinutes` 在 -720 到 840 之间（`HOMEWORK_INVALID_TIMEZONE`）。
+2. 作业存在（`HOMEWORK_NOT_FOUND`，404）、类型为 PeriodicCheckIn（`HOMEWORK_NOT_PERIODIC`）、属于请求学生（`HOMEWORK_NOT_OWNER`，403）。
+3. `subDate` 在任务窗口内（`HOMEWORK_OUT_OF_RANGE`），且等于用户时区的今天（`HOMEWORK_NOT_TODAY`）。
+4. 每个路径都必须精确匹配 `uploads/homework/{homeworkId}/{studentId}/` 加 32 位十六进制字符和 `.jpg`，比较忽略大小写；暂存路径、其他学生或其他作业的路径、嵌套路径和其他后缀都返回 `HOMEWORK_INVALID_IMAGE_PATH`（400）。
+
+以上校验都在读取或写入当天提交行之前完成，任何失败都不改动数据。
+
+## 写入行为
+
+- 当天首次提交新增一行 `homework_daily_submission`，并把作业状态从 `Pending` 更新为 `Submitted`。
+- 同一天再次提交覆盖该行的 `image_paths` 和 `submitted_at`（唯一索引 `homework_id, student_id, sub_date`），路径规则同样适用；本服务不删除被替换的图片。
+- 已存储暂存路径（`uploads/staging/...`）的历史行不迁移，日历照常返回；这些路径仍包含在 [StorageReferences v1](../../../../../../docs/integrations/StorageReferences.md) 的 `daily-submission` 引用中。

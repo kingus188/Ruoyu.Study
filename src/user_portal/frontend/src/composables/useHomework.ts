@@ -238,13 +238,13 @@ export function useHomework() {
 
   /**
    * 5. 每日打卡签到 POST /api/student/homework/{id}/daily-submit
-   * Body: { studentId, subDate, imagePaths, timezoneOffsetMinutes }
+   * Body: { studentId, subDate, partIds, timezoneOffsetMinutes }
    * 响应信封: { success, data: { submissionId } }
-   * 注：后端 DTO 用 SubDate（非 date），且无 comments 字段
+   * 注：只提交 upload-part 返回的 partIds，由 BFF 转正后写入 Homework；浏览器不声明图片路径
    */
   const dailySubmit = async (
     id: string,
-    body: { date: string; imagePaths: string[]; timezoneOffsetMinutes: number }
+    body: { date: string; partIds: string[]; timezoneOffsetMinutes: number }
   ): Promise<HomeworkResult<{ submissionId: string }>> => {
     const studentId = getStudentId()
     const response = await apiFetch(`/api/student/homework/${id}/daily-submit`, {
@@ -252,7 +252,7 @@ export function useHomework() {
       body: JSON.stringify({
         studentId,
         subDate: body.date,
-        imagePaths: body.imagePaths,
+        partIds: body.partIds,
         timezoneOffsetMinutes: body.timezoneOffsetMinutes,
       }),
     })

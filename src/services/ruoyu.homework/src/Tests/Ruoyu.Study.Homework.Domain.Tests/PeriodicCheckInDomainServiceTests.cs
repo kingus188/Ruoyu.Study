@@ -45,6 +45,27 @@ public class PeriodicCheckInDomainServiceTests
         return DateOnly.FromDateTime(userLocalNow.Date);
     }
 
+    /// <summary>Path in the exact layout Student writes when it promotes a staged image.</summary>
+    private static string PromotedPath(Guid homeworkId, Guid studentId, string? partId = null)
+        => $"uploads/homework/{homeworkId:D}/{studentId:D}/{partId ?? Guid.NewGuid().ToString("N")}.jpg";
+
+    private HomeworkModel SetupOpenCheckIn(Guid homeworkId, Guid studentId, HomeworkDailySubmissionModel? existing = null)
+    {
+        var today = UserToday();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = today.AddDays(-1),
+            PeriodDays = 10,
+            Status = (int)HomeworkStatus.Pending,
+        };
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, today)).ReturnsAsync(existing);
+        return homework;
+    }
+
     #region CreatePeriodicTaskAsync
 
     [Fact]
@@ -219,10 +240,12 @@ public class PeriodicCheckInDomainServiceTests
         _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, today))
             .ReturnsAsync((HomeworkDailySubmissionModel?)null);
 
+        var path = PromotedPath(homeworkId, studentId);
         var result = await _service.DailySubmitAsync(
-            homeworkId, studentId, today, new List<string> { "img1.jpg" }, 0);
+            homeworkId, studentId, today, new List<string> { path }, 0);
 
         result.Should().NotBeNull();
+        result.ImagePaths.Should().Equal(path);
         result.Status.Should().Be(SubmissionStatusConstants.Submitted);
         _mockDailySubRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Once);
         _mockHomeworkRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkModel>()), Times.Once);
@@ -256,11 +279,13 @@ public class PeriodicCheckInDomainServiceTests
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
         _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, today)).ReturnsAsync(existing);
 
+        var first = PromotedPath(homeworkId, studentId);
+        var second = PromotedPath(homeworkId, studentId);
         var result = await _service.DailySubmitAsync(
-            homeworkId, studentId, today, new List<string> { "new1.jpg", "new2.jpg" }, 0);
+            homeworkId, studentId, today, new List<string> { first, second }, 0);
 
         result.ImagePaths.Should().HaveCount(2);
-        result.ImagePaths.Should().ContainInOrder("new1.jpg", "new2.jpg");
+        result.ImagePaths.Should().ContainInOrder(first, second);
         _mockDailySubRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Once);
         _mockDailySubRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
     }
@@ -312,7 +337,7 @@ public class PeriodicCheckInDomainServiceTests
             homeworkId,
             studentId,
             today,
-            new List<string> { "img.jpg" },
+            new List<string> { PromotedPath(homeworkId, studentId) },
             0);
 
         result.StudentId.Should().Be(studentId);
@@ -415,6 +440,106 @@ public class PeriodicCheckInDomainServiceTests
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*Can only submit for today*");
+    }
+
+    public static IEnumerable<object[]> InvalidDailyImagePaths()
+    {
+        // Each factory receives the homework and student IDs and returns one path that must be rejected.
+        yield return new object[] { "staging", (Func<Guid, Guid, string>)((_, _) => $"uploads/staging/{Guid.NewGuid():N}/upload.jpg") };
+        yield return new object[] { "other student", (Func<Guid, Guid, string>)((hw, _) => PromotedPath(hw, Guid.NewGuid())) };
+        yield return new object[] { "other homework", (Func<Guid, Guid, string>)((_, st) => PromotedPath(Guid.NewGuid(), st)) };
+        yield return new object[] { "nested", (Func<Guid, Guid, string>)((hw, st) => $"uploads/homework/{hw:D}/{st:D}/x/{Guid.NewGuid():N}.jpg") };
+        yield return new object[] { "traversal", (Func<Guid, Guid, string>)((hw, st) => $"uploads/homework/{hw:D}/{st:D}/../{Guid.NewGuid():N}.jpg") };
+        yield return new object[] { "wrong suffix", (Func<Guid, Guid, string>)((hw, st) => $"uploads/homework/{hw:D}/{st:D}/{Guid.NewGuid():N}.png") };
+        yield return new object[] { "short part ID", (Func<Guid, Guid, string>)((hw, st) => $"uploads/homework/{hw:D}/{st:D}/abc.jpg") };
+        yield return new object[] { "non-hex part ID", (Func<Guid, Guid, string>)((hw, st) => $"uploads/homework/{hw:D}/{st:D}/{new string('z', 32)}.jpg") };
+        yield return new object[] { "mistake image", (Func<Guid, Guid, string>)((_, _) => $"mistakes/{Guid.NewGuid():N}.jpg") };
+        yield return new object[] { "bare file name", (Func<Guid, Guid, string>)((_, _) => "img.jpg") };
+        yield return new object[] { "leading space", (Func<Guid, Guid, string>)((hw, st) => " " + PromotedPath(hw, st)) };
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidDailyImagePaths))]
+    public async Task DailySubmitAsync_PathOutsidePromotedLayout_ThrowsInvalidImagePath_AndWritesNothing(
+        string scenario, Func<Guid, Guid, string> buildPath)
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        SetupOpenCheckIn(homeworkId, studentId);
+        var paths = new List<string> { PromotedPath(homeworkId, studentId), buildPath(homeworkId, studentId) };
+
+        var act = () => _service.DailySubmitAsync(homeworkId, studentId, UserToday(), paths, 0);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>(scenario)
+            .Where(exception => exception.ErrorCode == "HOMEWORK_INVALID_IMAGE_PATH");
+        _mockDailySubRepo.Verify(x => x.GetAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DateOnly>()), Times.Never);
+        _mockDailySubRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
+        _mockDailySubRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
+        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_SameDayOverwriteWithForeignPath_KeepsExistingRow()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var legacyPath = $"uploads/staging/{Guid.NewGuid():N}/upload.jpg";
+        var existing = new HomeworkDailySubmissionModel
+        {
+            Id = Guid.NewGuid(),
+            HomeworkId = homeworkId,
+            StudentId = studentId,
+            SubDate = UserToday(),
+            ImagePaths = new List<string> { legacyPath },
+            Status = SubmissionStatusConstants.Submitted,
+        };
+        SetupOpenCheckIn(homeworkId, studentId, existing);
+
+        var act = () => _service.DailySubmitAsync(
+            homeworkId, studentId, UserToday(), new List<string> { PromotedPath(Guid.NewGuid(), studentId) }, 0);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_INVALID_IMAGE_PATH");
+        existing.ImagePaths.Should().Equal(legacyPath);
+        _mockDailySubRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_SameDayOverwriteOfLegacyStagingRow_StoresPromotedPaths()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var existing = new HomeworkDailySubmissionModel
+        {
+            Id = Guid.NewGuid(),
+            HomeworkId = homeworkId,
+            StudentId = studentId,
+            SubDate = UserToday(),
+            ImagePaths = new List<string> { $"uploads/staging/{Guid.NewGuid():N}/upload.jpg" },
+            Status = SubmissionStatusConstants.Submitted,
+        };
+        SetupOpenCheckIn(homeworkId, studentId, existing);
+        var promoted = PromotedPath(homeworkId, studentId);
+
+        var result = await _service.DailySubmitAsync(
+            homeworkId, studentId, UserToday(), new List<string> { promoted }, 0);
+
+        result.ImagePaths.Should().Equal(promoted);
+        _mockDailySubRepo.Verify(x => x.UpdateAsync(existing), Times.Once);
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_PromotedPathInDifferentCase_IsAccepted()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        SetupOpenCheckIn(homeworkId, studentId);
+        var path = PromotedPath(homeworkId, studentId).ToUpperInvariant().Replace("UPLOADS/HOMEWORK/", "uploads/homework/");
+
+        var result = await _service.DailySubmitAsync(
+            homeworkId, studentId, UserToday(), new List<string> { path }, 0);
+
+        result.ImagePaths.Should().Equal(path);
     }
 
     #endregion
