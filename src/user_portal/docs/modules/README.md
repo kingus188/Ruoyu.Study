@@ -13,8 +13,8 @@
 | 业务域 | 功能点入口 | 说明 |
 |--------|------------|------|
 | Auth | [学生端认证](./Auth/Login.md), [TeacherCheck](./Auth/TeacherCheck/01-FEATURE.md) | user_portal 独有业务（密码/短信认证后的学生关联 + 反查教师 SSO 跳转） |
-| Image | [ImageUpload](./Image/ImageUpload/01-FEATURE.md) | user_portal 视角设计取舍（client_hashes 透传），端点在共享库 |
-| Mistake | [MistakeManagement](./Mistake/MistakeManagement/01-FEATURE.md) | user_portal 独有业务（学生端错题 list/get/delete） |
-| UploadRecord | [UploadRecordManagement](./UploadRecord/UploadRecordManagement/01-FEATURE.md) | user_portal 视角验收标准，端点在共享库 |
+| Image | [ImageUpload](./Image/ImageUpload.md) | user_portal 视角设计取舍（client_hashes 透传），端点在共享库 |
+| Mistake | [MistakeManagement](./Mistake/MistakeManagement.md) | user_portal 独有业务（学生端错题 list/get/delete） |
+| UploadRecord | [UploadRecordManagement](./UploadRecord/UploadRecordManagement.md) | user_portal 视角验收标准，端点在共享库 |
 | Homework | [ViewAndSubmit](./Homework/ViewAndSubmit/01-FEATURE.md), [一次性作业提交](./Homework/NormalHomeworkSubmission.md) | 学生查看教师布置的作业 + 提交作业 / 每日打卡签到；替换旧 homework 分类（已删除）|
 | Vocabulary | [词汇计划管理](./Vocabulary/Plans.md)、[每日学习](./Vocabulary/DailyLearning.md)、[无计划复习](./Vocabulary/FreeReview.md)、[统计与作业进度](./Vocabulary/Statistics.md) | 学生选书、计划创建/修改/结束与权限边界 |

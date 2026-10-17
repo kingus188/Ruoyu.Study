@@ -93,4 +93,13 @@ public sealed class StudentAuthorizationService
         {
             StatusCode = 403,
         };
+
+    /// <summary>
+    /// Builds the stable 403 response used by student-owned upload and mistake endpoints.
+    /// </summary>
+    public static IActionResult StudentForbidden()
+        => new ObjectResult(new { success = false, errorCode = "STUDENT_FORBIDDEN", message = "无权访问该学生的数据" })
+        {
+            StatusCode = 403,
+        };
 }

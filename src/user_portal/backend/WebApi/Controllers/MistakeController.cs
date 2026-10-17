@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 using WebApi.Models;
+using WebApi.Services;
 
 namespace WebApi.Controllers;
 
@@ -10,13 +11,16 @@ namespace WebApi.Controllers;
 public class MistakeController : ControllerBase
 {
     private readonly IMistakeHttpClient _mistakeClient;
+    private readonly StudentAuthorizationService _studentAuthorization;
     private readonly ILogger<MistakeController> _logger;
 
     public MistakeController(
         IMistakeHttpClient mistakeClient,
+        StudentAuthorizationService studentAuthorization,
         ILogger<MistakeController> logger)
     {
         _mistakeClient = mistakeClient;
+        _studentAuthorization = studentAuthorization;
         _logger = logger;
     }
 
@@ -33,6 +37,14 @@ public class MistakeController : ControllerBase
                 Message = "缺少学生ID"
             });
         }
+
+        // Forward only a student the authenticated account may access, in canonical form.
+        var canonicalStudentId = await _studentAuthorization.ValidateAsync(User, studentId, cancellationToken);
+        if (canonicalStudentId == null)
+        {
+            return StudentAuthorizationService.StudentForbidden();
+        }
+        studentId = canonicalStudentId;
 
         var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
         var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
@@ -128,6 +140,12 @@ public class MistakeController : ControllerBase
                 });
             }
 
+            // The item ID alone grants nothing: the item must belong to an accessible student.
+            if (await _studentAuthorization.ValidateAsync(User, item.StudentId, cancellationToken) == null)
+            {
+                return StudentAuthorizationService.StudentForbidden();
+            }
+
             var imagePaths = item.SourceRegions
                 .Select(r => r.SourceImagePath)
                 .Distinct()
@@ -187,6 +205,12 @@ public class MistakeController : ControllerBase
                     Success = false,
                     Message = "错题不存在或无权操作"
                 });
+            }
+
+            // Check ownership before the status branch so a foreign item never reveals its status.
+            if (await _studentAuthorization.ValidateAsync(User, item.StudentId, cancellationToken) == null)
+            {
+                return StudentAuthorizationService.StudentForbidden();
             }
 
             if (item.ReviewStatus == MistakeReviewStatus.Confirmed)
