@@ -1,13 +1,22 @@
 using FluentAssertions;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Xunit;
 
 namespace WebApi.Tests;
 
 public class MistakeControllerTests : TestBase
 {
-    public MistakeControllerTests(CustomWebApplicationFactory factory) : base(factory) { }
+    private const string OwnStudentId = "student-1";
+
+    public MistakeControllerTests(CustomWebApplicationFactory factory) : base(factory)
+    {
+        // The test account owns student-1; ownership is now checked on every endpoint.
+        Factory.StudentFetcherException = null;
+        Factory.AllowedStudents = new List<StudentInfo> { new() { Id = OwnStudentId, Name = "Own" } };
+        Factory.MockMistakeClient.Invocations.Clear();
+    }
 
     [Fact]
     public async Task MistakeList_WithValidStudentId_ReturnsList()
@@ -21,6 +30,7 @@ public class MistakeControllerTests : TestBase
         mockResponse.Items.Add(new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
@@ -89,6 +99,7 @@ public class MistakeControllerTests : TestBase
         var mockResponse = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
@@ -139,6 +150,7 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.PendingReview,
         };
         var deleteResponse = new DeleteMistakeItemResult { Success = true };
@@ -171,6 +183,7 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Confirmed,
         };
 
@@ -334,6 +347,7 @@ public class MistakeControllerTests : TestBase
         var item = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
@@ -374,6 +388,7 @@ public class MistakeControllerTests : TestBase
         var mockResponse = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
@@ -430,6 +445,7 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Rejected,
         };
         var deleteResponse = new DeleteMistakeItemResult { Success = true };
@@ -462,6 +478,7 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
+            StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.PendingReview,
         };
 
@@ -518,5 +535,148 @@ public class MistakeControllerTests : TestBase
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
         capturedPage.Should().Be(3);
         capturedSize.Should().Be(5);
+    }
+
+    // ========== Student ownership (IKMFVN) ==========
+
+    private void SetupMistakeList(Action<string>? capture = null)
+    {
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemListAsync(
+                It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, int, int, MistakeReviewStatus, int, int, CancellationToken>((studentId, _, _, _, _, _, _) => capture?.Invoke(studentId))
+            .ReturnsAsync(new MistakeItemPageResult { PageMeta = new MistakePageMetaDto { TotalCount = 0 } });
+    }
+
+    private void SetupMistakeItem(string ownerStudentId, MistakeReviewStatus status)
+    {
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MistakeItemDto { Id = "mistake-1", StudentId = ownerStudentId, ReviewStatus = status });
+        Factory.MockMistakeClient
+            .Setup(c => c.DeleteMistakeItemAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeleteMistakeItemResult { Success = true });
+    }
+
+    private static async Task AssertStudentForbiddenAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"success\":false").And.Contain("\"errorCode\":\"STUDENT_FORBIDDEN\"");
+    }
+
+    [Fact]
+    public async Task MistakeList_OtherStudent_Returns403WithoutCallingMistake()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeList();
+
+        var response = await Client.GetAsync("/api/mistake/list?studentId=other-student");
+
+        await AssertStudentForbiddenAsync(response);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MistakeList_OwnStudentWithDifferentCasing_ForwardsCanonicalId()
+    {
+        SetupAuthenticatedClient();
+        string? forwarded = null;
+        SetupMistakeList(id => forwarded = id);
+
+        var response = await Client.GetAsync("/api/mistake/list?studentId=STUDENT-1");
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        forwarded.Should().Be(OwnStudentId);
+    }
+
+    [Fact]
+    public async Task MistakeList_StudentInfoFailure_FailsClosed()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeList();
+        Factory.StudentFetcherException = new HttpRequestException("student info unavailable");
+
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
+
+        await AssertStudentForbiddenAsync(response);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MistakeList_MissingAccountId_Returns403()
+    {
+        SetupMistakeList();
+        Client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", OwnershipRequests.TokenWithoutAccountId());
+
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
+
+        await AssertStudentForbiddenAsync(response);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetMistake_OtherStudentsItem_Returns403WithoutDetail()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeItem("other-student", MistakeReviewStatus.Confirmed);
+
+        var response = await Client.GetAsync("/api/mistake/mistake-1");
+
+        await AssertStudentForbiddenAsync(response);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("mistake-1");
+    }
+
+    [Fact]
+    public async Task GetMistake_StudentInfoFailure_FailsClosed()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeItem(OwnStudentId, MistakeReviewStatus.Confirmed);
+        Factory.StudentFetcherException = new HttpRequestException("student info unavailable");
+
+        var response = await Client.GetAsync("/api/mistake/mistake-1");
+
+        await AssertStudentForbiddenAsync(response);
+    }
+
+    [Fact]
+    public async Task DeleteMistake_OtherStudentsItem_Returns403AndNeverDeletes()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeItem("other-student", MistakeReviewStatus.PendingReview);
+
+        var response = await Client.DeleteAsync("/api/mistake/mistake-1");
+
+        await AssertStudentForbiddenAsync(response);
+        Factory.MockMistakeClient.Verify(
+            c => c.DeleteMistakeItemAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteMistake_OtherStudentsConfirmedItem_DoesNotRevealStatus()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeItem("other-student", MistakeReviewStatus.Confirmed);
+
+        var response = await Client.DeleteAsync("/api/mistake/mistake-1");
+
+        await AssertStudentForbiddenAsync(response);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("该错题已确认");
+    }
+
+    [Fact]
+    public async Task DeleteMistake_StudentInfoFailure_FailsClosedAndNeverDeletes()
+    {
+        SetupAuthenticatedClient();
+        SetupMistakeItem(OwnStudentId, MistakeReviewStatus.PendingReview);
+        Factory.StudentFetcherException = new HttpRequestException("student info unavailable");
+
+        var response = await Client.DeleteAsync("/api/mistake/mistake-1");
+
+        await AssertStudentForbiddenAsync(response);
+        Factory.MockMistakeClient.Verify(
+            c => c.DeleteMistakeItemAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

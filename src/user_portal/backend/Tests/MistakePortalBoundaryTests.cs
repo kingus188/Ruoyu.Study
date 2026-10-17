@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.PortalBoundary.Tests;
 
 namespace WebApi.Tests;
@@ -37,9 +39,24 @@ public sealed class MistakePortalBoundaryTests : MistakePortalBoundaryScenarios
             {
 
                 ConfigureBoundary(services, wire, student, logs, false);
+                // The boundary actor owns every student the shared scenarios use; the stub keeps
+                // the ownership lookup off IStudentHttpClient, which the scenarios assert is unused.
+                services.RemoveAll<IStudentInfoFetcher>();
+                services.AddSingleton<IStudentInfoFetcher>(new OwnedStudentsFetcher());
                 services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);
             });
+        }
+    }
+
+    private sealed class OwnedStudentsFetcher : IStudentInfoFetcher
+    {
+        private static readonly string[] OwnedStudentIds = { "student", "good", "bad", "synthetic-student" };
+
+        public Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(OwnedStudentIds.Select(id => new StudentInfo { Id = id, Name = id }).ToList());
         }
     }
 }

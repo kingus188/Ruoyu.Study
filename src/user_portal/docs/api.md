@@ -8,6 +8,30 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证方式**: JWT Bearer Token
 
+### 学生归属校验
+
+学生端请求中的 `studentId` 只能是当前账户可访问的学生（由学生信息服务按账户返回）。以下端点在 BFF 校验归属，并只把服务端规范学生 ID（大小写以服务端为准）转发给下游：
+
+| 端点 | 学生来源 |
+|------|----------|
+| `GET /api/pending/list`、`POST /api/pending/batch-status` | 查询参数 `studentId` |
+| `GET /api/upload-record/list`、`GET`/`DELETE /api/upload-record/{id}`、`DELETE /api/upload-record/{id}/image/{imageIndex}`、`POST /api/upload-record/{id}/resubmit` | 查询参数 `studentId` |
+| `POST /api/image/upload`、`POST /api/image/check-images`、`POST /api/upload-record/{id}/append-images` | 请求体 `studentId`（若同时带查询参数，两者必须一致） |
+| `GET /api/mistake/list` | 查询参数 `studentId` |
+| `GET`/`DELETE /api/mistake/{id}` | 错题条目自身所属学生 |
+
+拒绝时返回 HTTP 403，且不调用 Student / Mistake 的业务操作（错题详情与删除只先读取条目，删除不会执行）：
+
+```json
+{
+  "success": false,
+  "errorCode": "STUDENT_FORBIDDEN",
+  "message": "无权访问该学生的数据"
+}
+```
+
+拒绝情形：学生不属于当前账户、学生信息服务失败（失败即拒绝）、令牌缺少账户 ID、查询与请求体学生不一致、重复的 `studentId` 查询参数；对上表前三行（上传共享端点），缺少 `studentId` 也返回 403（原为 400）。`GET /api/mistake/list` 缺少 `studentId` 仍返回 400。对他人错题删除时先返回 403，不会透露其是否已确认。`POST /api/image/upload-part` 与匿名 `GET /api/image` 不绑定学生，行为不变。
+
 ---
 
 ## 目录
@@ -136,6 +160,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **请求参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -181,6 +207,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 **接口**: `POST /api/image/check-images`
 
 **认证**: 需要 Bearer Token
+
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
 
 **请求参数**:
 
@@ -246,6 +274,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **请求参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -292,6 +322,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **路径参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -327,6 +359,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 **接口**: `DELETE /api/mistake/{id}`
 
 **认证**: 需要 Bearer Token
+
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
 
 **路径参数**:
 
@@ -420,6 +454,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **请求参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -462,6 +498,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 **接口**: `GET /api/upload-record/list`
 
 **认证**: 需要 Bearer Token
+
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
 
 **请求参数**:
 
@@ -506,6 +544,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **路径参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -546,6 +586,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **路径参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -582,6 +624,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 **认证**: 需要 Bearer Token
 
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
+
 **路径参数**:
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -610,6 +654,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 **接口**: `POST /api/upload-record/{id}/append-images`
 
 **认证**: 需要 Bearer Token
+
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
 
 **路径参数**:
 
@@ -653,6 +699,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 **接口**: `POST /api/upload-record/{id}/resubmit`
 
 **认证**: 需要 Bearer Token
+
+**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
 
 **路径参数**:
 
@@ -720,5 +768,6 @@ healthy
 | 200 | 成功 |
 | 400 | 请求参数错误 |
 | 401 | 未授权 |
+| 403 | 无权访问该学生的数据（`STUDENT_FORBIDDEN`），见[学生归属校验](#学生归属校验) |
 | 502 | 下游服务调用失败 |
 
