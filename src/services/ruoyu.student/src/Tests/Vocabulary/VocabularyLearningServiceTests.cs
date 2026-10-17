@@ -104,11 +104,11 @@ public sealed class VocabularyLearningServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task EnabledFillLettersKeepsNewAndExtraQuestionsEnglishToChinese()
+    public async Task DefaultConfigurationKeepsNewAndExtraQuestionsEnglishToChinese()
     {
         _scopeReader.Entries = [Entry("explode", "burst"), Entry("look after", "care")];
         var plan = await CreatePlanAsync(1);
-        var service = CreateService(new VocabularyLearningOptions { FillLettersEnabled = true },
+        var service = CreateService(new VocabularyLearningOptions(),
             _ => throw new InvalidOperationException("New and extra words must not draw a review type."));
         var first = (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
         Assert.Equal(VocabQuestionDirection.EnglishToChinese, first.Direction);

@@ -115,8 +115,8 @@ Down在独占表锁下先检查NULL题，有则固定异常失败并保留数据
 
 `20261016000000_AddVocabularyFillLetters` 在FreeReview之后追加：题目新增可空text列 `letter_pattern`（JSON字符串/null数组）与 `answer_word`（完整原文），作答新增可空text列 `filled_letters`（原样字符串数组）；`options_snapshot` / `correct_option_id` 改为可空。`CK_vocab_issued_question_answer_shape` 保证方向1/2只有选择题字段，方向3只有字母字段，其他方向不允许。已有行与其文本字节不改写，没有默认值或历史回填。
 
-正规EF链与initializer共用同一幂等SQL；启动先修缺表，再在既有session advisory lock与事务内修复盖章缺列/NOT NULL/CHECK，重复与并发启动收敛。模型/快照同步。当前生产没有方向3签发器，存储就绪不代表题型可用；隐藏字母与答案保持内部，旧方向1/2的HTTP与判分保持原行为。易错快照读取NULL不抛错，方向3暂用词/词义键与snapshotIncomplete=true回退，正式三题型展示另行实现。
+正规EF链与initializer共用同一幂等SQL；启动先修缺表，再在既有session advisory lock与事务内修复盖章缺列/NOT NULL/CHECK，重复与并发启动收敛。模型/快照同步。升级后的 Student 自动在符合条件的复习中签发方向3，无功能开关；现有启动 initializer 自动迁移与收敛 schema。隐藏字母与答案保持内部，答后才返回完整单词；方向1/2的HTTP与判分不变。三题型的判分、发音门禁、真实作答统计和 Portal 消费均已实现。易错展示从已保存的完整单词/释义读取，损坏快照仍按键回退并标记 snapshotIncomplete。
 
-旧Student二进制不能读取方向3，升级全部实例前禁止后续签发启用。维护顺序见[部署](../development/Deployment.md#填字母存储升级与回退)。Down在题目表ACCESS EXCLUSIVE锁下先检查方向3；存在则固定错误 `Fill-letter questions prevent schema downgrade.`，数据、结构与迁移历史整体保留，不能删题/作答换取回退。无方向3且已停写/备份才移除本迁移的CHECK/三列，并恢复选择题两列NOT NULL；其他表、行和已有约束保留。该锁使并发INSERT不能越过检查。
+旧Student二进制不能读取方向3，恢复复习流量前必须完成兼容 Portal 消费方与全部 Student 实例升级。维护顺序见[部署](../development/Deployment.md#填字母存储升级与回退)。Down在题目表ACCESS EXCLUSIVE锁下先检查方向3；存在则固定错误 `Fill-letter questions prevent schema downgrade.`，数据、结构与迁移历史整体保留，不能删题/作答换取回退。无方向3且已停写/备份才移除本迁移的CHECK/三列，并恢复选择题两列NOT NULL；其他表、行和已有约束保留。该锁使并发INSERT不能越过检查。
 
-验证入口：`Tests/VocabularyFillLettersMigrationPostgresTests.cs`覆盖纯链、存量原值、盖章修复、重复/并发initializer、互斥形态、受控Down与双向并发插入；`Tests/VocabularyFillLettersPostgresTests.cs`覆盖全部题目/作答仓储读法与原文往返，`Tests/VocabularyErrorPronePostgresTests.cs`验证真实HTTP键回退。使用自有PG15及随机测试库，连接见[验证](../development/Verification.md)。
+验证入口：`Tests/VocabularyFillLettersMigrationPostgresTests.cs`覆盖纯链、存量原值、盖章修复、重复/并发initializer、互斥形态、受控Down与双向并发插入；`Tests/VocabularyFillLettersPostgresTests.cs`覆盖全部题目/作答仓储读法与原文往返，`Tests/VocabularyFillLettersAnswerPostgresTests.cs`验证真实HTTP判分与两次保存边界，`Tests/VocabularyErrorPronePostgresTests.cs`验证真实HTTP三题型统计与快照回退。使用自有PG15及随机测试库，连接见[验证](../development/Verification.md)。

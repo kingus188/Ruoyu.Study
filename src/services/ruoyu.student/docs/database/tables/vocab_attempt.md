@@ -36,7 +36,7 @@
 - 保证（ADR-0019）：每道题至多评分一次——主键即唯一约束，并发第二次作答提交整体失败后
   重读首次结果返回，卡只更新一次；同题顺序重复提交直接返回首次结果
 - 表只追加（仓储不提供更新或删除）；评分映射：错/不认识 → Again，对且用时超过
-  `VocabularyLearning:SlowAnswerMs` → Hard，否则 Good
+  选择题 `VocabularyLearning:SlowAnswerMs` 或填字母专用 `VocabularyLearning:FillLettersSlowAnswerMs`（默认15000毫秒）→ Hard，否则 Good
 - 与题目标记判分在同一保存事务；FSRS 记分（vocab_memory_card/vocab_review_log）在其后
   自有事务内完成
 
@@ -44,4 +44,4 @@
 
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
 
-- 填字母存储列：`20261016000000_AddVocabularyFillLetters`，见[迁移与回退](../migrations.md#填字母存储迁移与回退)。当前只支持持久化，填字母输入判定与判分由后续任务实施。
+- 填字母存储列：`20261016000000_AddVocabularyFillLetters`，见[迁移与回退](../migrations.md#填字母存储迁移与回退)。现有服务校验每个空格位恰好一个 Unicode 字母，按文化无关大小写比较判分；方向3真实作答计入三题型统计。判分与 FSRS 两事务边界保持不变。
