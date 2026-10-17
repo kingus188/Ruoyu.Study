@@ -96,7 +96,11 @@
       </div>
 
       <div class="info-body">
-        <p v-if="record.description" class="record-comments">{{ record.description }}</p>
+        <p v-if="record.type === 'pending'" class="record-comments pending-copy">
+          <span class="pending-student">{{ record.studentName || '学生' }}</span>
+          <span class="pending-hint">逐条核对原图与 AI 错因</span>
+        </p>
+        <p v-else-if="record.description" class="record-comments">{{ record.description }}</p>
         <p v-else class="record-comments"></p>
       </div>
     </div>
@@ -199,6 +203,7 @@ const formatDate = (value: unknown): string => {
 }
 
 const getStatusLabel = (record: RecordItem): string => {
+  if (record.type === 'pending') return '待审核'
   // PeriodicCheckIn 批次无稳定批次状态，不展示状态标签。
   if (isPeriodicCheckIn(record)) return ''
   if (record.type === 'mistake') return ''
@@ -264,13 +269,14 @@ const handleImageClick = () => {
 
 .record-card.status-processing {
   border-color: var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-surface-elevated);
 }
 
 .record-card.status-failed,
 .record-card.status-returned {
   border-color: var(--color-accent-orange-border);
-  background: var(--color-accent-orange-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-orange), var(--shadow-rest);
 }
 
 .record-card.status-failed:hover,
@@ -482,7 +488,9 @@ const handleImageClick = () => {
 }
 
 .record-title {
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.02em;
   font-weight: 600;
   color: var(--color-text-primary);
   line-height: 1.5;
@@ -532,4 +540,32 @@ const handleImageClick = () => {
     border-radius: var(--radius-lg);
   }
 }
+
+.pending-copy {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 20px;
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+}
+
+.pending-student {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.pending-hint {
+  position: relative;
+  padding-left: 8px;
+  color: var(--color-text-muted);
+}
+
+.pending-hint::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  color: var(--color-border-hover);
+}
+
 </style>

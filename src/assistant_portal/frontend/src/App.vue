@@ -1,100 +1,178 @@
 <template>
-  <div class="app-container">
-    <div class="top-header-area">
-      <Transition name="fade">
-        <div v-if="isLoggedIn" class="top-bar">
-          <div
-            v-if="selectedStudent"
-            class="top-bar-student"
-            :class="{ clickable: canSwitch }"
-            @click="handleStudentBarClick"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
-            </svg>
-            <span class="top-bar-student-name">{{ selectedStudent?.name }}</span>
-            <svg v-if="canSwitch" class="chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="6 9 12 15 18 9"/>
-            </svg>
+  <PortalShell
+    role="assistant"
+    role-name="助教端"
+    role-en="ASSISTANT"
+    :user-name="'助教账号'"
+    :user-subtitle="subjectLabel || '协学账号'"
+    :tabs="tabs"
+    :active-tab="activeTab"
+    :is-authenticated="isLoggedIn"
+    :student-name="selectedStudent?.name || ''"
+    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :can-switch="students.length > 1"
+    @select="setTab"
+    @students="openStudentSelector"
+  >
+    <LoginLanding
+      v-if="!isLoggedIn"
+      overline="ASSISTANT PORTAL · 纸间"
+      :title="landingTitle"
+      description="登录后代学生上传错题、维护退回记录，并逐条审核数学与物理错题。"
+      @login="showLogin()"
+    />
+
+    <template v-else>
+      <div v-if="activeTab === 'upload'" class="ip-page">
+        <PageHead
+          title="代传"
+          overline="代传错题"
+          overline-en="UPLOAD"
+          subtitle="先选学生，再拍照上传。记录只会进入该学生的错题流水线。"
+          :note="selectedStudent?.name || ''"
+        />
+        <section class="assistant-upload ip-panel">
+          <div class="assistant-upload-head">
+            <div>
+              <span class="assistant-upload-kicker">代学生上传</span>
+              <h2>替学生，收好每一道错题</h2>
+              <p>先选学生，再拍照上传。图片会先做指纹去重，再进入该学生的错题流水线。</p>
+            </div>
+            <span class="assistant-upload-seal">代</span>
           </div>
-          <div class="top-bar-actions">
-            <button
-              v-if="isLoggedIn && userInfo?.authMethod === 'Password'"
-              class="top-bar-btn top-bar-btn--password"
-              aria-label="修改密码"
-              @click="showChangePassword = true"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="5" y="10" width="14" height="11" rx="2"/>
-                <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-              </svg>
-              <span class="btn-label">修改密码</span>
-            </button>
-            <button
-              class="top-bar-btn top-bar-btn--logout"
-              @click="handleLogout"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                <polyline points="16 17 21 12 16 7"/>
-                <line x1="21" y1="12" x2="9" y2="12"/>
-              </svg>
-              <span class="btn-label">退出</span>
-            </button>
-          </div>
+          <RecordList category="upload" embedded @need-select-student="openStudentSelector" @view-records="activeTab = 'records'" />
+        </section>
+        <div class="assistant-flow" aria-label="代传流程">
+          <span><b>1</b>选择学生</span><i></i>
+          <span><b>2</b>指纹去重</span><i></i>
+          <span><b>3</b>AI 识别</span><i></i>
+          <span><b>4</b>老师审核</span>
         </div>
-      </Transition>
+      </div>
 
-      <BrandHeader title="若愚智库 · 助教" />
-    </div>
+      <div v-else-if="activeTab === 'records'" class="ip-page">
+        <PageHead
+          title="记录"
+          overline="上传记录"
+          overline-en="RECORDS"
+          subtitle="查看处理中、待老师确认、失败与退回的记录，并补拍或再次提交。"
+          :note="selectedStudent?.name || ''"
+        />
+        <RecordList category="uploads" embedded @need-select-student="openStudentSelector" />
+      </div>
 
-    <RecordList ref="recordListRef" @need-select-student="openStudentSelector" />
+      <div v-else-if="activeTab === 'review'" class="ip-page">
+        <PageHead
+          title="审核"
+          overline="错题审核"
+          overline-en="REVIEW"
+          subtitle="按授权科目逐条核对 AI 的学科、年级与错因；确认后进入学生错题本。"
+          note="队列包含全部学生"
+        />
+        <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
+      </div>
 
-    <LoginDialog role="assistant" />
-    <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
-    <StudentSelector @confirm="handleStudentSelected" />
+      <div v-else-if="activeTab === 'mistakes'" class="ip-page">
+        <PageHead
+          title="错题"
+          overline="错题归档"
+          overline-en="MISTAKES"
+          subtitle="已确认的错题；可查看原图并重新分析根因，但不能直接删除或改写状态。"
+          :note="selectedStudent?.name || ''"
+        />
+        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
+      </div>
+
+      <div v-else-if="activeTab === 'me'" class="ip-page">
+        <PageHead
+          title="我的"
+          overline="助教账号"
+          overline-en="ACCOUNT"
+          subtitle="账号、授权科目与关联学生；切换学生会同步更新记录。"
+          note="账号由管理员维护"
+        />
+        <ProfilePanel
+          role="assistant"
+          role-name="助教"
+          role-label="助教"
+          :user-name="'助教账号'"
+          :account="userInfo?.phone || ''"
+          :auth-method="userInfo?.authMethod || ''"
+          :students="students"
+          :subjects="subjectNames"
+          :current-student-id="selectedStudent?.id || null"
+          @open-students="openStudentSelector"
+          @select-student="selectProfileStudent"
+          @change-password="showChangePassword = true"
+          @logout="handleLogout"
+        />
+      </div>
+    </template>
 
     <Transition name="toast">
-      <div v-if="showNoStudentTip" class="no-student-tip">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
+      <div v-if="showNoStudentTip" class="app-tip">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16v.1"/>
         </svg>
         <span>未找到关联的学生信息，请联系管理员绑定学生账号</span>
-        <button class="tip-close" @click="dismissTip">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
+        <button class="tip-close" aria-label="关闭提示" @click="dismissTip">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
     </Transition>
 
+    <LoginDialog role="assistant" />
+    <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
+    <StudentSelector @confirm="handleStudentSelected" />
     <ToastDisplay />
-  </div>
+  </PortalShell>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
-import BrandHeader from '@shared/components/common/BrandHeader.vue'
+import PortalShell from '@shared/components/layout/PortalShell.vue'
+import PageHead from '@shared/components/layout/PageHead.vue'
+import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
+import LoginLanding from '@shared/components/layout/LoginLanding.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
-import RecordList from './components/RecordList.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
+import RecordList from './components/RecordList.vue'
 import { useAuth } from './composables/useAuth'
 import { useEnumOptions } from './composables/useEnumOptions'
 
-const { isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector, showLogin, logout, restoreSession } = useAuth()
+type TabId = 'upload' | 'records' | 'review' | 'mistakes' | 'me'
+
+const landingTitle = '替学生，收好\n每一道错题。'
+
+const tabs = [
+  { id: 'upload', label: '上传', icon: 'upload' },
+  { id: 'records', label: '记录', icon: 'records' },
+  { id: 'review', label: '审核', icon: 'review' },
+  { id: 'mistakes', label: '错题', icon: 'mistakes' },
+  { id: 'me', label: '我的', icon: 'me' },
+]
+
+const {
+  isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector,
+  showLogin, logout, selectStudent, restoreSession, assistantSubjects,
+} = useAuth()
 const { loadEnumOptions } = useEnumOptions()
 
+const activeTab = ref<TabId>('upload')
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
-const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
+
+const SUBJECT_NAMES: Record<number, string> = { 1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学', 6: '生物', 7: '历史', 8: '地理', 9: '政治' }
+const subjectNames = computed(() => {
+  const label = userInfo.value?.subjectsName
+  if (typeof label === 'string' && label.trim()) return label.split(/[/、,，]/).map(item => item.trim()).filter(Boolean)
+  return assistantSubjects.value.map(id => SUBJECT_NAMES[id]).filter(Boolean)
+})
+const subjectLabel = computed(() => subjectNames.value.join(' / ') || userInfo.value?.subjectsName || '协学账号')
 
 restoreSession()
 
@@ -102,21 +180,29 @@ onMounted(async () => {
   await loadEnumOptions()
 })
 
-const handleLogout = () => {
-  logout()
+const setTab = (tab: string) => {
+  if (!isLoggedIn.value) {
+    showLogin()
+    return
+  }
+  activeTab.value = tab as TabId
 }
 
-const canSwitch = computed(() => {
-  return students.value.length > 1
-})
-
-const handleStudentBarClick = () => {
-  if (canSwitch.value) {
-    openStudentSelector()
-  }
+const handleLogout = () => {
+  logout()
+  activeTab.value = 'upload'
 }
 
 const handleStudentSelected = (_student: SharedStudent) => {
+}
+
+watch(isLoggedIn, loggedIn => {
+  if (loggedIn) void loadEnumOptions()
+})
+
+const selectProfileStudent = (student: { id: string }) => {
+  const target = students.value.find(item => item.id === student.id)
+  if (target) selectStudent(target)
 }
 
 watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
@@ -133,231 +219,188 @@ const dismissTip = () => {
 }
 </script>
 
-<style>
-@import './styles/global.css';
-</style>
-
 <style scoped>
-.top-header-area {
+.assistant-upload {
+  position: relative;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.assistant-upload-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+
+.assistant-upload-kicker {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.13em;
+  color: var(--color-text-muted);
+}
+
+.assistant-upload-head h2 {
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.assistant-upload-head p {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--color-text-tertiary);
+  max-width: 58ch;
+  text-wrap: pretty;
+}
+
+.assistant-upload-seal {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--seal) 45%, transparent);
+  border-radius: 7px;
+  color: var(--seal);
+  font-family: var(--font-display);
+  font-size: 18px;
+  transform: rotate(4deg);
+  opacity: 0.74;
+}
+
+.assistant-upload :deep(.upload-tab-section) {
+  width: 100%;
+}
+
+.assistant-upload :deep(.upload-zone-wrapper) {
+  width: 100%;
+  max-width: none;
+}
+
+.assistant-upload :deep(.upload-zone) {
+  width: 100%;
+  height: 156px;
+  min-height: 156px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 65%, transparent);
+}
+
+.assistant-upload :deep(.upload-content) {
+  flex-direction: row;
+  gap: 15px;
+  padding: 20px;
+}
+
+.assistant-upload :deep(.upload-icon) {
+  width: 34px;
+  height: 34px;
+}
+
+.assistant-upload :deep(.upload-text) {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: 100%;
-}
-
-.top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  max-width: 560px;
-  padding: 0 4px;
-  margin-top: max(2px, env(safe-area-inset-top));
-  margin-bottom: 0;
-  gap: 8px;
-}
-
-.top-bar-student {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex-shrink: 1;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
   font-size: 13px;
-  color: var(--color-text-secondary);
+  line-height: 1.5;
 }
 
-.top-bar-student.clickable {
-  cursor: pointer;
-  user-select: none;
-  border-radius: 100px;
-  padding: 4px 10px 4px 6px;
-  transition: background 0.2s var(--ease-out-quart);
+.assistant-upload :deep(.upload-hint) {
+  display: block;
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.55;
 }
 
-.top-bar-student.clickable:hover {
-  background: var(--color-surface-subtle);
+.assistant-upload :deep(.upload-hint.desktop-only) {
+  display: none;
 }
 
-.top-bar-student.clickable:active {
-  opacity: 0.7;
-}
-
-.top-bar-student svg {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-}
-
-.top-bar-student .chevron {
-  transition: transform 0.2s var(--ease-out-quart);
-}
-
-.top-bar-student.clickable:hover .chevron {
-  color: var(--color-text-tertiary);
-  transform: translateY(2px);
-}
-
-.top-bar-student-name {
-  font-weight: 600;
-  color: var(--color-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.top-bar-actions {
+.assistant-flow {
   display: flex;
   align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
+  gap: 8px;
+  padding: 2px 4px;
+  color: var(--color-text-muted);
+  font-size: 10px;
 }
 
-.top-bar-btn {
-  display: flex;
+.assistant-flow span {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 10px;
-  border: none;
-  background: transparent;
-  border-radius: 100px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
   white-space: nowrap;
-  color: var(--color-text-muted);
 }
 
-.top-bar-btn svg {
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
-
-.top-bar-btn:active {
-  transform: scale(0.97);
-}
-
-.top-bar-btn--password:hover,
-.top-bar-btn--logout:hover {
+.assistant-flow b {
+  width: 15px;
+  height: 15px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 500;
   color: var(--color-text-tertiary);
-  background: var(--color-surface-subtle);
 }
 
-@media (max-width: 480px) {
-  .top-bar-btn--password .btn-label { display: none; }
+.assistant-flow i {
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+  min-width: 6px;
 }
 
-@media (min-width: 768px) {
-  .top-bar {
-    max-width: 600px;
-    padding: 0 8px;
-    gap: 12px;
-  }
-
-  .top-bar-student {
-    font-size: 14px;
-  }
-
-  .top-bar-student.clickable {
-    padding: 5px 14px 5px 8px;
-  }
-
-  .top-bar-btn {
-    font-size: 13px;
-    padding: 6px 14px;
-  }
-}
-
-.no-student-tip {
+.app-tip {
   position: fixed;
-  top: 20px;
+  top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  border-radius: var(--radius-md);
-  padding: 12px 20px;
+  z-index: 100;
+  max-width: 90vw;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  z-index: 100;
-  box-shadow: var(--shadow-elevated);
-  max-width: 90vw;
-  backdrop-filter: blur(12px);
-  background: color-mix(in srgb, var(--color-accent-yellow-bg) 95%, transparent);
+  gap: 8px;
+  padding: 10px 13px;
   border: 1px solid var(--color-accent-yellow-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent-yellow-bg) 96%, transparent);
   color: var(--color-accent-yellow);
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: var(--shadow-elevated);
+  backdrop-filter: blur(12px);
 }
 
 .tip-close {
-  background: none;
-  border: none;
-  cursor: pointer;
+  flex: none;
+  border: 0;
+  background: transparent;
   color: currentColor;
   padding: 2px;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  opacity: 0.6;
-  transition: opacity 0.2s var(--ease-out-quart);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0.65;
 }
 
-.tip-close:hover {
-  opacity: 1;
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s var(--ease-out-quart);
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.toast-enter-active {
-  animation: toastIn 0.4s var(--ease-out-quart) forwards;
-}
-
-.toast-leave-active {
-  animation: toastOut 0.3s var(--ease-out-quart) forwards;
-}
-
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.3s var(--ease-out-quart);
-}
-
-.fade-slide-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
+.toast-enter-active { animation: toastIn 0.35s var(--ease-out-quart) forwards; }
+.toast-leave-active { animation: toastOut 0.25s var(--ease-out-quart) forwards; }
 
 @keyframes toastIn {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-16px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 @keyframes toastOut {
-  from {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-12px) scale(0.98);
-  }
+  from { opacity: 1; transform: translateX(-50%) translateY(0); }
+  to { opacity: 0; transform: translateX(-50%) translateY(-10px); }
 }
 </style>

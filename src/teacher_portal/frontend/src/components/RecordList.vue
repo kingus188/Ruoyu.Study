@@ -1,6 +1,6 @@
 <template>
-  <div class="record-list-wrapper">
-    <div class="list-toolbar">
+  <div class="record-list-wrapper" :class="{ embedded: props.embedded, 'vocabulary-mode': props.viewMode === 'vocabulary' }">
+    <div v-if="!props.embedded" class="list-toolbar">
       <div class="category-filter-bar">
         <div class="category-slider" :style="sliderStyle"></div>
         <button
@@ -18,7 +18,7 @@
     </div>
 
     <!-- Subject filter tags (teacher-specific) -->
-    <div v-if="teacherSubjects.length > 1" class="subject-selector">
+    <div v-if="props.viewMode !== 'vocabulary' && teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
         <button
           class="subject-tag-btn"
@@ -54,11 +54,11 @@
     </div>
 
     <template v-else>
-    <button v-if="activeCategory === 'homework'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">
+    <button v-if="!props.embedded && props.viewMode !== 'vocabulary' && activeCategory === 'homework'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">
       <span><strong>背单词概览</strong><small>{{ selectedStudent?.name || '请选择学生' }} · 学习进度、当前计划与易错词</small></span><span aria-hidden="true">{{ showVocabularyOverview ? '收起 ↑' : '查看 →' }}</span>
     </button>
-    <VocabularyOverview ref="overviewPanel" v-if="showVocabularyOverview && activeCategory === 'homework'" @close="showVocabularyOverview = false" @adjust-plan="openVocabPlanAdjust" @create-task="openCreateTask('vocabulary')" />
-    <div class="list-stats">
+    <VocabularyOverview ref="overviewPanel" v-if="(props.viewMode === 'vocabulary' || showVocabularyOverview) && activeCategory === 'homework'" @close="showVocabularyOverview = false" @adjust-plan="openVocabPlanAdjust" @create-task="openCreateTask('vocabulary')" />
+    <div v-if="props.viewMode !== 'vocabulary'" class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
       <button
@@ -75,7 +75,7 @@
     </div>
 
     <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
-    <div class="record-list-container">
+    <div v-if="props.viewMode !== 'vocabulary'" class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading">
           <SkeletonCard :count="3" />
@@ -107,7 +107,7 @@
       </Transition>
     </div>
 
-    <div v-if="totalPages > 1" class="pagination">
+    <div v-if="props.viewMode !== 'vocabulary' && totalPages > 1" class="pagination">
       <button
         class="page-btn"
         :disabled="currentPage === 1"
@@ -229,13 +229,23 @@ interface CategoryFilter {
   icon: string
 }
 
-const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
+const props = withDefaults(defineProps<{
+  category?: string
+  embedded?: boolean
+  viewMode?: 'list' | 'vocabulary'
+}>(), {
+  category: 'pending',
+  embedded: false,
+  viewMode: 'list',
+})
+
+const { isLoggedIn, students, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks } = useHomework()
 const { fetchPlansByIds } = useVocabulary()
 const { showToast } = useToast()
 
-const showVocabularyOverview = ref(false)
+const showVocabularyOverview = ref(props.viewMode === 'vocabulary')
 const overviewPanel = ref<{ refresh: () => Promise<void> } | null>(null)
 const refreshVocabularyRecords = async () => { await Promise.all([loadRecords(), overviewPanel.value?.refresh()]) }
 const recordList = ref<RecordItem[]>([])
@@ -256,7 +266,7 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalPages = ref(0)
 
-const activeCategory = ref('pending')
+const activeCategory = ref(props.category)
 
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
@@ -487,6 +497,7 @@ const loadPendingItems = async (context: ListRequest) => {
       imageUrls: item.imageUrls ? item.imageUrls.map((u: string) => resolveImageUrl(u)).filter(Boolean) as string[] : [],
       imageCount: item.imageCount || 1,
       subject: item.subjectName || item.subject,
+      studentName: item.studentName || students.value.find(student => student.id === item.studentId)?.name || '学生',
       type: 'pending',
       status: 'pending',
     }))
@@ -864,10 +875,10 @@ const openImageViewer = (item: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border-subtle);
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
 }
 
 .subject-tags {
@@ -1030,6 +1041,33 @@ const openImageViewer = (item: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.record-list-wrapper.vocabulary-mode :deep(.vocabulary-overview > header > button) {
+  display: none;
+}
+
+.record-list-wrapper.vocabulary-mode .list-toolbar {
+  display: none;
+}
+
+.record-list-wrapper.embedded {
+  width: 100%;
+  max-width: none;
+  gap: 12px;
+}
+
+.record-list-wrapper.embedded .vocabulary-toggle {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .record-list-wrapper.embedded .list-items-wrapper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
 }
 
 .list-enter-active,

@@ -60,8 +60,11 @@
       </div>
 
       <div class="info-body">
-        <p v-if="record.description" class="record-comments">{{ record.description }}</p>
-        <p v-else class="record-comments"></p>
+        <p v-if="record.type === 'pending'" class="record-comments pending-copy">
+          <span class="pending-student">{{ record.studentName || '学生' }}</span>
+          <span class="pending-hint">逐条核对原图与 AI 错因</span>
+        </p>
+        <p v-else class="record-comments">{{ record.description || recordDesc(record) }}</p>
       </div>
     </div>
   </div>
@@ -102,6 +105,7 @@ const handleImgError = (e: Event) => {
 }
 
 const getStatusLabel = (record: RecordItem): string => {
+  if (record.type === 'pending') return '待审核'
   if (record.type === 'mistake') return ''
   const map: Record<string, string> = {
     processing: '处理中',
@@ -120,6 +124,19 @@ const getStatusTagClass = (record: RecordItem): string => {
   if (record.status === 'pending') return 'pending'
   if (record.type === 'mistake') return ''
   return 'default'
+}
+
+
+const recordDesc = (record: RecordItem): string => {
+  if (record.type === 'mistake') return record.description || ''
+  const map: Record<string, string> = {
+    processing: '正在识别题目、学科与错因。',
+    completed: 'AI 已完成识别，等待老师确认。',
+    pending: '等待系统处理。',
+    failed: '图片质量或服务异常，重新上传后可再次识别。',
+    returned: String(record.returnReason || '老师已退回，请补拍或重新上传。'),
+  }
+  return map[record.status] || '点击查看记录详情。'
 }
 
 const handleCardClick = () => {
@@ -153,13 +170,14 @@ const handleImageClick = () => {
 
 .record-card.status-processing {
   border-color: var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-surface-elevated);
 }
 
 .record-card.status-failed,
 .record-card.status-returned {
   border-color: var(--color-accent-orange-border);
-  background: var(--color-accent-orange-bg);
+  background: var(--color-surface-elevated);
+  box-shadow: inset 3px 0 0 var(--color-accent-orange), var(--shadow-rest);
 }
 
 .record-card.status-failed:hover,
@@ -388,4 +406,32 @@ const handleImageClick = () => {
     border-radius: var(--radius-lg);
   }
 }
+
+.pending-copy {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 20px;
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+}
+
+.pending-student {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.pending-hint {
+  position: relative;
+  padding-left: 8px;
+  color: var(--color-text-muted);
+}
+
+.pending-hint::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  color: var(--color-border-hover);
+}
+
 </style>
