@@ -191,37 +191,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 #### DailySubmit（body）
 
-```json
-{
-  "sub_date": "2026-07-15",
-  "image_paths": ["uploads/homework_daily/.../photo.jpg"],
-  "timezone_offset_minutes": 480
-}
-```
-
-- `timezone_offset_minutes` 表示从 UTC 转换到用户本地时间需要加的分钟数（东时区为正，如 UTC+8 传 `480`）。
-- `sub_date` 必须是严格的 `yyyy-MM-dd` 字符串。BFF 使用 invariant culture 校验并按同一格式转发；格式错误或不存在的日期返回 `HOMEWORK_INVALID_DATE`，null 或非字符串返回 `HOMEWORK_INVALID_REQUEST`。
-- 仅允许提交当天（按该偏移转换的用户本地时区判断，当天 23:59 前均算当天）。
-- 幂等：同一 `homework_id + student_id + sub_date` 重复提交 → 覆盖 image_paths + submitted_at。
-- 不允许补交：非今天日期直接返回 `HOMEWORK_NOT_TODAY`。
-
-响应（统一信封）：
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "uuid",
-    "homeworkId": "uuid",
-    "studentId": "uuid",
-    "subDate": "2026-07-15",
-    "imagePaths": ["uploads/homework_daily/.../photo.jpg"],
-    "status": "submitted",
-    "submittedAt": "2026-07-15T08:30:00Z",
-    "createdAt": "2026-07-15T08:30:00Z"
-  }
-}
-```
+请求体、响应、校验顺序、图片路径规则与同日覆盖见 [周期性打卡提交](./PeriodicCheckInSubmission.md)。
 
 #### CalendarView（response）
 
@@ -358,6 +328,7 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 | 400 | `HOMEWORK_INVALID_REQUEST` | 日期字段为 null/非字符串，或其他 JSON 类型/重复字段冲突；VocabularyPlan 的 planId/operationId 缺失或非法 GUID、同请求一名学生两个计划、by-plan-ids 越界 |
 | 400 | `HOMEWORK_INVALID_IMAGE_COUNT` | Normal 单次新增超过 9 张、累计超过 30 张，或 DailySubmit 图片超过 9 张 |
 | 400 | `HOMEWORK_INVALID_TIMEZONE` | DailySubmit 时区偏移超出合法范围（-720 ~ +840 分钟）|
+| 400 | `HOMEWORK_INVALID_IMAGE_PATH` | Submit / DailySubmit 图片路径不在本作业本学生的专属前缀 `uploads/homework/{homeworkId}/{studentId}/` 内（DailySubmit 规则见 [周期性打卡提交](./PeriodicCheckInSubmission.md)）；批注原图不属于该作业 |
 | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId，或 VocabularyPlan 创建缺少/非法 teacherId |
 | 409 | `HOMEWORK_PLAN_ALREADY_ASSIGNED` | VocabularyPlan：同一 planId 已有 homework 行（含并发竞态由 `UX_homework_plan_id` 兜底）|
 | 409 | `HOMEWORK_OPERATION_CONFLICT` | VocabularyPlan：同一 operationId 以不同载荷重放（含并发竞态由 `UX_homework_operation_student` 兜底）|
@@ -388,7 +359,7 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 ## 5. 数据来源
 
 - **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（PostgreSQL）
-- **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
+- **图片**：SeaweedFS via S3OssService，路径规则见 [一次性作业生命周期](./NormalHomeworkLifecycle.md) 与 [周期性打卡提交](./PeriodicCheckInSubmission.md)
 - **师生关系**：不建新关系表；BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）识别当前教师，并通过 Student 服务校验任务所属学生在其管辖范围内。homework 的 `teacher_id` 记录创建者，仅作审计和历史批次兼容，不用于教师操作授权
 - **身份校验**：homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 - **结构化错误码**：领域异常统一使用 `HomeworkValidationException(errorCode, message)`，携带稳定 `ErrorCode`（HOMEWORK_* 系列）；端点通过 `MapDomainException` 按 `ErrorCode` 映射 HTTP 状态，不再解析异常消息字符串

@@ -2,6 +2,43 @@
 
 内部接口 `POST /api/student/homework/{id}/daily-submit` 只供 User Portal BFF 在内网调用，BFF 负责学生授权和图片转正（见 [ADR-0005](../../../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md) 与 [User Portal 每日打卡提交](../../../../../user_portal/docs/modules/Homework/DailyCheckInSubmission.md)）。
 
+## 请求与响应
+
+请求体（字段名 camelCase，`DailySubmitRequest`）：
+
+```json
+{
+  "studentId": "uuid",
+  "subDate": "2026-07-15",
+  "imagePaths": ["uploads/homework/{homeworkId}/{studentId}/0123456789abcdef0123456789abcdef.jpg"],
+  "timezoneOffsetMinutes": 480
+}
+```
+
+- `studentId` 由 BFF 注入已校验的学生 ID；`subDate` 为 `yyyy-MM-dd`。
+- `timezoneOffsetMinutes` 是从 UTC 换算到用户本地时间需要加的分钟数（东时区为正，UTC+8 传 `480`）；缺省时按 `0` 处理。
+- 不支持补交，也没有备注字段。
+
+成功响应（200）返回当天的提交行：
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "homeworkId": "uuid",
+    "studentId": "uuid",
+    "subDate": "2026-07-15",
+    "imagePaths": ["uploads/homework/{homeworkId}/{studentId}/0123456789abcdef0123456789abcdef.jpg"],
+    "status": "submitted",
+    "submittedAt": "2026-07-15T08:30:00Z",
+    "createdAt": "2026-07-15T08:30:00Z"
+  }
+}
+```
+
+失败响应为 `{ "success": false, "message": "...", "errorCode": "HOMEWORK_*" }`，状态码见下文。
+
 ## 校验顺序
 
 1. 请求层：`imagePaths` 为 1–9 项（空或缺失返回 `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED`，超过 9 项返回 `HOMEWORK_INVALID_IMAGE_COUNT`）；`timezoneOffsetMinutes` 在 -720 到 840 之间（`HOMEWORK_INVALID_TIMEZONE`）。
