@@ -46,9 +46,9 @@
 - **When** 调用 POST /api/image/upload
 - **Then** 返回 200，包含 success=true、uploadRecordId、imageCount
 
-- **Given** studentId 为空
+- **Given** studentId 为空或学生不属于当前账户
 - **When** 调用 POST /api/image/upload
-- **Then** 返回 400，"缺少学生ID"
+- **Then** 返回 403 `STUDENT_FORBIDDEN`（见[学生归属校验](../../../api.md#学生归属校验)），不调用 Student
 
 - **Given** partIds 为空
 - **When** 调用 POST /api/image/upload
@@ -68,9 +68,9 @@
 - **When** 调用 POST /api/image/check-images
 - **Then** 返回 200，包含每张图片的存在状态和关联记录
 
-- **Given** studentId 为空
+- **Given** studentId 为空或学生不属于当前账户
 - **When** 调用 POST /api/image/check-images
-- **Then** 返回 400，"缺少学生ID"
+- **Then** 返回 403 `STUDENT_FORBIDDEN`（见[学生归属校验](../../../api.md#学生归属校验)），不调用 Student
 
 - **Given** imageHashes 为空
 - **When** 调用 POST /api/image/check-images

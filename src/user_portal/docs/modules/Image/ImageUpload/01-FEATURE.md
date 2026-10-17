@@ -21,7 +21,7 @@
 1. [ ] 上传图片片段通过 gRPC StageImage 暂存，返回 partId
 2. [ ] 提交图片上传（含 partIds），Student Service 创建上传记录
 3. [ ] 提交时检测重复图片，返回 duplicates 信息
-4. [ ] 缺少 studentId 或 partIds 时返回 400
+4. [ ] 缺少 partIds 时返回 400；缺少 studentId 或学生不属于当前账户时返回 403 `STUDENT_FORBIDDEN`（见[学生归属校验](../../../api.md#学生归属校验)）
 5. [ ] 无效 partId（含非字母数字字符）时返回 400
 6. [ ] gRPC 调用失败时返回 502 并清理 staging 文件
 

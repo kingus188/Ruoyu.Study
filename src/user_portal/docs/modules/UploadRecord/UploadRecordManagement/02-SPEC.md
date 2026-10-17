@@ -29,9 +29,9 @@
 - **When** 调用 GET /api/pending/list?studentId={id}
 - **Then** 返回 200，按状态排序（returned→failed→pending→processing），每条含 thumbnailUrl
 
-- **Given** studentId 为空
+- **Given** studentId 为空或学生不属于当前账户
 - **When** 调用 GET /api/pending/list
-- **Then** 返回 400
+- **Then** 返回 403 `STUDENT_FORBIDDEN`（见[学生归属校验](../../../api.md#学生归属校验)）
 
 ### AC-FR-02：上传记录列表
 
@@ -110,9 +110,9 @@
 - **When** 调用 POST /api/upload-record/{id}/resubmit?studentId={id}
 - **Then** 返回 200，success=false，"记录不存在或无权操作"
 
-- **Given** studentId 为空
+- **Given** studentId 为空或学生不属于当前账户
 - **When** 调用 POST /api/upload-record/{id}/resubmit
-- **Then** 返回 400
+- **Then** 返回 403 `STUDENT_FORBIDDEN`（见[学生归属校验](../../../api.md#学生归属校验)）
 
 - **Given** Student Service 不可用
 - **When** 调用 POST /api/upload-record/{id}/resubmit

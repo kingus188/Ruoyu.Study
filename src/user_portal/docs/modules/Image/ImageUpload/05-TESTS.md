@@ -18,11 +18,11 @@
 - **When** 调用 POST /api/image/upload
 - **Then** 返回 200，Success=true，UploadRecordId="record-1"，ImageCount=2
 
-### UT-03 Upload_WithoutStudentId_ReturnsBadRequest
+### UT-03 MissingStudentId_Returns403WithoutLookup
 
 - **Given** studentId 为空
 - **When** 调用 POST /api/image/upload
-- **Then** 返回 400
+- **Then** 返回 403 `STUDENT_FORBIDDEN`（`src/user_portal/backend/Tests/StudentOwnershipFilterTests.cs`）
 
 ### UT-04 CheckImages_WithValidData_ReturnsResults
 

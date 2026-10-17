@@ -1,6 +1,8 @@
 # 错题管理 — 详细需求规格 (SPEC)
 
 > **Portal 特有逻辑**：本模块为 user_portal 本地 MistakeController（学生端 list / get / delete），不属于共享库。错题相关的共享逻辑（上传 / 审核）已迁移至 common 共享库文档（[MistakeUploadBff](../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)、[MistakeReviewBff](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)），本控制器保留在 user_portal 本地。
+>
+> **学生归属**：list 只接受当前账户可访问的 `studentId`，get / delete 只处理属于这些学生的错题；否则返回 403 `STUDENT_FORBIDDEN`（见[学生归属校验](../../../api.md#学生归属校验)）。
 
 ## 功能概述和用户故事
 
