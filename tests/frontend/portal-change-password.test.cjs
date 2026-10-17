@@ -82,6 +82,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
   }
   return { auth, requests, storage, logs, toasts, timers, raf, component, dialog,
     app: () => component(path.join(root, `src/${portal}_portal/frontend/src/App.vue`)),
+    profile: (props = {}, onEmit = () => {}) => component(path.join(shared, 'components/layout/ProfilePanel.vue'), vue.reactive({ userName: 'Fixture', roleName: '教师', roleLabel: '教师', students: [], ...props }), onEmit),
     setHandler: fn => { handler = fn }, setRestored: value => { restored = value }, stop: () => scope.stop() }
 }
 function collect(node, out = []) {
@@ -114,23 +115,30 @@ for (const portal of ['user', 'teacher', 'assistant']) {
     try {
       await signedIn(h)
       const app = h.app(); await settle()
+      app.ui.activeTab.value = 'me'; await settle()
+      const profileNode = () => app.render().nodes.find(x => x?.type?.name?.endsWith('/ProfilePanel.vue'))
       for (const method of ['Password', 'Sms', 'RefreshToken', 'WeChat', 'LDAP', 'password', 'PASSWORD', undefined]) {
         h.auth.userInfo.value = { ...h.auth.userInfo.value, authMethod: method }
-        const button = app.render().button('修改密码')
+        const node = profileNode()
+        assert.ok(node, `profile missing for ${String(method)}`)
+        assert.equal(node.props['auth-method'] || '', method || '', String(method))
+        const profile = h.profile({ authMethod: method })
+        const button = profile.render().button('修改密码')
         assert.equal(!!button, method === 'Password', String(method))
         if (button) {
-          button.props.onClick(); assert.equal(app.ui.showChangePassword.value, true)
+          app.ui.showChangePassword.value = false
+          node.props.onChangePassword(); assert.equal(app.ui.showChangePassword.value, true)
           const dialog = app.render().nodes.find(x => x?.type?.name?.endsWith('/ChangePasswordDialog.vue'))
           assert.equal(dialog.props.visible, true)
           dialog.props.onClose(); assert.equal(app.ui.showChangePassword.value, false)
         }
       }
       h.auth.userInfo.value.authMethod = 'Password'
-      h.setRestored('RefreshToken'); await h.auth.restoreSession()
-      assert.equal(!!app.render().button('修改密码'), false)
-      h.setRestored('Password'); await h.auth.restoreSession()
-      assert.ok(app.render().button('修改密码'))
-      h.auth.logout(); assert.equal(!!app.render().button('修改密码'), false)
+      h.setRestored('RefreshToken'); await h.auth.restoreSession(); await settle()
+      assert.equal(profileNode().props['auth-method'], 'RefreshToken')
+      h.setRestored('Password'); await h.auth.restoreSession(); await settle()
+      assert.equal(profileNode().props['auth-method'], 'Password')
+      h.auth.logout(); await settle(); assert.equal(!!profileNode(), false)
     } finally { h.stop() }
   })
   test(`${portal}: real request preserves whitespace/two fields/Bearer; success signs out only this site and opens login once`, async () => {

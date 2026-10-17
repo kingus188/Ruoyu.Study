@@ -4,6 +4,41 @@
 
 引用方：user_portal、teacher_portal、assistant_portal（Ruoyu.Admin 使用 Element Plus，不参与手写 CSS 共享）
 
+
+## Ink & Paper 设计系统（2026-10）
+
+三个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。
+
+| 角色 | 主色 | `global.css` 覆盖 |
+|------|------|-------------------|
+| 家长 / 学生 | 松烟绿 `#2f6350` | `--color-brand` 等 |
+| 教师 | 靛青 `#3f5b79` | `--color-brand` 等 |
+| 助教 | 赭石 `#896531` | `--color-brand` 等 |
+
+### 布局组件（`components/layout/`）
+
+| 组件 | props / emits | 用途 |
+|------|---------------|------|
+| `PortalShell.vue` | props：`role`、`roleName`、`roleEn`、`userName`、`userSubtitle`、`tabs`、`activeTab`、`isAuthenticated`、`studentName`、`studentSub`、`canSwitch`；emits：`select`、`students` | 响应式应用壳。`≥1024px` 显示左侧墨色 rail + 顶栏；更窄显示顶栏 + 底部 tabbar。未登录时隐藏导航并展示登录落地页。 |
+| `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side` slot | 统一的页面标题/英文小标/说明和右侧注记。 |
+| `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
+| `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。 |
+
+### 导航与断点
+
+- 家长：记录 / 错题 / 作业 / 单词 / 我的。
+- 教师：审核 / 错题 / 作业 / 单词 / 我的。
+- 助教：上传 / 记录 / 审核 / 错题 / 我的。
+- `>= 1024px`：左侧 rail 固定，主内容独立滚动；`< 1024px`：h-64 顶栏 + 底部 5 项 tabbar，主内容 `.portal-view` 独立滚动并保留安全区。
+- 账号修改密码/退出、家长进入教师端均放在“我的”页；顶栏头像和 rail 账号按钮只负责跳转“我的”。
+
+### 共享样式边界
+
+- 保留旧变量名（`--color-surface`、`--color-brand`、`--radius-*`、`--shadow-*`）供既有组件直接使用，减少组件级改造。
+- 新增共享类：`.ip-page`、`.ip-page--narrow`、`.ip-panel`、`.ip-overline`、`.ip-serif`。
+- 状态色映射到纸感低饱和色；页面上不引入通知、统计或未实现能力。
+- 旧的 `FloatingParticles` / `BrandHeader` 组件仍保留在共享库中，但三端 App 不再使用。
+
 ## 共享组件清单
 
 ### common/（S 级，字节级相同，零风险抽取）

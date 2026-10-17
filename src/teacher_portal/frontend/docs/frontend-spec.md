@@ -16,7 +16,7 @@
 
 ```
 src/teacher_portal/frontend/src/
-├── App.vue                          # 主应用，Tab 布局（待审核 / 查看）
+├── App.vue                          # 主应用：PortalShell + PageHead + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── RecordCard.vue               # 错题记录卡片（teacher_portal 独有：依赖 useReanalyzePolling）
@@ -34,10 +34,14 @@ src/teacher_portal/frontend/src/
 
 ### @shared 引用（共享组件，路径 `src/ruoyu.common/frontend/shared/`）
 
+> 2026-10 起 App 使用共享 `PortalShell`；`BrandHeader` / `FloatingParticles` 仍保留在共享库但不再由 App 引入。
+>
 > 完整清单与抽取历史见 [`src/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)
 
 | 类别 | 组件 / 文件 | 引用路径 |
 |------|------------|---------|
+| 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
+| layout | `PortalShell.vue` / `PageHead.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `BrandHeader.vue` | `@shared/components/common/BrandHeader.vue`（传 `title="若愚智库 · 教师"`） |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="teacher"`） |
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` / `FloatingParticles.vue` | `@shared/components/common/*` |
@@ -74,36 +78,21 @@ src/teacher_portal/frontend/src/
 
 **实现位置**：`src/components/BrandHeader.vue`（CSS 与 `user_portal/frontend/src/components/BrandHeader.vue` 对齐）
 
-### 整体结构（Tab 布局）
+### 整体结构（2026-10 Ink & Paper）
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│  BrandHeader（Logo + 标题）                               │
-│  TopBar（学生名称 + 退出登录按钮）                         │
-│  PageTabs（待审核 / 查看）                                │
-├──────────────────────────────────────────────────────────┤
-│                                                          │
-│  Tab 1: 待审核                                            │
-│  └── RecordList（待审核错题列表）                         │
-│      ├── 科目筛选标签                                     │
-│      ├── RecordCard 列表（点击进入详情）                   │
-│      └── 分页                                             │
-│                                                          │
-│  Tab 2: 查看                                              │
-│  └── RecordList（错题本 / 作业本）                        │
-│      ├── 分类 Tab（错题本 / 作业本）                      │
-│      ├── 科目筛选标签（教师科目）                         │
-│      ├── RecordCard 列表                                  │
-│      └── 分页                                             │
-│                                                          │
-│  全局覆盖层：                                             │
-│  ├── LoginDialog（BaseDrawer）                            │
-│  ├── StudentSelector（BaseDrawer）                        │
-│  ├── ReviewDetail（BaseDrawer，单条审核）                  │
-│  ├── ToastDisplay                                         │
-│  └── ImagePreview（图片预览）                             │
-└──────────────────────────────────────────────────────────┘
+PortalShell（共享布局）
+├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
+└─ 已登录
+   ├─ 顶栏：学生切换 / 账号头像（桌面含角色标签）
+   ├─ 审核：PageHead + RecordList(category="pending", embedded)
+   ├─ 错题：PageHead + RecordList(category="mistake", embedded)
+   ├─ 作业：PageHead + RecordList(category="homework", embedded)
+   ├─ 单词：PageHead + RecordList(category="homework", view-mode="vocabulary")
+   └─ 我的：PageHead + ProfilePanel（关联学生、改密、退出）
 ```
+
+`RecordList` 仍是唯一的错题/作业数据入口，原有科目筛选、分页、详情、创建任务、打卡进度和计划弹窗均保留。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在单词一级页只呈现 VocabularyOverview（含易错词与计划操作），不再显示列表区。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
 
 ### 未登录状态
 
@@ -146,12 +135,15 @@ src/teacher_portal/frontend/src/
 - 未登录时点击任意功能按钮（待审核/错题本/作业本），`activeCategory` 立即切换到对应分类，然后弹出登录窗口。
 - 登录成功后 `isLoggedIn` watcher 自动触发 `loadRecords()`，加载对应用户点击的分类数据。
 
-### 2. Tab 布局
+### 2. 一级页布局
 
-| Tab | 说明 |
-|-----|------|
-| 待审核 | 显示待审核错题列表，点击进入单条审核详情 |
-| 查看 | 显示 RecordList，浏览学生错题本和作业本 |
+| 一级页 | 说明 |
+|-------|------|
+| 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
+| 错题 | 当前学生的已确认错题与 AI 重新分析 |
+| 作业 | 当前学生的作业、打卡与背单词任务；保留新建任务按钮 |
+| 单词 | 背单词概览、计划与易错词；复用 RecordList 的作业数据动作 |
+| 我的 | 教师账号、关联学生、改密与退出 |
 
 ### 3. 单条错题审核（核心流程）
 
@@ -517,7 +509,7 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 
 ## 自助修改密码
 
-顶栏“退出”前仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写）；手机隐藏文字时保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
+“我的”页仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写），并保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
 
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 
