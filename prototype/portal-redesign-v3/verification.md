@@ -1,0 +1,46 @@
+# Running and verification
+
+## Run locally
+
+The prototype uses classic scripts and relative assets, so it is designed to open from [index.html](index.html) without package installation. Verification used HTTP; direct `file:` navigation was unavailable in the controlled browser.
+
+For an HTTP preview, run this from the repository root:
+
+```sh
+python3 -m http.server 8317 --bind 127.0.0.1
+```
+
+Then open `http://127.0.0.1:8317/prototype/portal-redesign-v3/`. Stop the server with Ctrl+C when finished.
+
+Start in any portal without credentials. Use the small “原型” menu for workflow shortcuts, login and empty/loading/error states. All changes reset on a full page reload. The demonstration is fixed to 2026-10-17 so task deadlines and calendars remain reproducible.
+
+## Checks
+
+JavaScript syntax can be checked without dependencies:
+
+```sh
+for script in prototype/portal-redesign-v3/assets/*.js; do
+  node --check "$script" || exit 1
+done
+python3 tests/documentation/check_docs.py
+```
+
+Responsive browser verification covers 17 portal routes and the entry gallery across 360×800, 390×844, 768×1024, 1024×900 and 1440×1000: all five destinations in each portal plus the family vocabulary plan/statistics subpages. The check inspects actual viewport dimensions, a rendered heading, nonempty main content, document width and main-scroll-container width. All **90 route/viewport combinations** passed the final sweep, with no blank screen, horizontal overflow or browser console error.
+
+Interaction walkthroughs include:
+
+- Review confirmation reduces the queue from seven to six.
+- Homework image selection, annotation save/reopen and index continuity. An unsaved image-switch attempt opens a guard; cancel retains image 2/3, immediate save succeeds, and closing returns to image 2/3. Closing overlays no longer intercept the next action during their exit transition.
+- Vocabulary correct/unknown feedback and mode switching; first presentation of a new word uses English-to-Chinese.
+- Simulated image upload creates a fifth record.
+- First check-in changes 13 completed days to 14; replacing today's photos keeps 14.
+- Error-state retry, password/SMS form switching, demo login and assistant student switching.
+- Gallery role switching changes both the preview and its full-portal destination.
+
+Syntax checks passed for all six JavaScript files. Relative HTML assets and documentation links resolve. The repository documentation checker passed with 651 Markdown files and no baselined broken links. Gallery screenshots replace nested applications; the final normal-navigation and responsive checks produced no console errors.
+
+## Verification boundaries
+
+The static prototype does not require .NET or Vite builds because it changes neither backend nor production frontend files. Production integration, live uploads/AI/SMS/audio, real authentication, cross-browser Safari/Firefox testing, assistive-technology testing and automated accessibility/performance audits have not been performed. Responsive inspection uses the available Chromium-based in-app browser, not physical mobile hardware.
+
+Preview screenshots live in [assets/previews/](assets/previews/). The [design and scope guide](design-and-scope.md) documents which interactions are simulated.
