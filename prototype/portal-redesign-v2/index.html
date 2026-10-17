@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
+<meta name="description" content="若愚智库三端体验重构：纸间 / INK & PAPER。移动优先的交互原型与设计说明。">
+<title>若愚智库 · 纸间 / 三端体验重构</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232f6350'/%3E%3Ctext x='32' y='43' font-family='Songti SC,serif' font-size='34' fill='%23fbf8f0' text-anchor='middle'%3E若%3C/text%3E%3Ccircle cx='48' cy='49' r='4' fill='%23b14a33'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/hub.css">
+</head>
+<body class="hub">
+<header class="hub-nav">
+  <div class="hub-nav-inner">
+    <a class="hub-brand" href="index.html">
+      <span class="seal">若</span>
+      <span><b>若愚智库</b><small>RUOYU STUDY · DESIGN</small></span>
+    </a>
+    <nav class="hub-nav-links" aria-label="页面导航">
+      <a href="#portals">三端</a>
+      <a href="#ledger">取舍</a>
+      <a href="#system">视觉</a>
+      <a href="#walk">走查</a>
+      <a class="hub-nav-role hub-nav-role--parent" href="parent.html"><i></i>家长端</a>
+      <a class="hub-nav-role hub-nav-role--teacher" href="teacher.html"><i></i>教师端</a>
+      <a class="hub-nav-role hub-nav-role--assistant" href="assistant.html"><i></i>助教端</a>
+      <span class="hub-nav-tag">2026.10 / PROTOTYPE</span>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hub-hero">
+    <div class="hub-wrap hub-hero-inner">
+      <div class="hub-hero-copy">
+        <div class="hub-hero-overline">Experience redesign · Ink &amp; Paper</div>
+        <h1>把学习的日常，<br>做成一张<em>好用的纸</em>。</h1>
+        <p>以纸、墨与批注为线索，重做家长、教师、助教三端的动线与界面。保留真实流程，删掉不存在的入口。</p>
+        <div class="hub-hero-actions">
+          <a class="hub-btn hub-btn--primary" href="#portals">开始走查
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m14 6 6 6-6 6"/></svg>
+          </a>
+          <a class="hub-btn hub-btn--ghost" href="#ledger">看设计取舍</a>
+        </div>
+        <div class="hub-facts">
+          <span><b>3</b> 个角色端</span>
+          <span><b>1</b> 条错题流水线</span>
+          <span><b>MOBILE FIRST</b> 响应式</span>
+          <span><b>0</b> 个虚构业务入口</span>
+        </div>
+      </div>
+      <div class="hub-hero-art" aria-hidden="true">
+        <div class="hub-fan">
+          <div class="hub-device hub-device--teacher"><img src="assets/previews/teacher.png" alt=""></div>
+          <div class="hub-device hub-device--assistant"><img src="assets/previews/assistant.png" alt=""></div>
+          <div class="hub-device hub-device--parent"><img src="assets/previews/parent.png" alt=""></div>
+          <span class="hub-device-tag hub-tag-teacher"><i></i>教师 · 审核</span>
+          <span class="hub-device-tag hub-tag-parent"><i></i>家长 · 记录</span>
+          <span class="hub-device-tag hub-tag-assistant"><i></i>助教 · 代传</span>
+        </div>
+        <span class="hub-hero-seal">纸</span>
+        <span class="hub-hero-watermark">纸</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="hub-section" id="portals">
+    <div class="hub-wrap">
+      <div class="hub-section-head">
+        <div>
+          <div class="hub-section-kicker">01 / Portals</div>
+          <h2 class="hub-section-title">一条流水线，三种角色视角</h2>
+          <p class="hub-section-desc">同一张图片从上传到审核，经过家长、助教与教师。三端共享视觉语言，每一端只保留真正要做的事。</p>
+        </div>
+        <span class="hub-index">PORTALS · 03</span>
+      </div>
+      <div class="hub-portals">
+        <a class="portal-card portal-card--parent" href="parent.html">
+          <div class="portal-visual"><div class="portal-device"><img src="assets/previews/parent.png" alt="家长端记录页预览"></div></div>
+          <div class="portal-body">
+            <div class="portal-role">Family · 家长 / 学生</div>
+            <h3 class="portal-title">记录、解释，然后继续</h3>
+            <p class="portal-desc">上传、处理状态、错题本、作业与背单词。把流程讲清楚，让家长知道每一张照片去了哪里。</p>
+            <div class="portal-tags"><span>上传记录</span><span>错题本</span><span>作业与打卡</span><span>单词</span></div>
+            <span class="portal-foot">进入家长端 <span class="hub-arrow">→</span></span>
+          </div>
+        </a>
+        <a class="portal-card portal-card--teacher" href="teacher.html">
+          <div class="portal-visual"><div class="portal-device"><img src="assets/previews/teacher.png" alt="教师端待审核页预览"></div></div>
+          <div class="portal-body">
+            <div class="portal-role">Teacher · 教师</div>
+            <h3 class="portal-title">审一条，清一条</h3>
+            <p class="portal-desc">逐条审核、批阅作业、在线批注、查看打卡与背单词计划。队列不批量，批改有痕迹。</p>
+            <div class="portal-tags"><span>待审核</span><span>作业批阅</span><span>在线批改</span><span>单词计划</span></div>
+            <span class="portal-foot">进入教师端 <span class="hub-arrow">→</span></span>
+          </div>
+        </a>
+        <a class="portal-card portal-card--assistant" href="assistant.html">
+          <div class="portal-visual"><div class="portal-device"><img src="assets/previews/assistant.png" alt="助教端代传上传页预览"></div></div>
+          <div class="portal-body">
+            <div class="portal-role">Assistant · 助教</div>
+            <h3 class="portal-title">代传，也是一种照顾</h3>
+            <p class="portal-desc">先选学生再上传，维护退回记录，跨学生审核数学与物理错题。没有借来的作业本，也没有空壳工作台。</p>
+            <div class="portal-tags"><span>代传上传</span><span>上传记录</span><span>跨学生审核</span><span>错题查看</span></div>
+            <span class="portal-foot">进入助教端 <span class="hub-arrow">→</span></span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="hub-section" id="principles">
+    <div class="hub-wrap">
+      <div class="hub-section-head">
+        <div>
+          <div class="hub-section-kicker">02 / Principles</div>
+          <h2 class="hub-section-title">克制，是把注意力还给事情本身</h2>
+          <p class="hub-section-desc">不为了看起来丰富而堆功能。每一条动线、每一个状态，都能落到真实接口或明确的业务规则。</p>
+        </div>
+        <span class="hub-index">PRINCIPLES</span>
+      </div>
+      <div class="hub-principles">
+        <div class="principle">
+          <div class="num">一</div>
+          <h3>只做真实能力</h3>
+          <p>从 <code>src/*/frontend</code> 与 BFF 端点反推界面。删掉通知、周报、批量审核、虚构进度条等没有业务支撑的装饰。设置项只保留登录、改密、学生切换与退出。</p>
+        </div>
+        <div class="principle">
+          <div class="num">二</div>
+          <h3>让状态自己说话</h3>
+          <p>用真实状态组织页面：处理中、待老师确认、已退回、待批阅。没有百分比时不画百分比；不需要用户操作的记录，不制造“待办”。</p>
+        </div>
+        <div class="principle">
+          <div class="num">三</div>
+          <h3>移动优先，也照顾桌面</h3>
+          <p>手机上是单列、拇指可及、底部导航；桌面上是侧栏、双列、审核主从视图。同一份 HTML，用响应式重新编排，而不是维护两套原型。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hub-section" id="ledger">
+    <div class="hub-wrap">
+      <div class="hub-section-head">
+        <div>
+          <div class="hub-section-kicker">03 / Scope</div>
+          <h2 class="hub-section-title">相对 K3：删掉不存在的，补上被遗漏的</h2>
+          <p class="hub-section-desc">K3 的视觉基础值得保留，但它把不少看起来合理的能力当成了真实功能，也省略了一些真实细节。这一版先做减法，再补齐。</p>
+        </div>
+        <span class="hub-index">SCOPE</span>
+      </div>
+      <div class="hub-ledger">
+        <div class="ledger ledger--cut">
+          <div class="ledger-head">
+            <span class="mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span>
+            <h3>删去 · 没有业务支撑的入口</h3>
+            <span>CUT</span>
+          </div>
+          <div class="ledger-list">
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>通知中心与消息设置</b><small>没有通知 API；一个铃铛只会制造假的红点。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>学情周报、错题趋势、连续打卡红点</b><small>这些聚合没有对应统计接口，也没有业务口径。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>学生的错题“加入复习计划”与“AI 重新分析”</b><small>学生错题是已确认只读记录；重新分析属于教师工具。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>审核置信度、批量审核</b><small>接口不返回 confidence，批量审核在产品里已被明确移除。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>助教“工作台”和空壳“作业本”</b><small>助教作业本没有数据源；工作台没有任何统计接口。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>家长“绑定孩子”、教师“管理员入口”</b><small>绑定由管理员维护；教师管理界面属于外部 Ruoyu.Admin。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>AI 处理百分比、班级均分、提交进度</b><small>没有真实进度与班级统计；用真实状态替代数字幻觉。</small></div></div>
+          </div>
+          <div class="ledger-note">完整的删改选择与判定依据写在 <a href="README.md">README</a> 的能力对照表中。</div>
+        </div>
+        <div class="ledger ledger--add">
+          <div class="ledger-head">
+            <span class="mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span>
+            <h3>补上 · 真实但被省略或讲错的细节</h3>
+            <span>ADD / FIX</span>
+          </div>
+          <div class="ledger-list">
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>上传记录完整生命周期</b><small>退回原因、补拍、再次提交、删除单张/整条，以及“待老师确认”的可见状态。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>作业真实约束</b><small>每次 9 张、单份累计 30 张；打卡只看已提交/未提交，未来日期不伪装成缺席。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>词汇真实口径</b><small>教师控制只能提高每日量；计划进度、打卡率与易错词的阈值/覆盖都来自真实记录。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>作业清单按当前学生</b><small>不再出现虚构的“18/24 已提交”批次进度；进度只在真实的打卡批次中出现。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>审核队列不按学生筛选</b><small>真实接口返回跨学生队列；在卡片上直接标出学生与时间，避免匿名审核。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>家长端错题的年级筛选</b><small>后端 list 已支持；K3 只做了学科筛选，遗漏了年级。</small></div></div>
+            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>助教上传记录维护</b><small>退回/失败记录的真实操作被完整呈现；没有虚构的工作台或空壳作业本。</small></div></div>
+          </div>
+          <div class="ledger-note">K3 里原本真实但被简化的流程没有被丢弃，而是补齐了细节；文档中的规划项不作为界面能力。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hub-section" id="system">
+    <div class="hub-wrap">
+      <div class="hub-section-head">
+        <div>
+          <div class="hub-section-kicker">04 / Visual system</div>
+          <h2 class="hub-section-title">纸间的秩序</h2>
+          <p class="hub-section-desc">暖纸底、墨色文本、朱砂批注与三枚角色色。衬线标题负责“像一册学习手账”，无衬线正文与等宽数字负责效率和准确。</p>
+        </div>
+        <span class="hub-index">INK &amp; PAPER</span>
+      </div>
+      <div class="hub-system">
+        <div class="hub-card">
+          <h3>色彩与字体</h3>
+          <div class="sub">每端一个角色主色，错误/批注统一使用朱砂。状态色只表达真实状态。</div>
+          <div class="swatches">
+            <div class="swatch swatch--light" style="background:#f3efe6"><span>PAPER</span></div>
+            <div class="swatch" style="background:#202b26"><span>INK</span></div>
+            <div class="swatch" style="background:#2f6350"><span>FAMILY</span></div>
+            <div class="swatch" style="background:#3f5b79"><span>TEACHER</span></div>
+            <div class="swatch" style="background:#896531"><span>ASSISTANT</span></div>
+          </div>
+          <div class="type-sample">
+            <div class="big">把今天的错题，留在纸上。</div>
+            <div class="small">正文使用系统无衬线字体；数字与状态使用等宽字形，强调真实数据，而不是装饰性数字。</div>
+            <div class="meta">SONGTI SC · PINGFANG SC · SF MONO</div>
+          </div>
+        </div>
+        <div class="hub-card">
+          <h3>组件与规则</h3>
+          <div class="sub">同一套卡片、筛选与状态语言，在手机和桌面上重新编排。</div>
+          <div class="hub-components">
+            <span class="status status--processing">AI 识别中</span>
+            <span class="status status--under_review">待老师确认</span>
+            <span class="status status--returned">老师已退回</span>
+            <span class="status status--completed">已确认</span>
+            <span class="chip on">数学 <span class="n">4</span></span>
+            <span class="btn btn--primary btn--sm">确认入库</span>
+          </div>
+          <ul class="system-list">
+            <li>最小可点区域 40–44px；底部导航与主操作都在拇指区。</li>
+            <li>状态用文案与颜色同时表达，不依赖颜色本身。</li>
+            <li>手机端正文 15px，可读说明 12px 起；装饰性标签才允许更小。</li>
+            <li>不展示无法确定的数据：没有进度就不画进度条，没有通知就不画铃铛。</li>
+            <li>纸张质感来自细分隔线、衬线标题与轻微纸纹，而不是重阴影。</li>
+          </ul>
+          <div class="system-note">所有头像、作业照片与书籍封面都是内联 SVG / 演示数据，原型不依赖外部图片。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hub-section" id="walk">
+    <div class="hub-wrap">
+      <div class="hub-section-head">
+        <div>
+          <div class="hub-section-kicker">05 / Walkthrough</div>
+          <h2 class="hub-section-title">从这里开始走查</h2>
+          <p class="hub-section-desc">每个页面都支持直接打开。进入后可使用右上角的「原型」入口快速跳转关键流程；所有数据均为本地演示。</p>
+        </div>
+        <span class="hub-index">WALK</span>
+      </div>
+      <div class="hub-walk">
+        <div class="walk">
+          <div class="walk-role" style="color:#2f6350"><i></i>FAMILY</div>
+          <h3>家长端</h3>
+          <div class="walk-links">
+            <a href="parent.html#/records"><span class="no">01</span>记录与上传流程<span class="arrow">→</span></a>
+            <a href="parent.html#/mistakes"><span class="no">02</span>错题本与根因<span class="arrow">→</span></a>
+            <a href="parent.html#/homework"><span class="no">03</span>作业提交与打卡日历<span class="arrow">→</span></a>
+            <a href="parent.html#/vocab/today"><span class="no">04</span>每日单词与计划<span class="arrow">→</span></a>
+            <a href="parent.html#/vocab/stats"><span class="no">05</span>词汇统计与易错词<span class="arrow">→</span></a>
+            <a href="parent.html#/login"><span class="no">06</span>登录页<span class="arrow">→</span></a>
+          </div>
+          <div class="walk-note">进入后在「记录」页点击右上相机，或在「原型」菜单打开上传、记录详情。</div>
+        </div>
+        <div class="walk">
+          <div class="walk-role" style="color:#3f5b79"><i></i>TEACHER</div>
+          <h3>教师端</h3>
+          <div class="walk-links">
+            <a href="teacher.html#/review"><span class="no">01</span>待审核队列<span class="arrow">→</span></a>
+            <a href="teacher.html#/homework"><span class="no">02</span>作业批阅与在线批改<span class="arrow">→</span></a>
+            <a href="teacher.html#/homework"><span class="no">03</span>新建任务与逐人结果<span class="arrow">→</span></a>
+            <a href="teacher.html#/vocab"><span class="no">04</span>背单词计划与易错词<span class="arrow">→</span></a>
+            <a href="teacher.html#/mistakes"><span class="no">05</span>错题本与重新分析<span class="arrow">→</span></a>
+            <a href="teacher.html#/login"><span class="no">06</span>登录页<span class="arrow">→</span></a>
+          </div>
+          <div class="walk-note">在「作业」页点击右上 + 新建任务；点击作业卡片进入批阅与批注。</div>
+        </div>
+        <div class="walk">
+          <div class="walk-role" style="color:#896531"><i></i>ASSISTANT</div>
+          <h3>助教端</h3>
+          <div class="walk-links">
+            <a href="assistant.html#/upload"><span class="no">01</span>代传上传<span class="arrow">→</span></a>
+            <a href="assistant.html#/records"><span class="no">02</span>上传记录与退回维护<span class="arrow">→</span></a>
+            <a href="assistant.html#/review"><span class="no">03</span>跨学生审核<span class="arrow">→</span></a>
+            <a href="assistant.html#/mistakes"><span class="no">04</span>错题查看与重新分析<span class="arrow">→</span></a>
+            <a href="assistant.html#/login"><span class="no">05</span>登录页<span class="arrow">→</span></a>
+          </div>
+          <div class="walk-note">点击「代传」先确认学生，再上传；记录页可处理退回与失败记录。</div>
+        </div>
+      </div>
+      <div class="hub-toast-note">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>
+        原型不连接后端。登录页输入任意账号密码即可进入；所有状态在刷新后恢复演示数据。
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="hub-wrap hub-footer">
+  <div>
+    <div class="hub-footer-brand"><span class="seal">若</span><div><b style="font-family:var(--font-display);letter-spacing:.08em">若愚智库 · 纸间</b><p>三端体验重构 / 2026 autumn</p></div></div>
+    <p style="margin-top:12px;max-width:38ch">这不是产品实现，而是一份可交互的设计提案。接口边界、状态与业务规则以仓库当前代码与文档为准。</p>
+  </div>
+  <div style="text-align:right">
+    <p class="fine">INK &amp; PAPER · MOBILE FIRST · RESPONSIVE</p>
+    <p style="margin-top:5px"><a href="README.md" style="color:var(--ink-3)">设计说明与能力对照 →</a></p>
+    <p class="fine" style="margin-top:14px">PROTOTYPE · 2026.10</p>
+  </div>
+</footer>
+</body>
+</html>
