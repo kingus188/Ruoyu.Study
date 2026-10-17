@@ -60,9 +60,6 @@
     "src/teacher_portal/docs/modules/MistakeReview/ReviewAction": 63,
     "src/teacher_portal/docs/modules/MistakeReview/ReviewDetail": 63,
     "src/user_portal/docs/modules/Auth/TeacherCheck": 63,
-    "src/user_portal/docs/modules/Homework/ViewAndSubmit": 15,
-    "src/user_portal/docs/modules/Image/ImageUpload": 63,
-    "src/user_portal/docs/modules/Mistake/MistakeManagement": 63,
-    "src/user_portal/docs/modules/UploadRecord/UploadRecordManagement": 63
+    "src/user_portal/docs/modules/Homework/ViewAndSubmit": 15
   }
 }
