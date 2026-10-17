@@ -35,6 +35,15 @@ public class MistakeReviewController : ControllerBase
 
     private List<int> GetReviewerSubjects() => _subjectResolver.GetSubjectIds(User);
 
+    // Item-level endpoints deny staff who are not assigned to the item's subject (IKMFVO).
+    private ObjectResult SubjectForbidden()
+        => StatusCode(StatusCodes.Status403Forbidden, new
+        {
+            success = false,
+            errorCode = "MISTAKE_SUBJECT_FORBIDDEN",
+            message = "您没有该科目的查看权限",
+        });
+
     [HttpGet("pending-items")]
     public async Task<IActionResult> PendingItems(CancellationToken cancellationToken)
     {
@@ -247,7 +256,9 @@ public class MistakeReviewController : ControllerBase
                 subjects = subjects.Where(s => reviewerSubjects.Contains(s)).ToList();
             }
 
-            if (hasSubjectFilter && (subjects == null || subjects.Count == 0))
+            // An empty subject list must not reach Mistake: it would mean "all subjects" there,
+            // so a reviewer without assigned subjects gets an empty page, as in pending-items.
+            if (subjects == null || subjects.Count == 0)
             {
                 return Ok(new PendingReviewListResponse
                 {
@@ -305,12 +316,19 @@ public class MistakeReviewController : ControllerBase
     public async Task<IActionResult> ReviewDetail(string sourceUploadId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var reviewerSubjects = GetReviewerSubjects();
+        if (reviewerSubjects.Count == 0)
+            return SubjectForbidden();
+
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
                 sourceUploadId, cancellationToken);
 
-            var items = grpcResponse.Items.Select(item => new MistakeItemReviewDetail
+            // One upload can mix subjects; only items in the reviewer's subjects are returned.
+            var items = grpcResponse.Items
+                .Where(item => reviewerSubjects.Contains(item.Subject))
+                .Select(item => new MistakeItemReviewDetail
             {
                 Id = item.Id,
                 StudentId = item.StudentId,
@@ -454,6 +472,9 @@ public class MistakeReviewController : ControllerBase
     public async Task<IActionResult> AddItem([FromBody] AddMistakeItemApiRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!GetReviewerSubjects().Contains(request.Subject))
+            return SubjectForbidden();
+
         try
         {
             var sourceRegions = request.SourceRegions.Select(region => new MistakeSourceRegionDto
@@ -613,12 +634,20 @@ public class MistakeReviewController : ControllerBase
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var reviewerSubjects = GetReviewerSubjects();
+        if (reviewerSubjects.Count == 0)
+            return SubjectForbidden();
+
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
             if (grpcResponse == null)
             {
                 return NotFound(new { success = false, message = "错题不存在" });
+            }
+            if (!reviewerSubjects.Contains(grpcResponse.Subject))
+            {
+                return SubjectForbidden();
             }
 
             var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
@@ -711,6 +740,9 @@ public class MistakeReviewController : ControllerBase
         if (reviewerSubjects.Count == 0)
             return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "未分配科目，无法操作" });
 
+        // The query studentId stays required for compatibility, but the job always runs for the
+        // item's own student so a caller cannot attach another student to the item (IKMFVO).
+        string itemStudentId;
         try
         {
             var existingItem = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
@@ -720,6 +752,9 @@ public class MistakeReviewController : ControllerBase
             }
             if (!reviewerSubjects.Contains(existingItem.Subject))
                 return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "您没有该科目的操作权限" });
+            if (string.IsNullOrWhiteSpace(existingItem.StudentId))
+                return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少学生ID" });
+            itemStudentId = existingItem.StudentId;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -740,7 +775,7 @@ public class MistakeReviewController : ControllerBase
         try
         {
             var response = await _mistakeClient.ReanalyzeMistakeItemAsync(
-                id, reviewerId, studentId, teacherDescription, cancellationToken);
+                id, reviewerId, itemStudentId, teacherDescription, cancellationToken);
 
             if (response.Success && !string.IsNullOrEmpty(response.JobId))
             {
@@ -905,6 +940,10 @@ public class MistakeReviewController : ControllerBase
             return BadRequest(new { success = false, message = "缺少错题ID或学生ID" });
         }
 
+        var reviewerSubjects = GetReviewerSubjects();
+        if (reviewerSubjects.Count == 0)
+            return SubjectForbidden();
+
         try
         {
             var mistakeItem = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
@@ -913,10 +952,23 @@ public class MistakeReviewController : ControllerBase
                 return Ok(new { success = false, message = "错题不存在" });
             }
 
+            // The subject rule runs before any write; the Student mark always targets the item's
+            // own student, so the required query studentId no longer chooses the student (IKMFVO).
+            if (!reviewerSubjects.Contains(mistakeItem.Subject))
+            {
+                return SubjectForbidden();
+            }
+
             var sourceUploadId = mistakeItem.SourceUploadId;
             if (string.IsNullOrWhiteSpace(sourceUploadId))
             {
                 return BadRequest(new { success = false, message = "缺少源上传记录ID" });
+            }
+
+            var itemStudentId = mistakeItem.StudentId;
+            if (string.IsNullOrWhiteSpace(itemStudentId))
+            {
+                return BadRequest(new { success = false, message = "缺少学生ID" });
             }
 
             var deleteResponse = await _mistakeClient.DeleteMistakeItemAsync(id, cancellationToken);
@@ -929,7 +981,7 @@ public class MistakeReviewController : ControllerBase
             try
             {
                 var comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}";
-                await _studentClient.MarkUploadRecordAsReturnedAsync(studentId, sourceUploadId, comments, null, cancellationToken);
+                await _studentClient.MarkUploadRecordAsReturnedAsync(itemStudentId, sourceUploadId, comments, null, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

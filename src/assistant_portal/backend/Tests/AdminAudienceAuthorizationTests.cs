@@ -245,11 +245,13 @@ public sealed class AdminAudienceAuthorizationTests
     {
         using var factory = new AdminAudienceWebApplicationFactory(AdminAppId, strict: true);
         using var client = factory.CreateClient();
+        // The shared review endpoints also require a registered assistant (IKMFVO).
+        factory.Services.GetRequiredService<AssistantDbService>().AddAssistantByUserId("user-1", new List<int>());
 
         // Plain [Authorize] endpoints keep authenticating through the default
-        // shared-audience scheme under strict mode: a shared-audience token
-        // with no reviewer subjects gets the empty-list 200, while the Admin
-        // AppId audience token stays unauthenticated (401).
+        // shared-audience scheme under strict mode: a shared-audience token of a
+        // registered assistant with no reviewer subjects gets the empty-list 200,
+        // while the Admin AppId audience token stays unauthenticated (401).
         using var shared = await client.SendAsync(CreateRequest(
             "/api/mistake/pending-items", CreateToken(SharedAudience, role: "assistant")));
         shared.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
