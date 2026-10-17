@@ -9,7 +9,8 @@
 | 项目 | 当前行为 |
 |---|---|
 | 方法与路径 | `POST /api/mistake/add-item` |
-| 认证 | Teacher Portal 的全局授权策略要求已认证用户 |
+| 认证 | 需要 Teacher Portal 当前在职的教师：非教师令牌返回 403 `STAFF_FORBIDDEN`，教师身份校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`（[规则](../../../../ruoyu.common/docs/authentication.md#教职-portal-的共享错题端点授权)） |
+| 科目 | 请求的 `subject` 不在教师授权科目内（含未分配科目）时返回 403 `{ "success": false, "errorCode": "MISTAKE_SUBJECT_FORBIDDEN", "message": "您没有该科目的查看权限" }`，不调用 Mistake Service |
 | 请求 DTO | `studentId`、`subject`、`grade`、`sourceUploadId`、`sourceRegions`，以及可选的 `questionNumber`、`questionText`、`studentAnswer`、`comments` |
 | 实际下游字段 | 当前控制器转发 `studentId`、`subject`、`grade`、`sourceUploadId`、`comments` 和 `sourceRegions`；其中 `comments` 作为下游 `rootCause` |
 | 成功响应 | HTTP 200，`{ "success": true, "id": "<mistake-id>" }` |
@@ -30,7 +31,8 @@
 
 共享库测试
 `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/MistakeReviewControllerTests.cs`
-中的 `AddItem_CreatesMistake` 覆盖成功转发与返回 ID。
+中的 `AddItem_CreatesMistake` 覆盖成功转发与返回 ID，`MistakeReviewSubjectRuleTests.cs` 覆盖科目拒绝；实际 Teacher Portal Program 的教师身份校验见
+`src/teacher_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs`。
 
 ```bash
 dotnet test src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/Ruoyu.Study.MistakeReviewBff.Shared.Tests.csproj --configuration Release

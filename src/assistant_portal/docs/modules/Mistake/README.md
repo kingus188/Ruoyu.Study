@@ -28,6 +28,8 @@
 
 4. **独立数据库**：使用独立的 `AssistantDbService`，完全解耦教师数据库。
 
+5. **助教身份校验**：共享错题审核与上传端点（匿名 `GET /api/image` 除外）只对 `assistant_accounts` 中按用户 ID 登记的在职助教开放，由 `Program.cs` 注册的共享 `StaffPortalAuthorizationFilter` 经 `AssistantRoleStore` 在每次请求时校验；教师令牌和学生令牌在本 Portal 上同样被拒绝。详见 [教职 Portal 的共享错题端点授权](../../../../ruoyu.common/docs/authentication.md#教职-portal-的共享错题端点授权)。
+
 ## 前端 tab 结构
 
 助教端 RecordList 包含 4 个 tab：

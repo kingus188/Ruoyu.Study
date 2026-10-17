@@ -4,23 +4,23 @@
 
 引用方：teacher_portal、assistant_portal
 
-提供错题审核、查看、重新分析等 11 个端点，通过 `ISubjectResolver` 接口解耦科目权限。
+提供错题审核、查看、重新分析等 11 个端点，通过 `ISubjectResolver` 接口解耦科目权限；宿主 Portal 负责教职身份校验（见[授权模型](#授权模型)）。
 
 ## 端点清单（11 个）
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
-| GET | `/api/mistake/pending-items` | 待审核错题条目分页 | `MistakeReviewController.cs:38` |
-| GET | `/api/mistake/pending-reviews` | 待审核上传列表 | `MistakeReviewController.cs:215` |
-| GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:293` |
-| POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:345` |
-| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:416` |
-| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:453` |
-| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:557` |
-| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:624` |
-| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:706` |
-| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:760` |
-| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:806` |
+| GET | `/api/mistake/pending-items` | 待审核错题条目分页 | `MistakeReviewController.cs:47` |
+| GET | `/api/mistake/pending-reviews` | 待审核上传列表 | `MistakeReviewController.cs:226` |
+| GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:315` |
+| POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:383` |
+| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:471` |
+| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:520` |
+| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:633` |
+| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:716` |
+| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:815` |
+| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:878` |
+| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:933` |
 
 ## ISubjectResolver 接口
 
@@ -40,20 +40,36 @@ public interface ISubjectResolver
 | `TeacherSubjectResolver` | teacher_portal | `teacher_subjects` 表 | 返回教师授权科目 |
 | `AssistantSubjectResolver` | assistant_portal | `assistant_subjects` 表 | 返回助教授权科目 |
 
+## 授权模型
+
+本节是 Teacher Portal 与 Assistant Portal 上这 11 个端点的授权规则（IKMFVO）。
+
+1. **教职身份**：宿主 Portal 注册的 `StaffPortalAuthorizationFilter` 要求本 Portal 登记的教职人员（Teacher Portal 为教师，Assistant Portal 为助教），在模型绑定前执行；否则返回 403 `STAFF_FORBIDDEN`，校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`，均不调用 Mistake 或 Student。规则见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。
+2. **科目**：通过教职身份校验后，按 `ISubjectResolver` 返回的授权科目执行：
+
+| 端点 | 科目规则 |
+|---|---|
+| `pending-items`、`pending-reviews`、`list` | 只返回授权科目内的数据；只把授权科目（或其与请求科目的交集）传给 Mistake。未分配科目时 `pending-items`/`pending-reviews` 返回空结果且不调用 Mistake，`list` 返回 200 `success=false` "未分配科目，请联系管理员" |
+| `GET /api/mistake/{id}` | 读取错题后，科目不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN` |
+| `review-detail/{sourceUploadId}` | 只返回授权科目内的条目（同一上传可能混有多个科目） |
+| `add-item` | 请求的 `subject` 不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用 Mistake |
+| `{id}/return` | 读取错题后、删除之前检查错题科目，不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不删除、不标记 |
+| `review-item`、`{id}/reanalyze` | 原有行为：不在授权科目内返回 200 `success=false`（"您没有该科目的审核权限" / "您没有该科目的操作权限"）。`review-item` 请求带 `subject` 时只校验该值，不带时读取错题科目再校验 |
+| `reanalyze/jobs`、`reanalyze/active-jobs` | 不按科目过滤；Mistake 只返回 reviewer 为当前调用者的 Job |
+
+`MISTAKE_SUBJECT_FORBIDDEN` 的响应体固定为 `{ "success": false, "errorCode": "MISTAKE_SUBJECT_FORBIDDEN", "message": "您没有该科目的查看权限" }`。未分配任何科目的教职人员调用 `{id}`、`review-detail`、`add-item`、`{id}/return` 时直接返回该 403，不调用 Mistake。
+
+3. **按错题本身的学生执行**：`{id}/return` 标记上传记录退回、`{id}/reanalyze` 发起分析时，都使用读取到的错题 `studentId`，查询参数中的 `studentId` 不再决定作用于哪个学生；错题缺少所属学生时返回 400，不执行后续写入。
+
+执行顺序：教职身份 → 读取错题（沿用下方失败合同）→ 科目规则 → 写入；前一步失败或被拒绝时不会进入后续写入。
+
+不保证的事项：教职人员仍可在授权科目内代任意学生操作；匿名 `GET /api/image` 仍按已知对象路径返回图片；Mistake 自身的逐资源授权默认关闭；`return` 中“删除成功但 Student 标记失败”的旧一致性边界不变（见下文）。
+
 ## reanalyze 端点的 studentId 要求
 
-`POST /api/mistake/{id}/reanalyze` 强制校验 `studentId` 查询参数非空：
+`POST /api/mistake/{id}/reanalyze` 仍强制要求 `studentId` 查询参数非空，缺少时返回 400 "缺少学生ID"。这个值只为兼容保留：分析任务始终按错题本身的 `studentId` 发起（见上节），因此前端传入的学生与错题所属学生不一致时（例如在待审核列表中审核其他学生的错题）也不会把任务挂到错误的学生上。
 
-```csharp
-if (string.IsNullOrWhiteSpace(studentId))
-{
-    return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少学生ID" });
-}
-```
-
-各 Portal 调用此端点时必须传入 `studentId`：
-- teacher_portal：从 `selectedStudent.value?.id` 获取（学生选择器）
-- assistant_portal：从 `targetStudentId.value` 获取（手动输入的目标学生 ID）
+各 Portal 前端调用此端点时传入当前选择的学生：teacher_portal 与 assistant_portal 都通过共享 `useStudentContext().currentStudentId` 获取。
 
 ## DTO 定义
 

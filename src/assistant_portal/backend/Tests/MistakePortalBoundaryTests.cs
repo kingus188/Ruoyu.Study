@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalBoundary.Tests;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Microsoft.EntityFrameworkCore;
 using AssistantWebApi.Database;
 
@@ -40,6 +41,10 @@ public sealed class MistakePortalBoundaryTests : MistakePortalBoundaryScenarios
                 services.RemoveAll<DbContextOptions<AssistantDbContext>>();
                 services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase("boundary-" + Guid.NewGuid()));
                 ConfigureBoundary(services, wire, student, logs, false);
+                // IKMFVO: the shared controllers now require a verified staff member; accept the scenario account.
+                var roleStore = new Mock<IRoleStore>();
+                roleStore.Setup(r => r.IsRoleByUserIdAsync("actor", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+                services.RemoveAll<IRoleStore>(); services.AddSingleton(roleStore.Object);
                 services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);
             });

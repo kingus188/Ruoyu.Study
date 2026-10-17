@@ -451,6 +451,7 @@ public class MistakeReviewControllerTests : TestBase
             .ReturnsAsync(new MistakeItemDto
             {
                 Id = "item-1",
+                StudentId = "student-1",
                 Subject = 1,
                 SourceUploadId = "upload-1",
             });
@@ -584,6 +585,7 @@ public class MistakeReviewControllerTests : TestBase
             .ReturnsAsync(new MistakeItemDto
             {
                 Id = "item-1",
+                StudentId = "student-1",
                 Subject = 1,
                 SourceUploadId = "upload-1",
             });

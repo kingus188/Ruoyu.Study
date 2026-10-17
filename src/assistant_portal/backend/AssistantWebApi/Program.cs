@@ -8,6 +8,7 @@ using Ruoyu.Study.Consul.Shared;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
+using Ruoyu.Study.PortalAuthBff.Shared.Authorization;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using AssistantWebApi.Database;
@@ -127,7 +128,11 @@ builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
 builder.Services.AddIdentityPasswordChange();
 builder.Services.AddSingleton<IRoleStore, AssistantRoleStore>();
 
-builder.Services.AddControllers();
+// Shared mistake review/upload controllers only require an authenticated user by default and all
+// portals accept the same audience; require a verified staff member of this portal for them (IKMFVO).
+builder.Services.AddControllers(options => options.AddStaffPortalAuthorization(
+    typeof(MistakeReviewController).Assembly,
+    typeof(UploadRecordController).Assembly));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
