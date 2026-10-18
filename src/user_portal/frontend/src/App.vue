@@ -113,6 +113,14 @@
         </section>
       </div>
 
+      <AiTutor
+        v-else-if="activeTab === 'tutor'"
+        :key="tutorSessionKey || 'no-student'"
+        :session-key="tutorSessionKey"
+        :student-name="selectedStudent?.name || ''"
+        @students="openStudentSelector"
+      />
+
       <div v-else-if="activeTab === 'me'" class="ip-page">
         <PageHead
           title="我的"
@@ -161,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import PageHead from '@shared/components/layout/PageHead.vue'
@@ -176,10 +184,11 @@ import RecordList from './components/RecordList.vue'
 import VocabularyStats from './components/VocabularyStats.vue'
 import VocabularyPlans from './components/VocabularyPlans.vue'
 import VocabularyLearning from './components/VocabularyLearning.vue'
+import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 
-type TabId = 'records' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
+type TabId = 'records' | 'mistakes' | 'homework' | 'vocabulary' | 'tutor' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics'
 
 const landingTitle = '把每一次订正，\n都变成下一次的底气。'
@@ -189,6 +198,7 @@ const tabs = [
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
   { id: 'vocabulary', label: '单词', icon: 'vocabulary' },
+  { id: 'tutor', label: 'AI 辅导', icon: 'tutor' },
   { id: 'me', label: '我的', icon: 'me' },
 ]
 
@@ -199,6 +209,7 @@ const {
 const { showToast } = useToast()
 
 const activeTab = ref<TabId>('records')
+const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
 const vocabularySection = ref<VocabularySection>('learning')
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)

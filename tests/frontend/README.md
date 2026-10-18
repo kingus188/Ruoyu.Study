@@ -101,3 +101,17 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 构建后运行 `node tests/frontend/login-fixture.cjs`，访问动态 loopback 的 `/`、`/teacher/`、`/assistant/`，用虚构账户和密码。如完整仓库检查同时重建 dist，可先把三份已验证 dist 复制到自有目录的 `user/teacher/assistant` 子目录，再以 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 启动 fixture，确保浏览器只读取稳定输出。fixture 登录与 `/me` 使用真实大小写 `Password`/`Sms`。`POST /__control` 可设置 `{ "authMethod": "RefreshToken", "portal": "teacher" }`（portal省略则三端），刷新核对资格；Password显示按钮，Sms/RefreshToken等不显示。`changeScenario` 支持 success/wrong/weak/required/forbidden/401/502/invalid/network；`changeDelay` 为毫秒。修改响应仅为受控替身，不访问或修改真实密码。
 
 在390×844与桌面逐端检查“我的”页入口/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
+
+
+## 学生 AI 辅导演示
+
+学生端 `npm ci && npm run build` 后，仓库根运行：
+
+```sh
+node --test tests/frontend/ai-tutor.test.cjs
+node tests/frontend/ai-tutor.browser.cjs
+```
+
+第二条使用已有 Playwright（必要时设置 `NODE_PATH`），自启并停止 loopback 服务，加载真实构建与虚构登录 / 记录响应，覆盖 360×800、390×844、1024×900、1440×900 下的导航、识别 / 思考 / 逐字回复、引导回答、提示 / 完整解答、输入法、图片预览和学生切换 / 离页 / 退出。它检查无辅导 API / 外部请求、无横向溢出，以及顶栏与移动底栏在自动滚动后保持原位。设置 `PROTOTYPE_SCREENSHOT_DIR` 可输出走查截图。
+
+Node 专项直接执行真实 composable 与 Vue 响应式，覆盖不正确回答、逐字时序、重复操作、输入截断、文件类型 / 大小、预览释放，以及识别 / 思考 / 回复各阶段的新题、学生、账户、退出、卸载和迟到回调。测试不连接真实 AI / OCR / 认证服务，不代替真实手机相机、键盘、Safari / Firefox 或部署验收；能力边界见 [AI 辅导演示](../../src/user_portal/docs/modules/AiTutor/Demo.md)。

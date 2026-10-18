@@ -16,9 +16,10 @@
 
 ```
 src/user_portal/frontend/src/
-├── App.vue                          # 主应用：PortalShell + PageHead + 五个一级页
+├── App.vue                          # 主应用：PortalShell + PageHead + 六个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
+│   ├── AiTutor.vue                  # AI 辅导演示（固定示例题、本地图片预览与对话）
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 单条记录卡片（user_portal 独有：task 分支/processing 徽章/3 action）
@@ -26,6 +27,7 @@ src/user_portal/frontend/src/
 │   ├── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
+│   ├── useAiTutorDemo.ts             # 辅导模拟流程、逐字回复与会话清理
 │   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
 │   ├── useImageFingerprint.ts       # 图片 SHA256 指纹去重
@@ -75,10 +77,11 @@ PortalShell（共享布局）
    ├─ 错题：RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 单词：VocabularyLearning / VocabularyPlans / VocabularyStats
+   ├─ AI 辅导：AiTutor（固定示例题、本地模拟流程）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片。移动端使用底部六项导航，桌面（≥1024px）使用左侧 rail。
 
 ---
 
@@ -425,7 +428,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ## 词汇计划入口
 
-App 一级导航提供记录 / 错题 / 作业 / 单词 / 我的；背单词内“今日 / 计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型提供手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音；发音请求独立，切题/切学生/退出/离开时取消并释放播放器，缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
+App 一级导航提供记录 / 错题 / 作业 / 单词 / AI 辅导 / 我的；背单词内“今日 / 计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型提供手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音；发音请求独立，切题/切学生/退出/离开时取消并释放播放器，缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 FillLetters questions display “填写缺少的字母”, the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard.
 
@@ -442,3 +445,7 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
+
+## AI 辅导演示
+
+主导航新增 AI 辅导，使用本地 `AiTutor` / `useAiTutorDemo` 展示固定示例题、文字与图片输入、识别 / 思考 / 逐字辅导、提示与完整解答。沿用本站纸间主题与学生 / 账号生命周期；切学生、退出或离页后清空，不新增后端接口与持久化。完整行为、演示边界和验证入口见 [AI 辅导演示](../../docs/modules/AiTutor/Demo.md)。
