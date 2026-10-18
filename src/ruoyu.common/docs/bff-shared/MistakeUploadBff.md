@@ -26,13 +26,13 @@
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
 | GET | `/api/pending/list` | 学生待处理列表 | `UploadRecordController.cs:34` |
-| POST | `/api/pending/batch-status` | 批量状态查询（清理僵尸条目） | `UploadRecordController.cs:129` |
-| GET | `/api/upload-record/list` | 上传记录分页 | `UploadRecordController.cs:179` |
-| GET | `/api/upload-record/{id}` | 上传记录详情 | `UploadRecordController.cs:314` |
-| DELETE | `/api/upload-record/{id}/image/{imageIndex}` | 删除记录中的单张图 | `UploadRecordController.cs:391` |
-| DELETE | `/api/upload-record/{id}` | 删除上传记录 | `UploadRecordController.cs:430` |
-| POST | `/api/upload-record/{id}/append-images` | 追加图片 | `UploadRecordController.cs:484` |
-| POST | `/api/upload-record/{id}/resubmit` | 重新提交（Returned → Pending） | `UploadRecordController.cs:590` |
+| POST | `/api/pending/batch-status` | 批量状态查询（清理僵尸条目） | `UploadRecordController.cs:117` |
+| GET | `/api/upload-record/list` | 上传记录分页 | `UploadRecordController.cs:159` |
+| GET | `/api/upload-record/{id}` | 上传记录详情 | `UploadRecordController.cs:278` |
+| DELETE | `/api/upload-record/{id}/image/{imageIndex}` | 删除记录中的单张图 | `UploadRecordController.cs:341` |
+| DELETE | `/api/upload-record/{id}` | 删除上传记录 | `UploadRecordController.cs:369` |
+| POST | `/api/upload-record/{id}/append-images` | 追加图片 | `UploadRecordController.cs:408` |
+| POST | `/api/upload-record/{id}/resubmit` | 重新提交（Returned → Pending） | `UploadRecordController.cs:494` |
 
 > 注：`GET /api/image` 端点（图片预签名 URL 代理）已收敛到共享库 `ImageUploadController.GetImage`（见下表第 4 行），由 `objectPath.StartsWith("mistakes/", ...)` 分流到 Mistake HTTP Client（`IMistakeHttpClient`）或 Student HTTP Client（`IStudentHttpClient`）的 `GetPresignedUrl`。teacher_portal / Ruoyu.Admin 不再各自维护本地 ImageController。
 
