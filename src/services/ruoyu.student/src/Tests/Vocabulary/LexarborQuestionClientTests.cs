@@ -147,7 +147,7 @@ public sealed class LexarborQuestionClientTests
     private static LexarborEntryPosition Position(string unitId, int unitNumber, string? section = null) =>
         new(unitId, unitNumber, section, null);
 
-    private sealed class StubCatalog(ICollection<LexarborEntry> entries) : ILexarborClient
+    internal sealed class StubCatalog(ICollection<LexarborEntry> entries) : ILexarborClient
     {
         public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
@@ -157,6 +157,7 @@ public sealed class LexarborQuestionClientTests
 
         public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var items = entries.Skip((page - 1) * size).Take(size).ToList();
             return Task.FromResult(new LexarborEntryPage(items, (int)Math.Ceiling(entries.Count / (double)size), entries.Count, entries.Count));
         }
@@ -179,9 +180,9 @@ public sealed class LexarborQuestionClientTests
 
         var ordered = await reader.ReadOrderedScopeEntriesAsync("book-1", null);
 
-        // 单元号升序 → 单元内 Section A、B、无 → Lexarbor 返回顺序；未分配单元排最后。
+        // Ascending unit number, then unsectioned/other, A, B; unassigned entries come last.
         Assert.Equal(
-            ["wid-wD-m1", "wid-wB-m1", "wid-wC-m1", "wid-wA-m1", "wid-wE-m1"],
+            ["wid-wC-m1", "wid-wD-m1", "wid-wB-m1", "wid-wA-m1", "wid-wE-m1"],
             ordered.Select(entry => entry.WordId).ToList());
         Assert.Equal("u1", ordered[0].UnitId);
         Assert.Null(ordered[^1].UnitId);
@@ -204,6 +205,70 @@ public sealed class LexarborQuestionClientTests
         Assert.Equal(["wid-wA-m1", "wid-wB-m1"], ordered.Select(entry => entry.WordId).ToList());
         Assert.Equal("u2", ordered[0].UnitId);
         Assert.Equal("u1", ordered[1].UnitId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedSectionsKeepStableReturnOrderAndScopeMembership(bool unitScope)
+    {
+        var entries = new List<LexarborEntry>
+        {
+            Entry("section-b", "m1", [Position("u2", 2, "B")]),
+            Entry("single", "m1", [Position("u2", 2, "A")]),
+            Entry("look after", "m1", [Position("u2", 2)]),
+            Entry("unknown", "m1", [Position("u2", 2, "other")]),
+            Entry("unsectioned", "m1", [Position("u2", 2)]),
+            Entry("section-a", "m1", [Position("u2", 2, "A")]),
+            Entry("unit-one", "m1", [Position("u1", 1, "B")]),
+            Entry("outside", "m1", [Position("u3", 3)]),
+            Entry("unassigned", "m1"),
+        };
+        var reader = new LexarborScopeEntryReader(new StubCatalog(entries));
+
+        var ordered = await reader.ReadOrderedScopeEntriesAsync("book-1", unitScope ? ["u2", "u1"] : null);
+
+        string[] unitTwo = ["look after", "unknown", "unsectioned", "single", "section-a", "section-b"];
+        var expected = unitScope
+            ? unitTwo.Concat(["unit-one"])
+            : new[] { "unit-one" }.Concat(unitTwo).Concat(["outside", "unassigned"]);
+        Assert.Equal(expected.Select(word => $"wid-{word}-m1"), ordered.Select(entry => entry.WordId));
+        var included = unitScope ? entries.Take(7) : entries;
+        Assert.Equal(included.Select(entry => entry.WordId).Order(), ordered.Select(entry => entry.WordId).Order());
+        Assert.Equal(ordered.Count, ordered.Select(entry => entry.WordId).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(false, "other")]
+    [InlineData(true, null)]
+    [InlineData(true, "other")]
+    public async Task MultiplePositionsUseLowestSectionRankInEarliestScopeUnit(bool unitScope, string? section)
+    {
+        var entries = new List<LexarborEntry>
+        {
+            Entry("a", "m1", [Position("u2", 2, "A")]),
+            Entry("b", "m1", [Position("u2", 2, "B")]),
+            Entry("multiple", "m1", [Position("u3", 3), Position("u2", 2, "B"),
+                Position("u2", 2, "A"), Position("u2", 2, section)]),
+        };
+        var reader = new LexarborScopeEntryReader(new StubCatalog(entries));
+
+        var ordered = await reader.ReadOrderedScopeEntriesAsync("book-1", unitScope ? ["u2", "u3"] : null);
+
+        Assert.Equal(["wid-multiple-m1", "wid-a-m1", "wid-b-m1"], ordered.Select(entry => entry.WordId));
+        Assert.All(ordered, entry => Assert.Equal("u2", entry.UnitId));
+    }
+
+    [Fact]
+    public async Task ScopeReaderPropagatesCancellation()
+    {
+        var reader = new LexarborScopeEntryReader(new StubCatalog([]));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => reader.ReadOrderedScopeEntriesAsync("book-1", null, cancellation.Token));
     }
 
     [Fact]

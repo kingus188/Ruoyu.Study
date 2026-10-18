@@ -5,6 +5,7 @@ using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
+using Ruoyu.Study.Student.Service;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
@@ -242,6 +243,40 @@ public sealed class VocabularyLearningServiceTests : IDisposable
 
         var question = await LearnOneNewWordAsync(plan);
         Assert.Equal("w2", question.WordKey);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewSelectionUsesSectionOrderAndSkipsLearnedAndPendingWords(bool unitScope)
+    {
+        string[] words = ["look after", "apple", "banana", "cherry", "pear"];
+        string?[] sections = ["A", null, "other", null, "B"];
+        var entries = words.Select((word, index) => new LexarborEntry(
+            $"wid-{word}-m1", word, word, null, null, $"mid-{word}-m1", null,
+            "meaning", $"mk-{word}-m1", null, [new LexarborEntryPosition("u1", 1, sections[index], null)])).ToList();
+        var reader = new LexarborScopeEntryReader(new LexarborQuestionClientTests.StubCatalog(entries));
+        _scopeReader.Entries = (await reader.ReadOrderedScopeEntriesAsync("book-1", unitScope ? ["u1"] : null)).ToList();
+        var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), "book-1", unitScope ? ["u1"] : null, 5);
+        await _memoryService.RecordAsync(plan.StudentId, "apple", "mk-apple-m1", ReviewRating.Good, DateTimeOffset.UtcNow.AddDays(-1));
+        var pending = SeedQuestion(plan, "banana", "mk-banana-m1", "wid-banana-m1", "mid-banana-m1", DateTimeOffset.UtcNow);
+        var pendingEntity = await _dbContext.VocabIssuedQuestions.SingleAsync(question => question.Id == pending.Id);
+        pendingEntity.Kind = (int)VocabQuestionKind.Extra;
+        await _dbContext.SaveChangesAsync();
+
+        var first = await LearnOneNewWordAsync(plan);
+
+        Assert.Equal("cherry", first.WordKey);
+        await AnswerCorrectAsync(first);
+        var second = await LearnOneNewWordAsync(plan);
+        Assert.Equal("look after", second.WordKey);
+        await AnswerCorrectAsync(second);
+        var third = await LearnOneNewWordAsync(plan);
+        Assert.Equal("pear", third.WordKey);
+        Assert.Equal(["wid-cherry-m1", "wid-look after-m1", "wid-pear-m1"], _generator.Requests.Select(request => request.WordId));
+        Assert.All(_generator.Requests, request => Assert.Equal(unitScope ? "u1" : null, request.UnitId));
+        Assert.Null(pendingEntity.AnsweredAt);
+        Assert.Equal(1, await _dbContext.VocabIssuedQuestions.CountAsync(question => question.WordKey == "banana"));
     }
 
     // 未分类词条按单词处理：由出题端口固定携带 sameEntryKind=true 承担

@@ -3,9 +3,9 @@ using Ruoyu.Study.Student.Domain.Models;
 namespace Ruoyu.Study.Student.Domain.Services;
 
 /// <summary>
-/// 计划范围内的词条（词义粒度），按 IKKT3Y 技术决定排序：
-/// scope 单元顺序（单元范围 = 计划 unitIds 顺序；整书 = 单元号升序）、Section（A、B、无）、
-/// Lexarbor 返回顺序；整书 scope 时未分配单元的词条排最后。UnitId 为该词条在范围内的位置单元。
+/// A meaning-level entry ordered by scope unit (plan unitIds or ascending book unit
+/// number), section (unsectioned/other, A, B), then Lexarbor return order (IKKT3Y).
+/// Whole-book entries without a unit come last. UnitId is the selected in-scope position.
 /// </summary>
 public sealed record VocabularyScopeEntry(
     string WordId,
