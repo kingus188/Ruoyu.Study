@@ -1,6 +1,6 @@
 <template>
   <section class="statistics" aria-label="我的词汇统计">
-    <header><div><h2>我的统计</h2><p>系统内的学习记录与记忆阶段</p></div><button class="link" :disabled="!studentId || overviewLoading || errorProneLoading" @click="reload">刷新</button></header>
+    <header :class="{ compact: embedded }"><div v-if="!embedded"><h2>我的统计</h2><p>系统内的学习记录与记忆阶段</p></div><button class="link" :disabled="!studentId || overviewLoading || errorProneLoading" @click="reload">刷新</button></header>
     <p v-if="!studentId" class="panel empty">请登录并选择学生后查看统计</p>
     <template v-else>
       <p v-if="overviewError" class="error" role="alert">{{ overviewError }} <button @click="loadOverview">重试概览</button></p>
@@ -73,11 +73,13 @@
 <script setup lang="ts">
 import { useVocabularyStats } from '../composables/useVocabularyStats'
 import { vocabularyPercent, vocabularyTime, vocabularyPlanStatus } from '../types/vocabularyStats'
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { studentId, overview, errorProne, overviewLoading, errorProneLoading, overviewError, errorProneError, reload, loadOverview, loadPage } = useVocabularyStats()
 </script>
 <style scoped>
 .statistics { width: 100%; display: flex; flex-direction: column; gap: 12px; color: var(--color-text-primary); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header.compact { justify-content: flex-end; }
 h2, h3, h4, p { margin: 0; } h2 { font-size: 17px; font-weight: 600; } h3 { font-size: 16px; font-weight: 600; } h4 { font-size: 20px; overflow-wrap: anywhere; }
 p { line-height: 1.6; overflow-wrap: anywhere; }
 header p, .note { font-size: 12px; color: var(--color-text-tertiary); }
