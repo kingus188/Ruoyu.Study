@@ -87,6 +87,10 @@ bash tests/e2e/run.sh
 
 Admin 侧凭据不再使用密码环境变量：先在 `E2E_ADMIN_URL` 完成 Hosted 登录并按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 导出受限会话夹具（前置：已部署的 Ruoyu.Admin 官方版本需包含服务端会话面，即 `0.1.2` 及以后）。
 
+## Optional AI Tutor JSON adapter
+
+User Portal can call a separately deployed AI Tutor public web endpoint. Export `AI_TUTOR_URL` before the existing rebuild/start command; its unset/empty value leaves Consul unchanged. Disabled defaults, URL/version/base-path requirements, restart/live-KV semantics, safe failures and the synthetic LAN smoke procedure are in the [authoritative backend adapter guide](../../src/user_portal/docs/modules/AiTutor/JsonAdapter.md). This deployment caller does not launch an AI provider or model.
+
 ## 测试环境 Admin 认证
 
 SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可访问的宿主机目录。首次没有 `signacore.bootstrap.json` 时，脚本保留 live-but-not-ready 容器并停止启动下游；运维通过 SignaCore 页面使用日志中一次性 bootstrap code 创建数据库连接与内联 `MasterKey`，再完成应用设置。bootstrap 文件不得进入仓库，必须与业务数据库一起备份。
