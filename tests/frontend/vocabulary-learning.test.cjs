@@ -56,7 +56,7 @@ test('new words unknown/wrong, due review and extra obey server snapshots and mo
 })
 test('double submission sends once, network retry preserves original choice and idempotent question',async()=>{
  let resolve, failed=true;const pending=new Promise(r=>resolve=r)
- const h=harness((url,options)=>url.includes('/answer?')?(failed?pending:response(score('Correct'))):basic(url,options));await flush();await h.state.next()
+ const h=harness((url,options)=>url.includes('/answer?')?(failed?pending:response(score('Correct'))):basic(url,options));await flush();await h.state.start('new')
  const first=h.state.answer('b'),second=h.state.answer('a');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
  resolve(response(null,503));await Promise.all([first,second]);assert.ok(h.state.error.value);failed=false;await h.state.retry()
  const calls=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(calls.length,2);assert.equal(calls[0].options.body,calls[1].options.body);assert.equal(h.state.selectedOption.value,'b');assert.equal(h.state.result.value.correctOptionId,'a');h.dispose()
@@ -67,20 +67,20 @@ test('score survives failed today refresh and next failure, retry refresh does n
   if(url.includes('/next?')&&nextFails)return response(null,503)
   if(url.includes('/answer?'))refreshFails=true
   return basic(url,options)
- });await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.ok(h.state.error.value)
+ });await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.ok(h.state.error.value)
  refreshFails=false;await h.state.retry();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
  nextFails=true;await h.state.next();assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.question.value.id,'question');h.dispose()
 })
 for(const [status,code] of [[410,'VOCAB_QUESTION_EXPIRED'],[404,'VOCAB_QUESTION_NOT_FOUND']])test(`question ${status} can fetch another without scoring`,async()=>{
- let failure=true;const h=harness((url,options)=>url.includes('/answer?')&&failure?response(null,status,code):basic(url,options));await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.expired.value,true);failure=false;await h.state.next();assert.equal(h.state.expired.value,false);assert.equal(h.state.result.value,null);h.dispose()
+ let failure=true;const h=harness((url,options)=>url.includes('/answer?')&&failure?response(null,status,code):basic(url,options));await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.expired.value,true);failure=false;await h.state.next();assert.equal(h.state.expired.value,false);assert.equal(h.state.result.value,null);h.dispose()
 })
 test('done reasons and unavailable reads are recoverable',async()=>{
- let fail=true;const h=harness((url,options)=>fail?Promise.reject(Error('private')):url.includes('/next?')?response({status:'done',reason:'no-due-reviews'}):response(snapshot(true)));await flush();assert.ok(h.state.error.value);fail=false;await h.state.retry();await h.state.next('review');assert.match(h.state.notice.value,/没有到期复习/);h.dispose()
+ let fail=true;const h=harness((url,options)=>fail?Promise.reject(Error('private')):url.includes('/next?')?response({status:'done',reason:'no-due-reviews'}):response(snapshot(true)));await flush();assert.ok(h.state.error.value);fail=false;await h.state.retry();await h.state.start('review');assert.equal(h.state.finished.value,'no-due-reviews');assert.match(layer(await rendered(h.state)),/当前没有到期复习/);h.dispose()
 })
 for(const phase of ['today','next','answer'])for(const action of ['switch','logout','dispose'])test(`${action} cancels ${phase}, late results cannot restore old student`,async()=>{
  let delay=phase==='today',resolve;const pending=new Promise(r=>resolve=r)
  const h=harness((url,options)=>delay&&url.includes(phase==='today'?'/today?':phase==='next'?'/next?':'/answer?')?pending:basic(url,options));
- if(phase!=='today')await flush();if(phase==='answer')await h.state.next();delay=true
+ if(phase!=='today')await flush();if(phase==='answer')await h.state.start('new');delay=true
  const operation=phase==='next'?h.state.next():phase==='answer'?h.state.answer('a'):Promise.resolve();await flush();delay=false
  if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose();await flush()
  resolve(response(phase==='today'?snapshot(true):phase==='next'?{status:'question',question:{...question,id:'old-question'}}:score('Wrong')));await operation;await flush()
@@ -89,50 +89,52 @@ for(const phase of ['today','next','answer'])for(const action of ['switch','logo
 })
 
 test('an expired question remains replaceable when an unrelated refresh also fails',async()=>{
- let failToday=false;const h=harness((url,options)=>url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):url.includes('/today?')&&failToday?response(null,503):basic(url,options));await flush();await h.state.next();await h.state.answer('a');assert.equal(h.state.expired.value,true);failToday=true;await h.state.refresh();assert.equal(h.state.expired.value,true);failToday=false;await h.state.next();assert.equal(h.state.expired.value,false);h.dispose()
+ let failToday=false;const h=harness((url,options)=>url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):url.includes('/today?')&&failToday?response(null,503):basic(url,options));await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.expired.value,true);failToday=true;await h.state.refresh();assert.equal(h.state.expired.value,true);failToday=false;await h.state.next();assert.equal(h.state.expired.value,false);h.dispose()
 })
 
 test('a wrong review may be issued again by Student and corrected without leaking a previous score',async()=>{
- let count=0;const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,id:'review-'+(++count),kind:'Review'}}):url.includes('/answer?')?response({...score(JSON.parse(options.body).optionId==='a'?'Correct':'Wrong'),questionId:'review-'+count}):response(snapshot()));await flush();await h.state.next('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');await h.state.next('review');assert.equal(h.state.question.value.prompt,'hello');assert.equal(h.state.question.value.id,'review-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.result.value.questionId,'review-2');h.dispose()
+ let count=0;const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,id:'review-'+(++count),kind:'Review'}}):url.includes('/answer?')?response({...score(JSON.parse(options.body).optionId==='a'?'Correct':'Wrong'),questionId:'review-'+count}):response(snapshot()));await flush();await h.state.start('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');await h.state.next('review');assert.equal(h.state.question.value.prompt,'hello');assert.equal(h.state.question.value.id,'review-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.result.value.questionId,'review-2');h.dispose()
 })
 
-// Render the production template with the real composable state, including refresh races.
+// Render the production SFC (script and template) with the real composable state, including refresh races.
 async function rendered(state) {
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
- const parsed=compiler.parse(source)
- const template=compiler.compileTemplate({source:parsed.descriptor.template.content,filename:'VocabularyLearning.vue',id:'learning'})
- assert.equal(template.errors.length,0)
- const code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0)
+ const script=compiler.compileScript(parsed.descriptor,{id:'learning-ssr',inlineTemplate:true})
+ const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{}})
- vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>vue,context.exports)
- return renderToString(vue.createSSRApp({setup:()=>state,render:context.exports.render}))
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>state},context.exports)
+ return renderToString(vue.createSSRApp(context.exports.default))
 }
+// The focus layer is rendered after the inert today card; layer assertions use only its markup.
+const layer = html => { const start=html.indexOf('class="study"');return start<0?'':html.slice(start) }
+const correctMark = /aria-label="正确答案"/, banner = /答对了|答错了|已记录不认识/
 for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer remains rendered when plan ends during ${phase}`,async()=>{
  let ended=false
  const h=harness((url,options)=>ended&&(url.includes('/today?')||url.includes('/next?'))?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,options))
- await flush();await h.state.next()
- assert.doesNotMatch(await rendered(h.state),/✓ 正确答案/)
+ await flush();await h.state.start('new')
+ assert.doesNotMatch(await rendered(h.state),correctMark)
  if(phase==='after-answer')ended=true
  await h.state.answer('a')
  if(phase==='manual-refresh'){ended=true;await h.state.refresh()}
  if(phase==='next'){ended=true;await h.state.next()}
  assert.equal(h.state.noPlan.value,true)
  const html=await rendered(h.state)
- assert.match(html,/答对了/);assert.match(html,/✓ 正确答案/);assert.match(html,/没有进行中的计划/)
- assert.match(html,/>下一题<\/button>/)
+ assert.match(layer(html),correctMark);assert.doesNotMatch(html,banner);assert.match(html,/没有进行中的计划/)
+ assert.match(layer(html),/>下一题<\/button>/)
  assert.doesNotMatch(html,/>学习今日新词<|>复习到期词<|>再学一组<|>不认识<\/button>/)
  const count=h.requests.filter(r=>r.url.includes('/answer?')).length;await h.state.answer('b');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,count)
  h.auth.selectedStudent.value={id:'student-b'};await flush()
- const switched=await rendered(h.state);assert.doesNotMatch(switched,/答对了|✓ 正确答案|class="question"/)
+ const switched=await rendered(h.state);assert.equal(h.state.studying.value,false);assert.doesNotMatch(switched,/aria-label="正确答案"|class="study"/)
  h.dispose()
 })
 test('ended plan hides an unanswered question and leaving clears the retained score',async()=>{
  let ended=false
  const h=harness((url,options)=>ended&&url.includes('/today?')?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,options))
- await flush();await h.state.next();ended=true;await h.state.refresh()
- assert.doesNotMatch(await rendered(h.state),/class="question"|✓ 正确答案|>不认识<\/button>/)
+ await flush();await h.state.start('new');ended=true;await h.state.refresh()
+ let html=layer(await rendered(h.state));assert.doesNotMatch(html,/>hello<|aria-label="正确答案"|>不认识<\/button>/);assert.match(html,/没有可作答的题目/);assert.match(html,/>返回今日<\/button>/)
  ended=false;await h.state.refresh();await h.state.answer('a');ended=true;await h.state.refresh()
- assert.match(await rendered(h.state),/✓ 正确答案/)
+ assert.match(layer(await rendered(h.state)),correctMark)
  h.dispose();assert.equal(h.state.result.value,null);assert.equal(h.state.question.value,null)
 })
 
@@ -140,21 +142,22 @@ const free = (url, options) => url.includes('/today?') ? response(null,404,'VOCA
 for (const history of ['none','Completed','Ended']) test(`free review with ${history} history needs no plan or check-in`,async()=>{
  const h=harness(free); await flush();assert.equal(h.state.noPlan.value,true);assert.equal(h.state.reviews.value.allDue,3)
  let html=await rendered(h.state);assert.match(html,/开始复习|创建新计划/);assert.doesNotMatch(html,/学习今日新词|再学一组|今天已打卡|计划范围内复习/)
- await h.state.next('new');assert.equal(h.state.freeQuestion.value,true);assert.equal(h.requests.find(r=>r.url.includes('/reviews/next?')).options.body,'{}');assert.equal(h.state.mode.value,'review')
- html=await rendered(h.state);assert.match(html,/hello|>不认识<\/button>/);assert.doesNotMatch(html,/正确答案/)
- await h.state.answer('a');html=await rendered(h.state);assert.match(html,/正确答案|答对了/);assert.equal(h.state.today.value,null);h.dispose()
+ await h.state.start('new');assert.equal(h.state.freeQuestion.value,true);assert.equal(h.requests.find(r=>r.url.includes('/reviews/next?')).options.body,'{}');assert.equal(h.state.mode.value,'review')
+ html=layer(await rendered(h.state));assert.match(html,/>hello</);assert.match(html,/>不认识<\/button>/);assert.match(html,/<span>自由复习<\/span><b>剩余 3<\/b>/);assert.doesNotMatch(html,/正确答案|今日新词|再学一组/)
+ await h.state.answer('a');html=layer(await rendered(h.state));assert.match(html,correctMark);assert.doesNotMatch(html,banner);assert.equal(h.state.today.value,null);h.dispose()
 })
 test('empty and unlocatable due cards are distinct',async()=>{
  let count=0;const h=harness((url,o)=>url.includes('/reviews?')?response(reviewSnapshot(count)):url.includes('/reviews/next?')?response({status:'done',reason:'no-reviewable-due-cards'}):free(url,o));await flush()
  let html=await rendered(h.state);assert.match(html,/暂无到期复习/);assert.match(html,/<button disabled[^>]*>开始复习<\/button>/)
- count=3;await h.state.refresh();await h.state.next('review');html=await rendered(h.state);assert.match(html,/当前词库内容无法出题/);assert.doesNotMatch(html,/全部复习完毕|今天已打卡/);h.dispose()
+ await h.state.start('review');assert.equal(h.state.studying.value,false);assert.equal(h.requests.filter(r=>r.url.includes('/reviews/next?')).length,0)
+ count=3;await h.state.refresh();await h.state.start('review');html=layer(await rendered(h.state));assert.match(html,/暂时无法出题/);assert.match(html,/当前词库内容无法出题/);assert.doesNotMatch(html,/全部复习完毕|今天已打卡|继续 ·/);assert.match(html,/>返回今日<\/button>/);h.dispose()
 })
 for(const direction of ['EnglishToChinese','ChineseToEnglish'])test(`free ${direction} unknown/wrong may recur`,async()=>{
- let issued=0;const h=harness((url,o)=>url.includes('/reviews/next?')?response({status:'question',question:{...question,id:'review-'+(++issued),kind:'Review',direction}}):url.includes('/answer?')?response({...score(JSON.parse(o.body).unknown?'Unknown':'Wrong'),questionId:'review-'+issued}):free(url,o));await flush();await h.state.next();await h.state.answer(null)
+ let issued=0;const h=harness((url,o)=>url.includes('/reviews/next?')?response({status:'question',question:{...question,id:'review-'+(++issued),kind:'Review',direction}}):url.includes('/answer?')?response({...score(JSON.parse(o.body).unknown?'Unknown':'Wrong'),questionId:'review-'+issued}):free(url,o));await flush();await h.state.start('new');await h.state.answer(null)
  assert.equal(h.state.result.value.result,'Unknown');await h.state.next();assert.equal(h.state.result.value,null);await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');assert.equal(issued,2);h.dispose()
 })
 for(const status of [503,404])test(`free scored answer survives ${status} snapshot/next`,async()=>{
- let fail=false;const h=harness((url,o)=>fail&&(url.includes('/reviews?')||url.includes('/reviews/next?'))?response(null,status,status===404?'VOCAB_STUDENT_NOT_FOUND':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.next();fail=true;await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.match(await rendered(h.state),/正确答案/);assert.ok(h.state.error.value)
+ let fail=false;const h=harness((url,o)=>fail&&(url.includes('/reviews?')||url.includes('/reviews/next?'))?response(null,status,status===404?'VOCAB_STUDENT_NOT_FOUND':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.start('new');fail=true;await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.match(await rendered(h.state),/正确答案/);assert.ok(h.state.error.value)
  await h.state.next();assert.match(await rendered(h.state),/正确答案/);fail=false;await h.state.retry();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
 })
 for(const phase of ['snapshot','next'])test(`active race during free ${phase} refreshes daily flow`,async()=>{
@@ -162,46 +165,77 @@ for(const phase of ['snapshot','next'])test(`active race during free ${phase} re
  assert.equal(h.state.noPlan.value,false);assert.equal(h.state.today.value.planId,'plan');assert.equal(h.state.question.value,null);assert.match(h.state.notice.value,/已有进行中的计划/);h.dispose()
 })
 test('free question remains answerable after plan creation without planId or fake progress',async()=>{
- let active=false;const h=harness((url,o)=>active&&url.includes('/today?')?response(snapshot()):free(url,o));await flush();await h.state.next();active=true;await h.state.refresh();assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.noPlan.value,false)
+ let active=false;const h=harness((url,o)=>active&&url.includes('/today?')?response(snapshot()):free(url,o));await flush();await h.state.start('new');active=true;await h.state.refresh();assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.noPlan.value,false)
  await h.state.answer(null);const payload=JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body);assert.equal(payload.unknown,true);assert.equal('planId' in payload,false);assert.equal(h.state.today.value.newWords.learned,0);assert.equal(h.state.today.value.dayCompleted,false);h.dispose()
 })
 for(const phase of ['reviews','next','answer'])for(const action of ['switch','logout','dispose'])test(`free ${action} cancels ${phase} ignoring late data`,async()=>{
  let delay=phase==='reviews',resolve;const pending=new Promise(r=>resolve=r);const target=phase==='reviews'?'/reviews?':phase==='next'?'/reviews/next?':'/answer?'
- const h=harness((url,o)=>delay&&url.includes(target)?pending:free(url,o));if(phase!=='reviews')await flush();if(phase==='answer')await h.state.next();delay=true
+ const h=harness((url,o)=>delay&&url.includes(target)?pending:free(url,o));if(phase!=='reviews')await flush();if(phase==='answer')await h.state.start('new');delay=true
  const operation=phase==='next'?h.state.next():phase==='answer'?h.state.answer('a'):Promise.resolve();await flush();delay=false
  if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose();await flush()
  resolve(response(phase==='reviews'?reviewSnapshot(99):phase==='next'?{status:'question',question:{...question,id:'old'}}:score('Wrong')));await operation;await flush()
  assert.ok(h.requests.some(r=>r.options.signal.aborted));assert.equal(h.state.question.value,null);assert.equal(h.state.result.value,null);if(action==='switch')assert.equal(h.state.reviews.value.allDue,3);else assert.equal(h.state.reviews.value,null);h.dispose()
 })
 test('free expiry replacement and exact original answer retry',async()=>{
- let status=503;const h=harness((url,o)=>url.includes('/answer?')&&status!==200?response(null,status,status===410?'VOCAB_QUESTION_EXPIRED':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.next();await h.state.answer('b');await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(calls[0].options.body,calls[1].options.body)
+ let status=503;const h=harness((url,o)=>url.includes('/answer?')&&status!==200?response(null,status,status===410?'VOCAB_QUESTION_EXPIRED':'VOCAB_CATALOG_UNAVAILABLE'):free(url,o));await flush();await h.state.start('new');await h.state.answer('b');await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/answer?'));assert.equal(calls[0].options.body,calls[1].options.body)
  status=410;await h.state.retry();assert.equal(h.state.expired.value,true);status=200;await h.state.next();assert.equal(h.state.expired.value,false);await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');h.dispose()
 })
 
-for(const mode of ['extra','review','new'])test(`daily done retains feedback and exposes ${mode} without resetting the component`,async()=>{
+for(const mode of ['review','extra'])test(`daily completion replaces the last scored question and continues with ${mode}`,async()=>{
  let done=false, issueDone=false, issued=0
  const h=harness((url,o)=>{
-  if(url.includes('/today?'))return response(snapshot(done))
+  if(url.includes('/today?'))return response({...snapshot(done),review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:mode==='review'?5:0}})
   if(url.includes('/next?'))return response(issueDone?{status:'done',reason:'new-words-completed'}:{status:'question',question:{...question,id:'question-'+(++issued)}})
   done=true;return response(score('Correct'))
- });await flush();await h.state.next('new')
- assert.doesNotMatch(await rendered(h.state),/>学习今日新词<|>复习到期词<|>再学一组</)
+ });await flush();await h.state.start('new')
+ let html=layer(await rendered(h.state));assert.doesNotMatch(html,/>学习今日新词<|>复习到期词<|>再学一组<|继续 ·/)
  const count=h.requests.length;await h.state.next(mode);assert.equal(h.requests.length,count)
- await h.state.answer('a');issueDone=true;await h.state.next('new')
- const html=await rendered(h.state);assert.match(html,/hello|今天已打卡|答对了|✓ 正确答案/)
- for(const label of ['学习今日新词','复习到期词','再学一组'])assert.match(html,new RegExp('<button>'+label+'</button>'))
- issueDone=false;await h.state.next(mode)
+ await h.state.answer('a');issueDone=true;await h.state.next()
+ assert.equal(h.state.finished.value,'new-words-completed');assert.equal(h.state.question.value,null);assert.equal(h.state.result.value,null);assert.equal(h.state.nextMode.value,mode)
+ html=layer(await rendered(h.state));assert.match(html,/今日新词已学完/);assert.match(html,/本轮作答 <b>1<\/b> 题 · 答对 <b>1<\/b> 题/);assert.match(html,/今天已打卡/);assert.doesNotMatch(html,/>hello<|aria-label="正确答案"/)
+ assert.match(html,new RegExp('>继续 · '+(mode==='review'?'复习到期词':'再学一组')+'</button>'));assert.match(html,/>返回今日<\/button>/)
+ issueDone=false;await h.state.start(h.state.nextMode.value)
  assert.equal(JSON.parse(h.requests.filter(r=>r.url.includes('/next?')).at(-1).options.body).mode,mode)
+ assert.equal(h.state.studying.value,true);assert.equal(h.state.finished.value,null);assert.equal(h.state.answered.value,0)
  assert.equal(h.state.question.value.id,'question-2');assert.equal(h.state.result.value,null);assert.equal(h.state.answerLocked.value,false)
- assert.doesNotMatch(await rendered(h.state),/答对了|✓ 正确答案|>再学一组</)
  assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
 })
-test('scored mode actions honor canLearnExtra and disable every entry during a request',async()=>{
- let hold=false,resolve;const pending=new Promise(r=>resolve=r)
- const h=harness((url,o)=>hold&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.next();await h.state.answer('a')
+test('free review completion offers only the return to today',async()=>{
+ let left=1;const h=harness((url,o)=>url.includes('/reviews/next?')?response(left?{status:'question',question:{...question,kind:'Review'}}:{status:'done',reason:'no-due-reviews'}):url.includes('/answer?')?(left=0,response(score('Wrong'))):free(url,o));await flush()
+ await h.state.start('review');await h.state.answer('b');await h.state.next();assert.equal(h.state.finished.value,'no-due-reviews');assert.equal(h.state.nextMode.value,null)
+ const html=layer(await rendered(h.state));assert.match(html,/到期复习已完成/);assert.match(html,/答对 <b>0<\/b> 题/);assert.doesNotMatch(html,/继续 ·|今天已打卡/);assert.match(html,/<button class="study-btn primary">返回今日<\/button>/);h.dispose()
+})
+test('exit closes the layer at any time, never submits the unscored question and refreshes today',async()=>{
+ let learned=0,hold=false,resolve;const pending=new Promise(r=>resolve=r)
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:2,learned}}):hold&&url.includes('/answer?')?pending:basic(url,o));await flush();await h.state.start('new')
+ let html=await rendered(h.state);assert.match(html,/<div class="today" inert>/);assert.match(layer(html),/role="dialog" aria-modal="true" aria-label="背单词"/);assert.match(layer(html),/aria-label="退出背单词"/)
+ assert.match(layer(html),/<span>今日新词<\/span><b>0 \/ 2<\/b>/);assert.doesNotMatch(layer(html),/计划范围内复习|今日任务|不认识不扣分/)
+ const todays=()=>h.requests.filter(r=>r.url.includes('/today?')).length,before=todays();learned=1
+ await h.state.exit();assert.equal(h.state.studying.value,false);assert.equal(h.state.question.value,null);assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ assert.equal(todays(),before+1);assert.equal(h.state.today.value.newWords.learned,1)
+ html=await rendered(h.state);assert.doesNotMatch(html,/role="dialog"|>hello</);assert.match(html,/<div class="today">/);assert.match(html,/<b>1 \/ 2<\/b>/)
+ assert.equal(h.state.shortcut('1'),false);await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ await h.state.start('new');hold=true;const op=h.state.answer('a');await flush();assert.equal(h.state.loading.value,true)
+ await h.state.exit();assert.ok(h.requests.filter(r=>r.url.includes('/answer?')).at(-1).options.signal.aborted);assert.equal(h.state.loading.value,false)
+ resolve(response(score('Correct')));await op;await flush();assert.equal(h.state.result.value,null);assert.equal(h.state.studying.value,false);assert.equal(h.state.answered.value,0);h.dispose()
+})
+test('layer header shows the current mode progress from server snapshots',async()=>{
+ let inScope=1;const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:5,learned:2},review:{inScopeRequired:3,inScopeCompleted:inScope,allDue:7},canLearnExtra:true}):basic(url,o));await flush()
+ await h.state.start('new');assert.deepEqual({...h.state.progress.value},{label:'今日新词',done:2,total:5})
+ await h.state.start('review');assert.deepEqual({...h.state.progress.value},{label:'范围内复习',done:1,total:3});assert.match(layer(await rendered(h.state)),/<span>范围内复习<\/span><b>1 \/ 3<\/b>/)
+ inScope=3;await h.state.refresh();assert.deepEqual({...h.state.progress.value},{label:'到期复习',text:'剩余 7'});assert.doesNotMatch(layer(await rendered(h.state)),/class="bar"/)
+ await h.state.start('extra');assert.deepEqual({...h.state.progress.value},{label:'再学一组',text:'已答 0'});await h.state.answer('a');assert.deepEqual({...h.state.progress.value},{label:'再学一组',text:'已答 1'});h.dispose()
+})
+test('mode entries honor canLearnExtra and every action locks during a request',async()=>{
+ let hold=false,holdToday=false,resolve,resolveToday;const pending=new Promise(r=>resolve=r),pendingToday=new Promise(r=>resolveToday=r)
+ const h=harness((url,o)=>holdToday&&url.includes('/today?')?pendingToday:hold&&url.includes('/next?')?pending:basic(url,o));await flush()
  let html=await rendered(h.state);assert.match(html,/<button disabled[^>]*>再学一组<\/button>/);assert.match(html,/<button>复习到期词<\/button>/)
- hold=true;const op=h.state.next('review');await flush();html=await rendered(h.state)
- for(const label of ['学习今日新词','复习到期词','再学一组','下一题'])assert.match(html,new RegExp('<button disabled[^>]*>'+label+'</button>'))
+ await h.state.start('extra');assert.equal(h.state.studying.value,false);assert.equal(h.requests.filter(r=>r.url.includes('/next?')).length,0)
+ holdToday=true;const refreshing=h.state.refresh();await flush();html=await rendered(h.state)
+ for(const label of ['学习今日新词','复习到期词','再学一组'])assert.match(html,new RegExp('<button disabled[^>]*>'+label+'</button>'))
+ await h.state.start('new');assert.equal(h.state.studying.value,false);holdToday=false;resolveToday(response(snapshot()));await refreshing
+ await h.state.start('new');await h.state.answer('a');hold=true;const op=h.state.next();await flush();html=layer(await rendered(h.state))
+ assert.match(html,/<button disabled[^>]*>下一题<\/button>/)
  const count=h.requests.length;await h.state.next('extra');await h.state.answer('b');assert.equal(h.requests.length,count)
  resolve(response({status:'question',question:{...question,id:'review-2',kind:'Review'}}));await op;h.dispose()
 })
@@ -211,26 +245,27 @@ for(const mode of ['extra','review'])for(const phase of ['next','done-snapshot']
   if(url.includes('/today?'))return response(fail&&phase==='done-snapshot'?null:snapshot(true),fail&&phase==='done-snapshot'?503:200)
   if(url.includes('/next?'))return fail?(phase==='next'?response(null,503):response({status:'done',reason:'no-due-reviews'})):response({status:'question',question:{...question,id:'q-'+(++attempt)}})
   return response(score('Correct'))
- });await flush();await h.state.next();await h.state.answer('a');fail=true;await h.state.next(mode)
- assert.match(await rendered(h.state),/hello|答对了|✓ 正确答案/);assert.ok(h.state.error.value)
+ });await flush();await h.state.start('new');await h.state.answer('a');fail=true;await h.state.next(mode)
+ const html=layer(await rendered(h.state));assert.ok(h.state.error.value);assert.match(html,/>重试<\/button>/)
+ if(phase==='next')assert.match(html,correctMark);else{assert.equal(h.state.finished.value,'no-due-reviews');assert.doesNotMatch(html,correctMark)}
  fail=false;await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/next?'))
  assert.equal(JSON.parse(calls.at(-1).options.body).mode,mode);assert.equal(h.state.question.value.id,'q-2');assert.equal(h.state.result.value,null)
  assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
 })
-test('start screen highlights one server-derived next step and scored questions keep plain mode switches',async()=>{
+test('today card highlights one server-derived next step and the layer has no mode switches',async()=>{
  let state={learned:0,completed:0,allDue:5,extra:false}
  const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:1,learned:state.learned},review:{inScopeRequired:1,inScopeCompleted:state.completed,allDue:state.allDue},canLearnExtra:state.extra}):basic(url,o));await flush()
  assert.equal(h.state.recommended.value,'new');assert.match(await rendered(h.state),/<button data-recommended="true">学习今日新词<\/button>/)
  state.learned=1;await h.state.refresh();assert.equal(h.state.recommended.value,'review')
  state={learned:1,completed:1,allDue:0,extra:true};await h.state.refresh();assert.equal(h.state.recommended.value,'extra')
  state.extra=false;await h.state.refresh();assert.equal(h.state.recommended.value,null)
- state.extra=true;await h.state.refresh();await h.state.next('extra');assert.equal(h.state.recommended.value,null);await h.state.answer('a')
- const html=await rendered(h.state);assert.doesNotMatch(html,/data-recommended/);assert.match(html,/<button>再学一组<\/button>/);h.dispose()
+ state.extra=true;await h.state.refresh();await h.state.start('extra');assert.equal(h.state.recommended.value,null);await h.state.answer('a')
+ const html=layer(await rendered(h.state));assert.doesNotMatch(html,/data-recommended|<button[^>]*>(再学一组|学习今日新词|复习到期词)</);h.dispose()
 })
 test('keyboard shortcuts only act on the visible question card',async()=>{
  let ended=false
- const h=harness((url,o)=>ended&&url.includes('/today?')?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,o));await flush();await h.state.next()
- ended=true;await h.state.refresh();assert.equal(h.state.questionVisible.value,false);assert.doesNotMatch(await rendered(h.state),/class="question"/)
+ const h=harness((url,o)=>ended&&url.includes('/today?')?response(null,404,'VOCAB_PLAN_NOT_FOUND'):basic(url,o));await flush();await h.state.start('new')
+ ended=true;await h.state.refresh();assert.equal(h.state.questionVisible.value,false);assert.doesNotMatch(layer(await rendered(h.state)),/>hello</)
  for(const key of ['1','4','Enter'])assert.equal(h.state.shortcut(key),false)
  await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
  ended=false;await h.state.refresh();assert.equal(h.state.questionVisible.value,true)
@@ -241,7 +276,7 @@ test('keyboard shortcuts only act on the visible question card',async()=>{
  const nexts=h.requests.filter(r=>r.url.includes('/next?')).length;assert.equal(h.state.shortcut('Enter'),true);await flush();assert.equal(h.requests.filter(r=>r.url.includes('/next?')).length,nexts+1);h.dispose()
 })
 test('keyboard shortcuts answer a visible free review question',async()=>{
- const h=harness(free);await flush();await h.state.next();assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.questionVisible.value,true)
+ const h=harness(free);await flush();await h.state.start('new');assert.equal(h.state.freeQuestion.value,true);assert.equal(h.state.questionVisible.value,true)
  assert.equal(h.state.shortcut('1'),true);await flush();assert.equal(h.state.result.value.result,'Correct');h.dispose()
 })
 
@@ -289,12 +324,13 @@ const audioResult = (locale='en-GB', status='ready') => ({locale,status,url:stat
 const isAudio = url => url.includes('/audio?')
 for(const freeMode of [false,true])for(const direction of ['EnglishToChinese','ChineseToEnglish'])for(const outcome of ['Correct','Wrong','Unknown'])test(`audio ${freeMode?'free':'daily'} ${direction} ${outcome} visibility and manual locale playback`,async()=>{
  const h=harness((url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):url.includes('/next?')?response({status:'question',question:{...question,direction,kind:freeMode?'Review':'New'}}):url.includes('/answer?')?response(score(outcome)):(freeMode?free:basic)(url,o))
- await flush();await h.state.next();assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
+ await flush();await h.state.start('new');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
  let html=await rendered(h.state)
  if(direction==='EnglishToChinese')assert.match(html,/aria-label="播放英音"/)
- else {assert.doesNotMatch(html,/播放英音|正确答案读音/);await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)}
+ else {assert.doesNotMatch(html,/播放英音|播放美音/);assert.match(html,/<div class="audio-row reserved" aria-hidden="true"><\/div>/);await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)}
  await h.state.answer(outcome==='Unknown'?null:outcome==='Wrong'?'b':'a')
- html=await rendered(h.state);assert.match(html,/aria-label="播放英音"/);if(direction==='ChineseToEnglish')assert.match(html,/正确答案读音：/)
+ html=await rendered(h.state);assert.match(html,/aria-label="播放英音"/);assert.doesNotMatch(html,/audio-row reserved/);assert.doesNotMatch(html,banner)
+ if(outcome==='Wrong')assert.match(html,/aria-label="你的选择"/);else assert.doesNotMatch(html,/aria-label="你的选择"/)
  assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
  const answers=h.requests.filter(r=>r.url.includes('/answer?')).length,nexts=h.requests.filter(r=>r.url.includes('/next?')).length
  for(const locale of ['en-GB','en-US','en-GB'])await h.state.playAudio(locale)
@@ -304,13 +340,13 @@ for(const freeMode of [false,true])for(const direction of ['EnglishToChinese','C
  assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);h.dispose();assert.equal(h.audio[2].src,'')
 })
 test('English audio before scoring and after expiry, stale playback, and no automatic request on next',async()=>{
- const h=harness((url,o)=>isAudio(url)?response(audioResult('en-GB','stale')):url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):basic(url,o));await flush();await h.state.next();await h.state.playAudio('en-GB');assert.equal(h.audio[0].playCount,1)
+ const h=harness((url,o)=>isAudio(url)?response(audioResult('en-GB','stale')):url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):basic(url,o));await flush();await h.state.start('new');await h.state.playAudio('en-GB');assert.equal(h.audio[0].playCount,1)
  await h.state.answer('b');assert.equal(h.state.expired.value,true);assert.match(await rendered(h.state),/播放英音/);await h.state.playAudio('en-GB');assert.equal(h.audio.length,2)
  await h.state.next();assert.equal(h.audio[1].src,'');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,2);h.dispose()
 })
 for(const failure of ['missing','409','503','404','network','play','media'])test(`audio ${failure} gives temporary accessible feedback without changing learning`,async()=>{
  const h=harness((url,o)=>isAudio(url)?failure==='network'?Promise.reject(Error('private')):response(audioResult('en-GB',failure==='missing'?'missing':'ready'),['409','503','404'].includes(failure)?Number(failure):200):basic(url,o),failure==='play'?{play:()=>Promise.reject(Error('NotAllowedError'))}:{})
- await flush();await h.state.next();await h.state.playAudio('en-GB');if(failure==='media')h.audio[0].onerror()
+ await flush();await h.state.start('new');await h.state.playAudio('en-GB');if(failure==='media')h.audio[0].onerror()
  assert.equal(h.state.audioMessage.value,failure==='missing'?'暂无发音':'发音暂不可用');assert.match(await rendered(h.state),/aria-live="polite"/)
  assert.equal(h.state.error.value,'');assert.equal(h.state.loading.value,false)
  assert.equal(h.timers.size,1);[...h.timers.values()][0]();assert.equal(h.state.audioMessage.value,'')
@@ -318,7 +354,7 @@ for(const failure of ['missing','409','503','404','network','play','media'])test
 })
 for(const action of ['next','switch','logout','dispose'])test(`audio ${action} aborts pending response and releases player, ignores late callbacks`,async()=>{
  let resolve,delay=false;const pending=new Promise(r=>resolve=r)
- const h=harness((url,o)=>isAudio(url)?delay?pending:response(audioResult()):basic(url,o));await flush();await h.state.next();await h.state.playAudio('en-GB')
+ const h=harness((url,o)=>isAudio(url)?delay?pending:response(audioResult()):basic(url,o));await flush();await h.state.start('new');await h.state.playAudio('en-GB')
  const old=h.audio[0],lateError=old.onerror;delay=true;const op=h.state.playAudio('en-GB');await flush();const req=h.requests.filter(r=>isAudio(r.url)).at(-1)
  if(action==='next'){await h.state.answer('a');await h.state.next()}else if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose()
  await flush();assert.equal(req.options.signal.aborted,true);assert.equal(old.src,'');assert.ok(old.pauseCount);assert.ok(old.loadCount)
@@ -326,7 +362,7 @@ for(const action of ['next','switch','logout','dispose'])test(`audio ${action} a
 })
 test('only last audio click plays; loading one locale keeps the other and learning enabled',async()=>{
  let firstResolve,answerResolve;const first=new Promise(r=>firstResolve=r),answer=new Promise(r=>answerResolve=r)
- const h=harness((url,o)=>isAudio(url)?url.endsWith('en-GB')?first:response(audioResult('en-US')):url.includes('/answer?')?answer:basic(url,o));await flush();await h.state.next()
+ const h=harness((url,o)=>isAudio(url)?url.endsWith('en-GB')?first:response(audioResult('en-US')):url.includes('/answer?')?answer:basic(url,o));await flush();await h.state.start('new')
  const op=h.state.playAudio('en-GB');await flush();assert.equal(h.state.loading.value,false);assert.equal(h.state.audioLoading.value,'en-GB')
  let html=await rendered(h.state);assert.match(html,/aria-label="播放英音" disabled/);assert.doesNotMatch(html,/aria-label="播放美音" disabled/)
  const scoring=h.state.answer('a');await flush();assert.equal(h.state.loading.value,true)
@@ -336,13 +372,13 @@ test('only last audio click plays; loading one locale keeps the other and learni
 for(const action of ['click','next','switch','logout','dispose'])test(`late play rejection after ${action} cannot show obsolete feedback`,async()=>{
  let reject;const play=new Promise((_,r)=>reject=r);let held=true
  const h=harness((url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):basic(url,o),{play:()=>held?play:Promise.resolve()})
- await flush();await h.state.next();const pending=h.state.playAudio('en-GB');await flush();held=false
+ await flush();await h.state.start('new');const pending=h.state.playAudio('en-GB');await flush();held=false
  if(action==='click')await h.state.playAudio('en-US');else if(action==='next'){await h.state.answer('a');await h.state.next()}else if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose()
  await flush();reject(Error('private signed media failure'));await pending;assert.equal(h.state.audioMessage.value,'');assert.equal(h.logs.length,0);h.dispose()
 })
 test('audio during next is stopped when new question replaces the still-visible scored card',async()=>{
  let resolve,delay=false;const pending=new Promise(r=>resolve=r)
- const h=harness((url,o)=>isAudio(url)?response(audioResult()):delay&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.next();await h.state.answer('a');delay=true
+ const h=harness((url,o)=>isAudio(url)?response(audioResult()):delay&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.start('new');await h.state.answer('a');delay=true
  const next=h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.audio.length,1)
  resolve(response({status:'question',question:{...question,id:'replacement'}}));await next;assert.equal(h.audio[0].src,'');h.dispose()
 })
@@ -351,7 +387,7 @@ test('audio during next is stopped when new question replaces the still-visible 
 // lifecycle; only native element focus/selection/scroll and browser events are replaced.
 function learningUI(h) {
  const document={activeElement:null},listeners=new Map(),viewport=new Map(),scrolls=[]
- const browser={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),visualViewport:{addEventListener:(name,fn)=>viewport.set(name,fn),removeEventListener:name=>viewport.delete(name)}}
+ const browser={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),visualViewport:{height:667,offsetTop:0,addEventListener:(name,fn)=>viewport.set(name,fn),removeEventListener:name=>viewport.delete(name)}}
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
  const parsed=compiler.parse(source),script=compiler.compileScript(parsed.descriptor,{id:'learning-input',inlineTemplate:true})
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
@@ -370,7 +406,7 @@ function learningUI(h) {
  const all=()=>{const out=[];const visit=node=>{out.push(node);node.children.forEach(visit)};visit(container);return out}
  const text=node=>node.text+node.children.map(text).join('')
  const event=(node,extra={})=>({target:node,isComposing:false,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true},...extra})
- return {document,listeners,viewport,scrolls,all,text,inputs:()=>all().filter(node=>node.tag==='input'),button:label=>all().find(node=>node.tag==='button'&&text(node)===label),
+ return {document,listeners,viewport,visual:browser.visualViewport,scrolls,all,text,inputs:()=>all().filter(node=>node.tag==='input'),button:label=>all().find(node=>node.tag==='button'&&text(node)===label),
   input(index,value,extra={}){const node=this.inputs()[index];node.value=value;node.props.onInput(event(node,extra))},
   paste(index,value){const node=this.inputs()[index],e=event(node,{clipboardData:{getData:()=>value}});node.props.onPaste(e);return e},
   key(index,key,extra={}){const node=this.inputs()[index],e=event(node,{key,...extra});node.props.onKeydown(e);return e},
@@ -384,7 +420,7 @@ const fillQuestion={id:'fill-question',kind:'Review',direction:'FillLetters',pro
 const fillScore=(result='Correct',word='conversation')=>({questionId:fillQuestion.id,result,correctOptionId:null,correctWord:word,rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
 const fillFetch=(url,o)=>isAudio(url)?response(audioResult()):url.includes('/next?')?response({status:'question',question:fillQuestion}):url.includes('/answer?')?response(fillScore(JSON.parse(o.body).unknown?'Unknown':'Correct')):basic(url,o)
 test('fill real SFC renders visible scalar pattern, blank accessibility and initial focus; submit starts disabled',async()=>{
- const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush()
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
  assert.match(ui.text(ui.all()[0]),/填写缺少的字母|交谈；会话/);assert.equal(ui.inputs().length,5);assert.equal(ui.document.activeElement,ui.inputs()[0]);assert.ok(ui.inputs()[0].selected)
  for(const [index,input] of ui.inputs().entries()){
   assert.equal(input.props['aria-label'],`第 ${index+1} 个空`)
@@ -392,11 +428,12 @@ test('fill real SFC renders visible scalar pattern, blank accessibility and init
   assert.equal(input.props.spellcheck,false);assert.equal(input.props.inputmode,'text');assert.equal(input.props.enterkeyhint,'done');assert.equal('maxlength' in input.props,false)
  }
  assert.equal(ui.button('提交').props.disabled,true);assert.equal(ui.all().find(n=>n.tag==='h3').props.lang,'zh')
- assert.doesNotMatch(ui.text(ui.all()[0]),/conversation|正确单词|正确答案读音/);assert.ok(ui.scrolls.some(n=>n.tag==='button'))
+ assert.doesNotMatch(ui.text(ui.all()[0]),/conversation|正确单词|不认识不扣分/);assert.equal(ui.scrolls.length,0)
+ assert.ok(ui.button('不认识').props.class.includes('half'));assert.ok(ui.all().some(n=>n.props.class==='audio-row reserved'))
  ui.dispose();h.dispose()
 })
 test('fill typing, nonletters, supplementary scalar, empty backspace and paste use actual input handlers',async()=>{
- const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush()
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
  ui.input(0,'1-🦊');await flush();assert.equal(h.state.letters.value[0],'');assert.equal(ui.inputs()[0].value,'')
  ui.input(0,'𐐨');await flush();assert.equal(h.state.letters.value[0],'𐐨');assert.equal(ui.document.activeElement,ui.inputs()[1]);assert.equal(ui.inputs()[0].value,'𐐨')
  const back=ui.key(1,'Backspace');await flush();assert.equal(back.prevented,true);assert.equal(h.state.letters.value[0],'');assert.equal(ui.document.activeElement,ui.inputs()[0])
@@ -405,7 +442,7 @@ test('fill typing, nonletters, supplementary scalar, empty backspace and paste u
  ui.dispose();h.dispose()
 })
 test('fill composition defers input and suppresses Enter, shortcuts and unknown until compositionend',async()=>{
- const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush();ui.paste(0,'Nesto');await flush()
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush();ui.paste(0,'Nesto');await flush()
  ui.start(0);ui.input(0,'拼音',{isComposing:true});ui.key(0,'Enter',{isComposing:true});ui.global('Enter',{isComposing:true});ui.global('1');await h.state.answer(null);await h.state.submitLetters();await flush()
  assert.equal(h.state.composing.value,true);assert.equal(h.state.letters.value[0],'N');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
  ui.end(0,'𐐨');await flush();assert.equal(h.state.composing.value,false);assert.equal(h.state.letters.value[0],'𐐨');assert.equal(ui.inputs()[0].value,'𐐨');assert.equal(ui.document.activeElement,ui.inputs()[1])
@@ -414,42 +451,55 @@ test('fill composition defers input and suppresses Enter, shortcuts and unknown 
 })
 test('fill exact original-case request, duplicate click and network retry preserve the complete immutable action',async()=>{
  let resolve,hold=true;const pending=new Promise(r=>resolve=r)
- const h=harness((url,o)=>url.includes('/answer?')&&hold?pending:fillFetch(url,o)),ui=learningUI(h);await flush();await h.state.next();await flush();ui.paste(0,'NeStO');await flush()
+ const h=harness((url,o)=>url.includes('/answer?')&&hold?pending:fillFetch(url,o)),ui=learningUI(h);await flush();await h.state.start('new');await flush();ui.paste(0,'NeStO');await flush()
  const op=ui.click('提交');await ui.click('提交');await h.state.submitLetters();await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);assert.ok(ui.inputs().every(n=>n.props.disabled));assert.equal(ui.button('提交').props.disabled,true);assert.equal(ui.button('不认识').props.disabled,true)
  ui.input(0,'x');resolve(response(null,503));await op;await flush();hold=false;await h.state.retry();await flush()
  const calls=h.requests.filter(r=>r.url.includes('/answer?')),body=JSON.parse(calls[0].options.body)
  assert.deepEqual(Object.keys(body).sort(),['elapsedMs','letters','localDate','tzOffsetMinutes']);assert.deepEqual(body.letters,['N','e','S','t','O']);assert.match(body.localDate,/^\d{4}-\d{2}-\d{2}$/);assert.ok(body.elapsedMs>=0&&body.elapsedMs<=86400000);assert.ok(body.tzOffsetMinutes>=-720&&body.tzOffsetMinutes<=840);assert.equal(calls[0].options.body,calls[1].options.body)
- assert.equal(h.state.result.value.result,'Correct');assert.ok(ui.inputs().every(n=>n.props.disabled));assert.equal(ui.inputs().filter(n=>n.props.class.includes('correct')).length,5);assert.match(ui.text(ui.all()[0]),/正确单词：conversation|答对了/)
+ assert.equal(h.state.result.value.result,'Correct');assert.ok(ui.inputs().every(n=>n.props.disabled));assert.equal(ui.inputs().filter(n=>n.props.class.includes('correct')).length,5);assert.match(ui.text(ui.all()[0]),/正确单词：conversation/);assert.doesNotMatch(ui.text(ui.all()[0]),banner)
  assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose()
 })
 for(const [typed,expected,equal] of [['𐐨','𐐀',true],['ᾀ','ᾈ',true],['ß','ẞ',false],['ß','ß',true],['ı','I',false],['ſ','S',true]])test(`fill scalar marking ${typed}/${expected} matches invariant simple uppercase`,async()=>{
  const q={...fillQuestion,pattern:['a',null,'-','𐐀',' ',"'"]}
  const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:q}):url.includes('/answer?')?response(fillScore(equal?'Correct':'Wrong',`a${expected}-𐐀 '`)):fillFetch(url,o)),ui=learningUI(h)
- await flush();await h.state.next();await flush();assert.equal(ui.inputs().length,1);assert.equal(ui.all().filter(n=>n.props.class==='visible-letter').map(ui.text).join(''),"a-𐐀 '")
- ui.input(0,typed);await flush();await ui.click('提交');await flush();assert.ok(ui.inputs()[0].props.class.includes(equal?'correct':'wrong'));assert.match(ui.text(ui.all()[0]),equal?/答对了/:/答错了/)
+ await flush();await h.state.start('new');await flush();assert.equal(ui.inputs().length,1);assert.equal(ui.all().filter(n=>n.props.class==='visible-letter').map(ui.text).join(''),"a-𐐀 '")
+ ui.input(0,typed);await flush();await ui.click('提交');await flush();assert.ok(ui.inputs()[0].props.class.includes(equal?'correct':'wrong'));assert.match(ui.text(ui.all()[0]),/正确单词：/);assert.doesNotMatch(ui.text(ui.all()[0]),banner)
  ui.dispose();h.dispose()
 })
 for(const freeMode of [false,true])for(const result of ['Correct','Wrong','Unknown'])test(`fill ${freeMode?'free':'daily'} ${result}: unknown action, audio unlock and result remain server owned`,async()=>{
  const h=harness((url,o)=>url.includes('/today?')&&freeMode?response(null,404,'VOCAB_PLAN_NOT_FOUND'):url.includes('/answer?')?response(fillScore(result)):fillFetch(url,o)),ui=learningUI(h)
- await flush();await h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0);assert.doesNotMatch(ui.text(ui.all()[0]),/正确答案读音/)
+ await flush();await h.state.start('new');await flush();await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0);assert.doesNotMatch(ui.text(ui.all()[0]),/正确答案读音/)
  if(result==='Unknown')await ui.click('不认识');else{ui.paste(0,result==='Wrong'?'Xesto':'Nesto');await flush();await ui.click('提交')}await flush()
  assert.equal(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).unknown,result==='Unknown'?true:undefined)
- assert.match(ui.text(ui.all()[0]),/正确单词：conversation|正确答案读音/);assert.equal(h.state.result.value.result,result)
+ assert.match(ui.text(ui.all()[0]),/正确单词：conversation/);assert.ok(ui.button('下一题'));assert.equal(ui.button('提交'),undefined);assert.equal(h.state.result.value.result,result)
  await h.state.playAudio('en-GB');assert.equal(h.audio.length,1);assert.equal(h.audio[0].playCount,1)
  assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose();assert.equal(h.audio[0].src,'')
 })
 test('fill number shortcuts are inert; Enter on a full input submits once and scored Enter gets a clear new question',async()=>{
  let issued=0;const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:{...fillQuestion,id:'fill-'+(++issued)}}):fillFetch(url,o)),ui=learningUI(h)
- await flush();await h.state.next();await flush();for(const key of ['1','2','3','4']){assert.equal(h.state.shortcut(key),false);ui.global(key)}ui.global('Enter');await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ await flush();await h.state.start('new');await flush();for(const key of ['1','2','3','4']){assert.equal(h.state.shortcut(key),false);ui.global(key)}ui.global('Enter');await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
  ui.paste(0,'Nesto');await flush();const enter=ui.key(4,'Enter');assert.equal(enter.prevented,true);assert.equal(enter.stopped,true);await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
  ui.global('Enter');await flush();assert.equal(issued,2);assert.deepEqual([...h.state.letters.value],['','','','','']);assert.equal(h.state.result.value,null);assert.equal(ui.document.activeElement,ui.inputs()[0]);ui.dispose();h.dispose()
 })
 for(const action of ['switch','logout','dispose'])test(`fill ${action} clears letters/composition and refuses a late scored word`,async()=>{
  let resolve;const pending=new Promise(r=>resolve=r);const h=harness((url,o)=>url.includes('/answer?')?pending:fillFetch(url,o)),ui=learningUI(h)
- await flush();await h.state.next();await flush();ui.paste(0,'NeStO');await flush();const op=ui.click('提交');await flush()
+ await flush();await h.state.start('new');await flush();ui.paste(0,'NeStO');await flush();const op=ui.click('提交');await flush()
  if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else{ui.dispose();h.dispose()}await flush()
  assert.deepEqual([...h.state.letters.value],[]);assert.equal(h.state.composing.value,false);resolve(response(fillScore('Wrong','STALEWORDCANARY')));await op;await flush();assert.equal(h.state.result.value,null);assert.doesNotMatch(ui.text(ui.all()[0]),/STALEWORDCANARY/);assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose()
 })
-test('fill viewport resize after keyboard focus scrolls submit into view and removes listeners on unmount',async()=>{
- const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.next();await flush();const count=ui.scrolls.length;ui.viewport.get('resize')();await flush();assert.ok(ui.scrolls.length>count);assert.equal(ui.scrolls.at(-1).tag,'button');ui.dispose();assert.equal(ui.viewport.size,0);assert.equal(ui.listeners.size,0);h.dispose()
+test('fill layer follows the visual viewport so the fixed submit stays above the keyboard; listeners removed on unmount',async()=>{
+ let issued=0;const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:++issued===1?fillQuestion:{...question,id:'choice'}}):fillFetch(url,o)),ui=learningUI(h);await flush()
+ await h.state.start('new');await flush();const study=()=>ui.all().find(n=>n.props.class==='study')
+ assert.deepEqual({...study().props.style},{top:'0px',bottom:'auto',height:'667px'})
+ ui.visual.height=380;ui.visual.offsetTop=120;ui.viewport.get('resize')();await flush();assert.deepEqual({...study().props.style},{top:'120px',bottom:'auto',height:'380px'})
+ ui.visual.offsetTop=60;ui.viewport.get('scroll')();await flush();assert.equal(study().props.style.top,'60px');assert.equal(ui.scrolls.length,0)
+ await ui.click('不认识');await flush();await ui.click('下一题');await flush();assert.equal(h.state.question.value.id,'choice');assert.equal(study().props.style,undefined)
+ ui.dispose();assert.equal(ui.viewport.size,0);assert.equal(ui.listeners.size,0);h.dispose()
+})
+test('Esc exits from the layer and from a letter input; numbers and Enter stay inert in inputs',async()=>{
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
+ const todays=h.requests.filter(r=>r.url.includes('/today?')).length,esc=ui.global('Escape');assert.equal(esc.prevented,true);await flush()
+ assert.equal(h.state.studying.value,false);assert.equal(ui.all().some(n=>n.props.class==='study'),false);assert.equal(h.requests.filter(r=>r.url.includes('/today?')).length,todays+1);assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ await h.state.start('new');await flush();ui.global('Escape',{isComposing:true});await flush();assert.equal(h.state.studying.value,true)
+ ui.all().find(n=>n.props['aria-label']==='退出背单词').props.onClick();await flush();assert.equal(h.state.studying.value,false);ui.dispose();h.dispose()
 })
