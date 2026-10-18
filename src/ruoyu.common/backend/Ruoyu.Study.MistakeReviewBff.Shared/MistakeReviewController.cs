@@ -395,39 +395,37 @@ public class MistakeReviewController : ControllerBase
 
         var reviewerSubjects = GetReviewerSubjects();
         if (reviewerSubjects.Count == 0)
-            return Ok(new { success = false, message = "未分配科目，无法审核" });
+            return SubjectForbidden();
 
-        if (request.Subject.HasValue)
+        // A requested relabel must stay within the reviewer's subjects, like add-item (IKMMZ1).
+        if (request.Subject.HasValue && !reviewerSubjects.Contains(request.Subject.Value))
+            return SubjectForbidden();
+
+        // The item's current subject is always checked before the review write; the requested
+        // subject alone does not grant access to an item outside the reviewer's subjects (IKMMZ1).
+        try
         {
-            if (!reviewerSubjects.Contains(request.Subject.Value))
-                return Ok(new { success = false, message = "您没有该科目的审核权限" });
+            var existingItem = await _mistakeClient.GetMistakeItemAsync(
+                request.Id, cancellationToken);
+            if (existingItem == null)
+            {
+                return NotFound(new { success = false, message = "错题不存在" });
+            }
+            if (!reviewerSubjects.Contains(existingItem.Subject))
+                return SubjectForbidden();
         }
-        else
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            try
-            {
-                var existingItem = await _mistakeClient.GetMistakeItemAsync(
-                    request.Id, cancellationToken);
-                if (existingItem == null)
-                {
-                    return NotFound(new { success = false, message = "错题不存在" });
-                }
-                if (!reviewerSubjects.Contains(existingItem.Subject))
-                    return Ok(new { success = false, message = "您没有该科目的审核权限" });
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (MistakeFailureException failure)
-            {
-                return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-            }
-            catch (Exception)
-            {
-                _logger.LogWarning("Portal Mistake operation failed.");
-                return StatusCode(StatusCodes.Status502BadGateway);
-            }
+            throw;
+        }
+        catch (MistakeFailureException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning("Portal Mistake operation failed.");
+            return StatusCode(StatusCodes.Status502BadGateway);
         }
 
         try

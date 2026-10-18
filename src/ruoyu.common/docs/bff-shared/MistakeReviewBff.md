@@ -14,13 +14,13 @@
 | GET | `/api/mistake/pending-reviews` | 待审核上传列表 | `MistakeReviewController.cs:226` |
 | GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:315` |
 | POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:383` |
-| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:471` |
-| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:520` |
-| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:633` |
-| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:716` |
-| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:815` |
-| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:878` |
-| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:933` |
+| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:469` |
+| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:518` |
+| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:631` |
+| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:714` |
+| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:813` |
+| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:876` |
+| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:931` |
 
 ## ISubjectResolver 接口
 
@@ -54,10 +54,11 @@ public interface ISubjectResolver
 | `review-detail/{sourceUploadId}` | 只返回授权科目内的条目（同一上传可能混有多个科目） |
 | `add-item` | 请求的 `subject` 不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用 Mistake |
 | `{id}/return` | 读取错题后、删除之前检查错题科目，不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不删除、不标记 |
-| `review-item`、`{id}/reanalyze` | 原有行为：不在授权科目内返回 200 `success=false`（"您没有该科目的审核权限" / "您没有该科目的操作权限"）。`review-item` 请求带 `subject` 时只校验该值，不带时读取错题科目再校验 |
+| `review-item` | 请求带 `subject`（改科目）时，该值必须在授权科目内；无论是否带 `subject`，都先读取错题，错题当前科目也必须在授权科目内（IKMMZ1）。任一不满足返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用审核写入。授权科目之间的改科目仍允许；错题不存在返回 404 |
+| `{id}/reanalyze` | 原有行为：错题科目不在授权科目内返回 200 `success=false` "您没有该科目的操作权限" |
 | `reanalyze/jobs`、`reanalyze/active-jobs` | 不按科目过滤；Mistake 只返回 reviewer 为当前调用者的 Job |
 
-`MISTAKE_SUBJECT_FORBIDDEN` 的响应体固定为 `{ "success": false, "errorCode": "MISTAKE_SUBJECT_FORBIDDEN", "message": "您没有该科目的查看权限" }`。未分配任何科目的教职人员调用 `{id}`、`review-detail`、`add-item`、`{id}/return` 时直接返回该 403，不调用 Mistake。
+`MISTAKE_SUBJECT_FORBIDDEN` 的响应体固定为 `{ "success": false, "errorCode": "MISTAKE_SUBJECT_FORBIDDEN", "message": "您没有该科目的查看权限" }`。未分配任何科目的教职人员调用 `{id}`、`review-detail`、`review-item`、`add-item`、`{id}/return` 时直接返回该 403，不调用 Mistake。
 
 3. **按错题本身的学生执行**：`{id}/return` 标记上传记录退回、`{id}/reanalyze` 发起分析时，都使用读取到的错题 `studentId`，查询参数中的 `studentId` 不再决定作用于哪个学生；错题缺少所属学生时返回 400，不执行后续写入。
 

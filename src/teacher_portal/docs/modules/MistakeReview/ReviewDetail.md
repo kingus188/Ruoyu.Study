@@ -13,7 +13,7 @@
 | 端点 | 当前行为 |
 |---|---|
 | `GET /api/mistake/{id}` | 返回单条详情：`studentId`、`subject`/`subjectName`、`grade`/`gradeName`、`rootCause`、`sourceUploadId`、`reviewStatus`、`createdAt`、首图 `imageUrl`/`thumbnailUrl`、全部 `imageUrls`/`thumbnailUrls` 和含边界框的 `sourceRegions`。错题不存在返回 404 `错题不存在`。教师未分配科目，或错题科目不在教师的授权科目内，返回 403 `MISTAKE_SUBJECT_FORBIDDEN`；未分配科目时不调用 Mistake |
-| `POST /api/mistake/review-item` | `reviewStatus` 只能为 2（确认）或 3（退回），退回必须带非空 `returnReason`，否则 400。可同时提交编辑后的 `rootCause`、`grade`、`subject`。教师未分配科目返回 200 `success=false` "未分配科目，无法审核"；请求带 `subject` 时只校验该值是否在授权科目内，不带时读取错题科目再校验，不在范围内返回 200 `success=false` "您没有该科目的审核权限"。受管退回尚未完成时返回 200 `success=false` "退回处理中，请稍后重试"，只有终态完成才返回 `success=true` |
+| `POST /api/mistake/review-item` | `reviewStatus` 只能为 2（确认）或 3（退回），退回必须带非空 `returnReason`，否则 400。可同时提交编辑后的 `rootCause`、`grade`、`subject`。教师未分配科目、请求的 `subject` 不在授权科目内、或读取到的错题当前科目不在授权科目内时，返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用审核写入（IKMMZ1）；无论是否带 `subject` 都会读取错题，错题不存在返回 404。授权科目之间的改科目仍允许，抽屉把 403 响应中的 `message` 作为提示显示。受管退回尚未完成时返回 200 `success=false` "退回处理中，请稍后重试"，只有终态完成才返回 `success=true` |
 | `GET /api/mistake/review-detail/{sourceUploadId}` | 返回该上传下的错题条目，只包含教师授权科目内的条目（同一次上传可能混有多个科目）。教师未分配科目返回 403 `MISTAKE_SUBJECT_FORBIDDEN` 且不调用 Mistake。当前三个 Portal 前端都不调用此端点 |
 
 AI 重新分析的端点契约（含“始终按错题本身所属学生发起”）见 [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#reanalyze-端点的-studentid-要求)。

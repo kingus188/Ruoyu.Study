@@ -13,7 +13,8 @@ namespace Ruoyu.Study.MistakeReviewBff.Shared.Tests;
 /// <summary>
 /// IKMFVO subject rule for the item-level review endpoints: staff not assigned to the item's
 /// subject get 403 MISTAKE_SUBJECT_FORBIDDEN before any write, review-detail leaves out
-/// out-of-subject items, and return/reanalyze act on the item's own student.
+/// out-of-subject items, and return/reanalyze act on the item's own student. IKMMZ1 adds
+/// review-item: the item's current subject and any requested subject must both be in scope.
 /// </summary>
 public class MistakeReviewSubjectRuleTests : TestBase
 {
@@ -122,6 +123,97 @@ public class MistakeReviewSubjectRuleTests : TestBase
 
         await AssertSubjectForbiddenAsync(response);
         Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
+    // ========== POST /api/mistake/review-item ==========
+
+    [Fact]
+    public async Task ReviewItem_ItemOutOfSubjectWithInSubjectRequestedSubject_Returns403WithoutReview()
+    {
+        SetupItem(subject: 3, studentId: "student-1");
+
+        using var response = await PostReviewItemAsync(subject: 1);
+
+        await AssertSubjectForbiddenAsync(response);
+        VerifyNoReviewWrite();
+    }
+
+    [Fact]
+    public async Task ReviewItem_ItemOutOfSubjectWithoutRequestedSubject_Returns403WithoutReview()
+    {
+        SetupItem(subject: 3, studentId: "student-1");
+
+        using var response = await PostReviewItemAsync(subject: null);
+
+        await AssertSubjectForbiddenAsync(response);
+        VerifyNoReviewWrite();
+    }
+
+    [Fact]
+    public async Task ReviewItem_RequestedSubjectOutOfScope_Returns403WithoutMistakeCall()
+    {
+        SetupItem(subject: 1, studentId: "student-1");
+
+        using var response = await PostReviewItemAsync(subject: 3);
+
+        await AssertSubjectForbiddenAsync(response);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReviewItem_ReviewerWithoutSubjects_Returns403WithoutMistakeCall()
+    {
+        UseSubjects();
+
+        using var response = await PostReviewItemAsync(subject: 1);
+
+        await AssertSubjectForbiddenAsync(response);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReviewItem_ItemNotFound_Returns404WithoutReview()
+    {
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((MistakeItemDto?)null);
+
+        using var response = await PostReviewItemAsync(subject: 1);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        VerifyNoReviewWrite();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ReviewItem_InSubjectItemWithInSubjectRequestedSubject_ForwardsTheReview(int requestedSubject)
+    {
+        SetupItem(subject: 1, studentId: "student-1");
+        SetupReviewSuccess();
+
+        using var response = await PostReviewItemAsync(subject: requestedSubject);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"success\":true");
+        Factory.MockMistakeClient.Verify(c => c.ReviewMistakeItemAsync(
+            "10000000-0000-0000-0000-000000000001", MistakeReviewStatus.Confirmed, It.IsAny<string>(), It.IsAny<string?>(),
+            It.IsAny<int>(), requestedSubject, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ReviewItem_InSubjectItemWithoutRequestedSubject_ForwardsTheReview()
+    {
+        SetupItem(subject: 2, studentId: "student-1");
+        SetupReviewSuccess();
+
+        using var response = await PostReviewItemAsync(subject: null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"success\":true");
+        Factory.MockMistakeClient.Verify(c => c.ReviewMistakeItemAsync(
+            "10000000-0000-0000-0000-000000000001", MistakeReviewStatus.Confirmed, It.IsAny<string>(), It.IsAny<string?>(),
+            It.IsAny<int>(), 0, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ========== POST /api/mistake/add-item ==========
@@ -238,6 +330,23 @@ public class MistakeReviewSubjectRuleTests : TestBase
         Factory.MockMistakeClient.Verify(c => c.ReanalyzeMistakeItemAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    private Task<HttpResponseMessage> PostReviewItemAsync(int? subject)
+        => subject.HasValue
+            ? Client.PostAsJsonAsync("/api/mistake/review-item", new { id = "10000000-0000-0000-0000-000000000001", reviewStatus = 2, subject = subject.Value })
+            : Client.PostAsJsonAsync("/api/mistake/review-item", new { id = "10000000-0000-0000-0000-000000000001", reviewStatus = 2 });
+
+    private void SetupReviewSuccess()
+    {
+        Factory.MockMistakeClient
+            .Setup(c => c.ReviewMistakeItemAsync(It.IsAny<string>(), It.IsAny<MistakeReviewStatus>(), It.IsAny<string>(), It.IsAny<string?>(),
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
+    }
+
+    private void VerifyNoReviewWrite()
+        => Factory.MockMistakeClient.Verify(c => c.ReviewMistakeItemAsync(It.IsAny<string>(), It.IsAny<MistakeReviewStatus>(), It.IsAny<string>(), It.IsAny<string?>(),
+            It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
 
     private void UseSubjects(params int[] subjects)
     {
