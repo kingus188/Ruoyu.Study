@@ -33,8 +33,8 @@
 
 查询参数 `studentId` 为兼容保留且仍必填，但它不决定标记哪个学生的记录：第 4 步始终使用第 2 步读到的错题所属学生，因此不能借此标记其他学生的上传记录。
 
-第 4 步是 best-effort：Student Service 调用失败时记录警告，但不撤销已经完成的错题删除，也不改变成功响应。跨资源失败补偿方案仍待决定，见
-[PD-008 错题退回的跨资源一致性](../../../../../docs/pending-decisions.md#pd-008-错题退回的跨资源一致性)。
+第 4 步是 best-effort：Student Service 调用失败时记录警告，但不撤销已经完成的错题删除，也不改变成功响应。受管错题的持久退回方案已由
+[ADR-0017](../../../../../docs/adr/0017-managed-mistake-durable-return.md) 采纳；本共享端点中的删除后标记步骤仍遵循上述 best-effort 边界。
 
 共享端点和 DTO 总览见
 [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)。
