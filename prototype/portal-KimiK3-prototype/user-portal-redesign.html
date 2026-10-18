@@ -887,6 +887,56 @@ fieldset.fs[disabled]{opacity:.62}
 
 .pick[disabled]{opacity:.4;pointer-events:none}
 .btn-sm .spin{width:11px;height:11px}
+
+/* 沉浸式背单词：全屏一屏一题；不认识 / 提交 / 下一题固定在底部拇指区同一位置 */
+.vs{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0px);overscroll-behavior:contain}
+.vs-enter>*{animation:vsIn .26s var(--eo)}
+@keyframes vsIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.vs-head{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px 6px 8px}
+.vs-exit{flex:none;width:44px;height:44px;border:0;border-radius:99px;background:transparent;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+.vs-exit:hover,.vs-exit:active{background:var(--surface-2);color:var(--ink)}
+.vs-prog{flex:1;min-width:0}
+.vs-prog-t{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--ink-3)}
+.vs-prog-t b{font-size:12.5px;color:var(--ink)}
+.vs-bar{height:4px;margin-top:6px;border-radius:99px;background:var(--border);overflow:hidden}
+.vs-bar i{display:block;height:100%;border-radius:inherit;background:var(--brand);transition:width .32s var(--eo)}
+.vs-bar.idle{visibility:hidden}
+.vs-main{flex:1;min-height:0;width:100%;max-width:560px;margin:0 auto;padding:4px 16px 8px;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2.6vh,22px);overflow-y:auto}
+.vs-new{animation:vsQ .24s var(--eo)}
+@keyframes vsQ{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+/* 题干居中于上方空白，选项贴近底部操作区；填空题会弹键盘，题干与字母格保持在一起 */
+.vs-prompt{text-align:center;margin-block:auto}
+.vs-fill .vs-prompt{margin-block:0}
+.vs-dir{font-size:12px;color:var(--ink-3)}
+.vs .q-prompt{margin:6px 0 0;font-size:clamp(32px,10vw,42px)}
+.vs .q-prompt.zh{font-size:clamp(23px,7vw,28px)}
+.vs .q-audio{margin:12px 0 0}
+.vs .au-btn{padding:7px 14px;font-size:13px}
+.vs-hide{visibility:hidden}
+.vs .opts{margin-top:0;gap:10px}
+.vs .opt{min-height:56px;padding:10px 14px;font-size:16px;border-radius:12px}
+.vs .opt .k{width:26px;height:26px;font-size:12px}
+.vs .opt .vs-mk{margin-left:auto;width:26px;height:26px;flex:none;border-radius:99px;display:grid;place-items:center;color:#fff;animation:vsPop .26s var(--spring)}
+.vs .opt .vs-mk.ok{background:var(--ok)}
+.vs .opt .vs-mk.bad{background:var(--bad)}
+@keyframes vsPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+.vs .letters{margin:6px 0 0}
+.vs-foot{flex:none;width:100%;max-width:560px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.vs-btn{flex:1 1 100%;min-height:54px;font-size:16px;border-radius:12px}
+.vs-btn.half{flex:1 1 0}
+.vs-keys{display:none;flex:1 1 100%;text-align:center;font-size:11.5px;color:var(--ink-3)}
+.vs-done{text-align:center;align-items:center}
+.vs-done .eic{width:64px;height:64px;border-radius:99px;display:grid;place-items:center}
+.vs-done h2{font-size:22px;font-weight:700;color:var(--ink)}
+.vs-done p{font-size:14px;color:var(--ink-3)}
+.vs-done p b{color:var(--ink)}
+@media(max-height:640px){
+  .vs-main{gap:8px}
+  .vs .q-prompt{font-size:28px}
+  .vs .opts{gap:7px}
+  .vs .opt{min-height:46px;padding:7px 12px;font-size:15px}
+  .vs-btn{min-height:48px}
+}
 </style>
 <link rel="stylesheet" href="assets/k3.css">
 </head>
@@ -1644,7 +1694,8 @@ function rVLearn(){
         <div style="display:flex;gap:8px;margin-top:16px">
           <button class="btn btn-primary" data-vmode="review" ${v.freeDue ? '' : 'disabled'}>开始复习</button>
           <button class="btn btn-ghost" data-vgo="plans">创建新计划</button></div></div></div>`;
-  const right = `<div id="qBox">${VQ.q ? qHtml() : qIdleHtml()}</div>`;
+  // 手机上学习内容按钮已在上方，答题进入全屏专注层；桌面右栏保留入口说明
+  const right = IS_PC ? `<div id="qBox">${qIdleHtml()}</div>` : '';
   return twoCol(left, right);
 }
 function vtTodayHtml(){
@@ -1679,48 +1730,87 @@ function qIdleHtml(){
   return `<div class="card empty" style="padding:48px 24px">
     <div class="eic" style="color:var(--brand);background:var(--brand-bg)">${ic('abc',26)}</div>
     <div style="font-size:14px;font-weight:600;color:var(--ink)">${v.plans.active ? '选择学习内容开始' : '开始自由复习'}</div>
-    <div style="font-size:12px;margin-top:4px">题型：英→中选释义 · 中→英选单词 · 填写缺少的字母<br>选项可用数字键 1–4 作答</div></div>`;
+    <div style="font-size:12px;margin-top:4px">进入后全屏专注作答，一屏一题，每题作答即保存<br>数字键 1–4 作答 · Enter 下一题 · Esc 退出</div></div>`;
+}
+/* 沉浸式背单词：全屏一屏一题，隐藏顶栏 / 底栏；操作固定在底部同一位置；选项本身承担对错反馈 */
+function vModeOk(mode){
+  const v = vocOf(), t = v.today;
+  if (!t) return mode === 'review' && v.freeDue > 0;
+  if (mode === 'new') return t.newWords.learned < t.newWords.target;
+  if (mode === 'review') return t.review.allDue > 0;
+  return !!t.canLearnExtra;
+}
+function vProgress(){
+  const v = vocOf(), t = v.today;
+  if (t && VQ.mode === 'new') return { label:'今日新词', done:t.newWords.learned, total:t.newWords.target };
+  if (t && VQ.mode === 'review' && t.review.inScopeCompleted < t.review.inScopeRequired) return { label:'范围内复习', done:t.review.inScopeCompleted, total:t.review.inScopeRequired };
+  if (t && VQ.mode === 'review') return { label:'到期复习', text:`剩余 ${t.review.allDue}` };
+  if (VQ.mode === 'extra') return { label:'再学一组', text:`已答 ${VQ.run.answered}` };
+  return { label:'自由复习', text:`剩余 ${v.freeDue}` };
 }
 function qHtml(){
-  const q = VQ.q, r = VQ.result;
-  if (q.done) return `<div class="card empty" style="padding:44px 24px">
-    <div class="eic" style="color:var(--ok);background:var(--ok-bg)">${ic('okC',26)}</div>
-    <div style="font-size:14px;font-weight:600;color:var(--ink)">${q.done}</div>
-    <div style="font-size:12px;margin-top:4px">可以在左侧切换学习内容</div></div>`;
-  const kindLabel = { New:'新词', Review:'复习', Extra:'加练' }[q.kind];
-  const dirLabel = q.direction === 'FillLetters' ? '填写缺少的字母' : q.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词';
-  const audio = `<button class="au-btn" data-au="en-GB" aria-label="播放英音">${ic('sound',13)} 英<span class="au-wave"><i></i><i></i><i></i></span></button>
-                 <button class="au-btn" data-au="en-US" aria-label="播放美音">${ic('sound',13)} 美<span class="au-wave"><i></i><i></i><i></i></span></button>`;
+  const q = VQ.q, r = VQ.result, p = vProgress();
+  const pct = p.total ? Math.min(100, Math.round(p.done / p.total * 100)) : null;
+  const head = `<header class="vs-head">
+    <button class="vs-exit" id="vsExit" aria-label="退出背单词">${ic('x',20)}</button>
+    <div class="vs-prog"><div class="vs-prog-t"><span>${p.label}</span><b class="num">${p.total ? `${p.done} / ${p.total}` : p.text}</b></div>
+      <div class="vs-bar ${pct === null ? 'idle' : ''}"><i style="width:${pct || 0}%"></i></div></div>
+  </header>`;
+  if (q.done){
+    const next = ['new','review','extra'].find(m => m !== VQ.mode && vModeOk(m));
+    const names = { new:'学习今日新词', review:'复习到期词', extra:'再学一组' };
+    const t = vocOf().today;
+    return `${head}<main class="vs-main vs-done">
+      <div class="eic" style="color:var(--ok);background:var(--ok-bg)">${ic('okC',30)}</div>
+      <h2>${q.done}</h2>
+      <p>本轮作答 <b class="num">${VQ.run.answered}</b> 题 · 答对 <b class="num">${VQ.run.correct}</b> 题</p>
+      ${t && t.dayCompleted ? `<div class="vt-check done"><span class="ring">${ic('check',12)}</span>今天已打卡</div>` : ''}
+    </main>
+    <footer class="vs-foot">
+      ${next ? `<button class="btn btn-primary vs-btn" data-vmode="${next}">继续 · ${names[next]}</button>` : ''}
+      <button class="btn ${next ? 'btn-ghost' : 'btn-primary'} vs-btn" id="vsBack">返回今日</button>
+    </footer>`;
+  }
+  const fill = q.direction === 'FillLetters';
+  const dirLabel = fill ? '填写缺少的字母' : q.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词';
+  // 中译英与填空题在作答前不能播放读音（会泄露答案），用占位保持布局不跳动
+  const showAudio = q.direction === 'EnglishToChinese' || !!r, ti = showAudio ? '' : ' tabindex="-1"';
+  const audio = `<div class="q-audio ${showAudio ? '' : 'vs-hide'}">
+    <button class="au-btn" data-au="en-GB" aria-label="播放英音"${ti}>${ic('sound',13)} 英<span class="au-wave"><i></i><i></i><i></i></span></button>
+    <button class="au-btn" data-au="en-US" aria-label="播放美音"${ti}>${ic('sound',13)} 美<span class="au-wave"><i></i><i></i><i></i></span></button></div>`;
   let main = '';
-  if (q.direction === 'FillLetters'){
+  if (fill){
     let bi = 0;
     main = `<div class="letters" lang="en" aria-label="填写缺少的字母">${[...q.word].map((ch, pos) => {
       if (!q.blanks.includes(pos)) return `<span class="lt">${ch}</span>`;
       const k = bi++, val = VQ.letters[k] || '';
       const mark = r ? (val.toLowerCase() === ch ? 'ok' : 'bad') : '';
       return `<input class="lt-in ${mark}" maxlength="1" data-k="${k}" value="${esc(r && mark === 'bad' ? ch : val)}" aria-label="第 ${k+1} 个空" autocomplete="off" autocapitalize="off" spellcheck="false" ${r ? 'disabled' : ''}>`;
-    }).join('')}</div>
-    ${r ? `<div class="q-correct">正确单词：<b lang="en">${q.word}</b></div>` : `<div style="text-align:center;margin-top:12px"><button class="btn btn-primary btn-sm" id="qSubmit" disabled>提交</button></div>`}`;
+    }).join('')}</div>`;
   } else {
     main = `<div class="opts ${r ? 'locked' : ''}">${q.options.map((o, i) => {
       const cls = r ? (i === q.correct ? 'ok' : i === VQ.sel ? 'bad' : '') : '';
-      return `<button class="opt ${cls}" data-o="${i}" ${q.direction==='ChineseToEnglish'?'lang="en"':''}><span class="k">${i+1}</span><span>${esc(o)}</span>${r && i === q.correct ? '<span class="mk">✓ 正确答案</span>' : ''}</button>`;
+      const mk = r && i === q.correct ? `<span class="vs-mk ok" aria-label="正确答案">${ic('check',15)}</span>` : r && i === VQ.sel ? `<span class="vs-mk bad" aria-label="你的选择">${ic('x',15)}</span>` : '';
+      return `<button class="opt ${cls}" data-o="${i}" ${q.direction==='ChineseToEnglish'?'lang="en"':''}><span class="k">${i+1}</span><span>${esc(o)}</span>${mk}</button>`;
     }).join('')}</div>`;
   }
-  return `<div class="card q-card">
-    <div class="q-meta"><span class="q-kind ${q.kind}">${kindLabel}</span><span>${dirLabel}</span><span class="q-idx">第 ${VQ.seq} 题</span></div>
-    <div class="q-prompt ${q.direction==='EnglishToChinese'?'':'zh'}" ${q.direction==='EnglishToChinese'?'lang="en"':''}>${esc(q.prompt)}</div>
-    ${q.direction === 'EnglishToChinese' ? `<div class="q-audio">${audio}</div>` : ''}
-    ${main}
-    ${r && q.direction !== 'EnglishToChinese' ? `<div class="q-audio"><span style="font-size:12px;color:var(--ink-3)">正确答案读音：</span>${audio}</div>` : ''}
-    ${!r ? `<div class="q-unknown"><button class="btn btn-ghost btn-sm" id="qUnknown">不认识</button><span>不认识不扣分，蒙错会更频繁复习。</span></div>` : ''}
-    ${r ? `<div class="q-fb ${r}" role="status">${ic(r==='Correct'?'okC':'alert',15)}${r === 'Correct' ? '答对了' : r === 'Unknown' ? '已记录不认识，系统会安排再次复习' : '答错了，系统会安排再次复习'}</div>
-      <div class="q-foot"><button class="btn btn-primary" style="flex:1" id="qNext">下一题 <span style="opacity:.6;font-size:11px;margin-left:4px">Enter</span></button></div>` : ''}
-  </div>`;
+  const foot = r ? `<button class="btn btn-primary vs-btn" id="qNext">下一题</button>`
+    : fill ? `<button class="btn btn-ghost vs-btn half" id="qUnknown">不认识</button><button class="btn btn-primary vs-btn half" id="qSubmit" disabled>提交</button>`
+    : `<button class="btn btn-ghost vs-btn" id="qUnknown">不认识</button>`;
+  return `${head}
+    <main class="vs-main ${fill ? 'vs-fill' : ''}">
+      <div class="vs-prompt"><div class="vs-dir">${dirLabel}</div>
+        <div class="q-prompt ${q.direction==='EnglishToChinese'?'':'zh'}" ${q.direction==='EnglishToChinese'?'lang="en"':''}>${esc(q.prompt)}</div>
+        ${audio}</div>
+      ${main}
+    </main>
+    <footer class="vs-foot">${foot}<div class="vs-keys">${fill ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题'} · Esc 退出</div></footer>`;
 }
 function vNext(mode){
   const v = vocOf();
-  VQ.mode = mode || VQ.mode || vtRecommended();
+  const next = mode || VQ.mode || vtRecommended();
+  if (!VQ.run || VQ.mode !== next) VQ.run = { answered:0, correct:0 };
+  VQ.mode = next;
   const t = v.today;
   if (t && VQ.mode === 'new' && t.newWords.learned >= t.newWords.target){ VQ.q = { done:'今日新词已全部学完' }; return drawQ(); }
   if (t && VQ.mode === 'review' && t.review.allDue <= 0){ VQ.q = { done:'暂无到期复习' }; return drawQ(); }
@@ -1733,6 +1823,7 @@ function vNext(mode){
 function vAnswer(result){
   const v = vocOf(), t = v.today;
   VQ.result = result;
+  VQ.run.answered++; if (result === 'Correct') VQ.run.correct++;
   if (t){
     if (VQ.q.kind === 'New') t.newWords.learned = Math.min(t.newWords.target, t.newWords.learned + 1);
     if (VQ.q.kind === 'Review'){
@@ -1748,11 +1839,28 @@ function vAnswer(result){
   } else if (result === 'Correct'){ v.freeDue = Math.max(0, v.freeDue - 1); }
   drawQ();
 }
+function vHost(){
+  let host = $('#vSession');
+  if (!host){
+    host = document.createElement('div');
+    host.id = 'vSession'; host.className = 'vs vs-enter';
+    host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-label', '背单词');
+    (IS_PC ? document.body : $('#device')).appendChild(host);
+    setTimeout(() => host.classList.remove('vs-enter'), 320);
+  }
+  return host;
+}
+function vClose(){ const host = $('#vSession'); if (host) host.remove(); }
+function vExit(){ VQ.q = null; VQ.run = null; vClose(); render(); }
 function drawQ(){
-  const box = $('#qBox'); if (!box) return;
-  box.innerHTML = VQ.q ? qHtml() : qIdleHtml();
-  box.firstElementChild.animate([{ opacity:0, filter:'blur(6px)', transform:'translateY(6px)' }, { opacity:1, filter:'blur(0)', transform:'none' }], { duration:240, easing:'cubic-bezier(.22,.8,.3,1)' });
-  const q = VQ.q; if (!q || q.done) return;
+  if (!VQ.q){ vClose(); return; }
+  const box = vHost(), prev = box.dataset.q, key = VQ.q.done ? 'done' : String(VQ.seq);
+  box.innerHTML = qHtml(); box.dataset.q = key;
+  if (prev && prev !== key) box.querySelector('.vs-main').classList.add('vs-new');
+  $('#vsExit').onclick = vExit;
+  const back = $('#vsBack'); if (back) back.onclick = vExit;
+  bindModes(box);
+  const q = VQ.q; if (q.done) return;
   box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { if (VQ.result) return; VQ.sel = +b.dataset.o; vAnswer(VQ.sel === q.correct ? 'Correct' : 'Wrong'); });
   box.querySelectorAll('[data-au]').forEach(b => b.onclick = () => {
     b.classList.add('playing'); setTimeout(() => b.classList.remove('playing'), 1400);
@@ -1784,12 +1892,15 @@ function bindVLearn(){
   const view = $('#view');
   bindModes(view); bindVRefresh(view);
   view.querySelectorAll('[data-vgo]').forEach(b => b.onclick = () => { state.vSec = b.dataset.vgo; render(); });
-  if (VQ.q) drawQ();
+  drawQ();
 }
+window.addEventListener('hashchange', () => { if (VQ.q){ VQ.q = null; VQ.run = null; vClose(); } });
 document.addEventListener('keydown', e => {
-  if (state.tab !== 'vocab' || state.vSec !== 'learn' || !VQ.q || VQ.q.done || sheetOpenFlag) return;
+  if (!VQ.q || sheetOpenFlag) return;
+  if (e.key === 'Escape'){ e.preventDefault(); vExit(); return; }
+  if (VQ.q.done) return;
   if (e.target.matches && e.target.matches('input,textarea')) { if (e.key !== 'Enter' || !VQ.result) return; }
-  if (!VQ.result && /^[1-4]$/.test(e.key) && VQ.q.options){ const b = $(`#qBox [data-o="${+e.key - 1}"]`); if (b) b.click(); }
+  if (!VQ.result && /^[1-4]$/.test(e.key) && VQ.q.options){ const b = $(`#vSession [data-o="${+e.key - 1}"]`); if (b) b.click(); }
   else if (VQ.result && e.key === 'Enter'){ e.preventDefault(); vNext(); }
 });
 

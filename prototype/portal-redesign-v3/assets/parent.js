@@ -1359,73 +1359,144 @@
     '</div>';
   }
   function renderQuizIdle(plan, today) {
-    return '<div class="quiz card" id="quizCard">' +
+    return '<div class="quiz card quiz--launch" id="quizCard">' +
       '<div class="quiz-top"><span class="quiz-kind">VOCAB</span><span class="q-desc">' + (plan ? '按建议顺序完成即可打卡' : '没有计划，也可以复习到期词') + '</span><span class="q-index">今日</span></div>' +
       '<div class="quiz-idle"><div class="idle-mark">' + icon('vocab', 24) + '</div><h3>' + (plan ? '从一组词开始' : '开始自由复习') + '</h3>' +
-        '<p>题型包含英译中、中译英和填写缺少的字母；作答后立即显示正确答案。</p>' +
+        '<p>进入后全屏专注作答，一屏完成一题；每题作答即保存，随时可以退出。</p>' +
         modeButtons(plan, today) + '</div>' +
     '</div>';
   }
   function quizDirectionLabel(q) {
     return q.direction === 'EnglishToChinese' ? '选择对应的中文释义' : q.direction === 'ChineseToEnglish' ? '选择对应的英文单词' : '填写缺少的字母';
   }
-  function renderQuiz(plan, today) {
+  /* 沉浸式背单词：全屏一屏一题，固定底部操作区，选项本身承担对错反馈 */
+  function sessionProgress(plan, today) {
     var q = UI.quiz;
-    if (!q) return renderQuizIdle(plan, today);
+    if (plan && today && q.mode === 'new') return { label: '今日新词', done: today.newWords.learned, total: today.newWords.target };
+    if (plan && today && q.mode === 'review' && today.review.inScopeCompleted < today.review.inScopeRequired) {
+      return { label: '范围内复习', done: today.review.inScopeCompleted, total: today.review.inScopeRequired };
+    }
+    if (plan && today && q.mode === 'review') return { label: '到期复习', text: '剩余 ' + today.review.allDue };
+    if (q.mode === 'extra') return { label: '再学一组', text: '已答 ' + q.answered };
+    return { label: '自由复习', text: '剩余 ' + vocab().freeReviewDue };
+  }
+  function modeAvailable(mode, plan, today) {
+    if (!plan || !today) return mode === 'review' && vocab().freeReviewDue > 0;
+    if (mode === 'new') return today.newWords.learned < today.newWords.target;
+    if (mode === 'review') return today.review.allDue > 0;
+    return !!today.canLearnExtra;
+  }
+  function modeActionLabel(mode) { return mode === 'new' ? '学习新词' : mode === 'review' ? '复习到期' : '再学一组'; }
+  function renderStudyDone(plan, today) {
+    var q = UI.quiz;
+    var next = ['new', 'review', 'extra'].filter(function (m) { return m !== q.mode && modeAvailable(m, plan, today); })[0];
+    return '<main class="study-main study-main--done">' +
+        '<div class="study-done"><div class="study-done-mark">' + icon('checkCircle', 30) + '</div>' +
+          '<h2>' + esc(q.done) + '</h2>' +
+          '<p>本轮作答 <b>' + q.answered + '</b> 题 · 答对 <b>' + q.correct + '</b> 题</p>' +
+          (plan && today && today.dayCompleted ? '<span class="stamp stamp--done">' + icon('checkCircle', 14) + '今天已打卡</span>' : '') +
+        '</div>' +
+      '</main>' +
+      '<footer class="study-foot">' +
+        (next ? '<button type="button" class="btn btn--primary study-btn" data-act="start-quiz" data-mode="' + next + '">继续 · ' + modeActionLabel(next) + '</button>' : '') +
+        '<button type="button" class="btn ' + (next ? 'btn--quiet' : 'btn--primary') + ' study-btn" data-act="exit-study">返回今日</button>' +
+      '</footer>';
+  }
+  function renderStudySession(plan, today) {
+    var q = UI.quiz;
+    var p = sessionProgress(plan, today);
+    var pct = p.total ? Math.min(100, Math.round(p.done / p.total * 100)) : null;
+    var head = '<header class="study-head">' +
+      '<button type="button" class="study-exit" data-act="exit-study" aria-label="退出背单词">' + icon('close', 20) + '</button>' +
+      '<div class="study-progress"><div class="study-progress-text"><span>' + esc(p.label) + '</span><b>' + (p.total ? p.done + ' / ' + p.total : esc(p.text)) + '</b></div>' +
+        '<div class="study-bar' + (pct === null ? ' study-bar--idle' : '') + '"><i style="width:' + (pct === null ? 0 : pct) + '%"></i></div></div>' +
+    '</header>';
+    if (q.done) return head + renderStudyDone(plan, today);
+    var question = q.question;
+    var dir = question.direction;
     var result = q.result;
-    var opts = '';
-    if (q.question.direction === 'FillLetters') {
-      var pattern = q.question.pattern;
+    var main = '';
+    if (dir === 'FillLetters') {
       var blankIndex = 0;
-      var inputs = pattern.map(function (ch, pos) {
+      var inputs = question.pattern.map(function (ch, pos) {
         if (ch !== null) return '<span class="lt">' + esc(ch) + '</span>';
         var k = blankIndex++;
         var value = q.letters && q.letters[k] ? q.letters[k] : '';
         var cls = '';
         if (result) {
-          var correctChar = Array.from(q.question.word)[pos] || '';
+          var correctChar = Array.from(question.word)[pos] || '';
           cls = String(value).toUpperCase() === correctChar.toUpperCase() ? 'ok' : 'bad';
         }
         return '<input class="lt-in ' + cls + '" data-letter="' + k + '" data-pos="' + pos + '" maxlength="1" value="' + esc(value) + '" ' + (result ? 'disabled' : '') + ' autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="第 ' + (k + 1) + ' 个空">';
       }).join('');
-      opts = '<div class="letter-word" lang="en">' + inputs + '</div>' +
-        (result ? '<p class="hint" style="text-align:center;margin-top:-6px">正确单词：<b style="color:var(--ink);font-family:var(--font-display);font-size:15px">' + esc(q.question.word) + '</b></p>' :
-          '<div style="text-align:center;margin-top:2px"><button type="button" class="btn btn--primary btn--sm" data-act="submit-fill" disabled>提交</button></div>');
+      main = '<div class="letter-word" lang="en">' + inputs + '</div>' +
+        '<div class="study-answer' + (result && result !== 'Correct' ? '' : ' is-hidden') + '" lang="en">' + icon('check', 14) + esc(question.word) + '</div>';
     } else {
-      opts = '<div class="options">' + q.question.options.map(function (opt, i) {
+      main = '<div class="options study-options">' + question.options.map(function (opt, i) {
         var cls = '';
+        var mark = '';
         if (result) {
-          if (i === q.question.correct) cls = 'correct';
-          else if (i === q.selected) cls = 'wrong';
-        } else if (i === q.selected) cls = 'selected';
-        return '<button type="button" class="option ' + cls + '" data-act="answer-option" data-index="' + i + '" ' + (result ? 'disabled' : '') + '><span class="key">' + (i + 1) + '</span><span class="text">' + esc(opt) + '</span>' + (result && i === q.question.correct ? '<span class="mark">✓ 正确答案</span>' : '') + '</button>';
+          if (i === question.correct) { cls = 'correct'; mark = '<span class="mark" aria-label="正确答案">' + icon('check', 16) + '</span>'; }
+          else if (i === q.selected) { cls = 'wrong'; mark = '<span class="mark" aria-label="你的选择">' + icon('close', 16) + '</span>'; }
+        }
+        return '<button type="button" class="option ' + cls + '" data-act="answer-option" data-index="' + i + '" ' + (result ? 'disabled' : '') + (dir === 'ChineseToEnglish' ? ' lang="en"' : '') + '><span class="key">' + (i + 1) + '</span><span class="text">' + esc(opt) + '</span>' + mark + '</button>';
       }).join('') + '</div>';
     }
-    var feedback = '';
-    if (result) {
-      if (result === 'Correct') feedback = '<div class="feedback feedback--ok">' + icon('checkCircle', 15) + '答对了。继续保持这个节奏。</div>';
-      else if (result === 'Unknown') feedback = '<div class="feedback feedback--neutral">' + icon('info', 15) + '已记录不认识，系统会安排再次复习。</div>';
-      else feedback = '<div class="feedback feedback--bad">' + icon('alert', 15) + '答错了，系统会把它安排到更近的复习。</div>';
+    // 中译英与填空题在作答前不能播放读音（会泄露答案），用占位保持布局不跳动
+    var showAudio = dir === 'EnglishToChinese' || !!result;
+    var audio = '<div class="audio-row' + (showAudio ? '' : ' is-hidden') + '">' +
+      '<button type="button" class="audio-btn" data-act="play-audio" data-locale="en-GB" data-word="' + esc(question.word) + '"' + (showAudio ? '' : ' tabindex="-1"') + '>' + icon('sound', 12) + '英</button>' +
+      '<button type="button" class="audio-btn" data-act="play-audio" data-locale="en-US" data-word="' + esc(question.word) + '"' + (showAudio ? '' : ' tabindex="-1"') + '>' + icon('sound', 12) + '美</button></div>';
+    var foot;
+    if (result) foot = '<button type="button" class="btn btn--primary study-btn" data-act="next-question">下一题</button>';
+    else if (dir === 'FillLetters') foot = '<button type="button" class="btn btn--quiet study-btn study-btn--half" data-act="answer-unknown">不认识</button><button type="button" class="btn btn--primary study-btn study-btn--half" data-act="submit-fill" disabled>提交</button>';
+    else foot = '<button type="button" class="btn btn--quiet study-btn" data-act="answer-unknown">不认识</button>';
+    return head +
+      '<main class="study-main' + (dir === 'FillLetters' ? ' study-main--fill' : '') + '" data-q="' + q.index + '">' +
+        '<div class="study-prompt"><div class="study-dir">' + quizDirectionLabel(question) + '</div>' +
+          '<div class="prompt-word ' + (dir !== 'EnglishToChinese' ? 'prompt-word--zh' : '') + '" ' + (dir === 'EnglishToChinese' ? 'lang="en"' : '') + '>' + esc(question.prompt) + '</div>' +
+          audio + '</div>' +
+        main +
+      '</main>' +
+      '<footer class="study-foot">' + foot + '<div class="study-keys">' + (dir === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题') + ' · Esc 退出</div></footer>';
+  }
+  function syncStudySession(tab) {
+    var host = document.getElementById('studySession');
+    if (UI.quiz && (tab !== 'vocab' || UI.vocabTab !== 'today')) UI.quiz = null;
+    if (!UI.quiz) {
+      if (host) host.remove();
+      document.body.classList.remove('is-studying');
+      return null;
     }
-    var audio = '';
-    if (q.question.direction === 'EnglishToChinese' || result) {
-      audio = '<div class="audio-row"><span class="hint" style="margin-right:2px">' + (q.question.direction === 'EnglishToChinese' ? '读音' : '正确答案读音') + '</span>' +
-        '<button type="button" class="audio-btn" data-act="play-audio" data-locale="en-GB" data-word="' + esc(q.question.word) + '">' + icon('sound', 12) + '英</button>' +
-        '<button type="button" class="audio-btn" data-act="play-audio" data-locale="en-US" data-word="' + esc(q.question.word) + '">' + icon('sound', 12) + '美</button></div>';
+    var fresh = !host;
+    if (fresh) {
+      host = document.createElement('div');
+      host.id = 'studySession';
+      host.className = 'study';
+      host.setAttribute('role', 'dialog');
+      host.setAttribute('aria-modal', 'true');
+      host.setAttribute('aria-label', '背单词');
+      (document.getElementById('app') || document.body).appendChild(host);
     }
-    return '<div class="quiz" id="quizCard">' +
-      '<div class="quiz-top"><span class="quiz-kind">' + esc(modeLabel(q.mode)) + '</span><span class="q-desc">' + quizDirectionLabel(q.question) + '</span><span class="q-index">第 ' + q.index + ' 题</span></div>' +
-      '<div class="quiz-body">' +
-        '<div class="quiz-prompt"><div class="prompt-word ' + (q.question.direction !== 'EnglishToChinese' ? 'prompt-word--zh' : '') + '" ' + (q.question.direction === 'EnglishToChinese' ? 'lang="en"' : '') + '>' + esc(q.question.prompt) + '</div>' +
-          '<div class="prompt-origin">' + (q.question.direction === 'EnglishToChinese' ? 'EN → 中文' : q.question.direction === 'ChineseToEnglish' ? '中 → EN' : '根据释义补全') + '</div>' + ART.brushUnderline() + '</div>' +
-        audio + opts +
-        (!result && q.question.direction !== 'FillLetters' ? '<div class="quiz-bottom"><button type="button" class="btn btn--quiet btn--sm" data-act="answer-unknown">不认识</button><span class="hint">不认识不扣分，蒙错会更频繁复习。</span></div>' : '') +
-        (!result && q.question.direction === 'FillLetters' ? '<div class="quiz-bottom"><button type="button" class="btn btn--quiet btn--sm" data-act="answer-unknown">不认识</button><span class="hint">填写缺少的字母，提交后可查看完整单词。</span></div>' : '') +
-        feedback +
-        (result ? '<div class="quiz-bottom"><button type="button" class="btn btn--primary" style="width:100%" data-act="next-question">下一题' + (isDesktop() ? ' · Enter' : '') + '</button></div>' : '') +
-        '<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)">' + modeButtons(plan, today) + '</div>' +
-      '</div>' +
-    '</div>';
+    var previous = host.dataset.q;
+    var v = vocab();
+    host.innerHTML = renderStudySession(v.plan, v.today);
+    var key = UI.quiz.done ? 'done' : String(UI.quiz.index);
+    host.dataset.q = key;
+    if (fresh) {
+      host.classList.add('study--enter');
+      setTimeout(function () { host.classList.remove('study--enter'); }, 320);
+    } else if (previous !== key) {
+      var main = host.querySelector('.study-main');
+      if (main) main.classList.add('is-new');
+    }
+    document.body.classList.add('is-studying');
+    return host;
+  }
+  function exitStudy() {
+    if (!UI.quiz) return;
+    UI.quiz = null;
+    RY.refresh(false);
   }
   function isDesktop() { return window.matchMedia && window.matchMedia('(min-width:1024px)').matches; }
   function nextQuestion(mode) {
@@ -1434,12 +1505,13 @@
     var today = v.today;
     var currentMode = mode || (UI.quiz ? UI.quiz.mode : null) || recommendedMode(plan, today);
     if (plan && today) {
-      if (currentMode === 'new' && today.newWords.learned >= today.newWords.target) { RY.toast('今天的新词已经学完了', 'info'); return; }
-      if (currentMode === 'review' && today.review.allDue <= 0) { RY.toast('暂时没有到期复习', 'info'); return; }
+      if (currentMode === 'new' && today.newWords.learned >= today.newWords.target) return finishSession(currentMode, '今日新词已学完', '今天的新词已经学完了');
+      if (currentMode === 'review' && today.review.allDue <= 0) return finishSession(currentMode, '到期复习已完成', '暂时没有到期复习');
       if (currentMode === 'extra' && !today.canLearnExtra) { RY.toast('完成今日任务后解锁再学一组', 'info'); return; }
     }
-    if (!plan && currentMode === 'review' && v.freeReviewDue <= 0) { RY.toast('暂无到期复习', 'info'); return; }
+    if (!plan && currentMode === 'review' && v.freeReviewDue <= 0) return finishSession(currentMode, '到期复习已完成', '暂无到期复习');
     var previous = UI.quiz ? UI.quiz.count : 0;
+    var sameRun = UI.quiz && UI.quiz.mode === currentMode;
     var pool = currentMode === 'new' || currentMode === 'extra' ? QUESTION_POOL.filter(function (q) { return q.direction === 'EnglishToChinese'; }) : QUESTION_POOL;
     var question = pool[(previous + (currentMode === 'review' ? 1 : 0)) % pool.length];
     UI.quiz = {
@@ -1449,14 +1521,23 @@
       count: previous + 1,
       result: null,
       selected: null,
-      letters: []
+      letters: [],
+      answered: sameRun ? UI.quiz.answered : 0,
+      correct: sameRun ? UI.quiz.correct : 0
     };
-    UI.scrollQuiz = true;
-    RY.refresh();
+    RY.refresh(false);
+  }
+  function finishSession(mode, title, toastText) {
+    if (!UI.quiz) { RY.toast(toastText, 'info'); return; }
+    var sameRun = UI.quiz.mode === mode;
+    UI.quiz = { mode: mode, done: title, count: UI.quiz.count, index: UI.quiz.index, answered: sameRun ? UI.quiz.answered : 0, correct: sameRun ? UI.quiz.correct : 0 };
+    RY.refresh(false);
   }
   function answerMode(result) {
     if (!UI.quiz || UI.quiz.result) return;
     UI.quiz.result = result;
+    UI.quiz.answered += 1;
+    if (result === 'Correct') UI.quiz.correct += 1;
     var v = vocab();
     var plan = v.plan;
     var today = v.today;
@@ -1475,7 +1556,6 @@
     } else if (result === 'Correct' && v.freeReviewDue > 0) {
       v.freeReviewDue -= 1;
     }
-    UI.scrollQuiz = true;
     RY.refresh(false);
   }
   function openPlanEditor() {
@@ -1649,14 +1729,14 @@
     if (UI.vocabTab === 'today') {
       body = '<div class="vocab-layout">' +
         '<div class="vocab-side">' + dailyCard(v.plan, v.today) +
-          (!UI.quiz ? '<div class="mobile-modes">' + modeButtons(v.plan, v.today) + '</div>' : '') +
+          '<div class="mobile-modes">' + modeButtons(v.plan, v.today) + '</div>' +
           (v.plan ? '<div class="vocab-desktop-only" style="margin-top:14px"><div class="card"><div class="plan-book">' + bookCover(bookTitle(v.plan), 0) +
             '<div style="min-width:0;flex:1"><div class="section-count">当前计划</div><h3 class="card-title" style="font-size:16px;margin-top:2px">' + esc(bookTitle(v.plan)) + '</h3><p class="card-sub">' + esc(planScope(v.plan)) + '</p></div>' +
             '<button type="button" class="text-link" data-act="vocab-tab" data-sub="plans">查看计划 ' + icon('chevronRight', 12) + '</button></div>' +
             '<dl class="plan-facts" style="margin-top:12px"><div class="fact"><dt>每日新词</dt><dd>' + v.plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>计划总词数</dt><dd class="mono">' + v.plan.totalWords + '</dd></div><div class="fact"><dt>开始日期</dt><dd class="mono">' + esc(v.plan.startDate) + '</dd></div><div class="fact"><dt>控制方</dt><dd>' + (v.plan.controller === 'Teacher' ? '老师安排' : '自己安排') + '</dd></div></dl></div></div>' : '') +
-          '<div class="vocab-desktop-only" style="margin-top:14px"><div class="note">' + icon('info', 14) + '<span>桌面快捷键：数字 1–4 选择答案，Enter 进入下一题。移动端不显示按键提示。</span></div></div>' +
+          '<div class="vocab-desktop-only" style="margin-top:14px"><div class="note">' + icon('info', 14) + '<span>桌面快捷键：数字 1–4 选择答案，Enter 进入下一题，Esc 退出专注模式。移动端不显示按键提示。</span></div></div>' +
         '</div>' +
-        renderQuiz(v.plan, v.today) +
+        renderQuizIdle(v.plan, v.today) +
       '</div>';
     } else if (UI.vocabTab === 'plans') {
       var plan = v.plan;
@@ -1898,6 +1978,7 @@
       answerMode('Unknown');
     },
     'next-question': function () { nextQuestion(); },
+    'exit-study': function () { exitStudy(); },
     'submit-fill': function () {
       if (!UI.quiz || UI.quiz.result) return;
       var q = UI.quiz.question;
@@ -1941,7 +2022,8 @@
     'demo-login': function () { RY.showAuth(); }
   };
 
-  function afterRender(view) {
+  function afterRender(view, tab) {
+    var studyHost = syncStudySession(tab);
     // animate meters
     view.querySelectorAll('[data-meter]').forEach(function (el) {
       var target = el.dataset.meter + '%';
@@ -1951,8 +2033,8 @@
     // fill-letters inputs
     var quiz = UI.quiz;
     if (quiz && quiz.question && quiz.question.direction === 'FillLetters' && !quiz.result) {
-      var inputs = $$('.lt-in', view);
-      var submit = $('[data-act="submit-fill"]', view);
+      var inputs = $$('.lt-in', studyHost || view);
+      var submit = $('[data-act="submit-fill"]', studyHost || view);
       function sync() {
         var values = inputs.map(function (x) { return x.value || ''; });
         var all = values.every(function (x) { return !!x; });
@@ -1985,11 +2067,6 @@
         });
       });
       sync();
-    }
-    if (UI.scrollQuiz) {
-      UI.scrollQuiz = false;
-      var qc = $('#quizCard', view);
-      if (qc) setTimeout(function () { qc.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
     }
     if (UI.scrollEp) {
       UI.scrollEp = false;
@@ -2108,9 +2185,11 @@
     if (document.body.classList.contains('is-auth')) return;
     if (document.querySelector('.layer.open')) return;
     if (RY.state.tab !== 'vocab' || (RY.state.sub && RY.state.sub !== 'today')) return;
+    if (UI.quiz && e.key === 'Escape') { e.preventDefault(); exitStudy(); return; }
     var target = e.target;
     if (target && target.closest && target.closest('input,textarea,select,[contenteditable="true"]')) return;
     if (!UI.quiz) return;
+    if (UI.quiz.done) return;
     if (UI.quiz.result) {
       if (e.key === 'Enter') { e.preventDefault(); nextQuestion(); }
       return;

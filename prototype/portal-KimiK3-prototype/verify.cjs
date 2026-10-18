@@ -76,10 +76,16 @@ async function family(pc) {
 
   page=await pageFor('user',pc,'vocab');
   await page.locator('[data-vmode="new"]').click();
+  check(await page.locator('#vSession').count()===1,'study opens the full-screen focus layer');
   for(let i=0;i<3;i++){
     check(await page.evaluate(()=>VQ.q.direction==='EnglishToChinese'),'new-word direction');
-    await page.locator('#qUnknown').click();await page.locator('#qNext').click();
+    await page.locator('#qUnknown').click();
+    check(await page.locator('#vSession .q-fb').count()===0,'option marks replace the result banner');
+    check(await page.evaluate(()=>{const f=document.querySelector('#qNext').getBoundingClientRect();return f.bottom<=innerHeight;}),'next action is visible without scrolling');
+    await page.locator('#qNext').click();
   }
+  await page.locator('#vsExit').click();
+  check(await page.locator('#vSession').count()===0,'exit closes the focus layer');
   await page.locator('#vSeg [data-v="plans"]').click();
   check(await page.locator('#pfEnd').count()===0,'student cannot end teacher-controlled plan');
   await page.close();
