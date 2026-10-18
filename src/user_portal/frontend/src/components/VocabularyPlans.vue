@@ -1,6 +1,6 @@
 <template>
   <section class="vocabulary-plans" aria-labelledby="vocabulary-title">
-    <div class="heading"><h2 id="vocabulary-title">学习计划</h2><button v-if="studentId" class="link" :disabled="loading || saving" @click="reload">刷新</button></div>
+    <div class="heading" :class="{ compact: embedded }"><h2 v-if="!embedded" id="vocabulary-title">学习计划</h2><button v-if="studentId" class="link" :disabled="loading || saving" @click="reload">刷新</button></div>
     <div v-if="!isLoggedIn" class="card empty"><p>登录后选择词书，建立自己的词汇学习计划。</p><button class="primary" @click="showLogin()">登录</button></div>
     <div v-else-if="!studentId" class="card empty"><p>请先选择关联学生。</p><button class="primary" @click="openStudentSelector">选择学生</button></div>
     <template v-else>
@@ -88,12 +88,14 @@
 </template>
 
 <script setup lang="ts">
+
 import { computed, ref, watch } from 'vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import { useAuth } from '../composables/useAuth'
 import { useVocabularyPlans } from '../composables/useVocabularyPlans'
 import type { VocabularyBook, VocabularyPlan } from '../types/vocabulary'
 import { teacherAdjustedDay } from '../types/vocabulary'
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { isLoggedIn, showLogin, openStudentSelector } = useAuth()
 const { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
   bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled,
@@ -123,6 +125,7 @@ const confirmEnd = () => { showEndConfirm.value = false; void end() }
 
 <style scoped>
 .vocabulary-plans { width: 100%; display: flex; flex-direction: column; gap: 12px; color: var(--color-text-primary); }
+.heading.compact { justify-content: flex-end; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 h2 { font-size: 17px; font-weight: 600; } h3 { font-size: 16px; font-weight: 600; }
 p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }

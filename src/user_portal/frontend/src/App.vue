@@ -93,23 +93,23 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
+      <div v-else-if="activeTab === 'vocabulary'" ref="vocabPageRef" class="ip-page">
         <PageHead
           title="背单词"
           overline="词汇学习"
           overline-en="VOCABULARY"
           subtitle="按记忆曲线安排新词与复习，进度来自真实学习记录。"
-          note="每日学习 / 计划 / 统计"
+          note="数据来自学习记录"
         />
-        <section class="vocabulary-area ip-vocab">
-          <nav class="vocabulary-tabs" aria-label="词汇功能">
-            <button :class="{ active: vocabularySection === 'learning' }" :aria-current="vocabularySection === 'learning' ? 'page' : undefined" @click="vocabularySection = 'learning'">每日学习</button>
-            <button :class="{ active: vocabularySection === 'statistics' }" :aria-current="vocabularySection === 'statistics' ? 'page' : undefined" @click="vocabularySection = 'statistics'">我的统计</button>
-            <button :class="{ active: vocabularySection === 'plans' }" :aria-current="vocabularySection === 'plans' ? 'page' : undefined" @click="vocabularySection = 'plans'">计划管理</button>
+        <section class="vocabulary-area">
+          <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
+            <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
+            <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">计划</button>
+            <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
-          <VocabularyStats v-if="vocabularySection === 'statistics'" />
-          <VocabularyLearning v-else-if="vocabularySection === 'learning'" @create-plan="vocabularySection = 'plans'" />
-          <VocabularyPlans v-else />
+          <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" />
+          <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
+          <VocabularyStats v-else embedded />
         </section>
       </div>
 
@@ -206,6 +206,7 @@ const tipDismissed = ref(false)
 const pendingListRef = ref<InstanceType<typeof RecordList> | null>(null)
 const pendingSectionRef = ref<HTMLElement | null>(null)
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
+const vocabPageRef = ref<HTMLElement | null>(null)
 
 restoreSession()
 
@@ -217,9 +218,14 @@ const setTab = (tab: string) => {
   activeTab.value = tab as TabId
 }
 
+const setVocabularySection = (section: VocabularySection) => {
+  vocabularySection.value = section
+  nextTick(() => vocabPageRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
 const openVocabularyLearning = () => {
   activeTab.value = 'vocabulary'
-  vocabularySection.value = 'learning'
+  setVocabularySection('learning')
 }
 
 const handleLogout = () => {
@@ -401,21 +407,59 @@ const dismissTip = () => {
   gap: 14px;
 }
 
-.ip-vocab :deep(.vocabulary-tabs) {
-  background: var(--color-surface-elevated);
-  border-color: var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: none;
+.vocabulary-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 0;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.ip-vocab :deep(.vocabulary-tabs button) {
-  font-size: 12.5px;
+.vocabulary-tabs button {
+  position: relative;
+  height: 43px;
+  padding: 0 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text-tertiary);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart);
 }
 
-.ip-vocab :deep(.vocabulary-tabs button.active) {
+.vocabulary-tabs button:hover {
+  color: var(--color-text-primary);
+}
+
+.vocabulary-tabs button.active {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.vocabulary-tabs button.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
   background: var(--color-brand);
-  color: var(--paper-high);
+}
+
+@media (max-width: 1023px) {
+  .vocabulary-tabs {
+    gap: 20px;
+  }
+
+  .vocabulary-tabs button {
+    height: 40px;
+    font-size: 14px;
+  }
 }
 
 .no-student-tip {
