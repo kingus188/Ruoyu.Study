@@ -22,6 +22,11 @@ export function useVocabularyLearning() {
   const mode = ref<VocabularyMode>('new')
   const selectedOption = ref<string | null>(null)
   const answerLocked = ref(false)
+  // Focus study layer: open mode session, completion reason and this session's answer counts.
+  const studying = ref(false)
+  const finished = ref<string | null>(null)
+  const answered = ref(0)
+  const answeredCorrect = ref(0)
   const letters = ref<string[]>([])
   const composing = ref(false)
   const canSubmitLetters = computed(() => question.value?.direction === 'FillLetters'
@@ -73,13 +78,30 @@ export function useVocabularyLearning() {
     } catch { message('发音暂不可用') }
     finally { if (valid()) { audioLoading.value = null; audioRequest = null } }
   }
-  // Suggest the next step only on the start screen; scored questions keep the plain mode switches.
+  // Suggest the next step only on the start screen.
   const recommended = computed<VocabularyMode | null>(() => {
     const value = today.value
     if (!value || question.value) return null
     if (value.newWords.learned < value.newWords.target) return 'new'
     if (value.review.inScopeCompleted < value.review.inScopeRequired || value.review.allDue > 0) return 'review'
     return value.canLearnExtra ? 'extra' : null
+  })
+  // Layer header progress comes from today/reviews; only the extra round counts its own answers.
+  const progress = computed<{ label: string; done?: number; total?: number; text?: string }>(() => {
+    const value = today.value
+    if (noPlan.value || !value) return { label: '自由复习', text: `剩余 ${reviews.value?.allDue ?? '—'}` }
+    if (mode.value === 'new') return { label: '今日新词', done: value.newWords.learned, total: value.newWords.target }
+    if (mode.value === 'review') return value.review.inScopeCompleted < value.review.inScopeRequired
+      ? { label: '范围内复习', done: value.review.inScopeCompleted, total: value.review.inScopeRequired }
+      : { label: '到期复习', text: `剩余 ${value.review.allDue}` }
+    return { label: '再学一组', text: `已答 ${answered.value}` }
+  })
+  // The completion view continues with the first other available mode in new, review, extra order.
+  const nextMode = computed<VocabularyMode | null>(() => {
+    const value = today.value
+    if (noPlan.value || !value) return null
+    return (['new', 'review', 'extra'] as const).find(item => item !== mode.value
+      && (item === 'new' ? value.newWords.learned < value.newWords.target : item === 'review' ? value.review.allDue > 0 : value.canLearnExtra)) ?? null
   })
   // Teacher adjustment notice stays only for 7 days by the client clock; free review has no snapshot.
   const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))
@@ -168,10 +190,12 @@ export function useVocabularyLearning() {
       if (!valid()) return
       if (data.status === 'question') {
         freeQuestion.value = free; question.value = data.question; result.value = null; pendingAnswer = null; selectedOption.value = null; answerLocked.value = false
-        started = Date.now(); expired.value = false; notice.value = ''
+        started = Date.now(); expired.value = false; notice.value = ''; finished.value = null
       } else {
-        if (!result.value) { question.value = null; pendingAnswer = null; freeQuestion.value = false }
-        notice.value = data.reason === 'scope-exhausted' ? '计划范围已经学完，计划已完成' : data.reason === 'no-due-reviews' ? '当前没有到期复习' : data.reason === 'no-reviewable-due-cards' ? '还有到期词，但当前词库内容无法出题，请稍后重试' : '今日新词已完成，请完成范围内复习后再学一组'
+        // The mode ran out: the completion view replaces the last (already recorded) question.
+        question.value = null; result.value = null; pendingAnswer = null; freeQuestion.value = false
+        selectedOption.value = null; answerLocked.value = false; expired.value = false; notice.value = ''
+        finished.value = data.reason
       }
       await snapshot(controller, id, valid)
     }, () => question.value && !result.value && !expired.value ? refresh() : next(selectedMode))
@@ -188,15 +212,17 @@ export function useVocabularyLearning() {
       const scored = await request<VocabularyAnswer>(`questions/${encodeURIComponent(issued)}/answer?studentId=${encodeURIComponent(id)}`, controller, body)
       if (!valid() || question.value?.id !== issued) return
       result.value = scored
+      answered.value++
+      if (scored.result === 'Correct') answeredCorrect.value++
       // Refresh failure must retain the committed answer and its correct option.
       await snapshot(controller, id, valid)
     }, () => result.value ? refresh() : answer())
   }
   async function submitLetters() { await answer(null, true) }
-  // Keyboard shortcuts act only on the visible question card: 1-4 answer, Enter requests the next question.
+  // Keyboard shortcuts act only on the visible question of the open layer: 1-4 answer, Enter requests the next question.
   function shortcut(key: string): boolean {
     const current = question.value
-    if (!current || !questionVisible.value || loading.value || composing.value) return false
+    if (!studying.value || !current || !questionVisible.value || loading.value || composing.value) return false
     const index = Number(key) - 1
     if (Number.isInteger(index) && index >= 0 && index < (current.options?.length ?? 0) && current.direction !== 'FillLetters' && !result.value && !expired.value && !answerLocked.value) {
       void answer(current.options![index]!.optionId); return true
@@ -205,11 +231,30 @@ export function useVocabularyLearning() {
     if (key === 'Enter' && (result.value || expired.value)) { void next(); return true }
     return false
   }
-  function reset() {
+  // Cancel learning requests and drop the question; an unscored question is never submitted.
+  function clearSession() {
     clearAudio()
     generation++; requests.forEach(controller => controller.abort()); requests.clear()
-    today.value = null; reviews.value = null; freeQuestion.value = false; question.value = null; result.value = null; pendingAnswer = null; retryAction = null
-    loading.value = false; error.value = ''; notice.value = ''; noPlan.value = false; expired.value = false; selectedOption.value = null; answerLocked.value = false
+    studying.value = false; finished.value = null; answered.value = 0; answeredCorrect.value = 0
+    freeQuestion.value = false; question.value = null; result.value = null; pendingAnswer = null; retryAction = null
+    loading.value = false; error.value = ''; notice.value = ''; expired.value = false; selectedOption.value = null; answerLocked.value = false
+  }
+  function reset() {
+    clearSession()
+    today.value = null; reviews.value = null; noPlan.value = false
+  }
+  // A mode entry (or the completion view's continue) opens the layer and starts a new round.
+  async function start(selectedMode: VocabularyMode) {
+    if (!studentId.value || loading.value || noPlan.value && !reviews.value?.allDue || !noPlan.value && (!today.value || selectedMode === 'extra' && !today.value.canLearnExtra)) return
+    clearSession()
+    studying.value = true
+    await next(selectedMode)
+  }
+  // Exit at any time: the layer closes and the today card reloads the server's progress.
+  async function exit() {
+    if (!studying.value) return
+    clearSession()
+    await refresh()
   }
   watch(question, value => {
     clearAudio(); composing.value = false
@@ -218,5 +263,5 @@ export function useVocabularyLearning() {
   watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

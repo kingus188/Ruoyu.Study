@@ -6,97 +6,123 @@
       <button v-if="!isLoggedIn" class="primary" @click="showLogin()">登录</button><button v-else class="primary" @click="openStudentSelector()">选择学生</button>
     </div>
     <template v-else>
-      <div v-if="today && !noPlan" class="card progress">
-        <div class="card-head">
-          <h2>今日任务</h2>
-          <button :disabled="loading" class="link" @click="refresh">刷新今日进度</button>
-        </div>
-        <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
-        <div class="meters">
-          <div class="meter">
-            <div class="meter-label"><span>今日新词</span><b>{{ today.newWords.learned }} / {{ today.newWords.target }}</b></div>
-            <div class="bar" :data-full="today.newWords.learned >= today.newWords.target || undefined"><i :style="{ width: (today.newWords.target > 0 ? Math.min(100, Math.round(today.newWords.learned / today.newWords.target * 100)) : 100) + '%' }"></i></div>
+      <div class="today" :inert="studying">
+        <div v-if="today && !noPlan" class="card progress">
+          <div class="card-head">
+            <h2>今日任务</h2>
+            <button :disabled="loading" class="link" @click="refresh">刷新今日进度</button>
           </div>
-          <div class="meter">
-            <div class="meter-label"><span>计划范围内复习</span><b>{{ today.review.inScopeCompleted }} / {{ today.review.inScopeRequired }}</b></div>
-            <div class="bar" :data-full="today.review.inScopeCompleted >= today.review.inScopeRequired || undefined"><i :style="{ width: (today.review.inScopeRequired > 0 ? Math.min(100, Math.round(today.review.inScopeCompleted / today.review.inScopeRequired * 100)) : 100) + '%' }"></i></div>
+          <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
+          <div class="meters">
+            <div class="meter">
+              <div class="meter-label"><span>今日新词</span><b>{{ today.newWords.learned }} / {{ today.newWords.target }}</b></div>
+              <div class="bar" :data-full="today.newWords.learned >= today.newWords.target || undefined"><i :style="{ width: percent(today.newWords.learned, today.newWords.target) + '%' }"></i></div>
+            </div>
+            <div class="meter">
+              <div class="meter-label"><span>计划范围内复习</span><b>{{ today.review.inScopeCompleted }} / {{ today.review.inScopeRequired }}</b></div>
+              <div class="bar" :data-full="today.review.inScopeCompleted >= today.review.inScopeRequired || undefined"><i :style="{ width: percent(today.review.inScopeCompleted, today.review.inScopeRequired) + '%' }"></i></div>
+            </div>
+          </div>
+          <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+          <p v-else class="checkin">完成今日新词与范围内复习即可打卡</p>
+          <p class="due">全部到期复习 <b>{{ today.review.allDue }}</b> · 范围外复习不影响打卡要求</p>
+        </div>
+        <div v-if="noPlan" class="card progress">
+          <div class="card-head">
+            <h2>自由复习</h2>
+            <button :disabled="loading" class="link" @click="refresh">刷新到期复习</button>
+          </div>
+          <p>没有进行中的计划，可复习到期词或创建新计划。</p>
+          <p v-if="reviews" class="due-count"><b>{{ reviews.allDue }}</b>全部到期复习</p>
+          <p v-if="reviews && reviews.allDue === 0" class="hint">暂无到期复习</p>
+          <p class="hint">独立复习不计入计划进度或打卡。</p>
+          <div class="row">
+            <button :disabled="loading || !reviews || reviews.allDue === 0" class="primary" @click="start('review')">开始复习</button>
+            <button :disabled="loading" class="secondary" @click="$emit('create-plan')">创建新计划</button>
           </div>
         </div>
-        <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
-        <p v-else class="checkin">完成今日新词与范围内复习即可打卡</p>
-        <p class="due">全部到期复习 <b>{{ today.review.allDue }}</b> · 范围外复习不影响打卡要求</p>
+        <template v-if="!studying">
+          <p v-if="error" class="message error" role="alert">{{ error }} <button :disabled="loading" class="secondary" @click="retry">重试</button></p>
+          <p v-if="notice" class="message" role="status">{{ notice }}</p>
+          <p v-if="loading" class="loading" role="status">正在读取…</p>
+        </template>
+        <div v-if="!noPlan" class="modes-row">
+          <button :disabled="loading || !today" :data-recommended="recommended === 'new' || undefined" @click="start('new')">学习今日新词</button>
+          <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="start('review')">复习到期词</button>
+          <button :disabled="loading || !today?.canLearnExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再学一组</button>
+        </div>
       </div>
-      <div v-if="noPlan" class="card progress">
-        <div class="card-head">
-          <h2>自由复习</h2>
-          <button :disabled="loading" class="link" @click="refresh">刷新到期复习</button>
-        </div>
-        <p>没有进行中的计划，可复习到期词或创建新计划。</p>
-        <p v-if="reviews" class="due-count"><b>{{ reviews.allDue }}</b>全部到期复习</p>
-        <p v-if="reviews && reviews.allDue === 0" class="hint">暂无到期复习</p>
-        <p class="hint">独立复习不计入计划进度或打卡。</p>
-        <div class="row">
-          <button v-if="!question || (!freeQuestion && !result)" :disabled="loading || !reviews || reviews.allDue === 0" class="primary" @click="next('review')">开始复习</button>
-          <button :disabled="loading" class="secondary" @click="$emit('create-plan')">创建新计划</button>
-        </div>
-      </div>
-      <div v-if="question && questionVisible" ref="questionCard" class="question">
-        <div class="question-meta">
-          <span class="kind">{{ question.kind === 'New' ? '新词' : question.kind === 'Extra' ? '加练' : '复习' }}</span>
-          <span>{{ question.direction === 'FillLetters' ? '填写缺少的字母' : question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</span>
-        </div>
-        <div class="prompt-row">
-          <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
-          <div v-if="question.direction === 'EnglishToChinese'" class="audio-row">
-            <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
-            <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
-            <span aria-live="polite">{{ audioMessage }}</span>
+      <div v-if="studying" ref="layer" class="study" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
+        <header class="study-head">
+          <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+          <div class="study-progress">
+            <div class="study-progress-text"><span>{{ progress.label }}</span><b>{{ progress.total !== undefined ? `${progress.done} / ${progress.total}` : progress.text }}</b></div>
+            <div v-if="progress.total !== undefined" class="bar" :data-full="(progress.done ?? 0) >= progress.total || undefined"><i :style="{ width: percent(progress.done ?? 0, progress.total) + '%' }"></i></div>
           </div>
-        </div>
-        <template v-if="question.direction === 'FillLetters'">
-          <div class="letter-word" lang="en" aria-label="填写缺少的字母">
-            <template v-for="(slot, position) in letterSlots" :key="position">
-              <span v-if="slot.character !== null" class="visible-letter">{{ slot.character }}</span>
-              <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
-                class="letter-input" :class="letterMark(slot.blank, position)" :aria-label="`第 ${slot.blank + 1} 个空`"
-                :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
-                :spellcheck="false" inputmode="text" enterkeyhint="done"
-                @focus="revealSubmit" @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
-                @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
+        </header>
+        <div v-if="question && questionVisible" :key="question.id" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
+          <div class="study-prompt">
+            <p class="study-dir">{{ question.direction === 'FillLetters' ? '填写缺少的字母' : question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
+            <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+            <div v-if="question.direction === 'EnglishToChinese' || result" class="audio-row">
+              <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
+              <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
+              <span class="audio-message" aria-live="polite">{{ audioMessage }}</span>
+            </div>
+            <div v-else class="audio-row reserved" aria-hidden="true"></div>
+            <template v-if="question.direction === 'FillLetters'">
+              <div class="letter-word" lang="en" aria-label="填写缺少的字母">
+                <template v-for="(slot, position) in letterSlots" :key="position">
+                  <span v-if="slot.character !== null" class="visible-letter">{{ slot.character }}</span>
+                  <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
+                    class="letter-input" :class="letterMark(slot.blank, position)" :aria-label="`第 ${slot.blank + 1} 个空`"
+                    :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
+                    :spellcheck="false" inputmode="text" enterkeyhint="done"
+                    @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
+                    @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
+                </template>
+              </div>
+              <p v-if="result" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
+              <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
             </template>
           </div>
-          <button v-if="!result" ref="submitButton" class="primary submit-letters"
-            :disabled="!canSubmitLetters || composing || loading || expired || answerLocked" @click="submitLetters">提交</button>
-          <p v-if="result" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
-        </template>
-        <div v-else class="options">
-          <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
-            :class="{ correct: result?.correctOptionId === option.optionId, wrong: !!result && selectedOption === option.optionId && result.correctOptionId !== option.optionId, selected: selectedOption === option.optionId }"
-            @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="result?.correctOptionId === option.optionId" class="mark"> ✓ 正确答案</span></button>
+          <div v-if="question.direction !== 'FillLetters'" class="options">
+            <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
+              :lang="question.direction === 'ChineseToEnglish' ? 'en' : undefined" :class="optionMark(option.optionId)"
+              @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
+          </div>
         </div>
-        <div v-if="question.direction !== 'EnglishToChinese' && result" class="audio-row">
-          <span>正确答案读音：</span>
-          <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
-          <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
-          <span aria-live="polite">{{ audioMessage }}</span>
+        <div v-else-if="finished" class="study-main done">
+          <div class="study-done">
+            <span class="done-mark" :data-unavailable="finished === 'no-reviewable-due-cards' || undefined" aria-hidden="true">{{ finished === 'no-reviewable-due-cards' ? '!' : '✓' }}</span>
+            <h2>{{ finishedTitle }}</h2>
+            <p v-if="finishedDetail">{{ finishedDetail }}</p>
+            <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
+            <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+          </div>
         </div>
-        <div v-if="!result" class="unknown">
-          <button :disabled="loading || expired || answerLocked || composing" class="secondary" @click="answer(null)">不认识</button>
-          <span>不认识不扣分，蒙错会更频繁复习。</span>
+        <div v-else class="study-main">
+          <p v-if="!loading && !error && !notice" class="study-empty">没有可作答的题目，请返回今日。</p>
         </div>
-        <p v-if="result" role="status" class="feedback" :data-result="result.result">{{ result.result === 'Correct' ? '答对了' : result.result === 'Unknown' ? '已记录不认识，系统会安排再次复习' : '答错了，系统会安排再次复习' }}</p>
-        <button v-if="result || expired" :disabled="loading || (noPlan && !reviews)" class="primary next" @click="next()">下一题</button>
-      </div>
-      <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
-      <p v-if="notice" class="message" role="status">{{ notice }}</p>
-      <p v-if="loading" class="loading" role="status">正在读取…</p>
-      <div v-if="!noPlan && (!question || result || expired)" class="modes">
-        <p v-if="question" class="modes-title">或切换学习内容</p>
-        <div class="modes-row">
-          <button :disabled="loading || !today" :data-recommended="recommended === 'new' || undefined" @click="next('new')">学习今日新词</button>
-          <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="next('review')">复习到期词</button>
-          <button :disabled="loading || !today?.canLearnExtra" :data-recommended="recommended === 'extra' || undefined" @click="next('extra')">再学一组</button>
-        </div>
+        <footer class="study-foot">
+          <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
+          <p v-if="notice" class="message" role="status">{{ notice }}</p>
+          <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
+          <template v-if="question && questionVisible">
+            <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">下一题</button>
+            <template v-else>
+              <button key="unknown" :disabled="loading || expired || answerLocked || composing" class="secondary study-btn" :class="{ half: question.direction === 'FillLetters' }" @click="answer(null)">不认识</button>
+              <button v-if="question.direction === 'FillLetters'" key="submit" class="primary study-btn half"
+                :disabled="!canSubmitLetters || composing || loading || expired || answerLocked" @click="submitLetters">提交</button>
+            </template>
+            <p class="study-keys" aria-hidden="true">{{ question.direction === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题' }} · Esc 退出</p>
+          </template>
+          <template v-else-if="finished">
+            <button v-if="nextMode" key="continue" :disabled="loading" class="primary study-btn" @click="start(nextMode)">继续 · {{ modeLabel(nextMode) }}</button>
+            <button key="return" class="study-btn" :class="nextMode ? 'secondary' : 'primary'" @click="exit">返回今日</button>
+          </template>
+          <button v-else-if="!loading" key="return" class="secondary study-btn" @click="exit">返回今日</button>
+        </footer>
       </div>
     </template>
   </section>
@@ -104,12 +130,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import type { VocabularyQuestion } from '../types/vocabularyLearning'
+import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 defineEmits<{ 'create-plan': [] }>()
-const { letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
-const questionCard = ref<HTMLElement | null>(null)
-const submitButton = ref<HTMLButtonElement | null>(null)
+const { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const layer = ref<HTMLElement | null>(null)
 const letterInputs = new Map<number, HTMLInputElement>()
 const letterSlots = computed(() => {
   let blank = 0
@@ -124,12 +149,26 @@ function focusLetter(index: number) {
   const input = letterInputs.get(index)
   input?.focus(); input?.select()
 }
-function revealSubmit() {
-  void nextTick(() => submitButton.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
+const percent = (done: number, total: number) => total > 0 ? Math.min(100, Math.round(done / total * 100)) : 100
+const modeLabel = (value: VocabularyMode) => value === 'new' ? '学习今日新词' : value === 'review' ? '复习到期词' : '再学一组'
+// The result shows only on the options: correct gets a check, the chosen wrong one a cross.
+function optionMark(optionId: string) {
+  if (result.value) return result.value.correctOptionId === optionId ? 'correct' : selectedOption.value === optionId ? 'wrong' : ''
+  return selectedOption.value === optionId ? 'selected' : ''
 }
-function keyboardResized() {
-  if (question.value?.direction === 'FillLetters' && questionCard.value?.contains(document.activeElement)) revealSubmit()
+const finishedTitle = computed(() => finished.value === 'scope-exhausted' ? '计划范围已经学完'
+  : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')
+    : finished.value === 'no-reviewable-due-cards' ? '暂时无法出题' : '今日新词已学完')
+const finishedDetail = computed(() => finished.value === 'scope-exhausted' ? '计划已完成，可以在计划页创建新计划。'
+  : finished.value === 'no-reviewable-due-cards' ? '还有到期词，但当前词库内容无法出题，请稍后重试。' : '')
+// Fill questions keep the layer inside the visual viewport so 提交 stays above the on-screen keyboard.
+const viewportBox = ref<{ top: number; height: number } | null>(null)
+function syncViewport() {
+  const viewport = window.visualViewport
+  viewportBox.value = viewport && Number.isFinite(viewport.height) && viewport.height > 0 ? { top: viewport.offsetTop || 0, height: viewport.height } : null
 }
+const layerStyle = computed(() => viewportBox.value && question.value?.direction === 'FillLetters' && questionVisible.value
+  ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
   if (inputsLocked(owner) || composing.value || (event as InputEvent).isComposing) return
   const input = event.target as HTMLInputElement
@@ -178,11 +217,10 @@ function letterMark(blank: number, position: number) {
   const expected = Array.from(result.value.correctWord ?? '')[position], value = letters.value[blank]
   return expected && value && upperLetter(value) === upperLetter(expected) ? 'correct' : 'wrong'
 }
-watch(question, issued => {
-  if (issued) void nextTick(() => {
-    if (question.value !== issued) return
-    questionCard.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-  })
+watch(studying, open => {
+  if (!open) return
+  syncViewport()
+  void nextTick(() => { if (studying.value && question.value?.direction !== 'FillLetters') layer.value?.focus({ preventScroll: true }) })
 })
 let focusedQuestion: VocabularyQuestion | null = null
 watch([question, loading, questionVisible], ([issued, busy, visible]) => {
@@ -194,25 +232,30 @@ watch([question, loading, questionVisible], ([issued, busy, visible]) => {
 })
 function onKeydown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing || composing.value || event.keyCode === 229) return
+  // Esc leaves the layer even from a letter input.
+  if (event.key === 'Escape' && studying.value) { event.preventDefault(); void exit(); return }
   const target = event.target as HTMLElement | null
-  if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+  if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
   // Enter on a focused button keeps its native click.
-  if (event.key === 'Enter' && target?.closest('button')) return
+  if (event.key === 'Enter' && target?.closest?.('button')) return
   if (shortcut(event.key)) event.preventDefault()
 }
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  window.visualViewport?.addEventListener('resize', keyboardResized)
+  window.visualViewport?.addEventListener('resize', syncViewport)
+  window.visualViewport?.addEventListener('scroll', syncViewport)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
-  window.visualViewport?.removeEventListener('resize', keyboardResized)
+  window.visualViewport?.removeEventListener('resize', syncViewport)
+  window.visualViewport?.removeEventListener('scroll', syncViewport)
   letterInputs.clear()
 })
 </script>
 <style scoped>
-.learning { width: 100%; display: flex; flex-direction: column; gap: 12px; color: var(--color-text-primary); }
-.card, .question { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
+.learning { width: 100%; color: var(--color-text-primary); }
+.today { display: flex; flex-direction: column; gap: 12px; }
+.card { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
 h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .empty { align-items: flex-start; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -237,56 +280,94 @@ button.primary:hover:not(:disabled) { background: var(--color-brand-light); }
 button.secondary { color: var(--color-text-secondary); }
 button.link { padding: 4px 8px; border: none; background: transparent; font-size: 12px; color: var(--color-text-tertiary); }
 button.link:hover:not(:disabled) { color: var(--color-text-primary); }
-.question { gap: 14px; animation: rise 0.35s var(--ease-out-quart); scroll-margin: 16px; }
-.question-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
-.kind { padding: 2px 10px; font-size: 12px; font-weight: 600; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border-radius: var(--radius-full); }
-h3 { padding: 12px 0 4px; text-align: center; font-size: clamp(26px, 8vw, 36px); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-h3:lang(zh) { font-size: clamp(22px, 6vw, 28px); }
-.prompt-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 16px; }
-.prompt-row h3 { min-width: 0; }
-.audio-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
-button.audio { padding: 6px 10px; white-space: nowrap; }
-.letter-word { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 4px; min-width: 0; font-size: clamp(20px, 5vw, 28px); line-height: 1.5; }
-.visible-letter { white-space: pre; }
-.letter-input { width: 1.65em; min-width: 0; height: 2em; padding: 0; box-sizing: border-box; text-align: center; font: inherit; color: var(--color-text-primary); background: var(--color-surface); border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); scroll-margin: 20px; }
-.letter-input:focus { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.letter-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
-.letter-input.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
-.letter-input.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); }
-.submit-letters { min-height: 48px; scroll-margin: 20px; }
-.correct-word { text-align: center; overflow-wrap: anywhere; }
-.correct-word strong { color: var(--color-text-primary); }
-.options { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.options button { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
-.options button:disabled { opacity: 1; color: var(--color-text-tertiary); }
-.key { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 12px; font-weight: 600; color: var(--color-text-tertiary); background: var(--color-surface-subtle); border-radius: var(--radius-sm); }
-.text { flex: 1; min-width: 0; }
-.options button.selected { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
-.options button.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); box-shadow: none; animation: pop 0.4s var(--ease-spring); }
-.options button.correct .key { color: var(--color-surface-elevated); background: var(--color-accent-green); }
-.options button.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); box-shadow: none; animation: shake 0.4s var(--ease-out-quart); }
-.options button.wrong .key { color: var(--color-surface-elevated); background: var(--color-accent-red); }
-.mark { flex-shrink: 0; font-size: 12px; font-weight: 600; }
-.unknown { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; color: var(--color-text-tertiary); }
-.feedback { padding: 10px 14px; font-weight: 600; border-radius: var(--radius-md); animation: rise 0.3s var(--ease-out-quart); }
-.feedback[data-result="Correct"] { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
-.feedback[data-result="Wrong"] { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
-.feedback[data-result="Unknown"] { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); }
-.next { width: 100%; min-height: 48px; }
 .message { padding: 10px 14px; font-size: 13px; background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
 .message.error { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .loading { font-size: 12px; color: var(--color-text-tertiary); text-align: center; }
-.modes { display: flex; flex-direction: column; gap: 8px; }
-.modes-title { font-size: 12px; color: var(--color-text-tertiary); }
 .modes-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .modes-row button { padding: 12px 8px; font-size: 13px; }
 .modes-row button[data-recommended] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface-elevated); font-weight: 600; }
-@media (min-width: 560px) { .options { grid-template-columns: 1fr 1fr; } .card, .question { padding: 24px; } }
+
+/* Focus study layer: covers the app chrome and the today card, one question per screen,
+   with the answer slot fixed in the thumb zone. */
+.study { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); overscroll-behavior: contain; outline: none; animation: study-in 0.26s var(--ease-out-quart); }
+.study-head { flex: none; width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px 8px; }
+button.study-exit { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); }
+button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+.study-progress { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.study-progress-text { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-tertiary); }
+.study-progress-text b { font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.study-progress .bar { height: 4px; }
+.study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; animation: study-q 0.24s var(--ease-out-quart); }
+/* The prompt centers in the free space above; options sit next to the answer slot. */
+.study-prompt { margin-block: auto; text-align: center; }
+/* Fill questions keep the prompt and letter boxes together. */
+.study-main.fill .study-prompt { margin-block: 0; }
+.study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
+h3 { margin-top: 6px; font-family: var(--font-display); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); letter-spacing: 0.04em; }
+.audio-row { min-height: 34px; margin-top: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
+.audio-row.reserved { visibility: hidden; }
+button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
+.audio-message:empty { display: none; }
+.letter-word { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 4px; min-width: 0; font-size: clamp(24px, 7vw, 32px); line-height: 1.5; }
+.visible-letter { white-space: pre; }
+.letter-input { width: 1.4em; min-width: 0; height: 1.75em; padding: 0; box-sizing: border-box; text-align: center; font: inherit; color: var(--color-text-primary); background: var(--color-surface-elevated); border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); }
+.letter-input:focus { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.letter-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+.letter-input.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
+.letter-input.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); }
+.correct-word { margin-top: 10px; text-align: center; overflow-wrap: anywhere; }
+.correct-word strong { font-family: var(--font-display); font-size: 20px; color: var(--color-accent-green); }
+.correct-word.reserved { visibility: hidden; }
+.options { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.options button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; text-align: left; background: var(--color-surface-elevated); }
+.options button:disabled { opacity: 1; }
+.options button:disabled:not(.correct):not(.wrong) { opacity: 0.5; }
+.key { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; font-size: 11px; font-weight: 600; color: var(--color-text-tertiary); background: var(--color-surface-subtle); border-radius: var(--radius-sm); }
+.text { flex: 1; min-width: 0; font-size: 16px; }
+.options button.selected { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
+.options button.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
+.options button.correct .key { color: var(--color-surface-elevated); background: var(--color-accent-green); }
+.options button.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); animation: shake 0.32s var(--ease-out-quart); }
+.options button.wrong .key { color: var(--color-surface-elevated); background: var(--color-accent-red); }
+.mark { flex: none; width: 26px; height: 26px; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--color-surface-elevated); border-radius: var(--radius-full); animation: pop 0.26s var(--ease-spring); }
+.correct .mark { background: var(--color-accent-green); } .wrong .mark { background: var(--color-accent-red); }
+.study-main.done { text-align: center; }
+.study-done { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.study-done .checkin.done { align-self: center; }
+.done-mark { width: 64px; height: 64px; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: var(--color-accent-green); background: var(--color-accent-green-bg); border-radius: var(--radius-full); }
+.done-mark[data-unavailable] { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); }
+.study-done h2 { font-family: var(--font-display); font-size: 26px; }
+.study-done b { font-family: var(--font-mono); color: var(--color-text-primary); }
+.study-empty { text-align: center; color: var(--color-text-tertiary); }
+.study-foot { flex: none; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
+.study-foot .message, .study-foot .loading { flex: 1 1 100%; }
+.study-btn { flex: 1 1 100%; min-height: 54px; font-size: 16px; }
+.study-btn.half { flex: 1 1 0; }
+.study-keys { display: none; flex: 1 1 100%; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+@media (min-width: 560px) { .card { padding: 24px; } }
 @media (hover: none) { .key { display: none; } }
-@media (max-width: 480px) { .meters { grid-template-columns: 1fr; gap: 12px; } .card, .question { padding: 16px; } }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes pop { 0% { transform: scale(0.97); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
+@media (max-width: 480px) { .meters { grid-template-columns: 1fr; gap: 12px; } .card { padding: 16px; } }
+/* Short viewports tighten spacing first; only the question area may scroll. */
+@media (max-height: 640px) {
+  .study-main { gap: 8px; }
+  h3 { font-size: 30px; }
+  .audio-row { margin-top: 6px; }
+  .options { gap: 7px; }
+  .options button { min-height: 46px; padding: 7px 12px; }
+  .text { font-size: 15px; }
+  .study-btn { min-height: 48px; }
+}
+@media (min-width: 1024px) {
+  .study { padding-top: 0; }
+  .study-head { padding: 22px 24px 8px 14px; }
+  .study-main { gap: 24px; }
+}
+@media (min-width: 1024px) and (hover: hover) { .study-keys { display: block; } }
+@keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .question, .feedback, .options button, .checkin.done { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done { animation: none; } }
 </style>
