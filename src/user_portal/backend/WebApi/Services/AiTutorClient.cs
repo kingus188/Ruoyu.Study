@@ -13,7 +13,7 @@ public sealed class AiTutorClient(IHttpClientFactory factory, AiTutorOptions opt
     internal static SocketsHttpHandler CreateHandler() => new()
     {
         UseCookies = false, AllowAutoRedirect = false, ConnectTimeout = AiTutorOptions.ConnectTimeout,
-        AutomaticDecompression = DecompressionMethods.None
+        AutomaticDecompression = DecompressionMethods.None, ActivityHeadersPropagator = null
     };
 
     public async Task<IActionResult> ExecuteAsync(HttpRequest request, bool solve)

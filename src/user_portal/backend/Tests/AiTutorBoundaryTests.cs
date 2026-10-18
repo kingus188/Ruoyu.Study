@@ -315,7 +315,7 @@ public sealed class AiTutorBoundaryTests
             Assert.Equal("https://command.test/", command.Build()["AiTutorService:Url"]);
         }
         finally { Environment.SetEnvironmentVariable("AiTutorService__Url", previous); }
-        using var handler = AiTutorClient.CreateHandler(); Assert.False(handler.UseCookies); Assert.False(handler.AllowAutoRedirect); Assert.Equal(TimeSpan.FromSeconds(5), handler.ConnectTimeout); Assert.Equal(DecompressionMethods.None, handler.AutomaticDecompression);
+        using var handler = AiTutorClient.CreateHandler(); Assert.False(handler.UseCookies); Assert.False(handler.AllowAutoRedirect); Assert.Null(handler.ActivityHeadersPropagator); Assert.Equal(TimeSpan.FromSeconds(5), handler.ConnectTimeout); Assert.Equal(DecompressionMethods.None, handler.AutomaticDecompression);
         Assert.Equal(TimeSpan.FromSeconds(110), new AiTutorOptions(null).OperationTimeout);
         using var f = new AiTutorFactory(); using var client = f.CreateClient(); using var outbound = f.Services.GetRequiredService<IHttpClientFactory>().CreateClient("AiTutor"); Assert.Equal(Timeout.InfiniteTimeSpan, outbound.Timeout);
     }
@@ -323,21 +323,39 @@ public sealed class AiTutorBoundaryTests
     [Fact]
     public async Task RealSocketsDoNotPersistCookiesFollowRedirectsOrLeakCallerHeadersAsync()
     {
+        using var listener = new ActivityListener { ShouldListenTo = _ => true,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllData };
+        ActivitySource.AddActivityListener(listener);
+        using var activity = new Activity("synthetic-caller").SetIdFormat(ActivityIdFormat.W3C).Start();
+        activity.AddBaggage("synthetic", "baggage-canary");
         var builder = WebApplication.CreateBuilder(); builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0));
-        await using var server = builder.Build(); var calls = 0; var redirected = 0; var cookies = new List<string>();
+        await using var server = builder.Build(); var calls = 0; var redirected = 0; var cookies = new List<string>(); var controlSawBaggage = false;
+        server.MapPost("/diagnostic", (HttpContext context) =>
+        {
+            controlSawBaggage = context.Request.Headers["baggage"].ToString().Contains("baggage-canary")
+                || context.Request.Headers["Correlation-Context"].ToString().Contains("baggage-canary");
+            return Results.Ok();
+        });
         server.MapPost("/prefix/api/v1/problems/recognize", async context =>
         {
             calls++; cookies.Add(context.Request.Headers.Cookie.ToString()); Assert.Equal(0, context.Request.Headers.Authorization.Count); Assert.False(context.Request.Headers.ContainsKey("X-Admin-AppSecret"));
+            Assert.False(context.Request.Headers.ContainsKey("baggage")); Assert.False(context.Request.Headers.ContainsKey("traceparent")); Assert.False(context.Request.Headers.ContainsKey("tracestate"));
+            Assert.False(context.Request.Headers.ContainsKey("Correlation-Context"));
             context.Response.ContentType = "application/json";
             if (calls == 1) { context.Response.Headers.SetCookie = "provider-cookie=private; Path=/"; await context.Response.WriteAsync("{\"subject\":\"\",\"question\":\"q\"}"); }
             else { context.Response.StatusCode = 302; context.Response.Headers.Location = "/redirect"; await context.Response.WriteAsync("{}"); }
         });
         server.Map("/redirect", () => { redirected++; return "private"; }); await server.StartAsync();
         var address = server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var control = new HttpClient(new SocketsHttpHandler());
+        using var controlResponse = await control.PostAsync(address + "/diagnostic", null);
+        Assert.True(controlSawBaggage); // The control proves active runtime propagation, not an inert header check.
         using var f = new AiTutorFactory { RealTransport = true, Url = address + "/prefix" }; using var client = f.CreateClient();
         foreach (var status in new[] { 200, 502 })
         {
             using var request = Request("{\"text\":\"q\"}"); request.Headers.Add("Cookie", "caller-cookie=private"); request.Headers.Add("X-Admin-AppSecret", "private");
+            request.Headers.Add("baggage", "synthetic=baggage-canary"); request.Headers.Add("traceparent", activity.Id);
             using var response = await client.SendAsync(request); Assert.Equal(status, (int)response.StatusCode); Assert.False(response.Headers.Contains("Set-Cookie"));
         }
         Assert.Equal(2, calls); Assert.Equal(0, redirected); Assert.All(cookies, x => Assert.Empty(x)); await server.StopAsync();
