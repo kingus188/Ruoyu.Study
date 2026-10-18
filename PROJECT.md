@@ -45,7 +45,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|-----------|--------|
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。本仓库仓内服务不再直接消费它，测试环境仍为 Doctheca 部署 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
-| Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库与出题：公共只读词书 API（匿名，仅限内网开放）与管理端（SignaCore 托管登录）；测试环境以其 GHCR 官方镜像作为外部依赖重新部署 | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
+| Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题及教材录音内容主责：公共只读 API（匿名，仅限内网开放）与 SignaCore 托管管理端；本仓库 Student/BFF/播放器消费录音，兼容镜像固定及真实私有存储验收见[部署入口](docs/deploy-test/TextbookAudio.md) | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
 
 > 原基础服务 doc-converter（LibreOffice 文档转 PDF）已随 ADR-0009 废弃删除，其能力由 StructaDoc 内置转换回退覆盖。
 >

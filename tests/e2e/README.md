@@ -1,4 +1,4 @@
-# Worker 验证与可选 Admin 抽查
+# 跨服务 E2E 验证
 
 01–03 验证上传、后台处理和审核后的持久结果，使用调用测试的程序准备的学生、教师关系和签名身份；无需共享 HTTPS 登录环境、手机、密码、浏览器会话或外部 Admin。脚本使用现有服务接口，不创建认证服务、不签发任意令牌、不改变学生绑定和教师科目。调用者须预建自有学生和科目 1 的教师授权，目标服务负责验证身份。
 
@@ -89,3 +89,16 @@ bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 Admin transport 的同源 Cookie/CSRF、正常 CA/TLS、单次写、重定向拒绝、失败废弃会话等保证保持；仅数字 loopback 本机 HTTP 用于自动回归。401/403 时普通重新登录后显式重跑，不自动 refresh 或 Bearer 降级。可通过 `E2E_INCLUDE_ADMIN_CASE=true` 显式把 case04 加到默认批次；这项部署抽查不是本仓库代码验收前置。case04 仅清理其确切自有学生，清理失败不会抹掉原失败。
+
+## Real textbook audio case05
+
+`bash tests/e2e/run.sh 05-textbook-audio.py` explicitly exercises a genuine owned
+SignaCore/Lexarbor/Student/User Portal deployment and private HTTPS S3 media.
+It requires exact pinned component identities, synthetic real logins/two linked
+students, legal MP3 bytes, normal browser CA trust and the separately opted-in
+exact-resource storage fault helper. Inputs, upgrade order, proxy/CORS/limits,
+fault ownership, real expiry, evidence scopes and recovery are documented in
+[Textbook audio deployment acceptance](../../docs/deploy-test/TextbookAudio.md).
+It is excluded from the default Worker batch. The standard-library safety checks
+are `python3 -m unittest tests.e2e.test_textbook_audio`; they do not establish real
+deployment or physical-device acceptance.
