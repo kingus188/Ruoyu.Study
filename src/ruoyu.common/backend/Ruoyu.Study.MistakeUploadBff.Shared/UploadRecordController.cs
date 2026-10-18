@@ -44,6 +44,7 @@ public class UploadRecordController : ControllerBase
         }
 
         var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
+        if (page < 1) page = 1;
         var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 50) pageSize = 50;
@@ -86,14 +87,14 @@ public class UploadRecordController : ControllerBase
                 items.Add(item);
             }
 
-            var allItems = items
+            // Student already returns only the requested page; sort within that page.
+            var pagedItems = items
                 .OrderBy(i => i.SortOrder)
                 .ThenByDescending(i => i.CreatedAt)
                 .ToList();
 
             var totalCount = result.TotalCount;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
-            var pagedItems = allItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
             return Ok(new PendingListResponse
             {

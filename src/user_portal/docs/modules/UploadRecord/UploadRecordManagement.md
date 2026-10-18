@@ -16,7 +16,7 @@
 
 | 端点 | 当前行为 |
 |---|---|
-| `GET /api/pending/list` | 支持 `page`、`pageSize`（默认 10，最大 50）；按页向 Student 查询全部状态的记录，并对返回的这一页按 returned → failed → Pending → Processing → 其他排序，同组按创建时间倒序；每条含缩略图与图片 URL、`comments`、`returnReason` |
+| `GET /api/pending/list` | 支持 `page`（默认 1，小于 1 时按 1 处理）、`pageSize`（默认 10，最大 50）；按页向 Student 查询全部状态的记录，并对返回的这一页按 returned → failed → Pending → Processing → 其他排序，同组按创建时间倒序；每条含缩略图与图片 URL、`comments`、`returnReason` |
 | `POST /api/pending/batch-status` | 请求体 `{ ids: [...] }`；`ids` 为空时返回空数组。按学生最近 500 条记录判断，每项返回 `id`、`exists`、`status`，不存在的记录为 `exists=false, status=null`。前端用它静默清理列表中已被处理的条目 |
 | `GET /api/upload-record/list` | `category=pending` 时取学生最近 100 条记录，只保留状态 1、2、4，按创建时间倒序全部返回；否则使用 Student 分页 |
 | `GET /api/upload-record/{id}` | 返回记录详情；记录不存在或 Student 返回失败时为 200 `success=false` "记录不存在" |

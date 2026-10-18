@@ -117,6 +117,152 @@ public class UploadRecordControllerTests : TestBase
         body.Should().Contain("failReason");
     }
 
+    [Fact]
+    public async Task PendingList_Page2_ReturnsStudentPage2Records()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        SetupPagedUploadRecords(
+            new UploadRecordDto { Id = "r1", Status = 2, CreatedAt = "2024-01-04" },
+            new UploadRecordDto { Id = "r2", Status = 2, CreatedAt = "2024-01-03" },
+            new UploadRecordDto { Id = "r3", Status = 2, CreatedAt = "2024-01-02" },
+            new UploadRecordDto { Id = "r4", Status = 2, CreatedAt = "2024-01-01" });
+
+        // Act
+        var response = await Client.GetAsync("/api/pending/list?studentId=student-1&page=2&pageSize=2");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+        root.GetProperty("data").EnumerateArray()
+            .Select(i => i.GetProperty("id").GetString())
+            .Should().Equal("r3", "r4");
+        root.GetProperty("total").GetInt32().Should().Be(4);
+        root.GetProperty("totalPages").GetInt32().Should().Be(2);
+        root.GetProperty("page").GetInt32().Should().Be(2);
+        root.GetProperty("pageSize").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task PendingList_EveryPage_ReturnsThatPageOfStudentRecords()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        SetupPagedUploadRecords(Enumerable.Range(1, 5)
+            .Select(n => new UploadRecordDto { Id = $"r{n}", Status = 2, CreatedAt = $"2024-01-{10 - n:00}" })
+            .ToArray());
+
+        var expectedPages = new[]
+        {
+            new[] { "r1", "r2" },
+            new[] { "r3", "r4" },
+            new[] { "r5" },
+        };
+
+        for (var page = 1; page <= expectedPages.Length; page++)
+        {
+            // Act
+            var response = await Client.GetAsync($"/api/pending/list?studentId=student-1&page={page}&pageSize=2");
+
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = json.RootElement;
+            root.GetProperty("totalPages").GetInt32().Should().Be(3);
+            root.GetProperty("data").EnumerateArray()
+                .Select(i => i.GetProperty("id").GetString())
+                .Should().Equal(expectedPages[page - 1], $"page {page} should hold Student's page {page}");
+        }
+    }
+
+    [Fact]
+    public async Task PendingList_Page2_SortsByStatusWithinPage()
+    {
+        // Arrange: Student orders by CreatedAt desc; page 2 (pageSize 4) holds p1..p4.
+        SetupAuthenticatedClient();
+        SetupPagedUploadRecords(
+            new UploadRecordDto { Id = "a1", Status = 2, CreatedAt = "2024-02-08" },
+            new UploadRecordDto { Id = "a2", Status = 2, CreatedAt = "2024-02-07" },
+            new UploadRecordDto { Id = "a3", Status = 2, CreatedAt = "2024-02-06" },
+            new UploadRecordDto { Id = "a4", Status = 2, CreatedAt = "2024-02-05" },
+            new UploadRecordDto { Id = "p1", Status = 2, CreatedAt = "2024-01-04" },
+            new UploadRecordDto { Id = "p2", Status = 1, CreatedAt = "2024-01-03" },
+            new UploadRecordDto { Id = "p3", Status = 4, CreatedAt = "2024-01-02" },
+            new UploadRecordDto { Id = "p4", Status = 5, CreatedAt = "2024-01-01" });
+
+        // Act
+        var response = await Client.GetAsync("/api/pending/list?studentId=student-1&page=2&pageSize=4");
+
+        // Assert: returned(5), failed(4), pending(1), processing(2)
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("data").EnumerateArray()
+            .Select(i => i.GetProperty("id").GetString())
+            .Should().Equal("p4", "p3", "p2", "p1");
+    }
+
+    [Theory]
+    [InlineData("&page=3&pageSize=7", 3, 7)]
+    [InlineData("&page=0", 1, 10)]
+    [InlineData("&page=-2", 1, 10)]
+    [InlineData("", 1, 10)]
+    public async Task PendingList_ForwardsPageToStudentAndEchoesIt(string query, int expectedPage, int expectedPageSize)
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        int capturedPage = 0;
+        int capturedPageSize = 0;
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<string, int, int, int, CancellationToken>((_, _, page, pageSize, _) =>
+            {
+                capturedPage = page;
+                capturedPageSize = pageSize;
+            })
+            .ReturnsAsync(new UploadRecordsPage { TotalCount = 0 });
+
+        // Act
+        var response = await Client.GetAsync($"/api/pending/list?studentId=student-1{query}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        capturedPage.Should().Be(expectedPage);
+        capturedPageSize.Should().Be(expectedPageSize);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("page").GetInt32().Should().Be(expectedPage);
+        json.RootElement.GetProperty("pageSize").GetInt32().Should().Be(expectedPageSize);
+    }
+
+    /// <summary>
+    /// Mocks Student's upload-record list the way the real repository pages it:
+    /// CreatedAt descending, then Skip((page - 1) * pageSize).Take(pageSize).
+    /// </summary>
+    private void SetupPagedUploadRecords(params UploadRecordDto[] records)
+    {
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, int _, int page, int pageSize, CancellationToken _) =>
+            {
+                var result = new UploadRecordsPage { TotalCount = records.Length };
+                result.Items.AddRange(records
+                    .OrderByDescending(r => r.CreatedAt)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize));
+                return result;
+            });
+    }
+
     // ========== POST /api/pending/batch-status ==========
 
     [Fact]
