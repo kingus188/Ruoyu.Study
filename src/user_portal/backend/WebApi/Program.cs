@@ -81,6 +81,13 @@ builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 builder.Services.AddScoped<StudentVocabularyProxyService>();
+builder.Services.AddScoped<StudentTextbookAudioProxyService>();
+builder.Services.AddHttpClient("StudentTextbookAudio", (sp, client) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
 
 builder.Services.Configure<FormOptions>(options =>
 {
@@ -158,6 +165,13 @@ app.Logger.LogInformation("Listening: http://+:{Port}", httpPort);
 app.Logger.LogInformation("Downstream: Teacher Portal={TeacherPortal}",
     builder.Configuration["TeacherPortal:Url"] ?? "(not configured)");
 
+// Cover routing, CORS and authorization failures as well as successful links.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/textbook-audio"))
+        context.Response.OnStarting(() => { context.Response.Headers.CacheControl = "no-store"; return Task.CompletedTask; });
+    await next(context);
+});
 app.UseCors();
 
 if (app.Environment.IsDevelopment())

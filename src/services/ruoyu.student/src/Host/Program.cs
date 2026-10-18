@@ -101,6 +101,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 // Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
 // 基地址来自 Consul/环境变量/appsettings 的 Lexarbor:BaseUrl（空默认值 = 未配置）。
 builder.Services.Configure<LexarborOptions>(builder.Configuration.GetSection(LexarborOptions.SectionName));
+builder.Services.AddHttpClient("LexarborTextbookAudio", client => client.Timeout = TimeSpan.FromSeconds(5))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
 builder.Services.AddHttpClient<ILexarborClient, LexarborClient>()
     .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
@@ -174,6 +176,7 @@ using (var scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
 }
 
+app.UseTextbookAudioNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -182,6 +185,7 @@ app.MapImageUploadHttpEndpoints();
 app.MapOssHttpEndpoints();
 app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();
+app.MapTextbookAudioHttpEndpoints();
 app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();
