@@ -2,6 +2,46 @@
 
 只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。三个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
 
+## Textbook audio
+
+Run `npm ci && npm run build` in `src/user_portal/frontend`, then from the
+repository root run `node --test tests/frontend/textbook-audio.test.cjs` and
+the existing vocabulary-learning/login regressions. The focused Node tests
+execute the actual Vue composable and compile/render the production SFC
+with controlled HTTP and an Audio substitute. They cover audio-only/no-plan
+catalogs, stable paging, selection and lifecycle races, one renewal, latest
+pause/seek/stop intent, stale media events, play refusal and accessible labels.
+
+With the existing external Playwright runtime on `NODE_PATH`, run
+`node tests/frontend/textbook-audio.browser.cjs`. It starts and stops its own
+dynamic numeric-loopback fixture and isolated Chromium pages; no product
+dependency is added. The actual production build and native HTMLAudioElement
+decode/play a generated MP3 at 360×800, 390×844 and 1440×900. The check covers
+pause/seek/speed/loop, two tracks, cross-page navigation, keyboard activation,
+errors, expiry limits, student/leaving/logout release, privacy and overflow.
+Set `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to save screenshots for pixel inspection.
+
+For interactive inspection run `node tests/frontend/textbook-audio-fixture.cjs`,
+open its printed loopback URL and log in with a synthetic `fixture-account`
+and any synthetic password. In “单词 → 教材录音” choose 教材甲 and its first
+unit. The second unit is empty; both units have zero words.
+`POST /__control` with JSON can set `scenario` to normal/empty/forbidden/
+missing/disabled/quota/failure/link-failure/expired, `delay` for directory
+responses and `linkDelay` for playback responses (milliseconds).
+`{ "reset": true }` restores defaults. `GET /__evidence` records only
+path/method/student/page, media credential-presence booleans and counts,
+never signed URLs or credential values. Stop only your own fixture process
+and close its pages.
+
+The tone's provenance is in `fixtures/textbook-audio/README.md`. Native
+Chromium media against controlled loopback responses is separate from
+Audio-substitute lifecycle evidence. Neither proves real SignaCore,
+Lexarbor/private storage/CORS deployment, physical-phone/iOS/Safari/Firefox
+playback, offline use or immediate signed-link revocation. Full-chain
+acceptance remains a deployment task; the
+[capability](../../src/user_portal/docs/modules/TextbookAudio.md) defines that
+boundary.
+
 仓库根执行：
 
 ```bash
