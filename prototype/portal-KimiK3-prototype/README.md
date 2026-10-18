@@ -24,7 +24,7 @@ Data and mutations exist only in page memory. Refresh resets the demo; portals d
 | --- | --- | --- |
 | Family | `#/home?open=record` | Inspect a returned upload, append/delete an image, resubmit; only returned records are editable. |
 | Family | `#/homework` | Submit a normal assignment; append up to nine photos per batch and 30 in total, including after grading. Submit today's check-in twice to replace photos without adding another completed day. |
-| Family | `#/plans`, `#/stats`, `#/vocab` | Inspect teacher-controlled restrictions, switch student, create a student-owned plan, study new words or independently review due cards. |
+| Family | `#/plans`, `#/stats`, `#/vocab` | Inspect teacher-controlled restrictions, switch student, create a student-owned plan, study new words or independently review due cards in the full-screen focus layer (one question per screen, fixed bottom action, ✕/Esc exits). |
 | Family | `#/me` | Switch the current student separately from setting the default; use the password/SMS demonstration and password-change validation. |
 | Staff | `#/review?open=rdetail` | Review across students by authorized subject; edit subject/grade/root cause, reanalyze, confirm individually or return with a reason of at most 500 characters. |
 | Teacher | `#/work` | Select a student; create a task, edit/delete a normal task and inspect process events. Open a submission to grade or update the grade. |

@@ -32,6 +32,7 @@ Interaction walkthroughs include:
 - Review confirmation reduces the queue from seven to six.
 - Homework image selection, annotation save/reopen and index continuity. An unsaved image-switch attempt opens a guard; cancel retains image 2/3, immediate save succeeds, and closing returns to image 2/3. Closing overlays no longer intercept the next action during their exit transition.
 - Vocabulary correct/unknown feedback and mode switching; first presentation of a new word uses English-to-Chinese.
+- Full-screen vocabulary focus layer at 375×667, 390×844 and 1280×800: the question, options and fixed bottom action fit one screen without scrolling; option marks replace the result banner; ✕/Esc exits and the today card shows the recorded progress.
 - Simulated image upload creates a fifth record.
 - First check-in changes 13 completed days to 14; replacing today's photos keeps 14.
 - Error-state retry, password/SMS form switching, demo login and assistant student switching.
