@@ -42,28 +42,49 @@ export function useVocabularyLearning() {
   let audioRequest: AbortController | null = null
   let player: HTMLAudioElement | null = null
   let audioTimer: ReturnType<typeof setTimeout> | null = null
-  function clearAudio() {
+  let audioFeedbackGeneration = 0
+  let manualAudioRequest: AbortController | null = null
+  let manualAudioPlayed = false, automaticAudioAttempted = false
+  function clearAudio(clearFeedback = true) {
     audioGeneration++
-    audioRequest?.abort(); audioRequest = null
+    audioRequest?.abort(); audioRequest = null; manualAudioRequest = null
     if (player) { player.onerror = null; player.pause(); player.removeAttribute('src'); player.load(); player = null }
-    if (audioTimer !== null) clearTimeout(audioTimer)
-    audioTimer = null; audioLoading.value = null; audioMessage.value = ''
+    audioLoading.value = null
+    if (clearFeedback) {
+      audioFeedbackGeneration++
+      if (audioTimer !== null) clearTimeout(audioTimer)
+      audioTimer = null; audioMessage.value = ''
+    }
   }
-  async function playAudio(locale: VocabularyAudio['locale']) {
+  function automaticAudio() {
+    if (!result.value || !questionVisible.value || manualAudioPlayed || automaticAudioAttempted || manualAudioRequest) return
+    // Consume before any asynchronous work, including missing audio or browser refusal.
+    automaticAudioAttempted = true
+    void initiateAudio('en-US', true)
+  }
+  async function playAudio(locale: VocabularyAudio['locale']) { await initiateAudio(locale, false) }
+  async function initiateAudio(locale: VocabularyAudio['locale'], automatic: boolean) {
     const issued = question.value
     if (!issued || !questionVisible.value || !studentId.value
       || issued.direction !== 'EnglishToChinese' && !result.value) return
-    clearAudio()
-    const epoch = audioGeneration, id = studentId.value, questionId = issued.id
+    // A silent attempt must preserve an earlier manual announcement and its deadline.
+    clearAudio(!automatic)
+    const epoch = audioGeneration, session = generation, id = studentId.value, questionId = issued.id
     const controller = new AbortController()
     audioRequest = controller; audioLoading.value = locale
-    const valid = () => !disposed && epoch === audioGeneration && studentId.value === id
-      && question.value?.id === questionId && questionVisible.value && !controller.signal.aborted
+    if (!automatic) manualAudioRequest = controller
+    const sameScope = () => current(session, id) && question.value === issued && questionVisible.value
+    const valid = () => sameScope() && epoch === audioGeneration && !controller.signal.aborted
     const message = (text: string) => {
-      if (!valid()) return
+      if (automatic || !valid()) return
       audioMessage.value = text
       if (audioTimer !== null) clearTimeout(audioTimer)
-      audioTimer = setTimeout(() => { if (valid()) audioMessage.value = ''; audioTimer = null }, 3000)
+      const feedback = audioFeedbackGeneration
+      audioTimer = setTimeout(() => {
+        if (feedback !== audioFeedbackGeneration) return
+        if (sameScope()) audioMessage.value = ''
+        audioTimer = null
+      }, 3000)
     }
     try {
       const data = await request<VocabularyAudio>(`questions/${encodeURIComponent(questionId)}/audio?studentId=${encodeURIComponent(id)}&locale=${locale}`, controller)
@@ -75,8 +96,14 @@ export function useVocabularyLearning() {
       player = audio
       audio.onerror = () => message('发音暂不可用')
       await audio.play()
+      if (!automatic && valid()) manualAudioPlayed = true
     } catch { message('发音暂不可用') }
-    finally { if (valid()) { audioLoading.value = null; audioRequest = null } }
+    finally {
+      if (valid()) {
+        audioLoading.value = null; audioRequest = null
+        if (manualAudioRequest === controller) { manualAudioRequest = null; automaticAudio() }
+      }
+    }
   }
   // Suggest the next step only on the start screen.
   const recommended = computed<VocabularyMode | null>(() => {
@@ -212,6 +239,7 @@ export function useVocabularyLearning() {
       const scored = await request<VocabularyAnswer>(`questions/${encodeURIComponent(issued)}/answer?studentId=${encodeURIComponent(id)}`, controller, body)
       if (!valid() || question.value?.id !== issued) return
       result.value = scored
+      automaticAudio()
       answered.value++
       if (scored.result === 'Correct') answeredCorrect.value++
       // Refresh failure must retain the committed answer and its correct option.
@@ -257,7 +285,7 @@ export function useVocabularyLearning() {
     await refresh()
   }
   watch(question, value => {
-    clearAudio(); composing.value = false
+    clearAudio(); manualAudioPlayed = false; automaticAudioAttempted = false; composing.value = false
     letters.value = value?.direction === 'FillLetters' ? (value.pattern ?? []).filter(char => char === null).map(() => '') : []
   }, { flush: 'sync' })
   watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })

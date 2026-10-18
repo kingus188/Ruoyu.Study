@@ -78,7 +78,9 @@ FillLetters uses the Chinese prompt, the label “填写缺少的字母” and o
 
 英译中题在题干旁显示“英 🔊”“美 🔊”（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英与填字母只在收到当前题目的判分结果（答对、答错或不认识）后显示同样两个按钮；判分前该位置预留但隐藏且不可聚焦，避免判分后布局跳动。发音按钮位于专注层题干下方，不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
 
-每次手动点击现取一个口音，ready/stale 使用一个 Audio 播放器；不缓存、不自动播放、不合成语音。missing 在按钮旁的 polite live 区域提示“暂无发音”，HTTP/网络、媒体策略拒绝或解码错误提示“发音暂不可用”，约3秒后清空。仅当前请求的口音按钮禁用，学习操作继续可用。新点击取消旧发音请求并停止播放器；换题、隐藏题卡、切学生、退出、离开组件/卸载均取消并 pause、清空 src，迟到响应及媒体回调不得影响新题/学生。URL 只在当前请求与播放器内存中，不写 storage、console 或埋点；媒体播放不附加浏览器 JWT 或 Identity 凭据。
+当前题目判分结果（答对、答错或不认识）到达后、进度刷新之前，默认尝试一次美音 en-US；不等待发音即可继续学习。三个方向、每日学习与自由复习共用规则。当前题目曾成功手动播放任一口音时不再自动尝试；手动请求在途时优先等待它完成，成功则跳过，失败才进行仍属当前题目的单次自动尝试。手动点击可随时取代在途自动播放。自动尝试在异步请求前即消耗次数，缺失、HTTP/网络/无效响应、浏览器策略拒绝或媒体错误均静默降级，不改变已有提示、polite live 区域或其清空时间，不影响学习；进度刷新重试或下一题失败不重播、不重复判分。只有新题或会话才重置次数，无持久化标记；浏览器不保证允许自动播放，仍可手动收听。
+
+每次手动点击现取一个口音，ready/stale 使用一个 Audio 播放器；不缓存、不合成语音。手动请求的 missing 在按钮旁的 polite live 区域提示“暂无发音”，HTTP/网络、媒体策略拒绝或解码错误提示“发音暂不可用”，约3秒后清空。仅当前请求的口音按钮禁用，学习操作继续可用。新点击取消旧发音请求并停止播放器；换题、隐藏题卡、切学生、退出、离开组件/卸载均取消并 pause、清空 src，迟到响应及媒体回调不得影响新题/学生。URL 只在当前请求与播放器内存中，不写 storage、console 或埋点；媒体播放不附加浏览器 JWT 或 Identity 凭据。
 
 Student 未升级时发音404/503只显示暂不可用，其他学习功能继续。Student先部署；浏览器须可访问签名URL，HTTPS页面须使用HTTPS媒体。真实部署与移动设备播放仍须维护者验收，受控替身不代表上线。
 
@@ -86,8 +88,8 @@ Student 未升级时发音404/503只显示暂不可用，其他学习功能继�
 
 - `src/user_portal/backend`：Release build/test；VocabularyLearningBoundaryTests 通过实际 BFF HTTP 验证认证、关联、规范 JSON、出站安全、错误状态与题目投影。
 - `src/user_portal/frontend`：`npm ci`、`npm run build`。
-- 仓库根：`node --test tests/frontend/vocabulary-learning.test.cjs tests/frontend/vocabulary-plans.test.cjs tests/frontend/vocabulary-stats.test.cjs tests/frontend/portal-login.test.cjs`；实际 Vue composable 与编译器验证取消、重试、幂等载荷与已判分结果保留、两方向/口音的按钮、缺失/失败提示、独立音频取消和媒体迟到回调，并用真实模板验证教师调整提示的 7 天窗口、本地日期、无效值和学生切换后清空。
+- 仓库根：`node --test tests/frontend/vocabulary-learning.test.cjs tests/frontend/vocabulary-plans.test.cjs tests/frontend/vocabulary-stats.test.cjs tests/frontend/portal-login.test.cjs`；实际 Vue composable 与编译器验证取消、重试、幂等载荷与已判分结果保留、三方向/口音的按钮、判分后单次自动尝试、手动优先竞态、静默失败不改变提示及计时、独立音频取消和媒体迟到回调，并用真实模板验证教师调整提示的 7 天窗口、本地日期、无效值和学生切换后清空。
 - 受控浏览器 fixture 与使用方式见[前端测试入口](../../../../../tests/frontend/README.md)；模拟数据验证构建页面，不替代真实部署联测。专注答题层须在 375×667、390×844 与桌面宽度检查题目、选项与底部操作一屏放下且无需滚动，判分后不出现额外提示条，✕/Esc 退出后今日卡片进度已刷新。
 - 仓库快速检查与文档检查沿用 AGENTS.md 及 documentation-policy。
 
-无数据库变更。撤除发音按钮与 BFF 发音路由即可回滚发音；撤除每日学习入口可回滚该页面，Student 计划与学习记录保留。
+自动发音可仅撤除判分触发并保留手动播放；没有需迁移的持久化状态。无数据库变更。撤除发音按钮与 BFF 发音路由即可回滚发音；撤除每日学习入口可回滚该页面，Student 计划与学习记录保留。
