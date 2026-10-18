@@ -132,6 +132,14 @@ if ! python3 tests/documentation/test_check_docs.py; then
     exit 1
 fi
 
+# Exercise the actual runner with inert tools before any build or service access.
+if ! python3 -m unittest tests.integration.test_pre_commit; then
+    FAILED_STAGE="阶段 0: Pre-commit runner"
+    FAILED_ERROR="Student 测试分组与失败传播回归失败"
+    FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.integration.test_pre_commit")
+    exit 1
+fi
+
 # Local transport safety is mandatory even when remote E2E is skipped.
 if ! python3 -m unittest tests.e2e.test_admin_session; then
     FAILED_STAGE="阶段 0: Admin E2E transport"
@@ -298,7 +306,13 @@ else
             project_name=$(basename "$project" .csproj)
             echo ""
             echo "  测试: $project_name"
-            if dotnet test "$project" --configuration $CONFIGURATION --no-build --verbosity minimal; then
+            if [ "$project" = "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj" ]; then
+                # The documented cold baselines require separate, sequential processes.
+                test_command=(python3 tests/integration/scripts/run_student_tests.py "$CONFIGURATION")
+            else
+                test_command=(dotnet test "$project" --configuration "$CONFIGURATION" --no-build --verbosity minimal)
+            fi
+            if "${test_command[@]}"; then
                 echo "  ✅ 成功"
             else
                 echo "  ❌ 失败"
