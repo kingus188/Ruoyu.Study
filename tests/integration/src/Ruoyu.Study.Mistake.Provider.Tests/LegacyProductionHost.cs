@@ -57,7 +57,7 @@ internal sealed class LegacyProductionHost : IAsyncDisposable
         using var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
         var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
         var sourceRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var directory = Path.Combine(sourceRoot, "Host", "bin", configuration, "net8.0");
+        var directory = Path.Combine(sourceRoot, "Host", "bin", configuration, "net10.0");
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         start.ArgumentList.Add(Path.Combine(directory, "Ruoyu.Study.Mistake.Host.dll"));
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production"; start.Environment["DOTNET_ENVIRONMENT"] = "Production";

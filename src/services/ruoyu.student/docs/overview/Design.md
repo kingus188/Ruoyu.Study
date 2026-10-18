@@ -91,11 +91,11 @@ Host --> Service --> Domain
 
 | 组件 | 技术 | 版本 |
 |------|------|------|
-| 框架 | .NET | 8.0 |
+| 框架 | .NET | 10.0 |
 | 通信 | HTTP (ASP.NET Core WebAPI) | - |
 | 配置中心 | Consul KV (Ruoyu.Study.Consul.Shared) | - |
-| ORM | Entity Framework Core | 8.0.11 |
-| 数据库 | PostgreSQL | (通过 Npgsql 8.0.11) |
+| ORM | Entity Framework Core | 10.0.13 |
+| 数据库 | PostgreSQL | (通过 Npgsql 10.0.3) |
 | 映射 | 手动映射（MapToDto / MapToUploadRecordDto） | - |
 | 图片处理 | Magick.NET-Q8-AnyCPU（由 Common 封装） | 15.0.0 |
 | 测试 | xUnit + Moq | 2.6.6 |

@@ -1,5 +1,5 @@
-ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:8.0
-ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:8.0
+ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0
 # ========== Stage 1: Build & Publish Backend ==========
 FROM ${SDK_IMAGE} AS backend-build
 WORKDIR /src

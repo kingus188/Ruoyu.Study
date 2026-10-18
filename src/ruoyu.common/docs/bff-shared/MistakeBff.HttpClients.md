@@ -26,8 +26,7 @@
 
 ## 依赖
 
-- `Microsoft.Extensions.Http` — `AddHttpClient` DI 扩展
-- `Microsoft.Extensions.Logging.Abstractions` — 结构化日志
+- `Microsoft.AspNetCore.App` FrameworkReference — 提供 `AddHttpClient` DI 扩展（`Microsoft.Extensions.Http`）与结构化日志（`Microsoft.Extensions.Logging.Abstractions`）；.NET 10 升级后 SDK 将这两项显式 PackageReference 标记为冗余（NU1510）并移除，API 仍可用
 
 ## 固定 HTTP 合同与实际消费验证
 

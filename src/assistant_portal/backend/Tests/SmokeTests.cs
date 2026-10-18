@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace AssistantWebApi.Tests;
 
@@ -38,6 +39,7 @@ public class SmokeTests : IClassFixture<WebApplicationFactory<Program>>
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<DbContextOptions<AssistantDbContext>>();
+                    services.RemoveAll<IDbContextOptionsConfiguration<AssistantDbContext>>();
                     services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase(databaseName));
                 });
             })

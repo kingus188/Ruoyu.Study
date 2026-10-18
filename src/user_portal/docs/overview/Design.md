@@ -35,9 +35,9 @@ User Portal 采用 BFF（Backend for Frontend）架构，作为前端与后端�
 
 | 类别 | 技术 | 版本 |
 |------|------|------|
-| 运行时 | .NET | 8.0 |
-| Web 框架 | ASP.NET Core | 8.0 |
-| 认证 | JWT Bearer | Microsoft.AspNetCore.Authentication.JwtBearer 8.0.11 |
+| 运行时 | .NET | 10.0 |
+| Web 框架 | ASP.NET Core | 10.0 |
+| 认证 | JWT Bearer | Microsoft.AspNetCore.Authentication.JwtBearer 10.0.13 |
 | gRPC 客户端 | Grpc.Net.Client | (通过共享库传递引用) |
 | API 文档 | Swashbuckle.AspNetCore | 6.5.0 |
 | 前端 | Vue 3 + Vite + TypeScript | (独立部署) |

@@ -19,6 +19,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Database;
 using TeacherWebApi.Services;
 using Xunit;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace TeacherWebApi.Tests;
 
@@ -294,7 +295,8 @@ public sealed class VocabularyErrorProneBoundaryTests
             var database = "vocabulary-error-prone-" + Guid.NewGuid();
             builder.ConfigureTestServices(services =>
             {
-                services.RemoveAll<DbContextOptions<TeacherDbContext>>(); services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(database));
+                services.RemoveAll<DbContextOptions<TeacherDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>(); services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(database));
                 services.RemoveAll<TeacherDbService>(); services.AddSingleton(Teachers.Object);
                 services.RemoveAll<ISubjectResolver>(); services.AddSingleton(Subjects.Object);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);

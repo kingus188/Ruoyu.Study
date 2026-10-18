@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using TeacherWebApi.Database;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace TeacherWebApi.Tests;
 
@@ -29,6 +30,7 @@ internal sealed class TeacherLoginWebApplicationFactory : WebApplicationFactory<
             services.RemoveAll<IStudentHttpClient>();
             services.AddSingleton(Students.Object);
             services.RemoveAll<DbContextOptions<TeacherDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
             services.AddDbContext<TeacherDbContext>(options => options.UseInMemoryDatabase(databaseName));
         });
     }

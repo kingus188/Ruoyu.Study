@@ -18,6 +18,7 @@ using Xunit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TeacherWebApi.Database;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace TeacherWebApi.Tests;
 
@@ -171,6 +172,7 @@ public sealed class PasswordChangeBoundaryTests
                 services.AddHttpClient(IdentityPasswordChangeClient.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.RemoveAll<DbContextOptions<TeacherDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
                 services.AddDbContext<TeacherDbContext>(options => options.UseInMemoryDatabase(servicesDatabaseName));
                 // Keep production issuer, audience, lifetime and signature checks; replace discovery transport only.
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

@@ -11,6 +11,7 @@ using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using AssistantWebApi.Database;
 using Xunit;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 // Integration tests share the process-wide PostgreSQL env vars
 // (read by Program.cs during host build). Disable parallelization so that
@@ -57,6 +58,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             // Override DbContext with EF Core InMemory to avoid needing a real PostgreSQL instance.
             services.RemoveAll<DbContextOptions<AssistantDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<AssistantDbContext>>();
             services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase(databaseName));
 
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)

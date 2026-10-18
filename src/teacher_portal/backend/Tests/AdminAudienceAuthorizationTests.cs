@@ -17,6 +17,7 @@ using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using TeacherWebApi.Database;
 using Xunit;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 // The JWT pipeline factories mutate process-wide environment variables that
 // Program.cs reads during host build, so test classes must run sequentially.
@@ -351,6 +352,7 @@ public sealed class AdminAudienceAuthorizationTests
                 services.AddSingleton(new Mock<IMistakeHttpClient>().Object);
 
                 services.RemoveAll<DbContextOptions<TeacherDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
                 services.AddDbContext<TeacherDbContext>(options => options.UseInMemoryDatabase(databaseName));
 
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, UseStaticSigningKeys);

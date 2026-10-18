@@ -62,8 +62,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 ## 技术栈
 
-- **后端**：.NET 8 + ASP.NET Core / gRPC
-- **ORM**：EF Core 8.0 + Npgsql
+- **后端**：.NET 10 + ASP.NET Core / gRPC
+- **ORM**：EF Core 10.0 + Npgsql
 - **前端**：Vue 3.5 + TypeScript + Vite
 - **对象存储**：SeaweedFS（S3 兼容）
 - **全文检索**：OpenSearch

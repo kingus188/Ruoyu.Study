@@ -17,7 +17,7 @@ User Portal 是面向学生用户的 BFF（Backend for Frontend）服务，为 V
                     +--------v---------+
                     |   User Portal    |
                     |  (port 5003)     |
-                    |  ASP.NET Core 8  |
+                    |  ASP.NET Core 10  |
                     +--+----+----+-----+
                        |    |    |
           +------------+    |    +------------+

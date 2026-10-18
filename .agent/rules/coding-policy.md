@@ -14,8 +14,8 @@
 
 ## 2. 目标框架与版本约束
 
-- 最高支持版本为 **.NET 8.0**。
-- 纯类库优先 `netstandard2.0` 或 `netstandard2.1`；可执行项目使用 `net8.0`。
+- 最高支持版本为 **.NET 10.0**。
+- 纯类库优先 `netstandard2.0` 或 `netstandard2.1`；可执行项目使用 `net10.0`。
 - 禁止新增 `.NET 6.0`、`.NET 5.0`、`.NET Framework 4.x`。
 - 所有项目默认：`<LangVersion>latest</LangVersion>`、`<Nullable>enable</Nullable>`。
 
