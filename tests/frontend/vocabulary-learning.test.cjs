@@ -104,9 +104,11 @@ async function rendered(state) {
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{}})
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>state},context.exports)
- return renderToString(vue.createSSRApp(context.exports.default))
+ const ssr={}
+ const html=await renderToString(vue.createSSRApp(context.exports.default),ssr)
+ return html+(ssr.teleports?.body??'')
 }
-// The focus layer is rendered after the inert today card; layer assertions use only its markup.
+// Include the body teleport after the inert today card; layer assertions use only its markup.
 const layer = html => { const start=html.indexOf('class="study"');return start<0?'':html.slice(start) }
 const correctMark = /aria-label="正确答案"/, banner = /答对了|答错了|已记录不认识/
 for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer remains rendered when plan ends during ${phase}`,async()=>{
@@ -394,6 +396,7 @@ function learningUI(h) {
  const context=vm.createContext({exports:{},window:browser,document,console:{warn:(...v)=>h.logs.push(v),error:(...v)=>h.logs.push(v),log:(...v)=>h.logs.push(v)}})
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>h.state},context.exports)
  const make=(tag,text='')=>vue.markRaw({tag,text,props:{},children:[],parent:null,value:'',selected:0,focus(){if(this.props.disabled)return;document.activeElement=this;this.props.onFocus?.({target:this})},select(){this.selected++},scrollIntoView(options){scrolls.push({tag:this.tag,options})},contains(node){return this===node||this.children.some(child=>child.contains(node))}})
+ const body=make('body')
  const renderer=vue.createRenderer({
   createElement:tag=>make(tag),createText:text=>make('#text',text),createComment:text=>make('#comment',text),
   setText:(node,text)=>node.text=text,setElementText:(node,text)=>{node.text=text;node.children=[]},
@@ -401,12 +404,14 @@ function learningUI(h) {
   insert:(node,parent,anchor=null)=>{if(node.parent){const i=node.parent.children.indexOf(node);if(i>=0)node.parent.children.splice(i,1)}node.parent=parent;const i=anchor?parent.children.indexOf(anchor):-1;if(i<0)parent.children.push(node);else parent.children.splice(i,0,node)},
   remove:node=>{const i=node.parent?.children.indexOf(node);if(i>=0)node.parent.children.splice(i,1);node.parent=null},
   parentNode:node=>node.parent,nextSibling:node=>node.parent?.children[node.parent.children.indexOf(node)+1]??null,
+  querySelector:selector=>selector==='body'?body:null,
  })
- const container=make('root'),app=renderer.createApp(context.exports.default);app.mount(container)
- const all=()=>{const out=[];const visit=node=>{out.push(node);node.children.forEach(visit)};visit(container);return out}
+ const container=make('app');body.children.push(container);container.parent=body
+ const app=renderer.createApp(context.exports.default);app.mount(container)
+ const all=()=>{const out=[];const visit=node=>{out.push(node);node.children.forEach(visit)};visit(body);return out}
  const text=node=>node.text+node.children.map(text).join('')
  const event=(node,extra={})=>({target:node,isComposing:false,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true},...extra})
- return {document,listeners,viewport,visual:browser.visualViewport,scrolls,all,text,inputs:()=>all().filter(node=>node.tag==='input'),button:label=>all().find(node=>node.tag==='button'&&text(node)===label),
+ return {body,container,document,listeners,viewport,visual:browser.visualViewport,scrolls,all,text,inputs:()=>all().filter(node=>node.tag==='input'),button:label=>all().find(node=>node.tag==='button'&&text(node)===label),
   input(index,value,extra={}){const node=this.inputs()[index];node.value=value;node.props.onInput(event(node,extra))},
   paste(index,value){const node=this.inputs()[index],e=event(node,{clipboardData:{getData:()=>value}});node.props.onPaste(e);return e},
   key(index,key,extra={}){const node=this.inputs()[index],e=event(node,{key,...extra});node.props.onKeydown(e);return e},
@@ -419,6 +424,21 @@ function learningUI(h) {
 const fillQuestion={id:'fill-question',kind:'Review',direction:'FillLetters',prompt:'交谈；会话',pattern:['c','o',null,'v',null,'r',null,'a',null,'i',null,'n'],expiresAt:'2030-01-01T12:00:00Z'}
 const fillScore=(result='Correct',word='conversation')=>({questionId:fillQuestion.id,result,correctOptionId:null,correctWord:word,rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
 const fillFetch=(url,o)=>isAudio(url)?response(audioResult()):url.includes('/next?')?response({status:'question',question:fillQuestion}):url.includes('/answer?')?response(fillScore(JSON.parse(o.body).unknown?'Unknown':'Correct')):basic(url,o)
+for(const direction of ['EnglishToChinese','ChineseToEnglish','FillLetters'])test(`${direction} layer escapes the portal container; next and exit work, unmount clears the overlay`,async()=>{
+ let issued=0
+ const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:{...(direction==='FillLetters'?fillQuestion:question),direction,id:`question-${++issued}`}}):url.includes('/answer?')?response(direction==='FillLetters'?fillScore('Unknown'):score('Unknown')):basic(url,o))
+ const ui=learningUI(h),study=()=>ui.all().find(node=>node.props.class==='study')
+ await flush();assert.equal(study(),undefined)
+ await h.state.start('review');await flush()
+ const overlay=study();assert.equal(overlay.parent,ui.body);assert.equal(ui.container.contains(overlay),false)
+ const exit=ui.all().find(node=>node.props['aria-label']==='退出背单词')
+ assert.ok(overlay.contains(exit));assert.ok(overlay.contains(ui.button('不认识')))
+ await ui.click('不认识');await flush();assert.ok(overlay.contains(ui.button('下一题')))
+ await ui.click('下一题');await flush();assert.equal(h.state.question.value.id,'question-2');assert.equal(study(),overlay)
+ exit.props.onClick();await flush();assert.equal(study(),undefined);assert.equal(overlay.parent,null)
+ await h.state.start('review');await flush();assert.equal(study().parent,ui.body)
+ ui.dispose();assert.equal(study(),undefined);assert.equal(ui.body.children.length,1);assert.equal(h.logs.length,0);h.dispose()
+})
 test('fill real SFC renders visible scalar pattern, blank accessibility and initial focus; submit starts disabled',async()=>{
  const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
  assert.match(ui.text(ui.all()[0]),/填写缺少的字母|交谈；会话/);assert.equal(ui.inputs().length,5);assert.equal(ui.document.activeElement,ui.inputs()[0]);assert.ok(ui.inputs()[0].selected)
