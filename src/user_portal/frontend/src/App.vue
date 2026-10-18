@@ -106,10 +106,12 @@
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
+            <button type="button" role="tab" :aria-selected="vocabularySection === 'audio'" :class="{ active: vocabularySection === 'audio' }" @click="setVocabularySection('audio')">教材录音</button>
           </nav>
           <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" />
           <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
-          <VocabularyStats v-else embedded />
+          <VocabularyStats v-else-if="vocabularySection === 'statistics'" embedded />
+          <TextbookAudio v-else />
         </section>
       </div>
 
@@ -184,12 +186,13 @@ import RecordList from './components/RecordList.vue'
 import VocabularyStats from './components/VocabularyStats.vue'
 import VocabularyPlans from './components/VocabularyPlans.vue'
 import VocabularyLearning from './components/VocabularyLearning.vue'
+import TextbookAudio from './components/TextbookAudio.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 
 type TabId = 'records' | 'mistakes' | 'homework' | 'vocabulary' | 'tutor' | 'me'
-type VocabularySection = 'learning' | 'plans' | 'statistics'
+type VocabularySection = 'learning' | 'plans' | 'statistics' | 'audio'
 
 const landingTitle = '把每一次订正，\n都变成下一次的底气。'
 
