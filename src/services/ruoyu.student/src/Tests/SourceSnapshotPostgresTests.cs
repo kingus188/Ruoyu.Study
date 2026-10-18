@@ -430,7 +430,7 @@ public sealed class SourceSnapshotPostgresTests
         try
         {
             await using var transaction = await context.Database.BeginTransactionAsync();
-            await context.Database.ExecuteSqlRawAsync("SET LOCAL ROLE " + role);
+            await context.Database.ExecuteSqlAsync($"SELECT set_config('role', {role}, true)");
             var error = await Assert.ThrowsAsync<PostgresException>(() => context.Database.ExecuteSqlRawAsync(UploadSourceSnapshotSchema.Sql));
             Assert.Equal("42501", error.SqlState); await transaction.RollbackAsync();
             Assert.False(await f.ScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name='upload_source_snapshot')"));

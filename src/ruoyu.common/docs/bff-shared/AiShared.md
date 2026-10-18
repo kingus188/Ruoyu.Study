@@ -145,10 +145,10 @@ public abstract class AiClientOptions
 | `AiClientOptions` | 4 | IsConfigured 空值/空白/有值；默认值 |
 | `SensitiveDataMasker` | 5 | null/空串/短 key(<8)/标准 key/刚好 8 字符 |
 | `OpenAiResponseModels` (MessageContentConverter) | 6 | string 格式 / array+type:text / array+content / array 原始 string (join \n) / null / unknown type → null |
-| `OpenAiSseReader` | 7 | constructor 默认值/自定义值；正常 SSE + [DONE]；空行 + 注释跳过；malformed JSON 跳过；空流；无 [DONE] EOF 终止。**idle timeout 未覆盖**（见下文说明） |
+| `OpenAiSseReader` | 9 | constructor 默认值/自定义值；正常 SSE + [DONE]；空行 + 注释跳过；malformed JSON 跳过；空流；无 [DONE] EOF 终止。idle timeout and caller cancellation with a stalled asynchronous stream |
 | `OpenAiCompatibleClient` | 8 | 构造函数 BaseAddress/Authorization/Timeout；CallAsync 成功；CallAsync 4xx 不重试；CallAsync 5xx 重试；CallStreamingAsync 无 SseReader 抛异常；CallStreamingAsync 成功；CallStreamingAsync 5xx 重试 |
 
-**OpenAiSseReader idle timeout 未覆盖说明**：`StreamReader.ReadLineAsync` 在 .NET 8 中可能通过 `Stream.Read(Span<byte>)` 默认实现走同步 `Read` 路径填充 buffer，而同步 `Read` 不响应 `CancellationToken`，因此难以用 `MemoryStream` 子类模拟 stalled stream 触发 idle timeout。该路径（`OperationCanceledException → TimeoutException`）已通过代码审查验证，并由 doclibrary/mistake 集成测试端到端覆盖。
+**OpenAiSseReader timeout verification (.NET 10)**: EOF is detected from the null result of the awaited `ReadLineAsync`, without a synchronous `EndOfStream` probe. Tests use a stalled `Stream` whose asynchronous read observes cancellation and whose synchronous read throws; they verify idle timeout conversion to `TimeoutException` and preservation of caller cancellation. The in-repository Mistake consumer remains non-streaming; these unit tests do not claim deployed streaming acceptance.
 
 - doclibrary 现有 UT 通过 mock `HttpMessageHandler` 验证 LLM 调用，改造后 mock 方式不变
 - mistake 现有 UT 通过 mock `IHttpClientFactory` 验证 VL 调用，改造后改为 mock `OpenAiCompatibleClient`
