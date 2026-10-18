@@ -5,11 +5,11 @@ using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// 范围词条读取器（IKKT4V）：Domain 端口 IVocabularyScopeEntryReader 的 Lexarbor 实现。
-/// 整书分页读取后按 IKKT3Y 技术决定排序：scope 单元顺序（单元范围 = 计划 unitIds 顺序；
-/// 整书 = 单元号升序，未分配单元的词条排最后）、Section（A、B、无）、Lexarbor 返回顺序。
-/// 词条在范围内的位置单元 = 排序所依据的单元（单元范围计划出题时作为 unitId）。
-/// 词库不可用（含书/单元读取失败）统一映射为 VocabCatalogUnavailableException。
+/// Lexarbor implementation of the ordered scope reader (IKKT4V/IKKT3Y).
+/// Entries follow scope unit order (plan unitIds for unit scopes, ascending unit number
+/// for whole books), then section (unsectioned/other, A, B), then Lexarbor return order.
+/// Whole-book entries without a unit come last. UnitId is the selected in-scope position
+/// used for unit-scoped questions. Catalog failures become VocabCatalogUnavailableException.
 /// </summary>
 public sealed class LexarborScopeEntryReader : IVocabularyScopeEntryReader
 {
@@ -104,8 +104,8 @@ public sealed class LexarborScopeEntryReader : IVocabularyScopeEntryReader
     }
 
     /// <summary>
-    /// 选择词条在范围内的排序位置：单元范围计划取 plan unitIds 顺序内最先命中的位置；
-    /// 整书取单元号最小的位置（未分配单元 → 排最后）。Section 档位：A=0、B=1、无/其他=2。
+    /// Select the earliest scope unit (plan order or ascending unit number), then its
+    /// lowest section rank: unsectioned/other=0, A=1, B=2. Unassigned entries come last.
     /// </summary>
     private static (string? UnitId, int UnitRank, int SectionRank)? SelectPosition(
         LexarborEntry entry, Dictionary<string, int>? unitOrder)
@@ -129,15 +129,18 @@ public sealed class LexarborScopeEntryReader : IVocabularyScopeEntryReader
                 : (inScope.UnitId, unitOrder[inScope.UnitId], SectionRank(inScope.Section));
         }
 
-        var byUnitNumber = positions.OrderBy(position => position.UnitNumber).First();
+        var byUnitNumber = positions
+            .OrderBy(position => position.UnitNumber)
+            .ThenBy(position => SectionRank(position.Section))
+            .First();
         return (byUnitNumber.UnitId, byUnitNumber.UnitNumber, SectionRank(byUnitNumber.Section));
     }
 
     private static int SectionRank(string? section) => section switch
     {
-        "A" => 0,
-        "B" => 1,
-        _ => 2,
+        "A" => 1,
+        "B" => 2,
+        _ => 0,
     };
 }
 
