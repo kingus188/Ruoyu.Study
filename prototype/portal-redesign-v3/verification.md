@@ -25,7 +25,7 @@ done
 python3 tests/documentation/check_docs.py
 ```
 
-Responsive browser verification covers 17 portal routes and the entry gallery across 360×800, 390×844, 768×1024, 1024×900 and 1440×1000: all five destinations in each portal plus the family vocabulary plan/statistics subpages. The check inspects actual viewport dimensions, a rendered heading, nonempty main content, document width and main-scroll-container width. All **90 route/viewport combinations** passed the final sweep, with no blank screen, horizontal overflow or browser console error.
+The original prototype browser verification covered 17 portal routes and the entry gallery across 360×800, 390×844, 768×1024, 1024×900 and 1440×1000: the original five destinations in each portal plus the family vocabulary plan/statistics subpages. The check inspected actual viewport dimensions, a rendered heading, nonempty main content, document width and main-scroll-container width. All **90 route/viewport combinations** passed that sweep, with no blank screen, horizontal overflow or browser console error.
 
 Interaction walkthroughs include:
 
@@ -39,6 +39,16 @@ Interaction walkthroughs include:
 - Gallery role switching changes both the preview and its full-portal destination.
 
 Syntax checks passed for all six JavaScript files. Relative HTML assets and documentation links resolve. The repository documentation checker passed with 651 Markdown files and no baselined broken links. Gallery screenshots replace nested applications; the final normal-navigation and responsive checks produced no console errors.
+
+## AI tutoring regression
+
+Run from the repository root with the existing Playwright installation (set `NODE_PATH` if it lives outside local module resolution):
+
+```sh
+node --test tests/frontend/prototype-ai-tutor.test.cjs
+```
+
+The test serves the existing prototype files over loopback and uses Chromium. It checks all four family entry layouts across the three prototypes, including direct-file loading, navigation, mobile/desktop overflow, recognition/thinking stages, incremental replies, wrong-answer guidance, hints, the full worked solution, local photo previews, escaped text, IME Enter and cancellation on reset/student change/navigation. No service API or external request is expected. This check does not require a production Vite or .NET build.
 
 ## Verification boundaries
 

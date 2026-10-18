@@ -1,6 +1,6 @@
 /* Shared, implementation-backed K3 interactions. All mutations are local fixtures. */
 const K3_TABS = PORTAL.key === 'parent'
-  ? [['home','记录','home'],['mistake','错题本','book'],['homework','作业','pen'],['upload','上传','camera'],['vocab','单词','abc'],['me','我的','user']]
+  ? [['home','记录','home'],['mistake','错题本','book'],['homework','作业','pen'],['upload','上传','camera'],['vocab','单词','abc'],['tutor','AI 辅导','spark'],['me','我的','user']]
   : PORTAL.key === 'teacher'
     ? [['review','待审核','okC'],['mistake','错题本','book'],['work','作业','pen'],['vocab','单词','abc'],['me','我的','user']]
     : [['upload','代传','camera'],['home','记录','home'],['review','审核','okC'],['mistake','错题本','book'],['me','我的','user']];
@@ -44,6 +44,7 @@ function openWhoSheet(){
     openSheet({title:'关联学生', body:`<div class="card me-list">${DB.children.map(k => `<div class="kid-card"><button class="btn btn-ghost" data-kid="${k.id}">${esc(k.name)} · ${k.grade}${k.id===state.child?' · 当前':''}</button><button class="btn btn-ghost btn-sm" data-default="${k.id}" ${k.isDefault?'disabled':''}>${k.isDefault?'默认学生':'设为默认'}</button></div>`).join('')}</div>`});
     $$('#sheetBody [data-kid]').forEach(b => b.onclick = () => {
       if (upRunning) return toast('请等待上传完成','err');
+      k3Tutor.reset();
       state.child = b.dataset.kid; upTiles = []; VQ.q = null; VQ.result = null; VQ.mode = null; state.mkSubj = 0;
       closeSheet(); render(true);
     });
@@ -113,6 +114,7 @@ function openMistake(id){
 }
 
 function render(){
+  if (PORTAL.key === 'parent' && state.tab !== 'tutor') k3Tutor.leave();
   k3Chrome();
   const view=$('#view'), ext=EXT_VIEWS[state.tab];
   view.innerHTML=ext?ext.r():state.tab==='home'?rHome():state.tab==='review'?rReview():state.tab==='mistake'?rMistake():state.tab==='work'?rWork():state.tab==='homework'?rHomework():state.tab==='upload'?rUpload():rMe();
