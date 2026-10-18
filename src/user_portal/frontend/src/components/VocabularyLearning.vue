@@ -52,78 +52,81 @@
           <button :disabled="loading || !today?.canLearnExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再学一组</button>
         </div>
       </div>
-      <div v-if="studying" ref="layer" class="study" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
-        <header class="study-head">
-          <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
-          <div class="study-progress">
-            <div class="study-progress-text"><span>{{ progress.label }}</span><b>{{ progress.total !== undefined ? `${progress.done} / ${progress.total}` : progress.text }}</b></div>
-            <div v-if="progress.total !== undefined" class="bar" :data-full="(progress.done ?? 0) >= progress.total || undefined"><i :style="{ width: percent(progress.done ?? 0, progress.total) + '%' }"></i></div>
-          </div>
-        </header>
-        <div v-if="question && questionVisible" :key="question.id" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
-          <div class="study-prompt">
-            <p class="study-dir">{{ question.direction === 'FillLetters' ? '填写缺少的字母' : question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
-            <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
-            <div v-if="question.direction === 'EnglishToChinese' || result" class="audio-row">
-              <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
-              <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
-              <span class="audio-message" aria-live="polite">{{ audioMessage }}</span>
+      <!-- Keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS. -->
+      <Teleport to="body">
+        <div v-if="studying" ref="layer" class="study" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
+          <header class="study-head">
+            <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+            <div class="study-progress">
+              <div class="study-progress-text"><span>{{ progress.label }}</span><b>{{ progress.total !== undefined ? `${progress.done} / ${progress.total}` : progress.text }}</b></div>
+              <div v-if="progress.total !== undefined" class="bar" :data-full="(progress.done ?? 0) >= progress.total || undefined"><i :style="{ width: percent(progress.done ?? 0, progress.total) + '%' }"></i></div>
             </div>
-            <div v-else class="audio-row reserved" aria-hidden="true"></div>
-            <template v-if="question.direction === 'FillLetters'">
-              <div class="letter-word" lang="en" aria-label="填写缺少的字母">
-                <template v-for="(slot, position) in letterSlots" :key="position">
-                  <span v-if="slot.character !== null" class="visible-letter">{{ slot.character }}</span>
-                  <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
-                    class="letter-input" :class="letterMark(slot.blank, position)" :aria-label="`第 ${slot.blank + 1} 个空`"
-                    :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
-                    :spellcheck="false" inputmode="text" enterkeyhint="done"
-                    @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
-                    @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
-                </template>
+          </header>
+          <div v-if="question && questionVisible" :key="question.id" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
+            <div class="study-prompt">
+              <p class="study-dir">{{ question.direction === 'FillLetters' ? '填写缺少的字母' : question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
+              <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+              <div v-if="question.direction === 'EnglishToChinese' || result" class="audio-row">
+                <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
+                <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
+                <span class="audio-message" aria-live="polite">{{ audioMessage }}</span>
               </div>
-              <p v-if="result" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
-              <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
+              <div v-else class="audio-row reserved" aria-hidden="true"></div>
+              <template v-if="question.direction === 'FillLetters'">
+                <div class="letter-word" lang="en" aria-label="填写缺少的字母">
+                  <template v-for="(slot, position) in letterSlots" :key="position">
+                    <span v-if="slot.character !== null" class="visible-letter">{{ slot.character }}</span>
+                    <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
+                      class="letter-input" :class="letterMark(slot.blank, position)" :aria-label="`第 ${slot.blank + 1} 个空`"
+                      :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
+                      :spellcheck="false" inputmode="text" enterkeyhint="done"
+                      @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
+                      @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
+                  </template>
+                </div>
+                <p v-if="result" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
+                <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
+              </template>
+            </div>
+            <div v-if="question.direction !== 'FillLetters'" class="options">
+              <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
+                :lang="question.direction === 'ChineseToEnglish' ? 'en' : undefined" :class="optionMark(option.optionId)"
+                @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
+            </div>
+          </div>
+          <div v-else-if="finished" class="study-main done">
+            <div class="study-done">
+              <span class="done-mark" :data-unavailable="finished === 'no-reviewable-due-cards' || undefined" aria-hidden="true">{{ finished === 'no-reviewable-due-cards' ? '!' : '✓' }}</span>
+              <h2>{{ finishedTitle }}</h2>
+              <p v-if="finishedDetail">{{ finishedDetail }}</p>
+              <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
+              <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+            </div>
+          </div>
+          <div v-else class="study-main">
+            <p v-if="!loading && !error && !notice" class="study-empty">没有可作答的题目，请返回今日。</p>
+          </div>
+          <footer class="study-foot">
+            <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
+            <p v-if="notice" class="message" role="status">{{ notice }}</p>
+            <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
+            <template v-if="question && questionVisible">
+              <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">下一题</button>
+              <template v-else>
+                <button key="unknown" :disabled="loading || expired || answerLocked || composing" class="secondary study-btn" :class="{ half: question.direction === 'FillLetters' }" @click="answer(null)">不认识</button>
+                <button v-if="question.direction === 'FillLetters'" key="submit" class="primary study-btn half"
+                  :disabled="!canSubmitLetters || composing || loading || expired || answerLocked" @click="submitLetters">提交</button>
+              </template>
+              <p class="study-keys" aria-hidden="true">{{ question.direction === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题' }} · Esc 退出</p>
             </template>
-          </div>
-          <div v-if="question.direction !== 'FillLetters'" class="options">
-            <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
-              :lang="question.direction === 'ChineseToEnglish' ? 'en' : undefined" :class="optionMark(option.optionId)"
-              @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
-          </div>
-        </div>
-        <div v-else-if="finished" class="study-main done">
-          <div class="study-done">
-            <span class="done-mark" :data-unavailable="finished === 'no-reviewable-due-cards' || undefined" aria-hidden="true">{{ finished === 'no-reviewable-due-cards' ? '!' : '✓' }}</span>
-            <h2>{{ finishedTitle }}</h2>
-            <p v-if="finishedDetail">{{ finishedDetail }}</p>
-            <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
-            <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
-          </div>
-        </div>
-        <div v-else class="study-main">
-          <p v-if="!loading && !error && !notice" class="study-empty">没有可作答的题目，请返回今日。</p>
-        </div>
-        <footer class="study-foot">
-          <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
-          <p v-if="notice" class="message" role="status">{{ notice }}</p>
-          <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
-          <template v-if="question && questionVisible">
-            <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">下一题</button>
-            <template v-else>
-              <button key="unknown" :disabled="loading || expired || answerLocked || composing" class="secondary study-btn" :class="{ half: question.direction === 'FillLetters' }" @click="answer(null)">不认识</button>
-              <button v-if="question.direction === 'FillLetters'" key="submit" class="primary study-btn half"
-                :disabled="!canSubmitLetters || composing || loading || expired || answerLocked" @click="submitLetters">提交</button>
+            <template v-else-if="finished">
+              <button v-if="nextMode" key="continue" :disabled="loading" class="primary study-btn" @click="start(nextMode)">继续 · {{ modeLabel(nextMode) }}</button>
+              <button key="return" class="study-btn" :class="nextMode ? 'secondary' : 'primary'" @click="exit">返回今日</button>
             </template>
-            <p class="study-keys" aria-hidden="true">{{ question.direction === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题' }} · Esc 退出</p>
-          </template>
-          <template v-else-if="finished">
-            <button v-if="nextMode" key="continue" :disabled="loading" class="primary study-btn" @click="start(nextMode)">继续 · {{ modeLabel(nextMode) }}</button>
-            <button key="return" class="study-btn" :class="nextMode ? 'secondary' : 'primary'" @click="exit">返回今日</button>
-          </template>
-          <button v-else-if="!loading" key="return" class="secondary study-btn" @click="exit">返回今日</button>
-        </footer>
-      </div>
+            <button v-else-if="!loading" key="return" class="secondary study-btn" @click="exit">返回今日</button>
+          </footer>
+        </div>
+      </Teleport>
     </template>
   </section>
 </template>
