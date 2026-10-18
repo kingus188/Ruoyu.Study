@@ -35,12 +35,12 @@ public class ReviewMistakeItemRequest
 ReviewItem 在执行审核操作前，必须校验教师是否有权审核该错题的科目：
 
 1. **获取教师科目**：通过 `TeacherDbService.GetSubjectsByUserId` 获取当前教师的科目列表
-2. **无科目教师**：若教师未分配任何科目，直接返回失败（"教师未分配科目，无法审核"）
-3. **请求中包含 Subject**：若请求中提供了 Subject 字段，直接校验是否在教师科目列表中
-4. **请求中未包含 Subject**：通过 `GetMistakeItemAsync` 获取错题的科目信息后再校验
-5. **权限不足**：返回 `{ success: false, message: "您没有该科目的审核权限" }`
+2. **无科目教师**：若教师未分配任何科目，直接返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用 Mistake
+3. **请求中包含 Subject（改科目）**：请求的 Subject 必须在教师科目列表中，否则返回 403，不调用 Mistake
+4. **错题当前科目**：无论请求是否包含 Subject，都通过 `GetMistakeItemAsync` 读取错题，错题当前科目必须在教师科目列表中；错题不存在返回 404
+5. **权限不足**：返回 403 `{ success: false, errorCode: "MISTAKE_SUBJECT_FORBIDDEN", message: "您没有该科目的查看权限" }`，不调用审核写入
 
-此校验确保教师只能审核自己负责科目的错题，防止跨科目越权审核。
+此校验确保教师只能审核自己负责科目的错题，防止跨科目越权审核：请求中的 Subject 不能代替错题本身的科目授权（IKMMZ1）。在教师自己的科目之间改科目（纠正 AI 分类）仍允许，改到授权范围外的科目被拒绝，与 `add-item` 的规则一致。
 
 ## 退回原因校验（FR-05）
 

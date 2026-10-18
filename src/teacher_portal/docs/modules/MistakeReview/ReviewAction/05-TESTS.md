@@ -37,25 +37,27 @@
 
 ## 科目权限校验测试
 
-### UT-07 ReviewItem_WithNoTeacherSubjects_ShouldReturnError
+实现位于共享测试 `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/MistakeReviewSubjectRuleTests.cs`（IKMMZ1）。
+
+### UT-07 ReviewItem_ReviewerWithoutSubjects_Returns403WithoutMistakeCall
 - **Given**：教师未分配科目
 - **When**：调用 ReviewItem
-- **Then**：返回 success=false，message 包含"科目"
+- **Then**：返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用 Mistake
 
-### UT-08 ReviewItem_WithSubjectNotInTeacherSubjects_ShouldReturnPermissionError
-- **Given**：请求 Subject=5，教师科目为 [1,2]
+### UT-08 ReviewItem_RequestedSubjectOutOfScope_Returns403WithoutMistakeCall
+- **Given**：请求 Subject=3，错题 Subject=1，教师科目为 [1,2]
 - **When**：调用 ReviewItem
-- **Then**：返回 success=false，message 包含"审核权限"
+- **Then**：返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用 Mistake
 
-### UT-09 ReviewItem_WithSubjectInTeacherSubjects_ShouldProceed
-- **Given**：请求 Subject=1，教师科目为 [1,2]
+### UT-09 ReviewItem_InSubjectItemWithInSubjectRequestedSubject_ForwardsTheReview
+- **Given**：错题 Subject=1，请求 Subject=1 或 2（授权科目之间改科目），教师科目为 [1,2]
 - **When**：调用 ReviewItem
-- **Then**：正常执行审核
+- **Then**：正常执行审核，把请求的 Subject 透传给 Mistake；不带 Subject 且错题在授权科目内时同样执行（`ReviewItem_InSubjectItemWithoutRequestedSubject_ForwardsTheReview`）
 
-### UT-10 ReviewItem_WithoutSubject_ShouldFetchItemAndCheckPermission
-- **Given**：请求未提供 Subject，错题 Subject=3，教师科目为 [1,2]
+### UT-10 ReviewItem_ItemOutOfSubject_Returns403WithoutReview
+- **Given**：错题 Subject=3，教师科目为 [1,2]；请求带授权科目内的 Subject=1，或不带 Subject
 - **When**：调用 ReviewItem
-- **Then**：返回 success=false，message 包含"审核权限"
+- **Then**：返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用审核写入（`ReviewItem_ItemOutOfSubjectWithInSubjectRequestedSubject_Returns403WithoutReview`、`ReviewItem_ItemOutOfSubjectWithoutRequestedSubject_Returns403WithoutReview`）；错题不存在返回 404（`ReviewItem_ItemNotFound_Returns404WithoutReview`）
 
 ## 审核编排逻辑 UT（ReviewItem + 完成审核）
 

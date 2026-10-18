@@ -55,6 +55,14 @@ public class MistakeReviewControllerTests : TestBase
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            // review-item reads the item's current subject before the review write (IKMMZ1).
+            if (request.Method == HttpMethod.Get)
+            {
+                request.RequestUri!.AbsolutePath.Should().Be("/api/mistakes/item-1");
+                using var fixture = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures/mistake-http-v1-consumer.json"), ct));
+                var item = fixture.RootElement.GetProperty("item").GetRawText(); // subject 1, inside the test reviewer's subjects
+                return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage=request, Content=new StringContent("{\"success\":true,\"data\":" + item + "}", Encoding.UTF8, "application/json") };
+            }
             request.Method.Should().Be(HttpMethod.Post); request.RequestUri!.AbsolutePath.Should().Be("/api/mistakes/item-1/review");
             using var payload=JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)); payload.RootElement.GetProperty("reviewStatus").GetInt32().Should().Be(3);
             return new HttpResponseMessage(completed ? HttpStatusCode.OK : HttpStatusCode.Accepted) { RequestMessage=request, Content=JsonContent.Create(new {success=true,data=new {success=completed,errorMessage=completed ? "" : "退回处理中，请稍后重试",errorKind=completed ? null : "return_pending",operationId="mistake-return:00000000-0000-0000-0000-000000000001",returnState=completed ? "Completed" : "Sending",sourceUploadId="synthetic-source",studentId="synthetic-student",removedImagePaths=Array.Empty<string>()}}) };
@@ -287,6 +295,9 @@ public class MistakeReviewControllerTests : TestBase
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync("item-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MistakeItemDto { Id = "item-1", StudentId = "student-1", Subject = 1, SourceUploadId = "upload-1" });
 
         var body = JsonContent.Create(new { id = "item-1", reviewStatus = 2, subject = 1 });
 
