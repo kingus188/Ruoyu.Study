@@ -12,7 +12,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照 | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
+| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Lexarbor 教材录音只读适配 | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 
@@ -22,7 +22,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业与背单词任务编排 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权与只读转发，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
 
@@ -172,7 +172,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 调用方 | 被调用方 | 协议 | 端口 | 主要方法/用途 |
 |--------|----------|------|------|--------------|
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
-| User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（选书/创建/修改/结束、每日学习/复习/判分/题目发音） |
+| User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（选书/创建/修改/结束、每日学习/复习/判分/题目发音）；教材录音目录/播放链接 `/api/textbook-audio/*`（无计划要求） |
 | User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
@@ -192,7 +192,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback）、自助改密（POST /api/profile/password） |
 | Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
-| Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；内网匿名调用，ADR-0019 |
+| Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；教材录音目录/播放链接 `/api/vocabulary-books/{bookId}/units/{unitId}/audio-tracks`（无词条/计划要求）；内网匿名调用，ADR-0019 |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
 | Mistake | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |

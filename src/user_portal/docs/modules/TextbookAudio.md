@@ -1,0 +1,17 @@
+# Student textbook audio boundary
+
+The authenticated User Portal BFF exposes the Student [textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, pagination, upstream mappings and link lifetime. Existing `/api/vocabulary/catalog/books` and book-unit browsing can supply selection without creating a vocabulary plan; audio-only units are valid. The browser player is a separate consumer.
+
+Every request requires authentication and one valid nonempty GUID `studentId`. The BFF resolves the authenticated account's current linked students and forwards only the verified canonical GUID. A removed/unlinked student is rejected on the next request, even after an earlier success. Invalid or repeated studentId/page/size and blank IDs return stable 400 `TEXTBOOK_AUDIO_INVALID_REQUEST` before authorization lookup or Student HTTP. Missing login returns 401; failed linkage returns 403 `STUDENT_FORBIDDEN`; neither sends an audio request to Student.
+
+The textbook-specific HTTP client uses existing `StudentService:Url`, a five-second send/read deadline, no cookies or redirects, and no user JWT, Identity app secret, original query string or request body. It individually encodes trimmed opaque IDs and sends only canonical studentId plus validated list pagination. Student DTOs are independently validated and rebuilt from the exact list/playback field whitelist. Unknown fields are discarded. Malformed responses and network/read/timeout failures are safe 503 `TEXTBOOK_AUDIO_UNAVAILABLE`; caller cancellation propagates and stops further I/O.
+
+BFF errors use `{success:false,errorCode,message}`. Student 400/404/422/429/503 remain distinct with their `TEXTBOOK_AUDIO_*` code and fixed message; positive bounded Retry-After is preserved on 429. It never copies Student/provider messages or internal positions. All textbook responses are `no-store` from middleware before authentication, including 401/403, framework/routing/validation errors, quota refusals and successful playback.
+
+The playback URL is returned only to the authorized current browser player and is neither logged nor stored. Browser media comes directly from the public object endpoint; BFF/Student never download MP3 bytes. HTTPS reachability, refresh on demand and expiry handling belong to the consumer. A signed URL already held by a browser can remain usable until expiry after linkage/content changes; this API cannot revoke it immediately. No learning record, database table, configuration key or dependency is added. Rollback removes the additive route/UI and preserves existing learning data and recordings. Question pronunciation, its answer gate and existing vocabulary errors remain unchanged.
+
+## Verification
+
+`backend/Tests/TextbookAudioBoundaryTests.cs` uses the actual User Portal Program with fake Student HTTP, capturing outgoing paths/credentials and logs. It verifies authentication and per-request linkage, canonical ID injection, no-plan/empty catalogs, paging, whitelist projections, safe status/errors, strict URL/UTC validation, cancellation during send/read and no-store on authentication/framework failures. This proves the BFF boundary, not real storage, identity deployment or physical-device playback.
+
+From `src/user_portal/backend`: `dotnet build UserPortal.sln --configuration Release` and `dotnet test UserPortal.sln --configuration Release`. Run the repository quick check with fresh required provider fixtures as described in `AGENTS.md`.
