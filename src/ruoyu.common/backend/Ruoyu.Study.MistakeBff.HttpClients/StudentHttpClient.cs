@@ -526,7 +526,7 @@ public class StudentHttpClient : IStudentHttpClient
         {
             throw new OperationCanceledException(ct);
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException or InvalidOperationException)
         {
             // Remote responses and transport exceptions can contain private data.
             throw new UploadRecordLookupException();

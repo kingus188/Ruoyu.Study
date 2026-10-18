@@ -82,14 +82,34 @@ public sealed class StudentUploadRecordLookupTests
         handler.Calls.Should().Be(1);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task TransportAndTimeoutDoNotProveAbsenceAsync(bool timeout)
+    [Fact]
+    public async Task InvalidResponseEncodingFailsSafelyAsync()
     {
-        using var handler = new Handler((_, _) => throw (timeout
-            ? new OperationCanceledException(Canary, new Exception(Canary))
-            : new HttpRequestException(Canary, new Exception(Canary))));
+        using var handler = new Handler((_, _) =>
+        {
+            var response = Response(200, "{}");
+            response.Content.Headers.ContentType!.CharSet = Canary;
+            return Task.FromResult(response);
+        });
+        using var http = Http(handler);
+        var failure = await Assert.ThrowsAsync<UploadRecordLookupException>(() => Client(http).GetUploadRecordStrictAsync("student", Id));
+        failure.ToString().Should().NotContain(Canary);
+        failure.InnerException.Should().BeNull();
+        handler.Calls.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("transport")]
+    [InlineData("timeout")]
+    [InlineData("read")]
+    public async Task TransportAndTimeoutDoNotProveAbsenceAsync(string kind)
+    {
+        using var handler = new Handler((_, _) => throw (kind switch
+        {
+            "timeout" => new OperationCanceledException(Canary, new Exception(Canary)),
+            "read" => new IOException(Canary, new Exception(Canary)),
+            _ => new HttpRequestException(Canary, new Exception(Canary))
+        }));
         using var http = Http(handler);
         var failure = await Assert.ThrowsAsync<UploadRecordLookupException>(() => Client(http).GetUploadRecordStrictAsync("student", Id));
         failure.ToString().Should().NotContain(Canary);
