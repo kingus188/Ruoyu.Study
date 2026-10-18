@@ -29,6 +29,7 @@ public class StudentOwnershipFilterTests : TestBase
     {
         nameof(IStudentHttpClient.GetUploadRecordsAsync),
         nameof(IStudentHttpClient.GetUploadRecordAsync),
+        nameof(IStudentHttpClient.GetUploadRecordStrictAsync),
         nameof(IStudentHttpClient.DeleteUploadRecordAsync),
         nameof(IStudentHttpClient.RemoveImageFromRecordAsync),
         nameof(IStudentHttpClient.AppendImagesToRecordAsync),

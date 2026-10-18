@@ -243,6 +243,7 @@ public interface IStudentHttpClient
     Task<PresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default);
     Task<UploadRecordsPage> GetUploadRecordsAsync(string studentId, int status, int page, int pageSize, CancellationToken ct = default);
     Task<UploadRecordDto> GetUploadRecordAsync(string studentId, string recordId, CancellationToken ct = default);
+    Task<UploadRecordDto?> GetUploadRecordStrictAsync(string studentId, string recordId, CancellationToken ct = default);
     Task<RemoveImageResult> RemoveImageFromRecordAsync(string studentId, string recordId, int imageIndex, CancellationToken ct = default);
     Task<DeleteRecordResult> DeleteUploadRecordAsync(string studentId, string recordId, bool deleteOssFiles, CancellationToken ct = default);
     Task<AppendImagesResult> AppendImagesToRecordAsync(string studentId, string recordId, List<string> stagingPaths, List<string>? clientHashes, CancellationToken ct = default);
@@ -275,6 +276,8 @@ public class StudentHttpClient : IStudentHttpClient
 {
     private readonly HttpClient _httpClient;
     private readonly ILogger<StudentHttpClient> _logger;
+    private readonly IHttpClientFactory? _clientFactory;
+    internal const string StrictUploadRecordClientName = "StudentUploadRecordLookup";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -283,10 +286,11 @@ public class StudentHttpClient : IStudentHttpClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public StudentHttpClient(HttpClient httpClient, ILogger<StudentHttpClient> logger)
+    public StudentHttpClient(HttpClient httpClient, ILogger<StudentHttpClient> logger, IHttpClientFactory? clientFactory = null)
     {
         _httpClient = httpClient;
         _logger = logger;
+        _clientFactory = clientFactory;
     }
 
     public async Task<StageImageResult> StageImageAsync(byte[] imageData, string contentType, CancellationToken ct = default)
@@ -488,6 +492,44 @@ public class StudentHttpClient : IStudentHttpClient
         {
             _logger.LogError(ex, "GetUploadRecord HTTP request failed");
             return new UploadRecordDto();
+        }
+    }
+
+    /// <summary>Only a scoped HTTP 404 proves that the requested record is absent.</summary>
+    public async Task<UploadRecordDto?> GetUploadRecordStrictAsync(string studentId, string recordId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            var path = $"/api/students/{Uri.EscapeDataString(studentId)}/uploads/{Uri.EscapeDataString(recordId)}";
+            using var strictClient = _clientFactory?.CreateClient(StrictUploadRecordClientName);
+            using var response = await (strictClient ?? _httpClient).GetAsync(path, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+            if (response.StatusCode != System.Net.HttpStatusCode.OK)
+                throw new UploadRecordLookupException();
+
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<UploadRecordDto>>(JsonOptions, ct)
+                .ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            var record = envelope?.Data;
+            if (envelope?.Success != true || record is null ||
+                !Guid.TryParse(recordId, out var requestedId) ||
+                !Guid.TryParse(record.Id, out var returnedId) || requestedId != returnedId ||
+                record.Status is < 1 or > 5)
+                throw new UploadRecordLookupException();
+
+            return record;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException or InvalidOperationException)
+        {
+            // Remote responses and transport exceptions can contain private data.
+            throw new UploadRecordLookupException();
         }
     }
 
@@ -882,6 +924,11 @@ public static class StudentHttpClientServiceCollectionExtensions
 {
     public static IServiceCollection AddStudentHttpClient(this IServiceCollection services, string baseAddress)
     {
+        services.AddHttpClient(StudentHttpClient.StrictUploadRecordClientName, client =>
+        {
+            client.BaseAddress = new Uri(baseAddress);
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
         services.AddHttpClient<IStudentHttpClient, StudentHttpClient>((sp, client) =>
         {
             client.BaseAddress = new Uri(baseAddress);

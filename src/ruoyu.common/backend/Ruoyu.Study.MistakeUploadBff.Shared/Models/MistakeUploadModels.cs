@@ -141,7 +141,7 @@ public class PendingItem
 
 public class BatchStatusRequest
 {
-    public List<string> Ids { get; set; } = new();
+    public List<string>? Ids { get; set; } = new();
 }
 
 /// <summary>
