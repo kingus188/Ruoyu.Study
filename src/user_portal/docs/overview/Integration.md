@@ -24,6 +24,10 @@
 | INT-18 | Vue 3 Frontend | 所有 REST API | 入 | HTTP | 前端请求入口 |
 | INT-19 | Homework Service | `GET/POST /api/homework`、`/api/student/homework/*` | 出 | HTTP | 学生作业清单/详情/提交/打卡签到（经 BFF 同源访问，BFF 承担鉴权不透传 JWT → homework:5009）|
 
+## Optional AI Tutor JSON integration
+
+The authenticated recognize/solve routes call only fixed paths on the configured trusted public provider URL. The [adapter contract](../modules/AiTutor/JsonAdapter.md) owns projection, byte/time bounds, cancellation and safe failure details. It introduces no persistence or chat/UI integration.
+
 ## 失败语义总结
 
 | 场景 | 失败处理策略 | 降级行为 |

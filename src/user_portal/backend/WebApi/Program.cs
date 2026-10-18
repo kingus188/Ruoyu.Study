@@ -82,6 +82,11 @@ builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
 });
 builder.Services.AddScoped<StudentVocabularyProxyService>();
 builder.Services.AddScoped<StudentTextbookAudioProxyService>();
+builder.Services.AddSingleton(new AiTutorOptions(builder.Configuration["AiTutorService:Url"]));
+builder.Services.AddScoped<AiTutorClient>();
+builder.Services.AddHttpClient("AiTutor", client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(AiTutorClient.CreateHandler)
+    .RemoveAllLoggers();
 builder.Services.AddHttpClient("StudentTextbookAudio", (sp, client) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
@@ -168,7 +173,7 @@ app.Logger.LogInformation("Downstream: Teacher Portal={TeacherPortal}",
 // Cover routing, CORS and authorization failures as well as successful links.
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/textbook-audio"))
+    if (context.Request.Path.StartsWithSegments("/api/textbook-audio") || context.Request.Path.StartsWithSegments("/api/ai-tutor"))
         context.Response.OnStarting(() => { context.Response.Headers.CacheControl = "no-store"; return Task.CompletedTask; });
     await next(context);
 });

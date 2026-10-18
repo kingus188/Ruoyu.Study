@@ -95,3 +95,7 @@ dotnet test --verbosity normal
 | `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 | 迁移到 `Ruoyu.Study.Testing`，供所有 Portal 服务共享 |
 
 > 详见 [共享测试基础设施](../../../../tests/integration/docs/README.md#共享测试基础设施)。
+
+## AI Tutor JSON boundary
+
+Run the complete User test project explicitly; the quick wrapper skips it with `--skip-integration`. The [adapter verification guide](../modules/AiTutor/JsonAdapter.md#verification-and-operator-smoke-procedure) lists Release/test/inert deployment checks and the operator-supplied LAN smoke procedure. Synthetic handler/loopback evidence does not prove live model behavior.
