@@ -18,7 +18,7 @@
 
 ### StudentHttpClient (`IStudentHttpClient`)
 
-- 22 个 HTTP 方法；Portal 使用图片上传、上传记录、账户关联查询、默认学生、开放学科查询与作业图片能力
+- 23 个 HTTP 方法；Portal 使用图片上传、上传记录、账户关联查询、默认学生、开放学科查询与作业图片能力
 - 包含 Student 调用所需 DTO（`StudentInfoDto`、`UploadRecordDto`、`PresignedUrlResult` 等）
 - 使用 `HttpClient` + JSON 序列化调用 Student 服务
 
@@ -44,9 +44,17 @@
 
 异常只包含固定分类/提示，不保留远端 body/message、原异常或 InnerException。客户端日志只记录固定 FailureKind；该 typed client 关闭自动 URI 日志和重定向，不自动 retry/fallback。DELETE 使用显式零字节内容，避免运行时在响应断开后重发 bodyless DELETE；请求 payload 仍为空。写入后响应未知不能据此宣称未提交。
 
-调用方 CancellationToken / RequestAborted 的预取消、发送中取消和读取中取消均透传安全 OperationCanceledException，停止后续 I/O。timeout 仍为 502；取消不承诺服务端回滚。以上边界只适用于 Mistake client，Student client 原有合同保持原样。
+调用方 CancellationToken / RequestAborted 的预取消、发送中取消和读取中取消均透传安全 OperationCanceledException，停止后续 I/O。timeout 仍为 502；取消不承诺服务端回滚。以上边界适用于 Mistake client；Student 的严格上传记录查询边界见下节，其他原有方法保持原样。
+
+## Student 上传记录严格查询
+
+`IStudentHttpClient.GetUploadRecordStrictAsync(studentId, recordId, ct)` 使用现有 `GET /api/students/{studentId}/uploads/{recordId}`，分别转义两个路径段。仅实际 HTTP 404 返回 null；200 必须有成功 envelope、非空记录、与请求 GUID 身份一致的记录 ID 及合法状态 1–5。GUID 大小写或其他有效拼写不改变身份。非 200/404、超时、网络故障、JSON/类型错误、空或不匹配记录、未知状态抛出固定消息的 `UploadRecordLookupException`，不携带远端响应、URL、原异常或内部异常，不重试；该方法独立使用禁用自动 URI 日志和重定向的具名 HttpClient，不改变旧方法的传输设置；调用方取消透传。
+
+共享 `batch-status` 使用该方法，避免把不可用或部分列表当作不存在。原 `GetUploadRecordAsync`、列表方法及其其他调用方合同保持原样。本方法没有数据写入，回退只需还原客户端、BFF 与对应文档，不涉及数据回滚。
 
 ## 验证与回退
+
+`StudentUploadRecordLookupTests` 用实际 HttpMessageHandler 覆盖严格 Student 查询的合法状态、404、错误/载荷矩阵、路径转义、GUID 身份与取消；`BatchStatusLookupTests` 用真实共享控制器 HTTP 和实际客户端覆盖超过 100/500 条、重复顺序与整批失败。
 
 `common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 14 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher、Assistant 实际 Program 的 HTTP 测试通过 DI typed client 验证 15 个不同 action（User 3、共享 Review 11、共享图片 1），展开为 User 4 / Teacher 12 / Assistant 12 共 28 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
 

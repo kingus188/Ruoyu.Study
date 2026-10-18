@@ -127,31 +127,43 @@ public class UploadRecordController : ControllerBase
             return Ok(new { success = true, data = Array.Empty<object>() });
         }
 
+        if (request.Ids.Any(string.IsNullOrWhiteSpace))
+        {
+            return BadRequest(new { success = false, message = "Invalid upload record ID." });
+        }
+
         try
         {
-            var result = await _studentClient.GetUploadRecordsAsync(studentId, 0, 1, 500, cancellationToken);
-
-            var existingById = new Dictionary<string, string>();
-            foreach (var record in result.Items)
+            var statuses = new Dictionary<string, string?>();
+            foreach (var id in request.Ids)
             {
-                existingById[record.Id] = Mappings.UploadStatusToString(record.Status);
+                cancellationToken.ThrowIfCancellationRequested();
+                // GUID spelling does not change identity; preserve each original ID in the response.
+                var key = Guid.TryParse(id, out var guid) ? guid.ToString("D") : id;
+                if (statuses.ContainsKey(key)) continue;
+                var record = await _studentClient.GetUploadRecordStrictAsync(studentId, id, cancellationToken);
+                statuses[key] = record is null ? null : Mappings.UploadStatusToString(record.Status);
             }
+            cancellationToken.ThrowIfCancellationRequested();
 
             var results = request.Ids.Select(id =>
             {
-                if (existingById.TryGetValue(id, out var status))
-                {
-                    return new { id, exists = true, status = (string?)status };
-                }
-                return new { id, exists = false, status = default(string?) };
+                var key = Guid.TryParse(id, out var guid) ? guid.ToString("D") : id;
+                var status = statuses[key];
+                return new { id, exists = status is not null, status };
             }).ToList();
 
             return Ok(new { success = true, data = results });
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "批量状态查询失败, StudentId: {StudentId}", studentId);
-            return StatusCode(StatusCodes.Status502BadGateway);
+            throw;
+        }
+        catch (UploadRecordLookupException)
+        {
+            _logger.LogWarning("Student upload record batch lookup is unavailable.");
+            return StatusCode(StatusCodes.Status502BadGateway,
+                new { success = false, message = "Upload record status is unavailable." });
         }
     }
 

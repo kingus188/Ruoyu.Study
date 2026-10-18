@@ -57,6 +57,10 @@
 
 `GET /api/pending/list` 返回的列表可能含已处理项。客户端应调用 `POST /api/pending/batch-status` 静默清理。
 
+`batch-status` 通过 `GetUploadRecordStrictAsync` 对授权学生与请求的记录 ID 做精确详情读取，不依赖列表深度。按不同 ID 顺序读取（并发数 1），GUID 不同拼写视为同一身份；响应保留每个输入的原始 ID、顺序和重复项。状态 1/2 映射为 `processing`，3 为 `completed`，4 为 `failed`，5 为 `returned`。只有详情实际 HTTP 404 才返回 `exists=false, status=null`；其他读取失败、无效响应或未知状态整批返回安全 502 `{ success: false, message }`，没有部分成功。客户端遇到失败应保留已有列表。
+
+`ids` 为 null 或空数组时成功返回空数组，不访问 Student；含 null、空白或非字符串条目时整批 400，在任何读取前拒绝。调用方取消透传并停止后续读取。各结果反映各自的学生范围内详情读取，不承诺跨记录原子快照或未来仍存在；学生归属与教职权限仍由宿主 Portal 校验。
+
 ## 上传记录管理（returned 状态三按钮）
 
 学生端 user_portal 在 returned 状态下提供三个操作：

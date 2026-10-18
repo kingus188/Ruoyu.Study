@@ -271,18 +271,15 @@ public class UploadRecordControllerTests : TestBase
         // Arrange
         SetupAuthenticatedClient();
 
-        var mockResponse = new UploadRecordsPage { TotalCount = 2 };
-        mockResponse.Items.Add(new UploadRecordDto { Id = "record-1", Status = 1 });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "record-2", Status = 2 });
-
         Factory.MockStudentClient
-            .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(mockResponse);
+            .Setup(c => c.GetUploadRecordStrictAsync("student-1", "record-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UploadRecordDto { Id = "record-1", Status = 1 });
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordStrictAsync("student-1", "record-2", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UploadRecordDto { Id = "record-2", Status = 2 });
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordStrictAsync("student-1", "record-3", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UploadRecordDto?)null);
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { ids = new[] { "record-1", "record-2", "record-3" } }),
