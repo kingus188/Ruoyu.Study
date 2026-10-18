@@ -14,6 +14,10 @@ from tests.e2e.lib.admin_session import AdminError, AdminSessionTransport
 from tests.e2e.lib.client import E2EClient
 
 
+def fixture_directory():
+    return tempfile.TemporaryDirectory(dir=Path(tempfile.gettempdir()).resolve())
+
+
 class WireServer:
     def __init__(self):
         self.requests = []
@@ -65,7 +69,7 @@ class WireServer:
 
 class AdminTransportTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = fixture_directory()
         self.addCleanup(self.tmp.cleanup)
         self.wire = WireServer()
         self.addCleanup(self.wire.close)
@@ -79,6 +83,21 @@ class AdminTransportTests(unittest.TestCase):
 
     def client(self, filename=None):
         return AdminSessionTransport(self.wire.origin, str(filename or self.file))
+
+    def test_fixture_directory_resolves_symlinked_temp_parent(self):
+        parent = Path(self.tmp.name)
+        link = parent / "temp-parent"
+        link.symlink_to(parent, target_is_directory=True)
+        with patch.object(tempfile, "gettempdir", return_value=str(link)):
+            with fixture_directory() as directory:
+                root = Path(directory)
+                self.assertEqual(root, root.resolve())
+                self.assertEqual(root.parent, parent)
+                fixture = root / "session.json"
+                fixture.write_text(self.file.read_text())
+                fixture.chmod(0o600)
+                self.client(fixture)
+        self.assertEqual(self.wire.requests, [])
 
     def test_all_methods_share_session_and_only_unsafe_has_csrf(self):
         c = self.client()
@@ -122,7 +141,13 @@ class AdminTransportTests(unittest.TestCase):
         self.client()
         link = Path(self.tmp.name) / "link"
         link.symlink_to(self.file)
-        for path in [link, Path(self.tmp.name), Path(self.tmp.name) / "missing", Path(__file__)]:
+        ancestor = Path(self.tmp.name) / "parent-link"
+        ancestor.symlink_to(self.tmp.name, target_is_directory=True)
+        for path in [link, ancestor / self.file.name]:
+            with self.assertRaises(AdminError) as raised:
+                self.client(path)
+            self.assertEqual(raised.exception.kind, "unsafe_fixture_path")
+        for path in [Path(self.tmp.name), Path(self.tmp.name) / "missing", Path(__file__)]:
             with self.assertRaises(AdminError):
                 self.client(path)
         self.assertEqual(self.wire.requests, [])
