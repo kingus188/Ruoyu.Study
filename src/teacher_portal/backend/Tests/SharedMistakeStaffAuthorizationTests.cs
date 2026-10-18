@@ -17,6 +17,7 @@ using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Database;
 using Xunit;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace TeacherWebApi.Tests;
 
@@ -356,6 +357,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<DbContextOptions<TeacherDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
                 services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(databaseName));
                 services.RemoveAll<IMistakeHttpClient>();
                 services.AddSingleton(Mistake.Object);

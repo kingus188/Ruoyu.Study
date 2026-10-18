@@ -12,7 +12,7 @@ Assistant Portal 采用 BFF（Backend For Frontend）模式，作为助教前端
 │  └────────────────────┬─────────────────────────────┘   │
 │                       │ HTTP                            │
 │  ┌────────────────────▼─────────────────────────────┐   │
-│  │  Backend (ASP.NET Core 8) :5021                  │   │
+│  │  Backend (ASP.NET Core 10) :5021                  │   │
 │  │  - JWT Bearer (OIDC Authority)                   │   │
 │  │  - AuthEndpoints (SmsLogin/Callback/Me)          │   │
 │  │  - MistakeBff / DocBff / QuaesturaBff         │   │

@@ -109,12 +109,53 @@ public class OpenAiSseReaderTests
         result.Should().Be("no done");
     }
 
-    // Note: idle timeout test is intentionally omitted.
-    // StreamReader.ReadLineAsync in .NET 8 may call synchronous Stream.Read (via Read(Span<byte>)
-    // default implementation) for buffer filling, which does not respond to CancellationToken.
-    // This makes it hard to simulate a stalled stream purely via MemoryStream subclasses.
-    // The idle timeout path (OperationCanceledException → TimeoutException) is verified by
-    // code inspection. Its only streaming consumer (DocLibrary) was extracted to the external
-    // Doctheca repo (ADR-0012), which carries the vendored Doctheca.Ai copy and its tests;
-    // the in-repo mistake service uses the non-streaming path only.
+    [Fact]
+    public async Task ReadAllAsync_StalledAsyncStream_ThrowsIdleTimeoutAsync()
+    {
+        using var content = new StreamContent(new StalledStream());
+        var reader = new OpenAiSseReader(Logger, idleTimeoutSeconds: 1);
+
+        var error = await Assert.ThrowsAsync<TimeoutException>(() =>
+            reader.ReadAllAsync(content, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Contains("1s (idle timeout)", error.Message);
+    }
+
+    [Fact]
+    public async Task ReadAllAsync_CallerCancelsStalledStream_PreservesCancellationAsync()
+    {
+        using var content = new StreamContent(new StalledStream());
+        using var cts = new CancellationTokenSource();
+        var reader = new OpenAiSseReader(Logger, idleTimeoutSeconds: 30);
+        var read = reader.ReadAllAsync(content, cts.Token);
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    private sealed class StalledStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new InvalidOperationException("SSE reads must stay asynchronous.");
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return 0;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

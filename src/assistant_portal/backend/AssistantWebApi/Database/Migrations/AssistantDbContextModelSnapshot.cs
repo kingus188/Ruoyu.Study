@@ -17,7 +17,7 @@ namespace AssistantWebApi.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -74,38 +74,6 @@ namespace AssistantWebApi.Database.Migrations
                     b.ToTable("assistant_accounts", (string)null);
                 });
 
-            modelBuilder.Entity("AssistantWebApi.Database.Entity.AssistantStudent", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("AssistantId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("assistant_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<string>("StudentId")
-                        .IsRequired()
-                        .HasColumnType("varchar(36)")
-                        .HasColumnName("student_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AssistantId", "StudentId")
-                        .IsUnique();
-
-                    b.ToTable("assistant_students", (string)null);
-                });
-
             modelBuilder.Entity("AssistantWebApi.Database.Entity.AssistantSubject", b =>
                 {
                     b.Property<long>("Id")
@@ -135,17 +103,6 @@ namespace AssistantWebApi.Database.Migrations
                         .IsUnique();
 
                     b.ToTable("assistant_subjects", (string)null);
-                });
-
-            modelBuilder.Entity("AssistantWebApi.Database.Entity.AssistantStudent", b =>
-                {
-                    b.HasOne("AssistantWebApi.Database.Entity.AssistantAccount", "Assistant")
-                        .WithMany()
-                        .HasForeignKey("AssistantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Assistant");
                 });
 
             modelBuilder.Entity("AssistantWebApi.Database.Entity.AssistantSubject", b =>

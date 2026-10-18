@@ -9,11 +9,11 @@ Teacher Portal 采用单体 Web API 架构，作为微服务系统中的 BFF（B
 
 | 类别 | 技术 | 版本 |
 |------|------|------|
-| 运行时 | .NET | 8.0 |
-| Web 框架 | ASP.NET Core | 8.0 |
-| ORM | Entity Framework Core | 8.0.11 |
-| 数据库 | PostgreSQL (via Npgsql，Consul 共享配置) | 8.0.11 |
-| 认证 | JWT Bearer | 8.0.11 |
+| 运行时 | .NET | 10.0 |
+| Web 框架 | ASP.NET Core | 10.0 |
+| ORM | Entity Framework Core | 10.0.13 |
+| 数据库 | PostgreSQL (via Npgsql，Consul 共享配置) | 10.0.3 |
+| 认证 | JWT Bearer | 10.0.13 |
 | gRPC 客户端 | Grpc.Net.Client | - |
 | API 文档 | Swashbuckle (Swagger) | 6.5.0 |
 | 测试 | xUnit + Moq + FluentAssertions | 2.7.0 / 4.20.70 / 6.12.0 |

@@ -18,6 +18,7 @@ using Xunit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using AssistantWebApi.Database;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace AssistantWebApi.Tests;
 
@@ -171,6 +172,7 @@ public sealed class PasswordChangeBoundaryTests
                 services.AddHttpClient(IdentityPasswordChangeClient.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.RemoveAll<DbContextOptions<AssistantDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<AssistantDbContext>>();
                 services.AddDbContext<AssistantDbContext>(options => options.UseInMemoryDatabase(servicesDatabaseName));
                 // Keep production issuer, audience, lifetime and signature checks; replace discovery transport only.
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

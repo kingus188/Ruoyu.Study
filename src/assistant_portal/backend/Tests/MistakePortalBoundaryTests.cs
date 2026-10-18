@@ -10,6 +10,7 @@ using Ruoyu.Study.PortalBoundary.Tests;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Microsoft.EntityFrameworkCore;
 using AssistantWebApi.Database;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace AssistantWebApi.Tests;
 
@@ -39,6 +40,7 @@ public sealed class MistakePortalBoundaryTests : MistakePortalBoundaryScenarios
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<DbContextOptions<AssistantDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<AssistantDbContext>>();
                 services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase("boundary-" + Guid.NewGuid()));
                 ConfigureBoundary(services, wire, student, logs, false);
                 // IKMFVO: the shared controllers now require a verified staff member; accept the scenario account.

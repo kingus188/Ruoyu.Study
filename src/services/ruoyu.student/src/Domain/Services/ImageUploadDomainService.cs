@@ -142,7 +142,7 @@ public class ImageUploadDomainService
         {
             using var stream = await _ossService.DownloadAsync(stagingPath);
             var bytes = new byte[stream.Length];
-            await stream.ReadAsync(bytes, 0, bytes.Length);
+            await stream.ReadExactlyAsync(bytes);
             imageHashes.Add(ComputeSha256Hash(bytes));
         }
         return imageHashes;
@@ -1048,7 +1048,7 @@ public class ImageUploadDomainService
                 {
                     using var stream = await _ossService.DownloadAsync(entry.Path);
                     var bytes = new byte[stream.Length];
-                    await stream.ReadAsync(bytes, 0, bytes.Length);
+                    await stream.ReadExactlyAsync(bytes);
                     imageHashes.Add(ComputeSha256Hash(bytes));
                 }
                 catch (Exception ex)

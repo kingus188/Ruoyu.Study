@@ -97,7 +97,7 @@ public class IdentitySmsServiceTests
     [Fact]
     public async Task SendAsync_VerifyRequestPathAndBody()
     {
-        // Arrange — capture the outgoing request. Read the body inside the callback
+        // Arrange — capture the outgoing request. Read the body inside the handler
         // because IdentitySmsService disposes the HttpRequestMessage (via `using`)
         // after SendAsync returns, which disposes its Content.
         string? capturedUri = null;
@@ -107,7 +107,7 @@ public class IdentitySmsServiceTests
 
         _handlerMock.Protected()
             .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
-            .Callback<HttpRequestMessage, CancellationToken>((req, _) =>
+            .Returns(async (HttpRequestMessage req, CancellationToken ct) =>
             {
                 capturedUri = req.RequestUri?.ToString();
                 capturedAppId = req.Headers.Contains("X-Admin-AppId")
@@ -117,11 +117,11 @@ public class IdentitySmsServiceTests
                     ? req.Headers.GetValues("X-Admin-AppSecret")
                     : null;
                 // Read the body now — the request will be disposed after SendAsync returns
-                capturedBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
-            })
-            .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new IdentitySmsCodeResponse { Success = true })
+                capturedBody = req.Content is null ? null : await req.Content.ReadAsStringAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new IdentitySmsCodeResponse { Success = true })
+                };
             });
 
         // Act

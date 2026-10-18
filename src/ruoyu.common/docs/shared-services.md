@@ -131,7 +131,7 @@ public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 
 安全策略由 Common 内部一次初始化，在首次读取前加载，之后不按请求放宽。module/coder 默认全拒绝，仅开放上述栅格与必要别名；禁止 delegates、网络模块和 `@` 间接路径。只接收字节/流，不把用户输入用作 filename/URI。内存缓存 256 MiB、映射缓存 512 MiB、磁盘缓存 2 GiB，线程 1；Area=128MP 是缓存转磁盘阈值而非硬像素上限，宽高边界沿 Int32 表示范围，帧链上限沿既有 65533。原生处理时间策略为每幅图像 120 秒，不是任意原生循环都能强制中断的保证。缓存用系统临时目录，不写业务存储；总进程内存仍包含输入缓冲、编码结果与其它服务工作，不能等同缓存上限。
 
-所有实际发布产物携带包自带的 `Magick.NET.Notice.txt`（包含 Magick.NET、ImageMagick 和第三方组件许可）；原生 RID 资产由 NuGet 传递到 Host publish，Linux glibc 目标须在对应 .NET 8 容器验收，不依赖全局 ImageMagick。固定 golden JSON 来自迁移前编码器输出，测试无旧运行依赖。代码回退会恢复已移除依赖的风险；既有 BigTIFF 校验必须保留，不重写历史图片、缩略图或来源快照。
+所有实际发布产物携带包自带的 `Magick.NET.Notice.txt`（包含 Magick.NET、ImageMagick 和第三方组件许可）；原生 RID 资产由 NuGet 传递到 Host publish，Linux glibc 目标须在对应 .NET 10 容器验收，不依赖全局 ImageMagick。固定 golden JSON 来自迁移前编码器输出，测试无旧运行依赖。代码回退会恢复已移除依赖的风险；既有 BigTIFF 校验必须保留，不重写历史图片、缩略图或来源快照。
 
 恶意输入回归必须以外层进程超时运行，避免检查回归后无限解码挂住测试进程：
 

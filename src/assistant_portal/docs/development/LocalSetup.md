@@ -2,7 +2,7 @@
 
 ## 前置依赖
 
-- .NET 8 SDK
+- .NET 10 SDK
 - Node.js 20+
 - PostgreSQL 12+（默认开发数据库，或使用 Docker）
 - Identity 服务运行中（:5002）

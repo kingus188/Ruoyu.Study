@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using Moq;
 using Ruoyu.Study.Common.Oss;
@@ -521,6 +523,44 @@ public class ImageUploadDomainServiceTests : TestBase
         
         Assert.True(result.Success);
         Assert.NotNull(result.Record);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DownloadedImageHash_IncludesAllBytesWhenStreamReturnsPartialReadsAsync(bool returned)
+    {
+        byte[] bytes = [1, 2, 3, 4, 5];
+        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
+            .ReturnsAsync(() => new PartialReadStream(bytes));
+        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
+        if (returned)
+        {
+            var result = await _service.CreateReturnedRecordAsync(
+                "student-1", [new() { Path = "uploads/old/image.jpg", Type = "mistake" }],
+                "Retry", "Review requested");
+            Assert.Equal(ReturnedRecordOperationOutcome.Created, result.Outcome);
+        }
+        else
+        {
+            var result = await _service.UploadImagesFromStagingAsync(
+                new ImageUploadRecordModel { StudentId = "student-1" }, ["uploads/staging/image.jpg"]);
+            Assert.True(result.Success);
+        }
+
+        var expectedHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        Assert.Single(await _imageFingerprintRepository.GetByHashesAndStudentIdAsync([expectedHash], "student-1"));
+    }
+
+    private sealed class PartialReadStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            base.ReadAsync(buffer, offset, Math.Min(count, 1), ct);
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) =>
+            base.ReadAsync(buffer[..Math.Min(buffer.Length, 1)], ct);
     }
 
     [Fact]
