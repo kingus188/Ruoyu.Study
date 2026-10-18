@@ -138,7 +138,7 @@ async function staff(role,pc) {
   browser=await chromium.launch({headless:true});let routes=0;
   for(const pc of ['','-pc'])for(const role of ['user','teacher','assistant']){
     const page=await pageFor(role,pc,'me');
-    const tabs=role==='user'?['home','mistake','homework','upload','vocab','plans','stats','me']:role==='teacher'?['review','mistake','work','vocab','me']:['upload','home','review','mistake','me'];
+    const tabs=role==='user'?['home','mistake','homework','upload','vocab','plans','stats','tutor','me']:role==='teacher'?['review','mistake','work','vocab','me']:['upload','home','review','mistake','me'];
     for(const width of pc?[1024,1440]:[360,390])for(const tab of tabs){
       await page.setViewportSize({width,height:pc?1000:844});await page.goto(`${base}/${role}-portal${pc}-redesign.html#/${tab}`);
       check((await page.locator('#view').innerText()).length>20,`${role}${pc}/${tab} renders`);
