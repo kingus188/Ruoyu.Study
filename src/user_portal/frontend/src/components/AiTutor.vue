@@ -2,7 +2,7 @@
   <div ref="root" class="ip-page ai-tutor" data-ai-tutor>
     <PageHead title="AI 辅导" overline="一题一解" overline-en="AI TUTOR" subtitle="把一道难题，慢慢讲明白。" />
     <div class="tutor-intro">
-      <p><span class="tutor-badge">演示模式</span> 固定示例题与模拟回复，陪你体验完整辅导过程。</p>
+      <p><span class="tutor-badge">详细解答</span> 发来题目或照片，首条回复即展示完整思路与步骤。</p>
       <button type="button" class="tutor-button" data-tutor-new @click="newQuestion">＋ 开始新题</button>
     </div>
 
@@ -18,20 +18,20 @@
           <div class="tutor-drop" :class="{ 'is-over': dragOver }" @dragover.prevent="dragOver = !busy" @dragleave="dragOver = false" @drop.prevent="dropImage">
             <svg class="capture-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4v14H4z"/><circle cx="12" cy="12" r="4"/></svg>
             <strong>拍下题目，一起拆解</strong><p>拍清题干与条件，也可以拖入图片</p>
-            <button type="button" class="tutor-button tutor-button--primary" :disabled="busy" data-tutor-photo @click="samplePhoto">拍照演示</button>
+            <button type="button" class="tutor-button tutor-button--primary" :disabled="busy" data-tutor-photo @click="cameraInput?.click()">拍照提问</button>
             <div class="tutor-file-actions">
               <button type="button" class="tutor-button" :disabled="busy" @click="albumInput?.click()">上传图片</button>
               <button type="button" class="tutor-button" :disabled="busy" @click="cameraInput?.click()">使用相机</button>
               <button type="button" class="tutor-button" :disabled="busy" @click="writeQuestion">文字提问</button>
             </div>
           </div>
-          <input ref="albumInput" type="file" accept="image/*" :disabled="busy" hidden data-tutor-file="album" @change="imageChanged">
-          <input ref="cameraInput" type="file" accept="image/*" capture="environment" :disabled="busy" hidden data-tutor-file="camera" @change="imageChanged">
+          <input ref="albumInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy" hidden data-tutor-file="album" @change="imageChanged">
+          <input ref="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" :disabled="busy" hidden data-tutor-file="camera" @change="imageChanged">
           <div v-if="preview" class="tutor-preview">
             <img :key="preview.url" :src="preview.url" alt="本次提问的本地图片预览" @error="imageFailed"><span>{{ preview.name }}</span>
           </div>
-          <p class="tutor-note">图片仅在本地预览（最多 15 MB）；识别固定使用下方示例题。</p>
-          <p v-if="error" class="tutor-error" role="alert">{{ error }}</p>
+          <p class="tutor-note">支持 JPEG、PNG、WebP；编码后最多 6,000,000 字符（约 4.5 MB）。选择后点击发送。</p>
+          <p v-if="error && !messages.length" class="tutor-error" role="alert">{{ error }}</p>
         </section>
 
         <button type="button" class="tutor-example" :disabled="busy" data-tutor-example @click="example">
@@ -40,47 +40,29 @@
           <span>{{ tutorExample.question }}</span><small>点击开始辅导</small>
         </button>
 
-        <section class="tutor-card tutor-question" aria-label="题目卡片">
-          <div class="tutor-card-heading"><h2>题目卡片</h2><span class="tutor-badge">{{ questionReady ? '已识别 · 数学' : '等待提问' }}</span></div>
-          <template v-if="questionReady">
-            <p>{{ tutorExample.question }}</p>
-            <svg class="tutor-diagram" viewBox="0 0 280 128" role="img" aria-label="长方形示意图，长为 x 加 5，宽为 x">
-              <rect x="49" y="34" width="170" height="72" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-              <path d="M49 95h11v11" fill="none" stroke="currentColor"/>
-              <text x="134" y="23" text-anchor="middle" fill="currentColor" font-size="15">(x + 5) cm</text>
-              <text x="233" y="76" fill="currentColor" font-size="14">x cm</text>
-              <text x="134" y="77" text-anchor="middle" fill="currentColor" font-size="12">周长 34 cm</text>
-            </svg>
-            <div class="tutor-facts"><span>周长 = 34 cm</span><span>长 − 宽 = 5 cm</span></div>
-            <p class="tutor-note">示意图不按比例绘制</p>
-          </template>
-          <p v-else class="tutor-note">识别后，题干与关键条件会出现在这里。</p>
-        </section>
       </aside>
 
       <section ref="classroom" class="tutor-card tutor-classroom" aria-label="AI 辅导对话">
-        <header class="tutor-classroom-heading"><span class="tutor-teacher-icon" aria-hidden="true">✧</span><div><h2>若愚老师</h2><p>先给思路，再一起解题</p></div><span class="tutor-badge">数学辅导</span></header>
-        <ol class="tutor-process" aria-label="辅导进度">
-          <li v-for="(item, index) in phases" :key="item.key" :class="{ current: phase === item.key, done: phaseIndex > index || completed }" :aria-current="phase === item.key ? 'step' : undefined"><b>{{ index + 1 }}</b>{{ item.label }}</li>
-        </ol>
+        <header class="tutor-classroom-heading"><span class="tutor-teacher-icon" aria-hidden="true">✧</span><div><h2>若愚老师</h2><p>详细步骤、计算与答案，直接呈现</p></div><span class="tutor-badge">AI 辅导</span></header>
         <p class="tutor-status" role="status" data-tutor-status>{{ status }}</p>
         <div ref="thread" class="tutor-thread" role="log" aria-label="师生对话" aria-live="off" tabindex="0">
           <article v-for="message in messages" :key="message.id" class="tutor-message" :class="`tutor-message--${message.role}`">
-            <span class="tutor-message-avatar" aria-hidden="true">{{ message.role === 'teacher' ? '若' : '我' }}</span>
-            <div><b>{{ message.role === 'teacher' ? '若愚老师' : `学生 · ${studentName}` }}</b><p>{{ message.text }}</p></div>
+            <span class="tutor-message-avatar" aria-hidden="true">{{ message.role === 'assistant' ? '若' : '我' }}</span>
+            <div><b>{{ message.role === 'assistant' ? '若愚老师' : `学生 · ${studentName}` }}</b><img v-if="message.image" class="tutor-message-image" :src="message.image" alt="本次提交的题目图片"><p>{{ message.content }}</p><small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small></div>
           </article>
-          <div v-if="!messages.length" class="tutor-welcome"><span aria-hidden="true">✧</span><h3>你好，我们一起想一想。</h3><p>不会做也没关系。发来题目，<br>我会陪你从第一个条件开始。</p><small>读懂题意 → 找等量关系 → 自己解出来</small></div>
+          <div v-if="!messages.length" class="tutor-welcome"><span aria-hidden="true">✧</span><h3>你好，我们一起想一想。</h3><p>不会做也没关系。发来题目，<br>我会陪你从第一个条件开始。</p><small>读懂题意 → 详细步骤 → 计算与答案</small></div>
         </div>
         <div class="tutor-tools">
-          <button type="button" class="tutor-button" :disabled="busy || !questionReady" data-tutor-hint @click="hint()">✧ 给我提示</button>
-          <button type="button" class="tutor-button" :disabled="busy || !questionReady" data-tutor-solution @click="solution()">查看完整解答</button>
+          <p v-if="error && messages.length" class="tutor-error" role="alert">{{ error }}</p>
+          <button v-if="busy" type="button" class="tutor-button" data-tutor-stop @click="stop">停止生成</button>
+          <button v-if="canRetry" type="button" class="tutor-button" data-tutor-retry @click="retry">重试本次提问</button>
+          <p v-if="historyProblem" class="tutor-error" role="status">{{ historyProblem }}</p>
         </div>
-        <div class="tutor-suggestions"><template v-if="suggestion"><span>试着回答</span><button type="button" data-tutor-reply @click="send(suggestion)">{{ suggestion }}</button></template></div>
         <form class="tutor-composer" @submit.prevent="send()">
           <label for="ai-tutor-input">写下题目，或说说你卡在哪一步</label>
-          <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="2" maxlength="1000" placeholder="试试：为什么周长要先除以 2？" @keydown="inputKeydown" @focus="ensureInputVisible" />
+          <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="2" placeholder="试试：为什么周长要先除以 2？" @keydown="inputKeydown" @focus="ensureInputVisible" />
           <div class="tutor-composer-foot"><span>Enter 发送 · Shift + Enter 换行</span><button type="submit" class="tutor-button tutor-button--primary" :disabled="!canSend" data-tutor-send>{{ busy ? '回复中…' : '发送 →' }}</button></div>
-          <p class="tutor-note">本页固定讲解示例题，输入作为本题提问；回复为模拟数据。</p>
+          <p class="tutor-note">每次提问最多 2,000 个字符；对话仅保留在当前页面。AI 内容请核对，离页会清空。</p>
         </form>
         <p class="tutor-sr" aria-live="polite">{{ announcement }}</p>
       </section>
@@ -89,20 +71,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import PageHead from '@shared/components/layout/PageHead.vue'
-import { tutorExample, useAiTutorDemo, type TutorPhase } from '../composables/useAiTutorDemo'
+import { tutorExample, useAiTutor } from '../composables/useAiTutor'
+import { useAuth } from '../composables/useAuth'
 
 const props = defineProps<{ sessionKey: string | null; studentName: string }>()
 defineEmits<{ students: [] }>()
-const { phase, questionReady, completed, busy, draft, messages, preview, error, announcement, available,
-  canSend, suggestion, status, reset, send, hint, solution, example, samplePhoto, selectImage, previewFailed } = useAiTutorDemo(toRef(props, 'sessionKey'))
+const { apiFetch } = useAuth()
+const { phase, busy, draft, messages, preview, error, announcement, available, canSend, canRetry, historyProblem,
+  status, reset, stop, send, retry, example, selectImage, previewFailed } = useAiTutor(toRef(props, 'sessionKey'), apiFetch)
 const root = ref<HTMLElement | null>(null), classroom = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), albumInput = ref<HTMLInputElement | null>(null), cameraInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
-const phases: { key: TutorPhase; label: string }[] = [{ key: 'recognizing', label: '识别题目' }, { key: 'thinking', label: '思考解题' }, { key: 'guiding', label: '逐步辅导' }]
-const phaseIndex = computed(() => phases.findIndex(item => item.key === phase.value))
-
 function scrollToElement(element: HTMLElement | null, center = false) {
   const view = root.value?.closest('.portal-view')
   if (!(view instanceof HTMLElement) || !element) return
@@ -131,9 +112,9 @@ function ensureInputVisible() {
   if (composer instanceof HTMLElement && composer.getBoundingClientRect().bottom > height) scrollToElement(composer, true)
 }
 watch(phase, value => {
-  if ((value === 'recognizing' || value === 'thinking') && matchMedia('(max-width: 1099px)').matches) nextTick(() => scrollToElement(classroom.value))
+  if (value === 'waiting' && matchMedia('(max-width: 1099px)').matches) nextTick(() => scrollToElement(classroom.value))
 })
-watch(() => messages.value[messages.value.length - 1]?.text, () => {
+watch(() => messages.value[messages.value.length - 1]?.content, () => {
   const element = thread.value
   if (!element || element.scrollHeight - element.scrollTop - element.clientHeight > 70) return
   nextTick(() => { if (thread.value === element) element.scrollTop = element.scrollHeight })
@@ -151,9 +132,8 @@ onUnmounted(() => window.visualViewport?.removeEventListener('resize', ensureInp
 .tutor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
 .tutor-material { display: grid; gap: 16px; min-width: 0; }
 .tutor-card { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); overflow: hidden; }
-.tutor-capture, .tutor-question { padding: 19px; }
+.tutor-capture { padding: 19px; }
 .tutor-card h2 { font-size: 15px; font-weight: 600; }
-.tutor-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .tutor-button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; padding: 9px 13px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; transition: background .2s var(--ease-out-quart), border-color .2s var(--ease-out-quart); }
 .tutor-button:hover { border-color: var(--color-brand); background: var(--color-surface-subtle); }
 .tutor-button--primary { color: var(--paper-high); background: var(--color-brand); border-color: var(--color-brand); }
@@ -176,39 +156,29 @@ button:disabled { opacity: .45; cursor: default; }
 .tutor-eyebrow { font-size: 10px; color: var(--color-brand); }
 .tutor-example strong { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--color-brand); }
 .tutor-example small { font-size: 11px; color: var(--color-brand); }
-.tutor-question p { font-size: 14px; line-height: 1.9; }
-.tutor-question .tutor-note { font-size: 11px; }
-.tutor-diagram { display: block; width: 100%; max-width: 320px; height: auto; color: var(--color-brand); margin: 8px auto; }
-.tutor-facts { display: flex; flex-wrap: wrap; gap: 7px; }
-.tutor-facts span { padding: 4px 7px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 11px; }
 .tutor-classroom-heading { display: flex; align-items: center; gap: 12px; padding: 19px 22px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
 .tutor-classroom-heading > .tutor-badge { margin-left: auto; }
 .tutor-classroom-heading p { font-size: 11px; color: var(--color-text-tertiary); margin-top: 3px; }
 .tutor-teacher-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; background: var(--role-accent-soft); border-radius: var(--radius-sm); font-size: 28px; color: var(--color-brand); }
-.tutor-process { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 18px 20px 0; }
-.tutor-process li { display: flex; align-items: center; gap: 6px; color: var(--color-text-tertiary); font-size: 11px; }
-.tutor-process b { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border: 1px solid var(--color-border); border-radius: 50%; font-size: 10px; font-weight: 500; }
-.tutor-process .current, .tutor-process .done { color: var(--color-brand); }
-.tutor-process .current b { border-color: var(--color-brand); background: var(--role-accent-soft); }
-.tutor-process .done b { background: var(--color-brand); border-color: var(--color-brand); color: var(--paper-high); }
 .tutor-status { min-height: 42px; padding: 12px 22px; color: var(--color-brand); font-size: 11px; line-height: 1.7; }
 .tutor-thread { height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px 20px; scrollbar-width: thin; }
 .tutor-message { display: flex; gap: 9px; margin-bottom: 20px; }
 .tutor-message-avatar { display: grid; place-items: center; flex: none; width: 29px; height: 29px; border-radius: 50%; background: var(--role-accent-soft); color: var(--color-brand); font-size: 12px; }
+.tutor-message-image { display: block; max-width: 100%; max-height: 180px; object-fit: contain; margin-bottom: 8px; }
+.tutor-message small { display: block; margin-top: 6px; color: var(--color-text-tertiary); font-size: 11px; }
 .tutor-message > div { min-width: 0; max-width: 92%; }
 .tutor-message b { display: block; margin-bottom: 6px; color: var(--color-text-tertiary); font-size: 10px; font-weight: 500; }
 .tutor-message p { padding: 12px 15px; min-height: 46px; border: 1px solid var(--color-border); border-left: 2px solid var(--color-accent-green-border); border-radius: 0 var(--radius-md) var(--radius-md); background: var(--color-surface); font-size: 14px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
-.tutor-message--student { flex-direction: row-reverse; }
-.tutor-message--student b { text-align: right; }
-.tutor-message--student p { background: var(--role-accent-soft); border-color: transparent; border-radius: var(--radius-md) 0 var(--radius-md) var(--radius-md); }
+.tutor-message--user { flex-direction: row-reverse; }
+.tutor-message--user b { text-align: right; }
+.tutor-message--user p { background: var(--role-accent-soft); border-color: transparent; border-radius: var(--radius-md) 0 var(--radius-md) var(--radius-md); }
 .tutor-welcome { text-align: center; padding: 32px 4px 20px; }
 .tutor-welcome > span { display: block; color: var(--color-brand); font-size: 42px; margin-bottom: 12px; }
 .tutor-welcome h3 { font-family: var(--font-display); font-size: 20px; font-weight: 500; margin-bottom: 12px; }
 .tutor-welcome p { color: var(--color-text-tertiary); font-size: 13px; line-height: 1.9; }
 .tutor-welcome small { display: block; margin-top: 24px; font-size: 10px; color: var(--color-brand); }
+.tutor-tools > p { flex-basis: 100%; }
 .tutor-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 10px; border-top: 1px solid var(--color-border); }
-.tutor-suggestions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 16px; margin: 0 20px 12px; font-size: 11px; color: var(--color-text-tertiary); }
-.tutor-suggestions button { min-height: 40px; padding: 7px 10px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-brand); cursor: pointer; font: inherit; }
 .tutor-composer { margin: 0 20px 20px; }
 .tutor-composer label { display: block; margin-bottom: 9px; font-size: 12px; font-weight: 500; }
 .tutor-composer textarea { display: block; width: 100%; min-height: 82px; max-height: 220px; resize: vertical; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 16px; line-height: 1.7; }
@@ -223,17 +193,14 @@ button:disabled { opacity: .45; cursor: default; }
   .tutor-thread { height: 380px; }
 }
 @media (max-width: 599px) {
-  .tutor-capture, .tutor-question, .tutor-example { padding: 16px; }
+  .tutor-capture, .tutor-example { padding: 16px; }
   .tutor-classroom-heading { padding: 16px; gap: 9px; }
-  .tutor-process { padding: 16px 14px 0; }
-  .tutor-process li { gap: 5px; }
   .tutor-status { padding: 12px 15px; }
   .tutor-thread { height: 300px; padding: 8px 14px 16px; }
   .tutor-message p { padding: 10px 12px; }
   .tutor-tools { padding: 12px 14px 8px; }
   .tutor-tools .tutor-button { padding: 8px 10px; }
   .tutor-composer { margin: 0 14px 17px; }
-  .tutor-suggestions { margin: 0 14px 10px; }
   .tutor-composer-foot > span { font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) { .tutor-button { transition: none; } }

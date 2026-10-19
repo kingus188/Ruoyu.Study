@@ -22,7 +22,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业与背单词任务编排 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权与只读转发、可选 AI Tutor recognize/明文 solve JSON 与增量 chat 适配，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权与只读转发、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
 
@@ -172,7 +172,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 调用方 | 被调用方 | 协议 | 端口 | 主要方法/用途 |
 |--------|----------|------|------|--------------|
-| User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON and incremental chat paths; no caller credentials forwarded or UI wiring |
+| User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON and incremental chat paths; no caller credentials forwarded; student UI uses direct detailed chat |
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
 | User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（选书/创建/修改/结束、每日学习/复习/判分/题目发音）；教材录音目录/播放链接 `/api/textbook-audio/*`（无计划要求） |
 | User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
