@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -59,6 +60,23 @@ public sealed class IdentitySmsDisabledTests
                 grant.Should().NotBe("send");
                 status.Should().NotBeInRange(200, 299);
             }
+            handler.Calls.Should().Be(1);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeclaredLegacyUtf16EncodingIsPreservedAsync(bool success)
+    {
+        foreach (var grant in new[] { "send", "sms", "password", "refresh" })
+        {
+            var body = success ? "{\"success\":true,\"message\":\"合法响应\",\"code\":42}" : Disabled;
+            var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent(body, Encoding.Unicode, "application/json") }));
+            var result = await CallAsync(grant, handler, []);
+            result.Success.Should().Be(success);
+            result.Reason.Should().Be(!success && grant is "send" or "sms" ? IdentitySmsFailureReason.Disabled : null);
             handler.Calls.Should().Be(1);
         }
     }

@@ -60,8 +60,9 @@ public sealed class IdentityTokenExchange : IIdentityTokenExchange
                 throw new HttpRequestException("Identity token endpoint returned an HTTP failure.");
             }
 
-            using var stream = await httpResponse.Content.ReadAsStreamAsync(deadline.Token);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: deadline.Token);
+            using var document = await httpResponse.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: deadline.Token);
+            if (document is null)
+                throw new JsonException();
             ct.ThrowIfCancellationRequested();
             deadline.Token.ThrowIfCancellationRequested();
             var response = document.RootElement.Deserialize<IdentityTokenResponse>(JsonSerializerOptions.Web);

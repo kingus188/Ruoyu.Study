@@ -58,8 +58,9 @@ public sealed class IdentitySmsService : IIdentitySmsService
                 return new IdentitySmsResult(false, "验证码发送失败");
             }
 
-            using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: deadline.Token);
+            using var document = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: deadline.Token);
+            if (document is null)
+                throw new JsonException();
             ct.ThrowIfCancellationRequested();
             deadline.Token.ThrowIfCancellationRequested();
             var body = document.RootElement.Deserialize<IdentitySmsCodeResponse>(JsonSerializerOptions.Web);
