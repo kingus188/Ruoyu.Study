@@ -1,7 +1,7 @@
 <template>
   <BaseDrawer :visible="showLoginDialog" max-width="420px" @close="closeLogin">
     <template #header>
-      <CloseButton @click="closeLogin" />
+      <CloseButton aria-label="关闭登录" @click="closeLogin" />
     </template>
 
     <div class="login-header">
@@ -17,7 +17,7 @@
     </div>
 
     <form @submit.prevent="handleLogin">
-      <div class="login-methods" role="group" aria-label="登录方式">
+      <div v-if="smsLoginEnabled" class="login-methods" role="group" aria-label="登录方式">
         <button type="button" :aria-pressed="method === 'password'" :disabled="isSubmitting" @click="switchMethod('password')">账号密码登录</button>
         <button type="button" :aria-pressed="method === 'sms'" :disabled="isSubmitting" @click="switchMethod('sms')">手机号登录</button>
       </div>
@@ -41,12 +41,12 @@
           <label for="login-code" class="input-label">验证码</label>
           <div class="verify-row">
             <input id="login-code" v-model="code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" class="input-field" placeholder="6位验证码" maxlength="6" :disabled="isSubmitting" />
-            <button type="button" class="verify-btn" :disabled="isCountingDown || isSubmitting" @click="sendCode">{{ countdownText }}</button>
+            <button type="button" class="verify-btn" :disabled="isCountingDown || isSending || isSubmitting" @click="sendCode">{{ countdownText }}</button>
           </div>
         </div>
       </template>
 
-      <button type="submit" class="submit-btn" :disabled="isSubmitting">
+      <button type="submit" class="submit-btn" :disabled="isSubmitting || (method === 'sms' && isSending)">
         {{ submitText }}
       </button>
 
@@ -64,12 +64,12 @@
           使用已设置的账号和密码登录<span v-if="role !== 'student'"><br>{{ config.footerAccount }}</span>
         </p>
         <p v-else-if="role === 'student'" class="login-footer-text">
-          未注册手机号将自动创建账户<br>
+          使用手机号和验证码登录<br>
           登录即表示同意<a href="#">用户协议</a>和<a href="#">隐私政策</a>
         </p>
         <p v-else class="login-footer-text">
           {{ config.footerAccount }}<br>
-          未注册手机号将自动创建账户
+          使用手机号和验证码登录
         </p>
       </div>
     </form>
@@ -79,6 +79,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
 import type { LoginCredentials, LoginMethod } from '@shared/types/auth'
+import { requestLoginOptions, requestSmsCode, SmsLoginDisabledError } from '@shared/utils/login'
 import { useAuth } from '@/composables/useAuth'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -111,43 +112,115 @@ const isCountingDown = ref(false)
 const countdown = ref(0)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
-let activeRequest: AbortController | null = null
+const smsLoginEnabled = ref(false)
+const isSending = ref(false)
+let generation = 0
+let disposed = false
+let capabilityRequest: AbortController | null = null
+let sendRequest: AbortController | null = null
+let loginRequest: AbortController | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
-const clearAuthentication = () => {
-  activeRequest?.abort()
-  activeRequest = null
+const apiUrlFn = (path: string): string => {
+  const base = import.meta.env.BASE_URL
+  return `${base}${path}`.replace(/\/\//g, '/')
+}
+
+const clearCountdown = () => {
+  if (countdownTimer !== null) clearInterval(countdownTimer)
+  countdownTimer = null
+  isCountingDown.value = false
+  countdown.value = 0
+}
+
+const cancelSend = () => {
+  const old = sendRequest
+  sendRequest = null
+  isSending.value = false
+  clearCountdown()
+  old?.abort()
+}
+
+const resetDialog = () => {
+  // Invalidate every owner before abort callbacks can run.
+  generation++
+  const pending = [capabilityRequest, sendRequest, loginRequest]
+  capabilityRequest = sendRequest = loginRequest = null
   isSubmitting.value = false
+  isSending.value = false
+  smsLoginEnabled.value = false
   password.value = ''
   code.value = ''
   errorMessage.value = ''
+  clearCountdown()
+  method.value = 'password'
+  pending.forEach(request => request?.abort())
 }
 
+const isCurrent = (request: AbortController, owner: AbortController | null, opened: number) =>
+  !disposed && showLoginDialog.value && generation === opened && owner === request && !request.signal.aborted
+
 const closeLogin = () => {
-  clearAuthentication()
+  resetDialog()
   hideLogin()
 }
 
+const loadOptions = async () => {
+  const request = new AbortController()
+  const opened = generation
+  capabilityRequest = request
+  try {
+    const options = await requestLoginOptions(apiUrlFn, request.signal)
+    if (isCurrent(request, capabilityRequest, opened)) smsLoginEnabled.value = options.smsLoginEnabled
+  } catch {
+    // Password remains usable. A later open retries with a new request.
+  } finally {
+    if (capabilityRequest === request) capabilityRequest = null
+  }
+}
+
 watch(showLoginDialog, visible => {
-  clearAuthentication()
-  if (visible) method.value = 'password'
+  resetDialog()
+  if (visible && !disposed) void loadOptions()
 }, { immediate: true, flush: 'sync' })
 
+// A session created outside this request must invalidate an older dialog login
+// before its deferred fetch/JSON resumes. Own successful initialization also
+// closes the dialog; each Portal keeps its existing single initialization block.
+watch([auth.authToken, () => auth.userInfo.value?.userId, auth.isLoggedIn], () => {
+  if (showLoginDialog.value) closeLogin()
+}, { flush: 'sync' })
+
+watch(phone, () => {
+  cancelSend()
+  code.value = ''
+  errorMessage.value = ''
+}, { flush: 'sync' })
+
 const switchMethod = (next: LoginMethod) => {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || (next === 'sms' && !smsLoginEnabled.value) || next === method.value) return
+  cancelSend()
   method.value = next
   password.value = ''
   code.value = ''
   errorMessage.value = ''
 }
 
+const disableSms = () => {
+  cancelSend()
+  smsLoginEnabled.value = false
+  method.value = 'password'
+  code.value = ''
+  errorMessage.value = new SmsLoginDisabledError().message
+}
+
 onUnmounted(() => {
-  clearAuthentication()
-  if (countdownTimer !== null) clearInterval(countdownTimer)
+  disposed = true
+  resetDialog()
 })
 
 const countdownText = computed(() => {
-  return isCountingDown.value ? `${countdown.value}s` : '获取验证码'
+  return isSending.value ? '发送中...' : isCountingDown.value ? `${countdown.value}s` : '获取验证码'
 })
 
 const roleConfig = {
@@ -206,41 +279,46 @@ const contextTipText = computed(() => {
   return method.value === 'password' ? `仅限${props.role === 'teacher' ? '教师' : '助教'}账号登录` : config.value.contextTip
 })
 
-const apiUrlFn = (path: string): string => {
-  const base = import.meta.env.BASE_URL
-  return `${base}${path}`.replace(/\/\//g, '/')
-}
-
 const sendCode = async () => {
-  if (method.value !== 'sms' || isSubmitting.value || isCountingDown.value || !phone.value || phone.value.length !== 11) {
-    return
-  }
-
-  isCountingDown.value = true
-  countdown.value = 60
-
-  countdownTimer = setInterval(() => {
-    countdown.value--
-    if (countdown.value <= 0) {
-      if (countdownTimer !== null) clearInterval(countdownTimer)
-      countdownTimer = null
-      isCountingDown.value = false
-    }
-  }, 1000)
-
+  if (!showLoginDialog.value || !smsLoginEnabled.value || method.value !== 'sms'
+    || isSubmitting.value || isSending.value || isCountingDown.value || phone.value.length !== 11) return
+  const request = new AbortController()
+  const opened = generation
+  const sentPhone = phone.value
+  sendRequest = request
+  isSending.value = true
+  errorMessage.value = ''
+  const current = () => isCurrent(request, sendRequest, opened) && method.value === 'sms' && phone.value === sentPhone
   try {
-    await fetch(apiUrlFn('api/auth/send-sms-code'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: phone.value })
-    })
-  } catch (error) {
-    console.error('Failed to send SMS code:', error)
+    await requestSmsCode(sentPhone, apiUrlFn, request.signal)
+    if (!current()) return
+    clearCountdown()
+    isCountingDown.value = true
+    countdown.value = 60
+    const timer = setInterval(() => {
+      if (countdownTimer !== timer) return
+      if (disposed || !showLoginDialog.value || generation !== opened || method.value !== 'sms' || phone.value !== sentPhone) {
+        clearCountdown()
+        return
+      }
+      countdown.value--
+      if (countdown.value <= 0) clearCountdown()
+    }, 1000)
+    countdownTimer = timer
+  } catch (error: unknown) {
+    if (!current()) return
+    if (error instanceof SmsLoginDisabledError) disableSms()
+    else errorMessage.value = '验证码发送失败，请稍后重试'
+  } finally {
+    if (sendRequest === request) {
+      sendRequest = null
+      isSending.value = false
+    }
   }
 }
 
 const handleLogin = async () => {
-  if (isSubmitting.value || !showLoginDialog.value) return
+  if (disposed || isSubmitting.value || !showLoginDialog.value || (method.value === 'sms' && (!smsLoginEnabled.value || isSending.value))) return
   errorMessage.value = ''
   if (method.value === 'password' && (!username.value.trim() || !password.value.trim())) {
     errorMessage.value = '请输入账号和密码'
@@ -254,19 +332,21 @@ const handleLogin = async () => {
     ? { method: 'password', username: username.value, password: password.value }
     : { method: 'sms', phone: phone.value, code: code.value }
   const request = new AbortController()
-  activeRequest = request
+  const opened = generation
+  loginRequest = request
   isSubmitting.value = true
 
   try {
     await login(credentials, request.signal)
-    if (activeRequest !== request || request.signal.aborted) return
+    if (!isCurrent(request, loginRequest, opened)) return
     closeLogin()
   } catch (error: unknown) {
-    if (activeRequest !== request || request.signal.aborted) return
-    errorMessage.value = (error instanceof Error ? error.message : null) || '登录失败'
+    if (!isCurrent(request, loginRequest, opened)) return
+    if (credentials.method === 'sms' && error instanceof SmsLoginDisabledError) disableSms()
+    else errorMessage.value = (error instanceof Error ? error.message : null) || '登录失败'
   } finally {
-    if (activeRequest === request) {
-      activeRequest = null
+    if (loginRequest === request) {
+      loginRequest = null
       isSubmitting.value = false
     }
   }
@@ -382,6 +462,7 @@ const handleLogin = async () => {
 
 .verify-row .input-field {
   flex: 1;
+  min-width: 0;
 }
 
 .verify-btn {

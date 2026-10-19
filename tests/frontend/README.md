@@ -48,21 +48,21 @@ boundary.
 node --test tests/frontend/portal-login.test.cjs
 ```
 
-学生端 `npm ci` 提供此测试的编译器与 Vue 依赖。专项执行实际共享登录脚本和三份 useAuth，替换网络、浏览器存储及生命周期注册；覆盖两方式分流和密码原样、0/1/多学生及科目/存储一致、错误与取消不初始化、既有恢复/退出/401，以及重复提交和关闭重开竞态。它不替代浏览器布局与真实 SignaCore 联测。
+学生端 `npm ci` 提供编译器与 Vue 依赖。专项执行实际共享脚本、编译模板和三份 useAuth，覆盖两种方式/密码原样、0/1/多学生及科目/存储一致、既有恢复/退出/401、每次发现/密码回退、严格停用识别、确认发送计时和重复提交。受控定时器及 deferred fetch/JSON 验证关闭/重开/成功/卸载、输入/方式/账户变化、独立请求和旧 finally；实际三端成功初始化只能发生一次，旧登录不能覆盖新账户。此项不替代浏览器布局或真实 SignaCore 联测。
 
 ## 本地受控浏览器
 
-构建三端后，仓库根运行：
+三个前端分别直接 `npm ci && npm run build` 后，以已有外部 Playwright runtime 的 `node_modules` 设置 `NODE_PATH`，运行：
 
 ```bash
-node tests/frontend/login-fixture.cjs
+node tests/frontend/portal-login.browser.cjs
 ```
 
-控制台显示系统分配的 loopback 端口。只使用此临时服务与独立标签页、虚构账号（例如 `fixture-account`）及虚构密码，访问 `/`、`/teacher/`、`/assistant/`。fixture 不转发真实服务、不配置账户；响应同一 userId/学生与单科目，验证真实构建及路径前缀。`/__evidence` 仅返回请求路径、字段名、计数和密码空格是否保留，不记录凭据值。
+Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium contexts，检查真实生产构建的 `/`、`/teacher/`、`/assistant/`，在360×800、390×844和1440×900验证密码回退/启用短信/停用403、发送失败/确认计时、键盘Enter/标签/焦点、关闭按钮/Esc/遮罩/移动抽屉拖拽、成功后清空和无横向溢出。可设 `PORTAL_LOGIN_RESULT` 保存仅路径/字段名/凭据存在布尔值的JSON，`PORTAL_LOGIN_SCREENSHOT_DIR` 保存无已输入凭据的截图。真实抽屉触摸处理使用受控事件；这不是物理手机/键盘验收。
 
-验收步骤：打开登录，检查默认密码、角色与页脚；输入账号密码按 Enter；退出后切手机号、发送验证码并登录，核对同一学生/科目和三个门户各自存储键。手机号模式关闭重开应默认密码；空表单提示只属于当前方式。
+交互检查可运行 `node tests/frontend/login-fixture.cjs`，打开其系统分配端口，使用虚构账户和虚构密码。fixture 只服务本地真实dist及内存BFF替身，不转发下游、不配置账户。`POST /__control` 可按 `portal:user|teacher|assistant`（省略则全部）设置 `smsLoginEnabled`、`capabilityScenario:success|failure|malformed|invalid|network`、`capabilityDelay`、`sendScenario:success|failure|502|invalid|network|disabled`、`sendDelay`。每次响应捕获当前受控状态；改变USER不会改变staff选项。登录原 `scenario:success|failure|502|invalid|delay|401` 保留，增加仅短信的 `disabled`；原修改密码控制与路由保留。`GET /__evidence` 只记录请求路径、字段名、凭据存在/空格保留布尔值与错误计数，不记录输入值。
 
-通过本地 `POST /__control`、JSON `{ "scenario": "failure" }` 可模拟权限/业务失败。其他值：`502`、`invalid`、`delay`（6 秒）、`401`、`success`。仅改变 fixture 响应，不修改产品配置。分别验证失败仍可重试且不写新 Token，延迟时重复提交/切换被阻止，关闭（关闭按钮、Esc、遮罩、移动拖拽）后立刻重开并提交，旧请求不隐藏/解锁新弹窗或保存状态；成功后密码清空。刷新检查恢复，401 检查退出；未登录时只显示登录欢迎页且没有一级导航，登录后检查默认一级页（学生端“记录”、教师端“审核”、助教端“上传”）的加载请求。最后停止自有服务、关闭自有标签页。真实账户、权限映射及 SignaCore 部署由运营配置，不使用本 fixture 代替后端权限测试。
+可使用 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 指向自有 `user/teacher/assistant` dist快照，避免其他构建改写输出。只关闭自有fixture/context。此浏览器替身证明前端行为；synthetic provider→真实三个Portal的配置应用、状态/错误和无初始化边界由后端共享及三host `LoginOptionsBoundaryTests`/`SmsDisabledCancellationTests` 证明，两者不可混称。它们都不证明真实短信、实际账号准入、内网部署或物理设备已验收；操作者仍需先部署兼容provider/后端并检查密码及教职userId映射就绪。完整非保证见[共享合同](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)。
 
 ## 学生词汇计划
 
