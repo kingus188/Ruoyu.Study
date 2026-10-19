@@ -82,6 +82,28 @@ test('actual image bytes and every historical image plus long assistant replies 
   assert.equal(Array.from(history[1].content).length, 2001); assert.deepEqual(h.effects, []); h.stop()
 })
 
+test('removing a staged image preserves text/history, releases its URL and cannot interrupt a file read', async () => {
+  const h = harness(), s = h.state
+  let pending = s.selectImage(image); h.files[0].finish(); await pending
+  await answer(h)
+  pending = s.selectImage(image); h.files[1].finish(); await pending
+  s.draft.value = 'Keep this follow-up'
+  pending = s.selectImage({ ...image, name: 'replacement.png' })
+  s.removeImage()
+  assert.equal(s.preview.value.url, 'blob:fixture-2', 'busy file selection retains its existing preview')
+  h.files[2].finish(); await pending
+  s.removeImage()
+  assert.equal(s.preview.value, null)
+  assert.equal(s.draft.value, 'Keep this follow-up')
+  assert.equal(s.history.value[0].image, png)
+  assert.deepEqual(h.revoked, ['blob:fixture-1', 'blob:fixture-2', 'blob:fixture-3'])
+  assert.equal(h.requests.length, 1, 'removal never sends a request')
+  await answer(h)
+  assert.equal(h.requests[1].body.messages.at(-1).image, undefined)
+  assert.equal(h.requests[1].body.messages[0].image, png, 'completed image history is preserved')
+  assert.deepEqual(h.effects, []); h.stop()
+})
+
 test('inclusive Unicode, message, image and exact UTF-8 serialized byte boundaries', () => {
   const h = harness(), user = content => ({ role: 'user', content }), assistant = content => ({ role: 'assistant', content })
   for (const scalar of ['a', '😀', 'e\u0301']) {

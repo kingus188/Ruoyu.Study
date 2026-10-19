@@ -65,7 +65,7 @@ src/teacher_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 当前站点与账号菜单（按权限显示切站目标）
+   ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
    ├─ 审核：PageHead + RecordList(category="pending", embedded)
    ├─ 错题：PageHead + RecordList(category="mistake", embedded)
    ├─ 作业：PageHead + RecordList(category="homework", embedded)

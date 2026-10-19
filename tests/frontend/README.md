@@ -149,10 +149,12 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 三端分别 `npm ci && npm run build` 后，在仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再执行 `node tests/frontend/portal-account-menu.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。浏览器脚本自建动态 loopback 服务与独立 Chromium 上下文，运行真实 dist 和既有 `login-fixture.cjs` 的受控响应。
 
-检查三端 320×568、360×800、390×844、768×1024、1024×900、1440×900：头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在三端 390×844 与 1440×900 验证三端权限同时存在时全部入口可见，检查教师/助教双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
+检查三端 320×568、360×800、390×844、768×1024、1024×900、1440×900：顶栏账号默认/悬停/展开均无外框底色和阴影且保留触摸高度、头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在三端 390×844 与 1440×900 验证三端权限同时存在时全部入口可见，检查教师/助教双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
 
 ## 学生 AI 辅导
 
-学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 360×800、390×844、1024×900、1440×900 的真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
+学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 320×568、360×800、390×844、768×1024、1024×900、1440×900 的单列入口与输入框可见性、真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、发送前移除图片、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
 
 Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fetch / reader 验证完整消息投影、字符 / 图片 / 消息 / UTF-8 字节边界、部分与完整历史、空 / 非法 UTF-8 / 中断后缀、取消与替代会话迟到回调。只使用虚构数据，不连接真实 AI / 认证或写入对话；真实手机相机 / 键盘、Safari / Firefox 与部署模型质量另行验收。能力、限制、版本记录和 User Web 运维 smoke 见 [AI 辅导对话](../../src/user_portal/docs/modules/AiTutor/Conversation.md)。
+
+浏览器专项另以不改变 844px 布局视口的方式模拟 380/320/260px 可视高度，覆盖空白/已选图片两种状态、视口偏移、输入/发送/移除位置与键盘收起恢复；此模拟不等于真实手机键盘验收。
