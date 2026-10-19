@@ -324,7 +324,7 @@ for(const action of ['switch','logout','dispose'])test(`teacher notice clears on
 
 const audioResult = (locale='en-GB', status='ready') => ({locale,status,url:status==='missing'?null:'https://audio.invalid/pronunciation.mp3?signature=fixture-secret',expiresAt:status==='missing'?null:'2030-01-01T12:00:00Z'})
 const isAudio = url => url.includes('/audio?')
-for(const freeMode of [false,true])for(const direction of ['EnglishToChinese','ChineseToEnglish'])for(const outcome of ['Correct','Wrong','Unknown'])test(`audio ${freeMode?'free':'daily'} ${direction} ${outcome} visibility and manual locale playback`,async()=>{
+for(const freeMode of [false,true])for(const direction of ['EnglishToChinese','ChineseToEnglish'])for(const outcome of ['Correct','Wrong','Unknown'])test(`audio ${freeMode?'free':'daily'} ${direction} ${outcome} once-only automatic and manual locale playback`,async()=>{
  const h=harness((url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):url.includes('/next?')?response({status:'question',question:{...question,direction,kind:freeMode?'Review':'New'}}):url.includes('/answer?')?response(score(outcome)):(freeMode?free:basic)(url,o))
  await flush();await h.state.start('new');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
  let html=await rendered(h.state)
@@ -333,13 +333,13 @@ for(const freeMode of [false,true])for(const direction of ['EnglishToChinese','C
  await h.state.answer(outcome==='Unknown'?null:outcome==='Wrong'?'b':'a')
  html=await rendered(h.state);assert.match(html,/aria-label="播放英音"/);assert.doesNotMatch(html,/audio-row reserved/);assert.doesNotMatch(html,banner)
  if(outcome==='Wrong')assert.match(html,/aria-label="你的选择"/);else assert.doesNotMatch(html,/aria-label="你的选择"/)
- assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0)
+ assert.equal(h.requests.filter(r=>isAudio(r.url)).length,1);assert.ok(h.requests.filter(r=>isAudio(r.url))[0].url.endsWith('locale=en-US'))
  const answers=h.requests.filter(r=>r.url.includes('/answer?')).length,nexts=h.requests.filter(r=>r.url.includes('/next?')).length
  for(const locale of ['en-GB','en-US','en-GB'])await h.state.playAudio(locale)
- assert.deepEqual(h.requests.filter(r=>isAudio(r.url)).map(r=>new URL('http://fixture'+r.url).searchParams.get('locale')),['en-GB','en-US','en-GB'])
- assert.equal(h.audio.length,3);assert.equal(h.audio[0].src,'');assert.equal(h.audio[0].pauseCount,1);assert.equal(h.audio[2].playCount,1)
+ assert.deepEqual(h.requests.filter(r=>isAudio(r.url)).map(r=>new URL('http://fixture'+r.url).searchParams.get('locale')),['en-US','en-GB','en-US','en-GB'])
+ assert.equal(h.audio.length,4);assert.equal(h.audio[0].src,'');assert.equal(h.audio[0].pauseCount,1);assert.equal(h.audio[3].playCount,1)
  assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,answers);assert.equal(h.requests.filter(r=>r.url.includes('/next?')).length,nexts)
- assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);h.dispose();assert.equal(h.audio[2].src,'')
+ assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);h.dispose();assert.equal(h.audio[3].src,'')
 })
 test('English audio before scoring and after expiry, stale playback, and no automatic request on next',async()=>{
  const h=harness((url,o)=>isAudio(url)?response(audioResult('en-GB','stale')):url.includes('/answer?')?response(null,410,'VOCAB_QUESTION_EXPIRED'):basic(url,o));await flush();await h.state.start('new');await h.state.playAudio('en-GB');assert.equal(h.audio[0].playCount,1)
@@ -380,9 +380,9 @@ for(const action of ['click','next','switch','logout','dispose'])test(`late play
 })
 test('audio during next is stopped when new question replaces the still-visible scored card',async()=>{
  let resolve,delay=false;const pending=new Promise(r=>resolve=r)
- const h=harness((url,o)=>isAudio(url)?response(audioResult()):delay&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.start('new');await h.state.answer('a');delay=true
- const next=h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.audio.length,1)
- resolve(response({status:'question',question:{...question,id:'replacement'}}));await next;assert.equal(h.audio[0].src,'');h.dispose()
+ const h=harness((url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):delay&&url.includes('/next?')?pending:basic(url,o));await flush();await h.state.start('new');await h.state.answer('a');delay=true
+ const next=h.state.next();await flush();await h.state.playAudio('en-GB');assert.equal(h.audio.length,2)
+ resolve(response({status:'question',question:{...question,id:'replacement'}}));await next;assert.equal(h.audio[1].src,'');h.dispose()
 })
 
 // Mount the real SFC on a small in-memory host. Vue owns the refs, render updates and
@@ -423,7 +423,7 @@ function learningUI(h) {
 }
 const fillQuestion={id:'fill-question',kind:'Review',direction:'FillLetters',prompt:'交谈；会话',pattern:['c','o',null,'v',null,'r',null,'a',null,'i',null,'n'],expiresAt:'2030-01-01T12:00:00Z'}
 const fillScore=(result='Correct',word='conversation')=>({questionId:fillQuestion.id,result,correctOptionId:null,correctWord:word,rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
-const fillFetch=(url,o)=>isAudio(url)?response(audioResult()):url.includes('/next?')?response({status:'question',question:fillQuestion}):url.includes('/answer?')?response(fillScore(JSON.parse(o.body).unknown?'Unknown':'Correct')):basic(url,o)
+const fillFetch=(url,o)=>isAudio(url)?response(audioResult(new URL('http://fixture'+url).searchParams.get('locale'))):url.includes('/next?')?response({status:'question',question:fillQuestion}):url.includes('/answer?')?response(fillScore(JSON.parse(o.body).unknown?'Unknown':'Correct')):basic(url,o)
 for(const direction of ['EnglishToChinese','ChineseToEnglish','FillLetters'])test(`${direction} layer escapes the portal container; next and exit work, unmount clears the overlay`,async()=>{
  let issued=0
  const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:{...(direction==='FillLetters'?fillQuestion:question),direction,id:`question-${++issued}`}}):url.includes('/answer?')?response(direction==='FillLetters'?fillScore('Unknown'):score('Unknown')):basic(url,o))
@@ -492,7 +492,7 @@ for(const freeMode of [false,true])for(const result of ['Correct','Wrong','Unkno
  if(result==='Unknown')await ui.click('不认识');else{ui.paste(0,result==='Wrong'?'Xesto':'Nesto');await flush();await ui.click('提交')}await flush()
  assert.equal(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).unknown,result==='Unknown'?true:undefined)
  assert.match(ui.text(ui.all()[0]),/正确单词：conversation/);assert.ok(ui.button('下一题'));assert.equal(ui.button('提交'),undefined);assert.equal(h.state.result.value.result,result)
- await h.state.playAudio('en-GB');assert.equal(h.audio.length,1);assert.equal(h.audio[0].playCount,1)
+ assert.equal(h.audio.length,1);assert.equal(h.audio[0].playCount,1);assert.ok(h.requests.filter(r=>isAudio(r.url))[0].url.endsWith('locale=en-US'));await h.state.playAudio('en-GB');assert.equal(h.audio.length,2);assert.equal(h.audio[1].playCount,1)
  assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);ui.dispose();h.dispose();assert.equal(h.audio[0].src,'')
 })
 test('fill number shortcuts are inert; Enter on a full input submits once and scored Enter gets a clear new question',async()=>{
@@ -552,4 +552,77 @@ test('phrase whitespace grouping preserves punctuation, supplementary letters an
  ui.paste(0,'𐐀O');await flush();await ui.click('提交');await flush()
  assert.equal(ui.inputs().filter(node=>node.props.class.includes('correct')).length,2)
  ui.dispose();h.dispose()
+})
+
+// Scored pronunciation shares the production manual player but never owns its feedback.
+const audioCalls = h => h.requests.filter(r=>isAudio(r.url))
+const readyAudio = url => response(audioResult(new URL('http://fixture'+url).searchParams.get('locale')))
+test('automatic request begins at committed score before snapshot, and snapshot/failed next retries neither play nor rescore',async()=>{
+ let resolveSnapshot,hold=false,failNext=false;const pending=new Promise(r=>resolveSnapshot=r)
+ const h=harness((url,o)=>isAudio(url)?readyAudio(url):hold&&url.includes('/today?')?pending:failNext&&url.includes('/next?')?response(null,503):basic(url,o))
+ await flush();await h.state.start('new');hold=true;const scoring=h.state.answer('a');await flush()
+ assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.loading.value,true);assert.equal(audioCalls(h).length,1);assert.equal(h.audio[0].playCount,1)
+ resolveSnapshot(response(null,503));await scoring;assert.ok(h.state.error.value);hold=false;await h.state.retry()
+ failNext=true;await h.state.next();await h.state.retry();await h.state.answer('a');await flush()
+ assert.equal(audioCalls(h).length,1);assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ failNext=false;await h.state.next();assert.equal(audioCalls(h).length,1);await h.state.answer(null);await flush();assert.equal(audioCalls(h).length,2);h.dispose()
+})
+for(const locale of ['en-GB','en-US'])test(`successful manual ${locale} before scoring suppresses automatic playback for this scope only`,async()=>{
+ const h=harness((url,o)=>isAudio(url)?readyAudio(url):basic(url,o));await flush();await h.state.start('new')
+ await h.state.playAudio(locale);await h.state.answer('a');await flush();assert.equal(audioCalls(h).length,1)
+ await h.state.playAudio(locale);assert.equal(audioCalls(h).length,2);await h.state.next();assert.equal(audioCalls(h).length,2)
+ await h.state.answer(null);await flush();assert.equal(audioCalls(h).length,3);assert.ok(audioCalls(h).at(-1).url.endsWith('locale=en-US'));h.dispose()
+})
+for(const phase of ['link','play'])for(const succeeds of [false,true])test(`pending manual ${phase} ${succeeds?'success':'failure'} retains priority over the scored automatic attempt`,async()=>{
+ let settle,first=true;const pending=new Promise((resolve,reject)=>settle=value=>succeeds?resolve(value):phase==='link'?resolve(response(null,503)):reject(Error('NotAllowedError')))
+ const h=harness((url,o)=>isAudio(url)?phase==='link'&&first?(first=false,pending):readyAudio(url):basic(url,o),{play:()=>phase==='play'&&first?(first=false,pending):Promise.resolve()})
+ await flush();await h.state.start('new');const manual=h.state.playAudio('en-GB');await flush();const original=audioCalls(h)[0]
+ await h.state.answer('a');await flush();assert.equal(audioCalls(h).length,1);assert.equal(original.options.signal.aborted,false);assert.equal(h.state.loading.value,false)
+ settle(phase==='link'?response(audioResult('en-GB')):undefined);await manual;await flush()
+ assert.equal(audioCalls(h).length,succeeds?1:2);assert.equal(original.options.signal.aborted,false)
+ if(!succeeds){assert.equal(h.state.audioMessage.value,'发音暂不可用');assert.equal(h.timers.size,1);assert.ok(audioCalls(h)[1].url.endsWith('locale=en-US'))}
+ assert.equal(h.state.error.value,'');h.dispose()
+})
+for(const phase of ['link','play'])test(`manual click replaces pending automatic ${phase}; its late completion cannot reclaim playback or feedback`,async()=>{
+ let settle;const pending=new Promise(r=>settle=r)
+ const h=harness((url,o)=>isAudio(url)?phase==='link'&&url.endsWith('en-US')?pending:readyAudio(url):basic(url,o),{play:audio=>phase==='play'&&h.audio.indexOf(audio)===0?pending:Promise.resolve()})
+ await flush();await h.state.start('new');await h.state.answer('a');await flush();const automatic=audioCalls(h)[0],old=h.audio[0],late=old?.onerror
+ await h.state.playAudio('en-GB');assert.equal(automatic.options.signal.aborted,true);const manual=h.audio.at(-1)
+ settle(phase==='link'?response(audioResult('en-US')):undefined);await flush();late?.()
+ assert.equal(h.audio.at(-1),manual);assert.equal(manual.playCount,1);assert.notEqual(manual.src,'');assert.equal(h.state.audioMessage.value,'');assert.equal(h.timers.size,0)
+ assert.equal(audioCalls(h).length,2);h.dispose()
+})
+for(const failure of ['missing','http','network','invalid','play','media'])test(`silent automatic ${failure} preserves existing manual live text and the original three-second timer`,async()=>{
+ let count=0
+ const h=harness((url,o)=>isAudio(url)?++count===1?response(audioResult('en-GB','missing')):failure==='network'?Promise.reject(Error('private')):failure==='http'?response(null,503):failure==='invalid'?response({...audioResult('en-US'),url:'javascript:invalid'}):response(audioResult('en-US',failure==='missing'?'missing':'ready')):basic(url,o),{play:()=>failure==='play'?Promise.reject(Object.assign(Error('blocked'),{name:'NotAllowedError'})):Promise.resolve()})
+ await flush();await h.state.start('new');await h.state.playAudio('en-GB');assert.equal(h.state.audioMessage.value,'暂无发音')
+ const [timer,callback]=[...h.timers][0],before=await rendered(h.state)
+ await h.state.answer('a');await flush();if(failure==='media')h.audio[0].onerror()
+ assert.equal(h.state.audioMessage.value,'暂无发音');assert.equal(h.timers.size,1);assert.equal(h.timers.get(timer),callback);assert.match(before,/aria-live="polite">暂无发音/);assert.match(await rendered(h.state),/aria-live="polite">暂无发音/)
+ assert.equal(h.state.error.value,'');assert.equal(h.state.loading.value,false);assert.equal(audioCalls(h).length,2);callback();assert.equal(h.state.audioMessage.value,'')
+ await h.state.refresh();assert.equal(audioCalls(h).length,2);await h.state.playAudio('en-GB');assert.equal(audioCalls(h).length,3);assert.equal(h.storage.length,0);assert.equal(h.logs.length,0);h.dispose()
+})
+for(const failure of ['missing','http','network','invalid','play','media'])test(`silent automatic ${failure} never creates a live announcement or timer; manual fallback still works`,async()=>{
+ const h=harness((url,o)=>isAudio(url)?url.endsWith('en-GB')?readyAudio(url):failure==='network'?Promise.reject(Error('private')):failure==='http'?response(null,503):failure==='invalid'?response(null):response(audioResult('en-US',failure==='missing'?'missing':'ready')):basic(url,o),{play:audio=>failure==='play'&&h.audio.indexOf(audio)===0?Promise.reject(Object.assign(Error('blocked'),{name:'NotAllowedError'})):Promise.resolve()})
+ await flush();await h.state.start('new');await h.state.answer('a');await flush();if(failure==='media')h.audio[0].onerror()
+ assert.equal(h.state.audioMessage.value,'');assert.equal(h.timers.size,0);assert.match(await rendered(h.state),/aria-live="polite"><\/span>/);assert.equal(h.state.error.value,'')
+ await h.state.playAudio('en-GB');assert.equal(h.audio.at(-1).playCount,1);assert.equal(h.state.audioMessage.value,'');assert.equal(audioCalls(h).length,2);h.dispose()
+})
+for(const phase of ['link','json','play'])for(const action of ['next','exit','switch','logout','dispose','hidden'])test(`automatic ${phase} cancels on ${action}; stale completion and media callback stay inert`,async()=>{
+ let settle;const pending=new Promise(r=>settle=r)
+ const h=harness((url,o)=>isAudio(url)?phase==='link'?pending:phase==='json'?{ok:true,json:()=>pending}:readyAudio(url):basic(url,o),{play:()=>phase==='play'?pending:Promise.resolve()})
+ await flush();await h.state.start('new');await h.state.answer('a');await flush();const original=audioCalls(h)[0],old=h.audio[0],late=old?.onerror
+ if(action==='next')await h.state.next();else if(action==='exit')await h.state.exit();else if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else if(action==='hidden'){h.state.noPlan.value=true;h.state.result.value=null}else h.dispose()
+ await flush();assert.equal(original.options.signal.aborted,true);if(old){assert.equal(old.src,'');assert.ok(old.pauseCount);assert.ok(old.loadCount)}
+ settle(phase==='link'?response(audioResult('en-US')):phase==='json'?{success:true,data:audioResult('en-US')}:undefined);await flush();late?.()
+ assert.equal(h.audio.length,phase==='play'?1:0);assert.equal(h.state.audioMessage.value,'');assert.equal(h.timers.size,0);assert.equal(h.logs.length,0);h.dispose()
+})
+test('real SFC numeric choice and fill-input Enter both start only post-score en-US playback',async()=>{
+ for(const fill of [false,true]){
+  const h=harness((url,o)=>isAudio(url)?readyAudio(url):fill?fillFetch(url,o):basic(url,o)),ui=learningUI(h)
+  await flush();await h.state.start('new');await flush();assert.equal(audioCalls(h).length,0)
+  if(fill){ui.paste(0,'Nesto');await flush();ui.key(4,'Enter')}else ui.global('1')
+  await flush();assert.equal(audioCalls(h).length,1);assert.ok(audioCalls(h)[0].url.endsWith('locale=en-US'));assert.equal(h.audio[0].playCount,1)
+  ui.dispose();h.dispose()
+ }
 })

@@ -34,6 +34,7 @@ let teacherAdjustedAt;
 let noPlan = false, expired = false, learned = 0, reviewed = 0, issued = 0, answerCount = 0, failToday = false, reviewRepeat = false; const scores = new Map()
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
 const requests = []
+const tone = fs.readFileSync(path.join(__dirname, 'fixtures/textbook-audio/tone.mp3'))
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')
   let raw = ''; if (req.method !== 'GET') for await (const chunk of req) raw += chunk
@@ -106,13 +107,24 @@ const server = http.createServer(async (req, res) => {
     }
     json({ success: true, data: [], items: [], totalCount: 0 }); return
   }
+  if (url.pathname === '/__audio/ready' || url.pathname === '/__audio/stale') {
+    res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Cache-Control', 'no-store')
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+    if (range) {
+      const start = Number(range[1]), end = Math.min(Number(range[2] || tone.length - 1), tone.length - 1)
+      if (start > end) { res.writeHead(416).end(); return }
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${tone.length}`); res.setHeader('Content-Length', end - start + 1)
+      res.writeHead(206).end(tone.subarray(start, end + 1))
+    } else { res.setHeader('Content-Length', tone.length); res.end(tone) }
+    return
+  }
   const requested = path.resolve(directory, '.' + url.pathname)
   if (!requested.startsWith(directory + path.sep) && requested !== directory) { res.statusCode = 403; res.end(); return }
   const filename = fs.existsSync(requested) && fs.statSync(requested).isFile() ? requested : path.join(directory, 'index.html')
   res.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff' })[path.extname(filename)] || 'application/octet-stream')
   if (audioStub && path.extname(filename) === '.html') {
     // This controlled-only media substitute records events, never playback URLs or credentials.
-    const script = `<script>window.__audioEvidence=[];window.Audio=class{constructor(src){this.src=src;this.onerror=null}play(){window.__audioEvidence.push('play');if(this.src.endsWith('/play-rejected'))return Promise.reject(new Error('Fixture media policy'));if(this.src.endsWith('/media-error'))queueMicrotask(()=>this.onerror?.());return Promise.resolve()}pause(){window.__audioEvidence.push('pause')}removeAttribute(name){if(name==='src'){this.src='';window.__audioEvidence.push('clear')}}load(){window.__audioEvidence.push('load')}};<\/script>`
+    const script = `<script>window.__audioEvidence=[];window.Audio=class{constructor(src){this.src=src;this.onerror=null}play(){window.__audioEvidence.push('play');if(this.src.endsWith('/play-rejected'))return Promise.reject(new DOMException('Fixture media policy','NotAllowedError'));if(this.src.endsWith('/media-error'))queueMicrotask(()=>this.onerror?.());return Promise.resolve()}pause(){window.__audioEvidence.push('pause')}removeAttribute(name){if(name==='src'){this.src='';window.__audioEvidence.push('clear')}}load(){window.__audioEvidence.push('load')}};<\/script>`
     res.end(fs.readFileSync(filename,'utf8').replace('<head>','<head>'+script));return
   }
   fs.createReadStream(filename).pipe(res)
