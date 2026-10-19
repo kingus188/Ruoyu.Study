@@ -69,6 +69,21 @@ test('two real questions, gated split Unicode and detailed first answer use only
   assert.deepEqual(h.effects, []); h.stop()
 })
 
+test('rendering does not replace original Markdown and formula text in follow-up history', async () => {
+  const h = harness(), s = h.state
+  const question = '**原题**：$x + 1 = 3$'
+  const reply = '**答案**：$x = 2$。\n\n$$\\frac{4}{2}=2$$'
+  s.draft.value = question
+  await answer(h, reply)
+  s.draft.value = '解释这个分数'
+  await answer(h)
+  assert.equal(h.requests[1].body.messages[0].content, question)
+  assert.equal(h.requests[1].body.messages[1].content, reply)
+  assert.equal(s.messages.value[1].content, reply)
+  assert.deepEqual(h.effects, [])
+  h.stop()
+})
+
 test('actual image bytes and every historical image plus long assistant replies survive followups', async () => {
   const h = harness(), s = h.state
   let pending = s.selectImage(image); h.files[0].finish(); await pending

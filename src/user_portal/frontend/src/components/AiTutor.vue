@@ -21,7 +21,8 @@
         <article v-for="message in messages" :key="message.id" class="tutor-message" :class="`tutor-message--${message.role}`" :aria-label="message.role === 'assistant' ? 'AI 回答' : '我的提问'">
           <div>
             <img v-if="message.image" class="tutor-message-image" :src="message.image" alt="本次提交的题目图片">
-            <p v-if="message.content">{{ message.content }}</p>
+            <AiTutorAnswer v-if="message.content && message.role === 'assistant'" :content="message.content" />
+            <p v-else-if="message.content">{{ message.content }}</p>
             <small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small>
           </div>
         </article>
@@ -71,9 +72,20 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
+import { defineAsyncComponent, defineComponent, h, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { tutorExample, useAiTutor } from '../composables/useAiTutor'
 import { useAuth } from '../composables/useAuth'
+
+const PlainAnswer = defineComponent({
+  props: { content: { type: String, required: true } },
+  setup: props => () => h('p', props.content),
+})
+const AiTutorAnswer = defineAsyncComponent({
+  loader: () => import('./AiTutorAnswer.vue'),
+  loadingComponent: PlainAnswer,
+  errorComponent: PlainAnswer,
+  delay: 0,
+})
 
 const props = defineProps<{ sessionKey: string | null; studentName: string }>()
 defineEmits<{ students: [] }>()

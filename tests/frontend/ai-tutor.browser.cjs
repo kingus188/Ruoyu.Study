@@ -20,7 +20,7 @@ const server = http.createServer(async (req, res) => {
       if (config.status) { res.writeHead(config.status, { 'Content-Type': 'text/html' }); res.end('<h1>PRIVATE-GATEWAY-BODY</h1>'); return }
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store, no-transform' })
       const text = config.text || '1. 理解条件：解方程 x + 1 = 3。\n2. 两边减去 1：x = 2。\n答：x = 2。𠮷😀'
-      const bytes = Buffer.from(text), split = Math.min(bytes.length - 2, 31)
+      const bytes = Buffer.from(text), split = config.split ?? Math.min(bytes.length - 2, 31)
       res.write(bytes.subarray(0, split))
       const finish = () => { if (!res.destroyed) { res.write(bytes.subarray(split)); if (config.malformed) res.write(Buffer.from([0xf0, 0x9f])); if (config.network) res.destroy(); else res.end() } }
       if (config.gate) gates.push(finish); else setTimeout(finish, 25)
@@ -106,14 +106,14 @@ async function screenshot(page, name) {
     nextReply = { gate: true }
     await page.locator('#ai-tutor-input').fill('Solve x + 1 = 3 with detailed steps.')
     await click(page, '[data-tutor-send]')
-    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant p')?.textContent.includes('1. 理解'))
+    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.includes('理解条件'))
     check(await page.locator('[data-tutor-stop]').count() === 1, 'first text visible before continuation and EOF')
     check(await page.locator('[data-tutor-send]').isDisabled(), 'serializes pending sends')
     check(await page.locator('.tutor-intro,[data-tutor-example]').count() === 0, 'conversation replaces welcome and example')
     check(chats.at(-1).messages[0].content === 'Solve x + 1 = 3 with detailed steps.', 'actual first question sent')
     await screenshot(page, `student-tutor-${width}-streaming`)
     gates.shift()(); await settle(page)
-    check((await page.locator('.tutor-message--assistant p').innerText()).includes('答：x = 2。𠮷😀'), 'detailed first answer and split UTF-8 stay readable')
+    check((await page.locator('.tutor-message--assistant').innerText()).includes('答：x = 2。𠮷😀'), 'detailed first answer and split UTF-8 stay readable')
     await screenshot(page, `student-tutor-${width}-detailed-first`); await send(page, 'What is 7 × 8?')
     check(chats.at(-1).messages.length === 3 && chats.at(-1).messages[2].content === 'What is 7 × 8?', 'different real question and ordered completed history')
     await reset(page)
@@ -148,8 +148,53 @@ async function screenshot(page, name) {
     await page.locator('.tutor-thread').evaluate(el => el.scrollTop = 0); await screenshot(page, `student-tutor-${width}-photo-history`); await page.locator('.tutor-thread').evaluate(el => el.scrollTop = el.scrollHeight)
     check(await page.locator('.portal-topbar').evaluate(el => el.getBoundingClientRect().top >= 0), 'automatic scrolling keeps header fixed')
     if (width < 1024) check(await page.locator('.portal-tabbar').evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 2), 'mobile navigation stays at bottom')
+    await reset(page)
+    const prefix = '## 解题步骤\n\n**先计算**：$\\frac{1}{'
+    const formatted = prefix + String.raw`2}$，然后求 $x^2$ 与 \(\sqrt{x}\)。
+
+1. 代入已知条件。
+2. 检查计算结果。
+
+$$\frac{x+1}{2}=3$$
+
+\[
+` + Array.from({ length: 25 }, (_, i) => `x_{${i + 1}}`).join(' + ') + String.raw`
+\]
+
+| 项目 | 结果 |
+| --- | --- |
+| 分数 | 二分之一 |
+
+` + '```text\n' + 'literal_code_'.repeat(80) + '\n```\n\n' + String.raw`<img src=x onerror=alert(1)><script>UNTRUSTED</script>
+
+[参考](https://untrusted.invalid/page) ![示意图](https://untrusted.invalid/image.png)
+
+$\includegraphics{https://untrusted.invalid/math.png}$
+$\href{javascript:alert(1)}{click}$
+$\htmlStyle{background:url(https://untrusted.invalid/style)}{x}$
+$\errmessage{PRIVATE-CONSOLE-CANARY}$`
+    nextReply = { text: formatted, split: Buffer.byteLength(prefix), gate: true }
+    await page.locator('#ai-tutor-input').fill('**原题**：请解释分数和平方根。')
+    await click(page, '[data-tutor-send]')
+    await page.locator('.tutor-answer h2').waitFor()
+    check(await page.locator('.tutor-answer strong').innerText() === '先计算', 'formatting is visible before the stream finishes')
+    check((await page.locator('.tutor-answer').innerText()).includes('\\frac{1}{'), 'split formula remains readable before its closing delimiter')
+    check(await page.locator('[data-tutor-stop]').count() === 1, 'math rendering does not wait for EOF')
+    gates.shift()(); await settle(page)
+    check(await page.locator('.tutor-answer .katex').count() >= 5, 'dollar and bracket formulas render after the next fragment')
+    check(await page.locator('.tutor-answer ol li').count() === 2 && await page.locator('.tutor-answer table').count() === 1, 'numbered steps and tables render structurally')
+    check(await page.locator('.tutor-answer script,.tutor-answer img,.tutor-answer a,.tutor-answer iframe').count() === 0, 'HTML, external media and model links cannot create active content')
+    check(await page.locator('.tutor-message--user p').innerText() === '**原题**：请解释分数和平方根。', 'user questions remain literal text')
+    await page.evaluate(() => document.fonts.ready)
+    check(await page.locator('.tutor-answer .katex').first().evaluate(el => getComputedStyle(el).fontFamily.includes('KaTeX')), 'bundled math styles and fonts are applied')
+    check(await page.locator('.tutor-answer .katex-display').last().evaluate(el => el.scrollWidth > el.clientWidth), 'wide equations scroll inside the answer')
+    await noOverflow(page); await composerFits(page)
+    await page.locator('.tutor-thread').evaluate(el => el.scrollTop = 0)
+    await screenshot(page, `student-tutor-${width}-formatted`)
+    await send(page, '继续解释这一步')
+    check(chats.at(-1).messages[1].content === formatted, 'follow-up history retains original Markdown and LaTeX rather than HTML')
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Stop this answer'); await click(page, '[data-tutor-send]')
-    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant p')?.textContent.length > 0)
+    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
     await click(page, '[data-tutor-stop]'); await settle(page)
     check((await page.locator('.tutor-message--assistant small').innerText()).includes('未完成'), 'stop retains incomplete display')
     gates.shift()(); await click(page, '[data-tutor-retry]'); await settle(page)
@@ -160,15 +205,15 @@ async function screenshot(page, name) {
         check(await page.locator('[data-tutor-retry]').count() === 1 && !(await page.getByRole('alert').innerText()).includes('PRIVATE'), `safe ${status} and explicit retry`)
       }
       await reset(page); nextReply = { text: 'Partial detail（连接中断了，请再发一次）' }; await send(page, 'known suffix')
-      check((await page.locator('.tutor-message--assistant p').innerText()).includes('连接中断'), 'genuine interruption remains visible')
+      check((await page.locator('.tutor-message--assistant').innerText()).includes('连接中断'), 'genuine interruption remains visible')
       await click(page, '[data-tutor-retry]'); await settle(page); check(chats.at(-1).messages.length === 1, 'interruption excluded from retry history')
     }
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Old student'); await click(page, '[data-tutor-send]')
-    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant p')?.textContent.length > 0)
+    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
     await click(page, '.student-switch'); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).evaluate(el => el.click()); await click(page, '.confirm-btn')
     await page.waitForFunction(() => !document.querySelector('.tutor-message')); gates.shift()()
     check(await page.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'student switch releases previews')
-    nextReply = { gate: true }; await click(page, '[data-tutor-example]'); await page.waitForFunction(() => document.querySelector('.tutor-message--assistant p')?.textContent.length > 0)
+    nextReply = { gate: true }; await click(page, '[data-tutor-example]'); await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
     await page.getByRole('button', { name: '我的', exact: true }).evaluate(el => el.click()); gates.shift()()
     await page.getByRole('button', { name: 'AI 辅导', exact: true }).evaluate(el => el.click())
     check(await page.locator('.tutor-message').count() === 0, 'navigation clears conversation')
