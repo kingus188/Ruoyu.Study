@@ -12,3 +12,5 @@ Open `index.html` directly in a browser, or serve this repository with the comma
 The [K3 source](../portal-KimiK3-prototype/) and [earlier v2 prototype](../portal-redesign-v2/) remain available. Production applications are unchanged.
 
 Family navigation also includes [AI tutoring](parent.html#/tutor): a local, fixed-question walkthrough with image/text input, recognition/thinking stages and streamed step-by-step guidance. It is a requested design demonstration, not a production capability. See the scope and verification guides above.
+
+The “原型” menu also opens [phrase fill review](parent.html?phrase=1#/vocab/today). Each word stays together, with one word per row when height permits; a shorter visual viewport packs whole words while keeping the current blank and bottom actions reachable. The five local examples include a three-word phrase, a five-word phrase, an apostrophe, a long word and a single-word regression. No explanatory question labels are shown.

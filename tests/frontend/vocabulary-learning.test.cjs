@@ -443,7 +443,7 @@ test('fill real SFC renders visible scalar pattern, blank accessibility and init
  const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
  assert.match(ui.text(ui.all()[0]),/填写缺少的字母|交谈；会话/);assert.equal(ui.inputs().length,5);assert.equal(ui.document.activeElement,ui.inputs()[0]);assert.ok(ui.inputs()[0].selected)
  for(const [index,input] of ui.inputs().entries()){
-  assert.equal(input.props['aria-label'],`第 ${index+1} 个空`)
+  assert.equal(input.props['aria-label'],`第 1 个词，第 ${index+1} 个空`)
   for(const key of ['autocomplete','autocapitalize','autocorrect'])assert.equal(input.props[key],'off')
   assert.equal(input.props.spellcheck,false);assert.equal(input.props.inputmode,'text');assert.equal(input.props.enterkeyhint,'done');assert.equal('maxlength' in input.props,false)
  }
@@ -482,7 +482,7 @@ test('fill exact original-case request, duplicate click and network retry preser
 for(const [typed,expected,equal] of [['𐐨','𐐀',true],['ᾀ','ᾈ',true],['ß','ẞ',false],['ß','ß',true],['ı','I',false],['ſ','S',true]])test(`fill scalar marking ${typed}/${expected} matches invariant simple uppercase`,async()=>{
  const q={...fillQuestion,pattern:['a',null,'-','𐐀',' ',"'"]}
  const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:q}):url.includes('/answer?')?response(fillScore(equal?'Correct':'Wrong',`a${expected}-𐐀 '`)):fillFetch(url,o)),ui=learningUI(h)
- await flush();await h.state.start('new');await flush();assert.equal(ui.inputs().length,1);assert.equal(ui.all().filter(n=>n.props.class==='visible-letter').map(ui.text).join(''),"a-𐐀 '")
+ await flush();await h.state.start('new');await flush();assert.equal(ui.inputs().length,1);assert.equal(ui.all().filter(n=>n.props.class?.split(' ').includes('visible-letter')).map(ui.text).join(''),"a-𐐀'")
  ui.input(0,typed);await flush();await ui.click('提交');await flush();assert.ok(ui.inputs()[0].props.class.includes(equal?'correct':'wrong'));assert.match(ui.text(ui.all()[0]),/正确单词：/);assert.doesNotMatch(ui.text(ui.all()[0]),banner)
  ui.dispose();h.dispose()
 })
@@ -511,9 +511,12 @@ test('fill layer follows the visual viewport so the fixed submit stays above the
  let issued=0;const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:++issued===1?fillQuestion:{...question,id:'choice'}}):fillFetch(url,o)),ui=learningUI(h);await flush()
  await h.state.start('new');await flush();const study=()=>ui.all().find(n=>n.props.class==='study')
  assert.deepEqual({...study().props.style},{top:'0px',bottom:'auto',height:'667px'})
+ assert.equal(study().props['data-compact-fill'],undefined)
  ui.visual.height=380;ui.visual.offsetTop=120;ui.viewport.get('resize')();await flush();assert.deepEqual({...study().props.style},{top:'120px',bottom:'auto',height:'380px'})
+ assert.equal(study().props['data-compact-fill'],true)
  ui.visual.offsetTop=60;ui.viewport.get('scroll')();await flush();assert.equal(study().props.style.top,'60px');assert.equal(ui.scrolls.length,0)
  await ui.click('不认识');await flush();await ui.click('下一题');await flush();assert.equal(h.state.question.value.id,'choice');assert.equal(study().props.style,undefined)
+ assert.equal(study().props['data-compact-fill'],undefined)
  ui.dispose();assert.equal(ui.viewport.size,0);assert.equal(ui.listeners.size,0);h.dispose()
 })
 test('Esc exits from the layer and from a letter input; numbers and Enter stay inert in inputs',async()=>{
@@ -522,4 +525,31 @@ test('Esc exits from the layer and from a letter input; numbers and Enter stay i
  assert.equal(h.state.studying.value,false);assert.equal(ui.all().some(n=>n.props.class==='study'),false);assert.equal(h.requests.filter(r=>r.url.includes('/today?')).length,todays+1);assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
  await h.state.start('new');await flush();ui.global('Escape',{isComposing:true});await flush();assert.equal(h.state.studying.value,true)
  ui.all().find(n=>n.props['aria-label']==='退出背单词').props.onClick();await flush();assert.equal(h.state.studying.value,false);ui.dispose();h.dispose()
+})
+
+for (const free of [false, true]) test(`phrase ${free ? 'free' : 'daily'} keeps blank order and original scoring positions across words`, async () => {
+ const word='look forward to',positions=[1,2,6,8,10,14],q={...fillQuestion,pattern:Array.from(word).map((letter,index)=>positions.includes(index)?null:letter)}
+ const h=harness((url,o)=>url.includes('/today?')&&free?response(null,404,'VOCAB_PLAN_NOT_FOUND'):url.includes('/next?')?response({status:'question',question:q}):url.includes('/answer?')?response(fillScore('Correct',word)):fillFetch(url,o)),ui=learningUI(h)
+ await flush();await h.state.start('review');await flush()
+ const groups=ui.all().filter(node=>node.props.class==='letter-group')
+ assert.equal(groups.length,3);assert.deepEqual(groups.map(node=>node.props['aria-label']),['第 1 个词','第 2 个词','第 3 个词'])
+ assert.doesNotMatch(ui.text(ui.all()[0]),/填写缺少的字母|短语 ·|每组是一个词/)
+ assert.equal(ui.inputs()[2].props['aria-label'],'第 2 个词，第 3 个空')
+ ui.input(0,'O');ui.input(1,'o');await flush();assert.equal(ui.document.activeElement,ui.inputs()[2])
+ ui.key(2,'Backspace');await flush();assert.equal(h.state.letters.value[1],'');assert.equal(ui.document.activeElement,ui.inputs()[1])
+ ui.paste(0,'O o O w R o');await flush();await ui.click('提交');await flush()
+ assert.deepEqual(JSON.parse(h.requests.find(row=>row.url.includes('/answer?')).options.body).letters,['O','o','O','w','R','o'])
+ assert.equal(ui.inputs().filter(node=>node.props.class.includes('correct')).length,6)
+ assert.match(ui.text(ui.all()[0]),/正确单词：look forward to/)
+ ui.dispose();h.dispose()
+})
+test('phrase whitespace grouping preserves punctuation, supplementary letters and original pattern positions',async()=>{
+ const word=" \ta𐐨-b\u00a0don't  ",positions=[3,8],q={...fillQuestion,pattern:Array.from(word).map((letter,index)=>positions.includes(index)?null:letter)}
+ const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:q}):url.includes('/answer?')?response(fillScore('Correct',word)):fillFetch(url,o)),ui=learningUI(h)
+ await flush();await h.state.start('review');await flush()
+ const groups=ui.all().filter(node=>node.props.class==='letter-group');assert.equal(groups.length,2)
+ assert.equal(ui.text(groups[0]),'a-b');assert.equal(ui.text(groups[1]),"dn't")
+ ui.paste(0,'𐐀O');await flush();await ui.click('提交');await flush()
+ assert.equal(ui.inputs().filter(node=>node.props.class.includes('correct')).length,2)
+ ui.dispose();h.dispose()
 })

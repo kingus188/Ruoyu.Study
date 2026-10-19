@@ -939,6 +939,7 @@ fieldset.fs[disabled]{opacity:.62}
 }
 </style>
 <link rel="stylesheet" href="assets/k3.css">
+<link rel="stylesheet" href="assets/phrase-fill.css">
 </head>
 <body>
 <div class="stage">
@@ -1751,7 +1752,7 @@ function vProgress(){
 function qHtml(){
   const q = VQ.q, r = VQ.result, p = vProgress();
   const pct = p.total ? Math.min(100, Math.round(p.done / p.total * 100)) : null;
-  const head = `<header class="vs-head">
+  const head = `<header class="vs-head" data-fill-head>
     <button class="vs-exit" id="vsExit" aria-label="退出背单词">${ic('x',20)}</button>
     <div class="vs-prog"><div class="vs-prog-t"><span>${p.label}</span><b class="num">${p.total ? `${p.done} / ${p.total}` : p.text}</b></div>
       <div class="vs-bar ${pct === null ? 'idle' : ''}"><i style="width:${pct || 0}%"></i></div></div>
@@ -1775,18 +1776,19 @@ function qHtml(){
   const dirLabel = fill ? '填写缺少的字母' : q.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词';
   // 中译英与填空题在作答前不能播放读音（会泄露答案），用占位保持布局不跳动
   const showAudio = q.direction === 'EnglishToChinese' || !!r, ti = showAudio ? '' : ' tabindex="-1"';
-  const audio = `<div class="q-audio ${showAudio ? '' : 'vs-hide'}">
+  const audio = `<div data-fill-audio class="q-audio ${showAudio ? '' : 'vs-hide'}">
     <button class="au-btn" data-au="en-GB" aria-label="播放英音"${ti}>${ic('sound',13)} 英<span class="au-wave"><i></i><i></i><i></i></span></button>
     <button class="au-btn" data-au="en-US" aria-label="播放美音"${ti}>${ic('sound',13)} 美<span class="au-wave"><i></i><i></i><i></i></span></button></div>`;
   let main = '';
   if (fill){
-    let bi = 0;
-    main = `<div class="letters" lang="en" aria-label="填写缺少的字母">${[...q.word].map((ch, pos) => {
-      if (!q.blanks.includes(pos)) return `<span class="lt">${ch}</span>`;
-      const k = bi++, val = VQ.letters[k] || '';
-      const mark = r ? (val.toLowerCase() === ch ? 'ok' : 'bad') : '';
-      return `<input class="lt-in ${mark}" maxlength="1" data-k="${k}" value="${esc(r && mark === 'bad' ? ch : val)}" aria-label="第 ${k+1} 个空" autocomplete="off" autocapitalize="off" spellcheck="false" ${r ? 'disabled' : ''}>`;
-    }).join('')}</div>`;
+    const pattern = Array.from(q.word).map((ch, pos) => q.blanks.includes(pos) ? null : ch);
+    main = `<div class="letters" data-fill-words lang="en" aria-label="填写缺少的字母">${PrototypePhrase.groups(pattern, (slot, wordIndex) => {
+      const ch = slot.character, pos = slot.position, k = slot.blank;
+      if (ch !== null) return `<span class="lt" ${/^\p{L}$/u.test(ch) ? '' : 'data-fill-punctuation'}>${esc(ch)}</span>`;
+      const val = VQ.letters[k] || '', expected = Array.from(q.word)[pos];
+      const mark = r ? (val.toUpperCase() === expected.toUpperCase() ? 'ok' : 'bad') : '';
+      return `<input class="lt-in ${mark}" data-k="${k}" value="${esc(r && mark === 'bad' ? expected : val)}" aria-label="第 ${wordIndex+1} 个词，第 ${k+1} 个空" autocomplete="off" autocapitalize="off" spellcheck="false" ${r ? 'disabled' : ''}>`;
+    })}</div><div data-fill-answer class="q-correct ${r ? '' : 'vs-hide'}" lang="en"><b>${esc(q.word)}</b></div>`;
   } else {
     main = `<div class="opts ${r ? 'locked' : ''}">${q.options.map((o, i) => {
       const cls = r ? (i === q.correct ? 'ok' : i === VQ.sel ? 'bad' : '') : '';
@@ -1798,13 +1800,13 @@ function qHtml(){
     : fill ? `<button class="btn btn-ghost vs-btn half" id="qUnknown">不认识</button><button class="btn btn-primary vs-btn half" id="qSubmit" disabled>提交</button>`
     : `<button class="btn btn-ghost vs-btn" id="qUnknown">不认识</button>`;
   return `${head}
-    <main class="vs-main ${fill ? 'vs-fill' : ''}">
-      <div class="vs-prompt"><div class="vs-dir">${dirLabel}</div>
-        <div class="q-prompt ${q.direction==='EnglishToChinese'?'':'zh'}" ${q.direction==='EnglishToChinese'?'lang="en"':''}>${esc(q.prompt)}</div>
+    <main class="vs-main ${fill ? 'vs-fill' : ''}" ${fill ? 'data-fill-main' : ''}>
+      ${fill ? '<div data-fill-content>' : ''}<div class="vs-prompt">${fill ? '' : `<div class="vs-dir">${dirLabel}</div>`}
+        <div data-fill-title class="q-prompt ${q.direction==='EnglishToChinese'?'':'zh'}" ${q.direction==='EnglishToChinese'?'lang="en"':''}>${esc(q.prompt)}</div>
         ${audio}</div>
-      ${main}
+      ${main}${fill ? '</div>' : ''}
     </main>
-    <footer class="vs-foot">${foot}<div class="vs-keys">${fill ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题'} · Esc 退出</div></footer>`;
+    <footer class="vs-foot" data-fill-foot>${foot}<div class="vs-keys">${fill ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题'} · Esc 退出</div></footer>`;
 }
 function vNext(mode){
   const v = vocOf();
@@ -1850,16 +1852,18 @@ function vHost(){
   }
   return host;
 }
-function vClose(){ const host = $('#vSession'); if (host) host.remove(); }
+function vClose(){ const host = $('#vSession'); if (host){ PrototypePhrase.dispose(host); host.remove(); } }
 function vExit(){ VQ.q = null; VQ.run = null; vClose(); render(); }
 function drawQ(){
   if (!VQ.q){ vClose(); return; }
   const box = vHost(), prev = box.dataset.q, key = VQ.q.done ? 'done' : String(VQ.seq);
+  PrototypePhrase.dispose(box);
   box.innerHTML = qHtml(); box.dataset.q = key;
   if (prev && prev !== key) box.querySelector('.vs-main').classList.add('vs-new');
   $('#vsExit').onclick = vExit;
   const back = $('#vsBack'); if (back) back.onclick = vExit;
   bindModes(box);
+  PrototypePhrase.mount(box, IS_PC ? null : $('#device'));
   const q = VQ.q; if (q.done) return;
   box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { if (VQ.result) return; VQ.sel = +b.dataset.o; vAnswer(VQ.sel === q.correct ? 'Correct' : 'Wrong'); });
   box.querySelectorAll('[data-au]').forEach(b => b.onclick = () => {
@@ -1871,19 +1875,11 @@ function drawQ(){
   const ins = [...box.querySelectorAll('.lt-in')];
   if (ins.length && !VQ.result){
     const sb = $('#qSubmit');
-    const sync = () => { VQ.letters = ins.map(x => x.value); sb.disabled = ins.some(x => !x.value); };
-    ins.forEach((inp, k) => {
-      inp.oninput = () => { inp.value = inp.value.replace(/[^a-zA-Z]/g, '').slice(-1).toLowerCase(); sync(); if (inp.value && ins[k+1]) ins[k+1].focus(); };
-      inp.onkeydown = e => {
-        if (e.key === 'Backspace' && !inp.value && ins[k-1]){ ins[k-1].focus(); }
-        if (e.key === 'Enter' && !sb.disabled) sb.click();
-      };
-    });
+    PrototypePhrase.bind(ins, (values, composing) => { VQ.letters = values; sb.disabled = composing || values.some(value => !value); }, () => { if (!sb.disabled) sb.click(); }, () => VQ.q === q && !VQ.result);
     sb.onclick = () => {
-      let bi = 0; const ok = [...q.word].every((ch, pos) => !q.blanks.includes(pos) || (VQ.letters[bi++] || '').toLowerCase() === ch);
+      let bi = 0; const ok = [...q.word].every((ch, pos) => !q.blanks.includes(pos) || (VQ.letters[bi++] || '').toUpperCase() === ch.toUpperCase());
       vAnswer(ok ? 'Correct' : 'Wrong');
     };
-    setTimeout(() => ins[0].focus(), 60);
   }
 }
 function bindModes(root){ root.querySelectorAll('[data-vmode]').forEach(b => b.onclick = () => vNext(b.dataset.vmode)); }
@@ -2160,6 +2156,7 @@ let submitTiles = 0;
  * ============================================================ */
 
 </script>
+<script src="assets/phrase-fill.js"></script>
 <script src="assets/k3-common.js"></script>
 <script src="assets/k3-records.js"></script>
 <script src="assets/k3-family.js"></script>

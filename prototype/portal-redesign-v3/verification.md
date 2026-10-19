@@ -50,6 +50,14 @@ node --test tests/frontend/prototype-ai-tutor.test.cjs
 
 The test serves the existing prototype files over loopback and uses Chromium. It checks all four family entry layouts across the three prototypes, including direct-file loading, navigation, mobile/desktop overflow, recognition/thinking stages, incremental replies, wrong-answer guidance, hints, the full worked solution, local photo previews, escaped text, IME Enter and cancellation on reset/student change/navigation. No service API or external request is expected. This check does not require a production Vite or .NET build.
 
+## Phrase fill review regression
+
+```sh
+node --test tests/frontend/prototype-phrase-fill.test.cjs
+```
+
+This Chromium check serves the repository over loopback and covers Rizhi plus K3's mobile and desktop entry points. It checks all five examples at normal phone/desktop sizes, intact word groups and scalar/blank order, complete answer feedback, direct-file loading, typing across words, empty Backspace, paste, IME composition, exit and return to normal choice questions. It separately simulates visual-viewport heights of 380, 320 and 260px with an unchanged 844px layout viewport, including viewport offsets and first/middle/last focused blanks; it checks compact rows, reachable prompts/actions and restoration after dismissal. Set `PROTOTYPE_SCREENSHOT_DIR` to save normal and compact screenshots. The visual-viewport simulation does not claim physical-device keyboard coverage.
+
 ## Verification boundaries
 
 The static prototype does not require .NET or Vite builds because it changes neither backend nor production frontend files. Production integration, live uploads/AI/SMS/audio, real authentication, cross-browser Safari/Firefox testing, assistive-technology testing and automated accessibility/performance audits have not been performed. Responsive inspection uses the available Chromium-based in-app browser, not physical mobile hardware.
