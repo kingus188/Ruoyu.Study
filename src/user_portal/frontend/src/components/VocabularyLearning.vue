@@ -54,7 +54,7 @@
       </div>
       <!-- Keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS. -->
       <Teleport to="body">
-        <div v-if="studying" ref="layer" class="study" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
+        <div v-if="studying" ref="layer" class="study" :data-compact-fill="compactFill || undefined" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
           <header class="study-head">
             <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
             <div class="study-progress">
@@ -174,6 +174,16 @@ function fitLetterLayout() {
   const available = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - otherHeight
   const stackedHeight = groups.reduce((height, group) => height + group.getBoundingClientRect().height, 0) + Math.max(0, groups.length - 1) * 16
   wordsStacked.value = groups.length > 1 && stackedHeight + 4 <= available
+  void nextTick(() => {
+    // Reflow after a keyboard resize can move the already-focused blank out of view.
+    // Scroll only the question area, keeping its beginning reachable and actions fixed.
+    if (area !== questionArea.value || row !== letterRow.value || !area.isConnected) return
+    const active = document.activeElement
+    if (!active || !row.contains(active)) return
+    const bounds = area.getBoundingClientRect(), focused = active.getBoundingClientRect()
+    if (focused.top < bounds.top + 4) area.scrollTop -= bounds.top + 4 - focused.top
+    else if (focused.bottom > bounds.bottom - 4) area.scrollTop += focused.bottom - bounds.bottom + 4
+  })
 }
 watch(questionArea, area => {
   layoutObserver?.disconnect()
@@ -213,6 +223,7 @@ function syncViewport() {
 }
 const layerStyle = computed(() => viewportBox.value && question.value?.direction === 'FillLetters' && questionVisible.value
   ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
+const compactFill = computed(() => question.value?.direction === 'FillLetters' && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
   if (inputsLocked(owner) || composing.value || (event as InputEvent).isComposing) return
   const input = event.target as HTMLInputElement
@@ -347,6 +358,7 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 /* The prompt centers in the free space above; options sit next to the answer slot. */
 .study-prompt { margin-block: auto; text-align: center; }
 /* Fill questions keep the prompt and letter boxes together. */
+.study-main.fill { justify-content: safe center; }
 .study-main.fill .study-prompt { margin-block: 0; }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
 h3 { margin-top: 6px; font-family: var(--font-display); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
@@ -395,6 +407,16 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study-btn { flex: 1 1 100%; min-height: 54px; font-size: 16px; }
 .study-btn.half { flex: 1 1 0; }
 .study-keys { display: none; flex: 1 1 100%; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+/* A mobile keyboard can shrink only the visual viewport, leaving height media queries unchanged. */
+.study[data-compact-fill] .study-head { padding-top: 3px; }
+.study[data-compact-fill] .study-main { padding-block: 5px; }
+.study[data-compact-fill] h3:lang(zh) { font-size: 22px; }
+.study[data-compact-fill] .audio-row { margin-top: 6px; }
+.study[data-compact-fill] .audio-row.reserved { min-height: 0; height: 0; margin-top: 0; }
+.study[data-compact-fill] .correct-word.reserved { height: 0; line-height: 0; margin-top: 0; }
+.study[data-compact-fill] .letter-word { row-gap: 16px; }
+.study[data-compact-fill] .study-foot { padding-block: 5px calc(10px + env(safe-area-inset-bottom)); }
+.study[data-compact-fill] .study-btn { min-height: 44px; }
 @media (min-width: 560px) { .card { padding: 24px; } }
 @media (hover: none) { .key { display: none; } }
 @media (max-width: 480px) { .meters { grid-template-columns: 1fr; gap: 12px; } .card { padding: 16px; } }

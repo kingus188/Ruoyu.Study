@@ -8,13 +8,14 @@ const examples = { phrase: 3, five: 5, apostrophe: 3, hyphen: 2, long: 2, single
 let browser, fixture, base, flows = 0
 async function control(body) { const response = await fetch(base + '/__control', { method: 'POST', body: JSON.stringify(body) }); assert.equal(response.status, 200) }
 async function rows(page) { return page.locator('.letter-group').evaluateAll(groups => new Set(groups.map(group => Math.round(group.getBoundingClientRect().top))).size) }
+async function settleLayout(page) { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))) }
 async function layout(page) {
   assert.deepEqual(await page.evaluate(() => {
     const issues = [], layer = document.querySelector('.study'), main = layer.querySelector('.study-main'), row = layer.querySelector('.letter-word')
     const footer = layer.querySelector('.study-foot').getBoundingClientRect(), bounds = layer.getBoundingClientRect()
     if (document.documentElement.scrollWidth > innerWidth + 1 || row.scrollWidth > row.clientWidth + 1) issues.push('horizontal overflow')
     if (footer.bottom > bounds.bottom + 1 || footer.top < bounds.top) issues.push('footer outside visible layer')
-    if (innerHeight >= 667 && main.scrollHeight > main.clientHeight + 1) issues.push('normal-height question needs scroll')
+    if (visualViewport.height >= 667 && main.scrollHeight > main.clientHeight + 1) issues.push('normal-height question needs scroll')
     for (const group of row.children) {
       const children = Array.from(group.children, element => element.getBoundingClientRect())
       if (children.some(element => Math.abs(element.top - children[0].top) > 1)) issues.push('split word')
@@ -25,7 +26,7 @@ async function layout(page) {
 }
 async function open(width, height, free, example) {
   await control({ reset: true }); await control({ direction: 'FillLetters', noPlan: free, fillExample: example })
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     if (message.type() !== 'error') return
@@ -40,6 +41,14 @@ async function open(width, height, free, example) {
     localStorage.setItem('authToken', token)
     localStorage.setItem('userData', JSON.stringify({ userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true }))
     localStorage.setItem('lastSelectedStudentId', students[0].id)
+    // Keyboard-only visual viewport changes must not alter layout-viewport media queries.
+    const viewport = window.visualViewport
+    const nativeHeight = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height').get.bind(viewport)
+    const nativeTop = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'offsetTop').get.bind(viewport)
+    let keyboard = null
+    Object.defineProperty(viewport, 'height', { get: () => keyboard ? keyboard.height : nativeHeight() })
+    Object.defineProperty(viewport, 'offsetTop', { get: () => keyboard ? keyboard.offsetTop : nativeTop() })
+    window.__setVisualViewport = value => { keyboard = value; viewport.dispatchEvent(new Event('resize')); viewport.dispatchEvent(new Event('scroll')) }
   })
   await page.goto(base)
   await page.getByRole('button', { name: '单词', exact: true }).click()
@@ -51,10 +60,10 @@ async function open(width, height, free, example) {
   }, examples[example])
   return page
 }
-async function screenshot(page, name) {
+async function screenshot(page, name, options = {}) {
   if (!process.env.PROTOTYPE_SCREENSHOT_DIR) return
   await fs.mkdir(process.env.PROTOTYPE_SCREENSHOT_DIR, { recursive: true })
-  await page.screenshot({ path: path.join(process.env.PROTOTYPE_SCREENSHOT_DIR, name), animations: 'disabled' })
+  await page.screenshot({ path: path.join(process.env.PROTOTYPE_SCREENSHOT_DIR, name), animations: 'disabled', ...options })
 }
 (async () => {
   try {
@@ -98,6 +107,57 @@ async function screenshot(page, name) {
     await resizing.setViewportSize({ width: 390, height: 844 })
     await resizing.waitForFunction(() => document.querySelector('.letter-word').classList.contains('stacked'))
     assert.equal(await rows(resizing), 5); await layout(resizing); await resizing.close()
+    for (const free of [false, true]) for (const example of ['phrase', 'five']) {
+      const keyboard = await open(390, 844, free, example), blanks = keyboard.locator('.letter-input')
+      for (const blank of [0, Math.floor(await blanks.count() / 2), await blanks.count() - 1]) {
+        await blanks.nth(blank).focus()
+        for (const box of [{ height: 380, offsetTop: 0 }, { height: 320, offsetTop: 120 }, { height: 260, offsetTop: 80 }]) {
+          await keyboard.evaluate(box => window.__setVisualViewport(box), box)
+          await keyboard.waitForFunction(height => document.querySelector('.study').clientHeight === height, box.height)
+          await settleLayout(keyboard)
+          await keyboard.waitForFunction(() => {
+            const main = document.querySelector('.study-main').getBoundingClientRect(), active = document.activeElement.getBoundingClientRect()
+            return active.top >= main.top && active.bottom <= main.bottom
+          })
+          assert.equal(await keyboard.evaluate(() => innerHeight), 844, 'keyboard leaves layout viewport unchanged')
+          if (example === 'five' || box.height <= 320) assert.ok(await rows(keyboard) < examples[example], 'insufficient keyboard height compacts whole words')
+          else assert.equal(await rows(keyboard), examples[example], 'spare keyboard height still prefers one word per row')
+          await layout(keyboard)
+          assert.deepEqual(await keyboard.evaluate(() => {
+            const issues = [], main = document.querySelector('.study-main'), layer = document.querySelector('.study').getBoundingClientRect()
+            const footer = document.querySelector('.study-foot').getBoundingClientRect()
+            if (Math.abs(layer.top - visualViewport.offsetTop) > 1 || Math.abs(layer.bottom - visualViewport.offsetTop - visualViewport.height) > 1) issues.push('layer outside visual viewport')
+            if (footer.bottom > layer.bottom + 1 || footer.top < layer.top) issues.push('footer obscured')
+            if (scrollY !== 0) issues.push('background page scrolled')
+            main.scrollTop = 0
+            if (document.querySelector('.study-prompt h3').getBoundingClientRect().top < main.getBoundingClientRect().top) issues.push('prompt beginning unreachable')
+            main.scrollTop = main.scrollHeight
+            const blanks = Array.from(document.querySelectorAll('.letter-input'))
+            if (blanks.at(-1).getBoundingClientRect().bottom > main.getBoundingClientRect().bottom + 1) issues.push('last blank unreachable')
+            return issues
+          }), [], 'visual-viewport keyboard layout remains reachable')
+          await keyboard.evaluate(() => window.__setVisualViewport(null))
+          await keyboard.waitForFunction(() => document.querySelector('.study').clientHeight === 844 && document.querySelector('.letter-word').classList.contains('stacked'))
+          assert.equal(await rows(keyboard), examples[example], 'keyboard dismissal restores separate rows')
+        }
+      }
+      if (!free && example === 'five') {
+        await blanks.last().focus()
+        await keyboard.evaluate(() => window.__setVisualViewport({ height: 320, offsetTop: 120 }))
+        await keyboard.waitForFunction(() => document.querySelector('.study').clientHeight === 320)
+        await screenshot(keyboard, 'implemented-phrase-keyboard.png', { clip: { x: 0, y: 120, width: 390, height: 320 } })
+      }
+      await keyboard.evaluate(() => window.__setVisualViewport({ height: 320, offsetTop: 120 }))
+      await keyboard.waitForFunction(() => document.querySelector('.study').clientHeight === 320)
+      await keyboard.getByRole('button', { name: '不认识', exact: true }).click()
+      await keyboard.getByRole('button', { name: '下一题', exact: true }).waitFor()
+      await settleLayout(keyboard); await layout(keyboard)
+      assert.equal(await keyboard.getByLabel('播放英音').isVisible(), true, 'compact result retains unlocked audio')
+      assert.equal(await keyboard.locator('.correct-word strong').isVisible(), true, 'compact result retains complete correct answer')
+      assert.equal(await keyboard.locator('.study-main').evaluate(main => { main.scrollTop = 0; return main.querySelector('h3').getBoundingClientRect().top >= main.getBoundingClientRect().top }), true, 'scored compact prompt remains reachable')
+      await keyboard.close()
+    }
+    console.log('PASS: 36 keyboard visual-viewport cases, focused blanks, reachable prompt, fixed actions and dismissal recovery')
     const preview = await open(390, 844, false, 'phrase')
     await screenshot(preview, 'implemented-phrase-mobile.png'); await preview.close()
     assert.deepEqual(errors, [], 'no browser errors'); assert.deepEqual(external, [], 'no external requests')

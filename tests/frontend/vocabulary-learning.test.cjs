@@ -511,9 +511,12 @@ test('fill layer follows the visual viewport so the fixed submit stays above the
  let issued=0;const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:++issued===1?fillQuestion:{...question,id:'choice'}}):fillFetch(url,o)),ui=learningUI(h);await flush()
  await h.state.start('new');await flush();const study=()=>ui.all().find(n=>n.props.class==='study')
  assert.deepEqual({...study().props.style},{top:'0px',bottom:'auto',height:'667px'})
+ assert.equal(study().props['data-compact-fill'],undefined)
  ui.visual.height=380;ui.visual.offsetTop=120;ui.viewport.get('resize')();await flush();assert.deepEqual({...study().props.style},{top:'120px',bottom:'auto',height:'380px'})
+ assert.equal(study().props['data-compact-fill'],true)
  ui.visual.offsetTop=60;ui.viewport.get('scroll')();await flush();assert.equal(study().props.style.top,'60px');assert.equal(ui.scrolls.length,0)
  await ui.click('不认识');await flush();await ui.click('下一题');await flush();assert.equal(h.state.question.value.id,'choice');assert.equal(study().props.style,undefined)
+ assert.equal(study().props['data-compact-fill'],undefined)
  ui.dispose();assert.equal(ui.viewport.size,0);assert.equal(ui.listeners.size,0);h.dispose()
 })
 test('Esc exits from the layer and from a letter input; numbers and Enter stay inert in inputs',async()=>{
