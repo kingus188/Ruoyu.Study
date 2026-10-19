@@ -64,7 +64,7 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 点击模式入口后进入全屏专注答题层，覆盖 App 顶栏、底部导航、页面标题与“今日任务”卡片；今日页面本身不再内嵌题目卡。层顶部只有退出按钮（✕，aria-label“退出背单词”）和当前模式进度：今日新词显示已学/目标与进度条；复习在范围内未完成时显示范围内已完成/要求与进度条，完成后显示“到期复习 剩余 N”；再学一组显示本轮已答题数；自由复习显示剩余到期数。进度以 today（自由复习为 reviews）响应为准，不在客户端推算。
 
-一屏只显示一道题：作答方向说明、题干与发音区居中于上方空白，四个选项贴近底部操作区；填字母题的题干与字母格保持在一起居中。底部操作区固定在拇指区同一位置，判分前为“不认识”（填字母题为“不认识”与“提交”并排），判分后同一位置换为“下一题”。375×667 及以上视口内题目、选项与底部操作无需滚动即可完整显示；更矮的视口先收紧间距与选项高度，内容仍放不下时只滚动题目区域，底部操作区始终可见。原“不认识不扣分，蒙错会更频繁复习”说明不再显示。
+一屏只显示一道题：选择题的作答方向说明、题干与发音区居中于上方空白，四个选项贴近底部操作区；填字母题的题干与字母格保持在一起居中。底部操作区固定在拇指区同一位置，判分前为“不认识”（填字母题为“不认识”与“提交”并排），判分后同一位置换为“下一题”。375×667 及以上视口内题目、选项与底部操作无需滚动即可完整显示；更矮的视口先收紧间距与选项高度，内容仍放不下时只滚动题目区域，底部操作区始终可见。原“不认识不扣分，蒙错会更频繁复习”说明不再显示。
 
 判分结果只由选项标记表达，不再显示额外的答对/答错提示条：正确选项绿色并带勾，所选错误项红色并带叉，“不认识”只标出正确选项；其余选项减弱显示。填字母题按下方规则逐格标记并显示完整单词。
 
@@ -72,7 +72,7 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 ✕、桌面 Esc 和完成页“返回今日”随时退出专注层并刷新今日卡片；已判分的题目已由服务端记录，未判分题不提交、不计入进度。切换学生、退出登录、离开每日学习组件或路由变化时同样关闭专注层，并按下文取消规则处理在途请求。桌面可按 1–4 选择选项、Enter 进入下一题、Esc 退出；快捷键只在专注层打开时作用于当前题目（计划结束后被隐藏的未判分题不响应），焦点在输入控件时数字与 Enter 不响应（Esc 仍退出），焦点在按钮上时 Enter 保持按钮本身行为。底部的按键提示只在桌面宽度显示，触屏设备不显示。
 
-FillLetters uses the Chinese prompt, the label “填写缺少的字母” and one Unicode-letter box per null pattern entry; visible spaces, punctuation and supplementary scalars are preserved. Input, paste, empty Backspace and IME composition follow the [frontend specification](../../../frontend/docs/frontend-spec.md#词汇计划入口). A complete answer submits the original-case letters in blank order; “不认识” submits unknown. Inputs lock during submission and after scoring; retry retains the original payload/timing. The full word is shown only from the scored response, with each blank marked by the same simple invariant scalar uppercase comparison as Student (no one-to-many expansion). Number shortcuts are inert for fill questions; Enter submits a complete answer or advances after scoring. Student switch, logout, question replacement and unmount clear all typed letters. Client state and buttons never replace Student authorization or judging.
+FillLetters shows the Chinese prompt and one Unicode-letter box per null pattern entry, without visible instruction or word-count text. Visible whitespace creates whole-word groups with a clear gap; punctuation and supplementary scalars stay in their word, with original pattern positions and blank order preserved. When the complete question fits vertically, each word has its own centered row. Shorter visual viewports or the on-screen keyboard use compact whole-word rows; long words reduce cell width to fit. Layout is recalculated on viewport, question, feedback and available-area changes, while bottom actions remain visible. Accessible group and input labels identify the word and blank. Input, paste, empty Backspace and IME composition follow the [frontend specification](../../../frontend/docs/frontend-spec.md#词汇计划入口). A complete answer submits the original-case letters in blank order; “不认识” submits unknown. Inputs lock during submission and after scoring; retry retains the original payload/timing. The full word is shown only from the scored response, with each blank marked by the same simple invariant scalar uppercase comparison as Student (no one-to-many expansion). Number shortcuts are inert for fill questions; Enter submits a complete answer or advances after scoring. Student switch, logout, question replacement and unmount clear all typed letters. Client state and buttons never replace Student authorization or judging.
 
 同一时间只发一个学习请求；发音请求独立。作答失败后的重试保留原题与原选项、日期、计时，不偷偷改成另一答案；已判分结果在进度刷新或下一题失败后保留。过期/不存在题目可重新获取；503/网络失败有重试。切换学生、退出、离开每日学习组件会取消请求，并拒绝迟到响应更新新学生。页面不保证离线恢复或客户端计时精确度。
 
@@ -87,6 +87,7 @@ Student 未升级时发音404/503只显示暂不可用，其他学习功能继�
 - `src/user_portal/backend`：Release build/test；VocabularyLearningBoundaryTests 通过实际 BFF HTTP 验证认证、关联、规范 JSON、出站安全、错误状态与题目投影。
 - `src/user_portal/frontend`：`npm ci`、`npm run build`。
 - 仓库根：`node --test tests/frontend/vocabulary-learning.test.cjs tests/frontend/vocabulary-plans.test.cjs tests/frontend/vocabulary-stats.test.cjs tests/frontend/portal-login.test.cjs`；实际 Vue composable 与编译器验证取消、重试、幂等载荷与已判分结果保留、两方向/口音的按钮、缺失/失败提示、独立音频取消和媒体迟到回调，并用真实模板验证教师调整提示的 7 天窗口、本地日期、无效值和学生切换后清空。
+- 构建后运行 `node tests/frontend/vocabulary-phrases.browser.cjs`（沿用外部 Playwright；必要时设置 `NODE_PATH`），验证真实每日/自由复习页面的短语整词分组、空间充足时逐词分行、矮视口紧凑排列及恢复、输入与判分；均使用本地虚构响应。
 - 受控浏览器 fixture 与使用方式见[前端测试入口](../../../../../tests/frontend/README.md)；模拟数据验证构建页面，不替代真实部署联测。专注答题层须在 375×667、390×844 与桌面宽度检查题目、选项与底部操作一屏放下且无需滚动，判分后不出现额外提示条，✕/Esc 退出后今日卡片进度已刷新。
 - 仓库快速检查与文档检查沿用 AGENTS.md 及 documentation-policy。
 
