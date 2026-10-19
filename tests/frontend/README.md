@@ -149,7 +149,7 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 三端分别 `npm ci && npm run build` 后，在仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再执行 `node tests/frontend/portal-account-menu.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。浏览器脚本自建动态 loopback 服务与独立 Chromium 上下文，运行真实 dist 和既有 `login-fixture.cjs` 的受控响应。
 
-检查三端 320×568、360×800、390×844、768×1024、1024×900、1440×900：头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/身份冲突/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
+检查三端 320×568、360×800、390×844、768×1024、1024×900、1440×900：头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在三端 390×844 与 1440×900 验证三端权限同时存在时全部入口可见，检查教师/助教双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
 
 ## 学生 AI 辅导
 
