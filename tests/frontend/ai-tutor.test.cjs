@@ -5,131 +5,177 @@ const { createRequire } = require('node:module')
 const root = path.resolve(__dirname, '../..')
 const portal = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
 const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/compiler-sfc')
-
+const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve() }
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
+const png = 'data:image/png;base64,iVBORw0KGgo='
+const image = { name: 'question.png', type: 'image/png', size: 8 }
 function harness(key = 'account-a:student-a') {
-  const owner = vue.ref(key), timers = new Map(), created = [], revoked = [], effects = []
-  let now = 0, timerId = 0
-  const context = vm.createContext({ exports: {},
-    setTimeout: (fn, delay) => { timers.set(++timerId, { fn, at: now + delay }); return timerId },
-    clearTimeout: id => timers.delete(id),
+  const owner = vue.ref(key), created = [], revoked = [], effects = [], requests = [], files = [], responses = []
+  class FileReader {
+    readyState = 0; result = null
+    readAsDataURL(file) { this.readyState = 1; this.input = file; files.push(this) }
+    finish(value = png) { this.result = value; this.readyState = 2; this.onload?.() }
+    abort() { this.readyState = 2; this.aborted = true; this.onabort?.() }
+  }
+  const context = vm.createContext({ exports: {}, AbortController, TextDecoder, TextEncoder, TypeError, Error, FileReader,
     URL: { createObjectURL: file => { created.push(file.name); return `blob:fixture-${created.length}` }, revokeObjectURL: url => revoked.push(url) },
-    fetch: (...args) => effects.push(['fetch', ...args]),
-    localStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
-    sessionStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
+    localStorage: { setItem: (...args) => effects.push(['storage', ...args]) }, sessionStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
     console: { log: (...args) => effects.push(['log', ...args]), error: (...args) => effects.push(['log', ...args]) },
   })
-  const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useAiTutorDemo.ts'), 'utf8')
+  const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useAiTutor.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(require,exports){${code}\n})`, context)(() => vue, context.exports)
-  const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutorDemo(owner))
-  function advance(ms) {
-    const until = now + ms
-    while (true) {
-      const entry = [...timers].filter(([, value]) => value.at <= until).sort((a, b) => a[1].at - b[1].at)[0]
-      if (!entry) break
-      timers.delete(entry[0]); now = entry[1].at; entry[1].fn()
-    }
-    now = until
-  }
-  return { state, owner, timers, created, revoked, effects, advance, stop: () => scope.stop(), example: context.exports.tutorExample }
+  const apiFetch = (url, init) => { requests.push({ url, init, body: JSON.parse(init.body) }); const value = deferred(); responses.push(value); return value.promise }
+  const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch))
+  return { state, owner, created, revoked, effects, files, requests, responses, stop: () => scope.stop(), serialize: context.exports.serializeTutorRequest, suffix: context.exports.interruptedEnding }
 }
-function settle(h) { h.advance(20000); assert.equal(h.state.busy.value, false) }
-function say(h, text) { h.state.send(text); settle(h) }
-function last(h) { return h.state.messages.value.at(-1)?.text }
-const image = { name: 'fixture.png', type: 'image/png', size: 100 }
+function stream(h, index = h.responses.length - 1, headers = { 'Content-Type': 'text/plain; charset=utf-8' }) {
+  let controller, cancels = 0
+  const body = new ReadableStream({ start(value) { controller = value }, cancel() { cancels++ } })
+  h.responses[index].resolve(new Response(body, { headers }))
+  return { body, write: value => controller.enqueue(typeof value === 'string' ? new TextEncoder().encode(value) : value), end: () => controller.close(), fail: () => controller.error(new TypeError('synthetic failure')), get cancels() { return cancels } }
+}
+async function answer(h, text = '1. 计算\n2. 验算\n答：2 cm。') { const pending = h.state.send(); const s = stream(h); s.write(text); s.end(); await pending; return s }
+const last = h => h.state.messages.value.at(-1)?.content
 
-test('production tutor SFC compiles with the existing Vue compiler', () => {
-  const filename = path.join(root, 'src/user_portal/frontend/src/components/AiTutor.vue')
-  const { descriptor, errors } = compiler.parse(fs.readFileSync(filename, 'utf8'), { filename })
-  assert.deepEqual(errors, [])
+test('actual SFC compiles and retains safe rendering, keyboard and app session boundaries', () => {
+  const filename = path.join(root, 'src/user_portal/frontend/src/components/AiTutor.vue'), source = fs.readFileSync(filename, 'utf8')
+  const { descriptor, errors } = compiler.parse(source, { filename }); assert.deepEqual(errors, [])
   const script = compiler.compileScript(descriptor, { id: 'ai-tutor' })
-  const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'ai-tutor', compilerOptions: { bindingMetadata: script.bindings } })
-  assert.deepEqual(template.errors, [])
+  assert.deepEqual(compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'ai-tutor', compilerOptions: { bindingMetadata: script.bindings } }).errors, [])
+  assert.doesNotMatch(source, /v-html|useAiTutorDemo|samplePhoto|data-tutor-solution|maxlength=/)
+  assert.match(source, /!event\.isComposing && event\.keyCode !== 229/); assert.match(source, /aria-live="polite"/)
+  assert.match(source, /capture="environment"/); assert.match(source, /white-space: pre-wrap/)
+  assert.match(source, /removeEventListener\('resize', ensureInputVisible\)/)
+  const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
+  assert.match(app, /:key="tutorSessionKey \|\| 'no-student'"/)
 })
 
-test('recognition, thinking and character-by-character guidance are distinct stages', () => {
+test('two real questions, gated split Unicode and detailed first answer use only messages chat', async () => {
   const h = harness(), s = h.state
-  s.example(); assert.equal(s.phase.value, 'recognizing'); assert.equal(s.questionReady.value, false)
-  s.send('duplicate'); s.hint(); s.solution(); s.example(); s.samplePhoto()
-  assert.equal(s.messages.value.length, 1, 'busy actions do not duplicate the scenario')
-  h.advance(1000); assert.equal(s.phase.value, 'thinking'); assert.equal(s.questionReady.value, true)
-  h.advance(1000); assert.equal(s.phase.value, 'guiding'); assert.equal(last(h), '')
-  h.advance(24); assert.equal(Array.from(last(h)).length, 1)
-  h.advance(240); assert.equal(Array.from(last(h)).length, 11)
-  settle(h); assert.match(last(h), /表示长吗/); assert.equal(s.suggestion.value, '长是 x + 5')
-  assert.match(s.announcement.value, /若愚老师/); assert.deepEqual(h.effects, []); h.stop()
+  s.draft.value = '  Solve x + 1 = 3.  '; const pending = s.send(); s.send('duplicate'); s.example()
+  assert.equal(h.requests.length, 1); assert.equal(h.requests[0].url, '/api/ai-tutor/tutoring/chat')
+  assert.deepEqual(h.requests[0].body, { messages: [{ role: 'user', content: '  Solve x + 1 = 3.  ' }] })
+  assert.equal(h.requests[0].init.signal.aborted, false)
+  const output = stream(h), bytes = new TextEncoder().encode('1. 解题𠮷😀\n')
+  output.write(bytes.slice(0, 10)); await tick(); assert.equal(s.busy.value, true); assert.ok(last(h).startsWith('1. ')); assert.equal(s.history.value.length, 0)
+  output.write(bytes.slice(10)); await tick(); assert.match(last(h), /解题𠮷😀/)
+  output.write('2. x = 3 − 1\n答：x = 2。'); output.end(); await pending
+  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value[0].state, 'complete'); assert.equal(s.busy.value, false)
+  s.draft.value = 'What is 7 × 8?'; await answer(h, '7 × 8 = 56。')
+  assert.equal(h.requests[1].body.messages[0].content, '  Solve x + 1 = 3.  ')
+  assert.match(h.requests[1].body.messages[1].content, /答：x = 2/)
+  assert.equal(h.requests[1].body.messages[2].content, 'What is 7 × 8?')
+  assert.deepEqual(h.effects, []); h.stop()
 })
 
-test('the fixed question guides wrong answers, equation formation, solution and verification', () => {
+test('actual image bytes and every historical image plus long assistant replies survive followups', async () => {
   const h = harness(), s = h.state
-  s.example(); settle(h)
-  say(h, '长是 x + 50'); assert.equal(s.step.value, 0)
-  say(h, '长是 x - 5'); assert.equal(s.step.value, 0); assert.match(last(h), /加 5/)
-  s.hint(); settle(h); assert.match(last(h), /x \+ 5/)
-  say(h, s.suggestion.value); assert.equal(s.step.value, 1)
-  say(h, 'x + 5 = 34'); assert.equal(s.step.value, 1)
-  say(h, '2 × （x + x + 5） = 34'); assert.equal(s.step.value, 2); assert.match(last(h), /2x = 12/)
-  say(h, 'x = 16'); assert.equal(s.step.value, 2); assert.equal(s.completed.value, false)
-  say(h, '宽是 6 cm，长是 11 cm'); assert.equal(s.completed.value, true); assert.match(last(h), /11 − 6 = 5/)
-  say(h, '为什么周长要除以 2？'); assert.match(last(h), /两条长和两条宽/)
-  s.solution(); assert.equal(s.busy.value, true); settle(h)
-  assert.match(last(h), /① 设未知数[\s\S]*④ 求长并验算[\s\S]*长 11 cm，宽 6 cm/)
-  assert.equal(s.draft.value, ''); assert.deepEqual(h.effects, []); h.stop()
+  let pending = s.selectImage(image); h.files[0].finish(); await pending
+  assert.equal(h.requests.length, 0); assert.equal(s.canSend.value, true)
+  await answer(h, '😀'.repeat(2001)); assert.equal(h.requests[0].body.messages[0].image, png); assert.equal(h.revoked.length, 1)
+  pending = s.selectImage({ ...image, name: 'second.webp', type: 'image/webp' }); h.files[1].finish('data:image/webp;base64,AAAA'); await pending
+  s.draft.value = 'Compare these photos'; await answer(h)
+  s.draft.value = 'Explain the units'; await answer(h)
+  const history = h.requests[2].body.messages
+  assert.equal(history.length, 5); assert.equal(history[0].image, png); assert.equal(history[2].image, 'data:image/webp;base64,AAAA')
+  assert.equal(Array.from(history[1].content).length, 2001); assert.deepEqual(h.effects, []); h.stop()
 })
 
-test('text input, escalating hints and a full-solution request work without a photo', () => {
-  const h = harness(), s = h.state
-  s.draft.value = '  我不会这道示例题  '; s.send(); settle(h)
-  assert.equal(s.messages.value[0].text, '我不会这道示例题')
-  for (const expected of [/x \+ 5/, /34 ÷ 2/, /两边先减 5/]) { s.hint(); settle(h); assert.match(last(h), expected) }
-  say(h, '给我提示'); assert.match(last(h), /两边先减 5/)
-  say(h, '查看完整解答'); assert.equal(s.completed.value, true)
-  s.reset(); s.send('x'.repeat(1200)); assert.equal(s.messages.value[0].text.length, 1000)
-  h.stop()
-})
-
-test('local image validation, replacement, preview errors and disposal release owned URLs', () => {
-  const h = harness(), s = h.state
-  s.selectImage({ ...image, type: 'text/plain' }); assert.match(s.error.value, /15 MB/); assert.equal(h.created.length, 0)
-  s.selectImage({ ...image, size: 15 * 1024 * 1024 + 1 }); assert.equal(h.created.length, 0)
-  s.selectImage(image); assert.equal(s.preview.value.name, 'fixture.png'); settle(h)
-  s.selectImage({ ...image, name: 'second.png' }); assert.equal(h.revoked.length, 1); assert.equal(s.messages.value.length, 1)
-  s.previewFailed('blob:fixture-1'); assert.equal(s.preview.value.name, 'second.png', 'late preview errors cannot clear the new image')
-  s.previewFailed(s.preview.value.url); assert.equal(h.revoked.length, 2); assert.equal(s.preview.value, null); assert.match(s.error.value, /无法预览/)
-  settle(h); s.samplePhoto(); assert.match(s.preview.value.url, /^data:image\/svg\+xml/); settle(h)
-  s.selectImage(image); h.stop(); assert.equal(h.revoked.length, 3); assert.deepEqual(h.effects, [])
-})
-
-for (const stage of ['recognizing', 'thinking', 'typing']) {
-  for (const action of ['new', 'student', 'account', 'logout', 'dispose']) {
-    test(`${action} during ${stage} cancels all timers and rejects manually delivered stale callbacks`, () => {
-      const h = harness(), s = h.state
-      s.selectImage(image)
-      if (stage === 'thinking') h.advance(1000)
-      if (stage === 'typing') h.advance(2048)
-      const stale = [...h.timers.values()].map(value => value.fn)
-      if (action === 'new') s.reset()
-      else if (action === 'student') h.owner.value = 'account-a:student-b'
-      else if (action === 'account') h.owner.value = 'account-b:student-a'
-      else if (action === 'logout') h.owner.value = null
-      else h.stop()
-      for (const callback of stale) callback()
-      h.advance(30000)
-      assert.equal(h.timers.size, 0); assert.equal(s.messages.value.length, 0)
-      assert.equal(s.phase.value, 'idle'); assert.equal(s.questionReady.value, false)
-      assert.equal(s.preview.value, null); assert.equal(h.revoked.length, 1); assert.equal(s.busy.value, false)
-      s.send('新学生的新题'); s.samplePhoto()
-      if (action === 'logout' || action === 'dispose') assert.equal(s.messages.value.length, 0)
-      else { settle(h); assert.equal(s.messages.value.length, 2) }
-      h.stop()
-    })
+test('inclusive Unicode, message, image and exact UTF-8 serialized byte boundaries', () => {
+  const h = harness(), user = content => ({ role: 'user', content }), assistant = content => ({ role: 'assistant', content })
+  for (const scalar of ['a', '😀', 'e\u0301']) {
+    const count = Array.from(scalar).length
+    assert.doesNotThrow(() => h.serialize([user(scalar.repeat(2000 / count))]))
+    assert.throws(() => h.serialize([user(scalar.repeat(2000 / count) + 'a')]), /2,000/)
+    assert.doesNotThrow(() => h.serialize([assistant(scalar.repeat(20000 / count))]))
+    assert.throws(() => h.serialize([assistant(scalar.repeat(20000 / count) + 'a')]), /20,000/)
   }
-}
+  assert.throws(() => h.serialize([]), /80/); assert.doesNotThrow(() => h.serialize(Array.from({ length: 80 }, () => user('')))); assert.throws(() => h.serialize(Array.from({ length: 81 }, () => user(''))), /80/)
+  for (const prefix of ['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,']) {
+    assert.doesNotThrow(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(6000000 - prefix.length) }]))
+    assert.throws(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(6000001 - prefix.length) }]), /6,000,000/)
+  }
+  for (const prefix of ['blob:x', 'data:image/svg+xml;base64,AAA', 'data:image/PNG;base64,AAA', 'https://example.test/a.png']) assert.throws(() => h.serialize([{ ...user(''), image: prefix }]), /JPEG/)
+  const turns = [{ ...user('😀'), image: 'data:image/png;base64,' }, { ...user(''), image: 'data:image/png;base64,' }]
+  const overhead = Buffer.byteLength(h.serialize(turns)), filler = 8388608 - overhead
+  turns[0].image += 'A'.repeat(4500000); turns[1].image += 'A'.repeat(filler - 4500000)
+  assert.equal(Buffer.byteLength(h.serialize(turns)), 8388608)
+  turns[1].image += 'A'; assert.throws(() => h.serialize(turns), /8 MiB/); h.stop()
+})
 
-test('an account without a student cannot start a tutor session', () => {
-  const h = harness(null), s = h.state
-  s.draft.value = '示例题'; assert.equal(s.canSend.value, false)
-  s.send(); s.example(); s.selectImage(image); s.samplePhoto(); s.hint(); s.solution()
-  assert.equal(s.messages.value.length, 0); assert.equal(h.timers.size, 0); assert.equal(h.created.length, 0)
-  h.stop()
+for (const status of [400, 401, 413, 415, 502, 503, 504]) test(`safe HTTP ${status} without injected gateway body or automatic retry`, async () => {
+  const h = harness(); h.state.draft.value = 'question'; const pending = h.state.send()
+  h.responses[0].resolve(new Response('<script>secret gateway body</script>', { status, headers: { 'Content-Type': 'text/html' } })); await pending
+  assert.ok(h.state.error.value); assert.doesNotMatch(h.state.error.value, /script|secret/); assert.equal(h.state.history.value.length, 0); assert.equal(h.requests.length, 1); assert.equal(h.state.canRetry.value, true); h.stop()
+})
+for (const scenario of ['empty', 'malformed', 'network', 'suffix', 'wrong-media', 'encoding']) test(`incomplete ${scenario} retains visible text and requires explicit retry`, async () => {
+  const h = harness(); h.state.draft.value = 'real question'; const pending = h.state.send()
+  const output = stream(h, 0, scenario === 'wrong-media' ? { 'Content-Type': 'application/json' } : scenario === 'encoding' ? { 'Content-Type': 'text/plain', 'Content-Encoding': 'gzip' } : undefined)
+  if (!['wrong-media', 'encoding'].includes(scenario)) {
+    if (scenario !== 'empty') { output.write('Visible partial'); await tick() }
+    if (scenario === 'network') output.fail()
+    else { if (scenario === 'malformed') output.write(new Uint8Array([0xf0, 0x9f])); if (scenario === 'suffix') output.write(h.suffix); output.end() }
+  }
+  await pending; assert.equal(h.state.history.value.length, 0); assert.equal(h.state.busy.value, false); assert.ok(h.state.error.value)
+  if (['network', 'malformed', 'suffix'].includes(scenario)) assert.match(last(h), /Visible partial/)
+  assert.equal(h.requests.length, 1)
+  const retry = h.state.retry(); const replacement = stream(h); replacement.write('A complete answer'); replacement.end(); await retry
+  assert.equal(h.requests[1].body.messages.length, 1); assert.equal(h.state.history.value.length, 2); h.stop()
+})
+
+test('long replies remain visible and block resend with an honest new-question explanation', async () => {
+  const h = harness(); h.state.draft.value = 'question'; await answer(h, '😀'.repeat(20001))
+  assert.equal(Array.from(last(h)).length, 20001); assert.match(h.state.historyProblem.value, /20,000/); h.state.draft.value = 'followup'; assert.equal(h.state.canSend.value, false)
+  await h.state.send(); assert.equal(h.requests.length, 1); assert.equal(h.state.messages.value.length, 2); h.stop()
+})
+
+for (const stage of ['file', 'headers', 'stream']) for (const action of ['reset', 'student', 'account', 'logout', 'dispose']) test(`${action} during ${stage} aborts owning resources and rejects late completion/finally`, async () => {
+  const h = harness(), s = h.state
+  let pending, output, oldFileCallback
+  if (stage === 'file') { pending = s.selectImage(image); oldFileCallback = h.files[0].onload }
+  else { s.draft.value = 'old'; pending = s.send(); if (stage === 'stream') { output = stream(h); output.write('old partial'); await tick() } }
+  if (action === 'reset') s.reset(); else if (action === 'dispose') h.stop(); else h.owner.value = action === 'logout' ? null : action === 'student' ? 'account-a:student-b' : 'account-b:student-a'
+  assert.equal(s.messages.value.length, 0); assert.equal(s.busy.value, false)
+  if (stage === 'file') { assert.equal(h.files[0].aborted, true); h.files[0].result = png; oldFileCallback() }
+  else assert.equal(h.requests[0].init.signal.aborted, true)
+  const canReplace = !['logout', 'dispose'].includes(action)
+  let replacement
+  if (canReplace) { s.draft.value = 'new'; replacement = s.send(); assert.equal(s.busy.value, true) }
+  if (stage === 'headers') { output = stream(h, 0); }
+  await pending; await tick()
+  assert.equal(s.messages.value.length, canReplace ? 2 : 0); assert.equal(s.busy.value, canReplace)
+  if (canReplace) { const newStream = stream(h); newStream.write('new answer'); newStream.end(); await replacement; assert.equal(s.history.value.length, 2); assert.equal(last(h), 'new answer') }
+  if (output) assert.equal(output.body.locked, false)
+  assert.equal(h.created.length, h.revoked.length); assert.deepEqual(h.effects, []); h.stop()
+})
+
+test('stop preserves partial display, releases reader and never commits or replays it', async () => {
+  const h = harness(); h.state.draft.value = 'question'; const pending = h.state.send(), output = stream(h)
+  output.write('partial'); await tick(); h.state.stop(); await pending
+  assert.equal(last(h), 'partial'); assert.equal(h.state.messages.value[1].state, 'incomplete'); assert.equal(h.state.history.value.length, 0); assert.equal(output.body.locked, false); assert.equal(output.cancels, 1)
+  assert.equal(h.requests.length, 1); h.stop()
+})
+
+test('file cancellation, validation, stale preview errors, replacement and disposal release URLs', async () => {
+  const h = harness(), s = h.state
+  await s.selectImage({ ...image, type: 'image/svg+xml' }); await s.selectImage({ ...image, size: 4500000 }); assert.equal(h.files.length, 0)
+  let pending = s.selectImage(image); h.files[0].finish(); await pending
+  pending = s.selectImage(image); h.files[1].finish(); await pending; assert.equal(h.revoked.length, 1)
+  s.previewFailed('blob:fixture-1'); assert.ok(s.preview.value); s.previewFailed('blob:fixture-2'); assert.equal(s.preview.value, null); assert.equal(h.revoked.length, 2)
+  pending = s.selectImage(image); h.files[2].finish(); await pending; h.stop(); assert.equal(h.revoked.length, 3)
+  const empty = harness(null); empty.state.draft.value = 'question'; await empty.state.send(); await empty.state.selectImage(image); assert.equal(empty.requests.length, 0); assert.equal(empty.files.length, 0); empty.stop()
+})
+
+test('message exhaustion and rejected input keep all visible/history data without sending or truncation', async () => {
+  const h = harness(), s = h.state
+  s.draft.value = '😀'.repeat(2001); await s.send(); assert.equal(h.requests.length, 0); assert.equal(Array.from(s.draft.value).length, 2001)
+  for (let i = 0; i < 40; i++) { s.draft.value = 'Question ' + i; await answer(h, 'Answer ' + i) }
+  assert.equal(s.history.value.length, 80); assert.equal(s.messages.value.length, 80); assert.match(s.historyProblem.value, /80/)
+  s.draft.value = 'Next'; await s.send(); assert.equal(h.requests.length, 40); assert.equal(s.messages.value.length, 80)
+  s.reset(); assert.equal(s.history.value.length, 0); assert.equal(s.draft.value, ''); h.stop()
+})
+test('network rejection before headers is fixed, retryable and does not replay', async () => {
+  const h = harness(); h.state.draft.value = 'question'; const pending = h.state.send(); h.responses[0].reject(new TypeError('synthetic network'))
+  await pending; assert.equal(h.state.history.value.length, 0); assert.equal(h.state.canRetry.value, true); assert.equal(h.requests.length, 1); assert.doesNotMatch(h.state.error.value, /synthetic/); h.stop()
 })

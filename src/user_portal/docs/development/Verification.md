@@ -95,3 +95,7 @@ dotnet test --verbosity normal
 | `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 | 迁移到 `Ruoyu.Study.Testing`，供所有 Portal 服务共享 |
 
 > 详见 [共享测试基础设施](../../../../tests/integration/docs/README.md#共享测试基础设施)。
+
+## AI Tutor JSON and chat boundary
+
+Run the complete User test project explicitly; the quick wrapper skips it with `--skip-integration`. The [adapter verification guide](../modules/AiTutor/JsonAdapter.md#verification-and-operator-smoke-procedure) lists Release/test/inert deployment checks and the operator-supplied LAN smoke procedure. JSON tests cover plaintext solution projection, unusable responses and exact byte/Unicode boundaries. Chat tests also cover incremental UTF-8, phase deadlines and real downstream cancellation. The same guide specifies the controlled full provider path and the separate operator LAN smoke procedure. For frontend payload/stream/lifecycle and real production-build browser checks, use the [conversation verification](../modules/AiTutor/Conversation.md#interaction-and-verification); its operator smoke records actual frontend/BFF/provider versions through User Web.

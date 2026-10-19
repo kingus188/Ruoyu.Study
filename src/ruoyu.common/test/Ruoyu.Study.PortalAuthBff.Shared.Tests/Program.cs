@@ -17,16 +17,18 @@ builder.Services.AddControllers()
     .AddApplicationPart(typeof(EnumOptionsController).Assembly);
 
 // HttpClient for Identity service — handler is overridden by CustomWebApplicationFactory
-builder.Services.AddHttpClient("IdentityService");
+builder.Services.AddHttpClient("IdentitySmsActions");
 
 // Shared services (concrete implementations from PortalAuthBff.Shared)
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
 builder.Services.AddIdentityPasswordChange();
+builder.Services.AddIdentityLoginOptions();
 builder.Services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>();
 
 var app = builder.Build();
 app.UsePasswordChangeNoStore();
+app.UseLoginOptionsNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

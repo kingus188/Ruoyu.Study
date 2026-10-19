@@ -19,7 +19,7 @@ src/user_portal/frontend/src/
 ├── App.vue                          # 主应用：PortalShell + PageHead + 六个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
-│   ├── AiTutor.vue                  # AI 辅导演示（固定示例题、本地图片预览与对话）
+│   ├── AiTutor.vue                  # AI 辅导（真实题目 / 图片与增量详细解答）
 │   ├── TextbookAudio.vue             # 教材目录与本次播放控制
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
@@ -28,7 +28,7 @@ src/user_portal/frontend/src/
 │   ├── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
-│   ├── useAiTutorDemo.ts             # 辅导模拟流程、逐字回复与会话清理
+│   ├── useAiTutor.ts                 # 请求隔离、完整历史与增量回复 / 取消
 │   ├── useTextbookAudio.ts            # 独立目录读取、链接续签与媒体清理
 │   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
@@ -79,7 +79,7 @@ PortalShell（共享布局）
    ├─ 错题：RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 单词：VocabularyLearning / VocabularyPlans / VocabularyStats / TextbookAudio
-   ├─ AI 辅导：AiTutor（固定示例题、本地模拟流程）
+   ├─ AI 辅导：AiTutor（同源认证对话、首条详细解答）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
 
@@ -94,8 +94,8 @@ PortalShell（共享布局）
 | 功能 | 说明 |
 |------|------|
 | 账号密码登录 | 每次打开默认；使用 SignaCore 账号与密码 |
-| 手机号登录 | 切换后输入手机号与验证码 |
-| 发送验证码 | 调用 `/api/auth/send-sms-code`，60s 倒计时 |
+| 手机号登录 | 每次打开读取本门户能力，允许时才显示切换与验证码表单 |
+| 发送验证码 | 仅确认 HTTP200/布尔 success=true 后开始一个60秒倒计时；发送中禁止重复和短信提交 |
 | Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
 | Token 过期检测 | 解码 JWT 检查 exp，过期自动清除 |
 | 401 处理 | API 返回 401 时自动清除登录状态 |
@@ -122,6 +122,8 @@ PortalShell（共享布局）
 - 最后选中学生 → `localStorage('lastSelectedStudentId')`
 
 共享 [LoginDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md) 负责方式切换、当前表单校验与敏感值生命周期。两种方式只分流本门户认证请求，完整成功后复用原唯一 Token/用户/学生/科目初始化；关闭或卸载取消在途认证，迟到结果不保存状态。学生端走根路径，教职端沿用相对路径，支持子目录部署。账户凭据由 SignaCore 配置。
+
+每次打开重新发现，加载/失败/停用时密码仍可用且不显示短信控件或说明；无能力缓存。当前短信操作遇到严格识别的停用403时返回密码并显示固定说明。发送成功才计时，输入/方式变化和关闭/成功/卸载清空并取消；迟到 fetch/JSON/finally 不能影响新弹窗或账户。完整请求归属、失败与非保证边界只在共享 [LoginDialog 合同](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)维护。先部署兼容 SignaCore 和三个后端，再部署前端；没有真实短信或部署验收的推定。
 
 本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 
@@ -432,7 +434,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 App 一级导航提供记录 / 错题 / 作业 / 单词 / AI 辅导 / 我的；背单词内“今日 / 计划 / 统计 / 教材录音”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
-FillLetters questions display “填写缺少的字母”, the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard.
+FillLetters questions display the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot, without a visible instruction or word-count label. Visible whitespace separates whole-word groups; punctuation stays in its word and original pattern positions and blank order remain intact. Phrases prefer one centered word per row when the entire prompt, audio and answer feedback fit vertically; shorter visual viewports use compact rows without splitting a word. Long words reduce cell width to fit. Compact spacing follows visual height even when layout-viewport media queries do not change; unused pre-answer gaps collapse, and the active blank is kept visible by scrolling only the question area, whose beginning remains reachable. Resize observation is disconnected on unmount. Accessible labels identify the word and blank. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard.
 
 “提交” and Enter submit only a complete set of letters; “不认识” sends the existing unknown action. Number shortcuts do nothing on fill questions. The letter action contains only `letters` in blank order and the existing elapsed/local-date/time-zone fields. Submission locks the inputs and preserves that exact payload for retry; scoring marks each blank by simple invariant scalar uppercase (without multi-character expansions), displays the server's complete correct word, and unlocks manual audio. A scored Enter advances as before. New questions, student changes, logout and unmount clear letters/composition; obsolete input events and responses cannot restore them. Letters remain in memory, with no storage, console or analytics writes. These rules apply to both daily and free review; the Student rollout switch and real phone/deployment acceptance remain governed by ADR-0019.
 
@@ -448,9 +450,9 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
 
-## AI 辅导演示
+## AI 辅导
 
-主导航新增 AI 辅导，使用本地 `AiTutor` / `useAiTutorDemo` 展示固定示例题、文字与图片输入、识别 / 思考 / 逐字辅导、提示与完整解答。沿用本站纸间主题与学生 / 账号生命周期；切学生、退出或离页后清空，不新增后端接口与持久化。完整行为、演示边界和验证入口见 [AI 辅导演示](../../docs/modules/AiTutor/Demo.md)。
+主导航 AI 辅导使用 `AiTutor` / `useAiTutor`，通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答。安全文本显示、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化或依赖；发音能力保持独立。
 
 ## Textbook audio
 

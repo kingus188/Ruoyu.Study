@@ -54,7 +54,7 @@
       </div>
       <!-- Keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS. -->
       <Teleport to="body">
-        <div v-if="studying" ref="layer" class="study" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
+        <div v-if="studying" ref="layer" class="study" :data-compact-fill="compactFill || undefined" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
           <header class="study-head">
             <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
             <div class="study-progress">
@@ -62,9 +62,9 @@
               <div v-if="progress.total !== undefined" class="bar" :data-full="(progress.done ?? 0) >= progress.total || undefined"><i :style="{ width: percent(progress.done ?? 0, progress.total) + '%' }"></i></div>
             </div>
           </header>
-          <div v-if="question && questionVisible" :key="question.id" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
-            <div class="study-prompt">
-              <p class="study-dir">{{ question.direction === 'FillLetters' ? '填写缺少的字母' : question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
+          <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
+            <div ref="promptBlock" class="study-prompt">
+              <p v-if="question.direction !== 'FillLetters'" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
               <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
               <div v-if="question.direction === 'EnglishToChinese' || result" class="audio-row">
                 <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
@@ -73,16 +73,18 @@
               </div>
               <div v-else class="audio-row reserved" aria-hidden="true"></div>
               <template v-if="question.direction === 'FillLetters'">
-                <div class="letter-word" lang="en" aria-label="填写缺少的字母">
-                  <template v-for="(slot, position) in letterSlots" :key="position">
-                    <span v-if="slot.character !== null" class="visible-letter">{{ slot.character }}</span>
-                    <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
-                      class="letter-input" :class="letterMark(slot.blank, position)" :aria-label="`第 ${slot.blank + 1} 个空`"
-                      :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
-                      :spellcheck="false" inputmode="text" enterkeyhint="done"
-                      @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
-                      @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
-                  </template>
+                <div ref="letterRow" class="letter-word" :class="{ phrase: letterGroups.length > 1, stacked: wordsStacked }" lang="en" aria-label="填写缺少的字母">
+                  <span v-for="(group, wordIndex) in letterGroups" :key="group[0]?.position" class="letter-group" role="group" :aria-label="`第 ${wordIndex + 1} 个词`">
+                    <template v-for="slot in group" :key="slot.position">
+                      <span v-if="slot.character !== null" class="visible-letter" :class="{ punctuation: !/^\p{L}$/u.test(slot.character) }">{{ slot.character }}</span>
+                      <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
+                        class="letter-input" :class="letterMark(slot.blank, slot.position)" :aria-label="`第 ${wordIndex + 1} 个词，第 ${slot.blank + 1} 个空`"
+                        :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
+                        :spellcheck="false" inputmode="text" enterkeyhint="done"
+                        @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
+                        @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
+                    </template>
+                  </span>
                 </div>
                 <p v-if="result" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
                 <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
@@ -139,10 +141,59 @@ defineEmits<{ 'create-plan': [] }>()
 const { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 const layer = ref<HTMLElement | null>(null)
 const letterInputs = new Map<number, HTMLInputElement>()
+const questionArea = ref<HTMLElement | null>(null)
+const promptBlock = ref<HTMLElement | null>(null)
+const letterRow = ref<HTMLElement | null>(null)
+const wordsStacked = ref(false)
+let layoutObserver: ResizeObserver | null = null
 const letterSlots = computed(() => {
   let blank = 0
-  return (question.value?.pattern ?? []).map(character => ({ character, blank: character === null ? blank++ : -1, owner: question.value }))
+  return (question.value?.pattern ?? []).map((character, position) => ({ character, position, blank: character === null ? blank++ : -1, owner: question.value }))
 })
+const letterGroups = computed(() => {
+  const groups: (typeof letterSlots.value)[] = []
+  let group: typeof letterSlots.value = []
+  for (const slot of letterSlots.value) {
+    // Visible whitespace is the only word boundary; positions still refer to the original pattern.
+    if (slot.character !== null && /^\s$/u.test(slot.character)) { group = []; continue }
+    if (!group.length) groups.push(group)
+    group.push(slot)
+  }
+  return groups
+})
+function fitLetterLayout() {
+  const area = questionArea.value, row = letterRow.value, prompt = promptBlock.value
+  if (!area?.isConnected || !row?.isConnected || !prompt || !row.clientWidth) return
+  const groups = Array.from(row.querySelectorAll<HTMLElement>('.letter-group'))
+  const longest = Math.max(1, ...groups.map(group => group.children.length))
+  const cell = Math.min(30, (row.clientWidth - (longest - 1) * 3 - 4) / longest)
+  row.style.setProperty('--letter-cell', `${cell}px`)
+  row.style.setProperty('--letter-size', `${Math.min(28, cell * 1.45)}px`)
+  const style = getComputedStyle(area)
+  const otherHeight = prompt.getBoundingClientRect().height - row.getBoundingClientRect().height
+  const available = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - otherHeight
+  const stackedHeight = groups.reduce((height, group) => height + group.getBoundingClientRect().height, 0) + Math.max(0, groups.length - 1) * 16
+  wordsStacked.value = groups.length > 1 && stackedHeight + 4 <= available
+  void nextTick(() => {
+    // Reflow after a keyboard resize can move the already-focused blank out of view.
+    // Scroll only the question area, keeping its beginning reachable and actions fixed.
+    if (area !== questionArea.value || row !== letterRow.value || !area.isConnected) return
+    const active = document.activeElement
+    if (!active || !row.contains(active)) return
+    const bounds = area.getBoundingClientRect(), focused = active.getBoundingClientRect()
+    if (focused.top < bounds.top + 4) area.scrollTop -= bounds.top + 4 - focused.top
+    else if (focused.bottom > bounds.bottom - 4) area.scrollTop += focused.bottom - bounds.bottom + 4
+  })
+}
+watch(questionArea, area => {
+  layoutObserver?.disconnect()
+  if (area && typeof ResizeObserver !== 'undefined') {
+    layoutObserver = new ResizeObserver(fitLetterLayout)
+    layoutObserver.observe(area)
+  }
+  void nextTick(fitLetterLayout)
+}, { flush: 'post' })
+watch([question, questionVisible, result, audioMessage, error, notice], () => { void nextTick(fitLetterLayout) }, { flush: 'post' })
 const inputsLocked = (owner: VocabularyQuestion | null) => !owner || question.value !== owner || !questionVisible.value || loading.value || !!result.value || expired.value || answerLocked.value
 function setLetterInput(index: number, element: Element | ComponentPublicInstance | null) {
   if (element) letterInputs.set(index, element as HTMLInputElement)
@@ -172,6 +223,7 @@ function syncViewport() {
 }
 const layerStyle = computed(() => viewportBox.value && question.value?.direction === 'FillLetters' && questionVisible.value
   ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
+const compactFill = computed(() => question.value?.direction === 'FillLetters' && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
   if (inputsLocked(owner) || composing.value || (event as InputEvent).isComposing) return
   const input = event.target as HTMLInputElement
@@ -252,6 +304,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.visualViewport?.removeEventListener('resize', syncViewport)
   window.visualViewport?.removeEventListener('scroll', syncViewport)
+  layoutObserver?.disconnect()
   letterInputs.clear()
 })
 </script>
@@ -305,6 +358,7 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 /* The prompt centers in the free space above; options sit next to the answer slot. */
 .study-prompt { margin-block: auto; text-align: center; }
 /* Fill questions keep the prompt and letter boxes together. */
+.study-main.fill { justify-content: safe center; }
 .study-main.fill .study-prompt { margin-block: 0; }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
 h3 { margin-top: 6px; font-family: var(--font-display); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
@@ -313,9 +367,13 @@ h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); 
 .audio-row.reserved { visibility: hidden; }
 button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 .audio-message:empty { display: none; }
-.letter-word { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 4px; min-width: 0; font-size: clamp(24px, 7vw, 32px); line-height: 1.5; }
-.visible-letter { white-space: pre; }
-.letter-input { width: 1.4em; min-width: 0; height: 1.75em; padding: 0; box-sizing: border-box; text-align: center; font: inherit; color: var(--color-text-primary); background: var(--color-surface-elevated); border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); }
+.letter-word { --letter-cell: 30px; --letter-size: 28px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; min-width: 0; }
+.letter-word.stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 16px; }
+.letter-group { display: inline-flex; flex: none; align-items: center; gap: 3px; white-space: nowrap; }
+.letter-word.phrase .letter-group { border-bottom: 1px solid var(--color-border); padding-bottom: 9px; }
+.visible-letter { flex: none; display: grid; place-items: center; width: var(--letter-cell); height: 47px; white-space: pre; font: 500 var(--letter-size)/1 var(--font-mono); }
+.visible-letter.punctuation { width: calc(var(--letter-cell) * 0.55); }
+.letter-input { flex: none; width: var(--letter-cell); min-width: 0; height: 47px; padding: 0; box-sizing: border-box; text-align: center; font: 500 var(--letter-size)/1 var(--font-mono); color: var(--color-text-primary); background: var(--color-surface-elevated); border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); }
 .letter-input:focus { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .letter-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
 .letter-input.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
@@ -349,6 +407,16 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study-btn { flex: 1 1 100%; min-height: 54px; font-size: 16px; }
 .study-btn.half { flex: 1 1 0; }
 .study-keys { display: none; flex: 1 1 100%; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+/* A mobile keyboard can shrink only the visual viewport, leaving height media queries unchanged. */
+.study[data-compact-fill] .study-head { padding-top: 3px; }
+.study[data-compact-fill] .study-main { padding-block: 5px; }
+.study[data-compact-fill] h3:lang(zh) { font-size: 22px; }
+.study[data-compact-fill] .audio-row { margin-top: 6px; }
+.study[data-compact-fill] .audio-row.reserved { min-height: 0; height: 0; margin-top: 0; }
+.study[data-compact-fill] .correct-word.reserved { height: 0; line-height: 0; margin-top: 0; }
+.study[data-compact-fill] .letter-word { row-gap: 16px; }
+.study[data-compact-fill] .study-foot { padding-block: 5px calc(10px + env(safe-area-inset-bottom)); }
+.study[data-compact-fill] .study-btn { min-height: 44px; }
 @media (min-width: 560px) { .card { padding: 24px; } }
 @media (hover: none) { .key { display: none; } }
 @media (max-width: 480px) { .meters { grid-template-columns: 1fr; gap: 12px; } .card { padding: 16px; } }

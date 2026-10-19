@@ -13,7 +13,7 @@
 
 两入口返回现有 `TeacherLoginResponse`，JSON 字段为 camelCase：`success`、`message`、`accessToken`、`refreshToken`、`expiresIn`、`expiresAt`、`isTeacher`、`userInfo`、`students`、`hasStudent`。成功的 `userInfo` 包含认证返回的 `userId`、`username`、`authMethod`、`roles`，以及本地 `phone`、`subjects`、`subjectsName`、`hasSubjects`。学生字段含 `id`、`name`、`grade`、`gradeName`、`isDefault`；无学生返回空列表与 `hasStudent=false`。
 
-发送验证码仍由匿名 `POST /api/auth/send-sms-code` 交给共享 `IIdentitySmsService`，要求 11 位手机号；本能力不改变该接口。
+发送验证码仍由匿名 `POST /api/auth/send-sms-code` 交给共享 `IIdentitySmsService`，要求 11 位手机号；Disabled 策略的固定403见下方共享合同。
 
 ## 共用认证后的处理
 
@@ -27,6 +27,14 @@
 无科目仍允许登录，`GET /api/auth/me` 的现有“尚未分配科目”提示不变。共享 SSO、角色回调、当前用户、退出与 Token 存储/刷新逻辑沿用原契约。账户凭据、教师身份与学生关联配置由管理者在既有系统完成，没有新增账户或关联体系。
 
 相关依赖见 [Identity 集成](../../Integration/IdentityService.md)、[共享认证能力](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)；教师数据仍由 [teacher_accounts](../../database/tables/teacher_accounts.md)、[teacher_subjects](../../database/tables/teacher_subjects.md) 主责。
+
+## Disabled SMS policy
+
+A valid provider disabled-policy failure from either SMS action returns exactly403 `{success:false,code:"SMS_LOGIN_DISABLED",message:"短信登录已停用，请使用账号密码登录"}` before membership/backfill/subject/student work. Legacy failures, password/refresh/SSO and successful initialization keep their existing semantics. Recognition, cancellation/privacy, provider compatibility and unknown-outcome limits are defined in the [shared disabled-SMS contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#disabled-sms-policy-failures). `LoginOptionsBoundaryTests` covers stale discovery and direct actions; `SmsDisabledCancellationTests` checks cancellation and zero denied-login business calls. The Release commands below run these controlled tests.
+
+## Login options
+
+Anonymous `GET /api/auth/login-options` reads this Portal's configured SignaCore application on every call. Exact booleans, safe502 failures, no-store headers, cancellation, provider compatibility and display-only limits are defined in the [shared login-options contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#anonymous-login-options). Password login remains independent during discovery failure. `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real route and DI with synthetic provider responses.
 
 ## Self-service password change
 

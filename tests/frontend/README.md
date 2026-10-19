@@ -48,21 +48,21 @@ boundary.
 node --test tests/frontend/portal-login.test.cjs
 ```
 
-学生端 `npm ci` 提供此测试的编译器与 Vue 依赖。专项执行实际共享登录脚本和三份 useAuth，替换网络、浏览器存储及生命周期注册；覆盖两方式分流和密码原样、0/1/多学生及科目/存储一致、错误与取消不初始化、既有恢复/退出/401，以及重复提交和关闭重开竞态。它不替代浏览器布局与真实 SignaCore 联测。
+学生端 `npm ci` 提供编译器与 Vue 依赖。专项执行实际共享脚本、编译模板和三份 useAuth，覆盖两种方式/密码原样、0/1/多学生及科目/存储一致、既有恢复/退出/401、每次发现/密码回退、严格停用识别、确认发送计时和重复提交。受控定时器及 deferred fetch/JSON 验证关闭/重开/成功/卸载、输入/方式/账户变化、独立请求和旧 finally；实际三端成功初始化只能发生一次，旧登录不能覆盖新账户。此项不替代浏览器布局或真实 SignaCore 联测。
 
 ## 本地受控浏览器
 
-构建三端后，仓库根运行：
+三个前端分别直接 `npm ci && npm run build` 后，以已有外部 Playwright runtime 的 `node_modules` 设置 `NODE_PATH`，运行：
 
 ```bash
-node tests/frontend/login-fixture.cjs
+node tests/frontend/portal-login.browser.cjs
 ```
 
-控制台显示系统分配的 loopback 端口。只使用此临时服务与独立标签页、虚构账号（例如 `fixture-account`）及虚构密码，访问 `/`、`/teacher/`、`/assistant/`。fixture 不转发真实服务、不配置账户；响应同一 userId/学生与单科目，验证真实构建及路径前缀。`/__evidence` 仅返回请求路径、字段名、计数和密码空格是否保留，不记录凭据值。
+Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium contexts，检查真实生产构建的 `/`、`/teacher/`、`/assistant/`，在360×800、390×844和1440×900验证密码回退/启用短信/停用403、发送失败/确认计时、键盘Enter/标签/焦点、关闭按钮/Esc/遮罩/移动抽屉拖拽、成功后清空和无横向溢出。可设 `PORTAL_LOGIN_RESULT` 保存仅路径/字段名/凭据存在布尔值的JSON，`PORTAL_LOGIN_SCREENSHOT_DIR` 保存无已输入凭据的截图。真实抽屉触摸处理使用受控事件；这不是物理手机/键盘验收。
 
-验收步骤：打开登录，检查默认密码、角色与页脚；输入账号密码按 Enter；退出后切手机号、发送验证码并登录，核对同一学生/科目和三个门户各自存储键。手机号模式关闭重开应默认密码；空表单提示只属于当前方式。
+交互检查可运行 `node tests/frontend/login-fixture.cjs`，打开其系统分配端口，使用虚构账户和虚构密码。fixture 只服务本地真实dist及内存BFF替身，不转发下游、不配置账户。`POST /__control` 可按 `portal:user|teacher|assistant`（省略则全部）设置 `smsLoginEnabled`、`capabilityScenario:success|failure|malformed|invalid|network`、`capabilityDelay`、`sendScenario:success|failure|502|invalid|network|disabled`、`sendDelay`。每次响应捕获当前受控状态；改变USER不会改变staff选项。登录原 `scenario:success|failure|502|invalid|delay|401` 保留，增加仅短信的 `disabled`；原修改密码控制与路由保留。`GET /__evidence` 只记录请求路径、字段名、凭据存在/空格保留布尔值与错误计数，不记录输入值。
 
-通过本地 `POST /__control`、JSON `{ "scenario": "failure" }` 可模拟权限/业务失败。其他值：`502`、`invalid`、`delay`（6 秒）、`401`、`success`。仅改变 fixture 响应，不修改产品配置。分别验证失败仍可重试且不写新 Token，延迟时重复提交/切换被阻止，关闭（关闭按钮、Esc、遮罩、移动拖拽）后立刻重开并提交，旧请求不隐藏/解锁新弹窗或保存状态；成功后密码清空。刷新检查恢复，401 检查退出；未登录时只显示登录欢迎页且没有一级导航，登录后检查默认一级页（学生端“记录”、教师端“审核”、助教端“上传”）的加载请求。最后停止自有服务、关闭自有标签页。真实账户、权限映射及 SignaCore 部署由运营配置，不使用本 fixture 代替后端权限测试。
+可使用 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 指向自有 `user/teacher/assistant` dist快照，避免其他构建改写输出。只关闭自有fixture/context。此浏览器替身证明前端行为；synthetic provider→真实三个Portal的配置应用、状态/错误和无初始化边界由后端共享及三host `LoginOptionsBoundaryTests`/`SmsDisabledCancellationTests` 证明，两者不可混称。它们都不证明真实短信、实际账号准入、内网部署或物理设备已验收；操作者仍需先部署兼容provider/后端并检查密码及教职userId映射就绪。完整非保证见[共享合同](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)。
 
 ## 学生词汇计划
 
@@ -77,6 +77,8 @@ node tests/frontend/login-fixture.cjs
 学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-learning-fixture.cjs`，日志给出动态 loopback 地址；仅使用虚构账户和学习响应，Chrome 可验证登录、新词/不认识、复习/答错重现、打卡、再学一组、410、503 和计划入口。`POST /__control` 可设置 reset/noPlan/expired/fail/failToday/reviewRepeat，`GET /__evidence` 可查看请求模式与判分次数；不访问任何真实下游。模式入口打开全屏专注答题层：在 375×667、390×844 与桌面宽度核对顶栏、底部导航和今日卡片被覆盖，层顶只有 ✕ 与当前模式进度，题目、选项与底部操作一屏放下且题目区无需滚动；判分只由选项勾叉表达，无额外提示条，底部同一位置由“不认识”换为“下一题”。先完成今日新词，点击下一题后核对完成页的作答/答对数与“继续 · 复习到期词”“返回今日”；完成复习后完成页显示已打卡并提供“继续 · 再学一组”。✕、Esc 或“返回今日”退出后今日卡片进度已刷新，未判分题不提交。503 后重试保留反馈，新题成功才替换。reviewRepeat=true 可继续发复习题。未判分题不能跳题，extra 权限仍由今日快照决定。教师调整提示：`POST /__control` 的 `teacherAdjustedDaysAgo`（天数）或 `teacherAdjustedAt`（ISO 字符串、null 或非法文本）同时写入 today 与计划 `active` 的 `teacherAdjustedAt`，reset 后恢复为不返回该字段（模拟 Student 未升级）；在手机 390×844 与桌面下核对每日学习 7 天内显示、超过 7 天/null/非法值不显示、自由复习不显示，计划管理（学生乙的教师计划）有值即显示，退出与切换学生后不残留。停止 Node 进程即可清理。
 
 发音受控验证：`POST /__control` 设置 `audioStub: true` 后重新载入页面，fixture 只在返回的 HTML 中安装 Audio 替身；`window.__audioEvidence` 只存 play/pause/clear/load 事件，不存URL。`audioScenario` 支持 ready/stale/missing/failure/locked/play-rejected/media-error，`audioDelay` 是响应延迟毫秒，`direction` 可强制 EnglishToChinese/ChineseToEnglish；reset 恢复默认（不安装替身）。进入题目时不自动请求；英译中题干旁手动英/美按钮只取对应locale，stale正常播放；中译英与填字母作答前无按钮，判分后显示。每日/自由复习的三个方向均在答对/答错/不认识结果到达时单次尝试en-US，早于快照完成；已成功手动播放则跳过，在途手动请求优先，手动点击取代自动请求。手机390×844与桌面1365×900分别检查两方向、按钮Enter仅播放、提示polite区域约3秒清空、不溢出、发音延迟仍可作答/下一题、连续点击保留最后一次、切题/切学生/退出/卸载释放。Node专项用Audio替身覆盖play拒绝（模拟NotAllowedError）、error事件、迟到回调、一次锁存、手动优先与自动失败不改变已有提示/原3秒计时，并断言storage/console无URL。关闭audioStub时同一fixture的/__audio/ready或stale返回既有合法合成MP3（原生解码与Range），可检查实际桌面Chromium播放、快速下一题停止与自由复习。真实手机与iOS Safari首次自动播放拒绝/手动恢复须单独记录；桌面Chromium和手机视口模拟均不能替代物理设备验收。fixture的 `/__evidence` 记录locale/请求路径/判分次数，不记录链接或凭据。不连接真实Lexarbor音频，不代表真实手机媒体策略/S3播放或部署验收。
+
+Phrase-layout browser coverage runs with `node tests/frontend/vocabulary-phrases.browser.cjs` after the student build, using the existing external Playwright runtime (`NODE_PATH` when needed). It starts and stops its own loopback fixture and Chromium, checks daily/free review, whole-word rows, compact-height recovery, punctuation/Unicode, cross-word inputs and scoring. Keyboard cases separately change the visual viewport while keeping the layout viewport tall, including a nonzero offset, first/middle/last blank focus, reachable question boundaries, fixed actions, scored audio/answer and restoration after dismissal. Set `PROTOTYPE_SCREENSHOT_DIR` to save screenshots. The same fixture accepts `fillExample` values `phrase`, `five`, `apostrophe`, `hyphen`, `long`, `unicode` or the default `single`; reset restores `single`. This uses synthetic responses and does not establish physical-device or live-service acceptance.
 
 FillLetters verification uses the same learning test and fixture. The native Node test mounts the real SFC with Vue on an in-memory element host and exercises focus, letter/paste/Backspace events, composition, supplementary and simple-case pairs, exact original-case retry payloads, duplicate submission, all three results, daily/free audio unlock, keyboard and lifecycle cleanup. Existing multiple-choice cases remain in that suite.
 
@@ -143,15 +145,8 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 在390×844与桌面逐端检查“我的”页入口/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
 
 
-## 学生 AI 辅导演示
+## 学生 AI 辅导
 
-学生端 `npm ci && npm run build` 后，仓库根运行：
+学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 360×800、390×844、1024×900、1440×900 的真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
 
-```sh
-node --test tests/frontend/ai-tutor.test.cjs
-node tests/frontend/ai-tutor.browser.cjs
-```
-
-第二条使用已有 Playwright（必要时设置 `NODE_PATH`），自启并停止 loopback 服务，加载真实构建与虚构登录 / 记录响应，覆盖 360×800、390×844、1024×900、1440×900 下的导航、识别 / 思考 / 逐字回复、引导回答、提示 / 完整解答、输入法、图片预览和学生切换 / 离页 / 退出。它检查无辅导 API / 外部请求、无横向溢出，以及顶栏与移动底栏在自动滚动后保持原位。设置 `PROTOTYPE_SCREENSHOT_DIR` 可输出走查截图。
-
-Node 专项直接执行真实 composable 与 Vue 响应式，覆盖不正确回答、逐字时序、重复操作、输入截断、文件类型 / 大小、预览释放，以及识别 / 思考 / 回复各阶段的新题、学生、账户、退出、卸载和迟到回调。测试不连接真实 AI / OCR / 认证服务，不代替真实手机相机、键盘、Safari / Firefox 或部署验收；能力边界见 [AI 辅导演示](../../src/user_portal/docs/modules/AiTutor/Demo.md)。
+Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fetch / reader 验证完整消息投影、字符 / 图片 / 消息 / UTF-8 字节边界、部分与完整历史、空 / 非法 UTF-8 / 中断后缀、取消与替代会话迟到回调。只使用虚构数据，不连接真实 AI / 认证或写入对话；真实手机相机 / 键盘、Safari / Firefox 与部署模型质量另行验收。能力、限制、版本记录和 User Web 运维 smoke 见 [AI 辅导对话](../../src/user_portal/docs/modules/AiTutor/Conversation.md)。

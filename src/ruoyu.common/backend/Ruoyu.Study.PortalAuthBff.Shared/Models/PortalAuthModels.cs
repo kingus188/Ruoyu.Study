@@ -66,7 +66,7 @@ public class IdentitySmsSettings
 /// Result of sending an SMS code via the Identity service.
 /// Returned by <c>IIdentitySmsService.SendAsync</c>.
 /// </summary>
-public sealed record IdentitySmsResult(bool Success, string? ErrorMessage = null);
+public sealed record IdentitySmsResult(bool Success, string? ErrorMessage = null, IdentitySmsFailureReason? Reason = null);
 
 /// <summary>
 /// Wire-format response body from Identity <c>POST /api/auth/sms-code</c>.
@@ -74,6 +74,8 @@ public sealed record IdentitySmsResult(bool Success, string? ErrorMessage = null
 /// </summary>
 public class IdentitySmsCodeResponse
 {
+    [JsonIgnore]
+    public IdentitySmsFailureReason? Reason { get; set; }
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
 }
@@ -126,6 +128,8 @@ public sealed record IdentityTokenRequest(
 /// </summary>
 public sealed record IdentityTokenResponse
 {
+    [JsonIgnore]
+    public IdentitySmsFailureReason? Reason { get; init; }
     public bool Success { get; init; }
     public string Message { get; init; } = string.Empty;
     public string? AccessToken { get; init; }

@@ -156,6 +156,14 @@ if ! python3 -m unittest tests.e2e.test_worker; then
     exit 1
 fi
 
+# Textbook deployment fixture/fault safety uses only the standard library.
+if ! python3 -m unittest tests.e2e.test_textbook_audio; then
+    FAILED_STAGE="Stage 0: Textbook audio E2E safety"
+    FAILED_ERROR="Private fixture or owned storage fault regression failed"
+    FAILED_SUGGESTIONS+=("Run python3 -m unittest tests.e2e.test_textbook_audio")
+    exit 1
+fi
+
 # The current business wire and compatibility decision share the released artifact.
 CONTRACT_OPTIONS=(--baseline-ref origin/master)
 if [ "${MISTAKE_HTTP_ALLOW_ADDITIVE:-false}" = true ]; then

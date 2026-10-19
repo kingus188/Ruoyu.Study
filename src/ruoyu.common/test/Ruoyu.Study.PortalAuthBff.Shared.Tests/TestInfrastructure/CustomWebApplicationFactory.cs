@@ -59,10 +59,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             // HttpClient "IdentityService" → MockIdentityHttpHandler
-            services.AddHttpClient("IdentityService")
+            services.AddHttpClient("IdentitySmsActions")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
             services.AddHttpClient(IdentityPasswordChangeClient.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
+
+            services.AddHttpClient(IdentityLoginOptionsClient.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
             // IStudentHttpClient mock (replaces former gRPC client)

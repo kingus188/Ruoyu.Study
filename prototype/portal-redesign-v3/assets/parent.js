@@ -206,6 +206,8 @@
     { direction: 'FillLetters', kind: 'Review', prompt: '知识；学问', word: 'knowledge', meaning: 'n. 知识；学问', pattern: ['k', 'n', 'o', null, 'l', 'e', 'd', 'g', 'e'], blanks: [3] }
   ];
 
+  QUESTION_POOL = QUESTION_POOL.concat(PrototypePhrase.examples);
+
   /* ----------------------------------------------------------------------
      UI state
      ---------------------------------------------------------------------- */
@@ -1406,7 +1408,7 @@
     var q = UI.quiz;
     var p = sessionProgress(plan, today);
     var pct = p.total ? Math.min(100, Math.round(p.done / p.total * 100)) : null;
-    var head = '<header class="study-head">' +
+    var head = '<header class="study-head" data-fill-head>' +
       '<button type="button" class="study-exit" data-act="exit-study" aria-label="退出背单词">' + icon('close', 20) + '</button>' +
       '<div class="study-progress"><div class="study-progress-text"><span>' + esc(p.label) + '</span><b>' + (p.total ? p.done + ' / ' + p.total : esc(p.text)) + '</b></div>' +
         '<div class="study-bar' + (pct === null ? ' study-bar--idle' : '') + '"><i style="width:' + (pct === null ? 0 : pct) + '%"></i></div></div>' +
@@ -1417,20 +1419,15 @@
     var result = q.result;
     var main = '';
     if (dir === 'FillLetters') {
-      var blankIndex = 0;
-      var inputs = question.pattern.map(function (ch, pos) {
-        if (ch !== null) return '<span class="lt">' + esc(ch) + '</span>';
-        var k = blankIndex++;
+      var inputs = PrototypePhrase.groups(question.pattern, function (slot, wordIndex) {
+        var ch = slot.character, pos = slot.position, k = slot.blank;
+        if (ch !== null) return '<span class="lt"' + (/^\p{L}$/u.test(ch) ? '' : ' data-fill-punctuation') + '>' + esc(ch) + '</span>';
         var value = q.letters && q.letters[k] ? q.letters[k] : '';
-        var cls = '';
-        if (result) {
-          var correctChar = Array.from(question.word)[pos] || '';
-          cls = String(value).toUpperCase() === correctChar.toUpperCase() ? 'ok' : 'bad';
-        }
-        return '<input class="lt-in ' + cls + '" data-letter="' + k + '" data-pos="' + pos + '" maxlength="1" value="' + esc(value) + '" ' + (result ? 'disabled' : '') + ' autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="第 ' + (k + 1) + ' 个空">';
-      }).join('');
-      main = '<div class="letter-word" lang="en">' + inputs + '</div>' +
-        '<div class="study-answer' + (result && result !== 'Correct' ? '' : ' is-hidden') + '" lang="en">' + icon('check', 14) + esc(question.word) + '</div>';
+        var cls = result ? (String(value).toUpperCase() === String(Array.from(question.word)[pos]).toUpperCase() ? 'ok' : 'bad') : '';
+        return '<input class="lt-in ' + cls + '" data-letter="' + k + '" data-pos="' + pos + '" value="' + esc(value) + '" ' + (result ? 'disabled' : '') + ' autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="第 ' + (wordIndex + 1) + ' 个词，第 ' + (k + 1) + ' 个空">';
+      });
+      main = '<div class="letter-word" data-fill-words lang="en">' + inputs + '</div>' +
+        '<div data-fill-answer class="study-answer' + (result ? '' : ' is-hidden') + '" lang="en">' + icon('check', 14) + esc(question.word) + '</div>';
     } else {
       main = '<div class="options study-options">' + question.options.map(function (opt, i) {
         var cls = '';
@@ -1444,7 +1441,7 @@
     }
     // 中译英与填空题在作答前不能播放读音（会泄露答案），用占位保持布局不跳动
     var showAudio = dir === 'EnglishToChinese' || !!result;
-    var audio = '<div class="audio-row' + (showAudio ? '' : ' is-hidden') + '">' +
+    var audio = '<div data-fill-audio class="audio-row' + (showAudio ? '' : ' is-hidden') + '">' +
       '<button type="button" class="audio-btn" data-act="play-audio" data-locale="en-GB" data-word="' + esc(question.word) + '"' + (showAudio ? '' : ' tabindex="-1"') + '>' + icon('sound', 12) + '英</button>' +
       '<button type="button" class="audio-btn" data-act="play-audio" data-locale="en-US" data-word="' + esc(question.word) + '"' + (showAudio ? '' : ' tabindex="-1"') + '>' + icon('sound', 12) + '美</button></div>';
     var foot;
@@ -1452,19 +1449,19 @@
     else if (dir === 'FillLetters') foot = '<button type="button" class="btn btn--quiet study-btn study-btn--half" data-act="answer-unknown">不认识</button><button type="button" class="btn btn--primary study-btn study-btn--half" data-act="submit-fill" disabled>提交</button>';
     else foot = '<button type="button" class="btn btn--quiet study-btn" data-act="answer-unknown">不认识</button>';
     return head +
-      '<main class="study-main' + (dir === 'FillLetters' ? ' study-main--fill' : '') + '" data-q="' + q.index + '">' +
-        '<div class="study-prompt"><div class="study-dir">' + quizDirectionLabel(question) + '</div>' +
-          '<div class="prompt-word ' + (dir !== 'EnglishToChinese' ? 'prompt-word--zh' : '') + '" ' + (dir === 'EnglishToChinese' ? 'lang="en"' : '') + '>' + esc(question.prompt) + '</div>' +
+      '<main class="study-main' + (dir === 'FillLetters' ? ' study-main--fill' : '') + '"' + (dir === 'FillLetters' ? ' data-fill-main' : '') + ' data-q="' + q.index + '">' +
+        (dir === 'FillLetters' ? '<div data-fill-content>' : '') + '<div class="study-prompt">' + (dir === 'FillLetters' ? '' : '<div class="study-dir">' + quizDirectionLabel(question) + '</div>') +
+          '<div data-fill-title class="prompt-word ' + (dir !== 'EnglishToChinese' ? 'prompt-word--zh' : '') + '" ' + (dir === 'EnglishToChinese' ? 'lang="en"' : '') + '>' + esc(question.prompt) + '</div>' +
           audio + '</div>' +
-        main +
+        main + (dir === 'FillLetters' ? '</div>' : '') +
       '</main>' +
-      '<footer class="study-foot">' + foot + '<div class="study-keys">' + (dir === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题') + ' · Esc 退出</div></footer>';
+      '<footer class="study-foot" data-fill-foot>' + foot + '<div class="study-keys">' + (dir === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题') + ' · Esc 退出</div></footer>';
   }
   function syncStudySession(tab) {
     var host = document.getElementById('studySession');
     if (UI.quiz && (tab !== 'vocab' || UI.vocabTab !== 'today')) UI.quiz = null;
     if (!UI.quiz) {
-      if (host) host.remove();
+      if (host) { PrototypePhrase.dispose(host); host.remove(); }
       document.body.classList.remove('is-studying');
       return null;
     }
@@ -1478,6 +1475,7 @@
       host.setAttribute('aria-label', '背单词');
       (document.getElementById('app') || document.body).appendChild(host);
     }
+    PrototypePhrase.dispose(host);
     var previous = host.dataset.q;
     var v = vocab();
     host.innerHTML = renderStudySession(v.plan, v.today);
@@ -1491,6 +1489,7 @@
       if (main) main.classList.add('is-new');
     }
     document.body.classList.add('is-studying');
+    PrototypePhrase.mount(host);
     return host;
   }
   function exitStudy() {
@@ -1499,7 +1498,7 @@
     RY.refresh(false);
   }
   function isDesktop() { return window.matchMedia && window.matchMedia('(min-width:1024px)').matches; }
-  function nextQuestion(mode) {
+  function nextQuestion(mode, phraseDemo) {
     var v = vocab();
     var plan = v.plan;
     var today = v.today;
@@ -1513,9 +1512,12 @@
     var previous = UI.quiz ? UI.quiz.count : 0;
     var sameRun = UI.quiz && UI.quiz.mode === currentMode;
     var pool = currentMode === 'new' || currentMode === 'extra' ? QUESTION_POOL.filter(function (q) { return q.direction === 'EnglishToChinese'; }) : QUESTION_POOL;
-    var question = pool[(previous + (currentMode === 'review' ? 1 : 0)) % pool.length];
+    var phraseOnly = !!phraseDemo || (!mode && UI.quiz && UI.quiz.phraseDemo);
+    if (phraseOnly) pool = QUESTION_POOL.filter(function (q) { return q.phraseDemo; });
+    var question = pool[(previous + (!phraseOnly && currentMode === 'review' ? 1 : 0)) % pool.length];
     UI.quiz = {
       mode: currentMode,
+      phraseDemo: phraseOnly,
       question: question,
       index: previous + 1,
       count: previous + 1,
@@ -2237,38 +2239,11 @@ function createTutorDemo(options) {
     if (quiz && quiz.question && quiz.question.direction === 'FillLetters' && !quiz.result) {
       var inputs = $$('.lt-in', studyHost || view);
       var submit = $('[data-act="submit-fill"]', studyHost || view);
-      function sync() {
-        var values = inputs.map(function (x) { return x.value || ''; });
-        var all = values.every(function (x) { return !!x; });
-        if (submit) submit.disabled = !all;
-        if (UI.quiz) UI.quiz.letters = values.slice();
-      }
-      inputs.forEach(function (inp, i) {
-        inp.addEventListener('input', function () {
-          var v = Array.from(inp.value).filter(function (ch) { return /\p{L}/u.test(ch); }).slice(-1)[0] || '';
-          inp.value = v;
-          sync();
-          if (v && inputs[i + 1]) inputs[i + 1].focus();
-        });
-        inp.addEventListener('keydown', function (e) {
-          if (e.key === 'Backspace' && !inp.value && inputs[i - 1]) inputs[i - 1].focus();
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            if (submit && !submit.disabled) submit.click();
-          }
-        });
-        inp.addEventListener('paste', function (e) {
-          e.preventDefault();
-          var text = (e.clipboardData || window.clipboardData).getData('text') || '';
-          var chars = Array.from(text).filter(function (ch) { return /\p{L}/u.test(ch); });
-          if (!chars.length) return;
-          chars.slice(0, inputs.length - i).forEach(function (ch, k) { inputs[i + k].value = ch; });
-          sync();
-          var next = inputs[Math.min(inputs.length - 1, i + chars.length)];
-          if (next) next.focus();
-        });
-      });
-      sync();
+      PrototypePhrase.bind(inputs, function (values, composing) {
+        if (UI.quiz !== quiz) return;
+        quiz.letters = values.slice();
+        if (submit) submit.disabled = composing || values.some(function (value) { return !value; });
+      }, function () { if (submit && !submit.disabled) submit.click(); }, function () { return UI.quiz === quiz && !quiz.result; });
     }
     if (UI.scrollEp) {
       UI.scrollEp = false;
@@ -2313,6 +2288,10 @@ function createTutorDemo(options) {
       RY.go('homework');
       setTimeout(function () { var h = currentData().homework.find(function (x) { return x.type === 'PeriodicCheckIn'; }); if (h) openCheckinDetail(h.id); }, 260);
       return;
+    }
+    if (key === 'phrase') {
+      UI.quiz = null; RY.go('vocab', 'today');
+      setTimeout(function () { nextQuestion('review', true); }, 260); return;
     }
     if (key === 'quiz') {
       RY.go('vocab', 'today');
@@ -2374,6 +2353,7 @@ function createTutorDemo(options) {
       { key: 'homework', label: '普通作业提交', icon: 'homework', tag: 'SUBMIT' },
       { key: 'checkin', label: '打卡任务与日历', icon: 'calendarCheck', tag: 'CHECK-IN' },
       { key: 'quiz', label: '单词测验', icon: 'vocab', tag: 'QUIZ' },
+      { key: 'phrase', label: '短语填词', icon: 'vocab', tag: 'PHRASE' },
       { key: 'plans', label: '背单词计划', icon: 'list', tag: 'PLANS' },
       { key: 'stats', label: '词汇统计', icon: 'bookOpen', tag: 'STATS' },
       { key: 'login', label: '登录页', icon: 'lock', tag: 'AUTH' }
@@ -2383,6 +2363,8 @@ function createTutorDemo(options) {
     renderTab: renderTab,
     afterRender: afterRender
   });
+
+  if (new URLSearchParams(location.search).has('phrase')) onDemo('phrase');
 
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;

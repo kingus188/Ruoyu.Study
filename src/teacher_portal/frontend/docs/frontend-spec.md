@@ -88,13 +88,15 @@ PortalShell（共享布局）
 | 功能 | 说明 |
 |------|------|
 | 账号密码登录 | 每次打开默认；使用 SignaCore 账号与密码 |
-| 手机号登录 | 切换后输入手机号与验证码 |
+| 手机号登录 | 每次打开读取本门户能力，允许时才显示切换与验证码表单 |
 | SSO 登录 | 从 User Portal 跳转，POST refreshToken 到 `/api/auth/sso` |
 | Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
 | Token 过期检测 | 解码 JWT 检查 exp |
 | 教师身份验证 | 登录后验证 `isTeacher` 字段 |
 
 共享 [LoginDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md) 负责方式切换、当前表单校验与敏感值生命周期。两种方式只分流本门户认证请求，完整成功后复用原唯一 Token/用户/学生/科目初始化；关闭或卸载取消在途认证，迟到结果不保存状态。学生端走根路径，教职端沿用相对路径，支持子目录部署。账户凭据由 SignaCore 配置。
+
+每次打开重新发现，加载/失败/停用时密码仍可用且不显示短信控件或说明；无能力缓存。当前短信操作遇到严格识别的停用403时返回密码并显示固定说明。发送成功才计时，输入/方式变化和关闭/成功/卸载清空并取消；迟到 fetch/JSON/finally 不能影响新弹窗或账户。完整请求归属、失败与非保证边界只在共享 [LoginDialog 合同](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)维护。先部署兼容 SignaCore 和三个后端，再部署前端；没有真实短信或部署验收的推定。
 
 本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 

@@ -70,6 +70,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddHttpClient("IdentityService")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
+            services.AddHttpClient("IdentitySmsActions")
+                .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
+
             services.RemoveAll(typeof(IStudentHttpClient));
             services.AddSingleton(MockStudentClient.Object);
 

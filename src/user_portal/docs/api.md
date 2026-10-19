@@ -34,6 +34,10 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 ---
 
+## AI Tutor API
+
+Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/problems/solve` and incremental `POST /api/ai-tutor/tutoring/chat` adapt the fixed provider v0.1.2 contract. Solve returns three plaintext strings `{answer,steps,points}`; recognize and solve are optional and direct chat needs neither. The [authoritative adapter guide](./modules/AiTutor/JsonAdapter.md) defines input/output fields, limits, safe errors, cancellation, no-store and optional configuration. No student/record ID is accepted; existing ownership boundaries remain in force. The [student conversation UI](./modules/AiTutor/Conversation.md) uses only direct chat with transient completed history and original user images.
+
 ## 目录
 
 1. [认证相关 API](#认证相关-api)

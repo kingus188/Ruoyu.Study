@@ -35,6 +35,11 @@ Lexarbor authorizes a captured snapshot. A replacement/hide/delete after that re
 
 ## Verification
 
+The [real deployment case](../../../../../docs/deploy-test/TextbookAudio.md)
+uses genuine SignaCore, Lexarbor, private S3, HTTPS and the current Student/BFF
+routes. Run it explicitly through `tests/e2e/run.sh 05-textbook-audio.py` with
+owned inputs; its browser/storage evidence is separate from these HTTP fixtures.
+
 `src/Tests/Vocabulary/TextbookAudioHttpTests.cs` runs the real mapped Student HTTP routes with a fake Lexarbor transport and no learning/database registrations, covering metadata/playback projection, empty/audio-only units, pagination, IDs, status mapping, malformed fields, cancellation and privacy. Existing vocabulary audio, new-word, scoring and statistics suites remain the regression boundary.
 
 From `src/services/ruoyu.student/src`: `dotnet build Ruoyu.Study.Student.sln --configuration Release` and `dotnet test Ruoyu.Study.Student.sln --configuration Release`. Also run the repository quick check documented in `AGENTS.md` with fresh required provider fixtures. Never treat unavailable fixture coverage as passed.

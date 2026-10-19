@@ -10,9 +10,22 @@ const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', 
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
 let audioScenario = 'ready', audioDelay = 0, audioStub = false, directionOverride = null, answerDelay = 0;
-const fillWord = 'conversation', fillPattern = Array.from(fillWord).map((char, index) => [2, 4, 6, 8, 10].includes(index) ? null : char)
+const fillExamples = {
+  single: { word: 'conversation', blanks: [2, 4, 6, 8, 10] },
+  phrase: { word: 'look forward to', blanks: [1, 2, 6, 8, 10, 14] },
+  five: { word: 'as a matter of fact', blanks: [1, 6, 8, 13, 16, 18] },
+  apostrophe: { word: "don't give up", blanks: [1, 7, 9, 12] },
+  hyphen: { word: 'part-time job', blanks: [1, 6, 11] },
+  long: { word: 'environmentally friendly', blanks: [1, 3, 5, 8, 13, 17, 19, 22] },
+  unicode: { word: "a𐐨-b\u00a0c'd", blanks: [1, 5] }
+}
+let fillExample = 'single'
 function issuedQuestion(id, kind, direction) {
-  if (direction === 'FillLetters') return { id, kind, direction, prompt: '交谈；会话', pattern: fillPattern, expiresAt: '2030-01-01T12:00:00Z' }
+  if (direction === 'FillLetters') {
+    const example = fillExamples[fillExample], pattern = Array.from(example.word).map((char, position) => example.blanks.includes(position) ? null : char)
+    scores.get(id).fill = { word: example.word, pattern }
+    return { id, kind, direction, prompt: fillExample === 'single' ? '交谈；会话' : '验收短语', pattern, expiresAt: '2030-01-01T12:00:00Z' }
+  }
   return { id, kind, direction, prompt: direction === 'ChineseToEnglish' ? '你好' : kind === 'Review' ? 'hello（复习）' : kind === 'Extra' ? 'extra' : 'hello', options: direction === 'ChineseToEnglish' ? [{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}] : [{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}], expiresAt: '2030-01-01T12:00:00Z' }
 }
 let reviewsAllDue = 3, unlocatable = false, activeRace = false;
@@ -28,7 +41,7 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { answerDelay = body.answerDelay ?? answerDelay; audioScenario = body.audioScenario ?? audioScenario; audioDelay = body.audioDelay ?? audioDelay; audioStub = body.audioStub ?? audioStub; directionOverride = body.direction ?? directionOverride; if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { answerDelay = 0; audioScenario = 'ready'; audioDelay = 0; audioStub = false; directionOverride = null; teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
+  if (url.pathname === '/__control') { if (Object.hasOwn(fillExamples, body.fillExample)) fillExample = body.fillExample; answerDelay = body.answerDelay ?? answerDelay; audioScenario = body.audioScenario ?? audioScenario; audioDelay = body.audioDelay ?? audioDelay; audioStub = body.audioStub ?? audioStub; directionOverride = body.direction ?? directionOverride; if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { fillExample = 'single'; answerDelay = 0; audioScenario = 'ready'; audioDelay = 0; audioStub = false; directionOverride = null; teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests, learned, reviewed, answerCount, reviewsAllDue }); return }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, ...(url.pathname.endsWith('/audio') ? { locale: url.searchParams.get('locale') } : {}), method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
@@ -77,8 +90,8 @@ const server = http.createServer(async (req, res) => {
         if(expired){json({success:false,errorCode:'VOCAB_QUESTION_EXPIRED'},410);return}
         if(!row){json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return}
         if(answerDelay) await new Promise(resolve => setTimeout(resolve, answerDelay))
-        const correct = row.direction === 'FillLetters' ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === 'nesto' : body.optionId === 'a'
-        if(!row.result){answerCount++;if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=1;reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.direction==='FillLetters'?null:'a',...(row.direction==='FillLetters'?{correctWord:fillWord}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
+        const correct = row.direction === 'FillLetters' ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === row.fill.pattern.map((char, position) => char === null ? Array.from(row.fill.word)[position] : '').join('').toLowerCase() : body.optionId === 'a'
+        if(!row.result){answerCount++;if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=1;reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.direction==='FillLetters'?null:'a',...(row.direction==='FillLetters'?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
         ok(row.result);return
       }
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')

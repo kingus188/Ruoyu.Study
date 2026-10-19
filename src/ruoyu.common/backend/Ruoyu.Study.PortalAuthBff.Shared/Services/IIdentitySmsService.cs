@@ -15,9 +15,10 @@ public interface IIdentitySmsService
     /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// <see cref="IdentitySmsResult"/> with <c>Success</c> on success; on any failure
+    /// <see cref="IdentitySmsResult"/> with <c>Success</c> on success; on operational or business failure
     /// <c>Success</c> is false and <c>ErrorMessage</c> describes the cause. The method
-    /// never throws for HTTP/Identity failures — callers map the result directly.
+    /// never throws for HTTP/Identity failures; incoming cancellation propagates.
+    /// Only the allowlisted disabled policy populates Reason.
     /// </returns>
     Task<IdentitySmsResult> SendAsync(string phone, string clientType, CancellationToken ct = default);
 }

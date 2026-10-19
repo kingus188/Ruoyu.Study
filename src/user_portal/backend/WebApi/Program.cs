@@ -82,6 +82,12 @@ builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
 });
 builder.Services.AddScoped<StudentVocabularyProxyService>();
 builder.Services.AddScoped<StudentTextbookAudioProxyService>();
+builder.Services.AddSingleton(new AiTutorOptions(builder.Configuration["AiTutorService:Url"]));
+builder.Services.AddScoped<AiTutorClient>();
+builder.Services.AddScoped<AiTutorChatClient>();
+builder.Services.AddHttpClient("AiTutor", client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(AiTutorClient.CreateHandler)
+    .RemoveAllLoggers();
 builder.Services.AddHttpClient("StudentTextbookAudio", (sp, client) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
@@ -130,6 +136,8 @@ builder.Services.Configure<IdentitySmsSettings>(opts =>
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
 builder.Services.AddIdentityPasswordChange();
+builder.Services.AddIdentityLoginOptions();
+builder.Services.AddIdentitySmsActions();
 
 // Shared MistakeUploadBff controllers are discovered from the project reference; in User
 // Portal their per-request studentId must belong to the authenticated account.
@@ -168,8 +176,13 @@ app.Logger.LogInformation("Downstream: Teacher Portal={TeacherPortal}",
 // Cover routing, CORS and authorization failures as well as successful links.
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/textbook-audio"))
-        context.Response.OnStarting(() => { context.Response.Headers.CacheControl = "no-store"; return Task.CompletedTask; });
+    if (context.Request.Path.StartsWithSegments("/api/textbook-audio") || context.Request.Path.StartsWithSegments("/api/ai-tutor"))
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = context.Request.Path.StartsWithSegments("/api/ai-tutor/tutoring")
+                ? "no-store, no-transform" : "no-store";
+            return Task.CompletedTask;
+        });
     await next(context);
 });
 app.UseCors();
@@ -201,6 +214,7 @@ app.Use(async (context, next) =>
 });
 
 app.UsePasswordChangeNoStore();
+app.UseLoginOptionsNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 

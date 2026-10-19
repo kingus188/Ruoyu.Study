@@ -8,20 +8,22 @@ const root = path.resolve(__dirname, '../..')
 const portalRequire = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
 const ts = portalRequire('typescript')
 const vue = portalRequire('vue')
-const { parse, compileScript } = portalRequire('@vue/compiler-sfc')
+const { parse, compileScript, compileTemplate } = portalRequire('@vue/compiler-sfc')
 const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const password = { method: 'password', username: 'demo.account', password: '  demo secret  ' }
 const sms = { method: 'sms', phone: '13800000000', code: '123456' }
 const reply = (overrides = {}) => ({ success: true, accessToken: 'test-token', refreshToken: 'test-refresh', userInfo: { userId: 'identity-1', username: 'demo.account', subjects: [2], roles: ['teacher', 'assistant'] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false, ...overrides })
 const response = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
+const settle = async () => { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() }
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 
 // Execute actual source with the existing compiler and Vue reactivity. Only browser
 // storage/network and component lifecycle registration are replaced, not auth logic.
-function harness(portal, fetchImpl, lifecycle = []) {
-  const storage = new Map()
-  const sandbox = { exports: {}, console, Response, AbortController, Error, FormData, atob, setInterval, clearInterval, setTimeout, clearTimeout, requestAnimationFrame: fn => { fn(); return 1 }, cancelAnimationFrame: () => {}, window: { innerHeight: 800 }, document: { addEventListener: () => {}, removeEventListener: () => {} }, fetch: fetchImpl,
-    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key) } }
+function harness(portal, fetchImpl, lifecycle = [], options = {}) {
+  const storage = new Map(), writes = [], logs = [], timers = new Map()
+  let timerId = 0
+  const sandbox = { exports: {}, console: Object.fromEntries(['log', 'warn', 'error'].map(k => [k, (...args) => logs.push(args)])), Response, AbortController, Error, FormData, atob, setInterval: options.fakeTimers ? fn => { timers.set(++timerId, fn); return timerId } : setInterval, clearInterval: options.fakeTimers ? id => timers.delete(id) : clearInterval, setTimeout, clearTimeout, requestAnimationFrame: fn => { fn(); return 1 }, cancelAnimationFrame: () => {}, window: { innerHeight: 800 }, document: { addEventListener: () => {}, removeEventListener: () => {} }, fetch: fetchImpl,
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => { writes.push(key); storage.set(key, String(value)) }, removeItem: key => storage.delete(key) } }
   const context = vm.createContext(sandbox)
   const cache = new Map()
   const vueMock = { ...vue, provide: () => {}, onUnmounted: fn => lifecycle.push(fn), onMounted: fn => fn() }
@@ -33,7 +35,7 @@ function harness(portal, fetchImpl, lifecycle = []) {
     function resolve(name) {
       if (name === 'vue') return vueMock
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
-      if (name.endsWith('.vue')) return {}
+      if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('test-context') }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
       if (name === '@/composables/useAuth') return load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`))
@@ -43,7 +45,7 @@ function harness(portal, fetchImpl, lifecycle = []) {
     return exports
   }
   const auth = load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`)).useAuth()
-  return { auth, storage, load, context }
+  return { auth, storage, writes, logs, timers, load, context }
 }
 
 for (const portal of ['user', 'teacher', 'assistant']) {
@@ -127,7 +129,7 @@ for (const portal of ['user', 'teacher', 'assistant']) {
 for (const role of ['student', 'teacher', 'assistant']) {
   test(`LoginDialog ${role}: defaults, validation, secret cleanup and request ownership`, async () => {
     const lifecycle = []
-    const h = harness(role === 'student' ? 'user' : role, () => response(reply()), lifecycle)
+    const h = harness(role === 'student' ? 'user' : role, url => response(url.includes('login-options') ? { passwordEnabled: true, smsLoginEnabled: true } : reply()), lifecycle)
     const pending = []
     const calls = []
     h.auth.login = (credentials, signal) => { calls.push({ credentials, signal }); const d = deferred(); pending.push(d); return d.promise }
@@ -139,6 +141,7 @@ for (const role of ['student', 'teacher', 'assistant']) {
     const component = h.load(filename + '.test', compileScript(descriptor, { id: 'login-test' }).content).default
     const ui = component.setup({ role }, { expose: () => {} })
     h.auth.showLogin()
+    await settle()
     assert.equal(ui.method.value, 'password')
     await ui.handleLogin()
     assert.match(ui.errorMessage.value, /账号和密码/)
@@ -148,6 +151,7 @@ for (const role of ['student', 'teacher', 'assistant']) {
     assert.equal(ui.errorMessage.value, '')
     ui.closeLogin()
     h.auth.showLogin()
+    await settle()
     assert.equal(ui.method.value, 'password')
     ui.username.value = password.username
     ui.password.value = password.password
@@ -161,6 +165,7 @@ for (const role of ['student', 'teacher', 'assistant']) {
     assert.equal(calls[0].signal.aborted, true)
     assert.equal(ui.password.value, '')
     h.auth.showLogin()
+    await settle()
     ui.username.value = 'new-account'
     ui.password.value = 'new-password'
     const newer = ui.handleLogin()
@@ -172,6 +177,7 @@ for (const role of ['student', 'teacher', 'assistant']) {
     await newer
     assert.equal(ui.errorMessage.value, 'Retry allowed')
     assert.equal(ui.isSubmitting.value, false)
+    await settle()
     ui.switchMethod('sms')
     ui.phone.value = sms.phone
     ui.code.value = sms.code
@@ -182,6 +188,7 @@ for (const role of ['student', 'teacher', 'assistant']) {
     assert.equal(ui.password.value, '')
     assert.equal(ui.code.value, '')
     h.auth.showLogin()
+    await settle()
     ui.username.value = password.username
     ui.password.value = password.password
     const unmounted = ui.handleLogin()
@@ -207,4 +214,287 @@ test('Mobile drawer swipe emits the existing shared close event', async () => {
   drawer.handleTouchEnd()
   await new Promise(resolve => setTimeout(resolve, 350))
   assert.equal(closed, true)
+})
+
+const enabled = { passwordEnabled: true, smsLoginEnabled: true }
+const disabled = { success: false, code: 'SMS_LOGIN_DISABLED', message: 'upstream-private-CANARY' }
+const disabledText = '短信登录已停用，请使用账号密码登录'
+const sendFailure = '验证码发送失败，请稍后重试'
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status })
+function collect(node, out = []) {
+  if (node == null) return out
+  if (Array.isArray(node)) { node.forEach(x => collect(x, out)); return out }
+  out.push(node)
+  if (typeof node !== 'object') return out
+  if (Array.isArray(node.children) || typeof node.children === 'string') collect(node.children, out)
+  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot(), out)
+  return out
+}
+function dialog(portal, handler) {
+  const lifecycle = [], requests = [], scope = vue.effectScope()
+  const h = harness(portal, (url, init = {}) => {
+    requests.push({ url, init })
+    if (url.includes('check-teacher')) return json({ isTeacher: false })
+    return handler(url, init)
+  }, lifecycle, { fakeTimers: true })
+  const authModule = h.load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`))
+  authModule.useAuth = () => h.auth
+  const filename = path.join(shared, 'components/common/LoginDialog.vue')
+  const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const script = compileScript(descriptor, { id: 'login-ui' })
+  const template = compileTemplate({ source: descriptor.template.content, filename, id: 'login-ui', compilerOptions: { bindingMetadata: script.bindings } })
+  assert.deepEqual(template.errors, [])
+  const props = { role: portal === 'user' ? 'student' : portal }
+  const ui = scope.run(() => h.load(filename + '.script', script.content).default.setup(props, { expose: () => {} }))
+  const render = h.load(filename + '.render', template.code).render
+  const view = () => {
+    let nodes
+    const renderer = vue.createRenderer({ createComment: () => ({}), insert: () => {}, remove: () => {}, parentNode: () => null, nextSibling: () => null })
+    const app = renderer.createApp({ render: () => { nodes = collect(render({}, [], props, vue.proxyRefs(ui), {}, {})); return null } })
+    app.mount({}); app.unmount()
+    return { nodes, text: nodes.filter(x => typeof x === 'string').join(' '), inputs: nodes.filter(x => x?.type === 'input'), buttons: nodes.filter(x => x?.type === 'button') }
+  }
+  return { ...h, ui, requests, view, open: async () => { h.auth.showLogin(); await settle() }, stop: () => { lifecycle.forEach(fn => fn()); scope.stop() } }
+}
+function fillPassword(d, username = password.username) { d.ui.username.value = username; d.ui.password.value = password.password }
+function fillSms(d) { d.ui.switchMethod('sms'); d.ui.phone.value = sms.phone; d.ui.code.value = sms.code }
+function noPrivateOutput(d) {
+  const output = JSON.stringify({ logs: d.logs, storage: [...d.storage], error: d.ui.errorMessage.value })
+  for (const secret of [password.password, sms.phone, sms.code, disabled.message]) assert.equal(output.includes(secret), false)
+}
+
+for (const portal of ['user', 'teacher', 'assistant']) {
+  test(`${portal}: real template hides SMS for loading, malformed and failed discovery; every open retries`, async () => {
+    const bad = [json({ passwordEnabled: true, smsLoginEnabled: false }), json(null), json([]), json({ ...enabled, other: true }), json({ passwordEnabled: true }), json({ passwordEnabled: true, smsLoginEnabled: 1 }), json({ PasswordEnabled: true, smsLoginEnabled: true }), json(enabled, 201), json(enabled, 502), new Response('{bad'), new Error('private-capability-error')]
+    const cap = deferred(); let outcome = cap.promise
+    const d = dialog(portal, url => url.includes('login-options') ? (outcome instanceof Error ? Promise.reject(outcome) : outcome) : json(reply()))
+    try {
+      await d.open()
+      const hidden = () => {
+        const v = d.view()
+        assert.equal(v.inputs.some(x => ['login-phone', 'login-code'].includes(x.props.id)), false)
+        assert.equal(v.buttons.some(x => x.props?.class === 'verify-btn' || x.props?.['aria-pressed'] !== undefined), false)
+        assert.equal(v.text.includes('手机号'), false)
+        assert.equal(v.inputs.find(x => x.props.id === 'login-password').props.disabled, false)
+      }
+      hidden()
+      for (const value of bad) {
+        d.ui.closeLogin(); outcome = value; await d.open(); hidden()
+      }
+      d.ui.closeLogin(); outcome = json(enabled); await d.open()
+      assert.equal(d.ui.method.value, 'password')
+      assert.equal(d.view().buttons.filter(x => x.props?.['aria-pressed'] !== undefined).length, 2)
+      fillSms(d)
+      assert.equal(d.view().inputs.find(x => x.props.id === 'login-code').props.autocomplete, 'one-time-code')
+      assert.equal(d.view().text.includes('自动创建'), false)
+      assert.match(d.view().text, /使用手机号和验证码登录/)
+      assert.equal(d.requests.filter(x => x.url.endsWith('login-options')).length, bad.length + 2)
+      for (const call of d.requests) { assert.equal(call.url, `${portal === 'user' ? '/' : './'}api/auth/login-options`); assert.equal(call.init.cache, 'no-store') }
+      cap.resolve(json(enabled)); await settle()
+      noPrivateOutput(d)
+    } finally { d.stop() }
+  })
+
+  test(`${portal}: arriving capabilities leave active password login and exact password untouched; initialization occurs once`, async () => {
+    const cap = deferred(), login = deferred()
+    const d = dialog(portal, url => url.includes('login-options') ? cap.promise : login.promise)
+    try {
+      await d.open(); fillPassword(d)
+      const pending = d.ui.handleLogin()
+      const call = d.requests.find(x => x.url.endsWith('password-login'))
+      assert.equal(JSON.parse(call.init.body).password, password.password)
+      cap.resolve(json(enabled)); await settle()
+      assert.equal(d.ui.method.value, 'password'); assert.equal(d.ui.isSubmitting.value, true)
+      assert.equal(d.ui.password.value, password.password); assert.equal(call.init.signal.aborted, false)
+      d.ui.switchMethod('sms'); assert.equal(d.ui.method.value, 'password')
+      login.resolve(json(reply())); await pending
+      assert.equal(d.auth.isLoggedIn.value, true); assert.equal(d.auth.showLoginDialog.value, false)
+      assert.equal(d.ui.password.value, ''); assert.equal(d.ui.code.value, '')
+      const tokenKey = portal === 'user' ? 'authToken' : `${portal}AuthToken`
+      assert.equal(d.writes.filter(x => x === tokenKey).length, 1)
+      noPrivateOutput(d)
+    } finally { d.stop() }
+  })
+
+  test(`${portal}: pending send blocks duplicates and SMS login; only confirmed success owns one 60-second countdown`, async () => {
+    const sent = deferred(), body = deferred(); let sends = 0
+    const d = dialog(portal, url => url.includes('login-options') ? json(enabled) : url.includes('send-sms-code') ? (++sends === 1 ? sent.promise : json({ success: true })) : json(reply()))
+    try {
+      await d.open(); fillSms(d)
+      const pending = d.ui.sendCode(); await d.ui.sendCode(); await d.ui.handleLogin()
+      assert.equal(sends, 1); assert.equal(d.requests.filter(x => x.url.endsWith('sms-login')).length, 0)
+      assert.equal(d.ui.isSending.value, true); assert.equal(d.ui.countdown.value, 0); assert.equal(d.timers.size, 0)
+      assert.equal(d.view().buttons.find(x => x.props?.type === 'submit').props.disabled, true)
+      sent.resolve({ status: 200, json: () => body.promise }); await settle()
+      assert.equal(d.timers.size, 0); assert.equal(d.ui.isSending.value, true)
+      body.resolve({ success: true }); await pending
+      assert.equal(d.ui.isSending.value, false); assert.equal(d.ui.countdown.value, 60); assert.equal(d.timers.size, 1)
+      assert.equal(d.view().buttons.find(x => x.props?.type === 'submit').props.disabled, false)
+      await d.ui.sendCode(); assert.equal(sends, 1)
+      for (let i = 0; i < 60; i++) [...d.timers.values()].forEach(fn => fn())
+      assert.equal(d.timers.size, 0); assert.equal(d.ui.countdown.value, 0); assert.equal(sends, 1)
+      await d.ui.sendCode(); assert.equal(sends, 2); assert.equal(d.timers.size, 1)
+      d.ui.phone.value = '13900000000'
+      assert.equal(d.timers.size, 0); assert.equal(d.ui.code.value, '')
+      noPrivateOutput(d)
+    } finally { d.stop() }
+  })
+
+  test(`${portal}: failed sends remain safe, retryable and timer-free; valid disabled send/login resets only the current SMS form`, async () => {
+    const cases = [json({ success: false, message: disabled.message }), json({}), json({ success: 'true' }), json(null), json([]), json({ success: true }, 201), json({ success: true }, 500), new Response('{bad'), new Error(disabled.message)]
+    let outcome
+    const d = dialog(portal, url => url.includes('login-options') ? json(enabled) : outcome instanceof Error ? Promise.reject(outcome) : outcome)
+    try {
+      await d.open(); fillSms(d)
+      for (const value of cases) {
+        outcome = value; await d.ui.sendCode()
+        assert.equal(d.ui.errorMessage.value, sendFailure); assert.equal(d.timers.size, 0); assert.equal(d.ui.isSending.value, false)
+        assert.equal(d.ui.method.value, 'sms'); assert.equal(d.ui.countdown.value, 0)
+        noPrivateOutput(d)
+      }
+      for (const action of ['send', 'login']) {
+        outcome = json(disabled, 403)
+        if (action === 'send') await d.ui.sendCode(); else await d.ui.handleLogin()
+        assert.equal(d.ui.errorMessage.value, disabledText); assert.equal(d.ui.method.value, 'password')
+        assert.equal(d.ui.code.value, ''); assert.equal(d.timers.size, 0); assert.equal(d.ui.smsLoginEnabled.value, false)
+        assert.equal(d.storage.size, 0); noPrivateOutput(d)
+        d.ui.closeLogin(); await d.open(); fillSms(d)
+      }
+    } finally { d.stop() }
+  })
+
+  for (const stage of ['fetch', 'json']) for (const lateFailure of [false, true]) {
+    test(`${portal}: ${stage} late ${lateFailure ? 'failure' : 'success'} cannot restore obsolete capability/send or unlock a newer send`, async () => {
+      for (const action of ['capability', 'send']) for (const transition of ['reopen', 'unmount', 'phone', 'method', 'account']) {
+        if (action === 'capability' && ['phone', 'method'].includes(transition)) continue
+        const old = deferred(), newer = deferred(); let delayed = false, delayedCalls = 0, oldSignal
+        const target = action === 'capability' ? 'login-options' : 'send-sms-code'
+        const d = dialog(portal, (url, init) => {
+          if (url.endsWith(target) && delayed) {
+            if (++delayedCalls > 1) return newer.promise
+            oldSignal = init.signal
+            return stage === 'fetch' ? old.promise : { status: 200, json: () => old.promise }
+          }
+          return json(url.includes('login-options') ? enabled : url.endsWith('-login') ? reply({ userInfo: { userId: 'new-account', subjects: [2] } }) : { success: true })
+        })
+        try {
+          if (action === 'capability') { delayed = true; await d.open() }
+          else { await d.open(); fillSms(d); delayed = true; void d.ui.sendCode(); await settle() }
+          if (transition === 'unmount') d.stop()
+          if (transition === 'reopen') { d.ui.closeLogin(); await d.open() }
+          if (transition === 'phone') d.ui.phone.value = '13900000000'
+          if (transition === 'method') { d.ui.switchMethod('password'); d.ui.switchMethod('sms') }
+          if (transition === 'account') await d.auth.login(password)
+          assert.equal(oldSignal.aborted, true)
+          if (action === 'send' && ['reopen', 'phone', 'method'].includes(transition)) { fillSms(d); void d.ui.sendCode() }
+          const snapshot = JSON.stringify([...d.storage])
+          if (lateFailure) old.reject(new Error(disabled.message))
+          else old.resolve(stage === 'fetch' ? json(action === 'capability' ? enabled : { success: true }) : action === 'capability' ? enabled : { success: true })
+          await settle()
+          assert.equal(d.ui.countdown.value, 0); assert.equal(d.timers.size, 0); assert.equal(d.ui.errorMessage.value, '')
+          assert.equal(JSON.stringify([...d.storage]), snapshot)
+          if (action === 'send' && ['reopen', 'phone', 'method'].includes(transition)) {
+            assert.equal(d.ui.isSending.value, true)
+            newer.resolve(json({ success: true })); await settle(); assert.equal(d.ui.countdown.value, 60); assert.equal(d.timers.size, 1)
+          } else if (action === 'capability' && transition === 'reopen') {
+            assert.equal(d.ui.smsLoginEnabled.value, false)
+            newer.resolve(json(enabled)); await settle(); assert.equal(d.ui.smsLoginEnabled.value, true)
+          }
+          noPrivateOutput(d)
+        } finally { newer.resolve(json({ success: true })); d.stop() }
+      }
+    })
+
+    test(`${portal}: actual useAuth ${stage} late ${lateFailure ? 'failure' : 'success'} cannot overwrite a newly created account or session`, async () => {
+      for (const transition of ['reopen', 'unmount', 'account']) for (const credentials of [password, sms]) {
+        const old = deferred(); let oldSignal, delayed = true
+        const d = dialog(portal, (url, init) => {
+          if (url.includes('login-options')) return json(enabled)
+          if (url.endsWith('-login') && delayed) { oldSignal = init.signal; return stage === 'fetch' ? old.promise : { ok: true, status: 200, json: () => old.promise } }
+          return json(reply({ accessToken: 'new-account-token', userInfo: { userId: 'new-account', subjects: [2] } }))
+        })
+        try {
+          await d.open(); credentials.method === 'sms' ? fillSms(d) : fillPassword(d)
+          const pending = d.ui.handleLogin(); await settle()
+          if (transition === 'unmount') d.stop()
+          if (transition === 'reopen') { d.ui.closeLogin(); await d.open() }
+          delayed = false
+          await d.auth.login(password)
+          assert.equal(oldSignal.aborted, true)
+          const snapshot = JSON.stringify([...d.storage]), writes = d.writes.length
+          if (lateFailure) old.reject(new Error(disabled.message))
+          else old.resolve(stage === 'fetch' ? json(reply()) : reply())
+          await pending; await settle()
+          assert.equal(JSON.stringify([...d.storage]), snapshot); assert.equal(d.writes.length, writes)
+          assert.equal(d.auth.userInfo.value.userId, 'new-account'); assert.equal(d.auth.authToken.value, 'new-account-token')
+          assert.equal(d.ui.password.value, ''); assert.equal(d.ui.code.value, ''); assert.equal(d.ui.errorMessage.value, '')
+          assert.equal(d.timers.size, 0); noPrivateOutput(d)
+        } finally { d.stop() }
+      }
+    })
+  }
+}
+
+test('shared disabled recognizer accepts only exact SMS403 fields; password and malformed/other-status errors stay generic', async () => {
+  const good = { status: 403, data: disabled }
+  const cases = [good, ...[200, 201, 400, 401, 500].map(status => ({ status, data: disabled })),
+    ...[null, [], {}, { ...disabled, success: true }, { ...disabled, success: 'false' }, { ...disabled, success: undefined }, { ...disabled, code: undefined }, { ...disabled, code: null }, { ...disabled, code: 1 }, { ...disabled, code: 'sms_login_disabled' }, { ...disabled, message: undefined }, { ...disabled, message: null }, { ...disabled, message: 1 }].map(data => ({ status: 403, data }))]
+  for (const c of cases) for (const action of ['sms', 'password', 'send']) {
+    const h = harness('user', () => json(c.data, c.status))
+    const helper = h.load(path.join(shared, 'utils/login.ts'))
+    const request = action === 'send' ? helper.requestSmsCode(sms.phone, x => '/' + x, new AbortController().signal) : helper.requestLogin(action === 'sms' ? sms : password, x => '/' + x)
+    await assert.rejects(request, error => {
+      assert.equal(error instanceof helper.SmsLoginDisabledError, c === good && action !== 'password')
+      assert.equal(error.message.includes(disabled.message), false)
+      if (error instanceof helper.SmsLoginDisabledError) { assert.equal(error.code, 'SMS_LOGIN_DISABLED'); assert.equal(error.message, disabledText) }
+      return true
+    })
+    assert.equal(h.storage.size, 0); assert.equal(h.logs.length, 0)
+  }
+})
+
+for (const portal of ['user', 'teacher', 'assistant']) {
+  test(`${portal}: a disabled send JSON arriving after an explicit password switch cannot cancel that password login`, async () => {
+    const oldBody = deferred(), passwordResult = deferred()
+    const d = dialog(portal, url => url.includes('login-options') ? json(enabled)
+      : url.includes('send-sms-code') ? { status: 403, json: () => oldBody.promise } : passwordResult.promise)
+    try {
+      await d.open(); fillSms(d)
+      const oldSend = d.ui.sendCode(); await settle()
+      const send = d.requests.find(x => x.url.endsWith('send-sms-code'))
+      d.ui.switchMethod('password'); fillPassword(d)
+      const pendingLogin = d.ui.handleLogin()
+      const login = d.requests.find(x => x.url.endsWith('password-login'))
+      assert.equal(send.init.signal.aborted, true); assert.equal(login.init.signal.aborted, false)
+      oldBody.resolve(disabled); await oldSend
+      assert.equal(d.ui.method.value, 'password'); assert.equal(d.ui.isSubmitting.value, true)
+      assert.equal(login.init.signal.aborted, false); assert.equal(d.ui.errorMessage.value, '')
+      passwordResult.resolve(json(reply())); await pendingLogin
+      assert.equal(d.auth.isLoggedIn.value, true); assert.equal(d.auth.showLoginDialog.value, false)
+      assert.equal(d.timers.size, 0); noPrivateOutput(d)
+    } finally { d.stop() }
+  })
+}
+
+test('controlled HTTP fixture keeps three application options independent and preserves password-change scenarios', async () => {
+  const { createFixture } = require('./login-fixture.cjs')
+  const fixture = createFixture()
+  await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${fixture.server.address().port}`
+  const control = values => fetch(base + '/__control', { method: 'POST', body: JSON.stringify(values) })
+  try {
+    await control({ portal: 'user', smsLoginEnabled: false })
+    for (const [prefix, expected] of [['/', false], ['/teacher/', true], ['/assistant/', true]]) {
+      const response = await fetch(base + prefix + 'api/auth/login-options')
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.deepEqual(await response.json(), { passwordEnabled: true, smsLoginEnabled: expected })
+    }
+    await control({ changeScenario: 'wrong' })
+    const changed = await fetch(base + '/teacher/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: ' fixture ', newPassword: ' fixture-next ' }) })
+    assert.equal(changed.status, 400); assert.equal((await changed.json()).code, 'CURRENT_PASSWORD_INCORRECT')
+    const denied = await fetch(base + '/api/auth/send-sms-code', { method: 'POST', body: JSON.stringify({ phone: sms.phone }) })
+    assert.equal(denied.status, 403); assert.equal((await denied.json()).code, 'SMS_LOGIN_DISABLED')
+    assert.equal(JSON.stringify(fixture.requests).includes(sms.phone), false)
+    assert.equal(JSON.stringify(fixture.requests).includes('fixture-next'), false)
+  } finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)) }
 })

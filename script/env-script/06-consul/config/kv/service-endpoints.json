@@ -1,4 +1,7 @@
 {
+  "AiTutorService": {
+    "Url": ""
+  },
   "IdentityService": {
     "Authority": "https://identity.test.ruoyu.study",
     "Issuer": "https://identity.test.ruoyu.study",

@@ -1,0 +1,21 @@
+/* Same layout contract in both themes; existing colors and input treatments remain local. */
+[data-fill-layout] { position: fixed !important; z-index: 65; max-width: none; border-radius: 0; }
+[data-fill-layout] [data-fill-main] { justify-content: safe center; }
+[data-fill-layout] [data-fill-head], [data-fill-layout] [data-fill-foot] { animation: none; }
+[data-fill-content] { flex: none; width: 100%; text-align: center; }
+[data-fill-layout] [data-fill-words] { --fill-cell: 30px; --fill-size: 28px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; margin: 14px 0 0; padding: 0; letter-spacing: 0; }
+[data-fill-layout] [data-fill-words].fill-stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 16px; }
+[data-fill-word] { display: inline-flex; flex: none; align-items: center; gap: 3px; padding-bottom: 9px; border-bottom: 1px solid var(--line, var(--border)); white-space: nowrap; }
+[data-fill-layout] [data-fill-words] .lt, [data-fill-layout] [data-fill-words] .lt-in { display: grid; place-items: center; flex: none; min-width: 0; width: var(--fill-cell); height: 47px; margin: 0; padding: 0; font: 500 var(--fill-size)/1 'SFMono-Regular', Menlo, Consolas, monospace; text-align: center; }
+[data-fill-layout] [data-fill-words] [data-fill-punctuation] { width: calc(var(--fill-cell) * .55); }
+[data-fill-layout] [data-fill-words] .lt-in:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+[data-fill-layout] [data-fill-words] .lt-in:focus { transform: none; }
+[data-fill-answer] { min-height: 32px; margin-top: 10px; }
+[data-compact-fill] [data-fill-main] { padding-block: 5px; gap: 8px; }
+[data-compact-fill] [data-fill-title] { font-size: 22px !important; }
+[data-compact-fill] [data-fill-audio].is-hidden, [data-compact-fill] [data-fill-audio].vs-hide { min-height: 0; height: 0; margin-top: 0; overflow: hidden; }
+[data-compact-fill] [data-fill-answer].is-hidden, [data-compact-fill] [data-fill-answer].vs-hide { min-height: 0; height: 0; line-height: 0; margin-top: 0; overflow: hidden; }
+[data-compact-fill] [data-fill-words] { row-gap: 16px; }
+[data-compact-fill] [data-fill-head] { padding-top: 3px; }
+[data-compact-fill] [data-fill-foot] { padding-block: 5px calc(10px + env(safe-area-inset-bottom)); }
+[data-compact-fill] [data-fill-foot] .btn { min-height: 44px; }

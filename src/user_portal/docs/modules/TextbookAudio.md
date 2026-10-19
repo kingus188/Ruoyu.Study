@@ -55,6 +55,12 @@ deployment checks, including the existing expiry/revocation limits above.
 
 ## Verification
 
+The [real deployment case](../../../../docs/deploy-test/TextbookAudio.md)
+exercises the actual admin upload and User login/player chain with genuine
+identity, private S3, HTTPS, wall-clock expiry and owned storage faults. Select
+`tests/e2e/run.sh 05-textbook-audio.py` explicitly with its private owned inputs;
+report physical devices and viewport emulation separately.
+
 `backend/Tests/TextbookAudioBoundaryTests.cs` uses the actual User Portal Program with fake Student HTTP, capturing outgoing paths/credentials and logs. It verifies authentication and per-request linkage, canonical ID injection, no-plan/empty catalogs, paging, whitelist projections, safe status/errors, strict URL/UTC validation, cancellation during send/read and no-store on authentication/framework failures. This proves the BFF boundary, not real storage, identity deployment or physical-device playback.
 
 From `src/user_portal/backend`: `dotnet build UserPortal.sln --configuration Release` and `dotnet test UserPortal.sln --configuration Release`. Run the repository quick check with fresh required provider fixtures as described in `AGENTS.md`.
