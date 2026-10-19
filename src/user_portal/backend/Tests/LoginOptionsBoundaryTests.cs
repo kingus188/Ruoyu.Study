@@ -19,6 +19,8 @@ using Xunit;
 
 namespace WebApi.Tests;
 
+// This fixture changes process-wide startup configuration, like the existing AI Tutor fixtures.
+[Collection("AI Tutor environment")]
 public sealed class LoginOptionsBoundaryTests
 {
     [Theory]
