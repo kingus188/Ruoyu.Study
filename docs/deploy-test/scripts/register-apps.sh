@@ -17,19 +17,25 @@ TEACHER_CALLBACK_URL="${TEACHER_CALLBACK_URL:?TEACHER_CALLBACK_URL is required}"
 ASSISTANT_CALLBACK_URL="${ASSISTANT_CALLBACK_URL:?ASSISTANT_CALLBACK_URL is required}"
 ADMIN_CALLBACK_URL="${ADMIN_CALLBACK_URL:?ADMIN_CALLBACK_URL is required}"
 
-: "${USER_SMS_LOGIN_MODE:?Choose ManualApproval or AutoProvision for USER_SMS_LOGIN_MODE}"
-: "${TEACHER_SMS_LOGIN_MODE:?Choose ManualApproval or AutoProvision for TEACHER_SMS_LOGIN_MODE}"
-: "${ASSISTANT_SMS_LOGIN_MODE:?Choose ManualApproval or AutoProvision for ASSISTANT_SMS_LOGIN_MODE}"
-: "${USER_SMS_PROFILE_KEY:?USER_SMS_PROFILE_KEY is required}"
-: "${TEACHER_SMS_PROFILE_KEY:?TEACHER_SMS_PROFILE_KEY is required}"
-: "${ASSISTANT_SMS_PROFILE_KEY:?ASSISTANT_SMS_PROFILE_KEY is required}"
+: "${USER_SMS_LOGIN_MODE:?Choose Disabled, ManualApproval or AutoProvision for USER_SMS_LOGIN_MODE}"
+: "${TEACHER_SMS_LOGIN_MODE:?Choose Disabled, ManualApproval or AutoProvision for TEACHER_SMS_LOGIN_MODE}"
+: "${ASSISTANT_SMS_LOGIN_MODE:?Choose Disabled, ManualApproval or AutoProvision for ASSISTANT_SMS_LOGIN_MODE}"
 
-for mode_var in USER_SMS_LOGIN_MODE TEACHER_SMS_LOGIN_MODE ASSISTANT_SMS_LOGIN_MODE; do
+for key in USER TEACHER ASSISTANT; do
+    mode_var="${key}_SMS_LOGIN_MODE"
+    profile_var="${key}_SMS_PROFILE_KEY"
     mode="${!mode_var}"
-    if [ "$mode" != "ManualApproval" ] && [ "$mode" != "AutoProvision" ]; then
-        echo "FAIL: $mode_var must be ManualApproval or AutoProvision" >&2
+    if [ "$mode" != "Disabled" ] && [ "$mode" != "ManualApproval" ] && [ "$mode" != "AutoProvision" ]; then
+        echo "FAIL: $mode_var must be Disabled, ManualApproval or AutoProvision" >&2
         exit 1
     fi
+    # Match SignaCore's .NET String.Trim whitespace set without changing key case.
+    profile=$(python3 -c 'import sys; print(sys.argv[1].strip("\t\n\v\f\r \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"))' "${!profile_var:-}")
+    if [ "$mode" != "Disabled" ] && [ -z "$profile" ]; then
+        echo "FAIL: $profile_var is required for an enabled SMS mode" >&2
+        exit 1
+    fi
+    printf -v "$profile_var" '%s' "$profile"
 done
 
 # ADMIN audience convergence (IKJCMI). Shared (the default) keeps the historical five-app
@@ -391,10 +397,41 @@ PY
     admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
         -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$callback_payload" >/dev/null
 
-    if [ "$sms_mode" != "Disabled" ]; then
-        sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2]}))' "$sms_mode" "$sms_profile")
+    # Only these three callers own Portal SMS-policy convergence. Other applications
+    # keep their existing callback/audience/OIDC behavior, including Disabled callers.
+    if [ "$key" = "USER" ] || [ "$key" = "TEACHER" ] || [ "$key" = "ASSISTANT" ]; then
+        sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2] or None}))' "$sms_mode" "$sms_profile")
         admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
             -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$sms_payload" >/dev/null
+        admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
+        python3 - "$APPS_FILE" "$app_id" "$sms_mode" "$sms_profile" <<'PY'
+import json, sys
+
+def unique_object(pairs):
+    item = {}
+    for key, value in pairs:
+        if key in item:
+            raise ValueError()
+        item[key] = value
+    return item
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as response:
+        items = json.load(response, object_pairs_hook=unique_object)
+    if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+        raise ValueError()
+except (ValueError, OSError):
+    raise SystemExit("FAIL: SMS policy readback is not a valid application array")
+matches = [item for item in items if item.get("appId") == sys.argv[2]]
+if len(matches) != 1:
+    raise SystemExit("FAIL: SMS policy readback must contain exactly one matching application")
+item = matches[0]
+if not isinstance(item.get("smsLoginMode"), str) or item["smsLoginMode"] != sys.argv[3]:
+    raise SystemExit("FAIL: SMS policy readback mode did not converge")
+expected_profile = sys.argv[4] or None
+if "smsProfileKey" not in item or item["smsProfileKey"] != expected_profile:
+    raise SystemExit("FAIL: SMS policy readback profile did not converge")
+PY
     fi
     if [ "$audience_mode" = "PerApplication" ]; then
         converge_oidc "$app_name" "$app_id" "$audience_redirect_uris" "$audience_post_logout_uris"
