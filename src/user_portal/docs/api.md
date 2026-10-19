@@ -34,9 +34,9 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 ---
 
-## AI Tutor JSON API
+## AI Tutor API
 
-Authenticated `POST /api/ai-tutor/problems/recognize` and `POST /api/ai-tutor/problems/solve` project the provider JSON contract. The [authoritative adapter guide](./modules/AiTutor/JsonAdapter.md) defines input/output fields, limits, safe errors, cancellation, no-store and optional configuration. No student/record ID is accepted; existing ownership boundaries remain in force.
+Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/problems/solve` and incremental `POST /api/ai-tutor/tutoring/chat` adapt the fixed provider contract. The [authoritative adapter guide](./modules/AiTutor/JsonAdapter.md) defines input/output fields, limits, safe errors, cancellation, no-store and optional configuration. No student/record ID is accepted; existing ownership boundaries remain in force.
 
 ## 目录
 

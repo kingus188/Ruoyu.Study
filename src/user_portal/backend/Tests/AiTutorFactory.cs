@@ -26,6 +26,9 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     internal AiTutorLogs Logs { get; } = new();
     internal string? Url { get; set; } = "https://provider.example.test/prefix/";
     internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(110);
+    internal TimeSpan ChatFirst { get; set; } = TimeSpan.FromSeconds(110);
+    internal TimeSpan ChatIdle { get; set; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan ChatTotal { get; set; } = TimeSpan.FromSeconds(165);
     internal bool RealTransport { get; set; }
 
     internal AiTutorFactory()
@@ -56,7 +59,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
             services.RemoveAll<AiTutorOptions>();
-            services.AddSingleton(new AiTutorOptions(Url) { OperationTimeout = Timeout });
+            services.AddSingleton(new AiTutorOptions(Url) { OperationTimeout = Timeout, ChatFirstOutputTimeout = ChatFirst, ChatInactivityTimeout = ChatIdle, ChatTotalTimeout = ChatTotal });
             if (!RealTransport) services.AddHttpClient("AiTutor").ConfigurePrimaryHttpMessageHandler(() => Handler);
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {

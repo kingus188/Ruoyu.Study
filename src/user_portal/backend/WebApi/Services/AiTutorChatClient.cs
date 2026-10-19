@@ -1,0 +1,139 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+
+namespace WebApi.Services;
+
+/// <summary>One transient operation owns upload, deadlines, streaming and cleanup.</summary>
+public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger)
+{
+    public async Task<IActionResult> ExecuteAsync(HttpContext context)
+    {
+        using var total = new CancellationTokenSource(options.ChatTotalTimeout);
+        using var first = new CancellationTokenSource(options.ChatFirstOutputTimeout);
+        using var idle = new CancellationTokenSource();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, total.Token, first.Token, idle.Token);
+        var ct = operation.Token;
+        var output = false;
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
+            var request = context.Request;
+            if (!AiTutorJson.IsJson(request.ContentType, request.Headers.ContentEncoding.SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))))
+                return Error(415, "UNSUPPORTED_MEDIA_TYPE", "Use unencoded UTF-8 application/json.");
+            var bytes = await AiTutorJson.ReadAsync(request.Body, request.ContentLength, ct);
+            if (bytes is null) return TooLarge();
+            byte[]? body;
+            try
+            {
+                using var json = AiTutorJson.Parse(bytes);
+                body = AiTutorJson.ChatRequest(json.RootElement, out var invalid);
+                if (invalid) return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request.");
+            }
+            catch (Exception ex) when (ex is JsonException or DecoderFallbackException)
+            { return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request."); }
+            if (body is null) return TooLarge();
+            ct.ThrowIfCancellationRequested();
+            using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress, "api/v1/tutoring/chat"));
+            outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
+            outbound.Content = new ByteArrayContent(body);
+            outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+            using var client = factory.CreateClient(AiTutorClient.HttpClientName);
+            using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
+            if ((int)response.StatusCode != 200) return await PublicErrorAsync(response, ct);
+            if (!IsText(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding)) return Upstream(ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            idle.CancelAfter(options.ChatInactivityTimeout);
+            var target = context.Response;
+            target.StatusCode = 200;
+            target.ContentType = "text/plain; charset=utf-8";
+            target.Headers.CacheControl = "no-store, no-transform";
+            context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+            var buffer = new byte[16 * 1024];
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer, ct);
+                ct.ThrowIfCancellationRequested();
+                if (read == 0) break;
+                first.CancelAfter(Timeout.InfiniteTimeSpan);
+                idle.CancelAfter(options.ChatInactivityTimeout);
+                // Copy bytes unchanged: transport reads may split a Unicode code point.
+                output = true;
+                await target.Body.WriteAsync(buffer.AsMemory(0, read), ct);
+                await target.Body.FlushAsync(ct);
+            }
+            ct.ThrowIfCancellationRequested();
+            return new EmptyResult();
+        }
+        catch (Exception) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // Caller cancellation takes precedence over all transport/timeout wrappers.
+            if (output || context.Response.HasStarted) context.Abort();
+            throw new OperationCanceledException(context.RequestAborted);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException || HasTimeout(ex))
+        {
+            context.RequestAborted.ThrowIfCancellationRequested();
+            var timeout = total.IsCancellationRequested || first.IsCancellationRequested || idle.IsCancellationRequested || ex is OperationCanceledException || HasTimeout(ex);
+            logger.LogWarning("AI Tutor chat failed: {Category}", timeout ? "timeout" : "upstream");
+            if (output || context.Response.HasStarted)
+            {
+                context.Abort();
+                return new EmptyResult();
+            }
+            context.Response.Headers.Remove("Content-Type");
+            return timeout ? Error(504, "AI_TUTOR_TIMEOUT", "AI Tutor timed out.") : SafeUpstream();
+        }
+        finally
+        {
+            // Also stop pending upstream work when the downstream write/flush fails.
+            await operation.CancelAsync();
+            // Also honor cancellation racing a synchronous validation/error return.
+            context.RequestAborted.ThrowIfCancellationRequested();
+        }
+    }
+
+    private async Task<IActionResult> PublicErrorAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if (!AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)) return Upstream(ct);
+        if (response.Content.Headers.ContentLength > AiTutorJson.MaxBytes) return Upstream(ct);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var bytes = await AiTutorJson.ReadAsync(stream, response.Content.Headers.ContentLength, ct);
+        if (bytes is null) return Upstream(ct);
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            using var json = AiTutorJson.Parse(bytes);
+            if (json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
+            {
+                var code = AiTutorJson.String(error, "code"); var message = AiTutorJson.String(error, "message");
+                var status = (int)response.StatusCode;
+                if (message is not null && code is not null && (status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED"
+                    || status == 413 && code == "PAYLOAD_TOO_LARGE" || status == 502 && code == "LLM_UNAVAILABLE")) return Error(status, code, message);
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or DecoderFallbackException) { }
+        return Upstream(ct);
+    }
+
+    private static bool IsText(MediaTypeHeaderValue? media, IEnumerable<string> encodings) => !encodings.Any() && media is not null
+        && string.Equals(media.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase)
+        && media.Parameters.All(p => p.Name.Equals("charset", StringComparison.OrdinalIgnoreCase) && (p.Value?.Trim('"').Equals("utf-8", StringComparison.OrdinalIgnoreCase) ?? false));
+    private static bool HasTimeout(Exception ex) => ex is TimeoutException || ex.InnerException is not null && HasTimeout(ex.InnerException);
+    private IActionResult Upstream(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        logger.LogWarning("AI Tutor chat failed: {Category}", "upstream");
+        return SafeUpstream();
+    }
+    private static IActionResult SafeUpstream() => Error(502, "AI_TUTOR_UPSTREAM_ERROR", "AI Tutor returned an unavailable or invalid response.");
+    private static IActionResult TooLarge() => Error(413, "PAYLOAD_TOO_LARGE", "AI Tutor request exceeds 8 MiB.");
+    private static ContentResult Error(int status, string code, string message)
+    {
+        var body = AiTutorJson.Serialize(new Dictionary<string, string> { ["code"] = code, ["message"] = message }, escapeUnicode: false)!;
+        return new ContentResult { StatusCode = status, ContentType = "application/json; charset=utf-8", Content = "{\"error\":" + Encoding.UTF8.GetString(body) + "}" };
+    }
+}
