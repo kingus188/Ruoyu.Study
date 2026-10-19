@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
@@ -34,11 +35,13 @@ public sealed class IdentitySmsService : IIdentitySmsService
 
     public async Task<IdentitySmsResult> SendAsync(string phone, string clientType, CancellationToken ct = default)
     {
-        var settings = _options.Value;
-        var url = $"{settings.Authority.TrimEnd('/')}{SmsCodePath}";
-
+        ct.ThrowIfCancellationRequested();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
+            var settings = _options.Value;
+            var url = $"{settings.Authority.TrimEnd('/')}{SmsCodePath}";
             using var client = _httpClientFactory.CreateClient(HttpClientName);
             using var request = new HttpRequestMessage(HttpMethod.Post, url);
             request.Headers.Add("X-Admin-AppId", settings.AppId);
@@ -46,29 +49,35 @@ public sealed class IdentitySmsService : IIdentitySmsService
             request.Content = JsonContent.Create(new { phone, clientType });
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-            using var response = await client.SendAsync(request, ct);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            ct.ThrowIfCancellationRequested();
+            deadline.Token.ThrowIfCancellationRequested();
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError(
-                    "Identity sms-code call failed: {StatusCode}, Phone: {Phone}",
-                    response.StatusCode, phone);
+                _logger.LogError("Identity sms-code HTTP failure.");
                 return new IdentitySmsResult(false, "验证码发送失败");
             }
 
-            var body = await response.Content.ReadFromJsonAsync<IdentitySmsCodeResponse>(cancellationToken: ct);
-            if (body is not null && body.Success)
-            {
+            using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: deadline.Token);
+            ct.ThrowIfCancellationRequested();
+            deadline.Token.ThrowIfCancellationRequested();
+            var body = document.RootElement.Deserialize<IdentitySmsCodeResponse>(JsonSerializerOptions.Web);
+            var reason = IdentitySmsDisabledResponse.Recognize(response.StatusCode, document.RootElement);
+            if (body is not null)
+                body.Reason = reason;
+            ct.ThrowIfCancellationRequested();
+            if (body?.Success == true)
                 return new IdentitySmsResult(true);
-            }
 
-            _logger.LogWarning(
-                "Identity sms-code returned failure, Phone: {Phone}, Message: {Message}",
-                phone, body?.Message);
-            return new IdentitySmsResult(false, "验证码发送失败");
+            _logger.LogWarning("Identity sms-code business failure.");
+            return new IdentitySmsResult(false, "验证码发送失败", body?.Reason);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError(ex, "Identity sms-code call failed, Phone: {Phone}", phone);
+            // Incoming cancellation wins even if a transport/parser failure races it.
+            ct.ThrowIfCancellationRequested();
+            _logger.LogError("Identity sms-code operation failed.");
             return new IdentitySmsResult(false, "验证码发送失败");
         }
     }
