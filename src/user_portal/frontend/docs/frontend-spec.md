@@ -73,7 +73,7 @@ src/user_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 账号头像（桌面含角色标签）
+   ├─ 顶栏：学生切换 / 当前站点与账号菜单（按权限显示切站目标）
    ├─ PageHead（当前一级页）
    ├─ 记录：UploadZone（紧凑上传）+ RecordList(category="pending", embedded)
    ├─ 错题：RecordList(category="mistake", embedded)
@@ -222,9 +222,11 @@ PortalShell（共享布局）
 
 ### 5. 教师门户跳转
 
+顶栏头像和桌面侧栏账号新增共享账号菜单，包含当前站点、已确认有权限的其他站点、个人中心与本站退出。普通学生不显示教职站点；教师/助教身份检查未知、失败或冲突时不显示对应目标。教师目标保留原 SSO 行为，助教目标导航到其同源入口，由该站点验证和恢复自己的会话。桌面弹出菜单、手机底部面板；检查时机、身份隔离、键盘行为和验证方式统一见 [账号菜单与站点权限](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
+
 | 功能 | 说明 |
 |------|------|
-| 入口显示 | 仅 `isTeacher=true` 时在“我的”页（ProfilePanel）显示“进入教师端”入口 |
+| 入口显示 | “我的”页保留原 `isTeacher=true` 教师入口；账号菜单另以当次新鲜检查结果过滤站点 |
 | SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户，相对路径 `/teacher/api/auth/sso` |
 | 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户配置 |
 

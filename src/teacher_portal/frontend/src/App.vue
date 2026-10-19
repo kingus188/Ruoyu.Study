@@ -5,6 +5,9 @@
     role-en="TEACHER"
     :user-name="'教师账号'"
     :user-subtitle="subjectLabel || '教学账号'"
+    :account="userInfo?.username || userInfo?.phone || ''"
+    :account-id="userInfo?.userId || ''"
+    :auth-token="authToken"
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
@@ -13,6 +16,7 @@
     :can-switch="students.length > 1"
     @select="setTab"
     @students="openStudentSelector"
+    @logout="handleLogout"
   >
     <LoginLanding
       v-if="!isLoggedIn"
@@ -157,7 +161,7 @@ const tabs = [
 ]
 
 const {
-  isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector,
+  isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
   showLogin, logout, selectStudent, restoreSession, teacherSubjects,
 } = useAuth()
 const { loadEnumOptions } = useEnumOptions()

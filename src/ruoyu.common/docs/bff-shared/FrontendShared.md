@@ -19,18 +19,34 @@
 
 | 组件 | props / emits | 用途 |
 |------|---------------|------|
-| `PortalShell.vue` | props：`role`、`roleName`、`roleEn`、`userName`、`userSubtitle`、`tabs`、`activeTab`、`isAuthenticated`、`studentName`、`studentSub`、`canSwitch`；emits：`select`、`students` | 响应式应用壳。`≥1024px` 显示左侧墨色 rail + 顶栏；更窄显示顶栏 + 底部 tabbar。未登录时隐藏导航并展示登录落地页。 |
+| `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、`teacherSsoAvailable`、导航与学生上下文；emits：`select`、`students`、`logout`、`teacher-portal` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
+| `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`teacherSsoAvailable`、`anchor`；emits：`close`、`profile`、`logout`、`teacher-portal` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
 | `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side` slot | 统一的页面标题/英文小标/说明和右侧注记。 |
 | `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。 |
 
 ### 导航与断点
 
-- 家长：记录 / 错题 / 作业 / 单词 / 我的。
+- 家长：记录 / 错题 / 作业 / 单词 / AI 辅导 / 我的。
 - 教师：审核 / 错题 / 作业 / 单词 / 我的。
 - 助教：上传 / 记录 / 审核 / 错题 / 我的。
-- `>= 1024px`：左侧 rail 固定，主内容独立滚动；`< 1024px`：h-64 顶栏 + 底部 5 项 tabbar，主内容 `.portal-view` 独立滚动并保留安全区。
-- 账号修改密码/退出、家长进入教师端均放在“我的”页；顶栏头像和 rail 账号按钮只负责跳转“我的”。
+- `>= 1024px`：左侧 rail 固定，主内容独立滚动；更窄为顶栏 + 底部一级导航，主内容 `.portal-view` 独立滚动并保留安全区。
+- 顶栏头像与 rail 账号按钮打开同一个账号菜单；“个人中心”进入“我的”，“退出登录”调用当前门户原有退出方法。“我的”页的改密、退出及学生端原教师入口继续保留。
+
+### 账号菜单与站点权限
+
+三端均使用 `PortalAccountMenu`。顶栏账号按钮同时显示当前站点文字；桌面菜单位于该按钮下方或 rail 账号上方，低于 1024px 使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮；打开时背景应用设为 inert，并复用本站模态计数器锁定滚动。导航、退出或账号/token 变化关闭菜单；尺寸变化重新定位，触发按钮隐藏时关闭。手机支持底部安全区与短屏内滚动。
+
+当前站点始终作为非跳转项显示。其他站点必须通过 `utils/portalAccess.ts` 的本次检查才进入 DOM，不显示无权限、未知或禁用目标，也不从缓存、JWT 解码或其他站点的 localStorage 推断权限：
+
+- 每次打开先用本站 token 读取本站 `api/auth/me`（沿用 `apiUrl` 的根路径/相对路径），要求 `success` 为布尔 true 且返回 userId 与当前账号完全一致。
+- 教师或助教只有在上述响应含有效关联学生 ID 时展示学生端 `/`。教师与助教身份互斥，不互相展示。
+- 学生端再并发查询既有 `/api/auth/check-teacher` 与 `/assistant/api/auth/check-assistant?userId=...`；后者只传本次确认的当前 userId。严格的布尔 true 才确认相应教职身份；二者同时为 true 时视为冲突，均隐藏。
+- 失败、非 200、非法 JSON、非布尔标志、账号不匹配和四秒检查超时均不增加目标。关闭、卸载、账号/token 改变时取消检查；迟到结果不能发布到新菜单。权限结果仅存在当前菜单内存中。
+
+链接采用现有同源部署入口 `/`、`/teacher/`、`/assistant/`。学生端已具教师入口资格时，菜单继续调用原 `navigateToTeacherPortal` POST SSO；其他已授权入口只进行站点导航，由目标门户恢复自身会话或要求登录，不复制令牌或自动登出来源站点。菜单可见性不替代目标后端身份、学科和学生授权。本次不改变 SSO、刷新、退出的会话模型，也不承诺跨站保留页面、学生选择或未提交内容。
+
+验证：三端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、权限撤销与冲突、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
 
 ### 共享样式边界
 

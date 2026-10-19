@@ -46,7 +46,7 @@
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 账号头像（桌面含角色标签）
+   ├─ 顶栏：学生切换 / 当前站点与账号菜单（按权限显示切站目标）
    ├─ 上传：PageHead + 代传卡片 + UploadZone + 指纹去重/AI/审核步骤
    ├─ 记录：PageHead + RecordList(category="uploads", embedded)
    ├─ 审核：PageHead + RecordList(category="pending", embedded)
@@ -57,6 +57,8 @@ PortalShell（共享布局）
 移动端使用底部五项导航，桌面 ≥1024px 使用左侧 rail。`RecordList` 保留原上传、记录、审核、错题、详情与重新分析逻辑；`category` 由一级页传入，`embedded` 隐藏内部一级分类条并适配 `.ip-page`。“审核”页的待审核卡片与教师端一致：显示学生姓名和 AI 根因摘要（`description`，重新分析完成后就地更新），没有摘要时显示“逐条核对原图与 AI 错因”提示。助教端真实前端没有作业数据源，原 `homework` 分类不再出现在一级导航；代码中的占位分类不对外暴露。
 
 ### 助教侧关键差异（vs Teacher Portal）
+
+顶栏头像与桌面侧栏账号共用账号菜单。只展示当前站点，以及本站 `/me` 新鲜确认当前账号存在有效学生关联时的学生端；不展示互斥的教师端。个人中心和退出使用本站原逻辑，手机采用底部面板。完整权限、取消、焦点与验证合同见 [共享账号菜单](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
 
 1. **绑定科目**：`assistantSubjects` 从 `/api/auth/me` 的 `userInfo.subjects` 获取（与教师端 `teacherSubjects` 一致），仅展示授权科目；仅 1 个授权科目时自动选中且不显示筛选条
 2. **绑定学生**：与 user_portal 一致，从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生；localStorage 持久化 `lastSelectedStudentId`；StudentContext 的 `currentStudentId` 取自 `selectedStudent.value?.id`；空学生 ID 时 toast 提示并终止请求

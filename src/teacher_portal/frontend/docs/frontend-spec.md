@@ -65,7 +65,7 @@ src/teacher_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 账号头像（桌面含角色标签）
+   ├─ 顶栏：学生切换 / 当前站点与账号菜单（按权限显示切站目标）
    ├─ 审核：PageHead + RecordList(category="pending", embedded)
    ├─ 错题：PageHead + RecordList(category="mistake", embedded)
    ├─ 作业：PageHead + RecordList(category="homework", embedded)
@@ -74,6 +74,10 @@ PortalShell（共享布局）
 ```
 
 `RecordList` 仍是唯一的错题/作业数据入口，原有科目筛选、分页、详情、创建任务、打卡进度和计划弹窗均保留。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在单词一级页只呈现 VocabularyOverview（含易错词与计划操作），不再显示列表区。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
+
+### 账号菜单
+
+顶栏头像与侧栏账号打开共享账号菜单。当前站点始终显示；只有本站 `/me` 新鲜确认当前账号的有效学生关联后才展示学生端，不展示互斥的助教端。个人中心进入“我的”，退出沿用本站处理。桌面弹出、手机底部展开，完整权限/取消/焦点与验证合同见 [共享账号菜单](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。未登录时不显示账号菜单。
 
 ### 未登录状态
 
