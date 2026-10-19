@@ -38,6 +38,8 @@ function openHwDetail(id){
 }
 
 function k3FamilyInit(){
+  QPOOL.review.push(...PrototypePhrase.examples);
+  EXT_OPEN.phrase = () => { VQ.q = null; VQ.run = null; VQ.i.review = QPOOL.review.findIndex(q => q.phraseDemo); vNext('review'); };
   Object.values(DB.homework).forEach(hw=>{if(hw.checkin){const c=hw.checkin;c.todayIndex=Math.max(0,c.week.indexOf('today'));c.week=c.week.map(s=>s==='late'?'ok':s);c.done=c.week.filter(s=>s==='ok').length;c.todaySubmitted=false;}});
 }
 
