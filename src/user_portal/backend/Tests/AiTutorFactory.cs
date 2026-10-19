@@ -89,7 +89,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
         {
             Calls.Enqueue((request.RequestUri!, await request.Content!.ReadAsStringAsync(ct),
                 request.Headers.ToDictionary(x => x.Key, x => string.Join(",", x.Value)), request));
-            return Respond is null ? Response("{\"subject\":\"\",\"question\":\"recognized\",\"token\":\"opaque\"}") : await Respond(request, ct);
+            return Respond is null ? Response("{\"subject\":\"\",\"question\":\"recognized\",\"answer\":\"x=2\",\"steps\":\"Subtract 1 from both sides: x=2.\",\"points\":\"Linear equations\"}") : await Respond(request, ct);
         }
     }
 

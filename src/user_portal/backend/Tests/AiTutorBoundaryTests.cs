@@ -68,14 +68,14 @@ public sealed class AiTutorBoundaryTests
     }
 
     [Fact]
-    public async Task SolvePreservesEmptyUntrimmedSubjectOriginalImageAndOpaqueTokenAsync()
+    public async Task SolvePreservesEmptyUntrimmedSubjectOriginalImageAndWorkedSolutionAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
         foreach (var subject in new[] { "", "  ", "unlisted-subject" })
         {
             using var request = Request(JsonSerializer.Serialize(new { subject, question = " \uFEFFquestion\t", image = "data:image/png;base64,original", userId = "ignored" }), Solve);
             using var response = await client.SendAsync(request); Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal("{\"token\":\"opaque\"}", await response.Content.ReadAsStringAsync());
+            Assert.Equal("{\"answer\":\"x=2\",\"steps\":\"Subtract 1 from both sides: x=2.\",\"points\":\"Linear equations\"}", await response.Content.ReadAsStringAsync());
             using var sent = JsonDocument.Parse(f.Handler.Calls.Last().Body);
             Assert.Equal(subject, sent.RootElement.GetProperty("subject").GetString()); Assert.Equal("question", sent.RootElement.GetProperty("question").GetString());
             Assert.Equal("data:image/png;base64,original", sent.RootElement.GetProperty("image").GetString());
@@ -225,10 +225,10 @@ public sealed class AiTutorBoundaryTests
 
     [Theory]
     [InlineData(false, 0)] [InlineData(false, 1)] [InlineData(true, 0)] [InlineData(true, 1)]
-    public async Task CompleteResponseBoundAllowsLargeOpaqueTokensAsync(bool chunked, int over)
+    public async Task CompleteResponseBoundAllowsLargeWorkedSolutionsAsync(bool chunked, int over)
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
-        const string prefix = "{\"token\":\""; const string suffix = "\"}";
+        const string prefix = "{\"answer\":\"a\",\"steps\":\""; const string suffix = "\",\"points\":\"\"}";
         var bytes = Encoding.UTF8.GetBytes(prefix + new string('t', AiTutorJson.MaxBytes + over - prefix.Length - suffix.Length) + suffix);
         using var stream = new CountingStream(bytes); var content = chunked ? new StreamContent(stream) : (HttpContent)new ByteArrayContent(bytes);
         content.Headers.ContentType = new("application/json"); f.Handler.Respond = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
@@ -242,11 +242,13 @@ public sealed class AiTutorBoundaryTests
     public async Task ResponseProjectionPreservesUnicodeAndLoneSurrogatesWithoutExpandingTheBoundAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
-        var body = "{\"token\":\"" + string.Concat(Enumerable.Repeat("😀", (AiTutorJson.MaxBytes - 12) / 4)) + "\"}";
-        Assert.Equal(AiTutorJson.MaxBytes, Encoding.UTF8.GetByteCount(body));
-        var controls = "{\"token\":\"" + string.Concat(Enumerable.Repeat("\\n", (AiTutorJson.MaxBytes - 12) / 2)) + "\"}";
-        foreach (var source in new[] { body, controls, "{\"token\":\"\\ud800\"}" })
+        const string prefix = "{\"answer\":\"a\",\"steps\":\""; const string suffix = "\",\"points\":\"\"}";
+        foreach (var atom in new[] { "😀", "e\u0301", "\\n", "\\ud800" })
         {
+            var available = AiTutorJson.MaxBytes - prefix.Length - suffix.Length;
+            var size = Encoding.UTF8.GetByteCount(atom);
+            var source = prefix + string.Concat(Enumerable.Repeat(atom, available / size)) + new string('a', available % size) + suffix;
+            Assert.Equal(AiTutorJson.MaxBytes, Encoding.UTF8.GetByteCount(source));
             f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(source));
             using var request = Request("{\"subject\":\"\",\"question\":\"q\"}", Solve); using var response = await client.SendAsync(request);
             Assert.Equal(200, (int)response.StatusCode); Assert.Equal(source, await response.Content.ReadAsStringAsync());
@@ -254,16 +256,66 @@ public sealed class AiTutorBoundaryTests
     }
 
     [Fact]
-    public async Task UnsupportedEncodingBadUtf8AndMalformedSolveObjectsStaySafeAsync()
+    public async Task SolvePreservesAllThreeStringsAndDropsTokenAndUnknownFieldsAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
-        foreach (var kind in new[] { "encoding", "utf8", "charset", "null", "number", "empty", "missing", "wrong-endpoint" })
+        var answer = " \uFEFFx=2😀e\u0301\t";
+        var steps = "\n  First step.\n" + new string('s', 30_000) + "\n最后一步😀\n";
+        foreach (var points in new[] { "", "  \uFEFF", "Linear equations\ne\u0301" })
+        {
+            f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new { answer, steps, points, token = "discard-token", ignored = new { secret = "private" } })));
+            using var request = Request("{\"subject\":\"\",\"question\":\"q\"}", Solve); using var response = await client.SendAsync(request);
+            Assert.Equal(200, (int)response.StatusCode); Assert.True(response.Headers.CacheControl!.NoStore);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(new[] { "answer", "steps", "points" }, json.RootElement.EnumerateObject().Select(x => x.Name));
+            Assert.Equal(answer, json.RootElement.GetProperty("answer").GetString()); Assert.Equal(steps, json.RootElement.GetProperty("steps").GetString());
+            Assert.Equal(points, json.RootElement.GetProperty("points").GetString());
+        }
+        // U+0085 is usable under the provider's ECMAScript trim semantics.
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"answer\":\"\\u0085\",\"steps\":\"\\u0085\",\"points\":\"\"}"));
+        using var usable = Request("{\"subject\":\"\",\"question\":\"q\"}", Solve); using var accepted = await client.SendAsync(usable);
+        Assert.Equal(200, (int)accepted.StatusCode);
+        using var acceptedJson = JsonDocument.Parse(await accepted.Content.ReadAsStringAsync());
+        Assert.Equal("\u0085", acceptedJson.RootElement.GetProperty("answer").GetString()); Assert.Equal("\u0085", acceptedJson.RootElement.GetProperty("steps").GetString());
+    }
+
+    [Fact]
+    public async Task EverySolveFieldIsRequiredAndTypedAndAnswerAndStepsMustBeUsableAsync()
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        var invalid = new List<string> { "{\"token\":\"private\"}", "{}", "[]", "null", "{", "private" };
+        foreach (var field in new[] { "answer", "steps", "points" })
+        {
+            var fields = new Dictionary<string, object?> { ["answer"] = "answer", ["steps"] = "steps", ["points"] = "" };
+            fields.Remove(field); invalid.Add(JsonSerializer.Serialize(fields));
+            foreach (var value in new object?[] { null, 1, true, new[] { "private" }, new { secret = "private" } })
+            { fields[field] = value; invalid.Add(JsonSerializer.Serialize(fields)); }
+            if (field == "points") continue;
+            foreach (var blank in new[] { "", " \t\r\n", "\uFEFF\u00A0\u2028\u3000" })
+            { fields[field] = blank; invalid.Add(JsonSerializer.Serialize(fields)); }
+        }
+        foreach (var body in invalid)
+        {
+            f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(body));
+            using var request = Request("{\"subject\":\"\",\"question\":\"q\"}", Solve); using var response = await client.SendAsync(request);
+            Assert.Equal(502, (int)response.StatusCode); Assert.True(response.Headers.CacheControl!.NoStore);
+            Assert.Equal("{\"error\":{\"code\":\"AI_TUTOR_UPSTREAM_ERROR\",\"message\":\"AI Tutor returned an unavailable or invalid response.\"}}", await response.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(invalid.Count, f.Handler.Calls.Count);
+    }
+
+    [Fact]
+    public async Task UnsupportedEncodingBadUtf8AndWrongEndpointSolveErrorsStaySafeAsync()
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        foreach (var kind in new[] { "encoding", "utf8", "charset", "media", "wrong-endpoint" })
         {
             f.Handler.Respond = (_, _) =>
             {
-                var r = AiTutorFactory.Response(kind switch { "null" => "{\"token\":null}", "number" => "{\"token\":1}", "empty" => "{\"token\":\"\"}", "missing" => "{}", "wrong-endpoint" => "{\"error\":{\"code\":\"PROBLEM_UNRECOGNIZED\",\"message\":\"private\"}}", _ => "{\"token\":\"private\"}" }, kind == "wrong-endpoint" ? 422 : 200);
+                var r = AiTutorFactory.Response(kind == "wrong-endpoint" ? "{\"error\":{\"code\":\"PROBLEM_UNRECOGNIZED\",\"message\":\"private\"}}" : "{\"answer\":\"private\",\"steps\":\"private\",\"points\":\"\"}", kind == "wrong-endpoint" ? 422 : 200);
                 if (kind == "encoding") r.Content.Headers.ContentEncoding.Add("gzip");
                 if (kind == "charset") r.Content.Headers.ContentType!.CharSet = "utf-16";
+                if (kind == "media") r.Content.Headers.ContentType = new("text/html");
                 if (kind == "utf8") { r.Content = new ByteArrayContent([0xff]); r.Content.Headers.ContentType = new("application/json"); }
                 return Task.FromResult(r);
             };

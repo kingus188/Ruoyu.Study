@@ -82,9 +82,11 @@ public sealed class AiTutorClient(IHttpClientFactory factory, AiTutorOptions opt
                 var result = new Dictionary<string, string>();
                 if (solve)
                 {
-                    var token = AiTutorJson.String(root, "token");
-                    if (string.IsNullOrEmpty(token)) return Upstream(ct);
-                    result["token"] = token;
+                    var answer = AiTutorJson.String(root, "answer"); var steps = AiTutorJson.String(root, "steps");
+                    var points = AiTutorJson.String(root, "points");
+                    if (answer is null || steps is null || points is null
+                        || AiTutorJson.Trim(answer).Length == 0 || AiTutorJson.Trim(steps).Length == 0) return Upstream(ct);
+                    result["answer"] = answer; result["steps"] = steps; result["points"] = points;
                 }
                 else
                 {

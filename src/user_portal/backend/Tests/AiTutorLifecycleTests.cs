@@ -129,14 +129,14 @@ public sealed class AiTutorLifecycleTests
                 "connect-timeout" => throw new HttpRequestException("exception-canary", new TimeoutException("nested-canary")),
                 "public" => Task.FromResult(AiTutorFactory.Response("{\"error\":{\"code\":\"INVALID_REQUEST\",\"message\":\"message-canary\",\"details\":\"details-canary\"}}", 400)),
                 "malformed" => Task.FromResult(AiTutorFactory.Response("malformed-canary")),
-                _ => Task.FromResult(AiTutorFactory.Response("{\"token\":\"token-canary\",\"unknown\":\"response-canary\"}"))
+                _ => Task.FromResult(AiTutorFactory.Response("{\"answer\":\"answer-canary\",\"steps\":\"steps-canary\",\"points\":\"points-canary\",\"token\":\"token-canary\",\"unknown\":\"response-canary\"}"))
             };
             var context = Context(); context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"subject\":\"subject-canary\",\"question\":\"question-canary\",\"image\":\"data:image/png;base64,image-canary\",\"unknown\":\"unknown-canary\"}"));
             var result = Assert.IsType<ContentResult>(await Service(f).ExecuteAsync(context.Request, true));
             Assert.Equal(kind switch { "success" => 200, "public" => 400, "connect-timeout" => 504, _ => 502 }, result.StatusCode);
         }
         Assert.NotEmpty(f.Logs.Messages); Assert.Contains(f.Logs.Messages, x => x.Contains("AI Tutor request failed"));
-        foreach (var canary in new[] { "subject-canary", "question-canary", "image-canary", "unknown-canary", "token-canary", "response-canary", "message-canary", "details-canary", "exception-canary", "nested-canary", "malformed-canary", "ai-secret-canary" })
+        foreach (var canary in new[] { "subject-canary", "question-canary", "image-canary", "unknown-canary", "answer-canary", "steps-canary", "points-canary", "token-canary", "response-canary", "message-canary", "details-canary", "exception-canary", "nested-canary", "malformed-canary", "ai-secret-canary" })
             Assert.DoesNotContain(f.Logs.Messages, x => x.Contains(canary));
         Assert.Equal(6, f.Handler.Calls.Count);
     }
