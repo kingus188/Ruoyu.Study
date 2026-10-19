@@ -118,6 +118,10 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
     if (preview.value?.url !== url) return
     releasePreview(); error.value = '图片暂时无法预览，请重新选择。'
   }
+  function removeImage() {
+    if (!available.value || busy.value) return
+    releasePreview(); error.value = ''
+  }
   async function send(text = draft.value, supplied?: TutorTurn) {
     if (!available.value || busy.value) return
     const input: TutorTurn = supplied ?? { role: 'user', content: text, ...(preview.value ? { image: preview.value.image } : {}) }
@@ -168,5 +172,5 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   watch(sessionKey, reset, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
   return { busy, draft, messages, history, preview, error, announcement, phase, available, canSend, canRetry, historyProblem, status,
-    reset, stop, send, retry, example, selectImage, previewFailed }
+    reset, stop, send, retry, example, selectImage, previewFailed, removeImage }
 }

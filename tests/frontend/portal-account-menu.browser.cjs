@@ -63,7 +63,15 @@ async function open(page, trigger = '.topbar-account') {
     try {
       for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [1024, 900], [1440, 900]]) {
         await page.setViewportSize({ width, height })
+        const unframed = async () => check(await page.locator('.topbar-account').evaluate(el => {
+          const style = getComputedStyle(el)
+          return style.borderTopWidth === '0px' && style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.boxShadow === 'none' && el.getBoundingClientRect().height >= 44
+        }), `${role}/${width}: unframed account entry retains its touch target`)
+        await unframed()
+        await page.locator('.topbar-account').hover()
+        await unframed()
         await open(page)
+        await unframed()
         const menu = page.locator('.account-menu')
         const bounds = await menu.boundingBox()
         check(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1, `${role}/${width}: menu fits`)

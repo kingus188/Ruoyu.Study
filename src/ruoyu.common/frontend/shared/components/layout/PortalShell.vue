@@ -375,21 +375,20 @@ const icons: Record<string, string> = {
   align-items: center;
   gap: 6px;
   height: 44px;
-  padding: 4px 8px 4px 4px;
+  padding: 0;
   flex: none;
-  border: 1px solid color-mix(in srgb, var(--color-brand) 25%, var(--color-border));
-  border-radius: var(--radius-full);
-  background: var(--color-surface-elevated);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text-primary);
   font-family: var(--font-display);
   font-size: 13px;
   cursor: pointer;
-  box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--color-brand) 45%, transparent);
 }
 
 .account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); }
 .account-site-label { font-family: var(--font-sans); font-size: 11px; white-space: nowrap; }
-.topbar-account:hover { background: var(--color-surface-subtle); }
+.topbar-account:hover, .topbar-account[aria-expanded="true"] { background: transparent; color: var(--color-brand); }
 .topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 .portal-view--bare {

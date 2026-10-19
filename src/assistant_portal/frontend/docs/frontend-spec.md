@@ -46,7 +46,7 @@
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 当前站点与账号菜单（按权限显示切站目标）
+   ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
    ├─ 上传：PageHead + 代传卡片 + UploadZone + 指纹去重/AI/审核步骤
    ├─ 记录：PageHead + RecordList(category="uploads", embedded)
    ├─ 审核：PageHead + RecordList(category="pending", embedded)

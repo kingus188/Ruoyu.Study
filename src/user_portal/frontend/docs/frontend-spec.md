@@ -73,7 +73,7 @@ src/user_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 当前站点与账号菜单（按权限显示切站目标）
+   ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
    ├─ PageHead（当前一级页）
    ├─ 记录：UploadZone（紧凑上传）+ RecordList(category="pending", embedded)
    ├─ 错题：RecordList(category="mistake", embedded)
@@ -454,7 +454,7 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## AI 辅导
 
-主导航 AI 辅导使用 `AiTutor` / `useAiTutor`，通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答。安全文本显示、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化或依赖；发音能力保持独立。
+主导航 AI 辅导使用 `AiTutor` / `useAiTutor`，桌面与手机均为单列对话和一个提问框；图片、拍照、发送/停止集中在框内，空白页只保留简短欢迎与一个示例入口。已选图片可在发送前移除，对话开始后隐藏欢迎与示例；错误、重试和历史限制按需出现。通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答。安全文本显示、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化或依赖；发音能力保持独立。
 
 ## Textbook audio
 

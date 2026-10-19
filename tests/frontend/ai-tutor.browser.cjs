@@ -42,12 +42,12 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404).end() }
 })
 
-async function open(width, height, empty = false) {
+async function open(width, height, empty = false, keyboard = false) {
   const page = await browser.newPage({ viewport: { width, height }, extraHTTPHeaders: empty ? { 'X-Fixture-No-Student': '1' } : {} })
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(data:|blob:)/.test(request.url())) external.push(request.url()) })
-  await page.addInitScript(({ students, userInfo, empty }) => {
+  await page.addInitScript(({ students, userInfo, empty, keyboard }) => {
     const token = `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 }))}.fixture`
     localStorage.setItem('authToken', token)
     localStorage.setItem('userData', JSON.stringify({ userInfo, students: empty ? [] : students, hasStudent: !empty }))
@@ -55,7 +55,11 @@ async function open(width, height, empty = false) {
     const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL)
     URL.createObjectURL = value => { window.__tutorUrls.created++; return create(value) }
     URL.revokeObjectURL = value => { window.__tutorUrls.revoked++; return revoke(value) }
-  }, { students, userInfo, empty })
+    if (keyboard) {
+      window.__tutorViewport = Object.assign(new EventTarget(), { width: innerWidth, height: innerHeight, offsetTop: 0, offsetLeft: 0, scale: 1 })
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: window.__tutorViewport })
+    }
+  }, { students, userInfo, empty, keyboard })
   await page.goto(base)
   await page.getByRole('heading', { name: '记录', exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
@@ -64,13 +68,19 @@ async function open(width, height, empty = false) {
   return page
 }
 async function click(page, selector) { await page.locator(selector).evaluate(el => el.click()) }
-async function settle(page) { await page.locator('[data-tutor-send]').filter({ hasText: '发送 →' }).waitFor(); await page.waitForFunction(() => !document.querySelector('[data-tutor-stop]')) }
+async function settle(page) { await page.locator('[data-tutor-send]').waitFor({ state: 'visible' }); await page.waitForFunction(() => !document.querySelector('[data-tutor-stop]')) }
 async function send(page, value) { await page.locator('#ai-tutor-input').fill(value); await click(page, '[data-tutor-send]'); await settle(page) }
 async function noOverflow(page) {
   check(await page.evaluate(() => {
     const view = document.querySelector('.portal-view')
     return document.documentElement.scrollWidth <= innerWidth + 1 && view.scrollWidth <= view.clientWidth + 1
   }), 'document and content have no horizontal overflow')
+}
+async function composerFits(page) {
+  check(await page.locator('.tutor-composer').evaluate(el => {
+    const bounds = el.getBoundingClientRect(), view = el.closest('.portal-view').getBoundingClientRect()
+    return bounds.left >= view.left && bounds.right <= view.right + 1 && bounds.top >= view.top && bounds.bottom <= Math.min(view.bottom, visualViewport.height + visualViewport.offsetTop) + 1
+  }), 'composer fits above mobile navigation and inside the visible viewport')
 }
 async function reset(page) { await click(page, '[data-tutor-new]'); await page.waitForFunction(() => !document.querySelector('.tutor-message')) }
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
@@ -82,9 +92,12 @@ async function screenshot(page, name) {
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
-  for (const [width, height] of [[360, 800], [390, 844], [1024, 900], [1440, 900]]) {
+  for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [1024, 900], [1440, 900]]) {
     const page = await open(width, height)
     await noOverflow(page)
+    await composerFits(page)
+    check(await page.locator('.tutor-material, .tutor-capture, .tutor-classroom-heading, .tutor-message-avatar').count() === 0, 'single conversation omits the old card/banner/avatar hierarchy')
+    check(await page.locator('.tutor-intro').isVisible() && await page.locator('[data-tutor-example]').isVisible(), 'empty state has one question and one example entry')
     check(await page.getByRole('heading', { name: 'AI 辅导', exact: true }).isVisible(), 'tutoring navigation opens the real component')
     check(await page.locator('[data-tutor-solution]').count() === 0, 'no detailed-answer unlock exists')
     check(await page.locator('[data-tutor-file="camera"]').getAttribute('capture') === 'environment', 'camera requests rear camera')
@@ -96,6 +109,7 @@ async function screenshot(page, name) {
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant p')?.textContent.includes('1. 理解'))
     check(await page.locator('[data-tutor-stop]').count() === 1, 'first text visible before continuation and EOF')
     check(await page.locator('[data-tutor-send]').isDisabled(), 'serializes pending sends')
+    check(await page.locator('.tutor-intro,[data-tutor-example]').count() === 0, 'conversation replaces welcome and example')
     check(chats.at(-1).messages[0].content === 'Solve x + 1 = 3 with detailed steps.', 'actual first question sent')
     await screenshot(page, `student-tutor-${width}-streaming`)
     gates.shift()(); await settle(page)
@@ -118,12 +132,18 @@ async function screenshot(page, name) {
     await page.locator('[data-tutor-file="album"]').setInputFiles({ name: 'question.png', mimeType: 'image/png', buffer: png })
     await page.locator('.tutor-preview img').waitFor()
     check(await page.locator('.tutor-preview img').evaluate(el => el.naturalWidth === 1), 'real PNG preview decodes')
+    const beforeRemove = chats.length
+    await click(page, '[data-tutor-remove]')
+    check(await page.locator('.tutor-preview').count() === 0 && chats.length === beforeRemove, 'staged image can be removed without sending')
+    await page.locator('[data-tutor-file="album"]').setInputFiles({ name: 'question.png', mimeType: 'image/png', buffer: png })
+    await page.locator('.tutor-preview img').waitFor()
     nextReply = { text: '1. 完整步骤\n' + '解'.repeat(2001) + '\n答：56 cm。' }
     await click(page, '[data-tutor-send]'); await settle(page)
     check(chats.at(-1).messages[0].image === 'data:image/png;base64,' + png.toString('base64'), 'actual selected photo bytes reach chat')
     await send(page, 'Explain the units')
     check(chats.at(-1).messages[0].image.endsWith(png.toString('base64')) && Array.from(chats.at(-1).messages[1].content).length > 2000, 'photo and long assistant history retained')
     await noOverflow(page)
+    await composerFits(page)
     await screenshot(page, `student-tutor-${width}-conversation`)
     await page.locator('.tutor-thread').evaluate(el => el.scrollTop = 0); await screenshot(page, `student-tutor-${width}-photo-history`); await page.locator('.tutor-thread').evaluate(el => el.scrollTop = el.scrollHeight)
     check(await page.locator('.portal-topbar').evaluate(el => el.getBoundingClientRect().top >= 0), 'automatic scrolling keeps header fixed')
@@ -156,6 +176,36 @@ async function screenshot(page, name) {
     check(await page.getByRole('button', { name: 'AI 辅导', exact: true }).count() === 0, 'logout hides navigation')
     await page.close()
   }
+  const keyboard = await open(390, 844, false, true)
+  await keyboard.locator('#ai-tutor-input').focus()
+  for (const withPhoto of [false, true]) {
+    if (withPhoto) {
+      await keyboard.locator('[data-tutor-file="album"]').setInputFiles({ name: 'keyboard.png', mimeType: 'image/png', buffer: png })
+      await keyboard.locator('.tutor-preview img').waitFor()
+    }
+    for (const height of [380, 320, 260]) {
+      await keyboard.evaluate(height => {
+        Object.assign(window.__tutorViewport, { height, offsetTop: height === 320 ? 24 : 0 })
+        window.__tutorViewport.dispatchEvent(new Event('resize'))
+        window.__tutorViewport.dispatchEvent(new Event('scroll'))
+      }, height)
+      await composerFits(keyboard)
+      check(await keyboard.locator('[data-tutor-send]').isVisible(), 'send remains available in a keyboard-only viewport change')
+      if (withPhoto) check(await keyboard.locator('[data-tutor-remove]').evaluate(el => {
+        const b = el.getBoundingClientRect(), composer = el.closest('form').getBoundingClientRect()
+        return b.top >= composer.top && b.bottom <= composer.bottom && b.right <= composer.right
+      }), 'photo removal stays inside the compact composer')
+      await screenshot(keyboard, `student-tutor-keyboard-${height}${withPhoto ? '-photo' : ''}`)
+    }
+  }
+  await keyboard.evaluate(() => {
+    Object.assign(window.__tutorViewport, { height: innerHeight, offsetTop: 0 })
+    window.__tutorViewport.dispatchEvent(new Event('resize'))
+  })
+  check(await keyboard.locator('.tutor-intro').isVisible() && await keyboard.locator('[data-tutor-example]').isVisible(), 'welcome and example recover after keyboard dismissal')
+  await click(keyboard, '[data-tutor-remove]')
+  check(await keyboard.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'keyboard photo cleanup releases its preview')
+  await keyboard.close()
   const empty = await open(390, 844, true)
   check(await empty.getByRole('heading', { name: '先选择一名学生' }).isVisible(), 'missing student empty state')
   check(await empty.locator('#ai-tutor-input').count() === 0, 'missing student cannot compose'); await empty.close()
@@ -163,5 +213,5 @@ async function screenshot(page, name) {
   check(!requests.some(r => /ai-tutor.*(recognize|solve)/.test(r.path)), 'no recognition or solve preflight')
   check(disconnected >= 4, 'stop/navigation cancels live HTTP streams')
   check(errors.length === expectedHttpErrors.length && errors.every((text, i) => text === `Failed to load resource: the server responded with a status of ${expectedHttpErrors[i]} (${{400:'Bad Request',413:'Payload Too Large',502:'Bad Gateway',503:'Service Unavailable',504:'Gateway Timeout'}[expectedHttpErrors[i]]})`), errors.join('\n')); check(external.length === 0, 'only loopback/data/blob requests')
-  console.log(`Student AI tutor: 4 viewport flows, ${checks} assertions, ${chats.length} controlled chat requests, ${disconnected} stream disconnects, no unexpected browser errors or external requests.`)
+  console.log(`Student AI tutor: 6 viewport flows and 6 keyboard-only states, ${checks} assertions, ${chats.length} controlled chat requests, ${disconnected} stream disconnects, no unexpected browser errors or external requests.`)
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => { for (const gate of gates) gate(); if (browser) await browser.close(); server.close() })
