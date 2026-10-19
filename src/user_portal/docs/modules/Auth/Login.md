@@ -27,6 +27,14 @@
 
 共享令牌协议、应用头与配置、学生 HTTP 客户端和降级规则只在[共享认证文档](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)维护。本能力不改变账户配置、持久化、Token 刷新、退出、SSO、数据库或部署配置。
 
+## Disabled SMS policy
+
+A valid provider disabled-policy failure from either SMS action returns exactly403 `{success:false,code:"SMS_LOGIN_DISABLED",message:"短信登录已停用，请使用账号密码登录"}` before membership/backfill/subject/student work. Legacy failures, password/refresh/SSO and successful initialization keep their existing semantics. Recognition, cancellation/privacy, provider compatibility and unknown-outcome limits are defined in the [shared disabled-SMS contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#disabled-sms-policy-failures). `LoginOptionsBoundaryTests` covers stale discovery and direct actions; `SmsDisabledCancellationTests` checks cancellation and zero denied-login business calls. The Release commands below run these controlled tests.
+
+## Login options
+
+Anonymous `GET /api/auth/login-options` reads this Portal's configured SignaCore application on every call. Exact booleans, safe502 failures, no-store headers, cancellation, provider compatibility and display-only limits are defined in the [shared login-options contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#anonymous-login-options). Password login remains independent during discovery failure. `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real route and DI with synthetic provider responses.
+
 ## Self-service password change
 
 `POST /api/auth/change-password` accepts `currentPassword` and `newPassword` for an authenticated session whose validated `auth_method` is exactly `Password`. The Portal stores no password; the shared endpoint proxies the change to SignaCore. The result codes, fixed messages, no-store headers, cancellation/unknown-outcome behavior and caller logout responsibility are defined in the [shared password-change contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change).

@@ -9,6 +9,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import tempfile
 import threading
@@ -35,6 +36,7 @@ class RegisterAppsBearer(unittest.TestCase):
             "audienceMode": "Shared", "clientType": "Confidential",
             "allowAuthorizationCode": False, "allowRefreshToken": False,
             "redirectUris": [], "postLogoutRedirectUris": [],
+            "sms-policy": {"mode": "Disabled", "profileKey": None},
         } for app in self.apps}
         # Match the unchanged ADMIN inputs so before/after comparison is meaningful.
         self.policies["synthetic-client-ADMIN"]["callback"] = {
@@ -43,7 +45,14 @@ class RegisterAppsBearer(unittest.TestCase):
         self.write_failure = False
         self.login_failure = False
         self.logout_failure = False
+        self.sms_write_failure = False
+        self.readback_failure = None
+        self.sms_written = False
+        self.pause_readback = False
+        self.readback_started = threading.Event()
+        self.resume_readback = threading.Event()
         self.requests = []
+        self.request_fields = []
         self.violations = []
         self.sessions = 0
         self.revocations = 0
@@ -78,6 +87,8 @@ class RegisterAppsBearer(unittest.TestCase):
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 payload = json.loads(body) if body else None
                 fixture.requests.append((self.command, path))
+                fixture.request_fields.append((self.command, path,
+                                               sorted(payload) if isinstance(payload, dict) else []))
                 fixture.private_snapshots.extend(
                     (p.name, p.stat().st_mode & 0o777)
                     for p in fixture.directory.glob("signacore-register.*/**/*") if p.is_file())
@@ -130,7 +141,53 @@ class RegisterAppsBearer(unittest.TestCase):
                         {"key": "jwt.audience", "value": "QuantumZhou.microservices"},
                     ]})
                 elif path == "/api/admin/apps" and self.command == "GET":
-                    self.reply(200, fixture.apps)
+                    # Return stored state, never the script's requested values.
+                    apps = [{**app,
+                             "smsLoginMode": fixture.policies[app["appId"]]["sms-policy"]["mode"],
+                             "smsProfileKey": fixture.policies[app["appId"]]["sms-policy"]["profileKey"]}
+                            for app in fixture.apps]
+                    if fixture.sms_written:
+                        if fixture.pause_readback:
+                            fixture.readback_started.set()
+                            fixture.resume_readback.wait(timeout=10)
+                        failure = fixture.readback_failure
+                        if failure == "http":
+                            self.reply(503, {"private": SECRET})
+                            return
+                        if failure == "malformed":
+                            self.send_response(200)
+                            self.end_headers()
+                            self.wfile.write(b"[invalid " + SECRET.encode())
+                            return
+                        if failure == "duplicate-field":
+                            self.send_response(200)
+                            self.end_headers()
+                            self.wfile.write(b'[{"appId":"synthetic-client-USER","smsLoginMode":"Disabled",'
+                                             b'"smsLoginMode":"ManualApproval","smsProfileKey":"synthetic-profile"}]')
+                            return
+                        if failure == "object":
+                            apps = {"private": SECRET}
+                        elif failure == "non-object-item":
+                            apps.append(SECRET)
+                        elif failure == "absent":
+                            apps.pop(0)
+                        elif failure == "duplicate":
+                            apps.append(copy.deepcopy(apps[0]))
+                        elif failure == "mode-missing":
+                            apps[0].pop("smsLoginMode")
+                        elif failure == "mode-type":
+                            apps[0]["smsLoginMode"] = True
+                        elif failure == "mode-value":
+                            apps[0]["smsLoginMode"] = "Disabled"
+                        elif failure == "profile-missing":
+                            apps[0].pop("smsProfileKey")
+                        elif failure == "profile-type":
+                            apps[0]["smsProfileKey"] = [SECRET]
+                        elif failure == "profile-value":
+                            apps[0]["smsProfileKey"] = SECRET
+                        elif failure == "null-as-empty":
+                            apps[0]["smsProfileKey"] = ""
+                    self.reply(200, apps)
                 elif path == "/api/admin/apps" and self.command == "POST":
                     app = {"appName": payload["appName"], "appId": "synthetic-client-LEXARBOR"}
                     fixture.apps.append(app)
@@ -160,7 +217,14 @@ class RegisterAppsBearer(unittest.TestCase):
                     elif operation == "oidc-policy":
                         policy.update(payload)
                         self.reply(204)
-                    elif operation in ("callback", "sms-policy"):
+                    elif operation == "sms-policy":
+                        if fixture.sms_write_failure or payload["profileKey"] == "unknown-profile":
+                            self.reply(400, {"private": SECRET})
+                            return
+                        policy[operation] = payload
+                        fixture.sms_written = True
+                        self.reply(204)
+                    elif operation == "callback":
                         policy[operation] = payload
                         self.reply(204)
                     else:
@@ -176,12 +240,13 @@ class RegisterAppsBearer(unittest.TestCase):
         self.thread.start()
 
     def tearDown(self):
+        self.resume_readback.set()
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()
         self.temporary.cleanup()
 
-    def run_script(self, creation=False):
+    def script_environment(self, creation=False, overrides=None):
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(self.directory),
                "IDENTITY_AUTHORITY": self.authority, "SIGNACORE_ADMIN_PASSWORD": PASSWORD,
                "TEACHER_CALLBACK_URL": "http://teacher/api/auth/callback",
@@ -199,14 +264,42 @@ class RegisterAppsBearer(unittest.TestCase):
             env["ALLOW_APP_CREATION"] = "true"
             env.pop("IDENTITY_APP_ID_LEXARBOR")
             env.pop("IDENTITY_APP_SECRET_LEXARBOR")
-        result = subprocess.run(["bash", str(SCRIPT)], env=env, text=True,
-                                capture_output=True, timeout=30)
+        for key, value in (overrides or {}).items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
+        return env
+
+    def assert_private_cleanup(self, result):
         self.assertEqual([], self.violations)
         self.assertEqual([], list(self.directory.glob("signacore-register.*")))
         for canary in (TOKEN, PASSWORD, SECRET):
             self.assertNotIn(canary, result.stdout + result.stderr)
         self.assertTrue(all(mode == 0o600 for _, mode in self.private_snapshots), self.private_snapshots)
+
+    def run_script(self, creation=False, overrides=None):
+        env = self.script_environment(creation, overrides)
+        result = subprocess.run(["bash", str(SCRIPT)], env=env, text=True,
+                                capture_output=True, timeout=30)
+        self.assert_private_cleanup(result)
         return result
+
+    def assert_credentials_unchanged(self):
+        self.assertEqual(["synthetic-client-" + key for key in KEYS],
+                         [app["appId"] for app in self.apps])
+        handoff = (self.directory / "handoff.sh").read_text()
+        for key in KEYS:
+            self.assertIn("export IDENTITY_APP_ID_" + key + "=synthetic-client-" + key + "\n", handoff)
+            self.assertIn("export IDENTITY_APP_SECRET_" + key + "=" + SECRET + "\n", handoff)
+        self.assertFalse(any(method == "POST" and path == "/api/admin/apps"
+                             or "rotate" in path for method, path in self.requests))
+
+    def assert_only_portal_sms_writes(self, runs=1):
+        writes = [(method, path, fields) for method, path, fields in self.request_fields
+                  if path.endswith("/sms-policy")]
+        self.assertEqual(runs * [("PUT", "/api/admin/apps/synthetic-client-" + key + "/sms-policy",
+                                 ["mode", "profileKey"]) for key in KEYS[:3]], writes)
 
     def test_existing_apps_converge_then_repeat_without_registration_changes(self):
         admin = copy.deepcopy(self.policies["synthetic-client-ADMIN"])
@@ -225,6 +318,130 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertFalse(any("redirect-uris" in path for _, path in self.requests))
         self.assertEqual((2, 2), (self.sessions, self.revocations))
         self.assertEqual(0o600, (self.directory / "handoff.sh").stat().st_mode & 0o777)
+        self.assert_only_portal_sms_writes(runs=2)
+        self.assert_credentials_unchanged()
+
+    def test_each_portal_independently_accepts_all_three_modes(self):
+        for key in KEYS[:3]:
+            for mode in ("Disabled", "ManualApproval", "AutoProvision"):
+                with self.subTest(key=key, mode=mode):
+                    overrides = {key + "_SMS_LOGIN_MODE": mode,
+                                 key + "_SMS_PROFILE_KEY": None if mode == "Disabled" else " \tMiXeD-profile\u3000"}
+                    self.assertEqual(0, self.run_script(overrides=overrides).returncode)
+                    for portal in KEYS[:3]:
+                        expected = {"mode": mode if portal == key else "ManualApproval",
+                                    "profileKey": (None if mode == "Disabled" else "MiXeD-profile")
+                                    if portal == key else "synthetic-profile"}
+                        self.assertEqual(expected, self.policies["synthetic-client-" + portal]["sms-policy"])
+                    self.assert_credentials_unchanged()
+        self.assert_only_portal_sms_writes(runs=9)
+
+    def test_enabled_disabled_enabled_and_repeat_converge_stored_state(self):
+        for mode in ("AutoProvision", "Disabled", "ManualApproval", "ManualApproval"):
+            overrides = {key + "_SMS_LOGIN_MODE": mode for key in KEYS[:3]}
+            overrides.update({key + "_SMS_PROFILE_KEY": " \t\u3000" if mode == "Disabled"
+                              else " synthetic-profile " for key in KEYS[:3]})
+            self.assertEqual(0, self.run_script(overrides=overrides).returncode)
+            for key in KEYS[:3]:
+                self.assertEqual({"mode": mode, "profileKey": None if mode == "Disabled"
+                                  else "synthetic-profile"}, self.policies["synthetic-client-" + key]["sms-policy"])
+            self.assert_credentials_unchanged()
+        self.assert_only_portal_sms_writes(runs=4)
+
+    def test_disabled_accepts_empty_or_supplied_normalized_profile(self):
+        for profile in ("", " \tMiXeD-profile\u3000"):
+            self.assertEqual(0, self.run_script(overrides={"USER_SMS_LOGIN_MODE": "Disabled",
+                                                           "USER_SMS_PROFILE_KEY": profile}).returncode)
+            self.assertEqual({"mode": "Disabled", "profileKey": profile.strip() or None},
+                             self.policies["synthetic-client-USER"]["sms-policy"])
+
+    def test_invalid_inputs_fail_before_any_http_or_session(self):
+        for key in KEYS[:3]:
+            for mode in (None, "", "disabled", " ManualApproval", "Other"):
+                with self.subTest(key=key, mode=mode):
+                    self.assertNotEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": mode}).returncode)
+            for mode in ("ManualApproval", "AutoProvision"):
+                for profile in (None, "", " \t\r\n\u3000"):
+                    with self.subTest(key=key, mode=mode, profile=profile):
+                        self.assertNotEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": mode,
+                                                                       key + "_SMS_PROFILE_KEY": profile}).returncode)
+        self.assertEqual([], self.requests)
+        self.assertEqual((0, 0), (self.sessions, self.revocations))
+
+    def test_bad_fresh_readback_fails_safely_and_stops_later_applications(self):
+        for failure in ("http", "malformed", "duplicate-field", "object", "non-object-item", "absent",
+                        "duplicate", "mode-missing", "mode-type", "mode-value", "profile-missing",
+                        "profile-type", "profile-value", "null-as-empty"):
+            with self.subTest(failure=failure):
+                self.sms_written = False
+                self.readback_failure = failure
+                self.requests.clear()
+                overrides = {"USER_SMS_LOGIN_MODE": "Disabled", "USER_SMS_PROFILE_KEY": None} \
+                    if failure == "null-as-empty" else None
+                before = self.revocations
+                result = self.run_script(overrides=overrides)
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual(before + 1, self.revocations)
+                self.assertEqual(2, self.requests.count(("GET", "/api/admin/apps")))
+                self.assertFalse(any("synthetic-client-TEACHER/" in path for _, path in self.requests))
+                # Failure is a partial/unknown outcome, not a rollback of the stored PUT.
+                self.assertEqual("Disabled" if overrides else "ManualApproval",
+                                 self.policies["synthetic-client-USER"]["sms-policy"]["mode"])
+
+    def test_sms_write_rejection_and_unknown_profile_revoke_and_stop(self):
+        for unknown_profile in (False, True):
+            self.sms_write_failure = not unknown_profile
+            self.sms_written = False
+            self.requests.clear()
+            before = self.revocations
+            result = self.run_script(overrides={"USER_SMS_PROFILE_KEY": "unknown-profile"}
+                                     if unknown_profile else None)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual(before + 1, self.revocations)
+            self.assertEqual(1, self.requests.count(("GET", "/api/admin/apps")))
+            self.assertFalse(any("synthetic-client-TEACHER/" in path for _, path in self.requests))
+
+    def test_other_apps_keep_existing_mutation_sequence(self):
+        self.assertEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": "Disabled"
+                                                       for key in KEYS[:3]}).returncode)
+        for key in KEYS[3:]:
+            operations = [(method, path.split("/", 5)[5]) for method, path in self.requests
+                          if method != "GET" and path.startswith("/api/admin/apps/synthetic-client-" + key + "/")]
+            expected = [("PUT", "callback"), ("PUT", "audience-mode")]
+            if key == "LEXARBOR":
+                expected = [("PUT", "callback"), ("POST", "oidc/redirect-uris"),
+                            ("POST", "oidc/redirect-uris"), ("PUT", "audience-mode"),
+                            ("PUT", "oidc-policy")]
+            self.assertEqual(expected, operations)
+            self.assertEqual({"mode": "Disabled", "profileKey": None},
+                             self.policies["synthetic-client-" + key]["sms-policy"])
+        self.assert_only_portal_sms_writes()
+        self.assert_credentials_unchanged()
+
+    def test_signal_exit_revokes_and_removes_private_session_files(self):
+        for sig, expected in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
+            with self.subTest(signal=sig):
+                self.pause_readback = True
+                self.sms_written = False
+                self.readback_started.clear()
+                self.resume_readback.clear()
+                before = self.revocations
+                process = subprocess.Popen(["bash", str(SCRIPT)], env=self.script_environment(),
+                                           text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    self.assertTrue(self.readback_started.wait(timeout=10))
+                    process.send_signal(sig)
+                    self.resume_readback.set()
+                    stdout, stderr = process.communicate(timeout=15)
+                    result = subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+                    self.assertEqual(expected, result.returncode)
+                    self.assertEqual(before + 1, self.revocations)
+                    self.assert_private_cleanup(result)
+                finally:
+                    self.resume_readback.set()
+                    if process.poll() is None:
+                        process.kill()
+                        process.communicate()
 
     def test_surplus_registration_delete_uses_bearer_and_guard(self):
         policy = self.policies["synthetic-client-LEXARBOR"]

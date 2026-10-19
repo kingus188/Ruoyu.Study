@@ -136,6 +136,8 @@ builder.Services.Configure<IdentitySmsSettings>(opts =>
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
 builder.Services.AddIdentityPasswordChange();
+builder.Services.AddIdentityLoginOptions();
+builder.Services.AddIdentitySmsActions();
 
 // Shared MistakeUploadBff controllers are discovered from the project reference; in User
 // Portal their per-request studentId must belong to the authenticated account.
@@ -212,6 +214,7 @@ app.Use(async (context, next) =>
 });
 
 app.UsePasswordChangeNoStore();
+app.UseLoginOptionsNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 

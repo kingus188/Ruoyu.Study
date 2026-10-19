@@ -9,3 +9,8 @@ export type LoginSuccess<T> = T & {
   accessToken: string
   userInfo: { userId: string }
 }
+
+export interface LoginOptions {
+  passwordEnabled: boolean
+  smsLoginEnabled: boolean
+}
