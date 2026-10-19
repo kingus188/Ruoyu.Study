@@ -23,10 +23,12 @@ builder.Services.AddHttpClient("IdentityService");
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
 builder.Services.AddIdentityPasswordChange();
+builder.Services.AddIdentityLoginOptions();
 builder.Services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>();
 
 var app = builder.Build();
 app.UsePasswordChangeNoStore();
+app.UseLoginOptionsNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

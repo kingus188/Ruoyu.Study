@@ -50,6 +50,26 @@ dotnet test src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/Ruoyu.S
 
 此共享层只完成认证交换，权限、学科与关联学生初始化仍由各门户在取得 `userId` 后负责。
 
+### Anonymous login options
+
+All three Portals expose anonymous `GET /api/auth/login-options`. Success is exactly HTTP200 `{ "passwordEnabled": true, "smsLoginEnabled": false }`, with both values taken from SignaCore rather than inferred or defaulted. These booleans describe permitted methods, not account/password existence, admission or SMS delivery. A fresh lookup reads the provider's committed application policy; the BFF has no startup or persistent capability cache.
+
+`AddIdentityLoginOptions()` registers a dedicated `IdentityLoginOptions` client using the host's existing `IdentitySmsSettings` (Authority/AppId/AppSecret). It makes one GET to `{Authority.TrimEnd('/')}/api/gateway/auth-capabilities` with only the configured gateway application headers. Browser query/body/header selectors, Authorization, Cookie and tracing baggage are not forwarded. Its production handler disables redirects, cookies, decompression and activity-header propagation, removes default HTTP loggers, and preserves normal HTTP/HTTPS transport validation. No retry or administrator-app-list read occurs.
+
+The complete send/read operation has one fixed10-second deadline and a4096-byte limit, checked against declared length and actual streamed bytes through EOF. Only HTTP200 with exactly one case-sensitive `passwordEnabled` and `smsLoginEnabled`, each a JSON boolean, is accepted. Missing, duplicate, additional or differently cased fields fail. A valid false is preserved.
+
+| Condition | HTTP and exact body |
+|---|---|
+| Valid capability response | 200 `{passwordEnabled,smsLoginEnabled}` (booleans only) |
+| Missing route, invalid configured credentials, non200 including401/redirect/429, invalid configuration/JSON, oversize, timeout, transport or read failure | 502 `{success:false,code:"LOGIN_OPTIONS_UNAVAILABLE",message:"暂时无法获取登录方式，请使用账号密码登录"}` |
+| Incoming cancellation before send, during send/read or before projection | Propagated `OperationCanceledException`; no business response |
+
+`UseLoginOptionsNoStore()` runs after routing and before authentication/authorization in every host. It registers `Cache-Control:no-store` before response start for matched endpoints, including case/trailing-slash variants and early responses. Provider errors never become end-user401 or expose upstream bodies, headers, URIs, credentials or exceptions; logs contain only a fixed English category. Each request owns and disposes its messages, streams and deadline. Concurrent calls remain independent.
+
+This route makes no membership/student calls or state writes and does not gate existing password/SSO/refresh/me/callback flows. Password login remains usable when discovery fails. Displayed options can become stale; direct provider actions remain authoritative and this read does not revoke existing sessions. Operators must deploy a compatible SignaCore version containing capability PR610 (merge `faab5a82ad0accaff539447415d567da98197b65`) before using discovery. No live provider rollout is performed here. Rollback removes the additive route/registrations; it changes no policy or stored state.
+
+`IdentityLoginOptionsClientTests` covers exact JSON, byte4096/4097, dishonest/missing lengths, chunked reads, failures, deterministic deadlines, cancellation priority, fresh independent applications and production-handler redirect/cookie/tracing boundaries on numeric-loopback port0. `LoginOptionsControllerTests` and each host's `LoginOptionsBoundaryTests` cover real DI/routes, three mode fixtures, ignored selectors, safe no-store responses, concurrent freshness and password access during outage. Run the shared test command above plus each Portal's documented Release build/test commands and the repository quick check. These controlled tests require no real SMS/account/deployment.
+
 ### Self-service password change
 
 `PasswordChangeController` provides `POST /api/auth/change-password` in all three Portals. It uses each host's default validated Bearer principal, with no additional staff-role requirement. Only an exact, ordinal `auth_method=Password` claim can proceed; `Sms`, `RefreshToken` (including SSO), `WeChat`, `LDAP`, missing claims and other case/value variants cannot. An account's historical password credentials do not establish eligibility for its current session.
