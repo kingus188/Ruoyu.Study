@@ -6,6 +6,7 @@ Teaching Staff 定义教职人员的业务身份及其学科分配。认证账�
 
 **Staff Membership**:
 Account 在平台中拥有 Teacher 或 Assistant 业务身份的事实。
+已有的 Teacher 与 Assistant 双身份分别构成有效授权，不因并存而失效。
 _Avoid_: Account、Credential、Role Claim
 
 **Teacher**:
@@ -13,7 +14,7 @@ _Avoid_: Account、Credential、Role Claim
 _Avoid_: Account、Reviewer
 
 **Assistant**:
-协助处理学习内容和审核工作的 Staff Membership，与 Teacher 身份互斥。
+协助处理学习内容和审核工作的 Staff Membership。
 _Avoid_: Teacher、Account
 
 **Subject Assignment**:

@@ -40,13 +40,14 @@
 当前站点始终作为非跳转项显示。其他站点必须通过 `utils/portalAccess.ts` 的本次检查才进入 DOM，不显示无权限、未知或禁用目标，也不从缓存、JWT 解码或其他站点的 localStorage 推断权限：
 
 - 每次打开先用本站 token 读取本站 `api/auth/me`（沿用 `apiUrl` 的根路径/相对路径），要求 `success` 为布尔 true 且返回 userId 与当前账号完全一致。
-- 教师或助教只有在上述响应含有效关联学生 ID 时展示学生端 `/`。教师与助教身份互斥，不互相展示。
-- 学生端再并发查询既有 `/api/auth/check-teacher` 与 `/assistant/api/auth/check-assistant?userId=...`；后者只传本次确认的当前 userId。严格的布尔 true 才确认相应教职身份；二者同时为 true 时视为冲突，均隐藏。
+- 教师或助教只有在上述响应含有效关联学生 ID 时展示学生端 `/`。
+- 学生端再并发查询既有 `/api/auth/check-teacher` 与 `/assistant/api/auth/check-assistant?userId=...`。教师端查询后者确认助教入口；助教端查询 `/teacher/api/auth/check-teacher?userId=...` 确认教师入口。带查询参数的检查只传本次确认的当前 userId，全部使用本站 token。
+- 每个目标独立要求对应身份标志为严格的布尔 true；教师与助教同时成立时展示两者，已有三端身份的账号可从任一端看到全部三个站点。当前站点始终保留，单个教职检查失败只隐藏相应目标。菜单消费已有身份，不负责新增身份或调整管理端的身份分配校验。
 - 失败、非 200、非法 JSON、非布尔标志、账号不匹配和四秒检查超时均不增加目标。关闭、卸载、账号/token 改变时取消检查；迟到结果不能发布到新菜单。权限结果仅存在当前菜单内存中。
 
 链接采用现有同源部署入口 `/`、`/teacher/`、`/assistant/`。学生端已具教师入口资格时，菜单继续调用原 `navigateToTeacherPortal` POST SSO；其他已授权入口只进行站点导航，由目标门户恢复自身会话或要求登录，不复制令牌或自动登出来源站点。菜单可见性不替代目标后端身份、学科和学生授权。本次不改变 SSO、刷新、退出的会话模型，也不承诺跨站保留页面、学生选择或未提交内容。
 
-验证：三端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、权限撤销与冲突、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
+验证：三端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、三端多身份入口与教师/助教往返、权限撤销、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
 
 ### 共享样式边界
 

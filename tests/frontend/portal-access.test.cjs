@@ -29,10 +29,10 @@ function fixture(role = 'parent', responses = {}) {
   return { controller, options, calls, run: async () => plain(await resolve(options, request)) }
 }
 
-test('only exact, fresh and mutually exclusive staff membership exposes a destination', async () => {
+test('each exact, fresh staff membership exposes its destination independently', async () => {
   for (const [teacher, assistant, expected] of [
     [false, false, ['parent']], [true, false, ['parent', 'teacher']],
-    [false, true, ['parent', 'assistant']], [true, true, ['parent']],
+    [false, true, ['parent', 'assistant']], [true, true, ['parent', 'teacher', 'assistant']],
     ['true', 1, ['parent']], [null, undefined, ['parent']],
   ]) {
     const f = fixture('parent', {
@@ -50,12 +50,51 @@ test('only exact, fresh and mutually exclusive staff membership exposes a destin
   }
 })
 
-test('staff only see the learner site with a fresh valid student mapping, never each other', async () => {
+test('staff only see the learner site with a fresh valid student mapping', async () => {
   for (const role of ['teacher', 'assistant']) {
     for (const [students, granted] of [[[], false], [null, false], [[{}], false], [[{ id: 7 }], false], [[{ id: ' ' }], false], [[{ id: 'student' }], true]]) {
       const f = fixture(role, { './api/auth/me': self(students) })
       assert.deepEqual(await f.run(), granted ? ['parent', role] : [role])
-      assert.equal(f.calls.length, 1)
+      assert.equal(f.calls.length, 2)
+    }
+  }
+})
+
+test('all three source sites independently check peer membership and student access', async () => {
+  for (const role of ['parent', 'teacher', 'assistant']) {
+    for (const teacher of [false, true]) {
+      for (const assistant of [false, true]) {
+        for (const hasStudent of [false, true]) {
+          const f = fixture(role, {
+            [role === 'parent' ? '/api/auth/me' : './api/auth/me']: self(hasStudent ? [{ id: 'student' }] : []),
+            [role === 'parent' ? '/api/auth/check-teacher' : '/teacher/api/auth/check-teacher?userId=fixture%2Fid']: { isTeacher: teacher },
+            '/assistant/api/auth/check-assistant?userId=fixture%2Fid': { isAssistant: assistant },
+          })
+          const expected = []
+          if (role === 'parent' || hasStudent) expected.push('parent')
+          if (role === 'teacher' || teacher) expected.push('teacher')
+          if (role === 'assistant' || assistant) expected.push('assistant')
+          assert.deepEqual(await f.run(), expected, JSON.stringify({ role, teacher, assistant, hasStudent }))
+        }
+      }
+    }
+  }
+})
+
+test('staff peer checks use the confirmed account and source token without checking the current role', async () => {
+  for (const role of ['teacher', 'assistant']) {
+    const peerUrl = role === 'teacher'
+      ? '/assistant/api/auth/check-assistant?userId=fixture%2Fid'
+      : '/teacher/api/auth/check-teacher?userId=fixture%2Fid'
+    const peerField = role === 'teacher' ? 'isAssistant' : 'isTeacher'
+    const f = fixture(role, { './api/auth/me': self([{ id: 'student' }]), [peerUrl]: { [peerField]: true } })
+    assert.deepEqual(await f.run(), ['parent', 'teacher', 'assistant'])
+    assert.deepEqual(f.calls.map(call => call.url), ['./api/auth/me', peerUrl])
+    assert.equal(f.calls[1].init.headers.Authorization, 'Bearer fixture-token')
+    assert.equal(f.calls[1].init.cache, 'no-store')
+    for (const response of [json({}, 403), new Error('offline'), { [peerField]: 'true' }, new Response('{bad')]) {
+      const denied = fixture(role, { './api/auth/me': self([{ id: 'student' }]), [peerUrl]: response })
+      assert.deepEqual(await denied.run(), ['parent', role])
     }
   }
 })

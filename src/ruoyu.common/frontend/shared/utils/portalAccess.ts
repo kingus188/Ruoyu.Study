@@ -41,24 +41,22 @@ export async function resolvePortalAccess(
   const self = await read(options.meUrl)
   if (self?.success !== true || object(self.userInfo)?.userId !== options.accountId) return current
 
-  if (options.role !== 'parent') {
-    // Learner access requires a fresh account mapping, not a cached student list.
-    const hasStudent = Array.isArray(self.students) && self.students.some(student => {
-      const id = object(student)?.id
-      return typeof id === 'string' && id.trim().length > 0
-    })
-    return hasStudent ? ['parent', options.role] : current
-  }
-
+  // Learner access requires a fresh account mapping, not a cached student list.
+  const hasStudent = Array.isArray(self.students) && self.students.some(student => {
+    const id = object(student)?.id
+    return typeof id === 'string' && id.trim().length > 0
+  })
+  const accountId = encodeURIComponent(options.accountId)
   const [teacher, assistant] = await Promise.all([
-    read('/api/auth/check-teacher'),
-    read(`/assistant/api/auth/check-assistant?userId=${encodeURIComponent(options.accountId)}`),
+    options.role === 'teacher' ? null : read(options.role === 'parent'
+      ? '/api/auth/check-teacher'
+      : `/teacher/api/auth/check-teacher?userId=${accountId}`),
+    options.role === 'assistant' ? null : read(`/assistant/api/auth/check-assistant?userId=${accountId}`),
   ])
-  const isTeacher = teacher?.isTeacher === true
-  const isAssistant = assistant?.isAssistant === true
-  // Memberships are mutually exclusive; conflicting facts do not expose either.
-  if (isTeacher && isAssistant) return current
-  if (isTeacher) return ['parent', 'teacher']
-  if (isAssistant) return ['parent', 'assistant']
-  return current
+  // Each confirmed membership grants its own destination, including multi-role accounts.
+  const allowed: PortalRole[] = []
+  if (options.role === 'parent' || hasStudent) allowed.push('parent')
+  if (options.role === 'teacher' || teacher?.isTeacher === true) allowed.push('teacher')
+  if (options.role === 'assistant' || assistant?.isAssistant === true) allowed.push('assistant')
+  return allowed
 }
