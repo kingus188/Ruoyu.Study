@@ -1,0 +1,97 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..')
+const portal = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorMarkdown.ts'), 'utf8')
+const code = portal('typescript').transpileModule(source, {
+  compilerOptions: { module: 1, target: 9, esModuleInterop: true },
+}).outputText
+const output = {}
+vm.runInThisContext(`(function(require,exports){${code}\n})`)(portal, output)
+const render = output.renderTutorAnswer
+const mathCount = html => (html.match(/class="katex"/g) || []).length
+
+test('answer formatting renders headings, emphasis, lists, tables and literal code', () => {
+  const html = render('# 解题步骤\n\n**答案**与*说明*\n\n1. 代入\n2. 验算\n\n- 条件\n\n> 提示\n\n| 数量 | 结果 |\n| --- | --- |\n| 1 | 2 |\n\n```text\n$x^2$ <script>code</script>\n```\n\n`$y^2$`')
+  for (const tag of ['h1', 'strong', 'em', 'ol', 'ul', 'blockquote', 'table', 'th', 'td', 'pre', 'code']) assert.match(html, new RegExp(`<${tag}[ >]`))
+  assert.match(html, /&lt;script&gt;code&lt;\/script&gt;/)
+  assert.equal(mathCount(html), 0, 'code spans and fences remain literal')
+})
+
+test('dollar and bracket delimiters render inline and display formulas with accessible MathML', () => {
+  const html = render(String.raw`平方 $x^2$，根式 \(\sqrt{x}\)。
+
+$$\frac{1}{2}$$
+
+\[
+\sum_{i=1}^{n} i
+\]`)
+  assert.equal(mathCount(html), 4)
+  assert.equal((html.match(/class="katex-display"/g) || []).length, 2)
+  assert.match(html, /<msup>/)
+  assert.match(html, /<mfrac>/)
+  assert.match(html, /<msqrt>/)
+  assert.match(html, /class="katex-html" aria-hidden="true"/)
+  assert.match(html, /<math /)
+})
+
+test('split delimiters and malformed formulas remain readable and recover on the next fragment', () => {
+  const prefix = String.raw`**计算**：$\frac{1}{`
+  const partial = render(prefix)
+  assert.match(partial, /<strong>计算<\/strong>/)
+  assert.match(partial, /\$\\frac\{1\}\{/)
+  const complete = render(prefix + '2}$。')
+  assert.equal(mathCount(complete), 1)
+  assert.match(complete, /<mfrac>/)
+  for (const text of [String.raw`$\frac{1}{$`, String.raw`$$\notACommand{x}$$`, String.raw`$\def\loop{\loop}\loop$`]) {
+    assert.doesNotThrow(() => render(text))
+    assert.ok(render(text).length > 0)
+  }
+})
+
+test('raw HTML, links, images and trusted-only math commands cannot create active content', () => {
+  const html = render(String.raw`<script>alert('x')</script><img src=x onerror=alert(1)><iframe src=x></iframe>
+
+[source](https://untrusted.invalid/track) ![diagram](https://untrusted.invalid/image.png)
+
+[unsafe](javascript:alert%281%29)
+
+$\href{javascript:alert(1)}{click}$
+$\includegraphics{https://untrusted.invalid/math.png}$
+$\htmlStyle{background:url(https://untrusted.invalid/style)}{x}$
+$\htmlId{malicious-id}{x}$`)
+  assert.doesNotMatch(html, /<(?:script|img|iframe|a|style|link)\b/i)
+  assert.doesNotMatch(html, /<[^>]*\s(?:onerror|onclick|src|href|id)\s*=/i)
+  assert.match(html, /&lt;script&gt;/)
+  assert.match(html, /source diagram/)
+})
+
+test('math macros do not leak to other messages or subsequent streamed renders', () => {
+  assert.equal(mathCount(render(String.raw`$\gdef\privateMacro{x}\privateMacro$`)), 1)
+  assert.match(render(String.raw`$\privateMacro$`), /\\privateMacro/)
+  assert.match(render(String.raw`$\privateMacro$`), /currentColor/)
+  assert.equal(mathCount(render('$y^2$')), 1)
+})
+
+test('formula diagnostics and logging macros cannot write conversation contents to the console', t => {
+  const effects = []
+  for (const method of ['log', 'warn', 'error']) t.mock.method(console, method, (...args) => effects.push(args))
+  for (const text of [
+    String.raw`$\message{PRIVATE-CANARY}\errmessage{PRIVATE-CANARY}\show\message$`,
+    String.raw`$\let\alias\message\alias{PRIVATE-CANARY}$`,
+    String.raw`$\gdef\message{\errmessage{PRIVATE-CANARY}}\message$`,
+    String.raw`$\frac{PRIVATE-CANARY}{$`,
+    '$中文😀$',
+  ]) assert.ok(render(text).length > 0)
+  assert.deepEqual(effects, [])
+})
+
+test('literal dollars, ordinary Unicode and long text are retained', () => {
+  const text = '原价 \\$5，现价 \\$3。𠮷😀 ' + '解'.repeat(20001)
+  const html = render(text)
+  assert.equal(mathCount(html), 0)
+  assert.match(html, /原价 \$5，现价 \$3。𠮷😀/)
+  assert.ok(html.includes('解'.repeat(20001)))
+})

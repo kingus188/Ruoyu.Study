@@ -20,6 +20,7 @@ src/user_portal/frontend/src/
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── AiTutor.vue                  # AI 辅导（真实题目 / 图片与增量详细解答）
+│   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
 │   ├── TextbookAudio.vue             # 教材目录与本次播放控制
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
@@ -454,7 +455,7 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## AI 辅导
 
-主导航 AI 辅导使用 `AiTutor` / `useAiTutor`，桌面与手机均为单列对话和一个提问框；图片、拍照、发送/停止集中在框内，空白页只保留简短欢迎与一个示例入口。已选图片可在发送前移除，对话开始后隐藏欢迎与示例；错误、重试和历史限制按需出现。通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答。安全文本显示、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化或依赖；发音能力保持独立。
+主导航 AI 辅导使用 `AiTutor` / `useAiTutor`，桌面与手机均为单列对话和一个提问框；图片、拍照、发送/停止集中在框内，空白页只保留简短欢迎与一个示例入口。已选图片可在发送前移除，对话开始后隐藏欢迎与示例；错误、重试和历史限制按需出现。通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答。AI 回答按需加载 `AiTutorAnswer`，使用 Markdown-it 与 KaTeX 展示排版和公式，宽公式/表格/代码在回答内滚动；用户提问仍按原文显示。安全渲染、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化；发音能力保持独立。
 
 ## Textbook audio
 
