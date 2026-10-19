@@ -19,7 +19,7 @@ src/user_portal/frontend/src/
 ├── App.vue                          # 主应用：PortalShell + PageHead + 六个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
-│   ├── AiTutor.vue                  # AI 辅导演示（固定示例题、本地图片预览与对话）
+│   ├── AiTutor.vue                  # AI 辅导（真实题目 / 图片与增量详细解答）
 │   ├── TextbookAudio.vue             # 教材目录与本次播放控制
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
@@ -28,7 +28,7 @@ src/user_portal/frontend/src/
 │   ├── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
-│   ├── useAiTutorDemo.ts             # 辅导模拟流程、逐字回复与会话清理
+│   ├── useAiTutor.ts                 # 请求隔离、完整历史与增量回复 / 取消
 │   ├── useTextbookAudio.ts            # 独立目录读取、链接续签与媒体清理
 │   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
@@ -79,7 +79,7 @@ PortalShell（共享布局）
    ├─ 错题：RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 单词：VocabularyLearning / VocabularyPlans / VocabularyStats / TextbookAudio
-   ├─ AI 辅导：AiTutor（固定示例题、本地模拟流程）
+   ├─ AI 辅导：AiTutor（同源认证对话、首条详细解答）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
 
@@ -450,9 +450,9 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
 
-## AI 辅导演示
+## AI 辅导
 
-主导航新增 AI 辅导，使用本地 `AiTutor` / `useAiTutorDemo` 展示固定示例题、文字与图片输入、识别 / 思考 / 逐字辅导、提示与完整解答。沿用本站纸间主题与学生 / 账号生命周期；切学生、退出或离页后清空，不新增后端接口与持久化。完整行为、演示边界和验证入口见 [AI 辅导演示](../../docs/modules/AiTutor/Demo.md)。
+主导航 AI 辅导使用 `AiTutor` / `useAiTutor`，通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答。安全文本显示、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化或依赖；发音能力保持独立。
 
 ## Textbook audio
 

@@ -1,6 +1,6 @@
 # AI Tutor adapter: JSON and incremental chat
 
-The User Portal provides authenticated, stateless recognition, solving and incremental chat endpoints. The existing [local demonstration](./Demo.md) does not call them. Record import, learning writes, frontend wiring and durable history are separate work. This adapter owns no student or record data and does not change the existing ownership filter.
+The User Portal provides authenticated, stateless recognition, solving and incremental chat endpoints. The [conversation UI](./Conversation.md) calls direct chat with actual questions/photos and completed history. Recognition/solve remain optional. Record import, learning writes and durable history are separate work. This adapter owns no student or record data and does not change the existing ownership filter.
 
 ## Routes and trust boundary
 

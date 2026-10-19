@@ -143,15 +143,8 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 在390×844与桌面逐端检查“我的”页入口/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
 
 
-## 学生 AI 辅导演示
+## 学生 AI 辅导
 
-学生端 `npm ci && npm run build` 后，仓库根运行：
+学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 360×800、390×844、1024×900、1440×900 的真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
 
-```sh
-node --test tests/frontend/ai-tutor.test.cjs
-node tests/frontend/ai-tutor.browser.cjs
-```
-
-第二条使用已有 Playwright（必要时设置 `NODE_PATH`），自启并停止 loopback 服务，加载真实构建与虚构登录 / 记录响应，覆盖 360×800、390×844、1024×900、1440×900 下的导航、识别 / 思考 / 逐字回复、引导回答、提示 / 完整解答、输入法、图片预览和学生切换 / 离页 / 退出。它检查无辅导 API / 外部请求、无横向溢出，以及顶栏与移动底栏在自动滚动后保持原位。设置 `PROTOTYPE_SCREENSHOT_DIR` 可输出走查截图。
-
-Node 专项直接执行真实 composable 与 Vue 响应式，覆盖不正确回答、逐字时序、重复操作、输入截断、文件类型 / 大小、预览释放，以及识别 / 思考 / 回复各阶段的新题、学生、账户、退出、卸载和迟到回调。测试不连接真实 AI / OCR / 认证服务，不代替真实手机相机、键盘、Safari / Firefox 或部署验收；能力边界见 [AI 辅导演示](../../src/user_portal/docs/modules/AiTutor/Demo.md)。
+Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fetch / reader 验证完整消息投影、字符 / 图片 / 消息 / UTF-8 字节边界、部分与完整历史、空 / 非法 UTF-8 / 中断后缀、取消与替代会话迟到回调。只使用虚构数据，不连接真实 AI / 认证或写入对话；真实手机相机 / 键盘、Safari / Firefox 与部署模型质量另行验收。能力、限制、版本记录和 User Web 运维 smoke 见 [AI 辅导对话](../../src/user_portal/docs/modules/AiTutor/Conversation.md)。

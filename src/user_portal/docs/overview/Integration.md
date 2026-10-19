@@ -26,7 +26,7 @@
 
 ## Optional AI Tutor integration
 
-The authenticated recognize/solve/chat routes call only fixed paths on the configured trusted public provider URL. The [adapter contract](../modules/AiTutor/JsonAdapter.md) owns projection, byte/time bounds, cancellation and safe failure details. Structured solve projects plaintext answer/steps/points. Recognition and solve are optional; direct chat needs neither. It introduces no persistence or UI integration.
+The authenticated recognize/solve/chat routes call only fixed paths on the configured trusted public provider URL. The [adapter contract](../modules/AiTutor/JsonAdapter.md) owns projection, byte/time bounds, cancellation and safe failure details. Structured solve projects plaintext answer/steps/points. Recognition and solve are optional; direct chat needs neither. The [student conversation](../modules/AiTutor/Conversation.md) uses direct chat with transient text/photo history and adds no persistence.
 
 ## 失败语义总结
 
