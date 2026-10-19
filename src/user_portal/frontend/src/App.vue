@@ -5,6 +5,10 @@
     role-en="FAMILY"
     :user-name="'家庭账号'"
     :user-subtitle="selectedStudent?.name || '家庭学习'"
+    :account="userInfo?.username || ''"
+    :account-id="userInfo?.userId || ''"
+    :auth-token="authToken"
+    :teacher-sso-available="isTeacher"
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
@@ -13,6 +17,8 @@
     :can-switch="students.length > 1"
     @select="setTab"
     @students="openStudentSelector"
+    @logout="handleLogout"
+    @teacher-portal="navigateToTeacherPortal"
   >
     <LoginLanding
       v-if="!isLoggedIn"
@@ -206,7 +212,7 @@ const tabs = [
 ]
 
 const {
-  isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector,
+  isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
   showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout, selectStudent,
 } = useAuth()
 const { showToast } = useToast()

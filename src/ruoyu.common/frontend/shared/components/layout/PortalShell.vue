@@ -1,5 +1,5 @@
 <template>
-  <div class="portal-shell" :class="`role-${role}`">
+  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen">
     <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
       <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
         <span class="rail-seal">若</span>
@@ -31,13 +31,13 @@
       </nav>
 
       <div class="rail-foot">
-        <button class="rail-account" type="button" @click="$emit('select', 'me')">
+        <button class="rail-account" type="button" aria-haspopup="dialog" :aria-expanded="menuOpen" :aria-controls="menuOpen ? 'portal-account-menu' : undefined" :aria-label="accountMenuLabel" @click="openAccountMenu">
           <span class="rail-avatar">{{ avatarText }}</span>
           <span class="rail-account-copy">
             <b>{{ userName }}</b>
-            <small>{{ userSubtitle }}</small>
+            <small>{{ siteLabel }}</small>
           </span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <p class="rail-signature">INK &amp; PAPER · 2026</p>
       </div>
@@ -68,7 +68,7 @@
 
         <div class="topbar-spacer"></div>
 
-        <div class="topbar-role">
+        <div v-if="!isAuthenticated" class="topbar-role">
           <span class="topbar-role-dot"></span>
           {{ roleEn }} · {{ roleName }}
         </div>
@@ -79,10 +79,15 @@
           v-if="isAuthenticated"
           type="button"
           class="topbar-account"
-          :aria-label="`${userName}，进入我的`"
-          @click="$emit('select', 'me')"
+          :aria-label="accountMenuLabel"
+          aria-haspopup="dialog"
+          :aria-expanded="menuOpen"
+          :aria-controls="menuOpen ? 'portal-account-menu' : undefined"
+          @click="openAccountMenu"
         >
-          {{ avatarText }}
+          <span class="account-avatar">{{ avatarText }}</span>
+          <span class="account-site-label">{{ roleName }}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </header>
 
@@ -105,11 +110,26 @@
         </button>
       </nav>
     </div>
+    <PortalAccountMenu
+      v-if="menuOpen && isAuthenticated && menuAnchor"
+      :role="role"
+      :user-name="userName"
+      :account="account"
+      :teacher-sso-available="teacherSsoAvailable"
+      :account-id="accountId"
+      :auth-token="authToken || ''"
+      :anchor="menuAnchor"
+      @close="menuOpen = false"
+      @profile="$emit('select', 'me')"
+      @logout="$emit('logout')"
+      @teacher-portal="$emit('teacher-portal')"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import PortalAccountMenu from './PortalAccountMenu.vue'
 
 export interface PortalTab {
   id: string
@@ -123,6 +143,10 @@ const props = withDefaults(defineProps<{
   roleEn: string
   userName: string
   userSubtitle?: string
+  account?: string
+  teacherSsoAvailable?: boolean
+  accountId?: string
+  authToken?: string | null
   tabs: PortalTab[]
   activeTab: string
   isAuthenticated: boolean
@@ -131,6 +155,10 @@ const props = withDefaults(defineProps<{
   canSwitch?: boolean
 }>(), {
   userSubtitle: '',
+  account: '',
+  teacherSsoAvailable: false,
+  accountId: '',
+  authToken: '',
   studentName: '',
   studentSub: '',
   canSwitch: false,
@@ -139,7 +167,24 @@ const props = withDefaults(defineProps<{
 defineEmits<{
   select: [tab: string]
   students: []
+  logout: []
+  'teacher-portal': []
 }>()
+
+const menuOpen = ref(false)
+const menuAnchor = shallowRef<HTMLElement | null>(null)
+const siteLabel = computed(() => props.role === 'parent' ? '学生 / 家长端' : props.roleName)
+const accountMenuLabel = computed(() => `账号菜单，当前${siteLabel.value}`)
+
+const openAccountMenu = (event: MouseEvent) => {
+  if (!props.isAuthenticated) return
+  menuAnchor.value = event.currentTarget as HTMLElement
+  menuOpen.value = true
+}
+
+watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.account, props.role, props.activeTab], () => {
+  menuOpen.value = false
+})
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
 const avatarText = computed(() => ({ parent: '家', teacher: '教', assistant: '助' }[props.role] || '若'))
@@ -326,18 +371,26 @@ const icons: Record<string, string> = {
 }
 
 .topbar-account {
-  width: 33px;
-  height: 33px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 4px 8px 4px 4px;
   flex: none;
   border: 1px solid color-mix(in srgb, var(--color-brand) 25%, var(--color-border));
-  border-radius: 50%;
-  background: var(--color-brand);
-  color: var(--paper-high);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
   font-family: var(--font-display);
   font-size: 13px;
   cursor: pointer;
   box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--color-brand) 45%, transparent);
 }
+
+.account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); }
+.account-site-label { font-family: var(--font-sans); font-size: 11px; white-space: nowrap; }
+.topbar-account:hover { background: var(--color-surface-subtle); }
+.topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 .portal-view--bare {
   display: flex;
@@ -683,7 +736,7 @@ const icons: Record<string, string> = {
   .student-avatar { width: 30px; height: 30px; }
   .student-copy b { font-size: 14px; }
   .topbar-role { display: inline-flex; }
-  .topbar-account { width: 36px; height: 36px; }
+  .topbar-account { height: 44px; }
   .portal-view { padding: 28px 34px 54px; }
   .portal-tabbar { display: none; }
   .tabbar-item, .tabbar-label { display: none; }
