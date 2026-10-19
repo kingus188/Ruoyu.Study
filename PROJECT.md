@@ -22,7 +22,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业与背单词任务编排 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权与只读转发、可选 AI Tutor recognize/solve JSON 适配，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权与只读转发、可选 AI Tutor recognize/solve JSON 与增量 chat 适配，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
 
@@ -45,7 +45,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|-----------|--------|
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。本仓库仓内服务不再直接消费它，测试环境仍为 Doctheca 部署 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
-| AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | Recognize/solve provider; User Portal uses its trusted public web URL and owns no solution persistence ([adapter contract](src/user_portal/docs/modules/AiTutor/JsonAdapter.md)) | HTTP public web (operator configured, e.g. host :3010) | Provider-owned opaque solution state; no Portal database |
+| AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | Recognize/solve/chat provider; User Portal uses its trusted public web URL and owns no solution persistence ([adapter contract](src/user_portal/docs/modules/AiTutor/JsonAdapter.md)) | HTTP public web (operator configured, e.g. host :3010) | Provider-owned opaque solution state; no Portal database |
 | Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题及教材录音内容主责：公共只读 API（匿名，仅限内网开放）与 SignaCore 托管管理端；本仓库 Student/BFF/播放器消费录音，兼容镜像固定及真实私有存储验收见[部署入口](docs/deploy-test/TextbookAudio.md) | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
 
 > 原基础服务 doc-converter（LibreOffice 文档转 PDF）已随 ADR-0009 废弃删除，其能力由 StructaDoc 内置转换回退覆盖。
@@ -172,7 +172,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 调用方 | 被调用方 | 协议 | 端口 | 主要方法/用途 |
 |--------|----------|------|------|--------------|
-| User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON paths; no caller credentials forwarded, no chat/UI wiring |
+| User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON and incremental chat paths; no caller credentials forwarded or UI wiring |
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
 | User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（选书/创建/修改/结束、每日学习/复习/判分/题目发音）；教材录音目录/播放链接 `/api/textbook-audio/*`（无计划要求） |
 | User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |

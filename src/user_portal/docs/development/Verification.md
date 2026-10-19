@@ -96,6 +96,6 @@ dotnet test --verbosity normal
 
 > 详见 [共享测试基础设施](../../../../tests/integration/docs/README.md#共享测试基础设施)。
 
-## AI Tutor JSON boundary
+## AI Tutor JSON and chat boundary
 
-Run the complete User test project explicitly; the quick wrapper skips it with `--skip-integration`. The [adapter verification guide](../modules/AiTutor/JsonAdapter.md#verification-and-operator-smoke-procedure) lists Release/test/inert deployment checks and the operator-supplied LAN smoke procedure. Synthetic handler/loopback evidence does not prove live model behavior.
+Run the complete User test project explicitly; the quick wrapper skips it with `--skip-integration`. The [adapter verification guide](../modules/AiTutor/JsonAdapter.md#verification-and-operator-smoke-procedure) lists Release/test/inert deployment checks and the operator-supplied LAN smoke procedure. Chat tests also cover incremental UTF-8, phase deadlines and real downstream cancellation. The same guide specifies the controlled full provider path and the separate operator LAN smoke procedure.

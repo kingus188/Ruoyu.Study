@@ -5,6 +5,9 @@ public sealed class AiTutorOptions
 {
     public Uri? BaseAddress { get; }
     internal TimeSpan OperationTimeout { get; init; } = TimeSpan.FromSeconds(110);
+    internal TimeSpan ChatFirstOutputTimeout { get; init; } = TimeSpan.FromSeconds(110);
+    internal TimeSpan ChatInactivityTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan ChatTotalTimeout { get; init; } = TimeSpan.FromSeconds(165);
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
 
     public AiTutorOptions(string? url)

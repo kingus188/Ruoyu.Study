@@ -108,6 +108,50 @@ internal static class AiTutorJson
         return fields;
     }
 
+    internal static byte[]? ChatRequest(JsonElement root, out bool invalid)
+    {
+        invalid = true;
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        var token = String(root, "token");
+        if (string.IsNullOrEmpty(token) || !root.TryGetProperty("messages", out var messages)
+            || messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() is < 1 or > 80) return null;
+        var projected = new List<Dictionary<string, string>>();
+        foreach (var message in messages.EnumerateArray())
+        {
+            if (message.ValueKind != JsonValueKind.Object) return null;
+            var role = String(message, "role"); var content = String(message, "content");
+            if (role is not ("user" or "assistant") || content is null || CodePoints(content) > 2000) return null;
+            var fields = new Dictionary<string, string> { ["role"] = role, ["content"] = content };
+            if (message.TryGetProperty("image", out _))
+            {
+                var image = String(message, "image");
+                if (image is null || CodePoints(image) > 6_000_000
+                    || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
+                        || image.StartsWith("data:image/png;base64,", StringComparison.Ordinal)
+                        || image.StartsWith("data:image/webp;base64,", StringComparison.Ordinal))) return null;
+                fields["image"] = image;
+            }
+            projected.Add(fields);
+        }
+        invalid = false;
+        using var output = new MemoryStream();
+        var header = Serialize(new Dictionary<string, string> { ["token"] = token });
+        if (header is null) return null;
+        output.Write(header.AsSpan(0, header.Length - 1));
+        output.Write(",\"messages\":["u8);
+        var firstMessage = true;
+        foreach (var fields in projected)
+        {
+            var body = Serialize(fields);
+            if (body is null || output.Length + body.Length + 2 + (firstMessage ? 0 : 1) > MaxBytes) return null;
+            if (!firstMessage) output.WriteByte((byte)',');
+            firstMessage = false;
+            output.Write(body);
+        }
+        output.Write("]}"u8);
+        return output.Length > MaxBytes ? null : output.ToArray();
+    }
+
     // Outbound ASCII JSON preserves lone surrogates and makes escaping expansion explicit.
     // Response projection uses minimal UTF-8 so it cannot expand an accepted source body.
     internal static byte[]? Serialize(IReadOnlyDictionary<string, string> fields, int limit = MaxBytes, bool escapeUnicode = true)

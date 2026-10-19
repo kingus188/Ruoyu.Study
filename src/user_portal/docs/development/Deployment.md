@@ -81,7 +81,7 @@ User Portal API 在进程启动时从 Consul `config/ruoyu/service-endpoints.jso
 
 ## Optional AI Tutor URL
 
-Export nonempty `AI_TUTOR_URL` before `start-api.sh` or its existing `rebuild-and-test.sh` caller to override `AiTutorService:Url`. Empty/unset input is omitted and preserves Consul configuration. The seed/appsettings are disabled by default. URL validation, public-port/base-path requirements, startup snapshot/live-KV restart semantics, gateway budgets and rollback are defined once in the [JSON adapter guide](../modules/AiTutor/JsonAdapter.md#optional-configuration-and-deployment).
+Export nonempty `AI_TUTOR_URL` before `start-api.sh` or its existing `rebuild-and-test.sh` caller to override `AiTutorService:Url`. Empty/unset input is omitted and preserves Consul configuration. The seed/appsettings are disabled by default. URL validation, public-port/base-path requirements, startup snapshot/live-KV restart semantics, gateway budgets and rollback are defined once in the [AI Tutor adapter guide](../modules/AiTutor/JsonAdapter.md#optional-configuration-and-deployment).
 
 ## User Web 外挂 Nginx 配置
 
