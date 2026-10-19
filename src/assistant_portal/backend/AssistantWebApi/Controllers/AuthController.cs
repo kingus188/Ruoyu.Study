@@ -41,14 +41,18 @@ public class AuthController : PortalSsoControllerBase
 
     [HttpPost("send-sms-code")]
     [AllowAnonymous]
-    public async Task<IActionResult> SendSmsCode([FromBody] SmsSendCodeRequest request)
+    public async Task<IActionResult> SendSmsCode([FromBody] SmsSendCodeRequest request, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Length != 11)
         {
             return BadRequest(new { success = false, message = "手机号格式不正确" });
         }
 
-        var result = await _smsService.SendAsync(request.Phone, "assistant");
+        var result = await _smsService.SendAsync(request.Phone, "assistant", cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!result.Success && result.Reason == IdentitySmsFailureReason.Disabled)
+            return StatusCode(StatusCodes.Status403Forbidden, new { success = false, code = "SMS_LOGIN_DISABLED", message = "短信登录已停用，请使用账号密码登录" });
         if (result.Success)
         {
             return Ok(new { success = true, message = "验证码已发送" });
@@ -102,7 +106,11 @@ public class AuthController : PortalSsoControllerBase
     {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var response = await TokenExchange.ExchangeAsync(request, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (request.Grant == IdentityTokenGrant.Sms && !response.Success && response.Reason == IdentitySmsFailureReason.Disabled)
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, code = "SMS_LOGIN_DISABLED", message = "短信登录已停用，请使用账号密码登录" });
             if (!response.Success)
             {
                 return Ok(new AssistantLoginResponse { Success = false, Message = response.Message });
@@ -120,6 +128,7 @@ public class AuthController : PortalSsoControllerBase
         }
         catch (HttpRequestException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _logger.LogError("Identity service login request failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }

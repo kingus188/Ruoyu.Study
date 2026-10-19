@@ -9,14 +9,14 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 /// <summary>
 /// Default <see cref="IIdentityTokenExchange"/> implementation. Uses the named
-/// "IdentityService" HttpClient and an absolute URL built from
+/// "IdentitySmsActions" HttpClient and an absolute URL built from
 /// <see cref="IdentitySmsSettings.Authority"/>. Shares the same
 /// <see cref="IdentitySmsSettings"/> (Authority/AppId/AppSecret) configuration as
 /// <see cref="IdentitySmsService"/>.
 /// </summary>
 public sealed class IdentityTokenExchange : IIdentityTokenExchange
 {
-    private const string HttpClientName = "IdentityService";
+    private const string HttpClientName = IdentitySmsActionsServiceCollectionExtensions.HttpClientName;
     private const string TokenPath = "/api/auth/token";
 
     private readonly IHttpClientFactory _httpClientFactory;
@@ -35,58 +35,50 @@ public sealed class IdentityTokenExchange : IIdentityTokenExchange
 
     public async Task<IdentityTokenResponse> ExchangeAsync(IdentityTokenRequest request, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(request);
         var body = CreateBody(request);
-        var settings = _options.Value;
-        var url = $"{settings.Authority.TrimEnd('/')}{TokenPath}";
-
-        using var client = _httpClientFactory.CreateClient(HttpClientName);
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
-        httpRequest.Headers.Add("X-Admin-AppId", settings.AppId);
-        httpRequest.Headers.Add("X-Admin-AppSecret", settings.AppSecret);
-        httpRequest.Content = JsonContent.Create(body);
-        httpRequest.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-
-        using var httpResponse = await SendAsync(client, httpRequest, ct);
-        if (!httpResponse.IsSuccessStatusCode)
-        {
-            _logger.LogError(
-                "Identity token exchange HTTP failure: {StatusCode}",
-                httpResponse.StatusCode);
-            throw new HttpRequestException(
-                $"Identity token endpoint returned {httpResponse.StatusCode}");
-        }
-
-        IdentityTokenResponse? response;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: ct);
-        }
-        catch (JsonException)
-        {
-            // Do not attach the parser exception: upstream response data may contain secrets.
-            _logger.LogError("Identity token exchange returned invalid JSON.");
-            throw new HttpRequestException("Identity token endpoint returned an invalid response.");
-        }
-        if (response is null)
-        {
-            _logger.LogError("Identity token exchange returned an empty body.");
-            throw new HttpRequestException("Identity token endpoint returned an empty response.");
-        }
+            var settings = _options.Value;
+            var url = $"{settings.Authority.TrimEnd('/')}{TokenPath}";
+            using var client = _httpClientFactory.CreateClient(HttpClientName);
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
+            httpRequest.Headers.Add("X-Admin-AppId", settings.AppId);
+            httpRequest.Headers.Add("X-Admin-AppSecret", settings.AppSecret);
+            httpRequest.Content = JsonContent.Create(body);
+            httpRequest.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-        return response;
-    }
+            using var httpResponse = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            ct.ThrowIfCancellationRequested();
+            deadline.Token.ThrowIfCancellationRequested();
+            if (!httpResponse.IsSuccessStatusCode)
+            {
+                _logger.LogError("Identity token exchange HTTP failure.");
+                throw new HttpRequestException("Identity token endpoint returned an HTTP failure.");
+            }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpRequestMessage request, CancellationToken ct)
-    {
-        try
-        {
-            return await client.SendAsync(request, ct);
+            using var document = await httpResponse.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: deadline.Token);
+            if (document is null)
+                throw new JsonException();
+            ct.ThrowIfCancellationRequested();
+            deadline.Token.ThrowIfCancellationRequested();
+            var response = document.RootElement.Deserialize<IdentityTokenResponse>(JsonSerializerOptions.Web);
+            if (response is null)
+                throw new JsonException();
+            var reason = request.Grant == IdentityTokenGrant.Sms
+                ? IdentitySmsDisabledResponse.Recognize(httpResponse.StatusCode, document.RootElement) : null;
+            ct.ThrowIfCancellationRequested();
+            return response with { Reason = reason };
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or OperationCanceledException)
         {
-            _logger.LogError("Identity token exchange HTTP transport failure.");
-            throw new HttpRequestException("Identity token endpoint request failed.", inner: null, ex.StatusCode);
+            ct.ThrowIfCancellationRequested();
+            // Never retain upstream exception text or parser/body data.
+            _logger.LogError("Identity token exchange operation failed.");
+            throw new HttpRequestException("Identity token endpoint request failed.");
         }
     }
 

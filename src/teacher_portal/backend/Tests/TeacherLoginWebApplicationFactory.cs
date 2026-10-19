@@ -25,7 +25,7 @@ internal sealed class TeacherLoginWebApplicationFactory : WebApplicationFactory<
         var databaseName = $"teacher_login_{Guid.NewGuid():N}";
         builder.ConfigureTestServices(services =>
         {
-            services.AddHttpClient("IdentityService")
+            services.AddHttpClient("IdentitySmsActions")
                 .ConfigurePrimaryHttpMessageHandler(() => new LoginHandler(this));
             services.RemoveAll<IStudentHttpClient>();
             services.AddSingleton(Students.Object);

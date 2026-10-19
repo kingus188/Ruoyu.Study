@@ -28,7 +28,7 @@
 
 ### SignaCore 令牌请求契约
 
-`IIdentityTokenExchange.ExchangeAsync(request, ct)` 使用名为 `IdentityService` 的 HttpClient，向 `IdentitySmsSettings.Authority` 下的 `POST /api/auth/token` 发送 JSON；每次使用现有 `X-Admin-AppId`、`X-Admin-AppSecret` 请求头。没有新增配置、重试或 `/oauth2/token` 表单协议。
+`IIdentityTokenExchange.ExchangeAsync(request, ct)` 使用名为 `IdentitySmsActions` 的 HttpClient，向 `IdentitySmsSettings.Authority` 下的 `POST /api/auth/token` 发送 JSON；每次使用现有 `X-Admin-AppId`、`X-Admin-AppSecret` 请求头。没有新增配置、重试或 `/oauth2/token` 表单协议。
 
 新调用方使用明确的构造方法：
 
@@ -40,7 +40,7 @@
 
 `ClientType` 仍是门户标识，不进入令牌请求 JSON。旧四参构造 `(Phone, SmsCode, RefreshToken, ClientType)` 保持短信与 SSO 的源码兼容：短信使用手机号和验证码，SSO 使用空手机号和 refresh token。`Grant` 明确标识唯一请求方式；空白必需字段、未知方式、混入其他方式字段都在发送 HTTP 前抛出 `ArgumentException`。用户名和密码原样发送，不自动裁剪凭据。每次只序列化选中方式所需字段。
 
-成功的 HTTP 响应仍反序列化为原 `IdentityTokenResponse`（`success`、`message`、`accessToken`、`refreshToken`、`expiresIn`、`expiresAt`、`userInfo` 等 camelCase 字段），没有新增响应字段。HTTP 200 的业务失败保留 `Success=false`，门户继续按原流程处理。非 2xx、网络异常、空响应或非法 JSON 抛出 `HttpRequestException`；调用方沿用既有 HTTP 错误处理。取消由传入的 CancellationToken 传播为 `OperationCanceledException`。失败日志不记录请求对象、凭据或响应正文；JSON 错误不带可能暴露响应数据的解析异常。请求 record 的 `ToString()` 只显示授权方式，避免输出密码、验证码和 refresh token。
+成功的 HTTP 响应仍反序列化为原 `IdentityTokenResponse`（`success`、`message`、`accessToken`、`refreshToken`、`expiresIn`、`expiresAt`、`userInfo` 等 camelCase 字段）。下方 disabled-SMS 合同定义新增的可选原因；其他 HTTP 200 业务失败保留 `Success=false`，门户继续按原流程处理。非 2xx、网络异常、空响应或非法 JSON 抛出 `HttpRequestException`；调用方沿用既有 HTTP 错误处理。取消由传入的 CancellationToken 传播为 `OperationCanceledException`。失败日志不记录请求对象、凭据或响应正文；JSON 错误不带可能暴露响应数据的解析异常。请求 record 的 `ToString()` 只显示授权方式，避免输出密码、验证码和 refresh token。
 
 共享回归在 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/`：`IdentityTokenExchangeTests` 覆盖三种请求、应用凭据、响应和错误分类、取消与敏感信息；`PortalSsoControllerBaseTests` 覆盖既有 refresh/SSO。验证命令：
 
@@ -49,6 +49,28 @@ dotnet test src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/Ruoyu.S
 ```
 
 此共享层只完成认证交换，权限、学科与关联学生初始化仍由各门户在取得 `userId` 后负责。
+
+### Disabled SMS policy failures
+
+Both anonymous `POST /api/auth/send-sms-code` and `POST /api/auth/sms-login` in every Portal return exactly HTTP403 `{success:false,code:"SMS_LOGIN_DISABLED",message:"短信登录已停用，请使用账号密码登录"}` for the provider's allowlisted disabled-policy result. The action checks the result before membership lookup, phone/userId backfill, subject/student queries or token/user projection. An earlier enabled discovery response is never authorization for an action. The existing11-character send gate and nonblank login input gates run first.
+
+The shared clients read the complete JSON response and inspect actual fields before assigning internal `IdentitySmsFailureReason.Disabled`. Only HTTP200, an object with one exact case-sensitive boolean `success:false`, one string `message` and one exact string `code:"SMS_LOGIN_DISABLED"` proves this reason. Duplicate discriminator fields (including case aliases), absent/null message or success, unknown/missing/null/non-string code, other HTTP statuses and success/code contradictions never prove it. Message content is never matched. Token exchange additionally requires the requested Sms grant; password and refresh never acquire the reason. The internal reason is ignored during JSON serialization and arbitrary upstream codes are not projected.
+
+| Other outcome | Existing behavior |
+|---|---|
+| Valid success, including contradictory/unknown optional code | Normal successful SMS send or complete token/user validation and authorized login initialization |
+| Non-disabled business failure, missing/duplicate discriminator or malformed optional code alone | Legacy decoding/defaults: generic send HTTP200/false/fixed message; login HTTP200/false with its existing message, without token/business initialization |
+| Wrong-type required fields, non-object/malformed/empty JSON, non2xx or operational failure | Generic send HTTP200/false/fixed message; sanitized token `HttpRequestException` and Portal502 |
+| Other successful2xx | Legacy valid success/business behavior, with no Disabled reason |
+| Incoming cancellation before send, during send/read or before result projection, including simultaneous failure | `OperationCanceledException`; no retry or business result |
+
+Each operation owns one10-second deadline covering send and response-content read. Timeout without incoming cancellation uses the ordinary safe failure category above. `AddIdentitySmsActions()` registers a dedicated `IdentitySmsActions` transport in each host; redirects, cookies, decompression, activity-header propagation and default HTTP loggers are disabled. Other uses of the original `IdentityService` client retain their configuration. Requests retain the configured application headers and existing grant/body fields; no caller Bearer, Cookie or selectors are copied and no capability call or retry is added. SMS failure logs contain fixed English categories only, without phone, OTP, credentials, body, tokens or exception objects. Token operational exceptions and logs are similarly sanitized.
+
+Existing successful User student mapping and Teacher/Assistant membership, role, trusted-phone compatibility/backfill, subjects and students remain unchanged. Authentication cancellation prevents initialization; after successful SMS authentication a later student-query cancellation can follow existing membership work and does not roll it back. SignaCore still owns policy enforcement and its existing failed-auth audit; no BFF database/schema/cache/session policy is added. An uncertain send/timeout/cancellation cannot undo an SMS already accepted by the provider; callers deliberately retry.
+
+Deploy SignaCore containing disabled-reason PR611 (merge `d707ebb471e37bb5226c7c872464bc793b40fd97`) before relying on this403. Older providers omitting the optional code retain generic failure. Rollback removes this mapping and changes no policy, schema or session. Controlled tests use synthetic Identity responses and isolated InMemory membership stores, without real SMS/account/policy/deployment changes.
+
+`IdentitySmsDisabledTests` covers status×grant×success×optional-code and ambiguous-field cases, failures, complete-read deadlines, cancellation priority, no retries and privacy canaries. Each host's `LoginOptionsBoundaryTests` exercises stale enabled discovery followed by exact safe403 and preserved legacy status behavior; `SmsDisabledCancellationTests` proves cancellation propagation and zero membership/subject/student calls before rejection. Existing full auth suites preserve successful SMS/password, roles, backfill, SSO and password-change regressions. Run the shared command above, each Portal's documented Release build/test commands, documentation checker and repository quick check.
 
 ### Anonymous login options
 
@@ -398,7 +420,7 @@ public class EnumOptionsSettings
 | `IdentitySmsSettings` / `IdentitySmsResult` / `IdentitySmsCodeResponse` DTO | ✅ | 共享库 `Models/PortalAuthModels.cs` 新增 P1 DTO |
 | `IdentityTokenRequest` / `IdentityTokenResponse` / `IdentityUserInfo` DTO | ✅ | 共享库 record 类型 DTO，`IdentityTokenRequest` 为位置参数 record `(Phone, SmsCode, RefreshToken, ClientType)` |
 | `CallbackRequest` / `CallbackResponse` / `SsoRequest` / `CheckRoleRequest` DTO | ✅ | 共享库 SSO 相关 DTO |
-| `IIdentitySmsService` + `IdentitySmsService` | ✅ | 使用 `IHttpClientFactory` + `HttpRequestMessage` + 绝对 URL；异常和失败都返回 `IdentitySmsResult(false, "验证码发送失败")`，不抛异常 |
+| `IIdentitySmsService` + `IdentitySmsService` | ✅ | 使用 `IHttpClientFactory` + `HttpRequestMessage` + 绝对 URL；普通异常和失败返回 `IdentitySmsResult(false, "验证码发送失败")`；调用方取消传播，明确 Disabled 原因见下方合同 |
 | `IIdentityTokenExchange` + `IdentityTokenExchange` | ✅ | 按明确 `Grant` 构造 password / sms / refresh_token 请求体，拒绝空或混用凭据；HTTP/JSON 失败抛 `HttpRequestException`，业务失败 `Success=false` |
 | `IRoleStore` | ✅ | 接口含 `IsRoleByUserIdAsync` / `IsRoleByPhoneAsync` / `UpdateUserIdAsync` |
 | `PortalSsoControllerBase` | ✅ | 直接继承 `ControllerBase`（不再继承 `PortalAdminAuthControllerBase`），含 SSO/Callback 端点 + protected `CheckRoleCore()`；抽象属性 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName`；用 `Dictionary<string, object?>` 构造动态字段名 |

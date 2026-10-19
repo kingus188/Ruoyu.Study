@@ -41,6 +41,9 @@ public class TestBase
         _mockHttpClientFactory
             .Setup(f => f.CreateClient("IdentityService"))
             .Returns(_mockIdentityHttpClient);
+        _mockHttpClientFactory
+            .Setup(f => f.CreateClient("IdentitySmsActions"))
+            .Returns(_mockIdentityHttpClient);
 
         _mockStudentClient = new Mock<IStudentHttpClient>();
         _mockMistakeClient = new Mock<IMistakeHttpClient>();

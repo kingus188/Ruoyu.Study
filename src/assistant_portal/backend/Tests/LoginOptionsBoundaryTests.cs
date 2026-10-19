@@ -112,9 +112,64 @@ public sealed class LoginOptionsBoundaryTests
         factory.Students.Verify(x => x.FetchAsync("configured-user", It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("send-sms-code")]
+    [InlineData("sms-login")]
+    public async Task StaleEnabledDiscoveryCannotOverrideDirectDisabledActionAsync(string action)
+    {
+        using var factory = new OptionsFactory();
+        using var client = factory.CreateClient();
+        var db = factory.Services.GetRequiredService<AssistantDbService>();
+        db.AddAssistant("13800138000", [1]);
+        var before = JsonSerializer.Serialize(db.GetByPhone("13800138000"));
+        factory.Handler.Body = "{\"passwordEnabled\":true,\"smsLoginEnabled\":true}";
+        (await client.GetFromJsonAsync<IdentityLoginOptions>("/api/auth/login-options"))!.SmsLoginEnabled.Should().BeTrue();
+        factory.ActionBody = "{\"success\":false,\"message\":\"private-body-canary\",\"code\":\"SMS_LOGIN_DISABLED\",\"accessToken\":\"private-token-canary\",\"userInfo\":{\"userId\":\"configured-user\",\"roles\":[\"teacher\",\"assistant\"]}}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/" + action + "?appId=forged")
+        { Content = JsonContent.Create(new { phone = "13800138000", code = "otp-canary" }) };
+        request.Headers.Add("X-Admin-AppId", "forged"); request.Headers.Add("X-Admin-AppSecret", "forged");
+        request.Headers.Add("Cookie", "private=caller-cookie");
+        using var response = await client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.EnumerateObject().Select(x => x.Name).Should().BeEquivalentTo("success", "code", "message");
+        body.GetProperty("success").GetBoolean().Should().BeFalse();
+        body.GetProperty("code").GetString().Should().Be("SMS_LOGIN_DISABLED");
+        body.GetProperty("message").GetString().Should().Be("短信登录已停用，请使用账号密码登录");
+        factory.ActionCalls.Should().Be(1); factory.Handler.Calls.Should().Be(1);
+        factory.Students.VerifyNoOtherCalls(); factory.Roles.VerifyNoOtherCalls();
+        JsonSerializer.Serialize(db.GetByPhone("13800138000")).Should().Be(before);
+    }
+
+    [Theory]
+    [InlineData("send-sms-code", 200, "{\"success\":false,\"message\":\"legacy\",\"code\":42}", 200)]
+    [InlineData("sms-login", 200, "{\"success\":false,\"message\":\"legacy\",\"code\":42}", 200)]
+    [InlineData("send-sms-code", 403, "{\"success\":false,\"message\":\"legacy\",\"code\":\"SMS_LOGIN_DISABLED\"}", 200)]
+    [InlineData("sms-login", 403, "{\"success\":false,\"message\":\"legacy\",\"code\":\"SMS_LOGIN_DISABLED\"}", 502)]
+    [InlineData("password-login", 200, "{\"success\":false,\"message\":\"legacy\",\"code\":\"SMS_LOGIN_DISABLED\"}", 200)]
+    [InlineData("send-sms-code", 200, "{\"success\":true,\"code\":\"SMS_LOGIN_DISABLED\"}", 200)]
+    public async Task NonDisabledResponsesKeepLegacyStatusAndNeverInitializeAsync(string action, int upstreamStatus, string json, int expected)
+    {
+        using var factory = new OptionsFactory(); using var client = factory.CreateClient();
+        factory.ActionStatus = upstreamStatus; factory.ActionBody = json;
+        using var response = await client.PostAsJsonAsync("/api/auth/" + action, new { phone = "13800138000", code = "otp", username = "account", password = "password" });
+        ((int)response.StatusCode).Should().Be(expected);
+        var text = await response.Content.ReadAsStringAsync(); text.Should().NotContain("SMS_LOGIN_DISABLED");
+        if (expected == 200)
+        {
+            var body = JsonDocument.Parse(text).RootElement;
+            body.GetProperty("success").GetBoolean().Should().Be(action == "send-sms-code" && json.Contains("true"));
+        }
+        factory.ActionCalls.Should().Be(1); factory.Handler.Calls.Should().Be(0);
+        factory.Students.VerifyNoOtherCalls(); factory.Roles.VerifyNoOtherCalls();
+    }
+
     private sealed class OptionsFactory : WebApplicationFactory<Program>
     {
         public OptionsHandler Handler { get; } = new();
+        public string? ActionBody { get; set; }
+        public int ActionStatus { get; set; } = 200;
+        public int ActionCalls { get; set; }
         public Mock<IStudentInfoFetcher> Students { get; } = new(MockBehavior.Strict);
         public Mock<IRoleStore> Roles { get; } = new(MockBehavior.Strict);
         private readonly Dictionary<string, string?> _previous = new();
@@ -144,7 +199,7 @@ public sealed class LoginOptionsBoundaryTests
                 services.AddHttpClient(IdentityLoginOptionsClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
                 services.RemoveAll<IRoleStore>(); services.AddSingleton(Roles.Object);
-                services.AddHttpClient("IdentityService").ConfigurePrimaryHttpMessageHandler(() => new TokenHandler());
+                services.AddHttpClient("IdentitySmsActions").ConfigurePrimaryHttpMessageHandler(() => new TokenHandler(this));
                 services.RemoveAll<DbContextOptions<AssistantDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<AssistantDbContext>>();
                 services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase(databaseName));
@@ -171,10 +226,16 @@ public sealed class LoginOptionsBoundaryTests
             return Task.FromResult(new HttpResponseMessage((HttpStatusCode)Status) { Content = new StringContent(Body) });
         }
     }
-    private sealed class TokenHandler : HttpMessageHandler
+    private sealed class TokenHandler(OptionsFactory factory) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            factory.ActionCalls++;
+            request.Headers.Select(x => x.Key).Should().BeEquivalentTo("X-Admin-AppId", "X-Admin-AppSecret");
+            request.Headers.GetValues("X-Admin-AppId").Should().Equal("assistant-app");
+            request.Headers.GetValues("X-Admin-AppSecret").Should().Equal("assistant-secret");
+            if (factory.ActionBody != null)
+                return Task.FromResult(new HttpResponseMessage((HttpStatusCode)factory.ActionStatus) { Content = new StringContent(factory.ActionBody) });
             request.RequestUri!.AbsolutePath.Should().Be("/api/auth/token");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new IdentityTokenResponse
             {
