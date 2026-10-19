@@ -21,7 +21,7 @@ namespace WebApi.Tests;
 public sealed class AiTutorChatTests
 {
     internal const string Path = "/api/ai-tutor/tutoring/chat";
-    private const string Body = "{\"token\":\"token-canary\",\"messages\":[{\"role\":\"user\",\"content\":\"input-canary\"}]}";
+    private const string Body = "{\"messages\":[{\"role\":\"user\",\"content\":\"input-canary\"}]}";
     internal static HttpRequestMessage Request(string body = Body, string? token = "valid")
     {
         var r = new HttpRequestMessage(HttpMethod.Post, Path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
@@ -51,21 +51,38 @@ public sealed class AiTutorChatTests
         Assert.Empty(f.Handler.Calls);
     }
 
-    [Fact]
-    public async Task ExactHistoryProjectionKeepsEmptyContentAndFullSolutionWithoutCallerHeadersAsync()
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public async Task FirstTextAndImageOnlyQuestionsNeedOnlyMessagesAsync(bool imageOnly)
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("详细解答😀", media: "text/plain"));
+        var body = imageOnly ? "{\"messages\":[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,original\"}]}" : Body;
+        using var r = Request(body); using var response = await client.SendAsync(r);
+        Assert.Equal(200, (int)response.StatusCode); Assert.Equal("详细解答😀", await response.Content.ReadAsStringAsync());
+        var call = Assert.Single(f.Handler.Calls);
+        Assert.Equal("https://provider.example.test/prefix/api/v1/tutoring/chat", call.Uri.AbsoluteUri);
+        Assert.Equal(body, call.Body); // No recognize/solve call or token preflight.
+    }
+
+    [Theory]
+    [InlineData("null")] [InlineData("1")] [InlineData("\"legacy-token-canary\"")] [InlineData("{}")]
+    public async Task ExactHistoryProjectionKeepsAllImagesAndDropsLegacyAndNestedUnknownFieldsAsync(string legacy)
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
         f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("片段", media: "text/plain"));
-        const string body = "{\"token\":\"opaque\",\"ignored\":{},\"messages\":[{\"role\":\"assistant\",\"content\":\"\",\"image\":\"data:image/png;base64,original\",\"secret\":\"drop\"},{\"role\":\"user\",\"content\":\"【查看完整解答】\"},{\"role\":\"user\",\"content\":\"\\ud800\"}]}";
+        var body = "{\"token\":" + legacy + ",\"ignored\":{},\"messages\":[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,first\",\"secret\":\"drop\"},{\"role\":\"assistant\",\"content\":\"  completed answer  \",\"image\":\"data:image/webp;base64,assistant\"},{\"role\":\"user\",\"content\":\"normal follow-up\",\"image\":\"data:image/jpeg;base64,second\",\"metadata\":{\"secret\":true}},{\"role\":\"user\",\"content\":\"\\ud800\"}]}";
         using var r = Request(body); r.RequestUri = new Uri(Path + "?destination=wrong&secret=query-canary", UriKind.Relative);
         r.Headers.Add("Cookie", "cookie-canary"); r.Headers.Add("X-Admin-AppSecret", "secret-canary");
         using var response = await client.SendAsync(r); Assert.Equal(200, (int)response.StatusCode); Assert.Equal("片段", await response.Content.ReadAsStringAsync());
         Assert.Equal("text/plain; charset=utf-8", response.Content.Headers.ContentType!.ToString()); Assert.True(response.Headers.CacheControl!.NoStore); Assert.Contains("no-transform", response.Headers.CacheControl.ToString());
         var call = Assert.Single(f.Handler.Calls); Assert.Equal("https://provider.example.test/prefix/api/v1/tutoring/chat", call.Uri.AbsoluteUri);
         Assert.Equal(new[] { "Accept" }, call.Headers.Keys); Assert.Equal("text/plain", call.Headers["Accept"]);
-        Assert.DoesNotContain("ignored", call.Body); Assert.DoesNotContain("secret", call.Body); Assert.Contains("\\ud800", call.Body);
-        using var json = JsonDocument.Parse(call.Body); var messages = json.RootElement.GetProperty("messages");
-        Assert.Equal(3, messages.GetArrayLength()); Assert.Equal("", messages[0].GetProperty("content").GetString()); Assert.Equal("【查看完整解答】", messages[1].GetProperty("content").GetString());
+        Assert.DoesNotContain("ignored", call.Body); Assert.DoesNotContain("secret", call.Body); Assert.DoesNotContain("token", call.Body); Assert.DoesNotContain("metadata", call.Body); Assert.Contains("\\ud800", call.Body);
+        using var json = JsonDocument.Parse(call.Body); Assert.Single(json.RootElement.EnumerateObject()); var messages = json.RootElement.GetProperty("messages");
+        Assert.Equal(4, messages.GetArrayLength()); Assert.Equal("", messages[0].GetProperty("content").GetString());
+        Assert.Equal("  completed answer  ", messages[1].GetProperty("content").GetString()); Assert.Equal("normal follow-up", messages[2].GetProperty("content").GetString());
+        Assert.Equal(new[] { "data:image/png;base64,first", "data:image/webp;base64,assistant", "data:image/jpeg;base64,second" }, messages.EnumerateArray().Take(3).Select(m => m.GetProperty("image").GetString()));
         Assert.Throws<ObjectDisposedException>(() => call.Original.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
     }
 
@@ -74,26 +91,26 @@ public sealed class AiTutorChatTests
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
         f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("", media: "text/plain"));
-        foreach (var body in new[] { "{}", "[]", "null", "{", "{\"token\":\"\",\"messages\":[]}", "{\"Token\":\"a\",\"messages\":[{}]}", "{\"token\":1,\"messages\":[{}]}", "{\"token\":\"a\",\"messages\":null}" })
+        foreach (var body in new[] { "{}", "[]", "null", "{", "{\"messages\":[]}", "{\"Messages\":[{}]}", "{\"token\":1,\"messages\":[{}]}", "{\"messages\":null}" })
         { using var r = Request(body); using var response = await client.SendAsync(r); Assert.Equal(400, (int)response.StatusCode); }
         foreach (var message in new object[] { new { role = "system", content = "" }, new { role = "User", content = "" }, new { role = "user", content = (string?)null }, new { role = "user", content = 1 }, new { role = "user" }, new { role = "user", content = "", image = "https://bad/x" }, new { role = "user", content = "", image = "DATA:image/png;base64,a" }, new { role = "user", content = "", image = (string?)null } })
-        { using var r = Request(JsonSerializer.Serialize(new { token = "a", messages = new[] { message } })); using var response = await client.SendAsync(r); Assert.Equal(400, (int)response.StatusCode); }
+        { using var r = Request(JsonSerializer.Serialize(new { messages = new[] { message } })); using var response = await client.SendAsync(r); Assert.Equal(400, (int)response.StatusCode); }
         Assert.Empty(f.Handler.Calls);
         foreach (var count in new[] { 0, 1, 80, 81 })
         {
-            using var r = Request(JsonSerializer.Serialize(new { token = "a", messages = Enumerable.Repeat(new { role = "assistant", content = "" }, count) }));
+            using var r = Request(JsonSerializer.Serialize(new { messages = Enumerable.Repeat(new { role = "assistant", content = "" }, count) }));
             using var response = await client.SendAsync(r); Assert.Equal(count is 1 or 80 ? 200 : 400, (int)response.StatusCode);
         }
         foreach (var atom in new[] { "a", "😀", "\u0301" })
-        foreach (var over in new[] { 0, 1 })
+        foreach (var boundary in new[] { (Role: "user", Count: 2000, Status: 200), (Role: "user", Count: 2001, Status: 400), (Role: "assistant", Count: 2001, Status: 200), (Role: "assistant", Count: 20_000, Status: 200), (Role: "assistant", Count: 20_001, Status: 400) })
         {
-            using var r = Request(JsonSerializer.Serialize(new { token = "a", messages = new[] { new { role = "user", content = string.Concat(Enumerable.Repeat(atom, 2000 + over)) } } }));
-            using var response = await client.SendAsync(r); Assert.Equal(over == 0 ? 200 : 400, (int)response.StatusCode);
+            using var r = Request(JsonSerializer.Serialize(new { messages = new[] { new { role = boundary.Role, content = string.Concat(Enumerable.Repeat(atom, boundary.Count)) } } }));
+            using var response = await client.SendAsync(r); Assert.Equal(boundary.Status, (int)response.StatusCode);
         }
         foreach (var prefix in new[] { "data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64," })
         foreach (var over in new[] { 0, 1 })
         {
-            using var r = Request(JsonSerializer.Serialize(new { token = "a", messages = new[] { new { role = "user", content = "", image = prefix + new string('a', 6_000_000 - prefix.Length + over) } } }));
+            using var r = Request(JsonSerializer.Serialize(new { messages = new[] { new { role = "user", content = "", image = prefix + new string('a', 6_000_000 - prefix.Length + over) } } }));
             using var response = await client.SendAsync(r); Assert.Equal(over == 0 ? 200 : 400, (int)response.StatusCode);
         }
     }
@@ -102,17 +119,32 @@ public sealed class AiTutorChatTests
     public async Task WholeInputAndNestedSerializationHaveExactByteBoundsAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient(); f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("", media: "text/plain"));
-        const string suffix = ",\"messages\":[{\"role\":\"user\",\"content\":\"\"}]}"; const string prefix = "{\"token\":\"";
+        const string prefix = "{\"messages\":[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,";
+        const string middle = "\"},{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/jpeg;base64,";
+        const string suffix = "\"}]}";
+        var overhead = prefix.Length + middle.Length + suffix.Length;
         foreach (var unknown in new[] { false, true })
         foreach (var over in new[] { 0, 1 })
         {
-            var body = prefix + new string('a', AiTutorJson.MaxBytes + over - prefix.Length - suffix.Length - 1) + "\"" + suffix;
+            var padding = AiTutorJson.MaxBytes + over - overhead;
+            var body = prefix + new string('a', padding / 2) + middle + new string('b', padding - padding / 2) + suffix;
             using var r = Request(body);
             if (unknown) { r.Content = new StreamContent(new NonSeekableStream(Encoding.UTF8.GetBytes(body))); r.Content.Headers.ContentType = new("application/json"); }
+            var before = f.Handler.Calls.Count;
             using var response = await client.SendAsync(r); Assert.Equal(over == 0 ? 200 : 413, (int)response.StatusCode);
+            Assert.Equal(before + (over == 0 ? 1 : 0), f.Handler.Calls.Count);
+            if (over == 0) Assert.Equal(AiTutorJson.MaxBytes, Encoding.UTF8.GetByteCount(f.Handler.Calls.Last().Body));
         }
-        using var expanded = Request("{\"token\":\"" + new string('é', 1_500_000) + "\",\"messages\":[{\"role\":\"user\",\"content\":\"\"}]}");
-        using var e = await client.SendAsync(expanded); Assert.Equal(413, (int)e.StatusCode);
+        foreach (var over in new[] { 0, 1 })
+        {
+            // Supported image fields fit input, but Unicode escaping reaches/exceeds the outbound bound.
+            var body = prefix + new string('é', 1_000_000) + middle + new string('a', AiTutorJson.MaxBytes - overhead - 6_000_000 + over) + suffix;
+            Assert.True(Encoding.UTF8.GetByteCount(body) < AiTutorJson.MaxBytes);
+            var before = f.Handler.Calls.Count;
+            using var expanded = Request(body); using var e = await client.SendAsync(expanded); Assert.Equal(over == 0 ? 200 : 413, (int)e.StatusCode);
+            Assert.Equal(before + (over == 0 ? 1 : 0), f.Handler.Calls.Count);
+            if (over == 0) Assert.Equal(AiTutorJson.MaxBytes, Encoding.UTF8.GetByteCount(f.Handler.Calls.Last().Body));
+        }
         foreach (var media in new[] { "text/plain", "application/json; charset=utf-16" })
         { using var r = Request(); r.Content!.Headers.ContentType = MediaTypeHeaderValue.Parse(media); using var response = await client.SendAsync(r); Assert.Equal(415, (int)response.StatusCode); }
         using var encoded = Request(); encoded.Content!.Headers.ContentEncoding.Add("gzip"); using var enc = await client.SendAsync(encoded); Assert.Equal(415, (int)enc.StatusCode);
@@ -120,7 +152,7 @@ public sealed class AiTutorChatTests
     }
 
     [Theory]
-    [InlineData(400, "INVALID_REQUEST")] [InlineData(400, "REQUEST_CANCELLED")] [InlineData(400, "PROBLEM_TOKEN_INVALID")]
+    [InlineData(400, "INVALID_REQUEST")] [InlineData(400, "REQUEST_CANCELLED")]
     [InlineData(413, "PAYLOAD_TOO_LARGE")] [InlineData(502, "LLM_UNAVAILABLE")]
     public async Task PublicErrorsProjectOnlyAllowedEnvelopeAsync(int status, string code)
     {
@@ -135,12 +167,13 @@ public sealed class AiTutorChatTests
     public async Task UnexpectedHeadersBodiesStatusAndNetworkErrorsStaySafeAndLogsExcludeCanariesAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient();
-        foreach (var kind in new[] { "charset", "encoding", "html", "json-success", "redirect", "wrong-code", "malformed", "large", "io", "http", "connect" })
+        foreach (var kind in new[] { "charset", "encoding", "html", "json-success", "redirect", "wrong-code", "legacy-code", "malformed", "large", "io", "http", "connect" })
         {
             f.Handler.Respond = (_, _) =>
             {
                 if (kind == "io") throw new IOException("exception-canary"); if (kind == "http") throw new HttpRequestException("exception-canary");
                 if (kind == "connect") throw new HttpRequestException("exception-canary", new TimeoutException("nested-canary"));
+                if (kind == "legacy-code") return Task.FromResult(AiTutorFactory.Response("{\"error\":{\"code\":\"PROBLEM_TOKEN_INVALID\",\"message\":\"private-canary\"}}", 400));
                 var r = AiTutorFactory.Response(kind == "large" ? new string('x', AiTutorJson.MaxBytes + 1) : "malformed-canary", kind is "malformed" or "large" or "wrong-code" ? 400 : kind == "redirect" ? 302 : 200, kind == "html" ? "text/html" : kind is "json-success" or "malformed" or "large" or "wrong-code" ? "application/json" : "text/plain");
                 if (kind == "charset") r.Content.Headers.ContentType!.CharSet = "utf-16"; if (kind == "encoding") r.Content.Headers.ContentEncoding.Add("gzip");
                 r.Headers.Add("X-Private", "header-canary"); r.Headers.Add("Set-Cookie", "cookie-canary"); return Task.FromResult(r);
