@@ -199,7 +199,7 @@ public sealed class LoginOptionsBoundaryTests
                 services.AddHttpClient(IdentityLoginOptionsClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
                 services.RemoveAll<IRoleStore>(); services.AddSingleton(Roles.Object);
-                services.AddHttpClient("IdentityService").ConfigurePrimaryHttpMessageHandler(() => new TokenHandler(this));
+                services.AddHttpClient("IdentitySmsActions").ConfigurePrimaryHttpMessageHandler(() => new TokenHandler(this));
                 services.RemoveAll<DbContextOptions<TeacherDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
                 services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(databaseName));

@@ -1,4 +1,11 @@
 using System.Net;
+using System.Diagnostics;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -135,6 +142,61 @@ public sealed class IdentitySmsDisabledTests
             error.InnerException.Should().BeNull(); AssertPrivateAbsent(error.ToString());
         }
         handler.Calls.Should().Be(1); logs.Should().NotBeEmpty(); AssertPrivateAbsent(string.Join(" ", logs));
+    }
+
+    [Theory]
+    [InlineData("send", 302)]
+    [InlineData("sms", 302)]
+    [InlineData("password", 302)]
+    [InlineData("refresh", 302)]
+    [InlineData("send", 307)]
+    [InlineData("sms", 307)]
+    [InlineData("send", 308)]
+    [InlineData("sms", 308)]
+    public async Task ProductionActionTransportNeverFollowsRedirectOrReplaysCookiesAndTracingAsync(string grant, int status)
+    {
+        var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0));
+        await using var server = builder.Build();
+        var actions = 0; var redirects = 0;
+        Task ReplyAsync(HttpContext context)
+        {
+            actions++;
+            context.Request.Headers["X-Admin-AppId"].ToString().Should().Be("loopback-app");
+            context.Request.Headers["X-Admin-AppSecret"].ToString().Should().Be("loopback-secret");
+            foreach (var name in new[] { "Cookie", "Authorization", "traceparent", "tracestate", "baggage", "Request-Id", "Correlation-Context", "Accept-Encoding" })
+                context.Request.Headers.ContainsKey(name).Should().BeFalse();
+            context.Response.Headers.SetCookie = "private=cookie-canary; Path=/";
+            context.Response.StatusCode = status; context.Response.Headers.Location = "/redirect-target";
+            return Task.CompletedTask;
+        }
+        server.MapPost("/api/auth/sms-code", ReplyAsync); server.MapPost("/api/auth/token", ReplyAsync);
+        server.Map("/redirect-target", () => { redirects++; return Results.Text(Disabled, "application/json"); });
+        await server.StartAsync();
+        var authority = server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        var services = new ServiceCollection(); services.AddLogging(); services.AddIdentitySmsActions();
+        services.Configure<IdentitySmsSettings>(o => { o.Authority = authority; o.AppId = "loopback-app"; o.AppSecret = "loopback-secret"; });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IHttpClientFactory>();
+        using var activity = new Activity("caller").SetIdFormat(ActivityIdFormat.W3C).AddBaggage("private", "trace-canary").Start();
+        for (var i = 0; i < 2; i++)
+        {
+            if (grant == "send")
+            {
+                var result = await new IdentitySmsService(factory, provider.GetRequiredService<IOptions<IdentitySmsSettings>>(), provider.GetRequiredService<ILogger<IdentitySmsService>>()).SendAsync("phone-canary", "user");
+                result.Success.Should().BeFalse(); result.Reason.Should().BeNull();
+            }
+            else
+            {
+                var exchange = new IdentityTokenExchange(factory, provider.GetRequiredService<IOptions<IdentitySmsSettings>>(), provider.GetRequiredService<ILogger<IdentityTokenExchange>>());
+                var request = grant == "sms" ? IdentityTokenRequest.ForSms("phone-canary", "otp-canary", "user") : grant == "password"
+                    ? IdentityTokenRequest.ForPassword("account-canary", "password-canary", "user") : IdentityTokenRequest.ForRefreshToken("token-canary", "user");
+                var error = await Assert.ThrowsAsync<HttpRequestException>(() => exchange.ExchangeAsync(request));
+                AssertPrivateAbsent(error.ToString());
+            }
+        }
+        actions.Should().Be(2); redirects.Should().Be(0);
+        await server.StopAsync();
     }
 
     private static async ValueTask<int> WaitForDeadlineAsync(CancellationToken ct)

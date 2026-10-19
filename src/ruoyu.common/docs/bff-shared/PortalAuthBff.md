@@ -28,7 +28,7 @@
 
 ### SignaCore 令牌请求契约
 
-`IIdentityTokenExchange.ExchangeAsync(request, ct)` 使用名为 `IdentityService` 的 HttpClient，向 `IdentitySmsSettings.Authority` 下的 `POST /api/auth/token` 发送 JSON；每次使用现有 `X-Admin-AppId`、`X-Admin-AppSecret` 请求头。没有新增配置、重试或 `/oauth2/token` 表单协议。
+`IIdentityTokenExchange.ExchangeAsync(request, ct)` 使用名为 `IdentitySmsActions` 的 HttpClient，向 `IdentitySmsSettings.Authority` 下的 `POST /api/auth/token` 发送 JSON；每次使用现有 `X-Admin-AppId`、`X-Admin-AppSecret` 请求头。没有新增配置、重试或 `/oauth2/token` 表单协议。
 
 新调用方使用明确的构造方法：
 
@@ -64,7 +64,7 @@ The shared clients read the complete JSON response and inspect actual fields bef
 | Other successful2xx | Legacy valid success/business behavior, with no Disabled reason |
 | Incoming cancellation before send, during send/read or before result projection, including simultaneous failure | `OperationCanceledException`; no retry or business result |
 
-Each operation owns one10-second deadline covering send and response-content read. Timeout without incoming cancellation uses the ordinary safe failure category above. Requests retain the configured application headers and existing grant/body fields; no caller Bearer, Cookie or selectors are copied and no capability call or retry is added. SMS failure logs contain fixed English categories only, without phone, OTP, credentials, body, tokens or exception objects. Token operational exceptions and logs are similarly sanitized.
+Each operation owns one10-second deadline covering send and response-content read. Timeout without incoming cancellation uses the ordinary safe failure category above. `AddIdentitySmsActions()` registers a dedicated `IdentitySmsActions` transport in each host; redirects, cookies, decompression, activity-header propagation and default HTTP loggers are disabled. Other uses of the original `IdentityService` client retain their configuration. Requests retain the configured application headers and existing grant/body fields; no caller Bearer, Cookie or selectors are copied and no capability call or retry is added. SMS failure logs contain fixed English categories only, without phone, OTP, credentials, body, tokens or exception objects. Token operational exceptions and logs are similarly sanitized.
 
 Existing successful User student mapping and Teacher/Assistant membership, role, trusted-phone compatibility/backfill, subjects and students remain unchanged. Authentication cancellation prevents initialization; after successful SMS authentication a later student-query cancellation can follow existing membership work and does not roll it back. SignaCore still owns policy enforcement and its existing failed-auth audit; no BFF database/schema/cache/session policy is added. An uncertain send/timeout/cancellation cannot undo an SMS already accepted by the provider; callers deliberately retry.
 

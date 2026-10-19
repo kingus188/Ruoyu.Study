@@ -59,7 +59,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             // HttpClient "IdentityService" → MockIdentityHttpHandler
-            services.AddHttpClient("IdentityService")
+            services.AddHttpClient("IdentitySmsActions")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
             services.AddHttpClient(IdentityPasswordChangeClient.HttpClientName)

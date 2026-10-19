@@ -9,14 +9,14 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 /// <summary>
 /// Default <see cref="IIdentitySmsService"/> implementation. Uses
-/// <see cref="IHttpClientFactory"/> (named client "IdentityService") to avoid socket
+/// <see cref="IHttpClientFactory"/> (named client "IdentitySmsActions") to avoid socket
 /// exhaustion and <c>HttpRequestMessage</c> with an absolute URL built from
 /// <see cref="IdentitySmsSettings.Authority"/> (the teacher/assistant pattern,
 /// adopted for user_portal in P1).
 /// </summary>
 public sealed class IdentitySmsService : IIdentitySmsService
 {
-    private const string HttpClientName = "IdentityService";
+    private const string HttpClientName = IdentitySmsActionsServiceCollectionExtensions.HttpClientName;
     private const string SmsCodePath = "/api/auth/sms-code";
 
     private readonly IHttpClientFactory _httpClientFactory;

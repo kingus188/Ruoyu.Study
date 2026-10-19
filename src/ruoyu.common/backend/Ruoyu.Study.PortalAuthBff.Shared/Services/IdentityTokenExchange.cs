@@ -9,14 +9,14 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 /// <summary>
 /// Default <see cref="IIdentityTokenExchange"/> implementation. Uses the named
-/// "IdentityService" HttpClient and an absolute URL built from
+/// "IdentitySmsActions" HttpClient and an absolute URL built from
 /// <see cref="IdentitySmsSettings.Authority"/>. Shares the same
 /// <see cref="IdentitySmsSettings"/> (Authority/AppId/AppSecret) configuration as
 /// <see cref="IdentitySmsService"/>.
 /// </summary>
 public sealed class IdentityTokenExchange : IIdentityTokenExchange
 {
-    private const string HttpClientName = "IdentityService";
+    private const string HttpClientName = IdentitySmsActionsServiceCollectionExtensions.HttpClientName;
     private const string TokenPath = "/api/auth/token";
 
     private readonly IHttpClientFactory _httpClientFactory;

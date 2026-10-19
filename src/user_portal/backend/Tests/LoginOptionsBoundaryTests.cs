@@ -194,7 +194,7 @@ public sealed class LoginOptionsBoundaryTests
                 services.AddHttpClient(IdentityLoginOptionsClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
                 services.RemoveAll<IRoleStore>(); services.AddSingleton(Roles.Object);
-                services.AddHttpClient("IdentityService").ConfigurePrimaryHttpMessageHandler(() => new TokenHandler(this));
+                services.AddHttpClient("IdentitySmsActions").ConfigurePrimaryHttpMessageHandler(() => new TokenHandler(this));
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
                     o.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(new() { Issuer = "http://identity-options.invalid" }));
             });
