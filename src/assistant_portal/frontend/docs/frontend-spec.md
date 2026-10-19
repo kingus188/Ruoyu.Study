@@ -58,7 +58,7 @@ PortalShell（共享布局）
 
 ### 助教侧关键差异（vs Teacher Portal）
 
-顶栏头像与桌面侧栏账号共用账号菜单。只展示当前站点，以及本站 `/me` 新鲜确认当前账号存在有效学生关联时的学生端；不展示互斥的教师端。个人中心和退出使用本站原逻辑，手机采用底部面板。完整权限、取消、焦点与验证合同见 [共享账号菜单](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
+顶栏头像与桌面侧栏账号共用账号菜单。当前站点始终显示；本站 `/me` 新鲜确认当前账号存在有效学生关联时展示学生端，教师身份检查通过后独立展示教师端。个人中心和退出使用本站原逻辑，手机采用底部面板。完整权限、取消、焦点与验证合同见 [共享账号菜单](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
 
 1. **绑定科目**：`assistantSubjects` 从 `/api/auth/me` 的 `userInfo.subjects` 获取（与教师端 `teacherSubjects` 一致），仅展示授权科目；仅 1 个授权科目时自动选中且不显示筛选条
 2. **绑定学生**：与 user_portal 一致，从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生；localStorage 持久化 `lastSelectedStudentId`；StudentContext 的 `currentStudentId` 取自 `selectedStudent.value?.id`；空学生 ID 时 toast 提示并终止请求

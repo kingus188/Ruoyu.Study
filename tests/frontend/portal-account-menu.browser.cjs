@@ -108,10 +108,10 @@ async function open(page, trigger = '.topbar-account') {
       check(await page.locator('.menu-site').filter({ hasText: role === 'user' ? '教师端' : '学生 / 家长端' }).count() === 0, 'unauthorized target is absent from DOM')
       await page.keyboard.press('Escape')
       if (role === 'user') {
-        for (const settings of [{ teacher: false, assistant: false }, { teacher: true, assistant: true }, { teacher: 'true', assistant: 1 }, { teacher: true, assistant: false, wrongAccount: true }]) {
+        for (const settings of [{ teacher: false, assistant: false }, { teacher: 'true', assistant: 1 }, { teacher: true, assistant: false, wrongAccount: true }]) {
           Object.assign(s.state, settings)
           await open(page)
-          check(await page.locator('.menu-site').count() === 1, 'unknown, denied, malformed or conflicting facts hide both staff targets')
+          check(await page.locator('.menu-site').count() === 1, 'unknown, denied or malformed facts hide staff targets')
           await page.keyboard.press('Escape')
         }
         Object.assign(s.state, { teacher: true, assistant: false, wrongAccount: false, delay: 250 })
@@ -121,6 +121,27 @@ async function open(page, trigger = '.topbar-account') {
         await delay(400)
         check(await page.locator('.account-menu').count() === 0, 'late replies cannot reopen menu')
         s.state.delay = 0
+      }
+      Object.assign(s.state, { teacher: true, assistant: true, students: true, wrongAccount: false })
+      for (const [width, height] of [[390, 844], [1440, 900]]) {
+        await page.setViewportSize({ width, height })
+        await open(page)
+        check(await page.locator('.menu-site').count() === 3, `${role}/${width}: multi-role account sees all three sites`)
+        for (const label of ['学生 / 家长端', '教师端', '助教端']) {
+          check(await page.locator('.menu-site').filter({ hasText: label }).count() === 1, `${role}: ${label} appears once`)
+        }
+        const bounds = await page.locator('.account-menu').boundingBox()
+        check(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1, `${role}/${width}: three-site menu fits`)
+        await page.keyboard.press('Escape')
+      }
+      // Removing a peer membership must remove only that peer on the next open.
+      if (role !== 'user') {
+        const peer = role === 'teacher' ? 'assistant' : 'teacher'
+        s.state[peer] = false
+        await open(page)
+        check(await page.locator('.menu-site').count() === 2, `${role}: revoked peer leaves current and learner sites`)
+        check(await page.locator(`a.menu-site[href="/${peer}/"]`).count() === 0, `${role}: revoked peer is absent`)
+        await page.keyboard.press('Escape')
       }
       const ownToken = await page.evaluate(key => localStorage.getItem(key), tokenKey(role))
       await page.evaluate(key => localStorage.setItem(key, 'unrelated-site-canary'), role === 'assistant' ? 'teacherAuthToken' : 'assistantAuthToken')
@@ -159,9 +180,31 @@ async function open(page, trigger = '.topbar-account') {
       check(true, `${staff}: authorized round trip`)
     } finally { await s.context.close() }
   }
+  for (const source of ['teacher', 'assistant']) {
+    const target = source === 'teacher' ? 'assistant' : 'teacher'
+    const s = await scenario(source, { teacher: true, assistant: true })
+    try {
+      await s.login(target)
+      await s.page.goto(base + prefix(source))
+      await s.page.locator('.topbar-account').waitFor()
+      const sourceToken = await s.page.evaluate(key => localStorage.getItem(key), tokenKey(source))
+      const targetToken = await s.page.evaluate(key => localStorage.getItem(key), tokenKey(target))
+      await open(s.page)
+      await s.page.locator(`a.menu-site[href="/${target}/"]`).click()
+      await s.page.waitForURL(base + prefix(target))
+      await s.page.locator('.topbar-account').waitFor()
+      await open(s.page)
+      check(await s.page.locator('.menu-site').count() === 3, `${source}: peer session restores with three destinations`)
+      await s.page.locator(`a.menu-site[href="/${source}/"]`).click()
+      await s.page.waitForURL(base + prefix(source))
+      await s.page.locator('.topbar-account').waitFor()
+      check(await s.page.evaluate(key => localStorage.getItem(key), tokenKey(source)) === sourceToken, `${source}: source session is preserved`)
+      check(await s.page.evaluate(key => localStorage.getItem(key), tokenKey(target)) === targetToken, `${source}: peer session is preserved`)
+    } finally { await s.context.close() }
+  }
   check(errors.length === 0, `no runtime or console errors: ${errors.join('; ')}`)
   check(external.length === 0, 'no external requests')
-  console.log(JSON.stringify({ checks, responsiveCases: 18, authorizedRoundTrips: 2, errors, external }, null, 2))
+  console.log(JSON.stringify({ checks, responsiveCases: 24, authorizedRoundTrips: 4, errors, external }, null, 2))
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   if (browser) await browser.close()
   await new Promise(resolve => fixture.server.close(resolve))
