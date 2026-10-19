@@ -188,9 +188,11 @@ public sealed class IdentityLoginOptionsClientTests
             ct.IsCancellationRequested.Should().BeFalse();
             if (reading) return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new ProbeContent(new ProbeStream([], token =>
+                Content = new ProbeContent(new ProbeStream(Encoding.UTF8.GetBytes(Valid), token =>
                 {
+                    token.IsCancellationRequested.Should().BeFalse();
                     clock.Advance(TimeSpan.FromSeconds(1));
+                    token.IsCancellationRequested.Should().BeTrue();
                     token.ThrowIfCancellationRequested();
                 }))
             };
