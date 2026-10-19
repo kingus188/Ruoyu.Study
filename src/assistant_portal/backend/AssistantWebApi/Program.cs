@@ -126,6 +126,7 @@ builder.Services.Configure<IdentitySmsSettings>(opts =>
 builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
 builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
 builder.Services.AddIdentityPasswordChange();
+builder.Services.AddIdentityLoginOptions();
 builder.Services.AddSingleton<IRoleStore, AssistantRoleStore>();
 
 // Shared mistake review/upload controllers only require an authenticated user by default and all
@@ -211,6 +212,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UsePasswordChangeNoStore();
+app.UseLoginOptionsNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -34,6 +34,10 @@ BFF 使用共享 [IdentityTokenExchange](../../../../ruoyu.common/docs/bff-share
 
 Identity 回调、check-assistant、`/me` 与共享 SSO 行为继续沿用现有实现；本能力不改变会话存储、刷新、退出、授权模型或数据库结构。教师/助教互斥仍属于现有身份管理流程，登录接口不另发一次远程互斥请求。
 
+## Login options
+
+Anonymous `GET /api/auth/login-options` reads this Portal's configured SignaCore application on every call. Exact booleans, safe502 failures, no-store headers, cancellation, provider compatibility and display-only limits are defined in the [shared login-options contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#anonymous-login-options). Password login remains independent during discovery failure. `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real route and DI with synthetic provider responses.
+
 ## Self-service password change
 
 `POST /api/auth/change-password` accepts `currentPassword` and `newPassword` for an authenticated session whose validated `auth_method` is exactly `Password`. The Portal stores no password; the shared endpoint proxies the change to SignaCore. The result codes, fixed messages, no-store headers, cancellation/unknown-outcome behavior and caller logout responsibility are defined in the [shared password-change contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change).
