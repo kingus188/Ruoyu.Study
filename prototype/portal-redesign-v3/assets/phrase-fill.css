@@ -1,5 +1,5 @@
 /* Same layout contract in both themes; existing colors and input treatments remain local. */
-[data-fill-layout] { position: fixed !important; z-index: 65; max-width: none; border-radius: 0; }
+[data-fill-layout]:not(.is-inline) { position: fixed !important; z-index: 65; max-width: none; border-radius: 0; }
 [data-fill-layout] [data-fill-main] { justify-content: safe center; }
 [data-fill-layout] [data-fill-head], [data-fill-layout] [data-fill-foot] { animation: none; }
 [data-fill-content] { flex: none; width: 100%; text-align: center; }

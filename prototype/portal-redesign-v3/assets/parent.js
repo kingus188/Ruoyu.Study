@@ -1,5 +1,5 @@
 /* ==========================================================================
-   若愚智库 · 家长端 / FAMILY PORTAL
+   若愚智库 · 学生端 / STUDENT PORTAL
    Grounded in user_portal: records / mistakes / homework / vocabulary / account.
    Prototype data only. No backend calls.
    ========================================================================== */
@@ -1364,7 +1364,7 @@
     return '<div class="quiz card quiz--launch" id="quizCard">' +
       '<div class="quiz-top"><span class="quiz-kind">VOCAB</span><span class="q-desc">' + (plan ? '按建议顺序完成即可打卡' : '没有计划，也可以复习到期词') + '</span><span class="q-index">今日</span></div>' +
       '<div class="quiz-idle"><div class="idle-mark">' + icon('vocab', 24) + '</div><h3>' + (plan ? '从一组词开始' : '开始自由复习') + '</h3>' +
-        '<p>进入后全屏专注作答，一屏完成一题；每题作答即保存，随时可以退出。</p>' +
+        '<p>进入后专注作答，一屏完成一题；每题作答即保存，随时可以退出。</p>' +
         modeButtons(plan, today) + '</div>' +
     '</div>';
   }
@@ -1462,7 +1462,7 @@
     if (UI.quiz && (tab !== 'vocab' || UI.vocabTab !== 'today')) UI.quiz = null;
     if (!UI.quiz) {
       if (host) { PrototypePhrase.dispose(host); host.remove(); }
-      document.body.classList.remove('is-studying');
+      PrototypeLayer.release('is-studying');
       return null;
     }
     var fresh = !host;
@@ -1473,8 +1473,8 @@
       host.setAttribute('role', 'dialog');
       host.setAttribute('aria-modal', 'true');
       host.setAttribute('aria-label', '背单词');
-      (document.getElementById('app') || document.body).appendChild(host);
     }
+    PrototypeLayer.place(host, 'is-studying');
     PrototypePhrase.dispose(host);
     var previous = host.dataset.q;
     var v = vocab();
@@ -1488,7 +1488,6 @@
       var main = host.querySelector('.study-main');
       if (main) main.classList.add('is-new');
     }
-    document.body.classList.add('is-studying');
     PrototypePhrase.mount(host);
     return host;
   }
@@ -1824,8 +1823,8 @@
           (ep.items.length > 3 ? '<div class="pagination"><span>第 ' + (UI.epPage + 1) + ' 页 · 共 ' + totalPages + ' 页</span><div class="page-ctrl"><button type="button" data-act="ep-page" data-page="' + Math.max(0, UI.epPage - 1) + '" ' + (UI.epPage === 0 ? 'disabled' : '') + '>上一页</button><button type="button" data-act="ep-page" data-page="' + Math.min(totalPages - 1, UI.epPage + 1) + '" ' + (UI.epPage >= totalPages - 1 ? 'disabled' : '') + '>下一页</button></div></div>' : '') +
         '</div>' +
       '</div><div>' +
-        '<div class="card"><div class="field-label">阅读提示</div><p class="hint" style="margin-top:8px;line-height:1.75">词汇量是系统内已掌握的词义数量；到期复习按词义卡计数。易错词义的分页与判定阈值均来自孩子的学习记录。</p></div>' +
-        '<div class="note" style="margin-top:12px">' + icon('info', 14) + '<span>切换孩子后，这一页会重新读取对应学生的学习记录。</span></div>' +
+        '<div class="card"><div class="field-label">阅读提示</div><p class="hint" style="margin-top:8px;line-height:1.75">词汇量是系统内已掌握的词义数量；到期复习按词义卡计数。易错词义的分页与判定阈值均来自学生的学习记录。</p></div>' +
+        '<div class="note" style="margin-top:12px">' + icon('info', 14) + '<span>切换学生后，这一页会重新读取对应学生的学习记录。</span></div>' +
       '</div></div>';
   }
 
@@ -1878,13 +1877,13 @@
     settings.push('<button type="button" class="profile-row profile-row--danger" data-act="logout"><span class="ic">' + icon('logout', 15) + '</span><span class="label">退出登录</span>' + icon('chevronRight', 14, 'chev') + '</button>');
     return '<div class="page">' +
       pageHead({ cn: '账号与设置', en: 'ACCOUNT' }, '我的',
-        '管理账号、孩子与学习设置。学习记录会跟随当前选中的孩子。',
+        '管理账号、关联学生与学习设置。学习记录会跟随当前选中的学生。',
         '<span class="page-head-note">' + icon('lock', 13) + '账号由管理员统一维护</span>') +
-      '<div class="profile-hero"><div class="profile-identity">' + avatar('家长', { className: 'avatar--xl avatar--seal', bg: '#2f6350' }) +
-        '<div class="who"><div class="name">家长账号</div><div class="sub mono">' + esc(acct.username) + ' · ' + (acct.authMethod === 'Password' ? '账号密码登录' : '手机验证码登录') + '</div>' +
-          '<div class="role-tag"><span class="pill pill--accent">家长</span>' + (acct.isTeacher ? '<span class="pill">教师身份可用</span>' : '') + '<span class="pill">已关联 ' + STUDENTS.length + ' 名学生</span></div></div></div>' +
+      '<div class="profile-hero"><div class="profile-identity">' + avatar('学生', { className: 'avatar--xl avatar--seal', bg: '#2f6350' }) +
+        '<div class="who"><div class="name">学生账号</div><div class="sub mono">' + esc(acct.username) + ' · ' + (acct.authMethod === 'Password' ? '账号密码登录' : '手机验证码登录') + '</div>' +
+          '<div class="role-tag"><span class="pill pill--accent">学生</span>' + (acct.isTeacher ? '<span class="pill">教师身份可用</span>' : '') + '<span class="pill">已关联 ' + STUDENTS.length + ' 名学生</span></div></div></div>' +
       '</div>' +
-      '<div class="section"><div class="section-head"><h2 class="section-title">孩子</h2><span class="section-count">' + STUDENTS.length + ' 位</span><button type="button" class="section-link" data-act="switch-student">切换孩子 ' + icon('chevronRight', 12) + '</button></div>' +
+      '<div class="section"><div class="section-head"><h2 class="section-title">关联学生</h2><span class="section-count">' + STUDENTS.length + ' 位</span><button type="button" class="section-link" data-act="switch-student">切换学生 ' + icon('chevronRight', 12) + '</button></div>' +
         '<div class="profile-rows">' + STUDENTS.map(function (s) {
           return '<div class="kid-row">' + avatar(s.name, { className: 'avatar--sm' }) + '<div class="who"><b>' + esc(s.name) + (s.isDefault ? '<span class="badge">默认</span>' : '') + (s.id === st.id ? '<span class="badge" style="background:var(--surface-3);color:var(--ink-3)">当前</span>' : '') + '</b><small>' + esc(s.gradeFull || s.grade) + ' · ' + s.subjects.map(function (id) { return RY.SUBJECTS[id].name; }).join(' / ') + '</small></div>' + (s.id === st.id ? '<span style="color:var(--accent)">' + icon('check', 16) + '</span>' : '<button type="button" class="text-link" data-act="switch-to-student" data-id="' + s.id + '">切换</button>') + '</div>';
         }).join('') + '</div>' +
@@ -1896,13 +1895,34 @@
         '<button type="button" class="proto-link" data-act="demo-login">登录页</button>' +
         '<a class="proto-link" href="teacher.html">教师</a>' +
         '<a class="proto-link" href="assistant.html">助教</a>' +
-      '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于家长端产品功能。</p></div></div>' +
+      '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于学生端产品功能。</p></div></div>' +
     '</div>';
   }
 
   /* ----------------------------------------------------------------------
      Actions & rendering
      ---------------------------------------------------------------------- */
+/* Phones and tablets show vocabulary study and AI tutoring as full-screen layers. Desktop keeps them
+   in the page beside the navigation rail, in place of the scrolling view, as production does. */
+var PrototypeLayer = (function () {
+  var query = window.matchMedia('(min-width: 1024px)');
+  function place(host, bodyClass) {
+    var inline = query.matches, view = document.getElementById('view');
+    if (inline && view) { if (view.nextElementSibling !== host) view.insertAdjacentElement('afterend', host); }
+    else if (host.parentNode !== (document.getElementById('app') || document.body)) (document.getElementById('app') || document.body).appendChild(host);
+    host.classList.toggle('is-inline', inline);
+    if (view) view.classList.toggle('is-covered', inline);
+    document.body.classList.toggle(bodyClass, !inline);
+    return inline;
+  }
+  function release(bodyClass) {
+    var view = document.getElementById('view');
+    if (view) view.classList.remove('is-covered');
+    document.body.classList.remove(bodyClass);
+  }
+  return { query: query, place: place, release: release };
+})();
+
 /* Local tutoring scenario, shared by the paper and Rizhi prototypes: a full-screen conversation
    layer like vocabulary study, mirroring the production AI 辅导 page. All replies are fixed text. */
 function createTutorDemo(options) {
@@ -2028,13 +2048,15 @@ function createTutorDemo(options) {
   function exit() { reset(); remove(); options.exit(); }
   function keydown(event) {
     if (event.key !== 'Escape' || !host || document.querySelector('.dialog-layer.open')) return;
+    // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
+    if (host.classList.contains('is-inline') && !model.confirming) return;
     event.preventDefault();
     if (model.confirming) { model.confirming = false; drawChrome(); } else requestExit();
   }
 
   function skeleton() {
     return '<header class="tutor-bar">' +
-        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出 AI 辅导">' + icon('close', 20) + '</button>' +
+        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出 AI 辅导">' + icon('close', 20) + '</button><span class="tutor-icon" data-tutor-exit-spacer aria-hidden="true" hidden></span>' +
         '<div class="tutor-title"><h1 id="tutorTitle">AI 辅导</h1><button type="button" class="tutor-student" data-act="switch-student" data-tutor-student aria-label="切换学生"></button></div>' +
         '<button type="button" class="tutor-icon" data-tutor-new aria-label="新对话" title="新对话" hidden>' + icon('plus', 20) + '</button><span class="tutor-icon" data-tutor-new-spacer aria-hidden="true"></span>' +
       '</header>' +
@@ -2056,7 +2078,6 @@ function createTutorDemo(options) {
     host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-labelledby', 'tutorTitle');
     host.setAttribute('data-tutor', ''); host.tabIndex = -1;
     host.innerHTML = skeleton();
-    (document.getElementById('app') || document.body).appendChild(host);
     setTimeout(function () { if (host) host.classList.remove('tutor--enter'); }, 320);
     host.addEventListener('click', function (event) {
       var target = event.target.closest('button');
@@ -2083,12 +2104,11 @@ function createTutorDemo(options) {
     form.ondragleave = function () { form.classList.remove('is-over'); };
     form.ondrop = function (event) { event.preventDefault(); form.classList.remove('is-over'); upload(event.dataTransfer.files[0]); };
     document.addEventListener('keydown', keydown);
-    document.body.classList.add('is-tutoring');
     host.focus({ preventScroll: true });
   }
   function remove() {
     document.removeEventListener('keydown', keydown);
-    document.body.classList.remove('is-tutoring');
+    PrototypeLayer.release('is-tutoring');
     if (host) host.remove();
     host = null;
   }
@@ -2096,7 +2116,16 @@ function createTutorDemo(options) {
     if (owner !== options.studentKey()) { owner = options.studentKey(); reset(); }
     return '<section class="page tutor-page" data-tutor-host></section>';
   }
-  function mount() { if (!host) create(); draw(); }
+  function mount() {
+    if (!host) create();
+    var inline = PrototypeLayer.place(host, 'is-tutoring');
+    host.setAttribute('role', inline ? 'region' : 'dialog');
+    if (inline) host.removeAttribute('aria-modal'); else host.setAttribute('aria-modal', 'true');
+    find('[data-tutor-exit]').hidden = inline;
+    find('[data-tutor-exit-spacer]').hidden = !inline;
+    find('[data-tutor-student]').hidden = inline;
+    draw();
+  }
   function leave() { if (host) { reset(); remove(); } }
   window.addEventListener('pagehide', reset);
   return { render: render, mount: mount, reset: reset, leave: leave };
@@ -2207,7 +2236,7 @@ function createTutorDemo(options) {
     'teacher-sso': function () {
       RY.confirmDialog({
         title: '进入教师端',
-        message: '当前账号同时具有教师权限。将通过 SSO 免密进入教师端，家长端的登录状态不受影响。',
+        message: '当前账号同时具有教师权限。将通过 SSO 免密进入教师端，学生端的登录状态不受影响。',
         confirmText: '进入教师端',
         onConfirm: function () { window.location.href = 'teacher.html?from=sso#/review'; }
       });
@@ -2311,12 +2340,15 @@ function createTutorDemo(options) {
   UI.studentId = (STUDENTS.find(function (s) { return s.isDefault; }) || STUDENTS[0]).id;
   resetChildUi();
 
+  // Re-place an open study or tutor layer when crossing the desktop breakpoint; other pages keep their state.
+  PrototypeLayer.query.addEventListener('change', function () { if (document.getElementById('studySession') || document.querySelector('[data-tutor]')) RY.refresh(false); });
+
   RY.init({
     role: 'parent',
-    roleName: '家长',
-    roleEn: 'FAMILY',
-    userName: '家长',
-    userSubtitle: '家长账号',
+    roleName: '学生',
+    roleEn: 'STUDENT',
+    userName: '学生账号',
+    userSubtitle: '学生',
     students: STUDENTS,
     currentStudent: currentStudent,
     setStudent: function (s) {
@@ -2342,12 +2374,12 @@ function createTutorDemo(options) {
     primaryAction: { act: 'start-upload', icon: 'camera', label: '拍错题' },
     login: {
       title: '欢迎回来',
-      subtitle: '登录后查看孩子的错题、作业与背单词进度。一个账号可以关联多名学生。',
-      helper: '使用学校或平台设置的家长账号登录。',
+      subtitle: '登录后查看自己的错题、作业与背单词进度。一个账号可以关联多名学生。',
+      helper: '使用学校或平台设置的学生账号登录。',
       smsHelper: '未注册手机号将自动创建账户。<br>登录即表示同意《用户协议》和《隐私政策》。',
       quote: '把每一次订正，\n都变成下一次的底气。',
       quoteSub: '若愚智库 · 学习记录与错题管理',
-      overline: '家长 · FAMILY'
+      overline: '学生 · STUDENT'
     },
     demoLinks: [
       { key: 'upload', label: '拍摄 / 上传', icon: 'camera', tag: 'FLOW' },

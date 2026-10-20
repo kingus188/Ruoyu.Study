@@ -1,7 +1,7 @@
 # K3 portal prototypes
 
 - [Six-layout entry gallery](index.html)
-- Family: [mobile](user-portal-redesign.html) · [desktop](user-portal-pc-redesign.html)
+- Student: [mobile](user-portal-redesign.html) · [desktop](user-portal-pc-redesign.html)
 - Teacher: [mobile](teacher-portal-redesign.html) · [desktop](teacher-portal-pc-redesign.html)
 - Assistant: [mobile](assistant-portal-redesign.html) · [desktop](assistant-portal-pc-redesign.html)
 - [Feature audit and implementation evidence](scope.md)
@@ -22,12 +22,12 @@ Data and mutations exist only in page memory. Refresh resets the demo; portals d
 
 | Role | Starting route | Actions |
 | --- | --- | --- |
-| Family | `#/home?open=record` | Inspect a returned upload, append/delete an image, resubmit; only returned records are editable. |
-| Family | `#/homework` | Submit a normal assignment; append up to nine photos per batch and 30 in total, including after grading. Submit today's check-in twice to replace photos without adding another completed day. |
-| Family | `#/plans`, `#/stats`, `#/vocab` | Inspect teacher-controlled restrictions, switch student, create a student-owned plan, study new words or independently review due cards in the full-screen focus layer (one question per screen, fixed bottom action, ✕/Esc exits). |
-| Family | `#/vocab?open=phrase` | Open phrase fill review on [mobile](user-portal-redesign.html#/vocab?open=phrase) or [desktop](user-portal-pc-redesign.html#/vocab?open=phrase). Answer/advance through three-word and five-word phrases, an apostrophe, a long word and a single word. Words stay intact, one per row when height permits, and pack into compact rows as the keyboard reduces the visual viewport. |
-| Family | `#/tutor` | Use text, sample photo, local camera/album or drag/drop; follow recognition, thinking and streamed tutoring; request hints/full solution or start a new question. The fixed rectangle example is a prototype-only addition. |
-| Family | `#/me` | Switch the current student separately from setting the default; use the password/SMS demonstration and password-change validation. |
+| Student | `#/home?open=record` | Inspect a returned upload, append/delete an image, resubmit; only returned records are editable. |
+| Student | `#/homework` | Submit a normal assignment; append up to nine photos per batch and 30 in total, including after grading. Submit today's check-in twice to replace photos without adding another completed day. |
+| Student | `#/plans`, `#/stats`, `#/vocab` | Inspect teacher-controlled restrictions, switch student, create a student-owned plan, study new words or independently review due cards in the focus layer (full-screen on mobile, over the content area on desktop; one question per screen, fixed bottom action, ✕/Esc exits). |
+| Student | `#/vocab?open=phrase` | Open phrase fill review on [mobile](user-portal-redesign.html#/vocab?open=phrase) or [desktop](user-portal-pc-redesign.html#/vocab?open=phrase). Answer/advance through three-word and five-word phrases, an apostrophe, a long word and a single word. Words stay intact, one per row when height permits, and pack into compact rows as the keyboard reduces the visual viewport. |
+| Student | `#/tutor` | Use text, sample photo, local camera/album or drag/drop; follow recognition, thinking and streamed tutoring; request hints/full solution or start a new question. The fixed rectangle example is a prototype-only addition. |
+| Student | `#/me` | Switch the current student separately from setting the default; use the password/SMS demonstration and password-change validation. |
 | Staff | `#/review?open=rdetail` | Review across students by authorized subject; edit subject/grade/root cause, reanalyze, confirm individually or return with a reason of at most 500 characters. |
 | Teacher | `#/work` | Select a student; create a task, edit/delete a normal task and inspect process events. Open a submission to grade or update the grade. |
 | Teacher | `#/work?open=grade` | Select image 2, enter the annotation editor, add/move/resize/delete marks, save the current image, switch images and close. Unsaved changes require a discard decision. |

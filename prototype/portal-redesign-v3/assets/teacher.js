@@ -1126,7 +1126,7 @@
       '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links">' +
         '<a class="proto-link" href="index.html">设计说明</a>' +
         '<button type="button" class="proto-link" data-act="demo-login">登录页</button>' +
-        '<a class="proto-link" href="parent.html">家长</a>' +
+        '<a class="proto-link" href="parent.html">学生</a>' +
         '<a class="proto-link" href="assistant.html">助教</a>' +
       '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于教师端产品功能。</p></div></div>' +
     '</div>';
@@ -1273,7 +1273,7 @@
 
   if (new URLSearchParams(location.search).get('from') === 'sso') {
     RY.go('review');
-    setTimeout(function () { RY.toast('已通过家长端 SSO 进入教师端（演示）', 'ok'); }, 500);
+    setTimeout(function () { RY.toast('已通过学生端 SSO 进入教师端（演示）', 'ok'); }, 500);
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !document.querySelector('.layer.open') && document.querySelector('.anno-studio')) {

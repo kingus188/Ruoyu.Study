@@ -89,15 +89,15 @@ const emit = defineEmits<{
 }>()
 
 const sites = [
-  { role: 'parent' as const, label: '学生 / 家长', mark: '学', description: '学习记录、作业与背单词', href: '/' },
+  { role: 'student' as const, label: '学生', mark: '学', description: '学习记录、作业与背单词', href: '/' },
   { role: 'teacher' as const, label: '教师', mark: '教', description: '审核错题、布置学习任务', href: '/teacher/' },
   { role: 'assistant' as const, label: '助教', mark: '助', description: '代传图片、协助审核', href: '/assistant/' },
 ]
-const currentSiteLabel = computed(() => ({ parent: '学生 / 家长', teacher: '教师', assistant: '助教' }[props.role]))
+const currentSiteLabel = computed(() => ({ student: '学生', teacher: '教师', assistant: '助教' }[props.role]))
 const allowedRoles = ref<PortalRole[]>([props.role])
 const availableSites = computed(() => sites.filter(site => allowedRoles.value.includes(site.role)))
 const checkingAccess = ref(false)
-const avatarText = computed(() => ({ parent: '家', teacher: '教', assistant: '助' }[props.role]))
+const avatarText = computed(() => ({ student: '学', teacher: '教', assistant: '助' }[props.role]))
 const panel = ref<HTMLElement | null>(null)
 const position = ref<CSSProperties>({})
 const { openModal, closeModal } = useModalManager()
@@ -228,7 +228,7 @@ button.menu-site, a.menu-site { cursor: pointer; }
 .menu-site.is-current { background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); }
 button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover, .menu-close:hover { background: var(--color-surface-subtle); }
 .site-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radius-md); font-family: var(--font-display); font-size: 17px; }
-.site-icon--parent { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
+.site-icon--student { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .site-icon--teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 .site-icon--assistant { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); }
 .site-copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }

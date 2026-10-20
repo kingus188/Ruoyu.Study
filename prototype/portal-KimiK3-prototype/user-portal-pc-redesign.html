@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#F3F4F7">
-<title>若愚智库 · 家长端 PC（重设计样稿）</title>
+<title>若愚智库 · 学生端 PC（重设计样稿）</title>
 <style>
 /* ============================================================
    设计令牌 Design Tokens（三端共用）
@@ -993,7 +993,7 @@ fieldset.fs[disabled]{opacity:.62}
 .pick[disabled]{opacity:.4;pointer-events:none}
 .btn-sm .spin{width:11px;height:11px}
 
-/* 沉浸式背单词：全屏一屏一题；不认识 / 提交 / 下一题固定在底部拇指区同一位置 */
+/* 沉浸式背单词：手机全屏、桌面覆盖内容区，一屏一题；不认识 / 提交 / 下一题固定在底部拇指区同一位置 */
 .vs{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0px);overscroll-behavior:contain}
 .vs-enter>*{animation:vsIn .26s var(--eo)}
 @keyframes vsIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -1043,7 +1043,7 @@ fieldset.fs[disabled]{opacity:.62}
   .vs-btn{min-height:48px}
 }
 
-.vs{position:fixed;z-index:55;padding-top:0}
+.vs{position:absolute;z-index:5;padding-top:0}
 .vs-head{width:100%;max-width:720px;margin:0 auto;padding:22px 24px 8px 14px}
 .vs-main{gap:24px}
 .vs-keys{display:block}
@@ -1681,7 +1681,7 @@ function epListHtml(items, page, size, idPrefix){
 }
 
 /* ============================================================
- * 功能补全层 · 上传记录（家长端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
+ * 功能补全层 · 上传记录（学生端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
  * 需要页面提供 window.REC = { list, remove, resubmit, subj, who }
  * ============================================================ */
 /* 追加图片（AppendImages）：选择 → 指纹校验 → 重复需移除 */
@@ -1701,13 +1701,13 @@ EXT_AFTER_FNS.push(view => {
 EXT_OPEN.append = () => { const r = REC.list().find(x => x.state !== 'run'); if (r) openAppend({ title:r.title, imgs:r.imgs, max:9, back:() => openRecord(r.id) }); };
 
 /* ============================================================
- * 功能补全层 · 家长/学生端（user_portal）
+ * 功能补全层 · 学生端（user_portal）
  * - 背单词：每日学习（英→中 / 中→英 / 填字母、英美发音、不认识、加练）、我的统计、计划管理
  * - 作业：背单词任务卡、作业详情（要求 / 批阅方式 / 已提交 x/30 / 教师批阅）、打卡月历
  * - 上传：指纹校验「已存在」、待处理记录详情（退回原因 / 删除单图 / 追加图片 / 再次提交 / 删除记录）
  * ============================================================ */
 window.REC = { list:() => DB.processing, remove:id => { DB.processing = DB.processing.filter(x => x.id !== id); }, resubmit:id => k3Resubmit(id), subj:() => 2, who:() => '' };
-window.LOGIN_CFG = { portal:'家长端', sub:'查看孩子学习情况 · 拍照上传错题', grad:'linear-gradient(135deg,#5B52EA,var(--brand-deep))', selfSignup:true };
+window.LOGIN_CFG = { portal:'学生端', sub:'查看学习情况 · 拍照上传错题', grad:'linear-gradient(135deg,#5B52EA,var(--brand-deep))', selfSignup:true };
 
 /* ---------- Mock：背单词（字段对齐 types/vocabulary*.ts） ---------- */
 const VOC = {
@@ -1849,7 +1849,7 @@ function qIdleHtml(){
   return `<div class="card empty" style="padding:48px 24px">
     <div class="eic" style="color:var(--brand);background:var(--brand-bg)">${ic('abc',26)}</div>
     <div style="font-size:14px;font-weight:600;color:var(--ink)">${v.plans.active ? '选择学习内容开始' : '开始自由复习'}</div>
-    <div style="font-size:12px;margin-top:4px">进入后全屏专注作答，一屏一题，每题作答即保存<br>数字键 1–4 作答 · Enter 下一题 · Esc 退出</div></div>`;
+    <div style="font-size:12px;margin-top:4px">进入后专注作答，一屏一题，每题作答即保存<br>数字键 1–4 作答 · Enter 下一题 · Esc 退出</div></div>`;
 }
 /* 沉浸式背单词：全屏一屏一题，隐藏顶栏 / 底栏；操作固定在底部同一位置；选项本身承担对错反馈 */
 function vModeOk(mode){
@@ -1965,7 +1965,13 @@ function vHost(){
     host = document.createElement('div');
     host.id = 'vSession'; host.className = 'vs vs-enter';
     host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-label', '背单词');
-    (IS_PC ? document.body : $('#device')).appendChild(host);
+    // Desktop keeps the sidebar and top bar: the session covers only the content area.
+    if (IS_PC) {
+      const content = $('.content').getBoundingClientRect(), main = $('.main').getBoundingClientRect();
+      Object.assign(host.style, { top: content.top - main.top + 'px', left: content.left - main.left + 'px' });
+      host.classList.add('is-inline'); host.setAttribute('role', 'region'); host.removeAttribute('aria-modal'); $('.main').appendChild(host);
+    }
+    else $('#device').appendChild(host);
     setTimeout(() => host.classList.remove('vs-enter'), 320);
   }
   return host;
@@ -2143,11 +2149,11 @@ EXT_OPEN.pwd = openChangePassword;
 </script>
 <script>
 /* ============================================================
- * PC 家长端：布局壳 + 页面渲染
+ * PC 学生端：布局壳 + 页面渲染
  * ============================================================ */
-const PORTAL = { key:'parent', name:'家长端', file:'user-portal-pc-redesign.html', mobile:'user-portal-redesign.html' };
+const PORTAL = { key:'parent', name:'学生端', file:'user-portal-pc-redesign.html', mobile:'user-portal-redesign.html' };
 const PORTALS = [
-  { key:'parent',    name:'家长端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-pc-redesign.html' },
+  { key:'parent',    name:'学生端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-pc-redesign.html' },
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-pc-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-pc-redesign.html' }
 ];

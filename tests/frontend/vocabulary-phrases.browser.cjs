@@ -21,6 +21,12 @@ async function layout(page) {
       if (children.some(element => Math.abs(element.top - children[0].top) > 1)) issues.push('split word')
     }
     if (layer.querySelector('.study-dir') || /每组是一个词|短语 ·/.test(layer.textContent)) issues.push('redundant question instructions')
+    if (innerWidth >= 1024) {
+      // Desktop studies in the page beside the navigation rail; phones and tablets use the full-screen layer.
+      const view = document.querySelector('.portal-view').getBoundingClientRect()
+      if (!layer.classList.contains('is-inline') || !layer.closest('.portal-view') || getComputedStyle(document.querySelector('.portal-rail')).display === 'none') issues.push('desktop study left the page')
+      if (bounds.bottom > view.bottom + 1 || getComputedStyle(document.querySelector('.vocabulary-tabs')).display !== 'none') issues.push('desktop study does not fill the content area')
+    } else if (layer.classList.contains('is-inline') || layer.closest('.portal-view')) issues.push('mobile study is not full-screen')
     return issues
   }), [])
 }

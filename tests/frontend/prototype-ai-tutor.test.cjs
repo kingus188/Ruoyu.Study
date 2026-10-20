@@ -240,7 +240,7 @@ function noOverflow(page) {
   });
 }
 
-test('paper and Rizhi tutoring is a full-screen conversation without filler and with one image entry', async () => {
+test('paper and Rizhi tutoring is full-screen on phones, in-page on desktop, without filler and with one image entry', async () => {
   for (const entry of immersiveEntries) {
     const page = await pageFor(entry);
     for (const width of [320, 390, 768, 1024, 1440]) {
@@ -251,7 +251,17 @@ test('paper and Rizhi tutoring is a full-screen conversation without filler and 
       await page.waitForFunction(() => !document.querySelector('.tutor--enter'));
       assert.equal(await page.locator('[data-tutor] h1').innerText(), 'AI 辅导');
       const box = await page.locator('[data-tutor]').boundingBox();
-      assert.ok(box.x === 0 && box.y === 0 && Math.abs(box.width - width) < 1, `${entry.name} covers the viewport at ${width}px`);
+      if (width >= 1024) {
+        const rail = await page.locator('#rail').boundingBox();
+        assert.ok(rail && box.x >= rail.x + rail.width - 1, `${entry.name} stays beside the rail at ${width}px`);
+        assert.equal(await page.locator('[data-tutor]').getAttribute('role'), 'region');
+        assert.equal(await page.locator('[data-tutor-exit]').isVisible(), false, 'desktop has no exit button');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('[data-tutor]').count(), 1, 'Escape keeps the desktop tutor');
+      } else {
+        assert.ok(box.x === 0 && box.y === 0 && Math.abs(box.width - width) < 1, `${entry.name} covers the viewport at ${width}px`);
+        assert.equal(await page.locator('[data-tutor-exit]').isVisible(), true);
+      }
       assert.equal(await page.locator('.tutor-intro h2').innerText(), '有什么想问的？');
       assert.equal(await page.locator('[data-tutor-action], .tutor-example, .tutor-note, .tutor-process, .tutor-question').count(), 0, 'no example, disclaimer or teaching scaffolding');
       assert.equal(await page.locator('[data-tutor-image]').count(), 1);

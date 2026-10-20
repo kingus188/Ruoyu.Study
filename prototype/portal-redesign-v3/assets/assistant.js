@@ -619,7 +619,7 @@
         (ACCOUNT.authMethod === 'Password' ? '<button type="button" class="profile-row" data-act="change-password"><span class="ic">' + icon('lock', 15) + '</span><span class="label">修改密码<small>账号密码登录方式</small></span>' + icon('chevronRight', 14, 'chev') + '</button>' : '') +
         '<button type="button" class="profile-row profile-row--danger" data-act="logout"><span class="ic">' + icon('logout', 15) + '</span><span class="label">退出登录</span>' + icon('chevronRight', 14, 'chev') + '</button>' +
       '</div></div>' +
-      '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links"><a class="proto-link" href="index.html">设计说明</a><button type="button" class="proto-link" data-act="demo-login">登录页</button><a class="proto-link" href="parent.html">家长</a><a class="proto-link" href="teacher.html">教师</a></div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于助教端产品功能。</p></div></div>' +
+      '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links"><a class="proto-link" href="index.html">设计说明</a><button type="button" class="proto-link" data-act="demo-login">登录页</button><a class="proto-link" href="parent.html">学生</a><a class="proto-link" href="teacher.html">教师</a></div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于助教端产品功能。</p></div></div>' +
     '</div>';
   }
 

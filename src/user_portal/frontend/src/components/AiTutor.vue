@@ -1,25 +1,28 @@
 <template>
-  <!-- Keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS. -->
-  <Teleport to="body">
+  <!-- Phones and tablets: a full-screen layer kept outside PortalShell's scrolling/clipping
+       containers on iOS. Desktop: an in-page conversation that keeps the portal navigation. -->
+  <Teleport to="body" :disabled="desktop">
     <section
       ref="root"
       class="ai-tutor"
-      :class="{ 'is-short': frameHeight < 460 }"
-      :style="layerStyle"
-      role="dialog"
-      aria-modal="true"
+      :class="{ 'is-short': !desktop && frameHeight < 460, 'is-inline': desktop }"
+      :style="desktop ? undefined : layerStyle"
+      :role="desktop ? 'region' : 'dialog'"
+      :aria-modal="desktop ? undefined : 'true'"
       aria-labelledby="ai-tutor-title"
       tabindex="-1"
       data-ai-tutor
       :data-busy="busy"
     >
       <header class="tutor-bar" :inert="confirmingExit">
-        <button type="button" class="tutor-icon" aria-label="退出 AI 辅导" data-tutor-exit @click="requestExit">
+        <button v-if="!desktop" type="button" class="tutor-icon" aria-label="退出 AI 辅导" data-tutor-exit @click="requestExit">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
+        <span v-else class="tutor-icon" aria-hidden="true"></span>
         <div class="tutor-title">
           <h1 id="ai-tutor-title">AI 辅导</h1>
-          <button v-if="studentName" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
+          <!-- Desktop keeps the portal top bar and its student switch. -->
+          <button v-if="studentName && !desktop" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
             {{ studentName }}
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
@@ -111,6 +114,7 @@ import { computed, defineAsyncComponent, defineComponent, h, nextTick, onMounted
 import { useAiTutor } from '../composables/useAiTutor'
 import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
+import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 const PlainAnswer = defineComponent({
   props: { content: { type: String, required: true }, streaming: Boolean },
@@ -127,6 +131,14 @@ const props = defineProps<{ sessionKey: string | null; studentName: string }>()
 const emit = defineEmits<{ students: []; exit: [] }>()
 const { apiFetch } = useAuth()
 const { openModal, closeModal } = useModalManager()
+const desktop = useMediaQuery(DESKTOP_QUERY)
+let scrollLocked = false
+// Only the full-screen layer locks page scrolling; the desktop page keeps its own scroll area.
+function lockScroll(lock: boolean) {
+  if (lock === scrollLocked) return
+  scrollLocked = lock
+  if (lock) openModal(); else closeModal()
+}
 const { phase, busy, draft, messages, preview, error, announcement, available, canSend, canRetry, historyProblem,
   status, reset, stop, send, retry, selectImage, previewFailed, removeImage } = useAiTutor(toRef(props, 'sessionKey'), apiFetch)
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
@@ -186,6 +198,8 @@ function inputKeydown(event: KeyboardEvent) {
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
+  if (desktop.value && !confirmingExit.value) return
   event.preventDefault()
   if (confirmingExit.value) confirmingExit.value = false
   else requestExit()
@@ -200,8 +214,12 @@ watch(() => messages.value[messages.value.length - 1]?.content, () => {
 watch(() => messages.value.length, length => { if (!length) awayFromLatest.value = false })
 watch(draft, () => nextTick(fitInput))
 
+watch(desktop, value => {
+  lockScroll(!value)
+  if (value) confirmingExit.value = false
+})
 onMounted(() => {
-  openModal()
+  lockScroll(!desktop.value)
   syncViewport()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', syncViewport)
@@ -210,7 +228,7 @@ onMounted(() => {
   nextTick(() => root.value?.focus({ preventScroll: true }))
 })
 onUnmounted(() => {
-  closeModal()
+  lockScroll(false)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', syncViewport)
   window.visualViewport?.removeEventListener('resize', syncViewport)
@@ -290,6 +308,10 @@ button:disabled { cursor: default; }
   .tutor-confirm { align-items: center; }
   .tutor-message { font-size: 16px; }
 }
+/* Desktop: fill the portal content area beside the navigation rail instead of covering the screen. */
+.ai-tutor.is-inline { position: relative; inset: auto; z-index: auto; height: 100%; min-height: 420px; padding-top: 0; background: transparent; animation: none; }
+.ai-tutor.is-inline .tutor-bar { padding-top: 0; }
+.ai-tutor.is-inline .tutor-composer { padding-bottom: 0; background: transparent; }
 @keyframes tutor-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes tutor-message-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes tutor-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }

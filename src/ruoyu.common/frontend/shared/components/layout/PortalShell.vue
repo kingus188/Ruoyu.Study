@@ -35,7 +35,7 @@
           <span class="rail-avatar">{{ avatarText }}</span>
           <span class="rail-account-copy">
             <b>{{ userName }}</b>
-            <small>{{ siteLabel }}</small>
+            <small>{{ roleName }}</small>
           </span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
@@ -139,7 +139,7 @@ export interface PortalTab {
 }
 
 const props = withDefaults(defineProps<{
-  role: 'parent' | 'teacher' | 'assistant'
+  role: 'student' | 'teacher' | 'assistant'
   roleName: string
   roleEn: string
   userName: string
@@ -177,8 +177,7 @@ defineEmits<{
 
 const menuOpen = ref(false)
 const menuAnchor = shallowRef<HTMLElement | null>(null)
-const siteLabel = computed(() => props.role === 'parent' ? '学生 / 家长' : props.roleName)
-const accountMenuLabel = computed(() => `账号菜单，当前${siteLabel.value}`)
+const accountMenuLabel = computed(() => `账号菜单，当前${props.roleName}`)
 
 const openAccountMenu = (event: MouseEvent) => {
   if (!props.isAuthenticated) return
@@ -191,7 +190,7 @@ watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.acco
 })
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
-const avatarText = computed(() => ({ parent: '家', teacher: '教', assistant: '助' }[props.role] || '若'))
+const avatarText = computed(() => ({ student: '学', teacher: '教', assistant: '助' }[props.role] || '若'))
 const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
 
 const icons: Record<string, string> = {

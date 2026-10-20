@@ -70,7 +70,7 @@ function k3StudentChips(){
 function rMe(){
   const family = PORTAL.key === 'parent', person = family ? DB.user : PORTAL.key === 'teacher' ? DB.t : DB.a;
   const names = family ? DB.children.map(k => k.name) : DB.students;
-  return `<section class="sec"><div class="card me-hero"><span class="avatar" style="background:var(--brand)">${ic('user',24)}</span><div><div class="me-name">${family?'家长 / 学生账号':esc(person.name)}</div><div class="me-sub">${esc(person.phone)}</div></div></div></section>
+  return `<section class="sec"><div class="card me-hero"><span class="avatar" style="background:var(--brand)">${ic('user',24)}</span><div><div class="me-name">${family?'学生账号':esc(person.name)}</div><div class="me-sub">${esc(person.phone)}</div></div></div></section>
     <section class="sec"><div class="sec-head"><span class="sec-title">关联学生</span></div><div class="card me-list">${names.map(n => `<div class="me-item"><span class="mi-t">${esc(n)}</span></div>`).join('')}<button class="me-item" id="meSwitch"><span class="mi-t">切换学生${family?' / 设置默认学生':''}</span>${ic('right',14)}</button></div></section>
     ${family?'':`<section class="sec"><div class="card me-list"><div class="me-item"><span class="mi-t">授权科目</span><span class="mi-v">${PORTAL.key==='teacher'?DB.t.title:DB.a.subjects.map(s=>SUBJ[s].n).join(' / ')}</span></div></div></section>`}
     <section class="sec"><div class="card me-list">${family&&DB.user.isTeacher?'<button class="me-item" id="teacherSso"><span class="mi-t">进入教师端</span></button>':''}${pwdItem()}<button class="me-item" id="demoLogin"><span class="mi-t">演示登录方式</span>${ic('right',14)}</button><button class="me-item" id="logout"><span class="mi-t" style="color:var(--bad)">退出登录</span></button></div></section>`;

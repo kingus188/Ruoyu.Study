@@ -690,7 +690,7 @@
       (config.canSetDefault ? '<p class="hint" style="margin-top:10px;text-align:center">' + (config.defaultHint || '可设置默认学生，下次登录时自动选中。') + '</p>' : '') +
       (o.extra || '');
     openDialog({
-      title: config.role === 'parent' ? '切换孩子' : '切换学生',
+      title: '切换学生',
       subtitle: config.role === 'parent' ? '一个账号可关联多名学生，数据互不影响。' : '切换后，错题、作业与单词数据将跟随当前学生。',
       body: body,
       footer: config.canSetDefault ? '<button type="button" class="btn btn--secondary" data-act="set-default" ' + (current.isDefault ? 'disabled' : '') + '>设为默认学生</button>' : '',
@@ -856,7 +856,7 @@
       return '<button type="button" data-demo="' + l.key + '">' + icon(l.icon || 'dot', 13) + '<span>' + esc(l.label) + '</span><span class="tag">' + esc(l.tag || '') + '</span></button>';
     }).join('');
     var portals = '<div class="sep"></div>' +
-      (config.role !== 'parent' ? '<a href="parent.html' + (config.role === 'teacher' ? '#/mistakes' : '#/records') + '">' + icon('user', 13) + '家长' + '<span class="tag">FAMILY</span></a>' : '') +
+      (config.role !== 'parent' ? '<a href="parent.html' + (config.role === 'teacher' ? '#/mistakes' : '#/records') + '">' + icon('user', 13) + '学生' + '<span class="tag">STUDENT</span></a>' : '') +
       (config.role !== 'teacher' ? '<a href="teacher.html' + (config.role === 'parent' ? '#/review' : '#/review') + '">' + icon('review', 13) + '教师' + '<span class="tag">TEACHER</span></a>' : '') +
       (config.role !== 'assistant' ? '<a href="assistant.html">' + icon('upload', 13) + '助教' + '<span class="tag">ASSISTANT</span></a>' : '') +
       '<a href="index.html">' + icon('bookOpen', 13) + '设计说明' + '<span class="tag">INDEX</span></a>';

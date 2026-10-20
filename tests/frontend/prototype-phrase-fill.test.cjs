@@ -123,8 +123,9 @@ test('three entry layouts keep whole words on separate rows and reveal complete 
 });
 
 test('keyboard-only viewport changes compact whole words, retain focus and recover', async () => {
-  for (const entry of entries) {
-    const page = await open(entry, entry.name === 'k3-desktop' ? 1024 : 390, 844);
+  // Desktop (>= 1024px) sessions stay in the page beside the navigation and do not follow the visual viewport.
+  for (const entry of entries.filter(item => item.name !== 'k3-desktop')) {
+    const page = await open(entry, 390, 844);
     for (let example = 0; example < 2; example++) {
       const inputs = page.locator('[data-fill-words] input'), count = await inputs.count();
       for (const blank of [0, Math.floor(count / 2), count - 1]) {
