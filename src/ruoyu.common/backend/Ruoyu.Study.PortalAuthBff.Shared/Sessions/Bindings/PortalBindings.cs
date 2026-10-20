@@ -111,6 +111,7 @@ public sealed class PortalBindings
                         AND generation={expected.Generation} AND instant.now < {deadline} AND instant.now < {context!.AbsoluteDeadline}
                     """, token);
                 if (changed != 1) return Result(PortalBindingOutcome.Expired);
+                await Handoffs.PortalHandoffInvalidation.SourceAsync(db, digest, expected.Portal, expected.Generation, token);
                 var contextDeadline = context.Established && context.AbsoluteDeadline > deadline ? context.AbsoluteDeadline : deadline;
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
                     UPDATE portal_auth.portal_browser_contexts SET established=true,absolute_deadline={contextDeadline},updated_at=clock_timestamp()
@@ -190,6 +191,7 @@ public sealed class PortalBindings
                 FROM instant WHERE context_digest={digest} AND portal={(int)portal} AND generation={slot.Generation}
                     AND instant.now < absolute_deadline AND instant.now < {context!.AbsoluteDeadline}
                 """, token);
+            if (changed == 1) await Handoffs.PortalHandoffInvalidation.SourceAsync(db, digest, portal, slot.Generation, token);
             return new PortalBindingResult { Outcome = changed == 1 ? PortalBindingOutcome.Success : PortalBindingOutcome.Expired, AbsoluteDeadline = deadline };
         }, cancellationToken);
     }

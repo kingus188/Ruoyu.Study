@@ -3,10 +3,10 @@ using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Sessions.Operations;
 
-/// <summary>PostgreSQL 15 catalog contract for the three supported migrations. Never stamps or repairs schema.</summary>
+/// <summary>PostgreSQL 15 catalog contract for the four supported migrations. Never stamps or repairs schema.</summary>
 internal static class PortalOperationSchema
 {
-    private static readonly string[] Migrations = ["20261020000100_InitialPortalRoots", "20261020000200_PortalRootOperations", "20261020000300_PortalBrowserBindings"];
+    private static readonly string[] Migrations = ["20261020000100_InitialPortalRoots", "20261020000200_PortalRootOperations", "20261020000300_PortalBrowserBindings", "20261020000400_PortalHandoffs"];
     private static readonly string[] Catalog =
     [
         "column|portal_auth.portal_browser_contexts|absolute_deadline|timestamp with time zone|true",
@@ -14,6 +14,36 @@ internal static class PortalOperationSchema
         "column|portal_auth.portal_browser_contexts|digest|bytea|true",
         "column|portal_auth.portal_browser_contexts|established|boolean|true",
         "column|portal_auth.portal_browser_contexts|updated_at|timestamp with time zone|true",
+        "column|portal_auth.portal_handoffs|authentication_epoch|bytea|true",
+        "column|portal_auth.portal_handoffs|completed_at|timestamp with time zone|false",
+        "column|portal_auth.portal_handoffs|completion_deadline|timestamp with time zone|false",
+        "column|portal_auth.portal_handoffs|completion_digest|bytea|false",
+        "column|portal_auth.portal_handoffs|completion_envelope|bytea|false",
+        "column|portal_auth.portal_handoffs|consumed|boolean|true",
+        "column|portal_auth.portal_handoffs|context_digest|bytea|true",
+        "column|portal_auth.portal_handoffs|created_at|timestamp with time zone|true",
+        "column|portal_auth.portal_handoffs|credential_version|bigint|false",
+        "column|portal_auth.portal_handoffs|handle_deadline|timestamp with time zone|true",
+        "column|portal_auth.portal_handoffs|handle_digest|bytea|true",
+        "column|portal_auth.portal_handoffs|issuer|bytea|true",
+        "column|portal_auth.portal_handoffs|new_binding_digest|bytea|false",
+        "column|portal_auth.portal_handoffs|new_generation|bigint|false",
+        "column|portal_auth.portal_handoffs|operation_fence|bigint|false",
+        "column|portal_auth.portal_handoffs|operation_id|bytea|false",
+        "column|portal_auth.portal_handoffs|protection_version|bigint|false",
+        "column|portal_auth.portal_handoffs|root_id|bytea|true",
+        "column|portal_auth.portal_handoffs|session_deadline|timestamp with time zone|false",
+        "column|portal_auth.portal_handoffs|source_binding_digest|bytea|true",
+        "column|portal_auth.portal_handoffs|source_deadline|timestamp with time zone|true",
+        "column|portal_auth.portal_handoffs|source_generation|bigint|true",
+        "column|portal_auth.portal_handoffs|source_portal|integer|true",
+        "column|portal_auth.portal_handoffs|state|integer|true",
+        "column|portal_auth.portal_handoffs|subject|bytea|true",
+        "column|portal_auth.portal_handoffs|target_application|bytea|true",
+        "column|portal_auth.portal_handoffs|target_binding_digest|bytea|false",
+        "column|portal_auth.portal_handoffs|target_generation|bigint|false",
+        "column|portal_auth.portal_handoffs|target_portal|integer|true",
+        "column|portal_auth.portal_handoffs|updated_at|timestamp with time zone|true",
         "column|portal_auth.portal_root_operations|created_at|timestamp with time zone|true",
         "column|portal_auth.portal_root_operations|credential_version|bigint|true",
         "column|portal_auth.portal_root_operations|fence|bigint|true",
@@ -51,6 +81,35 @@ internal static class PortalOperationSchema
         "constraint|portal_auth.portal_browser_contexts|ck_portal_browser_contexts_digest|CHECK ((octet_length(digest) = 32))|true|false",
         "constraint|portal_auth.portal_browser_contexts|ck_portal_browser_contexts_timestamps|CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(absolute_deadline) AND (updated_at >= created_at) AND (absolute_deadline > created_at) AND (established OR (absolute_deadline = (created_at + '00:01:00'::interval)))))|true|false",
         "constraint|portal_auth.portal_browser_contexts|pk_portal_browser_contexts|PRIMARY KEY (digest)|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_authentication_epoch|CHECK (((octet_length(authentication_epoch) >= 1) AND (octet_length(authentication_epoch) <= 2048)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_claim|CHECK ((((operation_id IS NULL) AND (operation_fence IS NULL) AND (credential_version IS NULL) AND (target_generation IS NULL) AND (target_binding_digest IS NULL) AND (state = ANY (ARRAY[1, 4, 5]))) OR ((operation_id IS NOT NULL) AND (operation_fence IS NOT NULL) AND (credential_version IS NOT NULL) AND (target_generation IS NOT NULL) AND (state = ANY (ARRAY[2, 3, 4, 5])))))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_completion_digest|CHECK (((completion_digest IS NULL) OR (octet_length(completion_digest) = 32)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_completion|CHECK ((((state <> 3) AND (new_binding_digest IS NULL) AND (new_generation IS NULL) AND (completion_digest IS NULL) AND (protection_version IS NULL) AND (session_deadline IS NULL) AND (completion_deadline IS NULL) AND (completed_at IS NULL) AND (completion_envelope IS NULL) AND (NOT consumed)) OR ((state = 3) AND (new_binding_digest IS NOT NULL) AND (new_generation IS NOT NULL) AND (completion_digest IS NOT NULL) AND (protection_version IS NOT NULL) AND (session_deadline IS NOT NULL) AND (completion_deadline IS NOT NULL) AND (completed_at IS NOT NULL) AND (((NOT consumed) AND (completion_envelope IS NOT NULL)) OR (consumed AND (completion_envelope IS NULL))) AND ((new_generation)::numeric = ((target_generation)::numeric + (1)::numeric)) AND isfinite(session_deadline) AND isfinite(completion_deadline) AND isfinite(completed_at) AND (completed_at >= created_at) AND (completed_at < handle_deadline) AND (session_deadline <= source_deadline) AND (completion_deadline > completed_at) AND (completion_deadline <= session_deadline) AND (completion_deadline <= (completed_at + '00:01:00'::interval)))))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_context_digest|CHECK ((octet_length(context_digest) = 32))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_credential_version|CHECK (((credential_version IS NULL) OR (credential_version > 0)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_envelope|CHECK (((completion_envelope IS NULL) OR (((octet_length(completion_envelope) >= 2) AND (octet_length(completion_envelope) <= 65536)) AND (get_byte(completion_envelope, 0) = 1))))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_handle_digest|CHECK ((octet_length(handle_digest) = 32))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_issuer|CHECK (((octet_length(issuer) >= 1) AND (octet_length(issuer) <= 2048)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_new_binding_digest|CHECK (((new_binding_digest IS NULL) OR (octet_length(new_binding_digest) = 32)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_new_generation|CHECK (((new_generation IS NULL) OR (new_generation > 0)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_operation_fence|CHECK (((operation_fence IS NULL) OR (operation_fence > 0)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_operation_id|CHECK (((operation_id IS NULL) OR (octet_length(operation_id) = 32)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_portals|CHECK (((source_portal = ANY (ARRAY[1, 2, 3])) AND (target_portal = ANY (ARRAY[1, 2, 3])) AND (source_portal <> target_portal)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_protection_version|CHECK (((protection_version IS NULL) OR (protection_version > 0)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_root_id|CHECK ((octet_length(root_id) = 32))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_source_binding_digest|CHECK ((octet_length(source_binding_digest) = 32))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_source_generation|CHECK ((source_generation > 0))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_state|CHECK ((state = ANY (ARRAY[1, 2, 3, 4, 5])))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_subject|CHECK (((octet_length(subject) >= 1) AND (octet_length(subject) <= 2048)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_target_application|CHECK (((octet_length(target_application) >= 1) AND (octet_length(target_application) <= 2048)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_target_binding_digest|CHECK (((target_binding_digest IS NULL) OR (octet_length(target_binding_digest) = 32)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_target_generation|CHECK (((target_generation IS NULL) OR (target_generation > 0)))|true|false",
+        "constraint|portal_auth.portal_handoffs|ck_portal_handoffs_timestamps|CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(source_deadline) AND isfinite(handle_deadline) AND (updated_at >= created_at) AND (source_deadline > created_at) AND (handle_deadline > created_at) AND (handle_deadline <= source_deadline) AND (handle_deadline <= (created_at + '00:01:00'::interval))))|true|false",
+        "constraint|portal_auth.portal_handoffs|fk_portal_handoffs_context|FOREIGN KEY (context_digest) REFERENCES portal_auth.portal_browser_contexts(digest) ON DELETE RESTRICT|true|false",
+        "constraint|portal_auth.portal_handoffs|fk_portal_handoffs_root|FOREIGN KEY (root_id) REFERENCES portal_auth.portal_roots(id) ON DELETE RESTRICT|true|false",
+        "constraint|portal_auth.portal_handoffs|fk_portal_handoffs_source_slot|FOREIGN KEY (context_digest, source_portal) REFERENCES portal_auth.portal_slots(context_digest, portal) ON DELETE RESTRICT|true|false",
+        "constraint|portal_auth.portal_handoffs|fk_portal_handoffs_target_slot|FOREIGN KEY (context_digest, target_portal) REFERENCES portal_auth.portal_slots(context_digest, portal) ON DELETE RESTRICT|true|false",
+        "constraint|portal_auth.portal_handoffs|pk_portal_handoffs|PRIMARY KEY (handle_digest)|true|false",
         "constraint|portal_auth.portal_root_operations|ck_portal_operations_credential_version|CHECK ((credential_version > 0))|true|false",
         "constraint|portal_auth.portal_root_operations|ck_portal_operations_fence|CHECK ((fence > 0))|true|false",
         "constraint|portal_auth.portal_root_operations|ck_portal_operations_operation_id|CHECK ((octet_length(operation_id) = 32))|true|false",
@@ -87,11 +146,19 @@ internal static class PortalOperationSchema
         "constraint|portal_auth.portal_slots|fk_portal_slots_context|FOREIGN KEY (context_digest) REFERENCES portal_auth.portal_browser_contexts(digest) ON DELETE RESTRICT|true|false",
         "constraint|portal_auth.portal_slots|fk_portal_slots_root|FOREIGN KEY (root_id) REFERENCES portal_auth.portal_roots(id) ON DELETE RESTRICT|true|false",
         "constraint|portal_auth.portal_slots|pk_portal_slots|PRIMARY KEY (context_digest, portal)|true|false",
+        "index|ix_portal_handoffs_completion|CREATE UNIQUE INDEX ix_portal_handoffs_completion ON portal_auth.portal_handoffs USING btree (completion_digest)",
+        "index|ix_portal_handoffs_context|CREATE INDEX ix_portal_handoffs_context ON portal_auth.portal_handoffs USING btree (context_digest)",
+        "index|ix_portal_handoffs_operation|CREATE UNIQUE INDEX ix_portal_handoffs_operation ON portal_auth.portal_handoffs USING btree (operation_id)",
+        "index|ix_portal_handoffs_root|CREATE INDEX ix_portal_handoffs_root ON portal_auth.portal_handoffs USING btree (root_id)",
+        "index|ix_portal_handoffs_source_slot|CREATE INDEX ix_portal_handoffs_source_slot ON portal_auth.portal_handoffs USING btree (context_digest, source_portal)",
+        "index|ix_portal_handoffs_source|CREATE UNIQUE INDEX ix_portal_handoffs_source ON portal_auth.portal_handoffs USING btree (context_digest, source_portal, source_generation) WHERE (state = ANY (ARRAY[1, 2]))",
+        "index|ix_portal_handoffs_target_slot|CREATE INDEX ix_portal_handoffs_target_slot ON portal_auth.portal_handoffs USING btree (context_digest, target_portal)",
         "index|ix_portal_operations_recovery|CREATE INDEX ix_portal_operations_recovery ON portal_auth.portal_root_operations USING btree (recovery_deadline, root_id) WHERE (state = ANY (ARRAY[1, 2]))",
         "index|ix_portal_roots_absolute_deadline|CREATE INDEX ix_portal_roots_absolute_deadline ON portal_auth.portal_roots USING btree (absolute_deadline)",
         "index|ix_portal_roots_browser_context_digest|CREATE INDEX ix_portal_roots_browser_context_digest ON portal_auth.portal_roots USING btree (browser_context_digest)",
         "index|ix_portal_slots_root_id|CREATE INDEX ix_portal_slots_root_id ON portal_auth.portal_slots USING btree (root_id)",
         "index|pk_portal_browser_contexts|CREATE UNIQUE INDEX pk_portal_browser_contexts ON portal_auth.portal_browser_contexts USING btree (digest)",
+        "index|pk_portal_handoffs|CREATE UNIQUE INDEX pk_portal_handoffs ON portal_auth.portal_handoffs USING btree (handle_digest)",
         "index|pk_portal_root_operations|CREATE UNIQUE INDEX pk_portal_root_operations ON portal_auth.portal_root_operations USING btree (root_id)",
         "index|pk_portal_roots|CREATE UNIQUE INDEX pk_portal_roots ON portal_auth.portal_roots USING btree (id)",
         "index|pk_portal_slots|CREATE UNIQUE INDEX pk_portal_slots ON portal_auth.portal_slots USING btree (context_digest, portal)",
@@ -100,15 +167,15 @@ internal static class PortalOperationSchema
     public static async Task<bool> CompatibleAsync(PortalSessionDbContext db, CancellationToken token)
     {
         // Schema locks remain compatible across workers but exclude DDL until this short transaction ends.
-        await db.Database.ExecuteSqlRawAsync("LOCK TABLE portal_auth.portal_roots, portal_auth.portal_root_operations, portal_auth.portal_browser_contexts, portal_auth.portal_slots, portal_auth.\"__EFMigrationsHistory\" IN ACCESS SHARE MODE", token);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE portal_auth.portal_roots, portal_auth.portal_root_operations, portal_auth.portal_browser_contexts, portal_auth.portal_slots, portal_auth.portal_handoffs, portal_auth.\"__EFMigrationsHistory\" IN ACCESS SHARE MODE", token);
         if (!(await db.Database.GetAppliedMigrationsAsync(token)).SequenceEqual(Migrations)) return false;
         await db.Database.ExecuteSqlRawAsync("SET LOCAL search_path=pg_catalog", token);
         var actual = await db.Database.SqlQueryRaw<string>("""
-            SELECT 'constraint|' || conrelid::regclass::text || '|' || conname || '|' || pg_get_constraintdef(oid) || '|' || convalidated::text || '|' || condeferrable::text AS "Value" FROM pg_constraint WHERE conrelid IN ('portal_auth.portal_roots'::regclass,'portal_auth.portal_root_operations'::regclass,'portal_auth.portal_browser_contexts'::regclass,'portal_auth.portal_slots'::regclass)
+            SELECT 'constraint|' || conrelid::regclass::text || '|' || conname || '|' || pg_get_constraintdef(oid) || '|' || convalidated::text || '|' || condeferrable::text AS "Value" FROM pg_constraint WHERE conrelid IN ('portal_auth.portal_roots'::regclass,'portal_auth.portal_root_operations'::regclass,'portal_auth.portal_browser_contexts'::regclass,'portal_auth.portal_slots'::regclass,'portal_auth.portal_handoffs'::regclass)
             UNION ALL
-            SELECT 'column|' || attrelid::regclass::text || '|' || attname || '|' || format_type(atttypid,atttypmod) || '|' || attnotnull::text FROM pg_attribute WHERE attrelid IN ('portal_auth.portal_roots'::regclass,'portal_auth.portal_root_operations'::regclass,'portal_auth.portal_browser_contexts'::regclass,'portal_auth.portal_slots'::regclass) AND attnum>0 AND NOT attisdropped
+            SELECT 'column|' || attrelid::regclass::text || '|' || attname || '|' || format_type(atttypid,atttypmod) || '|' || attnotnull::text FROM pg_attribute WHERE attrelid IN ('portal_auth.portal_roots'::regclass,'portal_auth.portal_root_operations'::regclass,'portal_auth.portal_browser_contexts'::regclass,'portal_auth.portal_slots'::regclass,'portal_auth.portal_handoffs'::regclass) AND attnum>0 AND NOT attisdropped
             UNION ALL
-            SELECT 'index|' || indexname || '|' || indexdef FROM pg_indexes WHERE schemaname='portal_auth' AND tablename IN ('portal_roots','portal_root_operations','portal_browser_contexts','portal_slots')
+            SELECT 'index|' || indexname || '|' || indexdef FROM pg_indexes WHERE schemaname='portal_auth' AND tablename IN ('portal_roots','portal_root_operations','portal_browser_contexts','portal_slots','portal_handoffs')
             """).ToListAsync(token);
         return actual.Order(StringComparer.Ordinal).SequenceEqual(Catalog, StringComparer.Ordinal);
     }
