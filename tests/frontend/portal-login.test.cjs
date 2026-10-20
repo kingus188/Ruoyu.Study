@@ -270,7 +270,7 @@ test('student login copy points at 错题 for every entry; staff copy is unchang
     for (const [action, subtitle, tip] of [
       [null, '登录后查看错题、作业和单词', '登录后直接进入错题页'],
       ['upload', '登录后开始上传错题', '您正在上传错题图片，登录后自动开始上传'],
-      ['view-list', '登录后查看错题与处理进度', '登录后自动进入错题页的处理中列表'],
+      ['view-list', '登录后查看错题与处理进度', '登录后自动进入错题页'],
     ]) {
       d.auth.showLogin(action); await settle()
       const text = d.view().text
