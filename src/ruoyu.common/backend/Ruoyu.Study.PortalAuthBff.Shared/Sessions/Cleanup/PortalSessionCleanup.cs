@@ -25,30 +25,39 @@ public sealed class PortalSessionCleanup
             {
                 byte[] after = [];
                 var candidates = 0;
-                while (candidates < batchSize)
+                var exhausted = false;
+                while (candidates < batchSize && !exhausted)
                 {
                     budget.Token.ThrowIfCancellationRequested();
-                    byte[]? hint;
-                    PortalCleanupResult? pending;
+                    PortalCleanupResult? pending = null;
                     {
                         await using var db = new PortalSessionDbContext(_options);
                         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, budget.Token);
                         if (!await PortalOperationSchema.CompatibleAsync(db, budget.Token))
                         { result.Outcome = PortalCleanupOutcome.Unavailable; return result; }
-                        hint = await HintAsync(db, phase, after, budget.Token);
-                        if (hint is null) break;
-                        pending = phase switch
+                        // Share the schema check/locks across a bounded run of busy hints, not row locks.
+                        // A failed hint rolls back to this savepoint before the next root is acquired.
+                        await transaction.CreateSavepointAsync("cleanup_hint", budget.Token);
+                        for (var scanned = 0; scanned < 128; scanned++)
                         {
-                            0 => await HandoffAsync(db, hint, budget.Token),
-                            1 => await ContextAsync(db, hint, budget.Token),
-                            _ => await RootAsync(db, hint, budget.Token)
-                        };
+                            budget.Token.ThrowIfCancellationRequested();
+                            var hint = await HintAsync(db, phase, after, budget.Token);
+                            if (hint is null) { exhausted = true; break; }
+                            pending = phase switch
+                            {
+                                0 => await HandoffAsync(db, hint, budget.Token),
+                                1 => await ContextAsync(db, hint, budget.Token),
+                                _ => await RootAsync(db, hint, budget.Token)
+                            };
+                            after = hint;
+                            if (pending is not null) break;
+                            await transaction.RollbackToSavepointAsync("cleanup_hint", budget.Token);
+                            result.Skipped++;
+                        }
                         if (pending is not null) await transaction.CommitAsync(budget.Token);
                     }
                     // Disposal is part of confirmation. Never count an unknown commit or compensate it.
-                    after = hint;
-                    if (pending is null) result.Skipped++;
-                    else { result.Add(pending); candidates++; }
+                    if (pending is not null) { result.Add(pending); candidates++; }
                 }
             }
             budget.Token.ThrowIfCancellationRequested();

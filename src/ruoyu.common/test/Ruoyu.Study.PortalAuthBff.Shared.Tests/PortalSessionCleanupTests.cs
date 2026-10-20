@@ -17,12 +17,13 @@ using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence;
 using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Protection;
 using Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
 using Xunit;
+using Xunit.Abstractions;
 using Handoffs = Ruoyu.Study.PortalAuthBff.Shared.Sessions.Handoffs.PortalHandoffs;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Tests;
 
 [Collection("Portal PostgreSQL")]
-public sealed class PortalSessionCleanupTests : IAsyncLifetime
+public sealed class PortalSessionCleanupTests(ITestOutputHelper output) : IAsyncLifetime
 {
     private PortalPostgresDatabase _database = null!;
     private PortalPayloadProtector _protector = null!;
@@ -326,6 +327,97 @@ public sealed class PortalSessionCleanupTests : IAsyncLifetime
         Assert.True(result.RowsChanged > 0); Assert.InRange(result.Candidates, 1, 3); Assert.True(result.Skipped > 0);
         await transaction.RollbackAsync(); Success(await Cleanup().CleanupAsync());
         Assert.Equal(0, await CountAsync("portal_handoffs")); Assert.Equal(0, await CountAsync("portal_browser_contexts")); Assert.Equal(0, await CountAsync("portal_roots"));
+    }
+
+    [Theory]
+    [InlineData(PortalKind.Student)][InlineData(PortalKind.Teacher)][InlineData(PortalKind.Assistant)]
+    public async Task DefaultCapacityLockedSlotPrefixReachesTailOnRepeatedBoundedCalls(PortalKind lockedPortal)
+    {
+        // This is a contention fixture, not a synthetic login/switch success. Keep every real constraint.
+        var capacity = new PortalBindingLimits().Contexts;
+        Assert.Equal(10000, capacity);
+        await _database.ExecuteAsync("""
+            WITH stamp AS (SELECT date_trunc('second',clock_timestamp()) AS now)
+            INSERT INTO portal_auth.portal_browser_contexts(digest,established,created_at,updated_at,absolute_deadline)
+            SELECT decode(lpad(to_hex(i),64,'0'),'hex'),false,now-interval '2 minutes',now-interval '1 minute',now-interval '1 minute'
+            FROM generate_series(1,@capacity) AS i CROSS JOIN stamp;
+            INSERT INTO portal_auth.portal_slots(context_digest,portal,generation,status,created_at,updated_at)
+            SELECT digest,p,1,1,created_at,updated_at FROM portal_auth.portal_browser_contexts CROSS JOIN generate_series(1,3) AS p
+            """, new NpgsqlParameter("capacity", capacity));
+        Assert.Equal(new PortalBindingLimits().Slots, await CountAsync("portal_slots"));
+        await using var connection = new NpgsqlConnection(_database.Connection);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var command = new NpgsqlCommand("""
+            SELECT context_digest FROM portal_auth.portal_slots WHERE portal=@portal
+            ORDER BY context_digest LIMIT @prefix FOR UPDATE
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue("portal", (int)lockedPortal);
+            command.Parameters.AddWithValue("prefix", capacity - 1);
+            await command.ExecuteNonQueryAsync();
+        }
+        for (var call = 0; call < 2; call++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var result = await Cleanup().CleanupAsync(1).WaitAsync(TimeSpan.FromSeconds(35));
+            output.WriteLine($"{lockedPortal} call {call + 1}: {watch.Elapsed.TotalSeconds:F3}s, {result.Skipped} skipped, {result.ContextsDeleted} deleted, {result.Outcome}.");
+            Success(result); Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
+            Assert.Equal(capacity - 1, result.Skipped);
+            Assert.Equal(1, result.Candidates); Assert.Equal(1, result.ContextsDeleted);
+            Assert.Equal(3, result.SlotsDeleted); Assert.Equal(4, result.RowsChanged);
+            Assert.Equal(capacity - 1, await CountAsync("portal_browser_contexts"));
+            Assert.Equal(3 * (capacity - 1), await CountAsync("portal_slots"));
+            Assert.Equal(0L, await _database.ScalarAsync("SELECT count(*) FROM portal_auth.portal_slots WHERE generation<>1 OR status<>1 OR root_id IS NOT NULL"));
+            if (call == 0)
+            {
+                // Replenish only the unlocked tail; retain the exact same 9,999 locks for the next call.
+                await _database.ExecuteAsync("""
+                    WITH stamp AS (SELECT date_trunc('second',clock_timestamp()) AS now)
+                    INSERT INTO portal_auth.portal_browser_contexts(digest,established,created_at,updated_at,absolute_deadline)
+                    SELECT decode(lpad(to_hex(@tail),64,'0'),'hex'),false,now-interval '2 minutes',now-interval '1 minute',now-interval '1 minute' FROM stamp;
+                    INSERT INTO portal_auth.portal_slots(context_digest,portal,generation,status,created_at,updated_at)
+                    SELECT digest,p,1,1,created_at,updated_at FROM portal_auth.portal_browser_contexts CROSS JOIN generate_series(1,3) AS p
+                    WHERE digest=decode(lpad(to_hex(@tail),64,'0'),'hex')
+                    """, new NpgsqlParameter("tail", capacity + 1));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SkippedCandidateReleasesAllRowLocksBeforeTheNextHint()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            using var login = await LoginAsync(await BrowserAsync());
+            using var operation = await Operations().AcquireAsync(login.Root!.RootId, Issuer, Subject, login.Root.AuthenticationEpoch, "OTHER");
+            using (await Operations().FailAsync(operation.Receipt!)) { }
+        }
+        await ExpireContextsAsync(); await ExpireRootsAsync();
+        await using var held = new NpgsqlConnection(_database.Connection); await held.OpenAsync();
+        await using var heldTransaction = await held.BeginTransactionAsync();
+        await using (var command = new NpgsqlCommand("""
+            SELECT context_digest FROM portal_auth.portal_slots WHERE portal=2 ORDER BY context_digest LIMIT 1 FOR UPDATE
+            """, held, heldTransaction)) await command.ExecuteNonQueryAsync();
+        var gate = new HintGate();
+        var pending = Cleanup(gate).CleanupAsync(1);
+        try
+        {
+            await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            // The first context acquired its root/marker/context and two free slots before skipping.
+            // A fresh connection must acquire all of those while cleanup's schema transaction is still open.
+            await using var probe = new NpgsqlConnection(_database.Connection); await probe.OpenAsync();
+            await using var probeTransaction = await probe.BeginTransactionAsync();
+            await using var command = new NpgsqlCommand("""
+                SELECT id FROM portal_auth.portal_roots ORDER BY id FOR UPDATE NOWAIT;
+                SELECT root_id FROM portal_auth.portal_root_operations ORDER BY root_id FOR UPDATE NOWAIT;
+                SELECT digest FROM portal_auth.portal_browser_contexts ORDER BY digest FOR UPDATE NOWAIT;
+                SELECT context_digest FROM portal_auth.portal_slots WHERE portal<>2 ORDER BY context_digest,portal FOR UPDATE NOWAIT
+                """, probe, probeTransaction);
+            await command.ExecuteNonQueryAsync();
+        }
+        finally { gate.Release.TrySetResult(); }
+        var result = await pending; Success(result); Assert.Equal(1, result.ContextsDeleted); Assert.True(result.Skipped > 0);
     }
 
     [Fact]
@@ -635,6 +727,19 @@ public sealed class PortalSessionCleanupTests : IAsyncLifetime
         await ExpireRootsAsync(); await ExpireContextsAsync();
         var result = await Cleanup().CleanupAsync(1); Success(result); Assert.Equal(1, result.ContextsDeleted); Assert.Equal(3, result.SlotsDeleted); Assert.Equal(1, result.RootsDeleted);
         Assert.Equal(2, await CountAsync("portal_roots")); Success(await Cleanup().CleanupAsync()); Assert.Equal(0, await CountAsync("portal_roots"));
+    }
+
+    private sealed class HintGate : DbCommandInterceptor
+    {
+        private int _hints;
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("SELECT c.digest", StringComparison.Ordinal) && ++_hints == 2)
+            { Entered.TrySetResult(); await Release.Task.WaitAsync(cancellationToken); }
+            return result;
+        }
     }
 
     private sealed class AfterCommandFault(string text) : DbCommandInterceptor
