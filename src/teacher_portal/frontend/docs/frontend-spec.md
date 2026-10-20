@@ -93,7 +93,7 @@ PortalShell（共享布局）
 |------|------|
 | 账号密码登录 | 每次打开默认；使用 SignaCore 账号与密码 |
 | 手机号登录 | 每次打开读取本门户能力，允许时才显示切换与验证码表单 |
-| SSO 登录 | 从 User Portal 跳转，POST refreshToken 到 `/api/auth/sso` |
+| SSO 登录 | 从任一有权限门户切换，认证 JSON POST 至 `/api/auth/sso` |
 | Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
 | Token 过期检测 | 解码 JWT 检查 exp |
 | 教师身份验证 | 登录后验证 `isTeacher` 字段 |
@@ -495,3 +495,5 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
+
+连续切换使用现有登录表单和各门户独立凭据；完整接口、权限和兼容规则见[同域连续切换](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。

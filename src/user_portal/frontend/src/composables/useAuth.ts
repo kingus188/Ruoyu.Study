@@ -1,3 +1,5 @@
+import { switchPortal } from '@shared/utils/portalSwitch'
+import type { PortalRole } from '@shared/utils/portalAccess'
 import { ref, provide, computed } from 'vue'
 import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
@@ -14,8 +16,6 @@ const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const pendingAction = ref<PendingAction>(null)
 const isTeacher = ref(false)
-const teacherPortalUrl = ref<string | null>(null)
-const teacherPortalSsoPath = ref<string>('/api/auth/sso')
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -145,7 +145,7 @@ export function useAuth() {
       localStorage.setItem('authToken', data.accessToken)
     }
     if (data.refreshToken) {
-      localStorage.setItem('refreshToken', data.refreshToken)
+      localStorage.setItem('userRefreshToken', data.refreshToken)
     }
     saveUserData()
 
@@ -165,7 +165,7 @@ export function useAuth() {
     isTeacher.value = false
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
-    localStorage.removeItem('refreshToken')
+    localStorage.removeItem('userRefreshToken')
     localStorage.removeItem(USER_DATA_KEY)
   }
 
@@ -253,66 +253,8 @@ export function useAuth() {
     }
   }
 
-  const fetchTeacherPortalConfig = async () => {
-    if (teacherPortalUrl.value) return
-    try {
-      const response = await fetch('/api/auth/teacher-portal-config')
-      if (response.ok) {
-        const data = await response.json()
-        if (data.url) {
-          teacherPortalUrl.value = data.url
-          teacherPortalSsoPath.value = data.ssoPath || '/api/auth/sso'
-        }
-      }
-    } catch {
-    }
-  }
-
-  const navigateToTeacherPortal = async () => {
-    const refreshToken = localStorage.getItem('refreshToken')
-    if (!refreshToken) {
-      showLogin()
-      return
-    }
-
-    await fetchTeacherPortalConfig()
-
-    const baseUrl = teacherPortalUrl.value
-    const ssoPath = teacherPortalSsoPath.value
-    // Path prefix of teacher_portal under the shared domain. Used to build both the
-    // form action URL (same-origin mode) and the redirectUrl field below.
-    const pathPrefix = '/teacher'
-    const teacherPortalSsoUrl = baseUrl
-      ? `${baseUrl.replace(/\/$/, '')}${ssoPath}`
-      : `${pathPrefix}${ssoPath}`
-
-    // redirectUrl tells the SSO endpoint where the browser should navigate after
-    // localStorage is populated. Same-origin mode → target portal's sub-path
-    // (/teacher/); cross-origin mode → target portal's root (/). Passing this in the
-    // form eliminates the need for the reverse proxy to set X-Forwarded-Prefix, which
-    // is unreliable under multi-layer proxies (outer host nginx may bypass the inner
-    // container nginx where the header would be set).
-    const redirectUrl = baseUrl ? '/' : `${pathPrefix}/`
-
-    const form = document.createElement('form')
-    form.method = 'POST'
-    form.action = teacherPortalSsoUrl
-    form.style.display = 'none'
-
-    const tokenInput = document.createElement('input')
-    tokenInput.type = 'hidden'
-    tokenInput.name = 'refreshToken'
-    tokenInput.value = refreshToken
-    form.appendChild(tokenInput)
-
-    const redirectInput = document.createElement('input')
-    redirectInput.type = 'hidden'
-    redirectInput.name = 'redirectUrl'
-    redirectInput.value = redirectUrl
-    form.appendChild(redirectInput)
-
-    document.body.appendChild(form)
-    form.submit()
+  const navigateToPortal = async (target: PortalRole) => {
+    if (!await switchPortal('student', target, userInfo.value?.userId || '', authToken.value || '')) showLogin()
   }
 
   const restoreSession = async () => {
@@ -400,7 +342,7 @@ export function useAuth() {
     initSelectedStudent,
     apiFetch,
     checkTeacherPermission,
-    navigateToTeacherPortal,
     restoreSession,
+    navigateToPortal,
   }
 }

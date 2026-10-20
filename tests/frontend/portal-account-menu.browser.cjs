@@ -156,26 +156,28 @@ async function open(page, trigger = '.topbar-account') {
   for (const staff of ['teacher', 'assistant']) {
     const s = await scenario('user', { [staff]: true })
     try {
-      // Existing target sessions restore after a permitted native site link.
+      // An existing target session is replaced only by a permitted authenticated switch.
       await s.login(staff)
       await open(s.page)
-      await s.page.locator('a.menu-site[href="/"]').click()
+      await s.page.locator('button.menu-site').filter({ hasText: '学生' }).click()
       await s.page.waitForURL(base + '/')
       await s.page.locator('.topbar-account').waitFor()
       await open(s.page)
       if (staff === 'assistant') {
-        await s.page.locator('a.menu-site[href="/assistant/"]').click()
+        await s.page.locator('button.menu-site').filter({ hasText: '助教' }).click()
         await s.page.waitForURL(base + '/assistant/')
         await s.page.locator('.topbar-account').waitFor()
       } else {
         let fields
         await s.page.route('**/teacher/api/auth/sso', async route => {
-          fields = [...new URLSearchParams(route.request().postData()).keys()]
-          await route.fulfill({ contentType: 'text/html', body: '<script>location.replace("/teacher/")</script>' })
+          fields = Object.keys(route.request().postDataJSON())
+          check(!!route.request().headers().authorization, 'switch includes current bearer')
+          const response = await route.fetch()
+          await route.fulfill({ response })
         })
         await s.page.locator('button.menu-site').filter({ hasText: '教师' }).click()
         await s.page.waitForURL(base + '/teacher/')
-        check(JSON.stringify(fields) === JSON.stringify(['refreshToken', 'redirectUrl']), 'authorized teacher entry reuses existing POST SSO')
+        check(JSON.stringify(fields) === JSON.stringify(['refreshToken']), 'authorized teacher entry uses authenticated JSON SSO')
       }
       check(true, `${staff}: authorized round trip`)
     } finally { await s.context.close() }
@@ -190,12 +192,12 @@ async function open(page, trigger = '.topbar-account') {
       const sourceToken = await s.page.evaluate(key => localStorage.getItem(key), tokenKey(source))
       const targetToken = await s.page.evaluate(key => localStorage.getItem(key), tokenKey(target))
       await open(s.page)
-      await s.page.locator(`a.menu-site[href="/${target}/"]`).click()
+      await s.page.locator('button.menu-site').filter({ hasText: target === 'teacher' ? '教师' : '助教' }).click()
       await s.page.waitForURL(base + prefix(target))
       await s.page.locator('.topbar-account').waitFor()
       await open(s.page)
       check(await s.page.locator('.menu-site').count() === 3, `${source}: peer session restores with three destinations`)
-      await s.page.locator(`a.menu-site[href="/${source}/"]`).click()
+      await s.page.locator('button.menu-site').filter({ hasText: source === 'teacher' ? '教师' : '助教' }).click()
       await s.page.waitForURL(base + prefix(source))
       await s.page.locator('.topbar-account').waitFor()
       check(await s.page.evaluate(key => localStorage.getItem(key), tokenKey(source)) === sourceToken, `${source}: source session is preserved`)

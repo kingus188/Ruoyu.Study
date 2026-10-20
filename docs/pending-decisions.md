@@ -6,16 +6,15 @@
 - 未决事项只阻塞各节声明的范围，不阻塞无关修复、测试或功能开发。
 - 不在此记录执行日志、已完成事项、普通代码卫生建议或测试结果。
 
-## PD-001 Portal SSO 与会话令牌安全模型
+## PD-001 浏览器令牌存储加固与自动刷新
 
 - **状态**：待决定
-- **影响范围**：Identity、User/Teacher/Assistant Portal 的登录、SSO、刷新和退出
-- **当前证据**：共享 SSO 控制器把 token 写入内联脚本和 `localStorage`；Teacher Portal 保存 refresh token，但 access token 过期时只清理会话，没有自动刷新。
-- **A（推荐）**：改为一次性授权码交换，refresh token 仅存 HttpOnly、Secure、SameSite Cookie；Portal 后端承担刷新和退出。
-- **B**：继续使用浏览器 bearer token，但采用安全 JSON 注入、严格 CSP、短期 access token 和 refresh token 轮换。
-- **C**：接受当前 localStorage 与重新登录模型。
-- **阻塞范围**：只阻塞 Portal 会话模型、SSO 返回契约和自动刷新实现。
-- **关联**：SignaCore [ADR-0003](https://github.com/philfanzhou/SignaCore/blob/main/docs/adr/0003-cross-application-refresh-grant.md) 定义了跨应用 refresh 换票的服务端规则（有向信任边、只签发不轮换、单跳）。它决定 Identity 侧是否放行换票，不决定凭据如何在浏览器中传递，因此不解除本项待决状态；A、B、C 任一选项都与该 ADR 兼容。
+- **影响范围**：Portal 的浏览器 token 存储加固、自动刷新与退出范围。
+- **当前证据**：三个 Portal 使用 localStorage 保存各自 bearer/refresh token；access token 过期仍要求重新登录。
+- **A（推荐）**：将 refresh token 移入 HttpOnly、Secure、SameSite Cookie，由 Portal 后端承担刷新与退出。
+- **B**：继续使用浏览器 bearer token，进一步明确 CSP、有效期与自动轮换策略。
+- **C**：继续保持当前浏览器存储与过期重新登录行为。
+- **阻塞范围**：只阻塞上述存储/自动刷新模型变更；不阻塞已确定的[同源连续切换](../src/ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。
 
 ## PD-003 服务凭据存储与轮换方式
 

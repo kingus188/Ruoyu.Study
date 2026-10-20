@@ -162,3 +162,30 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fetch / reader 验证完整消息投影、字符 / 图片 / 消息 / UTF-8 字节边界、部分与完整历史、空 / 非法 UTF-8 / 中断后缀、取消与替代会话迟到回调。只使用虚构数据，不连接真实 AI / 认证或写入对话；真实手机相机 / 键盘、Safari / Firefox 与部署模型质量另行验收。能力、限制、版本记录和 User Web 运维 smoke 见 [AI 辅导对话](../../src/user_portal/docs/modules/AiTutor/Conversation.md)。
 
 浏览器专项另以不改变 844px 布局视口的方式模拟 380/320/260px 可视高度，覆盖空白/已选图片两种状态、视口偏移、输入/发送/移除位置与键盘收起恢复；此模拟不等于真实手机键盘验收。
+
+## Continuous Portal switching
+
+The focused regression runs actual TypeScript with the existing Vue/Node tools:
+
+```sh
+node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs
+```
+
+The complete browser acceptance uses the changed SignaCore checkout and this checkout. Build all three frontend applications (`npm run build` in each frontend folder), then start these two owned loopback test hosts in separate terminals. Use absolute paths for the two temporary JSON files, `SIGNACORE_CHECKOUT` and `RUOYU_CHECKOUT`:
+
+```sh
+dotnet run --project "$SIGNACORE_CHECKOUT/tests/SignaCore.ExchangeAcceptanceHost" --configuration Release -- /absolute/path/provider.json "$SIGNACORE_CHECKOUT"
+dotnet run --project "$RUOYU_CHECKOUT/tests/integration/PortalSwitchAcceptanceHost" --configuration Release -- /absolute/path/provider.json "$RUOYU_CHECKOUT" /absolute/path/consumer.json
+```
+
+Wait until each output JSON exists, then from the Ruoyu repository root run:
+
+```sh
+node tests/frontend/portal-switch.browser.cjs /absolute/path/provider.json /absolute/path/consumer.json
+```
+
+Use the existing external Playwright runtime through `NODE_PATH`; no frontend dependency is added. The consumer host serves production builds and proxies authentication through the actual three BFFs. Their JWT middleware validates real SignaCore signatures, issuer, audience and expiry using its public JWKS. SignaCore's callbacks reach the actual Teacher/Assistant controllers and role stores. The test uses the existing EF InMemory test provider for membership and a controlled account-to-student fetcher; SignaCore uses its real SQLite schema and issuance/admission logic. The fake SMS sender delivers no external SMS, while real code issuance and OTP verification run.
+
+Six fresh-browser cases start with password/SMS in each Portal, without prior destination login. Each performs all six directed transitions, checks the same account and source-session preservation, and asserts one form login. Further cases cover replacement of another destination account, membership revoked after menu lookup, invalid bearer signature, removed trust and disabled account. Unit tests separately cover malformed/network failures, storage rollback and late results after either account changes. This proves the local integrated path, not a production deployment or external SMS delivery.
+
+Ctrl+C both owned hosts after acceptance. Their temporary fixture database/bootstrap files are disposed; remove the output JSON files. No running service, real account, deployment configuration or production database is used.

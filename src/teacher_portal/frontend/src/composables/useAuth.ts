@@ -1,3 +1,5 @@
+import { switchPortal } from '@shared/utils/portalSwitch'
+import type { PortalRole } from '@shared/utils/portalAccess'
 import { ref, provide, computed } from 'vue'
 import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
@@ -266,6 +268,10 @@ export function useAuth() {
     return response
   }
 
+  const navigateToPortal = async (target: PortalRole) => {
+    if (!await switchPortal('teacher', target, userInfo.value?.userId || '', authToken.value || '')) showLogin()
+  }
+
   const restoreSession = async () => {
     const token = localStorage.getItem('teacherAuthToken')
     if (!token) return
@@ -375,6 +381,7 @@ export function useAuth() {
     initSelectedStudent,
     apiFetch,
     restoreSession,
+    navigateToPortal,
     setSelectedSubject,
   }
 }

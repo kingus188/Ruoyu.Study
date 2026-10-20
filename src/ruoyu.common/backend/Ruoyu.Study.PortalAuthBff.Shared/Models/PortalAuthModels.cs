@@ -156,8 +156,8 @@ public class IdentityUserInfo
 
 // ========== P1: Portal SSO controller base DTOs ==========
 
-/// <summary>Request body for the SSO endpoint (reserved for future JSON-body use).</summary>
-public sealed record SsoRequest(string RefreshToken, string? Origin = null);
+/// <summary>Authenticated JSON body for a Portal switch.</summary>
+public sealed record SsoRequest(string RefreshToken);
 
 /// <summary>
 /// Request body for <c>POST api/auth/callback</c>. Identity posts <c>user_id</c>

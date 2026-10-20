@@ -8,7 +8,7 @@
     :account="userInfo?.username || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
-    :teacher-sso-available="isTeacher"
+    @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
@@ -19,7 +19,6 @@
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
-    @teacher-portal="navigateToTeacherPortal"
   >
     <LoginLanding
       v-if="!isLoggedIn"
@@ -152,8 +151,7 @@
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
-          @teacher-portal="navigateToTeacherPortal"
-          @logout="handleLogout"
+                @logout="handleLogout"
         />
       </div>
     </template>
@@ -215,7 +213,7 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout, selectStudent,
+  showLogin, restoreSession, navigateToPortal, pendingAction, isTeacher, logout, selectStudent,
 } = useAuth()
 const { showToast } = useToast()
 const desktop = useMediaQuery(DESKTOP_QUERY)
@@ -303,6 +301,10 @@ watch(isLoggedIn, (newVal) => {
 const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
+}
+async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
+  try { await navigateToPortal(target) }
+  catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
 }
 </script>
 

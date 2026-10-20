@@ -32,6 +32,29 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(new HttpResponseMessage(statusCode));
     }
 
+    [Theory]
+    [InlineData("test-user-id", "student-id", 200)]
+    [InlineData("other-account", "student-id", 401)]
+    [InlineData("test-user-id", "", 403)]
+    [InlineData("test-user-id", null, 403)]
+    public async Task Sso_RequiresTheSameAccountAndAValidStudentMapping(string accountId, string? studentId, int status)
+    {
+        SetupAuthenticatedClient();
+        Factory.AllowedStudents = studentId == null ? [] : [new Ruoyu.Study.PortalAuthBff.Shared.Models.StudentInfo { Id = studentId, Name = "Test student" }];
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true, AccessToken = "target-access", RefreshToken = "target-refresh",
+            UserInfo = new IdentityUserInfo { UserId = accountId }
+        });
+        try
+        {
+            var response = await Client.PostAsJsonAsync("/api/auth/sso", new { refreshToken = "source-refresh" });
+            ((int)response.StatusCode).Should().Be(status);
+            if (status != 200) (await response.Content.ReadAsStringAsync()).Should().NotContain("target-access").And.NotContain("target-refresh");
+        }
+        finally { Factory.AllowedStudents = null; Client.DefaultRequestHeaders.Clear(); }
+    }
+
     [Fact]
     public async Task SendSmsCode_WithValidPhone_ReturnsSuccess()
     {

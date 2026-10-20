@@ -102,7 +102,7 @@ PortalShell（共享布局）
 | Token 过期检测 | 解码 JWT 检查 exp，过期自动清除 |
 | 401 处理 | API 返回 401 时自动清除登录状态 |
 | 教师身份检测 | 登录后调用 `/api/auth/check-teacher` |
-| SSO 跳转教师门户 | POST refreshToken 到教师门户 SSO 端点 |
+| SSO 跳转教师门户 | 使用本站 access/refresh token，认证 JSON POST 至所选门户 SSO 端点 |
 
 **状态管理**（`useAuth` composable）：
 
@@ -119,7 +119,7 @@ PortalShell（共享布局）
 
 **持久化**：
 - `authToken` → `localStorage('authToken')`
-- `refreshToken` → `localStorage('refreshToken')`
+- `refreshToken` → `localStorage('userRefreshToken')`
 - 用户数据 → `localStorage('userData')`
 - 最后选中学生 → `localStorage('lastSelectedStudentId')`
 
@@ -226,12 +226,12 @@ PortalShell（共享布局）
 
 ### 5. 教师门户跳转
 
-顶栏头像和桌面侧栏账号新增共享账号菜单，包含当前站点、已确认有权限的其他站点、个人中心与本站退出。普通学生不显示教职站点；教师/助教身份检查未知、失败或冲突时不显示对应目标。教师目标保留原 SSO 行为，助教目标导航到其同源入口，由该站点验证和恢复自己的会话。桌面弹出菜单、手机底部面板；检查时机、身份隔离、键盘行为和验证方式统一见 [账号菜单与站点权限](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
+顶栏头像和桌面侧栏账号新增共享账号菜单，包含当前站点、已确认有权限的其他站点、个人中心与本站退出。普通学生不显示教职站点；教师/助教身份检查未知、失败或冲突时不显示对应目标。所有目标统一以当前账号进行认证 JSON 交换，成功后安装目标会话并导航。桌面弹出菜单、手机底部面板；检查时机、身份隔离、键盘行为和验证方式统一见 [账号菜单与站点权限](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
 
 | 功能 | 说明 |
 |------|------|
 | 入口显示 | “我的”页保留原 `isTeacher=true` 教师入口；账号菜单另以当次新鲜检查结果过滤站点 |
-| SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户，相对路径 `/teacher/api/auth/sso` |
+| SSO 跳转 | 共享切换函数发送认证 JSON 到目标端；账号与权限通过后保存目标凭据并导航 |
 | 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户配置 |
 
 ---
@@ -244,7 +244,7 @@ PortalShell（共享布局）
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/auth/check-teacher` | GET | 检查教师身份 |
 | `/api/auth/teacher-portal-config` | GET | 获取教师门户配置 |
-| `/api/auth/sso` | POST | SSO 跳转（由教师门户处理） |
+| `/api/auth/sso` | POST | 接收其他门户的认证 JSON 切换请求 |
 | `/api/student/set-default` | POST | 设置默认学生 |
 | `/api/student/open-subjects` | GET | 获取当前学生已开通的学科列表 |
 | `/api/image/upload-part` | POST | 分片上传图片 |
@@ -485,3 +485,5 @@ production-build Chromium check is `node tests/frontend/textbook-audio.browser.c
 using the existing external Playwright runtime. Controlled HTTP/native MP3
 evidence is distinct from real identity/storage and physical-phone
 acceptance; see the [testing entry](../../../../tests/frontend/README.md#textbook-audio).
+
+连续切换使用现有登录表单和各门户独立凭据；完整接口、权限和兼容规则见[同域连续切换](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。

@@ -8,6 +8,7 @@
     :account="userInfo?.username || userInfo?.phone || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
+    @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
@@ -145,6 +146,7 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import { useAuth } from './composables/useAuth'
+import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
 
 type TabId = 'upload' | 'records' | 'review' | 'mistakes' | 'me'
@@ -161,9 +163,10 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, logout, selectStudent, restoreSession, assistantSubjects,
+  showLogin, logout, selectStudent, restoreSession, navigateToPortal, assistantSubjects,
 } = useAuth()
 const { loadEnumOptions } = useEnumOptions()
+const { showToast } = useToast()
 
 const activeTab = ref<TabId>('upload')
 const showChangePassword = ref(false)
@@ -220,6 +223,10 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
+}
+async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
+  try { await navigateToPortal(target) }
+  catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
 }
 </script>
 

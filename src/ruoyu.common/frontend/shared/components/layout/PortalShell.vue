@@ -116,14 +116,13 @@
       :role="role"
       :user-name="userName"
       :account="account"
-      :teacher-sso-available="teacherSsoAvailable"
       :account-id="accountId"
       :auth-token="authToken || ''"
       :anchor="menuAnchor"
       @close="menuOpen = false"
       @profile="$emit('select', 'me')"
       @logout="$emit('logout')"
-      @teacher-portal="$emit('teacher-portal')"
+      @switch-portal="$emit('switch-portal', $event)"
     />
   </div>
 </template>
@@ -145,7 +144,6 @@ const props = withDefaults(defineProps<{
   userName: string
   userSubtitle?: string
   account?: string
-  teacherSsoAvailable?: boolean
   accountId?: string
   authToken?: string | null
   tabs: PortalTab[]
@@ -159,7 +157,6 @@ const props = withDefaults(defineProps<{
 }>(), {
   userSubtitle: '',
   account: '',
-  teacherSsoAvailable: false,
   accountId: '',
   authToken: '',
   studentName: '',
@@ -172,7 +169,7 @@ defineEmits<{
   select: [tab: string]
   students: []
   logout: []
-  'teacher-portal': []
+  'switch-portal': [role: 'student' | 'teacher' | 'assistant']
 }>()
 
 const menuOpen = ref(false)
