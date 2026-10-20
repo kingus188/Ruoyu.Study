@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence;
 
@@ -12,6 +13,7 @@ public sealed class PortalSessionDbContext(DbContextOptions<PortalSessionDbConte
         if (!optionsBuilder.Options.Extensions.Any(e => e.GetType().Name == "NpgsqlOptionsExtension"))
             throw new InvalidOperationException("Explicit Npgsql options are required for Portal persistence.");
         optionsBuilder.UseNpgsql(npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "portal_auth"));
+        optionsBuilder.ReplaceService<IRelationalDatabaseCreator, PortalDatabaseCreator>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

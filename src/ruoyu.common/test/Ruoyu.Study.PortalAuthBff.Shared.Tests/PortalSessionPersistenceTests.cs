@@ -76,6 +76,48 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
         Assert.Equal(75, await _database.ScalarAsync("SELECT value FROM public.\"__EFMigrationsHistory\""));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MigrationRequiresProvisionedDatabaseEvenWithCreateDatabasePermission(bool asynchronous)
+    {
+        Assert.Equal(true, await _database.ScalarAsync("SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user"));
+        var missingName = "portal_auth_test_" + Guid.NewGuid().ToString("N");
+        var missingConnection = new NpgsqlConnectionStringBuilder(_database.Connection) { Database = missingName };
+        var existsSql = $"SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname='{missingName}')";
+        Assert.Equal(false, await _database.ScalarAsync(existsSql));
+        try
+        {
+            await using var context = _database.Context(missingConnection.ConnectionString);
+            var failure = asynchronous
+                ? await Record.ExceptionAsync(() => context.Database.MigrateAsync())
+                : Record.Exception(() => context.Database.Migrate());
+            Assert.Equal(false, await _database.ScalarAsync(existsSql));
+            var refusal = Assert.IsType<InvalidOperationException>(failure);
+            Assert.Equal("Portal persistence requires an already provisioned database.", refusal.Message);
+        }
+        finally
+        {
+            // Clean up only this generated test database if a regression accidentally provisions it.
+            await _database.ExecuteAsync($"DROP DATABASE IF EXISTS {missingName} WITH (FORCE)");
+        }
+
+        await SentinelsAsync();
+        await using var provisioned = _database.Context();
+        if (asynchronous)
+            await provisioned.Database.MigrateAsync();
+        else
+            provisioned.Database.Migrate();
+        await InsertAsync(Root());
+        if (asynchronous)
+            await provisioned.Database.MigrateAsync();
+        else
+            provisioned.Database.Migrate();
+        Assert.Equal(new[] { Migration }, await provisioned.Database.GetAppliedMigrationsAsync());
+        Assert.Single(await provisioned.Roots.ToListAsync());
+        await AssertSentinelsAsync();
+    }
+
     [Fact]
     public async Task ActualMigrationHasExpectedIsolatedSchemaAndNoModelDelta()
     {
