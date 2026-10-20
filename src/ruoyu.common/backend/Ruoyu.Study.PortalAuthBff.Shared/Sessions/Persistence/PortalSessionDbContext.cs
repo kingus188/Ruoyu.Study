@@ -7,6 +7,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence;
 public sealed class PortalSessionDbContext(DbContextOptions<PortalSessionDbContext> options) : DbContext(options)
 {
     public DbSet<PortalRoot> Roots => Set<PortalRoot>();
+    public DbSet<PortalRootOperation> Operations => Set<PortalRootOperation>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -17,5 +18,8 @@ public sealed class PortalSessionDbContext(DbContextOptions<PortalSessionDbConte
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
-        => modelBuilder.ApplyConfiguration(new PortalRootConfiguration());
+        {
+        modelBuilder.ApplyConfiguration(new PortalRootConfiguration());
+        modelBuilder.ApplyConfiguration(new PortalRootOperationConfiguration());
+    }
 }
