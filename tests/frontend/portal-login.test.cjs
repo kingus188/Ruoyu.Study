@@ -263,6 +263,34 @@ function noPrivateOutput(d) {
   for (const secret of [password.password, sms.phone, sms.code, disabled.message]) assert.equal(output.includes(secret), false)
 }
 
+test('student login copy points at 错题 for every entry; staff copy is unchanged', async () => {
+  const stale = /个人中心|我的页面|学习记录|学习资料/
+  const d = dialog('user', url => url.includes('login-options') ? json({ passwordEnabled: true, smsLoginEnabled: false }) : json(reply()))
+  try {
+    for (const [action, subtitle, tip] of [
+      [null, '登录后查看错题、作业和单词', '登录后直接进入错题页'],
+      ['upload', '登录后开始上传错题', '您正在上传错题图片，登录后自动开始上传'],
+      ['view-list', '登录后查看错题与处理进度', '登录后自动进入错题页的处理中列表'],
+    ]) {
+      d.auth.showLogin(action); await settle()
+      const text = d.view().text
+      assert.ok(text.includes(subtitle), `${action} subtitle`)
+      assert.ok(text.includes(tip), `${action} tip`)
+      assert.doesNotMatch(text, stale)
+      d.ui.closeLogin(); await settle()
+    }
+  } finally { d.stop() }
+  for (const [portal, subtitle, tip] of [['teacher', '登录后访问教师专属功能', '仅限教师账号登录'], ['assistant', '登录后访问助教专属功能', '仅限助教账号登录']]) {
+    const staff = dialog(portal, url => url.includes('login-options') ? json({ passwordEnabled: true, smsLoginEnabled: false }) : json(reply()))
+    try {
+      await staff.open()
+      const text = staff.view().text
+      assert.ok(text.includes(subtitle) && text.includes(tip), `${portal} copy`)
+      assert.doesNotMatch(text, /错题页/)
+    } finally { staff.stop() }
+  }
+})
+
 for (const portal of ['user', 'teacher', 'assistant']) {
   test(`${portal}: real template hides SMS for loading, malformed and failed discovery; every open retries`, async () => {
     const bad = [json({ passwordEnabled: true, smsLoginEnabled: false }), json(null), json([]), json({ ...enabled, other: true }), json({ passwordEnabled: true }), json({ passwordEnabled: true, smsLoginEnabled: 1 }), json({ PasswordEnabled: true, smsLoginEnabled: true }), json(enabled, 201), json(enabled, 502), new Response('{bad'), new Error('private-capability-error')]
