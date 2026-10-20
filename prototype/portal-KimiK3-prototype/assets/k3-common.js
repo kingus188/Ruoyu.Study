@@ -136,7 +136,7 @@ function render(){
     if(a==='return')openReturn(id);
     if(a==='record')openRecord(id);
     if(a==='resubmit')k3Resubmit(id);
-    if(a==='retry')go(k3UploadTab());
+    if(a==='retry')k3Reupload();
     if(a==='submit')openSubmit(id);
     if(a==='checkin')openCheckin();
   });

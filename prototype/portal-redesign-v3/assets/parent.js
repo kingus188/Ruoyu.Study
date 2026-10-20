@@ -369,7 +369,7 @@
       tall: false,
       body: '',
       footer: '',
-      onClose: function () { if (!uploadState.success) UI.uploadDraft = draft; }
+      onClose: function () { if (!uploadState.success) UI.uploadDraft = draft; else RY.refresh(); }
     });
     var bodyEl = dialog.querySelector('.dialog-body');
     var footEl = dialog.querySelector('.dialog-foot');

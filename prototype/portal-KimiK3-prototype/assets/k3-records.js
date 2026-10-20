@@ -25,7 +25,7 @@ function openRecord(id,idx=0){
     $('#rdDelImg').onclick=()=>remove(count===1);
     $('#rdDel').onclick=()=>openConfirm({title:'删除上传记录',desc:'删除后无法恢复，是否继续？',danger:true,okText:'删除',onCancel:()=>openRecord(id,idx),onOk:()=>{REC.remove(id);closeSheet();render(true);}});
   }
-  const retry=$('#rdRetry');if(retry)retry.onclick=()=>{closeSheet();go(k3UploadTab());};
+  const retry=$('#rdRetry');if(retry)retry.onclick=()=>{closeSheet();k3Reupload();};
 }
 function openAppend({title,imgs,max,back,onDone}){
   let count=0;const room=Math.min(9,Math.max(0,max-imgs));
@@ -37,6 +37,11 @@ function openAppend({title,imgs,max,back,onDone}){
 }
 // The student site uploads on 错题; the assistant keeps its own 代传 destination.
 function k3UploadTab(){ return PORTAL.key==='parent'?'mistake':'upload'; }
+// Already on 错题 the hash cannot change, so bring the camera card into view instead.
+function k3Reupload(){
+  if(state.tab!==k3UploadTab()){go(k3UploadTab());return;}
+  const cam=$('#camBig');if(cam){cam.scrollIntoView({block:'center',behavior:'smooth'});cam.focus({preventScroll:true});}
+}
 function rCapture(){
   const family=PORTAL.key==='parent';
   const hero=`<section class="sec">${family?'':k3StudentChips()}<div class="card up-hero"><button class="up-cam" id="camBig" aria-label="模拟拍照">${ic('camera',30)}</button><div class="up-title">${family?'拍下错题 · 试卷、作业、错题本都可以':`为 ${esc(state.upStu)} 拍错题`}</div><div class="up-sub">每批最多 9 张 · 单张不超过 15 MB</div><div class="up-alt"><button class="btn btn-ghost btn-sm" id="albumBtn">${ic('image',14)} 从相册选择</button></div><input type="file" id="uploadFiles" accept="image/*" multiple hidden></div></section>`;

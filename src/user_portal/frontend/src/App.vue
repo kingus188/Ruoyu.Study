@@ -79,7 +79,6 @@
               <h2 id="confirmed-heading">已确认错题</h2>
               <p>老师确认后的错题，可以随时回看原图和错因。</p>
             </div>
-            <span class="workspace-section-meta">{{ selectedStudent?.name || '未选择学生' }}</span>
           </div>
           <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
         </section>
@@ -428,11 +427,6 @@ const dismissTip = () => {
   color: var(--color-text-muted);
 }
 
-.workspace-section-meta {
-  flex: none;
-  font-size: 10px;
-  color: var(--color-text-muted);
-}
 
 .vocabulary-area {
   width: 100%;

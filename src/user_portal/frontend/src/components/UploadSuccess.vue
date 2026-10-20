@@ -10,7 +10,7 @@
     <div class="success-content">
       <h3 class="success-title">上传完成</h3>
       <p class="success-desc">
-        已提交 <strong>{{ successCount }}</strong> 张图片，识别完成后会出现在下方处理中
+        已提交 <strong>{{ successCount }}</strong> 张图片，已进入下方「处理中」，老师确认后会收进错题本
       </p>
     </div>
     <div class="success-actions">

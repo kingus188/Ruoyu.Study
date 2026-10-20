@@ -40,7 +40,8 @@ async function family(pc) {
   await page.locator('#sheetX').click();
   const failed = await page.evaluate(() => DB.processing.find(p => p.state==='err').id);
   await openRecord(page, failed); check(await page.locator('#rdDel').count()===0, 'failure has no returned-only deletion');
-  await page.locator('#rdRetry').click(); await page.waitForFunction(() => state.tab==='mistake' && !!document.querySelector('#camBig'));
+  await page.locator('#rdRetry').click(); await page.waitForFunction(() => document.activeElement?.id==='camBig');
+  check(await page.evaluate(() => state.tab==='mistake'), 'reupload brings the 错题 camera into focus');
   check(await page.evaluate(id => DB.processing.some(p => p.id===id),failed), 'reupload retains failed record');
   const before = await page.evaluate(() => REC.list().length);
   await page.locator('#camBig').click(); await page.locator('#camBig').click(); await page.locator('#startUp').click();
