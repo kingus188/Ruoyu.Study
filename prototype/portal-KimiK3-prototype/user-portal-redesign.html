@@ -1576,7 +1576,7 @@ function tileOverlay(t){
 
 EXT_AFTER_FNS.push(view => {
   view.querySelectorAll('[data-rec]').forEach(c => c.addEventListener('click', e => { if (e.target.closest('button')) return; openRecord(c.dataset.rec); }));
-  if (state.tab === 'upload' && !$('#dupWarn')){
+  if ((state.tab === 'upload' || state.tab === 'mistake') && !$('#dupWarn')){
     const g = $('#upGrid'); if (g) g.insertAdjacentHTML('afterend', `<div class="note-box warn dup-warn ${upTiles.some(t => t.dup)?'show':''}" id="dupWarn">存在重复图片，请移除标记为「已存在」的图片后再上传</div>`);
   }
 });
@@ -2025,7 +2025,7 @@ EXT_OPEN.pwd = openChangePassword;
 </script>
 <script>
 /* ============================================================
- * 状态 & hash 路由（深链：#/home、#/mistake …）
+ * 状态 & hash 路由（深链：#/mistake、#/homework …）
  * ============================================================ */
 const PORTAL = { key:'parent', name:'学生端', file:'user-portal-redesign.html' };
 const PORTALS = [
@@ -2033,7 +2033,7 @@ const PORTALS = [
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-redesign.html' }
 ];
-const state = { tab:'home', child:'c1', hwSeg:'todo', mkSubj:0 };
+const state = { tab:'mistake', child:'c1', hwSeg:'todo', mkSubj:0 };
 
 function go(tab){ location.hash = `#/${tab}`; }
 window.addEventListener('hashchange', () => { parseHash(); render(); });

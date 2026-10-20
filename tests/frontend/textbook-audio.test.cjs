@@ -51,13 +51,14 @@ test('audio-only catalog needs no plan, retains server order and requests links 
   assert.equal(h.audio[0].crossOrigin, 'anonymous'); assert.ok(h.requests.every(r => r.options.cache === 'no-store'))
   assert.equal(h.writes.length, 0); assert.equal(h.logs.length, 0); h.dispose(); assert.equal(h.audio[0].src, '')
 })
-test('real SFC exposes labeled native controls and current six top-level navigation remains', async () => {
+test('real SFC exposes labeled native controls and current five top-level navigation remains', async () => {
   const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
   const html = await rendered(h.state)
   for (const label of ['当前录音播放器', '播放进度', '速度', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
   assert.match(html, /type="range"/); assert.match(html, /aria-live="polite"/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
-  for (const id of ['records', 'mistakes', 'homework', 'vocabulary', 'tutor', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
+  for (const id of ['mistakes', 'homework', 'vocabulary', 'tutor', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
+  assert.equal(app.includes(`{ id: 'records'`), false)
   assert.match(app, /vocabularySection === 'audio'/); assert.match(app, /<TextbookAudio v-else/); h.dispose()
 })
 test('pause, seek, speed, loop, resume and ended preserve intent without automatically advancing', async () => {

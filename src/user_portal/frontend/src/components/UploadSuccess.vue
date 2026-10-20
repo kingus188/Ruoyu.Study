@@ -10,7 +10,7 @@
     <div class="success-content">
       <h3 class="success-title">上传完成</h3>
       <p class="success-desc">
-        已提交 <strong>{{ successCount }}</strong> 张图片，正在处理中，稍后请在我的页面查看结果
+        已提交 <strong>{{ successCount }}</strong> 张图片，已进入下方「处理中」，老师确认后会收进错题本
       </p>
     </div>
     <div class="success-actions">
@@ -30,7 +30,7 @@
           <line x1="3" y1="12" x2="3.01" y2="12"/>
           <line x1="3" y1="18" x2="3.01" y2="18"/>
         </svg>
-        查看我的
+        查看处理进度
       </button>
     </div>
   </div>

@@ -25,7 +25,7 @@ function openRecord(id,idx=0){
     $('#rdDelImg').onclick=()=>remove(count===1);
     $('#rdDel').onclick=()=>openConfirm({title:'删除上传记录',desc:'删除后无法恢复，是否继续？',danger:true,okText:'删除',onCancel:()=>openRecord(id,idx),onOk:()=>{REC.remove(id);closeSheet();render(true);}});
   }
-  const retry=$('#rdRetry');if(retry)retry.onclick=()=>{closeSheet();go('upload');};
+  const retry=$('#rdRetry');if(retry)retry.onclick=()=>{closeSheet();k3Reupload();};
 }
 function openAppend({title,imgs,max,back,onDone}){
   let count=0;const room=Math.min(9,Math.max(0,max-imgs));
@@ -35,8 +35,26 @@ function openAppend({title,imgs,max,back,onDone}){
   $('#apAdd').onclick=()=>{if(count>=room)return;count++;$('#apGrid').insertAdjacentHTML('beforeend',`<div class="up-tile" style="${thumbStyle(2,count)}">${ic('image',22)}</div>`);$('#apOk').disabled=false;$('#apOk').textContent=`追加 ${count} 张`;$('#apAdd').disabled=count>=room;};
   $('#apOk').onclick=()=>{if(!count)return;closeSheet();if(onDone)onDone(count);};
 }
+// The student site uploads on 错题; the assistant keeps its own 代传 destination.
+function k3UploadTab(){ return PORTAL.key==='parent'?'mistake':'upload'; }
+// Already on 错题 the hash cannot change, so bring the camera card into view instead.
+function k3Reupload(){
+  if(state.tab!==k3UploadTab()){go(k3UploadTab());return;}
+  const cam=$('#camBig');if(cam){cam.scrollIntoView({block:'center',behavior:'smooth'});cam.focus({preventScroll:true});}
+}
+function rCapture(){
+  const family=PORTAL.key==='parent';
+  const hero=`<section class="sec">${family?'':k3StudentChips()}<div class="card up-hero"><button class="up-cam" id="camBig" aria-label="模拟拍照">${ic('camera',30)}</button><div class="up-title">${family?'拍下错题 · 试卷、作业、错题本都可以':`为 ${esc(state.upStu)} 拍错题`}</div><div class="up-sub">每批最多 9 张 · 单张不超过 15 MB</div><div class="up-alt"><button class="btn btn-ghost btn-sm" id="albumBtn">${ic('image',14)} 从相册选择</button></div><input type="file" id="uploadFiles" accept="image/*" multiple hidden></div></section>`;
+  // On 错题 the selection appears only once there is something to upload.
+  if(family&&!upTiles.length&&!upRunning)return hero;
+  return hero+`<section class="sec"><div class="sec-head"><span class="sec-title">已选图片</span><span class="sec-sub">${upTiles.length} / 9</span><button class="sec-more" id="clearTiles" ${upRunning?'disabled':''}>清空</button></div><div class="card" style="padding:16px"><div class="up-grid">${upTiles.map((t,i)=>`<div class="up-tile" style="${thumbStyle(2,i)}">${t.url?`<img src="${t.url}" alt="所选图片" style="width:100%;height:100%;object-fit:cover">`:ic('image',24)}${upRunning?'':`<button class="del" data-del="${t.id}" aria-label="移除图片">✕</button>`}</div>`).join('')}</div><p class="f-hint" id="uploadStatus" aria-live="polite">${upRunning?'图片传输中…':'选择图片后开始上传'}</p><button class="btn btn-primary btn-block" id="startUp" ${upRunning||!upTiles.length?'disabled':''}>${upRunning?'上传中…':'开始上传'}</button></div></section>`;
+}
+function rProcessing(){
+  const list=REC.list();
+  return `<section class="sec" id="processingSection"><div class="sec-head"><span class="sec-title">处理中</span><span class="sec-sub">${list.length} 条</span></div>${list.length?`<div class="card">${list.map(procRow).join('')}</div>`:'<p class="f-hint" data-processing-empty>暂无处理中的图片，上传后会显示在这里。</p>'}</section>`;
+}
 function rUpload(){
-  return `<section class="sec">${PORTAL.key==='assistant'?k3StudentChips():''}<div class="card up-hero"><button class="up-cam" id="camBig" aria-label="模拟拍照">${ic('camera',30)}</button><div class="up-title">${PORTAL.key==='assistant'?`为 ${esc(state.upStu)} 拍错题`:'拍下需要整理的错题'}</div><div class="up-sub">每批最多 9 张 · 单张不超过 15 MB</div><div class="up-alt"><button class="btn btn-ghost btn-sm" id="albumBtn">${ic('image',14)} 从相册选择</button></div><input type="file" id="uploadFiles" accept="image/*" multiple hidden></div></section><section class="sec"><div class="sec-head"><span class="sec-title">已选图片</span><span class="sec-sub">${upTiles.length} / 9</span><button class="sec-more" id="clearTiles" ${upRunning?'disabled':''}>清空</button></div><div class="card" style="padding:16px"><div class="up-grid">${upTiles.map((t,i)=>`<div class="up-tile" style="${thumbStyle(2,i)}">${t.url?`<img src="${t.url}" alt="所选图片" style="width:100%;height:100%;object-fit:cover">`:ic('image',24)}${upRunning?'':`<button class="del" data-del="${t.id}" aria-label="移除图片">✕</button>`}</div>`).join('')}</div><p class="f-hint" id="uploadStatus" aria-live="polite">${upRunning?'图片传输中…':'选择图片后开始上传'}</p><button class="btn btn-primary btn-block" id="startUp" ${upRunning||!upTiles.length?'disabled':''}>${upRunning?'上传中…':'开始上传'}</button></div></section><section class="sec"><div class="sec-head"><span class="sec-title">当前学生的上传记录</span><button class="sec-more" data-goto="home">查看记录</button></div><div class="card">${REC.list().map(procRow).join('')}</div></section>`;
+  return rCapture()+`<section class="sec"><div class="sec-head"><span class="sec-title">当前学生的上传记录</span><button class="sec-more" data-goto="home">查看记录</button></div><div class="card">${REC.list().map(procRow).join('')}</div></section>`;
 }
 function bindUpload(root){
   $('#camBig').onclick=()=>{if(upRunning||upTiles.length>=9)return;upTiles.push({id:'t'+(++tileSeq),imgs:1});render(true);};
@@ -55,9 +73,9 @@ function bindUpload(root){
     }
     render(true);
   };
-  $('#clearTiles').onclick=()=>{if(!upRunning){upTiles=[];render(true);}};
+  const clear=$('#clearTiles');if(clear)clear.onclick=()=>{if(!upRunning){upTiles=[];render(true);}};
   root.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{upTiles=upTiles.filter(t=>t.id!==b.dataset.del);render(true);});
-  $('#startUp').onclick=()=>{
+  const start=$('#startUp');if(start)start.onclick=()=>{
     if(upRunning||!upTiles.length)return;upRunning=true;
     const student=PORTAL.key==='parent'?state.child:state.upStu, draft=[...upTiles];render(true);
     setTimeout(()=>{

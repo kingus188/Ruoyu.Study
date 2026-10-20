@@ -1,15 +1,18 @@
 /* Shared, implementation-backed K3 interactions. All mutations are local fixtures. */
 const K3_TABS = PORTAL.key === 'parent'
-  ? [['home','记录','home'],['mistake','错题本','book'],['homework','作业','pen'],['upload','上传','camera'],['vocab','单词','abc'],['tutor','AI 辅导','spark'],['me','我的','user']]
+  ? [['mistake','错题','book'],['homework','作业','pen'],['vocab','单词','abc'],['tutor','AI 辅导','spark'],['me','我的','user']]
   : PORTAL.key === 'teacher'
     ? [['review','待审核','okC'],['mistake','错题本','book'],['work','作业','pen'],['vocab','单词','abc'],['me','我的','user']]
     : [['upload','代传','camera'],['home','记录','home'],['review','审核','okC'],['mistake','错题本','book'],['me','我的','user']];
 
 function parseHash(){
   const route = (location.hash.match(/^#\/([a-z]+)/) || [])[1];
-  const aliases = { records:'home', mistakes:'mistake', plans:'vocab', stats:'vocab' };
+  // The student site has no separate record or upload destination; old links open 错题.
+  const aliases = PORTAL.key === 'parent'
+    ? { records:'mistake', home:'mistake', upload:'mistake', mistakes:'mistake', plans:'vocab', stats:'vocab' }
+    : { records:'home', mistakes:'mistake', plans:'vocab', stats:'vocab' };
   const tab = aliases[route] || route;
-  state.tab = K3_TABS.some(t => t[0] === tab) ? tab : PORTAL.key === 'teacher' ? 'review' : PORTAL.key === 'assistant' ? 'upload' : 'home';
+  state.tab = K3_TABS.some(t => t[0] === tab) ? tab : PORTAL.key === 'teacher' ? 'review' : PORTAL.key === 'assistant' ? 'upload' : 'mistake';
   if (PORTAL.key === 'parent' && ['plans','stats'].includes(route)) state.vSec = route;
 }
 
@@ -95,7 +98,7 @@ function rMistake(){
   const subjects = family ? [...new Set(all.map(m=>m.subj))] : PORTAL.key==='teacher'?T_SUBJECTS:DB.a.subjects;
   const shown = all.filter(m => (!state.mkSubj || m.subj===state.mkSubj) && (!state.mkGrade || m.grade===state.mkGrade));
   const page = Math.min(state.mkPage||1, Math.max(1,Math.ceil(shown.length/4))); state.mkPage = page;
-  return `<section class="sec">${family?'':k3StudentChips()}<div class="chips"><button class="chip ${!state.mkSubj?'on':''}" data-subj="0">全部学科</button>${subjects.map(s=>`<button class="chip ${state.mkSubj===s?'on':''}" data-subj="${s}">${SUBJ[s].n}</button>`).join('')}<select class="f-select k3-grade" id="mkGrade" aria-label="年级筛选"><option value="">全部年级</option>${['五年级','初二','初三'].map(g=>`<option ${state.mkGrade===g?'selected':''}>${g}</option>`).join('')}</select></div><div class="mk-list">${shown.length?shown.slice((page-1)*4,page*4).map((m,i)=>`<div class="card mk hoverable pressable" data-mk="${m.id}"><div class="mk-thumb" style="${thumbStyle(m.subj,i)}">${ic('image',24)}</div><div class="mk-main"><div class="mk-tags">${subjPill(m.subj)}<span class="know-tag">${esc(m.grade)}</span></div><div class="mk-cause">${esc(m.cause)}</div><div class="mk-foot">${m.time} · ${m.imgs} 张原图</div></div></div>`).join(''):emptyCard('book','暂无符合条件的已确认错题')}</div>${shown.length>4?`<div class="chips k3-pagination"><button class="btn btn-ghost btn-sm" data-page="${page-1}" ${page===1?'disabled':''}>上一页</button><span>${page} / ${Math.ceil(shown.length/4)}</span><button class="btn btn-ghost btn-sm" data-page="${page+1}" ${page*4>=shown.length?'disabled':''}>下一页</button></div>`:''}</section>`;
+  return `<section class="sec">${family?`<div class="sec-head"><span class="sec-title">已确认错题</span><span class="sec-sub">${shown.length} 道</span></div>`:k3StudentChips()}<div class="chips"><button class="chip ${!state.mkSubj?'on':''}" data-subj="0">全部学科</button>${subjects.map(s=>`<button class="chip ${state.mkSubj===s?'on':''}" data-subj="${s}">${SUBJ[s].n}</button>`).join('')}<select class="f-select k3-grade" id="mkGrade" aria-label="年级筛选"><option value="">全部年级</option>${['五年级','初二','初三'].map(g=>`<option ${state.mkGrade===g?'selected':''}>${g}</option>`).join('')}</select></div><div class="mk-list">${shown.length?shown.slice((page-1)*4,page*4).map((m,i)=>`<div class="card mk hoverable pressable" data-mk="${m.id}"><div class="mk-thumb" style="${thumbStyle(m.subj,i)}">${ic('image',24)}</div><div class="mk-main"><div class="mk-tags">${subjPill(m.subj)}<span class="know-tag">${esc(m.grade)}</span></div><div class="mk-cause">${esc(m.cause)}</div><div class="mk-foot">${m.time} · ${m.imgs} 张原图</div></div></div>`).join(''):emptyCard('book','暂无符合条件的已确认错题')}</div>${shown.length>4?`<div class="chips k3-pagination"><button class="btn btn-ghost btn-sm" data-page="${page-1}" ${page===1?'disabled':''}>上一页</button><span>${page} / ${Math.ceil(shown.length/4)}</span><button class="btn btn-ghost btn-sm" data-page="${page+1}" ${page*4>=shown.length?'disabled':''}>下一页</button></div>`:''}</section>`;
 }
 function bindMistake(root){
   root.querySelectorAll('[data-subj]').forEach(b=>b.onclick=()=>{state.mkSubj=+b.dataset.subj;state.mkPage=1;render(true);});
@@ -117,13 +120,13 @@ function render(){
   if (PORTAL.key === 'parent' && state.tab !== 'tutor') k3Tutor.leave();
   k3Chrome();
   const view=$('#view'), ext=EXT_VIEWS[state.tab];
-  view.innerHTML=ext?ext.r():state.tab==='home'?rHome():state.tab==='review'?rReview():state.tab==='mistake'?rMistake():state.tab==='work'?rWork():state.tab==='homework'?rHomework():state.tab==='upload'?rUpload():rMe();
+  view.innerHTML=ext?ext.r():state.tab==='home'?rHome():state.tab==='review'?rReview():state.tab==='mistake'?(PORTAL.key==='parent'?rCapture()+rProcessing()+rMistake():rMistake()):state.tab==='work'?rWork():state.tab==='homework'?rHomework():state.tab==='upload'?rUpload():rMe();
   $('#floatZone').innerHTML='';
   if(state.tab==='review')bindReview(view);
   if(state.tab==='mistake')bindMistake(view);
   if(state.tab==='work')bindWork(view);
   if(state.tab==='homework')bindHomework(view);
-  if(state.tab==='upload')bindUpload(view);
+  if(state.tab==='upload'||(state.tab==='mistake'&&PORTAL.key==='parent'))bindUpload(view);
   view.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>openMistake(b.dataset.mk));
   view.querySelectorAll('[data-current-student]').forEach(b=>b.onclick=()=>{if(k3SelectStudent(b.dataset.currentStudent))render(true);});
   view.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
@@ -133,7 +136,7 @@ function render(){
     if(a==='return')openReturn(id);
     if(a==='record')openRecord(id);
     if(a==='resubmit')k3Resubmit(id);
-    if(a==='retry')go('upload');
+    if(a==='retry')k3Reupload();
     if(a==='submit')openSubmit(id);
     if(a==='checkin')openCheckin();
   });

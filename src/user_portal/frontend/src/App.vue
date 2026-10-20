@@ -25,63 +25,63 @@
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
-      description="登录后上传错题、查看老师确认的错题、提交作业，并按计划背单词。"
+      description="登录后拍错题交老师确认、查看错题本、提交作业，并按计划背单词。"
       @login="showLogin()"
     />
 
     <template v-else>
-      <div v-if="activeTab === 'records'" class="ip-page">
+      <div v-if="activeTab === 'mistakes'" class="ip-page">
         <PageHead
-          title="记录"
-          overline="我的学习"
-          overline-en="RECORDS"
-          subtitle="上传、识别、审核，每一步都看得见。"
+          title="错题"
+          overline="错题本"
+          overline-en="MISTAKES"
+          subtitle="拍下错题交给老师确认，确认后的错题都收在这里。"
           note="图片仅用于识别与审核"
         />
 
-        <section class="records-upload ip-panel">
-          <div class="records-upload-head">
+        <section class="mistake-capture ip-panel">
+          <div class="mistake-capture-head">
             <div>
-              <span class="records-upload-kicker">上传错题</span>
-              <h2>拍下今天的错题</h2>
-              <p>自动去重与识别。老师确认后，错题会归档到错题本。</p>
+              <span class="mistake-capture-kicker">上传错题</span>
+              <h2>拍下错题 · 试卷、作业、错题本都可以</h2>
+              <p>自动去重与识别。老师确认后，错题会收进下方错题本。</p>
             </div>
-            <span class="records-upload-seal">采</span>
+            <span class="mistake-capture-seal">采</span>
           </div>
           <UploadZone
             ref="uploadZoneRef"
             student-selection-mode="selector"
             @upload-success="handleUploadSuccess"
             @need-select-student="openStudentSelector"
-            @view-record-list="handleViewRecords"
+            @view-record-list="handleViewProcessing"
           />
         </section>
 
-        <div ref="pendingSectionRef" class="workspace-section-head">
-          <div>
-            <h2>待处理记录</h2>
-            <p>处理中、待老师确认和需要补拍的记录。</p>
+        <section ref="processingSectionRef" class="workspace-section" aria-labelledby="processing-heading">
+          <div class="workspace-section-head">
+            <div>
+              <h2 id="processing-heading">处理中</h2>
+              <p>识别中、待老师确认和需要补拍的图片。</p>
+            </div>
           </div>
-          <span class="workspace-section-meta">{{ selectedStudent?.name || '未选择学生' }}</span>
-        </div>
+          <RecordList
+            ref="processingListRef"
+            category="pending"
+            embedded
+            compact-empty
+            @need-select-student="openStudentSelector"
+          />
+        </section>
 
-        <RecordList
-          ref="pendingListRef"
-          category="pending"
-          embedded
-          @need-select-student="openStudentSelector"
-        />
-      </div>
-
-      <div v-else-if="activeTab === 'mistakes'" class="ip-page">
-        <PageHead
-          title="错题"
-          overline="错题归档"
-          overline-en="MISTAKES"
-          subtitle="老师确认后的错题会保存在这里；原图和错因都来自真实记录。"
-          :note="selectedStudent?.name || ''"
-        />
-        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
+        <section class="workspace-section" aria-labelledby="confirmed-heading">
+          <div class="workspace-section-head">
+            <div>
+              <h2 id="confirmed-heading">已确认错题</h2>
+              <p>老师确认后的错题，可以随时回看原图和错因。</p>
+            </div>
+          </div>
+          <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
+        </section>
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
@@ -200,13 +200,12 @@ import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
-type TabId = 'records' | 'mistakes' | 'homework' | 'vocabulary' | 'tutor' | 'me'
+type TabId = 'mistakes' | 'homework' | 'vocabulary' | 'tutor' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics' | 'audio'
 
 const landingTitle = '把每一次订正，\n都变成下一次的底气。'
 
 const tabs = [
-  { id: 'records', label: '记录', icon: 'records' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
   { id: 'vocabulary', label: '单词', icon: 'vocabulary' },
@@ -221,16 +220,16 @@ const {
 const { showToast } = useToast()
 const desktop = useMediaQuery(DESKTOP_QUERY)
 
-const activeTab = ref<TabId>('records')
-const tabBeforeTutor = ref<TabId>('records')
+const activeTab = ref<TabId>('mistakes')
+const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
-const pendingListRef = ref<InstanceType<typeof RecordList> | null>(null)
-const pendingSectionRef = ref<HTMLElement | null>(null)
+const processingListRef = ref<InstanceType<typeof RecordList> | null>(null)
+const processingSectionRef = ref<HTMLElement | null>(null)
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const vocabPageRef = ref<HTMLElement | null>(null)
 
@@ -257,7 +256,7 @@ const openVocabularyLearning = () => {
 
 const handleLogout = () => {
   logout()
-  activeTab.value = 'records'
+  activeTab.value = 'mistakes'
 }
 
 const handleStudentSelected = (_student: SharedStudent) => {
@@ -270,12 +269,12 @@ const selectProfileStudent = (student: { id: string }) => {
 
 const handleUploadSuccess = () => {
   showToast('上传成功', 'success', 2000)
-  pendingListRef.value?.refresh()
+  processingListRef.value?.refresh()
 }
 
-const handleViewRecords = () => {
-  pendingListRef.value?.refresh()
-  pendingSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const handleViewProcessing = () => {
+  processingListRef.value?.refresh()
+  processingSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
@@ -290,10 +289,10 @@ watch(isLoggedIn, (newVal) => {
   if (!newVal) return
   const action = pendingAction.value
   if (action === 'upload') {
-    activeTab.value = 'records'
+    activeTab.value = 'mistakes'
     nextTick(() => uploadZoneRef.value?.triggerPendingUpload?.())
   } else if (action === 'view-list') {
-    activeTab.value = 'records'
+    activeTab.value = 'mistakes'
   }
 })
 
@@ -304,13 +303,13 @@ const dismissTip = () => {
 </script>
 
 <style scoped>
-.records-upload {
+.mistake-capture {
   position: relative;
   padding: 18px;
   overflow: hidden;
 }
 
-.records-upload-head {
+.mistake-capture-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -318,14 +317,14 @@ const dismissTip = () => {
   margin-bottom: 14px;
 }
 
-.records-upload-kicker {
+.mistake-capture-kicker {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.13em;
   color: var(--color-text-muted);
 }
 
-.records-upload-head h2 {
+.mistake-capture-head h2 {
   margin-top: 5px;
   font-family: var(--font-display);
   font-size: 21px;
@@ -333,14 +332,14 @@ const dismissTip = () => {
   letter-spacing: 0.03em;
 }
 
-.records-upload-head p {
+.mistake-capture-head p {
   margin-top: 4px;
   font-size: 11.5px;
   line-height: 1.65;
   color: var(--color-text-tertiary);
 }
 
-.records-upload-seal {
+.mistake-capture-seal {
   flex: none;
   width: 38px;
   height: 38px;
@@ -355,12 +354,12 @@ const dismissTip = () => {
   opacity: 0.74;
 }
 
-.records-upload :deep(.upload-zone-wrapper) {
+.mistake-capture :deep(.upload-zone-wrapper) {
   width: 100%;
   max-width: none;
 }
 
-.records-upload :deep(.upload-zone) {
+.mistake-capture :deep(.upload-zone) {
   width: 100%;
   height: 156px;
   min-height: 156px;
@@ -368,18 +367,18 @@ const dismissTip = () => {
   background: color-mix(in srgb, var(--color-surface) 65%, transparent);
 }
 
-.records-upload :deep(.upload-content) {
+.mistake-capture :deep(.upload-content) {
   flex-direction: row;
   gap: 15px;
   padding: 20px;
 }
 
-.records-upload :deep(.upload-icon) {
+.mistake-capture :deep(.upload-icon) {
   width: 34px;
   height: 34px;
 }
 
-.records-upload :deep(.upload-text) {
+.mistake-capture :deep(.upload-text) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -389,15 +388,22 @@ const dismissTip = () => {
   line-height: 1.5;
 }
 
-.records-upload :deep(.upload-hint) {
+.mistake-capture :deep(.upload-hint) {
   display: block;
   margin: 0;
   font-size: 10.5px;
   line-height: 1.55;
 }
 
-.records-upload :deep(.upload-hint.desktop-only) {
+.mistake-capture :deep(.upload-hint.desktop-only) {
   display: none;
+}
+
+.workspace-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin-top: 16px;
 }
 
 .workspace-section-head {
@@ -421,11 +427,6 @@ const dismissTip = () => {
   color: var(--color-text-muted);
 }
 
-.workspace-section-meta {
-  flex: none;
-  font-size: 10px;
-  color: var(--color-text-muted);
-}
 
 .vocabulary-area {
   width: 100%;
@@ -543,15 +544,15 @@ const dismissTip = () => {
 }
 
 @media (max-width: 1023px) {
-  .records-upload {
+  .mistake-capture {
     padding: 15px;
   }
 
-  .records-upload-head h2 {
+  .mistake-capture-head h2 {
     font-size: 19px;
   }
 
-  .records-upload :deep(.upload-zone) {
+  .mistake-capture :deep(.upload-zone) {
     min-height: 108px;
   }
 }
