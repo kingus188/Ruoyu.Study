@@ -166,11 +166,17 @@ test('logout returns to 错题 and AI tutoring exits back to 错题 by default',
     assert.equal(app.ui.activeTab.value, 'mistakes')
 
     app.ui.setTab('me'); await settle()
-    app.render().named('/ProfilePanel.vue')[0].props.onLogout()
+    app.render().named('/ProfilePanel.vue')[0].props.onLogout(); await settle()
     assert.equal(h.auth.isLoggedIn.value, false)
     assert.equal(app.ui.activeTab.value, 'mistakes')
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
+
+    // An expired session (401) clears the login without the explicit logout handler.
+    app.ui.setTab('vocabulary'); await settle()
+    h.auth.isLoggedIn.value = false; await settle()
+    await h.login(); await settle()
+    assert.equal(app.ui.activeTab.value, 'mistakes', 'signing in again after expiry starts on 错题')
   } finally { h.stop() }
 })
 

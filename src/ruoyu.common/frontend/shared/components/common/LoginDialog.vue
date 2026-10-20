@@ -226,9 +226,9 @@ const countdownText = computed(() => {
 const roleConfig = {
   student: {
     title: '欢迎回来',
-    submitText: '登录并继续',
-    subtitle: '登录后继续上传学习资料',
-    contextTip: '登录后自动保存到个人中心',
+    submitText: '登录',
+    subtitle: '登录后查看错题、作业和单词',
+    contextTip: '登录后直接进入错题页',
     footerAccount: '',
   },
   teacher: {
@@ -256,12 +256,11 @@ const submitText = computed(() => {
 const loginSubtitle = computed(() => {
   if (props.role === 'student') {
     if (pendingAction.value === 'view-list') {
-      return '登录后查看我的学习记录'
+      return '登录后查看错题与处理进度'
     }
     if (pendingAction.value === 'upload') {
-      return '登录后开始上传学习资料'
+      return '登录后开始上传错题'
     }
-    return '登录后继续上传学习资料'
   }
   return config.value.subtitle
 })
@@ -269,12 +268,12 @@ const loginSubtitle = computed(() => {
 const contextTipText = computed(() => {
   if (props.role === 'student') {
     if (pendingAction.value === 'view-list') {
-      return '您正在查看学习记录，登录后自动跳转到我的页面'
+      return '登录后自动进入错题页'
     }
     if (pendingAction.value === 'upload') {
-      return '您正在上传图片，登录后自动开始上传'
+      return '您正在上传错题图片，登录后自动开始上传'
     }
-    return '登录后自动保存到个人中心'
+    return config.value.contextTip
   }
   return method.value === 'password' ? `仅限${props.role === 'teacher' ? '教师' : '助教'}账号登录` : config.value.contextTip
 })

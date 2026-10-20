@@ -256,7 +256,6 @@ const openVocabularyLearning = () => {
 
 const handleLogout = () => {
   logout()
-  activeTab.value = 'mistakes'
 }
 
 const handleStudentSelected = (_student: SharedStudent) => {
@@ -286,7 +285,12 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 })
 
 watch(isLoggedIn, (newVal) => {
-  if (!newVal) return
+  // Any sign-out (explicit or an expired session) starts the next login on 错题.
+  if (!newVal) {
+    activeTab.value = 'mistakes'
+    tabBeforeTutor.value = 'mistakes'
+    return
+  }
   const action = pendingAction.value
   if (action === 'upload') {
     activeTab.value = 'mistakes'
