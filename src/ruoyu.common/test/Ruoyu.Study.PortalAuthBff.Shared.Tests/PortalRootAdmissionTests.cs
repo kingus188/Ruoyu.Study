@@ -359,7 +359,7 @@ public sealed class PortalRootAdmissionTests : IAsyncLifetime
         {
             Refused(await AdmitAsync(new PortalRootAdmission(Options(connection: connection), _protector)), PortalAdmissionOutcome.Unavailable);
             Assert.Equal(0, await CountAsync());
-            Assert.Equal(mode == "future" ? 3L : 2L, await _database.ScalarAsync("SELECT count(*) FROM portal_auth.\"__EFMigrationsHistory\""));
+            Assert.Equal(mode == "future" ? 4L : 3L, await _database.ScalarAsync("SELECT count(*) FROM portal_auth.\"__EFMigrationsHistory\""));
             if (mode == "missing") Assert.Equal(0L, await _database.ScalarAsync($"SELECT count(*) FROM pg_database WHERE datname='{new NpgsqlConnectionStringBuilder(connection).Database}'"));
         }
         finally { if (role is not null) await _database.ExecuteAsync($"DROP OWNED BY {role}; DROP ROLE {role}"); }

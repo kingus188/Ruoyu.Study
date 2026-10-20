@@ -24,7 +24,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
 {
     private PortalPostgresDatabase _database = null!;
     private const string Migration = "20261020000100_InitialPortalRoots";
-    private static readonly string[] AllMigrations = [Migration, "20261020000200_PortalRootOperations"];
+    private static readonly string[] AllMigrations = [Migration, "20261020000200_PortalRootOperations", "20261020000300_PortalBrowserBindings"];
     private static readonly DateTime Created = new(2026, 10, 20, 0, 0, 0, DateTimeKind.Utc);
 
     public async Task InitializeAsync() => _database = await PortalPostgresDatabase.CreateAsync();
@@ -133,7 +133,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
         await using var context = _database.Context();
         Assert.False(context.Database.HasPendingModelChanges());
         Assert.Equal(AllMigrations, await context.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(3L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
+        Assert.Equal(5L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
         Assert.Equal(12L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema='portal_auth' AND table_name='portal_roots'"));
         Assert.Equal(7L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema='portal_auth' AND table_name='portal_roots' AND data_type='bytea'"));
         Assert.Equal(3L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema='portal_auth' AND table_name='portal_roots' AND data_type='timestamp with time zone'"));
