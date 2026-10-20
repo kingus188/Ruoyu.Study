@@ -331,6 +331,8 @@ public class EnumOptionsSettings
 
 ## 同域 SSO 契约（Same-Origin SSO Contract）
 
+This section describes the existing implementation. The proposed replacement is the [continuous Portal switching contract](./PortalSwitching.md), selected by [ADR-0020](../../../../docs/adr/0020-portal-root-session-switching.md); it is not yet implemented. Legacy behavior below does not establish continuous-switch acceptance.
+
 `PortalSsoControllerBase.Sso()` 返回的 HTML 通过内联 `<script>` 调用 `localStorage.setItem('{prefix}AuthToken', ...)` 写入 token，再通过 `window.location.href = d.redirectUrl` 跳转。
 
 ### 部署假设

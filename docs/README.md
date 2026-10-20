@@ -67,6 +67,8 @@ docs/
 仓库是多上下文模型，不创建根 `CONTEXT.md`。Context 与 ADR 的详细路由见
 `.agent/rules/documentation-policy.md`。
 
+- [ADR-0020: Retained-form Portal switching](./adr/0020-portal-root-session-switching.md) — target design and [shared capability contract](../src/ruoyu.common/docs/bff-shared/PortalSwitching.md); not yet implemented.
+
 ## 跨服务引用合同
 
 [StorageReferences](./integrations/StorageReferences.md)定义三引用提供方与外部Admin的v1观察合同、机器校验及启停/恢复边界。

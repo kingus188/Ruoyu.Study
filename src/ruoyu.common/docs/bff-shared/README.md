@@ -17,6 +17,7 @@
 - [MistakeReviewBff.Shared — 错题审核共享库](./MistakeReviewBff.md) — 端点清单、ISubjectResolver、重新分析
 - [MistakeUploadBff.Shared — 错题上传共享库](./MistakeUploadBff.md) — 端点清单（含 GetImage 图片代理）、三段上传协议、上传记录管理
 - [PortalAuthBff.Shared — Portal 认证与公共 BFF 共享库](./PortalAuthBff.md) — SetDefault/EnumOptions/SSO/Identity 调用抽取
+- [Continuous Portal switching](./PortalSwitching.md) — target account/session contract with retained login forms; not yet implemented
 - [MistakeBff.HttpClients — HTTP Client 共享库](./MistakeBff.HttpClients.md) — Student / Mistake 客户端、消费方与依赖
 - [Ai.Shared — AI 调用共享库](./AiShared.md) — OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker
 - [UT 策略](./UT-Strategy.md) — 共享库 UT 集中在 common/test，各 Portal 不重复写共享逻辑 UT
