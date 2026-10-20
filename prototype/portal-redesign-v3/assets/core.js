@@ -855,9 +855,9 @@
       return '<button type="button" data-demo="' + l.key + '">' + icon(l.icon || 'dot', 13) + '<span>' + esc(l.label) + '</span><span class="tag">' + esc(l.tag || '') + '</span></button>';
     }).join('');
     var portals = '<div class="sep"></div>' +
-      (config.role !== 'parent' ? '<a href="parent.html' + (config.role === 'teacher' ? '#/mistakes' : '#/records') + '">' + icon('user', 13) + '家长端' + '<span class="tag">FAMILY</span></a>' : '') +
-      (config.role !== 'teacher' ? '<a href="teacher.html' + (config.role === 'parent' ? '#/review' : '#/review') + '">' + icon('review', 13) + '教师端' + '<span class="tag">TEACHER</span></a>' : '') +
-      (config.role !== 'assistant' ? '<a href="assistant.html">' + icon('upload', 13) + '助教端' + '<span class="tag">ASSISTANT</span></a>' : '') +
+      (config.role !== 'parent' ? '<a href="parent.html' + (config.role === 'teacher' ? '#/mistakes' : '#/records') + '">' + icon('user', 13) + '家长' + '<span class="tag">FAMILY</span></a>' : '') +
+      (config.role !== 'teacher' ? '<a href="teacher.html' + (config.role === 'parent' ? '#/review' : '#/review') + '">' + icon('review', 13) + '教师' + '<span class="tag">TEACHER</span></a>' : '') +
+      (config.role !== 'assistant' ? '<a href="assistant.html">' + icon('upload', 13) + '助教' + '<span class="tag">ASSISTANT</span></a>' : '') +
       '<a href="index.html">' + icon('bookOpen', 13) + '设计说明' + '<span class="tag">INDEX</span></a>';
     var states = '<div class="proto-states"><small>页面状态 · 仅用于原型预览</small><button type="button" data-demo="state-empty">空列表</button><button type="button" data-demo="state-loading">加载中</button><button type="button" data-demo="state-error">加载失败</button><button type="button" data-demo="state-reset">恢复页面</button></div>';
     host.innerHTML = '<div class="proto-menu" id="protoMenu"><div class="proto-menu-title">原型快捷入口 · PROTOTYPE ONLY</div>' + links + states + portals + '</div>' +

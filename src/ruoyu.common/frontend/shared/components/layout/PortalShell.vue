@@ -54,6 +54,7 @@
           v-if="isAuthenticated"
           type="button"
           class="student-switch"
+          aria-haspopup="dialog"
           :class="{ clickable: canSwitch }"
           :aria-label="studentName ? `当前学生 ${studentName}` : '选择学生'"
           @click="$emit('students')"

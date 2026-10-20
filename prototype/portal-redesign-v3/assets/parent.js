@@ -1894,8 +1894,8 @@
       '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links">' +
         '<a class="proto-link" href="index.html">设计说明</a>' +
         '<button type="button" class="proto-link" data-act="demo-login">登录页</button>' +
-        '<a class="proto-link" href="teacher.html">教师端</a>' +
-        '<a class="proto-link" href="assistant.html">助教端</a>' +
+        '<a class="proto-link" href="teacher.html">教师</a>' +
+        '<a class="proto-link" href="assistant.html">助教</a>' +
       '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于家长端产品功能。</p></div></div>' +
     '</div>';
   }
@@ -2311,7 +2311,7 @@ function createTutorDemo(options) {
 
   RY.init({
     role: 'parent',
-    roleName: '家长端',
+    roleName: '家长',
     roleEn: 'FAMILY',
     userName: '家长',
     userSubtitle: '家长账号',
@@ -2345,7 +2345,7 @@ function createTutorDemo(options) {
       smsHelper: '未注册手机号将自动创建账户。<br>登录即表示同意《用户协议》和《隐私政策》。',
       quote: '把每一次订正，\n都变成下一次的底气。',
       quoteSub: '若愚智库 · 学习记录与错题管理',
-      overline: '家长端 · FAMILY'
+      overline: '家长 · FAMILY'
     },
     demoLinks: [
       { key: 'upload', label: '拍摄 / 上传', icon: 'camera', tag: 'FLOW' },

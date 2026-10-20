@@ -619,7 +619,7 @@
         (ACCOUNT.authMethod === 'Password' ? '<button type="button" class="profile-row" data-act="change-password"><span class="ic">' + icon('lock', 15) + '</span><span class="label">修改密码<small>账号密码登录方式</small></span>' + icon('chevronRight', 14, 'chev') + '</button>' : '') +
         '<button type="button" class="profile-row profile-row--danger" data-act="logout"><span class="ic">' + icon('logout', 15) + '</span><span class="label">退出登录</span>' + icon('chevronRight', 14, 'chev') + '</button>' +
       '</div></div>' +
-      '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links"><a class="proto-link" href="index.html">设计说明</a><button type="button" class="proto-link" data-act="demo-login">登录页</button><a class="proto-link" href="parent.html">家长端</a><a class="proto-link" href="teacher.html">教师端</a></div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于助教端产品功能。</p></div></div>' +
+      '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links"><a class="proto-link" href="index.html">设计说明</a><button type="button" class="proto-link" data-act="demo-login">登录页</button><a class="proto-link" href="parent.html">家长</a><a class="proto-link" href="teacher.html">教师</a></div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于助教端产品功能。</p></div></div>' +
     '</div>';
   }
 
@@ -675,7 +675,7 @@
   }
 
   RY.init({
-    role: 'assistant', roleName: '助教端', roleEn: 'ASSISTANT',
+    role: 'assistant', roleName: '助教', roleEn: 'ASSISTANT',
     userName: '李静雯', userSubtitle: '数学 / 物理', accountColor: '#896531',
     students: STUDENTS, currentStudent: currentStudent,
     setStudent: function (s) { A.studentId = s.id; A.uploadDraft = []; A.recordFilter = 'all'; A.mistakeSubj = ACCOUNT.subjects[0]; },
@@ -700,8 +700,8 @@
       helper: '使用管理员分配的助教账号登录。',
       smsHelper: '仅限已加入助教名单的手机号。<br>登录即表示同意《用户协议》和《隐私政策》。',
       quote: '把每一份代传，\n都变成学生的一次订正。',
-      quoteSub: '若愚智库 · 助教端',
-      overline: '助教端 · ASSISTANT'
+      quoteSub: '若愚智库 · 助教',
+      overline: '助教 · ASSISTANT'
     },
     demoLinks: [
       { key: 'upload', label: '代传上传', icon: 'camera', tag: 'UPLOAD' },

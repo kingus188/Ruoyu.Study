@@ -214,6 +214,8 @@ PortalShell（共享布局）
 
 ### 4. 学生选择器
 
+界面、桌面/手机呈现与键盘行为见共享组件的[学生选择器](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#学生选择器)。
+
 | 功能 | 说明 |
 |------|------|
 | 多学生切换 | 一个 Identity 账户可关联多个学生 |

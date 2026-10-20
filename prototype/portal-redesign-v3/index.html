@@ -33,9 +33,9 @@
         <div class="preview-area">
           <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
           <div class="preview-caption"><span>一份安静、专注的学习日常</span><small>A LITTLE, EVERY DAY.</small></div>
-          <div class="phone-wrap"><a class="phone" id="previewOpen" href="parent.html" aria-label="打开家长端完整交互原型"><img src="assets/previews/family-mobile.jpg" alt="家长端手机界面预览" id="preview" width="390" height="844"></a></div>
+          <div class="phone-wrap"><a class="phone" id="previewOpen" href="parent.html" aria-label="打开家长界面的完整交互原型"><img src="assets/previews/family-mobile.jpg" alt="家长手机界面预览" id="preview" width="390" height="844"></a></div>
           <div class="preview-tabs" aria-label="切换手机预览">
-            <button type="button" class="on" data-preview="parent" aria-pressed="true">家长端</button><button type="button" data-preview="teacher" aria-pressed="false">教师端</button><button type="button" data-preview="assistant" aria-pressed="false">助教端</button>
+            <button type="button" class="on" data-preview="parent" aria-pressed="true">家长</button><button type="button" data-preview="teacher" aria-pressed="false">教师</button><button type="button" data-preview="assistant" aria-pressed="false">助教</button>
           </div>
           <p class="preview-hint" aria-live="polite" id="previewHint">点击手机预览，进入完整交互体验。</p>
           <span class="marginal-note">日有所知，学有所成。</span>
@@ -51,17 +51,17 @@
   </div>
   <script>
     const preview = document.getElementById('preview');
-    const labels = {parent:'家长端',teacher:'教师端',assistant:'助教端'};
+    const labels = {parent:'家长',teacher:'教师',assistant:'助教'};
     const previews = {parent:'family',teacher:'teacher',assistant:'assistant'};
     document.querySelectorAll('[data-preview]').forEach(button => {
       button.addEventListener('click', () => {
         const role = button.dataset.preview;
         preview.src = 'assets/previews/' + previews[role] + '-mobile.jpg'; preview.alt = labels[role] + '手机界面预览';
         const launch = document.getElementById('previewOpen');
-        launch.href = role + '.html'; launch.setAttribute('aria-label','打开' + labels[role] + '完整交互原型');
+        launch.href = role + '.html'; launch.setAttribute('aria-label','打开' + labels[role] + '界面的完整交互原型');
         document.querySelectorAll('[data-preview]').forEach(item => { item.classList.toggle('on',item===button);item.setAttribute('aria-pressed',String(item===button)); });
         document.querySelectorAll('[data-role]').forEach(item=>item.classList.toggle('active',item.dataset.role===role));
-        document.getElementById('previewHint').textContent = '正在预览' + labels[role] + '，点击手机进入完整体验。';
+        document.getElementById('previewHint').textContent = '正在预览' + labels[role] + '界面，点击手机进入完整体验。';
       });
     });
   </script>
