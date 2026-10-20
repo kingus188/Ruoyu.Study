@@ -19,6 +19,9 @@ using Xunit;
 
 namespace WebApi.Tests;
 
+// The factory sets and later restores process-wide startup configuration (IdentityService__AppId
+// among it), which would race hosts built in parallel; run with the other environment fixtures.
+[Collection("AI Tutor environment")]
 public sealed class PasswordChangeBoundaryTests
 {
     private const string Issuer = "http://localhost:5002";
@@ -139,8 +142,6 @@ public sealed class PasswordChangeBoundaryTests
         {
             foreach (var pair in new Dictionary<string, string?>
             {
-                ["CONSUL_HOST"] = "127.0.0.1", ["CONSUL_PORT"] = "1",
-                ["CONSUL_TIMEOUT_MS"] = "30", ["CONSUL_RETRY_COUNT"] = "0", ["CONSUL_ENABLE_CACHE"] = "false",
                 ["IdentityService__AppId"] = "test-app-id", ["IdentityService__AppSecret"] = "test-app-secret",
                 ["IdentityService__Authority"] = Issuer, ["IdentityService__Issuer"] = Issuer,
                 ["IdentityService__Audience"] = Audience, ["IdentityService__RequireHttpsMetadata"] = "false",
