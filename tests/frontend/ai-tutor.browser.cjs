@@ -21,9 +21,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store, no-transform' })
       const text = config.text || '1. 理解条件：解方程 x + 1 = 3。\n2. 两边减去 1：x = 2。\n答：x = 2。𠮷😀'
       const bytes = Buffer.from(text), split = config.split ?? Math.min(bytes.length - 2, 31)
-      res.write(bytes.subarray(0, split))
       const finish = () => { if (!res.destroyed) { res.write(bytes.subarray(split)); if (config.malformed) res.write(Buffer.from([0xf0, 0x9f])); if (config.network) res.destroy(); else res.end() } }
-      if (config.gate) gates.push(finish); else setTimeout(finish, 25)
+      const start = () => { if (res.destroyed) return; res.write(bytes.subarray(0, split)); if (config.gate) gates.push(finish); else setTimeout(finish, 25) }
+      if (config.hold) gates.push(start); else start()
       return
     }
     if (url.pathname === '/api/auth/me') { json({ success: true, userInfo, students: req.headers['x-fixture-no-student'] ? [] : students, hasStudent: !req.headers['x-fixture-no-student'] }); return }
@@ -65,6 +65,7 @@ async function open(width, height, empty = false, keyboard = false) {
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'AI 辅导', exact: true }).evaluate(el => el.click())
   await page.locator('[data-ai-tutor]').waitFor()
+  await page.locator('[data-ai-tutor]').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
   return page
 }
 async function click(page, selector) { await page.locator(selector).evaluate(el => el.click()) }
@@ -72,15 +73,26 @@ async function settle(page) { await page.locator('[data-tutor-send]').waitFor({ 
 async function send(page, value) { await page.locator('#ai-tutor-input').fill(value); await click(page, '[data-tutor-send]'); await settle(page) }
 async function noOverflow(page) {
   check(await page.evaluate(() => {
-    const view = document.querySelector('.portal-view')
-    return document.documentElement.scrollWidth <= innerWidth + 1 && view.scrollWidth <= view.clientWidth + 1
-  }), 'document and content have no horizontal overflow')
+    const layer = document.querySelector('[data-ai-tutor]'), thread = document.querySelector('.tutor-thread')
+    return document.documentElement.scrollWidth <= innerWidth + 1 && layer.scrollWidth <= layer.clientWidth + 1 && (!thread || thread.scrollWidth <= thread.clientWidth + 1)
+  }), 'document and conversation have no horizontal overflow')
 }
 async function composerFits(page) {
   check(await page.locator('.tutor-composer').evaluate(el => {
-    const bounds = el.getBoundingClientRect(), view = el.closest('.portal-view').getBoundingClientRect()
-    return bounds.left >= view.left && bounds.right <= view.right + 1 && bounds.top >= view.top && bounds.bottom <= Math.min(view.bottom, visualViewport.height + visualViewport.offsetTop) + 1
-  }), 'composer fits above mobile navigation and inside the visible viewport')
+    const bounds = el.getBoundingClientRect(), layer = el.closest('[data-ai-tutor]').getBoundingClientRect()
+    return bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.top >= layer.top && bounds.bottom <= visualViewport.height + visualViewport.offsetTop + 1
+  }), 'composer sits at the bottom of the visible viewport')
+}
+async function immersive(page) {
+  check(await page.evaluate(() => {
+    const layer = document.querySelector('[data-ai-tutor]').getBoundingClientRect()
+    return layer.left === 0 && layer.top <= 0 && Math.abs(layer.width - innerWidth) < 1 && layer.bottom >= visualViewport.height - 1 && document.querySelector('.portal-shell').inert
+  }), 'tutoring covers the whole viewport and the portal shell is inert')
+}
+async function exitTutor(page) {
+  await click(page, '[data-tutor-exit]')
+  if (await page.locator('[data-tutor-leave]').count()) await click(page, '[data-tutor-leave]')
+  await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
 }
 async function reset(page) { await click(page, '[data-tutor-new]'); await page.waitForFunction(() => !document.querySelector('.tutor-message')) }
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
@@ -96,20 +108,30 @@ async function screenshot(page, name) {
     const page = await open(width, height)
     await noOverflow(page)
     await composerFits(page)
+    await immersive(page)
     check(await page.locator('.tutor-material, .tutor-capture, .tutor-classroom-heading, .tutor-message-avatar').count() === 0, 'single conversation omits the old card/banner/avatar hierarchy')
-    check(await page.locator('.tutor-intro').isVisible() && await page.locator('[data-tutor-example]').isVisible(), 'empty state has one question and one example entry')
+    check(await page.locator('.tutor-intro').isVisible() && await page.locator('[data-tutor-example],.tutor-note,.tutor-example-row').count() === 0, 'empty state is one short question without example or disclaimer filler')
     check(await page.getByRole('heading', { name: 'AI 辅导', exact: true }).isVisible(), 'tutoring navigation opens the real component')
     check(await page.locator('[data-tutor-solution]').count() === 0, 'no detailed-answer unlock exists')
-    check(await page.locator('[data-tutor-file="camera"]').getAttribute('capture') === 'environment', 'camera requests rear camera')
-    check(await page.locator('[data-tutor-file="album"]').getAttribute('accept') === 'image/jpeg,image/png,image/webp', 'only compatible file formats are advertised')
+    check(await page.locator('[data-tutor-image]').count() === 1 && await page.locator('[data-tutor-file]').count() === 1, 'one image entry replaces separate photo and album buttons')
+    check(await page.locator('[data-tutor-file]').getAttribute('capture') === null, 'the system picker offers both camera and album')
+    check(await page.locator('[data-tutor-file]').getAttribute('accept') === 'image/jpeg,image/png,image/webp', 'only compatible file formats are advertised')
     await screenshot(page, `student-tutor-${width}-entry`)
-    nextReply = { gate: true }
+    nextReply = { gate: true, hold: true }
     await page.locator('#ai-tutor-input').fill('Solve x + 1 = 3 with detailed steps.')
     await click(page, '[data-tutor-send]')
+    await page.locator('[data-tutor-typing]').waitFor()
+    check(await page.locator('.tutor-message--assistant [data-tutor-typing]').isVisible(), 'typing indicator appears inside the reply before the first bytes')
+    gates.shift()()
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.includes('理解条件'))
     check(await page.locator('[data-tutor-stop]').count() === 1, 'first text visible before continuation and EOF')
-    check(await page.locator('[data-tutor-send]').isDisabled(), 'serializes pending sends')
-    check(await page.locator('.tutor-intro,[data-tutor-example]').count() === 0, 'conversation replaces welcome and example')
+    check(await page.locator('[data-tutor-send]').count() === 0, 'stop replaces send, serializing pending sends')
+    check(await page.locator('.tutor-intro,[data-tutor-typing]').count() === 0, 'conversation replaces the welcome and the typing indicator')
+    await page.locator('.tutor-answer.is-streaming').waitFor()
+    check(await page.locator('.tutor-answer.is-streaming').evaluate(el => {
+      const target = el.lastElementChild?.matches('ol, ul') ? el.lastElementChild.lastElementChild : el.lastElementChild
+      return getComputedStyle(target, '::after').content !== 'none'
+    }), 'the streamed reply shows a writing caret')
     check(chats.at(-1).messages[0].content === 'Solve x + 1 = 3 with detailed steps.', 'actual first question sent')
     await screenshot(page, `student-tutor-${width}-streaming`)
     gates.shift()(); await settle(page)
@@ -127,15 +149,15 @@ async function screenshot(page, name) {
     check(await page.locator('.tutor-message img,.tutor-message script').count() === 0, 'both user and model HTML are escaped')
     check(await page.evaluate(() => Object.values(localStorage).every(value => !value.includes('CANARY-TUTOR'))), 'tutor content is not persisted')
     await reset(page)
-    await page.locator('[data-tutor-file="album"]').setInputFiles({ name: 'invalid.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') })
+    await page.locator('[data-tutor-file]').setInputFiles({ name: 'invalid.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') })
     check((await page.getByRole('alert').innerText()).includes('JPEG'), 'unsupported image is rejected')
-    await page.locator('[data-tutor-file="album"]').setInputFiles({ name: 'question.png', mimeType: 'image/png', buffer: png })
+    await page.locator('[data-tutor-file]').setInputFiles({ name: 'question.png', mimeType: 'image/png', buffer: png })
     await page.locator('.tutor-preview img').waitFor()
     check(await page.locator('.tutor-preview img').evaluate(el => el.naturalWidth === 1), 'real PNG preview decodes')
     const beforeRemove = chats.length
     await click(page, '[data-tutor-remove]')
     check(await page.locator('.tutor-preview').count() === 0 && chats.length === beforeRemove, 'staged image can be removed without sending')
-    await page.locator('[data-tutor-file="album"]').setInputFiles({ name: 'question.png', mimeType: 'image/png', buffer: png })
+    await page.locator('[data-tutor-file]').setInputFiles({ name: 'question.png', mimeType: 'image/png', buffer: png })
     await page.locator('.tutor-preview img').waitFor()
     nextReply = { text: '1. 完整步骤\n' + '解'.repeat(2001) + '\n答：56 cm。' }
     await click(page, '[data-tutor-send]'); await settle(page)
@@ -146,8 +168,8 @@ async function screenshot(page, name) {
     await composerFits(page)
     await screenshot(page, `student-tutor-${width}-conversation`)
     await page.locator('.tutor-thread').evaluate(el => el.scrollTop = 0); await screenshot(page, `student-tutor-${width}-photo-history`); await page.locator('.tutor-thread').evaluate(el => el.scrollTop = el.scrollHeight)
-    check(await page.locator('.portal-topbar').evaluate(el => el.getBoundingClientRect().top >= 0), 'automatic scrolling keeps header fixed')
-    if (width < 1024) check(await page.locator('.portal-tabbar').evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 2), 'mobile navigation stays at bottom')
+    check(await page.locator('.tutor-bar').evaluate(el => el.getBoundingClientRect().top >= 0), 'automatic scrolling keeps the exit bar in place')
+    await immersive(page)
     await reset(page)
     const prefix = '## 解题步骤\n\n**先计算**：$\\frac{1}{'
     const formatted = prefix + String.raw`2}$，然后求 $x^2$ 与 \(\sqrt{x}\)。
@@ -178,7 +200,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     await click(page, '[data-tutor-send]')
     await page.locator('.tutor-answer h2').waitFor()
     check(await page.locator('.tutor-answer strong').innerText() === '先计算', 'formatting is visible before the stream finishes')
-    check((await page.locator('.tutor-answer').innerText()).includes('\\frac{1}{'), 'split formula remains readable before its closing delimiter')
+    check(!(await page.locator('.tutor-answer').innerText()).includes('\\frac'), 'an unfinished formula is held back instead of flashing raw LaTeX')
     check(await page.locator('[data-tutor-stop]').count() === 1, 'math rendering does not wait for EOF')
     gates.shift()(); await settle(page)
     check(await page.locator('.tutor-answer .katex').count() >= 5, 'dollar and bracket formulas render after the next fragment')
@@ -210,13 +232,35 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     }
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Old student'); await click(page, '[data-tutor-send]')
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
-    await click(page, '.student-switch'); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).evaluate(el => el.click()); await click(page, '.confirm-btn')
+    await page.locator('.tutor-student').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
+    check(true, 'the student selector opens above the tutor and accepts real pointer clicks')
     await page.waitForFunction(() => !document.querySelector('.tutor-message')); gates.shift()()
     check(await page.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'student switch releases previews')
-    nextReply = { gate: true }; await click(page, '[data-tutor-example]'); await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
-    await page.getByRole('button', { name: '我的', exact: true }).evaluate(el => el.click()); gates.shift()()
+    await page.waitForFunction(() => document.activeElement?.closest('[data-ai-tutor]'))
+    check(true, 'focus stays inside the tutor after switching student')
+    nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Leave while streaming'); await click(page, '[data-tutor-send]')
+    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
+    await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '2000px'; el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
+    await page.locator('[data-tutor-jump]').waitFor()
+    await click(page, '[data-tutor-jump]')
+    await page.waitForFunction(() => { const el = document.querySelector('.tutor-thread'); return el.scrollHeight - el.scrollTop - el.clientHeight < 80 })
+    await page.locator('[data-tutor-jump]').waitFor({ state: 'detached', timeout: 3000 })
+    check(true, 'jump-to-latest returns to the newest content and hides itself')
+    await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '' })
+    await click(page, '[data-tutor-exit]')
+    check(await page.getByRole('alertdialog', { name: '结束这次辅导？' }).isVisible(), 'leaving an active conversation asks once')
+    check(await page.evaluate(() => ['.tutor-bar', '.tutor-stage', '.tutor-composer'].every(selector => document.querySelector(selector).inert)), 'the confirmation keeps keyboard focus out of the conversation behind it')
+    await click(page, '[data-tutor-stay]')
+    check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'continuing keeps the conversation')
+    await page.keyboard.press('Escape')
+    check(await page.locator('[data-tutor-leave]').count() === 1, 'Escape asks to leave as well')
+    await click(page, '[data-tutor-leave]'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
+    check(await page.evaluate(() => !document.querySelector('.portal-shell').inert && document.body.style.overflow === ''), 'leaving restores the portal shell and page scrolling')
+    check(await page.getByRole('heading', { name: '记录', exact: true }).isVisible(), 'leaving returns to the previous destination')
     await page.getByRole('button', { name: 'AI 辅导', exact: true }).evaluate(el => el.click())
-    check(await page.locator('.tutor-message').count() === 0, 'navigation clears conversation')
+    check(await page.locator('.tutor-message').count() === 0, 'leaving clears the conversation')
+    await page.keyboard.press('Escape'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
+    check(await page.locator('[data-tutor-leave]').count() === 0, 'an empty tutor closes without confirmation')
     await page.getByRole('button', { name: '我的', exact: true }).evaluate(el => el.click()); await page.getByRole('button', { name: /退出登录/ }).evaluate(el => el.click())
     check(await page.getByRole('button', { name: 'AI 辅导', exact: true }).count() === 0, 'logout hides navigation')
     await page.close()
@@ -225,7 +269,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
   await keyboard.locator('#ai-tutor-input').focus()
   for (const withPhoto of [false, true]) {
     if (withPhoto) {
-      await keyboard.locator('[data-tutor-file="album"]').setInputFiles({ name: 'keyboard.png', mimeType: 'image/png', buffer: png })
+      await keyboard.locator('[data-tutor-file]').setInputFiles({ name: 'keyboard.png', mimeType: 'image/png', buffer: png })
       await keyboard.locator('.tutor-preview img').waitFor()
     }
     for (const height of [380, 320, 260]) {
@@ -235,6 +279,10 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
         window.__tutorViewport.dispatchEvent(new Event('scroll'))
       }, height)
       await composerFits(keyboard)
+      check(await keyboard.locator('[data-ai-tutor]').evaluate((el, height) => {
+        const box = el.getBoundingClientRect()
+        return Math.abs(box.top - visualViewport.offsetTop) < 1 && Math.abs(box.height - height) < 1
+      }, height), 'the layer follows the visible viewport above the keyboard')
       check(await keyboard.locator('[data-tutor-send]').isVisible(), 'send remains available in a keyboard-only viewport change')
       if (withPhoto) check(await keyboard.locator('[data-tutor-remove]').evaluate(el => {
         const b = el.getBoundingClientRect(), composer = el.closest('form').getBoundingClientRect()
@@ -247,7 +295,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     Object.assign(window.__tutorViewport, { height: innerHeight, offsetTop: 0 })
     window.__tutorViewport.dispatchEvent(new Event('resize'))
   })
-  check(await keyboard.locator('.tutor-intro').isVisible() && await keyboard.locator('[data-tutor-example]').isVisible(), 'welcome and example recover after keyboard dismissal')
+  check(await keyboard.locator('.tutor-intro').isVisible(), 'welcome recovers after keyboard dismissal')
   await click(keyboard, '[data-tutor-remove]')
   check(await keyboard.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'keyboard photo cleanup releases its preview')
   await keyboard.close()
@@ -256,7 +304,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
   check(await empty.locator('#ai-tutor-input').count() === 0, 'missing student cannot compose'); await empty.close()
   check(chats.every(body => Object.keys(body).join() === 'messages' && body.messages.every(m => ['user', 'assistant'].includes(m.role))), 'messages-only real chat payloads')
   check(!requests.some(r => /ai-tutor.*(recognize|solve)/.test(r.path)), 'no recognition or solve preflight')
-  check(disconnected >= 4, 'stop/navigation cancels live HTTP streams')
+  check(disconnected >= 4, 'stop/exit cancels live HTTP streams')
   check(errors.length === expectedHttpErrors.length && errors.every((text, i) => text === `Failed to load resource: the server responded with a status of ${expectedHttpErrors[i]} (${{400:'Bad Request',413:'Payload Too Large',502:'Bad Gateway',503:'Service Unavailable',504:'Gateway Timeout'}[expectedHttpErrors[i]]})`), errors.join('\n')); check(external.length === 0, 'only loopback/data/blob requests')
   console.log(`Student AI tutor: 6 viewport flows and 6 keyboard-only states, ${checks} assertions, ${chats.length} controlled chat requests, ${disconnected} stream disconnects, no unexpected browser errors or external requests.`)
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => { for (const gate of gates) gate(); if (browser) await browser.close(); server.close() })

@@ -1126,8 +1126,8 @@
       '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links">' +
         '<a class="proto-link" href="index.html">设计说明</a>' +
         '<button type="button" class="proto-link" data-act="demo-login">登录页</button>' +
-        '<a class="proto-link" href="parent.html">家长端</a>' +
-        '<a class="proto-link" href="assistant.html">助教端</a>' +
+        '<a class="proto-link" href="parent.html">家长</a>' +
+        '<a class="proto-link" href="assistant.html">助教</a>' +
       '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于教师端产品功能。</p></div></div>' +
     '</div>';
   }
@@ -1226,7 +1226,7 @@
   }
 
   RY.init({
-    role: 'teacher', roleName: '教师端', roleEn: 'TEACHER',
+    role: 'teacher', roleName: '教师', roleEn: 'TEACHER',
     userName: '王立群', userSubtitle: '数学 / 英语', accountColor: '#3f5b79',
     students: STUDENTS, currentStudent: currentStudent,
     setStudent: function (s) {
@@ -1255,8 +1255,8 @@
       helper: '使用管理员分配的教师账号登录。',
       smsHelper: '仅限已加入教师名单的手机号。<br>登录即表示同意《用户协议》和《隐私政策》。',
       quote: '让每一次批改，\n都成为下一次教学的线索。',
-      quoteSub: '若愚智库 · 教师端',
-      overline: '教师端 · TEACHER'
+      quoteSub: '若愚智库 · 教师',
+      overline: '教师 · TEACHER'
     },
     demoLinks: [
       { key: 'review', label: '审核详情', icon: 'review', tag: 'REVIEW' },

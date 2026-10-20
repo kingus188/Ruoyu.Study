@@ -1894,8 +1894,8 @@
       '<div class="section"><div class="proto-card"><div class="proto-label">Prototype only · 演示入口</div><div class="proto-links">' +
         '<a class="proto-link" href="index.html">设计说明</a>' +
         '<button type="button" class="proto-link" data-act="demo-login">登录页</button>' +
-        '<a class="proto-link" href="teacher.html">教师端</a>' +
-        '<a class="proto-link" href="assistant.html">助教端</a>' +
+        '<a class="proto-link" href="teacher.html">教师</a>' +
+        '<a class="proto-link" href="assistant.html">助教</a>' +
       '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于家长端产品功能。</p></div></div>' +
     '</div>';
   }
@@ -1903,205 +1903,207 @@
   /* ----------------------------------------------------------------------
      Actions & rendering
      ---------------------------------------------------------------------- */
-/* Local tutoring scenario, shared in behavior across the three existing prototypes. */
+/* Local tutoring scenario, shared by the paper and Rizhi prototypes: a full-screen conversation
+   layer like vocabulary study, mirroring the production AI 辅导 page. All replies are fixed text. */
 function createTutorDemo(options) {
   'use strict';
-  var esc = options.escape, icon = options.icon, root = null, owner = options.studentKey();
-  var timer = null, generation = 0, model;
-  var problem = '一个长方形的周长是 34 cm，长比宽多 5 cm。求这个长方形的长和宽。';
-  var opening = '我们先不急着算答案。已知周长 34 cm，长比宽多 5 cm。设宽为 x cm，你能用 x 表示长吗？';
-  var solution = '① 设未知数：设宽为 x cm，则长为 (x + 5) cm。\n② 列方程：2(x + x + 5) = 34。\n③ 解方程：2x + 5 = 17，2x = 12，x = 6。\n④ 求长并验算：长为 6 + 5 = 11 cm；2 × (11 + 6) = 34，11 − 6 = 5，两个条件都满足。\n答：长 11 cm，宽 6 cm。记住：先设未知数，再用等量关系列方程。';
-  var suggestions = ['长是 x + 5', '2(x + x + 5) = 34', '宽是 6 cm，长是 11 cm', '为什么周长要除以 2？'];
+  var esc = options.escape, icon = options.icon, owner = options.studentKey();
+  var host = null, timer = null, generation = 0, model;
+  var answer = '**思路**：设宽为 x cm，则长为 (x + 5) cm。\n\n1. 列方程：2 × (x + x + 5) = 34\n2. 化简：4x + 10 = 34，所以 4x = 24，x = 6\n3. 求长：6 + 5 = 11 cm\n\n> 验算：2 × (11 + 6) = 34 ✓，11 − 6 = 5 ✓\n\n**答**：长 11 cm，宽 6 cm。';
+  var why = '周长把**两条长和两条宽**都加了一遍，所以 34 ÷ 2 = 17 就是“一条长 + 一条宽”。\n\n1. 长 + 宽 = 17\n2. 长 − 宽 = 5\n3. 两式相加：2 × 长 = 22，长 = 11 cm，宽 = 6 cm\n\n两种方法结果一致。';
+  var more = '换个角度看：先把长比宽多出的 5 cm 去掉，剩下的周长是 34 − 2 × 5 = 24 cm，正好是 **4 条宽**。\n\n1. 宽 = 24 ÷ 4 = 6 cm\n2. 长 = 6 + 5 = 11 cm\n\n还有哪一步想再看看？';
 
   function reset() {
     generation++;
     clearTimeout(timer);
     if (model && model.image && model.image.local) URL.revokeObjectURL(model.image.url);
-    model = { phase: 0, question: false, step: 0, hints: 0, busy: false, draft: '', image: null, messages: [], error: '' };
+    model = { busy: false, image: null, messages: [], error: '', confirming: false };
+    if (host) { var input = find('#tutorInput'); if (input) { input.value = ''; fit(input); } }
   }
   reset();
   function later(fn, delay) {
     var ticket = generation;
     timer = setTimeout(function () { if (ticket === generation) fn(); }, delay);
   }
-  function find(selector) { return root && root.querySelector(selector); }
-  function scrollToElement(element, center) {
-    var view = root.closest('#view');
-    if (!view || !element) return;
-    var top = element.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop;
-    if (center) top -= Math.max(0, (view.clientHeight - element.clientHeight) / 2);
-    view.scrollTo({ top: Math.max(0, top - 12), behavior: 'smooth' });
+  function find(selector) { return host && host.querySelector(selector); }
+
+  // A tiny formatter for the fixed demo replies: paragraphs, numbered steps, quotes and bold.
+  function format(text, streaming) {
+    if (streaming && (text.match(/\*\*/g) || []).length % 2) text += '**';
+    return text.split(/\n{2,}/).map(function (block) {
+      var html = esc(block).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      var lines = html.split('\n');
+      if (lines.every(function (line) { return /^\d+\. /.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + line.replace(/^\d+\. /, '') + '</li>'; }).join('') + '</ol>';
+      if (/^&gt; /.test(html)) return '<blockquote>' + html.replace(/^&gt; /, '') + '</blockquote>';
+      return '<p>' + lines.join('<br>') + '</p>';
+    }).join('');
   }
-  function button(action, text, primary) {
-    return '<button type="button" class="tutor-button' + (primary ? ' tutor-button--primary' : '') + '" data-tutor-action="' + action + '">' + text + '</button>';
-  }
-  function diagram() {
-    return '<svg class="tutor-diagram" viewBox="0 0 280 128" role="img" aria-label="长方形示意图，长为 x 加 5，宽为 x"><rect x="49" y="34" width="170" height="72" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M49 95h11v11" fill="none" stroke="currentColor"/><text x="134" y="23" text-anchor="middle" fill="currentColor" font-size="15">(x + 5) cm</text><text x="233" y="76" fill="currentColor" font-size="14">x cm</text><text x="134" y="77" text-anchor="middle" fill="currentColor" font-size="12">周长 34 cm</text></svg>';
-  }
-  function content() {
-    var subtitles = { paper: '把一道难题，慢慢讲明白。', rizhi: '每一个「为什么」，都值得一起想明白。', k3: '带着问题来，带着思路走。' };
-    return '<header class="tutor-heading"><div><span class="tutor-eyebrow">LEARN TO THINK · 一题一解</span><h1>AI 辅导</h1><p>' + subtitles[options.skin] + '</p></div>' + button('new', icon('plus', 16) + ' 开始新题') + '</header>' +
-      '<div class="tutor-layout"><aside class="tutor-material"><section class="tutor-card tutor-capture"><div class="tutor-card-heading"><h2>带来一道题</h2><span class="tutor-badge">演示模式</span></div>' +
-      '<div class="tutor-drop" data-tutor-drop><span class="tutor-capture-icon">' + icon('camera', 28) + '</span><strong>拍下题目，一起拆解</strong><p>拍清题干与条件，也可以拖入图片</p>' + button('photo', '拍照演示', true) +
-      '<div class="tutor-file-actions">' + button('album', icon('image', 15) + ' 上传图片') + button('camera', icon('camera', 15) + ' 使用相机') + button('write', '文字提问') + '</div></div>' +
-      '<input type="file" accept="image/*" data-tutor-file="album" hidden><input type="file" accept="image/*" capture="environment" data-tutor-file="camera" hidden>' +
-      '<div data-tutor-preview class="tutor-preview"></div><p class="tutor-note">图片仅在本地预览（最多 15 MB）；识别固定使用下方示例题。</p><p class="tutor-error" data-tutor-error role="alert"></p></section>' +
-      '<button type="button" class="tutor-example" data-tutor-action="example"><span class="tutor-eyebrow">试一道示例题 · 七年级数学</span><strong>长方形的长和宽 ' + icon('arrowRight', 16) + '</strong><span>' + problem + '</span><span class="tutor-example-foot">一元一次方程 · 点击开始辅导</span></button>' +
-      '<section class="tutor-card tutor-question" aria-label="题目卡片"><div class="tutor-card-heading"><h2>题目卡片</h2><span class="tutor-badge" data-tutor-question-status>等待提问</span></div><div data-tutor-question></div></section></aside>' +
-      '<section class="tutor-card tutor-classroom" aria-label="AI 辅导对话"><div class="tutor-classroom-heading"><span class="tutor-teacher-icon">' + icon('sparkles', 21) + '</span><div><h2>若愚老师</h2><p>先给思路，再一起解题</p></div><span class="tutor-badge">数学辅导</span></div>' +
-      '<ol class="tutor-process" aria-label="辅导进度">' + ['识别题目', '思考解题', '逐步辅导'].map(function (label, i) { return '<li data-tutor-phase="' + (i + 1) + '"><b>' + (i + 1) + '</b><span>' + label + '</span></li>'; }).join('') + '</ol>' +
-      '<p class="tutor-status" data-tutor-status role="status"></p><div class="tutor-thread" data-tutor-thread role="log" aria-label="师生对话" aria-live="off" tabindex="0"></div>' +
-      '<div class="tutor-tools">' + button('hint', icon('sparkles', 15) + ' 给我提示') + button('solution', icon('bookOpen', 15) + ' 查看完整解答') + '</div><div class="tutor-suggestions" data-tutor-suggestions></div>' +
-      '<form class="tutor-composer"><label for="tutorInput">写下题目，或说说你卡在哪一步</label><textarea id="tutorInput" rows="2" maxlength="1000" placeholder="试试：为什么周长要先除以 2？">' + esc(model.draft) + '</textarea><div class="tutor-composer-foot"><span>Enter 发送 · Shift + Enter 换行</span><button type="submit" class="tutor-button tutor-button--primary" data-tutor-send>发送 ' + icon('arrowRight', 15) + '</button></div><p class="tutor-note">本页固定讲解示例题，输入作为本题提问；回复为本地逐字模拟。</p></form><p class="tutor-sr" data-tutor-announce aria-live="polite"></p></section></div>';
-  }
-  function render() {
-    if (owner !== options.studentKey()) { owner = options.studentKey(); reset(); }
-    return '<section class="page tutor-page tutor--' + options.skin + '" data-tutor>' + content() + '</section>';
-  }
-  function controls() {
-    if (!root || !root.isConnected) return;
-    root.querySelectorAll('[data-tutor-action]').forEach(function (el) {
-      var action = el.dataset.tutorAction;
-      el.disabled = action !== 'new' && (model.busy || (['hint', 'solution', 'reply'].indexOf(action) >= 0 && !model.question));
-    });
-    find('[data-tutor-send]').disabled = model.busy || !model.draft.trim();
-    find('[data-tutor-send]').textContent = model.busy ? '回复中…' : '发送 →';
-  }
-  function draw() {
-    if (!root || !root.isConnected) return;
-    root.dataset.phase = model.phase;
-    root.dataset.busy = String(model.busy);
-    root.querySelectorAll('[data-tutor-phase]').forEach(function (el) {
-      var phase = +el.dataset.tutorPhase;
-      el.classList.toggle('is-current', phase === model.phase);
-      el.classList.toggle('is-done', phase < model.phase || (model.step === 3 && phase === 3));
-      if (phase === model.phase) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
-    });
-    var status = model.phase === 1 ? '正在识别题目，提取已知条件…' : model.phase === 2 ? '题目已识别，正在整理等量关系…' : model.busy ? '若愚老师正在逐字回复…' : model.step === 3 ? '本题已完成 · 还可以继续追问' : model.question ? '轮到你想一想 · 可以回答，也可以要一个提示' : '准备好了 · 从示例题、图片或文字开始';
-    find('[data-tutor-status]').textContent = status;
-    find('[data-tutor-error]').textContent = model.error;
-    find('[data-tutor-question-status]').textContent = model.question ? '已识别 · 数学' : '等待提问';
-    find('[data-tutor-question]').innerHTML = model.question ? '<p>' + problem + '</p>' + diagram() + '<div class="tutor-facts"><span>周长 = 34 cm</span><span>长 − 宽 = 5 cm</span></div><p class="tutor-note">示意图不按比例绘制</p>' : '<p class="tutor-question-empty">识别后，题干与关键条件会出现在这里。</p>';
-    var preview = find('[data-tutor-preview]');
-    if (model.image && !preview.firstChild) preview.innerHTML = '<img src="' + esc(model.image.url) + '" alt="本次提问的本地图片预览"><span>' + esc(model.image.name) + '</span>';
-    if (!model.image) preview.innerHTML = '';
-    var thread = find('[data-tutor-thread]'), atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 70;
-    thread.innerHTML = model.messages.length ? model.messages.map(function (message, index) {
-      return '<article class="tutor-message tutor-message--' + message.role + '"><span class="tutor-message-avatar" aria-hidden="true">' + (message.role === 'teacher' ? '若' : '我') + '</span><div><b>' + (message.role === 'teacher' ? '若愚老师' : '学生 · ' + esc(options.studentName())) + '</b><p data-tutor-message="' + index + '">' + esc(message.text) + '</p></div></article>';
-    }).join('') : '<div class="tutor-welcome"><span>' + icon('sparkles', 34) + '</span><h3>你好，我们一起想一想。</h3><p>不会做也没关系。发来题目，<br>我会陪你从第一个条件开始。</p><div>读懂题意 <i>→</i> 找等量关系 <i>→</i> 自己解出来</div></div>';
-    if (atBottom) thread.scrollTop = thread.scrollHeight;
-    var suggestion = model.question && !model.busy ? suggestions[Math.min(model.step, 3)] : '';
-    find('[data-tutor-suggestions]').innerHTML = suggestion ? '<span>试着回答</span><button type="button" data-tutor-action="reply">' + esc(suggestion) + '</button>' : '';
-    controls();
-  }
-  function teacher(text) {
-    model.busy = true;
-    var message = { role: 'teacher', text: '' }, chars = Array.from(text), index = 0;
-    model.messages.push(message);
-    draw();
-    function type() {
-      message.text += chars[index++];
-      var el = find('[data-tutor-message="' + (model.messages.length - 1) + '"]');
-      if (el && root.isConnected) {
-        var thread = find('[data-tutor-thread]'), follow = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 70;
-        el.textContent = message.text;
-        if (follow) thread.scrollTop = thread.scrollHeight;
-      }
-      if (index < chars.length) later(type, 24);
-      else { model.busy = false; draw(); if (find('[data-tutor-announce]')) find('[data-tutor-announce]').textContent = '若愚老师：' + text; }
+  function messageHtml(message, index) {
+    if (message.role === 'user') {
+      return '<article class="tutor-message tutor-message--user" aria-label="我的提问">' +
+        (message.image ? '<img class="tutor-message-image" src="' + esc(message.image) + '" alt="本次提交的题目图片">' : '') +
+        (message.text ? '<p>' + esc(message.text) + '</p>' : '') + '</article>';
     }
-    later(type, 24);
+    var body = message.state === 'pending' && !message.text
+      ? '<span class="tutor-typing" data-tutor-typing><i></i><i></i><i></i><span class="tutor-sr">正在思考</span></span>'
+      : '<div class="tutor-answer' + (message.state === 'pending' ? ' is-streaming' : '') + '" data-tutor-answer="' + index + '">' + format(message.text, message.state === 'pending') + '</div>';
+    return '<article class="tutor-message tutor-message--ai" aria-label="AI 回答">' + body +
+      (message.state === 'stopped' ? '<small>已停止 · 未完成</small>' : '') + '</article>';
   }
-  function begin(text) {
+  function drawThread() {
+    var thread = find('[data-tutor-thread]');
+    if (!thread) return;
+    var follow = nearLatest(thread);
+    thread.querySelector('.tutor-column').innerHTML = model.messages.length
+      ? model.messages.map(messageHtml).join('') + (model.error ? '<p class="tutor-error" role="alert">' + esc(model.error) + '</p>' : '')
+      : '<div class="tutor-intro"><h2>有什么想问的？</h2></div>' + (model.error ? '<p class="tutor-error" role="alert">' + esc(model.error) + '</p>' : '');
+    if (follow) thread.scrollTop = thread.scrollHeight;
+    find('[data-tutor-jump]').hidden = nearLatest(thread);
+  }
+  function drawChrome() {
+    if (!host) return;
+    host.dataset.busy = String(model.busy);
+    find('[data-tutor-new]').hidden = !model.messages.length;
+    find('[data-tutor-new-spacer]').hidden = !!model.messages.length;
+    var input = find('#tutorInput');
+    input.placeholder = model.messages.length ? '继续追问…' : '写下题目，或拍一张照片';
+    find('[data-tutor-send]').hidden = model.busy;
+    find('[data-tutor-send]').disabled = !input.value.trim() && !model.image;
+    find('[data-tutor-stop]').hidden = !model.busy;
+    find('[data-tutor-image]').disabled = model.busy;
+    find('[data-tutor-preview]').innerHTML = model.image
+      ? '<div class="tutor-preview"><img src="' + esc(model.image.url) + '" alt="待发送的题目图片"><span>' + esc(model.image.name) + '</span><button type="button" class="tutor-remove" data-tutor-remove aria-label="移除图片">' + icon('close', 14) + '</button></div>' : '';
+    find('[data-tutor-student]').innerHTML = esc(options.studentName()) + ' ' + icon('chevronDown', 11);
+    find('[data-tutor-confirm]').hidden = !model.confirming;
+  }
+  function draw() { drawThread(); drawChrome(); }
+  function nearLatest(thread) { return thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 70; }
+  function fit(input) { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; }
+
+  function reply(text) {
+    var message = { role: 'ai', text: '', state: 'pending' }, chars = Array.from(text), index = 0;
+    model.messages.push(message); model.busy = true; draw();
+    var thread = find('[data-tutor-thread]'); if (thread) thread.scrollTop = thread.scrollHeight;
+    later(function type() {
+      message.text += chars.slice(index, index + 2).join(''); index += 2;
+      var el = find('[data-tutor-answer="' + (model.messages.length - 1) + '"]');
+      if (el) {
+        var follow = nearLatest(thread);
+        el.innerHTML = format(message.text, true);
+        if (follow) thread.scrollTop = thread.scrollHeight;
+        find('[data-tutor-jump]').hidden = nearLatest(thread);
+      } else drawThread();
+      if (index < chars.length) later(type, 30);
+      else { message.state = 'done'; model.busy = false; draw(); find('[data-tutor-announce]').textContent = 'AI 回复已接收。'; }
+    }, 900);
+  }
+  function send() {
+    var input = find('#tutorInput'), text = input.value.trim().slice(0, 2000);
+    if (model.busy || (!text && !model.image)) return;
+    var asked = model.messages.filter(function (m) { return m.role === 'user'; }).length;
     model.error = '';
-    model.messages.push({ role: 'student', text: text });
-    model.busy = true; model.phase = 1;
-    draw();
-    if (window.innerWidth < 1100 || root.closest('.device')) scrollToElement(find('.tutor-classroom'));
-    later(function () {
-      model.question = true; model.phase = 2; draw();
-      later(function () { model.phase = 3; teacher(opening); }, 1000);
-    }, 1000);
+    model.messages.push({ role: 'user', text: text, image: model.image && model.image.url });
+    model.image = null; input.value = ''; fit(input);
+    reply(!asked ? answer : /为什么|除以|÷/.test(text) ? why : more);
   }
-  function send(text) {
-    if (model.busy || !text.trim()) return;
-    text = text.trim().slice(0, 1000);
-    model.draft = ''; find('#tutorInput').value = '';
-    if (!model.question) { begin(text); return; }
-    model.messages.push({ role: 'student', text: text });
-    var normalized = text.replace(/\s/g, '').replace(/＋/g, '+').replace(/（/g, '(').replace(/）/g, ')').replace(/[×*]/g, '');
-    if (/完整|解答|答案/.test(text)) { model.step = 3; teacher(solution); return; }
-    if (/提示|不会|不懂/.test(text)) { hint(false); return; }
-    if (/为什么|为何|除以|÷/.test(text)) { teacher('周长把两条长和两条宽都加了一遍，所以 34 ÷ 2 = 17 表示一条长加一条宽。再把长写成 x + 5，就得到 x + (x + 5) = 17。试着用这个等量关系列方程吧。'); return; }
-    if (model.step === 0) {
-      if (/x\+5|x加5|宽\+5|宽加5/.test(normalized)) { model.step = 1; model.hints = 0; teacher('对，长是 (x + 5) cm。接下来用周长公式：周长 = 2 × (长 + 宽)。把已知的 34、宽 x 和长 x + 5 代进去，你会列出什么方程？'); }
-      else teacher('再看“长比宽多 5 cm”：宽设为 x，长就要在 x 的基础上加 5。可以试着回答“长是 x + 5”，再继续列方程。');
-    } else if (model.step === 1) {
-      if (/2\(x\+x\+5\)=34|2\(x\+\(x\+5\)\)=34|x\+\(?x\+5\)?=17|2x\+5=17|4x\+10=34/.test(normalized)) { model.step = 2; model.hints = 0; teacher('方程列对了！2(x + x + 5) = 34。两边同时除以 2，得 2x + 5 = 17；再两边减 5，得 2x = 12。最后 x 等于多少？长又是多少？'); }
-      else teacher('周长有两条长、两条宽，别漏掉外面的 2。把条件代入：2(x + x + 5) = 34；也可以先取周长的一半，写成 2x + 5 = 17。试着写出其中一个方程。');
-    } else if (model.step === 2) {
-      if (/(^|[^\d])6([^\d]|$)/.test(normalized)) { model.step = 3; teacher('算对了，x = 6，所以宽是 6 cm，长是 11 cm。一起验算：2 × (11 + 6) = 34，11 − 6 = 5。两个条件都满足！这一题的关键是把文字条件转成等量关系。'); }
-      else teacher('先从 2x = 12 出发，两边同时除以 2。注意 x 表示宽，长还要再加 5。你可以先算出宽，再回到题目检查两个条件。');
-    } else teacher('本题长 11 cm、宽 6 cm。你可以用“周长的一半为 17，长比宽多 5”再次验算。想重走步骤就点“开始新题”，也可以继续问为什么要这样列方程。');
-  }
-  function hint(addMessage) {
-    if (model.busy || !model.question) return;
-    if (addMessage) model.messages.push({ role: 'student', text: '给我提示' });
-    var hints = ['先设宽为 x cm。“长比宽多 5 cm”，意味着长 = 宽 + 5，所以长可以写成 x + 5。试着把这个关系写出来。', '周长是两条长加两条宽。先取一半：长 + 宽 = 34 ÷ 2 = 17。再把长换成 x + 5，你能列出方程吗？', '把方程整理为 2x + 5 = 17。两边先减 5，再除以 2。算出的 x 是宽，长需要在宽的基础上再加 5。'];
-    var index = Math.min(model.step + model.hints, 2); model.hints++;
-    teacher(hints[index]);
-  }
-  function photo() {
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="580" height="320" viewBox="0 0 580 320"><rect width="580" height="320" fill="#fffdf8"/><g fill="#263a2e" font-family="sans-serif" font-size="20"><text x="30" y="45">数学 · 一元一次方程</text><text x="30" y="88">长方形周长为 34 cm，长比宽多 5 cm。</text><text x="30" y="122">求长方形的长和宽。</text><text x="260" y="172">长 = x + 5</text><text x="432" y="232">宽 = x</text></g><rect x="150" y="190" width="260" height="95" fill="none" stroke="#37634f" stroke-width="2"/></svg>';
-    if (model.image && model.image.local) URL.revokeObjectURL(model.image.url);
-    model.image = { url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), name: '示例题 · 拍照演示' };
-    find('[data-tutor-preview]').innerHTML = '';
-    begin('请帮我看看照片里这道长方形题，先给我一点思路。');
+  function stop() {
+    generation++; clearTimeout(timer);
+    var last = model.messages[model.messages.length - 1];
+    if (last && last.state === 'pending') last.state = 'stopped';
+    model.busy = false; draw();
   }
   function upload(file) {
     if (model.busy || !file) return;
-    if (!/^image\//.test(file.type) || file.size > 15 * 1024 * 1024) {
-      model.error = '请选择 15 MB 以内的图片文件。'; draw(); return;
-    }
-    if (model.question) { reset(); root.innerHTML = content(); mount(root.parentElement); }
+    if (!/^image\//.test(file.type) || file.size > 15 * 1024 * 1024) { model.error = '请选择 15 MB 以内的图片文件。'; draw(); return; }
     if (model.image && model.image.local) URL.revokeObjectURL(model.image.url);
+    model.error = '';
     model.image = { url: URL.createObjectURL(file), name: file.name, local: true };
-    find('[data-tutor-preview]').innerHTML = '';
-    begin('已选择图片：' + file.name + '。请用固定示例题演示识别与辅导。');
+    drawChrome();
   }
-  function mount(view) {
-    root = view.querySelector('[data-tutor]');
-    if (!root) return;
-    root.onclick = function (event) {
-      var target = event.target.closest('[data-tutor-action]');
+  function requestExit() {
+    if (model.messages.length || model.busy || model.image || find('#tutorInput').value.trim()) {
+      model.confirming = true; drawChrome(); find('[data-tutor-stay]').focus();
+    } else exit();
+  }
+  function exit() { reset(); remove(); options.exit(); }
+  function keydown(event) {
+    if (event.key !== 'Escape' || !host || document.querySelector('.dialog-layer.open')) return;
+    event.preventDefault();
+    if (model.confirming) { model.confirming = false; drawChrome(); } else requestExit();
+  }
+
+  function skeleton() {
+    return '<header class="tutor-bar">' +
+        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出 AI 辅导">' + icon('close', 20) + '</button>' +
+        '<div class="tutor-title"><h1 id="tutorTitle">AI 辅导</h1><button type="button" class="tutor-student" data-act="switch-student" data-tutor-student aria-label="切换学生"></button></div>' +
+        '<button type="button" class="tutor-icon" data-tutor-new aria-label="新对话" title="新对话" hidden>' + icon('plus', 20) + '</button><span class="tutor-icon" data-tutor-new-spacer aria-hidden="true"></span>' +
+      '</header>' +
+      '<div class="tutor-stage"><div class="tutor-thread" data-tutor-thread role="log" aria-label="AI 辅导对话" aria-live="off" tabindex="0"><div class="tutor-column"></div></div>' +
+        '<button type="button" class="tutor-jump" data-tutor-jump aria-label="回到最新内容" hidden>' + icon('arrowDown', 18) + '</button></div>' +
+      '<form class="tutor-composer"><div class="tutor-column"><div data-tutor-preview></div><div class="tutor-field">' +
+        '<button type="button" class="tutor-attach" data-tutor-image aria-label="添加图片：拍照或从相册选择" title="拍照或选择图片">' + icon('camera', 21) + '</button>' +
+        '<label class="tutor-sr" for="tutorInput">写下题目或继续追问</label><textarea id="tutorInput" rows="1"></textarea>' +
+        '<button type="submit" class="tutor-send" data-tutor-send aria-label="发送">' + icon('arrowUp', 19) + '</button>' +
+        '<button type="button" class="tutor-send tutor-stop" data-tutor-stop aria-label="停止生成" hidden><span aria-hidden="true"></span></button>' +
+      '</div></div><input type="file" accept="image/*" data-tutor-file hidden></form>' +
+      '<div class="tutor-confirm" data-tutor-confirm hidden><div class="tutor-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="tutorConfirmTitle">' +
+        '<h2 id="tutorConfirmTitle">结束这次辅导？</h2><p>对话不会保存。</p><div><button type="button" class="tutor-confirm-stay" data-tutor-stay>继续辅导</button><button type="button" class="tutor-confirm-leave" data-tutor-leave>结束</button></div></div></div>' +
+      '<p class="tutor-sr" aria-live="polite" data-tutor-announce></p>';
+  }
+  function create() {
+    host = document.createElement('section');
+    host.className = 'tutor-layer tutor--' + options.skin + ' tutor--enter';
+    host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-labelledby', 'tutorTitle');
+    host.setAttribute('data-tutor', ''); host.tabIndex = -1;
+    host.innerHTML = skeleton();
+    (document.getElementById('app') || document.body).appendChild(host);
+    setTimeout(function () { if (host) host.classList.remove('tutor--enter'); }, 320);
+    host.addEventListener('click', function (event) {
+      var target = event.target.closest('button');
       if (!target || target.disabled) return;
-      var action = target.dataset.tutorAction;
-      if (action === 'new') { reset(); root.innerHTML = content(); mount(root.parentElement); find('#tutorInput').focus({ preventScroll: true }); }
-      else if (action === 'example') { if (model.question) { reset(); root.innerHTML = content(); mount(root.parentElement); } begin(problem); }
-      else if (action === 'photo') { if (model.question) { reset(); root.innerHTML = content(); mount(root.parentElement); } photo(); }
-      else if (action === 'album' || action === 'camera') find('[data-tutor-file="' + action + '"]').click();
-      else if (action === 'write') { find('#tutorInput').focus({ preventScroll: true }); scrollToElement(find('#tutorInput'), true); }
-      else if (action === 'hint') hint(true);
-      else if (action === 'solution') { model.messages.push({ role: 'student', text: '查看完整解答' }); model.step = 3; teacher(solution); }
-      else if (action === 'reply') send(suggestions[Math.min(model.step, 3)]);
-    };
+      if (target.matches('[data-tutor-exit]')) requestExit();
+      else if (target.matches('[data-tutor-new]')) { reset(); draw(); find('#tutorInput').focus({ preventScroll: true }); }
+      else if (target.matches('[data-tutor-image]')) find('[data-tutor-file]').click();
+      else if (target.matches('[data-tutor-remove]')) { if (model.image && model.image.local) URL.revokeObjectURL(model.image.url); model.image = null; drawChrome(); }
+      else if (target.matches('[data-tutor-stop]')) stop();
+      else if (target.matches('[data-tutor-jump]')) { var thread = find('[data-tutor-thread]'); thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' }); }
+      else if (target.matches('[data-tutor-stay]')) { model.confirming = false; drawChrome(); }
+      else if (target.matches('[data-tutor-leave]')) exit();
+    });
+    find('[data-tutor-confirm]').addEventListener('click', function (event) { if (event.target === event.currentTarget) { model.confirming = false; drawChrome(); } });
+    find('[data-tutor-thread]').addEventListener('scroll', function () { find('[data-tutor-jump]').hidden = nearLatest(this); });
     var input = find('#tutorInput');
-    input.oninput = function () { model.draft = input.value; controls(); };
-    input.onkeydown = function (event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); send(input.value); } };
-    find('form').onsubmit = function (event) { event.preventDefault(); send(input.value); };
-    root.querySelectorAll('[data-tutor-file]').forEach(function (el) { el.onchange = function () { var file = el.files[0]; el.value = ''; upload(file); }; });
-    var drop = find('[data-tutor-drop]');
-    drop.ondragover = function (event) { event.preventDefault(); drop.classList.add('is-over'); };
-    drop.ondragleave = function () { drop.classList.remove('is-over'); };
-    drop.ondrop = function (event) { event.preventDefault(); drop.classList.remove('is-over'); upload(event.dataTransfer.files[0]); };
-    draw();
+    input.oninput = function () { fit(input); drawChrome(); };
+    input.onkeydown = function (event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); send(); } };
+    find('form').onsubmit = function (event) { event.preventDefault(); send(); };
+    var file = find('[data-tutor-file]');
+    file.onchange = function () { var chosen = file.files[0]; file.value = ''; upload(chosen); };
+    var form = find('form');
+    form.ondragover = function (event) { event.preventDefault(); form.classList.add('is-over'); };
+    form.ondragleave = function () { form.classList.remove('is-over'); };
+    form.ondrop = function (event) { event.preventDefault(); form.classList.remove('is-over'); upload(event.dataTransfer.files[0]); };
+    document.addEventListener('keydown', keydown);
+    document.body.classList.add('is-tutoring');
+    host.focus({ preventScroll: true });
   }
-  function leave() { if (model.busy) reset(); root = null; }
+  function remove() {
+    document.removeEventListener('keydown', keydown);
+    document.body.classList.remove('is-tutoring');
+    if (host) host.remove();
+    host = null;
+  }
+  function render() {
+    if (owner !== options.studentKey()) { owner = options.studentKey(); reset(); }
+    return '<section class="page tutor-page" data-tutor-host></section>';
+  }
+  function mount() { if (!host) create(); draw(); }
+  function leave() { if (host) { reset(); remove(); } }
   window.addEventListener('pagehide', reset);
   return { render: render, mount: mount, reset: reset, leave: leave };
 }
 
-  var tutor = createTutorDemo({ escape: esc, icon: icon, skin: 'rizhi', studentKey: function () { return UI.studentId; }, studentName: function () { return currentStudent().name; } });
+  var tutor = createTutorDemo({ escape: esc, icon: icon, skin: 'rizhi', studentKey: function () { return UI.studentId; }, studentName: function () { return currentStudent().name; }, exit: function () { RY.go(tabBeforeTutor); } });
+  var tabBeforeTutor = 'records';
 
   function resetChildUi() {
     tutor.reset();
@@ -2227,7 +2229,7 @@ function createTutorDemo(options) {
 
   function afterRender(view, tab) {
     var studyHost = syncStudySession(tab);
-    if (RY.state.tab === 'tutor') tutor.mount(view); else tutor.leave();
+    if (RY.state.tab === 'tutor') tutor.mount(view); else { tabBeforeTutor = RY.state.tab; tutor.leave(); }
     // animate meters
     view.querySelectorAll('[data-meter]').forEach(function (el) {
       var target = el.dataset.meter + '%';
@@ -2311,7 +2313,7 @@ function createTutorDemo(options) {
 
   RY.init({
     role: 'parent',
-    roleName: '家长端',
+    roleName: '家长',
     roleEn: 'FAMILY',
     userName: '家长',
     userSubtitle: '家长账号',
@@ -2345,7 +2347,7 @@ function createTutorDemo(options) {
       smsHelper: '未注册手机号将自动创建账户。<br>登录即表示同意《用户协议》和《隐私政策》。',
       quote: '把每一次订正，\n都变成下一次的底气。',
       quoteSub: '若愚智库 · 学习记录与错题管理',
-      overline: '家长端 · FAMILY'
+      overline: '家长 · FAMILY'
     },
     demoLinks: [
       { key: 'upload', label: '拍摄 / 上传', icon: 'camera', tag: 'FLOW' },

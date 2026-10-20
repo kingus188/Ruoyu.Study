@@ -49,6 +49,12 @@
 
 验证：三端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、三端多身份入口与教师/助教往返、权限撤销、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
 
+### 学生选择器
+
+三端共用 `data/StudentSelector.vue`，视觉与账号菜单一致：标题“切换学生”、“关联学生 STUDENTS”分组、站点项同款的学生行（首字头像、姓名、“默认”/“当前”标记、年级信息），底部为“设为默认”和“确认选择”。交互保持先选中、再确认：点击行只移动选中态，确认后才切换学生；“设为默认”沿用 `showSetDefaultAction` 判断，持久化后同时切换。桌面（`>= 1024px`）从顶栏学生按钮打开时作为下拉面板贴在按钮下方，其他入口（如上传前选学生、“我的”页）居中显示；更窄屏使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮，并复用本站模态计数器锁定滚动。
+
+验证：三端构建后运行 `node tests/frontend/student-selector.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`），覆盖三端 1440×900、390×844、320×568 的定位、选中与确认、设为默认、键盘与关闭行为。
+
 ### 共享样式边界
 
 - 保留旧变量名（`--color-surface`、`--color-brand`、`--radius-*`、`--shadow-*`）供既有组件直接使用，减少组件级改造。
@@ -107,7 +113,7 @@
 | `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | B 级第一批 |
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
 | `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default`；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
-| `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；三端模板字节级相同，`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
+| `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；与账号菜单同款的下拉面板 / 底部面板（见[学生选择器](#学生选择器)），`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
 | `ReviewDetail.vue` | `data/ReviewDetail.vue` | props: `visible: boolean`、`itemId: string \| null`；emits: `close`、`reviewed`、`reanalyzed` | 待审核记录详情（teacher + assistant 共用，user 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user + assistant 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher + assistant 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |

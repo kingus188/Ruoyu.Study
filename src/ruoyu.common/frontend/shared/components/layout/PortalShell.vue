@@ -1,5 +1,5 @@
 <template>
-  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen">
+  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
       <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
         <span class="rail-seal">若</span>
@@ -54,6 +54,7 @@
           v-if="isAuthenticated"
           type="button"
           class="student-switch"
+          aria-haspopup="dialog"
           :class="{ clickable: canSwitch }"
           :aria-label="studentName ? `当前学生 ${studentName}` : '选择学生'"
           @click="$emit('students')"
@@ -153,6 +154,8 @@ const props = withDefaults(defineProps<{
   studentName?: string
   studentSub?: string
   canSwitch?: boolean
+  /** A full-screen page layer is open above the shell. */
+  immersive?: boolean
 }>(), {
   userSubtitle: '',
   account: '',
@@ -162,6 +165,7 @@ const props = withDefaults(defineProps<{
   studentName: '',
   studentSub: '',
   canSwitch: false,
+  immersive: false,
 })
 
 defineEmits<{
@@ -173,7 +177,7 @@ defineEmits<{
 
 const menuOpen = ref(false)
 const menuAnchor = shallowRef<HTMLElement | null>(null)
-const siteLabel = computed(() => props.role === 'parent' ? '学生 / 家长端' : props.roleName)
+const siteLabel = computed(() => props.role === 'parent' ? '学生 / 家长' : props.roleName)
 const accountMenuLabel = computed(() => `账号菜单，当前${siteLabel.value}`)
 
 const openAccountMenu = (event: MouseEvent) => {

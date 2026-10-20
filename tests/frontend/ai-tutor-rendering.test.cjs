@@ -95,3 +95,28 @@ test('literal dollars, ordinary Unicode and long text are retained', () => {
   assert.match(html, /原价 \$5，现价 \$3。𠮷😀/)
   assert.ok(html.includes('解'.repeat(20001)))
 })
+
+test('display formulas written inside a sentence or list item render as math, code stays literal', () => {
+  const list = render(String.raw`1. 根据周长：$$2\left(x + (x+5)\right) = 34$$`)
+  assert.equal(mathCount(list), 1)
+  assert.match(list, /<li>[^]*class="katex-display"/)
+  assert.equal(mathCount(render(String.raw`由 \[x = 1\] 可得`)), 1)
+  assert.equal(mathCount(render('`$$x$$` 与 `\\[x\\]`')), 0)
+})
+
+test('streaming holds back an unfinished trailing formula and closes pending emphasis', () => {
+  const pending = output.pendingMathStart
+  assert.equal(pending('思路：设宽为 $x'), '思路：设宽为 '.length)
+  assert.equal(pending(String.raw`公式 $$2\left(x`), '公式 '.length)
+  assert.equal(pending(String.raw`a \(x+`), 'a '.length)
+  assert.equal(pending('完整 $x$ 好'), '完整 $x$ 好'.length)
+  assert.equal(pending('价格 $5 很便宜\n\n下一段'), '价格 $5 很便宜\n\n下一段'.length, 'a lone dollar is released at a line break')
+  const price = '价格是 $5，' + '后面的解释继续流式输出。'.repeat(12)
+  assert.equal(pending(price), price.length, 'a lone dollar never stalls a long paragraph')
+  assert.equal(pending(String.raw`公式 $$\begin{aligned}x&=1\\` + '\n'), '公式 '.length, 'display formulas may span lines')
+  assert.equal(pending('```\n$x\n'), 7, 'code fences are not math')
+  const partial = render(String.raw`**思路`, { streaming: true })
+  assert.match(partial, /<strong>思路<\/strong>/)
+  assert.doesNotMatch(render(String.raw`根据公式：$$2\left(x`, { streaming: true }), /\\left|\$\$/)
+  assert.match(render(String.raw`**思路`), /\*\*思路/, 'completed replies are rendered exactly as received')
+})

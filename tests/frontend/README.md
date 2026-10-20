@@ -151,9 +151,13 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 检查三端 320×568、360×800、390×844、768×1024、1024×900、1440×900：顶栏账号默认/悬停/展开均无外框底色和阴影且保留触摸高度、头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在三端 390×844 与 1440×900 验证三端权限同时存在时全部入口可见，检查教师/助教双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
 
+## 三端学生选择器
+
+三端分别 `npm ci && npm run build` 后，在仓库根执行 `node tests/frontend/student-selector.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。脚本复用 `login-fixture.cjs` 并在浏览器内注入两名虚构学生，检查三端 1440×900、390×844、320×568：桌面下拉面板贴近顶栏学生按钮、手机底部面板、无横向溢出、滚动锁定、当前学生标记、焦点循环、Escape 与外部点击关闭后焦点返回、先选中后确认切换，以及“设为默认”提交所选学生。
+
 ## 学生 AI 辅导
 
-学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs tests/frontend/ai-tutor-rendering.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 320×568、360×800、390×844、768×1024、1024×900、1440×900 的单列入口与输入框可见性、真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、Markdown 与跨片公式、本地数学字体、宽公式/表格/代码的内部滚动、HTML/外部资源阻断、原始回复历史、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、发送前移除图片、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
+学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs tests/frontend/ai-tutor-rendering.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 320×568、360×800、390×844、768×1024、1024×900、1440×900 的全屏沉浸层与门户 inert、退出 / 确认 / Esc 回到原页面、单一图片入口、输入中提示与流式光标、回到最新内容、输入框可见性、真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、Markdown 与跨片公式暂缓显示、本地数学字体、宽公式/表格/代码的内部滚动、HTML/外部资源阻断、原始回复历史、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、发送前移除图片、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
 
 Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fetch / reader 验证完整消息投影、字符 / 图片 / 消息 / UTF-8 字节边界、部分与完整历史、空 / 非法 UTF-8 / 中断后缀、取消与替代会话迟到回调。只使用虚构数据，不连接真实 AI / 认证或写入对话；真实手机相机 / 键盘、Safari / Firefox 与部署模型质量另行验收。能力、限制、版本记录和 User Web 运维 smoke 见 [AI 辅导对话](../../src/user_portal/docs/modules/AiTutor/Conversation.md)。
 

@@ -48,7 +48,7 @@ Run from the repository root with the existing Playwright installation (set `NOD
 node --test tests/frontend/prototype-ai-tutor.test.cjs
 ```
 
-The test serves the existing prototype files over loopback and uses Chromium. It checks all four family entry layouts across the three prototypes, including direct-file loading, navigation, mobile/desktop overflow, recognition/thinking stages, incremental replies, wrong-answer guidance, hints, the full worked solution, local photo previews, escaped text, IME Enter and cancellation on reset/student change/navigation. No service API or external request is expected. This check does not require a production Vite or .NET build.
+The test serves the existing prototype files over loopback and uses Chromium. For the paper and Rizhi prototypes it checks the full-screen layer, absence of example/disclaimer filler, the single image entry, overflow from 320 to 1440px, direct-file loading, the typing indicator, streaming caret, stop, photo preview/removal, escaped text, IME Enter, student change and exit confirmation/Escape back to the previous destination. The two K3 layouts keep their original teaching-scenario checks. No service API or external request is expected. This check does not require a production Vite or .NET build.
 
 ## Phrase fill review regression
 

@@ -89,11 +89,11 @@ const emit = defineEmits<{
 }>()
 
 const sites = [
-  { role: 'parent' as const, label: '学生 / 家长端', mark: '学', description: '学习记录、作业与背单词', href: '/' },
-  { role: 'teacher' as const, label: '教师端', mark: '教', description: '审核错题、布置学习任务', href: '/teacher/' },
-  { role: 'assistant' as const, label: '助教端', mark: '助', description: '代传图片、协助审核', href: '/assistant/' },
+  { role: 'parent' as const, label: '学生 / 家长', mark: '学', description: '学习记录、作业与背单词', href: '/' },
+  { role: 'teacher' as const, label: '教师', mark: '教', description: '审核错题、布置学习任务', href: '/teacher/' },
+  { role: 'assistant' as const, label: '助教', mark: '助', description: '代传图片、协助审核', href: '/assistant/' },
 ]
-const currentSiteLabel = computed(() => ({ parent: '学生 / 家长端', teacher: '教师端', assistant: '助教端' }[props.role]))
+const currentSiteLabel = computed(() => ({ parent: '学生 / 家长', teacher: '教师', assistant: '助教' }[props.role]))
 const allowedRoles = ref<PortalRole[]>([props.role])
 const availableSites = computed(() => sites.filter(site => allowedRoles.value.includes(site.role)))
 const checkingAccess = ref(false)

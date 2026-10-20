@@ -76,11 +76,11 @@ Pagination, service errors and empty states are design demonstrations, not backe
 
 ## Requested AI tutoring demonstration
 
-The existing family page adds `parent.html#/tutor` to its bottom navigation and desktop rail. It keeps Rizhi's forest green, generous rounded cards and serif headings, with a green teacher header, an open conversation area, and a separate question panel on desktop. Mobile stacks these areas and scrolls to the guidance when a question starts.
+`parent.html#/tutor` mirrors the production User Portal: opening it enters a full-screen conversation layer, like vocabulary study, on mobile and desktop. The top bar has only exit, the title, the current student (tap to switch) and “新对话”. Exit or Escape returns to the previous destination and asks first when a conversation exists. The empty state is just “有什么想问的？”, with no example shortcut or disclaimer. The composer is one row: a single image button (the system picker offers camera and album), an auto-growing field and send/stop.
 
-All three prototypes demonstrate the same seventh-grade problem: a rectangle has perimeter 34 cm and its length exceeds its width by 5 cm; find both dimensions (length 11 cm, width 6 cm). Text, sample-photo, local camera/album and drag/drop inputs lead through recognition, question-card extraction, thinking and character-by-character teacher replies. Students can follow suggested or typed answers through setting x, forming an equation, solving and checking; ask for hints or the full solution; or start again. Local images must be at most 15 MB and are previews only. Recognition always uses the fixed example, including for uploaded photos and free-text questions.
+The paper and Rizhi prototypes share one local demo. Any question or photo shows a typing indicator, then streams a fixed step-by-step answer (length 11 cm, width 6 cm) behind a caret; follow-ups get two further fixed replies. Replies can be stopped, and a jump-to-latest button appears when reading earlier content. Local images must be at most 15 MB and are previews only; nothing is recognised or solved. The K3 prototype keeps its earlier teaching-style design.
 
-This is an explicit prototype-only addition requested by the user, beyond current implemented portal capabilities. It adds no production frontend, API, AI/OCR integration, persistence or learning-record mutation. Changing student or starting a new question clears the conversation and releases image URLs. Leaving a page cancels an unfinished response; completed conversations remain in that page's memory until reset or reload.
+This is an explicit prototype-only addition requested by the user, beyond current implemented portal capabilities. It adds no production frontend, API, AI/OCR integration, persistence or learning-record mutation. Changing student, starting a new conversation or leaving clears the conversation, cancels an unfinished response and releases image URLs.
 
 ## Phrase fill review design
 

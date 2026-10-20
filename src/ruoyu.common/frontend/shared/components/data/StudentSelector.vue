@@ -1,63 +1,77 @@
 <template>
-  <BaseDrawer :visible="showStudentSelector" @close="handleCancel">
-    <template #header>
-      <CloseButton @click="closeStudentSelector" />
-    </template>
-
-    <div class="selector-header">
-      <h2 class="selector-title">选择学生</h2>
-    </div>
-
-    <div class="student-list">
-      <div
-        v-for="student in sortedStudents"
-        :key="student.id"
-        class="student-card"
-        :class="{ active: selectedId === student.id }"
-        @click="handleSelect(student)"
+  <Teleport to="body">
+    <div v-if="showStudentSelector" class="student-menu-overlay" :class="{ 'is-centered': !anchored }" @click.self="handleCancel">
+      <section
+        ref="panel"
+        class="student-menu"
+        :style="[position, positioned ? {} : { visibility: 'hidden' }]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="student-menu-title"
+        tabindex="-1"
       >
-        <div class="student-avatar">
-          {{ getAvatarText(student.name) }}
-        </div>
-        <div class="student-info">
-          <div class="student-name-row">
-            <span class="student-name">{{ student.name }}</span>
-            <span v-if="student.isDefault" class="default-tag">默认</span>
+        <div class="menu-handle" aria-hidden="true"></div>
+        <header class="menu-header">
+          <div class="menu-identity">
+            <h2 id="student-menu-title" class="selector-title">切换学生</h2>
+            <p>切换后，学习数据将跟随所选学生。</p>
           </div>
-          <div class="student-meta">
-            {{ formatMeta(student) }}
-          </div>
-        </div>
-        <div class="card-actions">
-          <div class="check-icon" :class="{ visible: selectedId === student.id }">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-    </div>
+          <button type="button" class="menu-close" aria-label="关闭学生选择" @click="handleCancel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
 
-    <div class="bottom-actions">
-      <button
-        v-if="showSetDefaultAction"
-        class="secondary-btn"
-        @click="handleSetDefaultAndConfirm"
-      >
-        设为默认
-      </button>
-      <button class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
-        确认选择
-      </button>
+        <div class="menu-students">
+          <p class="menu-label">关联学生 <span>STUDENTS</span></p>
+          <div class="student-list">
+            <button
+              v-for="student in sortedStudents"
+              :key="student.id"
+              type="button"
+              class="student-card"
+              :class="{ active: selectedId === student.id }"
+              :aria-pressed="selectedId === student.id"
+              @click="handleSelect(student)"
+            >
+              <span class="student-avatar" aria-hidden="true">{{ getAvatarText(student.name) }}</span>
+              <span class="student-info">
+                <span class="student-name-row">
+                  <b class="student-name">{{ student.name }}</b>
+                  <span v-if="student.isDefault" class="student-tag">默认</span>
+                  <span v-if="student.id === selectedStudent?.id" class="student-tag student-tag--current">当前</span>
+                </span>
+                <small class="student-meta">{{ formatMeta(student) }}</small>
+              </span>
+              <span class="check-icon" :class="{ visible: selectedId === student.id }" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bottom-actions">
+          <button
+            v-if="showSetDefaultAction"
+            type="button"
+            class="secondary-btn"
+            @click="handleSetDefaultAndConfirm"
+          >
+            设为默认
+          </button>
+          <button type="button" class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
+            确认选择
+          </button>
+        </div>
+      </section>
     </div>
-  </BaseDrawer>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, nextTick, onUnmounted } from 'vue'
+import type { CSSProperties } from 'vue'
 import { useStudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
-import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
-import CloseButton from '@shared/components/common/CloseButton.vue'
+import { useModalManager } from '@/composables/useModalManager'
 
 const emit = defineEmits<{
   confirm: [student: SharedStudent]
@@ -65,8 +79,15 @@ const emit = defineEmits<{
 }>()
 
 const { students, selectedStudent, defaultStudentId, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useStudentContext()
+const { openModal, closeModal } = useModalManager()
 
 const selectedId = ref<string | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const position = ref<CSSProperties>({})
+const anchored = ref(false)
+const positioned = ref(false)
+let opener: HTMLElement | null = null
+let modalOpen = false
 
 // 统一三端判断：当前选中 ≠ default OR 当前选中非 isDefault（合并 user_portal 与 teacher/assistant 逻辑）
 const showSetDefaultAction = computed(() => {
@@ -85,11 +106,75 @@ const sortedStudents = computed(() => {
   return list
 })
 
-watch(showStudentSelector, (newVal) => {
+watch(showStudentSelector, async (newVal) => {
   if (newVal) {
     selectedId.value = selectedStudent.value?.id || null
+    opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    positioned.value = false
+    if (!modalOpen) { openModal(); modalOpen = true }
+    document.addEventListener('keydown', handleKeydown, true)
+    window.addEventListener('resize', updatePosition)
+    await nextTick()
+    updatePosition()
+    await nextTick()
+    panel.value?.focus({ preventScroll: true })
+  } else {
+    release()
   }
-})
+}, { immediate: true })
+
+onUnmounted(release)
+
+function release() {
+  document.removeEventListener('keydown', handleKeydown, true)
+  window.removeEventListener('resize', updatePosition)
+  if (modalOpen) { closeModal(); modalOpen = false }
+  const target = opener
+  opener = null
+  if (target) void nextTick(() => {
+    if (target.isConnected && target.getClientRects().length) target.focus({ preventScroll: true })
+  })
+}
+
+// 桌面端从顶栏学生按钮打开时贴近按钮弹出；其他入口与手机端使用居中弹窗 / 底部面板。
+function updatePosition() {
+  if (!panel.value) return
+  const anchor = opener?.closest<HTMLElement>('.student-switch')
+  if (window.innerWidth < 1024 || !anchor || !anchor.getClientRects().length) {
+    anchored.value = false
+    position.value = {}
+    positioned.value = true
+    return
+  }
+  anchored.value = true
+  const bounds = anchor.getBoundingClientRect()
+  const width = panel.value.offsetWidth
+  const height = panel.value.offsetHeight
+  position.value = {
+    left: `${Math.max(16, Math.min(bounds.left, window.innerWidth - width - 16))}px`,
+    top: `${Math.max(16, Math.min(bounds.bottom + 12, window.innerHeight - height - 16))}px`,
+  }
+  positioned.value = true
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    handleCancel()
+  } else if (event.key === 'Tab' && panel.value) {
+    const controls = Array.from(panel.value.querySelectorAll<HTMLElement>('button:not(:disabled)'))
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.value)) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === panel.value)) {
+      event.preventDefault()
+      first?.focus()
+    }
+  }
+}
 
 const handleSelect = (student: SharedStudent) => {
   selectedId.value = student.id
@@ -132,220 +217,49 @@ const formatMeta = (student: SharedStudent): string => {
 </script>
 
 <style scoped>
-.selector-header {
-  text-align: center;
-  margin-bottom: 28px;
+/* Above full-screen page layers such as AI tutoring, which can open this selector. */
+.student-menu-overlay { position: fixed; inset: 0; z-index: 70; background: var(--color-overlay); }
+.student-menu { position: absolute; bottom: 0; left: 0; right: 0; width: 100%; max-height: calc(100dvh - 16px); display: flex; flex-direction: column; overscroll-behavior: contain; padding: 0 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface-elevated); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
+.menu-handle { flex: none; width: 32px; height: 4px; margin: 10px auto 0; border-radius: var(--radius-full); background: var(--color-border-hover); }
+.menu-header { display: flex; align-items: center; gap: 12px; padding: 20px 8px; }
+.menu-identity { min-width: 0; flex: 1; }
+.menu-identity h2 { font-family: var(--font-sans); font-size: 16px; font-weight: 600; letter-spacing: normal; }
+.menu-identity p { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; }
+.menu-close { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.menu-students { display: flex; flex-direction: column; min-height: 0; padding: 16px 0; border-block: 1px solid var(--color-border); }
+.menu-label { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--color-text-secondary); font-size: 12px; }
+.menu-label span { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; }
+.student-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.student-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.student-card:hover { background: var(--color-surface-subtle); }
+.student-card.active { background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); }
+.student-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radius-md); background: var(--color-accent-green-bg); color: var(--color-accent-green); font-family: var(--font-display); font-size: 17px; }
+.student-card.active .student-avatar { background: var(--color-brand); color: var(--paper-high); }
+.student-info { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.student-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.student-name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.student-tag { flex: none; padding: 1px 6px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 10px; line-height: 16px; }
+.student-tag--current { background: transparent; color: var(--color-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 35%, transparent); }
+.student-meta { overflow: hidden; color: var(--color-text-secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.check-icon { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); opacity: 0; transform: scale(.6); transition: opacity .2s var(--ease-out-quart), transform .2s var(--ease-out-quart); }
+.check-icon.visible { opacity: 1; transform: scale(1); }
+.bottom-actions { display: flex; gap: 8px; padding-top: 12px; }
+.confirm-btn, .secondary-btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius-md); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.confirm-btn { flex: 1; border: 0; background: var(--color-brand); color: var(--paper-high); }
+.confirm-btn:hover:not(:disabled) { background: var(--color-brand-light); }
+.confirm-btn:disabled { opacity: .4; cursor: not-allowed; }
+.secondary-btn { border: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary); white-space: nowrap; }
+.secondary-btn:hover, .menu-close:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+.student-menu:focus { outline: none; }
+.student-menu :focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+@media (min-width: 1024px) {
+  .student-menu-overlay:not(.is-centered) { background: transparent; }
+  .student-menu { right: auto; bottom: auto; width: 360px; max-height: calc(100dvh - 32px); padding: 0 12px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .is-centered .student-menu { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+  .menu-handle { display: none; }
+  .menu-header { padding: 20px 10px; }
+  .student-card { min-height: 66px; padding: 10px; }
 }
-
-.selector-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  font-size: 22px;
-  color: var(--color-text-primary);
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.student-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
-  max-height: 320px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
-  -webkit-overflow-scrolling: touch;
-}
-
-.student-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.student-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.student-list::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: 3px;
-}
-
-.student-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition: all 0.3s var(--ease-out-quart);
-  position: relative;
-}
-
-.student-card:hover {
-  border-color: var(--color-border-hover);
-  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--color-brand) 6%, transparent);
-}
-
-.student-card.active {
-  border-color: var(--color-brand);
-  background: var(--color-surface-subtle);
-}
-
-.student-card.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  background: var(--color-brand);
-  border-radius: 0 2px 2px 0;
-}
-
-.student-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  flex-shrink: 0;
-  transition: all 0.3s var(--ease-out-quart);
-}
-
-.student-card.active .student-avatar {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-}
-
-.student-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.student-name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.student-name {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
-.student-card.active .student-name {
-  font-weight: 600;
-}
-
-.default-tag {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  background: var(--color-border);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 500;
-}
-
-.student-meta {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.check-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  opacity: 0;
-  transform: scale(0.6);
-  transition: all 0.3s var(--ease-out-quart);
-}
-
-.check-icon.visible {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.bottom-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.confirm-btn {
-  flex: 1;
-  height: 48px;
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s var(--ease-out-quart);
-  letter-spacing: 0.05em;
-}
-
-.confirm-btn:hover:not(:disabled) {
-  background: var(--color-brand-light);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
-}
-
-.confirm-btn:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.confirm-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.secondary-btn {
-  height: 48px;
-  padding: 0 20px;
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  border: 1.5px solid var(--color-border-hover);
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s var(--ease-out-quart);
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.secondary-btn:hover {
-  border-color: var(--color-brand-lighter);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-primary);
-}
-
-.secondary-btn:active {
-  transform: translateY(0);
-}
+@media (max-width: 359px) { .student-card { gap: 9px; padding-inline: 9px; } }
+@media (prefers-reduced-motion: reduce) { .check-icon { transition: none; } }
 </style>

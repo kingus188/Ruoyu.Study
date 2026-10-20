@@ -105,7 +105,7 @@ async function open(page, trigger = '.topbar-account') {
       else s.state.students = false
       await open(page)
       check(await page.locator('.menu-site').count() === (role === 'user' ? 2 : 1), 'revoked destinations disappear on reopen')
-      check(await page.locator('.menu-site').filter({ hasText: role === 'user' ? '教师端' : '学生 / 家长端' }).count() === 0, 'unauthorized target is absent from DOM')
+      check(await page.locator('.menu-site').filter({ hasText: role === 'user' ? '教师' : '学生 / 家长' }).count() === 0, 'unauthorized target is absent from DOM')
       await page.keyboard.press('Escape')
       if (role === 'user') {
         for (const settings of [{ teacher: false, assistant: false }, { teacher: 'true', assistant: 1 }, { teacher: true, assistant: false, wrongAccount: true }]) {
@@ -127,7 +127,7 @@ async function open(page, trigger = '.topbar-account') {
         await page.setViewportSize({ width, height })
         await open(page)
         check(await page.locator('.menu-site').count() === 3, `${role}/${width}: multi-role account sees all three sites`)
-        for (const label of ['学生 / 家长端', '教师端', '助教端']) {
+        for (const label of ['学生 / 家长', '教师', '助教']) {
           check(await page.locator('.menu-site').filter({ hasText: label }).count() === 1, `${role}: ${label} appears once`)
         }
         const bounds = await page.locator('.account-menu').boundingBox()
@@ -173,7 +173,7 @@ async function open(page, trigger = '.topbar-account') {
           fields = [...new URLSearchParams(route.request().postData()).keys()]
           await route.fulfill({ contentType: 'text/html', body: '<script>location.replace("/teacher/")</script>' })
         })
-        await s.page.locator('button.menu-site').filter({ hasText: '教师端' }).click()
+        await s.page.locator('button.menu-site').filter({ hasText: '教师' }).click()
         await s.page.waitForURL(base + '/teacher/')
         check(JSON.stringify(fields) === JSON.stringify(['refreshToken', 'redirectUrl']), 'authorized teacher entry reuses existing POST SSO')
       }
