@@ -45,15 +45,17 @@ test('actual SFC compiles and retains safe rendering, keyboard and app session b
   assert.deepEqual(compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'ai-tutor', compilerOptions: { bindingMetadata: script.bindings } }).errors, [])
   assert.doesNotMatch(source, /v-html|useAiTutorDemo|samplePhoto|data-tutor-solution|maxlength=/)
   assert.match(source, /!event\.isComposing && event\.keyCode !== 229/); assert.match(source, /aria-live="polite"/)
-  assert.match(source, /capture="environment"/); assert.match(source, /white-space: pre-wrap/)
-  assert.match(source, /removeEventListener\('resize', ensureInputVisible\)/)
+  assert.doesNotMatch(source, /capture=|data-tutor-example|tutor-note/, 'one image entry, no example or disclaimer')
+  assert.match(source, /white-space: pre-wrap/); assert.match(source, /role="dialog"/); assert.match(source, /<Teleport to="body">/)
+  assert.match(source, /removeEventListener\('resize', syncViewport\)/); assert.match(source, /closeModal\(\)/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   assert.match(app, /:key="tutorSessionKey \|\| 'no-student'"/)
+  assert.match(app, /:immersive="activeTab === 'tutor' && isLoggedIn"/); assert.match(app, /@exit="activeTab = tabBeforeTutor"/)
 })
 
 test('two real questions, gated split Unicode and detailed first answer use only messages chat', async () => {
   const h = harness(), s = h.state
-  s.draft.value = '  Solve x + 1 = 3.  '; const pending = s.send(); s.send('duplicate'); s.example()
+  s.draft.value = '  Solve x + 1 = 3.  '; const pending = s.send(); s.send('duplicate')
   assert.equal(h.requests.length, 1); assert.equal(h.requests[0].url, '/api/ai-tutor/tutoring/chat')
   assert.deepEqual(h.requests[0].body, { messages: [{ role: 'user', content: '  Solve x + 1 = 3.  ' }] })
   assert.equal(h.requests[0].init.signal.aborted, false)

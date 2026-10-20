@@ -1,10 +1,5 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 
-export const tutorExample = {
-  title: '长方形的长和宽',
-  subject: '七年级数学 · 一元一次方程',
-  question: '一个长方形的周长是 34 cm，长比宽多 5 cm。求这个长方形的长和宽。',
-}
 export const interruptedEnding = '（连接中断了，请再发一次）'
 export interface TutorTurn { role: 'user' | 'assistant'; content: string; image?: string }
 export interface TutorMessage extends TutorTurn { id: number; state: 'pending' | 'complete' | 'incomplete' }
@@ -59,7 +54,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   const canRetry = computed(() => available.value && !busy.value && !historyProblem.value && !!retryInput.value)
   const status = computed(() => phase.value === 'image' ? '正在准备图片…' : phase.value === 'waiting' ? '正在等待 AI 回复…'
     : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
-      : historyProblem.value || (phase.value === 'complete' ? '回复已接收 · 可以继续追问' : '发来题目或图片，直接查看详细解答'))
+      : historyProblem.value || (phase.value === 'complete' ? '回复已接收 · 可以继续追问' : ''))
   const current = (operation: Operation) => active === operation && operation.generation === generation && operation.owner === sessionKey.value && available.value && !operation.controller.signal.aborted
   function releasePreview() {
     if (preview.value) URL.revokeObjectURL(preview.value.url)
@@ -168,9 +163,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
     }
   }
   function retry() { if (canRetry.value && retryInput.value) return send('', { ...retryInput.value }) }
-  function example() { if (available.value && !busy.value) { reset(); return send(tutorExample.question) } }
   watch(sessionKey, reset, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
   return { busy, draft, messages, history, preview, error, announcement, phase, available, canSend, canRetry, historyProblem, status,
-    reset, stop, send, retry, example, selectImage, previewFailed, removeImage }
+    reset, stop, send, retry, selectImage, previewFailed, removeImage }
 }

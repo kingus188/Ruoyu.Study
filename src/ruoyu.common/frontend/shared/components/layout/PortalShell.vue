@@ -1,5 +1,5 @@
 <template>
-  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen">
+  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
       <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
         <span class="rail-seal">若</span>
@@ -154,6 +154,8 @@ const props = withDefaults(defineProps<{
   studentName?: string
   studentSub?: string
   canSwitch?: boolean
+  /** A full-screen page layer is open above the shell. */
+  immersive?: boolean
 }>(), {
   userSubtitle: '',
   account: '',
@@ -163,6 +165,7 @@ const props = withDefaults(defineProps<{
   studentName: '',
   studentSub: '',
   canSwitch: false,
+  immersive: false,
 })
 
 defineEmits<{

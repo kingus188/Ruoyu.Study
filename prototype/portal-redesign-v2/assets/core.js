@@ -209,6 +209,7 @@
     stack: '<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
     sheet: '<path d="M6 2.5h8L18.5 7v14.5H6z"/><path d="M14 2.5V7h4.5"/><path d="M9 11h6M9 14.5h6M9 18h4"/>',
     arrowDown: '<path d="M12 4v16"/><path d="m6 14 6 6 6-6"/>',
+    arrowUp: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
     download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19.5h16"/>',
     play: '<path d="m8 5 11 7-11 7z"/>',
     pause: '<path d="M8 5v14M16 5v14"/>',

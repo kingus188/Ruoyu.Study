@@ -1,14 +1,22 @@
 <template>
-  <div class="tutor-answer" v-html="html"></div>
+  <div class="tutor-answer" :class="{ 'is-streaming': streaming }" v-html="html"></div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import 'katex/dist/katex.min.css'
 import { renderTutorAnswer } from '../utils/tutorMarkdown'
 
-const props = defineProps<{ content: string }>()
-const html = computed(() => renderTutorAnswer(props.content))
+const props = defineProps<{ content: string; streaming?: boolean }>()
+const html = ref('')
+let frame = 0
+const draw = () => { frame = 0; html.value = renderTutorAnswer(props.content, { streaming: props.streaming }) }
+// Fragments can arrive many times per frame; parse at most once per frame while streaming.
+watch(() => [props.content, props.streaming], () => {
+  if (!props.streaming) { cancelAnimationFrame(frame); draw() }
+  else if (!frame) frame = requestAnimationFrame(draw)
+}, { immediate: true })
+onUnmounted(() => cancelAnimationFrame(frame))
 </script>
 
 <style scoped>
@@ -30,4 +38,10 @@ const html = computed(() => renderTutorAnswer(props.content))
 .tutor-answer :deep(.katex-display) { max-width: 100%; padding: .25em 0; overflow-x: auto; overflow-y: hidden; }
 .tutor-answer :deep(.katex-display > .katex) { max-width: none; overflow: visible; }
 .tutor-answer :deep(.katex-error) { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A soft caret marks where the streamed reply is still being written. */
+.tutor-answer.is-streaming :deep(> :last-child:not(ul, ol, table, pre)::after),
+.tutor-answer.is-streaming :deep(> :is(ul, ol):last-child > li:last-child::after),
+.tutor-answer.is-streaming:empty::after { content: ''; display: inline-block; width: .5em; height: 1.05em; margin-inline-start: .15em; border-radius: 2px; background: var(--color-brand); vertical-align: -.15em; animation: tutor-caret 1s steps(2, start) infinite; }
+@keyframes tutor-caret { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .tutor-answer.is-streaming :deep(*::after) { animation: none !important; opacity: .55; } }
 </style>

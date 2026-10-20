@@ -15,6 +15,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
+    :immersive="activeTab === 'tutor' && isLoggedIn"
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
@@ -127,6 +128,7 @@
         :session-key="tutorSessionKey"
         :student-name="selectedStudent?.name || ''"
         @students="openStudentSelector"
+        @exit="activeTab = tabBeforeTutor"
       />
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
@@ -218,6 +220,7 @@ const {
 const { showToast } = useToast()
 
 const activeTab = ref<TabId>('records')
+const tabBeforeTutor = ref<TabId>('records')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
 const vocabularySection = ref<VocabularySection>('learning')
 const showChangePassword = ref(false)
@@ -235,6 +238,7 @@ const setTab = (tab: string) => {
     showLogin()
     return
   }
+  if (tab === 'tutor' && activeTab.value !== 'tutor') tabBeforeTutor.value = activeTab.value
   activeTab.value = tab as TabId
 }
 
