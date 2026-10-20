@@ -1747,7 +1747,7 @@ EXT_OPEN.planedit = () => openPlanDetail('陈若愚', true);
  * ============================================================ */
 const PORTAL = { key:'teacher', name:'教师端', file:'teacher-portal-redesign.html' };
 const PORTALS = [
-  { key:'parent',    name:'家长端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
+  { key:'parent',    name:'学生端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-redesign.html' }
 ];
@@ -1825,7 +1825,7 @@ k3TeacherInit();
 parseHash();
 render(true);
 if (!location.hash || location.hash === '#/') setTimeout(openLogin, 500);
-if (/from=sso/.test(location.hash)) setTimeout(() => toast('已通过家长端免密登录'), 600);
+if (/from=sso/.test(location.hash)) setTimeout(() => toast('已通过学生端免密登录'), 600);
 </script>
 </body>
 </html>

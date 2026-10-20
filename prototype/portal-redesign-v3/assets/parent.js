@@ -2315,8 +2315,8 @@ function createTutorDemo(options) {
     role: 'parent',
     roleName: '学生',
     roleEn: 'STUDENT',
-    userName: '学生',
-    userSubtitle: '学生账号',
+    userName: '学生账号',
+    userSubtitle: '学生',
     students: STUDENTS,
     currentStudent: currentStudent,
     setStudent: function (s) {

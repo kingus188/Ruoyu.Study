@@ -1589,7 +1589,7 @@ EXT_OPEN.reanalyze = () => DB.queue[0] && openReviewDetail(DB.queue[0].id, 'rean
 EXT_OPEN.pwd = openChangePassword;
 
 /* ============================================================
- * 功能补全层 · 上传记录（家长端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
+ * 功能补全层 · 上传记录（学生端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
  * 需要页面提供 window.REC = { list, remove, resubmit, subj, who }
  * ============================================================ */
 /* 追加图片（AppendImages）：选择 → 指纹校验 → 重复需移除 */
@@ -1641,7 +1641,7 @@ EXT_OPEN.record = () => { const r = DB.records.find(x => x.state === 'ret'); if 
  * ============================================================ */
 const PORTAL = { key:'assistant', name:'助教端', file:'assistant-portal-redesign.html' };
 const PORTALS = [
-  { key:'parent',    name:'家长端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
+  { key:'parent',    name:'学生端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-redesign.html' }
 ];

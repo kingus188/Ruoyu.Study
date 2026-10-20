@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#F3F4F7">
-<title>若愚智库 · 家长端（重设计样稿）</title>
+<title>若愚智库 · 学生端（重设计样稿）</title>
 <style>
 /* ============================================================
    设计令牌 Design Tokens（三端共用）
@@ -1563,7 +1563,7 @@ function epListHtml(items, page, size, idPrefix){
 }
 
 /* ============================================================
- * 功能补全层 · 上传记录（家长端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
+ * 功能补全层 · 上传记录（学生端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
  * 需要页面提供 window.REC = { list, remove, resubmit, subj, who }
  * ============================================================ */
 /* 追加图片（AppendImages）：选择 → 指纹校验 → 重复需移除 */
@@ -1583,13 +1583,13 @@ EXT_AFTER_FNS.push(view => {
 EXT_OPEN.append = () => { const r = REC.list().find(x => x.state !== 'run'); if (r) openAppend({ title:r.title, imgs:r.imgs, max:9, back:() => openRecord(r.id) }); };
 
 /* ============================================================
- * 功能补全层 · 家长/学生端（user_portal）
+ * 功能补全层 · 学生端（user_portal）
  * - 背单词：每日学习（英→中 / 中→英 / 填字母、英美发音、不认识、加练）、我的统计、计划管理
  * - 作业：背单词任务卡、作业详情（要求 / 批阅方式 / 已提交 x/30 / 教师批阅）、打卡月历
  * - 上传：指纹校验「已存在」、待处理记录详情（退回原因 / 删除单图 / 追加图片 / 再次提交 / 删除记录）
  * ============================================================ */
 window.REC = { list:() => DB.processing, remove:id => { DB.processing = DB.processing.filter(x => x.id !== id); }, resubmit:id => k3Resubmit(id), subj:() => 2, who:() => '' };
-window.LOGIN_CFG = { portal:'家长端', sub:'查看孩子学习情况 · 拍照上传错题', grad:'linear-gradient(135deg,#5B52EA,var(--brand-deep))', selfSignup:true };
+window.LOGIN_CFG = { portal:'学生端', sub:'查看学习情况 · 拍照上传错题', grad:'linear-gradient(135deg,#5B52EA,var(--brand-deep))', selfSignup:true };
 
 /* ---------- Mock：背单词（字段对齐 types/vocabulary*.ts） ---------- */
 const VOC = {
@@ -2027,9 +2027,9 @@ EXT_OPEN.pwd = openChangePassword;
 /* ============================================================
  * 状态 & hash 路由（深链：#/home、#/mistake …）
  * ============================================================ */
-const PORTAL = { key:'parent', name:'家长端', file:'user-portal-redesign.html' };
+const PORTAL = { key:'parent', name:'学生端', file:'user-portal-redesign.html' };
 const PORTALS = [
-  { key:'parent',    name:'家长端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
+  { key:'parent',    name:'学生端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-redesign.html' },
   { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-redesign.html' }
 ];
@@ -2057,7 +2057,7 @@ function openPortalSheet(){
   $$('#sheetBody [data-file]').forEach(b => b.onclick = () => { location.href = b.dataset.file; });
 }
 
-/* 孩子切换 sheet */
+/* 学生切换 sheet */
 
 /* ============================================================
  * 底部导航（spring 滑动选中框 + 中央相机主动作）
