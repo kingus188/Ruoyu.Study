@@ -105,7 +105,7 @@ export function getHomeworkErrorMessage(errorCode: string | undefined, fallback:
 export function useHomework() {
   const { apiFetch, selectedStudent } = useAuth()
 
-  /** 从 useAuth.selectedStudent 获取 studentId（JWT 无 student_id claim，家长可有多学生，BFF 仅透传不改写） */
+  /** 从 useAuth.selectedStudent 获取 studentId（JWT 无 student_id claim，一个账号可关联多名学生，BFF 仅透传不改写） */
   const getStudentId = (): string => {
     const id = selectedStudent.value?.id
     if (!id) throw new Error('未选择学生，无法查询作业')

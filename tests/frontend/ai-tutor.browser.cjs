@@ -129,7 +129,8 @@ async function screenshot(page, name) {
     check(await page.locator('.tutor-intro,[data-tutor-typing]').count() === 0, 'conversation replaces the welcome and the typing indicator')
     await page.locator('.tutor-answer.is-streaming').waitFor()
     check(await page.locator('.tutor-answer.is-streaming').evaluate(el => {
-      const target = el.lastElementChild?.matches('ol, ul') ? el.lastElementChild.lastElementChild : el.lastElementChild
+      // Before the first frame renders, the empty answer itself carries the caret.
+      const last = el.lastElementChild, target = !last ? el : last.matches('ol, ul') ? last.lastElementChild : last
       return getComputedStyle(target, '::after').content !== 'none'
     }), 'the streamed reply shows a writing caret')
     check(chats.at(-1).messages[0].content === 'Solve x + 1 = 3 with detailed steps.', 'actual first question sent')

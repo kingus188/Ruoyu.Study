@@ -25,7 +25,7 @@ done
 python3 tests/documentation/check_docs.py
 ```
 
-The original prototype browser verification covered 17 portal routes and the entry gallery across 360×800, 390×844, 768×1024, 1024×900 and 1440×1000: the original five destinations in each portal plus the family vocabulary plan/statistics subpages. The check inspected actual viewport dimensions, a rendered heading, nonempty main content, document width and main-scroll-container width. All **90 route/viewport combinations** passed that sweep, with no blank screen, horizontal overflow or browser console error.
+The original prototype browser verification covered 17 portal routes and the entry gallery across 360×800, 390×844, 768×1024, 1024×900 and 1440×1000: the original five destinations in each portal plus the student vocabulary plan/statistics subpages. The check inspected actual viewport dimensions, a rendered heading, nonempty main content, document width and main-scroll-container width. All **90 route/viewport combinations** passed that sweep, with no blank screen, horizontal overflow or browser console error.
 
 Interaction walkthroughs include:
 

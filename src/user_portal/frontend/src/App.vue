@@ -1,10 +1,10 @@
 <template>
   <PortalShell
-    role="parent"
-    role-name="家长"
-    role-en="FAMILY"
-    :user-name="'家庭账号'"
-    :user-subtitle="selectedStudent?.name || '家庭学习'"
+    role="student"
+    role-name="学生"
+    role-en="STUDENT"
+    :user-name="'学生账号'"
+    :user-subtitle="selectedStudent?.name || '我的学习'"
     :account="userInfo?.username || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
@@ -23,7 +23,7 @@
   >
     <LoginLanding
       v-if="!isLoggedIn"
-      overline="FAMILY PORTAL · 纸间"
+      overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
       description="登录后上传错题、查看老师确认的错题、提交作业，并按计划背单词。"
       @login="showLogin()"
@@ -33,7 +33,7 @@
       <div v-if="activeTab === 'records'" class="ip-page">
         <PageHead
           title="记录"
-          overline="家庭学习"
+          overline="我的学习"
           overline-en="RECORDS"
           subtitle="上传、识别、审核，每一步都看得见。"
           note="图片仅用于识别与审核"
@@ -134,16 +134,16 @@
       <div v-else-if="activeTab === 'me'" class="ip-page">
         <PageHead
           title="我的"
-          overline="家庭账号"
+          overline="学生账号"
           overline-en="ACCOUNT"
           subtitle="账号、关联学生与登录设置；切换学生会同步更新学习数据。"
           note="账号由管理员维护"
         />
         <ProfilePanel
           role="student"
-          role-name="家长 / 学生"
-          role-label="家庭"
-          :user-name="'家庭账号'"
+          role-name="学生"
+          role-label="学生"
+          :user-name="'学生账号'"
           :account="userInfo?.username || ''"
           :auth-method="userInfo?.authMethod || ''"
           :students="students"

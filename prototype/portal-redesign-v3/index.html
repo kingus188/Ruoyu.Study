@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f7f2">
-  <meta name="description" content="若愚 · 日知：围绕真实学习流程的移动优先交互原型。体验家长、教师与助教的学习空间。">
+  <meta name="description" content="若愚 · 日知：围绕真实学习流程的移动优先交互原型。体验学生、教师与助教的学习空间。">
   <title>若愚 · 日知 — 学习，有迹可循。</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23305b42'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='38' fill='white'%3E若%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/hub.css?v=20261018-3">
@@ -24,7 +24,7 @@
           <h1>学习，<br>有迹<span>可循。</span></h1>
           <p class="intro-text">把错题变成理解，把练习变成积累。<br>为认真学习的你，也为一路陪伴的他们。</p>
           <div class="role-list" aria-label="选择体验角色">
-            <a class="role-card active" href="parent.html" data-role="parent"><span class="role-number">01</span><span class="role-copy"><b>家长与学生</b><small>收好错题 · 完成作业 · 每日记词</small></span><span class="role-arrow">↗</span></a>
+            <a class="role-card active" href="parent.html" data-role="parent"><span class="role-number">01</span><span class="role-copy"><b>学生</b><small>收好错题 · 完成作业 · 每日记词</small></span><span class="role-arrow">↗</span></a>
             <a class="role-card" href="teacher.html" data-role="teacher"><span class="role-number">02</span><span class="role-copy"><b>教师空间</b><small>逐题审核 · 布置与批阅 · 词汇计划</small></span><span class="role-arrow">↗</span></a>
             <a class="role-card" href="assistant.html" data-role="assistant"><span class="role-number">03</span><span class="role-copy"><b>助教空间</b><small>代传图片 · 跟进记录 · 协助审核</small></span><span class="role-arrow">↗</span></a>
           </div>
@@ -33,9 +33,9 @@
         <div class="preview-area">
           <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
           <div class="preview-caption"><span>一份安静、专注的学习日常</span><small>A LITTLE, EVERY DAY.</small></div>
-          <div class="phone-wrap"><a class="phone" id="previewOpen" href="parent.html" aria-label="打开家长界面的完整交互原型"><img src="assets/previews/family-mobile.jpg" alt="家长手机界面预览" id="preview" width="390" height="844"></a></div>
+          <div class="phone-wrap"><a class="phone" id="previewOpen" href="parent.html" aria-label="打开学生界面的完整交互原型"><img src="assets/previews/family-mobile.jpg" alt="学生手机界面预览" id="preview" width="390" height="844"></a></div>
           <div class="preview-tabs" aria-label="切换手机预览">
-            <button type="button" class="on" data-preview="parent" aria-pressed="true">家长</button><button type="button" data-preview="teacher" aria-pressed="false">教师</button><button type="button" data-preview="assistant" aria-pressed="false">助教</button>
+            <button type="button" class="on" data-preview="parent" aria-pressed="true">学生</button><button type="button" data-preview="teacher" aria-pressed="false">教师</button><button type="button" data-preview="assistant" aria-pressed="false">助教</button>
           </div>
           <p class="preview-hint" aria-live="polite" id="previewHint">点击手机预览，进入完整交互体验。</p>
           <span class="marginal-note">日有所知，学有所成。</span>
@@ -51,7 +51,7 @@
   </div>
   <script>
     const preview = document.getElementById('preview');
-    const labels = {parent:'家长',teacher:'教师',assistant:'助教'};
+    const labels = {parent:'学生',teacher:'教师',assistant:'助教'};
     const previews = {parent:'family',teacher:'teacher',assistant:'assistant'};
     document.querySelectorAll('[data-preview]').forEach(button => {
       button.addEventListener('click', () => {
