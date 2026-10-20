@@ -6,7 +6,7 @@
       <button v-if="!isLoggedIn" class="primary" @click="showLogin()">登录</button><button v-else class="primary" @click="openStudentSelector()">选择学生</button>
     </div>
     <template v-else>
-      <div class="today" :inert="studying">
+      <div class="today" :class="{ 'is-replaced': studying && desktop }" :inert="studying">
         <div v-if="today && !noPlan" class="card progress">
           <div class="card-head">
             <h2>今日任务</h2>
@@ -52,9 +52,10 @@
           <button :disabled="loading || !today?.canLearnExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再学一组</button>
         </div>
       </div>
-      <!-- Keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS. -->
-      <Teleport to="body">
-        <div v-if="studying" ref="layer" class="study" :data-compact-fill="compactFill || undefined" role="dialog" aria-modal="true" aria-label="背单词" tabindex="-1" :style="layerStyle">
+      <!-- Phones and tablets: keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS.
+           Desktop: study in place of today's tasks, keeping the portal navigation. -->
+      <Teleport to="body" :disabled="desktop">
+        <div v-if="studying" ref="layer" class="study" :class="{ 'is-inline': desktop }" :data-compact-fill="compactFill || undefined" :role="desktop ? 'region' : 'dialog'" :aria-modal="desktop ? undefined : 'true'" aria-label="背单词" tabindex="-1" :style="desktop ? undefined : layerStyle">
           <header class="study-head">
             <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
             <div class="study-progress">
@@ -137,8 +138,13 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
-defineEmits<{ 'create-plan': [] }>()
+import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
+const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
 const { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const desktop = useMediaQuery(DESKTOP_QUERY)
+// Lets the page give a desktop study session the whole content area.
+watch(() => studying.value && desktop.value, active => emit('session', active), { immediate: true })
+onUnmounted(() => emit('session', false))
 const layer = ref<HTMLElement | null>(null)
 const letterInputs = new Map<number, HTMLInputElement>()
 const questionArea = ref<HTMLElement | null>(null)
@@ -310,6 +316,7 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .learning { width: 100%; color: var(--color-text-primary); }
+.learning:has(> .study.is-inline) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .today { display: flex; flex-direction: column; gap: 12px; }
 .card { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
 h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
@@ -436,6 +443,12 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
   .study-main { gap: 24px; }
 }
 @media (min-width: 1024px) and (hover: hover) { .study-keys { display: block; } }
+/* Desktop: a study card in place of today's tasks rather than a full-screen layer. */
+.today.is-replaced { display: none; }
+.study.is-inline { position: relative; inset: auto; z-index: auto; height: auto; flex: 1; min-height: 460px; padding: 6px 0 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
+.study.is-inline .study-head { padding: 14px 24px 6px 12px; }
+.study.is-inline .study-foot { padding-bottom: 18px; }
+.study.is-inline .study-main { gap: 18px; }
 @keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }

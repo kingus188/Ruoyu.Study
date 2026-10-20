@@ -1393,7 +1393,7 @@
     return '<div class="quiz card quiz--launch" id="quizCard">' +
       '<div class="quiz-top"><span class="quiz-kind">VOCAB</span><span class="q-desc">' + (plan ? '按建议顺序完成即可打卡' : '没有计划，也可以复习到期词') + '</span><span class="q-index">今日</span></div>' +
       '<div class="quiz-idle"><div class="idle-mark">' + icon('vocab', 24) + '</div><h3>' + (plan ? '从一组词开始' : '开始自由复习') + '</h3>' +
-        '<p>进入后全屏专注作答，一屏完成一题；每题作答即保存，随时可以退出。</p>' +
+        '<p>进入后专注作答，一屏完成一题；每题作答即保存，随时可以退出。</p>' +
         modeButtons(plan, today) + '</div>' +
     '</div>';
   }
@@ -1496,7 +1496,7 @@
     if (UI.quiz && (tab !== 'vocab' || UI.vocabTab !== 'today')) UI.quiz = null;
     if (!UI.quiz) {
       if (host) host.remove();
-      document.body.classList.remove('is-studying');
+      PrototypeLayer.release('is-studying');
       return null;
     }
     var fresh = !host;
@@ -1507,8 +1507,8 @@
       host.setAttribute('role', 'dialog');
       host.setAttribute('aria-modal', 'true');
       host.setAttribute('aria-label', '背单词');
-      (document.getElementById('app') || document.body).appendChild(host);
     }
+    PrototypeLayer.place(host, 'is-studying');
     var previous = host.dataset.q;
     var v = vocab();
     host.innerHTML = renderStudySession(v.plan, v.today);
@@ -1521,7 +1521,6 @@
       var main = host.querySelector('.study-main');
       if (main) main.classList.add('is-new');
     }
-    document.body.classList.add('is-studying');
     return host;
   }
   function exitStudy() {
@@ -1933,6 +1932,27 @@
   /* ----------------------------------------------------------------------
      Actions & rendering
      ---------------------------------------------------------------------- */
+/* Phones and tablets show vocabulary study and AI tutoring as full-screen layers. Desktop keeps them
+   in the page beside the navigation rail, in place of the scrolling view, as production does. */
+var PrototypeLayer = (function () {
+  var query = window.matchMedia('(min-width: 1024px)');
+  function place(host, bodyClass) {
+    var inline = query.matches, view = document.getElementById('view');
+    if (inline && view) { if (view.nextElementSibling !== host) view.insertAdjacentElement('afterend', host); }
+    else if (host.parentNode !== (document.getElementById('app') || document.body)) (document.getElementById('app') || document.body).appendChild(host);
+    host.classList.toggle('is-inline', inline);
+    if (view) view.classList.toggle('is-covered', inline);
+    document.body.classList.toggle(bodyClass, !inline);
+    return inline;
+  }
+  function release(bodyClass) {
+    var view = document.getElementById('view');
+    if (view) view.classList.remove('is-covered');
+    document.body.classList.remove(bodyClass);
+  }
+  return { query: query, place: place, release: release };
+})();
+
 /* Local tutoring scenario, shared by the paper and Rizhi prototypes: a full-screen conversation
    layer like vocabulary study, mirroring the production AI 辅导 page. All replies are fixed text. */
 function createTutorDemo(options) {
@@ -2058,13 +2078,15 @@ function createTutorDemo(options) {
   function exit() { reset(); remove(); options.exit(); }
   function keydown(event) {
     if (event.key !== 'Escape' || !host || document.querySelector('.dialog-layer.open')) return;
+    // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
+    if (host.classList.contains('is-inline') && !model.confirming) return;
     event.preventDefault();
     if (model.confirming) { model.confirming = false; drawChrome(); } else requestExit();
   }
 
   function skeleton() {
     return '<header class="tutor-bar">' +
-        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出 AI 辅导">' + icon('close', 20) + '</button>' +
+        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出 AI 辅导">' + icon('close', 20) + '</button><span class="tutor-icon" data-tutor-exit-spacer aria-hidden="true" hidden></span>' +
         '<div class="tutor-title"><h1 id="tutorTitle">AI 辅导</h1><button type="button" class="tutor-student" data-act="switch-student" data-tutor-student aria-label="切换学生"></button></div>' +
         '<button type="button" class="tutor-icon" data-tutor-new aria-label="新对话" title="新对话" hidden>' + icon('plus', 20) + '</button><span class="tutor-icon" data-tutor-new-spacer aria-hidden="true"></span>' +
       '</header>' +
@@ -2086,7 +2108,6 @@ function createTutorDemo(options) {
     host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-labelledby', 'tutorTitle');
     host.setAttribute('data-tutor', ''); host.tabIndex = -1;
     host.innerHTML = skeleton();
-    (document.getElementById('app') || document.body).appendChild(host);
     setTimeout(function () { if (host) host.classList.remove('tutor--enter'); }, 320);
     host.addEventListener('click', function (event) {
       var target = event.target.closest('button');
@@ -2113,12 +2134,11 @@ function createTutorDemo(options) {
     form.ondragleave = function () { form.classList.remove('is-over'); };
     form.ondrop = function (event) { event.preventDefault(); form.classList.remove('is-over'); upload(event.dataTransfer.files[0]); };
     document.addEventListener('keydown', keydown);
-    document.body.classList.add('is-tutoring');
     host.focus({ preventScroll: true });
   }
   function remove() {
     document.removeEventListener('keydown', keydown);
-    document.body.classList.remove('is-tutoring');
+    PrototypeLayer.release('is-tutoring');
     if (host) host.remove();
     host = null;
   }
@@ -2126,7 +2146,15 @@ function createTutorDemo(options) {
     if (owner !== options.studentKey()) { owner = options.studentKey(); reset(); }
     return '<section class="page tutor-page" data-tutor-host></section>';
   }
-  function mount() { if (!host) create(); draw(); }
+  function mount() {
+    if (!host) create();
+    var inline = PrototypeLayer.place(host, 'is-tutoring');
+    host.setAttribute('role', inline ? 'region' : 'dialog');
+    if (inline) host.removeAttribute('aria-modal'); else host.setAttribute('aria-modal', 'true');
+    find('[data-tutor-exit]').hidden = inline;
+    find('[data-tutor-exit-spacer]').hidden = !inline;
+    draw();
+  }
   function leave() { if (host) { reset(); remove(); } }
   window.addEventListener('pagehide', reset);
   return { render: render, mount: mount, reset: reset, leave: leave };
@@ -2376,6 +2404,8 @@ function createTutorDemo(options) {
      ---------------------------------------------------------------------- */
   UI.studentId = (STUDENTS.find(function (s) { return s.isDefault; }) || STUDENTS[0]).id;
   resetChildUi();
+
+  PrototypeLayer.query.addEventListener('change', function () { RY.refresh(false); });
 
   RY.init({
     role: 'parent',

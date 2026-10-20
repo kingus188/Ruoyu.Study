@@ -19,7 +19,9 @@
     var main = host.querySelector('[data-fill-main]'), content = host.querySelector('[data-fill-content]'), row = host.querySelector('[data-fill-words]');
     if (!main || !row) return;
     var parent = host.parentElement, viewport = window.visualViewport;
-    document.body.appendChild(host);
+    // A desktop in-page session stays where it is; only full-screen layers follow the visual viewport.
+    var inline = host.classList.contains('is-inline');
+    if (!inline) document.body.appendChild(host);
     host.setAttribute('data-fill-layout', '');
     function reveal() {
       if (!host.isConnected || !row.contains(document.activeElement)) return;
@@ -40,6 +42,7 @@
     }
     function sync() {
       if (!host.isConnected) return;
+      if (inline) { fit(); return; }
       var top = viewport ? viewport.offsetTop : 0, height = viewport ? viewport.height : innerHeight;
       var left = 0, width = document.documentElement.clientWidth;
       if (frame && frame.isConnected) {
@@ -59,8 +62,8 @@
       observer.disconnect(); row.removeEventListener('focusin', reveal); window.removeEventListener('resize', sync);
       if (viewport) { viewport.removeEventListener('resize', sync); viewport.removeEventListener('scroll', sync); }
       host.removeAttribute('data-fill-layout'); host.removeAttribute('data-compact-fill');
-      ['top', 'bottom', 'height', 'left', 'right', 'width'].forEach(function (key) { host.style.removeProperty(key); });
-      if (parent && parent.isConnected && host.isConnected) parent.appendChild(host);
+      if (!inline) ['top', 'bottom', 'height', 'left', 'right', 'width'].forEach(function (key) { host.style.removeProperty(key); });
+      if (!inline && parent && parent.isConnected && host.isConnected) parent.appendChild(host);
     });
     sync();
   }

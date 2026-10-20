@@ -15,7 +15,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
-    :immersive="activeTab === 'tutor' && isLoggedIn"
+    :immersive="activeTab === 'tutor' && isLoggedIn && !desktop"
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
@@ -100,7 +100,7 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'vocabulary'" ref="vocabPageRef" class="ip-page">
+      <div v-else-if="activeTab === 'vocabulary'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': vocabularySession }">
         <PageHead
           title="背单词"
           overline="词汇学习"
@@ -115,7 +115,7 @@
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'audio'" :class="{ active: vocabularySection === 'audio' }" @click="setVocabularySection('audio')">教材录音</button>
           </nav>
-          <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" />
+          <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
           <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
           <VocabularyStats v-else-if="vocabularySection === 'statistics'" embedded />
           <TextbookAudio v-else />
@@ -198,6 +198,7 @@ import TextbookAudio from './components/TextbookAudio.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
+import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 type TabId = 'records' | 'mistakes' | 'homework' | 'vocabulary' | 'tutor' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics' | 'audio'
@@ -218,11 +219,13 @@ const {
   showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout, selectStudent,
 } = useAuth()
 const { showToast } = useToast()
+const desktop = useMediaQuery(DESKTOP_QUERY)
 
 const activeTab = ref<TabId>('records')
 const tabBeforeTutor = ref<TabId>('records')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
 const vocabularySection = ref<VocabularySection>('learning')
+const vocabularySession = ref(false)
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
@@ -430,6 +433,12 @@ const dismissTip = () => {
   flex-direction: column;
   gap: 14px;
 }
+
+/* Desktop study session: the card fills the content area; the heading and section tabs step aside. */
+.ip-page.is-session { height: 100%; }
+.ip-page.is-session > :not(.vocabulary-area),
+.ip-page.is-session .vocabulary-tabs { display: none; }
+.ip-page.is-session .vocabulary-area { flex: 1; min-height: 0; }
 
 .vocabulary-tabs {
   display: flex;
