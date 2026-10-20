@@ -35,8 +35,6 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     {
         foreach (var pair in new Dictionary<string, string?>
         {
-            ["CONSUL_HOST"] = "127.0.0.1", ["CONSUL_PORT"] = "1", ["CONSUL_TIMEOUT_MS"] = "20",
-            ["CONSUL_RETRY_COUNT"] = "0", ["CONSUL_ENABLE_CACHE"] = "false",
             ["IdentityService__AppId"] = "ai-app-canary", ["IdentityService__AppSecret"] = "ai-secret-canary",
             ["IdentityService__Authority"] = Issuer, ["IdentityService__Issuer"] = Issuer,
             ["IdentityService__Audience"] = Audience, ["IdentityService__RequireHttpsMetadata"] = "false"

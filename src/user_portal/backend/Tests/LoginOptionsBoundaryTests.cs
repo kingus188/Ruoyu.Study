@@ -173,8 +173,6 @@ public sealed class LoginOptionsBoundaryTests
         {
             foreach (var pair in new Dictionary<string, string?>
             {
-                ["CONSUL_HOST"] = "127.0.0.1", ["CONSUL_PORT"] = "1", ["CONSUL_TIMEOUT_MS"] = "30",
-                ["CONSUL_RETRY_COUNT"] = "0", ["CONSUL_ENABLE_CACHE"] = "false",
                 ["IdentityService__AppId"] = "user-app", ["IdentityService__AppSecret"] = "user-secret",
                 ["IdentityService__Authority"] = "http://identity-options.invalid", ["IdentityService__Issuer"] = "http://identity-options.invalid",
                 ["IdentityService__Audience"] = "options-audience", ["IdentityService__RequireHttpsMetadata"] = "false",

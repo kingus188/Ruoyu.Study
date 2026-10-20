@@ -13,7 +13,8 @@ namespace Ruoyu.Study.PortalBoundary.Tests;
 /// duration (and loaded configuration) depends on the developer's network,
 /// proxy or locally running Consul. A refused loopback port with one short
 /// attempt and no cache keeps the AppSettings fallback deterministic and fast.
-/// Factories that set their own CONSUL_* values still override these defaults.
+/// This is the only place tests set CONSUL_*; ConsulIsolationGuardTests in each
+/// portal test project fails if this file is no longer compiled in.
 /// </remarks>
 internal static class ConsulTestIsolation
 {
