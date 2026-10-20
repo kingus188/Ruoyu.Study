@@ -6,13 +6,16 @@
 - 未决事项只阻塞各节声明的范围，不阻塞无关修复、测试或功能开发。
 - 不在此记录执行日志、已完成事项、普通代码卫生建议或测试结果。
 
-## PD-001 Browser access-token hardening and automatic refresh
+## PD-001 Portal SSO 与会话令牌安全模型
 
 - **状态**：待决定
-- **Scope**: Browser access-token storage/presentation and any future automatic refresh beyond the established login deadline in User/Teacher/Assistant Portal.
-- **Evidence**: Ordinary APIs still consume browser Bearer tokens; access tokens remain exposed to same-origin script. Existing Portal expiry handling requires a new login rather than automatic refresh.
-- **Choices requiring a separate decision**: Retain bounded browser Bearer access with additional CSP/storage protections, or migrate ordinary API access to a cookie-only BFF boundary. Separately decide whether longer sessions/automatic refresh are required, including their lifetime, revocation and logout contract.
-- **Blocking scope**: Only those access-token hardening and automatic-refresh changes. It does not block retained-form continuous switching under [ADR-0020](./adr/0020-portal-root-session-switching.md) and its [capability contract](../src/ruoyu.common/docs/bff-shared/PortalSwitching.md), which own original-refresh authority and the one-time SSO return. This remainder does not reopen the settled continuous-switch or existing-login-form requirements.
+- **影响范围**：Identity、User/Teacher/Assistant Portal 的登录、SSO、刷新和退出
+- **当前证据**：共享 SSO 控制器把 token 写入内联脚本和 `localStorage`；Teacher Portal 保存 refresh token，但 access token 过期时只清理会话，没有自动刷新。
+- **A（推荐）**：改为一次性授权码交换，refresh token 仅存 HttpOnly、Secure、SameSite Cookie；Portal 后端承担刷新和退出。
+- **B**：继续使用浏览器 bearer token，但采用安全 JSON 注入、严格 CSP、短期 access token 和 refresh token 轮换。
+- **C**：接受当前 localStorage 与重新登录模型。
+- **阻塞范围**：只阻塞 Portal 会话模型、SSO 返回契约和自动刷新实现。
+- **关联**：SignaCore [ADR-0003](https://github.com/philfanzhou/SignaCore/blob/main/docs/adr/0003-cross-application-refresh-grant.md) 定义了跨应用 refresh 换票的服务端规则（有向信任边、只签发不轮换、单跳）。它决定 Identity 侧是否放行换票，不决定凭据如何在浏览器中传递，因此不解除本项待决状态；A、B、C 任一选项都与该 ADR 兼容。
 
 ## PD-003 服务凭据存储与轮换方式
 
