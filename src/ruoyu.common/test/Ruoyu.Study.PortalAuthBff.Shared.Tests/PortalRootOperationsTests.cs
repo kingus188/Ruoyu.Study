@@ -97,7 +97,7 @@ public sealed class PortalRootOperationsTests : IAsyncLifetime
         await using (var db = _database.Context())
         {
             await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
-            Assert.Equal(new[] { Initial, Latest }, await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(new[] { Initial, Latest, "20261020000300_PortalBrowserBindings" }, await db.Database.GetAppliedMigrationsAsync());
             Assert.False(db.Database.HasPendingModelChanges());
         }
         Unchanged(root, await ReadRootAsync(root));

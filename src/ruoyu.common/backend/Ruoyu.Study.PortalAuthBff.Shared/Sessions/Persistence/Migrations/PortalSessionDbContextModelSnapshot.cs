@@ -9,6 +9,7 @@ public sealed class PortalSessionDbContextModelSnapshot : ModelSnapshot
     protected override void BuildModel(ModelBuilder modelBuilder) {
         BuildInitialModel(modelBuilder);
         BuildOperationModel(modelBuilder);
+        BuildBindingModel(modelBuilder);
     }
 
     // Frozen initial provider model, independent of the live entity configuration.
@@ -77,6 +78,57 @@ public sealed class PortalSessionDbContextModelSnapshot : ModelSnapshot
                 table.HasCheckConstraint("ck_portal_operations_state", "state IN (1, 2, 3, 4, 5, 6, 7)");
                 table.HasCheckConstraint("ck_portal_operations_result_version", "(state = 4 AND result_version IS NOT NULL AND result_version > 0 AND (result_version = credential_version OR result_version::numeric = credential_version::numeric + 1)) OR (state <> 4 AND result_version IS NULL)");
                 table.HasCheckConstraint("ck_portal_operations_timestamps", "isfinite(created_at) AND isfinite(updated_at) AND isfinite(recovery_deadline) AND updated_at >= created_at AND recovery_deadline > created_at AND recovery_deadline <= created_at + interval '60 seconds'");
+            });
+        });
+    }
+    // Frozen provider model for browser contexts and current Portal slots.
+    internal static void BuildBindingModel(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalBrowserContext", entity =>
+        {
+            entity.Property<byte[]> ("Digest").HasColumnType("bytea").HasColumnName("digest").IsRequired();
+            entity.Property<bool> ("Established").HasColumnType("boolean").HasColumnName("established").IsRequired();
+            entity.Property<DateTime> ("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at").IsRequired();
+            entity.Property<DateTime> ("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at").IsRequired();
+            entity.Property<DateTime> ("AbsoluteDeadline").HasColumnType("timestamp with time zone").HasColumnName("absolute_deadline").IsRequired();
+            entity.HasKey("Digest").HasName("pk_portal_browser_contexts");
+            entity.ToTable("portal_browser_contexts", "portal_auth", table =>
+            {
+                table.HasCheckConstraint("ck_portal_browser_contexts_digest", "octet_length(digest) = 32");
+                table.HasCheckConstraint("ck_portal_browser_contexts_timestamps", "isfinite(created_at) AND isfinite(updated_at) AND isfinite(absolute_deadline) AND updated_at >= created_at AND absolute_deadline > created_at AND (established OR absolute_deadline = created_at + interval '60 seconds')");
+            });
+        });
+        modelBuilder.Entity("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalSlot", entity =>
+        {
+            entity.Property<byte[]> ("ContextDigest").HasColumnType("bytea").HasColumnName("context_digest").IsRequired();
+            entity.Property<int> ("Portal").HasColumnType("integer").HasColumnName("portal").IsRequired();
+            entity.Property<long> ("Generation").HasColumnType("bigint").HasColumnName("generation").IsRequired();
+            entity.Property<int> ("Status").HasColumnType("integer").HasColumnName("status").IsRequired();
+            entity.Property<byte[]> ("BindingDigest").HasColumnType("bytea").HasColumnName("binding_digest");
+            entity.Property<byte[]> ("RootId").HasColumnType("bytea").HasColumnName("root_id");
+            entity.Property<byte[]> ("Issuer").HasColumnType("bytea").HasColumnName("issuer");
+            entity.Property<byte[]> ("Subject").HasColumnType("bytea").HasColumnName("subject");
+            entity.Property<byte[]> ("AuthenticationEpoch").HasColumnType("bytea").HasColumnName("authentication_epoch");
+            entity.Property<DateTime?> ("AbsoluteDeadline").HasColumnType("timestamp with time zone").HasColumnName("absolute_deadline");
+            entity.Property<DateTime> ("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at").IsRequired();
+            entity.Property<DateTime> ("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at").IsRequired();
+            entity.HasKey("ContextDigest", "Portal").HasName("pk_portal_slots");
+            entity.HasOne("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalBrowserContext", null).WithMany().HasForeignKey("ContextDigest").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_portal_slots_context");
+            entity.HasOne("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalRoot", null).WithMany().HasForeignKey("RootId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_portal_slots_root");
+            entity.HasIndex("RootId").HasDatabaseName("ix_portal_slots_root_id");
+            entity.ToTable("portal_slots", "portal_auth", table =>
+            {
+                table.HasCheckConstraint("ck_portal_slots_context_digest", "octet_length(context_digest) = 32");
+                table.HasCheckConstraint("ck_portal_slots_portal", "portal IN (1, 2, 3)");
+                table.HasCheckConstraint("ck_portal_slots_generation", "generation > 0");
+                table.HasCheckConstraint("ck_portal_slots_status", "status IN (1, 2, 3)");
+                table.HasCheckConstraint("ck_portal_slots_binding_digest", "binding_digest IS NULL OR octet_length(binding_digest) = 32");
+                table.HasCheckConstraint("ck_portal_slots_root_id", "root_id IS NULL OR octet_length(root_id) = 32");
+                table.HasCheckConstraint("ck_portal_slots_issuer", "issuer IS NULL OR octet_length(issuer) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_slots_subject", "subject IS NULL OR octet_length(subject) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_slots_epoch", "authentication_epoch IS NULL OR octet_length(authentication_epoch) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_slots_binding", "(status = 1 AND binding_digest IS NULL AND root_id IS NULL AND issuer IS NULL AND subject IS NULL AND authentication_epoch IS NULL AND absolute_deadline IS NULL) OR (status IN (2, 3) AND binding_digest IS NOT NULL AND root_id IS NOT NULL AND issuer IS NOT NULL AND subject IS NOT NULL AND authentication_epoch IS NOT NULL AND absolute_deadline IS NOT NULL)");
+                table.HasCheckConstraint("ck_portal_slots_timestamps", "isfinite(created_at) AND isfinite(updated_at) AND updated_at >= created_at AND (absolute_deadline IS NULL OR (isfinite(absolute_deadline) AND absolute_deadline > created_at))");
             });
         });
     }
