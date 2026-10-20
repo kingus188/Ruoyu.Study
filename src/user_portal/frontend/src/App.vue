@@ -439,6 +439,7 @@ const dismissTip = () => {
 .ip-page.is-session > :not(.vocabulary-area),
 .ip-page.is-session .vocabulary-tabs { display: none; }
 .ip-page.is-session .vocabulary-area { flex: 1; min-height: 0; }
+.ip-page.is-session .vocabulary-area > .learning { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 
 .vocabulary-tabs {
   display: flex;

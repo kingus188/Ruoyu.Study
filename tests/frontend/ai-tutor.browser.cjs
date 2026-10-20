@@ -241,7 +241,8 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     }
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Old student'); await click(page, '[data-tutor-send]')
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
-    await page.locator('.tutor-student').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
+    check(await page.locator('.tutor-student').count() === (width >= 1024 ? 0 : 1), 'the tutor header repeats the student switch only where the portal top bar is hidden')
+    await page.locator(width >= 1024 ? '.student-switch' : '.tutor-student').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
     check(true, 'the student selector opens above the tutor and accepts real pointer clicks')
     await page.waitForFunction(() => !document.querySelector('.tutor-message')); gates.shift()()
     check(await page.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'student switch releases previews')

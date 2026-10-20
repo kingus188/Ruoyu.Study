@@ -134,7 +134,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
@@ -144,7 +144,8 @@ const { studying, finished, answered, answeredCorrect, progress, nextMode, start
 const desktop = useMediaQuery(DESKTOP_QUERY)
 // Lets the page give a desktop study session the whole content area.
 watch(() => studying.value && desktop.value, active => emit('session', active), { immediate: true })
-onUnmounted(() => emit('session', false))
+// Emit before unmounting: Vue drops events from an already unmounted component.
+onBeforeUnmount(() => emit('session', false))
 const layer = ref<HTMLElement | null>(null)
 const letterInputs = new Map<number, HTMLInputElement>()
 const questionArea = ref<HTMLElement | null>(null)
@@ -316,7 +317,6 @@ onUnmounted(() => {
 </script>
 <style scoped>
 .learning { width: 100%; color: var(--color-text-primary); }
-.learning:has(> .study.is-inline) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .today { display: flex; flex-direction: column; gap: 12px; }
 .card { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
 h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }

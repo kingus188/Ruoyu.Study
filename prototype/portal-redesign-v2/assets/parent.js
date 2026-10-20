@@ -2153,6 +2153,7 @@ function createTutorDemo(options) {
     if (inline) host.removeAttribute('aria-modal'); else host.setAttribute('aria-modal', 'true');
     find('[data-tutor-exit]').hidden = inline;
     find('[data-tutor-exit-spacer]').hidden = !inline;
+    find('[data-tutor-student]').hidden = inline;
     draw();
   }
   function leave() { if (host) { reset(); remove(); } }
@@ -2405,7 +2406,8 @@ function createTutorDemo(options) {
   UI.studentId = (STUDENTS.find(function (s) { return s.isDefault; }) || STUDENTS[0]).id;
   resetChildUi();
 
-  PrototypeLayer.query.addEventListener('change', function () { RY.refresh(false); });
+  // Re-place an open study or tutor layer when crossing the desktop breakpoint; other pages keep their state.
+  PrototypeLayer.query.addEventListener('change', function () { if (document.getElementById('studySession') || document.querySelector('[data-tutor]')) RY.refresh(false); });
 
   RY.init({
     role: 'parent',
