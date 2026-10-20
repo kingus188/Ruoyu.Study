@@ -217,7 +217,8 @@ const formatMeta = (student: SharedStudent): string => {
 </script>
 
 <style scoped>
-.student-menu-overlay { position: fixed; inset: 0; z-index: 60; background: var(--color-overlay); }
+/* Above full-screen page layers such as AI tutoring, which can open this selector. */
+.student-menu-overlay { position: fixed; inset: 0; z-index: 70; background: var(--color-overlay); }
 .student-menu { position: absolute; bottom: 0; left: 0; right: 0; width: 100%; max-height: calc(100dvh - 16px); display: flex; flex-direction: column; overscroll-behavior: contain; padding: 0 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface-elevated); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
 .menu-handle { flex: none; width: 32px; height: 4px; margin: 10px auto 0; border-radius: var(--radius-full); background: var(--color-border-hover); }
 .menu-header { display: flex; align-items: center; gap: 12px; padding: 20px 8px; }

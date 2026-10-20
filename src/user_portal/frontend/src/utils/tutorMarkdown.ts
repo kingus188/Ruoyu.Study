@@ -41,8 +41,10 @@ export function pendingMathStart(source: string): number {
   }
   if (open < 0) return source.length
   const tail = source.slice(open)
-  // An unmatched single dollar may be ordinary text; release it at a paragraph break or after a long run.
-  return tail.length > 600 || (close !== '$$' && close !== '\\]' && tail.includes('\n\n')) ? source.length : open
+  // Inline formulas are short and single-line; an unmatched `$` may be ordinary text such as a price,
+  // so release it quickly. Display formulas may span lines but are released after a long run.
+  if (close === '$' || close === '\\)') return tail.length > 120 || tail.includes('\n') ? source.length : open
+  return tail.length > 600 ? source.length : open
 }
 
 // Close bold/code markers that are still open in the paragraph being written, so a streamed
@@ -56,32 +58,34 @@ export function closePendingMarks(source: string): string {
   return text
 }
 
+// Diagnostic macros otherwise write their arguments to the console.
+const baseMacros = { '\\message': '\\text{#1}', '\\errmessage': '\\text{#1}', '\\show': '\\text{#1}' }
+// A fresh macro map per render prevents definitions leaking between replies or streamed renders.
+let macros: Record<string, string> = { ...baseMacros }
+const renderMath = (content: string, displayMode: boolean) => renderToString(content, {
+  displayMode,
+  trust: false,
+  throwOnError: false,
+  errorColor: 'currentColor',
+  maxSize: 10,
+  maxExpand: 100,
+  macros,
+  strict: 'ignore',
+  output: 'htmlAndMathml',
+})
+// Only this configured parser may produce HTML for model replies. It is built once and reused,
+// because streaming renders it up to once per animation frame.
+const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true }).use(tex, { delimiters: 'all', render: renderMath })
+markdown.inline.ruler.before('math_inline_bracket', 'math_inline_display_bracket', inlineDisplay('\\[', '\\]'))
+markdown.inline.ruler.before('math_inline_dollar', 'math_inline_display_dollar', inlineDisplay('$$', '$$'))
+markdown.renderer.rules.math_inline_display = (tokens, index) => renderMath(tokens[index].content, true)
+// Keep model-provided links readable without navigation or remote image requests.
+markdown.renderer.rules.link_open = () => ''
+markdown.renderer.rules.link_close = () => ''
+markdown.renderer.rules.image = (tokens, index) => markdown.utils.escapeHtml(tokens[index].content)
+
 export function renderTutorAnswer(source: string, options: { streaming?: boolean } = {}): string {
-  // A fresh macro map prevents definitions leaking between replies or streamed renders.
-  // Diagnostic macros otherwise write their arguments to the console.
-  const macros = { '\\message': '\\text{#1}', '\\errmessage': '\\text{#1}', '\\show': '\\text{#1}' }
-  const render = (content: string, displayMode: boolean) => renderToString(content, {
-    displayMode,
-    trust: false,
-    throwOnError: false,
-    errorColor: 'currentColor',
-    maxSize: 10,
-    maxExpand: 100,
-    macros,
-    strict: 'ignore',
-    output: 'htmlAndMathml',
-  })
-  // Only this configured parser may produce HTML for model replies.
-  const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true }).use(tex, { delimiters: 'all', render })
-  markdown.inline.ruler.before('math_inline_bracket', 'math_inline_display_bracket', inlineDisplay('\\[', '\\]'))
-  markdown.inline.ruler.before('math_inline_dollar', 'math_inline_display_dollar', inlineDisplay('$$', '$$'))
-  markdown.renderer.rules.math_inline_display = (tokens, index) => render(tokens[index].content, true)
-
-  // Keep model-provided links readable without navigation or remote image requests.
-  markdown.renderer.rules.link_open = () => ''
-  markdown.renderer.rules.link_close = () => ''
-  markdown.renderer.rules.image = (tokens, index) => markdown.utils.escapeHtml(tokens[index].content)
-
+  macros = { ...baseMacros }
   const visible = options.streaming ? closePendingMarks(source.slice(0, pendingMathStart(source))) : source
   try {
     return markdown.render(visible)

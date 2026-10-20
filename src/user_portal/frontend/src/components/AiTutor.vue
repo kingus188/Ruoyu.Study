@@ -13,7 +13,7 @@
       data-ai-tutor
       :data-busy="busy"
     >
-      <header class="tutor-bar">
+      <header class="tutor-bar" :inert="confirmingExit">
         <button type="button" class="tutor-icon" aria-label="退出 AI 辅导" data-tutor-exit @click="requestExit">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -30,12 +30,12 @@
         <span v-else class="tutor-icon" aria-hidden="true"></span>
       </header>
 
-      <div v-if="!available" class="tutor-no-student">
+      <div v-if="!available" class="tutor-no-student" :inert="confirmingExit">
         <h2>先选择一名学生</h2>
         <button type="button" class="tutor-button" @click="$emit('students')">选择学生</button>
       </div>
 
-      <div v-else class="tutor-stage">
+      <div v-else class="tutor-stage" :inert="confirmingExit">
         <div ref="thread" class="tutor-thread" role="log" aria-label="AI 辅导对话" aria-live="off" tabindex="0" @scroll="trackScroll">
           <div class="tutor-column">
             <div v-if="!messages.length" class="tutor-intro"><h2>有什么想问的？</h2></div>
@@ -67,7 +67,7 @@
         </button>
       </div>
 
-      <form v-if="available" class="tutor-composer" :class="{ 'is-over': dragOver }" @submit.prevent="submit" @dragover.prevent="dragOver = !busy" @dragleave="dragOver = false" @drop.prevent="dropImage">
+      <form v-if="available" class="tutor-composer" :inert="confirmingExit" :class="{ 'is-over': dragOver }" @submit.prevent="submit" @dragover.prevent="dragOver = !busy" @dragleave="dragOver = false" @drop.prevent="dropImage">
           <div class="tutor-column">
             <div v-if="preview" class="tutor-preview">
               <img :key="preview.url" :src="preview.url" alt="待发送的题目图片" @error="imageFailed"><span>{{ preview.name }}</span>
@@ -132,13 +132,14 @@ const { phase, busy, draft, messages, preview, error, announcement, available, c
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
-const viewport = ref<{ top: number; height: number } | null>(null)
-const frameHeight = computed(() => viewport.value?.height ?? window.innerHeight)
+const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
+const frameHeight = computed(() => viewport.value?.height ?? windowHeight.value)
 // Follow the visual viewport so the composer stays above the on-screen keyboard.
 const layerStyle = computed(() => viewport.value ? { top: `${viewport.value.top}px`, bottom: 'auto', height: `${viewport.value.height}px` } : undefined)
 
 function syncViewport() {
   const visual = window.visualViewport
+  windowHeight.value = window.innerHeight
   viewport.value = visual && Number.isFinite(visual.height) && visual.height > 0 ? { top: visual.offsetTop || 0, height: visual.height } : null
 }
 function nearLatest(element: HTMLElement) { return element.scrollHeight - element.scrollTop - element.clientHeight <= 70 }
