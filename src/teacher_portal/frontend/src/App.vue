@@ -1,7 +1,7 @@
 <template>
   <PortalShell
     role="teacher"
-    role-name="教师端"
+    role-name="教师"
     role-en="TEACHER"
     :user-name="'教师账号'"
     :user-subtitle="subjectLabel || '教学账号'"

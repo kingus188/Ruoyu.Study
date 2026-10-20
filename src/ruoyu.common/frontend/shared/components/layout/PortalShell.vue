@@ -173,7 +173,7 @@ defineEmits<{
 
 const menuOpen = ref(false)
 const menuAnchor = shallowRef<HTMLElement | null>(null)
-const siteLabel = computed(() => props.role === 'parent' ? '学生 / 家长端' : props.roleName)
+const siteLabel = computed(() => props.role === 'parent' ? '学生 / 家长' : props.roleName)
 const accountMenuLabel = computed(() => `账号菜单，当前${siteLabel.value}`)
 
 const openAccountMenu = (event: MouseEvent) => {

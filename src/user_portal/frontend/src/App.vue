@@ -1,7 +1,7 @@
 <template>
   <PortalShell
     role="parent"
-    role-name="家长端"
+    role-name="家长"
     role-en="FAMILY"
     :user-name="'家庭账号'"
     :user-subtitle="selectedStudent?.name || '家庭学习'"
