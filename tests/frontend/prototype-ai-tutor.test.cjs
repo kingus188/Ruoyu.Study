@@ -9,10 +9,10 @@ const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '../..');
 const entries = [
-  { name: 'paper', file: 'prototype/portal-redesign-v2/parent.html', old: 'records', student: 'stu-cx' },
-  { name: 'rizhi', file: 'prototype/portal-redesign-v3/parent.html', old: 'records', student: 'stu-cx' },
-  { name: 'k3-mobile', file: 'prototype/portal-KimiK3-prototype/user-portal-redesign.html', old: 'home', student: 'c2' },
-  { name: 'k3-desktop', file: 'prototype/portal-KimiK3-prototype/user-portal-pc-redesign.html', old: 'home', student: 'c2' }
+  { name: 'paper', file: 'prototype/portal-redesign-v2/parent.html', old: 'mistakes', student: 'stu-cx' },
+  { name: 'rizhi', file: 'prototype/portal-redesign-v3/parent.html', old: 'mistakes', student: 'stu-cx' },
+  { name: 'k3-mobile', file: 'prototype/portal-KimiK3-prototype/user-portal-redesign.html', old: 'mistake', student: 'c2' },
+  { name: 'k3-desktop', file: 'prototype/portal-KimiK3-prototype/user-portal-pc-redesign.html', old: 'mistake', student: 'c2' }
 ];
 const immersiveEntries = entries.slice(0, 2), k3Entries = entries.slice(2);
 const errors = [], requests = [];
@@ -103,7 +103,7 @@ test('the original paper and Rizhi family destinations still render', async () =
     const page = await pageFor(entry);
     for (const width of [360, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const route of ['records', 'mistakes', 'homework', 'vocab/today', 'vocab/plans', 'vocab/stats', 'me']) {
+      for (const route of ['mistakes', 'homework', 'vocab/today', 'vocab/plans', 'vocab/stats', 'me']) {
         await page.goto(`${base}/${entry.file}#/${route}`);
         assert.ok((await page.locator('#view').innerText()).length > 30, `${entry.name}/${route} renders`);
         assert.ok(await page.evaluate(() => {
@@ -111,6 +111,25 @@ test('the original paper and Rizhi family destinations still render', async () =
           return document.documentElement.scrollWidth <= innerWidth + 1 && view.scrollWidth <= view.clientWidth + 1;
         }), `${entry.name}/${route} has no overflow at ${width}px`);
       }
+    }
+    await page.close();
+  }
+});
+
+test('paper and Rizhi students land on 错题 with upload, 处理中 and confirmed mistakes', async () => {
+  for (const entry of immersiveEntries) {
+    const page = await pageFor(entry, 390);
+    for (const route of ['', 'records']) {
+      await page.goto(`${base}/${entry.file}#/${route}`);
+      await page.locator('#processingSection').waitFor();
+      assert.equal(await page.locator('[data-tab="records"]').count(), 0, `${entry.name} has no 记录 destination`);
+      assert.equal(await page.locator('[data-tab="mistakes"][aria-current="page"]').count() > 0, true, `${entry.name}/${route} opens 错题`);
+      assert.ok(await page.evaluate(() => {
+        const view = document.querySelector('#view'), upload = view.querySelector('[data-act="start-upload"]'), processing = view.querySelector('#processingSection');
+        const confirmed = [...view.querySelectorAll('.section-title')].find(el => el.textContent === '已确认错题');
+        return upload && confirmed && (upload.compareDocumentPosition(processing) & 4) && (processing.compareDocumentPosition(confirmed) & 4);
+      }), `${entry.name} orders upload, 处理中 and confirmed mistakes`);
+      assert.match(await page.locator('#view').innerText(), /试卷、作业、错题本都可以/);
     }
     await page.close();
   }

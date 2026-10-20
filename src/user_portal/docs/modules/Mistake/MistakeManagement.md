@@ -2,7 +2,7 @@
 
 ## 目的与范围
 
-学生在 User Portal 的“错题本”中查看已确认的错题列表和详情，并删除尚未确认的错题。端点由 User Portal 本地 `MistakeController` 提供，不属于共享库；请求与响应示例见 [User Portal API — 错题相关 API](../../api.md#错题相关-api)。
+学生在 User Portal 的“错题”页中查看已确认的错题列表和详情，并删除尚未确认的错题。端点由 User Portal 本地 `MistakeController` 提供，不属于共享库；请求与响应示例见 [User Portal API — 错题相关 API](../../api.md#错题相关-api)。
 
 不在本能力范围内：错题创建（由 Student 识别流程或教师补录产生）、错题审核（Teacher Portal，见 [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)）、错题练习和根因分析。
 
@@ -22,6 +22,7 @@
 
 ## 前端呈现
 
+- 入口：“错题”是学生端登录后的默认一级页。页面从上到下是错题上传区（试卷、校内作业、错题本都可以拍，见 [图片上传](../Image/ImageUpload.md)）、“处理中”区（尚未确认的上传记录，见 [上传记录管理](../UploadRecord/UploadRecordManagement.md#前端呈现)）和已确认错题列表。
 - 学生开通两个及以上学科时，错题本显示学科筛选条并默认选中第一个学科；只开通一个学科时不显示筛选条，查询时自动带上该学科；未开通学科时不带 `subject`。
 - 列表与详情展示 `description`（错题根因），为空时不显示占位文字。
 

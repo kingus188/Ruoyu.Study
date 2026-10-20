@@ -834,7 +834,7 @@
       return '<button type="button" data-demo="' + l.key + '">' + icon(l.icon || 'dot', 13) + '<span>' + esc(l.label) + '</span><span class="tag">' + esc(l.tag || '') + '</span></button>';
     }).join('');
     var portals = '<div class="sep"></div>' +
-      (config.role !== 'parent' ? '<a href="parent.html' + (config.role === 'teacher' ? '#/mistakes' : '#/records') + '">' + icon('user', 13) + '学生' + '<span class="tag">STUDENT</span></a>' : '') +
+      (config.role !== 'parent' ? '<a href="parent.html#/mistakes">' + icon('user', 13) + '学生' + '<span class="tag">STUDENT</span></a>' : '') +
       (config.role !== 'teacher' ? '<a href="teacher.html' + (config.role === 'parent' ? '#/review' : '#/review') + '">' + icon('review', 13) + '教师' + '<span class="tag">TEACHER</span></a>' : '') +
       (config.role !== 'assistant' ? '<a href="assistant.html">' + icon('upload', 13) + '助教' + '<span class="tag">ASSISTANT</span></a>' : '') +
       '<a href="index.html">' + icon('bookOpen', 13) + '设计说明' + '<span class="tag">INDEX</span></a>';

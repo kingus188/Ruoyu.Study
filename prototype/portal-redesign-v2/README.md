@@ -21,7 +21,7 @@ python3 -m http.server 8080
 | 页面 | 入口 | 主要场景 |
 |---|---|---|
 | 设计说明 | `index.html` | 设计概念、三端入口、取舍说明、走查路径 |
-| 学生端 | `parent.html` | 记录、上传、错题、作业、单词、AI 辅导、账号 |
+| 学生端 | `parent.html` | 错题（上传、处理中、已确认错题）、作业、单词、AI 辅导、账号 |
 | 教师端 | `teacher.html` | 待审核、错题、作业、单词、账号 |
 | 助教端 | `assistant.html` | 代传上传、记录、审核、错题、账号 |
 
@@ -32,8 +32,7 @@ python3 -m http.server 8080
 ### 支持的深链
 
 ```text
-parent.html#/records            学生端 · 记录
-parent.html#/mistakes           学生端 · 错题
+parent.html#/mistakes           学生端 · 错题（默认；旧 #/records 也打开这里）
 parent.html#/homework           学生端 · 作业
 parent.html#/vocab/today        学生端 · 今日单词
 parent.html#/vocab/plans        学生端 · 单词计划
@@ -101,8 +100,8 @@ assistant.html#/me              助教端 · 我的
 |---|---|
 | 密码登录、手机验证码登录、自动注册提示、改密、退出 | 登录页、我的 |
 | `students` 列表、默认学生、切换学生 | 顶栏学生切换、我的 |
-| 上传图片、SHA-256 指纹去重、分片上传、9 张上限、图片最大 15MB | 记录页与上传抽屉 |
-| 上传记录状态：`processing`（含待处理 / 处理中）、内部 UnderReview 映射的 `completed`、`failed`、`returned` | 记录状态、时间线与状态说明 |
+| 上传图片、SHA-256 指纹去重、分片上传、9 张上限、图片最大 15MB | 错题页上传区与上传抽屉 |
+| 上传记录状态：`processing`（含待处理 / 处理中）、内部 UnderReview 映射的 `completed`、`failed`、`returned` | 错题页「处理中」状态、时间线与状态说明 |
 | 退回原因、追加图片、删除单张、删除记录、再次提交；退回状态才允许追加/重提 | 记录详情 |
 | 已确认错题列表、学科筛选、按年级筛选（后端 query 支持，当前 UI 未展示）、详情只读、图片预览 | 错题本 |
 | 普通作业：待提交、待批阅、已批阅；每次 9 张、单份累计 30 张；备注 ≤ 500 字；正确率 / 分数制 / 仅评语 | 作业与提交抽屉 |

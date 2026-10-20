@@ -61,7 +61,7 @@ async function open(width, height, empty = false, keyboard = false) {
     }
   }, { students, userInfo, empty, keyboard })
   await page.goto(base)
-  await page.getByRole('heading', { name: '记录', exact: true }).waitFor()
+  await page.getByRole('heading', { name: '错题', exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'AI 辅导', exact: true }).evaluate(el => el.click())
   await page.locator('[data-ai-tutor]').waitFor()
@@ -267,7 +267,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
       check(await page.locator('[data-tutor-leave]').count() === 1, 'Escape asks to leave as well')
       await click(page, '[data-tutor-leave]'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
       check(await page.evaluate(() => !document.querySelector('.portal-shell').inert && document.body.style.overflow === ''), 'leaving restores the portal shell and page scrolling')
-      check(await page.getByRole('heading', { name: '记录', exact: true }).isVisible(), 'leaving returns to the previous destination')
+      check(await page.getByRole('heading', { name: '错题', exact: true }).isVisible(), 'leaving returns to the previous destination')
       await page.getByRole('button', { name: 'AI 辅导', exact: true }).evaluate(el => el.click())
       check(await page.locator('.tutor-message').count() === 0, 'leaving clears the conversation')
       await page.keyboard.press('Escape'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
@@ -275,8 +275,8 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     } else {
       await page.keyboard.press('Escape')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'desktop Escape keeps the in-page conversation')
-      await page.locator('.rail-nav-item').filter({ hasText: '记录' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
-      check(await page.getByRole('heading', { name: '记录', exact: true }).isVisible(), 'the navigation rail stays usable beside the desktop tutor')
+      await page.locator('.rail-nav-item').filter({ hasText: '错题' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
+      check(await page.getByRole('heading', { name: '错题', exact: true }).isVisible(), 'the navigation rail stays usable beside the desktop tutor')
       await page.locator('.rail-nav-item').filter({ hasText: 'AI 辅导' }).click()
       check(await page.locator('.tutor-message').count() === 0, 'leaving the desktop tutor clears the conversation')
     }

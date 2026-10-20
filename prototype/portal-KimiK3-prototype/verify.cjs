@@ -29,6 +29,8 @@ async function pageFor(role, pc, route) {
 async function openRecord(page, id) { await page.locator(`[data-rec="${id}"] [data-act="record"]`).click(); }
 async function family(pc) {
   let page = await pageFor('user', pc, 'home');
+  check(await page.evaluate(() => state.tab==='mistake' && !K3_TABS.some(t => ['home','upload'].includes(t[0]))), 'old student record links open 错题 without a record tab');
+  check(await page.evaluate(() => { const v=document.querySelector('#view'), cam=v.querySelector('#camBig'), proc=v.querySelector('#processingSection'), mk=v.querySelector('.mk-list'); return cam && proc && mk && (cam.compareDocumentPosition(proc) & 4) && (proc.compareDocumentPosition(mk) & 4); }), '错题 shows upload, then 处理中, then confirmed mistakes');
   await openRecord(page, 'p4');
   await page.locator('#rdApp').click(); await page.locator('#apAdd').click(); await page.locator('#apOk').click();
   check(await page.evaluate(() => DB.processing.find(p => p.id==='p4').imgs===3), 'returned append keeps the record');
@@ -38,7 +40,7 @@ async function family(pc) {
   await page.locator('#sheetX').click();
   const failed = await page.evaluate(() => DB.processing.find(p => p.state==='err').id);
   await openRecord(page, failed); check(await page.locator('#rdDel').count()===0, 'failure has no returned-only deletion');
-  await page.locator('#rdRetry').click(); await page.waitForFunction(() => state.tab==='upload');
+  await page.locator('#rdRetry').click(); await page.waitForFunction(() => state.tab==='mistake' && !!document.querySelector('#camBig'));
   check(await page.evaluate(id => DB.processing.some(p => p.id===id),failed), 'reupload retains failed record');
   const before = await page.evaluate(() => REC.list().length);
   await page.locator('#camBig').click(); await page.locator('#camBig').click(); await page.locator('#startUp').click();
@@ -50,7 +52,7 @@ async function family(pc) {
   check(await page.evaluate(() => DB.children[1].isDefault), 'explicit default selection');
   await page.close();
 
-  page=await pageFor('user',pc,'home?open=record');
+  page=await pageFor('user',pc,'mistake?open=record');
   await page.evaluate(()=>{DB.processing.find(p=>p.id==='p4').imgs=1;openRecord('p4');});
   await page.locator('#rdDelImg').click(); await page.locator('#cfOk').click();
   check(await page.evaluate(()=>!DB.processing.some(p=>p.id==='p4')),'deleting last returned image removes record');
@@ -138,7 +140,7 @@ async function staff(role,pc) {
   browser=await chromium.launch({headless:true});let routes=0;
   for(const pc of ['','-pc'])for(const role of ['user','teacher','assistant']){
     const page=await pageFor(role,pc,'me');
-    const tabs=role==='user'?['home','mistake','homework','upload','vocab','plans','stats','tutor','me']:role==='teacher'?['review','mistake','work','vocab','me']:['upload','home','review','mistake','me'];
+    const tabs=role==='user'?['mistake','homework','vocab','plans','stats','tutor','me']:role==='teacher'?['review','mistake','work','vocab','me']:['upload','home','review','mistake','me'];
     for(const width of pc?[1024,1440]:[360,390])for(const tab of tabs){
       await page.setViewportSize({width,height:pc?1000:844});await page.goto(`${base}/${role}-portal${pc}-redesign.html#/${tab}`);
       check((await page.locator('#view').innerText()).length>20,`${role}${pc}/${tab} renders`);

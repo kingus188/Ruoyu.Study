@@ -50,14 +50,17 @@
 
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
-    <div class="list-stats">
+    <div v-if="!props.compactEmpty || recordList.length > 0" class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
 
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <div v-if="isLoading" key="loading">
+        <p v-if="props.compactEmpty && recordList.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
+          {{ isLoading ? '正在读取处理进度…' : '暂无处理中的图片，上传后会显示在这里。' }}
+        </p>
+        <div v-else-if="isLoading" key="loading">
           <SkeletonCard :count="3" />
         </div>
         <EmptyState
@@ -238,9 +241,12 @@ const emit = defineEmits<{
 const props = withDefaults(defineProps<{
   category?: string
   embedded?: boolean
+  // Collapse the empty state to one quiet line so a section above other content stays small.
+  compactEmpty?: boolean
 }>(), {
   category: 'upload',
   embedded: false,
+  compactEmpty: false,
 })
 
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
@@ -1238,6 +1244,15 @@ const handleDetailDelete = (record: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.compact-empty {
+  margin: 0;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-muted);
 }
 
 .record-list-wrapper.embedded {

@@ -1,6 +1,6 @@
 /* ==========================================================================
    若愚智库 · 学生端 / STUDENT PORTAL
-   Grounded in user_portal: records / mistakes / homework / vocabulary / account.
+   Grounded in user_portal: mistakes (upload, in-progress, confirmed) / homework / vocabulary / account.
    Prototype data only. No backend calls.
    ========================================================================== */
 (function () {
@@ -213,7 +213,6 @@
     mistakeSubject: 2,
     mistakeGrade: 'all',
     homeworkFilter: 'all',
-    recordFilter: 'all',
     quiz: null,
     epPage: 0,
     uploadDraft: []
@@ -314,7 +313,7 @@
       '<span class="hero-seal">采</span>' +
       '<div class="hero-copy"><div class="hero-eyebrow">错题采集 · CAPTURE</div>' +
       '<h2>把今天的错题，<br>留在纸上。</h2>' +
-      '<p>拍照上传，自动去重与识别，确认后归入错题本。</p></div>' +
+      '<p>拍下错题 · 试卷、作业、错题本都可以。自动去重与识别，确认后归入错题本。</p></div>' +
       '<div class="hero-actions">' +
         '<button type="button" class="btn btn--paper" data-act="start-upload">' + icon('camera', 16) + '拍摄错题</button>' +
         '<button type="button" class="btn btn--secondary btn--hero-ghost" data-act="start-upload">' + icon('image', 16) + '从相册选择</button>' +
@@ -354,51 +353,24 @@
       '</span>' +
     '</div>';
   }
-  function renderRecords() {
-    var d = currentData();
-    var recs = d.records;
-    var actionCount = recs.filter(function (r) { return r.status === 'failed' || r.status === 'returned'; }).length;
-    var processing = recs.filter(function (r) { return r.status === 'processing'; }).length;
-    var underReview = recs.filter(function (r) { return r.status === 'under_review'; }).length;
-    var filter = UI.recordFilter;
-    var shown = recs.filter(function (r) {
-      if (filter === 'attention') return r.status === 'failed' || r.status === 'returned';
-      if (filter === 'active') return r.status === 'processing' || r.status === 'under_review';
-      return true;
-    });
-    var filters = [
-      { key: 'all', label: '全部', count: recs.length },
-      { key: 'active', label: '进行中', count: processing + underReview },
-      { key: 'attention', label: '需要处理', count: actionCount }
-    ];
+  function renderProcessing() {
+    var recs = currentData().records;
+    var actionCount = recordActionCount();
     var attention = actionCount ? '<div class="attention">' +
       '<span class="attention-icon">' + icon('flag', 15) + '</span>' +
-      '<div style="min-width:0"><b>' + actionCount + ' 条记录需要你处理</b><p>退回的记录补拍后可再次提交；识别失败的记录可以删除后重新拍摄。</p></div>' +
-      '<button type="button" class="btn btn--secondary btn--sm" data-act="filter-records" data-filter="attention">查看</button>' +
+      '<div style="min-width:0"><b>' + actionCount + ' 条需要你处理</b><p>退回的记录补拍后可再次提交；识别失败的记录可以删除后重新拍摄。</p></div>' +
     '</div>' : '';
-    var list = shown.length ? '<div class="record-grid">' + shown.map(recordCard).join('') + '</div>' :
-      emptyBox('ok', filter === 'attention' ? '没有需要处理的记录' : '还没有上传记录',
-        filter === 'attention' ? '所有记录都在正常流转。' : '拍下第一张错题，AI 会帮你识别学科与错因。',
-        '<button type="button" class="btn btn--primary btn--sm" data-act="start-upload">' + icon('camera', 14) + '上传第一张</button>');
-    var filterChips = '<div class="chips">' + filters.map(function (f) {
-      return '<button type="button" class="chip ' + (filter === f.key ? 'on' : '') + '" data-act="filter-records" data-filter="' + f.key + '">' + f.label + ' <span class="n">' + f.count + '</span></button>';
-    }).join('') + '</div>';
-    return '<div class="page page--wide">' +
-      pageHead({ cn: '我的学习', en: 'RECORDS' }, '记录',
-        '上传、识别、审核，每一步都看得见。',
-        '<span class="page-head-note">' + icon('cloud', 13) + '图片仅用于识别与审核</span>') +
-      renderHero() +
-      '<section class="section">' +
-        '<div class="section-head"><h2 class="section-title">上传记录</h2><span class="section-count">' + recs.length + ' 条</span>' +
-          '<button type="button" class="section-link" data-act="go-mistakes">去错题本 ' + icon('arrowRight', 13) + '</button></div>' +
-        attention +
-        '<div style="margin-top:14px">' + filterChips + '</div>' +
-        '<div style="margin-top:12px">' + list + '</div>' +
-      '</section>' +
-      '<section class="section">' +
-        '<div class="note">' + icon('info', 14) + '<span>上传记录只是图片容器，不带学科、年级或分类；这些信息由 AI 识别、老师在审核时确认。记录被确认后会从待处理列表消失，并出现在错题本。</span></div>' +
-      '</section>' +
-    '</div>';
+    var body = recs.length ? attention + '<div class="record-grid" style="margin-top:12px">' + recs.map(recordCard).join('') + '</div>' :
+      '<p class="hint" data-processing-empty style="margin-top:6px">暂无处理中的图片，上传后会显示在这里。</p>';
+    return '<section class="section" id="processingSection" data-processing>' +
+      '<div class="section-head"><h2 class="section-title">处理中</h2><span class="section-count">' + recs.length + ' 条</span></div>' +
+      (recs.length ? '<p class="hint" style="margin:2px 0 10px">识别中、待老师确认和需要补拍的图片。老师确认后会收进下方错题本。</p>' : '') +
+      body +
+    '</section>';
+  }
+  function scrollToProcessing() {
+    var el = document.getElementById('processingSection');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   /* ----- upload dialog (self-contained) ----- */
@@ -431,7 +403,7 @@
               '<div class="up-stage" data-stage="1"><span>2</span><div><b>分片上传</b><small>弱网下也能稳定完成</small></div></div>' +
               '<div class="up-stage" data-stage="2"><span>3</span><div><b>建立记录</b><small>提交后进入 AI 识别队列</small></div></div>' +
             '</div>' +
-            '<p class="hint" style="text-align:center;margin-top:14px">不会显示虚假的处理百分比，AI 识别的状态会在记录中更新。</p>' +
+            '<p class="hint" style="text-align:center;margin-top:14px">上传完成后，可在错题页的「处理中」查看识别与审核状态。</p>' +
           '</div>';
         return;
       }
@@ -447,7 +419,7 @@
               '<div class="pipe-step"><span class="pipe-dot">3</span><span class="pipe-label">老师确认</span></div>' +
               '<div class="pipe-step"><span class="pipe-dot">4</span><span class="pipe-label">进入错题本</span></div>' +
             '</div>' +
-            '<div class="note note--accent" style="margin-top:18px;text-align:left">' + icon('info', 14) + '<span>可以在「记录」里查看处理状态。如果被退回，退回原因会附在记录上。</span></div>' +
+            '<div class="note note--accent" style="margin-top:18px;text-align:left">' + icon('info', 14) + '<span>可以在错题页的「处理中」查看处理状态。如果被退回，退回原因会附在这条图片上。</span></div>' +
           '</div>';
         return;
       }
@@ -556,12 +528,12 @@
           };
           currentData().records.unshift(record);
           UI.uploadDraft = [];
-          if (footEl) footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-up-more>继续上传</button><button type="button" class="btn btn--primary" data-up-done>查看记录</button>';
+          if (footEl) footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-up-more>继续上传</button><button type="button" class="btn btn--primary" data-up-done>查看处理进度</button>';
           var done = footEl.querySelector('[data-up-done]');
           if (done) done.addEventListener('click', function () {
             RY.closeDialog();
-            UI.recordFilter = 'all';
-            RY.refresh();
+            if (RY.state.tab !== 'mistakes') RY.go('mistakes'); else RY.refresh();
+            setTimeout(scrollToProcessing, 120);
           });
           var more = footEl.querySelector('[data-up-more]');
           if (more) more.addEventListener('click', function () {
@@ -832,17 +804,19 @@
       return '<button type="button" class="chip ' + (UI.mistakeSubject === s ? 'on' : '') + '" data-act="mistake-subject" data-subject="' + s + '">' + RY.SUBJECTS[s].name + ' <span class="n">' + subjectCounts(d.mistakes, s) + '</span></button>';
     }).join('') + '</div></div>' : '';
     var gradeBtn = '<button type="button" class="filter-btn ' + (UI.mistakeGrade !== 'all' ? 'on' : '') + '" data-act="mistake-grade-sheet">' + icon('filter', 13) + (UI.mistakeGrade === 'all' ? '年级' : UI.mistakeGrade) + '</button>';
-    var emptyAction = '<button type="button" class="btn btn--secondary btn--sm" data-act="go-records">' + icon('camera', 14) + '去上传</button>';
+    var emptyAction = '<button type="button" class="btn btn--secondary btn--sm" data-act="start-upload">' + icon('camera', 14) + '拍错题</button>';
     return '<div class="page page--wide">' +
-      pageHead({ cn: '错题归档', en: 'MISTAKES' }, '错题本',
-        '只收录老师确认过的错题。按学科归档，回到最需要弄懂的那一题。',
+      pageHead({ cn: '错题本', en: 'MISTAKES' }, '错题',
+        '拍下错题交给老师确认，确认后的错题按学科归档在这里。',
         '<span class="page-head-note">' + icon('seal', 13) + '已确认错题不可由学生删除</span>') +
+      renderHero() +
+      renderProcessing() +
+      '<div class="section-head" style="margin-top:6px"><h2 class="section-title">已确认错题</h2>' +
+        '<span class="section-count">' + (subs.length ? RY.SUBJECTS[UI.mistakeSubject].name + ' · ' : '') + '共 ' + list.length + ' 道' + (UI.mistakeGrade !== 'all' ? ' · ' + esc(UI.mistakeGrade) : '') + '</span></div>' +
       '<div class="filter-bar">' + (chips || '<div class="pill pill--quiet">' + esc(RY.SUBJECTS[subs[0]].name) + ' · 唯一开放学科</div>') + gradeBtn + '</div>' +
-      '<div class="section-head" style="margin-top:2px"><h2 class="section-title">' + (subs.length ? RY.SUBJECTS[UI.mistakeSubject].name : '错题') + '</h2>' +
-        '<span class="section-count">共 ' + list.length + ' 道' + (UI.mistakeGrade !== 'all' ? ' · ' + esc(UI.mistakeGrade) : '') + '</span></div>' +
       (list.length ? '<div class="mistake-list">' + list.map(mistakeCard).join('') + '</div>' :
         emptyBox('search', '这个学科还没有错题', '上传图片后，AI 会先识别，老师确认后才会出现在这里。', emptyAction)) +
-      '<section class="section"><div class="note">' + icon('info', 14) + '<span>错题本按「确认入库」口径展示；待处理或审核中的图片请到「记录」查看。题目与错因由 AI 生成、老师确认，如需修正请联系老师。</span></div></section>' +
+      '<section class="section"><div class="note">' + icon('info', 14) + '<span>错题本按「确认入库」口径展示；待处理或审核中的图片显示在上方「处理中」。题目与错因由 AI 生成、老师确认，如需修正请联系老师。</span></div></section>' +
     '</div>';
   }
   function openMistake(id) {
@@ -2162,7 +2136,7 @@ function createTutorDemo(options) {
 }
 
   var tutor = createTutorDemo({ escape: esc, icon: icon, skin: 'paper', studentKey: function () { return UI.studentId; }, studentName: function () { return currentStudent().name; }, exit: function () { RY.go(tabBeforeTutor); } });
-  var tabBeforeTutor = 'records';
+  var tabBeforeTutor = 'mistakes';
 
   function resetChildUi() {
     tutor.reset();
@@ -2170,7 +2144,6 @@ function createTutorDemo(options) {
     UI.mistakeSubject = (currentStudent().subjects || [2])[0];
     UI.mistakeGrade = 'all';
     UI.homeworkFilter = 'all';
-    UI.recordFilter = 'all';
     UI.quiz = null;
     UI.epPage = 0;
     UI.uploadDraft = [];
@@ -2229,9 +2202,6 @@ function createTutorDemo(options) {
 
   var actions = {
     'start-upload': function () { openUploadDialog(); },
-    'filter-records': function (el) { UI.recordFilter = el.dataset.filter || 'all'; RY.refresh(); },
-    'go-mistakes': function () { RY.go('mistakes'); },
-    'go-records': function () { RY.go('records'); },
     'open-record': function (el) { openRecord(el.dataset.id); },
     'retake-record': function (el) { retakeRecordDirect(el.dataset.id); },
     'mistake-subject': function (el) { UI.mistakeSubject = +el.dataset.subject; RY.refresh(); },
@@ -2360,12 +2330,11 @@ function createTutorDemo(options) {
 
   function renderTab(tab, sub) {
     if (tab === 'tutor') return tutor.render();
-    if (tab === 'records') return renderRecords();
     if (tab === 'mistakes') return renderMistakes();
     if (tab === 'homework') return renderHomework();
     if (tab === 'vocab') return renderVocabulary(sub || UI.vocabTab || 'today');
     if (tab === 'me') return renderMe();
-    return renderRecords();
+    return renderMistakes();
   }
 
   function homeworkTodoCount() {
@@ -2376,7 +2345,7 @@ function createTutorDemo(options) {
     if (key === 'login') { RY.showAuth(); return; }
     if (key === 'upload') { openUploadDialog(); return; }
     if (key === 'record') {
-      RY.go('records');
+      RY.go('mistakes');
       setTimeout(function () { var r = currentData().records.find(function (x) { return x.status === 'returned'; }) || currentData().records[0]; if (r) openRecord(r.id); }, 260);
       return;
     }
@@ -2423,9 +2392,8 @@ function createTutorDemo(options) {
     },
     canSetDefault: true,
     defaultHint: '设为默认后，下次登录会自动选中这名学生。',
-    defaultTab: 'records',
+    defaultTab: 'mistakes',
     tabs: [
-      { id: 'records', label: '记录', icon: 'records' },
       { id: 'mistakes', label: '错题', icon: 'mistake' },
       { id: 'homework', label: '作业', icon: 'homework' },
       { id: 'vocab', label: '单词', icon: 'vocab' },
@@ -2433,7 +2401,7 @@ function createTutorDemo(options) {
       { id: 'me', label: '我的', icon: 'me' }
     ],
     badge: function (tab) {
-      if (tab === 'records') return recordActionCount() || null;
+      if (tab === 'mistakes') return recordActionCount() || null;
       if (tab === 'homework') return homeworkTodoCount() || null;
       return null;
     },

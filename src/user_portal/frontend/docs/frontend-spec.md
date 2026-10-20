@@ -16,13 +16,13 @@
 
 ```
 src/user_portal/frontend/src/
-├── App.vue                          # 主应用：PortalShell + PageHead + 六个一级页
+├── App.vue                          # 主应用：PortalShell + PageHead + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── AiTutor.vue                  # AI 辅导（真实题目 / 图片与增量详细解答）
 │   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
 │   ├── TextbookAudio.vue             # 教材目录与本次播放控制
-│   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
+│   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有，指向错题页“处理中”区）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 单条记录卡片（user_portal 独有：task 分支/processing 徽章/3 action）
 │   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
@@ -76,15 +76,16 @@ PortalShell（共享布局）
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
    ├─ PageHead（当前一级页）
-   ├─ 记录：UploadZone（紧凑上传）+ RecordList(category="pending", embedded)
-   ├─ 错题：RecordList(category="mistake", embedded)
+   ├─ 错题（默认）：UploadZone（错题上传）→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 单词：VocabularyLearning / VocabularyPlans / VocabularyStats / TextbookAudio
    ├─ AI 辅导：AiTutor（同源认证对话、首条详细解答）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片。移动端使用底部六项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 只用于错题页“处理中”区，列表为空（含首次读取）时只显示一行提示，不显示统计行与空状态插图，有记录时恢复正常卡片。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+
+学生端没有单独的“记录”页：图片上传只服务错题（作业在作业页按任务提交，见 [ADR-0005](../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)），所以上传区、处理中的上传记录和已确认错题都放在错题页。
 
 ---
 
@@ -130,8 +131,8 @@ PortalShell（共享布局）
 
 **登录前后的页面**：
 - 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
-- 登录成功后进入默认一级页“记录”，嵌入的 `RecordList(category="pending")` 挂载并加载数据；退出登录回到 `LoginLanding`，再次登录仍从“记录”开始。
-- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制）；登录后若 `pendingAction` 为 `upload` 或 `view-list`，App 切到“记录”页继续上传或查看列表。
+- 登录成功后进入默认一级页“错题”，页内的处理中列表与已确认错题列表挂载并加载数据；退出登录回到 `LoginLanding`，再次登录仍从“错题”开始；AI 辅导在没有上一页时也退回“错题”。
+- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制）；登录后若 `pendingAction` 为 `upload` 或 `view-list`，App 切到“错题”页继续上传或查看处理中列表。
 
 ### 2. 图片上传
 
@@ -141,7 +142,7 @@ PortalShell（共享布局）
 | 选择上传 | 点击上传区域选择文件 |
 | 指纹去重 | 上传前计算 SHA256，跳过已上传图片 |
 | 分片上传 | 大文件分片上传到 OSS |
-| 上传成功 | 显示成功反馈 + "继续上传"/"查看我的"按钮 |
+| 上传成功 | 显示成功反馈（“识别完成后会出现在下方处理中”）+ "继续上传"/"查看处理进度"按钮；App 收到 `upload-success` 刷新处理中列表，`view-record-list` 刷新并滚动到处理中区 |
 | 未选学生 | 上传时若未选学生，弹出学生选择器 |
 
 **上传流程**：
@@ -152,7 +153,7 @@ PortalShell（共享布局）
 5. 调用 `/api/image/upload` 完成上传
 6. 显示 `UploadSuccess` 组件
 
-### 3. 记录列表（RecordList，嵌在记录 / 错题 / 作业页）
+### 3. 记录列表（RecordList，嵌在错题 / 作业页）
 
 | 功能 | 说明 |
 |------|------|
@@ -437,7 +438,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ## 词汇计划入口
 
-App 一级导航提供记录 / 错题 / 作业 / 单词 / AI 辅导 / 我的；背单词内“今日 / 计划 / 统计 / 教材录音”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
+App 一级导航提供错题 / 作业 / 单词 / AI 辅导 / 我的；背单词内“今日 / 计划 / 统计 / 教材录音”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 FillLetters questions display the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot, without a visible instruction or word-count label. Visible whitespace separates whole-word groups; punctuation stays in its word and original pattern positions and blank order remain intact. Phrases prefer one centered word per row when the entire prompt, audio and answer feedback fit vertically; shorter visual viewports use compact rows without splitting a word. Long words reduce cell width to fit. Compact spacing follows visual height even when layout-viewport media queries do not change; unused pre-answer gaps collapse, and the active blank is kept visible by scrolling only the question area, whose beginning remains reachable. Resize observation is disconnected on unmount. Accessible labels identify the word and blank. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard.
 
