@@ -12,6 +12,8 @@ public sealed class PortalSessionDbContext(DbContextOptions<PortalSessionDbConte
     public DbSet<PortalBrowserContext> BrowserContexts => Set<PortalBrowserContext>();
     public DbSet<PortalSlot> Slots => Set<PortalSlot>();
 
+    public DbSet<PortalHandoff> Handoffs => Set<PortalHandoff>();
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.Options.Extensions.Any(e => e.GetType().Name == "NpgsqlOptionsExtension"))
@@ -26,5 +28,6 @@ public sealed class PortalSessionDbContext(DbContextOptions<PortalSessionDbConte
         modelBuilder.ApplyConfiguration(new PortalRootOperationConfiguration());
         modelBuilder.ApplyConfiguration(new PortalBrowserContextConfiguration());
         modelBuilder.ApplyConfiguration(new PortalSlotConfiguration());
+        modelBuilder.ApplyConfiguration(new PortalHandoffConfiguration());
     }
 }

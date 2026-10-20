@@ -10,6 +10,7 @@ public sealed class PortalSessionDbContextModelSnapshot : ModelSnapshot
         BuildInitialModel(modelBuilder);
         BuildOperationModel(modelBuilder);
         BuildBindingModel(modelBuilder);
+        BuildHandoffModel(modelBuilder);
     }
 
     // Frozen initial provider model, independent of the live entity configuration.
@@ -129,6 +130,82 @@ public sealed class PortalSessionDbContextModelSnapshot : ModelSnapshot
                 table.HasCheckConstraint("ck_portal_slots_epoch", "authentication_epoch IS NULL OR octet_length(authentication_epoch) BETWEEN 1 AND 2048");
                 table.HasCheckConstraint("ck_portal_slots_binding", "(status = 1 AND binding_digest IS NULL AND root_id IS NULL AND issuer IS NULL AND subject IS NULL AND authentication_epoch IS NULL AND absolute_deadline IS NULL) OR (status IN (2, 3) AND binding_digest IS NOT NULL AND root_id IS NOT NULL AND issuer IS NOT NULL AND subject IS NOT NULL AND authentication_epoch IS NOT NULL AND absolute_deadline IS NOT NULL)");
                 table.HasCheckConstraint("ck_portal_slots_timestamps", "isfinite(created_at) AND isfinite(updated_at) AND updated_at >= created_at AND (absolute_deadline IS NULL OR (isfinite(absolute_deadline) AND absolute_deadline > created_at))");
+            });
+        });
+    }
+    // Frozen provider model for one-time handoffs and completion.
+    internal static void BuildHandoffModel(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalHandoff", entity =>
+        {
+            entity.Property<byte[]>("HandleDigest").HasColumnName("handle_digest").HasColumnType("bytea").IsRequired();
+            entity.Property<byte[]>("ContextDigest").HasColumnName("context_digest").HasColumnType("bytea").IsRequired();
+            entity.Property<int>("SourcePortal").HasColumnName("source_portal").HasColumnType("integer").IsRequired();
+            entity.Property<byte[]>("SourceBindingDigest").HasColumnName("source_binding_digest").HasColumnType("bytea").IsRequired();
+            entity.Property<long>("SourceGeneration").HasColumnName("source_generation").HasColumnType("bigint").IsRequired();
+            entity.Property<byte[]>("RootId").HasColumnName("root_id").HasColumnType("bytea").IsRequired();
+            entity.Property<byte[]>("Issuer").HasColumnName("issuer").HasColumnType("bytea").IsRequired();
+            entity.Property<byte[]>("Subject").HasColumnName("subject").HasColumnType("bytea").IsRequired();
+            entity.Property<byte[]>("AuthenticationEpoch").HasColumnName("authentication_epoch").HasColumnType("bytea").IsRequired();
+            entity.Property<int>("TargetPortal").HasColumnName("target_portal").HasColumnType("integer").IsRequired();
+            entity.Property<byte[]>("TargetApplication").HasColumnName("target_application").HasColumnType("bytea").IsRequired();
+            entity.Property<DateTime>("SourceDeadline").HasColumnName("source_deadline").HasColumnType("timestamp with time zone").IsRequired();
+            entity.Property<DateTime>("CreatedAt").HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
+            entity.Property<DateTime>("UpdatedAt").HasColumnName("updated_at").HasColumnType("timestamp with time zone").IsRequired();
+            entity.Property<DateTime>("HandleDeadline").HasColumnName("handle_deadline").HasColumnType("timestamp with time zone").IsRequired();
+            entity.Property<int>("State").HasColumnName("state").HasColumnType("integer").IsRequired();
+            entity.Property<long?>("TargetGeneration").HasColumnName("target_generation").HasColumnType("bigint");
+            entity.Property<byte[]>("TargetBindingDigest").HasColumnName("target_binding_digest").HasColumnType("bytea");
+            entity.Property<byte[]>("OperationId").HasColumnName("operation_id").HasColumnType("bytea");
+            entity.Property<long?>("OperationFence").HasColumnName("operation_fence").HasColumnType("bigint");
+            entity.Property<long?>("CredentialVersion").HasColumnName("credential_version").HasColumnType("bigint");
+            entity.Property<byte[]>("NewBindingDigest").HasColumnName("new_binding_digest").HasColumnType("bytea");
+            entity.Property<long?>("NewGeneration").HasColumnName("new_generation").HasColumnType("bigint");
+            entity.Property<byte[]>("CompletionDigest").HasColumnName("completion_digest").HasColumnType("bytea");
+            entity.Property<byte[]>("CompletionEnvelope").HasColumnName("completion_envelope").HasColumnType("bytea");
+            entity.Property<long?>("ProtectionVersion").HasColumnName("protection_version").HasColumnType("bigint");
+            entity.Property<DateTime?>("SessionDeadline").HasColumnName("session_deadline").HasColumnType("timestamp with time zone");
+            entity.Property<DateTime?>("CompletionDeadline").HasColumnName("completion_deadline").HasColumnType("timestamp with time zone");
+            entity.Property<DateTime?>("CompletedAt").HasColumnName("completed_at").HasColumnType("timestamp with time zone");
+            entity.Property<bool>("Consumed").HasColumnName("consumed").HasColumnType("boolean").IsRequired();
+            entity.HasKey("HandleDigest").HasName("pk_portal_handoffs");
+            entity.HasOne("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalRoot", null).WithMany().HasForeignKey("RootId").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_portal_handoffs_root");
+            entity.HasOne("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalBrowserContext", null).WithMany().HasForeignKey("ContextDigest").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_portal_handoffs_context");
+            entity.HasOne("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalSlot", null).WithMany().HasForeignKey("ContextDigest", "SourcePortal").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_portal_handoffs_source_slot");
+            entity.HasOne("Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence.PortalSlot", null).WithMany().HasForeignKey("ContextDigest", "TargetPortal").OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_portal_handoffs_target_slot");
+            entity.HasIndex("ContextDigest", "SourcePortal").HasDatabaseName("ix_portal_handoffs_source_slot");
+            entity.HasIndex("ContextDigest", "TargetPortal").HasDatabaseName("ix_portal_handoffs_target_slot");
+            entity.HasIndex("ContextDigest").HasDatabaseName("ix_portal_handoffs_context");
+            entity.HasIndex("RootId").HasDatabaseName("ix_portal_handoffs_root");
+            entity.HasIndex("OperationId").HasDatabaseName("ix_portal_handoffs_operation").IsUnique();
+            entity.HasIndex("CompletionDigest").HasDatabaseName("ix_portal_handoffs_completion").IsUnique();
+            entity.HasIndex("ContextDigest", "SourcePortal", "SourceGeneration").HasDatabaseName("ix_portal_handoffs_source").IsUnique().HasFilter("state IN (1, 2)");
+            entity.ToTable("portal_handoffs", "portal_auth", table =>
+            {
+                table.HasCheckConstraint("ck_portal_handoffs_handle_digest", "octet_length(handle_digest) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_context_digest", "octet_length(context_digest) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_source_binding_digest", "octet_length(source_binding_digest) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_source_generation", "source_generation > 0");
+                table.HasCheckConstraint("ck_portal_handoffs_root_id", "octet_length(root_id) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_issuer", "octet_length(issuer) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_handoffs_subject", "octet_length(subject) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_handoffs_authentication_epoch", "octet_length(authentication_epoch) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_handoffs_target_application", "octet_length(target_application) BETWEEN 1 AND 2048");
+                table.HasCheckConstraint("ck_portal_handoffs_target_generation", "target_generation IS NULL OR target_generation > 0");
+                table.HasCheckConstraint("ck_portal_handoffs_target_binding_digest", "target_binding_digest IS NULL OR octet_length(target_binding_digest) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_operation_id", "operation_id IS NULL OR octet_length(operation_id) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_operation_fence", "operation_fence IS NULL OR operation_fence > 0");
+                table.HasCheckConstraint("ck_portal_handoffs_credential_version", "credential_version IS NULL OR credential_version > 0");
+                table.HasCheckConstraint("ck_portal_handoffs_new_binding_digest", "new_binding_digest IS NULL OR octet_length(new_binding_digest) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_new_generation", "new_generation IS NULL OR new_generation > 0");
+                table.HasCheckConstraint("ck_portal_handoffs_completion_digest", "completion_digest IS NULL OR octet_length(completion_digest) = 32");
+                table.HasCheckConstraint("ck_portal_handoffs_protection_version", "protection_version IS NULL OR protection_version > 0");
+                table.HasCheckConstraint("ck_portal_handoffs_portals", "source_portal IN (1, 2, 3) AND target_portal IN (1, 2, 3) AND source_portal <> target_portal");
+                table.HasCheckConstraint("ck_portal_handoffs_state", "state IN (1, 2, 3, 4, 5)");
+                table.HasCheckConstraint("ck_portal_handoffs_timestamps", "isfinite(created_at) AND isfinite(updated_at) AND isfinite(source_deadline) AND isfinite(handle_deadline) AND updated_at >= created_at AND source_deadline > created_at AND handle_deadline > created_at AND handle_deadline <= source_deadline AND handle_deadline <= created_at + interval '60 seconds'");
+                table.HasCheckConstraint("ck_portal_handoffs_claim", "(operation_id IS NULL AND operation_fence IS NULL AND credential_version IS NULL AND target_generation IS NULL AND target_binding_digest IS NULL AND state IN (1, 4, 5)) OR (operation_id IS NOT NULL AND operation_fence IS NOT NULL AND credential_version IS NOT NULL AND target_generation IS NOT NULL AND state IN (2, 3, 4, 5))");
+                table.HasCheckConstraint("ck_portal_handoffs_envelope", "completion_envelope IS NULL OR (octet_length(completion_envelope) BETWEEN 2 AND 65536 AND get_byte(completion_envelope, 0) = 1)");
+                table.HasCheckConstraint("ck_portal_handoffs_completion", "(state <> 3 AND new_binding_digest IS NULL AND new_generation IS NULL AND completion_digest IS NULL AND protection_version IS NULL AND session_deadline IS NULL AND completion_deadline IS NULL AND completed_at IS NULL AND completion_envelope IS NULL AND NOT consumed) OR (state = 3 AND new_binding_digest IS NOT NULL AND new_generation IS NOT NULL AND completion_digest IS NOT NULL AND protection_version IS NOT NULL AND session_deadline IS NOT NULL AND completion_deadline IS NOT NULL AND completed_at IS NOT NULL AND ((NOT consumed AND completion_envelope IS NOT NULL) OR (consumed AND completion_envelope IS NULL)) AND new_generation::numeric = target_generation::numeric + 1 AND isfinite(session_deadline) AND isfinite(completion_deadline) AND isfinite(completed_at) AND completed_at >= created_at AND completed_at < handle_deadline AND session_deadline <= source_deadline AND completion_deadline > completed_at AND completion_deadline <= session_deadline AND completion_deadline <= completed_at + interval '60 seconds')");
             });
         });
     }

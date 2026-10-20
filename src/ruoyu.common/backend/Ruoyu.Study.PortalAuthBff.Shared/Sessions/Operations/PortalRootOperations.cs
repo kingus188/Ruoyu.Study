@@ -1,5 +1,7 @@
+using System.Data;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence;
 using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Protection;
 
@@ -33,26 +35,38 @@ public sealed class PortalRootOperations
         var id = rootId.ToArray();
         return await ExecuteAsync(id, async (db, root, marker, now, token) =>
         {
-            if (!Active(root, now) || root!.Issuer != issuer || root.Subject != subject || root.AuthenticationEpoch != epoch)
-                return Result(PortalOperationOutcome.Refused);
-            if (marker is { State: PortalOperationState.Prepared or PortalOperationState.MayHaveSent }) return Result(PortalOperationOutcome.Busy);
-            if (marker?.Fence == long.MaxValue || root.CredentialVersion == long.MaxValue) return Result(PortalOperationOutcome.Refused);
-            var deadline = now + _recoveryInterval;
-            if (deadline > root.AbsoluteDeadline) deadline = root.AbsoluteDeadline;
-            if (deadline <= now) return Result(PortalOperationOutcome.Refused);
-            var fence = (marker?.Fence ?? 0) + 1;
-            if (marker is null) { marker = new PortalRootOperation { RootId = id }; db.Operations.Add(marker); }
-            marker.OperationId = RandomNumberGenerator.GetBytes(32);
-            marker.Fence = fence;
-            marker.TargetApplication = targetApplication;
-            marker.CredentialVersion = root.CredentialVersion;
-            marker.State = PortalOperationState.Prepared;
-            marker.ResultVersion = null;
-            marker.CreatedAt = marker.UpdatedAt = now;
-            marker.RecoveryDeadline = deadline;
-            await db.SaveChangesAsync(token);
-            return Result(PortalOperationOutcome.Success, marker);
+            return await AcquireInTransactionAsync(db, root, marker, issuer, subject, epoch, targetApplication, now, token);
         }, cancellationToken);
+    }
+
+    // The caller already holds root/marker locks in a sanitized ReadCommitted transaction.
+    // Success is uncommitted and must not escape until the caller's claim commits.
+    internal async Task<PortalOperationResult> AcquireInTransactionAsync(PortalSessionDbContext db, PortalRoot? root,
+        PortalRootOperation? marker, string issuer, string subject, string epoch, string targetApplication,
+        DateTime now, CancellationToken token)
+    {
+        if (db.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted ||
+            !ValidText(issuer) || !ValidText(subject) || !ValidText(epoch) || !ValidText(targetApplication))
+            return Result(PortalOperationOutcome.Invalid);
+        if (!Active(root, now) || root!.Issuer != issuer || root.Subject != subject || root.AuthenticationEpoch != epoch)
+            return Result(PortalOperationOutcome.Refused);
+        if (marker is { State: PortalOperationState.Prepared or PortalOperationState.MayHaveSent }) return Result(PortalOperationOutcome.Busy);
+        if (marker?.Fence == long.MaxValue || root.CredentialVersion == long.MaxValue) return Result(PortalOperationOutcome.Refused);
+        var deadline = now + _recoveryInterval;
+        if (deadline > root.AbsoluteDeadline) deadline = root.AbsoluteDeadline;
+        if (deadline <= now) return Result(PortalOperationOutcome.Refused);
+        var fence = (marker?.Fence ?? 0) + 1;
+        if (marker is null) { marker = new PortalRootOperation { RootId = root.Id }; db.Operations.Add(marker); }
+        marker.OperationId = RandomNumberGenerator.GetBytes(32);
+        marker.Fence = fence;
+        marker.TargetApplication = targetApplication;
+        marker.CredentialVersion = root.CredentialVersion;
+        marker.State = PortalOperationState.Prepared;
+        marker.ResultVersion = null;
+        marker.CreatedAt = marker.UpdatedAt = now;
+        marker.RecoveryDeadline = deadline;
+        await db.SaveChangesAsync(token);
+        return Result(PortalOperationOutcome.Success, marker);
     }
 
     public async Task<PortalOperationResult> PrepareToSendAsync(PortalOperationReceipt receipt, CancellationToken cancellationToken = default)
@@ -61,6 +75,14 @@ public sealed class PortalRootOperations
         var result = await ExecuteAsync(receipt.RootId, async (db, root, marker, now, token) =>
         {
             if (!Matches(root, marker, receipt) || marker!.State != PortalOperationState.Prepared) return Result(PortalOperationOutcome.Stale);
+            if (!Active(root, now) || now >= marker.RecoveryDeadline) return Result(PortalOperationOutcome.Refused);
+            // Standalone operations remain supported. An associated handoff must still be claimed.
+            // A terminal local handle never releases new send authority. Previously released bytes cannot be recalled.
+            var handoff = (await db.Handoffs.FromSqlInterpolated($"SELECT * FROM portal_auth.portal_handoffs WHERE operation_id={marker.OperationId} FOR UPDATE")
+                .AsNoTracking().ToListAsync(token)).SingleOrDefault();
+            now = await NowAsync(db, token);
+            if (handoff is not null && (handoff.State != PortalHandoffState.Claimed || now >= handoff.HandleDeadline))
+                return Result(PortalOperationOutcome.Refused);
             if (!Active(root, now) || now >= marker.RecoveryDeadline) return Result(PortalOperationOutcome.Refused);
             if (!_protector.TryUnprotect(Context(root!, root!.CredentialVersion), root.RefreshEnvelope, out var refresh))
             {
