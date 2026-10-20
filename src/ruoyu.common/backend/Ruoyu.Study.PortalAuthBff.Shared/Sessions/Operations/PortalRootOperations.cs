@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
-using Npgsql;
 using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Persistence;
 using Ruoyu.Study.PortalAuthBff.Shared.Sessions.Protection;
 
@@ -24,14 +22,7 @@ public sealed class PortalRootOperations
         if (_recoveryInterval <= TimeSpan.Zero || _recoveryInterval > TimeSpan.FromSeconds(60) || _recoveryInterval.Ticks % 10 != 0)
             throw new ArgumentException("Invalid Portal recovery interval.");
         _protector = protector;
-        try
-        {
-            using var context = new PortalSessionDbContext(options);
-            var connection = new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString()) { IncludeErrorDetail = false };
-            _options = new DbContextOptionsBuilder<PortalSessionDbContext>(options).UseNpgsql(connection.ConnectionString)
-                .EnableSensitiveDataLogging(false).EnableDetailedErrors(false).UseLoggerFactory(NullLoggerFactory.Instance).LogTo(_ => { }, Microsoft.Extensions.Logging.LogLevel.None).Options;
-        }
-        catch (Exception) { throw new ArgumentException("Invalid Portal database options."); }
+        _options = PortalSessionOptions.Sanitize(options);
     }
 
     public async Task<PortalOperationResult> AcquireAsync(byte[] rootId, string issuer, string subject, string epoch,
