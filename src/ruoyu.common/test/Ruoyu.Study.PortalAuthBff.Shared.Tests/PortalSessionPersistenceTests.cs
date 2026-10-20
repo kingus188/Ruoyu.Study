@@ -24,6 +24,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
 {
     private PortalPostgresDatabase _database = null!;
     private const string Migration = "20261020000100_InitialPortalRoots";
+    private static readonly string[] AllMigrations = [Migration, "20261020000200_PortalRootOperations"];
     private static readonly DateTime Created = new(2026, 10, 20, 0, 0, 0, DateTimeKind.Utc);
 
     public async Task InitializeAsync() => _database = await PortalPostgresDatabase.CreateAsync();
@@ -42,6 +43,12 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
     {
         await using var context = _database.Context();
         await context.Database.MigrateAsync();
+    }
+
+    private async Task MigrateInitialAsync()
+    {
+        await using var context = _database.Context();
+        await context.GetService<IMigrator>().MigrateAsync(Migration);
     }
 
     private async Task InsertAsync(PortalRoot root)
@@ -113,7 +120,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
             await provisioned.Database.MigrateAsync();
         else
             provisioned.Database.Migrate();
-        Assert.Equal(new[] { Migration }, await provisioned.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(AllMigrations, await provisioned.Database.GetAppliedMigrationsAsync());
         Assert.Single(await provisioned.Roots.ToListAsync());
         await AssertSentinelsAsync();
     }
@@ -125,8 +132,8 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
         await MigrateAsync();
         await using var context = _database.Context();
         Assert.False(context.Database.HasPendingModelChanges());
-        Assert.Equal(new[] { Migration }, await context.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(2L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
+        Assert.Equal(AllMigrations, await context.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(3L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
         Assert.Equal(12L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema='portal_auth' AND table_name='portal_roots'"));
         Assert.Equal(7L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema='portal_auth' AND table_name='portal_roots' AND data_type='bytea'"));
         Assert.Equal(3L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema='portal_auth' AND table_name='portal_roots' AND data_type='timestamp with time zone'"));
@@ -246,7 +253,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
         await _database.ExecuteAsync("DROP TABLE portal_auth.portal_roots");
         await MigrateAsync();
         await using var context = _database.Context();
-        Assert.Equal(new[] { Migration }, await context.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(AllMigrations, await context.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]
@@ -264,7 +271,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
         Assert.Equal(0L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
         await MigrateAsync();
         await using var reader = _database.Context();
-        Assert.Equal(new[] { Migration }, await reader.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(AllMigrations, await reader.Database.GetAppliedMigrationsAsync());
     }
 
     [Fact]
@@ -282,7 +289,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
             Assert.Equal(0L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
             await MigrateAsync();
             await using var reader = _database.Context();
-            Assert.Equal(new[] { Migration }, await reader.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(AllMigrations, await reader.Database.GetAppliedMigrationsAsync());
         }
         finally { await _database.ExecuteAsync($"DROP ROLE {role}"); }
     }
@@ -290,10 +297,10 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
     [Fact]
     public async Task DowngradeOnlyDropsEmptyOwnedTableAndPopulatedRefusalPreservesHistory()
     {
-        await SentinelsAsync(); await MigrateAsync();
+        await SentinelsAsync(); await MigrateInitialAsync();
         await using (var context = _database.Context()) await context.GetService<IMigrator>().MigrateAsync("0");
         Assert.Equal(1L, await _database.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='portal_auth'"));
-        await AssertSentinelsAsync(); await MigrateAsync();
+        await AssertSentinelsAsync(); await MigrateInitialAsync();
         var root = Root(); await InsertAsync(root);
         await using (var context = _database.Context())
             Assert.NotNull(await Record.ExceptionAsync(() => context.GetService<IMigrator>().MigrateAsync("0")));
@@ -311,7 +318,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
         AuthenticationEpoch = root.AuthenticationEpoch, CredentialVersion = root.CredentialVersion
     };
 
-    private static async Task<string> DockerAsync(params string[] args)
+    internal static async Task<string> DockerAsync(params string[] args)
     {
         var start = new ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in args) start.ArgumentList.Add(arg);
@@ -420,7 +427,7 @@ public sealed class PortalSessionPersistenceTests : IAsyncLifetime
     [Fact]
     public async Task DependentForeignKeyPreventsEmptyRootTableDrop()
     {
-        await MigrateAsync();
+        await MigrateInitialAsync();
         await _database.ExecuteAsync("CREATE TABLE portal_auth.test_future_operation(root_id bytea REFERENCES portal_auth.portal_roots(id))");
         await using (var context = _database.Context())
             Assert.NotNull(await Record.ExceptionAsync(() => context.GetService<IMigrator>().MigrateAsync("0")));
