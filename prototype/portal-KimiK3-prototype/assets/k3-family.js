@@ -28,7 +28,7 @@ function calendarFromWeek(c){
 function openHwDetail(id){
   const f=findHw(id);if(!f)return;const {h,kind}=f;
   if(h.type==='vocab'){
-    openSheet({title:'背单词作业',body:`<h3>${esc(h.title)}</h3><div class="note-box">${h.stats.learnedWords}/${h.stats.totalWords} 词 · 打卡 ${h.stats.checkInDays}/${h.stats.elapsedDays} 天</div><p class="f-hint">完成每日新词与范围内复习即自动打卡。</p>`,foot:'<button class="btn btn-primary btn-block" id="hdGo">进入每日学习</button>'});$('#hdGo').onclick=()=>{closeSheet();go('vocab');};return;
+    openSheet({title:'背单词作业',body:`<h3>${esc(h.title)}</h3><div class="note-box">${h.stats.learnedWords}/${h.stats.totalWords} 词 · 打卡 ${h.stats.checkInDays}/${h.stats.elapsedDays} 天</div><p class="f-hint">完成每日新词与范围内复习即自动打卡。</p>`,foot:'<button class="btn btn-primary btn-block" id="hdGo">进入每日学习</button>'});$('#hdGo').onclick=()=>{closeSheet();go('daily');};return;
   }
   const checkin=kind==='checkin';
   const result=h.gradingType==='CommentOnly'?'已批阅（仅评语）':h.gradingType==='Percentage'?`${h.score}%`:`${h.score}/${h.maxScore} 分`;
@@ -37,8 +37,26 @@ function openHwDetail(id){
   const act=$('#hdAct');if(act)act.onclick=()=>checkin?openCheckin():openSubmit(id);
 }
 
+/* 日常 hosts daily study modules; 背单词 is live, the others are announced but not yet available. */
+const DAILY_MODULES = [
+  { key:'vocab', name:'背单词', icon:'abc' },
+  { key:'knowledge', name:'每日知识点', icon:'bulb', soon:true },
+  { key:'listen', name:'听课文', icon:'listen', soon:true }
+];
+function dailyVocabStatus(){
+  const v = vocOf(), t = v.today;
+  if (!v.plans.active || !t) return v.freeDue ? `${v.freeDue} 个到期复习` : '暂无计划';
+  return t.dayCompleted ? '今天已打卡' : `新词 ${t.newWords.learned}/${t.newWords.target}`;
+}
+function rDailyModules(){
+  return `<div class="daily-mods${IS_PC?' pc':''}" aria-label="日常学习内容">${DAILY_MODULES.map(m => m.soon
+    ? `<div class="daily-mod soon" aria-disabled="true"><span class="dm-ic">${ic(m.icon,20)}</span><span class="dm-name">${m.name}</span><span class="dm-sub">即将上线</span></div>`
+    : `<button class="daily-mod on" aria-current="true"><span class="dm-ic">${ic(m.icon,20)}</span><span class="dm-name">${m.name}</span><span class="dm-sub">${esc(dailyVocabStatus())}</span></button>`).join('')}</div>`;
+}
+
 function k3FamilyInit(){
   QPOOL.review.push(...PrototypePhrase.examples);
+  EXT_VIEWS.daily = { r: () => `<section class="sec">${rDailyModules()}</section>${EXT_VIEWS.vocab.r()}`, bind: view => EXT_VIEWS.vocab.bind(view) };
   EXT_OPEN.phrase = () => { VQ.q = null; VQ.run = null; VQ.i.review = QPOOL.review.findIndex(q => q.phraseDemo); vNext('review'); };
   Object.values(DB.homework).forEach(hw=>{if(hw.checkin){const c=hw.checkin;c.todayIndex=Math.max(0,c.week.indexOf('today'));c.week=c.week.map(s=>s==='late'?'ok':s);c.done=c.week.filter(s=>s==='ok').length;c.todaySubmitted=false;}});
 }
@@ -80,7 +98,7 @@ function createTutorDemo(options) {
   }
   function content() {
     var subtitles = { paper: '把一道难题，慢慢讲明白。', rizhi: '每一个「为什么」，都值得一起想明白。', k3: '带着问题来，带着思路走。' };
-    return '<header class="tutor-heading"><div><span class="tutor-eyebrow">LEARN TO THINK · 一题一解</span><h1>AI 辅导</h1><p>' + subtitles[options.skin] + '</p></div>' + button('new', icon('plus', 16) + ' 开始新题') + '</header>' +
+    return '<header class="tutor-heading"><div><span class="tutor-eyebrow">LEARN TO THINK · 一题一解</span><h1>答疑</h1><p>' + subtitles[options.skin] + '</p></div>' + button('new', icon('plus', 16) + ' 开始新题') + '</header>' +
       '<div class="tutor-layout"><aside class="tutor-material"><section class="tutor-card tutor-capture"><div class="tutor-card-heading"><h2>带来一道题</h2><span class="tutor-badge">演示模式</span></div>' +
       '<div class="tutor-drop" data-tutor-drop><span class="tutor-capture-icon">' + icon('camera', 28) + '</span><strong>拍下题目，一起拆解</strong><p>拍清题干与条件，也可以拖入图片</p>' + button('photo', '拍照演示', true) +
       '<div class="tutor-file-actions">' + button('album', icon('image', 15) + ' 上传图片') + button('camera', icon('camera', 15) + ' 使用相机') + button('write', '文字提问') + '</div></div>' +
@@ -88,7 +106,7 @@ function createTutorDemo(options) {
       '<div data-tutor-preview class="tutor-preview"></div><p class="tutor-note">图片仅在本地预览（最多 15 MB）；识别固定使用下方示例题。</p><p class="tutor-error" data-tutor-error role="alert"></p></section>' +
       '<button type="button" class="tutor-example" data-tutor-action="example"><span class="tutor-eyebrow">试一道示例题 · 七年级数学</span><strong>长方形的长和宽 ' + icon('arrowRight', 16) + '</strong><span>' + problem + '</span><span class="tutor-example-foot">一元一次方程 · 点击开始辅导</span></button>' +
       '<section class="tutor-card tutor-question" aria-label="题目卡片"><div class="tutor-card-heading"><h2>题目卡片</h2><span class="tutor-badge" data-tutor-question-status>等待提问</span></div><div data-tutor-question></div></section></aside>' +
-      '<section class="tutor-card tutor-classroom" aria-label="AI 辅导对话"><div class="tutor-classroom-heading"><span class="tutor-teacher-icon">' + icon('sparkles', 21) + '</span><div><h2>若愚老师</h2><p>先给思路，再一起解题</p></div><span class="tutor-badge">数学辅导</span></div>' +
+      '<section class="tutor-card tutor-classroom" aria-label="答疑对话"><div class="tutor-classroom-heading"><span class="tutor-teacher-icon">' + icon('sparkles', 21) + '</span><div><h2>若愚老师</h2><p>先给思路，再一起解题</p></div><span class="tutor-badge">数学辅导</span></div>' +
       '<ol class="tutor-process" aria-label="辅导进度">' + ['识别题目', '思考解题', '逐步辅导'].map(function (label, i) { return '<li data-tutor-phase="' + (i + 1) + '"><b>' + (i + 1) + '</b><span>' + label + '</span></li>'; }).join('') + '</ol>' +
       '<p class="tutor-status" data-tutor-status role="status"></p><div class="tutor-thread" data-tutor-thread role="log" aria-label="师生对话" aria-live="off" tabindex="0"></div>' +
       '<div class="tutor-tools">' + button('hint', icon('sparkles', 15) + ' 给我提示') + button('solution', icon('bookOpen', 15) + ' 查看完整解答') + '</div><div class="tutor-suggestions" data-tutor-suggestions></div>' +

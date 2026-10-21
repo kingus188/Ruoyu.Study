@@ -84,8 +84,8 @@ test('navigation has five destinations without 记录, and login lands on 错题
   const h = harness()
   try {
     const app = h.app()
-    assert.deepEqual(plain(app.ui.tabs.map(tab => tab.id)), ['mistakes', 'homework', 'vocabulary', 'tutor', 'me'])
-    assert.deepEqual(plain(app.ui.tabs.map(tab => tab.label)), ['错题', '作业', '单词', 'AI 辅导', '我的'])
+    assert.deepEqual(plain(app.ui.tabs.map(tab => tab.id)), ['tutor', 'mistakes', 'homework', 'daily', 'me'])
+    assert.deepEqual(plain(app.ui.tabs.map(tab => tab.label)), ['答疑', '错题', '作业', '日常', '我的'])
     const shell = app.render().named('/PortalShell.vue')[0]
     assert.equal(shell.props.tabs.some(tab => tab.id === 'records' || tab.label === '记录'), false)
     assert.equal(app.render().named('/LoginLanding.vue').length, 1)
@@ -94,6 +94,20 @@ test('navigation has five destinations without 记录, and login lands on 错题
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
     assert.equal(app.render().named('/PortalShell.vue')[0].props['active-tab'], 'mistakes')
+  } finally { h.stop() }
+})
+
+test('日常 shows its modules above the existing vocabulary sections', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const app = h.app(); await settle()
+    app.ui.setTab('daily'); await settle()
+    const view = app.render()
+    assert.equal(view.named('/PageHead.vue')[0].props.title, '日常')
+    assert.equal(view.named('/DailyModules.vue').length, 1)
+    assert.equal(view.named('/VocabularyLearning.vue').length, 1)
+    assert.match(view.text, /教材录音/)
   } finally { h.stop() }
 })
 
@@ -173,7 +187,7 @@ test('logout returns to 错题 and AI tutoring exits back to 错题 by default',
     assert.equal(app.ui.activeTab.value, 'mistakes')
 
     // An expired session (401) clears the login without the explicit logout handler.
-    app.ui.setTab('vocabulary'); await settle()
+    app.ui.setTab('daily'); await settle()
     h.auth.isLoggedIn.value = false; await settle()
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes', 'signing in again after expiry starts on 错题')

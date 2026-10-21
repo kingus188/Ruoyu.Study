@@ -57,7 +57,7 @@ async function open(width, height, free, example) {
     window.__setVisualViewport = value => { keyboard = value; viewport.dispatchEvent(new Event('resize')); viewport.dispatchEvent(new Event('scroll')) }
   })
   await page.goto(base)
-  await page.getByRole('button', { name: '单词', exact: true }).click()
+  await page.getByRole('button', { name: '日常', exact: true }).click()
   await page.getByRole('button', { name: free ? '开始复习' : '复习到期词', exact: true }).click()
   await page.locator('.letter-group').first().waitFor()
   await page.waitForFunction(count => {

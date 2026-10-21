@@ -12,7 +12,7 @@ The playback URL is returned only to the authorized current browser player and i
 
 ## Browser directory and player
 
-The existing six main pages remain in place. “单词” has four local sections:
+The existing main pages remain in place. 背单词 on the “日常” page has four local sections:
 “今日 / 计划 / 统计 / 教材录音”. `TextbookAudio` and `useTextbookAudio` read
 the book/unit catalog directly through `useAuth.apiFetch`, without loading or
 creating a vocabulary plan. Units with zero words are selectable. Books and
