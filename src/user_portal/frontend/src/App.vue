@@ -151,7 +151,8 @@
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
-                @logout="handleLogout"
+          @teacher-portal="handlePortalSwitch('teacher')"
+          @logout="handleLogout"
         />
       </div>
     </template>

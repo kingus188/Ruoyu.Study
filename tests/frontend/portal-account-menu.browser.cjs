@@ -153,6 +153,25 @@ async function open(page, trigger = '.topbar-account') {
       check(await page.locator('.account-menu').count() === 0, 'logout removes menu')
     } finally { await s.context.close() }
   }
+  // The existing profile shortcut must use the same authenticated exchange as the menu.
+  {
+    const s = await scenario('user', { teacher: true })
+    try {
+      const sourceToken = await s.page.evaluate(() => localStorage.getItem('authToken'))
+      await open(s.page)
+      await s.page.getByRole('button', { name: '个人中心', exact: true }).click()
+      const switched = s.page.waitForResponse(r => r.url() === base + '/teacher/api/auth/sso', { timeout: 3000 })
+      await s.page.getByRole('button', { name: /进入教师端/ }).click()
+      const response = await switched, request = response.request()
+      check(response.status() === 200, 'profile teacher shortcut exchanges successfully')
+      check(request.method() === 'POST' && !!request.headers().authorization
+        && JSON.stringify(Object.keys(request.postDataJSON())) === JSON.stringify(['refreshToken']), 'profile shortcut uses authenticated JSON')
+      await s.page.waitForURL(base + '/teacher/')
+      await s.page.locator('.topbar-account').waitFor()
+      check(await s.page.evaluate(() => JSON.parse(localStorage.getItem('teacherData'))?.userInfo?.userId === 'fixture-id'), 'profile shortcut installs the same account')
+      check(await s.page.evaluate(() => localStorage.getItem('authToken')) === sourceToken, 'profile shortcut preserves the source session')
+    } finally { await s.context.close() }
+  }
   for (const staff of ['teacher', 'assistant']) {
     const s = await scenario('user', { [staff]: true })
     try {
@@ -206,7 +225,7 @@ async function open(page, trigger = '.topbar-account') {
   }
   check(errors.length === 0, `no runtime or console errors: ${errors.join('; ')}`)
   check(external.length === 0, 'no external requests')
-  console.log(JSON.stringify({ checks, responsiveCases: 24, authorizedRoundTrips: 4, errors, external }, null, 2))
+  console.log(JSON.stringify({ checks, responsiveCases: 24, authorizedRoundTrips: 4, profileTeacherEntries: 1, errors, external }, null, 2))
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   if (browser) await browser.close()
   await new Promise(resolve => fixture.server.close(resolve))
