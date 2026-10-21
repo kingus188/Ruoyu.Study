@@ -20,7 +20,7 @@
 
 | 共享项 | 路径 | 引用方 | 差异处理 | 消除重复 |
 |--------|------|--------|---------|---------|
-| `PortalSsoControllerBase` | `Controllers/PortalSsoControllerBase.cs` | teacher + assistant | 抽象基类，子类提供 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName` 四个抽象属性；含 SSO/Callback/CheckXxx 三个端点 | ~240 行 |
+| `PortalSsoControllerBase` | `Controllers/PortalSsoControllerBase.cs` | teacher + assistant | 抽象基类，子类提供 `Role`/`RoleFieldName` 两个抽象属性；含 SSO/Callback/CheckXxx 三个端点 | ~240 行 |
 | `IRoleStore` | `Services/IRoleStore.cs` | teacher + assistant | 接口含 `IsRoleByUserId(userId)` / `IsRoleByPhone(phone)` / `UpdateUserId(phone, userId)`；供 SSO 基类和 `StaffPortalAuthorizationFilter` 使用 | — |
 | `StaffPortalAuthorizationFilter` | `Authorization/StaffPortalAuthorizationFilter.cs` + `StaffPortalAuthorizationFilterFactory.cs` + `StaffPortalAuthorizationMvcOptionsExtensions.cs` | teacher + assistant | 共享错题控制器的教职身份校验，见下方[教职 Portal 共享控制器授权](#教职-portal-共享控制器授权) | — |
 | `IIdentitySmsService` | `Services/IIdentitySmsService.cs` + `Services/IdentitySmsService.cs` | 三端 | 统一采用 `HttpRequestMessage` + 绝对 URL 模式（teacher/assistant 现状）；user_portal 需改造；通过 `clientType: "user"/"teacher"/"assistant"` 参数区分 | ~135 行 |
@@ -329,44 +329,22 @@ public class EnumOptionsSettings
 5. **IIdentityTokenExchange 跨场景**：SmsLogin 和 Sso 的 token 交换请求/响应结构略有不同（SmsLogin 含 smsCode，Sso 含 refreshToken）。使用明确 `Grant` 和各方式构造方法，详见上方令牌请求契约。
 6. **测试覆盖**：三端后端 UT 现状不均（teacher_portal/assistant_portal 有 AuthControllerTests，user_portal 是否有需确认）。抽取后需确保现有 UT 仍通过。
 
-## 同域 SSO 契约（Same-Origin SSO Contract）
+## 同域连续切换契约
 
-`PortalSsoControllerBase.Sso()` 返回的 HTML 通过内联 `<script>` 调用 `localStorage.setItem('{prefix}AuthToken', ...)` 写入 token，再通过 `window.location.href = d.redirectUrl` 跳转。
+三端保留各自密码/短信登录表单，共用 `portalSwitch.ts`，在同一 origin 的 `/`、`/teacher/`、`/assistant/` 之间切换。
 
-### 部署假设
+- 目标端分别接收 `POST /api/auth/sso`、`POST /teacher/api/auth/sso`、`POST /assistant/api/auth/sso`（代理移除门户前缀）。请求为 JSON `{ refreshToken }`，携带当前门户的 `Authorization: Bearer`；旧匿名表单/HTML 返回契约由此替换。
+- 既有 JWT 中间件验证当前 access token。`PortalSwitchGrant` 通过既有 `IIdentityTokenExchange` 和目标端自己的 AppId/AppSecret 请求 SignaCore，交换结果必须属于同一个认证账号且包含完整凭据。客户端不能指定另一个账号或应用密钥。
+- SignaCore 每跳按凭据当前所属应用到目标应用的显式有向信任检查，同时检查账号、应用和目标准入。派生凭据可以继续交换；不同应用签发独立凭据，不轮换来源凭据。三端完整双向覆盖需要六条明确配置的信任；代码不假定部署已存在这些记录。
+- 教师/助教同时要求最新目标角色和本地身份，复用普通登录的科目/学生初始化。学生目标必须有当前账号的有效学生关联；普通学生登录无关联时的原行为保持不变。前端菜单仅控制展示，目标后端始终再次检查权限。
+- 成功返回 JSON 登录结果并禁止缓存。失败不返回凭据，不写浏览器状态。跨站浏览器请求被拒绝；JSON/Bearer 不使用自动附带的 Cookie 认证。凭据只在请求/响应体中传递，不进 URL、日志或内联脚本。
+- 学生 access/refresh 分别使用 `authToken`/`userRefreshToken`，教师使用 `teacherAuthToken`/`teacherRefreshToken`，助教使用 `assistantAuthToken`/`assistantRefreshToken`。各端退出仅清除本站凭据。旧通用 `refreshToken` 可能被其他门户覆盖，不能用作迁移回退；缺少本站刷新凭据时要求本站重新登录一次。
+- 前端比对结果账号、目标权限和完整凭据后才替换目标登录状态；清除该目标旧学生/科目选择。请求期间源端退出/换账号或目标凭据变化会丢弃结果。失败保留源端和目标原会话；目标原为其他账号时只在成功后替换。存储写入失败尝试恢复旧值并停止导航。
+- 沿用 SignaCore 的现有有效期、同应用轮换和各应用独立撤销规则；本能力不增加自动刷新或全站退出。
 
-生产部署中 user_portal / assistant_portal 与 teacher_portal **共用同一域名**（如 `https://ry.zhoufan.asia`），通过路径前缀区分（teacher_portal 在 `/teacher/`，assistant_portal 在 `/assistant/`）。因此：
-- 表单 POST 用**相对路径**（如 `/teacher/api/auth/sso`），浏览器基于当前 host 解析。
-- 由于**同域同源**，localStorage **同源共享**（localStorage 按 origin 隔离，不按路径隔离），SSO 响应 HTML 写入的 `{prefix}AuthToken` 可被目标 Portal 前端读取。
-- **换域名部署无需改任何配置**：相对路径基于当前 host 自动适配。
+发布顺序：先部署允许多跳的 SignaCore，确认六条有向信任和目标准入，再同步发布三个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
 
-### 调用方契约（user_portal → teacher_portal / assistant_portal）
-
-1. **`teacher-portal-config` / `assistant-portal-config` 固定返回空 `url`**：
-   - `url` 字段固定为空字符串，前端基于当前 host 用相对路径 `/teacher${ssoPath}` 构造表单 POST。
-   - 不需要配置公开域名，换域名无需改配置。
-2. **前端构造相对路径表单 POST**：
-   - `form.action = /teacher${ssoPath}`（相对路径），`form.method = 'POST'`，hidden input `refreshToken`。
-   - `form.submit()` 触发浏览器导航，URL 解析为 `${当前origin}/teacher${ssoPath}`。
-3. **前端必须传递 `redirectUrl` 隐藏字段**：
-   - 前端在表单中追加 hidden input `redirectUrl`，值由前端根据路径前缀推导：
-     - 同域相对路径模式（`url=""`）：`redirectUrl = /teacher/`（或 `/assistant/`），即表单 action 路径前缀 + `/`。
-     - 跨域绝对 URL 模式（`url` 非空）：`redirectUrl = /`（目标 Portal 部署在根路径）。
-   - 该字段让后端无需依赖反向代理 header 即可知道浏览器应跳转到的目标 Portal 前端基路径。
-4. **外层反向代理要求**：生产环境的反向代理（如 nginx）必须把 `/teacher/` 前缀路由到 teacher_portal 后端（去掉 `/teacher` 前缀后转发），`/assistant/` 前缀路由到 assistant_portal 后端。
-
-### 服务方契约（teacher_portal / assistant_portal SSO 端点）
-
-1. **响应 HTML 在当前源执行**：`localStorage.setItem` 的 key 前缀（如 `teacher` / `assistant`）必须与目标 Portal 前端读取的 key 前缀一致。由于同域同源，写入的 token 可被目标 Portal 前端读取。
-2. **`redirectUrl` 解析（`ResolveFrontendBasePath`）**：按以下优先级推导前端基路径：
-   1. **优先读 form data 中的 `redirectUrl` 字段**：前端在表单中显式传递，最可靠，不依赖任何代理配置。后端取该值并规范化（去末尾 `/`，再补一个 `/`），例如 `/teacher` 或 `/teacher/` → `/teacher/`。
-   2. **fallback 到 `X-Forwarded-Prefix` 请求头**：仅当 form data 未传 `redirectUrl` 时使用，保留作为向后兼容的兜底。**生产 nginx 不需要主动配置此 header**（多层反向代理下不可靠，外层代理可能绕过容器内 nginx 的 `proxy_set_header`）。
-   3. **都没有 → 返回 `/`**：表示目标 Portal 部署在根路径。
-   - **不依赖任何后端配置**：换路径部署只需前端改路径前缀（已在 action URL 中体现），后端无需配置 `Deployment:BasePath`。
-   - 不再使用 Referer 头（Referer 来自发起方 Portal 的页面 URL，不含目标 Portal 的路径前缀，会误导）。
-3. **失败重定向**：`sso=failed` / `sso=no_permission` / `sso=error` 三种失败状态同样重定向到 `frontendBasePath?{status}`，由目标 Portal 前端读取 query 参数并显示错误提示。
-
-> **设计说明**：早期方案依赖 nginx 在 `/teacher/api/` location 块中设置 `proxy_set_header X-Forwarded-Prefix /teacher;`，但生产部署中存在多层反向代理（外层 host nginx + 容器内 nginx），外层代理直接路由 `/teacher/api/` 到后端时，会绕过容器内 nginx 的 `proxy_set_header`，导致 header 丢失。现改为前端在表单中显式传递 `redirectUrl` 字段作为主路径，**nginx 不再需要配置 `X-Forwarded-Prefix`**；后端保留该 header 解析仅作为兜底，不影响主流程。
+验证：共享认证测试、三个门户后端测试、三端 `npm run build`，以及仓库根的 `node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs`。真实 SignaCore、三个真实 BFF 与生产前端的本机浏览器验收见[测试入口](../../../../tests/frontend/README.md#continuous-portal-switching)。
 
 ## 执行顺序
 

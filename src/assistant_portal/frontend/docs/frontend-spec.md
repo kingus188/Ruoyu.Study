@@ -64,7 +64,7 @@ PortalShell（共享布局）
 2. **绑定学生**：与 user_portal 一致，从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生；localStorage 持久化 `lastSelectedStudentId`；StudentContext 的 `currentStudentId` 取自 `selectedStudent.value?.id`；空学生 ID 时 toast 提示并终止请求
 3. **新增上传 tab**：第一个 category 为「错题上传」，使用共享 UploadZone（selector 模式）+ AppendImages；本地保留 PreviewGrid / UploadSuccess（Portal 独有逻辑）
 4. **上传记录 tab**：使用共享 UploadRecordDetail 组件展示上传记录详情（与 user_portal 共用），学生 ID 来源统一为 `useStudentContext().currentStudentId`
-5. **移除 SSO**：不走 SSO 跳转，登录校验由后端 callback 机制保证
+5. **连续切换**：通过共享切换函数到达任一有权限门户；本端接收认证 JSON SSO 并重新检查助教身份
 6. **localStorage key 前缀**：`assistantAuthToken` / `assistantRefreshToken` / `assistantData` 等
 
 ## 当前阶段
@@ -91,3 +91,5 @@ Mistake 模块前端已实现（错题上传 + 错题审核 + 错题查看），
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
+
+连续切换使用现有登录表单和各门户独立凭据；完整接口、权限和兼容规则见[同域连续切换](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。

@@ -20,8 +20,6 @@ public class AuthController : PortalSsoControllerBase
     private readonly ILogger<AuthController> _logger;
 
     protected override string Role => "assistant";
-    protected override string LocalStoragePrefix => "assistant";
-    protected override string DefaultOrigin => "http://localhost:5176";
     protected override string RoleFieldName => "isAssistant";
 
     public AuthController(
@@ -133,6 +131,10 @@ public class AuthController : PortalSsoControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+
+    protected override Task<IActionResult> CompleteSsoAsync(
+        IdentityTokenResponse response, CancellationToken cancellationToken) =>
+        CompleteLoginAsync(response, response.UserInfo!, null, cancellationToken);
 
     private async Task<IActionResult> CompleteLoginAsync(
         IdentityTokenResponse response,

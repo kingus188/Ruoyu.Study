@@ -8,9 +8,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
 /// <summary>
 /// Concrete test subclass of <see cref="PortalSsoControllerBase"/> exposing the
 /// SSO/Callback/CheckRole endpoints under <c>api/auth/*</c> routes for testing.
-/// Provides fixed values for the four abstract properties:
-/// <c>Role="testrole"</c>, <c>LocalStoragePrefix="test"</c>,
-/// <c>DefaultOrigin="http://localhost:5000"</c>, <c>RoleFieldName="isTestRole"</c>.
+/// Provides <c>Role="testrole"</c> and <c>RoleFieldName="isTestRole"</c>.
 /// </summary>
 [Route("api/auth")]
 [ApiController]
@@ -25,8 +23,6 @@ public class TestPortalSsoController : PortalSsoControllerBase
     }
 
     protected override string Role => "testrole";
-    protected override string LocalStoragePrefix => "test";
-    protected override string DefaultOrigin => "http://localhost:5000";
     protected override string RoleFieldName => "isTestRole";
 
     /// <summary>

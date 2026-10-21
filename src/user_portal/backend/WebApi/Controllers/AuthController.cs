@@ -146,6 +146,40 @@ public class AuthController : ControllerBase
         }
     }
 
+    [HttpPost("sso")]
+    [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Sso([FromBody] SsoRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken)) return BadRequest();
+        if (Request.Headers["Sec-Fetch-Site"] == "cross-site") return Forbid();
+        try
+        {
+            var response = await PortalSwitchGrant.ExchangeAsync(
+                _tokenExchange, User, request.RefreshToken, "user", cancellationToken);
+            if (response == null) return Unauthorized();
+            var students = await _studentInfoFetcher.FetchAsync(response.UserInfo!.UserId, cancellationToken);
+            if (!students.Any(student => !string.IsNullOrWhiteSpace(student.Id))) return Forbid();
+            return Ok(new LoginResponse
+            {
+                Success = true, AccessToken = response.AccessToken, RefreshToken = response.RefreshToken,
+                ExpiresIn = response.ExpiresIn, ExpiresAt = response.ExpiresAt,
+                UserInfo = new WebApi.Models.UserInfo
+                {
+                    UserId = response.UserInfo.UserId, Username = response.UserInfo.Username,
+                    AuthMethod = response.UserInfo.AuthMethod
+                },
+                HasStudent = true, Students = students
+            });
+        }
+        catch (HttpRequestException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _logger.LogError("Identity Portal switch request failed.");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
     [HttpGet("me")]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><OutputType>Exe</OutputType><IsTestProject>false</IsTestProject><IsPackable>false</IsPackable><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <!-- Reuse the existing test runtime and InMemory provider; no production dependency is added. -->
+    <ProjectReference Include="../../../src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj" Aliases="testTools" />
+    <ProjectReference Include="../../../src/user_portal/backend/WebApi/WebApi.csproj" Aliases="student" />
+    <ProjectReference Include="../../../src/teacher_portal/backend/TeacherWebApi/TeacherWebApi.csproj" Aliases="teacher" />
+    <ProjectReference Include="../../../src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj" Aliases="assistant" />
+  </ItemGroup>
+</Project>

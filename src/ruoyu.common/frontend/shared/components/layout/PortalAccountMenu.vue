@@ -27,9 +27,8 @@
           <p class="menu-label">切换站点 <span>WORKSPACE</span></p>
           <template v-for="site in availableSites" :key="site.role">
             <component
-              :is="site.role === role ? 'div' : site.role === 'teacher' && teacherSsoAvailable ? 'button' : 'a'"
-              :href="site.role !== role && !(site.role === 'teacher' && teacherSsoAvailable) ? site.href : undefined"
-              :type="site.role === 'teacher' && teacherSsoAvailable && site.role !== role ? 'button' : undefined"
+              :is="site.role === role ? 'div' : 'button'"
+              :type="site.role !== role ? 'button' : undefined"
               class="menu-site"
               :class="{ 'is-current': site.role === role }"
               :aria-current="site.role === role ? 'page' : undefined"
@@ -38,7 +37,7 @@
               <span class="site-icon" :class="`site-icon--${site.role}`" aria-hidden="true">{{ site.mark }}</span>
               <span class="site-copy">
                 <b>{{ site.label }}</b>
-                <small>{{ site.role === 'teacher' && teacherSsoAvailable && site.role !== role ? '使用当前账号进入教学工作台' : site.description }}</small>
+                <small>{{ site.description }}</small>
               </span>
               <span v-if="site.role === role" class="current-site">当前 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span>
               <svg v-else class="site-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
@@ -75,7 +74,6 @@ const props = defineProps<{
   role: PortalRole
   userName: string
   account?: string
-  teacherSsoAvailable?: boolean
   accountId: string
   authToken: string
   anchor: HTMLElement
@@ -85,7 +83,7 @@ const emit = defineEmits<{
   close: []
   profile: []
   logout: []
-  'teacher-portal': []
+  'switch-portal': [role: PortalRole]
 }>()
 
 const sites = [
@@ -140,7 +138,7 @@ watch(() => [props.accountId, props.authToken, props.role], async () => {
 function selectSite(role: PortalRole) {
   if (role === props.role || !allowedRoles.value.includes(role)) return
   emit('close')
-  if (role === 'teacher' && props.teacherSsoAvailable) emit('teacher-portal')
+  emit('switch-portal', role)
 }
 
 function perform(action: 'profile' | 'logout') {

@@ -72,6 +72,10 @@ const server = http.createServer(async (req, res) => {
       methods[portal] = method
       json(loginData(portal, method)); return
     }
+    if (pathname === '/api/auth/sso') {
+      if (!body.refreshToken || !/^Bearer .+/.test(req.headers.authorization || '')) { res.statusCode = 401; json({ success: false }); return }
+      json(loginData(portal, 'RefreshToken')); return
+    }
     if (pathname === '/api/auth/me') {
       if (scenario === '401') { res.statusCode = 401; json({ success: false }); return }
       json(loginData(portal, methods[portal])); return
