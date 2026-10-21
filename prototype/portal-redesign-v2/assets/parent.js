@@ -1726,6 +1726,20 @@
     }
     draw();
   }
+  function dailyModules() {
+    var v = vocab(), t = v.today;
+    var status = !v.plan || !t ? (v.freeReviewDue ? v.freeReviewDue + ' 个到期复习' : '暂无计划')
+      : t.dayCompleted ? '今天已打卡' : '新词 ' + t.newWords.learned + '/' + t.newWords.target;
+    var mods = [
+      { name: '背单词', icon: 'vocab', sub: status },
+      { name: '每日知识点', icon: 'bulb', soon: true },
+      { name: '听课文', icon: 'headphones', soon: true }
+    ];
+    return '<div class="daily-mods" aria-label="日常学习内容">' + mods.map(function (m) {
+      var inner = '<span class="dm-ic">' + icon(m.icon, 20) + '</span><span class="dm-name">' + m.name + '</span><span class="dm-sub">' + esc(m.soon ? '即将上线' : m.sub) + '</span>';
+      return m.soon ? '<div class="daily-mod soon" aria-disabled="true">' + inner + '</div>' : '<button type="button" class="daily-mod on" aria-current="true" data-act="vocab-tab" data-sub="today">' + inner + '</button>';
+    }).join('') + '</div>';
+  }
   function renderVocabulary(sub) {
     UI.vocabTab = sub || UI.vocabTab || 'today';
     if (['today', 'plans', 'stats'].indexOf(UI.vocabTab) < 0) UI.vocabTab = 'today';
@@ -1769,10 +1783,10 @@
       body = renderVocabStats();
     }
     return '<div class="page page--wide">' +
-      pageHead({ cn: '词汇学习', en: 'VOCABULARY' }, '背单词',
-        '按记忆曲线安排新词与复习，进度全部来自真实记录。',
+      pageHead({ cn: '每日学习', en: 'DAILY' }, '日常',
+        '每天一点：背单词，之后还会有每日知识点和听课文。',
         '<span class="page-head-note">' + icon('bookOpen', 13) + '数据来自学习记录' + '</span>') +
-      vocabTabs() + body +
+      dailyModules() + vocabTabs() + body +
     '</div>';
   }
   function stageBlock(ov) {
@@ -2060,11 +2074,11 @@ function createTutorDemo(options) {
 
   function skeleton() {
     return '<header class="tutor-bar">' +
-        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出 AI 辅导">' + icon('close', 20) + '</button><span class="tutor-icon" data-tutor-exit-spacer aria-hidden="true" hidden></span>' +
-        '<div class="tutor-title"><h1 id="tutorTitle">AI 辅导</h1><button type="button" class="tutor-student" data-act="switch-student" data-tutor-student aria-label="切换学生"></button></div>' +
+        '<button type="button" class="tutor-icon" data-tutor-exit aria-label="退出答疑">' + icon('close', 20) + '</button><span class="tutor-icon" data-tutor-exit-spacer aria-hidden="true" hidden></span>' +
+        '<div class="tutor-title"><h1 id="tutorTitle">答疑</h1><button type="button" class="tutor-student" data-act="switch-student" data-tutor-student aria-label="切换学生"></button></div>' +
         '<button type="button" class="tutor-icon" data-tutor-new aria-label="新对话" title="新对话" hidden>' + icon('plus', 20) + '</button><span class="tutor-icon" data-tutor-new-spacer aria-hidden="true"></span>' +
       '</header>' +
-      '<div class="tutor-stage"><div class="tutor-thread" data-tutor-thread role="log" aria-label="AI 辅导对话" aria-live="off" tabindex="0"><div class="tutor-column"></div></div>' +
+      '<div class="tutor-stage"><div class="tutor-thread" data-tutor-thread role="log" aria-label="答疑对话" aria-live="off" tabindex="0"><div class="tutor-column"></div></div>' +
         '<button type="button" class="tutor-jump" data-tutor-jump aria-label="回到最新内容" hidden>' + icon('arrowDown', 18) + '</button></div>' +
       '<form class="tutor-composer"><div class="tutor-column"><div data-tutor-preview></div><div class="tutor-field">' +
         '<button type="button" class="tutor-attach" data-tutor-image aria-label="添加图片：拍照或从相册选择" title="拍照或选择图片">' + icon('camera', 21) + '</button>' +
@@ -2394,10 +2408,10 @@ function createTutorDemo(options) {
     defaultHint: '设为默认后，下次登录会自动选中这名学生。',
     defaultTab: 'mistakes',
     tabs: [
+      { id: 'tutor', label: '答疑', icon: 'sparkles' },
       { id: 'mistakes', label: '错题', icon: 'mistake' },
       { id: 'homework', label: '作业', icon: 'homework' },
-      { id: 'vocab', label: '单词', icon: 'vocab' },
-      { id: 'tutor', label: 'AI 辅导', icon: 'sparkles' },
+      { id: 'vocab', label: '日常', icon: 'sun' },
       { id: 'me', label: '我的', icon: 'me' }
     ],
     badge: function (tab) {

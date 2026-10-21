@@ -78,7 +78,7 @@ test('K3 User Portal entries keep their original AI tutoring layouts and direct-
       await page.goto(`${base}/${entry.file}#/${entry.old}`);
       await page.locator('[data-tab="tutor"]:visible').click();
       await page.locator('[data-tutor] h1').waitFor();
-      assert.equal(await page.locator('[data-tutor] h1').innerText(), 'AI 辅导');
+      assert.equal(await page.locator('[data-tutor] h1').innerText(), '答疑');
       assert.equal(await page.locator('[data-tutor-action="hint"]').isDisabled(), true);
       assert.equal(await page.locator('[data-tutor-send]').isDisabled(), true);
       assert.equal(await page.locator('[data-tutor-file="camera"]').getAttribute('capture'), 'environment');
@@ -268,7 +268,7 @@ test('paper and Rizhi tutoring is full-screen on phones, in-page on desktop, wit
       await page.locator('[data-tab="tutor"]:visible').click();
       await page.locator('[data-tutor] h1').waitFor();
       await page.waitForFunction(() => !document.querySelector('.tutor--enter'));
-      assert.equal(await page.locator('[data-tutor] h1').innerText(), 'AI 辅导');
+      assert.equal(await page.locator('[data-tutor] h1').innerText(), '答疑');
       const box = await page.locator('[data-tutor]').boundingBox();
       if (width >= 1024) {
         const rail = await page.locator('#rail').boundingBox();

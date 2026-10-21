@@ -1,6 +1,11 @@
 /* Shared, implementation-backed K3 interactions. All mutations are local fixtures. */
+Object.assign(IC, {
+  sun:    '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  bulb:   '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
+  listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/>'
+});
 const K3_TABS = PORTAL.key === 'parent'
-  ? [['mistake','错题','book'],['homework','作业','pen'],['vocab','单词','abc'],['tutor','AI 辅导','spark'],['me','我的','user']]
+  ? [['tutor','答疑','spark'],['mistake','错题','book'],['homework','作业','pen'],['daily','日常','sun'],['me','我的','user']]
   : PORTAL.key === 'teacher'
     ? [['review','待审核','okC'],['mistake','错题本','book'],['work','作业','pen'],['vocab','单词','abc'],['me','我的','user']]
     : [['upload','代传','camera'],['home','记录','home'],['review','审核','okC'],['mistake','错题本','book'],['me','我的','user']];
@@ -8,8 +13,9 @@ const K3_TABS = PORTAL.key === 'parent'
 function parseHash(){
   const route = (location.hash.match(/^#\/([a-z]+)/) || [])[1];
   // The student site has no separate record or upload destination; old links open 错题.
+  // 背单词 now lives inside 日常, so old vocabulary links open 日常.
   const aliases = PORTAL.key === 'parent'
-    ? { records:'mistake', home:'mistake', upload:'mistake', mistakes:'mistake', plans:'vocab', stats:'vocab' }
+    ? { records:'mistake', home:'mistake', upload:'mistake', mistakes:'mistake', vocab:'daily', plans:'daily', stats:'daily' }
     : { records:'home', mistakes:'mistake', plans:'vocab', stats:'vocab' };
   const tab = aliases[route] || route;
   state.tab = K3_TABS.some(t => t[0] === tab) ? tab : PORTAL.key === 'teacher' ? 'review' : PORTAL.key === 'assistant' ? 'upload' : 'mistake';

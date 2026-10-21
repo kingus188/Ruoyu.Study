@@ -99,15 +99,16 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'vocabulary'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': vocabularySession }">
+      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': vocabularySession }">
         <PageHead
-          title="背单词"
-          overline="词汇学习"
-          overline-en="VOCABULARY"
-          subtitle="按记忆曲线安排新词与复习，进度来自真实学习记录。"
+          title="日常"
+          overline="每日学习"
+          overline-en="DAILY"
+          subtitle="每天一点：背单词，之后还会有每日知识点和听课文。"
           note="数据来自学习记录"
         />
-        <section class="vocabulary-area">
+        <DailyModules />
+        <section class="vocabulary-area" aria-label="背单词">
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">计划</button>
@@ -194,21 +195,23 @@ import VocabularyStats from './components/VocabularyStats.vue'
 import VocabularyPlans from './components/VocabularyPlans.vue'
 import VocabularyLearning from './components/VocabularyLearning.vue'
 import TextbookAudio from './components/TextbookAudio.vue'
+import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
-type TabId = 'mistakes' | 'homework' | 'vocabulary' | 'tutor' | 'me'
+type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics' | 'audio'
 
 const landingTitle = '把每一次订正，\n都变成下一次的底气。'
 
+// 答疑 leads the navigation; sign-in still lands on 错题.
 const tabs = [
+  { id: 'tutor', label: '答疑', icon: 'tutor' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
-  { id: 'vocabulary', label: '单词', icon: 'vocabulary' },
-  { id: 'tutor', label: 'AI 辅导', icon: 'tutor' },
+  { id: 'daily', label: '日常', icon: 'daily' },
   { id: 'me', label: '我的', icon: 'me' },
 ]
 
@@ -249,7 +252,7 @@ const setVocabularySection = (section: VocabularySection) => {
 }
 
 const openVocabularyLearning = () => {
-  activeTab.value = 'vocabulary'
+  activeTab.value = 'daily'
   setVocabularySection('learning')
 }
 

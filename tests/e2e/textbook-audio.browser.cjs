@@ -199,7 +199,7 @@ async function main() {
   await learner.locator('#login-username').fill(fixture.learner.username)
   await learner.locator('#login-password').fill(fixture.learner.password)
   await learner.locator('button.submit-btn[type="submit"]').click()
-  await learner.getByRole('button', { name: '单词', exact: true }).click()
+  await learner.getByRole('button', { name: '日常', exact: true }).click()
   await learner.getByRole('tab', { name: '教材录音', exact: true }).click()
   await learner.getByLabel('教材', { exact: true }).selectOption(bookId)
   await learner.getByLabel('单元', { exact: true }).selectOption(units[0].id)

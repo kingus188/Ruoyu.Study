@@ -57,7 +57,7 @@ test('real SFC exposes labeled native controls and current five top-level naviga
   for (const label of ['当前录音播放器', '播放进度', '速度', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
   assert.match(html, /type="range"/); assert.match(html, /aria-live="polite"/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
-  for (const id of ['mistakes', 'homework', 'vocabulary', 'tutor', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
+  for (const id of ['tutor', 'mistakes', 'homework', 'daily', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
   assert.equal(app.includes(`{ id: 'records'`), false)
   assert.match(app, /vocabularySection === 'audio'/); assert.match(app, /<TextbookAudio v-else/); h.dispose()
 })

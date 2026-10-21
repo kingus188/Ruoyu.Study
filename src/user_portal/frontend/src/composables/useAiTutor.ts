@@ -32,10 +32,10 @@ export function serializeTutorRequest(messages: TutorTurn[]): string {
 function responseError(status: number) {
   if (status === 401) return '登录已过期，请重新登录。'
   if (status === 413) return '完整对话或图片超过服务大小限制，请开始新题或选择较小的图片。'
-  if (status === 503) return 'AI 辅导暂未启用或不可用，请稍后重试。'
+  if (status === 503) return '答疑暂未启用或不可用，请稍后重试。'
   if (status === 400 || status === 415) return '题目或图片未通过服务校验，请检查后重试。'
-  if (status === 504) return 'AI 辅导等待超时，请重试。'
-  return 'AI 辅导服务暂时无法回复，请重试。'
+  if (status === 504) return '答疑等待超时，请重试。'
+  return '答疑服务暂时无法回复，请重试。'
 }
 const plainUtf8 = (response: Response) => /^text\/plain(?:\s*;\s*charset\s*=\s*"?utf-8"?)?\s*$/i.test(response.headers.get('Content-Type') || '') && !response.headers.get('Content-Encoding')
 
@@ -134,7 +134,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
       const response = await apiFetch('/api/ai-tutor/tutoring/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'text/plain' }, body, signal: own.controller.signal })
       if (!current(own)) { void response.body?.cancel().catch(() => {}); return }
       if (response.status !== 200) { void response.body?.cancel().catch(() => {}); throw new Error(responseError(response.status)) }
-      if (!plainUtf8(response) || !response.body) { void response.body?.cancel().catch(() => {}); throw new Error('AI 辅导返回了无法读取的回复，请重试。') }
+      if (!plainUtf8(response) || !response.body) { void response.body?.cancel().catch(() => {}); throw new Error('答疑返回了无法读取的回复，请重试。') }
       own.reader = response.body.getReader()
       const decoder = new TextDecoder('utf-8', { fatal: true })
       while (true) {

@@ -1998,7 +1998,7 @@ function vocabHwCard(h){
     <div class="meter" style="margin-top:10px"><div class="meter-l">学习进度 ${pctText(s.learningProgress)}<b class="num" style="font-size:12px">${s.learnedWords}/${s.totalWords} 词</b></div>
       <div class="mbar"><i data-w="${Math.round(s.learningProgress * 100)}"></i></div></div>
     <div class="hw-meta" style="margin-top:10px"><span>打卡 ${s.checkInDays}/${s.elapsedDays} 天 · ${pctText(s.checkInRate)}</span>
-      <button class="btn btn-primary btn-sm" style="margin-left:auto" data-goto="vocab">进入每日学习 →</button></div>
+      <button class="btn btn-primary btn-sm" style="margin-left:auto" data-goto="daily">进入每日学习 →</button></div>
   </div>`;
 }
 const gradingDesc = h => h.gradingType === 'Percentage' ? '按正确率批阅（0–100%）' : h.gradingType === 'CommentOnly' ? '仅评语，不打分' : `按分数批阅（满分 ${h.maxScore} 分）`;
@@ -2017,7 +2017,7 @@ EXT_AFTER_FNS.push(view => {
   view.querySelectorAll('[data-goto]').forEach(b => b.onclick = e => { e.stopPropagation(); go(b.dataset.goto); });
   const me = $('#meBtn'); if (me) me.onclick = () => go('me');
 });
-EXT_OPEN.vocab = () => go('vocab');
+EXT_OPEN.vocab = () => go('daily');
 EXT_OPEN.hwdetail = () => openHwDetail(DB.homework[state.child].todo[0].id);
 EXT_OPEN.calendar = () => openHwDetail(DB.homework[state.child].checkin.id);
 EXT_OPEN.record = () => openRecord('p4');

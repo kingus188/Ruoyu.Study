@@ -164,3 +164,15 @@
 .device .tutor-composer { margin: 0 15px 17px; }
 .device .tutor-suggestions { margin: 0 15px 10px; }
 .tabbar .tab-btn { min-width: 0; }
+.daily-mods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.daily-mod { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; padding:14px 12px; border:1px solid var(--border); border-radius:var(--r-card); background:#fff; text-align:left; font:inherit; color:var(--ink); }
+.daily-mod.on { border-color:rgba(79,70,229,.45); background:var(--brand-bg); }
+.daily-mod .dm-ic { display:grid; place-items:center; width:36px; height:36px; border-radius:10px; background:var(--surface-2); color:var(--ink-3); }
+.daily-mod.on .dm-ic { background:var(--brand); color:#fff; }
+.daily-mod .dm-name { font-size:14px; font-weight:600; white-space:nowrap; }
+.daily-mod .dm-sub { font-size:11px; color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.daily-mod.on .dm-sub { color:var(--brand-deep); }
+.daily-mod.soon { color:var(--ink-3); background:var(--surface-2); border-style:dashed; }
+.daily-mods.pc { max-width:720px; }
+.daily-mods.pc .daily-mod { display:grid; grid-template-columns:36px minmax(0,1fr); column-gap:12px; row-gap:2px; padding:16px; }
+.daily-mods.pc .dm-ic { grid-row:span 2; }

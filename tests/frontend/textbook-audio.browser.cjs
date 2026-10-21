@@ -18,7 +18,7 @@ async function open(width, height) {
     window.Audio.prototype = NativeAudio.prototype
   }, { students: fixture.students, userInfo: fixture.userInfo })
   await page.goto(base)
-  await page.getByRole('button', { name: '单词', exact: true }).click()
+  await page.getByRole('button', { name: '日常', exact: true }).click()
   await page.getByRole('tab', { name: '教材录音', exact: true }).click()
   await page.getByLabel('教材', { exact: true }).selectOption('book-a')
   await page.getByLabel('单元', { exact: true }).selectOption('unit-a')
@@ -41,7 +41,7 @@ async function screenshot(page, name) {
     const page = await open(width, height)
     check(await page.locator('.audio-track').count() === 20, 'first directory page has twenty tracks')
     check(fixture.requests.filter(row => row.path.endsWith('/playback')).length === 0, 'entering does not request or play media')
-    check(await page.getByRole('button', { name: 'AI 辅导', exact: true }).count() === 1, 'all six main destinations retain AI Tutor')
+    check(await page.getByRole('button', { name: '答疑', exact: true }).count() === 1, 'all six main destinations retain AI Tutor')
     await noOverflow(page); await screenshot(page, `textbook-${width}-directory`)
     const decoded = await page.evaluate(async () => {
       const context = new AudioContext()
@@ -101,7 +101,7 @@ async function screenshot(page, name) {
     await page.waitForTimeout(350)
     check(await page.locator('.audio-player').count() === 0 && await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src'))), 'leaving aborts a delayed link and releases all players')
     check(await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].every(value => !value.includes('/__media/') && !value.includes('expiresAt'))), 'media links never enter browser storage')
-    await control({ linkDelay: 0 }); await page.getByRole('button', { name: '单词', exact: true }).click(); await page.getByRole('tab', { name: '教材录音', exact: true }).click()
+    await control({ linkDelay: 0 }); await page.getByRole('button', { name: '日常', exact: true }).click(); await page.getByRole('tab', { name: '教材录音', exact: true }).click()
     await page.getByLabel('教材', { exact: true }).selectOption('book-a'); await page.getByLabel('单元', { exact: true }).selectOption('unit-a'); await first.click()
     await page.locator('.student-switch').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
     await page.waitForFunction(() => document.querySelector('.audio-selection select')?.value === '')

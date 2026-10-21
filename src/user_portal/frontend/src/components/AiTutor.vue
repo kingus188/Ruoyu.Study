@@ -15,12 +15,12 @@
       :data-busy="busy"
     >
       <header class="tutor-bar" :inert="confirmingExit">
-        <button v-if="!desktop" type="button" class="tutor-icon" aria-label="退出 AI 辅导" data-tutor-exit @click="requestExit">
+        <button v-if="!desktop" type="button" class="tutor-icon" aria-label="退出答疑" data-tutor-exit @click="requestExit">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
         <span v-else class="tutor-icon" aria-hidden="true"></span>
         <div class="tutor-title">
-          <h1 id="ai-tutor-title">AI 辅导</h1>
+          <h1 id="ai-tutor-title">答疑</h1>
           <!-- Desktop keeps the portal top bar and its student switch. -->
           <button v-if="studentName && !desktop" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
             {{ studentName }}
@@ -39,7 +39,7 @@
       </div>
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
-        <div ref="thread" class="tutor-thread" role="log" aria-label="AI 辅导对话" aria-live="off" tabindex="0" @scroll="trackScroll">
+        <div ref="thread" class="tutor-thread" role="log" aria-label="答疑对话" aria-live="off" tabindex="0" @scroll="trackScroll">
           <div class="tutor-column">
             <div v-if="!messages.length" class="tutor-intro"><h2>有什么想问的？</h2></div>
             <article v-for="message in messages" :key="message.id" class="tutor-message" :class="`tutor-message--${message.role}`" :aria-label="message.role === 'assistant' ? 'AI 回答' : '我的提问'">
