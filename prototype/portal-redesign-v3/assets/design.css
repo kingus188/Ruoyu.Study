@@ -371,7 +371,6 @@ button:disabled { cursor: default; }
   .studio-brand { display: flex; align-items: center; gap: 12px; color: var(--ink); }
   .studio-logo { background: var(--accent); color: #fff; width: 43px; height: 43px; display: grid; place-items: center; border-radius: 13px; }
   .studio-brand b { font-family: var(--font-display); font-size: 25px; font-weight: 700; letter-spacing: .06em; line-height: 1; }
-  .brand-dot { color: var(--accent); }
   .studio-brand small { display: block; font-family: var(--font-sans); font-size: 8px; letter-spacing: .14em; margin-top: 7px; color: var(--ink-3); }
   .rail-context { display: flex; align-items: center; gap: 8px; font-size: 11px; border: 1px solid var(--line); padding: 9px 12px; border-radius: var(--r-pill); margin-top: 30px; color: var(--accent); }
   .rail-context small { font-size: 8px; letter-spacing: .06em; margin-left: auto; }
