@@ -595,8 +595,11 @@ const checkPendingStatuses = async () => {
       (result.data as any[]).map((s: any) => [s.id, s])
     )
 
+    // 只清理本次检查过的记录；退回记录未参与检查，必须保留。
+    const checkedIds = new Set(pendingItems.map(r => r.id))
     let removed = 0
     recordList.value = recordList.value.filter(r => {
+      if (!checkedIds.has(r.id)) return true
       const s = statusById.get(r.id)
       if (!s || !s.exists || s.status === 'completed') {
         removed++
