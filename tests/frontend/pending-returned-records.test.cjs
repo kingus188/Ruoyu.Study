@@ -1,4 +1,5 @@
-// Returned upload records are not sent to batch-status, so the stale-record cleanup must keep them.
+// Returned upload records are not sent to batch-status, so the stale-record cleanup must keep them, and
+// completed (AI done, awaiting the teacher) records stay too: only records that no longer exist are removed.
 // Executes the actual student and assistant RecordList.vue with real useAuth and Vue refs; only network,
 // storage, lifecycle registration and child components are replaced.
 const { test } = require('node:test')
@@ -21,7 +22,11 @@ const listed = [
   { id: 'record-returned', status: 'returned', returnReason: '第 2 张照片模糊', imageCount: 2 },
   { id: 'record-consumed', status: 'pending', imageCount: 1 },
   { id: 'record-failed', status: 'failed', imageCount: 1 },
+  { id: 'record-awaiting', status: 'completed', imageCount: 1 },
+  { id: 'record-analysed', status: 'processing', imageCount: 1 },
 ]
+// The backend has since finished the AI analysis of record-analysed.
+const current = { 'record-analysed': 'completed' }
 const portals = {
   user: { category: 'pending', load: 'loadPendingRecords' },
   assistant: { category: 'uploads', load: 'loadUploadRecords' },
@@ -29,7 +34,7 @@ const portals = {
 
 function harness(portal) {
   const storage = new Map(), cache = new Map(), checked = []
-  let batch = body => json({ success: true, data: body.ids.map(id => id === 'record-consumed' ? { id, exists: false, status: null } : { id, exists: true, status: listed.find(r => r.id === id).status }) })
+  let batch = body => json({ success: true, data: body.ids.map(id => id === 'record-consumed' ? { id, exists: false, status: null } : { id, exists: true, status: current[id] ?? listed.find(r => r.id === id).status }) })
   const scope = vue.effectScope()
   const context = vm.createContext({ Response, AbortController, Error, FormData, URLSearchParams, atob, console,
     setTimeout, clearTimeout,
@@ -76,18 +81,20 @@ function harness(portal) {
 }
 
 for (const portal of Object.keys(portals)) {
-  test(`${portal}: the stale-record check keeps returned records and removes only consumed ones`, async () => {
+  test(`${portal}: the stale-record check keeps returned and awaiting-teacher records and removes only deleted ones`, async () => {
     const h = harness(portal)
     try {
       await h.login()
       const ui = h.records()
       await ui[portals[portal].load]()
-      assert.deepEqual(plain(h.checked), [['record-processing', 'record-consumed', 'record-failed']], 'returned records are not checked')
-      assert.deepEqual(plain(ui.recordList.value.map(r => r.id)), ['record-processing', 'record-returned', 'record-failed'])
+      assert.deepEqual(plain(h.checked), [['record-processing', 'record-consumed', 'record-failed', 'record-awaiting', 'record-analysed']], 'returned records are not checked')
+      assert.deepEqual(plain(ui.recordList.value.map(r => r.id)), ['record-processing', 'record-returned', 'record-failed', 'record-awaiting', 'record-analysed'], 'only the deleted record is removed')
+      assert.equal(ui.recordList.value.find(r => r.id === 'record-awaiting').status, 'completed', 'records awaiting the teacher stay')
+      assert.equal(ui.recordList.value.find(r => r.id === 'record-analysed').status, 'completed', 'a record that moved to awaiting the teacher stays with its new status')
       const returned = ui.recordList.value.find(r => r.id === 'record-returned')
       assert.equal(returned.status, 'returned')
       assert.equal(returned.returnReason, '第 2 张照片模糊')
-      assert.equal(ui.totalCount.value, 3)
+      assert.equal(ui.totalCount.value, listed.length - 1)
     } finally { h.stop() }
   })
 

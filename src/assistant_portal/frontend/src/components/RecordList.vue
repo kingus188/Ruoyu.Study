@@ -574,7 +574,8 @@ const loadUploadRecords = async () => {
 
 /**
  * 批量检查待处理列表现状。对于非退回的记录，调用 batch-status 确认
- * 是否仍存在。若记录已被后端消费/完成，则局部移除，避免用户看到僵尸条目。
+ * 是否仍存在。只移除已不存在的记录（老师处理完后记录会被删除），避免用户看到僵尸条目；
+ * completed 表示 AI 已识别、等待老师确认，必须保留。
  */
 const checkPendingStatuses = async () => {
   const pendingItems = recordList.value.filter(r => r.status !== 'returned')
@@ -601,7 +602,7 @@ const checkPendingStatuses = async () => {
     recordList.value = recordList.value.filter(r => {
       if (!checkedIds.has(r.id)) return true
       const s = statusById.get(r.id)
-      if (!s || !s.exists || s.status === 'completed') {
+      if (!s || !s.exists) {
         removed++
         return false
       }
