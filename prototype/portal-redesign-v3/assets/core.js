@@ -591,7 +591,7 @@
       var badge = config.badge ? config.badge(t.id) : null;
       return '<button type="button" class="rail-link ' + (state.tab === t.id ? 'on' : '') + '" data-tab="' + t.id + '" aria-current="' + (state.tab === t.id ? 'page' : 'false') + '">' + icon(t.icon, 20) + '<span>' + esc(t.label) + '</span>' + (badge ? '<span class="badge-num">' + badge + '</span>' : '') + '</button>';
     }).join('');
-    return '<a class="studio-brand" href="index.html"><span class="studio-logo">' + icon('bookOpen', 24) + '</span><span><b>若愚<span class="brand-dot">.</span></b><small>RUOYU STUDY</small></span></a>' +
+    return '<a class="studio-brand" href="index.html"><span class="studio-logo">' + icon('bookOpen', 24) + '</span><span><b>若愚智库</b><small>RUOYU STUDY</small></span></a>' +
       '<div class="rail-context"><span class="live-dot"></span>' + esc(config.roleName) + '<small>' + esc(config.roleEn) + '</small></div>' +
       '<div class="rail-section-label">学习空间 / WORKSPACE</div><nav class="rail-nav" aria-label="主导航">' + links + '</nav>' +
       '<div class="rail-manifesto"><span>日知</span><p>日有所得，<br>学有所成。</p><small>A LITTLE, EVERY DAY.</small><svg viewBox="0 0 180 75" fill="none" aria-hidden="true"><path d="M0 64C30 64 32 12 68 12S110 66 144 66 170 28 180 28" stroke="currentColor"/><circle cx="68" cy="12" r="4" fill="currentColor"/><path d="m62 47 15-18 16 18" stroke="currentColor"/></svg></div>' +
@@ -604,7 +604,7 @@
     var context = crossStudent
       ? '<div class="queue-context">' + avatar(config.userName, { className: 'avatar--sm' }) + '<span class="meta"><span class="name">' + esc(config.userName) + '</span><span class="sub">全部学生的审核队列</span></span></div>'
       : '<button type="button" class="student-switch" data-act="switch-student" aria-label="切换学生">' + avatar(s.name, { className: 'avatar--sm' }) + '<span class="meta"><span class="name">' + esc(s.name) + icon('chevronDown', 12) + '</span><span class="sub">' + esc(s.gradeFull || s.grade || '') + '</span></span></button>';
-    return '<a href="index.html" class="mobile-wordmark" aria-label="若愚原型首页">若愚<span>日知</span></a><div class="desktop-breadcrumb">学习空间<span>/</span>' + esc(config.roleName) + '</div>' + context +
+    return '<a href="index.html" class="mobile-wordmark" aria-label="若愚智库原型首页">若愚智库<span>日知</span></a><div class="desktop-breadcrumb">学习空间<span>/</span>' + esc(config.roleName) + '</div>' + context +
       '<div class="topbar-actions"><span class="preview-label"><i></i>交互原型</span>' + (primary ? '<button type="button" class="topbar-cam" data-act="' + primary.act + '" aria-label="' + esc(primary.label) + '">' + icon(primary.icon || 'camera', 18) + '<span>' + esc(primary.label) + '</span></button>' : '') + '<button type="button" class="topbar-account" data-act="go-me" aria-label="我的">' + icon('user', 19) + '</button></div>';
   }
 

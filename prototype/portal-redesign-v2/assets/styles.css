@@ -7221,3 +7221,6 @@ body.is-tutoring .proto-dock { display: none; }
   .daily-mod { grid-template-columns: minmax(0, 1fr); padding: 12px; row-gap: 4px; }
   .daily-mod .dm-ic { grid-row: auto; margin-bottom: 4px; }
 }
+
+/* The brand is always shown in full. */
+.topbar-brand { flex: none; white-space: nowrap; }

@@ -47,7 +47,7 @@
       <header class="portal-topbar" :class="{ 'portal-topbar--bare': !isAuthenticated }">
         <button class="topbar-brand" type="button" @click="$emit('select', homeTab)" aria-label="若愚智库">
           <span class="topbar-seal">若</span>
-          <span class="topbar-brand-name">若愚</span>
+          <span class="topbar-brand-name">若愚智库</span>
         </button>
 
         <button
@@ -277,6 +277,8 @@ const icons: Record<string, string> = {
   font-family: var(--font-display);
   font-size: 13px;
   letter-spacing: 0.1em;
+  /* The brand is always shown in full; the student name gives way first. */
+  white-space: nowrap;
 }
 
 .student-switch {
