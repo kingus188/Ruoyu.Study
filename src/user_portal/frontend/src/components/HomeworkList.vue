@@ -43,12 +43,19 @@
               :plan-stats="item.planId ? planStats[item.planId] : undefined"
               :stats-loading="statsLoading"
               :stats-error="!!statsError"
+              :calendar="calendars[item.id]"
+              :detail="details[item.id]"
               @click="openDetail(item)"
             />
           </div>
         </div>
       </div>
     </Transition>
+
+    <p v-if="!isLoading && allItems.length > 0" class="homework-note">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      <span>普通作业每次最多提交 9 张图片，单份作业累计不超过 30 张；打卡任务每天提交一次，只允许当天打卡。</span>
+    </p>
 
     <!-- Pagination -->
     <div v-if="totalPages > 1" class="pagination">
@@ -101,7 +108,7 @@ import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const emit = defineEmits<{ (e: 'vocabulary-learning'): void }>()
-const { studentId, allItems, planStats, isLoading, statsLoading, listError, statsError, selectedStatus, currentPage, totalPages, loadList, loadStats, setStatus, goToPage } = useHomeworkList()
+const { studentId, allItems, planStats, calendars, details, isLoading, statsLoading, listError, statsError, selectedStatus, currentPage, totalPages, loadList, loadStats, setStatus, goToPage } = useHomeworkList()
 
 const showDetail = ref(false)
 const detailHomeworkId = ref<string | null>(null)
@@ -242,28 +249,55 @@ defineExpose({
 .group-header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 4px;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--color-text-tertiary);
 }
 
-.group-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-primary);
+.group-header::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
 }
 
 .group-count {
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
   color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
 }
 
 .group-items {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .group-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.homework-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--color-text-tertiary);
+}
+
+.homework-note svg {
+  flex: none;
+  margin-top: 3px;
 }
 
 .pagination {
