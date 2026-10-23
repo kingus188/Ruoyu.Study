@@ -113,7 +113,7 @@ const getStatusLabel = (record: RecordItem): string => {
   if (record.type === 'mistake') return ''
   const map: Record<string, string> = {
     processing: '处理中',
-    completed: '已完成',
+    completed: '待老师确认',
     failed: '处理失败',
     returned: '已退回',
     pending: '待处理',
