@@ -59,8 +59,8 @@
         <section ref="processingSectionRef" class="workspace-section" aria-labelledby="processing-heading">
           <div class="workspace-section-head">
             <div>
-              <h2 id="processing-heading">处理中</h2>
-              <p>识别中、待老师确认和需要补拍的图片。</p>
+              <h2 id="processing-heading">处理中<span v-if="processingCount" class="workspace-section-count">{{ processingCount }} 条</span></h2>
+              <p>识别中、待老师确认和需要补拍的图片。老师确认后会收进下方错题本。</p>
             </div>
           </div>
           <RecordList
@@ -231,6 +231,7 @@ const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const processingListRef = ref<InstanceType<typeof RecordList> | null>(null)
+const processingCount = computed(() => processingListRef.value?.totalCount ?? 0)
 const processingSectionRef = ref<HTMLElement | null>(null)
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const vocabPageRef = ref<HTMLElement | null>(null)
@@ -429,6 +430,15 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.03em;
+}
+
+.workspace-section-count {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
 }
 
 .workspace-section-head p {

@@ -48,18 +48,19 @@ function harness() {
   const authModule = load(path.join(frontend, 'src/composables/useAuth.ts'))
   const auth = authModule.useAuth()
   authModule.useAuth = () => auth
-  function component(filename, props = vue.reactive({})) {
+  function component(filename, props = vue.reactive({}), emit = () => {}) {
     const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
     const script = compileScript(descriptor, { id: 'mistakes-landing' })
     const template = compileTemplate({ source: descriptor.template.content, filename, id: 'mistakes-landing', compilerOptions: { bindingMetadata: script.bindings } })
     assert.deepEqual(template.errors, [])
-    const ui = scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit: () => {} }))
+    const ui = scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit }))
     const render = load(filename + '.render', template.code).render
     return { ui, render: () => rendered(() => render({}, [], props, vue.proxyRefs(ui), {}, {})) }
   }
   return { auth, toasts, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
+    card: (record, emit) => component(path.join(frontend, 'src/components/UploadRecordCard.vue'), vue.reactive({ record }), emit),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
 function collect(node, out = []) {
@@ -212,13 +213,56 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     compact.ui.recordList.value = [{ id: 'fixture-record', status: 'processing', type: 'upload', imageCount: 1 }]
     compact.ui.totalCount.value = 1
     view = compact.render()
-    assert.equal(view.named('/RecordCard.vue').length, 1)
+    assert.equal(view.named('/UploadRecordCard.vue').length, 1, '处理中 uses the upload record card')
+    assert.equal(view.named('/RecordCard.vue').length, 0)
     assert.doesNotMatch(view.text, /暂无处理中的图片/)
-    assert.match(view.text, /共/)
+    assert.doesNotMatch(view.text, /共/, 'the section title carries the count instead of a list row')
+    assert.doesNotMatch(view.text, /需要你处理/, 'no attention notice while nothing needs the student')
+
+    compact.ui.recordList.value = [
+      { id: 'fixture-processing', status: 'processing', type: 'upload', imageCount: 1 },
+      { id: 'fixture-returned', status: 'returned', type: 'upload', imageCount: 2 },
+      { id: 'fixture-failed', status: 'failed', type: 'upload', imageCount: 1 },
+    ]
+    view = compact.render()
+    assert.match(view.text, /2 条需要你处理/)
+    assert.equal(view.named('/UploadRecordCard.vue').length, 3)
 
     const regular = h.records({ category: 'mistake', embedded: true, compactEmpty: false })
     view = regular.render()
     assert.equal(view.named('/EmptyState.vue').length, 1, 'other lists keep their empty state')
     assert.doesNotMatch(view.text, /暂无处理中的图片/)
+  } finally { h.stop() }
+})
+
+test('处理中 cards follow the prototype: status, image count, time, description and one action', async () => {
+  const h = harness()
+  try {
+    const today = new Date(); today.setHours(10, 24, 0, 0)
+    const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1); yesterday.setHours(16, 40)
+    const older = new Date(2026, 9, 3, 8, 5)
+    const cases = [
+      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: 'AI 识别中', title: '3 张图片', time: '今天 10:24', desc: '正在识别题目、学科与错因。', hint: '学科由 AI 识别', activity: '识别中' },
+      { record: { id: 'c', status: 'completed', imageCount: 2, createdAt: yesterday.toISOString() }, status: '待老师确认', title: '2 张图片', time: '昨天 16:40', desc: 'AI 已完成识别，等待老师审核入库。', hint: '学科由 AI 识别', activity: '待老师确认' },
+      { record: { id: 'r', status: 'returned', imageCount: 2, returnReason: '第 2 张照片模糊', createdAt: older.toISOString() }, status: '老师已退回', title: '2 张图片', time: '10月3日 08:05', desc: '第 2 张照片模糊', hint: '需要你处理', action: '处理', event: 'view-detail' },
+      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '识别失败', title: '1 张图片', time: '10月3日 08:05', desc: '图片质量或网络异常，识别未能完成。', hint: '需要你处理', action: '重新拍摄', event: 'reupload' },
+    ]
+    for (const c of cases) {
+      const events = []
+      const card = h.card(c.record, (name, payload) => events.push([name, payload.id]))
+      const view = card.render()
+      for (const text of [c.status, c.title, c.time, c.desc, c.hint]) assert.match(view.text, new RegExp(text), `${c.record.status}: ${text}`)
+      const buttons = view.nodes.filter(x => x?.type === 'button')
+      if (c.action) {
+        assert.equal(buttons.length, 1, `${c.record.status} has one action`)
+        assert.match(collect(buttons[0].children).filter(x => typeof x === 'string').join(''), new RegExp(c.action))
+        buttons[0].props.onClick({ stopPropagation: () => {} })
+        assert.deepEqual(events, [[c.event, c.record.id]])
+      } else {
+        assert.equal(buttons.length, 0, `${c.record.status} only shows its activity`)
+        assert.match(view.text, new RegExp(c.activity))
+      }
+      assert.equal(view.nodes.some(x => typeof x === 'string' && /删除/.test(x)), false, 'deleting stays in the record detail')
+    }
   } finally { h.stop() }
 })

@@ -146,10 +146,11 @@ export function useHomework() {
    * 2. 作业详情 GET /api/homework/{id}?studentId=
    * 响应信封: { success, data: HomeworkView }
    */
-  const fetchHomeworkDetail = async (id: string): Promise<HomeworkResult<HomeworkView>> => {
+  const fetchHomeworkDetail = async (id: string, signal?: AbortSignal): Promise<HomeworkResult<HomeworkView>> => {
     const studentId = getStudentId()
     const response = await apiFetch(
-      `/api/homework/${id}?studentId=${encodeURIComponent(studentId)}`
+      `/api/homework/${id}?studentId=${encodeURIComponent(studentId)}`,
+      { signal }
     )
     const result = await response.json()
 
@@ -197,10 +198,11 @@ export function useHomework() {
    * 4. 打卡日历 GET /api/student/homework/{id}/calendar?studentId=
    * 返回 { requiredDays, windowStart, windowEnd, submissions }
    */
-  const fetchCalendar = async (id: string): Promise<HomeworkResult<CalendarViewModel>> => {
+  const fetchCalendar = async (id: string, signal?: AbortSignal): Promise<HomeworkResult<CalendarViewModel>> => {
     const studentId = getStudentId()
     const response = await apiFetch(
-      `/api/student/homework/${id}/calendar?studentId=${encodeURIComponent(studentId)}`
+      `/api/student/homework/${id}/calendar?studentId=${encodeURIComponent(studentId)}`,
+      { signal }
     )
 
     if (response.ok) {

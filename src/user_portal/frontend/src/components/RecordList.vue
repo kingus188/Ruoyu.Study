@@ -50,9 +50,21 @@
 
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
-    <div v-if="!props.compactEmpty || recordList.length > 0" class="list-stats">
+    <div v-if="activeCategory !== 'pending'" class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
+    </div>
+
+    <div v-if="activeCategory === 'pending' && attentionCount > 0" class="attention" role="status">
+      <span class="attention-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 21V4M5 4h11l-2 4 2 4H5"/>
+        </svg>
+      </span>
+      <div>
+        <b>{{ attentionCount }} 条需要你处理</b>
+        <p>退回的记录补拍后可再次提交；识别失败的记录可以重新拍摄。</p>
+      </div>
     </div>
 
     <div class="record-list-container">
@@ -79,11 +91,11 @@
           tag="div"
           class="list-items-wrapper"
         >
-          <RecordCard
+          <component
+            :is="activeCategory === 'pending' ? UploadRecordCard : RecordCard"
             v-for="(item, index) in recordList"
             :key="item.id"
             :record="item"
-            :show-delete="activeCategory === 'pending'"
             :style="{ '--stagger-index': index }"
             @view-detail="openDetail"
             @view-images="openImageViewer"
@@ -222,6 +234,7 @@ import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
+import UploadRecordCard from './UploadRecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
@@ -274,6 +287,11 @@ const pageSize = ref(20)
 const totalPages = ref(0)
 
 const activeCategory = ref(props.category)
+
+// 退回和识别失败的上传记录需要学生自己处理
+const attentionCount = computed(() =>
+  recordList.value.filter(r => r.status === 'returned' || r.status === 'failed').length
+)
 
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref<RecordItem | null>(null)
@@ -498,6 +516,7 @@ const loadRecords = async () => {
 
 defineExpose({
   refresh: loadRecords,
+  totalCount,
   triggerUpload: () => {
     activeCategory.value = 'upload'
     nextTick(() => {
@@ -543,7 +562,8 @@ const loadPendingRecords = async () => {
 
 /**
  * 批量检查待处理列表现状。对于非退回的记录，调用 batch-status 确认
- * 是否仍存在。若记录已被后端消费/完成，则局部移除，避免用户看到僵尸条目。
+ * 是否仍存在。只移除已不存在的记录（老师处理完后记录会被删除），避免用户看到僵尸条目；
+ * completed 表示 AI 已识别、等待老师确认，必须保留。
  */
 const checkPendingStatuses = async () => {
   const pendingItems = recordList.value.filter(
@@ -566,10 +586,13 @@ const checkPendingStatuses = async () => {
       (result.data as any[]).map((s: any) => [s.id, s])
     )
 
+    // 只清理本次检查过的记录；退回记录未参与检查，必须保留。
+    const checkedIds = new Set(pendingItems.map(r => r.id))
     let removed = 0
     recordList.value = recordList.value.filter(r => {
+      if (!checkedIds.has(r.id)) return true
       const s = statusById.get(r.id)
-      if (!s || !s.exists || s.status === 'completed') {
+      if (!s || !s.exists) {
         removed++
         return false
       }
@@ -1132,6 +1155,41 @@ const handleDetailDelete = (record: RecordItem) => {
   flex-direction: column;
   align-items: center;
   width: 100%;
+}
+
+.attention {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-accent-red-border);
+  background: linear-gradient(120deg, var(--color-accent-red-bg), color-mix(in srgb, var(--color-surface-elevated) 70%, var(--color-accent-red-bg)));
+  color: #7e3527;
+}
+
+.attention-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-accent-red) 12%, transparent);
+  color: var(--color-accent-red);
+}
+
+.attention b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.attention p {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: color-mix(in srgb, #7e3527 75%, var(--color-text-tertiary));
 }
 
 .list-stats {

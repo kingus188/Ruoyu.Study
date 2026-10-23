@@ -29,8 +29,8 @@
 
 ## 前端呈现
 
-- 入口：学生端没有单独的“记录”页。登录后默认进入“错题”页，页内从上到下是错题上传区、“处理中”区和已确认错题；“处理中”区嵌入 `RecordList(category="pending")`，展示识别中、待老师确认和需要补拍的上传记录，没有记录时只显示一行提示。上传成功后刷新该列表，上传成功反馈中的“查看处理进度”滚动到该区。
-- 删除记录、删除单张图片、追加图片和再次提交按钮只在记录状态为 `returned` 时显示。
+- 入口：学生端没有单独的“记录”页。登录后默认进入“错题”页，页内从上到下是错题上传区、“处理中”区和已确认错题；“处理中”区嵌入 `RecordList(category="pending")`，展示识别中、待老师确认和需要补拍的上传记录，没有记录时只显示一行提示。条数显示在区块标题旁；有退回或识别失败的记录时，列表上方提示“N 条需要你处理”。每条记录以卡片展示状态、图片张数、上传时间和说明：退回记录提供“处理”（打开详情），识别失败记录提供“重新拍摄”，其余状态只显示识别中或待老师确认。上传成功后刷新该列表，上传成功反馈中的“查看处理进度”滚动到该区。
+- 删除记录、删除单张图片、追加图片和再次提交按钮只在记录状态为 `returned` 时于详情中显示；卡片上不提供删除。
 - `returned` 记录展示 `returnReason`（教师退回原因），为空时展示 "教师已退回此记录，请重新上传"；不展示 `comments`，避免与错题根因混淆。其他状态不展示 `returnReason`。
 - 打开详情时若接口返回 `success=false`，前端提示 "该记录已被处理完成"，并从列表移除该记录。
 
@@ -39,7 +39,7 @@
 - 控制器：`src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/UploadRecordController.cs`，状态映射在同库 `Models/MistakeUploadModels.cs` 的 `Mappings`。
 - 归属校验：User Portal 的 `src/user_portal/backend/WebApi/Services/StudentOwnershipFilter.cs`。
 - 下游：`IStudentHttpClient` 的上传记录方法（查询、删除、删除图片、追加、重置状态）。
-- 前端：`src/user_portal/frontend/src/components/RecordList.vue`、`RecordDetail.vue`、`RecordCard.vue`。
+- 前端：`src/user_portal/frontend/src/components/RecordList.vue`、`UploadRecordCard.vue`、`RecordDetail.vue`、`RecordCard.vue`。
 
 ## 验证
 
