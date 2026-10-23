@@ -92,16 +92,14 @@ Admin transport 的同源 Cookie/CSRF、正常 CA/TLS、单次写、重定向拒
 
 ## Real textbook audio case05
 
-> **Obsolete until rewritten.** Textbook recordings moved from Lexarbor to
-> Doctheca ([ADR-0021](../../docs/adr/0021-textbook-audio-from-doctheca.md)).
-> This case still drives the removed Lexarbor upload/catalog contract and cannot
-> pass against current code; it is rewritten with the frontend migration.
-
 `bash tests/e2e/run.sh 05-textbook-audio.py` explicitly exercises a genuine owned
-SignaCore/Lexarbor/Student/User Portal deployment and private HTTPS S3 media.
-It requires exact pinned component identities, synthetic real logins/two linked
+SignaCore/Doctheca/Student/User Portal deployment ([ADR-0021](../../docs/adr/0021-textbook-audio-from-doctheca.md)).
+It imports three owned MP3 recordings through the actual Doctheca administrator API
+into an operator-owned parsed document, links them to two structure nodes, then
+plays them through the 听课文 module and the same-origin User Portal relay. It
+requires exact pinned component identities, synthetic real logins/two linked
 students, legal MP3 bytes, normal browser CA trust and the separately opted-in
-exact-resource storage fault helper. Inputs, upgrade order, proxy/CORS/limits,
+exact-resource storage fault helper. Inputs, upgrade order, proxy/logging/limits,
 fault ownership, real expiry, evidence scopes and recovery are documented in
 [Textbook audio deployment acceptance](../../docs/deploy-test/TextbookAudio.md).
 It is excluded from the default Worker batch. The standard-library safety checks

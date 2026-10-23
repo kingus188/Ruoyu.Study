@@ -27,5 +27,5 @@
 - 本仓库成为 Doctheca 内部 API 的消费方；Doctheca 部署须打开 `InternalApi:Enabled` 与 `DocumentAudio`，并只允许内网访问 `/internal/*`。User Portal 与 Student 不直接访问对象存储。
 - 字节经 User Portal → Student → Doctheca 两跳转发；Doctheca 每次请求都会把整个对象缓冲到临时文件后再切 Range，Safari 的多次 Range 请求会放大内网流量。当前用户规模可以接受，真机验收时再评估。
 - Doctheca token 只在单个进程内有效，重启即失效，也不能跨实例共享；链接默认 300 秒过期（`DocumentAudio:PlaybackLinkSeconds`，测试环境建议 1800）。浏览器按既有规则在过期或网络错误时重新获取链接。
-- 前端尚未迁移：现有"教材录音"页签仍调用已删除的书本/单元路由，在前端改造前不可用（Lexarbor 删除教材录音后它本来就不可用）。前端改造另行实施，届时入口迁到"日常"页的"听课文"模块。
+- 前端已迁移：背单词的"教材录音"页签已移除，入口为"日常"页的"听课文"模块，按文档 → 结构树 → 节点录音浏览，播放链接为同源相对路径（见 [User Portal 播放器](../../src/user_portal/docs/modules/TextbookAudio.md#browser-directory-and-player)）。
 - 无数据库、迁移或学习数据变化。回滚时恢复上一版镜像即可；但上一版依赖的 Lexarbor 教材录音接口已不存在。

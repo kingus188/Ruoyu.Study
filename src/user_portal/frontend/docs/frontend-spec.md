@@ -20,9 +20,9 @@ src/user_portal/frontend/src/
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── AiTutor.vue                  # 答疑（真实题目 / 图片与增量详细解答）
-│   ├── DailyModules.vue             # 日常页模块卡片（背单词可用；每日知识点、听课文即将上线）
+│   ├── DailyModules.vue             # 日常页模块卡片（背单词、听课文可切换；每日知识点即将上线）
 │   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
-│   ├── TextbookAudio.vue             # 教材目录与本次播放控制
+│   ├── TextbookAudio.vue             # 听课文：教材、课文目录与本次播放控制
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有，指向错题页“处理中”区）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 已确认错题 / 任务卡片（user_portal 独有：task 分支）
@@ -81,7 +81,7 @@ PortalShell（共享布局）
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
    ├─ 错题（登录后默认）：UploadZone（错题上传）→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
-   ├─ 日常：DailyModules → 背单词（VocabularyLearning / VocabularyPlans / VocabularyStats / TextbookAudio）
+   ├─ 日常：DailyModules → 背单词（VocabularyLearning / VocabularyPlans / VocabularyStats）| 听课文（TextbookAudio）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
 
@@ -451,7 +451,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ## 词汇计划入口
 
-App 一级导航依次为答疑 / 错题 / 作业 / 日常 / 我的。“日常”页（tab id `daily`）顶部由 `DailyModules` 列出日常学习模块：背单词可用，每日知识点与听课文显示“即将上线”、不可操作；其下是背单词内容，桌面答题时模块卡片与页头一起让位。背单词内“今日 / 计划 / 统计 / 教材录音”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
+App 一级导航依次为答疑 / 错题 / 作业 / 日常 / 我的。“日常”页（tab id `daily`）顶部由 `DailyModules` 列出日常学习模块：背单词与听课文是按钮，当前模块标记 `aria-current`，点击切换其下内容（默认背单词，不引入路由）；每日知识点显示“即将上线”、不可操作。桌面答题时模块卡片与页头一起让位；切到听课文会结束答题布局，从作业进入每日学习回到背单词。背单词内“今日 / 计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、选书/有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能提高每日数量；409 刷新后重新核对。切换学生、退出或卸载会取消请求并拒绝迟到响应。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示新词/范围内复习/全部到期、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 FillLetters questions display the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot, without a visible instruction or word-count label. Visible whitespace separates whole-word groups; punctuation stays in its word and original pattern positions and blank order remain intact. Phrases prefer one centered word per row when the entire prompt, audio and answer feedback fit vertically; shorter visual viewports use compact rows without splitting a word. Long words reduce cell width to fit. Compact spacing follows visual height even when layout-viewport media queries do not change; unused pre-answer gaps collapse, and the active blank is kept visible by scrolling only the question area, whose beginning remains reachable. Resize observation is disconnected on unmount. Accessible labels identify the word and blank. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard.
 
@@ -475,28 +475,35 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## Textbook audio
 
-The fourth vocabulary section, “教材录音”, uses `TextbookAudio` and
-`useTextbookAudio` independently of the plan reader. An associated student
-can explicitly choose a book/unit with no plan, including units with zero
-words. Lists keep server order and page size 20; only clicking a track
-requests its current authorized playback link. The six main destinations
-and the existing three vocabulary sections are retained. Switching sections
-unmounts their player and cancels its requests.
+The 听课文 daily module hosts `TextbookAudio` and `useTextbookAudio`,
+independently of vocabulary plans. An associated student browses, read-only,
+every document that has recordings: choose a document (server title order),
+then a text in its structure outline. The outline is the server's pruned tree
+in depth-first order; ancestors without their own audio are group labels and
+only nodes with direct audio are selectable, showing their count. A node's
+recordings keep server order and show the file name without its extension;
+duration comes from media metadata (`--:--` before it arrives). Only clicking
+a recording requests its playback link. The five main destinations are
+retained; 背单词 keeps 今日 / 计划 / 统计. Switching modules unmounts the
+player and cancels its requests.
 
 Native media controls provide play/pause/stop, seek, five speeds, single-track
-loop (off by default) and explicit cross-page previous/next without wrapping
-or automatic playback. One renewal per attempt preserves the latest seek
-and paused/playing intent; refusal and directory/authorization/dependency
-failures stay visible and retryable. Selection/student/logout/unmount
-invalidate callbacks before media release. Signed links stay in memory.
+loop (off by default) and explicit previous/next in directory order across
+nodes, without wrapping or automatic playback. The playback `url` must be the
+same-origin relative content path for that node and recording with one
+base64url token; it is set directly as the media source without CORS mode.
+One renewal per attempt preserves the latest seek and paused/playing intent;
+refusal and directory/authorization/dependency failures (401/403/404/503)
+stay visible and retryable. Document/node/student/logout/unmount invalidate
+callbacks before media release. Links stay in memory.
 The [capability](../../docs/modules/TextbookAudio.md) owns the full event and
-privacy contract, CORS/HTTPS requirements and deployment/device boundaries.
+privacy contract and the deployment/device boundaries.
 
 Run `node --test tests/frontend/textbook-audio.test.cjs` from the repository
 root after frontend `npm ci`, and build with `npm run build`. The real
 production-build Chromium check is `node tests/frontend/textbook-audio.browser.cjs`,
 using the existing external Playwright runtime. Controlled HTTP/native MP3
-evidence is distinct from real identity/storage and physical-phone
+evidence is distinct from real Doctheca/storage and physical-phone
 acceptance; see the [testing entry](../../../../tests/frontend/README.md#textbook-audio).
 
 连续切换使用现有登录表单和各门户独立凭据；完整接口、权限和兼容规则见[同域连续切换](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。

@@ -24,56 +24,58 @@ A link already held by a browser can remain usable until its Doctheca expiry aft
 
 ## Browser directory and player
 
-> **Migration pending.** The browser player below still calls the removed `books/{bookId}/units/{unitId}/tracks` routes, so the “教材录音” section is unavailable until the frontend migrates to the routes above (ADR-0021). It was already unavailable after Lexarbor#323. The behavior below describes the existing player, which the migration keeps (renewal, release, controls), moving the entry to the “听课文” daily module.
+The “日常” page's 听课文 module hosts `TextbookAudio` and `useTextbookAudio`;
+背单词 keeps its three sections “今日 / 计划 / 统计”. The player reads the
+routes above directly through `useAuth.apiFetch`, without loading or creating
+a vocabulary plan. Students browse, read-only, every document with audio and
+pick texts themselves: a document select (server title order), then the
+structure outline in depth-first order. Ancestors without their own audio
+are group labels; only nodes with direct audio are selectable. A node's
+recordings keep server order and show the file name without its extension.
+Loading, empty content and request failures are separate states. Missing
+content (404), authorization failures and temporary dependency failures
+(503) offer selection or retry, without treating an error as an empty
+directory.
 
-The existing main pages remain in place. 背单词 on the “日常” page has four local sections:
-“今日 / 计划 / 统计 / 教材录音”. `TextbookAudio` and `useTextbookAudio` read
-the book/unit catalog directly through `useAuth.apiFetch`, without loading or
-creating a vocabulary plan. Units with zero words are selectable. Books and
-units require an explicit choice; the track list uses pages of 20 and retains
-the server's order and counts. Loading, empty content and request failures are
-separate states. Missing/hidden content (404), disabled books (422), quota
-refusals (429), authorization failures and temporary dependency failures offer
-selection or retry, without treating an error as an empty directory.
-
-Only clicking a track obtains a playback link. The native `HTMLAudioElement`
+Only clicking a recording obtains a playback link. The native `HTMLAudioElement`
 provides play, pause, stop, seek, speeds 0.75/1/1.25/1.5/2 (default 1) and
 single-track loop (default off). Explicit previous/next follows directory
-order across pages, without wrapping. Neither entering nor ending a track
-starts another track. Metadata supplies the actual duration when available;
-before that, the directory duration is shown. Controls use native labeled
+order across nodes within the document, without wrapping. Neither entering
+nor ending a recording starts another. Duration comes from media metadata;
+before it arrives the player shows `--:--`. Controls use native labeled
 buttons, selects, checkbox and range input, with visible keyboard focus and
 wrapping mobile layout.
 
 The current playback attempt can renew once when a link is already expired
-or the native player reports a network error. A renewed link must identify
-the selected track, have an absolute HTTP(S) URL and a future UTC expiry.
-The latest seek position, speed, loop and paused/playing intent are restored
-after the replacement's metadata arrives. Pause and seek while a link is
-pending remain effective; stop cancels it. Browser play refusal is visible
-and needs another click, without renewal or a false playing state. Other
-media failures remain visible and retryable; a new explicit track click
+or the native player reports a network error. A link must identify the
+selected recording, be exactly this Portal's same-origin content path for
+its node and recording with one base64url token, and have a future UTC
+expiry. The latest seek position, speed, loop and paused/playing intent are
+restored after the replacement's metadata arrives. Pause and seek while a
+link is pending remain effective; stop cancels it. Browser play refusal is
+visible and needs another click, without renewal or a false playing state.
+Other media failures remain visible and retryable; a new explicit click
 starts a new attempt. There is no background retry or automatic playlist.
 
-Book/unit/page/track changes, student changes, logout and unmount invalidate
-owned requests and callbacks before aborting requests and detaching media
-handlers, pausing, clearing `src` and loading the empty player. Late HTTP,
-JSON, metadata, media-error and play-promise completions cannot restore an
-old player. Only one player is active. Selection, progress and signed links
-stay in page memory, with no storage, console or analytics writes. The native
-media request is separate from authenticated `apiFetch`; it has no Portal
-Bearer header and uses anonymous cross-origin mode. The public media origin
-must allow browser CORS and be reachable from the user's device; HTTPS pages
-need HTTPS media. Real origin/identity/storage and device acceptance remain
-deployment checks, including the existing expiry/revocation limits above.
+Document/node/recording changes, student changes, module or page changes,
+logout and unmount invalidate owned requests and callbacks before aborting
+requests and detaching media handlers, pausing, clearing `src` and loading
+the empty player. Late HTTP, JSON, metadata, media-error and play-promise
+completions cannot restore an old player. Only one player is active.
+Selection, progress and links stay in page memory, with no storage, console
+or analytics writes. The native media request is separate from authenticated
+`apiFetch`: it is a same-origin request to the anonymous content route,
+carries no Portal Bearer header and needs no CORS mode. Real Doctheca,
+storage, identity and device acceptance remain deployment checks, including
+the expiry limits above.
 
 ## Verification
 
 The [real deployment case](../../../../docs/deploy-test/TextbookAudio.md)
-(`tests/e2e/run.sh 05-textbook-audio.py`) still targets the removed Lexarbor
-upload and catalog contract. It is rewritten together with the frontend
-migration; until then real Doctheca, storage, identity and device playback are
-unverified.
+(`tests/e2e/run.sh 05-textbook-audio.py`) imports owned recordings through the
+actual Doctheca administrator API and plays them through the real User Portal,
+Student and Doctheca chain. Its results are separate from the controlled
+evidence below.
 
 `backend/Tests/TextbookAudioBoundaryTests.cs` uses the actual User Portal Program with fake Student HTTP, capturing outgoing paths/ranges/credentials and logs. It verifies authentication and per-request linkage on every JSON route, canonical ID injection, whitelist projections including a 50-level tree, strict playback-link/UTC validation, safe status/errors, deadlines and cancellation, the anonymous token-only content route, single-range forwarding, 416, non-audio refusal, post-start abort, private headers on every outcome and the absence of tokens in logs. This proves the BFF boundary, not real storage, identity deployment or physical-device playback.
 
@@ -83,8 +85,9 @@ For the frontend, run `npm ci` and `npm run build` in `frontend/`, then
 `node --test tests/frontend/textbook-audio.test.cjs` from the repository root.
 The focused tests execute the production composable and compile/render the
 actual Vue component with controlled HTTP and Audio substitutes. They cover
-the selection/player event model, cross-page order, one renewal, latest
-intent/seek, stale responses/events, failures, labels and media release.
+the document/tree/node selection and player event model, cross-node order,
+strict link validation, one renewal, latest intent/seek, stale
+responses/events, failures, labels and media release.
 Keep existing vocabulary-learning and login regressions passing.
 
 With the existing external Playwright runtime available,
@@ -95,4 +98,4 @@ desktop viewport checks. The generated tone's provenance is in
 `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to retain rendered screenshots. The standalone
 fixture and controls are described in the [frontend testing entry](../../../../tests/frontend/README.md#textbook-audio).
 These controlled responses and real MP3 decoding/playback do not establish
-real SignaCore/Lexarbor/private storage, physical phone, Safari or iOS support.
+real SignaCore/Doctheca/storage, physical phone, Safari or iOS support.

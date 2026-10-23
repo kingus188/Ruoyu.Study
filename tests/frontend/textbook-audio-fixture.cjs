@@ -4,6 +4,15 @@ const directory = path.resolve(__dirname, '../../src/user_portal/frontend/dist')
 const tone = fs.readFileSync(path.join(__dirname, 'fixtures/textbook-audio/tone.mp3'))
 const students = [{ id: '11111111-1111-1111-1111-111111111111', name: '验收学生甲', isDefault: true }, { id: '22222222-2222-2222-2222-222222222222', name: '验收学生乙', isDefault: false }]
 const userInfo = { userId: 'fixture-account', username: 'fixture-account', authMethod: 'Password' }
+const documents = [{ id: 'aaaaaaaa-0000-4000-8000-000000000001', title: '教材甲 · 纯录音', subject: '英语', grade: '七年级', audioCount: 3 },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000002', title: '教材乙', subject: null, grade: null, audioCount: 1 }]
+const node = (id, name, path, audioCount, children = []) => ({ id, levelName: children.length ? 'Unit' : 'Section', name, path, audioCount, children })
+const structure = [node('bbbbbbbb-0000-4000-8000-000000000001', 'Unit 1 问候', 'Unit 1 问候', 0, [
+  node('bbbbbbbb-0000-4000-8000-000000000002', 'Section A', 'Unit 1 问候 > Section A', 2),
+  node('bbbbbbbb-0000-4000-8000-000000000003', 'Section B', 'Unit 1 问候 > Section B', 1)])]
+const file = (n, fileName) => ({ id: `cccccccc-0000-4000-8000-00000000000${n}`, fileName, contentType: 'audio/mpeg', sizeBytes: 9000 })
+const audio = { 'bbbbbbbb-0000-4000-8000-000000000002': [file(1, '第一段 · 问候与介绍.mp3'), file(2, '第二段 · 课堂对话.mp3')],
+  'bbbbbbbb-0000-4000-8000-000000000003': [file(3, '录音 3.mp3')] }
 function createFixture() {
   const control = { scenario: 'normal', delay: 0, linkDelay: 0 }, requests = [], media = []
   let links = 0
@@ -19,20 +28,8 @@ function createFixture() {
       ok(control); return
     }
     if (url.pathname === '/__evidence') { ok({ requests, media, links }); return }
-    if (url.pathname === '/__media/tone.mp3') {
-      media.push({ authorization: !!req.headers.authorization, cookie: !!req.headers.cookie, range: !!req.headers.range })
-      res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('Cache-Control', 'no-store')
-      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
-      if (range) {
-        const start = Number(range[1]), end = Math.min(Number(range[2] || tone.length - 1), tone.length - 1)
-        if (start > end) { res.writeHead(416).end(); return }
-        res.setHeader('Content-Range', `bytes ${start}-${end}/${tone.length}`); res.setHeader('Content-Length', end - start + 1)
-        res.writeHead(206).end(tone.subarray(start, end + 1))
-      } else { res.setHeader('Content-Length', tone.length); res.end(tone) }
-      return
-    }
     if (url.pathname.startsWith('/api/')) {
-      requests.push({ path: url.pathname, method: req.method, studentId: url.searchParams.get('studentId'), page: url.searchParams.get('page') })
+      requests.push({ path: url.pathname, method: req.method, studentId: url.searchParams.get('studentId') })
       if (url.pathname === '/api/auth/me' || url.pathname.endsWith('-login')) {
         const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 })).toString('base64url')}.fixture`
         json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo, students, hasStudent: true, isTeacher: false }); return
@@ -40,27 +37,35 @@ function createFixture() {
       if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
       if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }
       if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 3, label: '英语' }], grades: [] }); return }
-      if (url.pathname === '/api/vocabulary/catalog/books') { ok({ books: [{ id: 'book-a', bookName: '教材甲 · 纯录音' }, { id: 'book-b', bookName: '教材乙' }] }); return }
-      if (/\/catalog\/books\/[^/]+\/units$/.test(url.pathname)) {
-        if (control.delay) await new Promise(resolve => setTimeout(resolve, control.delay))
-        ok({ units: [{ id: 'unit-a', number: 1, title: '问候（无单词）', wordCount: 0, meaningCount: 0 }, { id: 'unit-b', number: 2, title: '空目录', wordCount: 0, meaningCount: 0 }] }); return
-      }
-      if (url.pathname.includes('/api/textbook-audio/')) {
-        const scenario = control.scenario
+      if (url.pathname.startsWith('/api/textbook-audio/')) {
+        const scenario = control.scenario, parts = url.pathname.split('/')
+        if (url.pathname.endsWith('/content')) {
+          // Same-origin relay as served by the BFF: token capability, single Range, no Portal identity.
+          media.push({ authorization: !!req.headers.authorization, cookie: !!req.headers.cookie, range: !!req.headers.range, token: url.searchParams.get('token') === 'fixture-token' })
+          if (url.searchParams.get('token') !== 'fixture-token') { json({ success: false }, 404); return }
+          res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('Cache-Control', 'no-store')
+          const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+          if (range) {
+            const start = Number(range[1]), end = Math.min(Number(range[2] || tone.length - 1), tone.length - 1)
+            if (start > end) { res.writeHead(416).end(); return }
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${tone.length}`); res.setHeader('Content-Length', end - start + 1)
+            res.writeHead(206).end(tone.subarray(start, end + 1))
+          } else { res.setHeader('Content-Length', tone.length); res.end(tone) }
+          return
+        }
         if (url.pathname.endsWith('/playback')) {
           links++
           if (control.linkDelay) await new Promise(resolve => setTimeout(resolve, control.linkDelay))
           if (scenario === 'link-failure') { json({ success: false }, 503); return }
-          const id = url.pathname.split('/').at(-2)
-          ok({ trackId: id, url: `http://${req.headers.host}/__media/tone.mp3`, expiresAt: scenario === 'expired' ? '2000-01-01T00:00:00Z' : '2035-01-01T00:00:00Z' }); return
+          const [nodeId, audioId] = [parts[4], parts[6]]
+          ok({ audioId, url: `/api/textbook-audio/nodes/${nodeId}/audio/${audioId}/content?token=fixture-token`, expiresAt: scenario === 'expired' ? '2000-01-01T00:00:00Z' : '2035-01-01T00:00:00Z' }); return
         }
+        if (url.pathname === '/api/textbook-audio/documents') { ok({ items: documents }); return }
+        if (url.pathname.endsWith('/structure')) { ok({ documentId: parts[4], nodes: parts[4] === documents[0].id ? structure : [] }); return }
         if (control.delay) await new Promise(resolve => setTimeout(resolve, control.delay))
-        const status = { forbidden: 403, missing: 404, disabled: 422, quota: 429, failure: 503 }[scenario]
+        const status = { forbidden: 403, missing: 404, failure: 503 }[scenario]
         if (status) { json({ success: false }, status); return }
-        const bookId = url.pathname.split('/')[4], unitId = url.pathname.split('/')[6], currentPage = Number(url.searchParams.get('page') || 1)
-        const all = unitId === 'unit-b' || scenario === 'empty' ? [] : Array.from({ length: 21 }, (_, index) => ({ id: `track-${index + 1}`, bookId, unitId,
-          title: index === 0 ? '第一段 · 问候与介绍' : index === 1 ? '第二段 · 课堂对话' : `录音 ${index + 1}`, displayOrder: index, durationSeconds: 0.55, version: 'synthetic-v1' }))
-        ok({ items: all.slice((currentPage - 1) * 20, currentPage * 20), totalCount: all.length, totalPage: Math.ceil(all.length / 20) }); return
+        ok({ nodeId: parts[4], items: scenario === 'empty' ? [] : audio[parts[4]] ?? [] }); return
       }
       if (url.pathname.endsWith('/today')) { json({ success: false, errorCode: 'VOCAB_PLAN_NOT_FOUND' }, 404); return }
       if (url.pathname.endsWith('/reviews')) { ok({ studentId: students[0].id, localDate: '2026-10-18', allDue: 0 }); return }
@@ -73,7 +78,7 @@ function createFixture() {
     res.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' })[path.extname(target)] || 'application/octet-stream')
     fs.createReadStream(target).pipe(res)
   })
-  return { server, control, requests, media, students, userInfo }
+  return { server, control, requests, media, students, userInfo, documents, structure }
 }
 if (require.main === module) {
   const { server } = createFixture()
