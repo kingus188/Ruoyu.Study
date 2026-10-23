@@ -100,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
 
 const props = withDefaults(defineProps<{
@@ -176,6 +176,11 @@ watch(() => props.visible, (val) => {
   } else {
     closeModal()
   }
+})
+
+// 打开状态下被卸载时归还滚动锁
+onBeforeUnmount(() => {
+  if (props.visible) closeModal()
 })
 
 watch(() => props.initialIndex, (val) => {
