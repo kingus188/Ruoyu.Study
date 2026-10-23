@@ -50,6 +50,16 @@ node --test tests/frontend/portal-login.test.cjs
 
 学生端 `npm ci` 提供编译器与 Vue 依赖。专项执行实际共享脚本、编译模板和三份 useAuth，覆盖两种方式/密码原样、0/1/多学生及科目/存储一致、既有恢复/退出/401、每次发现/密码回退、严格停用识别、确认发送计时和重复提交。受控定时器及 deferred fetch/JSON 验证关闭/重开/成功/卸载、输入/方式/账户变化、独立请求和旧 finally；实际三端成功初始化只能发生一次，旧登录不能覆盖新账户。此项不替代浏览器布局或真实 SignaCore 联测。
 
+## Portal 会话自动续期
+
+仓库根执行（学生端 `npm ci` 提供 TypeScript）：
+
+```bash
+node --test tests/frontend/portal-session-refresh.test.cjs
+```
+
+专项执行实际共享 `sessionRefresh.ts`，只替换存储、网络和 Web Locks，覆盖三端请求形状与轮换写入、拒绝/暂时失败/畸形响应、无 refresh token、同标签页单请求、跨标签页锁后复用、已消费 token 的轮换竞态、退出与换账号后的迟到结果、401 只重试一次、取消不登出以及 60 秒提前续期；并执行三端实际 `useAuth`，验证恢复会话时经本站续期 URL 续期后读取 `/me`、被拒绝时只清除本站凭据而暂时失败时保留、`apiFetch` 遇 401 续期后重发原请求。`portal-change-password.test.cjs` 让续期被拒绝，以保持过期即退出的既有断言。契约见 [ADR-0020](../../docs/adr/0020-portal-browser-session-renewal.md)。
+
 ## 本地受控浏览器
 
 三个前端分别直接 `npm ci && npm run build` 后，以已有外部 Playwright runtime 的 `node_modules` 设置 `NODE_PATH`，运行：

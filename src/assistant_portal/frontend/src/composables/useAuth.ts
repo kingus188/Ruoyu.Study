@@ -3,9 +3,10 @@ import type { PortalRole } from '@shared/utils/portalAccess'
 import { ref, provide, computed } from 'vue'
 import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
-import type { AssistantUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
+import type { AssistantUserInfo, Student, LoginCredentials, LoginResponse } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
 import { apiUrl } from '@shared/utils/url'
+import { sendWithSession, usableAccessToken } from '@shared/utils/sessionRefresh'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
@@ -24,24 +25,6 @@ const ASSISTANT_DATA_KEY = 'assistantData'
 const LAST_SELECTED_STUDENT_KEY = 'assistantLastSelectedStudentId'
 const ASSISTANT_SUBJECTS_KEY = 'assistantSubjects'
 const SELECTED_SUBJECT_KEY = 'assistantSelectedSubject'
-
-const decodeJwtPayload = (token: string): JwtPayload | null => {
-  try {
-    const parts = token.split('.')
-    if (parts.length < 2) return null
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-    const decoded = atob(base64)
-    return JSON.parse(decoded)
-  } catch {
-    return null
-  }
-}
-
-const isTokenExpired = (token: string): boolean => {
-  const payload = decodeJwtPayload(token)
-  if (!payload || !payload.exp) return false
-  return Date.now() >= payload.exp * 1000
-}
 
 const saveAssistantData = () => {
   const data = {
@@ -226,56 +209,63 @@ export function useAuth() {
     showStudentSelector.value = false
   }
 
-  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
-    const token = authToken.value || localStorage.getItem('assistantAuthToken')
-
-    if (!token || isTokenExpired(token)) {
+  // Renews through this Portal's refresh token when needed (ADR-0020).
+  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => sendWithSession({
+    portal: 'assistant',
+    refreshUrl: apiUrl('api/auth/refresh'),
+    token: authToken.value || localStorage.getItem('assistantAuthToken'),
+    renewed: token => { authToken.value = token },
+    expired: () => {
       isLoggedIn.value = false
       authToken.value = null
       localStorage.removeItem('assistantAuthToken')
-      throw new Error('登录已过期，请重新登录')
-    }
-
+      localStorage.removeItem('assistantRefreshToken')
+      localStorage.removeItem(ASSISTANT_DATA_KEY)
+    },
+    signal: options.signal ?? undefined,
+  }, token => {
     const headers: Record<string, string> = {
       ...(options.headers as Record<string, string> || {}),
     }
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`
-    }
+    headers['Authorization'] = `Bearer ${token}`
     if (!(options.body instanceof FormData)) {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
     }
-
-    const response = await fetch(apiUrl(url), { ...options, headers })
-
-    // A cancelled interaction must not sign out a replacement session.
-    options.signal?.throwIfAborted()
-
-    if (response.status === 401) {
-      isLoggedIn.value = false
-      authToken.value = null
-      localStorage.removeItem('assistantAuthToken')
-      localStorage.removeItem(ASSISTANT_DATA_KEY)
-      throw new Error('登录已过期，请重新登录')
-    }
-
-    return response
-  }
+    return fetch(apiUrl(url), { ...options, headers })
+  })
 
   const navigateToPortal = async (target: PortalRole) => {
     if (!await switchPortal('assistant', target, userInfo.value?.userId || '', authToken.value || '')) showLogin()
   }
 
   const restoreSession = async () => {
-    const token = localStorage.getItem('assistantAuthToken')
-    if (!token) return
+    const stored = localStorage.getItem('assistantAuthToken')
+    if (!stored && !localStorage.getItem('assistantRefreshToken')) return
 
-    if (isTokenExpired(token)) {
-      localStorage.removeItem('assistantAuthToken')
-      localStorage.removeItem(ASSISTANT_DATA_KEY)
-      localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
-      localStorage.removeItem(SELECTED_SUBJECT_KEY)
-      authToken.value = null
+    const session = {
+      portal: 'assistant' as const,
+      refreshUrl: apiUrl('api/auth/refresh'),
+      token: stored,
+      renewed: (token: string) => { authToken.value = token },
+      expired: () => {
+        localStorage.removeItem('assistantAuthToken')
+        localStorage.removeItem('assistantRefreshToken')
+        localStorage.removeItem(ASSISTANT_DATA_KEY)
+        localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
+        localStorage.removeItem(SELECTED_SUBJECT_KEY)
+        authToken.value = null
+        isLoggedIn.value = false
+        userInfo.value = null
+        students.value = []
+        assistantSubjects.value = []
+        selectedSubject.value = null
+      },
+    }
+    let token: string
+    try {
+      token = await usableAccessToken(session)
+    } catch {
+      // A refused credential is already cleared; a transient failure keeps it for the next visit.
       return
     }
 
@@ -288,9 +278,9 @@ export function useAuth() {
     }
 
     try {
-      const response = await fetch(apiUrl('api/auth/me'), {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
+      const response = await sendWithSession({ ...session, token }, accessToken => fetch(apiUrl('api/auth/me'), {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      }))
 
       if (response.ok) {
         const data = await response.json()
@@ -313,17 +303,6 @@ export function useAuth() {
           initSelectedStudent()
           saveAssistantData()
         }
-      } else if (response.status === 401) {
-        localStorage.removeItem('assistantAuthToken')
-        localStorage.removeItem(ASSISTANT_DATA_KEY)
-        localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
-        localStorage.removeItem(SELECTED_SUBJECT_KEY)
-        authToken.value = null
-        isLoggedIn.value = false
-        userInfo.value = null
-        students.value = []
-        assistantSubjects.value = []
-        selectedSubject.value = null
       }
     } catch {
     }

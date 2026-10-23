@@ -159,6 +159,9 @@ public class IdentityUserInfo
 /// <summary>Authenticated JSON body for a Portal switch.</summary>
 public sealed record SsoRequest(string RefreshToken);
 
+/// <summary>Anonymous JSON body for renewing this Portal's own browser session.</summary>
+public sealed record SessionRefreshRequest(string? RefreshToken);
+
 /// <summary>
 /// Request body for <c>POST api/auth/callback</c>. Identity posts <c>user_id</c>
 /// (snake_case); the additional fields are reserved for future use.

@@ -25,7 +25,7 @@
 
 `/me` 沿用 JWT 身份声明和同一学生查询。教师检测与教师门户配置/SSO 入口保持原行为，登录成功后的前端初始化由既有流程负责。
 
-共享令牌协议、应用头与配置、学生 HTTP 客户端和降级规则只在[共享认证文档](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)维护。本能力不改变账户配置、持久化、Token 刷新、退出、SSO、数据库或部署配置。
+共享令牌协议、应用头与配置、学生 HTTP 客户端和降级规则只在[共享认证文档](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)维护。本能力不改变账户配置、持久化、退出、SSO、数据库或部署配置；Token 续期见下方 Session renewal。
 
 ## Disabled SMS policy
 
@@ -34,6 +34,10 @@ A valid provider disabled-policy failure from either SMS action returns exactly4
 ## Login options
 
 Anonymous `GET /api/auth/login-options` reads this Portal's configured SignaCore application on every call. Exact booleans, safe502 failures, no-store headers, cancellation, provider compatibility and display-only limits are defined in the [shared login-options contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#anonymous-login-options). Password login remains independent during discovery failure. `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real route and DI with synthetic provider responses.
+
+## Session renewal
+
+Anonymous `POST /api/auth/refresh` exchanges this Portal's stored refresh token for a new pair through its own SignaCore application, and `useAuth` renews automatically before and after an expired access token ([ADR-0020](../../../../../docs/adr/0020-portal-browser-session-renewal.md)). Results, privacy and no-store behavior are defined in the [shared session-renewal contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#会话续期契约). `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real anonymous route.
 
 ## Self-service password change
 

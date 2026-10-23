@@ -36,6 +36,10 @@ A valid provider disabled-policy failure from either SMS action returns exactly4
 
 Anonymous `GET /api/auth/login-options` reads this Portal's configured SignaCore application on every call. Exact booleans, safe502 failures, no-store headers, cancellation, provider compatibility and display-only limits are defined in the [shared login-options contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#anonymous-login-options). Password login remains independent during discovery failure. `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real route and DI with synthetic provider responses.
 
+## Session renewal
+
+Anonymous `POST /api/auth/refresh` exchanges this Portal's stored refresh token for a new pair through its own SignaCore application, and `useAuth` renews automatically before and after an expired access token ([ADR-0020](../../../../../docs/adr/0020-portal-browser-session-renewal.md)). Results, privacy and no-store behavior are defined in the [shared session-renewal contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#会话续期契约). `backend/Tests/LoginOptionsBoundaryTests.cs` exercises the real anonymous route.
+
 ## Self-service password change
 
 `POST /api/auth/change-password` accepts `currentPassword` and `newPassword` for an authenticated session whose validated `auth_method` is exactly `Password`. The Portal stores no password; the shared endpoint proxies the change to SignaCore. The result codes, fixed messages, no-store headers, cancellation/unknown-outcome behavior and caller logout responsibility are defined in the [shared password-change contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change).

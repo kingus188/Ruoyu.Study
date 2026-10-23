@@ -5,6 +5,7 @@ import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { Student, UserInfo, LoginCredentials, LoginResponse, JwtPayload, PendingAction } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
+import { sendWithSession, usableAccessToken } from '@shared/utils/sessionRefresh'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
@@ -194,41 +195,30 @@ export function useAuth() {
     showStudentSelector.value = false
   }
 
-  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
-    const token = authToken.value || localStorage.getItem('authToken')
-
-    if (!token || isTokenExpired(token)) {
+  // Renews through this Portal's refresh token when needed (ADR-0020).
+  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => sendWithSession({
+    portal: 'student',
+    refreshUrl: '/api/auth/refresh',
+    token: authToken.value || localStorage.getItem('authToken'),
+    renewed: token => { authToken.value = token },
+    expired: () => {
       isLoggedIn.value = false
       authToken.value = null
       localStorage.removeItem('authToken')
-      throw new Error('登录已过期，请重新登录')
-    }
-
+      localStorage.removeItem('userRefreshToken')
+      localStorage.removeItem(USER_DATA_KEY)
+    },
+    signal: options.signal ?? undefined,
+  }, token => {
     const headers: Record<string, string> = {
       ...(options.headers as Record<string, string> || {}),
     }
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`
-    }
+    headers['Authorization'] = `Bearer ${token}`
     if (!(options.body instanceof FormData)) {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
     }
-
-    const response = await fetch(url, { ...options, headers })
-
-    // A cancelled interaction must not sign out a replacement session.
-    options.signal?.throwIfAborted()
-
-    if (response.status === 401) {
-      isLoggedIn.value = false
-      authToken.value = null
-      localStorage.removeItem('authToken')
-      localStorage.removeItem(USER_DATA_KEY)
-      throw new Error('登录已过期，请重新登录')
-    }
-
-    return response
-  }
+    return fetch(url, { ...options, headers })
+  })
 
   const checkTeacherPermission = async () => {
     const token = authToken.value || localStorage.getItem('authToken')
@@ -258,13 +248,30 @@ export function useAuth() {
   }
 
   const restoreSession = async () => {
-    const token = localStorage.getItem('authToken')
-    if (!token) return
+    const stored = localStorage.getItem('authToken')
+    if (!stored && !localStorage.getItem('userRefreshToken')) return
 
-    if (isTokenExpired(token)) {
-      localStorage.removeItem('authToken')
-      localStorage.removeItem(USER_DATA_KEY)
-      authToken.value = null
+    const session = {
+      portal: 'student' as const,
+      refreshUrl: '/api/auth/refresh',
+      token: stored,
+      renewed: (token: string) => { authToken.value = token },
+      expired: () => {
+        localStorage.removeItem('authToken')
+        localStorage.removeItem('userRefreshToken')
+        localStorage.removeItem(USER_DATA_KEY)
+        authToken.value = null
+        isLoggedIn.value = false
+        userInfo.value = null
+        students.value = []
+        isTeacher.value = false
+      },
+    }
+    let token: string
+    try {
+      token = await usableAccessToken(session)
+    } catch {
+      // A refused credential is already cleared; a transient failure keeps it for the next visit.
       return
     }
 
@@ -277,9 +284,9 @@ export function useAuth() {
     }
 
     try {
-      const response = await fetch('/api/auth/me', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
+      const response = await sendWithSession({ ...session, token }, accessToken => fetch('/api/auth/me', {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      }))
 
       if (response.ok) {
           const data = await response.json()
@@ -292,14 +299,6 @@ export function useAuth() {
           }
 
           checkTeacherPermission()
-      } else if (response.status === 401) {
-        localStorage.removeItem('authToken')
-        localStorage.removeItem(USER_DATA_KEY)
-        authToken.value = null
-        isLoggedIn.value = false
-        userInfo.value = null
-        students.value = []
-        isTeacher.value = false
       }
       } catch {
       }
