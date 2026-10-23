@@ -44,7 +44,9 @@
             <div v-if="!messages.length" class="tutor-intro"><h2>有什么想问的？</h2></div>
             <article v-for="message in messages" :key="message.id" class="tutor-message" :class="`tutor-message--${message.role}`" :aria-label="message.role === 'assistant' ? 'AI 回答' : '我的提问'">
               <template v-if="message.role === 'user'">
-                <img v-if="message.image" class="tutor-message-image" :src="message.image" alt="本次提交的题目图片">
+                <button v-if="message.image" type="button" class="tutor-message-image" aria-label="放大查看题目图片" data-tutor-zoom @click="viewImage(message.image)">
+                  <img :src="message.image" alt="本次提交的题目图片">
+                </button>
                 <p v-if="message.content">{{ message.content }}</p>
               </template>
               <template v-else>
@@ -107,6 +109,7 @@
       <p class="tutor-sr" aria-live="polite">{{ announcement }}</p>
     </section>
   </Teleport>
+  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" />
 </template>
 
 <script setup lang="ts">
@@ -115,6 +118,7 @@ import { useAiTutor } from '../composables/useAiTutor'
 import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
+import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 const PlainAnswer = defineComponent({
   props: { content: { type: String, required: true }, streaming: Boolean },
@@ -144,6 +148,7 @@ const { phase, busy, draft, messages, preview, error, announcement, available, c
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
+const viewingImage = ref(false), viewedImages = ref<string[]>([])
 const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
 const frameHeight = computed(() => viewport.value?.height ?? windowHeight.value)
 // Follow the visual viewport so the composer stays above the on-screen keyboard.
@@ -192,12 +197,15 @@ function imageFailed(event: Event) {
   const image = event.currentTarget
   if (image instanceof HTMLImageElement) previewFailed(image.getAttribute('src') || '')
 }
+function viewImage(image: string) { viewedImages.value = [image]; viewingImage.value = true }
 function dropImage(event: DragEvent) { dragOver.value = false; selectImage(event.dataTransfer?.files[0]) }
 function inputKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); submit() }
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  // An enlarged photo closes first, before Escape reaches the tutor itself.
+  if (viewingImage.value) { event.preventDefault(); viewingImage.value = false; return }
   // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
   if (desktop.value && !confirmingExit.value) return
   event.preventDefault()
@@ -256,7 +264,8 @@ onUnmounted(() => {
 .tutor-message--user { align-items: flex-end; align-self: flex-end; max-width: 86%; }
 .tutor-message--user p { padding: 10px 16px; border-radius: 18px 18px 4px 18px; background: var(--color-surface-subtle); }
 .tutor-message--assistant { min-width: 0; padding-inline: 2px; }
-.tutor-message-image { display: block; max-width: min(100%, 280px); max-height: 220px; margin-bottom: 8px; object-fit: contain; border-radius: 14px; }
+.tutor-message-image { display: block; max-width: min(100%, 280px); margin-bottom: 8px; padding: 0; border: 0; border-radius: 14px; background: transparent; cursor: zoom-in; }
+.tutor-message-image img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; }
 .tutor-message small { margin-top: 8px; color: var(--color-text-tertiary); font-size: 12px; }
 .tutor-typing { display: inline-flex; align-items: center; gap: 5px; height: 30px; }
 .tutor-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-tertiary); animation: tutor-dot 1.2s ease-in-out infinite; }
