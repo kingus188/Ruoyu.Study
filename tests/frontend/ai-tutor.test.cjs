@@ -48,6 +48,7 @@ test('actual SFC compiles and retains safe rendering, keyboard and app session b
   assert.doesNotMatch(source, /capture=|data-tutor-example|tutor-note/, 'one image entry, no example or disclaimer')
   assert.match(source, /white-space: pre-wrap/); assert.match(source, /:role="desktop \? 'region' : 'dialog'"/); assert.match(source, /<Teleport to="body" :disabled="desktop">/); assert.match(source, /DESKTOP_QUERY/)
   assert.match(source, /removeEventListener\('resize', syncViewport\)/); assert.match(source, /closeModal\(\)/)
+  assert.match(source, /if \(reasoning && nearLatest\(reasoning\)\) nextTick\(\(\) => \{ reasoning\.scrollTop = reasoning\.scrollHeight \}\)/, 'streamed thinking stays visible inside its capped box')
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   assert.match(app, /:key="tutorSessionKey \|\| 'no-student'"/)
   assert.match(app, /:immersive="activeTab === 'tutor' && isLoggedIn && !desktop"/); assert.match(app, /@exit="activeTab = tabBeforeTutor"/)

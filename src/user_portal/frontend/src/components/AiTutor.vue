@@ -221,6 +221,9 @@ function onKeydown(event: KeyboardEvent) {
 watch(() => { const latest = messages.value[messages.value.length - 1]; return `${latest?.reasoning?.length}:${latest?.content}` }, () => {
   const element = thread.value
   if (!element) return
+  // Thinking scrolls inside its own capped box; keep its newest lines visible unless the reader scrolled up there.
+  const boxes = element.querySelectorAll<HTMLElement>('[data-tutor-reasoning] p'), reasoning = boxes[boxes.length - 1]
+  if (reasoning && nearLatest(reasoning)) nextTick(() => { reasoning.scrollTop = reasoning.scrollHeight })
   if (!nearLatest(element)) { awayFromLatest.value = true; return }
   nextTick(() => { if (thread.value === element) element.scrollTop = element.scrollHeight })
 })
