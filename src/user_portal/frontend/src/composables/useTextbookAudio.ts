@@ -1,35 +1,51 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useAuth } from './useAuth'
-import type { VocabularyBook, VocabularyUnit } from '../types/vocabulary'
-import type { TextbookPlayback, TextbookTrack, TextbookTrackPage } from '../types/textbookAudio'
+import type { TextbookDocument, TextbookNodeAudio, TextbookPlayback, TextbookStructureNode, TextbookTrack } from '../types/textbookAudio'
 
 class AudioRequestError extends Error {
   constructor(public status: number) { super('Textbook audio request failed') }
 }
 
+type Stage = 'documents' | 'structure' | 'audio'
+const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0
+const count = (value: unknown, minimum = 0) => Number.isInteger(value) && (value as number) >= minimum
+
+/** File name without its extension; a name that is only an extension stays as it is. */
+export function audioTitle(fileName: string) {
+  const title = fileName.replace(/\.[^./\\]+$/, '')
+  return title.trim() ? title : fileName
+}
+
 export function useTextbookAudio() {
   const { isLoggedIn, selectedStudent, apiFetch } = useAuth()
   const studentId = computed(() => isLoggedIn.value ? selectedStudent.value?.id ?? '' : '')
-  const books = ref<VocabularyBook[]>([]), units = ref<VocabularyUnit[]>([])
-  const bookId = ref(''), unitId = ref(''), tracks = ref<TextbookTrack[]>([])
-  const pageSize = 20, page = ref(1), totalCount = ref(0), totalPage = ref(0)
-  const loading = ref<'books' | 'units' | 'tracks' | null>(null), ready = ref(false)
+  const documents = ref<TextbookDocument[]>([]), structure = ref<TextbookStructureNode[]>([])
+  const documentId = ref(''), nodeId = ref(''), tracks = ref<TextbookTrack[]>([])
+  const loading = ref<Stage | null>(null), ready = ref(false)
   const error = ref(''), mediaMessage = ref(''), selectedTrack = ref<TextbookTrack | null>(null)
   const linkLoading = ref(false), mediaLoading = ref(false), playing = ref(false)
   const position = ref(0), duration = ref(0), speed = ref(1), loop = ref(false)
   const speeds = [0.75, 1, 1.25, 1.5, 2]
   let generation = 0, attempt = 0, playIntent = 0, disposed = false, wantsPlay = false, renewals = 0
   let player: HTMLAudioElement | null = null, linkRequest: AbortController | null = null, expiry = 0
-  let failedStage: 'books' | 'units' | 'tracks' = 'books'
+  let failedStage: Stage = 'documents'
   const requests = new Set<AbortController>()
   const current = (epoch: number, student: string) => !disposed && generation === epoch && studentId.value === student
   const message = (failure: unknown) => failure instanceof AudioRequestError ? (
     failure.status === 401 ? '登录已过期，请重新登录' :
-    failure.status === 403 ? '无权访问该学生的教材录音，请重新选择学生' :
-    failure.status === 404 ? '教材、单元或录音已下架或不存在，请重新选择' :
-    failure.status === 422 ? '教材已停用，请重新选择教材' :
-    failure.status === 429 ? '请求过于频繁，请稍后重试' :
-    '教材录音暂时不可用，请重试') : '教材录音暂时不可用，请重试'
+    failure.status === 403 ? '无权访问该学生的课文录音，请重新选择学生' :
+    failure.status === 404 ? '教材、课文或录音已下架或不存在，请重新选择' :
+    '课文录音暂时不可用，请重试') : '课文录音暂时不可用，请重试'
+
+  // Directory order: depth-first, the server's sibling order, a node's own audio before its children.
+  const outline = computed(() => {
+    const rows: { node: TextbookStructureNode, depth: number }[] = []
+    const visit = (nodes: TextbookStructureNode[], depth: number) => nodes.forEach(node => { rows.push({ node, depth }); visit(node.children, depth + 1) })
+    visit(structure.value, 0)
+    return rows
+  })
+  const audioNodes = computed(() => outline.value.map(row => row.node).filter(node => node.audioCount > 0))
+  const selectedNode = computed(() => audioNodes.value.find(node => node.id === nodeId.value) ?? null)
 
   async function request<T>(path: string, controller: AbortController): Promise<T> {
     const response = await apiFetch(path, { signal: controller.signal, cache: 'no-store' })
@@ -58,7 +74,7 @@ export function useTextbookAudio() {
     clearPlayback(); selectedTrack.value = null; position.value = 0; duration.value = 0
     loading.value = null; ready.value = false; error.value = ''
   }
-  async function catalog<T>(stage: 'books' | 'units' | 'tracks', path: string, apply: (data: T) => void) {
+  async function catalog<T>(stage: Stage, path: string, apply: (data: T) => void) {
     const epoch = generation, student = studentId.value, controller = new AbortController()
     if (!student) return false
     requests.add(controller); loading.value = stage; failedStage = stage; error.value = ''
@@ -75,45 +91,44 @@ export function useTextbookAudio() {
       if (current(epoch, student)) loading.value = null
     }
   }
-  async function loadBooks() {
-    invalidate(); books.value = []; units.value = []; tracks.value = []; bookId.value = ''; unitId.value = ''
-    page.value = 1; totalCount.value = totalPage.value = 0
-    await catalog<{ books: VocabularyBook[] }>('books', `/api/vocabulary/catalog/books?studentId=${encodeURIComponent(studentId.value)}`, data => {
-      if (!Array.isArray(data?.books) || data.books.some(book => !book?.id || !book.bookName)) throw new AudioRequestError(503)
-      books.value = data.books; ready.value = true
+  const query = () => `?studentId=${encodeURIComponent(studentId.value)}`
+  async function loadDocuments() {
+    invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
+    await catalog<{ items: TextbookDocument[] }>('documents', `/api/textbook-audio/documents${query()}`, data => {
+      if (!Array.isArray(data?.items) || data.items.some(item => !text(item?.id) || !text(item.title) || !count(item.audioCount, 1)
+        || ![item.subject, item.grade].every(value => value === null || typeof value === 'string'))) throw new AudioRequestError(503)
+      // Keep the server's title order.
+      documents.value = data.items; ready.value = true
     })
   }
-  async function selectBook(id: string) {
-    invalidate(); bookId.value = id; unitId.value = ''; units.value = []; tracks.value = []
-    page.value = 1; totalCount.value = totalPage.value = 0
+  function validTree(nodes: unknown, depth: number): nodes is TextbookStructureNode[] {
+    return depth <= 50 && Array.isArray(nodes) && nodes.every(node => text(node?.id) && text(node.levelName) && text(node.name) && text(node.path)
+      && count(node.audioCount) && validTree(node.children, depth + 1))
+  }
+  async function selectDocument(id: string) {
+    invalidate(); documentId.value = id; nodeId.value = ''; structure.value = []; tracks.value = []
     if (!id) { ready.value = true; return }
-    await catalog<{ units: VocabularyUnit[] }>('units', `/api/vocabulary/catalog/books/${encodeURIComponent(id)}/units?studentId=${encodeURIComponent(studentId.value)}`, data => {
-      if (!Array.isArray(data?.units) || data.units.some(unit => !unit?.id || !Number.isFinite(unit.number))) throw new AudioRequestError(503)
-      units.value = data.units; ready.value = true
+    await catalog<{ documentId: string, nodes: TextbookStructureNode[] }>('structure', `/api/textbook-audio/documents/${encodeURIComponent(id)}/structure${query()}`, data => {
+      if (data?.documentId !== id || !validTree(data.nodes, 1)) throw new AudioRequestError(503)
+      structure.value = data.nodes; ready.value = true
     })
   }
-  const trackPath = () => `/api/textbook-audio/books/${encodeURIComponent(bookId.value)}/units/${encodeURIComponent(unitId.value)}/tracks`
-  async function loadPage(target: number) {
-    if (!Number.isInteger(target) || target < 1 || !bookId.value || !unitId.value) return false
-    invalidate(); tracks.value = []; page.value = target
-    return catalog<TextbookTrackPage>('tracks', `${trackPath()}?studentId=${encodeURIComponent(studentId.value)}&page=${target}&size=${pageSize}`, data => {
-      if (!data || !Number.isInteger(data.totalCount) || data.totalCount < 0 || data.totalPage !== Math.ceil(data.totalCount / pageSize)
-        || !Array.isArray(data.items) || data.items.length !== Math.max(0, Math.min(pageSize, data.totalCount - (target - 1) * pageSize))
-        || data.items.some(track => !track?.id || !track.title || !track.version || track.bookId !== bookId.value || track.unitId !== unitId.value
-          || !Number.isInteger(track.displayOrder) || track.displayOrder < 0 || !Number.isFinite(track.durationSeconds) || track.durationSeconds <= 0)) throw new AudioRequestError(503)
-      // Keep the server's displayOrder/id order, including ties; never sort by title.
-      tracks.value = data.items; totalCount.value = data.totalCount; totalPage.value = data.totalPage; ready.value = true
+  async function selectNode(id: string) {
+    const node = audioNodes.value.find(item => item.id === id)
+    if (!node || !documentId.value) return false
+    invalidate(); nodeId.value = node.id; tracks.value = []
+    return catalog<{ nodeId: string, items: TextbookNodeAudio[] }>('audio', `/api/textbook-audio/nodes/${encodeURIComponent(node.id)}/audio${query()}`, data => {
+      if (data?.nodeId !== node.id || !Array.isArray(data.items) || data.items.some(item => !text(item?.id) || !text(item.fileName)
+        || !text(item.contentType) || !count(item.sizeBytes, 1))) throw new AudioRequestError(503)
+      // Keep the server's order; never sort by file name.
+      tracks.value = data.items.map(item => ({ id: item.id, fileName: item.fileName, contentType: item.contentType, sizeBytes: item.sizeBytes, nodeId: node.id, nodePath: node.path }))
+      ready.value = true
     })
-  }
-  async function selectUnit(id: string) {
-    invalidate(); unitId.value = id; tracks.value = []; page.value = 1; totalCount.value = totalPage.value = 0
-    if (id) await loadPage(1)
-    else ready.value = true
   }
   async function retryCatalog() {
-    if (failedStage === 'books') await loadBooks()
-    else if (failedStage === 'units') await selectBook(bookId.value)
-    else await loadPage(page.value)
+    if (failedStage === 'documents') await loadDocuments()
+    else if (failedStage === 'structure') await selectDocument(documentId.value)
+    else await selectNode(nodeId.value)
   }
 
   function seek(value: number) {
@@ -141,16 +156,19 @@ export function useTextbookAudio() {
     if (player) player.loop = value
   }
 
+  // The only accepted link is this Portal's same-origin content route for exactly this node and audio.
+  const validLink = (track: TextbookTrack, url: unknown) => {
+    const prefix = `/api/textbook-audio/nodes/${encodeURIComponent(track.nodeId)}/audio/${encodeURIComponent(track.id)}/content?token=`
+    return typeof url === 'string' && url.startsWith(prefix) && /^[A-Za-z0-9_-]{1,2048}$/.test(url.slice(prefix.length))
+  }
   async function beginLink(epoch: number, student: string, playbackAttempt: number, track: TextbookTrack) {
     const valid = () => current(epoch, student) && attempt === playbackAttempt && selectedTrack.value?.id === track.id
     const controller = new AbortController()
     linkRequest = controller; requests.add(controller); linkLoading.value = true
     try {
-      const data = await request<TextbookPlayback>(`${trackPath()}/${encodeURIComponent(track.id)}/playback?studentId=${encodeURIComponent(student)}`, controller)
+      const data = await request<TextbookPlayback>(`/api/textbook-audio/nodes/${encodeURIComponent(track.nodeId)}/audio/${encodeURIComponent(track.id)}/playback?studentId=${encodeURIComponent(student)}`, controller)
       if (!valid() || controller.signal.aborted) return
-      let url: URL
-      try { url = new URL(data.url) } catch { throw new AudioRequestError(503) }
-      if (data.trackId !== track.id || !['https:', 'http:'].includes(url.protocol)
+      if (data?.audioId !== track.id || !validLink(track, data.url)
         || typeof data.expiresAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(data.expiresAt)
         || !Number.isFinite(Date.parse(data.expiresAt))
         || new Date(data.expiresAt).toISOString().slice(0, 19) !== data.expiresAt.slice(0, 19)) throw new AudioRequestError(503)
@@ -205,7 +223,8 @@ export function useTextbookAudio() {
         if (audio.error?.code === 2) void renew()
         else { wantsPlay = false; releaseMedia(); mediaMessage.value = '录音格式或媒体暂不可用，请重新点击录音重试' }
       }
-      audio.preload = 'metadata'; audio.crossOrigin = 'anonymous'; audio.playbackRate = speed.value; audio.loop = loop.value
+      // Same-origin relay: the media request carries no Portal bearer and needs no CORS mode.
+      audio.preload = 'metadata'; audio.playbackRate = speed.value; audio.loop = loop.value
       audio.src = data.url; audio.load()
     } catch (failure) {
       if (valid() && !controller.signal.aborted) { wantsPlay = false; releaseMedia(); mediaMessage.value = message(failure) }
@@ -215,9 +234,9 @@ export function useTextbookAudio() {
     }
   }
   async function startTrack(track: TextbookTrack) {
-    if (!studentId.value || loading.value || track.bookId !== bookId.value || track.unitId !== unitId.value
-      || !tracks.value.includes(track)) return
-    clearPlayback(); selectedTrack.value = track; position.value = 0; duration.value = track.durationSeconds
+    if (!studentId.value || loading.value || track.nodeId !== nodeId.value || !tracks.value.includes(track)) return
+    // Duration is unknown until the media metadata arrives.
+    clearPlayback(); selectedTrack.value = track; position.value = 0; duration.value = 0
     wantsPlay = true; renewals = 0
     await beginLink(generation, studentId.value, attempt, track)
   }
@@ -245,21 +264,23 @@ export function useTextbookAudio() {
     }
   }
   const trackIndex = computed(() => tracks.value.findIndex(track => track.id === selectedTrack.value?.id))
-  const canPrevious = computed(() => trackIndex.value >= 0 && (trackIndex.value > 0 || page.value > 1))
-  const canNext = computed(() => trackIndex.value >= 0 && (trackIndex.value < tracks.value.length - 1 || page.value < totalPage.value))
+  const nodeIndex = computed(() => audioNodes.value.findIndex(node => node.id === nodeId.value))
+  const canPrevious = computed(() => trackIndex.value >= 0 && (trackIndex.value > 0 || nodeIndex.value > 0))
+  const canNext = computed(() => trackIndex.value >= 0 && (trackIndex.value < tracks.value.length - 1 || nodeIndex.value < audioNodes.value.length - 1))
   async function adjacent(offset: -1 | 1) {
     if (loading.value || (offset === -1 ? !canPrevious.value : !canNext.value)) return
     const index = trackIndex.value + offset
     if (index >= 0 && index < tracks.value.length) { await startTrack(tracks.value[index]!); return }
-    if (await loadPage(page.value + offset)) {
+    const node = audioNodes.value[nodeIndex.value + offset]
+    if (node && await selectNode(node.id)) {
       const track = offset === 1 ? tracks.value[0] : tracks.value[tracks.value.length - 1]
       if (track) await startTrack(track)
     }
   }
-  watch(studentId, () => { speed.value = 1; loop.value = false; void loadBooks() }, { immediate: true, flush: 'sync' })
-  onUnmounted(() => { disposed = true; invalidate(); books.value = []; units.value = []; tracks.value = []; bookId.value = ''; unitId.value = '' })
-  return { studentId, books, units, bookId, unitId, tracks, page, pageSize, totalCount, totalPage, loading, ready, error,
+  watch(studentId, () => { speed.value = 1; loop.value = false; void loadDocuments() }, { immediate: true, flush: 'sync' })
+  onUnmounted(() => { disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = '' })
+  return { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, tracks, loading, ready, error,
     selectedTrack, linkLoading, mediaLoading, playing, position, duration, speed, speeds, loop, mediaMessage, canPrevious, canNext,
-    loadBooks, selectBook, selectUnit, loadPage, retryCatalog, startTrack, play, pause, stop, seek, setSpeed, setLoop,
+    loadDocuments, selectDocument, selectNode, retryCatalog, startTrack, play, pause, stop, seek, setSpeed, setLoop,
     previous: () => adjacent(-1), next: () => adjacent(1) }
 }

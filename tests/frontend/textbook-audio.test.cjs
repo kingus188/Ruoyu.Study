@@ -7,16 +7,26 @@ const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/co
 const flush = async () => { for (let i = 0; i < 8; i++) { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() } }
 const response = (data, status = 200) => new Response(JSON.stringify({ success: status === 200, data }), { status })
 const deferred = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j }); return { promise, resolve, reject } }
-const track = (id = 'track-1', bookId = 'book-a', unitId = 'unit-a') => ({ id, bookId, unitId, title: '录音 ' + id, displayOrder: 0, durationSeconds: 60, version: 'version' })
-const playback = (id = 'track-1', expiresAt = '2035-01-01T12:00:00Z') => ({ trackId: id, url: 'https://media.invalid/tone.mp3?signature=synthetic-canary', expiresAt })
-const list = (items = [track(), track('track-2')], totalCount = items.length) => ({ items, totalCount, totalPage: Math.ceil(totalCount / 20) })
-const basic = url => response(url.includes('/playback?') ? playback(decodeURIComponent(url.split('/').at(-2))) : url.includes('/tracks?') ? list() : url.includes('/units?') ? { units: [{ id: 'unit-a', number: 1, title: 'Audio only', wordCount: 0, meaningCount: 0 }] } : { books: [{ id: 'book-a', bookName: 'Audio only' }] })
+const node = (id, audioCount, children = [], name = id) => ({ id, levelName: 'Section', name, path: 'Unit 1 > ' + name, audioCount, children })
+const tree = () => [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 0, children: [node('node-a', 2), node('node-b', 1)] }]
+const audio = id => ({ id, fileName: id + '.mp3', contentType: 'audio/mpeg', sizeBytes: 1024 })
+const content = (nodeId, audioId) => `/api/textbook-audio/nodes/${nodeId}/audio/${audioId}/content?token=synthetic-canary_Token-1`
+const playback = (nodeId = 'node-a', audioId = 'audio-1', expiresAt = '2035-01-01T12:00:00Z') => ({ audioId, url: content(nodeId, audioId), expiresAt })
+const lists = { 'node-a': [audio('audio-1'), audio('audio-2')], 'node-b': [audio('audio-3')] }
+const parts = url => url.split('?')[0].split('/')
+const basic = url => {
+  const p = parts(url)
+  if (url.includes('/playback?')) return response(playback(p[4], p[6]))
+  if (/\/nodes\/[^/]+\/audio\?/.test(url)) return response({ nodeId: p[4], items: lists[p[4]] ?? [] })
+  if (url.includes('/structure?')) return response({ documentId: p[4], nodes: tree() })
+  return response({ items: [{ id: 'doc-a', title: 'Audio only', subject: '英语', grade: '七年级', audioCount: 3 }] })
+}
 
 function harness(fetcher = basic, media = {}) {
-  const lifecycle = [], requests = [], audio = [], writes = [], logs = []
+  const lifecycle = [], requests = [], players = [], writes = [], logs = []
   const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: (url, options) => { requests.push({ url, options }); return fetcher(url, options) } }
   class AudioStub {
-    constructor() { this.src = ''; this.currentTime = 0; this.duration = 60; this.readyState = 0; this.playbackRate = 1; this.loop = false; this.error = null; this.playCount = 0; this.pauseCount = 0; this.loadCount = 0; audio.push(this) }
+    constructor() { this.src = ''; this.currentTime = 0; this.duration = 60; this.readyState = 0; this.playbackRate = 1; this.loop = false; this.error = null; this.playCount = 0; this.pauseCount = 0; this.loadCount = 0; players.push(this) }
     metadata() { this.readyState = 1; this.onloadedmetadata?.() }
     play() { this.playCount++; return media.play ? media.play(this) : Promise.resolve() }
     pause() { this.pauseCount++; this.onpause?.() }
@@ -30,36 +40,55 @@ function harness(fetcher = basic, media = {}) {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useTextbookAudio.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(require,exports){${code}\n})`, context)(name => name === 'vue' ? { ...vue, onUnmounted: fn => lifecycle.push(fn) } : { useAuth: () => auth }, context.exports)
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useTextbookAudio())
-  return { state, auth, requests, audio, writes, logs, async select() { await flush(); await state.selectBook('book-a'); await state.selectUnit('unit-a') }, dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
+  return { state, auth, requests, audio: players, writes, logs, module: context.exports,
+    async select(id = 'node-a') { await flush(); await state.selectDocument('doc-a'); await state.selectNode(id) },
+    dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
-async function rendered(state) {
+async function rendered(h) {
   const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/TextbookAudio.vue'), 'utf8')
   const parsed = compiler.parse(source); assert.deepEqual(parsed.errors, [])
   const script = compiler.compileScript(parsed.descriptor, { id: 'textbook-ssr', inlineTemplate: true })
   const code = ts.transpileModule(script.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const context = vm.createContext({ exports: {} })
-  vm.runInContext(`(function(require,exports){${code}\n})`, context)(name => name === 'vue' ? vue : { useTextbookAudio: () => state }, context.exports)
+  vm.runInContext(`(function(require,exports){${code}\n})`, context)(name => name === 'vue' ? vue : { useTextbookAudio: () => h.state, audioTitle: h.module.audioTitle }, context.exports)
   return renderToString(vue.createSSRApp(context.exports.default))
 }
-test('audio-only catalog needs no plan, retains server order and requests links only on click', async () => {
+const playbacks = h => h.requests.filter(r => r.url.includes('/playback?'))
+
+test('documents, pruned tree and node audio need no plan, keep server order and request links only on click', async () => {
   const h = harness(); await h.select()
-  assert.equal(h.state.units.value[0].wordCount, 0); assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['track-1', 'track-2'])
-  assert.equal(h.audio.length, 0); assert.equal(h.requests.filter(r => /plan|playback/.test(r.url)).length, 0)
-  const html = await rendered(h.state); assert.match(html, /不需要先创建单词计划/); assert.match(html, /播放 录音 track-1/)
+  assert.deepEqual(h.requests.map(r => r.url.split('?')[0]), ['/api/textbook-audio/documents', '/api/textbook-audio/documents/doc-a/structure', '/api/textbook-audio/nodes/node-a/audio'])
+  assert.ok(h.requests.every(r => r.url.endsWith('?studentId=student-a') && r.options.cache === 'no-store'))
+  assert.deepEqual(Array.from(h.state.outline.value, row => [row.node.id, row.depth]), [['unit-1', 0], ['node-a', 1], ['node-b', 1]])
+  assert.deepEqual(Array.from(h.state.audioNodes.value, n => n.id), ['node-a', 'node-b'])
+  assert.deepEqual(Array.from(h.state.tracks.value, t => [t.id, t.nodeId, t.nodePath]), [['audio-1', 'node-a', 'Unit 1 > node-a'], ['audio-2', 'node-a', 'Unit 1 > node-a']])
+  assert.equal(h.audio.length, 0)
+  const html = await rendered(h)
+  assert.match(html, /不需要先创建单词计划/); assert.match(html, /Audio only（英语 · 七年级）/); assert.match(html, /aria-label="播放 audio-1"/)
+  assert.doesNotMatch(html, />audio-1\.mp3</); assert.match(html, /<span class="outline-group">Unit 1<\/span>/); assert.match(html, /2 条/)
   await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].playCount, 0)
-  h.audio[0].metadata(); await flush(); assert.equal(h.audio[0].playCount, 1); assert.equal(h.state.playing.value, true)
-  assert.equal(h.audio[0].crossOrigin, 'anonymous'); assert.ok(h.requests.every(r => r.options.cache === 'no-store'))
+  assert.equal(h.audio[0].src, content('node-a', 'audio-1')); assert.equal(h.audio[0].crossOrigin, undefined)
+  assert.equal(h.state.duration.value, 0); assert.match(await rendered(h), /0:00 \/ --:--/)
+  h.audio[0].metadata(); await flush(); assert.equal(h.audio[0].playCount, 1); assert.equal(h.state.playing.value, true); assert.equal(h.state.duration.value, 60)
   assert.equal(h.writes.length, 0); assert.equal(h.logs.length, 0); h.dispose(); assert.equal(h.audio[0].src, '')
 })
-test('real SFC exposes labeled native controls and current five top-level navigation remains', async () => {
+test('file names show without their extension', () => {
+  const { audioTitle } = harness().module
+  assert.equal(audioTitle('Unit1 SectionA 1a.mp3'), 'Unit1 SectionA 1a'); assert.equal(audioTitle('a.b.m4a'), 'a.b')
+  assert.equal(audioTitle('no-extension'), 'no-extension'); assert.equal(audioTitle('.mp3'), '.mp3')
+})
+test('real SFC exposes labeled native controls; 听课文 is a live 日常 module and 背单词 keeps three sections', async () => {
   const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
-  const html = await rendered(h.state)
-  for (const label of ['当前录音播放器', '播放进度', '速度', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
+  const html = await rendered(h)
+  for (const label of ['当前录音播放器', '课文目录', '课文录音', '播放进度', '速度', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
   assert.match(html, /type="range"/); assert.match(html, /aria-live="polite"/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   for (const id of ['tutor', 'mistakes', 'homework', 'daily', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
-  assert.equal(app.includes(`{ id: 'records'`), false)
-  assert.match(app, /vocabularySection === 'audio'/); assert.match(app, /<TextbookAudio v-else/); h.dispose()
+  assert.equal(app.includes(`{ id: 'records'`), false); assert.equal(app.includes('教材录音'), false); assert.equal(app.includes(`vocabularySection === 'audio'`), false)
+  assert.match(app, /<section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">\s*<TextbookAudio \/>/)
+  const modules = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/DailyModules.vue'), 'utf8')
+  assert.match(modules, /id: 'listening', name: '听课文', sub: '[^']+', soon: false/); assert.match(modules, /id: 'knowledge', name: '每日知识点', sub: '', soon: true/)
+  h.dispose()
 })
 test('pause, seek, speed, loop, resume and ended preserve intent without automatically advancing', async () => {
   const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.metadata(); await flush()
@@ -67,25 +96,36 @@ test('pause, seek, speed, loop, resume and ended preserve intent without automat
   assert.equal(h.state.playing.value, false); assert.equal(a.currentTime, 23); assert.equal(a.playbackRate, 1.5); assert.equal(a.loop, true)
   await h.state.play(); assert.equal(a.playCount, 2); h.state.setLoop(false); a.onended(); await flush()
   assert.equal(h.state.playing.value, false); assert.equal(h.state.position.value, 60); assert.equal(h.audio.length, 1)
-  assert.equal(h.requests.filter(r => r.url.includes('/playback?')).length, 1); assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, true)
-  await h.state.next(); assert.equal(h.state.selectedTrack.value.id, 'track-2'); assert.equal(a.src, ''); assert.equal(h.state.canNext.value, false)
-  await h.state.next(); assert.equal(h.audio.length, 2); await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'track-1'); h.dispose()
+  assert.equal(playbacks(h).length, 1); assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, true)
+  await h.state.next(); assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, ''); assert.equal(h.state.canNext.value, true)
+  await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'audio-1'); h.dispose()
 })
-test('previous/next cross pages sequentially using stable server order with no wrap', async () => {
-  const first = Array.from({ length: 20 }, (_, i) => track(`track-${i + 1}`))
-  const h = harness(url => url.includes('/tracks?') ? response(list(url.includes('page=2') ? [track('track-21')] : first, 21)) : basic(url))
-  await h.select(); await h.state.startTrack(h.state.tracks.value.at(-1)); await h.state.next()
-  assert.equal(h.state.page.value, 2); assert.equal(h.state.selectedTrack.value.id, 'track-21'); assert.equal(h.state.canNext.value, false)
-  await h.state.previous(); assert.equal(h.state.page.value, 1); assert.equal(h.state.selectedTrack.value.id, 'track-20')
-  await h.state.loadPage(2); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.at(-1).src, ''); h.dispose()
+test('previous/next cross nodes in depth-first directory order, own audio before children, with no wrap', async () => {
+  const nested = [{ ...node('node-a', 1, [node('node-c', 1)]) }, node('node-b', 1)]
+  const own = { 'node-a': [audio('audio-a')], 'node-c': [audio('audio-c')], 'node-b': [audio('audio-b')] }
+  const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: nested })
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? response({ nodeId: parts(url)[4], items: own[parts(url)[4]] }) : basic(url))
+  await h.select(); assert.deepEqual(Array.from(h.state.audioNodes.value, n => n.id), ['node-a', 'node-c', 'node-b'])
+  await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.state.canPrevious.value, false)
+  await h.state.next(); assert.equal(h.state.nodeId.value, 'node-c'); assert.equal(h.state.selectedTrack.value.id, 'audio-c'); assert.equal(h.audio[0].src, '')
+  await h.state.next(); assert.equal(h.state.nodeId.value, 'node-b'); assert.equal(h.state.canNext.value, false)
+  const before = h.requests.length; await h.state.next(); assert.equal(h.requests.length, before)
+  await h.state.previous(); assert.equal(h.state.nodeId.value, 'node-c'); assert.equal(h.state.selectedTrack.value.id, 'audio-c')
+  await h.state.selectNode('node-a'); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.at(-1).src, ''); h.dispose()
+})
+test('next into a node whose list is now empty stops there without wrapping or playing', async () => {
+  const h = harness(url => url.includes('/nodes/node-b/audio?') ? response({ nodeId: 'node-b', items: [] }) : basic(url)); await h.select()
+  await h.state.startTrack(h.state.tracks.value[1]); await h.state.next()
+  assert.equal(h.state.nodeId.value, 'node-b'); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].src, '')
+  assert.match(await rendered(h), /这篇课文暂无录音/); h.dispose()
 })
 test('expired initial links renew at most once and a future link is required before media creation', async () => {
   let count = 0
-  const h = harness(url => url.includes('/playback?') ? response(playback('track-1', ++count === 1 ? '2000-01-01T12:00:00Z' : '2035-01-01T12:00:00+00:00')) : basic(url))
+  const h = harness(url => url.includes('/playback?') ? response(playback('node-a', 'audio-1', ++count === 1 ? '2000-01-01T12:00:00Z' : '2035-01-01T12:00:00+00:00')) : basic(url))
   await h.select(); await h.state.startTrack(h.state.tracks.value[0]); assert.equal(count, 2); assert.equal(h.audio.length, 1)
   h.audio[0].fail(); await flush(); assert.equal(count, 2); assert.equal(h.audio[0].src, ''); assert.match(h.state.mediaMessage.value, /重新点击/); h.dispose()
-  const bad = harness(url => url.includes('/playback?') ? response(playback('track-1', '2000-01-01T12:00:00Z')) : basic(url)); await bad.select()
-  await bad.state.startTrack(bad.state.tracks.value[0]); assert.equal(bad.requests.filter(r => r.url.includes('/playback?')).length, 2); assert.equal(bad.audio.length, 0); assert.ok(bad.state.mediaMessage.value); bad.dispose()
+  const bad = harness(url => url.includes('/playback?') ? response(playback('node-a', 'audio-1', '2000-01-01T12:00:00Z')) : basic(url)); await bad.select()
+  await bad.state.startTrack(bad.state.tracks.value[0]); assert.equal(playbacks(bad).length, 2); assert.equal(bad.audio.length, 0); assert.ok(bad.state.mediaMessage.value); bad.dispose()
 })
 for (const paused of [false, true]) test(`network renewal preserves latest seek, speed, loop and ${paused ? 'paused' : 'playing'} intent`, async () => {
   const pending = deferred(); let links = 0
@@ -100,32 +140,45 @@ test('stop while renewal is pending cancels it and cannot restore a URL or posit
   const pending = deferred(); let links = 0
   const h = harness(url => url.includes('/playback?') && ++links > 1 ? pending.promise : basic(url)); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); h.audio[0].fail(); await flush()
   h.state.stop(); pending.resolve(response(playback())); await flush(); assert.equal(h.audio.length, 1); assert.equal(h.state.position.value, 0); assert.equal(h.state.playing.value, false)
-  assert.equal(h.requests.filter(r => r.url.includes('/playback?')).at(-1).options.signal.aborted, true); h.dispose()
+  assert.equal(playbacks(h).at(-1).options.signal.aborted, true); h.dispose()
 })
 test('NotAllowedError is visible and manual retry does not renew or report false success', async () => {
   let denied = true; const rejection = Object.assign(new Error('synthetic'), { name: 'NotAllowedError' })
   const h = harness(basic, { play: () => denied ? Promise.reject(rejection) : Promise.resolve() }); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); await flush()
   assert.equal(h.state.playing.value, false); assert.match(h.state.mediaMessage.value, /浏览器阻止/); assert.equal(h.audio.length, 1)
-  denied = false; await h.state.play(); assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, ''); assert.equal(h.requests.filter(r => r.url.includes('/playback?')).length, 1); h.dispose()
+  denied = false; await h.state.play(); assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, ''); assert.equal(playbacks(h).length, 1); h.dispose()
 })
-for (const status of [401, 403, 404, 422, 429, 503]) test(`directory HTTP ${status} is distinct from an empty successful directory and retry works`, async () => {
+const stagePattern = { documents: /\/documents\?/, structure: /\/structure\?/, audio: /\/nodes\/[^/]+\/audio\?/ }
+const emptyData = { documents: { items: [] }, structure: { documentId: 'doc-a', nodes: [] }, audio: { nodeId: 'node-a', items: [] } }
+const emptyText = { documents: /暂无带录音的教材/, structure: /这本教材暂无录音/, audio: /这篇课文暂无录音/ }
+for (const stage of ['documents', 'structure', 'audio']) for (const status of [401, 403, 404, 503]) test(`${stage} HTTP ${status} is distinct from an empty successful directory and retry works`, async () => {
   let failed = true
-  const h = harness(url => url.includes('/tracks?') ? response(list([]), failed ? status : 200) : basic(url)); await h.select()
-  assert.ok(h.state.error.value); const html = await rendered(h.state); assert.match(html, /role="alert"/); assert.doesNotMatch(html, /本页暂无录音/)
-  failed = false; await h.state.retryCatalog(); assert.equal(h.state.error.value, ''); assert.match(await rendered(h.state), /本页暂无录音/); h.dispose()
+  const h = harness(url => stagePattern[stage].test(url) ? response(emptyData[stage], failed ? status : 200) : basic(url))
+  if (stage === 'documents') await flush(); else await h.select()
+  if (stage === 'audio') { assert.equal(h.state.nodeId.value, 'node-a') } else if (stage === 'documents') { assert.equal(h.state.documents.value.length, 0) }
+  assert.ok(h.state.error.value); const html = await rendered(h); assert.match(html, /role="alert"/); assert.doesNotMatch(html, emptyText[stage])
+  if (status === 404) assert.match(h.state.error.value, /已下架或不存在/)
+  failed = false; await h.state.retryCatalog(); assert.equal(h.state.error.value, '')
+  if (stage === 'documents') assert.match(await rendered(h), emptyText.documents)
+  else { if (stage === 'audio') assert.equal(h.state.nodeId.value, 'node-a'); assert.match(await rendered(h), emptyText[stage]) }
+  h.dispose()
 })
-for (const invalid of [null, { ...playback(), trackId: 'other' }, { ...playback(), url: '/relative' }, { ...playback(), url: 'javascript:alert(1)' }, { ...playback(), expiresAt: '2035-01-01T12:00:00+08:00' }, { ...playback(), expiresAt: '2035-02-30T12:00:00Z' }, { ...playback(), expiresAt: 'invalid' }]) test(`malformed playback ${JSON.stringify(invalid)} fails without a player or leaked provider data`, async () => {
-  const h = harness(url => url.includes('/playback?') ? response(invalid) : basic(url)); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.audio.length, 0); assert.ok(h.state.mediaMessage.value); assert.equal(h.writes.length, 0); assert.equal(h.logs.length, 0); h.dispose()
+for (const invalid of [null, { ...playback(), audioId: 'other' }, { ...playback(), url: 'https://media.invalid/tone.mp3?signature=synthetic-canary' },
+  { ...playback(), url: content('node-b', 'audio-1') }, { ...playback(), url: content('node-a', 'audio-2') }, { ...playback(), url: content('node-a', 'audio-1') + '&extra=1' },
+  { ...playback(), url: '/api/textbook-audio/nodes/node-a/audio/audio-1/content?token=' }, { ...playback(), url: '//evil.invalid' + content('node-a', 'audio-1') },
+  { ...playback(), url: 'javascript:alert(1)' }, { ...playback(), url: 42 }, { ...playback(), url: content('node-a', 'audio-1').replace('synthetic', 'x'.repeat(2049)) },
+  { ...playback(), expiresAt: '2035-01-01T12:00:00+08:00' }, { ...playback(), expiresAt: '2035-02-30T12:00:00Z' }, { ...playback(), expiresAt: 'invalid' }]) test(`malformed playback ${JSON.stringify(invalid)?.slice(0, 160)} fails without a player or leaked provider data`, async () => {
+  const h = harness(url => url.includes('/playback?') ? response(invalid) : basic(url)); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
+  assert.equal(h.audio.length, 0); assert.ok(h.state.mediaMessage.value); assert.equal(h.writes.length, 0); assert.equal(h.logs.length, 0); h.dispose()
 })
-for (const action of ['book', 'unit', 'track', 'page', 'student', 'logout', 'unmount']) test(`${action} invalidates an in-flight link, late JSON and old media callbacks`, async () => {
+for (const action of ['document', 'node', 'track', 'student', 'logout', 'unmount']) test(`${action} invalidates an in-flight link, late JSON and old media callbacks`, async () => {
   const pending = deferred(); let hold = false
   const h = harness(url => hold && url.includes('/playback?') ? pending.promise : basic(url)); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const old = h.audio[0]
   const callbacks = [old.onloadedmetadata, old.ontimeupdate, old.ondurationchange, old.onplay, old.onpause, old.onended, old.onerror]; old.metadata(); await flush()
   hold = true; const operation = h.state.startTrack(h.state.tracks.value[0]); await flush(); hold = false
-  if (action === 'book') await h.state.selectBook('book-a')
-  if (action === 'unit') await h.state.selectUnit('unit-a')
+  if (action === 'document') await h.state.selectDocument('doc-a')
+  if (action === 'node') await h.state.selectNode('node-b')
   if (action === 'track') await h.state.startTrack(h.state.tracks.value[1])
-  if (action === 'page') await h.state.loadPage(1)
   if (action === 'student') h.auth.selectedStudent.value = { id: 'student-b' }
   if (action === 'logout') h.auth.isLoggedIn.value = false
   if (action === 'unmount') h.dispose()
@@ -134,14 +187,16 @@ for (const action of ['book', 'unit', 'track', 'page', 'student', 'logout', 'unm
   assert.equal(h.audio.length, before); assert.equal(h.state.selectedTrack.value?.id ?? null, selected); assert.equal(old.src, ''); assert.equal(old.onloadedmetadata, null)
   assert.ok(h.requests.some(r => r.url.includes('/playback?') && r.options.signal.aborted)); h.dispose()
 })
-for (const phase of ['books', 'units', 'tracks']) test(`late ${phase} JSON after a student switch cannot restore the old catalog`, async () => {
-  const pending = deferred(); let hold = phase === 'books'
-  const h = harness(url => hold && url.includes(phase === 'books' ? '/books?' : phase === 'units' ? '/units?' : '/tracks?') ? pending.promise : basic(url))
-  if (phase !== 'books') await flush(); hold = true
-  const op = phase === 'units' ? h.state.selectBook('book-a') : phase === 'tracks' ? (await h.state.selectBook('book-a'), h.state.selectUnit('unit-a')) : Promise.resolve()
+for (const phase of ['documents', 'structure', 'audio']) test(`late ${phase} JSON after a student switch cannot restore the old directory`, async () => {
+  const pending = deferred(); let hold = phase === 'documents'
+  const h = harness(url => hold && stagePattern[phase].test(url) ? pending.promise : basic(url))
+  if (phase !== 'documents') await flush(); hold = true
+  const op = phase === 'structure' ? h.state.selectDocument('doc-a') : phase === 'audio' ? (await h.state.selectDocument('doc-a'), h.state.selectNode('node-a')) : Promise.resolve()
   await flush(); hold = false; h.auth.selectedStudent.value = { id: 'student-b' }; await flush()
-  pending.resolve(response(phase === 'books' ? { books: [{ id: 'old', bookName: 'OLD' }] } : phase === 'units' ? { units: [{ id: 'old', number: 99 }] } : list([track('old')]))); await op; await flush()
-  assert.equal(h.state.bookId.value, ''); assert.equal(h.state.unitId.value, ''); assert.equal(h.state.tracks.value.length, 0); assert.equal(h.state.books.value[0].id, 'book-a'); h.dispose()
+  pending.resolve(response(phase === 'documents' ? { items: [{ id: 'old', title: 'OLD', subject: null, grade: null, audioCount: 1 }] }
+    : phase === 'structure' ? { documentId: 'doc-a', nodes: [node('old', 1)] } : { nodeId: 'node-a', items: [audio('old')] })); await op; await flush()
+  assert.equal(h.state.documentId.value, ''); assert.equal(h.state.nodeId.value, ''); assert.equal(h.state.structure.value.length, 0); assert.equal(h.state.tracks.value.length, 0)
+  assert.equal(h.state.documents.value[0].id, 'doc-a'); h.dispose()
 })
 for (const resolution of ['resolve', 'reject']) test(`late media play ${resolution} cannot update a replacement player or override newer pause/resume`, async () => {
   const pending = deferred(); let hold = true
@@ -149,12 +204,12 @@ for (const resolution of ['resolve', 'reject']) test(`late media play ${resoluti
   h.state.pause(); hold = false; await h.state.play(); assert.equal(h.state.playing.value, true)
   if (resolution === 'resolve') pending.resolve(); else pending.reject(new Error('old'))
   await flush(); assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, '')
-  await h.state.next(); assert.equal(h.audio[0].src, ''); assert.equal(h.state.selectedTrack.value.id, 'track-2'); h.dispose()
+  await h.state.next(); assert.equal(h.audio[0].src, ''); assert.equal(h.state.selectedTrack.value.id, 'audio-2'); h.dispose()
 })
 test('expiry before resuming renews once, retaining the paused position until new metadata', async () => {
   let now = Date.parse('2034-01-01T00:00:00Z'), links = 0
   class Clock extends Date { static now() { return now } }
-  const h = harness(url => url.includes('/playback?') ? response(playback('track-1', ++links === 1 ? '2035-01-01T00:00:00Z' : '2040-01-01T00:00:00Z')) : basic(url), { Date: Clock })
+  const h = harness(url => url.includes('/playback?') ? response(playback('node-a', 'audio-1', ++links === 1 ? '2035-01-01T00:00:00Z' : '2040-01-01T00:00:00Z')) : basic(url), { Date: Clock })
   await h.select(); await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); await flush(); h.state.pause(); h.state.seek(31)
   now = Date.parse('2036-01-01T00:00:00Z'); await h.state.play(); assert.equal(links, 2); assert.equal(h.audio[0].src, ''); assert.equal(h.state.position.value, 31)
   h.audio[1].metadata(); await flush(); assert.equal(h.audio[1].currentTime, 31); assert.equal(h.audio[1].playCount, 1)
@@ -164,15 +219,26 @@ test('non-network native errors are visible without renewal, and controls clamp 
   const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.metadata(); await flush()
   h.state.seek(-10); assert.equal(a.currentTime, 0); h.state.seek(500); assert.equal(a.currentTime, 60); h.state.seek(NaN); assert.equal(a.currentTime, 60)
   h.state.setSpeed(9); assert.equal(h.state.speed.value, 1); assert.equal(h.state.loop.value, false)
-  a.fail(4); await flush(); assert.equal(h.requests.filter(r => r.url.includes('/playback?')).length, 1); assert.match(h.state.mediaMessage.value, /格式/); assert.equal(a.src, ''); h.dispose()
+  a.fail(4); await flush(); assert.equal(playbacks(h).length, 1); assert.match(h.state.mediaMessage.value, /格式/); assert.equal(a.src, ''); h.dispose()
 })
-for (const invalid of [null, { ...list(), totalCount: 3 }, { ...list(), totalPage: 9 }, list([{ ...track(), bookId: 'other' }]), list([{ ...track(), durationSeconds: -1 }])]) test(`malformed directory ${JSON.stringify(invalid)} is never a successful empty list`, async () => {
-  const h = harness(url => url.includes('/tracks?') ? response(invalid) : basic(url)); await h.select()
-  assert.equal(h.state.ready.value, false); assert.ok(h.state.error.value); assert.equal(h.audio.length, 0); assert.doesNotMatch(await rendered(h.state), /本页暂无录音/); h.dispose()
+const doc = { id: 'doc-a', title: 'Audio only', subject: null, grade: null, audioCount: 1 }
+for (const [stage, invalid] of [['documents', null], ['documents', { items: [{ ...doc, audioCount: 0 }] }], ['documents', { items: [{ ...doc, title: ' ' }] }], ['documents', { items: [{ ...doc, grade: 7 }] }],
+  ['structure', { documentId: 'other', nodes: tree() }], ['structure', { documentId: 'doc-a', nodes: [{ ...node('node-a', 1), children: [{ ...node('node-b', 1), path: '' }] }] }],
+  ['structure', { documentId: 'doc-a', nodes: [{ ...node('node-a', 1), audioCount: -1 }] }], ['structure', { documentId: 'doc-a', nodes: [{ ...node('node-a', 1), children: null }] }],
+  ['audio', { nodeId: 'node-b', items: [audio('audio-1')] }], ['audio', { nodeId: 'node-a', items: [{ ...audio('audio-1'), sizeBytes: 0 }] }], ['audio', { nodeId: 'node-a', items: [{ ...audio('audio-1'), fileName: '' }] }]])
+  test(`malformed ${stage} ${JSON.stringify(invalid)} is never a successful empty directory`, async () => {
+    const h = harness(url => stagePattern[stage].test(url) ? response(invalid) : basic(url))
+    if (stage === 'documents') await flush(); else await h.select()
+    assert.equal(h.state.ready.value, false); assert.ok(h.state.error.value); assert.equal(h.audio.length, 0); assert.doesNotMatch(await rendered(h), /暂无/); h.dispose()
+  })
+test('a tree deeper than the 50 supported levels is refused', async () => {
+  let deep = node('leaf', 1); for (let i = 0; i < 50; i++) deep = node('level-' + i, 0, [deep])
+  const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: [deep] }) : basic(url)); await flush(); await h.state.selectDocument('doc-a')
+  assert.ok(h.state.error.value); assert.equal(h.state.structure.value.length, 0); h.dispose()
 })
-for (const status of [403, 404, 422, 429, 503]) test(`playback HTTP ${status} stays visible and never starts another track`, async () => {
+for (const status of [403, 404, 503]) test(`playback HTTP ${status} stays visible and never starts another track`, async () => {
   const h = harness(url => url.includes('/playback?') ? response(null, status) : basic(url)); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
-  assert.equal(h.audio.length, 0); assert.equal(h.state.playing.value, false); assert.equal(h.state.selectedTrack.value.id, 'track-1'); assert.ok(h.state.mediaMessage.value); assert.equal(h.requests.filter(r => r.url.includes('/playback?')).length, 1); h.dispose()
+  assert.equal(h.audio.length, 0); assert.equal(h.state.playing.value, false); assert.equal(h.state.selectedTrack.value.id, 'audio-1'); assert.ok(h.state.mediaMessage.value); assert.equal(playbacks(h).length, 1); h.dispose()
 })
 test('student switch between fetch and JSON completion rejects the old parsed playback', async () => {
   const parsed = deferred()
@@ -186,13 +252,19 @@ test('network renewal captures native progress between timeupdate events', async
   h.state.pause(); const fresh = h.audio[1]; fresh.metadata(); await flush(); assert.equal(fresh.currentTime, 18.75); assert.equal(fresh.playCount, 0)
   fresh.currentTime = 19.25; h.state.pause(); assert.equal(h.state.position.value, 19.25); h.dispose()
 })
-for (const action of ['unit-refresh', 'student-switch', 'copied']) test(`retained old row after ${action} cannot start playback even when the ID is reused`, async () => {
+for (const action of ['node-refresh', 'student-switch', 'copied', 'other-node']) test(`retained old row after ${action} cannot start playback even when the ID is reused`, async () => {
   const h = harness(); await h.select(); let old = h.state.tracks.value[0]
-  if (action === 'unit-refresh') await h.state.selectUnit('unit-a')
+  if (action === 'node-refresh') await h.state.selectNode('node-a')
   if (action === 'student-switch') { h.auth.selectedStudent.value = { id: 'student-b' }; await h.select() }
   if (action === 'copied') old = { ...old }
-  old.title = 'OLD ROW'
+  if (action === 'other-node') old = { ...old, nodeId: 'node-b' }
+  old.fileName = 'OLD ROW.mp3'
   const before = h.requests.length; await h.state.startTrack(old)
   assert.equal(h.requests.length, before); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.length, 0)
-  await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.state.selectedTrack.value.id, 'track-1'); assert.equal(h.audio.length, 1); h.dispose()
+  await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.state.selectedTrack.value.id, 'audio-1'); assert.equal(h.audio.length, 1); h.dispose()
+})
+test('a node without direct audio cannot be selected', async () => {
+  const h = harness(); await flush(); await h.state.selectDocument('doc-a'); const before = h.requests.length
+  assert.equal(await h.state.selectNode('unit-1'), false); assert.equal(await h.state.selectNode('missing'), false)
+  assert.equal(h.requests.length, before); assert.equal(h.state.nodeId.value, ''); assert.match(await rendered(h), /请在目录中选择课文/); h.dispose()
 })

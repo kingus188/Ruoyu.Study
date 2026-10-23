@@ -1,21 +1,36 @@
-export interface TextbookTrack {
+export interface TextbookDocument {
   id: string
-  bookId: string
-  unitId: string
   title: string
-  displayOrder: number
-  durationSeconds: number
-  version: string
+  subject: string | null
+  grade: string | null
+  audioCount: number
 }
 
-export interface TextbookTrackPage {
-  items: TextbookTrack[]
-  totalCount: number
-  totalPage: number
+/** Structure node; the server already pruned branches without audio. `audioCount` counts direct audio only. */
+export interface TextbookStructureNode {
+  id: string
+  levelName: string
+  name: string
+  path: string
+  audioCount: number
+  children: TextbookStructureNode[]
+}
+
+export interface TextbookNodeAudio {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+}
+
+/** A node audio row bound to the node it was listed under. */
+export interface TextbookTrack extends TextbookNodeAudio {
+  nodeId: string
+  nodePath: string
 }
 
 export interface TextbookPlayback {
-  trackId: string
+  audioId: string
   url: string
   expiresAt: string
 }

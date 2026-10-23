@@ -48,6 +48,15 @@ def _file(value, *, private=False, maximum=32768):
     return path
 
 
+def _uuid(value, code):
+    try:
+        if not isinstance(value, str) or str(uuid.UUID(value)) != value or uuid.UUID(value).int == 0:
+            raise ValueError()
+    except (ValueError, TypeError, AttributeError):
+        raise InputError(code) from None
+    return value
+
+
 def load_fixture(filename):
     """Read an operator-owned fixture. It cannot enable TLS bypass or mock APIs."""
     path = _file(filename, private=True)
@@ -55,12 +64,14 @@ def load_fixture(filename):
         value = json.loads(path.read_text(), object_pairs_hook=_pairs)
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise InputError("invalid_json") from None
-    _shape(value, {"version", "owner", "origins", "admin", "learner", "studentIds", "mp3File", "mp3Sha256", "components"})
-    if type(value["version"]) is not int or value["version"] != 1:
+    _shape(value, {"version", "owner", "origins", "admin", "learner", "studentIds", "documentFileId", "parseId",
+                   "mp3File", "mp3Sha256", "components"})
+    # Version 1 described the removed Lexarbor upload contract (ADR-0021).
+    if type(value["version"]) is not int or value["version"] != 2:
         raise InputError("unsupported_version")
     if not re.fullmatch(r"[a-z][a-z0-9-]{7,62}", _string(value["owner"])):
         raise InputError("invalid_owner")
-    _shape(value["origins"], {"identity", "lexarbor", "user", "media"})
+    _shape(value["origins"], {"identity", "doctheca", "user"})
     for origin in value["origins"].values():
         try:
             parsed = urlsplit(_string(origin, 2048))
@@ -70,7 +81,7 @@ def load_fixture(filename):
         if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
                 or parsed.path or parsed.query or parsed.fragment or port == 0):
             raise InputError("invalid_origin")
-    if len(set(value["origins"].values())) != 4:
+    if len(set(value["origins"].values())) != 3:
         raise InputError("origins_must_differ")
     for name in ("admin", "learner"):
         _shape(value[name], {"username", "password"})
@@ -80,12 +91,10 @@ def load_fixture(filename):
     if not isinstance(ids, list) or len(ids) != 2 or any(not isinstance(item, str) for item in ids) or len(set(ids)) != 2:
         raise InputError("two_students_required")
     for student in ids:
-        try:
-            if str(uuid.UUID(student)) != student or uuid.UUID(student).int == 0:
-                raise ValueError()
-        except (ValueError, TypeError, AttributeError):
-            raise InputError("invalid_student") from None
-    _shape(value["components"], {"study", "signacore", "lexarbor"})
+        _uuid(student, "invalid_student")
+    _uuid(value["documentFileId"], "invalid_document")
+    _uuid(value["parseId"], "invalid_parse")
+    _shape(value["components"], {"study", "signacore", "doctheca"})
     for component in value["components"].values():
         _shape(component, {"commit", "image"})
         if not re.fullmatch(r"[0-9a-f]{40}", _string(component["commit"])):

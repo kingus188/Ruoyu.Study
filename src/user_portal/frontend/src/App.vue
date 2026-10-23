@@ -99,26 +99,27 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': vocabularySession }">
+      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': dailyModule === 'vocabulary' && vocabularySession }">
         <PageHead
           title="日常"
           overline="每日学习"
           overline-en="DAILY"
-          subtitle="每天一点：背单词，之后还会有每日知识点和听课文。"
+          subtitle="每天一点：背单词、听课文，之后还会有每日知识点。"
           note="数据来自学习记录"
         />
-        <DailyModules />
-        <section class="vocabulary-area" aria-label="背单词">
+        <DailyModules :active="dailyModule" @select="setDailyModule" />
+        <section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">
+          <TextbookAudio />
+        </section>
+        <section v-else class="vocabulary-area" aria-label="背单词">
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
-            <button type="button" role="tab" :aria-selected="vocabularySection === 'audio'" :class="{ active: vocabularySection === 'audio' }" @click="setVocabularySection('audio')">教材录音</button>
           </nav>
           <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
           <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
-          <VocabularyStats v-else-if="vocabularySection === 'statistics'" embedded />
-          <TextbookAudio v-else />
+          <VocabularyStats v-else embedded />
         </section>
       </div>
 
@@ -202,7 +203,8 @@ import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
-type VocabularySection = 'learning' | 'plans' | 'statistics' | 'audio'
+type VocabularySection = 'learning' | 'plans' | 'statistics'
+type DailyModule = 'vocabulary' | 'listening'
 
 const landingTitle = '把每一次订正，\n都变成下一次的底气。'
 
@@ -225,6 +227,7 @@ const desktop = useMediaQuery(DESKTOP_QUERY)
 const activeTab = ref<TabId>('mistakes')
 const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
+const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
 const showChangePassword = ref(false)
@@ -252,8 +255,14 @@ const setVocabularySection = (section: VocabularySection) => {
   nextTick(() => vocabPageRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
+const setDailyModule = (module: DailyModule) => {
+  if (module !== 'vocabulary') vocabularySession.value = false
+  dailyModule.value = module
+}
+
 const openVocabularyLearning = () => {
   activeTab.value = 'daily'
+  dailyModule.value = 'vocabulary'
   setVocabularySection('learning')
 }
 
@@ -448,7 +457,8 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 }
 
 
-.vocabulary-area {
+.vocabulary-area,
+.listening-area {
   width: 100%;
   display: flex;
   flex-direction: column;

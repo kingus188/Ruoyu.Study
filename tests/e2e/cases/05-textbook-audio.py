@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the real, explicitly configured admin-to-student browser case."""
+"""Run the real, explicitly configured Doctheca-import-to-student browser case."""
 import os
 from pathlib import Path
 import subprocess

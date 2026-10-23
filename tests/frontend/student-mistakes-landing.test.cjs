@@ -98,17 +98,29 @@ test('navigation has five destinations without 记录, and login lands on 错题
   } finally { h.stop() }
 })
 
-test('日常 shows its modules above the existing vocabulary sections', async () => {
+test('日常 shows its modules above the vocabulary sections and 听课文 hosts the textbook player', async () => {
   const h = harness()
   try {
     await h.login()
     const app = h.app(); await settle()
     app.ui.setTab('daily'); await settle()
-    const view = app.render()
+    let view = app.render()
     assert.equal(view.named('/PageHead.vue')[0].props.title, '日常')
     assert.equal(view.named('/DailyModules.vue').length, 1)
+    assert.equal(view.named('/DailyModules.vue')[0].props.active, 'vocabulary')
     assert.equal(view.named('/VocabularyLearning.vue').length, 1)
-    assert.match(view.text, /教材录音/)
+    assert.equal(view.named('/TextbookAudio.vue').length, 0)
+    assert.match(view.text, /今日/); assert.match(view.text, /计划/); assert.match(view.text, /统计/)
+    assert.doesNotMatch(view.text, /教材录音/)
+    app.ui.setDailyModule('listening'); await settle()
+    view = app.render()
+    assert.equal(view.named('/DailyModules.vue')[0].props.active, 'listening')
+    assert.equal(view.named('/TextbookAudio.vue').length, 1)
+    assert.equal(view.named('/VocabularyLearning.vue').length, 0)
+    app.ui.openVocabularyLearning(); await settle()
+    view = app.render()
+    assert.equal(view.named('/DailyModules.vue')[0].props.active, 'vocabulary')
+    assert.equal(view.named('/VocabularyLearning.vue').length, 1)
   } finally { h.stop() }
 })
 

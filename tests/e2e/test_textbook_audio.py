@@ -17,14 +17,15 @@ class TextbookAudioInputs(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         media = self.root / "tone.mp3"
         media.write_bytes(b"synthetic-input-not-a-decoding-assertion")
-        self.fixture = {"version": 1, "owner": "owned-audio-test", "origins": {
-            name: "https://" + name + ".example.test:34443" for name in ("identity", "lexarbor", "user", "media")},
+        self.fixture = {"version": 2, "owner": "owned-audio-test", "origins": {
+            name: "https://" + name + ".example.test:34443" for name in ("identity", "doctheca", "user")},
             "admin": {"username": "synthetic-admin", "password": "private-admin-value"},
             "learner": {"username": "synthetic-learner", "password": "private-learner-value"},
             "studentIds": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"],
+            "documentFileId": "33333333-3333-4333-8333-333333333333", "parseId": "44444444-4444-4444-8444-444444444444",
             "mp3File": str(media), "mp3Sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
             "components": {name: {"commit": "a" * 40, "image": "sha256:" + "b" * 64}
-                           for name in ("study", "signacore", "lexarbor")}}
+                           for name in ("study", "signacore", "doctheca")}}
         self.path = self.root / "fixture.json"
 
     def write(self, raw=None):
@@ -51,8 +52,32 @@ class TextbookAudioInputs(unittest.TestCase):
         self.assertEqual([], result["physicalDevices"])
         self.assertFalse(result["sharedEnvironmentDeployment"])
 
+    def test_lexarbor_version_1_refused(self):
+        self.fixture["version"] = 1
+        self.rejected("unsupported_version")
+        self.fixture["version"] = True
+        self.rejected("unsupported_version")
+
+    def test_removed_media_origin_refused(self):
+        self.fixture["origins"]["media"] = "https://media.example.test:34443"
+        self.rejected("invalid_shape")
+
+    def test_distinct_origins_required(self):
+        self.fixture["origins"]["doctheca"] = self.fixture["origins"]["user"]
+        self.rejected("origins_must_differ")
+
+    def test_canonical_document_and_parse_ids(self):
+        for key, code in (("documentFileId", "invalid_document"), ("parseId", "invalid_parse")):
+            for value in ("33333333-3333-4333-8333-33333333333", "33333333-3333-4333-8333-33333333333A",
+                          "00000000-0000-0000-0000-000000000000", 7):
+                with self.subTest(key=key, value=value):
+                    original = self.fixture[key]
+                    self.fixture[key] = value
+                    self.rejected(code)
+                    self.fixture[key] = original
+
     def test_duplicate_json_key(self):
-        self.write('{"version":1,"version":1}')
+        self.write('{"version":2,"version":2}')
         with self.assertRaisesRegex(InputError, "duplicate_key"):
             load_fixture(str(self.path))
 
@@ -80,7 +105,7 @@ class TextbookAudioInputs(unittest.TestCase):
         self.rejected("invalid_shape")
 
     def test_mutable_image_refused(self):
-        self.fixture["components"]["lexarbor"]["image"] = "ghcr.io/philfanzhou/lexarbor:latest"
+        self.fixture["components"]["doctheca"]["image"] = "ghcr.io/philfanzhou/doctheca:latest"
         self.rejected("immutable_image_required")
 
     def test_media_hash_is_checked_before_browser(self):
