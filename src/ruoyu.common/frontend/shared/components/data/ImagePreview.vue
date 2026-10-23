@@ -167,21 +167,26 @@ const imageStyle = computed(() => ({
   cursor: isDragging.value ? 'grabbing' : scale.value > 1 ? 'grab' : 'zoom-in',
 }))
 
+// 只归还本组件持有的滚动锁
+let locked = false
+const lockScroll = (lock: boolean) => {
+  if (lock === locked) return
+  locked = lock
+  if (lock) openModal()
+  else closeModal()
+}
+
 watch(() => props.visible, (val) => {
   if (val) {
     currentIndex.value = props.initialIndex
     resetTransform()
     checkMobile()
-    openModal()
-  } else {
-    closeModal()
   }
+  lockScroll(val)
 })
 
 // 打开状态下被卸载时归还滚动锁
-onBeforeUnmount(() => {
-  if (props.visible) closeModal()
-})
+onBeforeUnmount(() => lockScroll(false))
 
 watch(() => props.initialIndex, (val) => {
   currentIndex.value = val
