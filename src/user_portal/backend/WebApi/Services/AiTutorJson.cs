@@ -108,10 +108,16 @@ internal static class AiTutorJson
         return fields;
     }
 
-    internal static byte[]? ChatRequest(JsonElement root, out bool invalid)
+    internal static byte[]? ChatRequest(JsonElement root, out bool invalid, out bool reasoning)
     {
-        invalid = true;
+        invalid = true; reasoning = false;
         if (root.ValueKind != JsonValueKind.Object) return null;
+        // Optional provider flag: true asks for NDJSON reasoning/text events instead of plain text.
+        if (root.TryGetProperty("reasoning", out var flag))
+        {
+            if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+            reasoning = flag.ValueKind == JsonValueKind.True;
+        }
         if (!root.TryGetProperty("messages", out var messages)
             || messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() is < 1 or > 80) return null;
         var projected = new List<Dictionary<string, string>>();
@@ -135,16 +141,17 @@ internal static class AiTutorJson
         invalid = false;
         using var output = new MemoryStream();
         output.Write("{\"messages\":["u8);
+        var suffix = reasoning ? "],\"reasoning\":true}"u8 : "]}"u8;
         var firstMessage = true;
         foreach (var fields in projected)
         {
             var body = Serialize(fields);
-            if (body is null || output.Length + body.Length + 2 + (firstMessage ? 0 : 1) > MaxBytes) return null;
+            if (body is null || output.Length + body.Length + suffix.Length + (firstMessage ? 0 : 1) > MaxBytes) return null;
             if (!firstMessage) output.WriteByte((byte)',');
             firstMessage = false;
             output.Write(body);
         }
-        output.Write("]}"u8);
+        output.Write(suffix);
         return output.Length > MaxBytes ? null : output.ToArray();
     }
 

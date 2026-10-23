@@ -50,6 +50,11 @@
                 <p v-if="message.content">{{ message.content }}</p>
               </template>
               <template v-else>
+                <!-- Thinking stays open until answer text starts, then folds away; it is plain text only. -->
+                <details v-if="message.reasoning" class="tutor-reasoning" :open="!message.content" data-tutor-reasoning>
+                  <summary>{{ message.content || message.state !== 'pending' ? '思考过程' : '正在思考…' }}</summary>
+                  <p>{{ message.reasoning }}</p>
+                </details>
                 <span v-if="!message.content && message.state === 'pending'" class="tutor-typing" data-tutor-typing>
                   <i></i><i></i><i></i><span class="tutor-sr">{{ status }}</span>
                 </span>
@@ -213,9 +218,12 @@ function onKeydown(event: KeyboardEvent) {
   else requestExit()
 }
 // Follow streamed output only while the reader is already at the latest content.
-watch(() => messages.value[messages.value.length - 1]?.content, () => {
+watch(() => { const latest = messages.value[messages.value.length - 1]; return `${latest?.reasoning?.length}:${latest?.content}` }, () => {
   const element = thread.value
   if (!element) return
+  // Thinking scrolls inside its own capped box; keep its newest lines visible unless the reader scrolled up there.
+  const boxes = element.querySelectorAll<HTMLElement>('[data-tutor-reasoning] p'), reasoning = boxes[boxes.length - 1]
+  if (reasoning && nearLatest(reasoning)) nextTick(() => { reasoning.scrollTop = reasoning.scrollHeight })
   if (!nearLatest(element)) { awayFromLatest.value = true; return }
   nextTick(() => { if (thread.value === element) element.scrollTop = element.scrollHeight })
 })
@@ -267,6 +275,9 @@ onUnmounted(() => {
 .tutor-message-image { display: block; max-width: min(100%, 280px); margin-bottom: 8px; padding: 0; border: 0; border-radius: 14px; background: transparent; cursor: zoom-in; }
 .tutor-message-image img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; }
 .tutor-message small { margin-top: 8px; color: var(--color-text-tertiary); font-size: 12px; }
+.tutor-reasoning { margin-bottom: 6px; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.7; }
+.tutor-reasoning summary { width: fit-content; min-height: 32px; cursor: pointer; }
+.tutor-reasoning p { max-height: 220px; overflow-y: auto; padding-left: 12px; border-left: 2px solid var(--color-border); }
 .tutor-typing { display: inline-flex; align-items: center; gap: 5px; height: 30px; }
 .tutor-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-tertiary); animation: tutor-dot 1.2s ease-in-out infinite; }
 .tutor-typing i:nth-child(2) { animation-delay: .15s; }

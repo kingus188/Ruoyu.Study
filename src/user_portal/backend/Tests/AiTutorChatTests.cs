@@ -86,6 +86,45 @@ public sealed class AiTutorChatTests
         Assert.Throws<ObjectDisposedException>(() => call.Original.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
     }
 
+    [Theory]
+    [InlineData("application/x-ndjson")] [InlineData("text/plain")]
+    public async Task ReasoningFlagIsForwardedAndEitherProviderStreamPassesThroughAsync(string media)
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        const string events = "{\"type\":\"reasoning\",\"text\":\"先看😀\"}\n{\"type\":\"text\",\"text\":\"答案\"}\n";
+        var upstream = media == "text/plain" ? "答案" : events; // An older provider ignores the flag.
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(upstream, media: media));
+        using var r = Request("{\"reasoning\":true,\"messages\":[{\"role\":\"user\",\"content\":\"input-canary\"}]}");
+        using var response = await client.SendAsync(r);
+        Assert.Equal(200, (int)response.StatusCode); Assert.Equal(upstream, await response.Content.ReadAsStringAsync());
+        Assert.Equal(media + "; charset=utf-8", response.Content.Headers.ContentType!.ToString()); Assert.True(response.Headers.CacheControl!.NoStore); Assert.Contains("no-transform", response.Headers.CacheControl.ToString());
+        var call = Assert.Single(f.Handler.Calls);
+        Assert.Equal("{\"messages\":[{\"role\":\"user\",\"content\":\"input-canary\"}],\"reasoning\":true}", call.Body);
+        Assert.Equal("application/x-ndjson,text/plain", call.Headers["Accept"]);
+    }
+
+    [Theory]
+    [InlineData("false")] [InlineData(null)]
+    public async Task WithoutReasoningOnlyPlainTextIsRequestedAndAcceptedAsync(string? flag)
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"type\":\"text\",\"text\":\"fragment-canary\"}\n", media: "application/x-ndjson"));
+        using var r = Request(flag is null ? Body : "{\"reasoning\":" + flag + ",\"messages\":[{\"role\":\"user\",\"content\":\"input-canary\"}]}");
+        using var response = await client.SendAsync(r);
+        Assert.Equal(502, (int)response.StatusCode); Assert.DoesNotContain("canary", await response.Content.ReadAsStringAsync());
+        var call = Assert.Single(f.Handler.Calls); Assert.Equal(Body, call.Body); Assert.Equal("text/plain", call.Headers["Accept"]);
+    }
+
+    [Theory]
+    [InlineData("\"true\"")] [InlineData("1")] [InlineData("null")] [InlineData("{}")]
+    public async Task NonBooleanReasoningIsRejectedBeforeUpstreamAsync(string flag)
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        using var r = Request("{\"reasoning\":" + flag + ",\"messages\":[{\"role\":\"user\",\"content\":\"input-canary\"}]}");
+        using var response = await client.SendAsync(r);
+        Assert.Equal(400, (int)response.StatusCode); Assert.Empty(f.Handler.Calls);
+    }
+
     [Fact]
     public async Task ValidationMatchesExactNestedSchemaAndCodePointBoundsAsync()
     {

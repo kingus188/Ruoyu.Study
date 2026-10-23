@@ -48,6 +48,7 @@ test('actual SFC compiles and retains safe rendering, keyboard and app session b
   assert.doesNotMatch(source, /capture=|data-tutor-example|tutor-note/, 'one image entry, no example or disclaimer')
   assert.match(source, /white-space: pre-wrap/); assert.match(source, /:role="desktop \? 'region' : 'dialog'"/); assert.match(source, /<Teleport to="body" :disabled="desktop">/); assert.match(source, /DESKTOP_QUERY/)
   assert.match(source, /removeEventListener\('resize', syncViewport\)/); assert.match(source, /closeModal\(\)/)
+  assert.match(source, /if \(reasoning && nearLatest\(reasoning\)\) nextTick\(\(\) => \{ reasoning\.scrollTop = reasoning\.scrollHeight \}\)/, 'streamed thinking stays visible inside its capped box')
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   assert.match(app, /:key="tutorSessionKey \|\| 'no-student'"/)
   assert.match(app, /:immersive="activeTab === 'tutor' && isLoggedIn && !desktop"/); assert.match(app, /@exit="activeTab = tabBeforeTutor"/)
@@ -57,7 +58,8 @@ test('two real questions, gated split Unicode and detailed first answer use only
   const h = harness(), s = h.state
   s.draft.value = '  Solve x + 1 = 3.  '; const pending = s.send(); s.send('duplicate')
   assert.equal(h.requests.length, 1); assert.equal(h.requests[0].url, '/api/ai-tutor/tutoring/chat')
-  assert.deepEqual(h.requests[0].body, { messages: [{ role: 'user', content: '  Solve x + 1 = 3.  ' }] })
+  assert.deepEqual(h.requests[0].body, { messages: [{ role: 'user', content: '  Solve x + 1 = 3.  ' }], reasoning: true })
+  assert.equal(h.requests[0].init.headers.Accept, 'application/x-ndjson, text/plain')
   assert.equal(h.requests[0].init.signal.aborted, false)
   const output = stream(h), bytes = new TextEncoder().encode('1. 解题𠮷😀\n')
   output.write(bytes.slice(0, 10)); await tick(); assert.equal(s.busy.value, true); assert.ok(last(h).startsWith('1. ')); assert.equal(s.history.value.length, 0)
@@ -217,4 +219,40 @@ test('message exhaustion and rejected input keep all visible/history data withou
 test('network rejection before headers is fixed, retryable and does not replay', async () => {
   const h = harness(); h.state.draft.value = 'question'; const pending = h.state.send(); h.responses[0].reject(new TypeError('synthetic network'))
   await pending; assert.equal(h.state.history.value.length, 0); assert.equal(h.state.canRetry.value, true); assert.equal(h.requests.length, 1); assert.doesNotMatch(h.state.error.value, /synthetic/); h.stop()
+})
+
+const ndjson = { 'Content-Type': 'application/x-ndjson; charset=utf-8' }
+const line = event => JSON.stringify(event) + '\n'
+
+test('NDJSON thinking streams before the answer, survives split lines/Unicode and stays out of history', async () => {
+  const h = harness(), s = h.state
+  s.draft.value = '图里两道题'; const pending = s.send()
+  const output = stream(h, 0, ndjson), bytes = new TextEncoder().encode(line({ type: 'reasoning', text: '先看第1题😀' }))
+  output.write(bytes.slice(0, 20)); await tick(); assert.equal(s.messages.value[1].reasoning, '')
+  output.write(bytes.slice(20)); await tick()
+  assert.equal(s.messages.value[1].reasoning, '先看第1题😀'); assert.equal(last(h), ''); assert.equal(s.phase.value, 'thinking'); assert.match(s.status.value, /思考/)
+  output.write(line({ type: 'future', text: 'ignored' }) + line({ type: 'text', text: '### 第 1 题\n' }) + '{"type":"text","text":"答：x = 2。"}')
+  output.end(); await pending
+  assert.equal(last(h), '### 第 1 题\n答：x = 2。'); assert.equal(s.messages.value[1].state, 'complete'); assert.equal(s.phase.value, 'complete')
+  assert.deepEqual(JSON.parse(JSON.stringify(s.history.value)), [{ role: 'user', content: '图里两道题' }, { role: 'assistant', content: '### 第 1 题\n答：x = 2。' }])
+  s.draft.value = '为什么'; await answer(h, '因为等式两边同时减 1。')
+  assert.deepEqual(h.requests[1].body.messages[1], { role: 'assistant', content: '### 第 1 题\n答：x = 2。' })
+  assert.doesNotMatch(JSON.stringify(h.requests[1].body), /先看第1题/); h.stop()
+})
+
+for (const scenario of ['error-event', 'thinking-only', 'malformed-line', 'missing-text']) test(`NDJSON ${scenario} keeps visible output incomplete and retryable`, async () => {
+  const h = harness(), s = h.state
+  s.draft.value = 'real question'; const pending = s.send(); const output = stream(h, 0, ndjson)
+  output.write(line({ type: 'reasoning', text: 'thinking' }))
+  if (scenario !== 'thinking-only') output.write(line({ type: 'text', text: 'Visible partial' }))
+  if (scenario === 'error-event') output.write(line({ type: 'error', code: 'STREAM_INTERRUPTED', message: '<b>provider</b>' }))
+  if (scenario === 'malformed-line') output.write('{"type":"text"\n')
+  if (scenario === 'missing-text') output.write(line({ type: 'text' }))
+  output.end(); await pending
+  assert.equal(s.history.value.length, 0); assert.equal(s.messages.value[1].state, 'incomplete'); assert.equal(s.busy.value, false)
+  assert.ok(s.error.value); assert.doesNotMatch(s.error.value, /provider/)
+  assert.equal(s.messages.value[1].reasoning, 'thinking')
+  if (scenario !== 'thinking-only') assert.equal(last(h), 'Visible partial')
+  const retry = s.retry(); const replacement = stream(h, 1, ndjson); replacement.write(line({ type: 'text', text: 'A complete answer' })); replacement.end(); await retry
+  assert.equal(h.requests[1].body.messages.length, 1); assert.equal(s.history.value.length, 2); h.stop()
 })
