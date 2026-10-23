@@ -149,8 +149,6 @@ public sealed class LexarborQuestionClientTests
 
     internal sealed class StubCatalog(ICollection<LexarborEntry> entries) : ILexarborClient
     {
-        public Task<TextbookAudioPage> GetTextbookAudioPageAsync(string bookId, string unitId, int page, int size, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<TextbookAudioPlayback> GetTextbookAudioPlaybackAsync(string bookId, string unitId, string trackId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -285,8 +283,6 @@ public sealed class LexarborQuestionClientTests
 
     private sealed class ThrowingCatalog : ILexarborClient
     {
-        public Task<TextbookAudioPage> GetTextbookAudioPageAsync(string bookId, string unitId, int page, int size, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<TextbookAudioPlayback> GetTextbookAudioPlaybackAsync(string bookId, string unitId, string trackId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();

@@ -1,4 +1,5 @@
-using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebApi.Services;
@@ -7,46 +8,62 @@ namespace WebApi.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("api/textbook-audio/books/{bookId}/units/{unitId}/tracks")]
+[Route("api/textbook-audio")]
 public sealed class TextbookAudioController(StudentAuthorizationService authorization, StudentTextbookAudioProxyService proxy) : ControllerBase
 {
-    [HttpGet]
-    public Task<IActionResult> ListAsync(string? bookId, string? unitId, CancellationToken ct) => SendAsync(bookId, unitId, null, ct);
+    [HttpGet("documents")]
+    public Task<IActionResult> DocumentsAsync(CancellationToken ct) =>
+        ReadAsync([], _ => "api/textbook-audio/documents", (data, _) => TextbookAudioProjection.Documents(data), ct);
 
-    [HttpGet("{trackId}/playback")]
-    public Task<IActionResult> PlaybackAsync(string? bookId, string? unitId, string? trackId, CancellationToken ct) => SendAsync(bookId, unitId, trackId ?? "", ct);
+    [HttpGet("documents/{documentId}/structure")]
+    public Task<IActionResult> StructureAsync(string? documentId, CancellationToken ct) =>
+        ReadAsync([documentId], ids => $"api/textbook-audio/documents/{ids[0]}/structure",
+            (data, ids) => TextbookAudioProjection.Structure(data, ids[0]), ct);
 
-    private async Task<IActionResult> SendAsync(string? book, string? unit, string? track, CancellationToken ct)
+    [HttpGet("nodes/{nodeId}/audio")]
+    public Task<IActionResult> NodeAudioAsync(string? nodeId, CancellationToken ct) =>
+        ReadAsync([nodeId], ids => $"api/textbook-audio/nodes/{ids[0]}/audio",
+            (data, ids) => TextbookAudioProjection.NodeAudio(data, ids[0]), ct);
+
+    [HttpGet("nodes/{nodeId}/audio/{audioId}/playback")]
+    public Task<IActionResult> PlaybackAsync(string? nodeId, string? audioId, CancellationToken ct) =>
+        ReadAsync([nodeId, audioId], ids => $"api/textbook-audio/nodes/{ids[0]}/audio/{ids[1]}/playback",
+            (data, ids) => TextbookAudioProjection.Playback(data, ids[0], ids[1]), ct);
+
+    /// <summary>
+    /// A media element cannot send the Portal bearer token, so the short-lived Doctheca token issued to an authorized
+    /// playback request is the capability. No studentId, address or storage location is accepted.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("nodes/{nodeId}/audio/{audioId}/content")]
+    public async Task<IActionResult> ContentAsync(string? nodeId, string? audioId, CancellationToken ct)
     {
-        book = Segment(Request, 4, book); unit = Segment(Request, 6, unit);
-        if (track is not null) track = Segment(Request, 8, track);
-        var page = 1; var size = 20;
-        if (string.IsNullOrWhiteSpace(book) || string.IsNullOrWhiteSpace(unit) || track is not null && string.IsNullOrWhiteSpace(track)
-            || !Request.Query.TryGetValue("studentId", out var student) || student.Count != 1
-            || !Guid.TryParse(student[0], out var id) || id == Guid.Empty
-            || !Paging("page", ref page) || !Paging("size", ref size) || page < 1 || size is < 1 or > 100)
+        if (!TryIds([nodeId, audioId], out var ids) || !Request.Query.TryGetValue("token", out var token) || token.Count != 1)
+            return StudentTextbookAudioProxyService.Error(400);
+        if (!TextbookAudioProjection.IsToken(token[0])) return StudentTextbookAudioProxyService.Error(404);
+        return await proxy.RelayContentAsync(HttpContext, ids[0], ids[1], token[0]!, ct);
+    }
+
+    private async Task<IActionResult> ReadAsync(string?[] values, Func<string[], string> path,
+        Func<JsonElement, string[], JsonNode> project, CancellationToken ct)
+    {
+        if (!TryIds(values, out var ids) || !Request.Query.TryGetValue("studentId", out var student) || student.Count != 1
+            || !Guid.TryParse(student[0], out var id) || id == Guid.Empty)
             return StudentTextbookAudioProxyService.Error(400);
         var canonical = await authorization.ValidateAsync(User, id.ToString("D"), ct);
         if (canonical is null || !Guid.TryParse(canonical, out var verified) || verified != id)
             return StudentAuthorizationService.StudentForbidden();
-        return await proxy.GetAsync(HttpContext, book.Trim(), unit.Trim(), track?.Trim(), verified.ToString("D"), page, size, ct);
+        return await proxy.GetAsync(path(ids) + "?studentId=" + verified.ToString("D"), data => project(data, ids), ct);
     }
 
-    private static string Segment(HttpRequest request, int index, string? fallback)
+    private static bool TryIds(string?[] values, out string[] ids)
     {
-        // Read the original segment once: routing intentionally leaves encoded slashes undecoded.
-        // Decoding a bound value again would also corrupt a literal percent-encoded ID.
-        var raw = request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestFeature>()?.RawTarget;
-        var path = raw?.Split('?')[0];
-        var prefix = request.PathBase.ToUriComponent();
-        if (path?.StartsWith(prefix + "/api/textbook-audio/", StringComparison.OrdinalIgnoreCase) == true)
+        ids = new string[values.Length];
+        for (var i = 0; i < values.Length; i++)
         {
-            var parts = path[prefix.Length..].Split('/');
-            if (parts.Length > index) return Uri.UnescapeDataString(parts[index]).Trim();
+            if (!TextbookAudioProjection.TryId(values[i], out var id)) return false;
+            ids[i] = id;
         }
-        return fallback?.Trim() ?? "";
+        return true;
     }
-
-    private bool Paging(string name, ref int value) => !Request.Query.TryGetValue(name, out var raw)
-        || raw.Count == 1 && int.TryParse(raw[0], NumberStyles.None, CultureInfo.InvariantCulture, out value);
 }

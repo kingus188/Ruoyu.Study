@@ -19,7 +19,7 @@
 | `TEST-PLAN.md` | 验收范围和通过条件 |
 | [OIDC-TLS.md](./OIDC-TLS.md) | Identity/Admin 独立受信TLS入口与生命周期 |
 | [IsolatedOidcProvider.md](./IsolatedOidcProvider.md) | 固定真实 SignaCore/PG15、官方安装与 HTTPS Code/S256 验证环境 |
-| [TextbookAudio.md](./TextbookAudio.md) | 固定兼容版本、私有音频 HTTPS/Range 与真实管理上传到学生播放验收 |
+| [TextbookAudio.md](./TextbookAudio.md) | 教材录音已改由 Doctheca 提供（ADR-0021）：当前部署要求；原 Lexarbor 版本固定与真实上传播放验收仅作历史记录，待前端迁移后重写 |
 | `TestEnvironment.md` | 环境拓扑、端口和账号约定 |
 | `01-runbook.md` | 分阶段部署步骤和历史排障记录 |
 | `02-test-cases.md` | E2E 保留/删除决策和 case 索引 |

@@ -1,16 +1,30 @@
 # Student textbook audio
 
-The authenticated User Portal BFF exposes the Student [textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, pagination, upstream mappings and link lifetime. Existing `/api/vocabulary/catalog/books` and book-unit browsing can supply selection without creating a vocabulary plan; audio-only units are valid. The browser player is a separate consumer.
+The authenticated User Portal BFF exposes the Student [textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, ordering, Doctheca mappings, link lifetime and deployment requirements ([ADR-0021](../../../../docs/adr/0021-textbook-audio-from-doctheca.md)).
 
-Every request requires authentication and one valid nonempty GUID `studentId`. The BFF resolves the authenticated account's current linked students and forwards only the verified canonical GUID. A removed/unlinked student is rejected on the next request, even after an earlier success. Invalid or repeated studentId/page/size and blank IDs return stable 400 `TEXTBOOK_AUDIO_INVALID_REQUEST` before authorization lookup or Student HTTP. Missing login returns 401; failed linkage returns 403 `STUDENT_FORBIDDEN`; neither sends an audio request to Student.
+| GET path | Access |
+| --- | --- |
+| `/api/textbook-audio/documents?studentId=` | Bearer + student linkage |
+| `/api/textbook-audio/documents/{documentId}/structure?studentId=` | Bearer + student linkage |
+| `/api/textbook-audio/nodes/{nodeId}/audio?studentId=` | Bearer + student linkage |
+| `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/playback?studentId=` | Bearer + student linkage |
+| `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/content?token=` | Anonymous; the token is the capability |
 
-The textbook-specific HTTP client uses existing `StudentService:Url`, a five-second send/read deadline, no cookies or redirects, and no user JWT, Identity app secret, original query string or request body. It individually encodes trimmed opaque IDs and sends only canonical studentId plus validated list pagination. Student DTOs are independently validated and rebuilt from the exact list/playback field whitelist. Unknown fields are discarded. Malformed responses and network/read/timeout failures are safe 503 `TEXTBOOK_AUDIO_UNAVAILABLE`; caller cancellation propagates and stops further I/O.
+Every JSON request requires authentication and one valid nonempty GUID `studentId`. The BFF resolves the authenticated account's current linked students and forwards only the verified canonical GUID. A removed/unlinked student is rejected on the next request, even after an earlier success. Invalid or repeated studentId and non-canonical IDs return stable 400 `TEXTBOOK_AUDIO_INVALID_REQUEST` before authorization lookup or Student HTTP. Missing login returns 401; failed linkage returns 403 `STUDENT_FORBIDDEN`; neither sends an audio request to Student.
 
-BFF errors use `{success:false,errorCode,message}`. Student 400/404/422/429/503 remain distinct with their `TEXTBOOK_AUDIO_*` code and fixed message; positive bounded Retry-After is preserved on 429. It never copies Student/provider messages or internal positions. All textbook responses are `no-store` from middleware before authentication, including 401/403, framework/routing/validation errors, quota refusals and successful playback.
+The content route is anonymous because a media element cannot send the Portal bearer token. Authorization happens when the playback link is issued; the short-lived Doctheca token in that link is rechecked by Doctheca on every byte request. The route accepts only canonical node/audio IDs and exactly one token: a missing or repeated token is 400, and an empty, oversized or non-base64url token is 404, both without calling Student. It accepts no studentId, address or storage location; other query values are discarded.
 
-The playback URL is returned only to the authorized current browser player and is neither logged nor stored. Browser media comes directly from the public object endpoint; BFF/Student never download MP3 bytes. HTTPS reachability, refresh on demand and expiry handling belong to the consumer. A signed URL already held by a browser can remain usable until expiry after linkage/content changes; this API cannot revoke it immediately. No learning record, database table, configuration key or dependency is added. Rollback removes the additive route/UI and preserves existing learning data and recordings. Question pronunciation, its answer gate and existing vocabulary errors remain unchanged.
+JSON reads use the textbook-specific client on `StudentService:Url` with a five-second send/read deadline, no cookies or redirects, and no user JWT, Identity app secret, original query string or request body. Student DTOs are independently validated and rebuilt from the exact field whitelists, including nested structure nodes up to Doctheca's 50 levels. A playback `url` must be exactly this Portal's same-origin content path for the requested node and audio with one valid token, and `expiresAt` an explicit UTC timestamp. Unknown fields are discarded. Malformed responses and network/read/timeout failures are safe 503 `TEXTBOOK_AUDIO_UNAVAILABLE`; caller cancellation propagates and stops further I/O.
+
+Byte requests use a separate client that waits up to 45 seconds for response headers and has HttpClient request logging removed because its URL carries the token. Only one well-formed single `Range` is forwarded. 200/206 must carry an allowed audio type and are relayed with type, length, `Content-Range` and `Accept-Ranges`; 416 is relayed without a body. A failure after bytes start aborts the connection instead of appending JSON. The BFF never caches, transcodes or persists bytes.
+
+BFF errors use `{success:false,errorCode,message}`. Student 400/404 keep their `TEXTBOOK_AUDIO_*` code and fixed message; every other Student status becomes 503. It never copies Student/provider messages, storage details or tokens. All textbook responses carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` from middleware before authentication, including 401/403, framework/routing/validation errors and successful bytes. Keep framework request diagnostics at Warning or higher and keep content query strings out of reverse-proxy access logs.
+
+A link already held by a browser can remain usable until its Doctheca expiry after linkage changes; content changes are refused on the next byte request. No learning record, database table or dependency is added. Rollback removes the routes and preserves existing learning data. Question pronunciation, its answer gate and existing vocabulary errors remain unchanged.
 
 ## Browser directory and player
+
+> **Migration pending.** The browser player below still calls the removed `books/{bookId}/units/{unitId}/tracks` routes, so the “教材录音” section is unavailable until the frontend migrates to the routes above (ADR-0021). It was already unavailable after Lexarbor#323. The behavior below describes the existing player, which the migration keeps (renewal, release, controls), moving the entry to the “听课文” daily module.
 
 The existing main pages remain in place. 背单词 on the “日常” page has four local sections:
 “今日 / 计划 / 统计 / 教材录音”. `TextbookAudio` and `useTextbookAudio` read
@@ -56,12 +70,12 @@ deployment checks, including the existing expiry/revocation limits above.
 ## Verification
 
 The [real deployment case](../../../../docs/deploy-test/TextbookAudio.md)
-exercises the actual admin upload and User login/player chain with genuine
-identity, private S3, HTTPS, wall-clock expiry and owned storage faults. Select
-`tests/e2e/run.sh 05-textbook-audio.py` explicitly with its private owned inputs;
-report physical devices and viewport emulation separately.
+(`tests/e2e/run.sh 05-textbook-audio.py`) still targets the removed Lexarbor
+upload and catalog contract. It is rewritten together with the frontend
+migration; until then real Doctheca, storage, identity and device playback are
+unverified.
 
-`backend/Tests/TextbookAudioBoundaryTests.cs` uses the actual User Portal Program with fake Student HTTP, capturing outgoing paths/credentials and logs. It verifies authentication and per-request linkage, canonical ID injection, no-plan/empty catalogs, paging, whitelist projections, safe status/errors, strict URL/UTC validation, cancellation during send/read and no-store on authentication/framework failures. This proves the BFF boundary, not real storage, identity deployment or physical-device playback.
+`backend/Tests/TextbookAudioBoundaryTests.cs` uses the actual User Portal Program with fake Student HTTP, capturing outgoing paths/ranges/credentials and logs. It verifies authentication and per-request linkage on every JSON route, canonical ID injection, whitelist projections including a 50-level tree, strict playback-link/UTC validation, safe status/errors, deadlines and cancellation, the anonymous token-only content route, single-range forwarding, 416, non-audio refusal, post-start abort, private headers on every outcome and the absence of tokens in logs. This proves the BFF boundary, not real storage, identity deployment or physical-device playback.
 
 From `src/user_portal/backend`: `dotnet build UserPortal.sln --configuration Release` and `dotnet test UserPortal.sln --configuration Release`. Run the repository quick check with fresh required provider fixtures as described in `AGENTS.md`.
 

@@ -88,12 +88,21 @@ builder.Services.AddScoped<AiTutorChatClient>();
 builder.Services.AddHttpClient("AiTutor", client => client.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(AiTutorClient.CreateHandler)
     .RemoveAllLoggers();
-builder.Services.AddHttpClient("StudentTextbookAudio", (sp, client) =>
+builder.Services.AddHttpClient(StudentTextbookAudioProxyService.JsonClient, (sp, client) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
     client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(5);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+// Textbook audio bytes: 45 s to response headers (Student allows Doctheca 40 s), then bounded only by the caller.
+// Requests carry the playback token in the query, so this client has no request logging.
+builder.Services.AddHttpClient(StudentTextbookAudioProxyService.ContentClient, (sp, client) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(45);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+    .RemoveAllLoggers();
 
 builder.Services.Configure<FormOptions>(options =>
 {
@@ -181,6 +190,12 @@ app.Use(async (context, next) =>
         {
             context.Response.Headers.CacheControl = context.Request.Path.StartsWithSegments("/api/ai-tutor/tutoring")
                 ? "no-store, no-transform" : "no-store";
+            if (context.Request.Path.StartsWithSegments("/api/textbook-audio"))
+            {
+                // Playback links carry a token: never sniff relayed bytes or leak the link as a referrer.
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            }
             return Task.CompletedTask;
         });
     await next(context);

@@ -5,11 +5,6 @@ namespace Ruoyu.Study.Student.Service;
 
 public interface ILexarborClient
 {
-    Task<TextbookAudioPage> GetTextbookAudioPageAsync(string bookId, string unitId, int page, int size,
-        CancellationToken cancellationToken = default);
-    Task<TextbookAudioPlayback> GetTextbookAudioPlaybackAsync(string bookId, string unitId, string trackId,
-        CancellationToken cancellationToken = default);
-
     Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale,
         CancellationToken cancellationToken = default);
 

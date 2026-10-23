@@ -3,6 +3,7 @@
 | 外部系统 | 交互点入口 |
 |----------|------------|
 | Lexarbor / 学生词汇复习 | [DailyLearning](../modules/VocabularyLearning/DailyLearning.md)、[FreeReview](../modules/VocabularyLearning/FreeReview.md)（内部匿名词库调用，Portal身份注入边界） |
+| Doctheca / 教材录音 | [TextbookAudio](../modules/TextbookAudio.md)（内部匿名只读 API 与限时代理字节转发，ADR-0021） |
 | Homework | [DispatchToHomework](./Homework/DispatchToHomework/01-FEATURE.md) |
 | Identity | [IdentityAccountBinding](./Identity/IdentityAccountBinding/01-FEATURE.md), [IdentityContextResolution](./Identity/IdentityContextResolution/01-FEATURE.md) |
 | Mistake | [历史退回回执](./Mistake/ReturnedReceipt.md), [来源快照](./Mistake/SourceSnapshot.md), [服务身份](./Mistake/ServiceIdentity.md), [DeleteUploadRecordAfterReview](./Mistake/DeleteUploadRecordAfterReview/01-FEATURE.md), [MarkUploadRecordAsReturned](./Mistake/MarkUploadRecordAsReturned/01-FEATURE.md), [RemoveImagesFromRecord](./Mistake/RemoveImagesFromRecord/01-FEATURE.md), [SubmitMistakeUpload](./Mistake/SubmitMistakeUpload/01-FEATURE.md) |

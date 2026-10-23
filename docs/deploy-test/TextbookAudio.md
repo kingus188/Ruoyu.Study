@@ -1,5 +1,23 @@
 # Real textbook audio deployment acceptance
 
+> **Provider changed (ADR-0021).** Lexarbor removed textbook recordings
+> (Lexarbor#323); Student now reads them from Doctheca's internal API
+> ([ADR-0021](../adr/0021-textbook-audio-from-doctheca.md)). The Lexarbor-based
+> procedure and the `05-textbook-audio.py` case below are retained only as the
+> historical record and **cannot pass against current code**. They are rewritten
+> with the frontend migration. Until then, deployment needs:
+>
+> 1. Doctheca with [Doctheca#122](https://github.com/philfanzhou/Doctheca/issues/122),
+>    `InternalApi__Enabled=true`, `DocumentAudio` enabled with internal S3, and
+>    `/internal/*` reachable only from the internal network. Set
+>    `DocumentAudio__PlaybackLinkSeconds=1800` so long recordings do not expire mid-play.
+>    Tokens are process-local: run one Doctheca instance.
+> 2. Student `Doctheca__BaseUrl` (Consul `Doctheca:BaseUrl`) pointing to Doctheca,
+>    including any PathBase. See [Student deployment](../../src/services/ruoyu.student/docs/development/Deployment.md).
+> 3. Reverse proxies must not log query strings of `/api/textbook-audio/*/content`
+>    (they carry the playback token) and must pass `Range`, `Content-Range` and
+>    `Accept-Ranges` through unchanged.
+
 The [Student adapter](../../src/services/ruoyu.student/docs/modules/TextbookAudio.md),
 [User Portal player](../../src/user_portal/docs/modules/TextbookAudio.md) and
 [Lexarbor content contract](https://github.com/philfanzhou/Lexarbor/blob/main/docs/api/TextbookAudio.md)

@@ -101,13 +101,17 @@ builder.Services.AddSingleton(TimeProvider.System);
 // Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
 // 基地址来自 Consul/环境变量/appsettings 的 Lexarbor:BaseUrl（空默认值 = 未配置）。
 builder.Services.Configure<LexarborOptions>(builder.Configuration.GetSection(LexarborOptions.SectionName));
-builder.Services.AddHttpClient("LexarborTextbookAudio", client => client.Timeout = TimeSpan.FromSeconds(5))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
 builder.Services.AddHttpClient<ILexarborClient, LexarborClient>()
     .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
 builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader>();
 builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
+
+// Doctheca 教材录音只读适配（ADR-0021）：内网匿名调用，不带凭据、Cookie 或重定向；
+// 基地址来自 Consul/环境变量/appsettings 的 Doctheca:BaseUrl（空默认值 = 未配置，路由返回 503）。
+// JSON 读取 5 秒（含响应体）；字节转发只限制等待响应头 40 秒（Doctheca 自身存储读取上限 30 秒），
+// 且移除 HttpClient 日志，避免记录带 token 的请求地址。
+builder.Services.AddTextbookAudio(builder.Configuration);
 
 // VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
 // 错误只引用对应的配置键。

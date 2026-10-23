@@ -1,45 +1,51 @@
 # Textbook audio read adapter
 
-Student consumes Lexarbor's public textbook recording catalog and short-lived playback links. Lexarbor owns the books, units, tracks, publication and objects. These read-only routes need no vocabulary plan, words or meanings and create no Student, question, attempt, memory card, plan-day, check-in or Homework records. Existing book/unit browsing remains under `/api/vocabulary/catalog`; textbook recordings are independent of question pronunciation and its answer gate.
+Student consumes Doctheca's internal read API for textbook recordings ([ADR-0021](../../../../../docs/adr/0021-textbook-audio-from-doctheca.md)). Doctheca owns documents, structure trees, audio files, node links and objects. These read-only routes need no vocabulary plan and create no Student, question, attempt, memory card, plan-day, check-in or Homework records. Lexarbor no longer provides textbook recordings (Lexarbor#323); word pronunciation is unchanged.
 
 ## Trusted internal requests
 
-Student remains an internal trusted-consumer service under [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md). The [User Portal boundary](../../../../user_portal/docs/modules/TextbookAudio.md) authenticates the account and checks its student linkage on every request. Restrict direct Student and Lexarbor access to the trusted network.
+Student is an internal trusted-consumer service under [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md). The [User Portal boundary](../../../../user_portal/docs/modules/TextbookAudio.md) authenticates the account and checks its student linkage on every JSON request. Restrict direct Student and Doctheca access to the trusted network.
 
-| GET path | Result data |
-| --- | --- |
-| `/api/textbook-audio/books/{bookId}/units/{unitId}/tracks?studentId=...&page=1&size=20` | `items,totalCount,totalPage` |
-| `/api/textbook-audio/books/{bookId}/units/{unitId}/tracks/{trackId}/playback?studentId=...` | `trackId,url,expiresAt` |
+| GET path | Doctheca call | Result data |
+| --- | --- | --- |
+| `/api/textbook-audio/documents?studentId=` | `/internal/v1/documents?hasAudio=true&pageSize=100[&pageToken=]` | `items[]: id,title,subject,grade,audioCount` |
+| `/api/textbook-audio/documents/{documentId}/structure?studentId=` | `/internal/v1/documents/{id}/structure` | `documentId,nodes[]: id,levelName,name,path,audioCount,children` |
+| `/api/textbook-audio/nodes/{nodeId}/audio?studentId=` | `/internal/v1/structure-nodes/{nodeId}/audio` | `nodeId,items[]: id,fileName,contentType,sizeBytes` |
+| `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/playback?studentId=` | same node audio list | `audioId,url,expiresAt` |
+| `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/content?token=` | `/internal/v1/structure-nodes/{nodeId}/audio/{audioId}/content?token=` | audio bytes (200/206/416) |
 
-IDs are trimmed, nonempty opaque strings, individually encoded as path segments. Exactly one nonempty GUID `studentId` is required. Omitted page/size default to 1/20; page must be at least 1 and size 1–100. Repeated values, including case variants, nondecimal/overflowing paging, and invalid IDs return 400 before Lexarbor is called. Playback validates any supplied page/size by the same rule. Unknown query values are discarded.
+IDs are canonical hyphenated nonempty GUIDs (`D` format, any hex case); responses use lowercase. The four JSON routes require exactly one nonempty GUID `studentId`; repeated (including case variants) or invalid values and invalid IDs return 400 before Doctheca is called. Unknown query values are discarded.
 
-A track contains exactly `id,bookId,unitId,title,displayOrder,durationSeconds,version`. Required identities, title and version must be nonempty; ownership must match the requested book/unit, order must be a nonnegative integer, and duration a positive finite number. Required integer counts, page count and item count must agree with the requested page/size. A legal empty unit is a successful empty page; a page beyond the end is also empty. Unknown upstream fields, including internal object positions and playback URLs on lists, are discarded.
+- **Documents.** Student follows Doctheca's cursor pages (at most 20 pages of 100) and returns the complete list ordered by title (ordinal), then ID. A document whose `audioCount` is 0 is omitted. More pages, an empty/oversized token or malformed items fail with 503.
+- **Structure.** Only nodes with direct audio and their ancestors are returned; `audioCount` counts audio linked directly to that node. Trees up to Doctheca's 50 nested levels are supported. Sequence, page and level-ID fields are discarded.
+- **Node audio.** Items keep Doctheca's order. Content types are limited to `audio/mpeg`, `audio/mp4`, `audio/wav`, `audio/ogg` and `audio/flac`; size must be positive. Playback links are never returned by this route.
+- **Playback.** Each call re-reads the node audio list, so every click receives a fresh Doctheca token. Student accepts only Doctheca's documented root-relative link `{PathBase}/internal/v1/structure-nodes/{nodeId}/audio/{audioId}/content?token=<base64url>` for exactly the requested node and audio, with a single token parameter of at most 2048 characters; anything else is 503. The returned `url` is rewritten to the content route above (`/api/textbook-audio/nodes/.../content?token=...`), which the Portal serves at the same path. `expiresAt` must be an explicit UTC timestamp. Audio outside the node is 404.
+- **Content.** No studentId exists because a media element cannot add one; the token is the playback capability and Doctheca rechecks expiry and current node membership on every request. A missing or repeated token is 400; an empty, oversized or non-base64url token is 404 without calling Doctheca. Only one well-formed single `Range` (`bytes=a-`, `bytes=a-b`, `bytes=-n`) is forwarded; other range values are ignored. 200/206 must carry an allowed audio type and are relayed with `Content-Type`, `Content-Length`, `Content-Range` and `Accept-Ranges: bytes`; 416 is relayed with its `Content-Range` and no body. A failure after bytes start aborts the connection and never appends JSON. Student does not cache, transcode or persist bytes.
 
-Playback contains exactly `trackId,url,expiresAt`: the requested track, an absolute HTTP(S) URL and an explicitly UTC ISO timestamp (`Z` or `+00:00`). Missing, null or wrongly typed fields fail safely. Student returns `{success:true,data}`; errors contain `{success:false,code,message}` with fixed English messages.
+Responses are `{success:true,data}`; errors are `{success:false,code,message}` with fixed English messages.
 
 | HTTP | code | Meaning |
 | --- | --- | --- |
-| 400 | `TEXTBOOK_AUDIO_INVALID_REQUEST` | Invalid consumer input; zero Lexarbor calls |
-| 404 | `TEXTBOOK_AUDIO_NOT_FOUND` | Missing book, missing/cross-book unit, or missing/cross-unit/hidden/fileless/unpublished track |
-| 422 | `TEXTBOOK_AUDIO_BOOK_DISABLED` | Book disabled |
-| 429 | `TEXTBOOK_AUDIO_RATE_LIMITED` | Public upstream budget exhausted; positive Retry-After within 86400 seconds is forwarded (HTTP date converted to seconds) |
-| 503 | `TEXTBOOK_AUDIO_UNAVAILABLE` | Audio disabled, selected object missing/denied, upstream failure/unexpected status, invalid JSON/DTO/URL/UTC, timeout, network/read failure or missing configuration |
+| 400 | `TEXTBOOK_AUDIO_INVALID_REQUEST` | Invalid consumer input; zero Doctheca calls |
+| 404 | `TEXTBOOK_AUDIO_NOT_FOUND` | Doctheca `DOCTHECA_INTERNAL_{DOCUMENT,STRUCTURE,NODE,RESOURCE,AUDIO}_NOT_FOUND`, audio outside the node, or an invalid token |
+| 503 | `TEXTBOOK_AUDIO_UNAVAILABLE` | Missing/invalid `Doctheca:BaseUrl`; internal API disabled (`DOCTHECA_INTERNAL_NOT_FOUND`) or any other 404; audio unavailable; upstream 400/5xx/unexpected status; invalid JSON, fields, link, media type or UTC; page limit; timeout; network/read failure |
 
-No raw upstream body, message, provider exception or storage location is exposed. Caller cancellation during HTTP send/body read propagates; it is not an empty success or a dependency error. A separate cookie-free, nonredirecting HTTP transport uses the existing `Lexarbor:BaseUrl` and five-second deadline, including body reading. Only anonymous GETs to `/api/vocabulary-books/{bookId}/units/{unitId}/audio-tracks` and its `/{trackId}/playback` suffix are sent; no studentId, user token, app secret or browser cookie goes to Lexarbor. Existing vocabulary transport and error mappings remain unchanged.
+No raw upstream body, message, provider exception, token or storage location is exposed. Caller cancellation propagates; it is not an empty success or a dependency error.
 
-## Link lifetime, privacy and rollback
+## Transport, link lifetime and privacy
 
-All textbook route responses, including authentication/routing/validation failures, carry `Cache-Control: no-store` from middleware registered before authentication. Signed links are passed only through Student and BFF to the authorized browser's current player. They must not be logged, persisted, cached in browser storage or sent to analytics. Student and BFF neither fetch media bytes nor provide an MP3 proxy. The browser needs a reachable HTTPS public storage endpoint on HTTPS pages and requests a fresh link on demand.
+`Doctheca:BaseUrl` (Consul/environment/appsettings, empty default) is the Doctheca base address including any PathBase. Two cookie-free, nonredirecting transports send only anonymous GETs; no studentId, user token, app secret or browser cookie reaches Doctheca. JSON reads have a five-second deadline that includes the body. Byte requests wait up to 40 seconds for response headers (Doctheca bounds its own storage read at 30 seconds); the body is then bounded by the caller. The byte transport has HttpClient request logging removed because its URL carries the token.
 
-Lexarbor authorizes a captured snapshot. A replacement/hide/delete after that read can leave a previously issued link usable until expiry; new requests recheck upstream state. There is no immediate revocation, cross-request snapshot, byte-availability or device-support guarantee, listening history, schema change, migration, new configuration key or dependency. Rollback removes the additive routes/UI only and preserves stored recordings and learning data. Verify the deployed Lexarbor version supports the [public contract](https://github.com/philfanzhou/Lexarbor/blob/main/docs/api/TextbookAudio.md#public-track-list-and-playback) before rollout; real media/deployment acceptance is separate from HTTP fixture coverage.
+All textbook responses, including validation and routing failures, carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` from middleware registered before authentication. Tokens and links must not be logged, persisted, cached in browser storage or sent to analytics: keep framework request diagnostics (`Microsoft.AspNetCore`) at Warning or higher and keep `/api/textbook-audio/*/content` query strings out of reverse-proxy access logs.
+
+Doctheca tokens are process-local: a Doctheca restart invalidates them early and they are not shared across instances. Their lifetime is Doctheca's `DocumentAudio:PlaybackLinkSeconds` (default 300; 1800 is recommended for long recordings). A deletion or unlink after a request's final admission can let that one stream finish; the next request is refused. There is no listening history, schema change, migration or dependency. Rollback removes the routes only and preserves learning data; the previous Lexarbor routes cannot return because Lexarbor removed them.
+
+## Deployment requirements
+
+Doctheca must enable `InternalApi:Enabled=true` and `DocumentAudio` with internal S3 settings, expose `/internal/*` only to the internal network, and include [Doctheca#122](https://github.com/philfanzhou/Doctheca/issues/122) (`hasAudio` filter and `audioCount` fields). Without #122 the documents route returns 503.
 
 ## Verification
 
-The [real deployment case](../../../../../docs/deploy-test/TextbookAudio.md)
-uses genuine SignaCore, Lexarbor, private S3, HTTPS and the current Student/BFF
-routes. Run it explicitly through `tests/e2e/run.sh 05-textbook-audio.py` with
-owned inputs; its browser/storage evidence is separate from these HTTP fixtures.
+`src/Tests/Vocabulary/TextbookAudioHttpTests.cs` runs the real mapped Student routes and the production `AddTextbookAudio` registrations with a fake Doctheca transport and no learning/database services. It covers document paging, ordering and limits; structure pruning and 50-level depth; whitelists; link-form validation and rewriting; IDs, studentId and token validation; status/error mapping; malformed fields; missing configuration; byte relay, single-range forwarding, 416, non-audio refusal and post-start abort; timeouts; cancellation; and the absence of tokens in logs.
 
-`src/Tests/Vocabulary/TextbookAudioHttpTests.cs` runs the real mapped Student HTTP routes with a fake Lexarbor transport and no learning/database registrations, covering metadata/playback projection, empty/audio-only units, pagination, IDs, status mapping, malformed fields, cancellation and privacy. Existing vocabulary audio, new-word, scoring and statistics suites remain the regression boundary.
-
-From `src/services/ruoyu.student/src`: `dotnet build Ruoyu.Study.Student.sln --configuration Release` and `dotnet test Ruoyu.Study.Student.sln --configuration Release`. Also run the repository quick check documented in `AGENTS.md` with fresh required provider fixtures. Never treat unavailable fixture coverage as passed.
+From `src/services/ruoyu.student/src`: `dotnet build Ruoyu.Study.Student.sln --configuration Release` and `dotnet test Ruoyu.Study.Student.sln --configuration Release` (database tests need `STUDENT_SCAN_TEST_CONNECTION`). The real-deployment case in [deploy-test/TextbookAudio.md](../../../../../docs/deploy-test/TextbookAudio.md) still targets the removed Lexarbor contract and must be rewritten with the frontend migration; until then real Doctheca, storage and device playback are unverified.

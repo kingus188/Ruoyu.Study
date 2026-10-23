@@ -19,4 +19,4 @@
 | Homework | [ViewAndSubmit](./Homework/ViewAndSubmit/01-FEATURE.md), [一次性作业提交](./Homework/NormalHomeworkSubmission.md), [每日打卡提交](./Homework/DailyCheckInSubmission.md) | 学生查看教师布置的作业 + 提交作业 / 每日打卡签到；替换旧 homework 分类（已删除）|
 | Vocabulary | [词汇计划管理](./Vocabulary/Plans.md)、[每日学习](./Vocabulary/DailyLearning.md)、[无计划复习](./Vocabulary/FreeReview.md)、[统计与作业进度](./Vocabulary/Statistics.md) | 学生选书、计划创建/修改/结束与权限边界 |
 | AI Tutor | [Conversation](./AiTutor/Conversation.md), [JSON and chat adapter](./AiTutor/JsonAdapter.md) | Detailed first streamed answers with transient text/photo history; optional recognize/solve routes |
-| TextbookAudio | [Textbook audio](./TextbookAudio.md) | Authenticated catalog, browser playback and lifecycle; no vocabulary plan required |
+| TextbookAudio | [Textbook audio](./TextbookAudio.md) | Authenticated Doctheca catalog and playback links, anonymous capability byte relay; browser player migration pending; no vocabulary plan required |

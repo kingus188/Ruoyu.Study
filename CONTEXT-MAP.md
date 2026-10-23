@@ -48,7 +48,8 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - Ruoyu.Admin（独立仓库）除 Storage Audit 之外的能力属于管理适配；它对本仓库各服务的调用属于外部消费方，不构成上下文关系。
 - `ruoyu.common`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。
 - StructaDoc（独立仓库）是 Document Library 的外部解析适配：Document File 原件与 Document Parse 产物由 StructaDoc 主责存储，Document Library 保留引用、Parse Block/Parse Image 本地副本、搜索与元数据分析（ADR-0009）。Document Library 已迁出为独立仓库 Doctheca（ADR-0012），该解析适配关系现完全存在于两个外部仓库之间，不再构成本仓库的依赖。
-- Lexarbor（独立仓库，ADR-0004）是 Vocabulary Learning 的外部词库消费：Student 经内网匿名调用其公共只读词表与出题接口，属于对外部产品的消费关系，不构成上下文关系；同时拥有教材录音内容，Student 与 User Portal 仅提供[只读目录/播放适配](./src/services/ruoyu.student/docs/modules/TextbookAudio.md)，教材内容仍归 Lexarbor，该只读适配不增加学习状态或改变词汇学习的数据主责；词汇学习不可用时的影响范围与降级语义见 [ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)。
+- Doctheca（独立仓库，Document Library，ADR-0012）拥有教材录音及其结构挂接：Student 与 User Portal 仅经其内部 API 提供[只读目录、播放链接与字节转发](./src/services/ruoyu.student/docs/modules/TextbookAudio.md)（ADR-0021），属于对外部产品的消费关系，不构成上下文关系，也不增加学习状态或改变词汇学习的数据主责。
+- Lexarbor（独立仓库，ADR-0004）是 Vocabulary Learning 的外部词库消费：Student 经内网匿名调用其公共只读词表与出题接口，属于对外部产品的消费关系，不构成上下文关系；词汇学习不可用时的影响范围与降级语义见 [ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)。
 
 ## Decisions
 
@@ -57,3 +58,4 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - [ADR-0010：将 Admin Portal 迁出为 Ruoyu.Admin](./docs/adr/0010-extract-ruoyu-admin.md)
 - [ADR-0011：将 QuestionBank 迁出为 Quaestura](./docs/adr/0011-extract-quaestura.md)
 - [ADR-0012：将 DocLibrary 迁出为 Doctheca](./docs/adr/0012-extract-doctheca.md)
+- [ADR-0021：教材录音改由 Doctheca 提供](./docs/adr/0021-textbook-audio-from-doctheca.md)
