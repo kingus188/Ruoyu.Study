@@ -92,6 +92,11 @@ Admin transport 的同源 Cookie/CSRF、正常 CA/TLS、单次写、重定向拒
 
 ## Real textbook audio case05
 
+> **Obsolete until rewritten.** Textbook recordings moved from Lexarbor to
+> Doctheca ([ADR-0021](../../docs/adr/0021-textbook-audio-from-doctheca.md)).
+> This case still drives the removed Lexarbor upload/catalog contract and cannot
+> pass against current code; it is rewritten with the frontend migration.
+
 `bash tests/e2e/run.sh 05-textbook-audio.py` explicitly exercises a genuine owned
 SignaCore/Lexarbor/Student/User Portal deployment and private HTTPS S3 media.
 It requires exact pinned component identities, synthetic real logins/two linked

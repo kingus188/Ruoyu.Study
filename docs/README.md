@@ -19,7 +19,8 @@ docs/
 │   ├── 0008-signacore-identity-trust-migration.md
 │   ├── 0009-doclibrary-structadoc-parse-migration.md
 │   ├── 0010-extract-ruoyu-admin.md
-│   └── 0019-vocabulary-learning-context.md
+│   ├── 0019-vocabulary-learning-context.md
+│   └── 0021-textbook-audio-from-doctheca.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 上下文术语（跨部署单元或按平台级 ADR 划定的上下文）
 │   ├── teaching-staff/

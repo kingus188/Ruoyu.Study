@@ -17,14 +17,12 @@ public sealed partial class LexarborClient : ILexarborClient
     private static readonly JsonSerializerOptions ReadJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _httpClient;
-    private readonly IHttpClientFactory? _textbookClients;
     private readonly LexarborOptions _options;
     private readonly ILogger<LexarborClient>? _logger;
 
-    public LexarborClient(HttpClient httpClient, IOptions<LexarborOptions> options, ILogger<LexarborClient>? logger = null, IHttpClientFactory? clients = null)
+    public LexarborClient(HttpClient httpClient, IOptions<LexarborOptions> options, ILogger<LexarborClient>? logger = null)
     {
         _httpClient = httpClient;
-        _textbookClients = clients;
         _options = options.Value;
         _logger = logger;
     }

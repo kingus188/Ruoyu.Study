@@ -61,6 +61,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 | `ConnectionStrings:StudentDb` | 连接串兜底（开发环境） | appsettings.json |
 | `FingerprintCleanup` | 指纹清理配置 | appsettings.json |
 | `Lexarbor:BaseUrl` | Lexarbor 词库基地址（内网匿名调用，超时 5 秒，不带凭据；空 = 未配置，词库接口返回 503 `VOCAB_CATALOG_UNAVAILABLE`） | Consul / 环境变量 / appsettings.json（空默认值） |
+| `Doctheca:BaseUrl` | Doctheca 内部 API 基地址（含 PathBase；教材录音，ADR-0021；内网匿名调用，JSON 5 秒、字节等待响应头 40 秒，不带凭据；空/非法 = 未配置，`/api/textbook-audio/*` 返回 503 `TEXTBOOK_AUDIO_UNAVAILABLE`）。Doctheca 须打开 `InternalApi:Enabled` 与 `DocumentAudio` 并只允许内网访问 `/internal/*`，见[教材录音](../modules/TextbookAudio.md#deployment-requirements) | Consul / 环境变量（`Doctheca__BaseUrl`）/ appsettings.json（空默认值） |
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。
 
