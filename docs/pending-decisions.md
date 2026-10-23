@@ -6,15 +6,7 @@
 - 未决事项只阻塞各节声明的范围，不阻塞无关修复、测试或功能开发。
 - 不在此记录执行日志、已完成事项、普通代码卫生建议或测试结果。
 
-## PD-001 浏览器令牌存储加固与自动刷新
-
-- **状态**：待决定
-- **影响范围**：Portal 的浏览器 token 存储加固、自动刷新与退出范围。
-- **当前证据**：三个 Portal 使用 localStorage 保存各自 bearer/refresh token；access token 过期仍要求重新登录。
-- **A（推荐）**：将 refresh token 移入 HttpOnly、Secure、SameSite Cookie，由 Portal 后端承担刷新与退出。
-- **B**：继续使用浏览器 bearer token，进一步明确 CSP、有效期与自动轮换策略。
-- **C**：继续保持当前浏览器存储与过期重新登录行为。
-- **阻塞范围**：只阻塞上述存储/自动刷新模型变更；不阻塞已确定的[同源连续切换](../src/ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。
+浏览器令牌存储与自动续期（原 PD-001）已按方案 B 决定于 [ADR-0020](./adr/0020-portal-browser-session-renewal.md)。
 
 ## PD-003 服务凭据存储与轮换方式
 

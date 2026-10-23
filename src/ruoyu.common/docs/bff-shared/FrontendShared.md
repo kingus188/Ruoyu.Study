@@ -138,6 +138,7 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 | 文件 | 路径 | 导出 | 用途 |
 |------|------|------|------|
 | `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal + assistant_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
+| `sessionRefresh.ts` | `utils/sessionRefresh.ts` | `renewSession`、`usableAccessToken`、`sendWithSession`、`needsRenewal`、`isAccessTokenExpired` | 三端 `useAuth` 的会话自动续期（[ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)）：access token 缺失、过期或 60 秒内到期时先续期，业务请求 401 时续期一次并只重试一次；同标签页同 Portal 共享一个请求，Web Locks 跨标签页串行；轮换竞态、退出与换账号时丢弃迟到结果；被拒绝时调用方清除本站凭据，暂时失败时保留 refresh token。续期 URL 由各端按自身 API 路径传入（教职端 `apiUrl('api/auth/refresh')`，学生端 `/api/auth/refresh`） |
 | `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；三端共有函数抽取为共享版本。teacher_portal + assistant_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 5 个 user 独有函数（`getScoreStatusClass` / `getScoreStatusText` / `getScoreRingOffset` / `getTaskEmoji` / `getTaskTypeLabel`） |
 
 #### B 级第一批抽取范围

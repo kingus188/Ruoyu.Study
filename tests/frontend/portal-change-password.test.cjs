@@ -40,6 +40,8 @@ function harness(portal = 'user', { realTimers = false } = {}) {
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     fetch: async (url, init = {}) => {
       if (url.includes('change-password')) { requests.push({ url, init }); return handler(url, init) }
+      // Session renewal (ADR-0020) is refused here, so expiry keeps the existing sign-out behavior.
+      if (url.includes('api/auth/refresh')) return json({ success: false, code: 'SESSION_EXPIRED' }, 401)
       if (url.includes('check-teacher')) return json({ isTeacher: false })
       if (/\/api\/(?:mistake\/(?:pending-items|list)|pending\/list)/.test(url)) return json({ success: true, data: [{ id: 'fixture-record', imageCount: 1, status: 'pending' }], total: 1, totalPages: 1 })
       return json(loginData(url.includes('/me') ? restored : 'Password'))

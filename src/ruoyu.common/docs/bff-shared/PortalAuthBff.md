@@ -340,11 +340,33 @@ public class EnumOptionsSettings
 - 成功返回 JSON 登录结果并禁止缓存。失败不返回凭据，不写浏览器状态。跨站浏览器请求被拒绝；JSON/Bearer 不使用自动附带的 Cookie 认证。凭据只在请求/响应体中传递，不进 URL、日志或内联脚本。
 - 学生 access/refresh 分别使用 `authToken`/`userRefreshToken`，教师使用 `teacherAuthToken`/`teacherRefreshToken`，助教使用 `assistantAuthToken`/`assistantRefreshToken`。各端退出仅清除本站凭据。旧通用 `refreshToken` 可能被其他门户覆盖，不能用作迁移回退；缺少本站刷新凭据时要求本站重新登录一次。
 - 前端比对结果账号、目标权限和完整凭据后才替换目标登录状态；清除该目标旧学生/科目选择。请求期间源端退出/换账号或目标凭据变化会丢弃结果。失败保留源端和目标原会话；目标原为其他账号时只在成功后替换。存储写入失败尝试恢复旧值并停止导航。
-- 沿用 SignaCore 的现有有效期、同应用轮换和各应用独立撤销规则；本能力不增加自动刷新或全站退出。
+- 沿用 SignaCore 的现有有效期、同应用轮换和各应用独立撤销规则；本能力不增加全站退出。同一 Portal 内的自动续期见[会话续期契约](#会话续期契约)。
 
 发布顺序：先部署允许多跳的 SignaCore，确认六条有向信任和目标准入，再同步发布三个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
 
 验证：共享认证测试、三个门户后端测试、三端 `npm run build`，以及仓库根的 `node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs`。真实 SignaCore、三个真实 BFF 与生产前端的本机浏览器验收见[测试入口](../../../../tests/frontend/README.md#continuous-portal-switching)。
+
+## 会话续期契约
+
+决定见 [ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)。`SessionRefreshController` 在三个 Portal 暴露匿名 `POST /api/auth/refresh`（教职端经代理为 `/teacher/api/auth/refresh`、`/assistant/api/auth/refresh`）。
+
+- 请求只读取 JSON `{ refreshToken }`；不读取 Cookie、查询参数、Bearer 或客户端提供的应用标识。经既有 `IIdentityTokenExchange` 以 `IdentityTokenRequest.ForRefreshToken` 和本 Portal 配置的 AppId/AppSecret 调用 SignaCore，同应用轮换由 SignaCore 负责。
+- 不做账号、学生、角色或科目投影，不写 Portal 状态；后续业务请求和 `/api/auth/me` 照常判定权限。
+
+| 条件 | HTTP | 响应体 |
+|---|---|---|
+| SignaCore `success=true` 且 access、refresh token 均非空白 | 200 | `{ success: true, accessToken, refreshToken, expiresIn, expiresAt }` |
+| `Sec-Fetch-Site: cross-site` | 403 | `{ success: false, code: "SESSION_REFRESH_FORBIDDEN", message }`，不调用 SignaCore |
+| 缺少或空白 `refreshToken` | 400 | `{ success: false, code: "REFRESH_TOKEN_REQUIRED", message }`，不调用 SignaCore |
+| SignaCore `success=false`（过期、撤销、已消费、账号停用等） | 401 | `{ success: false, code: "SESSION_EXPIRED", message: "登录已过期，请重新登录" }` |
+| 成功结果缺少 access 或 refresh token、HTTP/网络/JSON 失败 | 502 | `{ success: false, code: "SESSION_REFRESH_UNAVAILABLE", message: "暂时无法续期登录，请稍后重试" }` |
+| 调用方取消 | — | 传播 `OperationCanceledException` |
+
+成功响应为 `Cache-Control: no-store`；失败响应不包含任何凭据或 SignaCore 原文，日志只记录固定英文类别。续期得到的 access token 的 `auth_method` 为 `RefreshToken`，因此[自助改密](#self-service-password-change)仍要求先用账号密码重新登录。
+
+前端由共享 `utils/sessionRefresh.ts` 调用，时机、并发、轮换竞态和失败处理见 [ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md#决策) 与[前端共享组件](./FrontendShared.md#utils)。
+
+验证：`SessionRefreshControllerTests` 覆盖请求形状、输入与跨站拒绝、拒绝/不完整/HTTP 失败；三个 Portal 的 `LoginOptionsBoundaryTests.SessionRefreshIsAnonymousAndUsesOnlyThisPortalApplicationAsync` 通过真实路由与 DI 验证匿名访问和本 Portal 应用凭据。前端见 `tests/frontend/portal-session-refresh.test.cjs`。
 
 ## 执行顺序
 

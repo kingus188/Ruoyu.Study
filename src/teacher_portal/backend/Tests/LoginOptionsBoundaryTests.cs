@@ -164,6 +164,25 @@ public sealed class LoginOptionsBoundaryTests
         factory.Students.VerifyNoOtherCalls(); factory.Roles.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task SessionRefreshIsAnonymousAndUsesOnlyThisPortalApplicationAsync()
+    {
+        using var factory = new OptionsFactory(); using var client = factory.CreateClient();
+        factory.ActionBody = "{\"success\":true,\"accessToken\":\"renewed-access\",\"refreshToken\":\"renewed-refresh\",\"expiresIn\":7200,\"expiresAt\":1900000000,\"userInfo\":{\"userId\":\"configured-user\",\"roles\":[\"teacher\",\"assistant\"]}}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh?appId=forged")
+        { Content = JsonContent.Create(new { refreshToken = "stored-refresh" }) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "expired-access-canary");
+        request.Headers.Add("X-Admin-AppId", "forged"); request.Headers.Add("X-Admin-AppSecret", "forged");
+        using var response = await client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("accessToken").GetString().Should().Be("renewed-access");
+        body.GetProperty("refreshToken").GetString().Should().Be("renewed-refresh");
+        factory.ActionCalls.Should().Be(1); factory.Handler.Calls.Should().Be(0);
+        factory.Students.VerifyNoOtherCalls(); factory.Roles.VerifyNoOtherCalls();
+    }
+
     private sealed class OptionsFactory : WebApplicationFactory<Program>
     {
         public OptionsHandler Handler { get; } = new();
