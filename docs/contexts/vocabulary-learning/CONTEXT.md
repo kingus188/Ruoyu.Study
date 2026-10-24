@@ -5,11 +5,15 @@ Vocabulary Learning 定义学生的词汇学习计划、记忆状态与复习调
 ## Language
 
 **Vocabulary Learning Plan**:
-学生自建或教师指派的词汇学习计划，两者是同一种计划；每个 Student 同一时间至多有一个进行中。计划在范围内新词全部学完时结束，漏打卡则顺延。
+学生自建或教师指派的持续词汇学习计划，两者是同一种计划；每个 Student 同一时间至多有一个进行中。新词学完后计划不结束，每天继续安排范围内的到期复习，只有被结束才终止；漏打卡则顺延。
 _Avoid_: Homework、Periodic Check-In
 
+**Plan Scope**:
+计划要学的内容：按顺序排列的一本或多本书，每本书可以限定单元。Scope Expansion 只指追加书、追加单元或把部分单元改为整本书；删除、换书和调整顺序都不是扩大。
+_Avoid_: Book、Range
+
 **Plan Controller**:
-当前拥有 Vocabulary Learning Plan 控制权的主体：学生自建的计划为 Student；只有教师新建的计划（以及历史上被接管过的计划）为 Teacher。控制权决定谁可以结束计划，以及学生能改什么：学生对自建计划可改全部参数，对教师控制的计划只能调高每日新词数量。教师可以调整任意进行中计划的参数，但调整不改变控制权。
+当前拥有 Vocabulary Learning Plan 控制权的主体：学生自建且未被教师调整的计划为 Student；教师新建、调整过或接管过的计划为 Teacher。学生对 Student 控制的计划可改全部参数并可结束；对 Teacher 控制的计划只能扩大范围或调高每日新词数量，不能结束。
 _Avoid_: Teacher、Staff Membership
 
 **Memory Card**:
@@ -29,15 +33,15 @@ _Avoid_: Daily Submission、Practice
 _Avoid_: New Learning、Plan Day、Session
 
 **Plan Day / Check-in Day**:
-Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，记录当日新词完成与范围内到期复习完成情况；完成当日要求即视为当天打卡。
+Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，记录当日新词完成与范围内到期复习完成情况；当天有任务且全部完成才算打卡。新词已学完且没有范围内到期复习的一天没有任务，学生不追加范围就不算打卡。
 _Avoid_: Daily Submission、Periodic Check-In
 
 **Learning Progress**:
-已学新词数 ÷ 计划总词数，按单词计数，衡量计划推进程度。
+已学新词数 ÷ 计划总词数，按单词计数，衡量计划推进程度；达到 100% 只表示当前范围的新词已学完，计划仍在进行。
 _Avoid_: Check-in Rate、Vocabulary Size
 
 **Check-in Rate**:
-打卡天数 ÷ 从计划开始到今天（或结束日）经过的天数，衡量坚持程度。
+打卡天数 ÷ 从计划开始到今天（或结束日）经过的天数，衡量坚持程度；历史上已完成后又恢复的计划不计入中间的空档天数。
 _Avoid_: Learning Progress、Completion Rate
 
 **Question Type**:
