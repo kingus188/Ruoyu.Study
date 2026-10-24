@@ -13,6 +13,10 @@
         <span class="ip-page-note">{{ note }}</span>
       </slot>
     </div>
+    <!-- Page actions stay visible on every width, unlike the desktop-only side note. -->
+    <div v-if="$slots.actions" class="ip-page-actions">
+      <slot name="actions" />
+    </div>
   </header>
 </template>
 
@@ -54,6 +58,7 @@ withDefaults(defineProps<{
 }
 
 .ip-page-head-main {
+  flex: 1;
   min-width: 0;
 }
 
@@ -106,6 +111,18 @@ withDefaults(defineProps<{
   padding-bottom: 4px;
 }
 
+.ip-page-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.ip-page-side + .ip-page-actions {
+  margin-left: -12px;
+}
+
 .ip-page-note {
   display: inline-flex;
   align-items: center;
@@ -131,6 +148,12 @@ withDefaults(defineProps<{
 
   .ip-page-side {
     display: none;
+  }
+
+  .ip-page-actions {
+    align-self: flex-start;
+    margin-top: 22px;
+    padding-bottom: 0;
   }
 }
 

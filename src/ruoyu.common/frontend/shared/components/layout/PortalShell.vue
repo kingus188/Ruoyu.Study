@@ -27,6 +27,7 @@
         >
           <span class="rail-nav-icon" v-html="icons[tab.icon] || icons.records"></span>
           <span class="rail-nav-label">{{ tab.label }}</span>
+          <span v-if="tab.badge" class="nav-badge rail-badge" :aria-label="`${tab.badge} 项待处理`">{{ badgeText(tab.badge) }}</span>
         </button>
       </nav>
 
@@ -107,6 +108,7 @@
           @click="$emit('select', tab.id)"
         >
           <span class="tabbar-icon" v-html="icons[tab.icon] || icons.records"></span>
+          <span v-if="tab.badge" class="nav-badge tabbar-badge" :aria-label="`${tab.badge} 项待处理`">{{ badgeText(tab.badge) }}</span>
           <span class="tabbar-label">{{ tab.label }}</span>
         </button>
       </nav>
@@ -135,6 +137,8 @@ export interface PortalTab {
   id: string
   label: string
   icon: string
+  /** Pending count shown on the navigation item; hidden when absent or zero. */
+  badge?: number
 }
 
 const props = withDefaults(defineProps<{
@@ -187,6 +191,7 @@ watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.acco
 })
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
+const badgeText = (count: number) => count > 99 ? '99+' : String(count)
 const avatarText = computed(() => ({ student: '学', teacher: '教', assistant: '助' }[props.role] || '若'))
 const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
 
@@ -461,6 +466,32 @@ const icons: Record<string, string> = {
 
 .tabbar-item.active::before {
   transform: translateX(-50%) scaleX(1);
+}
+
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--seal);
+  color: #fffdf8;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tabbar-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 4px);
+  box-shadow: 0 0 0 2px var(--color-surface-elevated);
+}
+
+.rail-badge {
+  margin-left: auto;
 }
 
 .tabbar-icon {

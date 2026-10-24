@@ -21,6 +21,10 @@
           <div class="drawer-body">
             <slot />
           </div>
+          <!-- Actions that stay in view while the body scrolls. -->
+          <div v-if="$slots.footer" class="drawer-footer">
+            <slot name="footer" />
+          </div>
         </div>
       </div>
     </Transition>
@@ -252,6 +256,17 @@ const handleTouchEnd = () => {
   scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
   -webkit-overflow-scrolling: touch;
   padding: 16px 24px 40px;
+}
+
+.drawer-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 
 .drawer-body::-webkit-scrollbar {
