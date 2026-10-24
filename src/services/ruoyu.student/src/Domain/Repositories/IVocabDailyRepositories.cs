@@ -15,8 +15,8 @@ public interface IVocabPlanDayRepository
     Task UpdateAsync(VocabPlanDayModel day, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 计划范围变化后清除该计划未完成日的“新词已学完”标记（随调用方的下一次保存生效，并递增版本，
-    /// 让并发中的旧标记写入以版本冲突重放）。
+    /// 计划范围变化后清除该计划所有计划日（含已打卡的日）的“新词已学完”标记，不改 completed_at
+    /// （随调用方的下一次保存生效，并递增版本，让并发中的旧标记写入以版本冲突重放）。
     /// </summary>
     Task ClearNewWordsExhaustedAsync(Guid planId, CancellationToken cancellationToken = default);
 }

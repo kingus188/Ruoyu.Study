@@ -156,7 +156,7 @@ public sealed class VocabularyPlanService
     /// 学生对自建计划可改全部字段，对教师控制的计划只能扩大范围（末尾追加书段、在书段末尾追加单元、
     /// 部分单元改整本书）或提高 dailyNewWords，任何缩小、调低或重排 → 403，计划不变。
     /// version 不匹配 → 409 且不写变更。segments 提供时为完整的新书段列表，重读词库并重算 total_words；
-    /// 范围变化时清除未完成日的“新词已学完”标记。
+    /// 范围变化时清除该计划所有计划日（含已打卡的日）的“新词已学完”标记，completed_at 不变。
     /// </summary>
     public async Task<VocabPlanModel> UpdateAsync(
         Guid planId,

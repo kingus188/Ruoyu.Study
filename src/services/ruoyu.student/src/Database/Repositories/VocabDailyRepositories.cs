@@ -56,8 +56,9 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
     public async Task ClearNewWordsExhaustedAsync(Guid planId, CancellationToken cancellationToken = default)
     {
         // Tracked rows and stored rows both change, so a later save in this context keeps the cleared flag.
+        // Checked-in days are cleared too so 再学一组 can serve the expanded scope; completed_at is never touched.
         var days = await _dbContext.VocabPlanDays
-            .Where(d => d.PlanId == planId && d.CompletedAt == null && d.NewWordsExhausted)
+            .Where(d => d.PlanId == planId && d.NewWordsExhausted)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var day in days)
         {
