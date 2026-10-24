@@ -115,7 +115,7 @@ export interface HomeworkErrorCodeMap {
   [key: string]: string
 }
 
-// HOMEWORK_* 错误码 → 中文提示映射（参 06-CONVENTIONS §错误码 + 02-SPEC §3）
+// Map HOMEWORK_* errors to UI messages; see docs/modules/H/Homework.md.
 const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_STUDENT_IDS_REQUIRED: '请选择学生',
   HOMEWORK_INVALID_SUBJECT: '学科值无效',
