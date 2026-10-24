@@ -1,0 +1,40 @@
+# 学生背单词打卡日历
+
+“日常 → 背单词 → 今日”顶部显示打卡记录，用累计与连续天数鼓励学生坚持。业务口径唯一引用 Student
+[CheckIns](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/CheckIns.md) 与
+[Vocabulary Learning 术语](../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)（Cumulative Check-in Days、Check-in Streak），
+本门户不计算打卡状态。
+
+## BFF 契约
+
+`GET /api/vocabulary/students/{studentId}/check-ins?from=yyyy-MM-dd&to=yyyy-MM-dd&tzOffsetMinutes=0`
+
+沿用[统计与作业进度](./Statistics.md)的只读适配：需要已认证账户并关联该学生（未关联 403，重复 studentId 查询 400），
+`from`/`to` 各一次、合法日期、`to` 不早于 `from` 且不超过 62 天，偏移 -720..840（重复或非整数 400），任何非法输入都不调用下游。
+BFF 只向 Student 发送规范的学生 ID、日期与偏移，不携带浏览器 JWT 或其他查询参数。成功响应必须属于该学生，
+字段只保留 `studentId/today/firstPlanDate/totalCheckInDays/currentStreak` 与按请求范围逐日连续、状态为
+`checkedIn/missed/noPlan/pending/future` 的 `days[{date,state}]`，且连续天数不超过累计天数；其余字段丢弃，
+形状、归属或日期不符时固定 503 `VOCAB_UNAVAILABLE`。下游错误沿用统计接口的固定消息映射。
+
+## 页面行为
+
+`VocabularyCheckIns.vue` 与 `useVocabularyCheckIns.ts` 挂在 `VocabularyLearning` 的今日区域最上方（有无进行中计划都显示），
+答题时随今日区域一起让位（桌面隐藏、手机被全屏答题层覆盖）。
+
+- 摘要条是一行按钮：大字“已打卡 N 天”，旁边小字“连续 M 天”，右侧本周周一到周日 7 个圆点（已打卡点亮，未打卡与无计划灰色，
+  今天未完成为描边高亮，未来为虚线）及星期标签。条高约一行，手机上不明显下推“学习今日新词”等按钮。
+- 点击摘要条展开/收起月历（`aria-expanded`）；首次展开才读取当月。月历周一开头，沿用作业打卡日历 `CalendarGrid` 的格子外观
+  （不改动作业日历）：已打卡绿色带 ✓，未打卡灰色，无计划虚线淡色，今天未完成描边，未来空白；底部图例。
+  上一月/下一月只能在最早计划所在月与当前月之间切换。v1 不支持点开某天。
+- 本周与月份按客户端本地日期与 `-getTimezoneOffset()` 请求。今日快照的打卡状态变化或答题层开关时刷新摘要条与已展开的月份。
+- 读取失败显示“打卡记录暂时不可用，请重试”或“打卡日历暂时不可用，请重试”并可重试，不显示原始响应。切换学生、退出、
+  重新读取或卸载时取消在途请求，迟到响应不覆盖当前数据；切换学生收起月历。
+
+## 验证
+
+- UserPortal backend：`dotnet build UserPortal.sln --configuration Release`、`dotnet test UserPortal.sln --configuration Release`；
+  `Tests/VocabularyStatsBoundaryTests.cs` 覆盖规范出站、白名单、非法查询不调下游与不安全响应 503。
+- 学生 frontend：`npm ci`、`npm run build`。
+- 仓库根：`node --test tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs`；执行实际
+  composable 与组件模板，覆盖本周请求、摘要条数字与圆点状态（今天未完成、无计划）、月历按需读取与周一对齐、翻月边界、
+  刷新、失败重试，以及切换学生/退出/卸载/重新读取后的迟到响应。连续天数与状态判定由 Student 测试覆盖。

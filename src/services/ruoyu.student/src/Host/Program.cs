@@ -91,6 +91,8 @@ builder.Services.AddScoped<IVocabularyOverviewRepository, VocabularyOverviewRepo
 builder.Services.AddScoped<VocabularyOverviewService>();
 builder.Services.AddScoped<IVocabularyPlanStatsRepository, VocabularyPlanStatsRepository>();
 builder.Services.AddScoped<VocabularyPlanStatsService>();
+builder.Services.AddScoped<IVocabularyCheckInRepository, VocabularyCheckInRepository>();
+builder.Services.AddScoped<VocabularyCheckInService>();
 builder.Services.AddScoped<IVocabularyErrorProneRepository, VocabularyErrorProneRepository>();
 builder.Services.AddScoped<VocabularyErrorProneService>();
 builder.Services.AddOptions<VocabularyErrorProneOptions>()
@@ -194,6 +196,7 @@ app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();
 app.MapVocabularyPlanStatsHttpEndpoints();
+app.MapVocabularyCheckInHttpEndpoints();
 app.MapVocabularyErrorProneHttpEndpoints();
 app.MapHealthChecks("/health");
 

@@ -7,6 +7,7 @@
     </div>
     <template v-else>
       <div class="today" :class="{ 'is-replaced': studying && desktop }" :inert="studying">
+        <VocabularyCheckIns :refresh-key="checkInRefreshKey" />
         <div v-if="today && !noPlan" class="card progress">
           <div class="card-head">
             <h2>今日任务</h2>
@@ -144,12 +145,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
+import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
 const { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 // No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && !!today.value.newWords.exhausted
   && today.value.newWords.learned === 0 && today.value.review.inScopeRequired === 0)
+// Refresh the check-in strip whenever today's check-in or the study session may have changed it.
+const checkInRefreshKey = computed(() => `${today.value?.dayCompleted ?? ''}|${studying.value}`)
 function openPlans() {
   exit()
   emit('create-plan')
