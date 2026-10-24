@@ -4,8 +4,14 @@
     <p class="login-landing-overline">{{ overline }}</p>
     <h1>{{ title }}</h1>
     <p class="login-landing-copy">{{ description }}</p>
-    <button type="button" class="login-landing-btn" @click="$emit('login')">{{ buttonText }}</button>
-    <p class="login-landing-foot">账号由学校或平台统一配置</p>
+    <button
+      type="button"
+      class="login-landing-btn"
+      :disabled="restoring"
+      :aria-busy="restoring"
+      @click="$emit('login')"
+    >{{ restoring ? '正在恢复登录…' : buttonText }}</button>
+    <p class="login-landing-foot" aria-live="polite">{{ restoring ? '检测到上次的登录，正在自动恢复' : '账号由学校或平台统一配置' }}</p>
   </section>
 </template>
 
@@ -15,8 +21,11 @@ withDefaults(defineProps<{
   title: string
   description: string
   buttonText?: string
+  /** The Portal is renewing stored credentials; signing in again must wait for the outcome. */
+  restoring?: boolean
 }>(), {
   buttonText: '登录并继续',
+  restoring: false,
 })
 
 defineEmits<{ login: [] }>()
@@ -96,12 +105,17 @@ defineEmits<{ login: [] }>()
   transition: background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
 }
 
-.login-landing-btn:hover {
+.login-landing-btn:hover:not(:disabled) {
   background: var(--color-brand-light);
 }
 
-.login-landing-btn:active {
+.login-landing-btn:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+.login-landing-btn:disabled {
+  cursor: progress;
+  opacity: 0.72;
 }
 
 .login-landing-foot {

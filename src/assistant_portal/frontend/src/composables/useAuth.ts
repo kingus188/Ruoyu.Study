@@ -10,6 +10,8 @@ import { sendWithSession, usableAccessToken } from '@shared/utils/sessionRefresh
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
+// True while restoreSession waits for this Portal's stored credentials to be renewed.
+const isRestoringSession = ref(false)
 const userInfo = ref<AssistantUserInfo | null>(null)
 const authToken = ref<string | null>(null)
 const students = ref<Student[]>([])
@@ -262,11 +264,14 @@ export function useAuth() {
       },
     }
     let token: string
+    isRestoringSession.value = true
     try {
       token = await usableAccessToken(session)
     } catch {
       // A refused credential is already cleared; a transient failure keeps it for the next visit.
       return
+    } finally {
+      isRestoringSession.value = false
     }
 
     authToken.value = token
@@ -330,6 +335,7 @@ export function useAuth() {
 
   return {
     isLoggedIn,
+    isRestoringSession,
     userInfo,
     authToken,
     students,
