@@ -221,9 +221,10 @@ export function useHomework() {
    * GET /api/admin/homework/{id}/students-progress → BFF(5004) → homework:5009
    * 成功响应直接返回数组（无信封），错误响应有信封
    */
-  const getStudentsProgress = async (homeworkId: string, studentId: string): Promise<{ success: boolean; data?: StudentProgress[]; errorCode?: string; message?: string }> => {
+  const getStudentsProgress = async (homeworkId: string, studentId: string, signal?: AbortSignal): Promise<{ success: boolean; data?: StudentProgress[]; errorCode?: string; message?: string }> => {
     const response = await apiFetch(
-      `/api/admin/homework/${homeworkId}/students-progress?studentId=${encodeURIComponent(studentId)}`
+      `/api/admin/homework/${homeworkId}/students-progress?studentId=${encodeURIComponent(studentId)}`,
+      { signal }
     )
 
     const result = await response.json()
@@ -334,8 +335,8 @@ export function useHomework() {
     return { success: false, errorCode: result.errorCode, message: result.message || '获取作业列表失败' }
   }
 
-  const fetchHomeworkDetail = async (id: string) => {
-    const response = await apiFetch(`/api/homework/${id}`)
+  const fetchHomeworkDetail = async (id: string, signal?: AbortSignal) => {
+    const response = await apiFetch(`/api/homework/${id}`, { signal })
     const result = await response.json()
     return response.ok && result.success
       ? { success: true, data: result.data as HomeworkListItem }

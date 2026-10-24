@@ -13,7 +13,7 @@
 - 只返回教师所负责科目的数据
 - 科目过滤：请求参数与教师科目的交集
 - pending-items 返回条目级别详情（含缩略图）
-- 前端使用 RecordCard 组件展示每条待审核项
+- 前端使用 ReviewQueueCard 组件展示每条待审核项（学生、学科、年级、AI 错因与“审核”入口）
 - 点击卡片打开 ReviewDetail 抽屉（BaseDrawer）
 - 已移除批量审核（BatchReviewList）组件
 
@@ -23,8 +23,8 @@
 2. [x] 科目过滤仅返回教师有权限的科目
 3. [x] 请求了无权限的科目时返回空结果
 4. [x] pending-items 仅返回 PendingReview 状态的条目
-5. [x] 前端 RecordList.vue 的"待审核"标签页使用 RecordCard 展示
-6. [x] 点击 RecordCard 打开 ReviewDetail 抽屉
+5. [x] 前端 RecordList.vue 的"待审核"标签页使用 ReviewQueueCard 展示
+6. [x] 点击 ReviewQueueCard 打开 ReviewDetail 弹窗
 7. [ ] Mistake Service 不可用返回 502
 
 ## 明确列出"范围外"

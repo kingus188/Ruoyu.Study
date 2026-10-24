@@ -36,18 +36,18 @@
           subtitle="逐条核对 AI 的学科、年级与错因；确认后进入学生错题本。"
           note="队列包含全部学生"
         />
-        <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
+        <RecordList category="pending" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
       </div>
 
       <div v-else-if="activeTab === 'mistakes'" class="ip-page">
         <PageHead
-          title="错题"
+          title="错题本"
           overline="错题归档"
           overline-en="MISTAKES"
-          subtitle="已确认的错题与 AI 错因；可查看原图并重新分析根因。"
+          subtitle="当前学生已确认的错题，按学科归档；可查看原图并重新分析根因。"
           :note="selectedStudent?.name || ''"
         />
-        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
+        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
@@ -57,8 +57,18 @@
           overline-en="HOMEWORK"
           subtitle="当前学生的作业、打卡与背单词计划；批阅结果会同步给学生。"
           :note="selectedStudent?.name || ''"
-        />
-        <RecordList category="homework" embedded @need-select-student="openStudentSelector" />
+        >
+          <template #actions>
+            <button type="button" class="head-action" @click="homeworkList?.openCreateTask()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              新建任务
+            </button>
+          </template>
+        </PageHead>
+        <RecordList ref="homeworkList" category="homework" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
       </div>
 
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
@@ -149,12 +159,13 @@ import RecordList from './components/RecordList.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
+import { useHomework } from './composables/useHomework'
 
 type TabId = 'review' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
 const landingTitle = '把每一次审核，\n都变成学生的底气。'
 
-const tabs = [
+const baseTabs = [
   { id: 'review', label: '审核', icon: 'review' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
@@ -164,12 +175,36 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects,
+  showLogin, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects, apiFetch,
 } = useAuth()
+const { fetchTeacherTasks } = useHomework()
+
+// Navigation counts: the whole review queue, and the current student's homework waiting to be graded.
+const reviewBadge = ref(0)
+const homeworkBadge = ref(0)
+let badgeGeneration = 0
+const refreshBadges = async () => {
+  const generation = ++badgeGeneration
+  const student = selectedStudent.value?.id
+  if (!isLoggedIn.value) { reviewBadge.value = 0; homeworkBadge.value = 0; return }
+  const [review, homework] = await Promise.allSettled([
+    apiFetch('/api/mistake/pending-items?page=1&pageSize=1').then(response => response.json()),
+    student ? fetchTeacherTasks({ studentId: student, status: 2, page: 1, size: 1 }) : Promise.resolve(null),
+  ])
+  if (generation !== badgeGeneration) return
+  // A failed read hides the badge rather than showing a stale or invented number.
+  reviewBadge.value = review.status === 'fulfilled' && review.value?.success ? Number(review.value.total) || 0 : 0
+  homeworkBadge.value = homework.status === 'fulfilled' && homework.value?.success ? homework.value.totalCount ?? 0 : 0
+}
+const tabs = computed(() => baseTabs.map(tab => ({
+  ...tab,
+  badge: tab.id === 'review' ? reviewBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
+})))
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
 const activeTab = ref<TabId>('review')
+const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
@@ -227,6 +262,8 @@ watch(isLoggedIn, loggedIn => {
   if (loggedIn) void loadEnumOptions()
 })
 
+watch(() => [isLoggedIn.value, selectedStudent.value?.id, activeTab.value] as const, () => { void refreshBadges() }, { immediate: true })
+
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)
   if (target) selectStudent(target)
@@ -251,35 +288,31 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 </script>
 
 <style scoped>
-.ip-page :deep(.vocabulary-overview) {
-  margin: 0;
-  padding: 22px;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-elevated);
-}
-
-.ip-page :deep(.vocabulary-overview h2) {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
-.ip-page :deep(.vocabulary-overview h3) {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.ip-page :deep(.vocabulary-overview .summary-grid strong) {
-  font-family: var(--font-display);
-  font-size: 30px;
-}
-
-.ip-page :deep(.vocabulary-overview .primary-action) {
+.head-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-sm);
   background: var(--color-brand);
-  border-color: var(--color-brand);
   color: var(--paper-high);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
+}
+
+.head-action:hover {
+  background: var(--color-brand-light);
+  transform: translateY(-1px);
+}
+
+.head-action:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 .app-tip {

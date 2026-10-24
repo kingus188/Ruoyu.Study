@@ -101,7 +101,7 @@
 
 ### AC-FR-06：列表卡片 AI 分析状态角标
 
-**背景**：待审核列表与错题本列表共用 `RecordCard` 组件。AI 重新分析 Job 的状态由 `useReanalyzePolling` 单例持有，`getStatusForItem(item.id)` 按 item ID 查询，与卡片类型无关。因此角标显示条件不应限定于 `type === 'mistake'`，待审核条目（`type === 'pending'`）同样需要显示。
+**背景**：待审核列表使用 `ReviewQueueCard`，错题本列表使用 `RecordCard`，两者都显示 AI 重新分析状态。AI 重新分析 Job 的状态由 `useReanalyzePolling` 单例持有，`getStatusForItem(item.id)` 按 item ID 查询，与卡片类型无关。因此角标显示条件不应限定于 `type === 'mistake'`，待审核条目（`type === 'pending'`）同样需要显示。
 
 - **Given** 教师在审核详情（ReviewDetail）中对 item A 触发了 AI 重新分析
 - **And** Job 处于 Pending 或 Running 状态
