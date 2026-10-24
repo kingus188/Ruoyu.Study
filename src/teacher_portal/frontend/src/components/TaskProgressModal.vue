@@ -5,6 +5,7 @@
     </template>
 
     <div class="progress-title-section">
+      <span class="task-pill">打卡任务</span>
       <h2 class="progress-title">{{ taskTitle || '打卡任务' }}</h2>
       <p class="progress-subtitle">{{ subtitleText }}</p>
     </div>
@@ -38,30 +39,45 @@
     </div>
 
     <template v-else>
-      <!-- 学生切换：单学生任务不展示，避免多一层无意义的选择 -->
-      <div v-if="resolvedProgressList.length > 1" class="student-tabs" role="tablist">
-        <button
-          v-for="item in resolvedProgressList"
-          :key="item.studentId"
-          class="student-tab"
-          :class="{ active: item.studentId === selectedStudentId }"
-          role="tab"
-          :aria-selected="item.studentId === selectedStudentId"
-          :title="`${item.studentName || '未知'} · ${item.actualDays}/${item.requiredDays} 天`"
-          @click="selectedStudentId = item.studentId"
-        >
-          <span class="tab-avatar">{{ getAvatarText(item.studentName) }}</span>
-          <span class="tab-name">{{ item.studentName || '未知' }}</span>
-          <span class="tab-rate" :class="getRateClass(item.completionRate)">
-            {{ Math.round(item.completionRate * 100) }}%
-          </span>
-        </button>
-      </div>
+      <section class="progress-section">
+        <div class="section-head">
+          <h3>学生进度</h3>
+          <span class="section-count">{{ resolvedProgressList.length }} 人</span>
+        </div>
+        <div class="student-rows" role="tablist" aria-label="选择学生">
+          <button
+            v-for="item in resolvedProgressList"
+            :key="item.studentId"
+            type="button"
+            class="student-row"
+            :class="{ active: item.studentId === selectedStudentId }"
+            role="tab"
+            :aria-selected="item.studentId === selectedStudentId"
+            @click="selectedStudentId = item.studentId"
+          >
+            <span class="row-name">{{ item.studentName || '未知' }}</span>
+            <span class="row-meter"><i :style="{ width: `${percentOf(item)}%` }"></i></span>
+            <span class="row-days">{{ item.actualDays }} / {{ item.requiredDays }} 天</span>
+            <span class="row-rate" :class="getRateClass(item.completionRate)">{{ percentOf(item) }}%</span>
+          </button>
+        </div>
+      </section>
 
-      <StudentCheckInCalendar
-        :homework-id="homeworkId"
-        :student-id="selectedStudentId"
-      />
+      <section class="progress-section">
+        <div class="section-head">
+          <h3>{{ selectedStudent?.studentName || '学生' }}的打卡日历</h3>
+          <span v-if="selectedStudent" class="section-count">{{ selectedStudent.actualDays }} / {{ selectedStudent.requiredDays }} 天</span>
+        </div>
+        <StudentCheckInCalendar
+          :homework-id="homeworkId"
+          :student-id="selectedStudentId"
+        />
+      </section>
+
+      <p class="progress-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span>打卡任务只能当天提交，教师在此只读查看日历与当天照片。点击已打卡日期查看照片。</span>
+      </p>
     </template>
   </BaseDrawer>
 </template>
@@ -150,10 +166,8 @@ const handleClose = () => {
   emit('close')
 }
 
-const getAvatarText = (name: string): string => {
-  if (!name) return '?'
-  return name.slice(0, 1)
-}
+const percentOf = (item: StudentProgress): number =>
+  item.requiredDays ? Math.min(100, Math.round(item.actualDays / item.requiredDays * 100)) : 0
 
 const getRateClass = (rate: number): string => {
   const pct = rate * 100
@@ -169,10 +183,11 @@ const getRateClass = (rate: number): string => {
 }
 
 .progress-title {
-  font-size: 20px;
+  font-family: var(--font-display);
+  font-size: 21px;
   font-weight: 600;
   color: var(--color-text-primary);
-  margin: 0 0 4px 0;
+  margin: 9px 0 4px 0;
 }
 
 .progress-subtitle {
@@ -224,89 +239,126 @@ const getRateClass = (rate: number): string => {
   color: var(--color-brand);
 }
 
-/* 学生较多时横向滚动，不挤压下方日历 */
-.student-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 10px;
-  margin-bottom: 6px;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
-  -webkit-overflow-scrolling: touch;
-}
-
-.student-tabs::-webkit-scrollbar {
-  height: 4px;
-}
-
-.student-tabs::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.student-tabs::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: 2px;
-}
-
-.student-tab {
+.task-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding: 6px 10px 6px 6px;
+  height: 22px;
+  padding: 0 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-surface-elevated);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.progress-section {
+  margin-top: 16px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.section-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.section-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.student-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.student-row {
+  display: grid;
+  grid-template-columns: minmax(48px, 5.5em) minmax(0, 1fr) auto 40px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
+  transition: background 0.2s var(--ease-out-quart);
 }
 
-.student-tab:hover {
-  border-color: var(--color-border-hover);
-}
-
-.student-tab.active {
-  border-color: var(--color-brand);
+.student-row:hover {
   background: var(--color-surface-subtle);
 }
 
-.tab-avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  flex-shrink: 0;
+.student-row.active {
+  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface-elevated));
 }
 
-.student-tab.active .tab-avatar {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-}
-
-.tab-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-  white-space: nowrap;
-  max-width: 88px;
+.row-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
 }
 
-.tab-rate {
+.row-meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+
+.row-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-brand);
+}
+
+.row-days {
+  font-family: var(--font-mono);
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
 }
 
-.tab-rate.rate-high { color: var(--color-accent-green); }
-.tab-rate.rate-mid { color: var(--color-accent-orange, #f59e0b); }
-.tab-rate.rate-low { color: var(--color-accent-red); }
+.row-rate {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+}
+
+.row-rate.rate-high { color: var(--color-accent-green); }
+.row-rate.rate-mid { color: var(--color-accent-orange, #f59e0b); }
+.row-rate.rate-low { color: var(--color-accent-red); }
+
+.progress-note {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+
+.progress-note svg {
+  flex: none;
+  margin-top: 3px;
+}
 </style>
