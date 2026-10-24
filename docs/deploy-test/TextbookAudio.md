@@ -12,10 +12,11 @@ shared test-host deployment and physical-device results are separate evidence.
 ## Compatible versions and upgrade order
 
 Pin immutable images and record their actual source revisions and architectures.
-Doctheca must contain the internal node-audio proxy (Doctheca#101, PR #121) and the
-`hasAudio` filter and `audioCount` fields ([Doctheca#122](https://github.com/philfanzhou/Doctheca/issues/122),
-PR #123). Without #122 the Student documents route returns 503. A cached `latest`
-tag is insufficient; retain the actual digest and source-revision label in the report.
+Use Doctheca v0.1.2 or later. It contains the internal node-audio proxy (Doctheca#101),
+the `hasAudio` filter and `audioCount` fields (Doctheca#122), the removal of the
+`InternalApi:Enabled` and `DocumentAudio:Enabled` switches (Doctheca#127) and books
+built from a structure without source text (Doctheca#128). A cached `latest` tag is
+insufficient; retain the actual digest and source-revision label in the report.
 
 1. Back up Doctheca's PostgreSQL database and its object storage consistently, as
    described in Doctheca's structure-audio upgrade procedure. Preserve imported
@@ -23,9 +24,13 @@ tag is insufficient; retain the actual digest and source-revision label in the r
    beyond Doctheca's own grace-period sweep.
 2. Install the compatible SignaCore instance and register the applications through
    its supported installation/administration surface.
-3. Upgrade Doctheca with `InternalApi__Enabled=true`, `DocumentAudio__Enabled=true`
-   and complete internal S3 settings. Expose `/internal/*` only to the internal
-   network. Doctheca tokens are process-local: run one Doctheca instance.
+3. Upgrade Doctheca with complete internal S3 settings and
+   `DocumentAudio__PlaybackLinkSeconds=1800`. Its internal API is always on and audio
+   is available whenever internal S3 is complete; there is no switch to enable. Block
+   `/internal/*` at public ingress so it is reachable only from the internal network.
+   Remove obsolete `InternalApi__Enabled` / `DocumentAudio__Enabled` settings (they
+   only produce a startup warning). Doctheca tokens are process-local: run one
+   Doctheca instance.
 4. Deploy Student with `Doctheca__BaseUrl` (Consul `Doctheca:BaseUrl`) pointing to
    the trusted internal Doctheca address including any PathBase, and the User Portal
    BFF with `StudentService:Url` pointing to Student. See
@@ -219,7 +224,8 @@ The standard-library suite proves fixture/output and exact-resource safety only.
 Report real Chromium, mobile **viewport** emulation, physical phones, shared-host
 deployment and Internet reachability separately. No attached physical device means no
 physical-phone pass. Disable the entry by rolling back the User UI, clearing Student's
-`Doctheca:BaseUrl` (routes return 503) or disabling Doctheca's `InternalApi`; new
+`Doctheca:BaseUrl` (routes return 503) or blocking Student's access to Doctheca's
+`/internal/*`; new
 requests are refused, while already issued links stop at the next byte request once
 Doctheca refuses them. Retain database/object backups and imported recordings. Finish
 a disposable test by removing only its verified entire owned environment after
