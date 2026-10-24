@@ -289,7 +289,8 @@ export function useAuth() {
 
       if (response.ok) {
         const data = await response.json()
-        if (data.success) {
+        // A logout while /me was in flight must not bring the session back.
+        if (data.success && authToken.value) {
           userInfo.value = data.userInfo
           students.value = data.students || []
           hasStudent.value = data.hasStudent !== false
@@ -306,6 +307,7 @@ export function useAuth() {
           }
 
           initSelectedStudent()
+          isLoggedIn.value = true
           saveAssistantData()
         }
       }

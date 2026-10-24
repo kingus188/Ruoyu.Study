@@ -73,7 +73,7 @@ Mistake 模块前端已实现（错题上传 + 错题审核 + 错题查看），
 
 ## 鉴权流程
 
-1. 用户访问 `/`，前端检测无 Token，展示 `LoginLanding` 欢迎页（不显示一级导航）；点击登录按钮打开共享登录对话框（LoginDialog），登录后进入默认一级页“上传”。`restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮
+1. 用户访问 `/`，前端检测无 Token，展示 `LoginLanding` 欢迎页（不显示一级导航）；点击登录按钮打开共享登录对话框（LoginDialog），登录后进入默认一级页“上传”。`restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮。没有本地资料缓存时，`/me` 成功后同样进入登录态并写回缓存；`/me` 进行中退出登录，其迟到结果不会恢复会话。
 2. 每次打开默认账号密码并读取本门户登录能力，允许时才显示手机号切换；仅向本门户 BFF 发送对应凭据，接口合同见[助教认证](../../docs/modules/Auth/Authentication.md)
 3. 登录成功后 Token 存 `localStorage`（`assistantAuthToken`），`apiFetch` 自动注入 `Authorization: Bearer` 头
 4. 401 时清除 Token 并回到登录态
