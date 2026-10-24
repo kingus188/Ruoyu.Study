@@ -9,7 +9,10 @@ const code = portal('typescript').transpileModule(source, {
   compilerOptions: { module: 1, target: 9, esModuleInterop: true },
 }).outputText
 const output = {}
-vm.runInThisContext(`(function(require,exports){${code}\n})`)(portal, output)
+let mathRenders = 0
+const katex = portal('katex')
+vm.runInThisContext(`(function(require,exports){${code}\n})`)(id => id === 'katex'
+  ? { ...katex, renderToString: (...args) => { mathRenders++; return katex.renderToString(...args) } } : portal(id), output)
 const render = output.renderTutorAnswer
 const mathCount = html => (html.match(/class="katex"/g) || []).length
 
@@ -119,4 +122,49 @@ test('streaming holds back an unfinished trailing formula and closes pending emp
   assert.match(partial, /<strong>思路<\/strong>/)
   assert.doesNotMatch(render(String.raw`根据公式：$$2\left(x`, { streaming: true }), /\\left|\$\$/)
   assert.match(render(String.raw`**思路`), /\*\*思路/, 'completed replies are rendered exactly as received')
+})
+
+
+test('streamed blocks preserve whole-document Markdown, formulas and macro semantics at fragment boundaries', () => {
+  const fixtures = [
+    '# Title\n\nFirst $x^2$.\n\n1. First\n\n   Continuation $y=2$.\n\n2. Second\n   - Nested\n\nEnd.',
+    'Heading\n=======\n\n| A | B |\n|---|---|\n| $x$ | 2 |\n\n> Quote\n>\n> Second paragraph\n\n```text\n$x$\n\ncode\n```',
+    'A [later reference][target] and ![alt][target].\n\n[target]: https://untrusted.invalid\n\nEnd.',
+    String.raw`$\gdef\foo{x}\foo$` + '\n\n' + String.raw`Use $\foo$ and $\frac12$.`,
+    String.raw`$$\begin{aligned}x&=1\\ y&=2\end{aligned}$$` + '\n\n**Conclusion**: $x+y=3$.',
+    '<img src=x onerror=alert(1)>\n\n' + String.raw`$\href{https://untrusted.invalid}{label}$` + '\n\n**unfinished',
+  ]
+  for (const source of fixtures) {
+    const incremental = output.createTutorAnswerRenderer()
+    for (let end = 1; end <= source.length; end += 7) {
+      const prefix = source.slice(0, end)
+      assert.equal(incremental(prefix, { streaming: true }).map(block => block.html).join(''), render(prefix, { streaming: true }), `fragment ${end} of ${source}`)
+    }
+    assert.equal(incremental(source).map(block => block.html).join(''), render(source))
+  }
+})
+
+test('completed blocks are reused and unchanged formulas inside a growing list are not evaluated again', () => {
+  const incremental = output.createTutorAnswerRenderer()
+  const prefix = '# 第 1 题\n\n答案为 $x=2$。\n\n### 第 2 题\n\n'
+  const first = incremental(prefix + '说明', { streaming: true })
+  mathRenders = 0
+  const second = incremental(prefix + '说明正在继续。', { streaming: true })
+  assert.equal(mathRenders, 0, 'old equations do not rerun KaTeX for a new text fragment')
+  for (let i = 0; i < first.length - 1; i++) assert.equal(second[i], first[i], 'completed blocks retain their identity')
+  const list = output.createTutorAnswerRenderer()
+  list('1. $x=1$\n2. $y=2$\n3. ', { streaming: true }); mathRenders = 0
+  list('1. $x=1$\n2. $y=2$\n3. $z=3$', { streaming: true })
+  assert.equal(mathRenders, 1, 'only the new equation is evaluated inside an extended list')
+})
+
+test('cached rendering preserves macro effects and isolates separate or replaced answers', () => {
+  const incremental = output.createTutorAnswerRenderer()
+  const source = String.raw`$\gdef\foo{x}\foo$` + '\n\n' + String.raw`$\foo$`
+  incremental(source, { streaming: true })
+  const continued = source + '\n\n' + String.raw`$\foo+1$`
+  assert.equal(incremental(continued).map(block => block.html).join(''), render(continued))
+  for (const renderer of [incremental, output.createTutorAnswerRenderer()]) {
+    assert.equal(renderer(String.raw`$\foo$`).map(block => block.html).join(''), render(String.raw`$\foo$`))
+  }
 })

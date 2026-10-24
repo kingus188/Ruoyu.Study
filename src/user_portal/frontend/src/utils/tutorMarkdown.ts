@@ -62,17 +62,32 @@ export function closePendingMarks(source: string): string {
 const baseMacros = { '\\message': '\\text{#1}', '\\errmessage': '\\text{#1}', '\\show': '\\text{#1}' }
 // A fresh macro map per render prevents definitions leaking between replies or streamed renders.
 let macros: Record<string, string> = { ...baseMacros }
-const renderMath = (content: string, displayMode: boolean) => renderToString(content, {
-  displayMode,
-  trust: false,
-  throwOnError: false,
-  errorColor: 'currentColor',
-  maxSize: 10,
-  maxExpand: 100,
-  macros,
-  strict: 'ignore',
-  output: 'htmlAndMathml',
-})
+let mathCache: Map<string, string> | undefined
+const defaultMacros = () => Object.keys(macros).length === Object.keys(baseMacros).length
+  && Object.entries(baseMacros).every(([key, value]) => macros[key] === value)
+const renderMath = (content: string, displayMode: boolean) => {
+  const key = `${displayMode}:${content}`, reusable = defaultMacros()
+  const cached = reusable ? mathCache?.get(key) : undefined
+  if (cached !== undefined) return cached
+  const html = renderToString(content, {
+    displayMode,
+    trust: false,
+    throwOnError: false,
+    errorColor: 'currentColor',
+    maxSize: 10,
+    maxExpand: 100,
+    macros,
+    strict: 'ignore',
+    output: 'htmlAndMathml',
+  })
+  // Definitions affect later formulas in this reply; never skip their evaluation or reuse
+  // results under changed macros. Cache ordinary formulas even inside a growing list.
+  if (mathCache && reusable && defaultMacros()) {
+    if (mathCache.size >= 512) mathCache.delete(mathCache.keys().next().value!)
+    mathCache.set(key, html)
+  }
+  return html
+}
 // Only this configured parser may produce HTML for model replies. It is built once and reused,
 // because streaming renders it up to once per animation frame.
 const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true }).use(tex, { delimiters: 'all', render: renderMath })
@@ -86,11 +101,55 @@ markdown.renderer.rules.image = (tokens, index) => markdown.utils.escapeHtml(tok
 
 export function renderTutorAnswer(source: string, options: { streaming?: boolean } = {}): string {
   macros = { ...baseMacros }
-  const visible = options.streaming ? closePendingMarks(source.slice(0, pendingMathStart(source))) : source
+  const visible = visibleSource(source, options.streaming)
   try {
     return markdown.render(visible)
   } catch {
     // A malformed/incomplete answer must remain readable without exposing HTML.
-    return `<p>${markdown.utils.escapeHtml(visible).replace(/\r?\n/g, '<br>')}</p>`
+    return escapedParagraph(visible)
+  }
+}
+
+const visibleSource = (source: string, streaming?: boolean) => streaming
+  ? closePendingMarks(source.slice(0, pendingMathStart(source))) : source
+const escapedParagraph = (source: string) => `<p>${markdown.utils.escapeHtml(source).replace(/\r?\n/g, '<br>')}</p>`
+export interface TutorAnswerBlock { id: number; html: string }
+
+// One renderer per answer. Parse the complete Markdown document so lists, tables, fences
+// and late reference definitions retain their semantics; reuse unchanged top-level HTML
+// blocks so Vue leaves their DOM (including selection and horizontal scroll) in place.
+export function createTutorAnswerRenderer() {
+  let previous = '', cache: { signature: string; block: TutorAnswerBlock; reusable: boolean }[] = []
+  const formulas = new Map<string, string>()
+  return (source: string, options: { streaming?: boolean } = {}): TutorAnswerBlock[] => {
+    if (!source.startsWith(previous)) { cache = []; formulas.clear() }
+    previous = source
+    const visible = visibleSource(source, options.streaming)
+    macros = { ...baseMacros }; mathCache = formulas
+    try {
+      const env = {}, tokens = markdown.parse(visible, env)
+      const next: typeof cache = []
+      let start = 0, depth = 0
+      for (let index = 0; index < tokens.length; index++) {
+        depth += tokens[index]!.nesting
+        if (depth !== 0) continue
+        const group = tokens.slice(start, index + 1), id = next.length
+        // Inline tokens include resolved references, not just the source slice.
+        const signature = JSON.stringify(group), saved = cache[id], reusable = defaultMacros()
+        if (reusable && saved?.reusable && saved.signature === signature) next.push(saved)
+        else {
+          const html = markdown.renderer.render(group, markdown.options, env)
+          next.push({ signature, block: { id, html }, reusable: reusable && defaultMacros() })
+        }
+        start = index + 1
+      }
+      cache = next
+      return next.map(entry => entry.block)
+    } catch {
+      cache = []; formulas.clear()
+      return [{ id: 0, html: escapedParagraph(visible) }]
+    } finally {
+      mathCache = undefined
+    }
   }
 }

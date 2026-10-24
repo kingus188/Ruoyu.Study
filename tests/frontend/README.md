@@ -170,7 +170,7 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 学生答疑（AI Tutor）
 
-学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs tests/frontend/ai-tutor-rendering.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 320×568、360×800、390×844、768×1024、1024×900、1440×900 的手机全屏沉浸层与门户 inert、桌面页内布局（保留侧栏、无退出按钮）、退出 / 确认 / Esc 回到原页面、单一图片入口、输入中提示与流式光标、回到最新内容、输入框可见性、真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、Markdown 与跨片公式暂缓显示、本地数学字体、宽公式/表格/代码的内部滚动、HTML/外部资源阻断、原始回复历史、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、发送前移除图片、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
+学生端 `npm ci && npm run build` 后，仓库根执行 `node --test tests/frontend/ai-tutor.test.cjs tests/frontend/ai-tutor-rendering.test.cjs` 与 `node tests/frontend/ai-tutor.browser.cjs`。后者使用既有外部 Playwright（需要时设置 `NODE_PATH`）、动态 loopback 端口与独立浏览器上下文，服务实际 dist 和受控同源增量端点。覆盖 320×568、360×800、390×844、768×1024、1024×900、1440×900 的手机全屏沉浸层与门户 inert、桌面页内布局（保留侧栏、无退出按钮）、退出 / 确认 / Esc 回到原页面、单一图片入口、可见等待计时与长等待提示、真实思路摘要及用户控制的折叠、已完成段落 DOM/选区/横向滚动保留、输入中提示与流式光标、回到最新内容、输入框可见性、真实文字 / PNG / 保留全部图片的追问、详细首片门控、拆分 Unicode、Markdown 与跨片公式暂缓显示、本地数学字体、宽公式/表格/代码的内部滚动、HTML/外部资源阻断、原始回复历史、长回复历史、安全错误 / 明确重试、停止 / 学生 / 离页 / 退出、IME、发送前移除图片、预览释放、滚动与无横向溢出。`PROTOTYPE_SCREENSHOT_DIR` 保存截图；`AI_TUTOR_DIST` 可指定已验证构建的独立快照。
 
 Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fetch / reader 验证完整消息投影、字符 / 图片 / 消息 / UTF-8 字节边界、部分与完整历史、空 / 非法 UTF-8 / 中断后缀、取消与替代会话迟到回调。只使用虚构数据，不连接真实 AI / 认证或写入对话；真实手机相机 / 键盘、Safari / Firefox 与部署模型质量另行验收。能力、限制、版本记录和 User Web 运维 smoke 见 [AI 辅导对话](../../src/user_portal/docs/modules/AiTutor/Conversation.md)。
 
