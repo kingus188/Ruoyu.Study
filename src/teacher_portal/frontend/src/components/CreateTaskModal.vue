@@ -7,7 +7,43 @@
     <!-- Title -->
     <div class="modal-title-section">
       <h2 class="modal-title">新建任务</h2>
-      <p class="modal-subtitle">为学生指派作业或打卡任务</p>
+      <p class="modal-subtitle">选择学生与任务类型，逐人返回创建结果</p>
+    </div>
+
+    <!-- Result panel: kept under the title so it is visible without scrolling. -->
+    <div v-if="resultPanel" class="result-panel" :class="{ success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
+      <div class="result-header">
+        <div class="result-icon">
+          <svg v-if="resultPanel.success" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          <svg v-else-if="resultPanel.notice" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="8" x2="12" y2="13"/>
+            <line x1="12" y1="16.5" x2="12" y2="16.5"/>
+          </svg>
+          <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="15" y1="9" x2="9" y2="15"/>
+            <line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+        </div>
+        <span class="result-title">{{ resultPanel.success ? `已给 ${resultPanel.createdCount} 名学生创建任务` : resultPanel.notice || '创建失败' }}</span>
+      </div>
+
+      <div v-if="resultPanel.success || resultPanel.notice" class="result-list">
+        <div v-for="(item, idx) in resultPanel.results" :key="idx" class="result-item">
+          <span class="result-student-name">{{ item.studentName }}</span>
+          <div class="result-item-right">
+            <span v-if="item.statusLabel" class="result-status-label">{{ item.statusLabel }}</span>
+            <span v-else-if="item.success" class="result-homework-id">{{ item.homeworkId }}</span>
+            <span v-else class="result-error-text">{{ item.errorMessage || '创建失败' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="result-error-detail">
+        {{ resultPanel.errorMessage }}
+      </div>
     </div>
 
     <!-- Segmented: 通用作业 / 打卡任务 / 背单词 -->
@@ -36,7 +72,7 @@
     </div>
 
     <!-- Student multi-select -->
-    <div class="form-section">
+    <div class="form-section divided">
       <div class="section-label">
         <span>选择学生</span>
         <span v-if="selectedStudentIds.length > 0" class="section-count">已选 {{ selectedStudentIds.length }} 人</span>
@@ -252,53 +288,14 @@
       </template>
     </template>
 
-    <!-- Submit button -->
-    <div class="submit-section">
-      <button
-        class="submit-btn"
-        :disabled="!canSubmit || isSubmitting"
-        @click="handleSubmit"
-      >
+    <template #footer>
+      <button type="button" class="footer-btn secondary" @click="handleClose">取消</button>
+      <button type="button" class="footer-btn submit-btn" :disabled="!canSubmit || isSubmitting" @click="handleSubmit">
         <span v-if="isSubmitting" class="btn-spinner"></span>
-        <span>{{ isSubmitting ? '创建中...' : '创建' }}</span>
+        <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        <span>{{ isSubmitting ? '创建中...' : '创建任务' }}</span>
       </button>
-    </div>
-
-    <!-- Result panel -->
-    <div v-if="resultPanel" class="result-panel" :class="{ success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
-      <div class="result-header">
-        <div class="result-icon">
-          <svg v-if="resultPanel.success" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
-          <svg v-else-if="resultPanel.notice" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <line x1="12" y1="8" x2="12" y2="13"/>
-            <line x1="12" y1="16.5" x2="12" y2="16.5"/>
-          </svg>
-          <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="15" y1="9" x2="9" y2="15"/>
-            <line x1="9" y1="9" x2="15" y2="15"/>
-          </svg>
-        </div>
-        <span class="result-title">{{ resultPanel.success ? `已给 ${resultPanel.createdCount} 名学生创建任务` : resultPanel.notice || '创建失败' }}</span>
-      </div>
-
-      <div v-if="resultPanel.success || resultPanel.notice" class="result-list">
-        <div v-for="(item, idx) in resultPanel.results" :key="idx" class="result-item">
-          <span class="result-student-name">{{ item.studentName }}</span>
-          <div class="result-item-right">
-            <span v-if="item.statusLabel" class="result-status-label">{{ item.statusLabel }}</span>
-            <span v-else-if="item.success" class="result-homework-id">{{ item.homeworkId }}</span>
-            <span v-else class="result-error-text">{{ item.errorMessage || '创建失败' }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div v-else class="result-error-detail">
-        {{ resultPanel.errorMessage }}
-      </div>
-    </div>
+    </template>
   </BaseDrawer>
 </template>
 
@@ -330,7 +327,7 @@ const emit = defineEmits<{
   created: []
 }>()
 
-const { students, teacherSubjects } = useAuth()
+const { students, teacherSubjects, selectedStudent } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 const { createNormalHomework, createPeriodicTask } = useHomework()
@@ -637,6 +634,11 @@ const finishWithSuccess = (message: string) => {
 watch(() => props.visible, (newVal) => {
   if (newVal) {
     if (props.initialTaskType) taskType.value = props.initialTaskType
+    // Start from the student the teacher is looking at; a kept draft selection wins.
+    const current = selectedStudent.value?.id
+    if (selectedStudentIds.value.length === 0 && current && students.value.some(student => student.id === current)) {
+      selectedStudentIds.value = [current]
+    }
     resultPanel.value = null
     isSubmitting.value = false
     vocabAttemptFailed.value = false
@@ -859,15 +861,46 @@ const handleSubmit = async () => {
 .unit-chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 @media (max-width: 480px) { .vocab-parameters { padding: 12px; } .vocab-parameters .unit-chip-list { grid-template-columns: minmax(0, 1fr); } }
 
-:global(.create-task-drawer) {
+:global(.drawer-overlay > .drawer-container.create-task-drawer) {
   width: min(560px, 100%);
   height: min(760px, 90vh);
 }
 
 @media (min-width: 768px) {
-  :global(.create-task-drawer) {
+  /* Specific enough to beat BaseDrawer's desktop width: auto, which shrank the form to its minimum. */
+  :global(.drawer-overlay > .drawer-container.create-task-drawer) {
     width: min(560px, calc(100vw - 48px));
   }
+}
+
+.form-section.divided {
+  padding: 16px 0;
+  border-top: 1px dashed var(--color-border);
+  border-bottom: 1px dashed var(--color-border);
+}
+
+.footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.footer-btn.secondary {
+  border: 1px solid var(--color-border-hover);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+
+.footer-btn.secondary:hover {
+  background: var(--color-surface-subtle);
 }
 
 .modal-title-section {
@@ -1029,10 +1062,10 @@ const handleSubmit = async () => {
 }
 
 .student-checkbox-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 200px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 220px;
   overflow-y: auto;
 }
 
@@ -1068,7 +1101,7 @@ const handleSubmit = async () => {
   width: 18px;
   height: 18px;
   border: 2px solid var(--color-border-hover);
-  border-radius: var(--radius-sm);
+  border-radius: 4px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -1268,24 +1301,10 @@ const handleSubmit = async () => {
   margin-bottom: 16px;
 }
 
-.submit-section {
-  margin-top: 24px;
-}
-
 .submit-btn {
-  width: 100%;
-  padding: 12px 20px;
-  border: none;
+  border: 1px solid var(--color-brand);
   background: var(--color-brand);
   color: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   transition: all 0.2s var(--ease-out-quart);
 }
 
@@ -1316,7 +1335,7 @@ const handleSubmit = async () => {
 }
 
 .result-panel {
-  margin-top: 20px;
+  margin-bottom: 16px;
   padding: 16px;
   border-radius: var(--radius-md);
   border: 1px solid;

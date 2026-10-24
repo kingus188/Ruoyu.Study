@@ -18,42 +18,51 @@
     <template v-else>
       <p v-if="loadError" role="alert">{{ loadError }} · 未刷新，保留上次数据 <button type="button" class="secondary-btn" @click="loadPlan">重试计划</button></p>
       <!-- 概览 -->
-      <div class="plan-summary">
-        <div class="summary-header">
-          <span class="plan-status-pill" :class="planStatusClass">{{ planStatusLabel }}</span>
-          <span class="controller-pill">{{ plan.controller === 'Teacher' ? '教师控制' : '学生自控' }}</span>
-        </div>
-        <div class="summary-grid">
-          <div class="summary-item">
-            <span class="summary-label">词书</span>
-            <span class="summary-value">{{ bookDisplayName }}</span><small v-if="plan && bookNameMissing(plan)">书名暂不可用，显示编号</small>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">每日新词</span>
-            <span class="summary-value">{{ plan.dailyNewWords }} 词</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">计划总词数</span>
-            <span class="summary-value">{{ plan.totalWords ?? '—' }}</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">开始日期</span>
-            <span class="summary-value">{{ plan.startDate ? new Date(`${plan.startDate}T00:00:00`).toLocaleDateString() : '—' }}</span>
+      <div class="plan-card">
+        <div class="plan-book">
+          <span class="book-cover" aria-hidden="true"><small>RUOYU · VOCAB</small><span>{{ coverLabel(bookDisplayName) }}</span></span>
+          <div class="plan-book-copy">
+            <div class="plan-pills">
+              <span class="controller-pill">{{ plan.controller === 'Teacher' ? '教师控制' : '学生自控' }}</span>
+              <span class="plan-status-pill" :class="planStatusClass">{{ planStatusLabel }}</span>
+            </div>
+            <h3>{{ bookDisplayName }}<small v-if="plan && bookNameMissing(plan)">书名暂不可用，显示编号</small></h3>
+            <p class="plan-sub">{{ plan.unitIds && plan.unitIds.length > 0 ? unitNames(plan).join(' · ') : '整本书' }}<template v-if="studentName"> · {{ studentName }}</template></p>
           </div>
         </div>
-        <div v-if="plan.unitIds && plan.unitIds.length > 0" class="summary-units">
-          单元范围：{{ unitNames(plan).join('、') }}
+
+        <p v-if="statsLoading" class="plan-hint" role="status">统计加载中…</p>
+        <p v-if="statsError" class="vocab-error-hint" role="alert">{{ statsError }}<span v-if="stats"> · 未刷新，保留上次数据</span> <button type="button" class="secondary-btn" :disabled="statsLoading" @click="refreshStats">重试统计</button></p>
+        <p v-if="stats?.missing" class="plan-hint">计划不存在</p>
+        <div v-else-if="stats" class="plan-progress">
+          <div class="meter-head"><span>学习进度</span><b>{{ stats.learnedWords }} / {{ stats.totalWords }} 词 · {{ percent(stats.learningProgress) }}</b></div>
+          <div class="meter-track"><i :style="{ width: `${Math.min(100, stats.learningProgress * 100)}%` }"></i></div>
+          <p class="meta-row">打卡 {{ stats.checkInDays }} / {{ stats.elapsedDays }} 天 · 打卡率 {{ percent(stats.checkInRate) }} · 此前计划已学 {{ stats.previouslyLearnedWords }} 词</p>
         </div>
-        <div v-else class="summary-units">单元范围：整本书</div>
+
+        <dl class="plan-facts">
+          <div><dt>每日新词</dt><dd>{{ plan.dailyNewWords }} 词</dd></div>
+          <div><dt>计划总词数</dt><dd>{{ plan.totalWords ?? '—' }}</dd></div>
+          <div><dt>开始日期</dt><dd>{{ plan.startDate ? dayLabel(plan.startDate) : '—' }}</dd></div>
+          <div><dt>控制方</dt><dd>{{ plan.controller === 'Teacher' ? '教师' : '学生' }}</dd></div>
+        </dl>
         <p v-if="catalogError" class="vocab-error-hint" role="alert">{{ catalogError }} <button type="button" class="secondary-btn" :disabled="catalogLoading" @click="refreshCatalog">重试词书名称</button></p>
-        <p v-if="isStudentControlled" class="controller-note">这是学生自己建的计划，调整后仍由学生管理，学生也可以再改。</p>
-        <VocabularyPlanStatistics :stats="stats" :error="statsError" :loading="statsLoading" @retry="refreshStats" />
+        <p class="controller-note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <span v-if="isStudentControlled">这是学生自己建的计划，调整后仍由学生管理，学生也可以再改。</span>
+          <span v-else>这是教师安排的计划。调整参数不会改变控制方；撤销指派会把计划交还学生。</span>
+        </p>
+        <!-- 学生自建的计划不是教师指派的，没有可撤销的指派 -->
+        <p v-if="isActive && !isStudentControlled && !editing" class="revoke-row">
+          <button type="button" class="revoke-link" :disabled="actionBusy" @click="showRevokeConfirm = true">撤销指派</button>
+          <span>移除作业并将计划控制权归还学生</span>
+        </p>
       </div>
 
       <!-- 修改参数 -->
-      <div v-if="isActive" class="form-section">
+      <div v-if="isActive && editing" class="form-section edit-section">
         <div class="section-label">
-          <span>修改参数</span>
+          <span>调整计划</span>
           <span class="section-hint">按学生的学习节奏调整</span>
         </div>
 
@@ -107,28 +116,25 @@
             <div class="daily-shortcuts"><button v-for="count in [10, 20, 30, 50]" :key="count" type="button" class="secondary-btn" :aria-pressed="editDailyNewWords === count" @click="setDailyWords(count)">{{ count }} 词</button></div>
           </div>
 
-          <div class="edit-actions">
-            <button class="secondary-btn" :disabled="saving" @click="cancelEdit">取消</button>
-            <button class="primary-btn" :disabled="!canSaveEdit || saving" @click="saveEdit">
-              {{ saving ? '保存中...' : '保存修改' }}
-            </button>
-          </div>
-        </template>
-        <template v-else>
-          <button class="primary-btn full-width" :disabled="actionBusy" @click="startEdit">{{ isStudentControlled ? '调整计划' : '修改计划参数' }}</button>
         </template>
       </div>
+    </template>
 
-      <!-- 结束 / 撤销 -->
-      <div v-if="isActive" class="form-section action-section">
-        <button class="secondary-btn full-width" :disabled="actionBusy" @click="showEndConfirm = true">
-          结束计划
+    <!-- Fixed actions: end or adjust an active plan; while editing, cancel or save. -->
+    <template v-if="plan && isActive && !loading" #footer>
+      <template v-if="editing">
+        <button type="button" class="footer-btn secondary" :disabled="saving" @click="cancelEdit">取消</button>
+        <button type="button" class="footer-btn primary" :disabled="!canSaveEdit || saving" @click="saveEdit">
+          {{ saving ? '保存中...' : '保存修改' }}
         </button>
-        <!-- 学生自建的计划不是教师指派的，没有可撤销的指派 -->
-        <button v-if="!isStudentControlled" class="danger-btn full-width" :disabled="actionBusy" @click="showRevokeConfirm = true">
-          撤销指派（作业与控制权归还学生）
+      </template>
+      <template v-else>
+        <button type="button" class="footer-btn danger" :disabled="actionBusy" @click="showEndConfirm = true">结束计划</button>
+        <button type="button" class="footer-btn primary" :disabled="actionBusy" @click="startEdit">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          调整计划
         </button>
-      </div>
+      </template>
     </template>
 
     <ConfirmDialog
@@ -163,7 +169,6 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useVocabularyPlanCatalog } from '@/composables/useVocabularyPlanCatalog'
 import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
-import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import {
   useVocabulary,
   getVocabErrorMessage,
@@ -262,6 +267,17 @@ const planStatusClass = computed(() => {
       return 'ended'
   }
 })
+
+const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
+const dayLabel = (value: string) => {
+  const [y, m, d] = value.slice(0, 10).split('-').map(Number)
+  return y && m && d ? `${y}年${m}月${d}日` : value
+}
+// Two short lines for the drawn book cover, e.g. "八年级上" / "核心词汇".
+const coverLabel = (title: string) => {
+  const text = title.replace(/^人教版/, '').replace(/[（(].*?[)）]/g, '').replace(/\s/g, '')
+  return text.length > 8 ? `${text.slice(0, 4)}\n${text.slice(4, 8)}` : text.length > 4 ? `${text.slice(0, Math.ceil(text.length / 2))}\n${text.slice(Math.ceil(text.length / 2))}` : text
+}
 
 const bookDisplayName = computed(() => {
   if (!plan.value) return ''
@@ -478,9 +494,16 @@ const handleClose = () => {
 </script>
 
 <style scoped>
-:global(.vocab-plan-drawer) {
+:global(.drawer-overlay > .drawer-container.vocab-plan-drawer) {
   width: min(560px, 100%);
   max-height: 90vh;
+}
+
+@media (min-width: 768px) {
+  /* Specific enough to beat BaseDrawer's desktop width: auto. */
+  :global(.drawer-overlay > .drawer-container.vocab-plan-drawer) {
+    width: min(560px, calc(100vw - 48px));
+  }
 }
 
 .modal-title-section {
@@ -514,25 +537,252 @@ const handleClose = () => {
   color: var(--color-accent-red);
 }
 
-.plan-summary {
-  padding: 14px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   margin-bottom: 16px;
 }
 
-.summary-header {
+.plan-book {
   display: flex;
   align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.plan-book-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-pills {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.plan-book h3 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.plan-book h3 small {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.plan-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.book-cover {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 48px;
+  height: 62px;
+  padding: 8px 5px;
+  overflow: hidden;
+  border-radius: 4px 7px 7px 4px;
+  background: linear-gradient(145deg, #2f6350, #20473c);
+  color: #f9f4e8;
+  box-shadow: 3px 4px 10px -5px rgba(32, 43, 38, 0.6), inset 2px 0 0 rgba(0, 0, 0, 0.15);
+}
+
+.book-cover::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(249, 244, 232, 0.22);
+  border-radius: 2px 4px 4px 2px;
+}
+
+.book-cover span {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-size: 9px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: pre-line;
+}
+
+.book-cover small {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  font-family: var(--font-mono);
+  font-size: 5px;
+  letter-spacing: 0.1em;
+  text-align: center;
+  color: rgba(249, 244, 232, 0.45);
+}
+
+.plan-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.plan-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.meter-head b {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.meter-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+
+.meter-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-brand);
+}
+
+.meta-row {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+}
+
+.plan-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.plan-facts dt {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.plan-facts dd {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--color-text-primary);
+}
+
+.revoke-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.revoke-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-red);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.revoke-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.revoke-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.edit-section {
+  padding-top: 14px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.footer-btn.primary {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--paper-high);
+}
+
+.footer-btn.primary:hover:not(:disabled) {
+  background: var(--color-brand-light);
+}
+
+.footer-btn.secondary {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+
+.footer-btn.danger {
+  border-color: var(--color-accent-red-border);
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+}
+
+.footer-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .plan-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .plan-status-pill {
-  padding: 3px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -555,52 +805,30 @@ const handleClose = () => {
 }
 
 .controller-note {
-  margin: 10px 0 0;
-  padding: 8px 12px;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--color-text-secondary);
-  background: var(--color-accent-blue-bg);
-  border: 1px solid var(--color-accent-blue-border);
+  color: var(--color-text-tertiary);
+  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+}
+
+.controller-note svg {
+  flex: none;
+  margin-top: 3px;
 }
 
 .controller-pill {
-  padding: 3px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.summary-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.summary-label {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.summary-value {
-  font-size: 14px;
-  color: var(--color-text-primary);
-  font-weight: 500;
-  word-break: break-all;
-}
-
-.summary-units {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--color-text-muted);
+  padding: 2px 9px;
+  border: 1px solid var(--color-accent-blue-border);
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  background: var(--color-accent-blue-bg);
+  color: var(--color-accent-blue);
 }
 
 .form-section {
@@ -701,15 +929,7 @@ const handleClose = () => {
   font-size: 14px;
 }
 
-.edit-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.primary-btn,
-.secondary-btn,
-.danger-btn {
+.secondary-btn {
   padding: 10px 16px;
   border-radius: var(--radius-sm);
   font-size: 14px;
@@ -717,16 +937,6 @@ const handleClose = () => {
   cursor: pointer;
   transition: all 0.2s var(--ease-out-quart);
   border: 1px solid transparent;
-}
-
-.primary-btn {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  flex: 1;
-}
-
-.primary-btn:hover:not(:disabled) {
-  background: var(--color-brand-light);
 }
 
 .secondary-btn {
@@ -740,30 +950,8 @@ const handleClose = () => {
   border-color: var(--color-border-hover);
 }
 
-.danger-btn {
-  background: var(--color-accent-red-bg);
-  color: var(--color-accent-red);
-  border-color: var(--color-accent-red-border);
-}
-
-.danger-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent-red) 12%, var(--color-surface-elevated));
-}
-
-.primary-btn:disabled,
-.secondary-btn:disabled,
-.danger-btn:disabled {
+.secondary-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.full-width {
-  width: 100%;
-}
-
-.action-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 </style>
