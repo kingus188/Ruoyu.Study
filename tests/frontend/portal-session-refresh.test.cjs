@@ -218,11 +218,11 @@ const portals = [
   { dir: 'teacher', role: 'teacher', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData', refreshUrl: './api/auth/refresh', me: './api/auth/me' },
   { dir: 'assistant', role: 'assistant', access: 'assistantAuthToken', refresh: 'assistantRefreshToken', data: 'assistantData', refreshUrl: './api/auth/refresh', me: './api/auth/me' },
 ]
-function authHarness(p, handler) {
+function authHarness(p, handler, globals = {}) {
   const storage = new Map(), requests = []
   const ctx = vm.createContext({ Map, Set, Error, JSON, Date, Response, AbortController, FormData, setTimeout, clearTimeout, atob, console,
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
-    fetch: async (url, init = {}) => { requests.push({ url, init }); return handler(url, init) } })
+    fetch: async (url, init = {}) => { requests.push({ url, init }); return handler(url, init) }, ...globals })
   const cache = new Map()
   function load(file) {
     if (cache.has(file)) return cache.get(file)
@@ -282,3 +282,139 @@ for (const p of portals) {
     assert.equal(h.auth.authToken.value, renewed)
   })
 }
+
+for (const p of portals) {
+  test(`${p.dir}: restore is marked in progress only while the stored credentials are being renewed`, async () => {
+    for (const [status, signedIn] of [[200, true], [401, false], [502, false]]) {
+      let answer
+      const h = authHarness(p, url => url === p.refreshUrl
+        ? new Promise(resolve => { answer = () => resolve(status === 200
+          ? json(200, { success: true, accessToken: jwt(7200), refreshToken: 'rotated' }) : json(status, { success: false })) })
+        : url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+      h.storage.set(p.access, jwt(-10)); h.storage.set(p.refresh, 'stored-refresh')
+      h.storage.set(p.data, JSON.stringify({ userInfo: { userId: 'account-1', authMethod: 'Password' }, students: [], hasStudent: false }))
+      // A batched watcher sees what a render would: never the plain sign-in state between restoring and signed in.
+      const seen = []
+      vue.watch(() => [h.auth.isRestoringSession.value, h.auth.isLoggedIn.value], ([restoring, loggedIn]) => seen.push({ restoring, loggedIn }))
+      assert.equal(h.auth.isRestoringSession.value, false)
+      const restoring = h.auth.restoreSession()
+      assert.equal(h.auth.isRestoringSession.value, true)
+      await vue.nextTick()
+      assert.equal(h.requests.length, 1); assert.equal(h.auth.isLoggedIn.value, false)
+      answer()
+      await restoring
+      await vue.nextTick()
+      assert.equal(h.auth.isRestoringSession.value, false)
+      assert.equal(h.auth.isLoggedIn.value, signedIn)
+      assert.deepEqual(seen, [{ restoring: true, loggedIn: false }, { restoring: false, loggedIn: signedIn }])
+    }
+  })
+
+  test(`${p.dir}: a still-valid access token or no stored credentials never leaves restore in progress`, async () => {
+    for (const stored of [true, false]) {
+      const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+      if (stored) { h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh') }
+      await h.auth.restoreSession()
+      assert.equal(h.auth.isRestoringSession.value, false)
+      assert.ok(h.requests.every(r => r.url !== p.refreshUrl))
+    }
+  })
+}
+
+for (const p of portals) {
+  test(`${p.dir}: without cached profile data a successful /me signs in and caches the profile; a failed /me stays signed out`, async () => {
+    for (const [status, signedIn] of [[200, true], [502, false]]) {
+      const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
+        : status === 200 ? me() : json(status, { success: false }))
+      h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
+      await h.auth.restoreSession()
+      assert.equal(h.requests[0].url, p.me)
+      assert.equal(h.auth.isLoggedIn.value, signedIn)
+      assert.equal(h.auth.userInfo.value?.userId, signedIn ? 'account-1' : undefined)
+      assert.equal(JSON.parse(h.storage.get(p.data) ?? 'null')?.userInfo.userId, signedIn ? 'account-1' : undefined)
+      assert.equal(h.storage.get(p.refresh), 'stored-refresh')
+    }
+  })
+
+  test(`${p.dir}: a logout while /me is in flight is not undone by its late answer`, async () => {
+    let answer
+    const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
+      : new Promise(resolve => { answer = () => resolve(me()) }))
+    h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
+    const restoring = h.auth.restoreSession()
+    await vue.nextTick()
+    h.auth.logout()
+    answer()
+    await restoring
+    assert.equal(h.auth.isLoggedIn.value, false)
+    assert.equal(h.auth.userInfo.value, null)
+    assert.equal(h.storage.has(p.data), false); assert.equal(h.storage.has(p.access), false)
+  })
+}
+
+for (const p of portals) {
+  const cached = account => JSON.stringify({ userInfo: { userId: account, authMethod: 'Password' }, students: [], hasStudent: false })
+
+  test(`${p.dir}: signing in to another account while /me is in flight keeps the new account's profile`, async () => {
+    let answer
+    const second = jwt(7200, 'account-2')
+    const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
+      : url.includes('password-login') ? json(200, { success: true, accessToken: second, refreshToken: 'account-2-refresh',
+        userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false })
+      : new Promise(resolve => { answer = () => resolve(me()) }))
+    h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
+    const restoring = h.auth.restoreSession()
+    await vue.nextTick()
+    assert.equal(h.auth.isLoggedIn.value, true)
+    h.auth.logout()
+    await h.auth.login({ method: 'password', username: 'account-2', password: 'fixture-password' })
+    answer()
+    await restoring
+    assert.equal(h.auth.isLoggedIn.value, true)
+    assert.equal(h.auth.authToken.value, second)
+    assert.equal(h.auth.userInfo.value.userId, 'account-2')
+    assert.equal(JSON.parse(h.storage.get(p.data)).userInfo.userId, 'account-2')
+  })
+
+  test(`${p.dir}: a /me that does not answer within 10 seconds is aborted and keeps the cached session`, async () => {
+    const delays = []
+    const h = authHarness(p, (url, init) => url.includes('check-teacher') ? json(200, { isTeacher: false })
+      : new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+    { setTimeout: (fn, ms) => { delays.push(ms); return setTimeout(fn, 0) } })
+    h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
+    await h.auth.restoreSession()
+    assert.deepEqual(delays, [10000])
+    assert.equal(h.requests[0].url, p.me); assert.equal(h.requests[0].init.signal.aborted, true)
+    assert.equal(h.auth.isLoggedIn.value, true)
+    assert.equal(h.auth.userInfo.value.userId, 'account-1')
+    assert.equal(h.storage.get(p.refresh), 'stored-refresh')
+  })
+}
+
+test('LoginLanding disables sign-in and says the session is being restored while restoring', async () => {
+  const req = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+  const compiler = req('@vue/compiler-sfc'), { renderToString } = req('@vue/server-renderer')
+  const filename = path.join(shared, 'components/layout/LoginLanding.vue')
+  const { descriptor } = compiler.parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const script = compiler.compileScript(descriptor, { id: 'login-landing', inlineTemplate: true })
+  const code = ts.transpileModule(script.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const exports = {}
+  vm.runInContext(`(function(require,exports){${code}\n})`, vm.createContext({}))(name => {
+    if (name === 'vue') return vue
+    throw new Error('Unexpected import ' + name)
+  }, exports)
+  const render = restoring => renderToString(vue.createSSRApp(exports.default, { overline: 'O', title: 'T', description: 'D', restoring }))
+  const button = html => html.match(/<button[^>]*>[^<]*<\/button>/)[0]
+
+  const idle = await render(false)
+  assert.doesNotMatch(button(idle), /disabled/)
+  assert.match(button(idle), /aria-busy="false"/)
+  assert.match(button(idle), />登录并继续</)
+  assert.match(idle, /账号由学校或平台统一配置/)
+
+  const busy = await render(true)
+  assert.match(button(busy), /disabled/)
+  assert.match(button(busy), /aria-busy="true"/)
+  assert.match(button(busy), />正在恢复登录…</)
+  assert.match(busy, /aria-live="polite"[^>]*>检测到上次的登录，正在自动恢复</)
+})

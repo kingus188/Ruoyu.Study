@@ -171,6 +171,10 @@ async function screenshot(page, name) {
     nextReply = { text: '1. 完整步骤\n' + '解'.repeat(2001) + '\n答：56 cm。' }
     await click(page, '[data-tutor-send]'); await settle(page)
     check(chats.at(-1).messages[0].image === 'data:image/png;base64,' + png.toString('base64'), 'actual selected photo bytes reach chat')
+    await click(page, '[data-tutor-zoom]'); await page.locator('.image-preview-overlay').waitFor()
+    check(await page.locator('.preview-image-highres').getAttribute('src') === chats.at(-1).messages[0].image, 'a sent photo opens enlarged')
+    await page.keyboard.press('Escape'); await page.locator('.image-preview-overlay').waitFor({ state: 'detached' })
+    check(await page.locator('[data-tutor-leave]').count() === 0 && await page.locator('.tutor-message').count() === 2, 'Escape closes the enlarged photo and keeps the conversation')
     await send(page, 'Explain the units')
     check(chats.at(-1).messages[0].image.endsWith(png.toString('base64')) && Array.from(chats.at(-1).messages[1].content).length > 2000, 'photo and long assistant history retained')
     await noOverflow(page)

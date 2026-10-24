@@ -2,7 +2,8 @@ import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 
 export const interruptedEnding = '（连接中断了，请再发一次）'
 export interface TutorTurn { role: 'user' | 'assistant'; content: string; image?: string }
-export interface TutorMessage extends TutorTurn { id: number; state: 'pending' | 'complete' | 'incomplete' }
+// reasoning is display-only model thinking; it never enters wire history.
+export interface TutorMessage extends TutorTurn { id: number; state: 'pending' | 'complete' | 'incomplete'; reasoning?: string }
 export interface TutorPreview { url: string; name: string; image: string }
 type ApiFetch = (url: string, options?: RequestInit) => Promise<Response>
 interface Operation {
@@ -24,7 +25,7 @@ export function serializeTutorRequest(messages: TutorTurn[]): string {
     if (message.image !== undefined && (!prefixes.some(prefix => message.image!.startsWith(prefix)) || points(message.image) > 6000000))
       throw new Error('图片须为 JPEG、PNG 或 WebP，编码后最多 6,000,000 个字符，请选择较小的图片。')
   }
-  const body = JSON.stringify({ messages: messages.map(({ role, content, image }) => ({ role, content, ...(image === undefined ? {} : { image }) })) })
+  const body = JSON.stringify({ messages: messages.map(({ role, content, image }) => ({ role, content, ...(image === undefined ? {} : { image }) })), reasoning: true })
   if (new TextEncoder().encode(body).byteLength > 8388608) throw new Error('完整对话和图片超过 8 MiB，请开始新题或选择较小的图片。')
   return body
 }
@@ -37,12 +38,24 @@ function responseError(status: number) {
   if (status === 504) return '答疑等待超时，请重试。'
   return '答疑服务暂时无法回复，请重试。'
 }
-const plainUtf8 = (response: Response) => /^text\/plain(?:\s*;\s*charset\s*=\s*"?utf-8"?)?\s*$/i.test(response.headers.get('Content-Type') || '') && !response.headers.get('Content-Encoding')
+const utf8Media = (response: Response, media: string) => new RegExp(`^${media}(?:\\s*;\\s*charset\\s*=\\s*"?utf-8"?)?\\s*$`, 'i').test(response.headers.get('Content-Type') || '') && !response.headers.get('Content-Encoding')
+const unreadable = '答疑返回了无法读取的回复，请重试。'
+const interrupted = '连接中断，本次内容未完成；可明确重试，未完成内容不会加入后续对话。'
+type TutorEvent = { type: 'reasoning' | 'text'; text: string }
+// One NDJSON line: thinking/answer text, a provider interruption, or an ignored future event type.
+function tutorEvent(line: string): TutorEvent | undefined {
+  let event: { type?: unknown; text?: unknown }
+  try { event = JSON.parse(line) } catch { throw new Error(unreadable) }
+  if (event?.type === 'error') throw new Error(interrupted)
+  if (event?.type !== 'reasoning' && event?.type !== 'text') return undefined
+  if (typeof event.text !== 'string') throw new Error(unreadable)
+  return { type: event.type, text: event.text }
+}
 
 export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   const busy = ref(false), draft = ref(''), messages = ref<TutorMessage[]>([]), history = ref<TutorTurn[]>([])
   const preview = ref<TutorPreview | null>(null), error = ref(''), announcement = ref('')
-  const phase = ref<'idle' | 'image' | 'waiting' | 'streaming' | 'complete' | 'incomplete'>('idle')
+  const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
   const disposed = ref(false), retryInput = ref<TutorTurn | null>(null)
   let active: Operation | undefined, generation = 0, messageId = 0
   const available = computed(() => !disposed.value && !!sessionKey.value)
@@ -53,7 +66,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   const canSend = computed(() => available.value && !busy.value && !historyProblem.value && (!!draft.value.trim() || !!preview.value))
   const canRetry = computed(() => available.value && !busy.value && !historyProblem.value && !!retryInput.value)
   const status = computed(() => phase.value === 'image' ? '正在准备图片…' : phase.value === 'waiting' ? '正在等待 AI 回复…'
-    : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
+    : phase.value === 'thinking' ? 'AI 正在思考…' : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
       : historyProblem.value || (phase.value === 'complete' ? '回复已接收 · 可以继续追问' : ''))
   const current = (operation: Operation) => active === operation && operation.generation === generation && operation.owner === sessionKey.value && available.value && !operation.controller.signal.aborted
   function releasePreview() {
@@ -125,28 +138,42 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
     try { body = serializeTutorRequest([...history.value, input]) } catch (failure) { error.value = (failure as Error).message; return }
     const own = operation(); phase.value = 'waiting'; retryInput.value = { ...input }
     const user: TutorMessage = { ...input, id: ++messageId, state: 'pending' }
-    const answer: TutorMessage = { role: 'assistant', content: '', id: ++messageId, state: 'pending' }
+    const answer: TutorMessage = { role: 'assistant', content: '', reasoning: '', id: ++messageId, state: 'pending' }
     messages.value.push(user, answer)
     // Use the reactive entry for subsequent streamed writes.
     const displayed = messages.value[messages.value.length - 1]!
     draft.value = ''; releasePreview()
     try {
-      const response = await apiFetch('/api/ai-tutor/tutoring/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'text/plain' }, body, signal: own.controller.signal })
+      const response = await apiFetch('/api/ai-tutor/tutoring/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson, text/plain' }, body, signal: own.controller.signal })
       if (!current(own)) { void response.body?.cancel().catch(() => {}); return }
       if (response.status !== 200) { void response.body?.cancel().catch(() => {}); throw new Error(responseError(response.status)) }
-      if (!plainUtf8(response) || !response.body) { void response.body?.cancel().catch(() => {}); throw new Error('答疑返回了无法读取的回复，请重试。') }
+      // A provider without reasoning support ignores the flag and answers in plain text.
+      const events = utf8Media(response, 'application/x-ndjson')
+      if (!(events || utf8Media(response, 'text/plain')) || !response.body) { void response.body?.cancel().catch(() => {}); throw new Error(unreadable) }
       own.reader = response.body.getReader()
       const decoder = new TextDecoder('utf-8', { fatal: true })
+      let pendingLine = ''
+      const receive = (text: string, flush = false) => {
+        if (!events) { displayed.content += text; return }
+        const lines = (pendingLine + text).split('\n')
+        pendingLine = flush ? '' : lines.pop()!
+        for (const line of lines) {
+          const event = line ? tutorEvent(line) : undefined
+          if (event?.type === 'reasoning') displayed.reasoning += event.text
+          else if (event) displayed.content += event.text
+        }
+      }
       while (true) {
         const part = await own.reader.read()
         if (!current(own)) return
-        if (part.done) { displayed.content += decoder.decode(); break }
-        displayed.content += decoder.decode(part.value, { stream: true })
+        if (part.done) { receive(decoder.decode(), true); break }
+        receive(decoder.decode(part.value, { stream: true }))
         if (displayed.content) phase.value = 'streaming'
+        else if (displayed.reasoning) phase.value = 'thinking'
       }
       if (!current(own)) return
       if (!displayed.content.trim()) throw new Error('AI 未返回解答，请明确重试。')
-      if (displayed.content.trimEnd().endsWith(interruptedEnding)) throw new Error('连接中断，本次内容未完成；可明确重试，未完成内容不会加入后续对话。')
+      if (!events && displayed.content.trimEnd().endsWith(interruptedEnding)) throw new Error(interrupted)
       history.value.push({ ...input }, { role: 'assistant', content: displayed.content })
       messages.value[messages.value.length - 2]!.state = 'complete'; displayed.state = 'complete'
       phase.value = 'complete'; retryInput.value = null; announcement.value = 'AI 回复已接收，可以阅读详细解答或继续追问。'

@@ -27,10 +27,11 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             var bytes = await AiTutorJson.ReadAsync(request.Body, request.ContentLength, ct);
             if (bytes is null) return TooLarge();
             byte[]? body;
+            bool reasoning;
             try
             {
                 using var json = AiTutorJson.Parse(bytes);
-                body = AiTutorJson.ChatRequest(json.RootElement, out var invalid);
+                body = AiTutorJson.ChatRequest(json.RootElement, out var invalid, out reasoning);
                 if (invalid) return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request.");
             }
             catch (Exception ex) when (ex is JsonException or DecoderFallbackException)
@@ -38,18 +39,22 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             if (body is null) return TooLarge();
             ct.ThrowIfCancellationRequested();
             using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress, "api/v1/tutoring/chat"));
+            if (reasoning) outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(NdjsonMedia));
             outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
             if ((int)response.StatusCode != 200) return await PublicErrorAsync(response, ct);
-            if (!IsText(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding)) return Upstream(ct);
+            // A provider without reasoning support ignores the flag and still answers in plain text.
+            var media = IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/plain") ? "text/plain"
+                : reasoning && IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, NdjsonMedia) ? NdjsonMedia : null;
+            if (media is null) return Upstream(ct);
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             idle.CancelAfter(options.ChatInactivityTimeout);
             var target = context.Response;
             target.StatusCode = 200;
-            target.ContentType = "text/plain; charset=utf-8";
+            target.ContentType = media + "; charset=utf-8";
             target.Headers.CacheControl = "no-store, no-transform";
             context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             var buffer = new byte[16 * 1024];
@@ -119,8 +124,9 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
         return Upstream(ct);
     }
 
-    private static bool IsText(MediaTypeHeaderValue? media, IEnumerable<string> encodings) => !encodings.Any() && media is not null
-        && string.Equals(media.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase)
+    private const string NdjsonMedia = "application/x-ndjson";
+    private static bool IsStream(MediaTypeHeaderValue? media, IEnumerable<string> encodings, string expected) => !encodings.Any() && media is not null
+        && string.Equals(media.MediaType, expected, StringComparison.OrdinalIgnoreCase)
         && media.Parameters.All(p => p.Name.Equals("charset", StringComparison.OrdinalIgnoreCase) && (p.Value?.Trim('"').Equals("utf-8", StringComparison.OrdinalIgnoreCase) ?? false));
     private static bool HasTimeout(Exception ex) => ex is TimeoutException || ex.InnerException is not null && HasTimeout(ex.InnerException);
     private IActionResult Upstream(CancellationToken ct)

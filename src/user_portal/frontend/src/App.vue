@@ -25,6 +25,7 @@
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
       description="登录后拍错题交老师确认、查看错题本、提交作业，并按计划背单词。"
+      :restoring="isRestoringSession"
       @login="showLogin()"
     />
 
@@ -219,7 +220,7 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, restoreSession, navigateToPortal, pendingAction, isTeacher, logout, selectStudent,
+  showLogin, isRestoringSession, restoreSession, navigateToPortal, pendingAction, isTeacher, logout, selectStudent,
 } = useAuth()
 const { showToast } = useToast()
 const desktop = useMediaQuery(DESKTOP_QUERY)
