@@ -422,6 +422,38 @@ public sealed class VocabularyLearningServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExpandingScopeAfterReviewOnlyCheckInLetsExtraServeTheNewBook()
+    {
+        // Review-only check-in on an exhausted scope, then the student adds book-2 as prompted:
+        // 再学一组 serves the new book's word, today no longer reports exhausted, and the check-in time stays.
+        var plan = await CreatePlanWithWordsAsync(wordCount: 1, dailyNewWords: 20);
+        await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        await _memoryService.RecordAsync(plan.StudentId, "w1", "mk-w1-m1", ReviewRating.Again, DateTimeOffset.UtcNow.AddMinutes(-2), plan.Id);
+        var tomorrow = Day.AddDays(1);
+        Assert.True((await _service.GetTodayAsync(plan.StudentId, tomorrow)).NewWordsExhausted);
+        await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, tomorrow)).Question!, tomorrow);
+        var checkedIn = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.NotNull(checkedIn.CompletedAt);
+        Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, tomorrow)).DoneReason);
+
+        _scopeReader.Entries = [.. _scopeReader.Entries, Entry("b1", "m1")];
+        var current = (await _planService.GetStudentPlansAsync(plan.StudentId)).Active!;
+        await _planService.UpdateAsync(current.Id, VocabPlanActor.AsStudent(), current.Version,
+            [.. current.Segments, new VocabPlanSegment("book-2", null)], null);
+
+        var expanded = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.False(expanded.NewWordsExhausted);
+        Assert.Equal(checkedIn.CompletedAt, expanded.CompletedAt);
+        var extra = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, tomorrow)).Question!;
+        Assert.Equal("b1", extra.WordKey);
+        Assert.Equal(VocabQuestionKind.Extra, extra.Kind);
+        await AnswerCorrectAsync(extra, tomorrow);
+        var after = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.Equal(1, after.NewWordsLearned);
+        Assert.Equal(checkedIn.CompletedAt, after.CompletedAt);
+    }
+
+    [Fact]
     public async Task NewWordsFollowBookSegmentOrderWithEachSegmentsBookAndUnits()
     {
         var reader = new BookScopeEntryReader();
