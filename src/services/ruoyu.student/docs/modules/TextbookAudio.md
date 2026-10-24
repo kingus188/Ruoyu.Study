@@ -42,7 +42,7 @@ Doctheca tokens are process-local: a Doctheca restart invalidates them early and
 
 ## Deployment requirements
 
-Doctheca must enable `InternalApi:Enabled=true` and `DocumentAudio` with internal S3 settings, expose `/internal/*` only to the internal network, and include [Doctheca#122](https://github.com/philfanzhou/Doctheca/issues/122) (`hasAudio` filter and `audioCount` fields). Without #122 the documents route returns 503.
+Use Doctheca v0.1.2 or later (it includes the `hasAudio` filter and `audioCount` fields from Doctheca#122). Its internal API is always on and audio works whenever internal S3 settings are complete; the former `InternalApi:Enabled` and `DocumentAudio:Enabled` switches were removed in Doctheca#127. Block `/internal/*` at public ingress so only the internal network reaches it. Books built from a structure without source text (Doctheca#128) are listed and played like any other document; their tree nodes carry null range and page fields, which Student does not read.
 
 ## Verification
 
