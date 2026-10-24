@@ -156,6 +156,28 @@ test('switching to vocabulary reads every listed student with at most 4 concurre
   } finally { c.stop() }
 })
 
+test('opening 新建任务 ticks the current student, keeps a draft selection and still drops a student with a plan', async () => {
+  const h = harness({ withPlan: [] })
+  const props = vue.reactive({ visible: false })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b'], 'the student in the top bar is ticked')
+    c.ui.toggleStudent('student-a')
+    props.visible = false; await settle(); props.visible = true; await settle()
+    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b', 'student-a'], 'a kept draft is not replaced')
+  } finally { c.stop() }
+
+  const withPlan = harness({ withPlan: ['student-b'] })
+  const reopened = vue.reactive({ visible: false, initialTaskType: 'vocabulary' })
+  const v = withPlan.component('CreateTaskModal', reopened)
+  try {
+    reopened.visible = true; await settle()
+    assert.deepEqual([...v.ui.selectedStudentIds.value], [], 'a ticked student with an active plan is dropped')
+    assert.match(withPlan.toasts.at(-1)[0], /Student B 已有进行中的计划，已取消选择/)
+  } finally { v.stop() }
+})
+
 test('switching to vocabulary deselects already selected students that have a plan and tells the teacher once', async () => {
   const h = harness({ withPlan: ['student-b', 'student-c'] })
   const c = h.component('CreateTaskModal', vue.reactive({ visible: true }))
@@ -308,16 +330,26 @@ test('student-controlled plan detail offers adjust and end with an explanation a
   } finally { c.stop() }
 })
 
-test('teacher-controlled plan detail keeps modify, end and revoke unchanged', async () => {
+test('teacher-controlled plan detail offers adjust and end side by side and revoke as a confirmed text link', async () => {
   const plan = activePlan('student-b', 'Teacher')
   const h = harness({ detailPlan: plan })
   const c = h.component('VocabPlanDetailModal', vue.reactive({ visible: true, planId: plan.id, studentId: 'student-b' }))
   try {
     await settle()
     const view = c.render()
-    assert.ok(view.button('修改计划参数'))
-    assert.ok(view.button('撤销指派'))
+    assert.ok(view.button('调整计划'))
+    assert.ok(view.button('结束计划'))
+    const revoke = view.button('撤销指派')
+    assert.equal(revoke.props.class, 'revoke-link', 'revoke is a text link, not a full-width button')
+    assert.match(view.text, /这是教师安排的计划。调整参数不会改变控制方；撤销指派会把计划交还学生/)
     assert.doesNotMatch(view.text, /这是学生自己建的计划/)
+    revoke.props.onClick(); await settle()
+    assert.equal(c.ui.showRevokeConfirm.value, true, 'revoking still asks for confirmation')
+    view.button('调整计划').props.onClick(); await settle()
+    assert.equal(c.ui.editing.value, true)
+    const editing = c.render()
+    assert.ok(editing.button('保存修改')); assert.ok(editing.button('取消'))
+    assert.equal(editing.button('撤销指派'), undefined, 'revoke is hidden while editing')
   } finally { c.stop() }
 })
 
@@ -345,7 +377,7 @@ test('opening from the overview enters the editor directly and saves the student
 })
 
 
-test('overview renders true four-stage proportions and catalog names with explanations collapsed', async () => {
+test('overview renders true four-stage proportions, catalog names and the counting-scope note', async () => {
   const h = harness()
   const c = h.component('VocabularyOverview')
   try {
@@ -355,6 +387,6 @@ test('overview renders true four-stage proportions and catalog names with explan
     assert.ok(Math.abs(segments.reduce((sum, stage) => sum + stage.width, 0) - 100) < 1e-9)
     assert.equal(segments[2].width, 0)
     assert.equal(segments[0].width, 2 / 3 * 100)
-    assert.match(c.render().text, /数据说明/)
+    assert.match(c.render().text, /其他阶段来自全部学习历史/)
   } finally { c.stop() }
 })

@@ -33,7 +33,7 @@ async function render(state) {
   const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'overview' })
   assert.deepEqual(template.errors, [])
   const module = load(template.code, () => vue)
-  return renderToString(vue.createSSRApp({ setup: () => ({...state,percent:value=>value===null?"暂无作答":`${(value*100).toFixed(1)}%`}), render: module.render }))
+  return renderToString(vue.createSSRApp({ setup: () => ({...state,percent:value=>value===null?"暂无作答":`${(value*100).toFixed(1)}%`,directionsOf:item=>[{label:'英 → 中',value:item.englishToChinese},{label:'中 → 英',value:item.chineseToEnglish},{label:'填字母',value:item.fillLetters}]}), render: module.render }))
 }
 
 test('real template shows server reasons, thresholds, all three directions, nullable counts and both coverage levels',async()=>{

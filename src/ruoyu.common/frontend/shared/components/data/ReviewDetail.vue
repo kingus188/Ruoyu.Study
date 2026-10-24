@@ -481,49 +481,51 @@ const handleReanalyze = async () => {
 }
 </script>
 
-<style scoped>
-:deep(.drawer-container.review-detail-drawer) {
+<style>
+/* BaseDrawer teleports to <body>, so scoped :deep() rules never reach its container;
+   these rules are global and keyed by this drawer's class instead. */
+.drawer-overlay > .drawer-container.review-detail-drawer {
   max-height: 85vh;
 }
 
-:deep(.drawer-container.review-detail-drawer .drawer-header) {
+.drawer-overlay > .drawer-container.review-detail-drawer .drawer-header {
   padding: 12px 12px 0;
 }
 
-:deep(.drawer-container.review-detail-drawer .drawer-handle) {
+.drawer-overlay > .drawer-container.review-detail-drawer .drawer-handle {
   margin-bottom: 0;
   border-radius: 100px;
 }
 
-:deep(.drawer-container.review-detail-drawer .drawer-body) {
+.drawer-overlay > .drawer-container.review-detail-drawer .drawer-body {
   padding: 12px 20px max(20px, env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
-  :deep(.drawer-container.review-detail-drawer) {
+  .drawer-overlay > .drawer-container.review-detail-drawer {
     border-radius: var(--radius-xl);
     max-height: 90vh;
   }
-  :deep(.drawer-container.review-detail-drawer .drawer-handle) {
+  .drawer-overlay > .drawer-container.review-detail-drawer .drawer-handle {
     display: none;
   }
 }
 
 @media (min-width: 1024px) {
-  :deep(.drawer-overlay) {
-    padding: 24px;
+  .drawer-overlay > .drawer-container.review-detail-drawer {
+    width: min(1100px, calc(100vw - 48px));
+    max-width: none;
   }
-  :deep(.drawer-container.review-detail-drawer) {
-    max-width: 1100px;
-  }
-  :deep(.drawer-container.review-detail-drawer .drawer-header) {
+  .drawer-overlay > .drawer-container.review-detail-drawer .drawer-header {
     padding: 12px 12px 0;
   }
-  :deep(.drawer-container.review-detail-drawer .drawer-body) {
+  .drawer-overlay > .drawer-container.review-detail-drawer .drawer-body {
     padding: 0 20px 20px;
   }
 }
+</style>
 
+<style scoped>
 .detail-loading {
   display: flex;
   flex-direction: column;

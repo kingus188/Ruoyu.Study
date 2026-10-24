@@ -19,9 +19,9 @@
 
 | 组件 | props / emits | 用途 |
 |------|---------------|------|
-| `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、`teacherSsoAvailable`、导航与学生上下文；emits：`select`、`students`、`logout`、`teacher-portal` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
+| `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、`teacherSsoAvailable`、导航与学生上下文（`tabs[].badge?` 为可选待办数，大于 0 时在 rail 与底部导航显示红色角标，超过 99 显示 99+）；emits：`select`、`students`、`logout`、`teacher-portal` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
 | `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`teacherSsoAvailable`、`anchor`；emits：`close`、`profile`、`logout`、`teacher-portal` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
-| `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side` slot | 统一的页面标题/英文小标/说明和右侧注记。 |
+| `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side`、`actions` slot | 统一的页面标题/英文小标/说明和右侧注记。`side` 与 `note` 只在 ≥1024px 显示；`actions` 放页面级操作按钮，所有宽度都显示（手机上与标题对齐）。 |
 | `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 
@@ -117,7 +117,7 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 |------|------|---------------|------|---------|
 | `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | B 级第一批 |
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
-| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default`；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
+| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default` / `#footer`（可选，不随正文滚动，放固定在底部的操作按钮）；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
 | `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；与账号菜单同款的下拉面板 / 底部面板（见[学生选择器](#学生选择器)），`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
 | `ReviewDetail.vue` | `data/ReviewDetail.vue` | props: `visible: boolean`、`itemId: string \| null`；emits: `close`、`reviewed`、`reanalyzed` | 待审核记录详情（teacher + assistant 共用，user 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user + assistant 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |

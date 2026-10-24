@@ -55,6 +55,8 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === 'vue') return { ...vue, provide: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth' || name === './composables/useAuth') return load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`))
       if (name.endsWith('/useEnumOptions')) return { useEnumOptions: () => ({ enumOptions: vue.ref({ subjects: [] }), loadEnumOptions: async () => {} }) }
+      // The teacher App reads navigation counts; this suite only covers the account entry.
+      if (name.endsWith('/useHomework')) return { useHomework: () => ({ fetchTeacherTasks: async () => ({ success: false }) }) }
       if (name.endsWith('/useReanalyzePolling')) return { useReanalyzePolling: () => ({ onJobDone: () => () => {}, loadActiveOnMount: async () => {} }) }
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }

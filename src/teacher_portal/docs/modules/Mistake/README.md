@@ -64,7 +64,7 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 
 - [AddMistakeItem](../MistakeReview/AddMistakeItem.md) — 手动补录错题
 - [MistakeList](../MistakeReview/MistakeList/01-FEATURE.md) — 错题列表
-- [PendingReview](../MistakeReview/PendingReview/01-FEATURE.md) — 待审核列表
+- [PendingReview](../MistakeReview/PendingReview.md) — 待审核列表
 - [ReturnMistake](../MistakeReview/ReturnMistake.md) — 退回错题
 - [ReviewAction](../MistakeReview/ReviewAction/01-FEATURE.md) — 审核操作
 - [ReviewDetail](../MistakeReview/ReviewDetail.md) — 审核详情

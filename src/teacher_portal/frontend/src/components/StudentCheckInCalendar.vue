@@ -17,48 +17,43 @@
       <button class="retry-btn" @click="loadCalendar">重试</button>
     </div>
 
-    <template v-else>
-      <div class="calendar-header">
-        <div class="header-stat">
-          <span class="stat-label">要求天数</span>
-          <span class="stat-value">{{ requiredDays }}</span>
+    <template v-else-if="months.length">
+      <div v-for="month in months" :key="month.key" class="calendar-month">
+        <div class="month-head">
+          <span class="month-title">{{ month.title }}</span>
+          <span class="month-range">{{ rangeText }}</span>
         </div>
-        <div class="header-stat">
-          <span class="stat-label">已打卡</span>
-          <span class="stat-value" :class="{ complete: actualDays >= requiredDays }">{{ actualDays }}</span>
+        <div class="calendar-weekdays">
+          <span v-for="d in weekdays" :key="d" class="weekday-cell">{{ d }}</span>
         </div>
-        <div class="header-stat">
-          <span class="stat-label">完成率</span>
-          <span class="stat-value" :class="{ complete: completionRate >= 100 }">{{ completionRate }}%</span>
-        </div>
-      </div>
-
-      <div class="calendar-weekdays">
-        <span v-for="d in weekdays" :key="d" class="weekday-cell">{{ d }}</span>
-      </div>
-      <div class="calendar-days">
-        <button
-          v-for="day in calendarCells"
-          :key="day.date"
-          class="day-cell"
-          :class="[`status-${day.status}`, { disabled: !day.isClickable, 'is-placeholder': day.isPlaceholder }]"
-          :disabled="!day.isClickable"
-          :title="day.hint"
-          @click="onDayClick(day)"
-        >
-          <template v-if="!day.isPlaceholder">
-            <span class="day-number">{{ day.dayOfMonth }}</span>
-            <span v-if="day.imageCount > 0" class="day-badge">{{ day.imageCount }}</span>
-            <span v-else-if="day.status === 'submitted'" class="day-check">✓</span>
+        <div class="calendar-days">
+          <template v-for="(day, index) in month.cells" :key="day?.date ?? `blank-${index}`">
+            <span v-if="!day" class="day-cell is-placeholder" aria-hidden="true"></span>
+            <button
+              v-else
+              type="button"
+              class="day-cell"
+              :class="[`status-${day.state}`, { today: day.isToday, clickable: day.isClickable }]"
+              :disabled="!day.isClickable"
+              :title="day.hint"
+              :aria-label="`${day.date} ${day.hint}`"
+              @click="onDayClick(day)"
+            >
+              <span class="day-number">{{ day.dayOfMonth }}</span>
+              <span v-if="day.imageCount > 0" class="day-badge">{{ day.imageCount }}</span>
+            </button>
           </template>
-        </button>
+        </div>
       </div>
 
       <div class="calendar-legend">
-        <span class="legend-item"><span class="legend-dot status-submitted"></span>已打卡（点击看照片）</span>
+        <span class="legend-item"><span class="legend-dot status-submitted"></span>已打卡，点击看照片</span>
         <span class="legend-item"><span class="legend-dot status-absent"></span>未打卡</span>
+        <span class="legend-item"><span class="legend-dot status-future"></span>未到日期</span>
+        <span class="legend-item"><span class="legend-dot today"></span>今天</span>
       </div>
     </template>
+    <p v-else class="calendar-empty">暂无打卡日历</p>
 
     <ImagePreview
       v-model:visible="showImagePreview"
@@ -98,64 +93,63 @@ const previewImageIndex = ref(0)
 
 const calendarDays = computed<CalendarDay[]>(() => calendarView.value?.submissions ?? [])
 
-const requiredDays = computed(() => calendarView.value?.requiredDays ?? calendarDays.value.length)
 
-const actualDays = computed(() => calendarDays.value.filter(d => d.status === 'submitted').length)
-
-const completionRate = computed(() => {
-  if (requiredDays.value === 0) return 0
-  return Math.round((actualDays.value / requiredDays.value) * 100)
-})
-
-/** Convert "YYYY-MM-DD" to Monday-first weekday index (Mon=0..Sun=6). */
-const mondayWeekdayIndex = (dateStr: string): number => {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  if (!y || !m || !d) return 0
-  const dt = new Date(y, m - 1, d) // local-time to avoid a UTC shift on the date
-  return (dt.getDay() + 6) % 7
+const pad = (n: number) => String(n).padStart(2, '0')
+const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const parseDay = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return y && m && d ? new Date(y, m - 1, d) : null
 }
 
 interface CalendarCell extends CalendarDay {
   dayOfMonth: number
-  isPlaceholder: boolean
+  /** out: outside the task window; future: in the window but not reached yet. */
+  state: 'submitted' | 'absent' | 'future' | 'out'
+  isToday: boolean
   /** 教师视角只读：仅有照片的日期可点开查看 */
   isClickable: boolean
   hint: string
 }
 
-const calendarCells = computed<CalendarCell[]>(() => {
-  const cells: CalendarCell[] = []
+const windowStart = computed(() => calendarView.value?.windowStart?.slice(0, 10) || calendarDays.value[0]?.date.slice(0, 10) || '')
+const windowEnd = computed(() => calendarView.value?.windowEnd?.slice(0, 10) || calendarDays.value[calendarDays.value.length - 1]?.date.slice(0, 10) || '')
+const rangeText = computed(() => windowStart.value && windowEnd.value ? `${windowStart.value} — ${windowEnd.value}` : '')
 
-  // Prepend empty placeholder cells so the first date aligns under its weekday column.
-  if (calendarDays.value.length > 0) {
-    const offset = mondayWeekdayIndex(calendarDays.value[0].date)
-    for (let i = 0; i < offset; i++) {
+/** Whole months covering the task window, Monday first; days outside the window are shown faded. */
+const months = computed(() => {
+  const start = parseDay(windowStart.value), end = parseDay(windowEnd.value)
+  if (!start || !end || end < start) return []
+  const byDate = new Map(calendarDays.value.map(day => [day.date.slice(0, 10), day]))
+  const today = ymd(new Date())
+  const result: { key: string; title: string; cells: (CalendarCell | null)[] }[] = []
+  for (let cursor = new Date(start.getFullYear(), start.getMonth(), 1); cursor <= end; cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)) {
+    const year = cursor.getFullYear(), month = cursor.getMonth()
+    const cells: (CalendarCell | null)[] = Array.from({ length: (cursor.getDay() + 6) % 7 }, () => null)
+    const days = new Date(year, month + 1, 0).getDate()
+    for (let dayOfMonth = 1; dayOfMonth <= days; dayOfMonth++) {
+      const iso = ymd(new Date(year, month, dayOfMonth))
+      const recorded = byDate.get(iso)
+      const inWindow = iso >= windowStart.value && iso <= windowEnd.value
+      const imagePaths = recorded?.imagePaths ?? []
+      const state: CalendarCell['state'] = !inWindow ? 'out'
+        : recorded?.status === 'submitted' ? 'submitted'
+        : iso > today ? 'future' : 'absent'
       cells.push({
-        date: `placeholder-${i}`,
-        status: 'absent',
-        imageCount: 0,
-        imagePaths: [],
-        dayOfMonth: 0,
-        isPlaceholder: true,
-        isClickable: false,
-        hint: '',
+        date: iso,
+        status: recorded?.status ?? 'absent',
+        imageCount: recorded?.imageCount ?? 0,
+        imagePaths,
+        dayOfMonth,
+        state,
+        isToday: iso === today,
+        isClickable: state === 'submitted' && imagePaths.length > 0,
+        hint: state === 'submitted' ? (imagePaths.length ? '查看当天打卡照片' : '当天没有照片')
+          : state === 'future' ? '未到日期' : state === 'out' ? '不在打卡周期内' : '未打卡',
       })
     }
+    result.push({ key: `${year}-${month + 1}`, title: `${year} 年 ${month + 1} 月`, cells })
   }
-
-  for (const d of calendarDays.value) {
-    const dayNum = parseInt(d.date.split('-')[2], 10) || 0
-    const hasImages = d.imagePaths.length > 0
-    cells.push({
-      ...d,
-      dayOfMonth: dayNum,
-      isPlaceholder: false,
-      isClickable: hasImages,
-      hint: hasImages ? '查看当天打卡照片' : d.status === 'submitted' ? '当天没有照片' : '未打卡',
-    })
-  }
-
-  return cells
+  return result
 })
 
 const loadCalendar = async () => {
@@ -241,142 +235,175 @@ defineExpose({ refresh: loadCalendar })
   color: var(--color-brand);
 }
 
-.calendar-header {
-  display: flex;
-  gap: 20px;
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  background: var(--color-surface-subtle);
+.calendar-month {
+  padding: 12px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
 }
 
-.header-stat {
+.calendar-month + .calendar-month {
+  margin-top: 10px;
+}
+
+.month-head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
-.stat-label {
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.stat-value {
-  font-size: 18px;
+.month-title {
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 600;
   color: var(--color-text-primary);
-  font-variant-numeric: tabular-nums;
 }
 
-.stat-value.complete {
-  color: var(--color-accent-green);
+.month-range {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--color-text-muted);
 }
 
 .calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+  gap: 5px;
+  margin-bottom: 5px;
 }
 
 .weekday-cell {
   text-align: center;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
   color: var(--color-text-muted);
-  padding: 4px 0;
 }
 
 .calendar-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  margin-top: 4px;
+  gap: 5px;
 }
 
 .day-cell {
   position: relative;
-  aspect-ratio: 1;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-elevated);
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 40px;
-}
-
-.day-cell:hover:not(.disabled) {
-  border-color: var(--color-border-hover);
-  transform: scale(1.05);
-}
-
-.day-cell.disabled {
-  opacity: 0.4;
+  aspect-ratio: 1;
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-tertiary);
+  font: inherit;
   cursor: default;
 }
 
 .day-cell.is-placeholder {
-  visibility: hidden;
-  pointer-events: none;
+  border: 0;
+  background: transparent;
 }
 
 .day-cell.status-submitted {
-  background: var(--color-accent-green-bg);
   border-color: var(--color-accent-green-border);
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
 }
 
 .day-cell.status-absent {
   background: var(--color-surface-subtle);
 }
 
+.day-cell.status-future {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.day-cell.status-out {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.45;
+}
+
+.day-cell.today {
+  box-shadow: inset 0 0 0 1.5px var(--color-brand);
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+.day-cell.clickable {
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+}
+
+.day-cell.clickable:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+}
+
 .day-number {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1;
 }
 
 .day-badge {
-  font-size: 10px;
-  color: var(--color-surface-elevated);
-  background: var(--color-brand);
+  min-width: 14px;
+  padding: 0 4px;
   border-radius: var(--radius-full);
-  padding: 0 5px;
-  min-width: 16px;
+  background: var(--color-accent-green);
+  color: var(--paper-high);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 14px;
   text-align: center;
-}
-
-.day-check {
-  font-size: 14px;
-  color: var(--color-accent-green);
 }
 
 .calendar-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 0 0;
+  gap: 6px 14px;
+  margin-top: 10px;
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--color-text-muted);
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 
 .legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-sm);
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
 }
 
 .legend-dot.status-submitted { background: var(--color-accent-green); }
 .legend-dot.status-absent { background: var(--color-surface-subtle); border: 1px solid var(--color-border); }
+.legend-dot.status-future { border: 1px dashed var(--color-border-hover); }
+.legend-dot.today { box-shadow: inset 0 0 0 1.5px var(--color-brand); }
+
+@media (min-width: 600px) {
+  .day-cell { aspect-ratio: auto; height: 46px; }
+}
+
+.calendar-empty {
+  margin: 0;
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
 
 .global-spinner {
   width: 28px;

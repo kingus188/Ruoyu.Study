@@ -17,6 +17,7 @@ function harness({realEnums=false,realLogin=false}={}){
   if(name==='vue')return runtime
   if(name==='@shared/utils/url')return {apiUrl:u=>u,resolveImageUrl:u=>u}
   if(name==='@shared/utils/login')return realLogin?load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/utils/login.ts','utf8')):{requestLogin:async()=>{throw new Error('Unused login')}}
+  if(name==='@shared/utils/portalSwitch'||name==='@shared/utils/sessionRefresh'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/'+name.slice(8)+'.ts','utf8')));return cache.get(name)}
   if(name==='@shared/composables/useStudentContext')return {STUDENT_CONTEXT_KEY:'fixture'}
   if(name==='@shared/composables/useToast')return {useToast:()=>({showToast:(...args)=>toasts.push(args)})}
   if(name==='@shared/utils/record')return {formatTime:()=>'',getSubjectClass:()=>''}
@@ -54,7 +55,9 @@ for(const stage of ['homework','batch-get','stats'])for(const action of ['switch
  if(action!=='unmount')h.dispose()
 })
 test('no vocabulary row makes zero batch/stats calls; ordinary and periodic retain their detail routes',async()=>{
- const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'normal',homeworkType:'Normal',subject:3},{id:'periodic',homeworkType:'PeriodicCheckIn',subject:3}],pageMeta:{totalCount:2,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1)
+ const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'normal',homeworkType:'Normal',subject:3},{id:'periodic',homeworkType:'PeriodicCheckIn',subject:3}],pageMeta:{totalCount:2,totalPages:1}}));await state.loadRecords()
+ // The 作业 card reads the periodic task's own progress in the background; nothing vocabulary-related is requested.
+ assert.equal(h.requests.filter(r=>/batch-get|plans\/stats/.test(r.url??r.path??String(r))).length,0);assert.equal(h.requests.filter(r=>/\/api\/homework\?/.test(r.url??r.path??String(r))).length,1)
  state.handleCardClick(state.recordList.value[0]);assert.equal(state.showNormalHomework.value,true);state.handleCardClick(state.recordList.value[1]);assert.equal(state.showTaskProgress.value,true);h.dispose()
 })
 test('list stats failure preserves same-plan successful snapshot with explicit retry, missing stays missing',async()=>{
