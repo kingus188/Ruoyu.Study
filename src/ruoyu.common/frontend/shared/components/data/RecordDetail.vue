@@ -293,49 +293,51 @@ const handleReanalyze = async () => {
 }
 </script>
 
-<style scoped>
-:deep(.drawer-container.detail-drawer) {
+<style>
+/* BaseDrawer teleports to <body>, so scoped :deep() rules never reach its container;
+   these rules are global and keyed by this drawer's class instead. */
+.drawer-overlay > .drawer-container.detail-drawer {
   max-height: 85vh;
 }
 
-:deep(.drawer-container.detail-drawer .drawer-header) {
+.drawer-overlay > .drawer-container.detail-drawer .drawer-header {
   padding: 12px 12px 0;
 }
 
-:deep(.drawer-container.detail-drawer .drawer-handle) {
+.drawer-overlay > .drawer-container.detail-drawer .drawer-handle {
   margin-bottom: 0;
   border-radius: 100px;
 }
 
-:deep(.drawer-container.detail-drawer .drawer-body) {
+.drawer-overlay > .drawer-container.detail-drawer .drawer-body {
   padding: 12px 20px max(20px, env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
-  :deep(.drawer-container.detail-drawer) {
+  .drawer-overlay > .drawer-container.detail-drawer {
     border-radius: var(--radius-xl);
     max-height: 90vh;
   }
-  :deep(.drawer-container.detail-drawer .drawer-handle) {
+  .drawer-overlay > .drawer-container.detail-drawer .drawer-handle {
     display: none;
   }
 }
 
 @media (min-width: 1024px) {
-  :deep(.drawer-overlay) {
-    padding: 24px;
+  .drawer-overlay > .drawer-container.detail-drawer {
+    width: min(1100px, calc(100vw - 48px));
+    max-width: none;
   }
-  :deep(.drawer-container.detail-drawer) {
-    max-width: 1100px;
-  }
-  :deep(.drawer-container.detail-drawer .drawer-header) {
+  .drawer-overlay > .drawer-container.detail-drawer .drawer-header {
     padding: 12px 12px 0;
   }
-  :deep(.drawer-container.detail-drawer .drawer-body) {
+  .drawer-overlay > .drawer-container.detail-drawer .drawer-body {
     padding: 0 20px 20px;
   }
 }
+</style>
 
+<style scoped>
 .detail-loading {
   display: flex;
   flex-direction: column;
@@ -642,7 +644,8 @@ const handleReanalyze = async () => {
 
 .detail-meta-list {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* One column: the root cause is a sentence, and the reanalyze action sits below it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -678,6 +681,7 @@ const handleReanalyze = async () => {
   cursor: pointer;
   transition: all 0.2s var(--ease-out-quart, ease);
   align-self: flex-start;
+  justify-self: start;
 }
 
 .detail-reanalyze-btn:hover:not(:disabled) {
@@ -699,6 +703,7 @@ const handleReanalyze = async () => {
   font-size: 12px;
   line-height: 1.4;
   align-self: flex-start;
+  justify-self: start;
 }
 
 .detail-reanalyze-status.status-pending,
