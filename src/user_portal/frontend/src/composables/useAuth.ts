@@ -11,6 +11,9 @@ const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
 // True while restoreSession waits for this Portal's stored credentials to be renewed.
 const isRestoringSession = ref(false)
+// Bumped by every sign-in and logout, so a late /me answer cannot apply to a newer session.
+let sessionGeneration = 0
+const ME_TIMEOUT_MS = 10_000
 const userInfo = ref<UserInfo | null>(null)
 const authToken = ref<string | null>(null)
 const students = ref<Student[]>([])
@@ -137,6 +140,7 @@ export function useAuth() {
     const data = await requestLogin<LoginResponse>(credentials, path => `/${path}`, signal)
     signal?.throwIfAborted()
 
+    sessionGeneration++
     isLoggedIn.value = true
     authToken.value = data.accessToken
     userInfo.value = data.userInfo
@@ -158,6 +162,7 @@ export function useAuth() {
   }
 
   const logout = () => {
+    sessionGeneration++
     isLoggedIn.value = false
     userInfo.value = null
     authToken.value = null
@@ -288,15 +293,19 @@ export function useAuth() {
       isLoggedIn.value = true
     }
 
+    const generation = sessionGeneration
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), ME_TIMEOUT_MS)
     try {
       const response = await sendWithSession({ ...session, token }, accessToken => fetch('/api/auth/me', {
-        headers: { 'Authorization': `Bearer ${accessToken}` }
+        headers: { 'Authorization': `Bearer ${accessToken}` },
+        signal: controller.signal,
       }))
 
       if (response.ok) {
           const data = await response.json()
-          // A logout while /me was in flight must not bring the session back.
-          if (data.success && authToken.value) {
+          // A logout or another sign-in while /me was in flight discards its answer.
+          if (data.success && authToken.value && generation === sessionGeneration) {
             userInfo.value = data.userInfo
             students.value = data.students || []
             hasStudent.value = data.hasStudent !== false
@@ -308,6 +317,8 @@ export function useAuth() {
           checkTeacherPermission()
       }
       } catch {
+      } finally {
+        clearTimeout(timer)
       }
   }
 
