@@ -227,3 +227,67 @@ for (const action of ['switch', 'logout', 'dispose']) test(`teacher line clears 
   assert.doesNotMatch(await p.html(), /调整了这个计划/)
   p.dispose()
 })
+
+// ===== ADR-0019 continuous plans: ordered books, student expansion on teacher-controlled plans =====
+
+const putBodies = h => h.requests.filter(r => r.options.method === 'PUT').map(r => JSON.parse(r.options.body))
+
+test('teacher plan: appending units and a book sends the full book list and keeps the daily count', async () => {
+  const h = harness(backend({ active: plan({ controller: 'Teacher', unitIds: ['unit-b'] }), latestFinished: null }))
+  await flush()
+  assert.equal(h.state.currentLocked.value, true)
+  assert.equal(h.state.lockedUnit('unit-b'), true)
+  assert.equal(h.state.lockedUnit('unit-a'), false)
+  // The teacher's book stays and cannot be removed or replaced.
+  await h.state.selectBook('book-b'); await h.state.removeSegment(0)
+  assert.equal(h.state.bookId.value, 'book-a'); assert.equal(h.state.segments.value.length, 1)
+  h.state.unitIds.value = ['unit-b', 'unit-a']
+  await h.state.addSegment(); await h.state.selectBook('book-b')
+  assert.equal(h.state.segmentIndex.value, 1)
+  assert.equal(h.state.canSave.value, true)
+  await h.state.save()
+  assert.deepEqual(putBodies(h), [{ version: 1, segments: [{ bookId: 'book-a', unitIds: ['unit-b', 'unit-a'] }, { bookId: 'book-b', unitIds: null }], dailyNewWords: 20 }])
+  h.dispose()
+})
+
+test('teacher plan: turning partial units into the whole book is an expansion; narrowing is blocked before any write', async () => {
+  const h = harness(backend({ active: plan({ controller: 'Teacher' }), latestFinished: null }))
+  await flush()
+  h.state.unitIds.value = ['unit-a']
+  assert.equal(h.state.expansionValid.value, false)
+  assert.equal(h.state.canSave.value, false)
+  await h.state.save()
+  assert.equal(putBodies(h).length, 0)
+  assert.match(h.state.error.value, /只能追加词书或单元/)
+  h.state.unitIds.value = []
+  assert.equal(h.state.expansionValid.value, true)
+  await h.state.save()
+  assert.deepEqual(putBodies(h), [{ version: 1, segments: [{ bookId: 'book-a', unitIds: null }], dailyNewWords: 20 }])
+  h.dispose()
+})
+
+test('own plan: a second book switches to the book list contract and books cannot repeat', async () => {
+  const h = harness(backend({ active: plan(), latestFinished: null }))
+  await flush()
+  await h.state.addSegment()
+  await h.state.selectBook('book-a')
+  assert.equal(h.state.bookId.value, '', 'a book already in the plan cannot be chosen again')
+  assert.equal(h.state.usedElsewhere('book-a'), true)
+  await h.state.selectBook('book-b'); h.state.unitIds.value = ['unit-a']
+  await h.state.selectSegment(0)
+  assert.deepEqual([...h.state.unitIds.value], ['unit-b', 'unit-a'])
+  await h.state.save()
+  assert.deepEqual(putBodies(h), [{ version: 1, segments: [{ bookId: 'book-a', unitIds: ['unit-b', 'unit-a'] }, { bookId: 'book-b', unitIds: ['unit-a'] }], dailyNewWords: 20 }])
+  h.dispose()
+})
+
+test('the page lists teacher books in order, explains expansion and never says a plan completed by itself', async () => {
+  const active = plan({ controller: 'Teacher', totalWords: 80, startDate: '2026-10-01', segments: [{ bookId: 'book-a', unitIds: ['unit-b', 'unit-a'] }, { bookId: 'book-b', unitIds: null }] })
+  const p = page(backend({ active, latestFinished: null }))
+  await flush()
+  const html = await p.html()
+  for (const text of ['学习顺序', '老师安排', 'Fixture B · 整书', '2 本书', '可以追加词书或单元、提高每日新词', '新词学完后计划不会结束', '可以在老师安排的单元后追加单元，或改为整本书', '＋ 追加词书'])
+    assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, /只能提高每日数量/)
+  p.dispose()
+})

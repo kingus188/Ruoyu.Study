@@ -113,7 +113,7 @@ const statusKey = computed(() => {
 })
 
 const statusLabel = computed(() => {
-  if (props.item.homeworkType === 'VocabularyPlan') return props.planStats && !props.planStats.missing ? vocabularyPlanStatus(props.planStats.status) : '背单词计划'
+  if (props.item.homeworkType === 'VocabularyPlan') return props.planStats && !props.planStats.missing ? vocabularyPlanStatus(props.planStats.status, props.planStats.learningProgress) : '背单词计划'
   const map: Record<number, string> = { 1: '待提交', 2: '已提交', 3: '已批阅' }
   return map[props.item.status] || '待提交'
 })

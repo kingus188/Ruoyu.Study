@@ -298,7 +298,7 @@ test('overview with an active plan offers 调整计划 that emits the plan id; w
       await settle()
       const view = c.render()
       if (withActive) {
-        assert.match(view.text, /学生自建的计划，调整后仍由学生管理/)
+        assert.match(view.text, /学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每日新词/)
         assert.equal(view.button('去新建任务'), undefined)
         view.button('调整计划').props.onClick()
         assert.deepEqual(h.events.at(-1), ['adjust-plan', 'plan-student-b'])
@@ -322,7 +322,7 @@ test('student-controlled plan detail offers adjust and end with an explanation a
   try {
     await settle()
     const view = c.render()
-    assert.match(view.text, /这是学生自己建的计划，调整后仍由学生管理，学生也可以再改/)
+    assert.match(view.text, /这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每日新词，不能缩小范围或结束计划/)
     assert.ok(view.button('调整计划'))
     assert.ok(view.button('结束计划'))
     assert.equal(view.button('撤销指派'), undefined)
@@ -341,7 +341,7 @@ test('teacher-controlled plan detail offers adjust and end side by side and revo
     assert.ok(view.button('结束计划'))
     const revoke = view.button('撤销指派')
     assert.equal(revoke.props.class, 'revoke-link', 'revoke is a text link, not a full-width button')
-    assert.match(view.text, /这是教师安排的计划。调整参数不会改变控制方；撤销指派会把计划交还学生/)
+    assert.match(view.text, /这是教师控制的计划。学生只能追加词书或单元、调高每日新词；撤销指派会把计划交还学生/)
     assert.doesNotMatch(view.text, /这是学生自己建的计划/)
     revoke.props.onClick(); await settle()
     assert.equal(c.ui.showRevokeConfirm.value, true, 'revoking still asks for confirmation')

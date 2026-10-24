@@ -1,7 +1,8 @@
 export interface VocabularyToday {
   planId: string
   localDate: string
-  newWords: { target: number; learned: number }
+  /** exhausted: the plan scope has no new words left today (absent from older Student versions). */
+  newWords: { target: number; learned: number; exhausted?: boolean }
   review: { inScopeRequired: number; inScopeCompleted: number; allDue: number }
   dayCompleted: boolean
   completedAt: string | null

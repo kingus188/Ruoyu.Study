@@ -20,7 +20,7 @@ public sealed class VocabularyFreeReviewMigrationPostgresTests
         await using var fixture = await FreeReviewFixture.CreateAsync(migrate: false);
         await using (var context = fixture.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
         await fixture.SeedStudentAsync(fixture.StudentId);
-        var plan = await fixture.PlanAsync(VocabPlanStatus.Ended); await fixture.CardAsync(firstPlan: plan);
+        var plan = await fixture.LegacyPlanAsync(VocabPlanStatus.Ended); await fixture.CardAsync(firstPlan: plan);
         // Use the actual legacy columns; current EF entities also contain later migrations' fields.
         var questionId = Guid.NewGuid();
         await fixture.ExecuteAsync($"""

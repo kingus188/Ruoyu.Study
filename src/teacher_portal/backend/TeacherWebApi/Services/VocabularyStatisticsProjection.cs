@@ -125,6 +125,29 @@ internal static class VocabularyStatisticsProjection
         if (!data.ContainsKey("unitIds") || (data["unitIds"] is not null && data["unitIds"] is not JsonArray)) throw Invalid();
         if (data["unitIds"] is JsonArray units && units.Any(unit => !Valid(unit, "s"))) throw Invalid();
         result["unitIds"] = data["unitIds"]?.DeepClone();
+        result["segments"] = Segments(data);
+        return result;
+    }
+    /// <summary>
+    /// Ordered book list (ADR-0019 continuous plans). An upstream without segments is read as one
+    /// segment built from bookId / unitIds; the first segment must match those legacy fields.
+    /// </summary>
+    private static JsonArray Segments(JsonObject data)
+    {
+        if (!data.ContainsKey("segments"))
+            return new JsonArray(new JsonObject { ["bookId"] = data["bookId"]!.DeepClone(), ["unitIds"] = data["unitIds"]?.DeepClone() });
+        if (data["segments"] is not JsonArray segments || segments.Count == 0) throw Invalid();
+        var result = new JsonArray();
+        var books = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in segments)
+        {
+            var segment = Object(node);
+            if (!Valid(segment["bookId"], "s") || !books.Add(segment["bookId"]!.GetValue<string>())) throw Invalid();
+            if (!segment.ContainsKey("unitIds") || (segment["unitIds"] is not null && segment["unitIds"] is not JsonArray)) throw Invalid();
+            if (segment["unitIds"] is JsonArray units && units.Any(unit => !Valid(unit, "s"))) throw Invalid();
+            result.Add(new JsonObject { ["bookId"] = segment["bookId"]!.DeepClone(), ["unitIds"] = segment["unitIds"]?.DeepClone() });
+        }
+        if (result[0]!["bookId"]!.GetValue<string>() != data["bookId"]!.GetValue<string>()) throw Invalid();
         return result;
     }
     private static JsonObject Fields(JsonObject source, string definitions)

@@ -76,7 +76,14 @@ for(const action of ['switch','logout','close','unmount','replace-plan'])test(`d
 })
 test('true statistics template displays statuses, zero denominators and unclamped ratios',async()=>{
  const file=frontend+'/src/components/VocabularyPlanStatistics.vue',d=compiler.parse(fs.readFileSync(file,'utf8')).descriptor,template=compiler.compileTemplate({source:d.template.content,filename:file,id:'statistics'}),exports={};const code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;vm.runInNewContext('(function(require,exports){'+code+'})')(()=>vue,exports)
- for(const status of ['Active','Completed','Ended']){const value={...stats(),status,totalWords:0};const html=await renderToString(vue.createSSRApp({setup:()=>({stats:value,error:'',loading:false,percentage:v=>`${v*100}%`,statusLabel:s=>({Active:'进行中',Completed:'已完成',Ended:'已结束'}[s])}),render:exports.render}));for(const text of ['12 / 0','120%','150%','已在其他计划中学过 4 个'])assert.ok(html.includes(text),text)}
+ for(const status of ['Active','Completed','Ended']){const value={...stats(),status,totalWords:0};const html=await renderToString(vue.createSSRApp({setup:()=>({stats:value,error:'',loading:false,percentage:v=>`${v*100}%`,vocabPlanStatusLabel:realStatusLabel()}),render:exports.render}));for(const text of ['12 / 0','120%','150%','已在其他计划中学过 4 个',status==='Active'?'新词已学完 · 复习中':status==='Completed'?'已完成':'已结束'])assert.ok(html.includes(text),text)}
+})
+// The real status helper: an Active plan whose scope is learned reads "新词已学完 · 复习中", never "已完成".
+function realStatusLabel(){const exports={},code=ts.transpileModule(fs.readFileSync(frontend+'/src/composables/useVocabulary.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext('(function(require,exports){'+code+'})')(()=>({useAuth:()=>({})}),exports);return exports.vocabPlanStatusLabel}
+test('continuous plan status labels distinguish a learned scope from a historical completion',()=>{
+ const label=realStatusLabel()
+ assert.equal(label('Active',0.5),'进行中');assert.equal(label('Active',1),'新词已学完 · 复习中');assert.equal(label('Active',null),'进行中')
+ assert.equal(label('Completed',1),'已完成');assert.equal(label('Ended',0.2),'已结束')
 })
 
 for(const action of ['switch','logout','disable','unmount','retry'])test(`statistics composable ${action} cancels and rejects late snapshot`,async()=>{

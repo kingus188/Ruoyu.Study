@@ -13,11 +13,19 @@ export interface VocabularyUnit {
   wordCount: number
   meaningCount: number
 }
+/** One book of a plan scope: ordered units, null or empty = whole book. */
+export interface VocabularyPlanSegment {
+  bookId: string
+  unitIds: string[] | null
+}
 export interface VocabularyPlan {
   id: string
   studentId: string
+  /** First book (compatibility field); the full scope is in segments. */
   bookId: string
   unitIds: string[] | null
+  /** Ordered books (ADR-0019 continuous plans); responses from older Student versions omit it. */
+  segments?: VocabularyPlanSegment[] | null
   dailyNewWords: number
   controller: 'Student' | 'Teacher'
   controllerTeacherId?: string | null
@@ -31,6 +39,10 @@ export interface VocabularyPlan {
   teacherAdjustedAt?: string | null
 }
 export interface VocabularyPlans { active: VocabularyPlan | null; latestFinished: VocabularyPlan | null }
+
+/** Ordered books of a plan; a response without segments is one book. */
+export const planSegments = (plan: VocabularyPlan): VocabularyPlanSegment[] =>
+  plan.segments?.length ? plan.segments : [{ bookId: plan.bookId, unitIds: plan.unitIds }]
 
 const isoInstant = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
 /**

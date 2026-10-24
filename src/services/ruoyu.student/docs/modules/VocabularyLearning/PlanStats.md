@@ -16,19 +16,22 @@
 | 字段 | 口径 |
 |---|---|
 | planId / missing | 不存在时仅返回这两个字段，missing=true；学生删除使计划级联删除 |
-| studentId / status | 存在计划的学生归属与 Active/Completed/Ended 字符串 |
-| totalWords | 既有计划快照，不随本次词库读取刷新 |
-| learnedWords | 当前 bookId/unitIds 范围中，存在对应学生与精确 wordKey/meaningKey 卡的去重 wordKey 数；多义、跨书同键与短语都按一个词计 |
+| studentId / status | 存在计划的学生归属与 Active/Completed/Ended 字符串（Completed 仅历史；进行中且进度达到 100% 仍为 Active） |
+| totalWords | 既有计划快照（全部书段去重单词数），不随本次词库读取刷新 |
+| learnedWords | 当前全部书段范围中，存在对应学生与精确 wordKey/meaningKey 卡的去重 wordKey 数；多义、跨书同键与短语都按一个词计 |
 | learningProgress | learnedWords/totalWords，零分母为 0；不夹到 100%，词库变化可能使当前已学数超过旧总数快照 |
 | previouslyLearnedWords | 已学范围中，卡的 first_learned_plan_id 非空且不同于该计划的去重 wordKey 数；NULL 不能证明在其他计划学过，不计入 |
 | checkInDays | 统计窗口内 completed_at 非空的计划日数；与 new_words_learned 数量无关 |
-| elapsedDays | 本地开始日到 Active 的今日或终态结束日，首尾包含、至少 1 日 |
+| elapsedDays | 本地开始日到 Active 的今日或终态结束日，首尾包含，扣除历史恢复空档后至少 1 日 |
 | checkInRate | checkInDays/elapsedDays，比例值而非百分数 |
 
 创建接口未携带时区且旧 start_date 为 UTC 日期，统计从 created_at 加请求偏移计算开始日；
 Completed/Ended 从不可再修改的最终 updated_at 加同一偏移计算结束日。Active 的今日使用一次捕获的请求时刻。
 只计窗口内 local_date，不回写存储、不迁移历史日期；提高每日数量不会改变日历分母，终态分母不随时间增长。
-范围中已删除的词义不再命中，历史卡仍保留。同 scope 在一次请求内只读取一次，跨请求没有缓存。
+被一次性迁移恢复的计划（[ADR-0019「持续计划」](../../../../../../docs/adr/0019-vocabulary-learning-context.md#持续计划)）从分母扣除空档：
+最后一次 `complete` 变更所在本地日的次日，到其后最近的 `reactivate` 所在本地日的前一日（按同一偏移换算，截断在统计窗口内）；
+complete 当天与 reactivate 当天仍计入。没有 reactivate 的计划不扣除。
+范围中已删除的词义不再命中，历史卡仍保留。同一有序书段列表在一次请求内只读取一次（逐段读取词条，同一卡键只计一次），跨请求没有缓存。
 
 | HTTP / code | 情形 |
 |---|---|
@@ -42,7 +45,7 @@ Completed/Ended 从不可再修改的最终 updated_at 加同一偏移计算结�
 ## 一致性与实现边界
 
 显式 `REPEATABLE READ READ ONLY` 事务覆盖计划读取、范围获取后的卡聚合与计划日聚合。
-计划只投影所需八列；参数化 JSON 关系表按 student_id、word_key、meaning_key 三列匹配，
+计划查询投影所需列，并以两个 LATERAL 子查询同时读出每个计划最近的 reactivate 与其前最近的 complete 时间；参数化 JSON 关系表按 student_id、word_key、meaning_key 三列匹配，
 SQL 集合聚合按词去重，不拼接复合键，不逐计划/逐词查询。
 存在计划时固定三条数据 SELECT，另有 SET TRANSACTION READ ONLY；全缺失时一条 SELECT。
 沿用现有索引，不读评分日志，不增加迁移或依赖。退出与取消释放事务并回滚，不 SaveChanges。
@@ -51,7 +54,7 @@ SQL 集合聚合按词去重，不拼接复合键，不逐计划/逐词查询。
 
 ## 验证入口
 
-- `Tests/Vocabulary/VocabularyPlanStatsServiceTests.cs`：范围复用/精确键去重、输入顺序、比例与时区窗口、终态、取消和失败释放。
+- `Tests/Vocabulary/VocabularyPlanStatsServiceTests.cs`：范围复用/精确键去重、多书段读取、输入顺序、比例与时区窗口、恢复空档扣除（端到端场景 28）、终态、取消和失败释放。
 - `Tests/Vocabulary/VocabularyPlanStatsHttpEndpointTests.cs`：真实动态 loopback Kestrel、信封/字段/输入/上限、固定 503 与请求取消。
 - `Tests/VocabularyPlanStatsPostgresTests.cs`：PG15 随机数据库、学生隔离/NULL 首次计划/范围删除、多义短语与分隔符碰撞、日历窗口、并发快照、进行中 SQL 取消、所有路径数据指纹不变。
   性能使用 5000 卡与 2 万日志、200 范围词条/两页受控快速 HTTP 词库；单计划与 100 计划分别在独立新测试进程运行。

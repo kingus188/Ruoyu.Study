@@ -37,6 +37,9 @@ public sealed class VocabularyPlanServiceResult
     };
 }
 
+/// <summary>One book of a plan scope: bookId plus optional ordered unit ids (null = whole book).</summary>
+public sealed record VocabularyPlanSegment(string BookId, List<string>? UnitIds);
+
 /// <summary>
 /// HTTP client for the Student service vocabulary endpoints (IKKT4Z). The Student service is
 /// a trusted internal service (ADR-0002/ADR-0019): it receives no user JWT, and the BFF
@@ -97,6 +100,32 @@ public class VocabularyPlanProxyService
         {
             body["unitIds"] = new JsonArray(unitIds.Select(id => JsonValue.Create(id)!).ToArray());
         }
+        if (dailyNewWords.HasValue)
+        {
+            body["dailyNewWords"] = dailyNewWords.Value;
+        }
+        return SendAsync("PUT", $"api/vocabulary/plans/{planId}", body, ct);
+    }
+
+    // PUT /api/vocabulary/plans/{planId} with the complete ordered book list (actor=teacher).
+    // A teacher adjusting a student-controlled plan takes control of it (ADR-0019 continuous plans).
+    public virtual Task<VocabularyPlanServiceResult> UpdatePlanSegmentsAsync(
+        Guid planId, Guid teacherId, int version, IReadOnlyList<VocabularyPlanSegment> segments, int? dailyNewWords, CancellationToken ct)
+    {
+        var body = new JsonObject
+        {
+            ["actor"] = new JsonObject
+            {
+                ["type"] = "teacher",
+                ["teacherId"] = teacherId.ToString(),
+            },
+            ["version"] = version,
+            ["segments"] = new JsonArray(segments.Select(segment => (JsonNode)new JsonObject
+            {
+                ["bookId"] = segment.BookId,
+                ["unitIds"] = segment.UnitIds is null ? null : new JsonArray(segment.UnitIds.Select(id => JsonValue.Create(id)!).ToArray()),
+            }).ToArray()),
+        };
         if (dailyNewWords.HasValue)
         {
             body["dailyNewWords"] = dailyNewWords.Value;

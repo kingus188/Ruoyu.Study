@@ -18,7 +18,8 @@ public enum VocabQuestionMode
 /// 每日新词与复习编排、出题与判分（IKKT4V）。状态规则以 ADR-0019 统一语义模型为唯一权威：
 /// 新词 = 范围内尚无任何对应卡的单词（一个单词的未学词义同一天一起出，计数按单词）；
 /// 今日复习 = 该学生所有到期卡（不限书），其中计划范围内的计入当天打卡要求（首日快照）；
-/// 再学一组在打卡完成后继续取新词；范围内全部单词都已有卡时计划 Completed 并刷新 total_words。
+/// 再学一组在打卡完成后继续取新词。范围按书段顺序展开（「持续计划」节）；范围内已无可学新词时
+/// 计划保持 Active（只刷新 total_words），当日记“新词已学完”；当日至少有一项任务且全部完成才打卡。
 /// 出题只经 IVocabularyQuestionGenerator 端口；正确选项 ID 只落库，不进入任何返回视图。
 /// 判分：错/不认识 → Again；对且用时超阈值 → Hard；否则 Good；每题至多评分一次
 /// （attempt 与 issued_question 一对一，唯一约束兜底并发重复提交）。
@@ -106,7 +107,8 @@ public sealed class VocabularyLearningService
             allDue,
             day.CompletedAt,
             day.CompletedAt is not null,
-            teacherAdjustedAt);
+            teacherAdjustedAt,
+            day.NewWordsExhausted);
     }
 
     // ===== 发题 =====
@@ -146,12 +148,20 @@ public sealed class VocabularyLearningService
             return VocabNextQuestionOutcome.Done("new-words-completed");
         }
 
+        if (day?.NewWordsExhausted == true)
+        {
+            // 当日已确认范围内没有可学新词；追加范围会清除该标记。
+            return VocabNextQuestionOutcome.Done("scope-exhausted");
+        }
+
         var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
         var batch = await PickNewWordQuestionsAsync(plan, kind, scope, now, cancellationToken).ConfigureAwait(false);
         if (batch.Count == 0)
         {
-            // 范围内全部单词都已有卡（或在途）：计划 Completed 并刷新 total_words。
-            await CompleteScopeExhaustedPlanAsync(plan, scope, cancellationToken).ConfigureAwait(false);
+            // 范围内全部单词都已有卡（或在途）：计划保持 Active，当日新词视为完成，并刷新 total_words。
+            await MarkNewWordsExhaustedAsync(plan, localDate, cancellationToken).ConfigureAwait(false);
+            var scopeWordCount = scope.Select(item => item.Entry.NormalizedWord).Distinct(StringComparer.Ordinal).Count();
+            await _planService.RefreshTotalWordsAsync(plan.Id, plan.Version, scopeWordCount, cancellationToken).ConfigureAwait(false);
             return VocabNextQuestionOutcome.Done("scope-exhausted");
         }
 
@@ -341,15 +351,19 @@ public sealed class VocabularyLearningService
 
         var now = DateTimeOffset.UtcNow;
         List<CardKey> dueInScope;
+        var newWordsExhausted = false;
         try
         {
             var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
-            var scopeKeys = scope.Select(entry => new CardKey(entry.NormalizedWord, entry.MeaningKey)).ToHashSet();
+            var scopeKeys = scope.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
             var dueCards = await _memoryService.GetDueAsync(plan.StudentId, now, limit: DaySnapshotDueLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
             dueInScope = dueCards
                 .Where(card => scopeKeys.Contains(new CardKey(card.WordKey, card.MeaningKey)))
                 .Select(card => new CardKey(card.WordKey, card.MeaningKey))
                 .ToList();
+            // 每个范围内词义都已有卡 = 当日没有可学新词（学习页据此提示追加范围）。
+            var existingKeys = await _cardRepository.FindExistingKeysAsync(plan.StudentId, scopeKeys, cancellationToken).ConfigureAwait(false);
+            newWordsExhausted = existingKeys.Count >= scopeKeys.Count;
         }
         catch (VocabCatalogUnavailableException) when (tolerateCatalogFailure)
         {
@@ -366,6 +380,7 @@ public sealed class VocabularyLearningService
             DueInScope = dueInScope,
             ReviewedInScope = [],
             CompletedAt = null,
+            NewWordsExhausted = newWordsExhausted,
             Version = 0,
             CreatedAt = now,
             UpdatedAt = now,
@@ -398,10 +413,56 @@ public sealed class VocabularyLearningService
         await UpdateDayWithRetryAsync(day, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 当日打卡（「持续计划」节）：至少有一项任务（学过新词或有范围内到期复习）；新词达到当日目标或
+    /// 范围内已无可学新词；范围内到期复习全部完成。
+    /// </summary>
     private static bool IsDayComplete(VocabPlanDayModel day) =>
-        day.NewWordsLearned >= day.NewWordsTarget &&
+        (day.NewWordsLearned >= 1 || day.DueInScope.Count > 0) &&
+        (day.NewWordsLearned >= day.NewWordsTarget || day.NewWordsExhausted) &&
         day.ReviewedInScope.Count >= day.DueInScope.Count &&
         day.DueInScope.All(key => day.ReviewedInScope.Contains(key));
+
+    /// <summary>
+    /// 记录当日范围内已无可学新词并按新条件判定打卡。PlanDay 不存在时先生成；并发冲突时重读后重放，
+    /// 期间计划被修改（范围可能已扩大）则放弃标记，由下一次取题重新判断。
+    /// </summary>
+    private async Task MarkNewWordsExhaustedAsync(VocabPlanModel plan, DateOnly localDate, CancellationToken cancellationToken)
+    {
+        for (var attemptIndex = 0; ; attemptIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var day = await GetOrCreateDayAsync(plan, localDate, tolerateCatalogFailure: false, cancellationToken).ConfigureAwait(false);
+            var current = await _planRepository.FindByIdAsync(plan.Id, cancellationToken).ConfigureAwait(false);
+            if (current is null || current.Version != plan.Version)
+            {
+                return;
+            }
+
+            var changed = !day.NewWordsExhausted;
+            day.NewWordsExhausted = true;
+            if (day.CompletedAt is null && IsDayComplete(day))
+            {
+                day.CompletedAt = DateTimeOffset.UtcNow;
+                changed = true;
+            }
+            if (!changed)
+            {
+                return;
+            }
+
+            try
+            {
+                await _planDayRepository.UpdateAsync(day, cancellationToken).ConfigureAwait(false);
+                await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (VocabPlanDayConflictException) when (attemptIndex < 4)
+            {
+                _unitOfWork.DiscardChanges();
+            }
+        }
+    }
 
     /// <summary>作答后的 PlanDay 增量：新词计数（按单词）、范围内复习集合、完成判定。</summary>
     private async Task ApplyDayProgressAsync(VocabIssuedQuestionModel question, VocabAttemptModel attempt, CancellationToken cancellationToken)
@@ -499,26 +560,26 @@ public sealed class VocabularyLearningService
         _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
 
-    private Task<IReadOnlyList<VocabularyScopeEntry>> ReadScopeAsync(VocabPlanModel plan, CancellationToken cancellationToken) =>
-        _scopeEntryReader.ReadOrderedScopeEntriesAsync(plan.BookId, plan.UnitIds, cancellationToken);
+    private Task<IReadOnlyList<VocabularyPlanScopeEntry>> ReadScopeAsync(VocabPlanModel plan, CancellationToken cancellationToken) =>
+        VocabularyPlanScopeEntry.ReadAsync(_scopeEntryReader, plan.Segments, cancellationToken);
 
     /// <summary>
-    /// 范围内按序取下一个可学单词（无任何对应卡、无在途新词题），为其全部未学词义发题。
+    /// 范围内按书段顺序取下一个可学单词（无任何对应卡、无在途新词题），为其全部未学词义发题。
     /// 一个单词的未学词义同一天一起出；计数按单词（作答时结算）。
     /// 返回空列表 = 范围内无可学新词。
     /// </summary>
     private async Task<List<VocabIssuedQuestionModel>> PickNewWordQuestionsAsync(
-        VocabPlanModel plan, VocabQuestionKind kind, IReadOnlyList<VocabularyScopeEntry> scope, DateTimeOffset now, CancellationToken cancellationToken)
+        VocabPlanModel plan, VocabQuestionKind kind, IReadOnlyList<VocabularyPlanScopeEntry> scope, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var words = scope
-            .GroupBy(entry => entry.NormalizedWord, StringComparer.Ordinal)
+            .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal)
             .Select(group => new { WordKey = group.Key, Meanings = group.ToList() })
             .ToList();
 
         for (var offset = 0; offset < words.Count; offset += WordChunkSize)
         {
             var chunk = words.Skip(offset).Take(WordChunkSize).ToList();
-            var chunkKeys = chunk.SelectMany(word => word.Meanings, (_, entry) => new CardKey(entry.NormalizedWord, entry.MeaningKey)).ToList();
+            var chunkKeys = chunk.SelectMany(word => word.Meanings, (_, item) => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToList();
             var existingKeys = await _cardRepository.FindExistingKeysAsync(plan.StudentId, chunkKeys, cancellationToken).ConfigureAwait(false);
             var pendingWordKeys = await _questionRepository.FindPendingNewWordKeysAsync(
                 plan.StudentId, chunk.Select(word => word.WordKey).ToList(), now, cancellationToken).ConfigureAwait(false);
@@ -530,7 +591,7 @@ public sealed class VocabularyLearningService
                     continue;
                 }
                 var unlearned = word.Meanings
-                    .Where(entry => !existingKeys.Contains(new CardKey(entry.NormalizedWord, entry.MeaningKey)))
+                    .Where(item => !existingKeys.Contains(new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
                     .ToList();
                 if (unlearned.Count == 0)
                 {
@@ -556,7 +617,7 @@ public sealed class VocabularyLearningService
     private async Task<List<VocabIssuedQuestionModel>> CreateQuestionsForMeaningsAsync(
         VocabPlanModel plan,
         VocabQuestionKind kind,
-        IReadOnlyList<VocabularyScopeEntry> meanings,
+        IReadOnlyList<VocabularyPlanScopeEntry> meanings,
         VocabQuestionDirection direction,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -564,10 +625,10 @@ public sealed class VocabularyLearningService
         var questions = new List<VocabIssuedQuestionModel>();
         for (var index = 0; index < meanings.Count; index++)
         {
-            var entry = meanings[index];
+            var item = meanings[index];
             var issuedAt = now.AddTicks(10 * (index + 1));
-            var unitId = plan.UnitIds is null ? null : entry.UnitId;
-            var question = await CreateQuestionAsync(plan.StudentId, plan.Id, plan.BookId, kind, entry, direction, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
+            var unitId = item.UnitScoped ? item.Entry.UnitId : null;
+            var question = await CreateQuestionAsync(plan.StudentId, plan.Id, item.BookId, kind, item.Entry, direction, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
             if (question is not null)
             {
                 questions.Add(question);
@@ -711,14 +772,6 @@ public sealed class VocabularyLearningService
             var last = dueCards[^1];
             cursor = new MemoryCardCursor(last.DueAt, last.WordKey, last.MeaningKey);
         }
-    }
-
-    /// <summary>范围内全部单词都已有卡：刷新 total_words 为当前范围词数并完成计划（幂等，单条 complete 留痕）。</summary>
-    private async Task CompleteScopeExhaustedPlanAsync(
-        VocabPlanModel plan, IReadOnlyList<VocabularyScopeEntry> scope, CancellationToken cancellationToken)
-    {
-        var scopeWordCount = scope.Select(entry => entry.NormalizedWord).Distinct(StringComparer.Ordinal).Count();
-        await _planService.MarkCompletedIfAllLearnedAsync(plan.Id, scopeWordCount, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<VocabAnswerResult> LoadFirstResultAsync(VocabIssuedQuestionModel question, CancellationToken cancellationToken)

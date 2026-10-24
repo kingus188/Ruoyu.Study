@@ -361,6 +361,23 @@ public class AdminVocabularyController : ControllerBase
             return ErrorResult(400, "VOCAB_UNIT_IDS_INVALID", "单元选择包含空值");
         }
 
+        // segments (the complete ordered book list) replaces the legacy first-book fields.
+        var segments = await ReadSegmentsAsync(ct);
+        if (segments.Error != null)
+        {
+            return segments.Error;
+        }
+        if (segments.Value != null)
+        {
+            if (bookId != null || unitIds != null)
+            {
+                return ErrorResult(400, "VOCAB_INVALID_REQUEST", "segments 不能与 bookId / unitIds 同时提交");
+            }
+            var segmentResult = await _vocabulary.UpdatePlanSegmentsAsync(
+                planId, gate.TeacherId!.Value, version.Value, segments.Value, dailyNewWords, ct);
+            return ToVocabularyActionResult(segmentResult);
+        }
+
         var result = await _vocabulary.UpdatePlanAsync(
             planId, gate.TeacherId!.Value, version.Value, bookId, unitIds, dailyNewWords, ct);
         return ToVocabularyActionResult(result);
@@ -995,6 +1012,65 @@ public class AdminVocabularyController : ControllerBase
         }
 
         return (null, null, result.Normalized);
+    }
+
+    /// <summary>
+    /// Reads the optional "segments" field of the buffered request body into canonical books:
+    /// an array of 1–20 objects with a non-empty string bookId and an optional string-array unitIds.
+    /// Unknown properties are dropped; case-variant duplicates and wrong types are rejected.
+    /// </summary>
+    private async Task<(List<VocabularyPlanSegment>? Value, IActionResult? Error)> ReadSegmentsAsync(CancellationToken ct)
+    {
+        Request.Body.Position = 0;
+        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
+        var body = await reader.ReadToEndAsync(ct);
+        if (JsonNode.Parse(body) is not JsonObject raw)
+        {
+            return (null, null);
+        }
+
+        var variants = raw.Where(kv => string.Equals(kv.Key, "segments", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (variants.Count == 0)
+        {
+            return (null, null);
+        }
+        var invalid = ErrorResult(400, "VOCAB_PLAN_SCOPE_INVALID", "词书范围格式无效");
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20)
+        {
+            return (null, invalid);
+        }
+
+        var segments = new List<VocabularyPlanSegment>();
+        foreach (var item in items)
+        {
+            if (item is not JsonObject rawItem)
+            {
+                return (null, invalid);
+            }
+            // unitIds: null means the whole book, like an omitted or empty list.
+            var itemObject = (JsonObject)rawItem.DeepClone();
+            foreach (var key in itemObject.Where(kv => kv.Value is null && string.Equals(kv.Key, "unitIds", StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList())
+            {
+                itemObject.Remove(key);
+            }
+            var parsed = HomeworkJsonParser.ParseRaw(itemObject, new[]
+            {
+                new HomeworkJsonParser.FieldDefinition("bookId", HomeworkJsonParser.FieldType.String),
+                new HomeworkJsonParser.FieldDefinition("unitIds", HomeworkJsonParser.FieldType.StringArray),
+            }, extractStudentId: false);
+            var segmentBookId = parsed.IsValid ? GetString(parsed.Normalized!, "bookId")?.Trim() : null;
+            if (string.IsNullOrEmpty(segmentBookId))
+            {
+                return (null, invalid);
+            }
+            var segmentUnits = GetStringList(parsed.Normalized!, "unitIds");
+            if (segmentUnits is { Count: > 0 } && segmentUnits.Any(string.IsNullOrWhiteSpace))
+            {
+                return (null, ErrorResult(400, "VOCAB_UNIT_IDS_INVALID", "单元选择包含空值"));
+            }
+            segments.Add(new VocabularyPlanSegment(segmentBookId, segmentUnits is { Count: > 0 } ? segmentUnits : null));
+        }
+        return (segments, null);
     }
 
     private static string? GetString(JsonObject obj, string name) =>

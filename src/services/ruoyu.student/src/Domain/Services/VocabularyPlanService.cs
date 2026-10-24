@@ -5,10 +5,11 @@ using Ruoyu.Study.Student.Domain.Repositories;
 namespace Ruoyu.Study.Student.Domain.Services;
 
 /// <summary>
-/// 词汇学习计划领域服务（IKKT4U）。状态规则以 ADR-0019 统一语义模型为唯一权威：
+/// 词汇学习计划领域服务（IKKT4U）。状态规则以 ADR-0019 统一语义模型与「持续计划」节为唯一权威：
 /// 每个 studentId 至多一个 Active（数据库部分唯一索引兜底）；所有修改按 version 串行并写一条
-/// vocab_plan_change；教师可修改任意进行中计划且不改变控制权（IKLY0I）；学生对教师控制的计划
-/// 只能提高 dailyNewWords，其余修改 403；词库故障在写入任何计划数据前抛出（不产生半条计划）。
+/// vocab_plan_change；计划不自动结束，只有 EndAsync 使其 Ended；教师修改学生控制的计划时同次转为
+/// 该教师控制；学生对教师控制的计划只能扩大范围或提高 dailyNewWords，其余修改 403；
+/// 词库故障在写入任何计划数据前抛出（不产生半条计划）。
 /// </summary>
 public sealed class VocabularyPlanService
 {
@@ -16,17 +17,20 @@ public sealed class VocabularyPlanService
 
     private readonly IVocabPlanRepository _planRepository;
     private readonly IVocabPlanChangeRepository _changeRepository;
+    private readonly IVocabPlanDayRepository _dayRepository;
     private readonly IVocabularyPlanScopeReader _scopeReader;
     private readonly IUnitOfWork _unitOfWork;
 
     public VocabularyPlanService(
         IVocabPlanRepository planRepository,
         IVocabPlanChangeRepository changeRepository,
+        IVocabPlanDayRepository dayRepository,
         IVocabularyPlanScopeReader scopeReader,
         IUnitOfWork unitOfWork)
     {
         _planRepository = planRepository;
         _changeRepository = changeRepository;
+        _dayRepository = dayRepository;
         _scopeReader = scopeReader;
         _unitOfWork = unitOfWork;
     }
@@ -51,24 +55,34 @@ public sealed class VocabularyPlanService
     public Task<List<VocabPlanModel>> ListByIdsAsync(IReadOnlyCollection<Guid> planIds, CancellationToken cancellationToken = default) =>
         _planRepository.ListByIdsAsync(planIds, cancellationToken);
 
-    /// <summary>
-    /// 创建计划。actor=teacher 时 controller=Teacher。先读词库范围（total_words 快照、空范围 400、
-    /// 词库错误在写入前抛出），再插入计划与 create 变更；并发创建由部分唯一索引兜底（409）。
-    /// </summary>
-    public async Task<VocabPlanModel> CreateAsync(
+    /// <summary>单书段创建（兼容原 bookId + unitIds 入参）。</summary>
+    public Task<VocabPlanModel> CreateAsync(
         Guid studentId,
         VocabPlanActor actor,
         string bookId,
         IReadOnlyList<string>? unitIds,
         int dailyNewWords,
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(studentId, actor, [new VocabPlanSegment(bookId, unitIds?.ToList())], dailyNewWords, cancellationToken);
+
+    /// <summary>
+    /// 创建计划。actor=teacher 时 controller=Teacher。先读词库范围（total_words 为全部书段去重单词数快照、
+    /// 空范围 400、词库错误在写入前抛出），再插入计划与 create 变更；并发创建由部分唯一索引兜底（409）。
+    /// </summary>
+    public async Task<VocabPlanModel> CreateAsync(
+        Guid studentId,
+        VocabPlanActor actor,
+        IReadOnlyList<VocabPlanSegment> segments,
+        int dailyNewWords,
         CancellationToken cancellationToken = default)
     {
+        var normalized = NormalizeSegments(segments);
         if (await _planRepository.FindActiveByStudentAsync(studentId, cancellationToken).ConfigureAwait(false) is not null)
         {
             throw new VocabPlanActiveExistsException();
         }
 
-        var scope = await _scopeReader.ReadScopeAsync(bookId, NormalizeUnitIds(unitIds), cancellationToken).ConfigureAwait(false);
+        var scope = await _scopeReader.ReadScopeAsync(normalized, cancellationToken).ConfigureAwait(false);
         if (scope.WordCount <= 0)
         {
             throw new VocabPlanScopeEmptyException();
@@ -79,8 +93,7 @@ public sealed class VocabularyPlanService
         {
             Id = Guid.NewGuid(),
             StudentId = studentId,
-            BookId = bookId,
-            UnitIds = NormalizeUnitIds(unitIds),
+            Segments = normalized,
             DailyNewWords = dailyNewWords,
             Controller = VocabPlanController.Student,
             ControllerTeacherId = null,
@@ -115,11 +128,8 @@ public sealed class VocabularyPlanService
     }
 
     /// <summary>
-    /// 修改计划。权限（ADR-0019「修改计划」，IKLY0I 修订 IKKT3Y 第 12 条）：教师可改任意进行中计划的
-    /// 全部字段（含学生自建计划；不需是控制教师，多教师后改生效），修改不改变 controller 与
-    /// controllerTeacherId；学生对自建计划可改全部字段，对教师控制的计划只能提高 dailyNewWords，
-    /// 其余或降低 → 403。version 不匹配 → 409 且不写变更。
-    /// 改范围（bookId/unitIds）时重读词库并重算 total_words。
+    /// 兼容原单书字段的修改：bookId / unitIds 只作用于第一个书段（省略 = 不变；显式空 unitIds = 整书），
+    /// 其余书段保持不变。权限与写入规则同书段列表修改。
     /// </summary>
     public async Task<VocabPlanModel> UpdateAsync(
         Guid planId,
@@ -131,40 +141,79 @@ public sealed class VocabularyPlanService
         CancellationToken cancellationToken = default)
     {
         var plan = await RequireActivePlanAsync(planId, cancellationToken).ConfigureAwait(false);
-        EnsureUpdateAllowed(actor, plan, bookId, unitIds, dailyNewWords);
+        List<VocabPlanSegment>? segments = null;
+        if (bookId is not null || unitIds is not null)
+        {
+            var first = plan.Segments[0];
+            segments = [new VocabPlanSegment(bookId ?? first.BookId, unitIds is null ? first.UnitIds : unitIds.ToList()), .. plan.Segments.Skip(1)];
+        }
+        return await UpdateAsync(plan, actor, expectedVersion, segments, dailyNewWords, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 修改计划。权限（ADR-0019「修改计划」与「持续计划」节）：教师可改任意进行中计划的全部字段，
+    /// 计划原为 controller=Student 时同次转为该教师控制（已是教师控制时 controllerTeacherId 不变）；
+    /// 学生对自建计划可改全部字段，对教师控制的计划只能扩大范围（末尾追加书段、在书段末尾追加单元、
+    /// 部分单元改整本书）或提高 dailyNewWords，任何缩小、调低或重排 → 403，计划不变。
+    /// version 不匹配 → 409 且不写变更。segments 提供时为完整的新书段列表，重读词库并重算 total_words；
+    /// 范围变化时清除该计划所有计划日（含已打卡的日）的“新词已学完”标记，completed_at 不变。
+    /// </summary>
+    public async Task<VocabPlanModel> UpdateAsync(
+        Guid planId,
+        VocabPlanActor actor,
+        int expectedVersion,
+        IReadOnlyList<VocabPlanSegment>? segments,
+        int? dailyNewWords,
+        CancellationToken cancellationToken = default)
+    {
+        var plan = await RequireActivePlanAsync(planId, cancellationToken).ConfigureAwait(false);
+        return await UpdateAsync(plan, actor, expectedVersion, segments, dailyNewWords, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<VocabPlanModel> UpdateAsync(
+        VocabPlanModel plan,
+        VocabPlanActor actor,
+        int expectedVersion,
+        IReadOnlyList<VocabPlanSegment>? segments,
+        int? dailyNewWords,
+        CancellationToken cancellationToken)
+    {
+        var normalized = segments is null ? null : NormalizeSegments(segments);
+        EnsureUpdateAllowed(actor, plan, normalized, dailyNewWords);
         EnsureVersion(plan, expectedVersion);
 
-        var normalizedUnitIds = unitIds is null ? null : NormalizeUnitIds(unitIds);
-        var scopeChanged = bookId is not null || unitIds is not null;
+        var scopeChanged = normalized is not null
+            && (normalized.Count != plan.Segments.Count || normalized.Where((segment, index) => !segment.SameAs(plan.Segments[index])).Any());
         var before = SerializeSnapshot(plan);
 
-        if (bookId is not null)
+        if (normalized is not null)
         {
-            plan.BookId = bookId;
-        }
-        if (normalizedUnitIds is not null)
-        {
-            plan.UnitIds = normalizedUnitIds;
-        }
-        else if (unitIds is not null)
-        {
-            // 调用方显式传空 unitIds = 回到整书范围。
-            plan.UnitIds = null;
+            plan.Segments = normalized;
         }
         if (dailyNewWords.HasValue)
         {
             plan.DailyNewWords = dailyNewWords.Value;
         }
-
-        if (scopeChanged)
+        if (actor.Type == VocabPlanActorType.Teacher && plan.Controller == VocabPlanController.Student)
         {
-            var scope = await _scopeReader.ReadScopeAsync(plan.BookId, plan.UnitIds, cancellationToken).ConfigureAwait(false);
+            // A teacher adjustment transfers control to that teacher; no homework row is created here.
+            plan.Controller = VocabPlanController.Teacher;
+            plan.ControllerTeacherId = actor.TeacherId;
+        }
+
+        if (normalized is not null)
+        {
+            var scope = await _scopeReader.ReadScopeAsync(plan.Segments, cancellationToken).ConfigureAwait(false);
             if (scope.WordCount <= 0)
             {
                 // 范围读取失败/为空：不落库，内存副本的改动也不会被保存。
                 throw new VocabPlanScopeEmptyException();
             }
             plan.TotalWords = scope.WordCount;
+        }
+        if (scopeChanged)
+        {
+            await _dayRepository.ClearNewWordsExhaustedAsync(plan.Id, cancellationToken).ConfigureAwait(false);
         }
 
         var after = SerializeSnapshot(plan);
@@ -210,7 +259,7 @@ public sealed class VocabularyPlanService
         return plan;
     }
 
-    /// <summary>结束计划（→ Ended）。学生只能结束 controller=Student 的计划；教师可结束任意。</summary>
+    /// <summary>结束计划（→ Ended），这是计划唯一的结束方式。学生只能结束 controller=Student 的计划；教师可结束任意。</summary>
     public async Task<VocabPlanModel> EndAsync(
         Guid planId, VocabPlanActor actor, CancellationToken cancellationToken = default)
     {
@@ -228,29 +277,32 @@ public sealed class VocabularyPlanService
     }
 
     /// <summary>
-    /// 最后一个新词学完时由每日学习任务调用（本项只提供状态转换与并发保护）：
-    /// Active → Completed 并写 complete 变更；已 Completed 幂等返回；已 Ended 保持 Ended 不复活。
-    /// 并发下的状态转换由 version 乐观并发保护。refreshedTotalWords 提供时随本次 complete
-    /// 一并刷新 total_words（学习编排发现范围内全部单词都已有卡时传入当前范围词数）。
+    /// 学习编排发现范围内已无可学新词时按当前范围词数刷新 total_words（「持续计划」：计划保持 Active，
+    /// 不写 PlanChange）。计划不是 Active、词数未变或版本已变时不做任何事；返回是否写入。
     /// </summary>
-    public async Task<VocabPlanModel?> MarkCompletedIfAllLearnedAsync(
-        Guid planId, int? refreshedTotalWords = null, CancellationToken cancellationToken = default)
+    public async Task<bool> RefreshTotalWordsAsync(
+        Guid planId, int expectedVersion, int totalWords, CancellationToken cancellationToken = default)
     {
         var plan = await _planRepository.FindByIdAsync(planId, cancellationToken).ConfigureAwait(false);
-        if (plan is null || plan.Status != VocabPlanStatus.Active)
+        if (plan is null || plan.Status != VocabPlanStatus.Active || plan.Version != expectedVersion || plan.TotalWords == totalWords)
         {
-            return plan;
+            return false;
         }
 
-        var before = SerializeSnapshot(plan);
-        plan.Status = VocabPlanStatus.Completed;
-        if (refreshedTotalWords is not null && refreshedTotalWords.Value != plan.TotalWords)
+        plan.TotalWords = totalWords;
+        plan.UpdatedAt = DateTimeOffset.UtcNow;
+        await _planRepository.UpdateAsync(plan, cancellationToken).ConfigureAwait(false);
+        try
         {
-            plan.TotalWords = refreshedTotalWords.Value;
+            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
         }
-
-        await ApplyChangeAsync(plan, VocabPlanActor.AsStudent(), VocabPlanChangeActions.Complete, before, SerializeSnapshot(plan), cancellationToken).ConfigureAwait(false);
-        return plan;
+        catch (VocabPlanVersionConflictException)
+        {
+            // A concurrent edit already rewrote the scope snapshot; keep it.
+            _unitOfWork.DiscardChanges();
+            return false;
+        }
     }
 
     private async Task<VocabPlanModel> RequireActivePlanAsync(Guid planId, CancellationToken cancellationToken)
@@ -273,29 +325,73 @@ public sealed class VocabularyPlanService
     }
 
     private static void EnsureUpdateAllowed(
-        VocabPlanActor actor, VocabPlanModel plan, string? bookId, IReadOnlyList<string>? unitIds, int? dailyNewWords)
+        VocabPlanActor actor, VocabPlanModel plan, IReadOnlyList<VocabPlanSegment>? segments, int? dailyNewWords)
     {
-        // Teacher actor: may modify any active plan; modification never transfers control (ADR-0019).
+        // Teacher actor: may modify any active plan; control transfer is applied by the caller.
         if (actor.Type == VocabPlanActorType.Teacher)
         {
             return;
         }
 
-        // Student actor: full rights on own (student-controlled) plan.
+        // Student actor: full rights on a student-controlled plan.
         if (plan.Controller == VocabPlanController.Student)
         {
             return;
         }
 
-        // Student on a teacher-controlled plan may only raise dailyNewWords (ADR-0019).
-        if (bookId is not null || unitIds is not null)
+        // Student on a teacher-controlled plan may only expand the scope or raise dailyNewWords (ADR-0019).
+        if (segments is not null && !IsExpansion(plan.Segments, segments))
         {
-            throw new VocabPlanForbiddenException("A student cannot change the scope of a teacher-controlled plan.");
+            throw new VocabPlanForbiddenException("A student can only expand the scope of a teacher-controlled plan.");
         }
-        if (dailyNewWords.HasValue && dailyNewWords.Value <= plan.DailyNewWords)
+        if (dailyNewWords.HasValue && dailyNewWords.Value < plan.DailyNewWords)
         {
             throw new VocabPlanForbiddenException("A student can only raise the daily new-word count of a teacher-controlled plan.");
         }
+    }
+
+    /// <summary>每个原书段按原位置保留且只被扩大，新书段只追加在末尾。</summary>
+    private static bool IsExpansion(IReadOnlyList<VocabPlanSegment> current, IReadOnlyList<VocabPlanSegment> next) =>
+        next.Count >= current.Count && current.Select((segment, index) => next[index].Covers(segment)).All(covered => covered);
+
+    /// <summary>
+    /// 校验并规范化书段列表：至少一段、bookId 非空且不重复；unitIds 去空白、按首次出现去重，空列表表示整本书。
+    /// </summary>
+    private static List<VocabPlanSegment> NormalizeSegments(IReadOnlyList<VocabPlanSegment> segments)
+    {
+        if (segments.Count == 0)
+        {
+            throw new VocabPlanScopeInvalidException("The vocabulary plan scope needs at least one book.");
+        }
+
+        var normalized = new List<VocabPlanSegment>(segments.Count);
+        var books = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var segment in segments)
+        {
+            var bookId = segment.BookId?.Trim();
+            if (string.IsNullOrEmpty(bookId))
+            {
+                throw new VocabPlanScopeInvalidException("Each vocabulary plan book needs a book id.");
+            }
+            if (!books.Add(bookId))
+            {
+                throw new VocabPlanScopeInvalidException("A book can appear only once in a vocabulary plan scope.");
+            }
+
+            List<string>? unitIds = null;
+            if (segment.UnitIds is { Count: > 0 })
+            {
+                var trimmed = segment.UnitIds.Select(unitId => (unitId ?? string.Empty).Trim()).ToList();
+                if (trimmed.Any(string.IsNullOrEmpty))
+                {
+                    throw new VocabPlanScopeInvalidException("Unit ids must not be empty.");
+                }
+                unitIds = trimmed.Distinct(StringComparer.Ordinal).ToList();
+            }
+            normalized.Add(new VocabPlanSegment(bookId, unitIds));
+        }
+
+        return normalized;
     }
 
     private async Task ApplyChangeAsync(
@@ -319,13 +415,11 @@ public sealed class VocabularyPlanService
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static List<string>? NormalizeUnitIds(IReadOnlyList<string>? unitIds) =>
-        unitIds is null || unitIds.Count == 0 ? null : unitIds.ToList();
-
     private static string? SerializeSnapshot(VocabPlanModel plan) => JsonSerializer.Serialize(new
     {
         plan.BookId,
         plan.UnitIds,
+        plan.Segments,
         plan.DailyNewWords,
         controller = plan.Controller.ToString(),
         plan.ControllerTeacherId,

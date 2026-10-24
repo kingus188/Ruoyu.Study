@@ -118,6 +118,8 @@ public sealed class VocabularyFillLettersMigrationPostgresTests
     public async Task DownWithLettersPreservesAllDataSchemaAndMigrationHistoryAtomically()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
+        // Start from this migration as the newest applied one; later migrations have their own Down tests.
+        await using (var context = fixture.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Current);
         var id = Guid.NewGuid(); await fixture.ExecuteAsync(FillInsert(fixture.StudentId, id));
         await fixture.ExecuteAsync($"""
             INSERT INTO vocab_attempt(issued_question_id,result,filled_letters,elapsed_ms,rating,answered_at,local_date)

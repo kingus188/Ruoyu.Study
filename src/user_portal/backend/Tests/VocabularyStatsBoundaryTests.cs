@@ -55,6 +55,30 @@ public sealed class VocabularyStatsBoundaryTests
         client.PostAsync($"/api/vocabulary/plans/stats?studentId={Student}{query}", Json(body ?? $$"""{"planIds":["{{Plan}}","{{Missing}}"]}"""));
 
     [Fact]
+    public async Task OverviewPlanProjectsOrderedBooksAndRejectsDuplicateBooksAsync()
+    {
+        using var factory = new VocabularyFactory(); Configure(factory);
+        var overview = Overview();
+        overview["plan"] = Parse($$"""
+            {"id":"{{Plan}}","studentId":"{{Student}}","bookId":"book-a","unitIds":["u1"],"dailyNewWords":20,"controller":"Student",
+            "controllerTeacherId":null,"status":"Active","startDate":"2026-10-01","totalWords":30,"version":2,
+            "createdAt":"2026-10-01T00:00:00Z","updatedAt":"2026-10-02T00:00:00Z",
+            "segments":[{"bookId":"book-a","unitIds":["u1"],"secret":"private"},{"bookId":"book-b","unitIds":null}]}
+            """);
+        factory.Handler.RoutedData["/overview"] = overview;
+        using var client = Client(factory);
+        var response = await client.GetAsync($"/api/vocabulary/students/{Student}/overview");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().NotContain("private");
+        Parse(text)["data"]!["plan"]!["segments"]!.ToJsonString().Should().Be("""[{"bookId":"book-a","unitIds":["u1"]},{"bookId":"book-b","unitIds":null}]""");
+
+        overview["plan"]!["segments"] = Parse("""[{"bookId":"book-a","unitIds":null},{"bookId":"book-a","unitIds":null}]""");
+        factory.Handler.RoutedData["/overview"] = overview;
+        (await client.GetAsync($"/api/vocabulary/students/{Student}/overview")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
     public async Task AuthenticationMappingAndForeignPlanDenyBeforeStatisticsAsync()
     {
         using var factory = new VocabularyFactory(); Configure(factory);

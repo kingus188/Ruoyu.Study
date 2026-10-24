@@ -38,7 +38,7 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
         string created = "2026-10-09T00:00:00Z", string updated = "2026-10-11T00:00:00Z", string book = "book")
     {
         var id = Guid.NewGuid();
-        await db.ExecuteAsync($"INSERT INTO vocab_plan(id,student_id,book_id,daily_new_words,controller,status,start_date,total_words,version,created_at,updated_at) VALUES ('{id}','{student}','{book}',100,1,{status},'2026-10-01',{total},1,'{created}','{updated}')");
+        await db.ExecuteAsync($"INSERT INTO vocab_plan(id,student_id,book_id,segments,daily_new_words,controller,status,start_date,total_words,version,created_at,updated_at) VALUES ('{id}','{student}','{book}','[{{\"bookId\":\"{book}\",\"unitIds\":null}}]',100,1,{status},'2026-10-01',{total},1,'{created}','{updated}')");
         return id;
     }
     private static async Task SeedCardAsync(Database db, Guid student, string word, string meaning, Guid? first)

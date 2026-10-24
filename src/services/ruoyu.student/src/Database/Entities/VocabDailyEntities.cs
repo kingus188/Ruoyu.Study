@@ -35,6 +35,10 @@ public class VocabPlanDayEntity
     [Column("completed_at")]
     public DateTimeOffset? CompletedAt { get; set; }
 
+    /// <summary>当日已观察到范围内没有可学新词；计划范围变化时清除（含已打卡的日，completed_at 不变）。</summary>
+    [Column("new_words_exhausted")]
+    public bool NewWordsExhausted { get; set; }
+
     /// <summary>乐观并发版本号。</summary>
     [Column("version")]
     public int Version { get; set; }

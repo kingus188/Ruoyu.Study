@@ -109,6 +109,11 @@ test('vocabulary card shows a progress bar, check-in days and the learning link'
   assert.match(text(html), /打卡 2 \/ 3 天 · 66\.7%/); assert.match(text(html), /此前计划已学 4 词/); assert.match(text(html), /进入每日学习/)
   html = text(await renderCard({ item, planStats: { planId: 'plan', missing: true } }))
   assert.match(html, /计划不存在/); assert.doesNotMatch(html, /0%/)
+  // ADR-0019 continuous plans: a learned scope on an Active plan keeps reviewing instead of completing.
+  html = text(await renderCard({ item, planStats: { ...stats, status: 'Active', learningProgress: 1 } }))
+  assert.match(html, /新词已学完 · 复习中/); assert.doesNotMatch(html, /已完成/)
+  html = text(await renderCard({ item, planStats: { ...stats, status: 'Active', learningProgress: 0.4 } }))
+  assert.match(html, /进行中/)
 })
 
 function listHarness(respond) {

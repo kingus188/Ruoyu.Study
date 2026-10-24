@@ -21,7 +21,7 @@
             <dl class="stages"><div><dt>新词</dt><dd>{{ overview.stages.new }}</dd></div><div><dt>学习中</dt><dd>{{ overview.stages.learning }}</dd></div><div><dt>熟悉</dt><dd>{{ overview.stages.familiar }}</dd></div><div><dt>掌握</dt><dd>{{ overview.stages.mastered }}</dd></div></dl>
             <p v-if="overview.stages.learning + overview.stages.familiar + overview.stages.mastered === 0" class="hint">暂无历史记忆卡</p>
             <p class="note scope-note"><InfoIcon />新词仅统计当前计划范围；其他阶段来自全部学习历史。四阶段相加不代表计划总词数。系统内词汇量不是真实词汇量估算。</p>
-            <p v-if="overview.plan" class="hint">当前计划：{{ bookName(overview.plan) }} · 每日 {{ overview.plan.dailyNewWords }} 词 · 共 {{ overview.plan.totalWords }} 词</p>
+            <p v-if="overview.plan" class="hint">当前计划：{{ planBooksLabel(overview.plan) }} · 每日 {{ overview.plan.dailyNewWords }} 词 · 共 {{ overview.plan.totalWords }} 词</p>
             <p v-else class="hint">当前学生没有进行中的计划，历史统计仍保留。</p>
           </div>
 
@@ -32,10 +32,11 @@
                 <div class="plan-heading">
                   <span class="plan-overline">当前计划</span>
                   <span class="pill accent">{{ overview.plan.controller === 'Teacher' ? '教师安排' : '学生自控' }}</span>
-                  <span class="pill ok">进行中</span>
+                  <span class="pill ok">{{ vocabPlanStatusLabel('Active', stats && !stats.missing ? stats.learningProgress : null) }}</span>
                 </div>
                 <h3>{{ bookName(overview.plan) }}<small v-if="bookNameMissing(overview.plan)">（书名暂不可用，显示编号）</small></h3>
                 <p class="plan-sub">{{ planScopeNames(overview.plan) }}<template v-if="overview.plan.startDate"> · 开始于 {{ dayLabel(overview.plan.startDate) }}</template></p>
+                <ol v-if="planSegments(overview.plan).length > 1" class="plan-books" aria-label="计划词书（按学习顺序）"><li v-for="label in segmentLabels(overview.plan)" :key="label">{{ label }}</li></ol>
               </div>
             </div>
             <p v-if="loading" class="hint" role="status">统计加载中…</p>
@@ -48,7 +49,7 @@
             </div>
             <dl class="plan-facts">
               <div><dt>每日新词</dt><dd>{{ overview.plan.dailyNewWords }} 词</dd></div>
-              <div><dt>范围</dt><dd>{{ overview.plan.unitIds?.length ? `${overview.plan.unitIds.length} 个单元` : '整本书' }}</dd></div>
+              <div><dt>范围</dt><dd>{{ planScopeSummary(overview.plan) }}</dd></div>
               <div><dt>控制方</dt><dd>{{ overview.plan.controller === 'Teacher' ? '教师' : '学生' }}</dd></div>
               <div><dt>计划总词数</dt><dd>{{ overview.plan.totalWords }}</dd></div>
             </dl>
@@ -56,7 +57,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               查看 / 调整计划
             </button>
-            <small v-if="overview.plan.controller === 'Student'" class="hint">学生自建的计划，调整后仍由学生管理</small>
+            <small v-if="overview.plan.controller === 'Student'" class="hint">学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每日新词</small>
           </div>
           <div v-else class="card no-plan">
             <h3>没有进行中的计划</h3>
@@ -80,14 +81,14 @@
             <div class="plan-book-copy">
               <span class="plan-overline">最近结束的计划 · {{ recentPlan.status === 'Completed' ? '已完成' : '已结束' }}</span>
               <h3>{{ bookName(recentPlan) }}<small v-if="bookNameMissing(recentPlan)">（书名暂不可用，显示编号）</small></h3>
-              <p class="plan-sub">{{ planScopeNames(recentPlan) }} · 每日 {{ recentPlan.dailyNewWords }} 词 · 总词数 {{ recentPlan.totalWords }} · {{ recentPlan.controller === 'Teacher' ? '教师控制' : '学生控制' }}</p>
+              <p class="plan-sub">{{ planBooksLabel(recentPlan) }} · 每日 {{ recentPlan.dailyNewWords }} 词 · 总词数 {{ recentPlan.totalWords }} · {{ recentPlan.controller === 'Teacher' ? '教师控制' : '学生控制' }}</p>
             </div>
           </div>
         </div>
         <p v-else-if="plans && !plans.active && !overview?.plan" class="card hint">没有历史计划</p>
         <div class="card tip-card">
           <span class="plan-overline">教学提示</span>
-          <p>教师调整学生自建的计划后，控制方仍为学生；教师安排的计划可以调整、结束与撤销指派。</p>
+          <p>计划不会因新词学完而结束，之后每天复习到期词；要学新内容就追加词书或单元。教师调整学生自建的计划后转为教师控制，学生只能追加范围或调高每日新词；教师可以调整、结束或撤销指派。</p>
         </div>
         <p class="note"><InfoIcon />系统内词汇量为已掌握的词数（含短语）；到期复习按卡片计数，含旧计划与范围外的卡。统计不写学习记录。</p>
       </aside>
@@ -101,17 +102,23 @@ import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
 import VocabularyErrorProne from '@/components/VocabularyErrorProne.vue'
 import { useVocabularyPlanCatalog } from '@/composables/useVocabularyPlanCatalog'
 import { useVocabularyOverview } from '@/composables/useVocabularyOverview'
-import type { VocabPlan } from '@/composables/useVocabulary'
+import { planSegments, vocabPlanStatusLabel, type VocabPlan } from '@/composables/useVocabulary'
 defineEmits<{ close: []; 'adjust-plan': [planId: string]; 'create-task': [] }>()
 const { overview, plans, recentPlan, overviewError, planError, overviewLoading, planLoading,
   hasEnglish, isLoggedIn, selectedStudent, loadOverview, loadPlan, refresh: refreshOverview } = useVocabularyOverview()
 const { stats, error, loading, refresh } = useVocabularyPlanStats(computed(() => overview.value?.plan?.id), computed(() => hasEnglish.value))
-const { bookName, bookNameMissing, unitNames, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
+const { bookName, bookNameMissing, unitNames, segmentLabels, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
   computed(() => [overview.value?.plan ?? null, recentPlan.value]),
   computed(() => isLoggedIn.value && hasEnglish.value ? selectedStudent.value?.id ?? null : null))
 const InfoIcon = () => h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, [h('circle', { cx: 12, cy: 12, r: 9 }), h('path', { d: 'M12 11v5M12 8h.01' })])
 const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
 const planScopeNames = (plan: VocabPlan) => plan.unitIds?.length ? unitNames(plan).join(' · ') : '整本书'
+const planBooksLabel = (plan: VocabPlan) => planSegments(plan).length > 1 ? segmentLabels(plan).join('；') : `${bookName(plan)} · ${planScopeNames(plan)}`
+const planScopeSummary = (plan: VocabPlan) => {
+  const segments = planSegments(plan)
+  if (segments.length > 1) return `${segments.length} 本书`
+  return plan.unitIds?.length ? `${plan.unitIds.length} 个单元` : '整本书'
+}
 const dayLabel = (value: string) => {
   const [y, m, d] = value.slice(0, 10).split('-').map(Number)
   return y && m && d ? `${y}年${m}月${d}日` : value
@@ -182,6 +189,7 @@ p { margin: 0; line-height: 1.6; font-size: 13px; overflow-wrap: anywhere; }
 .plan-book h3 { margin: 4px 0 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .plan-book h3 small { display: block; font-family: var(--font-sans); font-size: 11px; font-weight: 400; color: var(--color-text-muted); }
 .plan-sub { margin-top: 2px; font-size: 12px; color: var(--color-text-tertiary); }
+.plan-books { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .pill { display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: var(--radius-full); font-size: 11px; white-space: nowrap; color: var(--color-text-secondary); background: var(--color-surface); }
 .pill.accent { border-color: var(--color-accent-blue-border); background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
 .pill.ok { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }

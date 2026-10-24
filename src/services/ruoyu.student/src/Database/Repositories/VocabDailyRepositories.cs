@@ -46,10 +46,25 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
         entity.DueInScope = SerializeKeys(day.DueInScope);
         entity.ReviewedInScope = SerializeKeys(day.ReviewedInScope);
         entity.CompletedAt = day.CompletedAt;
+        entity.NewWordsExhausted = day.NewWordsExhausted;
         entity.UpdatedAt = day.UpdatedAt;
         entity.Version = day.Version + 1;
         _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = day.Version;
         day.Version = entity.Version;
+    }
+
+    public async Task ClearNewWordsExhaustedAsync(Guid planId, CancellationToken cancellationToken = default)
+    {
+        // Tracked rows and stored rows both change, so a later save in this context keeps the cleared flag.
+        // Checked-in days are cleared too so 再学一组 can serve the expanded scope; completed_at is never touched.
+        var days = await _dbContext.VocabPlanDays
+            .Where(d => d.PlanId == planId && d.NewWordsExhausted)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var day in days)
+        {
+            day.NewWordsExhausted = false;
+            day.Version += 1;
+        }
     }
 
     private static VocabPlanDayEntity ToEntity(VocabPlanDayModel model) => new()
@@ -61,6 +76,7 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
         DueInScope = SerializeKeys(model.DueInScope),
         ReviewedInScope = SerializeKeys(model.ReviewedInScope),
         CompletedAt = model.CompletedAt,
+        NewWordsExhausted = model.NewWordsExhausted,
         Version = model.Version,
         CreatedAt = model.CreatedAt,
         UpdatedAt = model.UpdatedAt,
@@ -75,6 +91,7 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
         DueInScope = DeserializeKeys(entity.DueInScope),
         ReviewedInScope = DeserializeKeys(entity.ReviewedInScope),
         CompletedAt = entity.CompletedAt,
+        NewWordsExhausted = entity.NewWordsExhausted,
         Version = entity.Version,
         CreatedAt = entity.CreatedAt,
         UpdatedAt = entity.UpdatedAt,

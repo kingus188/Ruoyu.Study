@@ -46,6 +46,45 @@ public sealed class VocabularyPlanStatsServiceTests
     }
 
     [Theory]
+    [InlineData(0, 8)]
+    [InlineData(480, 8)]
+    [InlineData(-720, 8)]
+    public async Task ReactivatedPlanExcludesGapBetweenCompleteAndReactivateDays(int offset, int gapDays)
+    {
+        // 端到端场景 28（缩短）：complete 于 10-01、reactivate 于 10-10 → 扣除 10-02 至 10-09 共 8 天，两端当天仍计入。
+        var p = Plan();
+        p.CreatedAt = DateTimeOffset.Parse("2026-09-20T12:00:00Z");
+        var other = Plan();
+        other.CreatedAt = p.CreatedAt;
+        var repository = new Repository
+        {
+            Plans = [p, other],
+            Reactivations = new Dictionary<Guid, VocabularyPlanReactivation>
+            {
+                [p.Id] = new(DateTimeOffset.Parse("2026-10-01T12:00:00Z"), DateTimeOffset.Parse("2026-10-10T12:00:00Z")),
+            },
+        };
+        var result = await new VocabularyPlanStatsService(repository, new Scope(), new Clock()).GetAsync([p.Id, other.Id], offset);
+        Assert.Equal(result[1].ElapsedDays - gapDays, result[0].ElapsedDays);
+    }
+
+    [Fact]
+    public async Task SegmentsAreReadInOrderAndDeduplicatedForScopeKeys()
+    {
+        var p = Plan();
+        p.Segments = [new VocabPlanSegment("book-a", ["u1"]), new VocabPlanSegment("book-b", null)];
+        var repository = new Repository { Plans = [p] };
+        var reader = new Mock<IVocabularyScopeEntryReader>();
+        reader.Setup(r => r.ReadOrderedScopeEntriesAsync("book-a", It.IsAny<IReadOnlyList<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Entry("apple", "a"), Entry("pear", "p")]);
+        reader.Setup(r => r.ReadOrderedScopeEntriesAsync("book-b", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Entry("apple", "a"), Entry("plum", "m")]);
+        await new VocabularyPlanStatsService(repository, reader.Object, new Clock()).GetAsync([p.Id]);
+        Assert.Equal(3, repository.Scopes[0].Keys.Count);
+        reader.Verify(r => r.ReadOrderedScopeEntriesAsync("book-a", It.Is<IReadOnlyList<string>?>(u => u != null && u.Single() == "u1"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
     [InlineData(1, 0, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 3, "2026-10-09", "2026-10-11")]
     [InlineData(2, 0, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 2, "2026-10-09", "2026-10-10")]
     [InlineData(3, -720, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 1, "2026-10-09", "2026-10-09")]

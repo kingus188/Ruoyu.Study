@@ -150,6 +150,63 @@ public sealed class VocabularyPlanBoundaryTests
         (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json("{\"version\":1,\"dailyNewWords\":30}"))).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    private static JsonObject TwoUnitTeacherPlan()
+    {
+        var plan = Plan(controller: "Teacher");
+        plan["unitIds"] = new JsonArray("u1", "u2");
+        plan["segments"] = new JsonArray(new JsonObject { ["bookId"] = "book", ["unitIds"] = new JsonArray("u1", "u2") });
+        return plan;
+    }
+
+    [Theory]
+    // Append units and a book (scenario 22), or turn partial units into the whole book; daily may stay equal.
+    [InlineData("{\"version\":1,\"dailyNewWords\":20,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\",\"u2\",\"u3\"]},{\"bookId\":\"book-b\",\"unitIds\":null}]}")]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[]}]}")]
+    [InlineData("{\"version\":1,\"dailyNewWords\":25,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\",\"u2\"]}]}")]
+    public async Task StudentMayExpandTeacherControlledBookListAsync(string body)
+    {
+        using var factory = new VocabularyFactory(); using var client = Client(factory);
+        factory.Handler.Plan = TwoUnitTeacherPlan();
+        (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json(body))).StatusCode.Should().Be(HttpStatusCode.OK);
+        var put = factory.Handler.Requests.Last();
+        put.Path.Should().Be($"/api/vocabulary/plans/{PlanId}");
+        put.Body!["actor"]!["type"]!.GetValue<string>().Should().Be("student");
+        put.Body["segments"]!.AsArray()[0]!.AsObject().Select(pair => pair.Key).Should().BeEquivalentTo("bookId", "unitIds");
+    }
+
+    [Theory]
+    // Remove a unit, remove while appending (scenario 23), reorder units, swap the book, reorder books,
+    // lower the daily count, or mix legacy fields with segments.
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\"]}]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\"]},{\"bookId\":\"book-b\",\"unitIds\":null}]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u2\",\"u1\"]}]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book-b\",\"unitIds\":null}]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book-b\",\"unitIds\":null},{\"bookId\":\"book\",\"unitIds\":[\"u1\",\"u2\"]}]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"dailyNewWords\":19,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\",\"u2\",\"u3\"]}]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"bookId\":\"book\",\"segments\":[{\"bookId\":\"book\",\"unitIds\":null}]}", HttpStatusCode.BadRequest)]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\"},{\"bookId\":\"book\"}]}", HttpStatusCode.BadRequest)]
+    [InlineData("{\"version\":1,\"segments\":[]}", HttpStatusCode.BadRequest)]
+    [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":\"u1\"}]}", HttpStatusCode.BadRequest)]
+    public async Task StudentShrinkingTeacherControlledBookListNeverWritesAsync(string body, HttpStatusCode expected)
+    {
+        using var factory = new VocabularyFactory(); using var client = Client(factory);
+        factory.Handler.Plan = TwoUnitTeacherPlan();
+        (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json(body))).StatusCode.Should().Be(expected);
+        factory.Handler.Requests.Should().NotContain(r => !r.Path.EndsWith("batch-get"));
+    }
+
+    [Fact]
+    public async Task CreateAndOwnPlanUpdateForwardTheCanonicalBookListAsync()
+    {
+        using var factory = new VocabularyFactory(); using var client = Client(factory);
+        (await client.PostAsync($"/api/vocabulary/students/{StudentId}/plans", Json("{\"dailyNewWords\":20,\"segments\":[{\"bookId\":\" a \",\"unitIds\":[\" u1 \"],\"extra\":1},{\"BookId\":\"b\",\"unitIds\":[]}]}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        factory.Handler.Requests.Single().Body!["segments"]!.ToJsonString().Should().Be("[{\"bookId\":\"a\",\"unitIds\":[\"u1\"]},{\"bookId\":\"b\",\"unitIds\":null}]");
+        factory.Handler.Plan = Plan();
+        // A student-controlled plan may drop or reorder books; the domain service decides the rest.
+        (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json("{\"version\":1,\"segments\":[{\"bookId\":\"b\"}]}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        factory.Handler.Requests.Last().Body!["segments"]!.ToJsonString().Should().Be("[{\"bookId\":\"b\",\"unitIds\":null}]");
+    }
+
     [Theory]
     [InlineData(404, "VOCAB_BOOK_NOT_FOUND")]
     [InlineData(422, "VOCAB_BOOK_DISABLED")]

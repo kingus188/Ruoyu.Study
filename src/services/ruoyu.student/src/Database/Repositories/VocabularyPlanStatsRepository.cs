@@ -22,20 +22,36 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
         try
         {
             await context.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken).ConfigureAwait(false);
-            await using var rows = await ExecuteReaderAsync(context, """
-                SELECT id, student_id, book_id, unit_ids, status::integer, total_words, created_at, updated_at
-                FROM vocab_plan WHERE id = ANY({0})
-                """, new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = planIds.ToArray() }, cancellationToken).ConfigureAwait(false);
             var plans = new List<VocabPlanModel>();
-            var reader = rows.DbDataReader;
-            while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
-                plans.Add(new VocabPlanModel {
-                    Id = reader.GetGuid(0), StudentId = reader.GetGuid(1), BookId = reader.GetString(2),
-                    UnitIds = reader.IsDBNull(3) ? null : JsonSerializer.Deserialize<List<string>>(reader.GetString(3)),
-                    Status = (VocabPlanStatus)reader.GetInt32(4), TotalWords = reader.GetInt32(5),
-                    CreatedAt = reader.GetFieldValue<DateTimeOffset>(6), UpdatedAt = reader.GetFieldValue<DateTimeOffset>(7),
-                });
-            return new Snapshot(context, transaction, plans);
+            var reactivations = new Dictionary<Guid, VocabularyPlanReactivation>();
+            // One plan query also reads each plan's latest reactivate and the latest complete before it (ADR-0019 continuous plans).
+            await using (var rows = await ExecuteReaderAsync(context, """
+                SELECT p.id, p.student_id, p.book_id, p.unit_ids, p.segments, p.status::integer, p.total_words, p.created_at, p.updated_at,
+                    r.created_at, c.created_at
+                FROM vocab_plan p
+                LEFT JOIN LATERAL (SELECT max(created_at) AS created_at FROM vocab_plan_change
+                    WHERE plan_id = p.id AND action = 'reactivate') r ON true
+                LEFT JOIN LATERAL (SELECT max(created_at) AS created_at FROM vocab_plan_change
+                    WHERE plan_id = p.id AND action = 'complete' AND created_at <= r.created_at) c ON true
+                WHERE p.id = ANY({0})
+                """, new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = planIds.ToArray() }, cancellationToken).ConfigureAwait(false))
+            {
+                var reader = rows.DbDataReader;
+                while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    var id = reader.GetGuid(0);
+                    plans.Add(new VocabPlanModel {
+                        Id = id, StudentId = reader.GetGuid(1),
+                        Segments = VocabPlanRepository.DeserializeSegments(reader.GetString(4), reader.GetString(2),
+                            reader.IsDBNull(3) ? null : reader.GetString(3)),
+                        Status = (VocabPlanStatus)reader.GetInt32(5), TotalWords = reader.GetInt32(6),
+                        CreatedAt = reader.GetFieldValue<DateTimeOffset>(7), UpdatedAt = reader.GetFieldValue<DateTimeOffset>(8),
+                    });
+                    if (!reader.IsDBNull(9) && !reader.IsDBNull(10))
+                        reactivations.Add(id, new(reader.GetFieldValue<DateTimeOffset>(10), reader.GetFieldValue<DateTimeOffset>(9)));
+                }
+            }
+            return new Snapshot(context, transaction, plans, reactivations);
         }
         catch { await transaction.DisposeAsync().ConfigureAwait(false); throw; }
     }
@@ -50,9 +66,11 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
     }
 
     private sealed class Snapshot(StudentDbContext context, IDbContextTransaction transaction,
-        IReadOnlyList<VocabPlanModel> plans) : IVocabularyPlanStatsSnapshot
+        IReadOnlyList<VocabPlanModel> plans, IReadOnlyDictionary<Guid, VocabularyPlanReactivation> reactivations)
+        : IVocabularyPlanStatsSnapshot
     {
         public IReadOnlyList<VocabPlanModel> Plans => plans;
+        public IReadOnlyDictionary<Guid, VocabularyPlanReactivation> Reactivations => reactivations;
         public async Task<IReadOnlyDictionary<Guid, VocabularyPlanStatsCounts>> ReadCountsAsync(
             IReadOnlyList<VocabularyPlanStatsScope> scopes, CancellationToken cancellationToken = default)
         {

@@ -24,6 +24,7 @@
 | AddVocabularyLearningDaily | 2026-10-11 | 新增 `vocab_plan_day`、`vocab_issued_question`、`vocab_attempt` 三张表（每日学习编排、出题与判分，IKKT4V）：计划日复合主键 (plan_id, local_date) 并随计划级联删除；已发题目含选项快照与正确选项 ID（只存服务端），直挂学生级联删除；作答记录主键 = issued_question_id（一对一兜底每题至多判分一次），随题目级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyFreeReviews | 2026-10-11 | `vocab_issued_question.plan_id` 可空，CHECK只允许NULL Review；幂等追加迁移与启动收敛，不改已有行；NULL题存在时Down拒绝 |
 | AddVocabularyFillLetters | 2026-10-16 | 新增字母模式/完整答案与作答字母存储，选择题列可空，互斥CHECK；方向3存在时独占锁下Down拒绝 |
+| AddVocabularyContinuousPlans | 2026-10-24 | `vocab_plan` 新增非空 `segments`（既有 book_id/unit_ids 原样转为单书段），`vocab_plan_day` 新增 `new_words_exhausted`；一次性把符合条件学生的最近 Completed 计划恢复为 Active 并写 reactivate 变更；存在多书段计划时Down拒绝 |
 | AddVocabularyReviewState | 2026-10-11 | 新增 `vocab_review_log.state_before/state_after` 可空 smallint 状态快照，无默认值/历史回填；迁移与启动收敛共用幂等补列 SQL，旧版本写方可继续写 NULL |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
@@ -120,3 +121,23 @@ Down在独占表锁下先检查NULL题，有则固定异常失败并保留数据
 旧Student二进制不能读取方向3，恢复复习流量前必须完成兼容 Portal 消费方与全部 Student 实例升级。维护顺序见[部署](../development/Deployment.md#填字母存储升级与回退)。Down在题目表ACCESS EXCLUSIVE锁下先检查方向3；存在则固定错误 `Fill-letter questions prevent schema downgrade.`，数据、结构与迁移历史整体保留，不能删题/作答换取回退。无方向3且已停写/备份才移除本迁移的CHECK/三列，并恢复选择题两列NOT NULL；其他表、行和已有约束保留。该锁使并发INSERT不能越过检查。
 
 验证入口：`Tests/VocabularyFillLettersMigrationPostgresTests.cs`覆盖纯链、存量原值、盖章修复、重复/并发initializer、互斥形态、受控Down与双向并发插入；`Tests/VocabularyFillLettersPostgresTests.cs`覆盖全部题目/作答仓储读法与原文往返，`Tests/VocabularyFillLettersAnswerPostgresTests.cs`验证真实HTTP判分与两次保存边界，`Tests/VocabularyErrorPronePostgresTests.cs`验证真实HTTP三题型统计与快照回退。使用自有PG15及随机测试库，连接见[验证](../development/Verification.md)。
+
+## 持续计划迁移与回退
+
+`20261024000000_AddVocabularyContinuousPlans` 在 FillLetters 之后追加（[ADR-0019「持续计划」](../../../../../docs/adr/0019-vocabulary-learning-context.md#持续计划)）。
+结构 SQL 幂等，正规 EF 链与 `DatabaseInitializer` 共用：`vocab_plan` 新增 `segments` text，把每行 `book_id` + `unit_ids`
+原样转为 `[{"bookId":…,"unitIds":…}]` 后设为 NOT NULL；`vocab_plan_day` 新增 `new_words_exhausted boolean NOT NULL DEFAULT false`。
+已学单词、记忆卡、计划日、题目、作答与 Homework 行不改写。`book_id`/`unit_ids` 保留，由应用同步为第一个书段。
+
+同一迁移只执行一次的数据步骤：对没有 Active 计划、且最近一个已结束计划（Completed/Ended 中 `updated_at` 最大者，
+同时刻按 id 降序）为 Completed 的学生，把该计划改回 Active（`version+1`、`updated_at=now()`），写一条 actor=student、
+action=`reactivate` 的变更（前后值快照只差 status）。最近已结束计划为 Ended 或学生已有 Active 时不改动任何计划。
+迁移 SQL 不能访问词库，`total_words` 保留完成时的快照，由每日学习发现范围已无新词时刷新。启动修复（盖章库补列）
+只收敛结构，不执行恢复。
+
+Down 在 `vocab_plan` 独占锁下检查多书段计划，存在则固定错误 `Multi-book vocabulary plans prevent schema downgrade.`，
+数据、结构与迁移历史保留；否则只删除两列。恢复的计划保持 Active，旧二进制可照常读取（它会重新在新词学完时完成计划）。
+旧 Student 二进制不能与多书段范围混跑，升级顺序见[部署](../development/Deployment.md#持续计划升级)。
+
+验证入口：`Tests/VocabularyContinuousPlanMigrationPostgresTests.cs`（端到端场景 27 的恢复条件、单书段转换、
+重复与并发启动不再恢复、盖章库修复、多书段阻止 Down）与 `Tests/MigrationDiscoveryPostgresTests.cs`（完整迁移链）。

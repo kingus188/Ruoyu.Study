@@ -4,7 +4,7 @@
     <p v-if="error" role="alert">{{ error }}<span v-if="stats"> · 未刷新，保留上次数据</span> <button type="button" :disabled="loading" @click.stop="$emit('retry')">重试统计</button></p>
     <p v-if="stats?.missing">计划不存在</p>
     <template v-else-if="stats">
-      <p>{{ statusLabel(stats.status) }} · 已学 {{ stats.learnedWords }} / {{ stats.totalWords }} 词 · 学习进度 {{ percentage(stats.learningProgress) }}</p>
+      <p>{{ vocabPlanStatusLabel(stats.status, stats.learningProgress) }} · 已学 {{ stats.learnedWords }} / {{ stats.totalWords }} 词 · 学习进度 {{ percentage(stats.learningProgress) }}</p>
       <p>打卡 {{ stats.checkInDays }} / {{ stats.elapsedDays }} 天 · 打卡率 {{ percentage(stats.checkInRate) }}</p>
       <p>已在其他计划中学过 {{ stats.previouslyLearnedWords }} 个</p>
     </template>
@@ -12,9 +12,9 @@
 </template>
 <script setup lang="ts">
 import type { VocabularyPlanStats } from '@/types/vocabularyPlanStats'
+import { vocabPlanStatusLabel } from '@/composables/useVocabulary'
 defineProps<{ stats?: VocabularyPlanStats | null; error?: string; loading?: boolean }>()
 defineEmits<{ retry: [] }>()
-const statusLabel = (status: string) => ({ Active: '进行中', Completed: '已完成', Ended: '已结束' }[status] || status)
 const percentage = (value: number) => `${Number((value * 100).toFixed(1))}%`
 </script>
 <style scoped>

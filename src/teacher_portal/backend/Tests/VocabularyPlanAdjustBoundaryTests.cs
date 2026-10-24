@@ -26,8 +26,9 @@ namespace TeacherWebApi.Tests;
 
 /// <summary>
 /// HTTP-level tests with in-process Student and Homework stubs (IKLY0R): a teacher adjusts a
-/// student-controlled plan through PUT plans/{planId} (whitelisted body, version pass-through,
-/// control unchanged), and assign never adopts or modifies an existing active plan.
+/// student-controlled plan through PUT plans/{planId} (whitelisted body, version pass-through; the
+/// Student service transfers control to that teacher, ADR-0019 continuous plans), the ordered book
+/// list is rebuilt from validated values, and assign never adopts or modifies an existing active plan.
 /// </summary>
 public sealed class VocabularyPlanAdjustBoundaryTests
 {
@@ -99,6 +100,60 @@ public sealed class VocabularyPlanAdjustBoundaryTests
         put["dailyNewWords"]!.GetValue<int>().Should().Be(30);
         factory.CredentialSeen.Should().BeFalse();
         factory.HomeworkCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Http_TeacherAdjustsBookList_ForwardsCanonicalSegmentsAsync()
+    {
+        using var factory = new Factory();
+        factory.StudentReply = request => request.Method == HttpMethod.Put
+            ? Envelope(StudentPlan(5))
+            : Envelope(new JsonObject { ["plans"] = new JsonArray(StudentPlan(4)) });
+        using var client = factory.Client();
+
+        var input = """
+            {"version":4,"dailyNewWords":25,"segments":[
+              {"bookId":" book-1 ","unitIds":["u1","u2"],"secret":"x"},
+              {"bookId":"book-2","unitIds":[]},
+              {"BookId":"book-3"},
+              {"bookId":"book-4","unitIds":null}]}
+            """;
+        using var response = await client.PutAsync(
+            $"/api/admin/vocabulary/plans/{Plan}", new StringContent(input, Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var put = JsonNode.Parse(factory.StudentCalls[1].Body!)!.AsObject();
+        put.Select(property => property.Key).Should().BeEquivalentTo("actor", "version", "segments", "dailyNewWords");
+        var segments = put["segments"]!.AsArray();
+        segments.Select(segment => segment!["bookId"]!.GetValue<string>()).Should().Equal("book-1", "book-2", "book-3", "book-4");
+        segments[0]!.AsObject().Select(property => property.Key).Should().BeEquivalentTo("bookId", "unitIds");
+        segments[0]!["unitIds"]!.AsArray().Select(unit => unit!.GetValue<string>()).Should().Equal("u1", "u2");
+        segments[1]!["unitIds"].Should().BeNull();
+        segments[2]!["unitIds"].Should().BeNull();
+        segments[3]!["unitIds"].Should().BeNull();
+        put["actor"]!["type"]!.GetValue<string>().Should().Be("teacher");
+    }
+
+    [Theory]
+    [InlineData("""{"version":4,"segments":[]}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"version":4,"segments":"book-1"}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"version":4,"segments":[{"bookId":""}]}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"version":4,"segments":[{"bookId":"b","unitIds":[1]}]}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"version":4,"segments":[{"bookId":"b"}],"Segments":[{"bookId":"c"}]}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"version":4,"segments":[{"bookId":"b","unitIds":[" "]}]}""", "VOCAB_UNIT_IDS_INVALID")]
+    [InlineData("""{"version":4,"bookId":"b","segments":[{"bookId":"b"}]}""", "VOCAB_INVALID_REQUEST")]
+    public async Task Http_InvalidBookList_Is400WithoutStudentWriteAsync(string input, string code)
+    {
+        using var factory = new Factory();
+        factory.StudentReply = _ => Envelope(new JsonObject { ["plans"] = new JsonArray(StudentPlan(4)) });
+        using var client = factory.Client();
+
+        using var response = await client.PutAsync(
+            $"/api/admin/vocabulary/plans/{Plan}", new StringContent(input, Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(code);
+        factory.StudentCalls.Should().NotContain(call => call.Method == HttpMethod.Put);
     }
 
     [Fact]

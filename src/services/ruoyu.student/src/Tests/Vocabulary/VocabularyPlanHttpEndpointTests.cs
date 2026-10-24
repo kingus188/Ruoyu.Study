@@ -32,7 +32,7 @@ public sealed class VocabularyPlanHttpEndpointTests
 
     private static readonly string[] PlanFields =
     [
-        "id", "studentId", "bookId", "unitIds", "dailyNewWords", "controller", "controllerTeacherId",
+        "id", "studentId", "bookId", "unitIds", "segments", "dailyNewWords", "controller", "controllerTeacherId",
         "status", "startDate", "totalWords", "version", "createdAt", "updatedAt",
     ];
 
@@ -57,7 +57,7 @@ public sealed class VocabularyPlanHttpEndpointTests
             new { actor = new { type = "student" }, version = 2, dailyNewWords = 25 });
         Assert.Null(await fixture.ReadActiveTeacherAdjustedAtAsync(student));
 
-        // Teacher update on a student-created plan (IKLY0I) sets it to that change's created_at (UTC).
+        // Teacher update on a student-created plan sets it to that change's created_at (UTC) and transfers control.
         await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}",
             new { actor = new { type = "teacher", teacherId = TeacherA }, version = 3, dailyNewWords = 30 });
         var firstTeacherUpdate = await fixture.LatestTeacherUpdateRowAsync(planId);
@@ -84,6 +84,63 @@ public sealed class VocabularyPlanHttpEndpointTests
         var data = await fixture.GetPlanDataAsync(student);
         Assert.Equal(JsonValueKind.Null, data.GetProperty("active").ValueKind);
         Assert.Equal(PlanFields, PropertyNames(data.GetProperty("latestFinished")));
+    }
+
+    [Fact]
+    public async Task SegmentsRoundTripAndLegacyFieldsMirrorTheFirstSegment()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var student = Guid.NewGuid();
+
+        var created = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans", new
+        {
+            actor = new { type = "teacher", teacherId = TeacherA },
+            segments = new object[] { new { bookId = "book-a", unitIds = new[] { "u1" } } },
+            dailyNewWords = 20,
+        });
+        var planId = created.GetProperty("id").GetGuid();
+        Assert.Equal("book-a", created.GetProperty("bookId").GetString());
+        Assert.Equal("u1", Assert.Single(created.GetProperty("unitIds").EnumerateArray()).GetString());
+
+        // The student may append units and a book on the teacher-controlled plan (scenario 22).
+        var expanded = await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}", new
+        {
+            actor = new { type = "student" }, version = 0,
+            segments = new object[] { new { bookId = "book-a", unitIds = new[] { "u1", "u2" } }, new { bookId = "book-b", unitIds = (string[]?)null } },
+        });
+        var segments = expanded.GetProperty("segments").EnumerateArray().ToArray();
+        Assert.Equal(["book-a", "book-b"], segments.Select(segment => segment.GetProperty("bookId").GetString()));
+        Assert.Equal(JsonValueKind.Null, segments[1].GetProperty("unitIds").ValueKind);
+        Assert.Equal("book-a", expanded.GetProperty("bookId").GetString());
+        Assert.Equal("Teacher", expanded.GetProperty("controller").GetString());
+
+        // Removing a unit while appending is not an expansion (scenario 23); duplicate books are invalid.
+        var forbidden = await fixture.SendRawAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}", new
+        {
+            actor = new { type = "student" }, version = 1,
+            segments = new object[] { new { bookId = "book-a", unitIds = new[] { "u1" } }, new { bookId = "book-b" }, new { bookId = "book-c" } },
+        });
+        Assert.Equal((HttpStatusCode.Forbidden, "VOCAB_PLAN_FORBIDDEN"), forbidden);
+        var duplicate = await fixture.SendRawAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}", new
+        {
+            actor = new { type = "teacher", teacherId = TeacherA }, version = 1,
+            segments = new object[] { new { bookId = "book-a" }, new { bookId = "book-a" } },
+        });
+        Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), duplicate);
+        var empty = await fixture.SendRawAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}", new
+        {
+            actor = new { type = "teacher", teacherId = TeacherA }, version = 1, segments = Array.Empty<object>(),
+        });
+        Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), empty);
+
+        // A legacy bookId-only update changes the first segment and keeps the appended book.
+        var legacy = await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}",
+            new { actor = new { type = "teacher", teacherId = TeacherA }, version = 1, bookId = "book-z" });
+        Assert.Equal(["book-z", "book-b"], legacy.GetProperty("segments").EnumerateArray().Select(segment => segment.GetProperty("bookId").GetString()));
+
+        // A student cannot end the teacher-controlled plan.
+        Assert.Equal((HttpStatusCode.Forbidden, "VOCAB_PLAN_FORBIDDEN"), await fixture.SendRawAsync(HttpMethod.Post,
+            $"/api/vocabulary/plans/{planId}/end", new { actor = new { type = "student" } }));
     }
 
     [Fact]
@@ -188,7 +245,7 @@ public sealed class VocabularyPlanHttpEndpointTests
 
     private sealed class FixedCountScopeReader : IVocabularyPlanScopeReader
     {
-        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) =>
+        public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default) =>
             Task.FromResult(new VocabularyPlanScope(10));
     }
 
@@ -228,6 +285,7 @@ public sealed class VocabularyPlanHttpEndpointTests
             builder.Services.AddSingleton<ILexarborClient>(_ => Moq.Mock.Of<ILexarborClient>());
             builder.Services.AddScoped<IVocabPlanRepository>(_ => new VocabPlanRepository(dbContext));
             builder.Services.AddScoped<IVocabPlanChangeRepository>(_ => changes);
+            builder.Services.AddScoped<IVocabPlanDayRepository>(_ => new VocabPlanDayRepository(dbContext));
             builder.Services.AddScoped<IVocabularyPlanScopeReader>(_ => new FixedCountScopeReader());
             builder.Services.AddScoped<IUnitOfWork>(_ => new UnitOfWork(dbContext));
             builder.Services.AddScoped<VocabularyPlanService>();
@@ -237,6 +295,15 @@ public sealed class VocabularyPlanHttpEndpointTests
             await app.StartAsync();
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             return new Fixture(app, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) }, dbContext, changes);
+        }
+
+        /// <summary>Sends a request and returns its status code and error code.</summary>
+        public async Task<(HttpStatusCode Status, string? Code)> SendRawAsync(HttpMethod method, string path, object body)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+            using var response = await Client.SendAsync(request);
+            var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(Json);
+            return (response.StatusCode, envelope.TryGetProperty("code", out var code) ? code.GetString() : null);
         }
 
         /// <summary>Sends a request that must succeed and returns its data element.</summary>

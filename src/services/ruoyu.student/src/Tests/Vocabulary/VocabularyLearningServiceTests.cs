@@ -44,6 +44,7 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         _planService = new VocabularyPlanService(
             new VocabPlanRepository(_dbContext),
             new VocabPlanChangeRepository(_dbContext),
+            new VocabPlanDayRepository(_dbContext),
             _planScopeCountReader,
             new UnitOfWork(_dbContext));
         _questionRepo = new VocabIssuedQuestionRepository(_dbContext);
@@ -317,8 +318,9 @@ public sealed class VocabularyLearningServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ScopeExhaustionCompletesPlanAndRefreshesTotalWords()
+    public async Task ScopeExhaustionKeepsPlanActiveAndRefreshesTotalWords()
     {
+        // 端到端场景 9：最后一个新词学完 → 计划保持 Active，不写 PlanChange，只刷新 total_words。
         _scopeReader.Entries = [Entry("w1", "m1"), Entry("w2", "m1")];
         _planScopeCountReader.WordCountOverride = 3; // 计划创建时的旧快照（词库内容已变化）。
         var plan = await CreatePlanAsync(dailyNewWords: 2);
@@ -329,23 +331,155 @@ public sealed class VocabularyLearningServiceTests : IDisposable
             var question = await LearnOneNewWordAsync(plan);
             await AnswerCorrectAsync(question);
         }
-        // 当日目标已达成（打卡完成），但计划完成尚未被发现：由下一次选词发现。
         var today = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.True(today.CompletedAt is not null);
 
-        // 再学一组触达选词器：范围学完 → 计划 Completed 并刷新 total_words。
+        // 再学一组触达选词器：范围学完 → 计划仍进行，当日记新词已学完。
         var outcome = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day);
         Assert.Null(outcome.Question);
         Assert.Equal("scope-exhausted", outcome.DoneReason);
 
-        var finished = await _planService.GetStudentPlansAsync(plan.StudentId);
-        Assert.Null(finished.Active);
-        Assert.Equal(VocabPlanStatus.Completed, finished.LatestFinished!.Status);
-        // total_words 刷新为当前范围词数。
-        Assert.Equal(2, finished.LatestFinished!.TotalWords);
+        var plans = await _planService.GetStudentPlansAsync(plan.StudentId);
+        Assert.Equal(plan.Id, plans.Active!.Id);
+        Assert.Equal(VocabPlanStatus.Active, plans.Active.Status);
+        Assert.Equal(2, plans.Active.TotalWords);
+        Assert.Null(plans.LatestFinished);
+        Assert.Equal([VocabPlanChangeActions.Create],
+            await _dbContext.VocabPlanChanges.Select(c => c.Action).ToListAsync());
+        Assert.True((await _service.GetTodayAsync(plan.StudentId, Day)).NewWordsExhausted);
 
-        // 计划已完成后入口 404（无 Active 计划）。
-        await Assert.ThrowsAsync<VocabPlanNotFoundException>(() => _service.GetTodayAsync(plan.StudentId, Day));
+        // 再次取新词不再读词库：当日已确认没有可学新词。
+        _scopeReader.Unavailable = true;
+        Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day)).DoneReason);
+    }
+
+    [Fact]
+    public async Task FewerNewWordsThanTargetCheckInWhenScopeRunsOut()
+    {
+        // 端到端场景 24：每日 20 个、范围只剩 3 个新词 → 学完 3 个即打卡。
+        var plan = await CreatePlanWithWordsAsync(wordCount: 3, dailyNewWords: 20);
+        for (var learned = 0; learned < 3; learned++)
+        {
+            await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        }
+
+        var done = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day);
+        Assert.Equal("scope-exhausted", done.DoneReason);
+        var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.Equal(3, today.NewWordsLearned);
+        Assert.True(today.NewWordsExhausted);
+        Assert.NotNull(today.CompletedAt);
+    }
+
+    [Fact]
+    public async Task NoTaskDayIsNotCheckedInUntilStudentExpandsScope()
+    {
+        // 端到端场景 25：新词已学完、没有范围内到期复习 → 不打卡；追加 book-B 并学完当日新词 → 打卡。
+        var plan = await CreatePlanWithWordsAsync(wordCount: 1, dailyNewWords: 2);
+        await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        var tomorrow = Day.AddDays(1);
+
+        var noTask = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.True(noTask.NewWordsExhausted);
+        Assert.Equal(0, noTask.ReviewRequired);
+        Assert.Null(noTask.CompletedAt);
+        Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).DoneReason);
+
+        _scopeReader.Entries = [.. _scopeReader.Entries, Entry("b1", "m1"), Entry("b2", "m1"), Entry("b3", "m1")];
+        var current = (await _planService.GetStudentPlansAsync(plan.StudentId)).Active!;
+        await _planService.UpdateAsync(current.Id, VocabPlanActor.AsStudent(), current.Version,
+            [.. current.Segments, new VocabPlanSegment("book-2", null)], null);
+
+        var expanded = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.False(expanded.NewWordsExhausted);
+        var first = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).Question!;
+        Assert.Equal("b1", first.WordKey);
+        await AnswerCorrectAsync(first, tomorrow);
+        Assert.Null((await _service.GetTodayAsync(plan.StudentId, tomorrow)).CompletedAt);
+        await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).Question!, tomorrow);
+        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, tomorrow)).CompletedAt);
+    }
+
+    [Fact]
+    public async Task ExhaustedScopeChecksInAfterInScopeReviewsAlone()
+    {
+        // 端到端场景 26：新词已学完、当天有范围内到期卡 → 复习完即打卡，不要求新词。
+        var plan = await CreatePlanWithWordsAsync(wordCount: 1, dailyNewWords: 20);
+        await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        await _memoryService.RecordAsync(plan.StudentId, "w1", "mk-w1-m1", ReviewRating.Again, DateTimeOffset.UtcNow.AddMinutes(-2), plan.Id);
+        var tomorrow = Day.AddDays(1);
+
+        var today = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.True(today.NewWordsExhausted);
+        Assert.Equal(1, today.ReviewRequired);
+        Assert.Null(today.CompletedAt);
+
+        var review = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, tomorrow)).Question!;
+        await AnswerCorrectAsync(review, tomorrow);
+        today = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.Equal(0, today.NewWordsLearned);
+        Assert.NotNull(today.CompletedAt);
+    }
+
+    [Fact]
+    public async Task ExpandingScopeAfterReviewOnlyCheckInLetsExtraServeTheNewBook()
+    {
+        // Review-only check-in on an exhausted scope, then the student adds book-2 as prompted:
+        // 再学一组 serves the new book's word, today no longer reports exhausted, and the check-in time stays.
+        var plan = await CreatePlanWithWordsAsync(wordCount: 1, dailyNewWords: 20);
+        await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        await _memoryService.RecordAsync(plan.StudentId, "w1", "mk-w1-m1", ReviewRating.Again, DateTimeOffset.UtcNow.AddMinutes(-2), plan.Id);
+        var tomorrow = Day.AddDays(1);
+        Assert.True((await _service.GetTodayAsync(plan.StudentId, tomorrow)).NewWordsExhausted);
+        await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, tomorrow)).Question!, tomorrow);
+        var checkedIn = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.NotNull(checkedIn.CompletedAt);
+        Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, tomorrow)).DoneReason);
+
+        _scopeReader.Entries = [.. _scopeReader.Entries, Entry("b1", "m1")];
+        var current = (await _planService.GetStudentPlansAsync(plan.StudentId)).Active!;
+        await _planService.UpdateAsync(current.Id, VocabPlanActor.AsStudent(), current.Version,
+            [.. current.Segments, new VocabPlanSegment("book-2", null)], null);
+
+        var expanded = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.False(expanded.NewWordsExhausted);
+        Assert.Equal(checkedIn.CompletedAt, expanded.CompletedAt);
+        var extra = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, tomorrow)).Question!;
+        Assert.Equal("b1", extra.WordKey);
+        Assert.Equal(VocabQuestionKind.Extra, extra.Kind);
+        await AnswerCorrectAsync(extra, tomorrow);
+        var after = await _service.GetTodayAsync(plan.StudentId, tomorrow);
+        Assert.Equal(1, after.NewWordsLearned);
+        Assert.Equal(checkedIn.CompletedAt, after.CompletedAt);
+    }
+
+    [Fact]
+    public async Task NewWordsFollowBookSegmentOrderWithEachSegmentsBookAndUnits()
+    {
+        var reader = new BookScopeEntryReader();
+        reader.Books["book-a"] = [Entry("shared", "m1", "ua1"), Entry("a1", "m1", "ua1")];
+        reader.Books["book-b"] = [Entry("b1", "m1"), Entry("shared", "m1")];
+        _planScopeCountReader.WordCountOverride = 3;
+        var service = new VocabularyLearningService(
+            new StudentProfileRepository(_dbContext), new VocabPlanRepository(_dbContext), new VocabPlanDayRepository(_dbContext),
+            _questionRepo, new VocabAttemptRepository(_dbContext), new MemoryCardRepository(_dbContext), _memoryService, _planService,
+            reader, _generator, new UnitOfWork(_dbContext), Options.Create(new VocabularyLearningOptions()), pickIndex: _ => 0);
+        var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(),
+            [new VocabPlanSegment("book-a", ["ua1"]), new VocabPlanSegment("book-b", null)], 10);
+
+        var issued = new List<VocabIssuedQuestionModel>();
+        for (var index = 0; index < 3; index++)
+        {
+            var question = (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
+            issued.Add(question);
+            await service.AnswerAsync(question.Id, question.StudentId, question.CorrectOptionId, unknown: false, 100, Day);
+        }
+
+        // The word shared by both books is learned once, from the first segment that contains it.
+        Assert.Equal(["shared", "a1", "b1"], issued.Select(q => q.WordKey));
+        Assert.Equal(["book-a", "book-a", "book-b"], issued.Select(q => q.BookId));
+        Assert.Equal(["ua1", "ua1", null], issued.Select(q => q.UnitId));
+        Assert.Equal("scope-exhausted", (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).DoneReason);
     }
 
     // ===== 判分 =====
@@ -506,7 +640,8 @@ public sealed class VocabularyLearningServiceTests : IDisposable
     [Fact]
     public async Task DifferentLocalDatesMapToSeparatePlanDays()
     {
-        var plan = await CreatePlanWithWordsAsync(wordCount: 2, dailyNewWords: 2);
+        // A third word keeps the scope from running out, so neither day is completed by exhaustion.
+        var plan = await CreatePlanWithWordsAsync(wordCount: 3, dailyNewWords: 2);
 
         var first = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day);
         await _service.AnswerAsync(first.Question!.Id, plan.StudentId, first.Question.CorrectOptionId, unknown: false, 100, Day);
@@ -620,7 +755,7 @@ public sealed class VocabularyLearningServiceTests : IDisposable
     {
         public int? WordCountOverride { get; set; }
 
-        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default)
+        public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(new VocabularyPlanScope(WordCountOverride ?? reader.Entries.Count));
         }
@@ -641,6 +776,15 @@ public sealed class VocabularyLearningServiceTests : IDisposable
             }
             return Task.FromResult((IReadOnlyList<VocabularyScopeEntry>)Entries);
         }
+    }
+
+    private sealed class BookScopeEntryReader : IVocabularyScopeEntryReader
+    {
+        public Dictionary<string, List<VocabularyScopeEntry>> Books { get; } = [];
+
+        public Task<IReadOnlyList<VocabularyScopeEntry>> ReadOrderedScopeEntriesAsync(
+            string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult((IReadOnlyList<VocabularyScopeEntry>)Books[bookId]);
     }
 
     private sealed class StubQuestionGenerator : IVocabularyQuestionGenerator

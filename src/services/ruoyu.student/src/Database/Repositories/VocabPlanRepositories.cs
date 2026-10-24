@@ -79,6 +79,7 @@ public class VocabPlanRepository : IVocabPlanRepository
 
         entity.BookId = plan.BookId;
         entity.UnitIds = SerializeUnitIds(plan.UnitIds);
+        entity.Segments = SerializeSegments(plan.Segments);
         entity.DailyNewWords = plan.DailyNewWords;
         entity.Controller = (int)plan.Controller;
         entity.ControllerTeacherId = plan.ControllerTeacherId;
@@ -90,10 +91,26 @@ public class VocabPlanRepository : IVocabPlanRepository
         plan.Version = entity.Version;
     }
 
+    /// <summary>有序书段 JSON（与 vocab_plan.segments 列及迁移 SQL 的形状一致）。</summary>
+    internal static string SerializeSegments(IReadOnlyList<VocabPlanSegment> segments) =>
+        JsonSerializer.Serialize(segments.Select(segment => new VocabPlanSegment(
+            segment.BookId, segment.UnitIds is { Count: > 0 } ? segment.UnitIds : null)), UnitIdsJsonOptions);
+
+    /// <summary>读取 segments 列；空值（不应出现）退回 book_id / unit_ids 单书段。</summary>
+    internal static List<VocabPlanSegment> DeserializeSegments(string? segments, string bookId, string? unitIds)
+    {
+        var parsed = string.IsNullOrEmpty(segments) ? null : JsonSerializer.Deserialize<List<VocabPlanSegment>>(segments, UnitIdsJsonOptions);
+        if (parsed is null || parsed.Count == 0)
+        {
+            return [new VocabPlanSegment(bookId, DeserializeUnitIds(unitIds))];
+        }
+        return parsed.Select(segment => segment with { UnitIds = segment.UnitIds is { Count: > 0 } ? segment.UnitIds : null }).ToList();
+    }
+
     private static string? SerializeUnitIds(List<string>? unitIds) =>
         unitIds is null || unitIds.Count == 0 ? null : JsonSerializer.Serialize(unitIds, UnitIdsJsonOptions);
 
-    private static List<string>? DeserializeUnitIds(string? unitIds)
+    internal static List<string>? DeserializeUnitIds(string? unitIds)
     {
         if (string.IsNullOrEmpty(unitIds))
         {
@@ -109,6 +126,7 @@ public class VocabPlanRepository : IVocabPlanRepository
         StudentId = model.StudentId,
         BookId = model.BookId,
         UnitIds = SerializeUnitIds(model.UnitIds),
+        Segments = SerializeSegments(model.Segments),
         DailyNewWords = model.DailyNewWords,
         Controller = (int)model.Controller,
         ControllerTeacherId = model.ControllerTeacherId,
@@ -124,8 +142,7 @@ public class VocabPlanRepository : IVocabPlanRepository
     {
         Id = entity.Id,
         StudentId = entity.StudentId,
-        BookId = entity.BookId,
-        UnitIds = DeserializeUnitIds(entity.UnitIds),
+        Segments = DeserializeSegments(entity.Segments, entity.BookId, entity.UnitIds),
         DailyNewWords = entity.DailyNewWords,
         Controller = (VocabPlanController)entity.Controller,
         ControllerTeacherId = entity.ControllerTeacherId,

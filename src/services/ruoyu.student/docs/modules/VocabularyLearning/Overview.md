@@ -24,8 +24,9 @@ User Portal 的[统计展示与作业进度](../../../../../user_portal/docs/mod
 | dueReviews | 此学生全部 `due_at <= requestNow` 的卡数，含旧计划/范围外卡，不按词去重、不限制 100 张；当日尚未到期的不计 |
 | plan | 当前 Active 的完整摘要，无计划为 null |
 
-plan 字段复用计划契约：id、studentId、bookId、unitIds（有序）、dailyNewWords、controller、
-controllerTeacherId、status、startDate、totalWords、version、createdAt、updatedAt；枚举为字符串。
+plan 字段复用计划契约：id、studentId、bookId、unitIds（有序；两者为第一个书段的兼容字段）、dailyNewWords、controller、
+controllerTeacherId、status、startDate、totalWords、version、createdAt、updatedAt、segments（有序书段 `{bookId, unitIds}`）；枚举为字符串。
+stages.new 的范围是全部书段。
 不新增进度算法，totalWords 是现存计划快照。
 
 New 与其余三个阶段的统计范围不同，四项相加不代表计划总词数。
