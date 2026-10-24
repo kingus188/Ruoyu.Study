@@ -36,6 +36,14 @@ _Avoid_: New Learning、Plan Day、Session
 Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，记录当日新词完成与范围内到期复习完成情况；当天有任务且全部完成才算打卡。新词已学完且没有范围内到期复习的一天没有任务，学生不追加范围就不算打卡。
 _Avoid_: Daily Submission、Periodic Check-In
 
+**Cumulative Check-in Days**:
+Student 在所有计划（进行中、已结束、历史已完成）中打卡的不同本地日期数；换计划不清零，同一天多个计划只算一天。
+_Avoid_: Check-in Rate、Vocabulary Size
+
+**Check-in Streak**:
+从今天（已打卡时）或昨天往回连续打卡的天数；遇到计划覆盖却未打卡的一天就中断，没有计划的日子与今天尚未完成都不中断。
+_Avoid_: Cumulative Check-in Days、Check-in Rate
+
 **Learning Progress**:
 已学新词数 ÷ 计划总词数，按单词计数，衡量计划推进程度；达到 100% 只表示当前范围的新词已学完，计划仍在进行。
 _Avoid_: Check-in Rate、Vocabulary Size

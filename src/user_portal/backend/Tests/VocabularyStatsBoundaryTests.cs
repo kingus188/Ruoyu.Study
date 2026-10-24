@@ -78,6 +78,67 @@ public sealed class VocabularyStatsBoundaryTests
         (await client.GetAsync($"/api/vocabulary/students/{Student}/overview")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }
 
+    private static JsonNode CheckIns() => Parse($$"""
+        {"studentId":"{{Student}}","today":"2026-10-20","firstPlanDate":"2026-10-18","totalCheckInDays":1,"currentStreak":1,"secret":"private",
+        "days":[{"date":"2026-10-19","state":"checkedIn","planId":"private"},{"date":"2026-10-20","state":"pending"}]}
+        """);
+
+    [Fact]
+    public async Task CheckInsForwardCanonicalQueryAndWhitelistTheCalendarAsync()
+    {
+        using var factory = new VocabularyFactory(); factory.Handler.RoutedData["/check-ins"] = CheckIns();
+        using var client = Client(factory);
+        var response = await client.GetAsync($"/api/vocabulary/students/{Student}/check-ins?TO=2026-10-20&from=2026-10-19&tzOffsetMinutes=%2B480&actor=x");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().NotContain("private");
+        var data = Parse(text)["data"]!;
+        data["currentStreak"]!.GetValue<int>().Should().Be(1);
+        data["days"]!.AsArray().Select(day => day!["state"]!.GetValue<string>()).Should().Equal("checkedIn", "pending");
+        var request = factory.Handler.Requests.Should().ContainSingle().Subject;
+        request.Path.Should().Be($"/api/vocabulary/students/{Student}/check-ins?from=2026-10-19&to=2026-10-20&tzOffsetMinutes=480");
+        request.HasCredentials.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("from=2026-10-19")]
+    [InlineData("from=2026-10-20&to=2026-10-19")]
+    [InlineData("from=2026-10-01&to=2026-12-02")]
+    [InlineData("from=2026-10-19&to=2026-10-20&to=2026-10-21")]
+    [InlineData("from=2026-10-19&to=2026-10-20&tzOffsetMinutes=900")]
+    [InlineData("from=19-10-2026&to=2026-10-20")]
+    public async Task InvalidCheckInQueriesNeverCallUpstreamAsync(string query)
+    {
+        using var factory = new VocabularyFactory(); using var client = Client(factory);
+        (await client.GetAsync($"/api/vocabulary/students/{Student}/check-ins?{query}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.GetAsync($"/api/vocabulary/students/{Other}/check-ins?from=2026-10-19&to=2026-10-20")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        factory.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("state")]
+    [InlineData("missing-day")]
+    [InlineData("wrong-date")]
+    [InlineData("streak")]
+    public async Task UnsafeCheckInCalendarFailsClosedAsync(string mutation)
+    {
+        using var factory = new VocabularyFactory(); var value = CheckIns();
+        switch (mutation)
+        {
+            case "owner": value["studentId"] = Other; break;
+            case "state": value["days"]![0]!["state"] = "skipped"; break;
+            case "missing-day": value["days"]!.AsArray().RemoveAt(1); break;
+            case "wrong-date": value["days"]![1]!["date"] = "2026-10-21"; break;
+            case "streak": value["currentStreak"] = 2; break;
+        }
+        factory.Handler.RoutedData["/check-ins"] = value;
+        using var client = Client(factory);
+        var response = await client.GetAsync($"/api/vocabulary/students/{Student}/check-ins?from=2026-10-19&to=2026-10-20");
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("private");
+    }
+
     [Fact]
     public async Task AuthenticationMappingAndForeignPlanDenyBeforeStatisticsAsync()
     {

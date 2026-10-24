@@ -71,6 +71,27 @@ internal static class VocabularyStatsProjection
         }
         return new JsonArray(requested.Select(id => (JsonNode)byId[id]).ToArray());
     }
+    /// <summary>Check-in calendar: exactly one day per requested date in order, known states, coherent totals.</summary>
+    public static JsonNode CheckIns(JsonNode? node, Guid student, DateOnly from, DateOnly to)
+    {
+        var data = Object(node);
+        RequireOwner(data, student);
+        var result = Fields(data, "studentId:g today:d firstPlanDate:d? totalCheckInDays:n currentStreak:n");
+        if (result["currentStreak"]!.GetValue<int>() > result["totalCheckInDays"]!.GetValue<int>()) throw Invalid();
+        if (data["days"] is not JsonArray days || days.Count != to.DayNumber - from.DayNumber + 1) throw Invalid();
+        var projected = new JsonArray();
+        var expected = from;
+        foreach (var item in days)
+        {
+            var day = Fields(Object(item), "date:d state:s");
+            if (DateOnly.ParseExact(day["date"]!.GetValue<string>(), "yyyy-MM-dd") != expected) throw Invalid();
+            if (day["state"]!.GetValue<string>() is not ("checkedIn" or "missed" or "noPlan" or "pending" or "future")) throw Invalid();
+            projected.Add(day);
+            expected = expected.AddDays(1);
+        }
+        result["days"] = projected;
+        return result;
+    }
     public static JsonNode ErrorProne(JsonNode? node, Guid student, int page, int size)
     {
         var data = Object(node);

@@ -37,6 +37,20 @@ public sealed class VocabularyStatsController(
         return Project(response, node => VocabularyStatsProjection.ErrorProne(node, id, page, size));
     }
 
+    /// <summary>Read-only check-in calendar: day states for one local-date range plus cumulative days and the streak.</summary>
+    [HttpGet("students/{studentId}/check-ins")]
+    public async Task<IActionResult> CheckInsAsync(string studentId, CancellationToken ct)
+    {
+        var (id, error) = await VerifyAsync(studentId, ct);
+        if (error != null) return error;
+        if (!QueryInt("tzOffsetMinutes", 0, out var offset) || offset is < -720 or > 840
+            || !QueryDate("from", out var from) || !QueryDate("to", out var to)
+            || to < from || to.DayNumber - from.DayNumber + 1 > 62) return Invalid();
+        var response = await proxy.SendAsync(HttpMethod.Get,
+            $"students/{id}/check-ins?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&tzOffsetMinutes={offset.ToString(CultureInfo.InvariantCulture)}", null, ct);
+        return Project(response, node => VocabularyStatsProjection.CheckIns(node, id, from, to));
+    }
+
     [HttpPost("plans/stats")]
     public async Task<IActionResult> PlansAsync(CancellationToken ct)
     {
@@ -101,6 +115,13 @@ public sealed class VocabularyStatsController(
         var entries = Request.Query.Where(pair => pair.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).ToArray();
         return entries.Length == 0 || (entries.Sum(pair => pair.Value.Count) == 1
             && int.TryParse(entries[0].Value[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out value));
+    }
+    private bool QueryDate(string key, out DateOnly value)
+    {
+        value = default;
+        var entries = Request.Query.Where(pair => pair.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return entries.Length == 1 && entries[0].Value.Count == 1
+            && DateOnly.TryParseExact(entries[0].Value[0], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
     }
     private static IActionResult Project((int Status, JsonObject Body) response, Func<JsonNode?, JsonNode> projection)
     {

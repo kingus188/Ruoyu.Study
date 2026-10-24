@@ -13,6 +13,7 @@
 [Overview](./Overview.md) 提供只读词汇量、阶段、到期卡与当前计划概览。
 [ErrorProne](./ErrorProne.md) 提供只读易错词义与真实历史覆盖统计。
 [PlanStats](./PlanStats.md) 提供只读批量计划进度、打卡率与其他计划已学词统计。
+[CheckIns](./CheckIns.md) 提供只读打卡日历：逐日打卡状态、累计打卡天数与连续打卡天数。
 
 ## 范围
 
