@@ -321,6 +321,37 @@ for (const p of portals) {
   })
 }
 
+for (const p of portals) {
+  test(`${p.dir}: without cached profile data a successful /me signs in and caches the profile; a failed /me stays signed out`, async () => {
+    for (const [status, signedIn] of [[200, true], [502, false]]) {
+      const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
+        : status === 200 ? me() : json(status, { success: false }))
+      h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
+      await h.auth.restoreSession()
+      assert.equal(h.requests[0].url, p.me)
+      assert.equal(h.auth.isLoggedIn.value, signedIn)
+      assert.equal(h.auth.userInfo.value?.userId, signedIn ? 'account-1' : undefined)
+      assert.equal(JSON.parse(h.storage.get(p.data) ?? 'null')?.userInfo.userId, signedIn ? 'account-1' : undefined)
+      assert.equal(h.storage.get(p.refresh), 'stored-refresh')
+    }
+  })
+
+  test(`${p.dir}: a logout while /me is in flight is not undone by its late answer`, async () => {
+    let answer
+    const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
+      : new Promise(resolve => { answer = () => resolve(me()) }))
+    h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
+    const restoring = h.auth.restoreSession()
+    await vue.nextTick()
+    h.auth.logout()
+    answer()
+    await restoring
+    assert.equal(h.auth.isLoggedIn.value, false)
+    assert.equal(h.auth.userInfo.value, null)
+    assert.equal(h.storage.has(p.data), false); assert.equal(h.storage.has(p.access), false)
+  })
+}
+
 test('LoginLanding disables sign-in and says the session is being restored while restoring', async () => {
   const req = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
   const compiler = req('@vue/compiler-sfc'), { renderToString } = req('@vue/server-renderer')

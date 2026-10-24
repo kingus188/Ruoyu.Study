@@ -106,7 +106,7 @@ PortalShell（共享布局）
 
 **登录前后的页面**：
 - 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
-- `restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮。本地 access token 仍有效时不经过该状态。
+- `restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮。本地 access token 仍有效时不经过该状态。没有本地资料缓存时，`/me` 成功后同样进入登录态并写回缓存；`/me` 进行中退出登录，其迟到结果不会恢复会话。
 - 登录成功后进入默认一级页“审核”，嵌入的 `RecordList(category="pending")` 挂载并加载待审核数据；退出登录回到 `LoginLanding`，再次登录仍从“审核”开始。
 
 ### 2. 一级页布局
