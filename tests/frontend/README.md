@@ -61,7 +61,7 @@ node --test tests/frontend/portal-login.test.cjs
 node --test tests/frontend/portal-session-refresh.test.cjs
 ```
 
-专项执行实际共享 `sessionRefresh.ts`，只替换存储、网络和 Web Locks，覆盖三端请求形状与轮换写入、拒绝/暂时失败/畸形响应、无 refresh token、同标签页单请求、跨标签页锁后复用、已消费 token 的轮换竞态、退出与换账号后的迟到结果、401 只重试一次、取消不登出以及 60 秒提前续期；并执行三端实际 `useAuth`，验证恢复会话时经本站续期 URL 续期后读取 `/me`、被拒绝时只清除本站凭据而暂时失败时保留、`apiFetch` 遇 401 续期后重发原请求；换票期间 `isRestoringSession` 为 true，结束后与登录态在同一次渲染内切换，access token 仍有效时不进入该状态；并渲染实际 `LoginLanding`，确认恢复中禁用登录按钮并显示提示。另验证没有资料缓存时 `/me` 成功即进入登录态并写回缓存、`/me` 失败保持未登录，以及 `/me` 进行中退出登录不被迟到结果恢复。`portal-change-password.test.cjs` 让续期被拒绝，以保持过期即退出的既有断言。契约见 [ADR-0020](../../docs/adr/0020-portal-browser-session-renewal.md)。
+专项执行实际共享 `sessionRefresh.ts`，只替换存储、网络和 Web Locks，覆盖三端请求形状与轮换写入、拒绝/暂时失败/畸形响应、无 refresh token、同标签页单请求、跨标签页锁后复用、已消费 token 的轮换竞态、退出与换账号后的迟到结果、401 只重试一次、取消不登出以及 60 秒提前续期；并执行三端实际 `useAuth`，验证恢复会话时经本站续期 URL 续期后读取 `/me`、被拒绝时只清除本站凭据而暂时失败时保留、`apiFetch` 遇 401 续期后重发原请求；换票期间 `isRestoringSession` 为 true，结束后与登录态在同一次渲染内切换，access token 仍有效时不进入该状态；并渲染实际 `LoginLanding`，确认恢复中禁用登录按钮并显示提示。另验证没有资料缓存时 `/me` 成功即进入登录态并写回缓存、`/me` 失败保持未登录，`/me` 进行中退出登录不被迟到结果恢复、换账号登录后保留新账号资料，以及 `/me` 10 秒未响应即中止并保留缓存会话。`portal-change-password.test.cjs` 让续期被拒绝，以保持过期即退出的既有断言。契约见 [ADR-0020](../../docs/adr/0020-portal-browser-session-renewal.md)。
 
 ## 本地受控浏览器
 

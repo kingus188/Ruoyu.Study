@@ -218,11 +218,11 @@ const portals = [
   { dir: 'teacher', role: 'teacher', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData', refreshUrl: './api/auth/refresh', me: './api/auth/me' },
   { dir: 'assistant', role: 'assistant', access: 'assistantAuthToken', refresh: 'assistantRefreshToken', data: 'assistantData', refreshUrl: './api/auth/refresh', me: './api/auth/me' },
 ]
-function authHarness(p, handler) {
+function authHarness(p, handler, globals = {}) {
   const storage = new Map(), requests = []
   const ctx = vm.createContext({ Map, Set, Error, JSON, Date, Response, AbortController, FormData, setTimeout, clearTimeout, atob, console,
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
-    fetch: async (url, init = {}) => { requests.push({ url, init }); return handler(url, init) } })
+    fetch: async (url, init = {}) => { requests.push({ url, init }); return handler(url, init) }, ...globals })
   const cache = new Map()
   function load(file) {
     if (cache.has(file)) return cache.get(file)
@@ -349,6 +349,45 @@ for (const p of portals) {
     assert.equal(h.auth.isLoggedIn.value, false)
     assert.equal(h.auth.userInfo.value, null)
     assert.equal(h.storage.has(p.data), false); assert.equal(h.storage.has(p.access), false)
+  })
+}
+
+for (const p of portals) {
+  const cached = account => JSON.stringify({ userInfo: { userId: account, authMethod: 'Password' }, students: [], hasStudent: false })
+
+  test(`${p.dir}: signing in to another account while /me is in flight keeps the new account's profile`, async () => {
+    let answer
+    const second = jwt(7200, 'account-2')
+    const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
+      : url.includes('password-login') ? json(200, { success: true, accessToken: second, refreshToken: 'account-2-refresh',
+        userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false })
+      : new Promise(resolve => { answer = () => resolve(me()) }))
+    h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
+    const restoring = h.auth.restoreSession()
+    await vue.nextTick()
+    assert.equal(h.auth.isLoggedIn.value, true)
+    h.auth.logout()
+    await h.auth.login({ method: 'password', username: 'account-2', password: 'fixture-password' })
+    answer()
+    await restoring
+    assert.equal(h.auth.isLoggedIn.value, true)
+    assert.equal(h.auth.authToken.value, second)
+    assert.equal(h.auth.userInfo.value.userId, 'account-2')
+    assert.equal(JSON.parse(h.storage.get(p.data)).userInfo.userId, 'account-2')
+  })
+
+  test(`${p.dir}: a /me that does not answer within 10 seconds is aborted and keeps the cached session`, async () => {
+    const delays = []
+    const h = authHarness(p, (url, init) => url.includes('check-teacher') ? json(200, { isTeacher: false })
+      : new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+    { setTimeout: (fn, ms) => { delays.push(ms); return setTimeout(fn, 0) } })
+    h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
+    await h.auth.restoreSession()
+    assert.deepEqual(delays, [10000])
+    assert.equal(h.requests[0].url, p.me); assert.equal(h.requests[0].init.signal.aborted, true)
+    assert.equal(h.auth.isLoggedIn.value, true)
+    assert.equal(h.auth.userInfo.value.userId, 'account-1')
+    assert.equal(h.storage.get(p.refresh), 'stored-refresh')
   })
 }
 
