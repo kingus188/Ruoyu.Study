@@ -24,6 +24,7 @@
       overline="ASSISTANT PORTAL · 纸间"
       :title="landingTitle"
       description="登录后代学生上传错题、维护退回记录，并逐条审核数学与物理错题。"
+      :restoring="isRestoringSession"
       @login="showLogin()"
     />
 
@@ -163,7 +164,7 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, logout, selectStudent, restoreSession, navigateToPortal, assistantSubjects,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, assistantSubjects,
 } = useAuth()
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()

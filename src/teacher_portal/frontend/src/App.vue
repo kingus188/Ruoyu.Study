@@ -24,6 +24,7 @@
       overline="TEACHER PORTAL · 纸间"
       :title="landingTitle"
       description="登录后逐条审核错题、批阅作业、查看打卡进度，并为学生安排背单词计划。"
+      :restoring="isRestoringSession"
       @login="showLogin()"
     />
 
@@ -164,7 +165,7 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects,
 } = useAuth()
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()

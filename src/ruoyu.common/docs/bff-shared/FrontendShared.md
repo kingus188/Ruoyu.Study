@@ -23,7 +23,7 @@
 | `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`teacherSsoAvailable`、`anchor`；emits：`close`、`profile`、`logout`、`teacher-portal` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
 | `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side` slot | 统一的页面标题/英文小标/说明和右侧注记。 |
 | `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
-| `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。 |
+| `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 
 ### 导航与断点
 

@@ -282,3 +282,69 @@ for (const p of portals) {
     assert.equal(h.auth.authToken.value, renewed)
   })
 }
+
+for (const p of portals) {
+  test(`${p.dir}: restore is marked in progress only while the stored credentials are being renewed`, async () => {
+    for (const [status, signedIn] of [[200, true], [401, false], [502, false]]) {
+      let answer
+      const h = authHarness(p, url => url === p.refreshUrl
+        ? new Promise(resolve => { answer = () => resolve(status === 200
+          ? json(200, { success: true, accessToken: jwt(7200), refreshToken: 'rotated' }) : json(status, { success: false })) })
+        : url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+      h.storage.set(p.access, jwt(-10)); h.storage.set(p.refresh, 'stored-refresh')
+      h.storage.set(p.data, JSON.stringify({ userInfo: { userId: 'account-1', authMethod: 'Password' }, students: [], hasStudent: false }))
+      // A batched watcher sees what a render would: never the plain sign-in state between restoring and signed in.
+      const seen = []
+      vue.watch(() => [h.auth.isRestoringSession.value, h.auth.isLoggedIn.value], ([restoring, loggedIn]) => seen.push({ restoring, loggedIn }))
+      assert.equal(h.auth.isRestoringSession.value, false)
+      const restoring = h.auth.restoreSession()
+      assert.equal(h.auth.isRestoringSession.value, true)
+      await vue.nextTick()
+      assert.equal(h.requests.length, 1); assert.equal(h.auth.isLoggedIn.value, false)
+      answer()
+      await restoring
+      await vue.nextTick()
+      assert.equal(h.auth.isRestoringSession.value, false)
+      assert.equal(h.auth.isLoggedIn.value, signedIn)
+      assert.deepEqual(seen, [{ restoring: true, loggedIn: false }, { restoring: false, loggedIn: signedIn }])
+    }
+  })
+
+  test(`${p.dir}: a still-valid access token or no stored credentials never leaves restore in progress`, async () => {
+    for (const stored of [true, false]) {
+      const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+      if (stored) { h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh') }
+      await h.auth.restoreSession()
+      assert.equal(h.auth.isRestoringSession.value, false)
+      assert.ok(h.requests.every(r => r.url !== p.refreshUrl))
+    }
+  })
+}
+
+test('LoginLanding disables sign-in and says the session is being restored while restoring', async () => {
+  const req = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+  const compiler = req('@vue/compiler-sfc'), { renderToString } = req('@vue/server-renderer')
+  const filename = path.join(shared, 'components/layout/LoginLanding.vue')
+  const { descriptor } = compiler.parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const script = compiler.compileScript(descriptor, { id: 'login-landing', inlineTemplate: true })
+  const code = ts.transpileModule(script.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const exports = {}
+  vm.runInContext(`(function(require,exports){${code}\n})`, vm.createContext({}))(name => {
+    if (name === 'vue') return vue
+    throw new Error('Unexpected import ' + name)
+  }, exports)
+  const render = restoring => renderToString(vue.createSSRApp(exports.default, { overline: 'O', title: 'T', description: 'D', restoring }))
+  const button = html => html.match(/<button[^>]*>[^<]*<\/button>/)[0]
+
+  const idle = await render(false)
+  assert.doesNotMatch(button(idle), /disabled/)
+  assert.match(button(idle), /aria-busy="false"/)
+  assert.match(button(idle), />登录并继续</)
+  assert.match(idle, /账号由学校或平台统一配置/)
+
+  const busy = await render(true)
+  assert.match(button(busy), /disabled/)
+  assert.match(button(busy), /aria-busy="true"/)
+  assert.match(button(busy), />正在恢复登录…</)
+  assert.match(busy, /aria-live="polite"[^>]*>检测到上次的登录，正在自动恢复</)
+})
