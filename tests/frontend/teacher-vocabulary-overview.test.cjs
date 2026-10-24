@@ -30,14 +30,14 @@ function basic(url) {
   const student = url.match(/students\/([^/]+)\//)[1]
   return response(url.includes('/overview?') ? overview(student) : { active: plan(student), latestFinished: null })
 }
-async function render(state) {
+async function render(state, extra = {}) {
   const filename = path.join(root, 'src/teacher_portal/frontend/src/components/VocabularyOverview.vue')
   const descriptor = compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor
   const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'overview' })
   assert.deepEqual(template.errors, [])
   const module = load(template.code, () => vue)
   // This overview-only suite isolates the independently tested error-prone child.
-  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null }, VocabularyPlanStatistics: { render: () => null } }, setup: () => ({ ...state, stageSegments: [], bookName: plan => plan.bookId, bookNameMissing: () => true, unitNames: plan => plan.unitIds, catalogError: '', catalogLoading: false, refreshCatalog() {}, localDate: value => new Date(`${value}T00:00:00`).toLocaleDateString(), localTime: value => new Date(value).toLocaleString(), stats: null, error: '', loading: false, refresh: () => {} }), render: module.render }))
+  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null }, VocabularyPlanStatistics: { render: () => null } }, setup: () => ({ ...state, stageSegments: [], bookName: plan => plan.bookId, bookNameMissing: () => true, unitNames: plan => plan.unitIds, coverLabel: title => title, planScopeNames: plan => plan.unitIds?.length ? plan.unitIds.join(' · ') : '整本书', dayLabel: value => value, percent: value => `${value * 100}%`, InfoIcon: { render: () => null }, catalogError: '', catalogLoading: false, refreshCatalog() {}, localDate: value => new Date(`${value}T00:00:00`).toLocaleDateString(), localTime: value => new Date(value).toLocaleString(), stats: null, error: '', loading: false, refresh: () => {}, ...extra }), render: module.render }))
 }
 test('real template shows scope, active parameters and true snapshot counts without progress placeholders', async () => {
   const h = harness(basic); await flush()
@@ -106,4 +106,17 @@ for (const options of [{ english: false }, { selected: false }]) test(`missing s
 for (const status of [403, 404]) test(`HTTP ${status} uses explicit fixed display and no invented zero`, async () => {
   const h = harness(() => response(null, status)); await flush(); const html = await render(h.state)
   assert.match(html, status === 403 ? /无权查看/ : /学生不存在/); assert.equal(h.state.overview.value, null); h.dispose()
+})
+
+test('two-column layout: plan card with progress and one adjust action, recent plan and tip aside, no snapshot timestamps', async () => {
+  const h = harness(url => response(url.includes('/overview?') ? overview('student-a') : { active: plan(), latestFinished: plan('student-a', 'Completed') })); await flush()
+  const stats = { planId: 'plan', missing: false, studentId: 'student-a', status: 'Active', totalWords: 10, learnedWords: 4, learningProgress: 0.4, checkInDays: 3, elapsedDays: 5, checkInRate: 0.6, previouslyLearnedWords: 2 }
+  const html = await render(h.state, { stats })
+  const main = html.slice(html.indexOf('class="overview-main"'), html.indexOf('class="overview-aside"'))
+  const aside = html.slice(html.indexOf('class="overview-aside"'))
+  assert.match(main, /学习进度/); assert.match(main, /4 \/ 10 词 · 40%/); assert.match(main, /打卡 3 \/ 5 天 · 打卡率 60%/)
+  assert.equal((main.match(/查看 \/ 调整计划/g) || []).length, 1)
+  assert.match(aside, /最近结束的计划 · 已完成/); assert.match(aside, /教学提示/)
+  assert.doesNotMatch(html, /概览日期|更新于|刷新概览/)
+  h.dispose()
 })

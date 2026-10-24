@@ -345,7 +345,7 @@ test('opening from the overview enters the editor directly and saves the student
 })
 
 
-test('overview renders true four-stage proportions and catalog names with explanations collapsed', async () => {
+test('overview renders true four-stage proportions, catalog names and the counting-scope note', async () => {
   const h = harness()
   const c = h.component('VocabularyOverview')
   try {
@@ -355,6 +355,6 @@ test('overview renders true four-stage proportions and catalog names with explan
     assert.ok(Math.abs(segments.reduce((sum, stage) => sum + stage.width, 0) - 100) < 1e-9)
     assert.equal(segments[2].width, 0)
     assert.equal(segments[0].width, 2 / 3 * 100)
-    assert.match(c.render().text, /数据说明/)
+    assert.match(c.render().text, /其他阶段来自全部学习历史/)
   } finally { c.stop() }
 })
