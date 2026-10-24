@@ -11,6 +11,7 @@ const png = 'data:image/png;base64,iVBORw0KGgo='
 const image = { name: 'question.png', type: 'image/png', size: 8 }
 function harness(key = 'account-a:student-a') {
   const owner = vue.ref(key), created = [], revoked = [], effects = [], requests = [], files = [], responses = []
+  const timers = new Map(); let now = 0, timerId = 0
   class FileReader {
     readyState = 0; result = null
     readAsDataURL(file) { this.readyState = 1; this.input = file; files.push(this) }
@@ -18,6 +19,8 @@ function harness(key = 'account-a:student-a') {
     abort() { this.readyState = 2; this.aborted = true; this.onabort?.() }
   }
   const context = vm.createContext({ exports: {}, AbortController, TextDecoder, TextEncoder, TypeError, Error, FileReader,
+    performance: { now: () => now },
+    setInterval: callback => { timers.set(++timerId, callback); return timerId }, clearInterval: id => timers.delete(id),
     URL: { createObjectURL: file => { created.push(file.name); return `blob:fixture-${created.length}` }, revokeObjectURL: url => revoked.push(url) },
     localStorage: { setItem: (...args) => effects.push(['storage', ...args]) }, sessionStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
     console: { log: (...args) => effects.push(['log', ...args]), error: (...args) => effects.push(['log', ...args]) },
@@ -27,7 +30,10 @@ function harness(key = 'account-a:student-a') {
   vm.runInContext(`(function(require,exports){${code}\n})`, context)(() => vue, context.exports)
   const apiFetch = (url, init) => { requests.push({ url, init, body: JSON.parse(init.body) }); const value = deferred(); responses.push(value); return value.promise }
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch))
-  return { state, owner, created, revoked, effects, files, requests, responses, stop: () => scope.stop(), serialize: context.exports.serializeTutorRequest, suffix: context.exports.interruptedEnding }
+  return { state, owner, created, revoked, effects, files, requests, responses, timers,
+    advance: milliseconds => { now += milliseconds; for (const callback of timers.values()) callback() },
+    stop: () => { scope.stop(); assert.equal(timers.size, 0, 'disposing the conversation releases its waiting clock') },
+    serialize: context.exports.serializeTutorRequest, suffix: context.exports.interruptedEnding }
 }
 function stream(h, index = h.responses.length - 1, headers = { 'Content-Type': 'text/plain; charset=utf-8' }) {
   let controller, cancels = 0
@@ -230,7 +236,7 @@ test('NDJSON thinking streams before the answer, survives split lines/Unicode an
   const output = stream(h, 0, ndjson), bytes = new TextEncoder().encode(line({ type: 'reasoning', text: '先看第1题😀' }))
   output.write(bytes.slice(0, 20)); await tick(); assert.equal(s.messages.value[1].reasoning, '')
   output.write(bytes.slice(20)); await tick()
-  assert.equal(s.messages.value[1].reasoning, '先看第1题😀'); assert.equal(last(h), ''); assert.equal(s.phase.value, 'thinking'); assert.match(s.status.value, /思考/)
+  assert.equal(s.messages.value[1].reasoning, '先看第1题😀'); assert.equal(last(h), ''); assert.equal(s.phase.value, 'thinking'); assert.match(s.status.value, /思路摘要/)
   output.write(line({ type: 'future', text: 'ignored' }) + line({ type: 'text', text: '### 第 1 题\n' }) + '{"type":"text","text":"答：x = 2。"}')
   output.end(); await pending
   assert.equal(last(h), '### 第 1 题\n答：x = 2。'); assert.equal(s.messages.value[1].state, 'complete'); assert.equal(s.phase.value, 'complete')
@@ -255,4 +261,37 @@ for (const scenario of ['error-event', 'thinking-only', 'malformed-line', 'missi
   if (scenario !== 'thinking-only') assert.equal(last(h), 'Visible partial')
   const retry = s.retry(); const replacement = stream(h, 1, ndjson); replacement.write(line({ type: 'text', text: 'A complete answer' })); replacement.end(); await retry
   assert.equal(h.requests[1].body.messages.length, 1); assert.equal(s.history.value.length, 2); h.stop()
+})
+
+
+test('waiting time covers headers and summaries, stops at the first answer, and resets for the next send', async () => {
+  const h = harness(), s = h.state
+  s.draft.value = 'Explain the equation'
+  const pending = s.send()
+  assert.equal(s.elapsedSeconds.value, 0); assert.match(s.status.value, /等待解答/)
+  h.advance(5000); assert.equal(s.elapsedSeconds.value, 5)
+  const output = stream(h, 0, { 'Content-Type': 'application/x-ndjson' })
+  await tick(); h.advance(10000); assert.equal(s.elapsedSeconds.value, 15)
+  output.write('{"type":"reasoning","text":"Summary only"}\n'); await tick()
+  h.advance(2000); assert.equal(s.elapsedSeconds.value, 17); assert.match(s.status.value, /接收思路摘要/)
+  output.write('{"type":"text","text":"The answer"}\n'); await tick()
+  assert.equal(h.timers.size, 0); h.advance(8000); assert.equal(s.elapsedSeconds.value, 17)
+  output.end(); await pending
+  s.draft.value = 'Next question'; const next = s.send()
+  assert.equal(s.elapsedSeconds.value, 0); h.advance(1000); assert.equal(s.elapsedSeconds.value, 1)
+  h.responses[1].resolve(new Response('', { status: 503 })); await next
+  assert.equal(h.timers.size, 0); assert.equal(s.phase.value, 'incomplete'); h.stop()
+})
+
+test('stopped and replaced requests cannot tick a new conversation or leave a clock running', async () => {
+  const h = harness(), s = h.state
+  s.draft.value = 'Old question'; const old = s.send(), lateTick = [...h.timers.values()][0]
+  h.advance(4000); s.stop(); assert.equal(h.timers.size, 0)
+  s.reset(); s.draft.value = 'New question'; const next = s.send()
+  h.advance(2000); lateTick(); assert.equal(s.elapsedSeconds.value, 2)
+  h.responses[0].resolve(new Response('late answer', { headers: { 'Content-Type': 'text/plain' } })); await old
+  assert.equal(h.timers.size, 1, 'old cleanup cannot stop the replacement clock')
+  h.owner.value = 'account-b:student-b'
+  assert.equal(s.elapsedSeconds.value, 0); assert.equal(h.timers.size, 0)
+  h.responses[1].reject(new TypeError('cancelled')); await next; h.stop()
 })

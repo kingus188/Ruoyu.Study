@@ -1,16 +1,19 @@
 <template>
-  <div class="tutor-answer" :class="{ 'is-streaming': streaming }" v-html="html"></div>
+  <div class="tutor-answer" :class="{ 'is-streaming': streaming }">
+    <div v-for="block in blocks" :key="block.id" class="tutor-answer-block" v-html="block.html"></div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { onUnmounted, shallowRef, watch } from 'vue'
 import 'katex/dist/katex.min.css'
-import { renderTutorAnswer } from '../utils/tutorMarkdown'
+import { createTutorAnswerRenderer, type TutorAnswerBlock } from '../utils/tutorMarkdown'
 
 const props = defineProps<{ content: string; streaming?: boolean }>()
-const html = ref('')
+const render = createTutorAnswerRenderer()
+const blocks = shallowRef<TutorAnswerBlock[]>([])
 let frame = 0
-const draw = () => { frame = 0; html.value = renderTutorAnswer(props.content, { streaming: props.streaming }) }
+const draw = () => { frame = 0; blocks.value = render(props.content, { streaming: props.streaming }) }
 // Fragments can arrive many times per frame; parse at most once per frame while streaming.
 watch(() => [props.content, props.streaming], () => {
   if (!props.streaming) { cancelAnimationFrame(frame); draw() }
@@ -21,10 +24,11 @@ onUnmounted(() => cancelAnimationFrame(frame))
 
 <style scoped>
 .tutor-answer { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.tutor-answer-block { display: contents; }
 .tutor-answer :deep(p), .tutor-answer :deep(ul), .tutor-answer :deep(ol), .tutor-answer :deep(blockquote), .tutor-answer :deep(pre), .tutor-answer :deep(table) { margin: .75em 0; }
-.tutor-answer :deep(> :first-child) { margin-top: 0; }
-.tutor-answer :deep(> :last-child) { margin-bottom: 0; }
 .tutor-answer :deep(h1), .tutor-answer :deep(h2), .tutor-answer :deep(h3), .tutor-answer :deep(h4), .tutor-answer :deep(h5), .tutor-answer :deep(h6) { font-family: var(--font-sans); font-size: 1.1em; font-weight: 600; line-height: 1.6; margin: 1em 0 .4em; }
+.tutor-answer :deep(.tutor-answer-block:first-child > :first-child) { margin-top: 0; }
+.tutor-answer :deep(.tutor-answer-block:last-child > :last-child) { margin-bottom: 0; }
 .tutor-answer :deep(ul), .tutor-answer :deep(ol) { padding-inline-start: 1.6em; }
 .tutor-answer :deep(li + li) { margin-top: .3em; }
 .tutor-answer :deep(blockquote) { padding-inline-start: 1em; border-inline-start: 2px solid var(--color-border); color: var(--color-text-secondary); }
@@ -39,9 +43,9 @@ onUnmounted(() => cancelAnimationFrame(frame))
 .tutor-answer :deep(.katex-display > .katex) { max-width: none; overflow: visible; }
 .tutor-answer :deep(.katex-error) { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A soft caret marks where the streamed reply is still being written. */
-.tutor-answer.is-streaming :deep(> :last-child:not(ul, ol, table, pre)::after),
-.tutor-answer.is-streaming :deep(> :is(ul, ol):last-child > li:last-child::after),
-.tutor-answer.is-streaming:empty::after { content: ''; display: inline-block; width: .5em; height: 1.05em; margin-inline-start: .15em; border-radius: 2px; background: var(--color-brand); vertical-align: -.15em; animation: tutor-caret 1s steps(2, start) infinite; }
+.tutor-answer.is-streaming :deep(.tutor-answer-block:last-child > :last-child:not(ul, ol, table, pre)::after),
+.tutor-answer.is-streaming :deep(.tutor-answer-block:last-child > :is(ul, ol):last-child > li:last-child::after),
+.tutor-answer.is-streaming:not(:has(.tutor-answer-block))::after { content: ''; display: inline-block; width: .5em; height: 1.05em; margin-inline-start: .15em; border-radius: 2px; background: var(--color-brand); vertical-align: -.15em; animation: tutor-caret 1s steps(2, start) infinite; }
 @keyframes tutor-caret { to { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .tutor-answer.is-streaming :deep(*::after) { animation: none !important; opacity: .55; } }
 </style>

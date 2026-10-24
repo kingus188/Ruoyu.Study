@@ -50,14 +50,19 @@
                 <p v-if="message.content">{{ message.content }}</p>
               </template>
               <template v-else>
-                <!-- Thinking stays open until answer text starts, then folds away; it is plain text only. -->
-                <details v-if="message.reasoning" class="tutor-reasoning" :open="!message.content" data-tutor-reasoning>
-                  <summary>{{ message.content || message.state !== 'pending' ? '思考过程' : '正在思考…' }}</summary>
+                <!-- Only real provider output creates a summary. The reader owns its expanded state. -->
+                <details v-if="message.reasoning" class="tutor-reasoning" data-tutor-reasoning>
+                  <summary>思路摘要<span v-if="!message.content && message.state === 'pending'"> · 正在接收</span></summary>
                   <p>{{ message.reasoning }}</p>
                 </details>
-                <span v-if="!message.content && message.state === 'pending'" class="tutor-typing" data-tutor-typing>
-                  <i></i><i></i><i></i><span class="tutor-sr">{{ status }}</span>
-                </span>
+                <div v-if="!message.content && message.state === 'pending'" class="tutor-waiting" data-tutor-typing>
+                  <div class="tutor-waiting-line">
+                    <span class="tutor-typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span>{{ status }}</span>
+                    <span class="tutor-elapsed" data-tutor-elapsed>已等待 {{ elapsedSeconds }} 秒</span>
+                  </div>
+                  <p v-if="elapsedSeconds >= 15" class="tutor-wait-hint">等待时间较长，可以继续等待或停止生成。</p>
+                </div>
                 <AiTutorAnswer v-else-if="message.content" :content="message.content" :streaming="message.state === 'pending'" />
               </template>
               <small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small>
@@ -148,7 +153,7 @@ function lockScroll(lock: boolean) {
   scrollLocked = lock
   if (lock) openModal(); else closeModal()
 }
-const { phase, busy, draft, messages, preview, error, announcement, available, canSend, canRetry, historyProblem,
+const { phase, elapsedSeconds, busy, draft, messages, preview, error, announcement, available, canSend, canRetry, historyProblem,
   status, reset, stop, send, retry, selectImage, previewFailed, removeImage } = useAiTutor(toRef(props, 'sessionKey'), apiFetch)
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
@@ -278,6 +283,10 @@ onUnmounted(() => {
 .tutor-reasoning { margin-bottom: 6px; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.7; }
 .tutor-reasoning summary { width: fit-content; min-height: 32px; cursor: pointer; }
 .tutor-reasoning p { max-height: 220px; overflow-y: auto; padding-left: 12px; border-left: 2px solid var(--color-border); }
+.tutor-waiting { color: var(--color-text-secondary); font-size: 13px; }
+.tutor-waiting-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 30px; }
+.tutor-elapsed { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tutor-wait-hint { margin-top: 4px; color: var(--color-text-tertiary); line-height: 1.7; }
 .tutor-typing { display: inline-flex; align-items: center; gap: 5px; height: 30px; }
 .tutor-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-tertiary); animation: tutor-dot 1.2s ease-in-out infinite; }
 .tutor-typing i:nth-child(2) { animation-delay: .15s; }

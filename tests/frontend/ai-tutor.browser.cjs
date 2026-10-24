@@ -18,7 +18,15 @@ const server = http.createServer(async (req, res) => {
       chats.push(JSON.parse(raw)); const config = nextReply; nextReply = {}
       res.on('close', () => { if (!res.writableEnded) disconnected++ })
       if (config.status) { res.writeHead(config.status, { 'Content-Type': 'text/html' }); res.end('<h1>PRIVATE-GATEWAY-BODY</h1>'); return }
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store, no-transform' })
+      res.writeHead(200, { 'Content-Type': `${config.ndjson ? 'application/x-ndjson' : 'text/plain'}; charset=utf-8`, 'Cache-Control': 'no-store, no-transform' })
+      if (config.chunks) {
+        const emit = index => {
+          if (res.destroyed) return
+          res.write(config.chunks[index])
+          if (index + 1 < config.chunks.length) gates.push(() => emit(index + 1)); else res.end()
+        }
+        emit(0); return
+      }
       const text = config.text || '1. 理解条件：解方程 x + 1 = 3。\n2. 两边减去 1：x = 2。\n答：x = 2。𠮷😀'
       const bytes = Buffer.from(text), split = config.split ?? Math.min(bytes.length - 2, 31)
       const finish = () => { if (!res.destroyed) { res.write(bytes.subarray(split)); if (config.malformed) res.write(Buffer.from([0xf0, 0x9f])); if (config.network) res.destroy(); else res.end() } }
@@ -125,11 +133,21 @@ async function screenshot(page, name) {
     check(await page.locator('[data-tutor-file]').getAttribute('capture') === null, 'the system picker offers both camera and album')
     check(await page.locator('[data-tutor-file]').getAttribute('accept') === 'image/jpeg,image/png,image/webp', 'only compatible file formats are advertised')
     await screenshot(page, `student-tutor-${width}-entry`)
+    if (width === 390) await page.clock.install()
     nextReply = { gate: true, hold: true }
     await page.locator('#ai-tutor-input').fill('Solve x + 1 = 3 with detailed steps.')
     await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-typing]').waitFor()
     check(await page.locator('.tutor-message--assistant [data-tutor-typing]').isVisible(), 'typing indicator appears inside the reply before the first bytes')
+    check(await page.locator('[data-tutor-typing]').innerText().then(text => text.includes('正在等待解答') && text.includes('已等待')), 'waiting status and elapsed time are visible without reasoning output')
+    check(await page.locator('[data-tutor-reasoning]').count() === 0, 'no summary is invented while waiting')
+    if (width === 390) {
+      await page.clock.fastForward(16000)
+      check(await page.locator('[data-tutor-elapsed]').innerText().then(text => /已等待 1[6-9] 秒/.test(text)), 'elapsed time advances while the provider has sent no headers')
+      check(await page.locator('.tutor-wait-hint').isVisible(), 'a long wait offers an honest wait-or-stop choice')
+      check(await page.locator('[data-tutor-stop]').isVisible(), 'stop remains available throughout a long wait')
+    }
+    await screenshot(page, `student-tutor-${width}-waiting`)
     gates.shift()()
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.includes('理解条件'))
     check(await page.locator('[data-tutor-stop]').count() === 1, 'first text visible before continuation and EOF')
@@ -138,7 +156,7 @@ async function screenshot(page, name) {
     await page.locator('.tutor-answer.is-streaming').waitFor()
     check(await page.locator('.tutor-answer.is-streaming').evaluate(el => {
       // Before the first frame renders, the empty answer itself carries the caret.
-      const last = el.lastElementChild, target = !last ? el : last.matches('ol, ul') ? last.lastElementChild : last
+      const last = el.lastElementChild?.lastElementChild, target = !last ? el : last.matches('ol, ul') ? last.lastElementChild : last
       return getComputedStyle(target, '::after').content !== 'none'
     }), 'the streamed reply shows a writing caret')
     check(chats.at(-1).messages[0].content === 'Solve x + 1 = 3 with detailed steps.', 'actual first question sent')
@@ -147,6 +165,42 @@ async function screenshot(page, name) {
     check((await page.locator('.tutor-message--assistant').innerText()).includes('答：x = 2。𠮷😀'), 'detailed first answer and split UTF-8 stay readable')
     await screenshot(page, `student-tutor-${width}-detailed-first`); await send(page, 'What is 7 × 8?')
     check(chats.at(-1).messages.length === 3 && chats.at(-1).messages[2].content === 'What is 7 × 8?', 'different real question and ordered completed history')
+    await reset(page)
+    const event = (type, text) => JSON.stringify({ type, text }) + '\n'
+    const stablePrefix = '### 第 1 题\n\n第一题答案为 $x=2$。\n\n```text\n' + 'wide_equation_'.repeat(70) + '\n```\n\n'
+      + '已完成的解释段落。\n\n'.repeat(16) + '### 第 2 题\n\n继续'
+    const stableTail = '解答第二题，结果为 $y=3$。\n\n检查完毕。'
+    nextReply = { ndjson: true, chunks: [event('reasoning', '先检查已知条件。'), event('reasoning', '再确认单位。'), event('text', stablePrefix), event('text', stableTail)] }
+    await page.locator('#ai-tutor-input').fill('Explain two questions'); await click(page, '[data-tutor-send]')
+    await page.locator('[data-tutor-reasoning]').waitFor()
+    check(await page.locator('[data-tutor-reasoning] summary').innerText() === '思路摘要 · 正在接收', 'real summary events have a clear receiving label')
+    check(!(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open)), 'summary is compact by default')
+    await click(page, '[data-tutor-reasoning] summary'); gates.shift()()
+    await page.waitForFunction(() => document.querySelector('[data-tutor-reasoning] p')?.textContent.includes('再确认单位'))
+    check(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open), 'incoming summary fragments preserve the reader expansion choice')
+    await screenshot(page, `student-tutor-${width}-summary`)
+    gates.shift()()
+    await page.locator('.tutor-answer h3').nth(1).waitFor()
+    await page.evaluate(() => {
+      const heading = document.querySelector('.tutor-answer h3'), formula = document.querySelector('.tutor-answer .katex'), code = document.querySelector('.tutor-answer pre')
+      const selection = getSelection(), range = document.createRange()
+      range.selectNodeContents(heading); selection.removeAllRanges(); selection.addRange(range)
+      code.scrollLeft = 40
+      window.__tutorStable = { heading, formula, code, scrollLeft: code.scrollLeft, selection: selection.toString() }
+      const thread = document.querySelector('.tutor-thread'); thread.scrollTop = 0; thread.dispatchEvent(new Event('scroll'))
+    })
+    gates.shift()(); await settle(page)
+    check(await page.evaluate(() => {
+      const saved = window.__tutorStable
+      return saved.heading === document.querySelector('.tutor-answer h3') && saved.formula === document.querySelector('.tutor-answer .katex')
+        && saved.code === document.querySelector('.tutor-answer pre') && saved.code.scrollLeft === saved.scrollLeft
+        && getSelection().toString() === saved.selection
+    }), 'completed headings, formulas, selection and horizontal scroll survive later streamed content and EOF')
+    check(await page.locator('.tutor-thread').evaluate(el => el.scrollTop === 0), 'stream completion does not pull a reader away from earlier paragraphs')
+    check(await page.locator('[data-tutor-reasoning] summary').innerText() === '思路摘要', 'summary remains available after the answer')
+    check(await page.locator('[data-tutor-typing]').count() === 0, 'elapsed status ends when answer text arrives')
+    await send(page, 'Continue')
+    check(chats.at(-1).messages[1].content === stablePrefix + stableTail && !JSON.stringify(chats.at(-1)).includes('再确认单位'), 'render caching preserves original history and excludes summaries')
     await reset(page)
     await page.locator('#ai-tutor-input').fill('<img src=x onerror=alert(1)> CANARY-TUTOR')
     await page.locator('#ai-tutor-input').dispatchEvent('keydown', { key: 'Enter', isComposing: true })
@@ -325,7 +379,8 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
   const empty = await open(390, 844, true)
   check(await empty.getByRole('heading', { name: '先选择一名学生' }).isVisible(), 'missing student empty state')
   check(await empty.locator('#ai-tutor-input').count() === 0, 'missing student cannot compose'); await empty.close()
-  check(chats.every(body => Object.keys(body).join() === 'messages' && body.messages.every(m => ['user', 'assistant'].includes(m.role))), 'messages-only real chat payloads')
+  check(chats.every(body => Object.keys(body).sort().join() === 'messages,reasoning' && body.reasoning === true
+    && body.messages.every(m => ['user', 'assistant'].includes(m.role))), 'real chat payloads contain only messages and the existing reasoning opt-in')
   check(!requests.some(r => /ai-tutor.*(recognize|solve)/.test(r.path)), 'no recognition or solve preflight')
   check(disconnected >= 4, 'stop/exit cancels live HTTP streams')
   check(errors.length === expectedHttpErrors.length && errors.every((text, i) => text === `Failed to load resource: the server responded with a status of ${expectedHttpErrors[i]} (${{400:'Bad Request',413:'Payload Too Large',502:'Bad Gateway',503:'Service Unavailable',504:'Gateway Timeout'}[expectedHttpErrors[i]]})`), errors.join('\n')); check(external.length === 0, 'only loopback/data/blob requests')

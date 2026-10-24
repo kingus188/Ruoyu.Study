@@ -9,6 +9,7 @@ type ApiFetch = (url: string, options?: RequestInit) => Promise<Response>
 interface Operation {
   generation: number; owner: string | null; controller: AbortController
   reader?: ReadableStreamDefaultReader<Uint8Array>; file?: FileReader
+  waitTimer?: ReturnType<typeof setInterval>
 }
 const prefixes = ['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,']
 const formats = ['image/jpeg', 'image/png', 'image/webp']
@@ -56,6 +57,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   const busy = ref(false), draft = ref(''), messages = ref<TutorMessage[]>([]), history = ref<TutorTurn[]>([])
   const preview = ref<TutorPreview | null>(null), error = ref(''), announcement = ref('')
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
+  const elapsedSeconds = ref(0)
   const disposed = ref(false), retryInput = ref<TutorTurn | null>(null)
   let active: Operation | undefined, generation = 0, messageId = 0
   const available = computed(() => !disposed.value && !!sessionKey.value)
@@ -65,16 +67,28 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   })
   const canSend = computed(() => available.value && !busy.value && !historyProblem.value && (!!draft.value.trim() || !!preview.value))
   const canRetry = computed(() => available.value && !busy.value && !historyProblem.value && !!retryInput.value)
-  const status = computed(() => phase.value === 'image' ? '正在准备图片…' : phase.value === 'waiting' ? '正在等待 AI 回复…'
-    : phase.value === 'thinking' ? 'AI 正在思考…' : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
+  const status = computed(() => phase.value === 'image' ? '正在准备图片…' : phase.value === 'waiting' ? '正在等待解答…'
+    : phase.value === 'thinking' ? '正在接收思路摘要…' : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
       : historyProblem.value || (phase.value === 'complete' ? '回复已接收 · 可以继续追问' : ''))
   const current = (operation: Operation) => active === operation && operation.generation === generation && operation.owner === sessionKey.value && available.value && !operation.controller.signal.aborted
+  function clearWaitTimer(operation: Operation | undefined) {
+    if (operation?.waitTimer === undefined) return
+    clearInterval(operation.waitTimer); operation.waitTimer = undefined
+  }
+  function startWaitTimer(operation: Operation) {
+    elapsedSeconds.value = 0
+    const startedAt = performance.now()
+    operation.waitTimer = setInterval(() => {
+      if (current(operation)) elapsedSeconds.value = Math.floor((performance.now() - startedAt) / 1000)
+    }, 1000)
+  }
   function releasePreview() {
     if (preview.value) URL.revokeObjectURL(preview.value.url)
     preview.value = null
   }
   function cancel(operation: Operation | undefined) {
     if (!operation) return
+    clearWaitTimer(operation)
     operation.controller.abort()
     if (operation.file?.readyState === 1) operation.file.abort()
     void operation.reader?.cancel().catch(() => {})
@@ -90,7 +104,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   function reset() {
     const operation = active
     active = undefined; generation++; busy.value = false
-    draft.value = ''; messages.value = []; history.value = []; error.value = ''; announcement.value = ''; phase.value = 'idle'; retryInput.value = null
+    draft.value = ''; messages.value = []; history.value = []; error.value = ''; announcement.value = ''; phase.value = 'idle'; retryInput.value = null; elapsedSeconds.value = 0
     releasePreview(); cancel(operation)
   }
   function operation(): Operation {
@@ -137,6 +151,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
     let body: string
     try { body = serializeTutorRequest([...history.value, input]) } catch (failure) { error.value = (failure as Error).message; return }
     const own = operation(); phase.value = 'waiting'; retryInput.value = { ...input }
+    startWaitTimer(own)
     const user: TutorMessage = { ...input, id: ++messageId, state: 'pending' }
     const answer: TutorMessage = { role: 'assistant', content: '', reasoning: '', id: ++messageId, state: 'pending' }
     messages.value.push(user, answer)
@@ -168,7 +183,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
         if (!current(own)) return
         if (part.done) { receive(decoder.decode(), true); break }
         receive(decoder.decode(part.value, { stream: true }))
-        if (displayed.content) phase.value = 'streaming'
+        if (displayed.content) { phase.value = 'streaming'; clearWaitTimer(own) }
         else if (displayed.reasoning) phase.value = 'thinking'
       }
       if (!current(own)) return
@@ -184,6 +199,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
         announcement.value = error.value
       }
     } finally {
+      clearWaitTimer(own)
       try { await own.reader?.cancel() } catch { /* The read may already have failed. */ }
       own.reader?.releaseLock()
       if (current(own)) { active = undefined; busy.value = false }
@@ -192,6 +208,6 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   function retry() { if (canRetry.value && retryInput.value) return send('', { ...retryInput.value }) }
   watch(sessionKey, reset, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
-  return { busy, draft, messages, history, preview, error, announcement, phase, available, canSend, canRetry, historyProblem, status,
+  return { busy, draft, messages, history, preview, error, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
     reset, stop, send, retry, selectImage, previewFailed, removeImage }
 }
