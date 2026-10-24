@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
 using Xunit;
@@ -214,7 +215,7 @@ public sealed class LexarborClientTests
         };
         var reader = new LexarborCatalogReader(client);
 
-        var scope = await reader.ReadScopeAsync("book-1", null);
+        var scope = await reader.ReadScopeAsync([new VocabPlanSegment("book-1", null)]);
 
         Assert.Equal(500, scope.WordCount);
         // 整书范围只取首页计数，不逐页拉取。
@@ -243,7 +244,7 @@ public sealed class LexarborClientTests
         };
         var reader = new LexarborCatalogReader(client);
 
-        var scope = await reader.ReadScopeAsync("book-1", ["u1", "u2"]);
+        var scope = await reader.ReadScopeAsync([new VocabPlanSegment("book-1", ["u1", "u2"])]);
 
         // apple/banana/cherry 去重后 3 个单词。
         Assert.Equal(3, scope.WordCount);
@@ -255,7 +256,7 @@ public sealed class LexarborClientTests
         var client = new StubCatalogClient { Units = [Unit("u1")] };
         var reader = new LexarborCatalogReader(client);
 
-        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => reader.ReadScopeAsync("book-1", ["u1", "foreign-unit"]));
+        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => reader.ReadScopeAsync([new VocabPlanSegment("book-1", ["u1", "foreign-unit"])]));
 
         Assert.Equal(UnitNotFound, error.ErrorCode);
         Assert.Empty(client.EntriesCalls);
@@ -271,7 +272,7 @@ public sealed class LexarborClientTests
         };
         var reader = new LexarborCatalogReader(client);
 
-        var scope = await reader.ReadScopeAsync("book-1", ["u1"]);
+        var scope = await reader.ReadScopeAsync([new VocabPlanSegment("book-1", ["u1"])]);
 
         Assert.Equal(0, scope.WordCount);
     }
@@ -282,7 +283,7 @@ public sealed class LexarborClientTests
         var client = new StubCatalogClient { UnitsError = new LexarborCatalogException(BookDisabled, false, "The vocabulary book is disabled.") };
         var reader = new LexarborCatalogReader(client);
 
-        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => reader.ReadScopeAsync("book-1", ["u1"]));
+        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => reader.ReadScopeAsync([new VocabPlanSegment("book-1", ["u1"])]));
 
         Assert.Equal(BookDisabled, error.ErrorCode);
     }

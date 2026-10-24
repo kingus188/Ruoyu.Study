@@ -31,7 +31,8 @@ public enum VocabAttemptResult
 
 /// <summary>
 /// 计划日（ADR-0019 PlanDay）：(planId, localDate) 唯一。DueInScope / ReviewedInScope
-/// 为卡键集合（首次生成时快照 / 当日已复习集合），completedAt 一旦写入不撤销。
+/// 为卡键集合（首次生成时快照 / 当日已复习集合），completedAt 一旦写入不撤销；
+/// 写入条件见 ADR-0019「持续计划」节的当日打卡。
 /// </summary>
 public sealed class VocabPlanDayModel
 {
@@ -52,6 +53,9 @@ public sealed class VocabPlanDayModel
 
     /// <summary>完成当日要求（新词 + 范围内复习）的时刻；null = 未完成。</summary>
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>当日已观察到范围内没有可学新词（新词完成的另一条件）；范围变化后清除。</summary>
+    public bool NewWordsExhausted { get; set; }
 
     /// <summary>乐观并发版本号。</summary>
     public int Version { get; set; }
@@ -149,7 +153,8 @@ public sealed record VocabTodaySnapshot(
     int AllDueCount,
     DateTimeOffset? CompletedAt,
     bool CanLearnExtra,
-    DateTimeOffset? TeacherAdjustedAt);
+    DateTimeOffset? TeacherAdjustedAt,
+    bool NewWordsExhausted = false);
 
 /// <summary>questions/next 的结果：下一题，或 done 及原因。</summary>
 public sealed record VocabNextQuestionOutcome(

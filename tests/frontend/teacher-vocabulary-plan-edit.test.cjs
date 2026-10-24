@@ -331,3 +331,66 @@ test('unit cards show selection order and approximate totals; clear and daily co
     assert.deepEqual(h.puts()[0].body, { version: 3, dailyNewWords: 30, unitIds: [] })
   } finally { h.stop() }
 })
+
+// ===== ADR-0019 continuous plans: ordered multi-book scope =====
+
+const twoBookPlan = { ...basePlan, segments: [{ bookId: 'book-1', unitIds: ['unit-2', 'unit-1'] }, { bookId: 'book-2', unitIds: null }] }
+
+test('a multi-book plan lists its books in order and saving sends the complete book list', async () => {
+  const h = harness({ plan: twoBookPlan })
+  try {
+    h.props.visible = true; await settle()
+    assert.ok(h.render().text.includes('fixture-book-two · 整本书'), 'detail lists every book')
+    h.ui.startEdit(); await settle()
+    assert.deepEqual(plain(h.ui.editSegments.value).map(row => row.bookId), ['book-1', 'book-2'])
+    assert.ok(h.render().text.includes('计划词书'))
+    h.ui.editDailyNewWords.value = 30
+    await h.ui.saveEdit()
+    assert.deepEqual(h.puts()[0].body, {
+      version: 3, dailyNewWords: 30,
+      segments: [{ bookId: 'book-1', unitIds: ['unit-2', 'unit-1'] }, { bookId: 'book-2', unitIds: null }],
+    })
+  } finally { h.stop() }
+})
+
+test('appending a book keeps the first book and saves the new book with its chosen units', async () => {
+  const h = harness()
+  try {
+    await openEditor(h)
+    h.ui.addEditBook('book-3'); await settle()
+    assert.equal(h.ui.editSegmentIndex.value, 1)
+    assert.deepEqual(h.render().units, ['unit-c1'])
+    h.ui.toggleEditUnit('unit-c1')
+    // Re-selecting the first book restores its stored units.
+    h.ui.selectEditSegment(0); await settle()
+    assert.deepEqual(plain(h.ui.editUnitIds.value), ['unit-2', 'unit-1'])
+    await h.ui.saveEdit()
+    assert.deepEqual(h.puts()[0].body, {
+      version: 3, dailyNewWords: 20,
+      segments: [{ bookId: 'book-1', unitIds: ['unit-2', 'unit-1'] }, { bookId: 'book-3', unitIds: ['unit-c1'] }],
+    })
+  } finally { h.stop() }
+})
+
+test('a book already in the plan cannot be added or chosen twice, and removing a book sends the shorter list', async () => {
+  const h = harness({ plan: twoBookPlan })
+  try {
+    await openEditor(h)
+    h.ui.addEditBook('book-2'); h.ui.changeEditBook('book-2'); await settle()
+    assert.equal(h.ui.editSegments.value.length, 2)
+    assert.equal(h.ui.editBookId.value, 'book-1')
+    assert.deepEqual(plain(h.ui.addableBooks.value).map(book => book.id), ['book-3'])
+    h.ui.removeEditSegment(0); await settle()
+    assert.equal(h.ui.editBookId.value, 'book-2')
+    await h.ui.saveEdit()
+    assert.deepEqual(h.puts()[0].body, { version: 3, dailyNewWords: 20, segments: [{ bookId: 'book-2', unitIds: null }] })
+  } finally { h.stop() }
+})
+
+test('a student-controlled plan warns that saving transfers control to the teacher', async () => {
+  const h = harness({ plan: { ...basePlan, controller: 'Student' } })
+  try {
+    await openEditor(h)
+    assert.ok(h.render().text.includes('保存后计划转为由你控制，不会新建作业。'))
+  } finally { h.stop() }
+})

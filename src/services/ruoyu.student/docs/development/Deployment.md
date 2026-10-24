@@ -217,3 +217,11 @@ a verified complete backup may a controlled Down remove this migration's columns
 restore NOT NULL choice fields. Other migration boundaries, including free review, still apply.
 Recovery must retain direction-3-capable readers/judgers or restore a verified complete backup
 during maintenance. See [migrations](../database/migrations.md#填字母存储迁移与回退) for schema and tests.
+
+## 持续计划升级
+
+`AddVocabularyContinuousPlans`（[迁移说明](../database/migrations.md#持续计划迁移与回退)）沿用填字母的升级顺序
+（[ADR-0019「持续计划」](../../../../../docs/adr/0019-vocabulary-learning-context.md#持续计划)）：停止旧写方与学习流量，
+完整备份 Student 数据库，升级全部 Student 实例并确认启动迁移成功，再部署兼容的 Teacher/User Portal 后端与前端，最后恢复流量。
+旧 Student 二进制不能与多书段范围混跑。迁移在第一次启动时一次性恢复符合条件的历史 Completed 计划；之后的重复启动
+只收敛结构。未升级的 Portal 读取计划时 `bookId`/`unitIds` 返回第一个书段，不会报错，但看不到追加的书。

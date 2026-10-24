@@ -144,7 +144,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         unit ??= new UnitOfWork(context);
         return new(new StudentProfileRepository(context), new VocabPlanRepository(context), new VocabPlanDayRepository(context),
             new VocabIssuedQuestionRepository(context), new VocabAttemptRepository(context), new MemoryCardRepository(context), Memory(context, unit),
-            new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new EmptyScope(), unit),
+            new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new VocabPlanDayRepository(context), new EmptyScope(), unit),
             new EmptyScope(), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions), pickIndex: PickIndex ?? (_ => Flip ? 1 : 0));
     }
 
@@ -160,6 +160,16 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         var plan = new VocabPlanModel { Id = Guid.NewGuid(), StudentId = StudentId, BookId = book, DailyNewWords = 5, Status = status, Controller = VocabPlanController.Student,
             StartDate = Day, TotalWords = 10, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
         await new VocabPlanRepository(context).AddAsync(plan); await context.SaveChangesAsync(); return plan.Id;
+    }
+    /// <summary>Inserts a plan with only the columns that existed before multi-book scopes (older schema versions).</summary>
+    internal async Task<Guid> LegacyPlanAsync(VocabPlanStatus status, string book = "book-A")
+    {
+        var id = Guid.NewGuid();
+        await ExecuteAsync($"""
+            INSERT INTO vocab_plan(id,student_id,book_id,daily_new_words,controller,status,start_date,total_words,version,created_at,updated_at)
+            VALUES ('{id}','{StudentId}','{book}',5,1,{(int)status},'{Day:yyyy-MM-dd}',10,0,now(),now());
+            """);
+        return id;
     }
     internal async Task CardAsync(string word = "take\na", string meaning = "a\nmeaning", Guid? firstPlan = null, Guid? student = null, DateTimeOffset? due = null)
     {
@@ -192,7 +202,10 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         await using var connection = new NpgsqlConnection(_connection); await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection); return (await command.ExecuteScalarAsync())?.ToString() ?? string.Empty;
     }
+    /// <summary>includeFillLetters=false compares only columns that predate fill letters (and the later continuous-plan columns).</summary>
     internal Task<string> FingerprintAsync(bool includeFillLetters = true) => ScalarAsync(includeFillLetters ? FingerprintSql : FingerprintSql
+        .Replace("to_jsonb(x) ORDER BY id) FROM vocab_plan x", "(to_jsonb(x) - 'segments') ORDER BY id) FROM vocab_plan x")
+        .Replace("to_jsonb(x) ORDER BY plan_id,local_date) FROM vocab_plan_day", "(to_jsonb(x) - 'new_words_exhausted') ORDER BY plan_id,local_date) FROM vocab_plan_day")
         .Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question", "(to_jsonb(x) - 'letter_pattern' - 'answer_word') ORDER BY id) FROM vocab_issued_question")
         .Replace("to_jsonb(x) ORDER BY issued_question_id) FROM vocab_attempt", "(to_jsonb(x) - 'filled_letters') ORDER BY issued_question_id) FROM vocab_attempt"));
     private const string FingerprintSql = """
@@ -220,7 +233,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     private sealed class EmptyScope : IVocabularyScopeEntryReader, IVocabularyPlanScopeReader
     {
         public Task<IReadOnlyList<VocabularyScopeEntry>> ReadOrderedScopeEntriesAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<VocabularyScopeEntry>>([]);
-        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) => Task.FromResult(new VocabularyPlanScope(10));
+        public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default) => Task.FromResult(new VocabularyPlanScope(10));
     }
     private sealed class UnusedGenerator : IVocabularyQuestionGenerator
     {

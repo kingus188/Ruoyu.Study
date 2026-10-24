@@ -109,7 +109,8 @@ export function useVocabularyLearning() {
   const recommended = computed<VocabularyMode | null>(() => {
     const value = today.value
     if (!value || question.value) return null
-    if (value.newWords.learned < value.newWords.target) return 'new'
+    // Exhausted scope: new words need a larger plan scope first.
+    if (value.newWords.learned < value.newWords.target && !value.newWords.exhausted) return 'new'
     if (value.review.inScopeCompleted < value.review.inScopeRequired || value.review.allDue > 0) return 'review'
     return value.canLearnExtra ? 'extra' : null
   })
@@ -128,7 +129,7 @@ export function useVocabularyLearning() {
     const value = today.value
     if (noPlan.value || !value) return null
     return (['new', 'review', 'extra'] as const).find(item => item !== mode.value
-      && (item === 'new' ? value.newWords.learned < value.newWords.target : item === 'review' ? value.review.allDue > 0 : value.canLearnExtra)) ?? null
+      && (item === 'new' ? value.newWords.learned < value.newWords.target && !value.newWords.exhausted : item === 'review' ? value.review.allDue > 0 : value.canLearnExtra)) ?? null
   })
   // Teacher adjustment notice stays only for 7 days by the client clock; free review has no snapshot.
   const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))

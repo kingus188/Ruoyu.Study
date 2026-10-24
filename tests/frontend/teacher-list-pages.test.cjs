@@ -328,6 +328,15 @@ test('homework cards show the deadline, grading, score, submission and progress'
     assert.match(vocab.text, /2 个单元 · 每日 20 词/)
     assert.equal(textOf(vocab.classed('hw-progress')[0]), '214 / 360 词 · 59.4%')
     assert.equal(textOf(vocab.classed('meta')[0]), '打卡 15 / 17 天 · 88.2%')
+
+    // ADR-0019 continuous plans: a learned scope stays in progress and multi-book scopes count books.
+    const twoBooks = { ...plan('plan-2', 'Active'), segments: [{ bookId: 'book-a', unitIds: ['u1'] }, { bookId: 'book-b', unitIds: null }] }
+    const learned = h.homeworkCard({ item: { ...base, subjectName: '英语', id: 'f', taskType: 'VocabularyPlan', title: 'All words', createdAt: '2026-10-01T08:00:00Z', vocabPlan: twoBooks, vocabStats: { planId: 'plan-2', missing: false, studentId: 's', status: 'Active', totalWords: 100, learnedWords: 100, learningProgress: 1, checkInDays: 3, elapsedDays: 4, checkInRate: 0.75, previouslyLearnedWords: 0 } } }).render()
+    assert.deepEqual(learned.classed('hw-pill').map(textOf), ['背单词', '新词已学完 · 复习中', '教师控制'])
+    assert.match(learned.text, /2 本书 · 每日 20 词/)
+    assert.doesNotMatch(learned.text, /已完成/)
+    const historical = h.homeworkCard({ item: { ...base, subjectName: '英语', id: 'g', taskType: 'VocabularyPlan', title: 'Old', createdAt: '2026-09-01T08:00:00Z', vocabPlan: plan('plan-3', 'Completed') } }).render()
+    assert.equal(textOf(historical.classed('hw-pill')[1]), '已完成')
   } finally { h.stop() }
 })
 

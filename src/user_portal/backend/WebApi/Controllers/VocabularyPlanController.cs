@@ -70,14 +70,20 @@ public sealed class VocabularyPlanController(
             || !Guid.TryParse(Text(plan["id"]), out var foundId) || foundId != id
             || !Guid.TryParse(Text(plan["studentId"]), out var owner)) return Unavailable();
         if (owner != Guid.Parse(verified!)) return Forbidden();
-        // Domain authorization is also enforced downstream against its current state.
+        // Domain authorization is also enforced downstream against its current state. On a
+        // teacher-controlled plan a student may only expand the book list or raise the daily
+        // count, never end the plan (ADR-0019 continuous plans).
         if (Text(plan["controller"]) == "Teacher")
         {
             if (end || body.ContainsKey("bookId") || body.ContainsKey("unitIds")
-                || !body.ContainsKey("dailyNewWords")
+                || (!body.ContainsKey("segments") && !body.ContainsKey("dailyNewWords"))
                 || plan["dailyNewWords"] is not JsonValue daily || !daily.TryGetValue<int>(out var current))
                 return Forbidden();
-            if (body["dailyNewWords"]!.GetValue<int>() <= current) return Forbidden();
+            if (body["segments"] is JsonArray next && !IsExpansion(PlanSegments(plan), next)) return Forbidden();
+            if (body.ContainsKey("dailyNewWords") && (body.ContainsKey("segments")
+                    ? body["dailyNewWords"]!.GetValue<int>() < current
+                    : body["dailyNewWords"]!.GetValue<int>() <= current))
+                return Forbidden();
         }
         return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(end ? HttpMethod.Post : HttpMethod.Put,
             $"plans/{id}" + (end ? "/end" : ""), body, ct));
@@ -119,7 +125,10 @@ public sealed class VocabularyPlanController(
         var body = parsed.Normalized;
         if (!end)
         {
-            if (create && (!body.ContainsKey("bookId") || !body.ContainsKey("dailyNewWords"))) return null;
+            var (segments, segmentsValid) = ReadSegments(raw);
+            if (!segmentsValid || (segments != null && (body.ContainsKey("bookId") || body.ContainsKey("unitIds")))) return null;
+            if (segments != null) body["segments"] = segments;
+            if (create && ((!body.ContainsKey("bookId") && segments == null) || !body.ContainsKey("dailyNewWords"))) return null;
             if (!create && !body.ContainsKey("version")) return null;
             if (body.ContainsKey("bookId"))
             {
@@ -138,6 +147,70 @@ public sealed class VocabularyPlanController(
         }
         body["actor"] = new JsonObject { ["type"] = "student" };
         return body;
+    }
+
+    /// <summary>
+    /// Optional ordered book list: 1–20 objects with a non-empty bookId and unitIds as a string array or
+    /// null (whole book). Unknown properties are dropped; any other shape makes the request invalid.
+    /// </summary>
+    private static (JsonArray? Segments, bool Valid) ReadSegments(string raw)
+    {
+        JsonObject? root;
+        try { root = JsonNode.Parse(raw) as JsonObject; }
+        catch (System.Text.Json.JsonException) { return (null, false); }
+        var variants = root?.Where(pair => pair.Key.Equals("segments", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
+        if (variants.Count == 0) return (null, true);
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20) return (null, false);
+        var segments = new JsonArray();
+        var books = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (item is not JsonObject segment) return (null, false);
+            var keys = segment.Select(pair => pair.Key).ToList();
+            if (keys.Count(key => key.Equals("bookId", StringComparison.OrdinalIgnoreCase)) != 1
+                || keys.Count(key => key.Equals("unitIds", StringComparison.OrdinalIgnoreCase)) > 1) return (null, false);
+            var book = Text(segment.First(pair => pair.Key.Equals("bookId", StringComparison.OrdinalIgnoreCase)).Value)?.Trim();
+            if (string.IsNullOrEmpty(book) || !books.Add(book)) return (null, false);
+            var unitNode = segment.FirstOrDefault(pair => pair.Key.Equals("unitIds", StringComparison.OrdinalIgnoreCase)).Value;
+            JsonArray? units = null;
+            if (unitNode is JsonArray unitArray)
+            {
+                var values = unitArray.Select(unit => Text(unit)?.Trim()).ToList();
+                if (values.Any(string.IsNullOrEmpty)) return (null, false);
+                if (values.Count > 0) units = new JsonArray(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+            }
+            else if (unitNode is not null) return (null, false);
+            segments.Add(new JsonObject { ["bookId"] = book, ["unitIds"] = units });
+        }
+        return (segments, true);
+    }
+
+    /// <summary>Current ordered book list of a plan; responses without segments are one book.</summary>
+    private static List<(string BookId, List<string>? UnitIds)> PlanSegments(JsonObject plan)
+    {
+        static List<string>? Units(JsonNode? node) => node is JsonArray array && array.Count > 0
+            ? array.Select(unit => Text(unit) ?? string.Empty).ToList() : null;
+        if (plan["segments"] is JsonArray segments && segments.Count > 0)
+            return segments.OfType<JsonObject>().Select(segment => (Text(segment["bookId"]) ?? string.Empty, Units(segment["unitIds"]))).ToList();
+        return [(Text(plan["bookId"]) ?? string.Empty, Units(plan["unitIds"]))];
+    }
+
+    /// <summary>
+    /// Each current book keeps its position and is only expanded (units appended at the end, or partial
+    /// units changed to the whole book); new books are only appended.
+    /// </summary>
+    private static bool IsExpansion(List<(string BookId, List<string>? UnitIds)> current, JsonArray next)
+    {
+        if (next.Count < current.Count) return false;
+        for (var index = 0; index < current.Count; index++)
+        {
+            if (next[index] is not JsonObject segment || Text(segment["bookId"]) != current[index].BookId) return false;
+            if (segment["unitIds"] is not JsonArray units) continue;
+            var previous = current[index].UnitIds;
+            if (previous == null || units.Count < previous.Count) return false;
+            if (!units.Take(previous.Count).Select(unit => Text(unit)).SequenceEqual(previous)) return false;
+        }
+        return true;
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value

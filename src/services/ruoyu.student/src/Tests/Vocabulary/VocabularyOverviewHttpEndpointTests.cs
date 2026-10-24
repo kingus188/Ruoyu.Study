@@ -37,13 +37,17 @@ public sealed class VocabularyOverviewHttpEndpointTests
         Assert.Equal("2026-10-11", data.GetProperty("localDate").GetString());
         Assert.Equal(Now, data.GetProperty("requestNow").GetDateTimeOffset());
         var plan = data.GetProperty("plan");
-        Assert.Equal(13, plan.EnumerateObject().Count());
+        Assert.Equal(14, plan.EnumerateObject().Count());
         // IKLY0N: teacherAdjustedAt is only returned by GET plan (active) and GET today.
         Assert.DoesNotContain("teacherAdjustedAt", raw, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(repository.ActivePlan.Id, plan.GetProperty("id").GetGuid());
         Assert.Equal("Teacher", plan.GetProperty("controller").GetString());
         Assert.Equal("Active", plan.GetProperty("status").GetString());
         Assert.Equal(new[] { "u2", "u1" }, plan.GetProperty("unitIds").EnumerateArray().Select(x => x.GetString()).ToArray());
+        // bookId / unitIds mirror the first of the ordered segments.
+        var segment = Assert.Single(plan.GetProperty("segments").EnumerateArray());
+        Assert.Equal(plan.GetProperty("bookId").GetString(), segment.GetProperty("bookId").GetString());
+        Assert.Equal(new[] { "u2", "u1" }, segment.GetProperty("unitIds").EnumerateArray().Select(x => x.GetString()).ToArray());
         Assert.DoesNotContain("meaning", raw, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("correct", raw, StringComparison.OrdinalIgnoreCase);
     }

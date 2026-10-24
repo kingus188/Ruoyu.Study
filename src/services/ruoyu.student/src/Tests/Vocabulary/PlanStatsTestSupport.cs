@@ -15,6 +15,7 @@ internal static class PlanStatsTestSupport
     internal sealed class Repository : IVocabularyPlanStatsRepository, IVocabularyPlanStatsSnapshot
     {
         public IReadOnlyList<VocabPlanModel> Plans { get; set; } = [];
+        public IReadOnlyDictionary<Guid, VocabularyPlanReactivation> Reactivations { get; set; } = new Dictionary<Guid, VocabularyPlanReactivation>();
         public IReadOnlyList<Guid> Requested { get; private set; } = [];
         public IReadOnlyList<VocabularyPlanStatsScope> Scopes { get; private set; } = [];
         public IReadOnlyDictionary<Guid, VocabularyPlanStatsCounts> Counts { get; set; } = new Dictionary<Guid, VocabularyPlanStatsCounts>();

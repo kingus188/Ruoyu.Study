@@ -19,7 +19,7 @@
 
 | 方法与路径 | 用途 |
 |---|---|
-| `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：新词目标/已学、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
+| `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：新词目标/已学/`newWords.exhausted`（当日范围内已无可学新词）、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
 | `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
 | `POST /api/vocabulary/questions/{questionId}/answer` | `{studentId, letters \| optionId \| unknown: true, elapsedMs, localDate, tzOffsetMinutes}`：判分并返回正确选项 ID 或完整单词与结果 |
 
@@ -82,7 +82,7 @@ with the same audio guard and persisted statistics. Follow the
 review traffic to an upgraded Student version.
 
 `done` 的 reason：`new-words-completed`（当日新词目标已达成）、`no-due-reviews`（无到期复习）、
-`scope-exhausted`（范围内全部单词都已有卡，此时计划 Completed 并刷新 total_words）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
+`scope-exhausted`（范围内全部单词都已有卡；计划保持 Active，当日记“新词已学完”并按当前范围刷新 total_words，学生追加范围后继续学新词）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
 
 ## 题目发音
 
@@ -140,17 +140,24 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 
 - **选词（IKKT3Y 技术决定）**：新词 = 范围内尚无任何对应卡（键 = normalizedWord + meaningKey，
   含跨书同键）的**单词**；一个单词的未学词义同一天一起出、计数按单词（作答时按"批次内全部
-  题目已判分"结算一次）。顺序 = scope 单元顺序（单元范围 = 计划 unitIds 顺序；整书 = 单元号升序）、
+  题目已判分"结算一次）。顺序 = 书段顺序（[ADR-0019「持续计划」](../../../../../../docs/adr/0019-vocabulary-learning-context.md#持续计划)），
+  段内为单元顺序（单元范围 = 该段 unitIds 顺序；整书 = 单元号升序）、
   Section（无/其他、A、B）、Lexarbor 返回顺序；同一词条在最早范围单元有多个位置时取最低 Section 档位，整书范围未分配单元的词条排最后。
+  同一卡键出现在多个书段时只保留第一个书段的词条；新词题使用该词条所在书段的 bookId，书段限定单元时携带 unitId。
 - **今日复习**：该学生全部到期卡（不限书）按到期时间升序出题；当天打卡只要求**首次生成 PlanDay
-  时快照的范围内到期卡**集合复习完（`due_in_scope`/`reviewed_in_scope` 卡键集合，快照后到期/学习
+  时快照的范围内到期卡**集合复习完（`due_in_scope`/`reviewed_in_scope` 卡键集合，范围为全部书段，快照后到期/学习
   步骤重现的卡不计入当日要求）。范围外到期词计入 `allDue` 展示、可复习，但不影响打卡。
+- **当日打卡**：`completed_at` 只在同时满足三条时写入：当日至少有一项任务（`new_words_learned ≥ 1` 或
+  范围内到期快照非空）；新词完成（`new_words_learned ≥ new_words_target`，或 `new_words_exhausted`）；范围内到期
+  快照全部复习。新词已学完且没有范围内到期复习的一天没有任务，不打卡，学习页据 `newWords.exhausted` 提示追加范围。
+- **新词已学完标记 `new_words_exhausted`**：生成 PlanDay 时若范围内每个卡键都已有卡即为 true；当天选词器返回
+  `scope-exhausted` 时也会写入（计划版本在读取后已变化则放弃，留给下一次取题重新判断）。标记后同日 `new`/`extra`
+  直接返回 `scope-exhausted`、不再读词库。计划范围被修改时，同一事务清除该计划所有未完成日的标记并递增其版本，
+  使并发中基于旧范围的写入以版本冲突重放；追加的新词按原当日目标计数。
 - **再学一组**：打卡完成后 `mode=extra` 继续取新词（同选词规则，不设每日组数上限），计入
   `new_words_learned` 与进度；次日 PlanDay 目标仍为 `daily_new_words`。
-- **计划完成发现归属选词路径**：选词器扫描发现范围内全部单词都已有卡时，刷新 `total_words`
-  为当前范围词数并 `MarkCompletedIfAllLearnedAsync`（单条 complete 留痕）。最后一个新词学完时
-  不会即时完成计划——完成在下一次 `next`（次日新词或再学一组）触达选词器时被发现；这是为
-  避免每次作答都全量扫描词库与保证词库故障时仍可判分的有意取舍。
+- **计划不自动结束**：选词器扫描发现范围内全部单词都已有卡时，计划保持 Active，不写 PlanChange，只按当前范围词数
+  刷新 `total_words`（计划 `version+1`）；之后每天只有范围内到期复习，学生追加范围后继续学新词。
 - **判分与并发**：错/不认识 → Again；对且实际用时（客户端上报与服务端 issuedAt→answeredAt
   取较大值）超过选择题 `SlowAnswerMs`（填字母用 `FillLettersSlowAnswerMs`）→ Hard；否则 Good。attempt 与 issued_question 一对一
   （主键兜底）：并发重复提交第二次整体失败后重读首次结果，卡只更新一次；过期（410）不判分。
@@ -197,7 +204,8 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 
 - 领域行为（InMemory）：`Tests/Vocabulary/VocabularyLearningServiceTests.cs`
   （场景：学完当日新词完成/范围内复习要求/范围外到期词、多词义计 1 词、跨书同键、
-  再学一组、范围学完 Completed + total_words 刷新、判分映射、重复提交、过期、单元重试、
+  再学一组、范围学完仍 Active + total_words 刷新、新词不足当日目标即打卡、无任务日不打卡与追加范围后打卡、
+  新词学完只复习即打卡、多书段顺序与出题书、判分映射、重复提交、过期、单元重试、
   跳过、词库故障不改状态、本地日期归属）。
 - FillLetters: `Tests/VocabularyFillLettersAnswerPostgresTests.cs` covers real PostgreSQL/HTTP projection, scalar judging, invalid-input no-write fingerprints, concurrency and both save boundaries; `Tests/Vocabulary/VocabularyLearningOptionsTests.cs` covers startup validation.
 - Issuance: `Tests/Vocabulary/VocabularyFillLettersIssuanceTests.cs` uses real PostgreSQL and controlled Lexarbor HTTP for default/legacy-configuration type selection, saved safe projection, both fallback directions, pending pattern reuse and no-write failures/cancellation in either fetch. `Tests/Vocabulary/LetterHidingTests.cs` checks scalar/segment/count properties across seeds and uniform subset selection.

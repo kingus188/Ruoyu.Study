@@ -1,5 +1,4 @@
 using System.Data;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -22,7 +21,7 @@ public sealed class VocabularyOverviewRepository(StudentDbContext context) : IVo
             await using var rows = await ExecuteReaderAsync(context, """
                 SELECT s.id, p.id, p.book_id, p.unit_ids, p.daily_new_words, p.controller::integer,
                     p.controller_teacher_id, p.status::integer, p.start_date, p.total_words,
-                    p.version, p.created_at, p.updated_at
+                    p.version, p.created_at, p.updated_at, p.segments
                 FROM student_profile s
                 LEFT JOIN vocab_plan p ON p.student_id = s.id AND p.status = 1
                 WHERE s.id = {0}
@@ -32,11 +31,12 @@ public sealed class VocabularyOverviewRepository(StudentDbContext context) : IVo
             VocabPlanModel? plan = null;
             if (exists && !reader.IsDBNull(1))
             {
-                var units = reader.IsDBNull(3) ? null : JsonSerializer.Deserialize<List<string>>(reader.GetString(3));
                 plan = new VocabPlanModel
                 {
-                    StudentId = reader.GetGuid(0), Id = reader.GetGuid(1), BookId = reader.GetString(2),
-                    UnitIds = units is { Count: > 0 } ? units : null, DailyNewWords = reader.GetInt32(4),
+                    StudentId = reader.GetGuid(0), Id = reader.GetGuid(1),
+                    Segments = VocabPlanRepository.DeserializeSegments(reader.GetString(13), reader.GetString(2),
+                        reader.IsDBNull(3) ? null : reader.GetString(3)),
+                    DailyNewWords = reader.GetInt32(4),
                     Controller = (VocabPlanController)reader.GetInt32(5),
                     ControllerTeacherId = reader.IsDBNull(6) ? null : reader.GetGuid(6),
                     Status = (VocabPlanStatus)reader.GetInt32(7), StartDate = reader.GetFieldValue<DateOnly>(8),

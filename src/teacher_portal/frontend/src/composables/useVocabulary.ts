@@ -8,12 +8,20 @@ import { useAuth } from '@/composables/useAuth'
  */
 export type VocabAssignStatus = 'created' | 'hasActivePlan' | 'alreadyAssigned' | 'failed'
 
-/** Student 服务返回的词汇学习计划（教师视角只读快照） */
+/** 计划范围中的一本书：有序单元，null 或空数组 = 整本书。 */
+export interface VocabPlanSegment {
+  bookId: string
+  unitIds?: string[] | null
+}
+
+/** Student 服务返回的词汇学习计划（教师视角只读快照）；bookId / unitIds 是第一本书的兼容字段。 */
 export interface VocabPlan {
   id: string
   studentId: string
   bookId: string
   unitIds?: string[] | null
+  /** 有序书段列表（ADR-0019「持续计划」）；旧响应没有时按 bookId / unitIds 视为一本书。 */
+  segments?: VocabPlanSegment[] | null
   dailyNewWords: number
   controller: 'Student' | 'Teacher'
   controllerTeacherId?: string | null
@@ -42,6 +50,20 @@ export interface VocabCatalogUnit {
   title: string | null
   wordCount: number
   meaningCount: number
+}
+
+/** 计划的有序书段；兼容只有 bookId / unitIds 的旧响应。 */
+export function planSegments(plan: VocabPlan): VocabPlanSegment[] {
+  return plan.segments?.length ? plan.segments : [{ bookId: plan.bookId, unitIds: plan.unitIds ?? null }]
+}
+
+/**
+ * 计划状态文案：计划不会因新词学完而结束，进行中且当前范围新词已学完时显示“新词已学完 · 复习中”；
+ * 只有历史 Completed 计划显示“已完成”。
+ */
+export function vocabPlanStatusLabel(status: string | undefined, learningProgress?: number | null): string {
+  if (status === 'Active') return learningProgress != null && learningProgress >= 1 ? '新词已学完 · 复习中' : '进行中'
+  return status ? ({ Completed: '已完成', Ended: '已结束' } as Record<string, string>)[status] ?? '' : ''
 }
 
 export function getVocabUnitDisplayName(unit: VocabCatalogUnit): string {
@@ -84,6 +106,7 @@ const VOCAB_ERROR_MESSAGES: Record<string, string> = {
   VOCAB_PLAN_FORBIDDEN: '当前无权修改该计划',
   VOCAB_PLAN_ACTIVE_EXISTS: '该学生已有进行中的计划',
   VOCAB_PLAN_SCOPE_EMPTY: '所选范围没有可学的词，请调整词书或单元',
+  VOCAB_PLAN_SCOPE_INVALID: '词书范围无效：至少一本书，同一本书只能出现一次',
   VOCAB_SERVICE_UNAVAILABLE: '词汇学习服务暂时不可用，请稍后重试',
   VOCAB_PLAN_INTERNAL: '词汇学习服务内部错误，请稍后重试',
   HOMEWORK_PLAN_ALREADY_ASSIGNED: '该计划已被布置',
@@ -226,12 +249,16 @@ export function useVocabulary() {
       : { success: false, errorCode: result.errorCode, message: result.message }
   }
 
-  /** 修改计划参数（透传 version，409 提示刷新）。 */
+  /**
+   * 修改计划参数（透传 version，409 提示刷新）。segments 是完整的有序书单，与 bookId / unitIds 二选一；
+   * 教师修改学生自建的计划后，计划转为该教师控制。
+   */
   const updateVocabPlan = async (
     planId: string,
-    payload: { version: number; bookId?: string; unitIds?: string[]; dailyNewWords?: number }
+    payload: { version: number; bookId?: string; unitIds?: string[]; segments?: VocabPlanSegment[]; dailyNewWords?: number }
   ): Promise<{ success: boolean; data?: VocabPlan; errorCode?: string; message?: string }> => {
     const body: Record<string, unknown> = { version: payload.version }
+    if (payload.segments !== undefined) body.segments = payload.segments
     if (payload.bookId !== undefined) body.bookId = payload.bookId
     if (payload.unitIds !== undefined) body.unitIds = payload.unitIds
     if (payload.dailyNewWords !== undefined) body.dailyNewWords = payload.dailyNewWords

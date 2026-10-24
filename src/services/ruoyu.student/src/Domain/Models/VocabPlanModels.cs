@@ -2,7 +2,7 @@ namespace Ruoyu.Study.Student.Domain.Models;
 
 /// <summary>
 /// 词汇学习计划（IKKT4U）。字段与不变量见 ADR-0019 统一语义模型的「产物」表；
-/// scope = bookId + 可选有序 unitIds（null 表示整书）。
+/// scope = 有序书段列表（「持续计划」节），每段为 bookId + 可选有序 unitIds（null 表示整书）。
 /// </summary>
 public sealed class VocabPlanModel
 {
@@ -10,10 +10,22 @@ public sealed class VocabPlanModel
 
     public Guid StudentId { get; set; }
 
-    public string BookId { get; set; } = string.Empty;
+    /// <summary>有序书段列表（至少一段，同一 bookId 至多一段）；新词按书段顺序挑选。</summary>
+    public List<VocabPlanSegment> Segments { get; set; } = [];
 
-    /// <summary>有序单元过滤，保持调用方给定顺序；null 表示整书范围。</summary>
-    public List<string>? UnitIds { get; set; }
+    /// <summary>第一个书段的 bookId（兼容单书字段）；赋值只改第一个书段。</summary>
+    public string BookId
+    {
+        get => Segments.Count > 0 ? Segments[0].BookId : string.Empty;
+        set => SetFirstSegment(Segments.Count > 0 ? Segments[0] with { BookId = value } : new VocabPlanSegment(value, null));
+    }
+
+    /// <summary>第一个书段的有序单元（兼容单书字段）；null 表示整书范围。赋值只改第一个书段。</summary>
+    public List<string>? UnitIds
+    {
+        get => Segments.Count > 0 ? Segments[0].UnitIds : null;
+        set => SetFirstSegment(Segments.Count > 0 ? Segments[0] with { UnitIds = value } : new VocabPlanSegment(string.Empty, value));
+    }
 
     /// <summary>每日新词数量，1–200。</summary>
     public int DailyNewWords { get; set; }
@@ -37,6 +49,12 @@ public sealed class VocabPlanModel
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    private void SetFirstSegment(VocabPlanSegment segment)
+    {
+        if (Segments.Count == 0) Segments.Add(segment);
+        else Segments[0] = segment;
+    }
 }
 
 /// <summary>
@@ -53,7 +71,7 @@ public sealed class VocabPlanChangeModel
     /// <summary>actor=Teacher 时的教师 ID。</summary>
     public Guid? ActorTeacherId { get; set; }
 
-    /// <summary>动作：create / update / adopt / release / end / complete。</summary>
+    /// <summary>动作：create / update / adopt / release / end / complete（仅历史）/ reactivate。</summary>
     public string Action { get; set; } = string.Empty;
 
     /// <summary>变更前的关键字段快照（JSON）；create 时为 null。</summary>
@@ -73,7 +91,11 @@ public static class VocabPlanChangeActions
     public const string Adopt = "adopt";
     public const string Release = "release";
     public const string End = "end";
+    /// <summary>仅存在于历史数据：计划不再因新词学完而结束（ADR-0019「持续计划」）。</summary>
     public const string Complete = "complete";
+
+    /// <summary>一次性迁移把历史 Completed 计划恢复为 Active（ADR-0019「持续计划」）。</summary>
+    public const string Reactivate = "reactivate";
 }
 
 /// <summary>发起计划操作的主体。教师操作必须携带 teacherId；student 操作的主体是计划归属学生本人。</summary>

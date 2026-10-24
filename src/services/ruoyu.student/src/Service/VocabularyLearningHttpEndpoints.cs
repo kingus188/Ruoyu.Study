@@ -243,6 +243,8 @@ public static class VocabularyLearningHttpEndpoints
         {
             target = snapshot.NewWordsTarget,
             learned = snapshot.NewWordsLearned,
+            // 当日范围内已无可学新词（ADR-0019「持续计划」）；与无范围内复习同时出现时学习页提示追加范围。
+            exhausted = snapshot.NewWordsExhausted,
         },
         review = new
         {

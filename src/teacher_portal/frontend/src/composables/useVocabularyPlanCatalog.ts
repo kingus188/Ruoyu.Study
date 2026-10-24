@@ -1,5 +1,5 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
-import { useVocabulary, getVocabUnitDisplayName, type VocabPlan, type VocabCatalogBook, type VocabCatalogUnit } from '@/composables/useVocabulary'
+import { useVocabulary, getVocabUnitDisplayName, planSegments, type VocabPlan, type VocabPlanSegment, type VocabCatalogBook, type VocabCatalogUnit } from '@/composables/useVocabulary'
 
 /** Catalog labels never change a plan's stored identifiers or scope. */
 export function useVocabularyPlanCatalog(plans: Ref<(VocabPlan | null)[]>, owner: Ref<string | null>) {
@@ -16,7 +16,7 @@ export function useVocabularyPlanCatalog(plans: Ref<(VocabPlan | null)[]>, owner
     books.value = []; units.value = {}; catalogError.value = ''; catalogLoading.value = false
   }
   const refreshCatalog = async () => {
-    const ids = [...new Set(plans.value.flatMap(plan => plan ? [plan.bookId] : []))]
+    const ids = [...new Set(plans.value.flatMap(plan => plan ? planSegments(plan).map(segment => segment.bookId) : []))]
     controller?.abort(); generation++
     if (!owner.value || !ids.length || disposed) { catalogLoading.value = false; return }
     controller = new AbortController()
@@ -39,12 +39,17 @@ export function useVocabularyPlanCatalog(plans: Ref<(VocabPlan | null)[]>, owner
   }
   const bookName = (plan: VocabPlan) => books.value.find(book => book.id === plan.bookId)?.bookName || plan.bookId
   const bookNameMissing = (plan: VocabPlan) => !books.value.some(book => book.id === plan.bookId && book.bookName)
-  const unitNames = (plan: VocabPlan) => (plan.unitIds ?? []).map(id => {
-    const unit = units.value[plan.bookId]?.find(unit => unit.id === id)
+  const segmentUnitNames = (segment: VocabPlanSegment) => (segment.unitIds ?? []).map(id => {
+    const unit = units.value[segment.bookId]?.find(unit => unit.id === id)
     return unit ? getVocabUnitDisplayName(unit) : `${id}（名称暂不可用）`
   })
+  const unitNames = (plan: VocabPlan) => segmentUnitNames({ bookId: plan.bookId, unitIds: plan.unitIds })
+  const segmentBookName = (segment: VocabPlanSegment) => books.value.find(book => book.id === segment.bookId)?.bookName || segment.bookId
+  /** One label per book in plan order, e.g. "book · unit one · unit two" or "book · 整本书". */
+  const segmentLabels = (plan: VocabPlan) => planSegments(plan).map(segment =>
+    `${segmentBookName(segment)} · ${segment.unitIds?.length ? segmentUnitNames(segment).join('、') : '整本书'}`)
   watch(owner, clear, { flush: 'sync' })
-  watch(() => [owner.value, ...plans.value.map(plan => plan?.bookId ?? '')], () => { void refreshCatalog() }, { immediate: true })
+  watch(() => [owner.value, ...plans.value.map(plan => plan ? planSegments(plan).map(segment => segment.bookId).join('\n') : '')], () => { void refreshCatalog() }, { immediate: true })
   onUnmounted(() => { disposed = true; clear() })
-  return { books, units, bookName, bookNameMissing, unitNames, catalogError, catalogLoading, refreshCatalog }
+  return { books, units, bookName, bookNameMissing, unitNames, segmentBookName, segmentUnitNames, segmentLabels, catalogError, catalogLoading, refreshCatalog }
 }

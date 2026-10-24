@@ -40,6 +40,7 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     private VocabularyPlanService CreateService() => new(
         new VocabPlanRepository(_dbContext),
         new VocabPlanChangeRepository(_dbContext),
+        new VocabPlanDayRepository(_dbContext),
         _scopeReader,
         new UnitOfWork(_dbContext));
 
@@ -176,12 +177,12 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TeacherCanModifyStudentControlledPlanWithoutTransferringControl()
+    public async Task TeacherModifyingStudentControlledPlanTransfersControlToThatTeacher()
     {
         var plan = await CreateStudentPlanAsync(unitIds: ["u1"]);
         _scopeReader.NextWordCount = 37;
 
-        // 教师直接修改学生自建计划的书、单元与每日数量（ADR-0019「修改计划」，IKLY0I）。
+        // 教师直接修改学生自建计划的书、单元与每日数量（ADR-0019「持续计划」：同次转为该教师控制）。
         var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version,
             "book-2", ["u3", "u4"], 5);
 
@@ -190,20 +191,19 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         Assert.Equal(5, updated.DailyNewWords);
         Assert.Equal(37, updated.TotalWords);
         Assert.Equal(1, updated.Version);
-        // 修改不转移控制权。
-        Assert.Equal(VocabPlanController.Student, updated.Controller);
-        Assert.Null(updated.ControllerTeacherId);
+        Assert.Equal(VocabPlanController.Teacher, updated.Controller);
+        Assert.Equal(TeacherA, updated.ControllerTeacherId);
 
         var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
-        Assert.Equal((int)VocabPlanController.Student, stored.Controller);
-        Assert.Null(stored.ControllerTeacherId);
+        Assert.Equal((int)VocabPlanController.Teacher, stored.Controller);
+        Assert.Equal(TeacherA, stored.ControllerTeacherId);
         Assert.Equal(37, stored.TotalWords);
 
         var change = Assert.Single(await _dbContext.VocabPlanChanges.Where(c => c.Action == VocabPlanChangeActions.Update).ToListAsync());
         Assert.Equal((int)VocabPlanActorType.Teacher, change.ActorType);
         Assert.Equal(TeacherA, change.ActorTeacherId);
         Assert.Contains("\"controller\":\"Student\"", change.BeforeValues);
-        Assert.Contains("\"controller\":\"Student\"", change.AfterValues);
+        Assert.Contains("\"controller\":\"Teacher\"", change.AfterValues);
         Assert.Equal(2, await _dbContext.VocabPlanChanges.CountAsync());
     }
 
@@ -217,39 +217,126 @@ public sealed class VocabularyPlanServiceTests : IDisposable
 
         Assert.Equal(30, updated.DailyNewWords);
         Assert.Equal("book-1", updated.BookId);
-        // 未改范围时不重读词库、不重算 totalWords。
+        // 未改范围时不重读词库、不重算 totalWords；只改每日数量也转为教师控制。
         Assert.Equal(10, updated.TotalWords);
-        Assert.Equal(VocabPlanController.Student, updated.Controller);
+        Assert.Equal(VocabPlanController.Teacher, updated.Controller);
+        Assert.Equal(TeacherA, updated.ControllerTeacherId);
     }
 
     [Fact]
-    public async Task StudentCanFullyModifyOwnPlanAfterTeacherAdjustedIt()
+    public async Task StudentCannotRevertOrEndPlanAfterTeacherAdjustedIt()
     {
+        // 端到端场景 15：教师换书与单元后计划转为教师控制，学生改回或结束都 403，计划不变。
         var plan = await CreateStudentPlanAsync();
         var byTeacher = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), plan.Version,
             "book-2", ["u2"], 5);
-        _scopeReader.NextWordCount = 12;
 
-        // 学生仍控制该计划：可以把书、单元和每日数量全部改回（以最后一次保存为准）。
-        var byStudent = await _service.UpdateAsync(byTeacher.Id, VocabPlanActor.AsStudent(), byTeacher.Version,
-            "book-1", [], 20);
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.UpdateAsync(byTeacher.Id, VocabPlanActor.AsStudent(), byTeacher.Version, "book-1", [], 20));
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.EndAsync(byTeacher.Id, VocabPlanActor.AsStudent()));
 
-        Assert.Equal("book-1", byStudent.BookId);
-        Assert.Null(byStudent.UnitIds);
-        Assert.Equal(20, byStudent.DailyNewWords);
-        Assert.Equal(12, byStudent.TotalWords);
-        Assert.Equal(2, byStudent.Version);
-        Assert.Equal(VocabPlanController.Student, byStudent.Controller);
-
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
+        Assert.Equal("book-2", stored.BookId);
+        Assert.Equal(1, stored.Version);
+        Assert.Equal((int)VocabPlanStatus.Active, stored.Status);
         var changes = (await _dbContext.VocabPlanChanges.OrderBy(c => c.CreatedAt).ToListAsync())
             .Select(c => (c.Action, c.ActorType)).ToList();
         Assert.Equal(
             [
                 (VocabPlanChangeActions.Create, (int)VocabPlanActorType.Student),
                 (VocabPlanChangeActions.Update, (int)VocabPlanActorType.Teacher),
-                (VocabPlanChangeActions.Update, (int)VocabPlanActorType.Student),
             ],
             changes);
+    }
+
+    [Fact]
+    public async Task TeacherEditOfAnotherTeachersPlanKeepsControllerTeacher()
+    {
+        var plan = await CreateTeacherControlledPlanAsync();
+
+        var updated = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherB), plan.Version, null, null, 8);
+
+        Assert.Equal(VocabPlanController.Teacher, updated.Controller);
+        Assert.Equal(TeacherA, updated.ControllerTeacherId);
+    }
+
+    [Fact]
+    public async Task StudentCanExpandTeacherPlanWithUnitsAndAnotherBook()
+    {
+        // 端到端场景 22：[book-A 第 1–2 单元] → [book-A 第 1、2、3 单元, book-B 整本书]，同次提高每日数量。
+        var plan = await _service.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsTeacher(TeacherA),
+            [new VocabPlanSegment("book-a", ["u1", "u2"])], 20);
+        _scopeReader.NextWordCount = 55;
+
+        var expanded = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version,
+            [new VocabPlanSegment("book-a", ["u1", "u2", "u3"]), new VocabPlanSegment("book-b", null)], 25);
+
+        Assert.Equal(2, expanded.Segments.Count);
+        Assert.Equal(["u1", "u2", "u3"], expanded.Segments[0].UnitIds!);
+        Assert.Equal("book-b", expanded.Segments[1].BookId);
+        Assert.Null(expanded.Segments[1].UnitIds);
+        Assert.Equal(55, expanded.TotalWords);
+        Assert.Equal(25, expanded.DailyNewWords);
+        Assert.Equal(VocabPlanController.Teacher, expanded.Controller);
+        Assert.Equal(_scopeReader.LastSegments, expanded.Segments);
+
+        // 部分单元改整本书也是扩大；兼容字段只返回第一个书段。
+        var whole = await _service.UpdateAsync(expanded.Id, VocabPlanActor.AsStudent(), expanded.Version,
+            [new VocabPlanSegment("book-a", null), new VocabPlanSegment("book-b", null)], null);
+        Assert.Equal("book-a", whole.BookId);
+        Assert.Null(whole.UnitIds);
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
+        Assert.Equal("book-a", stored.BookId);
+        Assert.Null(stored.UnitIds);
+        Assert.Contains("book-b", stored.Segments);
+    }
+
+    [Theory]
+    [InlineData("remove-unit")]
+    [InlineData("append-and-remove")]
+    [InlineData("reorder-units")]
+    [InlineData("reorder-books")]
+    [InlineData("whole-to-units")]
+    [InlineData("swap-book")]
+    [InlineData("lower-daily")]
+    public async Task StudentShrinkingTeacherPlanIsForbiddenWholeButAllowedOnOwnPlan(string change)
+    {
+        // 端到端场景 23：任何一项不是扩大或调高，学生的整次修改 403，计划不变。
+        List<VocabPlanSegment> original = [new("book-a", ["u1", "u2"]), new("book-c", null)];
+        List<VocabPlanSegment> next = change switch
+        {
+            "remove-unit" => [new("book-a", ["u1"]), new("book-c", null)],
+            "append-and-remove" => [new("book-a", ["u1"]), new("book-c", null), new("book-b", null)],
+            "reorder-units" => [new("book-a", ["u2", "u1"]), new("book-c", null)],
+            "reorder-books" => [new("book-c", null), new("book-a", ["u1", "u2"])],
+            "whole-to-units" => [new("book-a", ["u1", "u2"]), new("book-c", ["u9"])],
+            "swap-book" => [new("book-b", ["u1", "u2"]), new("book-c", null)],
+            _ => original,
+        };
+        var daily = change == "lower-daily" ? 10 : 20;
+
+        var teacherPlan = await _service.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsTeacher(TeacherA), original, 20);
+        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
+            _service.UpdateAsync(teacherPlan.Id, VocabPlanActor.AsStudent(), teacherPlan.Version, next, daily));
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync(p => p.Id == teacherPlan.Id);
+        Assert.Equal(0, stored.Version);
+        Assert.Equal(20, stored.DailyNewWords);
+
+        var ownPlan = await _service.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), original, 20);
+        var updated = await _service.UpdateAsync(ownPlan.Id, VocabPlanActor.AsStudent(), ownPlan.Version, next, daily);
+        Assert.Equal(1, updated.Version);
+        Assert.Equal(VocabPlanController.Student, updated.Controller);
+    }
+
+    [Fact]
+    public async Task DuplicateOrEmptyBooksAreInvalidAndWriteNothing()
+    {
+        await Assert.ThrowsAsync<VocabPlanScopeInvalidException>(() => _service.CreateAsync(Guid.NewGuid(),
+            VocabPlanActor.AsStudent(), [new VocabPlanSegment("book-a", null), new VocabPlanSegment(" book-a ", ["u1"])], 20));
+        await Assert.ThrowsAsync<VocabPlanScopeInvalidException>(() => _service.CreateAsync(Guid.NewGuid(),
+            VocabPlanActor.AsStudent(), [], 20));
+        Assert.Empty(await _dbContext.VocabPlans.ToListAsync());
     }
 
     [Fact]
@@ -384,24 +471,25 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task MarkCompletedTransitionsOnlyActivePlans()
+    public async Task RefreshTotalWordsKeepsPlanActiveWithoutChangeRecord()
     {
         var plan = await CreateStudentPlanAsync();
         var ended = await CreateStudentPlanAsync();
         await _service.EndAsync(ended.Id, VocabPlanActor.AsStudent());
 
-        var completed = await _service.MarkCompletedIfAllLearnedAsync(plan.Id);
-        Assert.Equal(VocabPlanStatus.Completed, completed!.Status);
+        Assert.True(await _service.RefreshTotalWordsAsync(plan.Id, plan.Version, 12));
+        var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync(p => p.Id == plan.Id);
+        Assert.Equal((int)VocabPlanStatus.Active, stored.Status);
+        Assert.Equal(12, stored.TotalWords);
+        Assert.Equal(1, stored.Version);
 
-        var completedAgain = await _service.MarkCompletedIfAllLearnedAsync(plan.Id);
-        Assert.Equal(VocabPlanStatus.Completed, completedAgain!.Status);
-        Assert.Single(await _dbContext.VocabPlanChanges.Where(c => c.Action == VocabPlanChangeActions.Complete).ToListAsync());
-
-        // Ended 计划不会被复活为 Completed。
-        var stillEnded = await _service.MarkCompletedIfAllLearnedAsync(ended.Id);
-        Assert.Equal(VocabPlanStatus.Ended, stillEnded!.Status);
-
-        Assert.Null(await _service.MarkCompletedIfAllLearnedAsync(Guid.NewGuid()));
+        // Same count, stale version, ended or unknown plans are left alone.
+        Assert.False(await _service.RefreshTotalWordsAsync(plan.Id, 1, 12));
+        Assert.False(await _service.RefreshTotalWordsAsync(plan.Id, 0, 30));
+        Assert.False(await _service.RefreshTotalWordsAsync(ended.Id, 1, 30));
+        Assert.False(await _service.RefreshTotalWordsAsync(Guid.NewGuid(), 0, 30));
+        Assert.DoesNotContain(await _dbContext.VocabPlanChanges.ToListAsync(), c => c.Action == VocabPlanChangeActions.Complete);
+        Assert.Equal(3, await _dbContext.VocabPlanChanges.CountAsync());
     }
 
     [Fact]
@@ -437,12 +525,10 @@ public sealed class VocabularyPlanServiceTests : IDisposable
 
         var teacherPlan = await CreateTeacherControlledPlanAsync();
         Assert.Null(await _service.GetTeacherAdjustedAtAsync(teacherPlan.Id));
-        await _service.MarkCompletedIfAllLearnedAsync(teacherPlan.Id);
-        Assert.Null(await _service.GetTeacherAdjustedAtAsync(teacherPlan.Id));
 
-        // All six actions were recorded, none of them is a teacher update.
+        // All five actions were recorded, none of them is a teacher update.
         Assert.Equal(
-            new[] { "adopt", "complete", "create", "end", "release", "update" },
+            new[] { "adopt", "create", "end", "release", "update" },
             (await _dbContext.VocabPlanChanges.Select(c => c.Action).Distinct().ToListAsync()).OrderBy(a => a, StringComparer.Ordinal).ToArray());
     }
 
@@ -455,11 +541,11 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         var first = await LatestChangeAtAsync(plan.Id, VocabPlanActorType.Teacher);
         Assert.Equal(first, await _service.GetTeacherAdjustedAtAsync(plan.Id));
         Assert.Equal(TimeSpan.Zero, (await _service.GetTeacherAdjustedAtAsync(plan.Id))!.Value.Offset);
-        Assert.Equal(VocabPlanController.Student, byTeacher.Controller);
+        Assert.Equal(VocabPlanController.Teacher, byTeacher.Controller);
 
-        // A later student update keeps the teacher's time.
+        // A later student update (an allowed raise) keeps the teacher's time.
         await Task.Delay(5);
-        var byStudent = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), byTeacher.Version, "book-2", null, null);
+        var byStudent = await _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), byTeacher.Version, null, null, 30);
         Assert.True(await LatestChangeAtAsync(plan.Id, VocabPlanActorType.Student) > first);
         Assert.Equal(first, await _service.GetTeacherAdjustedAtAsync(plan.Id));
 
@@ -537,12 +623,15 @@ public sealed class VocabularyPlanServiceTests : IDisposable
 
         public Exception? NextError { get; set; }
 
-        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default)
+        public IReadOnlyList<VocabPlanSegment>? LastSegments { get; private set; }
+
+        public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default)
         {
             if (NextError is not null)
             {
                 throw NextError;
             }
+            LastSegments = segments;
             return Task.FromResult(new VocabularyPlanScope(NextWordCount));
         }
     }

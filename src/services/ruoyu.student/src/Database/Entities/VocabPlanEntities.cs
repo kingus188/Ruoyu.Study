@@ -5,7 +5,8 @@ namespace Ruoyu.Study.Student.Database.Entities;
 
 /// <summary>
 /// 词汇学习计划实体（IKKT4U）。每个 student_id 至多一行 status=Active（部分唯一索引
-/// IX_vocab_plan_student_id_active）；unit_ids 为 JSON 数组文本，NULL 表示整书范围。
+/// IX_vocab_plan_student_id_active）。segments 为有序书段的 JSON 数组（范围的唯一来源）；
+/// book_id / unit_ids 保留为第一个书段的兼容副本，unit_ids NULL 表示整书范围。
 /// </summary>
 [Table("vocab_plan")]
 public class VocabPlanEntity
@@ -23,6 +24,11 @@ public class VocabPlanEntity
     /// <summary>有序单元 ID 的 JSON 数组；NULL = 整书范围。</summary>
     [Column("unit_ids")]
     public string? UnitIds { get; set; }
+
+    /// <summary>有序书段 JSON 数组（[{"bookId":"…","unitIds":[…]|null}]），计划范围的唯一来源。</summary>
+    [Column("segments")]
+    [Required]
+    public string Segments { get; set; } = "[]";
 
     [Column("daily_new_words")]
     public int DailyNewWords { get; set; }
@@ -77,7 +83,7 @@ public class VocabPlanChangeEntity
     [Column("actor_teacher_id")]
     public Guid? ActorTeacherId { get; set; }
 
-    /// <summary>create / update / adopt / release / end / complete。</summary>
+    /// <summary>create / update / adopt / release / end / complete（仅历史）/ reactivate。</summary>
     [Column("action")]
     [Required]
     public string Action { get; set; } = string.Empty;

@@ -65,9 +65,11 @@ public sealed class VocabularyPlanPostgresTests
         // 部分唯一索引 IX_vocab_plan_student_id_active 使第二个提交失败。
         var serviceA = new VocabularyPlanService(
             new PrecheckedPlanRepository(contextA), new VocabPlanChangeRepository(contextA),
+            new VocabPlanDayRepository(contextA),
             new FixedScopeReader(10), new UnitOfWork(contextA));
         var serviceB = new VocabularyPlanService(
             new PrecheckedPlanRepository(contextB), new VocabPlanChangeRepository(contextB),
+            new VocabPlanDayRepository(contextB),
             new FixedScopeReader(10), new UnitOfWork(contextB));
 
         var results = await Task.WhenAll(
@@ -311,6 +313,7 @@ public sealed class VocabularyPlanPostgresTests
     private static VocabularyPlanService CreateService(StudentDbContext context) => new(
         new VocabPlanRepository(context),
         new VocabPlanChangeRepository(context),
+        new VocabPlanDayRepository(context),
         new FixedScopeReader(10),
         new UnitOfWork(context));
 
@@ -329,7 +332,7 @@ public sealed class VocabularyPlanPostgresTests
 
     private sealed class FixedScopeReader(int wordCount) : IVocabularyPlanScopeReader
     {
-        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) =>
+        public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default) =>
             Task.FromResult(new VocabularyPlanScope(wordCount));
     }
 

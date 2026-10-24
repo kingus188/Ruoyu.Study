@@ -28,6 +28,9 @@
             </div>
             <h3>{{ bookDisplayName }}<small v-if="plan && bookNameMissing(plan)">书名暂不可用，显示编号</small></h3>
             <p class="plan-sub">{{ plan.unitIds && plan.unitIds.length > 0 ? unitNames(plan).join(' · ') : '整本书' }}<template v-if="studentName"> · {{ studentName }}</template></p>
+            <ol v-if="planSegments(plan).length > 1" class="plan-books" aria-label="计划词书（按学习顺序）">
+              <li v-for="label in segmentLabels(plan)" :key="label">{{ label }}</li>
+            </ol>
           </div>
         </div>
 
@@ -49,8 +52,8 @@
         <p v-if="catalogError" class="vocab-error-hint" role="alert">{{ catalogError }} <button type="button" class="secondary-btn" :disabled="catalogLoading" @click="refreshCatalog">重试词书名称</button></p>
         <p class="controller-note">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          <span v-if="isStudentControlled">这是学生自己建的计划，调整后仍由学生管理，学生也可以再改。</span>
-          <span v-else>这是教师安排的计划。调整参数不会改变控制方；撤销指派会把计划交还学生。</span>
+          <span v-if="isStudentControlled">这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每日新词，不能缩小范围或结束计划。</span>
+          <span v-else>这是教师控制的计划。学生只能追加词书或单元、调高每日新词；撤销指派会把计划交还学生。</span>
         </p>
         <!-- 学生自建的计划不是教师指派的，没有可撤销的指派 -->
         <p v-if="isActive && !isStudentControlled && !editing" class="revoke-row">
@@ -67,13 +70,30 @@
         </div>
 
         <template v-if="editing">
+          <p v-if="isStudentControlled" class="transfer-note" role="note">保存后计划转为由你控制，不会新建作业。</p>
           <div class="form-section">
             <div class="section-label">
-              <span>选择词书</span>
+              <span>计划词书</span>
+              <span class="section-hint">按顺序学完一本再学下一本</span>
+            </div>
+            <ol class="segment-list">
+              <li v-for="(row, index) in editSegments" :key="index" class="segment-row" :class="{ current: index === editSegmentIndex }">
+                <button type="button" class="segment-select" :aria-pressed="index === editSegmentIndex" @click="selectEditSegment(index)">
+                  <span class="unit-order">{{ index + 1 }}</span>
+                  <span>{{ segmentBookName({ bookId: index === editSegmentIndex ? editBookId : row.bookId }) }}<small>{{ editRowScope(index) }}</small></span>
+                </button>
+                <button v-if="editSegments.length > 1" type="button" class="secondary-btn segment-remove" :aria-label="`移除第 ${index + 1} 本书`" @click="removeEditSegment(index)">移除</button>
+              </li>
+            </ol>
+          </div>
+
+          <div class="form-section">
+            <div class="section-label">
+              <span>{{ editSegments.length > 1 ? `第 ${editSegmentIndex + 1} 本书` : '选择词书' }}</span>
             </div>
             <select :value="editBookId" class="subject-select" @change="onEditBookChange">
-              <option :value="plan.bookId" disabled>{{ bookDisplayName }}</option>
-              <option v-for="book in editBooks" :key="book.id" :value="book.id">{{ book.bookName }}</option>
+              <option v-if="!editBooks.some(book => book.id === editBookId)" :value="editBookId" disabled>{{ segmentBookName({ bookId: editBookId }) }}</option>
+              <option v-for="book in editBooks" :key="book.id" :value="book.id" :disabled="otherEditBookIds.includes(book.id)">{{ book.bookName }}</option>
             </select>
           </div>
 
@@ -106,7 +126,13 @@
             </div>
           </div>
 
-          <p v-if="estimatedWords !== null" class="scope-estimate">所选范围约 {{ estimatedWords }} 词</p>
+          <div v-if="addableBooks.length > 0" class="form-section">
+            <select value="" class="subject-select add-book" aria-label="追加词书" @change="onAddBookChange">
+              <option value="" disabled>＋ 追加一本词书（排在最后）</option>
+              <option v-for="book in addableBooks" :key="book.id" :value="book.id">{{ book.bookName }}</option>
+            </select>
+          </div>
+          <p v-if="estimatedWords !== null" class="scope-estimate">{{ editSegments.length > 1 ? '这本书' : '所选范围' }}约 {{ estimatedWords }} 词</p>
           <div class="form-section">
             <div class="section-label">
               <span>每日新词数量</span>
@@ -173,7 +199,10 @@ import {
   useVocabulary,
   getVocabErrorMessage,
   getVocabUnitDisplayName,
+  planSegments,
+  vocabPlanStatusLabel,
   type VocabPlan,
+  type VocabPlanSegment,
   type VocabCatalogUnit,
 } from '@/composables/useVocabulary'
 import { useToast } from '@shared/composables/useToast'
@@ -222,9 +251,14 @@ const showRevokeConfirm = ref(false)
 // Edit state
 const editing = ref(false)
 const saving = ref(false)
-const { books: editBooks, bookNameMissing, unitNames, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
+const { books: editBooks, bookNameMissing, unitNames, segmentBookName, segmentLabels, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
   computed(() => [plan.value]), computed(() => props.visible && isLoggedIn.value ? props.studentId ?? selectedStudent.value?.id ?? null : null))
 const editUnits = ref<VocabCatalogUnit[]>([])
+// The ordered book list being edited. editBookId / editUnitIds hold the selected row and are
+// written back into the list when another row is selected, added, removed or saved.
+interface EditSegmentRow { bookId: string; unitIds: string[]; originBookId: string | null }
+const editSegments = ref<EditSegmentRow[]>([])
+const editSegmentIndex = ref(0)
 const editBookId = ref('')
 const editUnitIds = ref<string[]>([])
 const editUnitsBookId = ref('')
@@ -244,18 +278,9 @@ const isStudentControlled = computed(() => plan.value?.controller === 'Student')
 // Opening from the overview enters the editor once per opened plan, after the first successful load.
 let autoEditPending = false
 
-const planStatusLabel = computed(() => {
-  switch (plan.value?.status) {
-    case 'Active':
-      return '进行中'
-    case 'Completed':
-      return '已完成'
-    case 'Ended':
-      return '已结束'
-    default:
-      return '未知'
-  }
-})
+// Plans never complete on their own; a finished scope reads "新词已学完 · 复习中" (ADR-0019 continuous plans).
+const planStatusLabel = computed(() =>
+  vocabPlanStatusLabel(plan.value?.status, stats.value && !stats.value.missing ? stats.value.learningProgress : null) || '未知')
 
 const planStatusClass = computed(() => {
   switch (plan.value?.status) {
@@ -288,10 +313,20 @@ const bookDisplayName = computed(() => {
 const sameUnitIds = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && left.every((id, index) => id === right[index])
 
-const editBookChanged = computed(() => !!plan.value && editBookId.value !== plan.value.bookId)
-const editScopeChanged = computed(() =>
-  !!plan.value && (editBookChanged.value || !sameUnitIds(editUnitIds.value, plan.value.unitIds ?? []))
-)
+const originalSegments = computed<VocabPlanSegment[]>(() => plan.value ? planSegments(plan.value) : [])
+const editRowOrigin = computed(() => editSegments.value[editSegmentIndex.value]?.originBookId ?? null)
+const editBookChanged = computed(() => !!plan.value && editBookId.value !== editRowOrigin.value)
+const editScopeChanged = computed(() => {
+  if (!plan.value) return false
+  const original = originalSegments.value.find(segment => segment.bookId === editRowOrigin.value)
+  return editBookChanged.value || !original || !sameUnitIds(editUnitIds.value, original.unitIds ?? [])
+})
+const otherEditBookIds = computed(() => editSegments.value.filter((_, index) => index !== editSegmentIndex.value).map(row => row.bookId))
+const addableBooks = computed(() => editBooks.value.filter(book => book.id !== editBookId.value && !otherEditBookIds.value.includes(book.id)))
+const editRowScope = (index: number) => {
+  const units = index === editSegmentIndex.value ? editUnitIds.value : editSegments.value[index]?.unitIds ?? []
+  return units.length ? `${units.length} 个单元` : '整本书'
+}
 
 const canSaveEdit = computed(() => {
   if (!Number.isInteger(editDailyNewWords.value)) return false
@@ -353,22 +388,66 @@ const loadEditUnits = (bookId: string) => {
   })
 }
 
+// Shows one row of the book list in the unit editor and loads that book's units.
+const showEditRow = (index: number) => {
+  const row = editSegments.value[index]
+  if (!row) return
+  editSegmentIndex.value = index
+  editBookId.value = row.bookId
+  editUnitIds.value = [...row.unitIds]
+  editUnits.value = []
+  editUnitsBookId.value = ''
+  editUnitsError.value = ''
+  loadEditUnits(row.bookId)
+}
+
+const commitEditRow = () => {
+  const row = editSegments.value[editSegmentIndex.value]
+  if (row) editSegments.value[editSegmentIndex.value] = { ...row, bookId: editBookId.value, unitIds: editUnitIds.value.slice() }
+}
+
 const startEdit = () => {
   if (!plan.value) return
   editing.value = true
-  editBookId.value = plan.value.bookId
-  editUnitIds.value = plan.value.unitIds ? [...plan.value.unitIds] : []
-  editUnits.value = []
-  editUnitsBookId.value = ''
+  editSegments.value = planSegments(plan.value).map(segment => ({
+    bookId: segment.bookId, unitIds: segment.unitIds ? [...segment.unitIds] : [], originBookId: segment.bookId,
+  }))
   editDailyNewWords.value = plan.value.dailyNewWords
 
   // Preserve the stored scope until the teacher explicitly changes it.
-  loadEditUnits(plan.value.bookId)
+  showEditRow(0)
+}
+
+const selectEditSegment = (index: number) => {
+  if (!editing.value || index === editSegmentIndex.value || !editSegments.value[index]) return
+  commitEditRow()
+  showEditRow(index)
+}
+
+// Appends a whole book after the current list; the teacher can then pick its units.
+const addEditBook = (bookId: string) => {
+  if (!editing.value || !bookId || bookId === editBookId.value || otherEditBookIds.value.includes(bookId)) return
+  commitEditRow()
+  editSegments.value = [...editSegments.value, { bookId, unitIds: [], originBookId: null }]
+  showEditRow(editSegments.value.length - 1)
+}
+
+const onAddBookChange = (event: Event) => {
+  const target = event.target as HTMLSelectElement
+  addEditBook(target.value)
+  target.value = ''
+}
+
+const removeEditSegment = (index: number) => {
+  if (!editing.value || editSegments.value.length <= 1 || !editSegments.value[index]) return
+  commitEditRow()
+  editSegments.value = editSegments.value.filter((_, rowIndex) => rowIndex !== index)
+  showEditRow(Math.min(index < editSegmentIndex.value ? editSegmentIndex.value - 1 : editSegmentIndex.value, editSegments.value.length - 1))
 }
 
 // 只有教师主动换书才清空单元并加载新书单元。
 const changeEditBook = (bookId: string) => {
-  if (!editing.value || !bookId || bookId === editBookId.value) return
+  if (!editing.value || !bookId || bookId === editBookId.value || otherEditBookIds.value.includes(bookId)) return
   editBookId.value = bookId
   editUnitIds.value = []
   editUnits.value = []
@@ -405,13 +484,19 @@ const saveEdit = async () => {
   const operationGeneration = contextGeneration
   saving.value = true
   try {
-    const payload: { version: number; bookId?: string; unitIds?: string[]; dailyNewWords?: number } = {
+    const payload: { version: number; bookId?: string; unitIds?: string[]; segments?: VocabPlanSegment[]; dailyNewWords?: number } = {
       version: plan.value.version,
       dailyNewWords: editDailyNewWords.value,
     }
-    // 未改动的范围不发送 unitIds，Student 保持原范围；空数组只表示教师明确选择整本书。
-    if (editBookChanged.value) payload.bookId = editBookId.value
-    if (editScopeChanged.value) payload.unitIds = editUnitIds.value.slice()
+    commitEditRow()
+    if (originalSegments.value.length === 1 && editSegments.value.length === 1) {
+      // 未改动的范围不发送 unitIds，Student 保持原范围；空数组只表示教师明确选择整本书。
+      if (editBookChanged.value) payload.bookId = editBookId.value
+      if (editScopeChanged.value) payload.unitIds = editUnitIds.value.slice()
+    } else {
+      // More than one book: send the complete ordered list (null units = whole book).
+      payload.segments = editSegments.value.map(row => ({ bookId: row.bookId, unitIds: row.unitIds.length ? row.unitIds.slice() : null }))
+    }
 
     const result = await updateVocabPlan(plan.value.id, payload)
     if (generation !== loadGeneration || disposed || !props.visible || !isLoggedIn.value) return
@@ -535,6 +620,73 @@ const handleClose = () => {
 
 .vocab-error-hint {
   color: var(--color-accent-red);
+}
+
+.plan-books {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.transfer-note {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-yellow-bg);
+  color: var(--color-accent-yellow);
+  font-size: 12px;
+}
+
+.segment-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.segment-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.segment-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.segment-row.current .segment-select {
+  border-color: var(--color-brand);
+}
+
+.segment-select small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.segment-remove {
+  flex: none;
+}
+
+.add-book {
+  margin-top: 2px;
 }
 
 .plan-card {

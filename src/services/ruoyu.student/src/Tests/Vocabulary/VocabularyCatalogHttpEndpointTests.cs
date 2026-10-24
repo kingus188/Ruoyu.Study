@@ -192,6 +192,7 @@ public sealed class VocabularyCatalogHttpEndpointTests
             builder.Services.AddScoped<Domain.Services.VocabularyPlanService>();
             builder.Services.AddScoped<Domain.Repositories.IVocabPlanRepository>(_ => Moq.Mock.Of<Domain.Repositories.IVocabPlanRepository>());
             builder.Services.AddScoped<Domain.Repositories.IVocabPlanChangeRepository>(_ => Moq.Mock.Of<Domain.Repositories.IVocabPlanChangeRepository>());
+            builder.Services.AddScoped<Domain.Repositories.IVocabPlanDayRepository>(_ => Moq.Mock.Of<Domain.Repositories.IVocabPlanDayRepository>());
             builder.Services.AddScoped<Domain.Services.IVocabularyPlanScopeReader>(_ => Moq.Mock.Of<Domain.Services.IVocabularyPlanScopeReader>());
             builder.Services.AddScoped<Domain.Repositories.IUnitOfWork>(_ => Moq.Mock.Of<Domain.Repositories.IUnitOfWork>());
             var app = builder.Build();

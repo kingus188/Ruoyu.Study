@@ -198,6 +198,7 @@ public sealed class VocabularyDailyPostgresTests
             var planService = new VocabularyPlanService(
                 new VocabPlanRepository(context),
                 new VocabPlanChangeRepository(context),
+                new VocabPlanDayRepository(context),
                 new EmptyScopeReader(),
                 unitOfWork);
             return new VocabularyLearningService(
@@ -252,7 +253,7 @@ public sealed class VocabularyDailyPostgresTests
                 Task.FromResult<IReadOnlyList<VocabularyScopeEntry>>([]);
 
             Task<VocabularyPlanScope> IVocabularyPlanScopeReader.ReadScopeAsync(
-                string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken) =>
+                IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken) =>
                 Task.FromResult(new VocabularyPlanScope(5));
         }
 

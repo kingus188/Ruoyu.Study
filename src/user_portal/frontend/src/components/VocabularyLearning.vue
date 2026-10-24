@@ -24,6 +24,11 @@
             </div>
           </div>
           <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+          <div v-else-if="noTaskToday" class="expand-prompt" role="status">
+            <p>计划范围内的新词已经学完，今天也没有范围内的到期复习。追加词书或单元并学习新词后才能打卡。</p>
+            <button :disabled="loading" class="primary" @click="$emit('create-plan')">去追加词书或单元</button>
+          </div>
+          <p v-else-if="today.newWords.exhausted" class="checkin">新词已学完，完成范围内复习即可打卡</p>
           <p v-else class="checkin">完成今日新词与范围内复习即可打卡</p>
           <p class="due">全部到期复习 <b>{{ today.review.allDue }}</b> · 范围外复习不影响打卡要求</p>
         </div>
@@ -102,6 +107,7 @@
               <span class="done-mark" :data-unavailable="finished === 'no-reviewable-due-cards' || undefined" aria-hidden="true">{{ finished === 'no-reviewable-due-cards' ? '!' : '✓' }}</span>
               <h2>{{ finishedTitle }}</h2>
               <p v-if="finishedDetail">{{ finishedDetail }}</p>
+              <button v-if="finished === 'scope-exhausted'" class="secondary" @click="openPlans">去追加词书或单元</button>
               <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
               <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
             </div>
@@ -141,6 +147,13 @@ import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
 const { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+// No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.
+const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && !!today.value.newWords.exhausted
+  && today.value.newWords.learned === 0 && today.value.review.inScopeRequired === 0)
+function openPlans() {
+  exit()
+  emit('create-plan')
+}
 const desktop = useMediaQuery(DESKTOP_QUERY)
 // Lets the page give a desktop study session the whole content area.
 watch(() => studying.value && desktop.value, active => emit('session', active), { immediate: true })
@@ -217,10 +230,11 @@ function optionMark(optionId: string) {
   if (result.value) return result.value.correctOptionId === optionId ? 'correct' : selectedOption.value === optionId ? 'wrong' : ''
   return selectedOption.value === optionId ? 'selected' : ''
 }
-const finishedTitle = computed(() => finished.value === 'scope-exhausted' ? '计划范围已经学完'
+const finishedTitle = computed(() => finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
   : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')
     : finished.value === 'no-reviewable-due-cards' ? '暂时无法出题' : '今日新词已学完')
-const finishedDetail = computed(() => finished.value === 'scope-exhausted' ? '计划已完成，可以在计划页创建新计划。'
+// Plans never complete on their own (ADR-0019 continuous plans): reviews continue and new words need a larger scope.
+const finishedDetail = computed(() => finished.value === 'scope-exhausted' ? '计划仍在进行，到期复习每天继续。想继续学新词、保持打卡，请在计划页追加词书或单元。'
   : finished.value === 'no-reviewable-due-cards' ? '还有到期词，但当前词库内容无法出题，请稍后重试。' : '')
 // Fill questions keep the layer inside the visual viewport so 提交 stays above the on-screen keyboard.
 const viewportBox = ref<{ top: number; height: number } | null>(null)
@@ -331,6 +345,8 @@ h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--col
 .bar i { display: block; height: 100%; background: var(--color-brand); border-radius: inherit; transition: width 0.35s var(--ease-out-quart); }
 .bar[data-full] i { background: var(--color-accent-green); }
 .checkin { font-size: 13px; color: var(--color-text-tertiary); }
+.expand-prompt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
+.expand-prompt p { color: inherit; }
 .checkin.done { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 6px 12px; font-weight: 600; color: var(--color-accent-green); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-full); animation: pop 0.4s var(--ease-spring); }
 .due, .hint { font-size: 12px; color: var(--color-text-tertiary); } .due b { color: var(--color-text-primary); }
 .due-count { display: flex; align-items: baseline; gap: 8px; } .due-count b { font-size: 32px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }

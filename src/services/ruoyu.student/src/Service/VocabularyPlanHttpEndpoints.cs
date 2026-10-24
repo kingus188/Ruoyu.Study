@@ -103,24 +103,37 @@ public static class VocabularyPlanHttpEndpoints
         {
             return Error(400, "VOCAB_ACTOR_INVALID", actorError);
         }
-        var bookId = request.BookId?.Trim();
-        if (string.IsNullOrEmpty(bookId))
+        List<VocabPlanSegment> segments;
+        if (request.Segments is not null)
         {
-            return Error(400, "VOCAB_BOOK_ID_REQUIRED", "Book id is required.");
+            if (!TryParseSegments(request.Segments, out var parsed, out var segmentError))
+            {
+                return segmentError;
+            }
+            segments = parsed;
+        }
+        else
+        {
+            var bookId = request.BookId?.Trim();
+            if (string.IsNullOrEmpty(bookId))
+            {
+                return Error(400, "VOCAB_BOOK_ID_REQUIRED", "Book id is required.");
+            }
+            var unitIds = NormalizeUnitIds(request.UnitIds);
+            if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
+            {
+                return Error(400, "VOCAB_UNIT_IDS_INVALID", "Unit ids must not be empty.");
+            }
+            segments = [new VocabPlanSegment(bookId, unitIds)];
         }
         if (request.DailyNewWords is < 1 or > 200)
         {
             return Error(400, "VOCAB_DAILY_NEW_WORDS_INVALID", "Daily new words must be between 1 and 200.");
         }
-        var unitIds = NormalizeUnitIds(request.UnitIds);
-        if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
-        {
-            return Error(400, "VOCAB_UNIT_IDS_INVALID", "Unit ids must not be empty.");
-        }
 
         try
         {
-            var plan = await planService.CreateAsync(studentId, actor, bookId, unitIds, request.DailyNewWords, cancellationToken).ConfigureAwait(false);
+            var plan = await planService.CreateAsync(studentId, actor, segments, request.DailyNewWords, cancellationToken).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = ToDto(plan) });
         }
         catch (Exception error)
@@ -147,6 +160,15 @@ public static class VocabularyPlanHttpEndpoints
         {
             return Error(400, "VOCAB_DAILY_NEW_WORDS_INVALID", "Daily new words must be between 1 and 200.");
         }
+        List<VocabPlanSegment>? segments = null;
+        if (request.Segments is not null)
+        {
+            if (!TryParseSegments(request.Segments, out var parsed, out var segmentError))
+            {
+                return segmentError;
+            }
+            segments = parsed;
+        }
         var bookId = string.IsNullOrWhiteSpace(request.BookId) ? null : request.BookId.Trim();
         var unitIds = NormalizeUnitIds(request.UnitIds);
         if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
@@ -156,7 +178,10 @@ public static class VocabularyPlanHttpEndpoints
 
         try
         {
-            var plan = await planService.UpdateAsync(planId, actor, request.Version.Value, bookId, unitIds, request.DailyNewWords, cancellationToken).ConfigureAwait(false);
+            // segments (full ordered list) wins over the legacy first-book fields.
+            var plan = segments is not null
+                ? await planService.UpdateAsync(planId, actor, request.Version.Value, segments, request.DailyNewWords, cancellationToken).ConfigureAwait(false)
+                : await planService.UpdateAsync(planId, actor, request.Version.Value, bookId, unitIds, request.DailyNewWords, cancellationToken).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = ToDto(plan) });
         }
         catch (Exception error)
@@ -291,12 +316,46 @@ public static class VocabularyPlanHttpEndpoints
     private static List<string>? NormalizeUnitIds(List<string>? unitIds) =>
         unitIds?.Select(unitId => (unitId ?? string.Empty).Trim()).ToList();
 
+    /// <summary>Request shape check for the ordered book list; duplicate books are rejected by the domain service.</summary>
+    private static bool TryParseSegments(List<VocabPlanSegmentRequest?> request, out List<VocabPlanSegment> segments, out IResult error)
+    {
+        segments = [];
+        error = Results.Empty;
+        if (request.Count is < 1 or > 20)
+        {
+            error = Error(400, "VOCAB_PLAN_SCOPE_INVALID", "Send between one and 20 books.");
+            return false;
+        }
+        foreach (var item in request)
+        {
+            var bookId = item?.BookId?.Trim();
+            if (string.IsNullOrEmpty(bookId))
+            {
+                error = Error(400, "VOCAB_BOOK_ID_REQUIRED", "Book id is required.");
+                return false;
+            }
+            var unitIds = NormalizeUnitIds(item!.UnitIds);
+            if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
+            {
+                error = Error(400, "VOCAB_UNIT_IDS_INVALID", "Unit ids must not be empty.");
+                return false;
+            }
+            segments.Add(new VocabPlanSegment(bookId, unitIds is { Count: > 0 } ? unitIds : null));
+        }
+        return true;
+    }
+
+    private static object ToSegmentsDto(VocabPlanModel plan) =>
+        plan.Segments.Select(segment => new { segment.BookId, unitIds = segment.UnitIds }).ToList();
+
+    /// <summary>bookId / unitIds mirror the first segment so consumers that predate multi-book scopes keep working.</summary>
     private static object? ToDto(VocabPlanModel? plan) => plan is null ? null : new
     {
         plan.Id,
         plan.StudentId,
         plan.BookId,
         unitIds = plan.UnitIds,
+        segments = ToSegmentsDto(plan),
         plan.DailyNewWords,
         controller = plan.Controller.ToString(),
         plan.ControllerTeacherId,
@@ -318,6 +377,7 @@ public static class VocabularyPlanHttpEndpoints
         plan.StudentId,
         plan.BookId,
         unitIds = plan.UnitIds,
+        segments = ToSegmentsDto(plan),
         plan.DailyNewWords,
         controller = plan.Controller.ToString(),
         plan.ControllerTeacherId,
@@ -341,6 +401,7 @@ public static class VocabularyPlanHttpEndpoints
         VocabPlanNotActiveException => Error(409, "VOCAB_PLAN_NOT_ACTIVE", error.Message),
         VocabPlanForbiddenException => Error(403, "VOCAB_PLAN_FORBIDDEN", error.Message),
         VocabPlanScopeEmptyException => Error(400, "VOCAB_PLAN_SCOPE_EMPTY", error.Message),
+        VocabPlanScopeInvalidException => Error(400, "VOCAB_PLAN_SCOPE_INVALID", error.Message),
         LexarborCatalogException catalog => catalog.ErrorCode switch
         {
             BookNotFound => Error(404, catalog.ErrorCode, catalog.Message),
@@ -363,10 +424,22 @@ public sealed class VocabPlanActorRequest
     public Guid? TeacherId { get; set; }
 }
 
+public sealed class VocabPlanSegmentRequest
+{
+    public string? BookId { get; set; }
+
+    /// <summary>可选有序单元过滤；null 或空数组 = 整本书。</summary>
+    public List<string>? UnitIds { get; set; }
+}
+
 public sealed class CreateVocabPlanRequest
 {
     public VocabPlanActorRequest? Actor { get; set; }
 
+    /// <summary>有序书段列表；提供时忽略 bookId / unitIds。</summary>
+    public List<VocabPlanSegmentRequest?>? Segments { get; set; }
+
+    /// <summary>兼容单书入参（segments 省略时使用）。</summary>
     public string? BookId { get; set; }
 
     /// <summary>可选有序单元过滤；null 或空数组 = 整书范围。</summary>
@@ -382,10 +455,13 @@ public sealed class UpdateVocabPlanRequest
     /// <summary>调用方读到的计划版本；不匹配返回 409。</summary>
     public int? Version { get; set; }
 
-    /// <summary>省略 = 不变；提供则改书并重算范围。</summary>
+    /// <summary>完整的新书段列表；省略 = 不变。提供时忽略 bookId / unitIds，并重算范围。</summary>
+    public List<VocabPlanSegmentRequest?>? Segments { get; set; }
+
+    /// <summary>兼容字段：只改第一个书段的书。省略 = 不变；提供则改书并重算范围。</summary>
     public string? BookId { get; set; }
 
-    /// <summary>省略 = 不变；显式空数组 = 回到整书范围。</summary>
+    /// <summary>兼容字段：只改第一个书段的单元。省略 = 不变；显式空数组 = 回到整书范围。</summary>
     public List<string>? UnitIds { get; set; }
 
     public int? DailyNewWords { get; set; }

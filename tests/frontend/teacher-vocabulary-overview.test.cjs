@@ -37,7 +37,7 @@ async function render(state, extra = {}) {
   assert.deepEqual(template.errors, [])
   const module = load(template.code, () => vue)
   // This overview-only suite isolates the independently tested error-prone child.
-  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null }, VocabularyPlanStatistics: { render: () => null } }, setup: () => ({ ...state, stageSegments: [], bookName: plan => plan.bookId, bookNameMissing: () => true, unitNames: plan => plan.unitIds, coverLabel: title => title, planScopeNames: plan => plan.unitIds?.length ? plan.unitIds.join(' · ') : '整本书', dayLabel: value => value, percent: value => `${value * 100}%`, InfoIcon: { render: () => null }, catalogError: '', catalogLoading: false, refreshCatalog() {}, localDate: value => new Date(`${value}T00:00:00`).toLocaleDateString(), localTime: value => new Date(value).toLocaleString(), stats: null, error: '', loading: false, refresh: () => {}, ...extra }), render: module.render }))
+  return renderToString(vue.createSSRApp({ components: { VocabularyErrorProne: { render: () => null }, VocabularyPlanStatistics: { render: () => null } }, setup: () => ({ ...state, stageSegments: [], bookName: plan => plan.bookId, bookNameMissing: () => true, unitNames: plan => plan.unitIds, coverLabel: title => title, planScopeNames: plan => plan.unitIds?.length ? plan.unitIds.join(' · ') : '整本书', planSegments: plan => plan.segments?.length ? plan.segments : [{ bookId: plan.bookId, unitIds: plan.unitIds }], segmentLabels: plan => (plan.segments ?? []).map(segment => `${segment.bookId} · ${segment.unitIds?.length ? segment.unitIds.join('、') : '整本书'}`), planBooksLabel: plan => plan.segments?.length > 1 ? plan.segments.map(segment => segment.bookId).join('；') : `${plan.bookId} · ${plan.unitIds?.length ? plan.unitIds.join(' · ') : '整本书'}`, planScopeSummary: plan => plan.segments?.length > 1 ? `${plan.segments.length} 本书` : plan.unitIds?.length ? `${plan.unitIds.length} 个单元` : '整本书', vocabPlanStatusLabel: (status, progress) => status === 'Active' ? (progress >= 1 ? '新词已学完 · 复习中' : '进行中') : ({ Completed: '已完成', Ended: '已结束' })[status] ?? '', dayLabel: value => value, percent: value => `${value * 100}%`, InfoIcon: { render: () => null }, catalogError: '', catalogLoading: false, refreshCatalog() {}, localDate: value => new Date(`${value}T00:00:00`).toLocaleDateString(), localTime: value => new Date(value).toLocaleString(), stats: null, error: '', loading: false, refresh: () => {}, ...extra }), render: module.render }))
 }
 test('real template shows scope, active parameters and true snapshot counts without progress placeholders', async () => {
   const h = harness(basic); await flush()
@@ -118,5 +118,17 @@ test('two-column layout: plan card with progress and one adjust action, recent p
   assert.equal((main.match(/查看 \/ 调整计划/g) || []).length, 1)
   assert.match(aside, /最近结束的计划 · 已完成/); assert.match(aside, /教学提示/)
   assert.doesNotMatch(html, /概览日期|更新于|刷新概览/)
+  h.dispose()
+})
+test('continuous plan: a learned multi-book scope stays in progress and lists every book', async () => {
+  const h = harness(url => {
+    const value = overview()
+    value.plan.segments = [{ bookId: 'book-1', unitIds: ['unit'] }, { bookId: 'book-2', unitIds: null }]
+    return response(url.includes('/overview?') ? value : { active: value.plan, latestFinished: null })
+  })
+  await flush()
+  const html = await render(h.state, { stats: { planId: 'plan', missing: false, studentId: 'student-a', status: 'Active', totalWords: 10, learnedWords: 10, learningProgress: 1, checkInDays: 1, elapsedDays: 1, checkInRate: 1, previouslyLearnedWords: 0 } })
+  for (const text of ['新词已学完 · 复习中', '2 本书', 'book-2 · 整本书', '计划不会因新词学完而结束']) assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, /已完成/)
   h.dispose()
 })

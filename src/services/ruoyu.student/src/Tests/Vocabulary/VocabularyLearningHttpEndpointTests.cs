@@ -161,6 +161,8 @@ public sealed class VocabularyLearningHttpEndpointTests
             var data = (await before.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("data");
             Assert.Equal(plan.Id, data.GetProperty("planId").GetGuid());
             Assert.Equal(JsonValueKind.Null, data.GetProperty("teacherAdjustedAt").ValueKind);
+            // The fixture's scope has no catalog entries, so the day already has no new words to learn.
+            Assert.Equal(JsonValueKind.True, data.GetProperty("newWords").GetProperty("exhausted").ValueKind);
         }
 
         await fixture.UpdateAsTeacherAsync(plan, dailyNewWords: 2);
@@ -324,7 +326,7 @@ public sealed class VocabularyLearningHttpEndpointTests
 
     private sealed class FixedCountScopeReader(int wordCount) : IVocabularyPlanScopeReader
     {
-        public Task<VocabularyPlanScope> ReadScopeAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) =>
+        public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default) =>
             Task.FromResult(new VocabularyPlanScope(wordCount));
     }
 
@@ -403,6 +405,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             var service = new VocabularyPlanService(
                 new VocabPlanRepository(_dbContext),
                 new VocabPlanChangeRepository(_dbContext),
+                new VocabPlanDayRepository(_dbContext),
                 new FixedCountScopeReader(scopeWordCount),
                 new UnitOfWork(_dbContext));
             return await service.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), "book-1", null, dailyNewWords);
@@ -413,6 +416,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             var service = new VocabularyPlanService(
                 new VocabPlanRepository(_dbContext),
                 new VocabPlanChangeRepository(_dbContext),
+                new VocabPlanDayRepository(_dbContext),
                 new FixedCountScopeReader(1),
                 new UnitOfWork(_dbContext));
             return await service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(Guid.NewGuid()), plan.Version, null, null, dailyNewWords);

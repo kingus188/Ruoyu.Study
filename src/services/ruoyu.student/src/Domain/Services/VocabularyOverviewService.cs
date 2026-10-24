@@ -20,9 +20,9 @@ public sealed class VocabularyOverviewService(
         await using var snapshot = await repository.OpenAsync(studentId, cancellationToken).ConfigureAwait(false);
         if (!snapshot.StudentExists) return null;
         var plan = snapshot.ActivePlan;
-        IReadOnlyList<VocabularyScopeEntry> entries = plan is null
+        IReadOnlyList<VocabularyPlanScopeEntry> entries = plan is null
             ? []
-            : await scopeReader.ReadOrderedScopeEntriesAsync(plan.BookId, plan.UnitIds, cancellationToken).ConfigureAwait(false);
+            : await VocabularyPlanScopeEntry.ReadAsync(scopeReader, plan.Segments, cancellationToken).ConfigureAwait(false);
         var cards = await snapshot.ReadCardsAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var keys = new HashSet<CardKey>();
@@ -38,7 +38,7 @@ public sealed class VocabularyOverviewService(
                 stages[card.WordKey] = stage;
         }
         var scopeWords = new Dictionary<string, bool>(StringComparer.Ordinal);
-        foreach (var entry in entries)
+        foreach (var (_, _, entry) in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var learned = keys.Contains(new CardKey(entry.NormalizedWord, entry.MeaningKey));

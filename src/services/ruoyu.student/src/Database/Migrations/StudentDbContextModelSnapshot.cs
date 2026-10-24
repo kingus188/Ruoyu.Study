@@ -817,6 +817,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("due_in_scope");
 
+                    b.Property<bool>("NewWordsExhausted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("new_words_exhausted");
+
                     b.Property<int>("NewWordsLearned")
                         .HasColumnType("integer")
                         .HasColumnName("new_words_learned");
@@ -871,6 +875,11 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.Property<int>("DailyNewWords")
                         .HasColumnType("integer")
                         .HasColumnName("daily_new_words");
+
+                    b.Property<string>("Segments")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("segments");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date")

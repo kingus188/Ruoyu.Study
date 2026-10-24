@@ -626,3 +626,30 @@ test('real SFC numeric choice and fill-input Enter both start only post-score en
   ui.dispose();h.dispose()
  }
 })
+
+// ===== ADR-0019 continuous plans: an exhausted scope keeps reviewing and prompts to expand =====
+const exhausted = (reviews = 0, done = false) => ({...snapshot(done),newWords:{target:20,learned:0,exhausted:true},review:{inScopeRequired:reviews,inScopeCompleted:done?reviews:0,allDue:reviews},canLearnExtra:done})
+test('no new words and no in-scope review: the day shows the expand prompt and new words are not recommended',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response(exhausted()):basic(url,o));await flush()
+ assert.equal(h.state.recommended.value,null);assert.equal(h.state.nextMode.value,null)
+ const html=await rendered(h.state)
+ assert.ok(html.includes('计划范围内的新词已经学完，今天也没有范围内的到期复习'));assert.ok(html.includes('去追加词书或单元'))
+ assert.doesNotMatch(html,/计划已完成|完成今日新词与范围内复习即可打卡/)
+ h.dispose()
+})
+test('exhausted scope with in-scope reviews recommends review and says reviews alone check in',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response(exhausted(5)):basic(url,o));await flush()
+ assert.equal(h.state.recommended.value,'review')
+ const html=await rendered(h.state)
+ assert.ok(html.includes('新词已学完，完成范围内复习即可打卡'));assert.doesNotMatch(html,/去追加词书或单元/)
+ h.dispose()
+})
+test('scope-exhausted finish keeps the plan running and links to expanding the scope',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response(snapshot()):url.includes('/questions/next?')?response({status:'done',reason:'scope-exhausted'}):basic(url,o));await flush()
+ await h.state.start('new');await flush()
+ assert.equal(h.state.finished.value,'scope-exhausted')
+ const html=layer(await rendered(h.state))
+ for(const text of ['计划范围内的新词已学完','计划仍在进行，到期复习每天继续','去追加词书或单元'])assert.ok(html.includes(text),text)
+ assert.doesNotMatch(html,/计划已完成|创建新计划/)
+ h.dispose()
+})

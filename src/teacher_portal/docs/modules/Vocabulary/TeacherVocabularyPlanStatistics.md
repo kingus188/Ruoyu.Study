@@ -16,7 +16,7 @@
 
 RecordList 从真实 Homework 外层请求开始传signal，经过计划参数与一次批量stats补充，整个链共用学生/学科/分类/页码/请求代次。无VocabularyPlan或没有planId时不发统计；普通作业仍打开批阅详情，周期打卡仍打开进度详情。
 
-卡片、详情和概览显示 Active/Completed/Ended、learned/total、learningProgress、checkInDays/elapsedDays、checkInRate及“已在其他计划中学过N个”。零分母与超过100%的比例保留服务真实值；不存在明确“计划不存在”，失败明确“统计暂不可用”并可重试，同学生临时失败保留先前快照并标未刷新，403/404清空对应统计，不造零。
+卡片、详情和概览显示状态（进行中；进行中且学习进度达到 100% 为“新词已学完 · 复习中”；历史 Completed 为“已完成”；Ended 为“已结束”）、learned/total、learningProgress、checkInDays/elapsedDays、checkInRate及“已在其他计划中学过N个”。零分母与超过100%的比例保留服务真实值；不存在明确“计划不存在”，失败明确“统计暂不可用”并可重试，同学生临时失败保留先前快照并标未刷新，403/404清空对应统计，不造零。
 
 切学生/退出/关闭详情/卸载立即取消并清空；新请求使旧代次失效，即使传输忽略abort也拒绝迟到。RecordList共同认证watch注销不再发无token请求，401/无token不产生未处理错误；未知列表故障显示明确错误与重试。详情计划读取有独立代次，取消/清空不会恢复旧计划。指派、修改、结束、撤销后的卡片及打开的概览只读刷新，现有编排协议保持。
 

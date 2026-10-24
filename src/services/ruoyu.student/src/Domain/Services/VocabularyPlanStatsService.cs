@@ -18,27 +18,21 @@ public sealed class VocabularyPlanStatsService(IVocabularyPlanStatsRepository re
         var now = clock.GetUtcNow();
         await using var snapshot = await repository.OpenAsync(ids, cancellationToken).ConfigureAwait(false);
         var scopes = new List<VocabularyPlanStatsScope>();
-        var cache = new Dictionary<(string Book, string Units), IReadOnlyList<CardKey>>();
+        var cache = new Dictionary<string, IReadOnlyList<CardKey>>(StringComparer.Ordinal);
         foreach (var plan in snapshot.Plans)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // JSON preserves both columns and ordered units without delimiter collisions.
-            var scopeKey = (plan.BookId, plan.UnitIds is { Count: > 0 } ? JsonSerializer.Serialize(plan.UnitIds) : string.Empty);
+            // JSON preserves ordered books and units without delimiter collisions.
+            var scopeKey = JsonSerializer.Serialize(plan.Segments.Select(segment =>
+                new VocabPlanSegment(segment.BookId, segment.UnitIds is { Count: > 0 } ? segment.UnitIds : null)));
             if (!cache.TryGetValue(scopeKey, out var keys))
             {
-                var entries = await scopeReader.ReadOrderedScopeEntriesAsync(plan.BookId, plan.UnitIds, cancellationToken).ConfigureAwait(false);
-                var unique = new HashSet<CardKey>();
-                foreach (var entry in entries)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    unique.Add(new CardKey(entry.NormalizedWord, entry.MeaningKey));
-                }
-                keys = unique.ToArray();
+                var entries = await VocabularyPlanScopeEntry.ReadAsync(scopeReader, plan.Segments, cancellationToken).ConfigureAwait(false);
+                keys = entries.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToArray();
                 cache.Add(scopeKey, keys);
             }
-            var start = DateOnly.FromDateTime(plan.CreatedAt.ToUniversalTime().AddMinutes(tzOffsetMinutes).DateTime);
-            var endInstant = plan.Status == VocabPlanStatus.Active ? now : plan.UpdatedAt;
-            var end = DateOnly.FromDateTime(endInstant.ToUniversalTime().AddMinutes(tzOffsetMinutes).DateTime);
+            var start = LocalDate(plan.CreatedAt, tzOffsetMinutes);
+            var end = LocalDate(plan.Status == VocabPlanStatus.Active ? now : plan.UpdatedAt, tzOffsetMinutes);
             scopes.Add(new(plan.Id, plan.StudentId, keys, start, end));
         }
         var counts = scopes.Count == 0 ? new Dictionary<Guid, VocabularyPlanStatsCounts>()
@@ -53,11 +47,28 @@ public sealed class VocabularyPlanStatsService(IVocabularyPlanStatsRepository re
             if (!plans.TryGetValue(id, out var plan)) { results.Add(new(id, true)); continue; }
             var count = counts.GetValueOrDefault(id) ?? new VocabularyPlanStatsCounts(0, 0, 0);
             var window = windows[id];
-            var days = Math.Max(1, window.End.DayNumber - window.Start.DayNumber + 1);
+            var days = Math.Max(1, window.End.DayNumber - window.Start.DayNumber + 1 - GapDays(snapshot, id, window, tzOffsetMinutes));
             results.Add(new(id, false, plan.StudentId, plan.Status.ToString(), plan.TotalWords,
                 count.LearnedWords, plan.TotalWords == 0 ? 0 : (double)count.LearnedWords / plan.TotalWords,
                 count.CheckInDays, days, (double)count.CheckInDays / days, count.PreviouslyLearnedWords));
         }
         return results;
+    }
+
+    private static DateOnly LocalDate(DateTimeOffset instant, int tzOffsetMinutes) =>
+        DateOnly.FromDateTime(instant.ToUniversalTime().AddMinutes(tzOffsetMinutes).DateTime);
+
+    /// <summary>
+    /// 恢复计划的空档天数（「持续计划」节）：最后一次 complete 所在本地日的次日到 reactivate 所在本地日的
+    /// 前一日，按计划窗口截断；complete 当天与 reactivate 当天仍计入经过天数。
+    /// </summary>
+    private static int GapDays(IVocabularyPlanStatsSnapshot snapshot, Guid planId, VocabularyPlanStatsScope window, int tzOffsetMinutes)
+    {
+        if (!snapshot.Reactivations.TryGetValue(planId, out var reactivation)) return 0;
+        var first = LocalDate(reactivation.CompletedAt, tzOffsetMinutes).AddDays(1);
+        var last = LocalDate(reactivation.ReactivatedAt, tzOffsetMinutes).AddDays(-1);
+        if (first < window.Start) first = window.Start;
+        if (last > window.End) last = window.End;
+        return Math.Max(0, last.DayNumber - first.DayNumber + 1);
     }
 }

@@ -84,7 +84,7 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
-import type { VocabPlan } from '@/composables/useVocabulary'
+import { planSegments, vocabPlanStatusLabel, type VocabPlan } from '@/composables/useVocabulary'
 import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
 import type { VocabularyPlanStats } from '@/types/vocabularyPlanStats'
 import { getSubjectClass } from '@shared/utils/record'
@@ -123,11 +123,16 @@ const plan = computed(() => {
   return value && typeof value === 'object' ? value as VocabPlan : null
 })
 const stats = computed(() => (props.item.vocabStats ?? null) as VocabularyPlanStats | null)
-const planStatusLabel = computed(() => {
-  const value = stats.value && !stats.value.missing ? stats.value.status : plan.value?.status
-  return value ? ({ Active: '进行中', Completed: '已完成', Ended: '已结束' } as Record<string, string>)[value] ?? '' : ''
+// Active plans never show "已完成": a finished scope reads "新词已学完 · 复习中" (ADR-0019 continuous plans).
+const planStatusLabel = computed(() => stats.value && !stats.value.missing
+  ? vocabPlanStatusLabel(stats.value.status, stats.value.learningProgress)
+  : vocabPlanStatusLabel(plan.value?.status))
+const planScope = computed(() => {
+  if (!plan.value) return ''
+  const segments = planSegments(plan.value)
+  if (segments.length > 1) return `${segments.length} 本书`
+  return segments[0].unitIds?.length ? `${segments[0].unitIds.length} 个单元` : '整本书'
 })
-const planScope = computed(() => plan.value?.unitIds?.length ? `${plan.value.unitIds.length} 个单元` : '整本书')
 const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
 
 const checkinPercent = computed(() => {

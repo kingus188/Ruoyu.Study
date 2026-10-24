@@ -132,6 +132,9 @@ public sealed class VocabularyOverviewBoundaryTests
     [InlineData("wrong-type")]
     [InlineData("overflow-count")]
     [InlineData("invalid-unit")]
+    [InlineData("duplicate-segment-book")]
+    [InlineData("segment-first-book-mismatch")]
+    [InlineData("empty-segments")]
     [InlineData("false-success")]
     [InlineData("wrong-status")]
     [InlineData("invalid-json")]
@@ -155,6 +158,9 @@ public sealed class VocabularyOverviewBoundaryTests
             case "wrong-type": value["stages"]!["mastered"] = "3"; break;
             case "overflow-count": value["vocabularySize"] = (long)int.MaxValue + 1; break;
             case "invalid-unit": value["plan"]!["unitIds"] = new JsonArray(123); break;
+            case "duplicate-segment-book": value["plan"]!["segments"] = new JsonArray(Segment("fixture-book"), Segment("fixture-book")); break;
+            case "segment-first-book-mismatch": value["plan"]!["segments"] = new JsonArray(Segment("other-book"), Segment("fixture-book")); break;
+            case "empty-segments": value["plan"]!["segments"] = new JsonArray(); break;
         }
         factory.Reply = (_, _) => scenario switch
         {
@@ -180,6 +186,33 @@ public sealed class VocabularyOverviewBoundaryTests
         using var client = factory.Client(); using var response = await client.GetAsync(Path);
         ((int)response.StatusCode).Should().Be(expected);
         (await response.Content.ReadAsStringAsync()).Should().NotContain("secret").And.NotContain("SQL_SECRET");
+    }
+    private static JsonObject Segment(string book, params string[] units) => new()
+    {
+        ["bookId"] = book, ["unitIds"] = units.Length == 0 ? null : new JsonArray(units.Select(unit => JsonValue.Create(unit)!).ToArray()),
+        ["secret"] = "secret-segment",
+    };
+    [Fact]
+    public async Task Http_PlanSegmentsAreProjectedInOrderAndLegacyPlansGetOneSegmentAsync()
+    {
+        using var factory = new Factory();
+        var value = Overview();
+        value["plan"]!["segments"] = new JsonArray(Segment("fixture-book", "unit-1"), Segment("second-book"));
+        factory.Reply = (_, _) => Task.FromResult(Response(200, value));
+        using var client = factory.Client();
+        using var response = await client.GetAsync(Path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync(); text.Should().NotContain("secret");
+        var segments = JsonNode.Parse(text)!["data"]!["plan"]!["segments"]!.AsArray();
+        segments.Select(segment => segment!["bookId"]!.GetValue<string>()).Should().Equal("fixture-book", "second-book");
+        segments[1]!["unitIds"].Should().BeNull();
+
+        factory.Reply = (_, _) => Task.FromResult(Response(200, Overview()));
+        using var legacy = await client.GetAsync(Path);
+        var single = JsonNode.Parse(await legacy.Content.ReadAsStringAsync())!["data"]!["plan"]!["segments"]!.AsArray();
+        single.Should().ContainSingle();
+        single[0]!["bookId"]!.GetValue<string>().Should().Be("fixture-book");
+        single[0]!["unitIds"]!.AsArray().Select(unit => unit!.GetValue<string>()).Should().Equal("unit-1");
     }
     [Fact]
     public async Task Http_NoActiveAndNoCards_IsRealZeroSnapshotAsync()

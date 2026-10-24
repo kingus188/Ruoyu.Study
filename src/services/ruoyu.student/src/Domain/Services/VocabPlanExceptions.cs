@@ -23,7 +23,7 @@ public sealed class VocabPlanVersionConflictException : Exception
     public VocabPlanVersionConflictException() : base("The vocabulary plan was modified concurrently; reload and retry.") { }
 }
 
-/// <summary>actor 无权执行该修改（学生对教师控制的计划改范围、调低每日数量或结束计划）。→ 403 VOCAB_PLAN_FORBIDDEN。</summary>
+/// <summary>actor 无权执行该修改（学生对教师控制的计划缩小或重排范围、调低每日数量或结束计划）。→ 403 VOCAB_PLAN_FORBIDDEN。</summary>
 public sealed class VocabPlanForbiddenException : Exception
 {
     public VocabPlanForbiddenException(string message) : base(message) { }
@@ -39,4 +39,10 @@ public sealed class VocabPlanNotActiveException : Exception
 public sealed class VocabPlanScopeEmptyException : Exception
 {
     public VocabPlanScopeEmptyException() : base("The vocabulary plan scope contains no words.") { }
+}
+
+/// <summary>书段列表不合法（为空、bookId 为空或重复、单元 ID 为空）。→ 400 VOCAB_PLAN_SCOPE_INVALID。</summary>
+public sealed class VocabPlanScopeInvalidException : Exception
+{
+    public VocabPlanScopeInvalidException(string message) : base(message) { }
 }
