@@ -47,7 +47,7 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - Teacher Portal 与 Assistant Portal 除 Teaching Staff 之外的能力属于 BFF 适配。
 - Ruoyu.Admin（独立仓库）除 Storage Audit 之外的能力属于管理适配；它对本仓库各服务的调用属于外部消费方，不构成上下文关系。
 - `ruoyu.common`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。
-- StructaDoc（独立仓库）是 Document Library 的外部解析适配：Document File 原件与 Document Parse 产物由 StructaDoc 主责存储，Document Library 保留引用、Parse Block/Parse Image 本地副本、搜索与元数据分析（ADR-0009）。Document Library 已迁出为独立仓库 Doctheca（ADR-0012），该解析适配关系现完全存在于两个外部仓库之间，不再构成本仓库的依赖。
+- StructaDoc（独立仓库）是 Document Library 的外部解析适配：Document File 原件与 Document Parse 产物由 StructaDoc 主责存储，Document Library 保留引用、Parse Block/Parse Image 本地副本、搜索与元数据分析（ADR-0009）。Document Library 已迁出为独立仓库 Doctheca（ADR-0012），该解析适配关系现完全存在于两个外部仓库之间。Mistake Learning 另经其专用非归档 layout 端点直接消费 StructaDoc 的版面检测（ADR-0023）：Student 保留原件与不可变快照，Mistake 拥有版面作业与接受的结果，StructaDoc 对该路由不归档任何内容。
 - Doctheca（独立仓库，Document Library，ADR-0012）拥有教材录音及其结构挂接：Student 与 User Portal 仅经其内部 API 提供[只读目录、播放链接与字节转发](./src/services/ruoyu.student/docs/modules/TextbookAudio.md)（ADR-0021），属于对外部产品的消费关系，不构成上下文关系，也不改变词汇学习的数据主责。学生的听课记录（收听时长与有效性）由 Student 保存，只引用 Doctheca 的 ID 并在创建时快照名称（ADR-0022）。
 - Lexarbor（独立仓库，ADR-0004）是 Vocabulary Learning 的外部词库消费：Student 经内网匿名调用其公共只读词表与出题接口，属于对外部产品的消费关系，不构成上下文关系；词汇学习不可用时的影响范围与降级语义见 [ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)。
 
@@ -60,3 +60,4 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - [ADR-0012：将 DocLibrary 迁出为 Doctheca](./docs/adr/0012-extract-doctheca.md)
 - [ADR-0021：教材录音改由 Doctheca 提供](./docs/adr/0021-textbook-audio-from-doctheca.md)
 - [ADR-0022：听课记录由 Student 保存](./docs/adr/0022-textbook-listening-records.md)
+- [ADR-0023：Mistake 直接消费 StructaDoc 版面检测](./docs/adr/0023-mistake-structadoc-layout-detection.md)
