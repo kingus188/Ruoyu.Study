@@ -26,12 +26,13 @@ function harness(fetcher = basic, media = {}) {
   const lifecycle = [], requests = [], players = [], writes = [], logs = []
   const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: (url, options) => { requests.push({ url, options }); return fetcher(url, options) } }
   class AudioStub {
-    constructor() { this.src = ''; this.currentTime = 0; this.duration = 60; this.readyState = 0; this.playbackRate = 1; this.loop = false; this.error = null; this.playCount = 0; this.pauseCount = 0; this.loadCount = 0; players.push(this) }
+    constructor() { this.src = ''; this.currentTime = 0; this.duration = 60; this.readyState = 0; this.playbackRate = 1; this.loop = false; this.error = null; this.paused = true; this.playCount = 0; this.pauseCount = 0; this.loadCount = 0; players.push(this) }
     metadata() { this.readyState = 1; this.onloadedmetadata?.() }
-    play() { this.playCount++; return media.play ? media.play(this) : Promise.resolve() }
-    pause() { this.pauseCount++; this.onpause?.() }
+    play() { this.playCount++; this.paused = false; return media.play ? media.play(this) : Promise.resolve() }
+    pause() { this.pauseCount++; this.paused = true; this.onpause?.() }
+    tick(seconds) { this.currentTime += seconds; this.ontimeupdate?.() }
     removeAttribute(name) { if (name === 'src') this.src = '' }
-    load() { this.loadCount++; this.currentTime = 0; this.readyState = 0 }
+    load() { this.loadCount++; this.currentTime = 0; this.readyState = 0; this.paused = true }
     fail(code = 2) { this.error = { code }; this.onerror?.() }
   }
   const storage = { setItem: (...values) => writes.push(values), getItem: () => null, removeItem: () => {} }
@@ -310,4 +311,56 @@ test('an unknown node cannot be selected; a Unit without its own audio plays its
   assert.equal(h.requests.length, before); assert.equal(h.state.nodeId.value, ''); assert.match(await rendered(h), /请在目录中选择课文/)
   assert.equal(await h.state.selectNode('unit-1', false), true); assert.equal(h.state.nodeId.value, 'unit-1')
   assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-1', 'audio-2', 'audio-3']); h.dispose()
+})
+
+const reports = h => h.requests.filter(r => r.url.includes('/listening/')).map(r => ({ id: r.url.split('/listening/')[1].split('?')[0], query: r.url.split('?')[1],
+  method: r.options.method, keepalive: r.options.keepalive, cache: r.options.cache, ...JSON.parse(r.options.body) }))
+const play = async (h, a) => { a.metadata(); await flush() }
+const ticks = (a, count, step = 0.25) => { for (let i = 0; i < count; i++) a.tick(step) }
+test('listening counts only actual playback and reports cumulative values for the visit, scope, node and recording', async () => {
+  const unit = [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 0, children: [node('node-a', 2), node('node-b', 1)] }]
+  const h = harness(url => url.includes('/listening/') ? new Response(null, { status: 204 }) : url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: unit }) : basic(url))
+  await h.select('unit-1'); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
+  assert.equal(reports(h).length, 0)
+  await play(h, a); a.tick(0.25); await flush()
+  let sent = reports(h)
+  assert.equal(sent.length, 1)
+  assert.match(sent[0].id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.deepEqual({ ...sent[0], id: undefined, visitId: undefined }, { id: undefined, visitId: undefined, query: 'studentId=student-a', method: 'PUT', keepalive: false, cache: 'no-store',
+    documentId: 'doc-a', scopeNodeId: 'unit-1', nodeId: 'node-a', audioId: 'audio-1', listenedMs: 250, maxPositionMs: 250, durationMs: 60000, completed: false })
+  a.tick(30); a.tick(0.25); h.state.pause(); a.tick(1); await flush()
+  sent = reports(h); assert.equal(sent.at(-1).listenedMs, 500, 'a forward seek and a paused seek add nothing'); assert.equal(sent.at(-1).maxPositionMs, 30500)
+  // At double speed, 0.5 s of audio per tick is 0.25 s actually spent; 30 s spent triggers the next periodic report.
+  await h.state.play(); h.state.setSpeed(2); ticks(a, 119, 0.5); await flush()
+  assert.equal(reports(h).length, sent.length, 'no report before 30 s of further listening')
+  a.tick(0.5); await flush(); sent = reports(h)
+  assert.equal(sent.at(-1).listenedMs, 500 + 120 * 250, 'double speed counts the time actually spent')
+  a.onended(); await flush(); sent = reports(h)
+  assert.equal(sent.at(-1).completed, true); assert.equal(new Set(sent.map(r => r.id)).size, 1); assert.equal(new Set(sent.map(r => r.visitId)).size, 1)
+  h.dispose()
+})
+test('a new recording or a student switch closes the session; leaving reports with keepalive; silence is never reported', async () => {
+  const h = harness(url => url.includes('/listening/') ? new Response(null, { status: 204 }) : basic(url))
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
+  await play(h, a); h.state.stop(); await flush(); assert.equal(reports(h).length, 0, 'loaded but never advanced: nothing to report')
+  await h.state.startTrack(h.state.tracks.value[0]); await play(h, a); ticks(a, 4); await flush()
+  const first = reports(h).at(-1).id
+  await h.state.startTrack(h.state.tracks.value[1]); await flush()
+  assert.equal(reports(h).at(-1).id, first, 'switching sends the final value of the previous recording')
+  await play(h, a); ticks(a, 4); h.state.pause(); await flush()
+  const second = reports(h).at(-1); assert.notEqual(second.id, first); assert.equal(second.audioId, 'audio-2'); assert.equal(second.listenedMs, 1000)
+  h.auth.selectedStudent.value = { id: 'student-b' }; await flush()
+  assert.equal(reports(h).at(-1).query, 'studentId=student-a', 'the closing report keeps the student it belongs to')
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); await play(h, a); ticks(a, 4); await flush()
+  const third = reports(h).at(-1); assert.equal(third.query, 'studentId=student-b'); assert.notEqual(third.visitId, second.visitId)
+  h.dispose(); await flush()
+  const last = reports(h).at(-1); assert.equal(last.id, third.id); assert.equal(last.keepalive, true)
+})
+test('a failed report never interrupts playback and the next report carries the cumulative value', async () => {
+  let fail = true
+  const h = harness(url => url.includes('/listening/') ? (fail ? Promise.reject(new Error('offline')) : new Response(null, { status: 204 })) : basic(url))
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; await play(h, a)
+  a.tick(0.25); await flush(); assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, '')
+  fail = false; ticks(a, 3); h.state.pause(); await flush()
+  const sent = reports(h); assert.equal(sent.length, 2); assert.equal(sent[1].listenedMs, 1000); assert.equal(sent[0].id, sent[1].id); h.dispose()
 })

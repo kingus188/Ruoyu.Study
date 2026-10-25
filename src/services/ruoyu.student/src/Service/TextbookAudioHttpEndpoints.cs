@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,8 @@ public static partial class TextbookAudioHttpEndpoints
 {
     // A 50-level structure tree nests beyond the default serializer depth of 64.
     private static readonly JsonSerializerOptions ResponseJsonOptions = new(JsonSerializerDefaults.Web) { MaxDepth = 256 };
+    private static readonly JsonSerializerOptions ReportJsonOptions = new(JsonSerializerDefaults.Web)
+    { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict };
 
     /// <summary>Cookie-free, nonredirecting transports: 5 s for JSON including the body; 40 s to response headers for bytes.</summary>
     public static IServiceCollection AddTextbookAudio(this IServiceCollection services, IConfiguration configuration)
@@ -53,6 +56,7 @@ public static partial class TextbookAudioHttpEndpoints
         group.MapGet("/nodes/{nodeId}/audio/{audioId}/playback", (string nodeId, string audioId, HttpContext context, DocthecaClient doctheca, CancellationToken ct) =>
             ReadAsync(context, [nodeId, audioId], ids => doctheca.GetPlaybackAsync(ids[0], ids[1], ct)));
         group.MapGet("/nodes/{nodeId}/audio/{audioId}/content", ContentAsync);
+        group.MapPut("/listening/{sessionId}", ListeningAsync);
         return app;
     }
 
@@ -63,6 +67,24 @@ public static partial class TextbookAudioHttpEndpoints
         try
         {
             return Results.Json(new { success = true, data = await read(ids).ConfigureAwait(false) }, ResponseJsonOptions);
+        }
+        catch (TextbookAudioException error) { return Error(error.Status); }
+    }
+
+    // Cumulative listening progress (ADR-0022); repeated or out-of-order reports are harmless.
+    private static async Task<IResult> ListeningAsync(string sessionId, HttpContext context, [FromServices] TextbookListeningService listening,
+        CancellationToken ct)
+    {
+        if (!TryIds([sessionId], out var ids) || !context.Request.Query.TryGetValue("studentId", out var student) || student.Count != 1
+            || !TryId(student[0], out var studentId)) return Error(400);
+        TextbookListeningReport? report;
+        try { report = await context.Request.ReadFromJsonAsync<TextbookListeningReport>(ReportJsonOptions, ct).ConfigureAwait(false); }
+        catch (Exception error) when (error is JsonException or InvalidOperationException) { return Error(400); }
+        if (report is not { IsValid: true }) return Error(400);
+        try
+        {
+            await listening.ReportAsync(studentId, ids[0], report, ct).ConfigureAwait(false);
+            return Results.NoContent();
         }
         catch (TextbookAudioException error) { return Error(error.Status); }
     }

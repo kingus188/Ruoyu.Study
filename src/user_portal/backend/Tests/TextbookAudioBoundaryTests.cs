@@ -363,6 +363,64 @@ public sealed class TextbookAudioBoundaryTests
         });
     }
 
+    private const string Listening = "/api/textbook-audio/listening/eeeeeeee-0000-4000-8000-000000000001";
+    private static string ListeningBody(string extra = "", string completed = "false", string duration = "90000") =>
+        "{\"visitId\":\"DDDDDDDD-0000-4000-8000-000000000001\",\"documentId\":\"" + Document + "\",\"scopeNodeId\":\"" + Node + "\",\"nodeId\":\"" + Node
+        + "\",\"audioId\":\"" + Audio + "\",\"listenedMs\":3000,\"maxPositionMs\":3500,\"durationMs\":" + duration + ",\"completed\":" + completed + extra + "}";
+    private static Task<HttpResponseMessage> PutListening(HttpClient client, string body, string query = "?studentId=" + Student) =>
+        client.PutAsync(Listening + query, new StringContent(body, Encoding.UTF8, "application/json"));
+
+    [Fact]
+    public async Task ListeningReportsNeedLoginAndLinkageAndForwardOnlyCanonicalFieldsAsync()
+    {
+        using var f = new Factory(); using var anonymous = Client(f, false); using var c = Client(f);
+        f.Handler.Respond = _ => new HttpResponseMessage(HttpStatusCode.NoContent);
+        using (var noAuth = await PutListening(anonymous, ListeningBody())) { Assert.Equal(HttpStatusCode.Unauthorized, noAuth.StatusCode); AssertPrivateHeaders(noAuth); }
+        using (var forbidden = await PutListening(c, ListeningBody(), "?studentId=" + Other)) Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Empty(f.Handler.Paths);
+        using (var ok = await PutListening(c, ListeningBody())) { Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode); AssertPrivateHeaders(ok); }
+        Assert.Equal(Listening + "?studentId=" + Student, f.Handler.Paths.Single());
+        var (method, body) = f.Handler.Writes.Single();
+        Assert.Equal("PUT", method);
+        Assert.Equal("{\"visitId\":\"dddddddd-0000-4000-8000-000000000001\",\"documentId\":\"" + Document + "\",\"scopeNodeId\":\"" + Node + "\",\"nodeId\":\"" + Node
+            + "\",\"audioId\":\"" + Audio + "\",\"listenedMs\":3000,\"maxPositionMs\":3500,\"durationMs\":90000,\"completed\":false}", body);
+        Assert.False(f.Handler.HasCredentials);
+    }
+
+    [Theory]
+    [InlineData(",\"extra\":1", "false", "90000")]
+    [InlineData("", "\"yes\"", "90000")]
+    [InlineData("", "false", "0")]
+    [InlineData("", "false", "\"90000\"")]
+    [InlineData("", "false", "86400001")]
+    public async Task MalformedListeningReportsNeverReachAuthorizationOrStudentAsync(string extra, string completed, string duration)
+    {
+        using var f = new Factory(); using var c = Client(f);
+        using var response = await PutListening(c, ListeningBody(extra, completed, duration));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode); AssertPrivateHeaders(response);
+        using var notJson = await PutListening(c, "not json"); Assert.Equal(HttpStatusCode.BadRequest, notJson.StatusCode);
+        using var badSession = await c.PutAsync("/api/textbook-audio/listening/not-a-guid?studentId=" + Student, new StringContent(ListeningBody(), Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, badSession.StatusCode);
+        using var tooLarge = await PutListening(c, ListeningBody(",\"pad\":\"" + new string('x', 5000) + "\""));
+        Assert.Equal(HttpStatusCode.BadRequest, tooLarge.StatusCode);
+        Assert.Empty(f.Handler.Paths); Assert.Equal(0, f.FetcherCallCount);
+    }
+
+    [Theory]
+    [InlineData(400, 400, "AUDIO_INVALID_REQUEST")]
+    [InlineData(404, 404, "AUDIO_NOT_FOUND")]
+    [InlineData(409, 409, "LISTENING_CONFLICT")]
+    [InlineData(500, 503, "AUDIO_UNAVAILABLE")]
+    [InlineData(200, 503, "AUDIO_UNAVAILABLE")]
+    public async Task StudentListeningStatusesMapSafelyAsync(int upstream, int expected, string code)
+    {
+        using var f = new Factory(); using var c = Client(f);
+        f.Handler.Respond = _ => new HttpResponseMessage((HttpStatusCode)upstream) { Content = new StringContent("private provider") };
+        using var response = await PutListening(c, ListeningBody());
+        Assert.Equal(expected, (int)response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(); Assert.Contains("TEXTBOOK_" + code, body); Assert.DoesNotContain("private", body);
+    }
+
     private static void AssertPrivateHeaders(HttpResponseMessage response)
     {
         Assert.Equal("no-store", response.Headers.CacheControl!.ToString());
@@ -400,11 +458,13 @@ public sealed class TextbookAudioBoundaryTests
         internal string Body = PlaybackBody; internal int Status = 200; internal string? Failure;
         internal Func<HttpRequestMessage, HttpResponseMessage>? Respond;
         internal bool HasCredentials; internal List<string> Paths { get; } = []; internal List<string?> Ranges { get; } = [];
+        internal List<(string Method, string? Body)> Writes { get; } = [];
         internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             lock (Paths) { Paths.Add(request.RequestUri!.PathAndQuery); Ranges.Add(request.Headers.TryGetValues("Range", out var range) ? range.Single() : null); }
+            if (request.Method != HttpMethod.Get) Writes.Add((request.Method.Method, request.Content is null ? null : await request.Content.ReadAsStringAsync(ct)));
             HasCredentials |= request.Headers.Any(h => h.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase)
                 || h.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase) || h.Key.Contains("Secret", StringComparison.OrdinalIgnoreCase));
             if (Failure == "network") throw new HttpRequestException("private"); if (Failure == "timeout") throw new TaskCanceledException("private");

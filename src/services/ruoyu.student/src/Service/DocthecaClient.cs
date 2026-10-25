@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using Ruoyu.Study.Student.Domain.Models;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -79,6 +80,41 @@ public sealed class DocthecaClient(IHttpClientFactory clients, IOptions<Doctheca
         foreach (var (audio, token) in items)
             if (audio.Id == audioId) return new(Id(audioId), ContentPath(nodeId, audioId) + "?token=" + token, audio.Playback!.ExpiresAt);
         throw new TextbookAudioException(404);
+    }
+
+    /// <summary>
+    /// Confirms that the audio belongs to <paramref name="nodeId"/>, that the node is <paramref name="scopeNodeId"/> or one of
+    /// its descendants in the document's current tree, and returns the names to snapshot. Mismatches are 404.
+    /// </summary>
+    public async Task<TextbookListeningSnapshot> GetListeningSnapshotAsync(Guid documentId, Guid scopeNodeId, Guid nodeId, Guid audioId,
+        CancellationToken cancellationToken = default)
+    {
+        var audio = await GetAsync<DocthecaNodeAudio>($"internal/v1/structure-nodes/{Id(nodeId)}/audio", cancellationToken).ConfigureAwait(false);
+        if (audio.NodeId != nodeId || audio.Items is null) throw Unavailable();
+        if (audio.DocumentFileId != documentId) throw new TextbookAudioException(404);
+        var fileName = audio.Items.FirstOrDefault(item => item?.Id == audioId)?.FileName;
+        if (string.IsNullOrWhiteSpace(fileName)) throw new TextbookAudioException(404);
+        var structure = await GetAsync<DocthecaStructure>($"internal/v1/documents/{Id(documentId)}/structure", cancellationToken).ConfigureAwait(false);
+        if (structure.DocumentFileId != documentId || structure.Nodes is null) throw Unavailable();
+        var chain = Chain(structure.Nodes, nodeId) ?? throw new TextbookAudioException(404);
+        var scope = chain.FirstOrDefault(node => node.Id == scopeNodeId) ?? throw new TextbookAudioException(404);
+        var node = chain[^1];
+        if (new[] { scope.Path, node.Path, node.LevelName }.Any(string.IsNullOrWhiteSpace)) throw Unavailable();
+        var title = (await GetDocumentsAsync(cancellationToken).ConfigureAwait(false)).Items.FirstOrDefault(item => item.Id == Id(documentId))?.Title
+            ?? throw new TextbookAudioException(404);
+        return new(title, scope.Path!, node.Path!, node.LevelName!, fileName);
+    }
+
+    // Root-to-target path, or null when the target is not in the tree.
+    private static List<DocthecaNode>? Chain(List<DocthecaNode?> nodes, Guid target)
+    {
+        foreach (var node in nodes)
+        {
+            if (node is null) throw Unavailable();
+            if (node.Id == target) return [node];
+            if (node.Children is not null && Chain(node.Children, target) is { } below) { below.Insert(0, node); return below; }
+        }
+        return null;
     }
 
     /// <summary>

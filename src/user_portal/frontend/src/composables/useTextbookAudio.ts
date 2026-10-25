@@ -27,6 +27,28 @@ function silentWav() {
   return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes))
 }
 
+/** Version 4 UUID; plain-HTTP deployments have no crypto.randomUUID. */
+function newId() {
+  const source = globalThis.crypto
+  if (source && typeof source.randomUUID === 'function') return source.randomUUID()
+  const bytes = new Uint8Array(16)
+  if (source && typeof source.getRandomValues === 'function') source.getRandomValues(bytes)
+  else bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256) })
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/** Listening of one recording in one visit (ADR-0022); the server keeps the cumulative maximum. */
+interface ListeningSession {
+  id: string, visitId: string, studentId: string, documentId: string, scopeNodeId: string, track: TextbookTrack
+  listenedMs: number, maxPositionMs: number, durationMs: number | null, completed: boolean
+  lastPosition: number, reportedMs: number, sending: boolean, again: boolean
+}
+/** Periodic report interval of actually played time; pauses, track changes and leaving report at once. */
+const REPORT_INTERVAL_MS = 30_000
+
 export function useTextbookAudio() {
   const { isLoggedIn, selectedStudent, apiFetch } = useAuth()
   const studentId = computed(() => isLoggedIn.value ? selectedStudent.value?.id ?? '' : '')
@@ -42,6 +64,8 @@ export function useTextbookAudio() {
   let element: HTMLAudioElement | null = null, player: HTMLAudioElement | null = null, linkRequest: AbortController | null = null, expiry = 0
   let failedStage: Stage = 'documents'
   const requests = new Set<AbortController>()
+  // One visit is one stay in 听课文 for one student; a student switch starts another.
+  let visitId = newId(), session: ListeningSession | null = null
   const current = (epoch: number, student: string) => !disposed && generation === epoch && studentId.value === student
   const message = (failure: unknown) => failure instanceof AudioRequestError ? (
     failure.status === 401 ? '登录已过期，请重新登录' :
@@ -79,6 +103,42 @@ export function useTextbookAudio() {
     return json.data as T
   }
 
+  // Reports never block playback; a failure is retried by the next report of the same session.
+  async function report(target: ListeningSession, keepalive = false) {
+    if (target.listenedMs <= 0) return
+    if (target.sending && !keepalive) { target.again = true; return }
+    target.sending = true; target.again = false; target.reportedMs = target.listenedMs
+    const body = JSON.stringify({ visitId: target.visitId, documentId: target.documentId, scopeNodeId: target.scopeNodeId, nodeId: target.track.nodeId,
+      audioId: target.track.id, listenedMs: Math.round(target.listenedMs), maxPositionMs: Math.round(target.maxPositionMs),
+      durationMs: target.durationMs, completed: target.completed })
+    try {
+      await apiFetch(`/api/textbook-audio/listening/${encodeURIComponent(target.id)}?studentId=${encodeURIComponent(target.studentId)}`,
+        { method: 'PUT', body, keepalive, cache: 'no-store' })
+    } catch { /* The next report carries the same cumulative values. */ }
+    finally {
+      target.sending = false
+      if (target.again) void report(target)
+    }
+  }
+  function endSession(keepalive = false) {
+    const ended = session
+    session = null
+    if (ended) void report(ended, keepalive)
+  }
+  // Counts only time the media actually advanced while playing; seeks, stalls and pauses add nothing.
+  function measure(audio: HTMLAudioElement) {
+    const target = session
+    if (!target || target.track !== selectedTrack.value || !Number.isFinite(audio.currentTime)) return
+    const delta = audio.currentTime - target.lastPosition
+    target.lastPosition = audio.currentTime
+    if (!audio.paused && delta > 0 && delta <= 2 * Math.max(audio.playbackRate, 1)) target.listenedMs += delta / (audio.playbackRate || 1) * 1000
+    target.maxPositionMs = Math.max(target.maxPositionMs, audio.currentTime * 1000)
+    if (target.listenedMs > 0 && (target.reportedMs === 0 || target.listenedMs - target.reportedMs >= REPORT_INTERVAL_MS)) void report(target)
+  }
+  const onHidden = () => { if (typeof document === 'undefined' || document.visibilityState === 'hidden') { const target = session; if (target) void report(target, true) } }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHidden)
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onHidden)
+
   // Invalidate callbacks before pause/load can dispatch more media events; the element itself is kept.
   function releaseMedia() {
     const old = player
@@ -93,6 +153,7 @@ export function useTextbookAudio() {
     releaseMedia(); linkLoading.value = false; mediaMessage.value = ''
   }
   function invalidate() {
+    endSession()
     generation++
     requests.forEach(controller => controller.abort()); requests.clear()
     clearPlayback(); selectedTrack.value = null; position.value = 0; duration.value = 0
@@ -188,9 +249,10 @@ export function useTextbookAudio() {
     playIntent++; wantsPlay = false; playing.value = false
     if (player?.readyState && Number.isFinite(player.currentTime)) position.value = player.currentTime
     player?.pause()
+    if (session) void report(session)
   }
   function stop() {
-    clearPlayback(); position.value = 0
+    endSession(); clearPlayback(); position.value = 0
   }
   function setSpeed(value: number) {
     if (!speeds.includes(value)) return
@@ -260,15 +322,24 @@ export function useTextbookAudio() {
         metadataReady = true; mediaLoading.value = false
         if (Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration
         seek(position.value); audio.playbackRate = speed.value; audio.loop = loop.value
+        if (session?.track === track) { session.lastPosition = audio.currentTime; if (duration.value > 0) session.durationMs = Math.round(duration.value * 1000) }
         void playCurrent()
       }
-      audio.ontimeupdate = () => { if (active() && metadataReady && Number.isFinite(audio.currentTime)) position.value = audio.currentTime }
+      audio.ontimeupdate = () => {
+        if (!active() || !metadataReady || !Number.isFinite(audio.currentTime)) return
+        position.value = audio.currentTime; measure(audio)
+      }
       audio.ondurationchange = () => { if (active() && Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration }
-      audio.onplay = () => { if (active()) { if (wantsPlay) playing.value = true; else audio.pause() } }
+      audio.onplay = () => {
+        if (!active()) return
+        if (session?.track === track && Number.isFinite(audio.currentTime)) session.lastPosition = audio.currentTime
+        if (wantsPlay) playing.value = true; else audio.pause()
+      }
       audio.onpause = () => { if (active()) playing.value = false }
       audio.onended = () => {
         if (!active()) return
         wantsPlay = false; playing.value = false; position.value = duration.value
+        if (session?.track === track) { measure(audio); session.completed = true; void report(session) }
         if (continuous.value) void advance(track)
       }
       audio.onerror = () => {
@@ -289,7 +360,9 @@ export function useTextbookAudio() {
   async function startTrack(track: TextbookTrack) {
     if (!studentId.value || loading.value || !tracks.value.includes(track)) return
     // Duration is unknown until the media metadata arrives.
-    clearPlayback(); selectedTrack.value = track; position.value = 0; duration.value = 0
+    endSession(); clearPlayback(); selectedTrack.value = track; position.value = 0; duration.value = 0
+    session = { id: newId(), visitId, studentId: studentId.value, documentId: documentId.value, scopeNodeId: nodeId.value, track,
+      listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0, sending: false, again: false }
     wantsPlay = true; renewals = 0
     await beginLink(generation, studentId.value, attempt, track)
   }
@@ -340,9 +413,11 @@ export function useTextbookAudio() {
     // Going back lands on the neighbour's own last recording, the one just before the current node in directory order.
     if (node) await selectNode(node.id, true, offset === 1 ? 0 : list => list.map(track => track.nodeId).lastIndexOf(node.id))
   }
-  watch(studentId, () => { speed.value = 1; loop.value = false; continuous.value = true; void loadDocuments() }, { immediate: true, flush: 'sync' })
+  watch(studentId, () => { endSession(); visitId = newId(); speed.value = 1; loop.value = false; continuous.value = true; void loadDocuments() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => {
-    disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHidden)
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onHidden)
+    endSession(true); disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
     element?.pause(); element?.removeAttribute('src'); element?.load(); element = null
   })
   return { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, tracks, loading, ready, error,

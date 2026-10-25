@@ -10,7 +10,7 @@ the existing vocabulary-learning/login regressions. The focused Node tests
 execute the actual Vue composable and compile/render the production SFC
 with controlled HTTP and an Audio substitute. They cover no-plan document,
 pruned-tree and node-audio directories, Unit/Section playlists, continuous
-playback and manual mode, the shared media element and its tap unlock,
+playback and manual mode, listening measurement and reporting, the shared media element and its tap unlock,
 depth-first previous/next across nodes, strict same-origin playback links,
 selection and lifecycle races, one renewal, latest pause/seek/stop intent,
 stale media events, play refusal and accessible labels.
@@ -21,8 +21,8 @@ dynamic numeric-loopback fixture and isolated Chromium pages; no product
 dependency is added. The actual production build and native HTMLAudioElement
 decode/play a generated MP3 through the fixture's same-origin content route at
 360×800, 390×844 and 1440×900. The check covers the 听课文 module entry,
-continuous Section and Unit playback, the folded phone outline with a docked
-player, manual pause/seek/speed/loop, keyboard activation, cross-node navigation, empty and
+continuous Section and Unit playback with its listening reports, the folded
+phone outline with a docked player, manual pause/seek/speed/loop, keyboard activation, cross-node navigation, empty and
 failed directories, expiry limits, student/leaving/logout release, privacy
 and overflow. Set `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to save screenshots for
 pixel inspection.
@@ -34,8 +34,9 @@ and any synthetic password. In “日常 → 听课文” choose 教材甲 and S
 `scenario` to normal/empty/forbidden/missing/failure/link-failure/expired,
 `delay` for node audio responses and `linkDelay` for playback responses
 (milliseconds). `{ "reset": true }` restores defaults. `GET /__evidence`
-records only path/method/student, media credential/token-presence booleans
-and counts, never links or credential values. Stop only your own fixture
+records only path/method/student, media credential/token-presence booleans,
+counts and the synthetic listening-report bodies (session, student, bearer
+presence and progress fields), never links or credential values. Stop only your own fixture
 process and close its pages.
 
 The tone's provenance is in `fixtures/textbook-audio/README.md`. Native

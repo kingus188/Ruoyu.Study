@@ -32,6 +32,7 @@ internal sealed record DocthecaNode(
     [property: JsonRequired] List<DocthecaNode?>? Children);
 
 internal sealed record DocthecaNodeAudio(
+    Guid? DocumentFileId,
     [property: JsonRequired] Guid NodeId,
     [property: JsonRequired] List<DocthecaAudio?>? Items);
 

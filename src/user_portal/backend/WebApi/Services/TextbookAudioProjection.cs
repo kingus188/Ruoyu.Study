@@ -51,6 +51,21 @@ internal static class TextbookAudioProjection
         return new JsonObject { ["audioId"] = audio, ["url"] = link, ["expiresAt"] = expiry };
     }
 
+    /// <summary>Rebuilds a listening report from its exact fields; Student re-validates ranges and content.</summary>
+    internal static JsonNode ListeningReport(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Object || data.EnumerateObject().Count() != 9) throw Invalid();
+        var report = new JsonObject();
+        foreach (var key in new[] { "visitId", "documentId", "scopeNodeId", "nodeId", "audioId" }) report[key] = Id(data, key);
+        foreach (var key in new[] { "listenedMs", "maxPositionMs" }) report[key] = Milliseconds(data.GetProperty(key), 0);
+        report["durationMs"] = data.GetProperty("durationMs") is { ValueKind: JsonValueKind.Null } ? null : Milliseconds(data.GetProperty("durationMs"), 1);
+        report["completed"] = data.GetProperty("completed").ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw Invalid() };
+        return report;
+    }
+
+    private static long Milliseconds(JsonElement value, long minimum) => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number)
+        && number >= minimum && number <= 24L * 60 * 60 * 1000 ? number : throw Invalid();
+
     /// <summary>Same-origin relative link served by this Portal's anonymous content route.</summary>
     internal static string ContentPath(string node, string audio) => $"/api/textbook-audio/nodes/{node}/audio/{audio}/content";
 

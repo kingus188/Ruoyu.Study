@@ -29,6 +29,7 @@ public static class DatabaseInitializer
             await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyFillLettersSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyContinuousPlanSchema.Sql, cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(TextbookListeningSchema.ViewSql, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally
@@ -158,6 +159,8 @@ public static class DatabaseInitializer
             "vocab_plan_day" => VocabularyDailySchema.DaySql,
             "vocab_issued_question" => VocabularyDailySchema.QuestionSql,
             "vocab_attempt" => VocabularyDailySchema.AttemptSql,
+            // Textbook listening (ADR-0022): the view is recreated on every startup after the table exists.
+            "textbook_listening_session" => TextbookListeningSchema.TableSql,
             _ => null
         };
     }
