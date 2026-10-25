@@ -41,6 +41,31 @@ function responseError(status: number) {
 }
 const utf8Media = (response: Response, media: string) => new RegExp(`^${media}(?:\\s*;\\s*charset\\s*=\\s*"?utf-8"?)?\\s*$`, 'i').test(response.headers.get('Content-Type') || '') && !response.headers.get('Content-Encoding')
 const unreadable = '答疑返回了无法读取的回复，请重试。'
+const wrongFormat = '请选择 JPEG、PNG 或 WebP 图片。'
+const cannotCompress = '当前浏览器无法压缩这张图片，请选择较小的图片。'
+const stillTooLarge = '图片压缩后仍然超过 6,000,000 个字符（约 4.5 MB），请选择较小的图片。'
+const maxImageEdge = 2560
+// One threshold-triggered compression attempt for over-budget files: decode with EXIF
+// orientation applied, cap the long edge without upscaling, re-encode as JPEG. Every
+// missing capability or failed step degrades to the plain cannot-compress rejection.
+async function compressImage(file: File): Promise<Blob> {
+  try {
+    if (typeof createImageBitmap !== 'function') throw new Error(cannotCompress)
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    try {
+      const scale = Math.min(1, maxImageEdge / Math.max(bitmap.width, bitmap.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error(cannotCompress)
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+      if (!blob) throw new Error(cannotCompress)
+      return blob
+    } finally { bitmap.close() }
+  } catch { throw new Error(cannotCompress) }
+}
 const interrupted = '连接中断，本次内容未完成；可明确重试，未完成内容不会加入后续对话。'
 type TutorEvent = { type: 'reasoning' | 'text'; text: string }
 // One NDJSON line: thinking/answer text, a provider interruption, or an ignored future event type.
@@ -114,20 +139,24 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch) {
   }
   async function selectImage(file: File | undefined) {
     if (!available.value || busy.value || !file) return
-    if (!formats.includes(file.type) || Math.ceil(file.size / 3) * 4 + `data:${file.type};base64,`.length > 6000000) {
-      error.value = '请选择 JPEG、PNG 或 WebP 图片，编码后最多 6,000,000 个字符（约 4.5 MB）。'; return
-    }
+    if (!formats.includes(file.type)) { error.value = wrongFormat; return }
+    // Same encoded-size estimate as the wire rule; within budget the file is staged untouched.
+    const oversized = Math.ceil(file.size / 3) * 4 + `data:${file.type};base64,`.length > 6000000
     const own = operation(); phase.value = 'image'
     try {
+      const staged = oversized ? await compressImage(file) : file
+      if (!current(own)) return
       const image = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader(); own.file = reader
         reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error())
         reader.onerror = () => reject(new Error()); reader.onabort = () => reject(new Error())
-        reader.readAsDataURL(file)
+        reader.readAsDataURL(staged)
       })
       if (!current(own)) return
+      // The compressed value passes the same budget rule and the full request validation before staging.
+      if (oversized && points(image) > 6000000) throw new Error(stillTooLarge)
       serializeTutorRequest([...history.value, { role: 'user', content: draft.value, image }])
-      const url = URL.createObjectURL(file)
+      const url = URL.createObjectURL(staged)
       releasePreview(); preview.value = { url, name: file.name, image }; phase.value = 'idle'
     } catch (failure) {
       if (current(own)) { error.value = (failure as Error).message || '图片暂时无法读取，请重新选择。'; phase.value = 'idle' }

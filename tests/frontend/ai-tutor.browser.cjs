@@ -231,6 +231,41 @@ async function screenshot(page, name) {
     check(await page.locator('[data-tutor-leave]').count() === 0 && await page.locator('.tutor-message').count() === 2, 'Escape closes the enlarged photo and keeps the conversation')
     await send(page, 'Explain the units')
     check(chats.at(-1).messages[0].image.endsWith(png.toString('base64')) && Array.from(chats.at(-1).messages[1].content).length > 2000, 'photo and long assistant history retained')
+    if (width === 390) {
+      await reset(page)
+      // A photo whose PNG encoding exceeds the 6,000,000-code-point budget: smooth worksheet-like
+      // content plus one incompressible noise band, so the re-encoded JPEG shrinks well below it.
+      const oversized = await page.evaluate(() => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 4000; canvas.height = 3000
+        const context = canvas.getContext('2d')
+        const background = context.createLinearGradient(0, 0, canvas.width, canvas.height)
+        background.addColorStop(0, '#f5f0e6'); background.addColorStop(1, '#dcd5c6')
+        context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height)
+        context.fillStyle = '#2c2620'; context.font = '600 120px sans-serif'
+        for (let row = 0; row < 14; row++) context.fillText(`第 ${row + 1} 题 计算与证明 ${(row * 7) % 90 + 1}`, 160, 300 + row * 200)
+        const noise = context.getImageData(1400, 1800, 1600, 1100)
+        for (let i = 0; i < noise.data.length; i += 4) {
+          noise.data[i] = Math.random() * 256 | 0; noise.data[i + 1] = Math.random() * 256 | 0; noise.data[i + 2] = Math.random() * 256 | 0; noise.data[i + 3] = 255
+        }
+        context.putImageData(noise, 1400, 1800)
+        return new Promise(resolve => canvas.toBlob(blob => {
+          const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob)
+        }, 'image/png'))
+      })
+      check(oversized.length > 6000000, 'synthetic photo starts beyond the encoded budget')
+      await page.locator('[data-tutor-file]').setInputFiles({ name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.from(oversized.split(',')[1], 'base64') })
+      await page.locator('.tutor-preview img').waitFor()
+      check(await page.locator('.tutor-preview span').innerText() === 'oversized.png', 'the compressed photo keeps its original name')
+      await click(page, '[data-tutor-send]'); await settle(page)
+      const sent = chats.at(-1).messages.at(-1).image
+      check(sent.startsWith('data:image/jpeg;base64,') && sent.length <= 6000000 && sent.length < oversized.length, 'an over-budget photo is automatically compressed into an in-budget JPEG before sending')
+      check(await page.evaluate(async url => {
+        const decoded = await createImageBitmap(await (await fetch(url)).blob())
+        const longest = Math.max(decoded.width, decoded.height); decoded.close()
+        return longest > 0 && longest <= 2560
+      }, sent), 'the compressed image is decodable with its longest edge within 2560 px')
+    }
     await noOverflow(page)
     await composerFits(page)
     await screenshot(page, `student-tutor-${width}-conversation`)

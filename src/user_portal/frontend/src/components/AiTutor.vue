@@ -96,7 +96,7 @@
               </button>
               <label class="tutor-sr" for="ai-tutor-input">写下题目或继续追问</label>
               <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="1" :placeholder="messages.length ? '继续追问…' : '写下题目，或拍一张照片'" aria-describedby="ai-tutor-input-help" @input="fitInput" @keydown="inputKeydown" @focus="syncViewport" />
-              <p id="ai-tutor-input-help" class="tutor-sr">每次提问最多 2,000 个字符。Enter 发送，Shift + Enter 换行。图片支持 JPEG、PNG、WebP，编码后最多 6,000,000 字符，约 4.5 MB。</p>
+              <p id="ai-tutor-input-help" class="tutor-sr">每次提问最多 2,000 个字符。Enter 发送，Shift + Enter 换行。图片支持 JPEG、PNG、WebP，编码后最多 6,000,000 字符，约 4.5 MB；超出的照片会自动压缩后再发送。</p>
               <button v-if="!busy" type="submit" class="tutor-send" :disabled="!canSend" aria-label="发送" data-tutor-send>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
               </button>
