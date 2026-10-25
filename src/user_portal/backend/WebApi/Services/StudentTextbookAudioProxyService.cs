@@ -38,6 +38,24 @@ public sealed partial class StudentTextbookAudioProxyService(IHttpClientFactory 
         return Error(503);
     }
 
+    /// <summary>Forwards a listening report; Student answers 204 or a fixed error.</summary>
+    public async Task<IActionResult> PutAsync(string path, JsonNode body, CancellationToken ct)
+    {
+        try
+        {
+            using var client = clients.CreateClient(JsonClient);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (client.Timeout != Timeout.InfiniteTimeSpan) deadline.CancelAfter(client.Timeout);
+            using var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json") };
+            using var response = await client.SendAsync(request, deadline.Token);
+            var status = (int)response.StatusCode;
+            return status == 204 ? new NoContentResult() : Error(status is 400 or 404 or 409 ? status : 503);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException) { ct.ThrowIfCancellationRequested(); }
+        return Error(503);
+    }
+
     /// <summary>Relays one byte request; failures after the first byte abort the connection instead of appending JSON.</summary>
     public async Task<IActionResult> RelayContentAsync(HttpContext context, string node, string audio, string token, CancellationToken ct)
     {
@@ -79,11 +97,13 @@ public sealed partial class StudentTextbookAudioProxyService(IHttpClientFactory 
         success = false,
         errorCode = status switch
         {
-            400 => "TEXTBOOK_AUDIO_INVALID_REQUEST", 404 => "TEXTBOOK_AUDIO_NOT_FOUND", _ => "TEXTBOOK_AUDIO_UNAVAILABLE"
+            400 => "TEXTBOOK_AUDIO_INVALID_REQUEST", 404 => "TEXTBOOK_AUDIO_NOT_FOUND", 409 => "TEXTBOOK_LISTENING_CONFLICT",
+            _ => "TEXTBOOK_AUDIO_UNAVAILABLE"
         },
         message = status switch
         {
             400 => "Textbook audio request is invalid.", 404 => "Textbook audio was not found.",
+            409 => "The listening session belongs to another recording.",
             _ => "Textbook audio is temporarily unavailable."
         }
     }) { StatusCode = status };

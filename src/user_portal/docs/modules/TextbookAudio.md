@@ -9,6 +9,7 @@ The authenticated User Portal BFF exposes the Student [textbook audio contract](
 | `/api/textbook-audio/nodes/{nodeId}/audio?studentId=` | Bearer + student linkage |
 | `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/playback?studentId=` | Bearer + student linkage |
 | `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/content?token=` | Anonymous; the token is the capability |
+| `PUT /api/textbook-audio/listening/{sessionId}?studentId=` | Bearer + student linkage; listening report ([ADR-0022](../../../../docs/adr/0022-textbook-listening-records.md)) |
 
 Every JSON request requires authentication and one valid nonempty GUID `studentId`. The BFF resolves the authenticated account's current linked students and forwards only the verified canonical GUID. A removed/unlinked student is rejected on the next request, even after an earlier success. Invalid or repeated studentId and non-canonical IDs return stable 400 `TEXTBOOK_AUDIO_INVALID_REQUEST` before authorization lookup or Student HTTP. Missing login returns 401; failed linkage returns 403 `STUDENT_FORBIDDEN`; neither sends an audio request to Student.
 
@@ -19,6 +20,8 @@ JSON reads use the textbook-specific client on `StudentService:Url` with a five-
 Byte requests use a separate client that waits up to 45 seconds for response headers and has HttpClient request logging removed because its URL carries the token. Only one well-formed single `Range` is forwarded. 200/206 must carry an allowed audio type and are relayed with type, length, `Content-Range` and `Accept-Ranges`; 416 is relayed without a body. A failure after bytes start aborts the connection instead of appending JSON. The BFF never caches, transcodes or persists bytes.
 
 BFF errors use `{success:false,errorCode,message}`. Student 400/404 keep their `TEXTBOOK_AUDIO_*` code and fixed message; every other Student status becomes 503. It never copies Student/provider messages, storage details or tokens. All textbook responses carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` from middleware before authentication, including 401/403, framework/routing/validation errors and successful bytes. Keep framework request diagnostics at Warning or higher and keep content query strings out of reverse-proxy access logs.
+
+The listening route accepts a canonical session GUID and a JSON body of at most 4 KB with exactly the nine report fields; any other field, a wrong type or an out-of-range value is 400 before authorization or Student. The body is rebuilt with canonical GUIDs and forwarded with the verified student; Student 204 becomes 204, 400/404/409 keep their codes (`TEXTBOOK_LISTENING_CONFLICT` for 409), anything else is 503.
 
 A link already held by a browser can remain usable until its Doctheca expiry after linkage changes; content changes are refused on the next byte request. No learning record, database table or dependency is added. Rollback removes the routes and preserves existing learning data. Question pronunciation, its answer gate and existing vocabulary errors remain unchanged.
 
@@ -74,6 +77,8 @@ visible and needs another click, without renewal or a false playing state.
 Other media failures remain visible and retryable; a new explicit click
 starts a new attempt. There is no background retry.
 
+Listening is measured in the same composable (ADR-0022). Each started recording is one session with a browser-generated ID; the visit ID is created when 听课文 opens and renewed on a student switch. Only time the media actually advances while playing counts, converted to time actually spent at the current speed; forward seeks, paused seeks, stalls and loading add nothing, and a loop keeps counting. The first progress, every further 30 s of listening, pause, end, a new recording, a directory/student change and stop report the cumulative values; becoming hidden, `pagehide` and unmount report with `keepalive`. A recording that never advanced is never reported. One report per session is in flight at a time; failures are silent and the next report carries the same cumulative values, so playback is never interrupted.
+
 Document/node/recording changes, student changes, module or page changes,
 logout and unmount invalidate owned requests and callbacks before aborting
 requests and detaching media handlers, pausing, clearing `src` and loading
@@ -103,7 +108,7 @@ For the frontend, run `npm ci` and `npm run build` in `frontend/`, then
 The focused tests execute the production composable and compile/render the
 actual Vue component with controlled HTTP and Audio substitutes. They cover
 the document/tree/node selection and player event model, Unit/Section
-playlists, continuous playback and its stop, manual mode, the shared element
+playlists, continuous playback and its stop, manual mode, listening measurement and reporting, the shared element
 and its tap unlock, cross-node order, strict link validation, one renewal,
 latest intent/seek, stale responses/events, failures, labels and media release.
 Keep existing vocabulary-learning and login regressions passing.

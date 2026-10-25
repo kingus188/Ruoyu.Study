@@ -141,3 +141,13 @@ Down 在 `vocab_plan` 独占锁下检查多书段计划，存在则固定错误 
 
 验证入口：`Tests/VocabularyContinuousPlanMigrationPostgresTests.cs`（端到端场景 27 的恢复条件、单书段转换、
 重复与并发启动不再恢复、盖章库修复、多书段阻止 Down）与 `Tests/MigrationDiscoveryPostgresTests.cs`（完整迁移链）。
+
+## 听课记录迁移与回退
+
+`20261025000000_AddTextbookListeningSessions` 在持续计划之后追加（[ADR-0022](../../../../../docs/adr/0022-textbook-listening-records.md)）。
+它新建 [textbook_listening_session](./tables/textbook_listening_session.md) 与视图 `textbook_listening_effective_session`，不改动任何既有表或行。
+建表 SQL 幂等，EF 链与 `DatabaseInitializer` 共用（盖章库缺表时按表名补建）；视图在每次启动时 `CREATE OR REPLACE`。
+
+Down 删除视图和表，全部听课记录随之丢失；执行前先停写并备份。旧 Student 二进制不读写该表，可在表存在时运行。
+
+验证入口：`Tests/TextbookListeningPostgresTests.cs`（真实 PostgreSQL 与 Student 路由、模拟 Doctheca，含模型快照一致性、级联删除与有效视图）和 `Tests/MigrationDiscoveryPostgresTests.cs`（完整迁移链）。

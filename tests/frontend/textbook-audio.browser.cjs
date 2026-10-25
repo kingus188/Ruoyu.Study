@@ -71,6 +71,12 @@ async function screenshot(page, name) {
     check(links() === 2, 'continuous playback requests each recording once and stays inside the node')
     check(await page.evaluate(() => window.__nativeAudio.length === 1 && new URL(window.__nativeAudio[0].src).origin === location.origin && window.__nativeAudio[0].crossOrigin === null), 'one shared native element plays every recording through the same-origin relay')
     check(await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).count() === 1, 'the last recording stays selected after the run')
+    // The closing report of the last recording may still be in flight when the text appears.
+    for (let wait = 0; wait < 40 && new Set(fixture.listening.filter(row => row.completed).map(row => row.session)).size < 2; wait++) await page.waitForTimeout(50)
+    const sessions = new Map(fixture.listening.map(row => [row.session, row]))
+    check(sessions.size === 2 && [...sessions.values()].every(row => row.authorization && row.studentId === fixture.students[0].id && row.scopeNodeId === row.nodeId
+      && row.listenedMs > 0 && row.listenedMs <= 1500 && row.completed === true && row.durationMs > 0) && new Set([...sessions.values()].map(row => row.visitId)).size === 1,
+      `each played recording reports actual listening with the student's bearer in one visit ${JSON.stringify([...sessions.values()])}`)
     if (phone) {
       check(await page.locator('.outline-summary').isVisible() && !(await page.locator('.audio-outline').isVisible()), 'phones fold the outline into the current-lesson bar')
       const layout = await page.evaluate(() => {

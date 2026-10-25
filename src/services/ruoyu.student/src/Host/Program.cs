@@ -114,6 +114,8 @@ builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerat
 // JSON 读取 5 秒（含响应体）；字节转发只限制等待响应头 40 秒（Doctheca 自身存储读取上限 30 秒），
 // 且移除 HttpClient 日志，避免记录带 token 的请求地址。
 builder.Services.AddTextbookAudio(builder.Configuration);
+builder.Services.AddScoped<ITextbookListeningRepository, TextbookListeningRepository>();
+builder.Services.AddScoped<TextbookListeningService>();
 
 // VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
 // 错误只引用对应的配置键。

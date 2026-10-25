@@ -548,6 +548,95 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.ToTable("student_user_mapping");
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.TextbookListeningSessionEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AudioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_id");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("completed");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentTitle")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("document_title");
+
+                    b.Property<long?>("DurationMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("LevelName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("level_name");
+
+                    b.Property<long>("ListenedMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("listened_ms");
+
+                    b.Property<long>("MaxPositionMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("max_position_ms");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("NodePath")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("node_path");
+
+                    b.Property<Guid>("ScopeNodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_node_id");
+
+                    b.Property<string>("ScopePath")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("scope_path");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VisitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visit_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VisitId");
+
+                    b.HasIndex("StudentId", "StartedAt");
+
+                    b.ToTable("textbook_listening_session");
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.UploadRecordRemovalTombstoneEntity", b =>
                 {
                     b.Property<Guid>("RecordId")
@@ -973,6 +1062,17 @@ namespace Ruoyu.Study.Student.Database.Migrations
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.StudentUserMappingEntity", b =>
+                {
+                    b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.TextbookListeningSessionEntity", b =>
                 {
                     b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
                         .WithMany()

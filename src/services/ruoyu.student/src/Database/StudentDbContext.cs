@@ -28,6 +28,7 @@ public class StudentDbContext : DbContext
     public DbSet<VocabPlanDayEntity> VocabPlanDays => Set<VocabPlanDayEntity>();
     public DbSet<VocabIssuedQuestionEntity> VocabIssuedQuestions => Set<VocabIssuedQuestionEntity>();
     public DbSet<VocabAttemptEntity> VocabAttempts => Set<VocabAttemptEntity>();
+    public DbSet<TextbookListeningSessionEntity> TextbookListeningSessions => Set<TextbookListeningSessionEntity>();
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -205,6 +206,17 @@ public class StudentDbContext : DbContext
             entity.HasOne(e => e.Plan)
                   .WithMany()
                   .HasForeignKey(e => e.PlanId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TextbookListeningSessionEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.StudentId, e.StartedAt });
+            entity.HasIndex(e => e.VisitId);
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 

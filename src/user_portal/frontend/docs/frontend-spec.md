@@ -487,7 +487,10 @@ extension; duration comes from media metadata (`--:--` before it arrives).
 With “自动连播” (default on) choosing a node plays its playlist through and stops
 after the last recording; off, a node only lists and each recording plays alone.
 Below 768 px the outline folds into a “当前课文 / 更换课文” bar after a choice and
-the compact player docks above the tab bar. The five main destinations are
+the compact player docks above the tab bar. The composable also measures actual
+playback per recording and reports it to `PUT /api/textbook-audio/listening/{id}`
+(ADR-0022): at the first progress, every 30 s of listening, on pause/end/switch,
+and with `keepalive` when the page hides or unmounts; failures never affect playback. The five main destinations are
 retained; 背单词 keeps 今日 / 计划 / 统计. Switching modules unmounts the
 player and cancels its requests.
 

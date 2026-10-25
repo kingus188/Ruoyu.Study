@@ -7,6 +7,7 @@ public sealed class TextbookAudioException(int status) : Exception("Textbook aud
     {
         400 => "TEXTBOOK_AUDIO_INVALID_REQUEST",
         404 => "TEXTBOOK_AUDIO_NOT_FOUND",
+        409 => "TEXTBOOK_LISTENING_CONFLICT",
         _ => "TEXTBOOK_AUDIO_UNAVAILABLE"
     };
 }

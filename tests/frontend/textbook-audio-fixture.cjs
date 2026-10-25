@@ -14,7 +14,7 @@ const file = (n, fileName) => ({ id: `cccccccc-0000-4000-8000-00000000000${n}`, 
 const audio = { 'bbbbbbbb-0000-4000-8000-000000000002': [file(1, '第一段 · 问候与介绍.mp3'), file(2, '第二段 · 课堂对话.mp3')],
   'bbbbbbbb-0000-4000-8000-000000000003': [file(3, '录音 3.mp3')] }
 function createFixture() {
-  const control = { scenario: 'normal', delay: 0, linkDelay: 0 }, requests = [], media = []
+  const control = { scenario: 'normal', delay: 0, linkDelay: 0 }, requests = [], media = [], listening = []
   let links = 0
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
@@ -23,11 +23,11 @@ function createFixture() {
     if (url.pathname === '/__control') {
       let raw = ''; for await (const chunk of req) raw += chunk
       const input = JSON.parse(raw || '{}')
-      if (input.reset) { Object.assign(control, { scenario: 'normal', delay: 0, linkDelay: 0 }); links = 0; requests.length = media.length = 0 }
+      if (input.reset) { Object.assign(control, { scenario: 'normal', delay: 0, linkDelay: 0 }); links = 0; requests.length = media.length = listening.length = 0 }
       for (const key of ['scenario', 'delay', 'linkDelay']) if (key in input) control[key] = input[key]
       ok(control); return
     }
-    if (url.pathname === '/__evidence') { ok({ requests, media, links }); return }
+    if (url.pathname === '/__evidence') { ok({ requests, media, links, listening }); return }
     if (url.pathname.startsWith('/api/')) {
       requests.push({ path: url.pathname, method: req.method, studentId: url.searchParams.get('studentId') })
       if (url.pathname === '/api/auth/me' || url.pathname.endsWith('-login')) {
@@ -37,6 +37,12 @@ function createFixture() {
       if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
       if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }
       if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 3, label: '英语' }], grades: [] }); return }
+      if (url.pathname.startsWith('/api/textbook-audio/listening/') && req.method === 'PUT') {
+        // Listening reports (ADR-0022): record session, bearer presence and the cumulative body.
+        let raw = ''; for await (const chunk of req) raw += chunk
+        listening.push({ session: url.pathname.split('/').pop(), studentId: url.searchParams.get('studentId'), authorization: !!req.headers.authorization, ...JSON.parse(raw) })
+        res.writeHead(204).end(); return
+      }
       if (url.pathname.startsWith('/api/textbook-audio/')) {
         const scenario = control.scenario, parts = url.pathname.split('/')
         if (url.pathname.endsWith('/content')) {
@@ -78,7 +84,7 @@ function createFixture() {
     res.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' })[path.extname(target)] || 'application/octet-stream')
     fs.createReadStream(target).pipe(res)
   })
-  return { server, control, requests, media, students, userInfo, documents, structure }
+  return { server, control, requests, media, listening, students, userInfo, documents, structure }
 }
 if (require.main === module) {
   const { server } = createFixture()
