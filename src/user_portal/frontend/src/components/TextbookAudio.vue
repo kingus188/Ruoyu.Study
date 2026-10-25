@@ -2,7 +2,7 @@
   <section class="textbook-audio" aria-label="听课文">
     <header>
       <h2>听课文</h2>
-      <p>选教材、选课文，点击想听的录音。不需要先创建单词计划。</p>
+      <p>选教材、选课文，自动连播这篇课文的全部录音。不需要先创建单词计划。</p>
     </header>
     <p v-if="!studentId" class="audio-hint">请先选择关联学生</p>
     <template v-else>
@@ -22,15 +22,18 @@
         <p v-if="!documents.length" class="audio-hint">暂无带录音的教材</p>
         <p v-else-if="!documentId" class="audio-hint">请选择一本教材开始浏览</p>
         <p v-else-if="!audioNodes.length" class="audio-hint">这本教材暂无录音，请选择其他教材</p>
-        <div v-else class="audio-browser">
+        <div v-else class="audio-browser" :class="{ 'outline-collapsed': selectedNode && !outlineOpen }">
+          <div v-if="selectedNode" ref="summaryBar" class="outline-summary">
+            <span><small>当前课文</small>{{ selectedNode.path }}</span>
+            <button type="button" :aria-expanded="outlineOpen" @click="outlineOpen = !outlineOpen">{{ outlineOpen ? '收起目录' : '更换课文' }}</button>
+          </div>
           <nav class="audio-outline" aria-label="课文目录">
             <ul>
               <li v-for="row in outline" :key="row.node.id" :style="{ '--depth': row.depth }">
-                <button v-if="row.node.audioCount > 0" type="button" class="outline-node" :class="{ selected: nodeId === row.node.id }" :aria-pressed="nodeId === row.node.id" :title="row.node.path" @click="selectNode(row.node.id)">
+                <button type="button" class="outline-node" :class="{ selected: nodeId === row.node.id, branch: row.node.children.length > 0 }" :aria-pressed="nodeId === row.node.id" :title="row.node.path" @click="chooseNode(row.node.id)">
                   <span class="outline-name">{{ row.node.name }}</span>
-                  <span class="outline-count">{{ row.node.audioCount }} 条</span>
+                  <span class="outline-count">{{ row.total }} 条</span>
                 </button>
-                <span v-else class="outline-group">{{ row.node.name }}</span>
               </li>
             </ul>
           </nav>
@@ -44,7 +47,7 @@
                 <li v-for="(track, index) in tracks" :key="track.id">
                   <button type="button" class="audio-track" :class="{ selected: selectedTrack?.id === track.id }" :aria-pressed="selectedTrack?.id === track.id" :aria-label="`播放 ${audioTitle(track.fileName)}`" @click="chooseTrack(track)">
                     <span class="track-number" aria-hidden="true">{{ index + 1 }}</span>
-                    <span class="track-copy"><strong>{{ audioTitle(track.fileName) }}</strong></span>
+                    <span class="track-copy"><strong>{{ audioTitle(track.fileName) }}</strong><small v-if="track.nodeId !== nodeId">{{ track.nodeName }}</small></span>
                     <span class="track-action" aria-hidden="true">{{ selectedTrack?.id === track.id ? '当前' : '播放' }}</span>
                   </button>
                 </li>
@@ -57,7 +60,7 @@
         <div class="player-title"><span>正在听</span><h3>{{ audioTitle(selectedTrack.fileName) }}</h3><p>{{ selectedTrack.nodePath }}</p></div>
         <div class="player-transport">
           <button type="button" :disabled="!canPrevious || !!loading" @click="previous">上一首</button>
-          <button type="button" class="player-primary" @click="play">播放</button>
+          <button type="button" class="player-primary" @click="resume">播放</button>
           <button type="button" @click="pause">暂停</button>
           <button type="button" @click="stop">停止</button>
           <button type="button" :disabled="!canNext || !!loading" @click="next">下一首</button>
@@ -72,26 +75,52 @@
               <option v-for="value in speeds" :key="value" :value="value">{{ value }}×</option>
             </select>
           </label>
+          <label class="player-loop"><input type="checkbox" :checked="continuous" @change="setContinuous(($event.target as HTMLInputElement).checked)" />自动连播</label>
           <label class="player-loop"><input type="checkbox" :checked="loop" @change="setLoop(($event.target as HTMLInputElement).checked)" />单曲循环</label>
         </div>
         <p class="player-status" role="status" aria-live="polite">{{ mediaMessage || (linkLoading ? '正在获取播放链接…' : mediaLoading ? '正在加载录音…' : playing ? '播放中' : '已暂停；点击播放可继续') }}</p>
-        <p class="audio-note">上一首、下一首按目录顺序由你选择；播放结束后不会自动连播。</p>
+        <p class="audio-note">选择课文后从第一条开始连播，Unit 会连同其下各个 Section 一起播放，播完本课文最后一条后停止；上一首、下一首按目录顺序切换。</p>
       </section>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { audioTitle, useTextbookAudio } from '../composables/useTextbookAudio'
 import type { TextbookDocument, TextbookTrack } from '../types/textbookAudio'
 
 const { studentId, documents, outline, audioNodes, selectedNode, documentId, nodeId, tracks, loading, ready, error,
-  selectedTrack, linkLoading, mediaLoading, playing, position, duration, speed, speeds, loop, mediaMessage, canPrevious, canNext,
-  selectDocument, selectNode, retryCatalog, startTrack, play, pause, stop, seek, setSpeed, setLoop, previous, next } = useTextbookAudio()
-const playerPanel = ref<HTMLElement | null>(null)
+  selectedTrack, linkLoading, mediaLoading, playing, position, duration, speed, speeds, loop, continuous, mediaMessage, canPrevious, canNext,
+  selectDocument, selectNode, retryCatalog, unlock, startTrack, play, pause, stop, seek, setSpeed, setLoop, setContinuous, previous, next } = useTextbookAudio()
+const playerPanel = ref<HTMLElement | null>(null), summaryBar = ref<HTMLElement | null>(null)
+// Phones show one column: the outline folds away after a choice so the recordings and player stay on screen.
+const outlineOpen = ref(true)
+watch(documentId, () => { outlineOpen.value = true })
+
+// Taps unlock the shared media element before anything is awaited, so automatic playback is allowed on phones.
+async function chooseNode(id: string) {
+  unlock()
+  outlineOpen.value = false
+  const operation = selectNode(id)
+  // Scroll once the playlist has rendered; before that the page may be too short to bring it up.
+  await new Promise<void>(resolve => {
+    const stopWatching = watch(loading, value => { if (value !== 'audio') { stopWatching(); resolve() } }, { immediate: false })
+    if (loading.value !== 'audio') { stopWatching(); resolve() }
+  })
+  await nextTick()
+  if (nodeId.value === id && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches)
+    summaryBar.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  await operation
+}
+
+function resume() {
+  unlock()
+  return play()
+}
 
 async function chooseTrack(track: TextbookTrack) {
+  unlock()
   const student = studentId.value
   const operation = startTrack(track)
   await nextTick()
@@ -136,9 +165,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .audio-outline li { min-width: 0; padding-left: calc(var(--depth, 0) * 14px); }
 .outline-node { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; text-align: left; }
 .outline-node.selected { border-color: var(--color-brand); background: var(--color-surface-subtle); }
+.outline-node.branch { font-weight: 600; }
+.outline-summary { display: none; }
 .outline-name { min-width: 0; overflow-wrap: anywhere; }
 .outline-count { flex-shrink: 0; font-size: 11px; color: var(--color-text-tertiary); }
-.outline-group { display: block; padding: 9px 0 3px; font-size: 12px; font-weight: 600; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .audio-list { min-width: 0; }
 .list-title { margin-bottom: 12px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .audio-list .audio-hint { padding-top: 0; }
@@ -148,6 +178,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .track-number { flex: 0 0 24px; color: var(--color-text-tertiary); font-family: var(--font-mono); }
 .track-copy { min-width: 0; flex: 1; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .track-copy strong { font-size: 15px; font-weight: 500; }
+.track-copy small { font-size: 12px; color: var(--color-text-tertiary); }
 .track-action { flex-shrink: 0; font-size: 12px; color: var(--color-text-tertiary); }
 .audio-player { margin-top: 24px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-subtle); }
 .player-title > span { font-size: 11px; letter-spacing: 0.1em; color: var(--color-text-tertiary); }
@@ -165,11 +196,30 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .player-status { margin-top: 18px; min-height: 1.6em; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
 .audio-note { margin-top: 8px; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
 @media (max-width: 767px) {
-  .audio-browser { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .audio-browser { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .outline-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-brand); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
+  .outline-summary > span { min-width: 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .outline-summary small { font-size: 11px; color: var(--color-text-tertiary); }
+  .outline-summary button { flex-shrink: 0; }
+  .audio-browser.outline-collapsed .audio-outline { display: none; }
+  .audio-browser .list-title { display: none; }
+  .audio-track { padding: 13px 14px; }
+  /* The player stays above the tab bar while the playlist scrolls. */
+  .audio-player { position: sticky; bottom: 0; z-index: 2; margin-top: 16px; padding: 12px 14px; background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
+  .player-title > span, .player-title p, .audio-note { display: none; }
+  .player-title h3 { margin-top: 0; font-size: 15px; }
+  .player-transport { flex-wrap: nowrap; gap: 6px; margin: 10px 0 4px; }
+  .player-transport button { flex: 1 1 0; min-width: 0; padding: 9px 2px; }
+  .player-progress { font-size: 0; }
+  .player-progress input { margin: 2px 0; }
+  .player-options { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; margin-top: 0; font-size: 12px; }
+  .player-options label { gap: 4px; font-size: 0; }
+  .player-options .player-loop { font-size: 12px; white-space: nowrap; }
+  .player-options select { padding: 4px; font-size: 12px; }
+  .player-time { margin-right: auto; white-space: nowrap; }
+  .player-status { margin-top: 4px; min-height: 0; font-size: 12px; }
 }
 @media (max-width: 480px) {
   .audio-selection { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .audio-player { padding: 16px; }
-  .player-transport button { padding: 10px 12px; }
 }
 </style>

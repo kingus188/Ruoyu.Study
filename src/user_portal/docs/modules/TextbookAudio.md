@@ -29,22 +29,39 @@ The “日常” page's 听课文 module hosts `TextbookAudio` and `useTextbookA
 routes above directly through `useAuth.apiFetch`, without loading or creating
 a vocabulary plan. Students browse, read-only, every document with audio and
 pick texts themselves: a document select (server title order), then the
-structure outline in depth-first order. Ancestors without their own audio
-are group labels; only nodes with direct audio are selectable. A node's
-recordings keep server order and show the file name without its extension.
+structure outline in depth-first order. Every node of the pruned tree is
+selectable and shows its subtree recording count. A selected node's playlist
+is its own recordings followed by each descendant's, in directory order (a
+Unit plays its Sections); rows from a descendant name their node. Recordings
+keep server order within a node and show the file name without its extension.
 Loading, empty content and request failures are separate states. Missing
 content (404), authorization failures and temporary dependency failures
 (503) offer selection or retry, without treating an error as an empty
 directory.
 
-Only clicking a recording obtains a playback link. The native `HTMLAudioElement`
-provides play, pause, stop, seek, speeds 0.75/1/1.25/1.5/2 (default 1) and
-single-track loop (default off). Explicit previous/next follows directory
-order across nodes within the document, without wrapping. Neither entering
-nor ending a recording starts another. Duration comes from media metadata;
-before it arrives the player shows `--:--`. Controls use native labeled
-buttons, selects, checkbox and range input, with visible keyboard focus and
-wrapping mobile layout.
+Continuous playback (“自动连播”) is on by default. Choosing a node starts its
+first recording and each ended recording starts the next one in the playlist;
+after the last one playback stops with “这篇课文的录音已全部播完” and never
+moves to another node by itself. Turning it off restores manual playback:
+choosing a node only lists it, and a recording ends without starting another.
+Each recording still requests its own playback link when it starts. The
+native `HTMLAudioElement` provides play, pause, stop, seek, speeds
+0.75/1/1.25/1.5/2 (default 1) and single-track loop (default off; it repeats
+the current recording instead of advancing). Explicit previous/next walk the
+playlist and then the neighbouring nodes in directory order, without
+wrapping; going back lands on the neighbour's own last recording. Duration
+comes from media metadata; before it arrives the player shows `--:--`.
+Controls use native labeled buttons, selects, checkboxes and range input,
+with visible keyboard focus.
+
+One shared media element plays every recording. Each tap that chooses a node,
+a recording or play first starts that element on a few milliseconds of
+generated silence, so phone browsers (iOS Safari in particular) allow the
+later, network-delayed first recording and every continued recording to play
+without another tap. Below 768 px the outline folds into a “当前课文” bar with
+“更换课文” after a choice, the playlist scrolls into view, and a compact player
+stays docked above the tab bar; wider screens keep the outline beside the
+playlist.
 
 The current playback attempt can renew once when a link is already expired
 or the native player reports a network error. A link must identify the
@@ -55,13 +72,13 @@ restored after the replacement's metadata arrives. Pause and seek while a
 link is pending remain effective; stop cancels it. Browser play refusal is
 visible and needs another click, without renewal or a false playing state.
 Other media failures remain visible and retryable; a new explicit click
-starts a new attempt. There is no background retry or automatic playlist.
+starts a new attempt. There is no background retry.
 
 Document/node/recording changes, student changes, module or page changes,
 logout and unmount invalidate owned requests and callbacks before aborting
 requests and detaching media handlers, pausing, clearing `src` and loading
 the empty player. Late HTTP, JSON, metadata, media-error and play-promise
-completions cannot restore an old player. Only one player is active.
+completions cannot restore an old player. Only one media element exists.
 Selection, progress and links stay in page memory, with no storage, console
 or analytics writes. The native media request is separate from authenticated
 `apiFetch`: it is a same-origin request to the anonymous content route,
@@ -85,14 +102,16 @@ For the frontend, run `npm ci` and `npm run build` in `frontend/`, then
 `node --test tests/frontend/textbook-audio.test.cjs` from the repository root.
 The focused tests execute the production composable and compile/render the
 actual Vue component with controlled HTTP and Audio substitutes. They cover
-the document/tree/node selection and player event model, cross-node order,
-strict link validation, one renewal, latest intent/seek, stale
-responses/events, failures, labels and media release.
+the document/tree/node selection and player event model, Unit/Section
+playlists, continuous playback and its stop, manual mode, the shared element
+and its tap unlock, cross-node order, strict link validation, one renewal,
+latest intent/seek, stale responses/events, failures, labels and media release.
 Keep existing vocabulary-learning and login regressions passing.
 
 With the existing external Playwright runtime available,
 `node tests/frontend/textbook-audio.browser.cjs` serves the actual production
-build on a dynamic loopback port and runs native Chromium media and mobile/
+build on a dynamic loopback port and runs native Chromium media, continuous
+Section/Unit playback, the folded phone outline with its docked player, and
 desktop viewport checks. The generated tone's provenance is in
 `tests/frontend/fixtures/textbook-audio/README.md`. Set
 `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to retain rendered screenshots. The standalone

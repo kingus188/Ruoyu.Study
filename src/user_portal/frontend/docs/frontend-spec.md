@@ -480,17 +480,21 @@ The 听课文 daily module hosts `TextbookAudio` and `useTextbookAudio`,
 independently of vocabulary plans. An associated student browses, read-only,
 every document that has recordings: choose a document (server title order),
 then a text in its structure outline. The outline is the server's pruned tree
-in depth-first order; ancestors without their own audio are group labels and
-only nodes with direct audio are selectable, showing their count. A node's
-recordings keep server order and show the file name without its extension;
-duration comes from media metadata (`--:--` before it arrives). Only clicking
-a recording requests its playback link. The five main destinations are
+in depth-first order; every node is selectable and shows its subtree count. A
+node's playlist is its own recordings, then its descendants' (a Unit plays its
+Sections); recordings keep server order and show the file name without its
+extension; duration comes from media metadata (`--:--` before it arrives).
+With “自动连播” (default on) choosing a node plays its playlist through and stops
+after the last recording; off, a node only lists and each recording plays alone.
+Below 768 px the outline folds into a “当前课文 / 更换课文” bar after a choice and
+the compact player docks above the tab bar. The five main destinations are
 retained; 背单词 keeps 今日 / 计划 / 统计. Switching modules unmounts the
 player and cancels its requests.
 
 Native media controls provide play/pause/stop, seek, five speeds, single-track
 loop (off by default) and explicit previous/next in directory order across
-nodes, without wrapping or automatic playback. The playback `url` must be the
+nodes, without wrapping. One shared media element is unlocked with generated
+silence inside each choosing tap, so phones allow delayed and continued playback. The playback `url` must be the
 same-origin relative content path for that node and recording with one
 base64url token; it is set directly as the media source without CORS mode.
 One renewal per attempt preserves the latest seek and paused/playing intent;

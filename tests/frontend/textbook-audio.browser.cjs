@@ -25,10 +25,17 @@ async function open(width, height) {
 async function openListening(page) {
   await page.locator('button.daily-module').filter({ hasText: '听课文' }).click()
   await page.getByLabel('教材', { exact: true }).selectOption(fixture.documents[0].id)
-  await node(page, 'Section A').click()
-  await page.locator('.audio-track').first().waitFor()
+  await page.getByRole('navigation', { name: '课文目录' }).waitFor()
 }
-const node = (page, name) => page.getByRole('navigation', { name: '课文目录' }).getByRole('button', { name: new RegExp('^' + name + ' ') })
+// DOM lookup: on phones the folded outline is hidden from the accessibility tree but keeps its state.
+const node = (page, name) => page.locator('.audio-outline .outline-node').filter({ has: page.locator('.outline-name', { hasText: new RegExp('^' + name + '$') }) })
+// On phones the outline folds away after a choice; reopen it the way a student would.
+async function choose(page, name) {
+  const reopen = page.getByRole('button', { name: '更换课文', exact: true })
+  if (await reopen.isVisible()) await reopen.click()
+  await node(page, name).click()
+}
+const links = () => fixture.requests.filter(row => row.path.endsWith('/playback')).length
 async function noOverflow(page) {
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.portal-view').scrollWidth <= document.querySelector('.portal-view').clientWidth + 1), 'no document/content horizontal overflow')
 }
@@ -42,13 +49,11 @@ async function screenshot(page, name) {
   browser = await chromium.launch({ headless: true })
   for (const [width, height] of [[360, 800], [390, 844], [1440, 900]]) {
     await control({ reset: true })
-    const page = await open(width, height)
-    check(await page.locator('.audio-track').count() === 2, 'selected node lists its two recordings')
-    check(JSON.stringify(await page.locator('.audio-track strong').allTextContents()) === JSON.stringify(['第一段 · 问候与介绍', '第二段 · 课堂对话']), 'server order, file names without extension')
-    check(await page.getByRole('navigation', { name: '课文目录' }).getByText('Unit 1 问候', { exact: true }).count() === 1, 'ancestor shown as a group')
+    const page = await open(width, height), phone = width < 768
+    check(await node(page, 'Unit 1 问候').count() === 1 && (await node(page, 'Unit 1 问候').innerText()).includes('3 条'), 'a Unit is selectable and counts its Sections')
     check(await page.getByRole('tab', { name: '教材录音' }).count() === 0, '背单词 no longer has a textbook audio tab')
     check(await page.locator('button.daily-module[aria-current="true"]').filter({ hasText: '听课文' }).count() === 1, '听课文 is the current live module')
-    check(fixture.requests.filter(row => row.path.endsWith('/playback')).length === 0, 'entering does not request or play media')
+    check(links() === 0, 'choosing a textbook does not request or play media')
     check(await page.getByRole('button', { name: '答疑', exact: true }).count() === 1, 'all six main destinations retain AI Tutor')
     await noOverflow(page); await screenshot(page, `textbook-${width}-directory`)
     const decoded = await page.evaluate(async () => {
@@ -57,11 +62,32 @@ async function screenshot(page, name) {
       finally { await context.close() }
     })
     check(decoded.duration >= 0.49 && decoded.duration < 0.6 && decoded.sampleRate >= 44100 && decoded.channels === 1, 'Chromium decodes the synthetic MP3')
+
+    // Selecting a Section plays all of its recordings in order and stops after the last one.
+    await choose(page, 'Section A')
+    await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
+    check(await page.locator('.audio-track').count() === 2, 'selected node lists its two recordings')
+    check(JSON.stringify(await page.locator('.audio-track strong').allTextContents()) === JSON.stringify(['第一段 · 问候与介绍', '第二段 · 课堂对话']), 'server order, file names without extension')
+    check(links() === 2, 'continuous playback requests each recording once and stays inside the node')
+    check(await page.evaluate(() => window.__nativeAudio.length === 1 && new URL(window.__nativeAudio[0].src).origin === location.origin && window.__nativeAudio[0].crossOrigin === null), 'one shared native element plays every recording through the same-origin relay')
+    check(await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).count() === 1, 'the last recording stays selected after the run')
+    if (phone) {
+      check(await page.locator('.outline-summary').isVisible() && !(await page.locator('.audio-outline').isVisible()), 'phones fold the outline into the current-lesson bar')
+      const layout = await page.evaluate(() => {
+        const view = document.querySelector('.portal-view').getBoundingClientRect(), player = document.querySelector('.audio-player').getBoundingClientRect(), first = document.querySelector('.audio-track').getBoundingClientRect()
+        return { firstVisible: first.top >= view.top && first.bottom <= player.top, playerVisible: player.top >= view.top && player.bottom <= view.bottom + 1, sticky: getComputedStyle(document.querySelector('.audio-player')).position === 'sticky' }
+      })
+      check(layout.firstVisible && layout.playerVisible && layout.sticky, `the playlist and the bottom-docked player are on screen ${JSON.stringify(layout)}`)
+    } else {
+      check(await page.locator('.audio-outline').isVisible() && !(await page.locator('.outline-summary').isVisible()), 'desktop keeps the outline beside the playlist')
+    }
+    await noOverflow(page); await screenshot(page, `textbook-${width}-continuous`)
+
+    // Manual mode: with continuous playback off, recordings play one at a time.
+    await page.getByLabel('自动连播', { exact: true }).uncheck()
     const first = page.getByRole('button', { name: '播放 第一段 · 问候与介绍', exact: true })
     await first.focus(); await page.keyboard.press('Enter')
-    await page.waitForFunction(() => window.__nativeAudio[0]?.readyState >= 1)
-    check(await page.evaluate(() => new URL(window.__nativeAudio[0].src).origin === location.origin && window.__nativeAudio[0].crossOrigin === null), 'native media uses the same-origin relay without CORS mode')
-    await page.waitForFunction(() => /0:00 \/ 0:0[01]/.test(document.querySelector('.player-time')?.textContent ?? ''))
+    await page.waitForFunction(() => window.__nativeAudio[0]?.readyState >= 1 && /问候与介绍/.test(document.querySelector('.player-title h3')?.textContent ?? ''))
     await page.getByRole('button', { name: '暂停', exact: true }).click()
     check(await page.evaluate(() => window.__nativeAudio[0] instanceof HTMLAudioElement && window.__nativeAudio[0].paused && window.__nativeAudio[0].duration >= 0.49 && window.__nativeAudio[0].duration < 0.6), 'actual HTMLAudioElement loads and pauses')
     await page.getByLabel('播放进度', { exact: true }).evaluate(input => { input.value = '0.2'; input.dispatchEvent(new Event('input', { bubbles: true })) })
@@ -75,14 +101,15 @@ async function screenshot(page, name) {
     await page.getByRole('button', { name: '暂停', exact: true }).click()
     await noOverflow(page); await screenshot(page, `textbook-${width}-player`)
     await page.getByLabel('单曲循环', { exact: true }).uncheck()
+    const manual = links()
     await page.getByRole('button', { name: '播放', exact: true }).click()
     await page.waitForFunction(() => window.__nativeAudio[0].ended)
-    check(fixture.requests.filter(row => row.path.endsWith('/playback')).length === 1, 'ended does not automatically advance or renew')
+    check(links() === manual, 'with continuous playback off, ended does not advance or renew')
     check(await page.getByRole('button', { name: '上一首', exact: true }).isDisabled(), 'first track has no predecessor')
     await page.getByRole('button', { name: '下一首', exact: true }).click()
     await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).waitFor()
-    await page.waitForFunction(() => window.__nativeAudio.length === 2 && window.__nativeAudio[1].readyState >= 1)
-    check(await page.evaluate(() => !window.__nativeAudio[0].getAttribute('src') && window.__nativeAudio[0].paused), 'second track releases first native player')
+    await page.waitForFunction(() => window.__nativeAudio[0].readyState >= 1 && window.__nativeAudio[0].src.includes('00000000002'))
+    check(await page.evaluate(() => window.__nativeAudio.length === 1), 'the next recording reuses the same native element')
     await page.getByRole('button', { name: '暂停', exact: true }).click()
     await page.getByRole('button', { name: '下一首', exact: true }).click()
     await page.getByRole('heading', { name: '录音 3', exact: true }).waitFor()
@@ -92,33 +119,43 @@ async function screenshot(page, name) {
     await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).waitFor()
     check(await page.locator('.audio-track').count() === 2, 'previous returns to the last track of the previous node')
     await page.getByRole('button', { name: '停止', exact: true }).click()
-    check(await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src') && audio.paused)), 'stop clears all native media sources')
-    await control({ scenario: 'empty' }); await node(page, 'Section B').click()
+    check(await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src') && audio.paused)), 'stop clears the native media source')
+
+    // A Unit plays its Sections as one run.
+    await page.getByLabel('自动连播', { exact: true }).check()
+    const beforeUnit = links()
+    await choose(page, 'Unit 1 问候')
+    await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
+    check(await page.locator('.audio-track').count() === 3 && links() === beforeUnit + 3, 'a Unit plays all three recordings of its Sections')
+    check(JSON.stringify(await page.locator('.track-copy small').allTextContents()) === JSON.stringify(['Section A', 'Section A', 'Section B']), 'Unit rows name the Section of each recording')
+    await page.getByLabel('自动连播', { exact: true }).uncheck()
+
+    await control({ scenario: 'empty' }); await choose(page, 'Section B')
     await page.getByText('这篇课文暂无录音', { exact: false }).waitFor(); check(await page.locator('.audio-player').count() === 0, 'empty node clears the player')
-    await control({ scenario: 'normal' }); await node(page, 'Section A').click(); await page.locator('.audio-track').first().waitFor()
+    await control({ scenario: 'normal' }); await choose(page, 'Section A'); await page.locator('.audio-track').first().waitFor()
     for (const [scenario, feedback] of [['forbidden', '无权访问'], ['missing', '已下架'], ['failure', '暂时不可用']]) {
-      await control({ scenario }); await node(page, 'Section A').click()
+      await control({ scenario }); await choose(page, 'Section A')
       await page.getByRole('alert').waitFor(); check((await page.getByRole('alert').innerText()).includes(feedback), `honest ${scenario} feedback`)
       check(await page.getByText('这篇课文暂无录音', { exact: false }).count() === 0, 'failure is not an empty success')
       await control({ scenario: 'normal' }); await page.getByRole('button', { name: '重试目录', exact: true }).click(); await page.locator('.audio-track').first().waitFor()
     }
-    await control({ scenario: 'expired' }); const before = fixture.requests.filter(row => row.path.endsWith('/playback')).length
+    await control({ scenario: 'expired' }); const before = links()
     await first.click(); await page.getByText('课文录音暂时不可用，请重试', { exact: true }).waitFor()
-    check(fixture.requests.filter(row => row.path.endsWith('/playback')).length === before + 2, 'expired link gets exactly one renewal')
+    check(links() === before + 2, 'expired link gets exactly one renewal')
     await control({ scenario: 'normal', linkDelay: 250 }); await first.click()
     await page.getByRole('button', { name: '我的', exact: true }).click()
     await page.waitForTimeout(350)
-    check(await page.locator('.audio-player').count() === 0 && await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src'))), 'leaving aborts a delayed link and releases all players')
+    check(await page.locator('.audio-player').count() === 0 && await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src'))), 'leaving aborts a delayed link and releases the player')
     check(await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].every(value => !value.includes('fixture-token') && !value.includes('expiresAt'))), 'media links never enter browser storage')
-    await control({ linkDelay: 0 }); await page.getByRole('button', { name: '日常', exact: true }).click(); await openListening(page); await first.click()
+    await control({ linkDelay: 0 }); await page.getByRole('button', { name: '日常', exact: true }).click(); await openListening(page); await choose(page, 'Section A')
     await page.locator('.student-switch').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
     await page.waitForFunction(() => document.querySelector('.audio-selection select')?.value === '')
-    check(await page.locator('.audio-player').count() === 0 && await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src'))), 'student switch clears native media and selection')
+    check(await page.locator('.audio-player').count() === 0 && await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src') || audio.src.startsWith('data:'))), 'student switch clears native media and selection')
     await page.getByRole('button', { name: '我的', exact: true }).click(); await page.getByRole('button', { name: /退出登录/ }).click()
     check(await page.locator('.textbook-audio').count() === 0, 'logout unmounts textbook audio')
     check(fixture.media.length > 0 && fixture.media.every(row => !row.authorization && !row.cookie && row.token), 'native media requests carry only the token, no Portal authorization or identity cookie')
     await page.close()
   }
   check(errors.length === 0, errors.join('\n'))
-  console.log(`Textbook audio: 3 real Chromium viewport flows, ${assertions} assertions; native MP3 decode/play/pause/seek/speed/loop, no unhandled browser errors.`)
+  console.log(`Textbook audio: 3 real Chromium viewport flows, ${assertions} assertions; native MP3 decode, continuous Section/Unit playback, phone layout, play/pause/seek/speed/loop, no unhandled browser errors.`)
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => { if (browser) await browser.close(); fixture.server.closeAllConnections(); fixture.server.close() })

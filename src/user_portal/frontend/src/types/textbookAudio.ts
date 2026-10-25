@@ -23,9 +23,10 @@ export interface TextbookNodeAudio {
   sizeBytes: number
 }
 
-/** A node audio row bound to the node it was listed under. */
+/** A node audio row bound to the node it was listed under; a selected Unit plays its Sections too. */
 export interface TextbookTrack extends TextbookNodeAudio {
   nodeId: string
+  nodeName: string
   nodePath: string
 }
 
