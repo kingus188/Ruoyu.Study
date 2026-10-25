@@ -15,4 +15,8 @@ public sealed class AiTutorController(AiTutorClient client) : ControllerBase
 
     [HttpPost("solve")]
     public Task<IActionResult> SolveAsync() => client.ExecuteAsync(Request, true);
+
+    // Models a caller may pin with the optional "model" field; ids and labels only.
+    [HttpGet("~/api/ai-tutor/models")]
+    public Task<IActionResult> ModelsAsync() => client.ModelsAsync(HttpContext);
 }
