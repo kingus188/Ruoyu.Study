@@ -43,3 +43,5 @@ Student 普通测试与三个 HTTP 性能方法按四个独立进程顺序执行
 Mistake provider suite 保留原真实入库/目标/退回/交接测试；portable core 留在 Mistake Service.Tests。`MistakeConsumerHostModesTests` 及 BFF consumer alias 位于 provider，保留三个 strict/resource 组合与原测试名称、真实生产者/客户端断言，复用 core 内部 Host fixture。provider 不随最小包导出，但在 pre-commit 原 UNIT 阶段强制执行，--skip-integration 不省略它。只使用任务自有 PG15/S3 与正常 TLS；变量及失败/恢复矩阵见 [SourceIntake](../../../src/services/ruoyu.mistake/docs/modules/SourceIntake.md) 及其相邻能力入口。provider 使用独立 test-only BaseOutputPath 与 core 同层，以不改共享内部 RunHostAsync 的源码方式定位真实 Host；两套输出独立，原测试 namespace/ID/断言不变。
 
 连续门户切换的真实提供方/三 BFF/生产前端本机验收入口见[前端测试说明](../../frontend/README.md#continuous-portal-switching)。
+
+已部署 StructaDoc 公共 layout 端点的可复现冒烟（活云检查，非自动化套件）见 [StructaDoc 集成文档](../../../src/services/ruoyu.mistake/docs/Integration/StructaDoc.md#已部署端点冒烟)。
