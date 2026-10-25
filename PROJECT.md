@@ -44,7 +44,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 子项目 | 仓库 | 职责 | 协议/端口 | 数据库 |
 |--------|------|------|-----------|--------|
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
-| StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。本仓库仓内服务不再直接消费它，测试环境仍为 Doctheca 部署 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
+| StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。Mistake 另以可选能力直接消费其专用非归档版面检测端点（`POST /api/v1/layout/detect`，scoped key + `Mistake:Layout:Enabled` 默认关闭，ADR-0023），该路由 StructaDoc 不归档任何内容 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
 | AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | Recognize/solve/chat provider; User Portal uses its trusted public web URL and owns no solution persistence ([adapter contract](src/user_portal/docs/modules/AiTutor/JsonAdapter.md)) | HTTP public web (operator configured, e.g. host :3010) | Transient plaintext solutions/chat; no Portal database |
 | Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题与单词发音内容主责：公共只读 API（匿名，仅限内网开放）与 SignaCore 托管管理端。教材录音已在 Lexarbor#323 删除，现由 Doctheca 提供（ADR-0021） | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
 | Doctheca | [Doctheca](https://github.com/philfanzhou/Doctheca) | 文档库、结构标注与教材录音主责（ADR-0012）；本仓库 Student 消费其始终开启的匿名内部只读 API（`/internal/v1`，公网入口必须屏蔽，仅限内网）读取有录音的文档（含无正文、仅有结构的书籍）、结构树、节点录音与限时代理播放链接（ADR-0021）；需 Doctheca ≥ v0.1.2 且内部 S3 配置完整，见[Student 教材录音](src/services/ruoyu.student/docs/modules/TextbookAudio.md) | HTTP :5012 | 自持（PostgreSQL `doctheca`、OpenSearch、S3） |
@@ -95,6 +95,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                         │          │   │  Mistake → Student（轮询采集/移除图片/创建退回记录）
                         │          │   │  Mistake → SeaweedFS（图片迁移/读取）
                         │          │   │  Mistake → VL Provider（视觉语言分析）
+                        │          │   │  Mistake → StructaDoc（可选版面检测，ADR-0023）
                         │          │   │
                         │          │   └──► OpenAI-compatible VL Provider
                         │          │
@@ -120,6 +121,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Mistake → Student HTTP（轮询）：获取已分类上传记录（GetProcessingUploadRecords）、移除已处理图片（RemoveProcessedImages）、创建退回记录（CreateReturnedUploadRecord）
 - Mistake → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
 - Mistake → VL Provider (HTTP)：视觉语言图片分析
+- Mistake → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
 - Student → SeaweedFS (S3)：图片上传/读取
 - 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`）
 - User Portal → Student HTTP：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理
@@ -201,6 +203,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
+| Mistake | StructaDoc（外部仓库） | HTTP | 8080 | 可选非归档版面检测：`POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，scoped `ruoyu-study-layout` key，ADR-0023） |
 
 > DocLibrary 已迁出为外部仓库 Doctheca（ADR-0012），其对 Identity / SeaweedFS / OpenSearch / StructaDoc 的调用不再属于本仓库的服务间通信，详见 Doctheca 仓库文档。
 
@@ -227,7 +230,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
 - `script/build-script/` — 各服务 Docker 构建脚本（Dockerfile 已移至各项目 `deploy/` 目录）
 
-StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为外部仓库 Doctheca（原 DocLibrary，ADR-0012）签发 scoped API key；Doctheca 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。本仓库仓内服务不再消费 StructaDoc。
+StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为外部仓库 Doctheca（原 DocLibrary，ADR-0012）签发 scoped API key；Doctheca 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。Mistake 的可选版面检测能力直接消费同一部署的专用非归档 layout 端点（ADR-0023）：`Mistake:Layout:Enabled` 默认关闭，启用需配置 `Mistake:Layout:BaseUrl` 与部署密钥中的 scoped `Mistake:Layout:ApiKey`（专用 `ruoyu-study-layout` 客户端，仅 `layout:detect`）；关闭时零请求、既有处理不变。
 
 Ruoyu.Admin 作为外部消费方以单容器部署（镜像由该仓库 CI 发布到 GHCR：`ghcr.io/philfanzhou/ruoyu.admin`，tag `X.Y.Z-rc.N` 为测试版、`X.Y.Z` 为正式版并同时移动 `X.Y` 与 `latest`；容器名 `ruoyu-admin`，宿主机端口 5020 → 容器 5020）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`RUOYU_ADMIN_IMAGE` 可固定版本），镜像不可用时降级为警告并跳过；`docs/deploy-test/scripts/register-apps.sh` 仍负责在 Identity 注册其 `ADMIN` 应用并签发 `IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN`。
 
