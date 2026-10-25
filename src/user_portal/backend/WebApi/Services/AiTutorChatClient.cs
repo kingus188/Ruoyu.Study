@@ -69,6 +69,9 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
                 output = true;
                 await target.Body.WriteAsync(buffer.AsMemory(0, read), ct);
                 await target.Body.FlushAsync(ct);
+                // Progress delivered to the caller also refreshes the total budget: once bytes flow,
+                // the total is a resettable per-gap ceiling instead of a wall clock over the answer.
+                total.CancelAfter(options.ChatTotalTimeout);
             }
             ct.ThrowIfCancellationRequested();
             return new EmptyResult();

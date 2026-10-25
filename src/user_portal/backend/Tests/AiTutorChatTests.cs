@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WebApi.Services;
 using Xunit;
@@ -239,16 +240,56 @@ public sealed class AiTutorChatTests
     }
 
     [Theory]
-    [InlineData("idle")] [InlineData("total")] [InlineData("write")] [InlineData("flush")]
-    public async Task IdleAndTotalClocksAlsoBoundDownstreamWritesAndFlushesAsync(string phase)
+    [InlineData("idle")] [InlineData("write")] [InlineData("flush")]
+    public async Task IdleClockAlsoBoundsDownstreamWritesAndFlushesAsync(string phase)
     {
         using var f = new AiTutorFactory { ChatFirst = TimeSpan.FromSeconds(2), ChatIdle = TimeSpan.FromMilliseconds(250), ChatTotal = TimeSpan.FromMilliseconds(800) }; using var client = f.CreateClient();
-        using var stream = new GateStream { First = "片段", Progress = phase == "total" }; f.Handler.Respond = (_, _) => Task.FromResult(Response(stream));
+        using var stream = new GateStream { First = "片段" }; f.Handler.Respond = (_, _) => Task.FromResult(Response(stream));
         var c = Context(); var lifetime = new Lifetime(); c.Features.Set<IHttpRequestLifetimeFeature>(lifetime);
         if (phase is "write" or "flush") c.Response.Body = new BlockingWriter(phase == "flush");
         var watch = Stopwatch.StartNew(); Assert.IsType<EmptyResult>(await Service(f).ExecuteAsync(c).WaitAsync(TimeSpan.FromSeconds(3)));
-        Assert.Equal(1, lifetime.Aborts); Assert.Equal(1, stream.Disposals); Assert.InRange(watch.Elapsed.TotalMilliseconds, phase == "total" ? 650 : 150, phase == "total" ? 1800 : 1300);
-        if (phase == "total") Assert.True(stream.Reads > 3); // Actual progress resets idle, never total.
+        Assert.Equal(1, lifetime.Aborts); Assert.Equal(1, stream.Disposals); Assert.InRange(watch.Elapsed.TotalMilliseconds, 150, 1300);
+    }
+
+    [Fact]
+    public async Task SlowButProgressingStreamRunsPastTheTotalBudgetAndCompletesWithoutAbortAsync()
+    {
+        using var f = new AiTutorFactory { ChatFirst = TimeSpan.FromSeconds(2), ChatIdle = TimeSpan.FromSeconds(3), ChatTotal = TimeSpan.FromMilliseconds(400) }; using var client = f.CreateClient();
+        using var stream = new GateStream { First = "片段", Progress = true, ProgressReads = 12 }; stream.Release.TrySetResult(); // After the slow gaps the stream reaches EOF.
+        f.Handler.Respond = (_, _) => Task.FromResult(Response(stream));
+        var c = Context(); var lifetime = new Lifetime(); c.Features.Set<IHttpRequestLifetimeFeature>(lifetime);
+        var watch = Stopwatch.StartNew(); Assert.IsType<EmptyResult>(await Service(f).ExecuteAsync(c).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Equal(0, lifetime.Aborts); Assert.Equal(1, stream.Disposals); Assert.True(stream.Reads > 3);
+        Assert.InRange(watch.Elapsed.TotalMilliseconds, 900, 2900); // Twelve 80 ms gaps far exceed the 400 ms budget.
+        Assert.Equal("片段" + new string('x', 12), Encoding.UTF8.GetString(((MemoryStream)c.Response.Body).ToArray()));
+    }
+
+    [Fact]
+    public async Task TotalBudgetResetsOnWritesAndStillBoundsEachStallAsync()
+    {
+        using var f = new AiTutorFactory { ChatFirst = TimeSpan.FromSeconds(2), ChatIdle = TimeSpan.FromSeconds(5), ChatTotal = TimeSpan.FromMilliseconds(300) }; using var client = f.CreateClient();
+        using var stream = new GateStream { First = "片段", Progress = true, ProgressReads = 3 }; f.Handler.Respond = (_, _) => Task.FromResult(Response(stream));
+        var c = Context(); var lifetime = new Lifetime(); c.Features.Set<IHttpRequestLifetimeFeature>(lifetime);
+        var watch = Stopwatch.StartNew(); Assert.IsType<EmptyResult>(await Service(f).ExecuteAsync(c).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Equal(1, lifetime.Aborts); Assert.Equal(1, stream.Disposals); Assert.True(stream.Reads >= 4);
+        // The stall after the last successful write is cut by the reset total budget, not the 5 s idle budget.
+        Assert.InRange(watch.Elapsed.TotalMilliseconds, 450, 2900);
+        Assert.Equal("片段" + new string('x', 3), Encoding.UTF8.GetString(((MemoryStream)c.Response.Body).ToArray()));
+    }
+
+    [Fact]
+    public async Task CallerCancellationStillWinsWhileProgressResetsTheTotalBudgetAsync()
+    {
+        using var f = new AiTutorFactory { ChatFirst = TimeSpan.FromSeconds(2), ChatIdle = TimeSpan.FromSeconds(3), ChatTotal = TimeSpan.FromMilliseconds(300) };
+        using var client = f.CreateClient(); using var cancel = new CancellationTokenSource();
+        using var stream = new GateStream { First = "片段", Progress = true };
+        f.Handler.Respond = (_, _) => Task.FromResult(Response(stream));
+        var c = Context(cancel.Token); var task = Service(f).ExecuteAsync(c);
+        for (var i = 0; i < 150 && stream.Reads < 5; i++) await Task.Delay(20); // At least four successful writes reset the total.
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await task.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.True(stream.Cancelled.Task.IsCompleted); Assert.Equal(1, stream.Disposals);
+        Assert.DoesNotContain(f.Logs.Messages, x => x.Contains("AI Tutor chat failed"));
     }
 
     [Theory]
@@ -326,7 +367,36 @@ public sealed class AiTutorChatTests
         using var method = await client.GetAsync(Path); Assert.Equal(405, (int)method.StatusCode); Assert.True(method.Headers.CacheControl!.NoStore);
         using var options = new HttpRequestMessage(HttpMethod.Options, Path); options.Headers.Add("Origin", "http://localhost:5173"); options.Headers.Add("Access-Control-Request-Method", "POST");
         using var cors = await client.SendAsync(options); Assert.Equal(204, (int)cors.StatusCode); Assert.True(cors.Headers.CacheControl!.NoStore); Assert.Empty(f.Handler.Calls);
-        var defaults = new AiTutorOptions(null); Assert.Equal(TimeSpan.FromSeconds(110), defaults.ChatFirstOutputTimeout); Assert.Equal(TimeSpan.FromSeconds(30), defaults.ChatInactivityTimeout); Assert.Equal(TimeSpan.FromSeconds(165), defaults.ChatTotalTimeout);
+        var defaults = new AiTutorOptions(null, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build().GetSection("AiTutorService"));
+        Assert.Equal(TimeSpan.FromSeconds(110), defaults.OperationTimeout); Assert.Equal(TimeSpan.FromSeconds(110), defaults.ChatFirstOutputTimeout); Assert.Equal(TimeSpan.FromSeconds(30), defaults.ChatInactivityTimeout); Assert.Equal(TimeSpan.FromSeconds(165), defaults.ChatTotalTimeout);
+    }
+
+    [Fact]
+    public void BudgetKeysAreOptionalIntegerSecondsAndInvalidValuesKeepDefaults()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(110), new AiTutorOptions(null).OperationTimeout);
+        foreach (var invalid in new[] { "abc", "", " ", "0", "-5", "+165", "1.5", "99999999999999" })
+        {
+            var section = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AiTutorService:OperationTimeoutSeconds"] = invalid,
+                ["AiTutorService:ChatFirstOutputTimeoutSeconds"] = invalid,
+                ["AiTutorService:ChatInactivityTimeoutSeconds"] = invalid,
+                ["AiTutorService:ChatTotalTimeoutSeconds"] = invalid,
+            }).Build().GetSection("AiTutorService");
+            var fallback = new AiTutorOptions(null, section);
+            Assert.Equal(TimeSpan.FromSeconds(110), fallback.OperationTimeout); Assert.Equal(TimeSpan.FromSeconds(110), fallback.ChatFirstOutputTimeout);
+            Assert.Equal(TimeSpan.FromSeconds(30), fallback.ChatInactivityTimeout); Assert.Equal(TimeSpan.FromSeconds(165), fallback.ChatTotalTimeout);
+        }
+        var tuned = new AiTutorOptions(null, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AiTutorService:OperationTimeoutSeconds"] = "240",
+            ["AiTutorService:ChatFirstOutputTimeoutSeconds"] = "200",
+            ["AiTutorService:ChatInactivityTimeoutSeconds"] = "45",
+            ["AiTutorService:ChatTotalTimeoutSeconds"] = "300",
+        }).Build().GetSection("AiTutorService"));
+        Assert.Equal(TimeSpan.FromSeconds(240), tuned.OperationTimeout); Assert.Equal(TimeSpan.FromSeconds(200), tuned.ChatFirstOutputTimeout);
+        Assert.Equal(TimeSpan.FromSeconds(45), tuned.ChatInactivityTimeout); Assert.Equal(TimeSpan.FromSeconds(300), tuned.ChatTotalTimeout);
     }
 
     [Theory]
@@ -386,13 +456,13 @@ public sealed class AiTutorChatTests
         internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal string? First; internal Exception? Failure; internal bool Progress; internal bool Wrap; internal int Reads; internal int Disposals;
+        internal string? First; internal Exception? Failure; internal bool Progress; internal int ProgressReads = int.MaxValue; internal bool Wrap; internal int Reads; internal int Disposals;
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
         {
             if (Reads++ == 0 && First is not null) return Encoding.UTF8.GetBytes(First, buffer.Span);
             Entered.TrySetResult();
             if (Failure is not null) throw Failure;
-            try { if (Progress) { await Task.Delay(80, ct); buffer.Span[0] = (byte)'x'; return 1; } await Release.Task.WaitAsync(ct); ct.ThrowIfCancellationRequested(); return 0; }
+            try { if (Progress && ProgressReads-- > 0) { await Task.Delay(80, ct); buffer.Span[0] = (byte)'x'; return 1; } await Release.Task.WaitAsync(ct); ct.ThrowIfCancellationRequested(); return 0; }
             catch (OperationCanceledException) { Cancelled.TrySetResult(); if (Wrap) throw new IOException("exception-canary"); throw; }
         }
         // StreamContent/HttpContent may both dispose the same stream; count its idempotent release.
