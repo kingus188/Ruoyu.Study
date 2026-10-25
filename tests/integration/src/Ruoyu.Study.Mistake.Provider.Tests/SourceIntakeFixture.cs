@@ -34,6 +34,7 @@ using Ruoyu.Study.Mistake.Host;
 using Ruoyu.Study.Mistake.HttpContracts;
 using Ruoyu.Study.Mistake.Host.Services;
 using Ruoyu.Study.Mistake.Host.Services.Intake;
+using Ruoyu.Study.Mistake.Host.Services.Layout;
 using Ruoyu.Study.Mistake.Host.Services.VlImageAnalysis;
 using Ruoyu.Study.Mistake.Service.Intake;
 using Ruoyu.Study.Mistake.Service.Services;
@@ -63,6 +64,7 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
     internal bool TargetsEnabled { get; set; }
     internal bool HandoffsEnabled { get; set; }
     internal bool ReturnsEnabled { get; set; }
+    internal bool LayoutEnabled { get; set; }
     internal Func<string,string,Task>? Copy { get; set; }
     internal WebApplication? App { get; private set; }
     internal HttpClient? Client { get; private set; }
@@ -166,6 +168,17 @@ internal sealed class SourceIntakeFixture : IAsyncDisposable
         builder.Services.AddSingleton(new StudentCapabilityOptions{Enabled=true});
         builder.Services.AddSingleton(new MistakeApiResourceAuthOptions{Enabled=resource});builder.Services.AddScoped<IMistakeApiResourceAuthorizationService,MistakeApiResourceAuthorizationService>();
         builder.Services.AddScoped<IReanalyzeJobRepository,ReanalyzeJobRepository>();builder.Services.AddScoped<IReanalyzeJobService,ReanalyzeJobService>();
+        // Administrative layout operations (IKQA2P): the enqueue command, durable read
+        // views and the HTTP-surface adapter are always registered; the worker is
+        // deliberately not hosted so jobs stay Queued and endpoint scenarios stay
+        // deterministic. The fake scoped key proves the credential value never reaches
+        // any response.
+        builder.Services.AddSingleton(new LayoutCapabilityOptions(LayoutEnabled));
+        builder.Services.AddSingleton(new StructaDocLayoutOptions {
+            BaseUrl="https://structadoc-layout.invalid", ApiKey="secret-layout-key-value",
+            PerImageBudgetSeconds=180, MaxConcurrentExchanges=4, MaxResponseBytes=4*1024*1024});
+        builder.Services.AddScoped<LayoutJobService>();builder.Services.AddScoped<ILayoutJobService>(s=>s.GetRequiredService<LayoutJobService>());
+        builder.Services.AddScoped<LayoutJobAdminService>();builder.Services.AddScoped<ILayoutJobAdminService>(s=>s.GetRequiredService<LayoutJobAdminService>());
         if(handoffWorker)builder.Services.AddHostedService<SourceHandoffWorker>();
         App=builder.Build();App.UseAuthentication();App.UseAuthorization();App.MapMistakeHttpEndpoints(strict);await App.StartAsync();
         Client=new HttpClient(tls ? Source.CreateTrustedHandler() : new HttpClientHandler{UseProxy=false}){BaseAddress=new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single())};

@@ -198,6 +198,22 @@ def main():
             expected['x-ruoyu']['versionChange'] = transition
             rejected = expected != current
             if rejected:
+                # Later reviewed additive evolution of the current artifact (new
+                # routes/schemas) must remain additive everywhere and leave the
+                # historical transition shell — everything outside paths, schemas,
+                # the derived operation count and the transition metadata — intact.
+                def shell(document):
+                    remainder = copy.deepcopy(document)
+                    remainder.pop('paths', None)
+                    remainder.get('components', {}).pop('schemas', None)
+                    x_ruoyu = remainder.get('x-ruoyu', {})
+                    x_ruoyu.pop('businessOperationCount', None)
+                    x_ruoyu.pop('versionChange', None)
+                    return remainder
+                rejected = (not args.allow_additive
+                    or any(item['breaking'] for item in differences(expected, current))
+                    or shell(expected) != shell(current))
+            if rejected:
                 errors.append('The v2 to v3 transition only changes the two exact reviewed availability semantics and publication version.')
         else:
             approved = set()

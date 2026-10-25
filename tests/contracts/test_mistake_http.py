@@ -96,7 +96,7 @@ class ContractDriftTests(unittest.TestCase):
             baseline.write_text(json.dumps(previous))
             def run():
                 mutation.write_text(json.dumps(self.changed))
-                return subprocess.run([sys.executable,str(Path(gate.__file__)),'--baseline',str(baseline),'--artifact',str(mutation)],capture_output=True,text=True)
+                return subprocess.run([sys.executable,str(Path(gate.__file__)),'--baseline',str(baseline),'--artifact',str(mutation),'--allow-additive'],capture_output=True,text=True)
             self.assertEqual(0, run().returncode)
             self.changed['paths']['/api/mistakes']['get']['security'] = []
             self.assertEqual(1, run().returncode)
