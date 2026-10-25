@@ -9,7 +9,23 @@ const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve() }
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 const png = 'data:image/png;base64,iVBORw0KGgo='
 const image = { name: 'question.png', type: 'image/png', size: 8 }
-function harness(key = 'account-a:student-a') {
+const compressed = 'data:image/jpeg;base64,' + 'Q'.repeat(64)
+const cannotCompress = '当前浏览器无法压缩这张图片，请选择较小的图片。'
+// Controlled createImageBitmap/canvas substitutes: one deferred decode, recorded draw/encode calls.
+function compressionStubs(bitmap = { width: 4096, height: 3072 }, encoded = { name: 'compressed.jpg', size: 1024 }) {
+  const evidence = { decodes: [], draws: [], encodes: [], closed: 0 }
+  const pendingDecodes = []
+  class Context { drawImage(...args) { evidence.draws.push(args) } }
+  class Canvas {
+    getContext(type) { return type === '2d' ? new Context() : null }
+    toBlob(callback, type, quality) { evidence.encodes.push({ type, quality }); callback(encoded) }
+  }
+  const document = { createElement: () => new Canvas() }
+  const createImageBitmap = (file, options) => { evidence.decodes.push({ file, options }); const value = deferred(); pendingDecodes.push(value); return value.promise }
+  return { globals: { document, createImageBitmap }, evidence, pendingDecodes,
+    resolveDecode: (override = bitmap) => pendingDecodes.shift().resolve({ ...override, close() { evidence.closed++ } }) }
+}
+function harness(key = 'account-a:student-a', globals = {}) {
   const owner = vue.ref(key), created = [], revoked = [], effects = [], requests = [], files = [], responses = []
   const timers = new Map(); let now = 0, timerId = 0
   class FileReader {
@@ -24,7 +40,7 @@ function harness(key = 'account-a:student-a') {
     URL: { createObjectURL: file => { created.push(file.name); return `blob:fixture-${created.length}` }, revokeObjectURL: url => revoked.push(url) },
     localStorage: { setItem: (...args) => effects.push(['storage', ...args]) }, sessionStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
     console: { log: (...args) => effects.push(['log', ...args]), error: (...args) => effects.push(['log', ...args]) },
-  })
+    ...globals })
   const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useAiTutor.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(require,exports){${code}\n})`, context)(() => vue, context.exports)
@@ -206,12 +222,105 @@ test('stop preserves partial display, releases reader and never commits or repla
 
 test('file cancellation, validation, stale preview errors, replacement and disposal release URLs', async () => {
   const h = harness(), s = h.state
-  await s.selectImage({ ...image, type: 'image/svg+xml' }); await s.selectImage({ ...image, size: 4500000 }); assert.equal(h.files.length, 0)
+  await s.selectImage({ ...image, type: 'image/svg+xml' })
+  assert.equal(s.error.value, '请选择 JPEG、PNG 或 WebP 图片。', 'format rejection names only the format cause')
+  await s.selectImage({ ...image, size: 4500000 })
+  assert.equal(s.error.value, cannotCompress, 'over-budget files without the compression capability keep the plain rejection')
+  assert.equal(h.files.length, 0)
   let pending = s.selectImage(image); h.files[0].finish(); await pending
   pending = s.selectImage(image); h.files[1].finish(); await pending; assert.equal(h.revoked.length, 1)
   s.previewFailed('blob:fixture-1'); assert.ok(s.preview.value); s.previewFailed('blob:fixture-2'); assert.equal(s.preview.value, null); assert.equal(h.revoked.length, 2)
   pending = s.selectImage(image); h.files[2].finish(); await pending; h.stop(); assert.equal(h.revoked.length, 3)
   const empty = harness(null); empty.state.draft.value = 'question'; await empty.state.send(); await empty.state.selectImage(image); assert.equal(empty.requests.length, 0); assert.equal(empty.files.length, 0); empty.stop()
+})
+
+test('in-budget files bypass compression entirely and keep the byte-for-byte FileReader staging path', async () => {
+  const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
+  const pending = s.selectImage(image)
+  assert.equal(stubs.evidence.decodes.length, 0, 'no decode is attempted')
+  h.files[0].finish(); await pending
+  assert.equal(stubs.evidence.draws.length, 0); assert.equal(stubs.evidence.encodes.length, 0, 'no canvas is touched')
+  assert.equal(h.files[0].input, image, 'the original file itself is read')
+  assert.deepEqual(h.created, ['question.png'], 'the preview URL comes from the original file')
+  assert.equal(s.preview.value.image, png); assert.equal(s.error.value, ''); assert.equal(s.busy.value, false); assert.equal(s.phase.value, 'idle')
+  await answer(h)
+  assert.equal(h.requests[0].body.messages[0].image, png, 'the untouched data URL is sent')
+  h.stop()
+})
+
+test('one over-budget file gets a single EXIF-oriented 2560px JPEG compression before staging', async () => {
+  const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
+  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 4500000 }
+  const pending = s.selectImage(big)
+  assert.equal(stubs.evidence.decodes.length, 1, 'the decode starts immediately inside the image phase')
+  stubs.resolveDecode(); await tick()
+  assert.equal(stubs.evidence.decodes.length, 1)
+  assert.equal(stubs.evidence.decodes[0].file, big, 'the original file is what gets decoded')
+  assert.equal(stubs.evidence.decodes[0].options.imageOrientation, 'from-image', 'EXIF orientation is applied by the decoder before re-encoding')
+  const draw = stubs.evidence.draws[0]
+  assert.equal(draw[3], 2560); assert.equal(draw[4], 1920, 'the long edge is capped at 2560 px with the aspect ratio kept, never upscaled')
+  assert.deepEqual(stubs.evidence.encodes, [{ type: 'image/jpeg', quality: 0.85 }], 'exactly one JPEG re-encode attempt')
+  assert.equal(stubs.evidence.closed, 1, 'the decoded bitmap is released')
+  assert.equal(h.files.length, 1); assert.equal(h.files[0].input.name, 'compressed.jpg', 'the compressed blob is what gets read')
+  h.files[0].finish(compressed); await pending
+  assert.deepEqual(JSON.parse(JSON.stringify(s.preview.value)), { url: 'blob:fixture-1', name: 'photo.jpg', image: compressed }, 'the preview stages the compressed bytes under the original name')
+  assert.equal(s.error.value, ''); assert.equal(s.busy.value, false); assert.equal(s.phase.value, 'idle')
+  await answer(h)
+  assert.equal(h.requests[0].body.messages[0].image, compressed, 'the compressed data URL is what reaches the wire')
+  h.stop()
+})
+
+test('a compression result that still exceeds the budget is rejected by cause and stages nothing', async () => {
+  const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
+  const prefix = 'data:image/jpeg;base64,'
+  const pending = s.selectImage({ name: 'huge.png', type: 'image/png', size: 9000000 })
+  stubs.resolveDecode({ width: 6000, height: 8000 }); await tick()
+  h.files[0].finish(prefix + 'A'.repeat(6000001 - prefix.length)); await pending
+  assert.equal(s.error.value, '图片压缩后仍然超过 6,000,000 个字符（约 4.5 MB），请选择较小的图片。')
+  assert.equal(s.preview.value, null); assert.equal(h.created.length, 0); assert.equal(s.busy.value, false); assert.equal(s.phase.value, 'idle')
+  assert.equal(h.requests.length, 0)
+  h.stop()
+})
+
+test('missing capability, failed decode and a null encoded blob all degrade to the same safe rejection', async () => {
+  const plain = harness(), s = plain.state
+  await s.selectImage({ name: 'big.jpg', type: 'image/jpeg', size: 4500000 })
+  assert.equal(s.error.value, cannotCompress); assert.equal(plain.files.length, 0); assert.equal(s.preview.value, null); assert.equal(s.busy.value, false)
+  plain.stop()
+  const failing = compressionStubs(), fh = harness('account-a:student-a', failing.globals)
+  const decode = fh.state.selectImage({ name: 'big2.jpg', type: 'image/jpeg', size: 4500000 })
+  failing.pendingDecodes[0].reject(new TypeError('The source image could not be decoded.'))
+  await decode
+  assert.equal(fh.state.error.value, cannotCompress, 'engine decode failures never leak their raw message')
+  assert.equal(fh.files.length, 0); assert.equal(fh.state.preview.value, null)
+  fh.stop()
+  const nullBlob = compressionStubs({ width: 3000, height: 4000 }, null), nh = harness('account-a:student-a', nullBlob.globals)
+  const encode = nh.state.selectImage({ name: 'big3.jpg', type: 'image/jpeg', size: 4500000 })
+  nullBlob.resolveDecode(); await tick(); await encode
+  assert.equal(nh.state.error.value, cannotCompress); assert.equal(nh.created.length, 0)
+  nh.stop()
+})
+
+test('student change or disposal during compression discards the late result without touching the replacement', async () => {
+  const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
+  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 4500000 }
+  const pending = s.selectImage(big)
+  h.owner.value = 'account-a:student-b'
+  assert.equal(s.busy.value, false); assert.equal(s.preview.value, null)
+  stubs.resolveDecode(); await tick()
+  assert.equal(h.files.length, 0, 'a replaced session never reads the compressed bytes')
+  await pending
+  assert.equal(s.error.value, '', 'the late completion cannot write an error into the replacement session')
+  assert.equal(s.preview.value, null)
+  s.draft.value = 'new session question'; const replacement = s.send(); const output = stream(h)
+  output.write('new session answer'); output.end(); await replacement
+  assert.equal(last(h), 'new session answer'); assert.equal(s.history.value.length, 2)
+  const late = compressionStubs(), lh = harness('account-a:student-a', late.globals)
+  const disposed = lh.state.selectImage(big)
+  lh.stop()
+  late.resolveDecode(); await disposed
+  assert.deepEqual(lh.effects, [], 'a disposed conversation performs no observable work after the late result')
+  assert.equal(lh.files.length, 0)
 })
 
 test('message exhaustion and rejected input keep all visible/history data without sending or truncation', async () => {
