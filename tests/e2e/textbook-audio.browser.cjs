@@ -171,6 +171,13 @@ async function main() {
   requireCase(shown.indexOf(title(audio2.fileName)) === shown.indexOf(title(audio1.fileName)) + 1 && shown.indexOf(title(audio1.fileName)) >= 0, 'student_directory_order')
   cases.real_student_directory_order = true
   cases.no_plan_document_directory = true
+  // Choosing a text starts continuous playback at its first recording.
+  await learner.getByRole('heading', { name: title(audio1.fileName), exact: true }).waitFor()
+  await learner.waitForFunction(() => window.__textbookNativeAudio.length === 1 && window.__textbookNativeAudio[0].readyState >= 2)
+  cases.selection_starts_continuous_playback = true
+  // The remaining stages exercise manual controls one recording at a time.
+  await learner.getByLabel('自动连播', { exact: true }).uncheck()
+  await learner.getByRole('button', { name: '停止', exact: true }).click()
 
   stage('same_origin_relay_range_decode_controls')
   const linked = await studentGet(playbackRoute(nodeA, audio1))

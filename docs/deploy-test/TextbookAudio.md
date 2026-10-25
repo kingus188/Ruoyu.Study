@@ -152,7 +152,8 @@ The case checks: hosted administrator login and session; available Doctheca audi
 storage without storage locations; import metadata and saved links; the owned document
 in the student's documents list with its pruned tree; no vocabulary plan; the
 same-origin relative playback link and an anonymous `Range: bytes=0-127` 206 relay;
-tampered and node-mismatched tokens refused; Chromium PCM decode; native
+tampered and node-mismatched tokens refused; Chromium PCM decode; choosing a text
+starting continuous playback on one shared media element; with 自动连播 off, native
 pause/seek/speed/loop; previous/next within and across nodes with media release; real
 60-second expiry with exactly one renewal preserving the latest intent; unlink refusing
 new and already-issued links, relink restoring; an unlinked student refused; delayed
