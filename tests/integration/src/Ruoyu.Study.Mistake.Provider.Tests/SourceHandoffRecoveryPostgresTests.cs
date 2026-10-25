@@ -20,7 +20,7 @@ public sealed class SourceHandoffRecoveryPostgresTests
         await using var f=await SourceIntakeFixture.CreateAsync(initialize:false);await using var db=f.Context();
         var target=db.Database.GetMigrations().Take(version).Last();await db.GetService<IMigrator>().MigrateAsync(target);
         await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
-        Assert.Equal(12,(await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(13,(await db.Database.GetAppliedMigrationsAsync()).Count());
         await f.SqlAsync("ALTER TABLE source_handoff ADD COLUMN unrecognized text");
         await Assert.ThrowsAsync<InvalidOperationException>(()=>DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance));
         await Assert.ThrowsAsync<InvalidOperationException>(()=>DatabaseInitializer.UpgradeToTargetAsync(db,f.Name));

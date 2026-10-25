@@ -30,9 +30,9 @@ public sealed class LegacyReturnJournalPostgresTests
         }
         var results = await Task.WhenAll(UpgradeAsync(), UpgradeAsync());
         Assert.Single(results.Where(r => r.Upgraded));
-        Assert.All(results, r => Assert.Equal(12, r.ToVersion));
+        Assert.All(results, r => Assert.Equal(13, r.ToVersion));
         await using var after = f.Context();
-        Assert.Equal(12, (await after.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(13, (await after.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await after.LegacyReturns.ToListAsync());
         Assert.False((await DatabaseInitializer.UpgradeToTargetAsync(after)).Upgraded);
         async Task<DatabaseUpgradeResult> UpgradeAsync() { await using var db = f.Context(); return await DatabaseInitializer.UpgradeToTargetAsync(db); }
