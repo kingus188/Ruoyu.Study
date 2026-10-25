@@ -116,7 +116,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             {
                 var code = AiTutorJson.String(error, "code"); var message = AiTutorJson.String(error, "message");
                 var status = (int)response.StatusCode;
-                if (message is not null && code is not null && (status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED"
+                if (message is not null && code is not null && (status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED" or "MODEL_UNAVAILABLE"
                     || status == 413 && code == "PAYLOAD_TOO_LARGE" || status == 502 && code == "LLM_UNAVAILABLE")) return Error(status, code, message);
             }
         }

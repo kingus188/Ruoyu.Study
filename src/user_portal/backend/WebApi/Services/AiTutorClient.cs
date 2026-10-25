@@ -99,7 +99,7 @@ public sealed class AiTutorClient(IHttpClientFactory factory, AiTutorOptions opt
             if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
             {
                 var code = AiTutorJson.String(error, "code"); var message = AiTutorJson.String(error, "message");
-                var allowed = status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED"
+                var allowed = status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED" or "MODEL_UNAVAILABLE"
                     || status == 413 && code == "PAYLOAD_TOO_LARGE"
                     || !solve && status == 422 && code == "PROBLEM_UNRECOGNIZED"
                     || status == 502 && (code == "LLM_UNAVAILABLE" || solve && code == "SOLVE_FAILED");
@@ -108,6 +108,58 @@ public sealed class AiTutorClient(IHttpClientFactory factory, AiTutorOptions opt
             return Upstream(ct);
         }
         catch (Exception ex) when (ex is JsonException or DecoderFallbackException) { return Upstream(ct); }
+    }
+
+    private static readonly TimeSpan ModelsTimeout = TimeSpan.FromSeconds(10);
+    private const int MaxModels = 50;
+    private const int MaxModelLabel = 60;
+
+    /// <summary>Read-only list of models a caller may pin with "model"; only ids and labels are forwarded.</summary>
+    public async Task<IActionResult> ModelsAsync(HttpContext context)
+    {
+        using var deadline = new CancellationTokenSource(ModelsTimeout);
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, context.RequestAborted);
+        var ct = operation.Token;
+        try
+        {
+            if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
+            using var outbound = new HttpRequestMessage(HttpMethod.Get, new Uri(options.BaseAddress, "api/v1/models"));
+            outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var client = factory.CreateClient(HttpClientName);
+            using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
+            // Providers before model selection have no list and answer 404; that stays a safe upstream error.
+            if ((int)response.StatusCode != 200 || !AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)
+                || response.Content.Headers.ContentLength > AiTutorJson.MaxBytes) return Upstream(ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            var bytes = await AiTutorJson.ReadAsync(stream, response.Content.Headers.ContentLength, ct);
+            if (bytes is null) return Upstream(ct);
+            ct.ThrowIfCancellationRequested();
+            using var json = AiTutorJson.Parse(bytes);
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("models", out var models)
+                || models.ValueKind != JsonValueKind.Array || models.GetArrayLength() > MaxModels) return Upstream(ct);
+            var items = new List<string>();
+            foreach (var model in models.EnumerateArray())
+            {
+                if (model.ValueKind != JsonValueKind.Object) return Upstream(ct);
+                var id = AiTutorJson.String(model, "id"); var label = AiTutorJson.String(model, "label");
+                if (!AiTutorJson.IsModelId(id) || label is null || AiTutorJson.CodePoints(label) > MaxModelLabel) return Upstream(ct);
+                items.Add(Encoding.UTF8.GetString(AiTutorJson.Serialize(new Dictionary<string, string> { ["id"] = id!, ["label"] = label }, escapeUnicode: false)!));
+            }
+            return new ContentResult { StatusCode = 200, ContentType = "application/json; charset=utf-8", Content = "{\"models\":[" + string.Join(",", items) + "]}" };
+        }
+        catch (Exception) when (context.RequestAborted.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(context.RequestAborted);
+        }
+        catch (Exception ex) when (deadline.IsCancellationRequested || ex is OperationCanceledException || HasTimeout(ex))
+        {
+            logger.LogWarning("AI Tutor request failed: {Category}", "timeout");
+            return Error(504, "AI_TUTOR_TIMEOUT", "AI Tutor timed out.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or DecoderFallbackException)
+        {
+            return Upstream(context.RequestAborted);
+        }
     }
 
     private static bool HasTimeout(Exception ex) => ex is TimeoutException || ex.InnerException is not null && HasTimeout(ex.InnerException);

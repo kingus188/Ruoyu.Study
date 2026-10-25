@@ -79,9 +79,24 @@ internal static class AiTutorJson
         or '\u0020' or '\u00a0' or '\u1680' or >= '\u2000' and <= '\u200a' or '\u2028' or '\u2029'
         or '\u202f' or '\u205f' or '\u3000' or '\ufeff';
 
+    // Provider model ids are lowercase letters, digits and hyphens (1–32), matching ai-tutor.
+    internal static bool IsModelId(string? value) => value is { Length: >= 1 and <= 32 }
+        && (char.IsAsciiLetterLower(value[0]) || char.IsAsciiDigit(value[0]))
+        && value.All(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) || ch == '-');
+
+    // Optional top-level "model": absent is fine; present must be a valid id string.
+    private static bool Model(JsonElement root, out string? model)
+    {
+        model = null;
+        if (!root.TryGetProperty("model", out _)) return true;
+        model = String(root, "model");
+        return IsModelId(model);
+    }
+
     internal static Dictionary<string, string>? Request(JsonElement root, bool solve)
     {
         if (root.ValueKind != JsonValueKind.Object) return null;
+        if (!Model(root, out var model)) return null;
         var fields = new Dictionary<string, string>();
         var image = String(root, "image");
         if (root.TryGetProperty("image", out _) && (image is null || CodePoints(image) > 6_000_000
@@ -105,6 +120,7 @@ internal static class AiTutorJson
             if (text is not null && CodePoints(text) > 2000 || (text?.Length > 0) == (image?.Length > 0)) return null;
             if (text?.Length > 0) fields["text"] = text;
         }
+        if (model is not null) fields["model"] = model;
         return fields;
     }
 
@@ -118,6 +134,7 @@ internal static class AiTutorJson
             if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
             reasoning = flag.ValueKind == JsonValueKind.True;
         }
+        if (!Model(root, out var model)) return null;
         if (!root.TryGetProperty("messages", out var messages)
             || messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() is < 1 or > 80) return null;
         var projected = new List<Dictionary<string, string>>();
@@ -141,7 +158,9 @@ internal static class AiTutorJson
         invalid = false;
         using var output = new MemoryStream();
         output.Write("{\"messages\":["u8);
-        var suffix = reasoning ? "],\"reasoning\":true}"u8 : "]}"u8;
+        // Only forward set options; a model id is ASCII-only and needs no escaping.
+        var suffix = Encoding.ASCII.GetBytes("]" + (reasoning ? ",\"reasoning\":true" : "")
+            + (model is null ? "" : ",\"model\":\"" + model + "\"") + "}");
         var firstMessage = true;
         foreach (var fields in projected)
         {
