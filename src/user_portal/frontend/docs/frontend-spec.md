@@ -486,8 +486,13 @@ Sections); recordings keep server order and show the file name without its
 extension; duration comes from media metadata (`--:--` before it arrives).
 With “自动连播” (default on) choosing a node plays its playlist through and stops
 after the last recording; off, a node only lists and each recording plays alone.
-Below 768 px the outline folds into a “当前课文 / 更换课文” bar after a choice and
-the compact player docks above the tab bar. The composable also measures actual
+Books are radio cards and Units are cards with Section chips; after a choice the
+picker folds into a “当前课文 / 更换” line and, below 768 px, the compact player
+docks above the tab bar. The last choice is remembered per student in
+`localStorage` (IDs only) and resumes playing on entry; `unlockTextbookAudio()`
+runs inside the tap that opens 听课文. The next link is prefetched so the ended
+event can switch and play at once on a locked phone; Media Session drives the
+lock-screen controls. The composable also measures actual
 playback per recording and reports it to `PUT /api/textbook-audio/listening/{id}`
 (ADR-0022): at the first progress, every 30 s of listening, on pause/end/switch,
 and with `keepalive` when the page hides or unmounts; failures never affect playback. The five main destinations are

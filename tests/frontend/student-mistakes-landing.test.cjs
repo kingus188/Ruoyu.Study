@@ -22,7 +22,7 @@ const loginData = { success: true, accessToken: 'fixture-token', refreshToken: '
 
 function harness() {
   const storage = new Map(), cache = new Map(), toasts = []
-  const scope = vue.effectScope()
+  const scope = vue.effectScope(), unlocks = []
   const context = vm.createContext({ Response, AbortController, Error, URLSearchParams, atob, console,
     setTimeout: () => 0, clearTimeout: () => {},
     window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { addEventListener: () => {}, removeEventListener: () => {} },
@@ -38,6 +38,7 @@ function harness() {
       if (name === '@/composables/useAuth' || name === './composables/useAuth') return load(path.join(frontend, 'src/composables/useAuth.ts'))
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
+      if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => { unlocks.push(true) } }
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
       throw new Error(`Unexpected import ${name}`)
@@ -57,7 +58,7 @@ function harness() {
     const render = load(filename + '.render', template.code).render
     return { ui, render: () => rendered(() => render({}, [], props, vue.proxyRefs(ui), {}, {})) }
   }
-  return { auth, toasts, stop: () => scope.stop(),
+  return { auth, toasts, unlocks, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
     card: (record, emit) => component(path.join(frontend, 'src/components/UploadRecordCard.vue'), vue.reactive({ record }), emit),
@@ -112,7 +113,9 @@ test('日常 shows its modules above the vocabulary sections and 听课文 hosts
     assert.equal(view.named('/TextbookAudio.vue').length, 0)
     assert.match(view.text, /今日/); assert.match(view.text, /计划/); assert.match(view.text, /统计/)
     assert.doesNotMatch(view.text, /教材录音/)
+    assert.equal(h.unlocks.length, 0)
     app.ui.setDailyModule('listening'); await settle()
+    assert.equal(h.unlocks.length, 1, 'opening 听课文 unlocks audio inside the tap')
     view = app.render()
     assert.equal(view.named('/DailyModules.vue')[0].props.active, 'listening')
     assert.equal(view.named('/TextbookAudio.vue').length, 1)

@@ -31,9 +31,12 @@ The “日常” page's 听课文 module hosts `TextbookAudio` and `useTextbookA
 背单词 keeps its three sections “今日 / 计划 / 统计”. The player reads the
 routes above directly through `useAuth.apiFetch`, without loading or creating
 a vocabulary plan. Students browse, read-only, every document with audio and
-pick texts themselves: a document select (server title order), then the
-structure outline in depth-first order. Every node of the pruned tree is
-selectable and shows its subtree recording count. A selected node's playlist
+pick texts themselves. Books are radio cards (server title order) showing
+subject, grade and recording count; a single book opens by itself. Each
+top-level node (Unit) is a card in directory order whose header plays the
+whole Unit and whose chips play one Section (deeper levels are indented
+chips). Every node shows its subtree recording count; “Unit 3 Title” style
+names show the label large and the title underneath. A selected node's playlist
 is its own recordings followed by each descendant's, in directory order (a
 Unit plays its Sections); rows from a descendant name their node. Recordings
 keep server order within a node and show the file name without its extension.
@@ -57,14 +60,33 @@ comes from media metadata; before it arrives the player shows `--:--`.
 Controls use native labeled buttons, selects, checkboxes and range input,
 with visible keyboard focus.
 
-One shared media element plays every recording. Each tap that chooses a node,
-a recording or play first starts that element on a few milliseconds of
-generated silence, so phone browsers (iOS Safari in particular) allow the
-later, network-delayed first recording and every continued recording to play
-without another tap. Below 768 px the outline folds into a “当前课文” bar with
-“更换课文” after a choice, the playlist scrolls into view, and a compact player
-stays docked above the tab bar; wider screens keep the outline beside the
-playlist.
+The last explicit choice (book, and lesson if any) is remembered per student
+in this browser's `localStorage` under `textbookAudio:lastChoice:{studentId}`
+as document and node IDs only. Opening 听课文 reopens that book and lesson and,
+while continuous playback is on, starts playing it without another choice.
+A remembered book or lesson that no longer exists is forgotten (a missing
+lesson keeps the book). Other devices and cleared site data start fresh.
+
+One shared, page-level media element plays every recording. The tap that
+opens 听课文 (its module card, or the 日常 tab when 听课文 is the open module),
+and each tap that chooses a book, lesson, recording or play, first starts that
+element on a few milliseconds of generated silence, so phone browsers (iOS
+Safari in particular) allow the later, network-delayed resumed or first
+recording and every continued one. If a browser still refuses, the player
+shows “点击「播放」开始收听”.
+
+While a recording plays, the next recording's link is fetched in advance.
+When the recording ends, the ended event switches the same element to that
+link and calls `play()` at once, with nothing awaited, so playback continues
+on a locked screen where the page would otherwise be suspended before a new
+network request finished. A missing, failed or soon-expiring (under 10 s)
+prefetched link falls back to fetching it as before. The Media Session API
+shows the recording, lesson path and book on the lock screen and maps its
+play, pause, previous, next and seek controls to the player; leaving clears it.
+
+After a lesson is chosen or resumed, the picker folds into one line with the
+book, the lesson path and “更换”; the playlist follows and, below 768 px, a
+compact player stays docked above the tab bar.
 
 The current playback attempt can renew once when a link is already expired
 or the native player reports a network error. A link must identify the
@@ -84,8 +106,8 @@ logout and unmount invalidate owned requests and callbacks before aborting
 requests and detaching media handlers, pausing, clearing `src` and loading
 the empty player. Late HTTP, JSON, metadata, media-error and play-promise
 completions cannot restore an old player. Only one media element exists.
-Selection, progress and links stay in page memory, with no storage, console
-or analytics writes. The native media request is separate from authenticated
+Apart from the remembered choice IDs, selection, progress and links stay in
+page memory, with no other storage, console or analytics writes. The native media request is separate from authenticated
 `apiFetch`: it is a same-origin request to the anonymous content route,
 carries no Portal Bearer header and needs no CORS mode. Real Doctheca,
 storage, identity and device acceptance remain deployment checks, including
@@ -108,7 +130,8 @@ For the frontend, run `npm ci` and `npm run build` in `frontend/`, then
 The focused tests execute the production composable and compile/render the
 actual Vue component with controlled HTTP and Audio substitutes. They cover
 the document/tree/node selection and player event model, Unit/Section
-playlists, continuous playback and its stop, manual mode, listening measurement and reporting, the shared element
+playlists, continuous playback and its stop, manual mode, the remembered choice and resume, link prefetch and the
+gapless switch in the ended event, Media Session controls, listening measurement and reporting, the shared element
 and its tap unlock, cross-node order, strict link validation, one renewal,
 latest intent/seek, stale responses/events, failures, labels and media release.
 Keep existing vocabulary-learning and login regressions passing.

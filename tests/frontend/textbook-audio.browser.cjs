@@ -24,14 +24,19 @@ async function open(width, height) {
 }
 async function openListening(page) {
   await page.locator('button.daily-module').filter({ hasText: '听课文' }).click()
-  await page.getByLabel('教材', { exact: true }).selectOption(fixture.documents[0].id)
+  // A remembered lesson may already be open; the picker then sits behind 更换.
+  await page.locator('.book-card, .outline-summary').first().waitFor()
+  const reopen = page.getByRole('button', { name: '更换', exact: true })
+  if (await reopen.isVisible()) await reopen.click()
+  await page.locator(`.book-card[data-document-id="${fixture.documents[0].id}"]`).click()
   await page.getByRole('navigation', { name: '课文目录' }).waitFor()
 }
-// DOM lookup: on phones the folded outline is hidden from the accessibility tree but keeps its state.
-const node = (page, name) => page.locator('.audio-outline .outline-node').filter({ has: page.locator('.outline-name', { hasText: new RegExp('^' + name + '$') }) })
-// On phones the outline folds away after a choice; reopen it the way a student would.
+// DOM lookup: the folded picker is hidden from the accessibility tree but keeps its state.
+// Matched by the node path in its title: a top-level name, or the last path segment of a deeper node.
+const node = (page, name) => page.locator(`.lesson-picker .lesson-node[title="${name}"], .lesson-picker .lesson-node[title$="> ${name}"]`)
+// The picker folds into the current-lesson line after a choice; reopen it the way a student would.
 async function choose(page, name) {
-  const reopen = page.getByRole('button', { name: '更换课文', exact: true })
+  const reopen = page.getByRole('button', { name: '更换', exact: true })
   if (await reopen.isVisible()) await reopen.click()
   await node(page, name).click()
 }
@@ -77,15 +82,14 @@ async function screenshot(page, name) {
     check(sessions.size === 2 && [...sessions.values()].every(row => row.authorization && row.studentId === fixture.students[0].id && row.scopeNodeId === row.nodeId
       && row.listenedMs > 0 && row.listenedMs <= 1500 && row.completed === true && row.durationMs > 0) && new Set([...sessions.values()].map(row => row.visitId)).size === 1,
       `each played recording reports actual listening with the student's bearer in one visit ${JSON.stringify([...sessions.values()])}`)
+    check(await page.locator('.outline-summary').isVisible() && !(await page.locator('.audio-picker').isVisible())
+      && (await page.locator('.summary-copy').innerText()).includes('Unit 1 问候 > Section A'), 'the picker folds into the current-lesson line')
     if (phone) {
-      check(await page.locator('.outline-summary').isVisible() && !(await page.locator('.audio-outline').isVisible()), 'phones fold the outline into the current-lesson bar')
       const layout = await page.evaluate(() => {
         const view = document.querySelector('.portal-view').getBoundingClientRect(), player = document.querySelector('.audio-player').getBoundingClientRect(), first = document.querySelector('.audio-track').getBoundingClientRect()
         return { firstVisible: first.top >= view.top && first.bottom <= player.top, playerVisible: player.top >= view.top && player.bottom <= view.bottom + 1, sticky: getComputedStyle(document.querySelector('.audio-player')).position === 'sticky' }
       })
       check(layout.firstVisible && layout.playerVisible && layout.sticky, `the playlist and the bottom-docked player are on screen ${JSON.stringify(layout)}`)
-    } else {
-      check(await page.locator('.audio-outline').isVisible() && !(await page.locator('.outline-summary').isVisible()), 'desktop keeps the outline beside the playlist')
     }
     await noOverflow(page); await screenshot(page, `textbook-${width}-continuous`)
 
@@ -134,6 +138,13 @@ async function screenshot(page, name) {
     await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
     check(await page.locator('.audio-track').count() === 3 && links() === beforeUnit + 3, 'a Unit plays all three recordings of its Sections')
     check(JSON.stringify(await page.locator('.track-copy small').allTextContents()) === JSON.stringify(['Section A', 'Section A', 'Section B']), 'Unit rows name the Section of each recording')
+    // Leaving and coming back reopens the remembered Unit and plays it without another choice.
+    const beforeResume = links()
+    await page.getByRole('button', { name: '我的', exact: true }).click()
+    await page.getByRole('button', { name: '日常', exact: true }).click()
+    await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
+    check(links() === beforeResume + 3 && (await page.locator('.summary-copy').innerText()).includes('Unit 1 问候'), 'returning resumes and plays the remembered Unit')
+    check(await page.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith('textbookAudio:lastChoice:') && !value.includes('token'))), 'only the choice, never a link, is stored')
     await page.getByLabel('自动连播', { exact: true }).uncheck()
 
     await control({ scenario: 'empty' }); await choose(page, 'Section B')
@@ -155,7 +166,7 @@ async function screenshot(page, name) {
     check(await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].every(value => !value.includes('fixture-token') && !value.includes('expiresAt'))), 'media links never enter browser storage')
     await control({ linkDelay: 0 }); await page.getByRole('button', { name: '日常', exact: true }).click(); await openListening(page); await choose(page, 'Section A')
     await page.locator('.student-switch').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
-    await page.waitForFunction(() => document.querySelector('.audio-selection select')?.value === '')
+    await page.waitForFunction(() => document.querySelector('.book-card') && !document.querySelector('.book-card[aria-checked="true"]') && !document.querySelector('.outline-summary'))
     check(await page.locator('.audio-player').count() === 0 && await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src') || audio.src.startsWith('data:'))), 'student switch clears native media and selection')
     await page.getByRole('button', { name: '我的', exact: true }).click(); await page.getByRole('button', { name: /退出登录/ }).click()
     check(await page.locator('.textbook-audio').count() === 0, 'logout unmounts textbook audio')

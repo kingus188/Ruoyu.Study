@@ -139,7 +139,20 @@ async function main() {
   await learner.getByRole('button', { name: '日常', exact: true }).click()
   // Leaf names repeat across units; the outline button's title carries the node's full path.
   const paths = {}
-  const outlineNode = node => learner.getByRole('navigation', { name: '课文目录' }).getByTitle(paths[node.id], { exact: true })
+  // DOM lookup by the full path in the title: a folded picker is hidden from the accessibility tree but keeps its state.
+  const outlineNode = node => learner.locator(`.lesson-picker .lesson-node[title=${JSON.stringify(paths[node.id])}]`)
+  // Book cards replace the select; a remembered lesson folds the picker behind 更换.
+  async function chooseLesson(node) {
+    const reopen = learner.getByRole('button', { name: '更换', exact: true })
+    if (await reopen.isVisible()) await reopen.click()
+    await outlineNode(node).click()
+  }
+  async function chooseBook() {
+    await learner.locator('.book-card, .outline-summary').first().waitFor()
+    const reopen = learner.getByRole('button', { name: '更换', exact: true })
+    if (await reopen.isVisible()) await reopen.click()
+    await learner.locator(`.book-card[data-document-id="${fixture.documentFileId}"]`).click()
+  }
   async function studentGet(route) {
     return learner.evaluate(async route => {
       const response = await fetch(route, { redirect: 'error', headers: { Authorization: 'Bearer ' + localStorage.getItem('authToken') } })
@@ -164,8 +177,8 @@ async function main() {
   collect(structure.body.data.nodes)
   requireCase(counts[nodeA.id] >= 2 && counts[nodeB.id] >= 1, 'pruned_tree_has_owned_nodes')
   await learner.locator('button.daily-module').filter({ hasText: '听课文' }).click()
-  await learner.getByLabel('教材', { exact: true }).selectOption(fixture.documentFileId)
-  await outlineNode(nodeA).click()
+  await chooseBook()
+  await chooseLesson(nodeA)
   await learner.locator('.audio-track').first().waitFor()
   const shown = await learner.locator('.audio-track strong').allTextContents()
   requireCase(shown.indexOf(title(audio2.fileName)) === shown.indexOf(title(audio1.fileName)) + 1 && shown.indexOf(title(audio1.fileName)) >= 0, 'student_directory_order')
@@ -315,7 +328,7 @@ async function main() {
   cases.missing_object_outage_restore = true
 
   stage('rapid_change_delayed_genuine_response')
-  await outlineNode(nodeA).click()
+  await chooseLesson(nodeA)
   await learner.locator('.audio-track').first().waitFor()
   let releaseOld, oldArrived
   const oldArrival = new Promise(resolve => { oldArrived = resolve })
@@ -377,8 +390,8 @@ async function main() {
   await learner.getByRole('button', { name: '当前学生 ' + nextStudentName, exact: true }).waitFor()
   await releaseBeforeStudentChange()
   requireCase(await learner.evaluate(() => window.__textbookNativeAudio.every(audio => audio.paused && !audio.getAttribute('src'))), 'student_change_releases_media')
-  await learner.getByLabel('教材', { exact: true }).selectOption(fixture.documentFileId)
-  await outlineNode(nodeA).click()
+  await chooseBook()
+  await chooseLesson(nodeA)
   await learner.getByRole('button', { name: '播放 ' + title(audio2.fileName), exact: true }).click()
   await learner.waitForFunction(() => window.__textbookNativeAudio.at(-1)?.readyState >= 2)
   const releaseBeforeLogout = await pendingPlayback(audio1)
