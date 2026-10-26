@@ -34,7 +34,7 @@
 ### 布局与组件
 
 - `PortalShell.vue`：响应式应用壳。桌面 `≥1024px` 显示左侧墨色 rail + 顶栏；更窄显示顶栏 + 底部五项 tabbar。未登录时隐藏导航，展示 `LoginLanding`。
-- `PageHead.vue`：页面标题、双语小标、说明与右侧注记。
+- 各一级页页头：仅保留带短横线的中英文眉题，省略重复的大标题、介绍说明与页头旁注。
 - `ProfilePanel.vue`：“我的”页的账号、关联学生、改密与退出。
 - `LoginLanding.vue`：未登录欢迎页；登录仍走共享 `LoginDialog`。
 
@@ -47,11 +47,11 @@ PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
-   ├─ 上传：PageHead + 代传卡片 + UploadZone + 指纹去重/AI/审核步骤
-   ├─ 记录：PageHead + RecordList(category="uploads", embedded)
-   ├─ 审核：PageHead + RecordList(category="pending", embedded)
-   ├─ 错题：PageHead + RecordList(category="mistake", embedded)
-   └─ 我的：PageHead + ProfilePanel（关联学生、改密、退出）
+   ├─ 上传：双语眉题 + 代传卡片 + UploadZone + 指纹去重/AI/审核步骤
+   ├─ 记录：双语眉题 + RecordList(category="uploads", embedded)
+   ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
+   ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
+   └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
 移动端使用底部五项导航，桌面 ≥1024px 使用左侧 rail。`RecordList` 保留原上传、记录、审核、错题、详情与重新分析逻辑；`category` 由一级页传入，`embedded` 隐藏内部一级分类条并适配 `.ip-page`。“审核”页的待审核卡片与教师端一致：显示学生姓名和 AI 根因摘要（`description`，重新分析完成后就地更新），没有摘要时显示“逐条核对原图与 AI 错因”提示。助教端真实前端没有作业数据源，原 `homework` 分类不再出现在一级导航；代码中的占位分类不对外暴露。

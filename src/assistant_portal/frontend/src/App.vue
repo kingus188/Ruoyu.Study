@@ -30,13 +30,10 @@
 
     <template v-else>
       <div v-if="activeTab === 'upload'" class="ip-page">
-        <PageHead
-          title="代传"
-          overline="代传错题"
-          overline-en="UPLOAD"
-          subtitle="先选学生，再拍照上传。记录只会进入该学生的错题流水线。"
-          :note="selectedStudent?.name || ''"
-        />
+        <div class="page-overline">
+          <span class="cn">代传错题</span>
+          <span lang="en">UPLOAD</span>
+        </div>
         <section class="assistant-upload ip-panel">
           <div class="assistant-upload-head">
             <div>
@@ -57,46 +54,34 @@
       </div>
 
       <div v-else-if="activeTab === 'records'" class="ip-page">
-        <PageHead
-          title="记录"
-          overline="上传记录"
-          overline-en="RECORDS"
-          subtitle="查看处理中、待老师确认、失败与退回的记录，并补拍或再次提交。"
-          :note="selectedStudent?.name || ''"
-        />
+        <div class="page-overline">
+          <span class="cn">上传记录</span>
+          <span lang="en">RECORDS</span>
+        </div>
         <RecordList category="uploads" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'review'" class="ip-page">
-        <PageHead
-          title="审核"
-          overline="错题审核"
-          overline-en="REVIEW"
-          subtitle="按授权科目逐条核对 AI 的学科、年级与错因；确认后进入学生错题本。"
-          note="队列包含全部学生"
-        />
+        <div class="page-overline">
+          <span class="cn">错题审核</span>
+          <span lang="en">REVIEW</span>
+        </div>
         <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'mistakes'" class="ip-page">
-        <PageHead
-          title="错题"
-          overline="错题归档"
-          overline-en="MISTAKES"
-          subtitle="已确认的错题；可查看原图并重新分析根因，但不能直接删除或改写状态。"
-          :note="selectedStudent?.name || ''"
-        />
+        <div class="page-overline">
+          <span class="cn">错题归档</span>
+          <span lang="en">MISTAKES</span>
+        </div>
         <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
-        <PageHead
-          title="我的"
-          overline="助教账号"
-          overline-en="ACCOUNT"
-          subtitle="账号、授权科目与关联学生；切换学生会同步更新记录。"
-          note="账号由管理员维护"
-        />
+        <div class="page-overline">
+          <span class="cn">助教账号</span>
+          <span lang="en">ACCOUNT</span>
+        </div>
         <ProfilePanel
           role="assistant"
           role-name="助教"
@@ -138,7 +123,6 @@
 import { ref, watch, computed, onMounted } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
-import PageHead from '@shared/components/layout/PageHead.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
@@ -232,6 +216,32 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 </script>
 
 <style scoped>
+.page-overline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.page-overline::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: var(--color-brand);
+  opacity: 0.7;
+}
+
+.page-overline .cn {
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.08em;
+}
+
 .assistant-upload {
   position: relative;
   padding: 18px;

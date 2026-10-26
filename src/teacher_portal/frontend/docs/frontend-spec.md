@@ -16,7 +16,7 @@
 
 ```
 src/teacher_portal/frontend/src/
-├── App.vue                          # 主应用：PortalShell + PageHead + 五个一级页
+├── App.vue                          # 主应用：PortalShell + 双语眉题 + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有：依赖 useReanalyzePolling）
@@ -43,7 +43,7 @@ src/teacher_portal/frontend/src/
 | 类别 | 组件 / 文件 | 引用路径 |
 |------|------------|---------|
 | 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
-| layout | `PortalShell.vue` / `PageHead.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
+| layout | `PortalShell.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="teacher"`） |
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
 | data 组件 | `BaseDrawer.vue` | `@shared/components/data/BaseDrawer.vue` |
@@ -68,14 +68,16 @@ PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
-   ├─ 审核：PageHead + RecordList(category="pending", embedded)
-   ├─ 错题：PageHead + RecordList(category="mistake", embedded)
-   ├─ 作业：PageHead + RecordList(category="homework", embedded)
-   ├─ 单词：PageHead + RecordList(category="homework", view-mode="vocabulary")
-   └─ 我的：PageHead + ProfilePanel（关联学生、改密、退出）
+   ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
+   ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
+   ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
+   ├─ 单词：双语眉题 + RecordList(category="homework", view-mode="vocabulary")
+   └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
 `RecordList` 仍是唯一的错题/作业数据入口，原有分页、详情、创建任务、打卡进度和计划弹窗均保留；审核、错题页按学科筛选，作业页按状态筛选。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在单词一级页只呈现 VocabularyOverview（含易错词与计划操作），不再显示列表区。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
+
+各一级页仅保留带短横线的中英文眉题，省略重复的大标题、介绍说明与页头旁注。作业页保留眉题右侧的“新建任务”，沿用原有创建入口。
 
 ### 账号菜单
 
@@ -116,8 +118,8 @@ PortalShell（共享布局）
 | 一级页 | 说明 |
 |-------|------|
 | 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
-| 错题 | 页头标题“错题本”；当前学生的已确认错题与 AI 重新分析 |
-| 作业 | 当前学生的作业、打卡与背单词任务，按状态分组；“新建任务”在页头（`PageHead` 的 `actions` 插槽，手机上同样显示），调用 `RecordList` 暴露的 `openCreateTask()` |
+| 错题 | 保留“错题归档 MISTAKES”眉题；当前学生的已确认错题与 AI 重新分析 |
+| 作业 | 当前学生的作业、打卡与背单词任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
 | 单词 | 背单词概览、计划与易错词；复用 RecordList 的作业数据动作 |
 | 我的 | 教师账号、关联学生、改密与退出 |
 

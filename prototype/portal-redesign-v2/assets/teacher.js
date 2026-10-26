@@ -190,10 +190,9 @@
     var date = iso.slice(0, 10), time = iso.slice(11, 16);
     return RY.dateLabel(date) + (time ? ' ' + time : '');
   }
-  function pageHead(overline, title, sub, side) {
-    return '<header class="page-head"><div class="page-head-main"><div class="eyebrow"><span class="cn">' + overline.cn + '</span><span>' + overline.en + '</span></div>' +
-      '<h1 class="page-title">' + title + '</h1>' + (sub ? '<p class="page-sub">' + sub + '</p>' : '') + '</div>' +
-      (side ? '<div class="page-side">' + side + '</div>' : '') + '</header>';
+  function pageOverline(cn, en, actions) {
+    var label = '<div class="page-overline eyebrow"><span class="cn">' + cn + '</span><span lang="en">' + en + '</span></div>';
+    return actions ? '<div class="page-overline-row">' + label + actions + '</div>' : label;
   }
   function emptyBox(kind, title, desc, action) {
     return '<div class="empty">' + ART.empty(kind) + '<h3>' + esc(title) + '</h3>' + (desc ? '<p>' + esc(desc) + '</p>' : '') + (action || '') + '</div>';
@@ -284,9 +283,7 @@
     var stage = selected ? '<div class="review-stage"><div class="review-pane"><div class="review-pane-head"><span class="title">审核详情</span><span class="meta">' + esc(stuName(selected.studentId)) + ' · 待确认</span></div><div id="reviewStageBody">' + reviewForm(selected, T.reviewImageIndex) + reviewActions(selected) + '</div></div></div>' :
       '<div class="review-stage"><div class="review-pane"><div class="review-empty">' + icon('okC', 34) + '<b>选择一条待审核错题</b><p>审核完成后队列会自动更新。</p></div></div></div>';
     return '<div class="page page--wide">' +
-      pageHead({ cn: '错题审核', en: 'REVIEW' }, '待审核',
-        '逐条核对 AI 的学科、年级与错因。确认即入库，退回会通知学生补拍。',
-        '<span class="page-head-note">' + icon('users', 13) + '队列包含全部学生' + '</span>') +
+      pageOverline('错题审核', 'REVIEW') +
       '<div class="review-layout"><div class="review-queue">' +
         '<div class="queue-summary"><div style="flex:none"><div class="big display-num">' + QUEUE.length + '</div><div class="queue-label" style="font-size:10.5px;color:rgba(243,239,230,.5);letter-spacing:.04em;white-space:nowrap">道待审核</div></div>' +
           '<div class="queue-text"><b>逐条确认，不批量处理</b><p>核对科目、年级与错因后入库；退回会通知学生补拍。</p></div>' +
@@ -442,9 +439,7 @@
     var list = mistakesForSubject();
     var counts = function (id) { return currentData().mistakes.filter(function (m) { return m.subject === id; }).length; };
     return '<div class="page page--wide">' +
-      pageHead({ cn: '错题归档', en: 'MISTAKES' }, '错题本',
-        '当前学生已确认的错题。按学科归档，支持查看原图与重新分析根因。',
-        '<span class="page-head-note">' + icon('users', 13) + esc(currentStudent().name) + (currentStudent().grade ? ' · ' + esc(currentStudent().grade) : '') + '</span>') +
+      pageOverline('错题归档', 'MISTAKES') +
       '<div class="filter-bar"><div class="chip-scroll"><div class="chips chips--nowrap">' + subs.map(function (id) {
         return '<button type="button" class="chip ' + (T.mistakeSubj === id ? 'on' : '') + '" data-act="teacher-mistake-subject" data-subject="' + id + '">' + subjectName(id) + ' <span class="n">' + counts(id) + '</span></button>';
       }).join('') + '</div></div></div>' +
@@ -593,10 +588,7 @@
     });
     if (!content) content = '<div class="empty">' + ART.empty('ok') + '<h3>当前学生暂无作业</h3><p>可以新建通用作业、打卡任务或背单词计划。</p></div>';
     return '<div class="page page--wide">' +
-      pageHead({ cn: '作业与批阅', en: 'HOMEWORK' }, '作业',
-        '当前学生的作业与打卡进度。共同管辖学生的教师都能看到并批阅同一份作业。',
-        '<span class="page-head-note">' + icon('users', 13) + esc(currentStudent().name) + ' · ' + esc(currentStudent().grade) + '</span>' +
-        '<button type="button" class="btn btn--primary btn--sm" data-act="new-task">' + icon('plus', 14) + '新建任务</button>') +
+      pageOverline('作业与批阅', 'HOMEWORK', '<button type="button" class="btn btn--primary btn--sm" data-act="new-task">' + icon('plus', 14) + '新建任务</button>') +
       '<div class="filter-bar"><div class="chip-scroll"><div class="chips chips--nowrap">' + filters.map(function (f) {
         return '<button type="button" class="chip ' + (filter === f.key ? 'on' : '') + '" data-act="hw-filter" data-filter="' + f.key + '">' + f.label + ' <span class="n">' + counts[f.key] + '</span></button>';
       }).join('') + '</div></div></div>' +
@@ -1123,9 +1115,7 @@
       (ep.length > perPage ? '<div class="pagination"><span>第 ' + (T.epPage + 1) + ' 页 · 共 ' + pages + ' 页</span><div class="page-ctrl"><button type="button" data-act="ep-page" data-page="' + Math.max(0, T.epPage - 1) + '" ' + (T.epPage === 0 ? 'disabled' : '') + '>上一页</button><button type="button" data-act="ep-page" data-page="' + Math.min(pages - 1, T.epPage + 1) + '" ' + (T.epPage >= pages - 1 ? 'disabled' : '') + '>下一页</button></div></div>' : '') +
     '</div>';
     return '<div class="page page--wide">' +
-      pageHead({ cn: '词汇教学', en: 'VOCABULARY' }, '单词',
-        '当前学生的词汇概览、背单词计划与易错词义。统计与判定均来自学习历史。',
-        '<span class="page-head-note">' + icon('users', 13) + esc(currentStudent().name) + ' · ' + esc(currentStudent().grade) + '</span>') +
+      pageOverline('词汇学习', 'VOCABULARY') +
       '<div class="two-col"><div>' + overviewCard + planCard + epHtml + '</div><div>' + latest +
         '<div class="card" style="margin-top:12px"><div class="field-label">教学提示</div><p class="hint" style="margin-top:8px;line-height:1.75">教师调整学生自控的计划后，控制方仍为学生；教师安排的计划可以调整、结束与撤销指派。</p></div>' +
         '<div class="note" style="margin-top:12px">' + icon('info', 14) + '<span>词汇量是系统内已掌握的词义数量；到期复习按词义卡计数。统计不写学习记录。</span></div>' +
@@ -1258,9 +1248,7 @@
   }
   function renderMe() {
     return '<div class="page">' +
-      pageHead({ cn: '教师账号', en: 'ACCOUNT' }, '我的',
-        '账号、任教科目与学生名单。切换学生会同步更新错题、作业与单词数据。',
-        '<span class="page-head-note">' + icon('lock', 13) + '账号由管理员维护</span>') +
+      pageOverline('教师账号', 'ACCOUNT') +
       '<div class="profile-hero"><div class="profile-identity">' + avatar('教师', { className: 'avatar--xl avatar--seal', bg: '#3f5b79', fg: '#fbf8f0' }) +
         '<div class="who"><div class="name">教师账号</div><div class="sub mono">' + esc(ACCOUNT.username) + ' · ' + (ACCOUNT.authMethod === 'Password' ? '账号密码登录' : '手机验证码登录') + '</div>' +
           '<div class="role-tag"><span class="pill pill--accent">教师</span>' + ACCOUNT.subjects.map(function (id) { return RY.subjectTag(id); }).join('') + '</div></div></div></div>' +
