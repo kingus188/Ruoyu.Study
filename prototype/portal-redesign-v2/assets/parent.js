@@ -213,6 +213,11 @@
     mistakeSubject: 2,
     mistakeGrade: 'all',
     homeworkFilter: 'all',
+    homeworkStart: '',
+    homeworkEnd: TODAY,
+    homeworkDraftStart: '',
+    homeworkDraftEnd: TODAY,
+    homeworkRangeError: '',
     quiz: null,
     epPage: 0,
     uploadDraft: []
@@ -896,7 +901,7 @@
     return h.status === 1 ? 'todo' : h.status === 2 ? 'submitted' : 'reviewed';
   }
   function hwGroupLabel(group) {
-    return group === 'todo' ? '进行中' : group === 'submitted' ? '待批阅' : '已批阅';
+    return group === 'todo' ? '待提交' : group === 'submitted' ? '已提交' : '已批阅';
   }
   function gradingLabel(h) {
     if (h.gradingType === 'Percentage') return '正确率（0–100%）';
@@ -980,15 +985,42 @@
       '<span class="hw-foot"><span class="meta">' + (h.images && h.images.length ? '已提交 ' + h.images.length + ' 张图片' : '尚未提交') + '</span><span class="spacer"></span><span class="stamp-note">' + (h.status === 1 ? '去提交' : '查看详情') + ' ' + icon('chevronRight', 13) + '</span></span>' +
     '</button>';
   }
+  function resetHomeworkRange() {
+    UI.homeworkStart = RY.ymd(RY.addDays(RY.parseDate(TODAY), -13));
+    UI.homeworkEnd = TODAY;
+    UI.homeworkDraftStart = UI.homeworkStart;
+    UI.homeworkDraftEnd = UI.homeworkEnd;
+    UI.homeworkRangeError = '';
+  }
+  function applyHomeworkRange() {
+    var start = UI.homeworkDraftStart;
+    var end = UI.homeworkDraftEnd;
+    var error = '';
+    if (!start || !end) error = '请选择完整的起止日期。';
+    else if (start > end) error = '开始日期不能晚于结束日期。';
+    else if (end > TODAY) error = '结束日期不能晚于今天。';
+    else if (RY.daysBetween(start, end) + 1 > 90) error = '单次最多查询 90 天，请缩短日期范围。';
+    UI.homeworkRangeError = error;
+    if (!error) {
+      UI.homeworkStart = start;
+      UI.homeworkEnd = end;
+    }
+    RY.refresh();
+  }
   function renderHomework() {
     var d = currentData();
-    var hws = d.homework;
+    var startDate = UI.homeworkStart;
+    var endDate = UI.homeworkEnd;
+    var hws = d.homework.filter(function (h) {
+      var date = h.createdAt.slice(0, 10);
+      return date >= startDate && date <= endDate;
+    }).sort(function (a, b) { return b.createdAt.localeCompare(a.createdAt); });
     var groups = { todo: [], submitted: [], reviewed: [] };
-    hws.forEach(function (h) { groups[hwGroup(h)].push(h); });
+    hws.forEach(function (h) { groups[h.status === 1 ? 'todo' : h.status === 2 ? 'submitted' : 'reviewed'].push(h); });
     var counts = { all: hws.length, todo: groups.todo.length, submitted: groups.submitted.length, reviewed: groups.reviewed.length };
     var filter = UI.homeworkFilter;
     var filters = [
-      { key: 'all', label: '全部' }, { key: 'todo', label: '进行中' }, { key: 'submitted', label: '待批阅' }, { key: 'reviewed', label: '已批阅' }
+      { key: 'all', label: '全部' }, { key: 'todo', label: '待提交' }, { key: 'submitted', label: '已提交' }, { key: 'reviewed', label: '已批阅' }
     ];
     var sections = [];
     ['todo', 'submitted', 'reviewed'].forEach(function (g) {
@@ -998,11 +1030,28 @@
       sections.push('<div class="hw-group"><div class="hw-group-title">' + hwGroupLabel(g) + '<span class="count">' + items.length + '</span></div>' +
         '<div class="hw-grid">' + items.map(homeworkCard).join('') + '</div></div>');
     });
-    var empty = emptyBox('ok', filter === 'all' ? '还没有作业' : '这个分组没有作业', '老师布置的作业会显示在这里，完成情况会自动更新。', '');
+    var shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }];
+    var empty = emptyBox('search', '当前条件下没有作业', '试试调整日期范围或作业状态。', '<button type="button" class="btn btn--secondary btn--sm" data-act="hw-reset">重置筛选</button>');
     return '<div class="page page--wide">' +
       pageOverline('作业与批阅', 'HOMEWORK') +
-      '<div class="filter-bar"><div class="chip-scroll"><div class="chips chips--nowrap">' + filters.map(function (f) {
-        return '<button type="button" class="chip ' + (filter === f.key ? 'on' : '') + '" data-act="hw-filter" data-filter="' + f.key + '">' + f.label + ' <span class="n">' + counts[f.key] + '</span></button>';
+      '<section class="hw-filters" aria-label="作业筛选">' +
+        '<div class="hw-filter-row hw-filter-row--range"><span class="hw-filter-label" id="hw-time-label">布置时间</span>' +
+          '<div class="hw-range-control" role="group" aria-labelledby="hw-time-label">' +
+            '<div class="hw-range-fields">' +
+              '<input class="hw-date" type="date" aria-label="开始日期" aria-describedby="hw-range-help hw-range-error" max="' + TODAY + '" value="' + esc(UI.homeworkDraftStart) + '" data-hw-start required>' +
+              '<span class="hw-range-separator" aria-hidden="true">至</span>' +
+              '<input class="hw-date" type="date" aria-label="结束日期" aria-describedby="hw-range-help hw-range-error" max="' + TODAY + '" value="' + esc(UI.homeworkDraftEnd) + '" data-hw-end required>' +
+            '</div>' +
+            '<div class="hw-range-tools"><div class="hw-range-shortcuts" role="group" aria-label="快捷日期范围">' + shortcuts.map(function (shortcut) {
+              var active = startDate === RY.ymd(RY.addDays(RY.parseDate(TODAY), 1 - shortcut.days)) && endDate === TODAY;
+              return '<button type="button" class="chip ' + (active ? 'on' : '') + '" aria-pressed="' + active + '" data-act="hw-shortcut" data-days="' + shortcut.days + '">' + shortcut.label + '</button>';
+            }).join('') + '</div><p class="hw-range-help" id="hw-range-help">单次最多查询 90 天</p></div>' +
+            '<p class="hw-range-error" id="hw-range-error" role="alert"' + (UI.homeworkRangeError ? '' : ' hidden') + '>' + esc(UI.homeworkRangeError) + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+      '<div class="filter-bar hw-status-filters"><div class="chip-scroll"><div class="chips chips--nowrap" role="group" aria-label="作业状态">' + filters.map(function (f) {
+        return '<button type="button" class="chip ' + (filter === f.key ? 'on' : '') + '" aria-pressed="' + (filter === f.key) + '" data-act="hw-filter" data-filter="' + f.key + '">' + f.label + ' <span class="n">' + counts[f.key] + '</span></button>';
       }).join('') + '</div></div></div>' +
       (sections.length ? sections.join('') : empty) +
       '<section class="section"><div class="note">' + icon('info', 14) + '<span>普通作业每次最多提交 9 张图片，单份作业累计不超过 30 张；打卡任务每天提交一次，只允许当天打卡。</span></div></section>' +
@@ -2142,6 +2191,7 @@ function createTutorDemo(options) {
     UI.mistakeSubject = (currentStudent().subjects || [2])[0];
     UI.mistakeGrade = 'all';
     UI.homeworkFilter = 'all';
+    resetHomeworkRange();
     UI.quiz = null;
     UI.epPage = 0;
     UI.uploadDraft = [];
@@ -2206,6 +2256,14 @@ function createTutorDemo(options) {
     'mistake-grade-sheet': function () { openGradeSheet(); },
     'open-mistake': function (el) { openMistake(el.dataset.id); },
     'hw-filter': function (el) { UI.homeworkFilter = el.dataset.filter || 'all'; RY.refresh(); },
+    'hw-shortcut': function (el) {
+      var days = +el.dataset.days;
+      if (days !== 14 && days !== 30) return;
+      UI.homeworkDraftStart = RY.ymd(RY.addDays(RY.parseDate(TODAY), 1 - days));
+      UI.homeworkDraftEnd = TODAY;
+      applyHomeworkRange();
+    },
+    'hw-reset': function () { resetHomeworkRange(); UI.homeworkFilter = 'all'; RY.refresh(); },
     'hw-vocab': function () { RY.go('vocab', 'today'); },
     'open-homework': function (el) { openHomeworkDetail(el.dataset.id); },
     'open-checkin': function (el) { openCheckinDetail(el.dataset.id); },
@@ -2268,6 +2326,18 @@ function createTutorDemo(options) {
   };
 
   function afterRender(view, tab) {
+    var rangeControl = view.querySelector('.hw-range-control');
+    if (rangeControl) {
+      var startInput = rangeControl.querySelector('[data-hw-start]');
+      var endInput = rangeControl.querySelector('[data-hw-end]');
+      function updateRange() {
+        UI.homeworkDraftStart = startInput.value;
+        UI.homeworkDraftEnd = endInput.value;
+        applyHomeworkRange();
+      }
+      startInput.addEventListener('change', updateRange);
+      endInput.addEventListener('change', updateRange);
+    }
     var studyHost = syncStudySession(tab);
     if (RY.state.tab === 'tutor') tutor.mount(view); else { tabBeforeTutor = RY.state.tab; tutor.leave(); }
     // animate meters

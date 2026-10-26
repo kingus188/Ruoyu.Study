@@ -132,6 +132,23 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
     }
 
     [Fact]
+    public async Task List_PreservesOffsetDateBoundsWithVerifiedStudentAsync()
+    {
+        var student = MakeStudent("student-range");
+        var client = CreateClient("account-1", new List<StudentInfo> { student });
+        var from = "2026-10-04T00:00:00+08:00";
+        var before = "2026-10-18T00:00:00+08:00";
+        var response = await client.GetAsync($"/api/homework?studentId={student.Id}&subject=3&status=1&page=2&size=20" +
+            $"&createdFrom={Uri.EscapeDataString(from)}&createdBefore={Uri.EscapeDataString(before)}");
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(_factory.HomeworkHandler.Requests.Single().RequestUri!.Query);
+        query["studentId"].Should().ContainSingle().Which.Should().Be(student.Id);
+        query["createdFrom"].ToString().Should().Be(from);
+        query["createdBefore"].ToString().Should().Be(before);
+        query["subject"].ToString().Should().Be("3");
+    }
+
+    [Fact]
     public async Task Detail_AllowedStudent_ForwardedWithVerifiedStudentId()
     {
         var student = MakeStudent("student-allowed-2");

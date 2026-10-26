@@ -71,22 +71,31 @@ public class HomeworkRepository : IHomeworkRepository
         }
     }
 
-    public async Task<(List<HomeworkModel> Items, int TotalCount)> GetListAsync(
-        string studentId, int subject, int status, int page, int size)
+    public async Task<(List<HomeworkModel> Items, int TotalCount, Dictionary<int, int> StatusCounts)> GetListAsync(
+        string studentId, int subject, int status, int page, int size, HomeworkDateRange range)
     {
-        var query = _dbContext.Homeworks.Where(h => h.StudentId == studentId);
+        var from = range.From.ToUniversalTime();
+        var before = range.Before.ToUniversalTime();
+        var query = _dbContext.Homeworks.AsNoTracking().Where(h => h.StudentId == studentId &&
+            h.CreatedAt >= from && h.CreatedAt < before);
 
         if (subject > 0) query = query.Where(h => h.Subject == subject);
+        var statusCounts = await query.GroupBy(h => h.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Status, group => group.Count);
+        var allCount = statusCounts.Values.Sum();
+        statusCounts[0] = allCount;
         if (status > 0) query = query.Where(h => h.Status == status);
 
-        var totalCount = await query.CountAsync();
+        var totalCount = status > 0 ? statusCounts.GetValueOrDefault(status) : allCount;
         var items = await query
             .OrderByDescending(h => h.CreatedAt)
+            .ThenByDescending(h => h.Id)
             .Skip((page - 1) * size)
             .Take(size)
             .ToListAsync();
 
-        return (items.Adapt<List<HomeworkModel>>(), totalCount);
+        return (items.Adapt<List<HomeworkModel>>(), totalCount, statusCounts);
     }
 
     /// <summary>

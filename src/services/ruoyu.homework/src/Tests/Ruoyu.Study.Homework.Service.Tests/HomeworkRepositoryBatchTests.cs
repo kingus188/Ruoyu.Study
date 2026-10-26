@@ -483,7 +483,7 @@ public class HomeworkRepositoryBatchTests : IDisposable
         _dbContext.Homeworks.Add(vocabulary);
         await _dbContext.SaveChangesAsync();
 
-        var (items, totalCount) = await _repository.GetListAsync(studentId, 0, 0, 1, 10);
+        var (items, totalCount, _) = await _repository.GetListAsync(studentId, 0, 0, 1, 10, HomeworkDateRange.Create(null, null));
 
         totalCount.Should().Be(1);
         items.Should().ContainSingle();

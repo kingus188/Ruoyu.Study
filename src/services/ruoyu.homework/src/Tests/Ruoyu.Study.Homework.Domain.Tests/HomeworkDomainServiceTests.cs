@@ -522,8 +522,8 @@ public class HomeworkDomainServiceTests
         {
             new() { Id = Guid.NewGuid(), StudentId = "student-1" }
         };
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10))
-            .ReturnsAsync((expectedItems, 1));
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10, It.IsAny<HomeworkDateRange>()))
+            .ReturnsAsync((expectedItems, 1, new Dictionary<int, int> { [0] = 1 }));
 
         var result = await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 10);
 

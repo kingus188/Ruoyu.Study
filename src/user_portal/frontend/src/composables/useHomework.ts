@@ -53,6 +53,7 @@ export interface PageMeta {
 export interface HomeworkListData {
   items: HomeworkView[]
   pageMeta: PageMeta
+  statusCounts?: Record<number, number>
 }
 
 export interface CalendarDay {
@@ -121,6 +122,8 @@ export function useHomework() {
     subject?: number
     page?: number
     size?: number
+    createdFrom: string
+    createdBefore: string
   }, signal?: AbortSignal): Promise<HomeworkResult<HomeworkListData>> => {
     const studentId = getStudentId()
     const query = new URLSearchParams({ studentId })
@@ -128,6 +131,8 @@ export function useHomework() {
     if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
     if (params.page) query.set('page', String(params.page))
     if (params.size) query.set('size', String(params.size))
+    query.set('createdFrom', params.createdFrom)
+    query.set('createdBefore', params.createdBefore)
 
     const response = await apiFetch(`/api/homework?${query.toString()}`, { signal })
     const result = await response.json()

@@ -56,7 +56,6 @@
     "src/teacher_portal/docs/modules/Auth/GetCurrentUser": 63,
     "src/teacher_portal/docs/modules/MistakeReview/MistakeList": 63,
     "src/teacher_portal/docs/modules/MistakeReview/ReviewAction": 63,
-    "src/user_portal/docs/modules/Auth/TeacherCheck": 63,
-    "src/user_portal/docs/modules/Homework/ViewAndSubmit": 15
+    "src/user_portal/docs/modules/Auth/TeacherCheck": 63
   }
 }
