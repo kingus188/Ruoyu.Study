@@ -48,6 +48,27 @@ interface ListeningSession {
 }
 /** Periodic report interval of actually played time; pauses, track changes and leaving report at once. */
 const REPORT_INTERVAL_MS = 30_000
+/** A prefetched next link is used only while it stays valid for at least this long. */
+const PREFETCH_MARGIN_MS = 10_000
+
+/**
+ * One media element for the page: iOS only lets an element that was started by a tap play later tracks by itself.
+ * It lives at module level so the tap that opens 听课文 can unlock it before the player even mounts.
+ */
+const shared: { element: HTMLAudioElement | null, unlocked: boolean, inUse: boolean } = { element: null, unlocked: false, inUse: false }
+
+/** Call synchronously inside a tap (opening 听课文, choosing a lesson or recording, play) before anything is awaited. */
+export function unlockTextbookAudio() {
+  if (shared.unlocked || shared.inUse || typeof Audio === 'undefined') return
+  const audio = shared.element ??= new Audio()
+  shared.unlocked = true
+  audio.src = silentWav()
+  Promise.resolve(audio.play()).then(() => { if (!shared.inUse) audio.pause() }, () => { shared.unlocked = false })
+}
+
+/** The last chosen book and lesson per student, kept in this browser only. */
+interface SavedChoice { documentId: string, nodeId: string }
+const choiceKey = (student: string) => `textbookAudio:lastChoice:${student}`
 
 export function useTextbookAudio() {
   const { isLoggedIn, selectedStudent, apiFetch } = useAuth()
@@ -59,9 +80,10 @@ export function useTextbookAudio() {
   const linkLoading = ref(false), mediaLoading = ref(false), playing = ref(false)
   const position = ref(0), duration = ref(0), speed = ref(1), loop = ref(false), continuous = ref(true)
   const speeds = [0.75, 1, 1.25, 1.5, 2]
-  let generation = 0, attempt = 0, playIntent = 0, disposed = false, wantsPlay = false, renewals = 0, mediaToken = 0, unlocked = false
-  // One element for the whole session: iOS only lets an element that was started by a tap play later tracks by itself.
-  let element: HTMLAudioElement | null = null, player: HTMLAudioElement | null = null, linkRequest: AbortController | null = null, expiry = 0
+  let generation = 0, attempt = 0, playIntent = 0, disposed = false, wantsPlay = false, renewals = 0, mediaToken = 0
+  let player: HTMLAudioElement | null = null, linkRequest: AbortController | null = null, expiry = 0
+  // The next recording's link, fetched while the current one plays, so a locked phone can switch without waiting on the network.
+  let prefetched: { track: TextbookTrack, url: string, expiry: number } | null = null, prefetching: TextbookTrack | null = null
   let failedStage: Stage = 'documents'
   const requests = new Set<AbortController>()
   // One visit is one stay in 听课文 for one student; a student switch starts another.
@@ -140,12 +162,14 @@ export function useTextbookAudio() {
   if (typeof window !== 'undefined') window.addEventListener('pagehide', onHidden)
 
   // Invalidate callbacks before pause/load can dispatch more media events; the element itself is kept.
+  function detach(audio: HTMLAudioElement) {
+    audio.onloadedmetadata = audio.ontimeupdate = audio.ondurationchange = audio.onplay = audio.onpause = audio.onended = audio.onerror = null
+  }
   function releaseMedia() {
     const old = player
-    player = null; mediaToken++; expiry = 0; mediaLoading.value = false; playing.value = false
+    player = null; shared.inUse = false; mediaToken++; expiry = 0; mediaLoading.value = false; playing.value = false
     if (!old) return
-    old.onloadedmetadata = old.ontimeupdate = old.ondurationchange = old.onplay = old.onpause = old.onended = old.onerror = null
-    old.pause(); old.removeAttribute('src'); old.load()
+    detach(old); old.pause(); old.removeAttribute('src'); old.load()
   }
   function clearPlayback() {
     attempt++; playIntent++; wantsPlay = false
@@ -153,7 +177,7 @@ export function useTextbookAudio() {
     releaseMedia(); linkLoading.value = false; mediaMessage.value = ''
   }
   function invalidate() {
-    endSession()
+    endSession(); prefetched = null; prefetching = null
     generation++
     requests.forEach(controller => controller.abort()); requests.clear()
     clearPlayback(); selectedTrack.value = null; position.value = 0; duration.value = 0
@@ -177,14 +201,44 @@ export function useTextbookAudio() {
     }
   }
   const query = () => `?studentId=${encodeURIComponent(studentId.value)}`
+  function readChoice(student: string): SavedChoice | null {
+    try {
+      const saved = JSON.parse(localStorage.getItem(choiceKey(student)) ?? 'null')
+      return text(saved?.documentId) && typeof saved.nodeId === 'string' ? { documentId: saved.documentId, nodeId: saved.nodeId } : null
+    } catch { return null }
+  }
+  function writeChoice(student: string, choice: SavedChoice | null) {
+    try {
+      if (choice) localStorage.setItem(choiceKey(student), JSON.stringify(choice))
+      else localStorage.removeItem(choiceKey(student))
+    } catch { /* Private browsing may refuse storage; the choice is then simply not remembered. */ }
+  }
+  /** Remembers the current book and lesson for this student; called for explicit choices only. */
+  function rememberChoice() {
+    if (studentId.value && documentId.value) writeChoice(studentId.value, { documentId: documentId.value, nodeId: nodeId.value })
+  }
+  // Reopens the remembered book and lesson; a lesson starts playing while continuous playback is on.
+  async function resume() {
+    const student = studentId.value, saved = student ? readChoice(student) : null
+    const only = documents.value.length === 1 ? documents.value[0]! : null
+    if (!saved && only) { await selectDocument(only.id); return }
+    if (!saved) return
+    if (!documents.value.some(item => item.id === saved.documentId)) { writeChoice(student, null); return }
+    await selectDocument(saved.documentId)
+    // Stop if the student chose something else or switched while the tree loaded.
+    if (!saved.nodeId || documentId.value !== saved.documentId || studentId.value !== student || nodeId.value) return
+    if (outline.value.some(row => row.node.id === saved.nodeId)) await selectNode(saved.nodeId)
+    else if (structure.value.length) writeChoice(student, { documentId: saved.documentId, nodeId: '' })
+  }
   async function loadDocuments() {
     invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
-    await catalog<{ items: TextbookDocument[] }>('documents', [`/api/textbook-audio/documents${query()}`], ([data]) => {
+    const loaded = await catalog<{ items: TextbookDocument[] }>('documents', [`/api/textbook-audio/documents${query()}`], ([data]) => {
       if (!Array.isArray(data?.items) || data.items.some(item => !text(item?.id) || !text(item.title) || !count(item.audioCount, 1)
         || ![item.subject, item.grade].every(value => value === null || typeof value === 'string'))) throw new AudioRequestError(503)
       // Keep the server's title order.
       documents.value = data.items; ready.value = true
     })
+    if (loaded) await resume()
   }
   function validTree(nodes: unknown, depth: number): nodes is TextbookStructureNode[] {
     return depth <= 50 && Array.isArray(nodes) && nodes.every(node => text(node?.id) && text(node.levelName) && text(node.name) && text(node.path)
@@ -229,14 +283,6 @@ export function useTextbookAudio() {
     else await selectNode(nodeId.value)
   }
 
-  /** Call synchronously inside the tap that selects a node or track, before any request is awaited. */
-  function unlock() {
-    if (unlocked || player || typeof Audio === 'undefined') return
-    const audio = element ??= new Audio()
-    unlocked = true
-    audio.src = silentWav()
-    Promise.resolve(audio.play()).then(() => { if (!player) audio.pause() }, () => { unlocked = false })
-  }
 
   function seek(value: number) {
     if (!Number.isFinite(value) || !selectedTrack.value) return
@@ -272,84 +318,31 @@ export function useTextbookAudio() {
     const prefix = `/api/textbook-audio/nodes/${encodeURIComponent(track.nodeId)}/audio/${encodeURIComponent(track.id)}/content?token=`
     return typeof url === 'string' && url.startsWith(prefix) && /^[A-Za-z0-9_-]{1,2048}$/.test(url.slice(prefix.length))
   }
+  const linkPath = (track: TextbookTrack, student: string) =>
+    `/api/textbook-audio/nodes/${encodeURIComponent(track.nodeId)}/audio/${encodeURIComponent(track.id)}/playback?studentId=${encodeURIComponent(student)}`
+  async function fetchLink(track: TextbookTrack, student: string, controller: AbortController) {
+    const data = await request<TextbookPlayback>(linkPath(track, student), controller)
+    if (data?.audioId !== track.id || !validLink(track, data.url)
+      || typeof data.expiresAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(data.expiresAt)
+      || !Number.isFinite(Date.parse(data.expiresAt))
+      || new Date(data.expiresAt).toISOString().slice(0, 19) !== data.expiresAt.slice(0, 19)) throw new AudioRequestError(503)
+    return { url: data.url, expiry: Date.parse(data.expiresAt) }
+  }
   async function beginLink(epoch: number, student: string, playbackAttempt: number, track: TextbookTrack) {
     const valid = () => current(epoch, student) && attempt === playbackAttempt && selectedTrack.value?.id === track.id
+    const ready = prefetched?.track === track && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS ? prefetched : null
+    if (ready) { prefetched = null; attach(epoch, student, playbackAttempt, track, ready, false); return }
     const controller = new AbortController()
     linkRequest = controller; requests.add(controller); linkLoading.value = true
     try {
-      const data = await request<TextbookPlayback>(`/api/textbook-audio/nodes/${encodeURIComponent(track.nodeId)}/audio/${encodeURIComponent(track.id)}/playback?studentId=${encodeURIComponent(student)}`, controller)
+      const link = await fetchLink(track, student, controller)
       if (!valid() || controller.signal.aborted) return
-      if (data?.audioId !== track.id || !validLink(track, data.url)
-        || typeof data.expiresAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(data.expiresAt)
-        || !Number.isFinite(Date.parse(data.expiresAt))
-        || new Date(data.expiresAt).toISOString().slice(0, 19) !== data.expiresAt.slice(0, 19)) throw new AudioRequestError(503)
-      if (Date.parse(data.expiresAt) <= Date.now()) {
+      if (link.expiry <= Date.now()) {
         if (renewals++ >= 1) throw new AudioRequestError(503)
         await beginLink(epoch, student, playbackAttempt, track)
         return
       }
-      const audio = element ??= new Audio()
-      player = audio; const token = ++mediaToken; expiry = Date.parse(data.expiresAt); mediaLoading.value = true
-      let metadataReady = false
-      const active = () => valid() && player === audio && mediaToken === token
-      const playCurrent = async () => {
-        if (!active() || !wantsPlay || !metadataReady) return
-        if (expiry <= Date.now()) { await renew(); return }
-        const intent = playIntent
-        try {
-          await audio.play()
-          if (!active() || intent !== playIntent) return
-          if (!wantsPlay) { audio.pause(); return }
-          playing.value = true; mediaMessage.value = ''
-        } catch (failure) {
-          if (!active() || !wantsPlay || intent !== playIntent) return
-          wantsPlay = false; playing.value = false; mediaLoading.value = false
-          mediaMessage.value = failure instanceof Error && failure.name === 'NotAllowedError'
-            ? '浏览器阻止了播放，请点击播放重试' : '无法播放录音，请点击播放或重新选择录音'
-        }
-      }
-      const renew = async () => {
-        if (!active()) return
-        if (metadataReady && Number.isFinite(audio.currentTime)) position.value = audio.currentTime
-        if (renewals++ >= 1) {
-          wantsPlay = false; releaseMedia(); mediaMessage.value = '播放链接无法使用，请重新点击录音重试'; return
-        }
-        releaseMedia(); mediaMessage.value = '正在重新获取播放链接…'
-        await beginLink(epoch, student, playbackAttempt, track)
-      }
-      audio.onloadedmetadata = () => {
-        if (!active() || metadataReady) return
-        metadataReady = true; mediaLoading.value = false
-        if (Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration
-        seek(position.value); audio.playbackRate = speed.value; audio.loop = loop.value
-        if (session?.track === track) { session.lastPosition = audio.currentTime; if (duration.value > 0) session.durationMs = Math.round(duration.value * 1000) }
-        void playCurrent()
-      }
-      audio.ontimeupdate = () => {
-        if (!active() || !metadataReady || !Number.isFinite(audio.currentTime)) return
-        position.value = audio.currentTime; measure(audio)
-      }
-      audio.ondurationchange = () => { if (active() && Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration }
-      audio.onplay = () => {
-        if (!active()) return
-        if (session?.track === track && Number.isFinite(audio.currentTime)) session.lastPosition = audio.currentTime
-        if (wantsPlay) playing.value = true; else audio.pause()
-      }
-      audio.onpause = () => { if (active()) playing.value = false }
-      audio.onended = () => {
-        if (!active()) return
-        wantsPlay = false; playing.value = false; position.value = duration.value
-        if (session?.track === track) { measure(audio); session.completed = true; void report(session) }
-        if (continuous.value) void advance(track)
-      }
-      audio.onerror = () => {
-        if (!active()) return
-        if (audio.error?.code === 2) void renew()
-        else { wantsPlay = false; releaseMedia(); mediaMessage.value = '录音格式或媒体暂不可用，请重新点击录音重试' }
-      }
-      // Same-origin relay: the media request carries no Portal bearer and needs no CORS mode.
-      audio.preload = 'metadata'; audio.playbackRate = speed.value; audio.loop = loop.value
-      audio.src = data.url; audio.load()
+      attach(epoch, student, playbackAttempt, track, link, false)
     } catch (failure) {
       if (valid() && !controller.signal.aborted) { wantsPlay = false; releaseMedia(); mediaMessage.value = message(failure) }
     } finally {
@@ -357,12 +350,120 @@ export function useTextbookAudio() {
       if (valid() && linkRequest === controller) { linkRequest = null; linkLoading.value = false }
     }
   }
+  // Fetches the following recording's link while this one plays; failures leave the normal path in place.
+  async function prefetchNext(track: TextbookTrack) {
+    const following = continuous.value && !loop.value ? tracks.value[tracks.value.indexOf(track) + 1] : undefined
+    if (!following || prefetching === following || (prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS)) return
+    const epoch = generation, student = studentId.value, controller = new AbortController()
+    prefetching = following; requests.add(controller)
+    try {
+      const link = await fetchLink(following, student, controller)
+      if (current(epoch, student) && !controller.signal.aborted && tracks.value.includes(following)) prefetched = { track: following, ...link }
+    } catch { /* The next recording fetches its own link when it starts. */ }
+    finally {
+      requests.delete(controller)
+      if (prefetching === following) prefetching = null
+    }
+  }
+  // Inside the ended event: switch the same element to the prefetched recording and play at once, with nothing awaited first.
+  function continueWith(following: TextbookTrack, link: { url: string, expiry: number }) {
+    const audio = player
+    if (!audio) return false
+    prefetched = null; endSession()
+    attempt++; playIntent++; linkRequest?.abort(); linkRequest = null; linkLoading.value = false; mediaMessage.value = ''
+    detach(audio); mediaToken++
+    selectedTrack.value = following; position.value = 0; duration.value = 0; wantsPlay = true; renewals = 0
+    session = newSession(following)
+    attach(generation, studentId.value, attempt, following, link, true)
+    return true
+  }
+  function attach(epoch: number, student: string, playbackAttempt: number, track: TextbookTrack, link: { url: string, expiry: number }, immediate: boolean) {
+    const valid = () => current(epoch, student) && attempt === playbackAttempt && selectedTrack.value?.id === track.id
+    const audio = shared.element ??= new Audio()
+    player = audio; shared.inUse = true; const token = ++mediaToken; expiry = link.expiry; mediaLoading.value = true
+    let metadataReady = false
+    const active = () => valid() && player === audio && mediaToken === token
+    const started = () => { playing.value = true; mediaMessage.value = ''; showMediaSession(track); void prefetchNext(track) }
+    const refused = (failure: unknown) => {
+      wantsPlay = false; playing.value = false; mediaLoading.value = false
+      mediaMessage.value = failure instanceof Error && failure.name === 'NotAllowedError'
+        ? '点击「播放」开始收听' : '无法播放录音，请点击播放或重新选择录音'
+    }
+    const playCurrent = async () => {
+      if (!active() || !wantsPlay || !metadataReady || (playing.value && !audio.paused)) return
+      if (expiry <= Date.now()) { await renew(); return }
+      const intent = playIntent
+      try {
+        await audio.play()
+        if (!active() || intent !== playIntent) return
+        if (!wantsPlay) { audio.pause(); return }
+        started()
+      } catch (failure) {
+        if (!active() || !wantsPlay || intent !== playIntent) return
+        refused(failure)
+      }
+    }
+    const renew = async () => {
+      if (!active()) return
+      if (metadataReady && Number.isFinite(audio.currentTime)) position.value = audio.currentTime
+      if (renewals++ >= 1) {
+        wantsPlay = false; releaseMedia(); mediaMessage.value = '播放链接无法使用，请重新点击录音重试'; return
+      }
+      releaseMedia(); mediaMessage.value = '正在重新获取播放链接…'
+      await beginLink(epoch, student, playbackAttempt, track)
+    }
+    audio.onloadedmetadata = () => {
+      if (!active() || metadataReady) return
+      metadataReady = true; mediaLoading.value = false
+      if (Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration
+      seek(position.value); audio.playbackRate = speed.value; audio.loop = loop.value
+      if (session?.track === track) { session.lastPosition = audio.currentTime; if (duration.value > 0) session.durationMs = Math.round(duration.value * 1000) }
+      void playCurrent()
+    }
+    audio.ontimeupdate = () => {
+      if (!active() || !metadataReady || !Number.isFinite(audio.currentTime)) return
+      position.value = audio.currentTime; measure(audio)
+    }
+    audio.ondurationchange = () => { if (active() && Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration }
+    audio.onplay = () => {
+      if (!active()) return
+      if (session?.track === track && Number.isFinite(audio.currentTime)) session.lastPosition = audio.currentTime
+      if (wantsPlay) playing.value = true; else audio.pause()
+    }
+    audio.onpause = () => { if (active()) playing.value = false }
+    audio.onended = () => {
+      if (!active()) return
+      wantsPlay = false; playing.value = false; position.value = duration.value
+      if (session?.track === track) { measure(audio); session.completed = true; void report(session) }
+      if (!continuous.value) return
+      const following = tracks.value[tracks.value.indexOf(track) + 1]
+      const ready = following && prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS ? prefetched : null
+      if (!(following && ready && continueWith(following, ready))) void advance(track)
+    }
+    audio.onerror = () => {
+      if (!active()) return
+      if (audio.error?.code === 2) void renew()
+      else { wantsPlay = false; releaseMedia(); mediaMessage.value = '录音格式或媒体暂不可用，请重新点击录音重试' }
+    }
+    // Same-origin relay: the media request carries no Portal bearer and needs no CORS mode.
+    audio.preload = 'metadata'; audio.playbackRate = speed.value; audio.loop = loop.value
+    audio.src = link.url
+    if (!immediate) { audio.load(); return }
+    // play() also loads the new source; awaiting anything before it would let a locked phone suspend the page.
+    const intent = playIntent
+    Promise.resolve(audio.play()).then(() => {
+      if (!active() || intent !== playIntent) return
+      if (!wantsPlay) audio.pause(); else started()
+    }, failure => { if (active() && wantsPlay && intent === playIntent) refused(failure) })
+  }
+  const newSession = (track: TextbookTrack): ListeningSession => ({ id: newId(), visitId, studentId: studentId.value, documentId: documentId.value,
+    scopeNodeId: nodeId.value, track, listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0,
+    sending: false, again: false })
   async function startTrack(track: TextbookTrack) {
     if (!studentId.value || loading.value || !tracks.value.includes(track)) return
     // Duration is unknown until the media metadata arrives.
     endSession(); clearPlayback(); selectedTrack.value = track; position.value = 0; duration.value = 0
-    session = { id: newId(), visitId, studentId: studentId.value, documentId: documentId.value, scopeNodeId: nodeId.value, track,
-      listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0, sending: false, again: false }
+    session = newSession(track)
     wantsPlay = true; renewals = 0
     await beginLink(generation, studentId.value, attempt, track)
   }
@@ -389,13 +490,32 @@ export function useTextbookAudio() {
       await active.play()
       if (player !== active || mediaToken !== token || attempt !== playbackAttempt || intent !== playIntent || disposed) return
       if (!wantsPlay) active.pause()
-      else playing.value = true
+      else { playing.value = true; showMediaSession(track); void prefetchNext(track) }
     } catch (failure) {
       if (player !== active || mediaToken !== token || attempt !== playbackAttempt || intent !== playIntent || !wantsPlay) return
       pause(); mediaMessage.value = failure instanceof Error && failure.name === 'NotAllowedError'
         ? '浏览器阻止了播放，请点击播放重试' : '无法播放录音，请重新点击录音重试'
     }
   }
+  // Lock-screen and headset controls; unsupported actions are skipped.
+  const mediaSession = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
+  function showMediaSession(track: TextbookTrack) {
+    if (!mediaSession || typeof MediaMetadata === 'undefined') return
+    mediaSession.metadata = new MediaMetadata({ title: audioTitle(track.fileName), artist: track.nodePath,
+      album: documents.value.find(item => item.id === documentId.value)?.title ?? '' })
+  }
+  const mediaActions: [MediaSessionAction, MediaSessionActionHandler | null][] = [
+    ['play', () => { void play() }], ['pause', () => pause()],
+    ['previoustrack', () => { void adjacent(-1) }], ['nexttrack', () => { void adjacent(1) }],
+    ['seekto', details => { if (typeof details.seekTime === 'number') seek(details.seekTime) }]]
+  function bindMediaSession(bind: boolean) {
+    for (const [action, handler] of mediaActions) {
+      try { mediaSession?.setActionHandler(action, bind ? handler : null) } catch { /* Not supported by this browser. */ }
+    }
+  }
+  bindMediaSession(true)
+  watch(playing, value => { if (mediaSession) mediaSession.playbackState = value ? 'playing' : selectedTrack.value ? 'paused' : 'none' })
+
   // Previous/next move through the selected node's playlist, then to the neighbouring nodes in directory order.
   const trackIndex = computed(() => selectedTrack.value ? tracks.value.indexOf(selectedTrack.value) : -1)
   const scopeRange = computed(() => {
@@ -417,11 +537,15 @@ export function useTextbookAudio() {
   onUnmounted(() => {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHidden)
     if (typeof window !== 'undefined') window.removeEventListener('pagehide', onHidden)
+    bindMediaSession(false)
+    if (mediaSession) { mediaSession.metadata = null; mediaSession.playbackState = 'none' }
     endSession(true); disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
-    element?.pause(); element?.removeAttribute('src'); element?.load(); element = null
+    const audio = shared.element
+    shared.element = null; shared.unlocked = false; shared.inUse = false
+    audio?.pause(); audio?.removeAttribute('src'); audio?.load()
   })
   return { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, tracks, loading, ready, error,
     selectedTrack, linkLoading, mediaLoading, playing, position, duration, speed, speeds, loop, continuous, mediaMessage, canPrevious, canNext,
-    loadDocuments, selectDocument, selectNode, retryCatalog, unlock, startTrack, play, pause, stop, seek, setSpeed, setLoop, setContinuous,
+    loadDocuments, selectDocument, selectNode, retryCatalog, rememberChoice, unlock: unlockTextbookAudio, startTrack, play, pause, stop, seek, setSpeed, setLoop, setContinuous,
     previous: () => adjacent(-1), next: () => adjacent(1) }
 }

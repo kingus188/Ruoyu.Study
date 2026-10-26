@@ -197,6 +197,7 @@ import VocabularyStats from './components/VocabularyStats.vue'
 import VocabularyPlans from './components/VocabularyPlans.vue'
 import VocabularyLearning from './components/VocabularyLearning.vue'
 import TextbookAudio from './components/TextbookAudio.vue'
+import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
@@ -248,6 +249,8 @@ const setTab = (tab: string) => {
     return
   }
   if (tab === 'tutor' && activeTab.value !== 'tutor') tabBeforeTutor.value = activeTab.value
+  // 听课文 resumes the remembered lesson on mount; unlock audio inside this tap so phones allow it.
+  if (tab === 'daily' && dailyModule.value === 'listening') unlockTextbookAudio()
   activeTab.value = tab as TabId
 }
 
@@ -257,6 +260,7 @@ const setVocabularySection = (section: VocabularySection) => {
 }
 
 const setDailyModule = (module: DailyModule) => {
+  if (module === 'listening') unlockTextbookAudio()
   if (module !== 'vocabulary') vocabularySession.value = false
   dailyModule.value = module
 }
