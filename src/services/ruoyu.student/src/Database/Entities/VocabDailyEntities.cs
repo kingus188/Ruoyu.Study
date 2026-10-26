@@ -16,6 +16,9 @@ public class VocabPlanDayEntity
     [Column("local_date")]
     public DateOnly LocalDate { get; set; }
 
+    [Column("daily_tasks")]
+    public string? DailyTasks { get; set; }
+
     [Column("new_words_target")]
     public int NewWordsTarget { get; set; }
 

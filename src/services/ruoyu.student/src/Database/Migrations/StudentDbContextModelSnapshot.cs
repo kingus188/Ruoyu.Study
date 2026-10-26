@@ -901,6 +901,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DailyTasks")
+                        .HasColumnType("text")
+                        .HasColumnName("daily_tasks");
+
                     b.Property<string>("DueInScope")
                         .IsRequired()
                         .HasColumnType("text")

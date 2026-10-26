@@ -41,8 +41,10 @@ function harness(fetcher = basic, media = {}) {
   const context = vm.createContext({ exports: {}, Error, Date: media.Date ?? Date, URL, AbortController, Audio: AudioStub, btoa,
     ...(media.navigator ? { navigator: media.navigator, MediaMetadata: class { constructor(value) { Object.assign(this, value) } } } : {}),
     localStorage: storage, sessionStorage: storage, console: Object.fromEntries(['log', 'error', 'warn'].map(key => [key, (...values) => logs.push(values)])) })
+  const ids = {}, idsCode = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/uuid.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  vm.runInContext(`(function(exports){${idsCode}\n})`, context)(ids)
   const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useTextbookAudio.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInContext(`(function(require,exports){${code}\n})`, context)(name => name === 'vue' ? { ...vue, onUnmounted: fn => lifecycle.push(fn) } : { useAuth: () => auth }, context.exports)
+  vm.runInContext(`(function(require,exports){${code}\n})`, context)(name => name === 'vue' ? { ...vue, onUnmounted: fn => lifecycle.push(fn) } : name.endsWith('/utils/uuid') ? ids : { useAuth: () => auth }, context.exports)
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useTextbookAudio())
   return { state, auth, requests, audio: players, writes, saved, logs, module: context.exports,
     // Without autoplay the tests exercise one recording at a time, so continuous playback (and its prefetch) is off.

@@ -19,8 +19,8 @@
 
 | 方法与路径 | 用途 |
 |---|---|
-| `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：新词目标/已学/`newWords.exhausted`（当日范围内已无可学新词）、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
-| `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
+| `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：真实新词目标/已学/`newWords.exhausted`、`learning` 两组中的学习进度与补位进度（当日范围内已无可学新词）、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
+| `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra, extraBatchId?: GUID}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
 | `POST /api/vocabulary/questions/{questionId}/answer` | `{studentId, letters \| optionId \| unknown: true, elapsedMs, localDate, tzOffsetMinutes}`：判分并返回正确选项 ID 或完整单词与结果 |
 
 成功响应沿用 `{success:true, data:…}` 信封；失败响应为 `{success:false, code, message}`。
@@ -81,7 +81,7 @@ with the same audio guard and persisted statistics. Follow the
 [deployment conditions](../../development/Deployment.md#填字母存储升级与回退) before restoring
 review traffic to an upgraded Student version.
 
-`done` 的 reason：`new-words-completed`（当日新词目标已达成）、`no-due-reviews`（无到期复习）、
+`done` 的 reason：`daily-learning-completed`（今日学习组已完成）、`daily-reviews-completed`（今日独立复习组已完成）、`extra-batch-completed`（本批继续学习已完成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡；计划保持 Active，当日记“新词已学完”并按当前范围刷新 total_words，学生追加范围后继续学新词）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
 
 ## 题目发音
@@ -128,10 +128,11 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 | `VOCAB_PLAN_NOT_FOUND` | 404 | 无进行中计划（today/next 需要 Active 计划） |
 | `VOCAB_QUESTION_NOT_FOUND` | 404 | 题目不存在或不属于该学生 |
 | `VOCAB_QUESTION_EXPIRED` | 410 | 题目已过期（默认 30 分钟），不判分 |
-| `VOCAB_DAY_NOT_COMPLETED` | 409 | 当天打卡未完成，不能开始再学一组 |
+| `VOCAB_DAY_NOT_COMPLETED` | 409 | 当天打卡未完成，不能开始或恢复再学一组 |
 | `VOCAB_LETTERS_INVALID` | 400 | Invalid letters, action combination or direction; fixed message without submitted content |
 | `VOCAB_OPTION_INVALID` | 400 | 所选选项不属于该题目，或 optionId 与 unknown 同时/均未提供 |
 | `VOCAB_MODE_INVALID` | 400 | mode 不是 new/review/extra |
+| `VOCAB_EXTRA_BATCH_INVALID` | 400 | 批次ID不是非空GUID，或在非extra模式携带 |
 | `VOCAB_LOCAL_DATE_INVALID` / `VOCAB_TIMEZONE_INVALID` | 400 | localDate 非法 / 时区偏移超出 -720..840 |
 | `VOCAB_ELAPSED_INVALID` | 400 | elapsedMs 不在 0..86400000 |
 | `VOCAB_CATALOG_UNAVAILABLE` | 503 | Lexarbor 5xx/429/超时/网络故障或未配置；**开始学习/发题 503 且不改任何状态，已发出的题目仍可判分** |
@@ -144,18 +145,15 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
   段内为单元顺序（单元范围 = 该段 unitIds 顺序；整书 = 单元号升序）、
   Section（无/其他、A、B）、Lexarbor 返回顺序；同一词条在最早范围单元有多个位置时取最低 Section 档位，整书范围未分配单元的词条排最后。
   同一卡键出现在多个书段时只保留第一个书段的词条；新词题使用该词条所在书段的 bookId，书段限定单元时携带 unitId。
-- **今日复习**：该学生全部到期卡（不限书）按到期时间升序出题；当天打卡只要求**首次生成 PlanDay
-  时快照的范围内到期卡**集合复习完（`due_in_scope`/`reviewed_in_scope` 卡键集合，范围为全部书段，快照后到期/学习
-  步骤重现的卡不计入当日要求）。范围外到期词计入 `allDue` 展示、可复习，但不影响打卡。
-- **当日打卡**：`completed_at` 只在同时满足三条时写入：当日至少有一项任务（`new_words_learned ≥ 1` 或
-  范围内到期快照非空）；新词完成（`new_words_learned ≥ new_words_target`，或 `new_words_exhausted`）；范围内到期
-  快照全部复习。新词已学完且没有范围内到期复习的一天没有任务，不打卡，学习页据 `newWords.exhausted` 提示追加范围。
+- **固定任务存储**：`vocab_plan_day.daily_tasks` 保存所选新词卡键与词库定位快照、实际新词要求、补位卡键及已完成键、已计数新词和已签发题目 ID。`due_in_scope` / `reviewed_in_scope` 改为独立复习组，展示计数按不同 wordKey，全部所选词义作答后该词才完成。跨组按 wordKey 去重；全量到期查询使用游标分页，先过滤范围再选词，没有全学生前500张卡的截断。
+- **当日打卡**：按 ADR-0019「持续计划」的两组规则执行。补位题仍为 kind=Review，按复习题型随机并更新原记忆卡；只推进补位进度，不增加 new_words_learned 或新词统计。常规 review 只从当天独立复习名单出题，完成后不继续清空积压；mode=new 自动先新词后补位。已有已打卡日不升级名单，未打卡旧日首次访问时保留真实进度后按新规则建立名单，已复习卡同时承接独立组及补位组进度。词库故障的旧题作答路径延迟转换并保留旧进度，不永久保存不完整的新名单。
+- **today additive contract**：新增 `learning:{required,completed,fillReviewRequired,fillReviewCompleted}`，全部为按词计数的非负整数；required 为第一组实际任务量，不足时可小于计划数量。`newWords.learned` 仍只计真正新词（含自愿再学），`review.inScopeRequired/inScopeCompleted` 为独立复习组的词数，`review.allDue` 保留全部到期卡数量。`learning.completed` 包含补位，不能用于学习进度或词汇量统计。
 - **新词已学完标记 `new_words_exhausted`**：生成 PlanDay 时若范围内每个卡键都已有卡即为 true；当天选词器返回
-  `scope-exhausted` 时也会写入（计划版本在读取后已变化则放弃，留给下一次取题重新判断）。标记后同日 `new`/`extra`
-  直接返回 `scope-exhausted`、不再读词库。计划范围被修改时，同一事务清除该计划所有日（含已打卡的日，`completed_at` 不变）的标记并递增其版本，
-  使并发中基于旧范围的写入以版本冲突重放；已打卡后追加范围即可再学一组，追加的新词按原当日目标计数。
-- **再学一组**：打卡完成后 `mode=extra` 继续取新词（同选词规则，不设每日组数上限），计入
-  `new_words_learned` 与进度；次日 PlanDay 目标仍为 `daily_new_words`。
+  `scope-exhausted` 时也会写入（计划版本在读取后已变化则放弃，留给下一次取题重新判断）。标记后 `extra` 直接返回 `scope-exhausted`；`new` 仍须完成已保存的补位名单，不能因新词耗尽跳过补位。计划范围被修改时，同一事务清除该计划所有日（含已打卡的日，`completed_at` 不变）的标记并递增其版本，
+  使并发中基于旧范围的写入以版本冲突重放；已打卡后追加范围即可再学一组，追加的新词仅由自愿再学或次日新任务安排，当天两组名单不追加。
+- **再学一组**：`daily_tasks` 的 `ExtraBatches` 保存有限批次（按持久JSON采用类属性名序列化），每批含 id、请求别名、开始时目标/计划版本、实际要求、词库定位快照、已学词集合、题目ID和完成时刻。大小及行为规则唯一引用 ADR-0019「继续学习批次」。不新增数据库列或迁移；旧JSON缺少批次字段时读为空列表，旧已打卡日只附加标记为 legacyDay 的批次容器，原日口径保留。历史无限加学计数不回填成虚构批次。
+- **extra request/response**：extra 模式可提交非空GUID `extraBatchId`，其他模式携带或非法值为400 `VOCAB_EXTRA_BATCH_INVALID`。新ID表示显式开始下一批，有未完成批时恢复原批并保存请求别名；旧ID重放始终返回原批。省略ID只允许首批/恢复，完成后停止。extra 的 question/done data 可带 `extraBatch:{id,target,required,completed,completedAt}`，不返回词表、定位或正确答案。`today.extraBatchSize` 为当前计划设置，`today.extraBatch` 优先返回跨日未完成批，否则返回当日最近批次。批次按不同词计数，待答复用与签发同计划日版本事务保存，跨日作答对批次和当日增量同次保存。
+
 - **计划不自动结束**：选词器扫描发现范围内全部单词都已有卡时，计划保持 Active，不写 PlanChange，只按当前范围词数
   刷新 `total_words`（计划 `version+1`）；之后每天只有范围内到期复习，学生追加范围后继续学新词。
 - **判分与并发**：错/不认识 → Again；对且实际用时（客户端上报与服务端 issuedAt→answeredAt

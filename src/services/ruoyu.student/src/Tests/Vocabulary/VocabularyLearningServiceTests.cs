@@ -17,7 +17,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// 每题至多评分一次、completedAt 不撤销。HTTP 层泄漏断言见 VocabularyLearningHttpEndpointTests；
 /// 数据库级联/并发/迁移形态见 VocabularyDailyPostgresTests / VocabularyDailyMigrationPostgresTests。
 /// </summary>
-public sealed class VocabularyLearningServiceTests : IDisposable
+public sealed partial class VocabularyLearningServiceTests : IDisposable
 {
     private static readonly DateOnly Day = new(2026, 10, 11);
 
@@ -141,7 +141,7 @@ public sealed class VocabularyLearningServiceTests : IDisposable
 
         var done = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day);
         Assert.Null(done.Question);
-        Assert.Equal("new-words-completed", done.DoneReason);
+        Assert.Equal("daily-learning-completed", done.DoneReason);
     }
 
     [Fact]
@@ -199,10 +199,10 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         today = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.True(today.CompletedAt is not null);
 
-        // 范围外到期词仍可复习（词库目标复用其题目历史）。
+        // Daily review stops at its assigned list even when other books have overdue cards.
         var review = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day);
-        Assert.NotNull(review.Question);
-        Assert.Equal("zzz", review.Question!.WordKey);
+        Assert.Null(review.Question);
+        Assert.Equal("daily-reviews-completed", review.DoneReason);
     }
 
     // ===== 场景：多词义 / 跨书同键 / 未分类 =====
@@ -372,7 +372,7 @@ public sealed class VocabularyLearningServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task NoTaskDayIsNotCheckedInUntilStudentExpandsScope()
+    public async Task NoTaskDayStaysFixedAndExpandedScopeStartsNextDay()
     {
         // 端到端场景 25：新词已学完、没有范围内到期复习 → 不打卡；追加 book-B 并学完当日新词 → 打卡。
         var plan = await CreatePlanWithWordsAsync(wordCount: 1, dailyNewWords: 2);
@@ -392,12 +392,15 @@ public sealed class VocabularyLearningServiceTests : IDisposable
 
         var expanded = await _service.GetTodayAsync(plan.StudentId, tomorrow);
         Assert.False(expanded.NewWordsExhausted);
-        var first = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).Question!;
-        Assert.Equal("b1", first.WordKey);
-        await AnswerCorrectAsync(first, tomorrow);
+        Assert.Null((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).Question);
         Assert.Null((await _service.GetTodayAsync(plan.StudentId, tomorrow)).CompletedAt);
-        await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).Question!, tomorrow);
-        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, tomorrow)).CompletedAt);
+        var nextDay = tomorrow.AddDays(1);
+        var first = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, nextDay)).Question!;
+        Assert.Equal("b1", first.WordKey);
+        await AnswerCorrectAsync(first, nextDay);
+        Assert.Null((await _service.GetTodayAsync(plan.StudentId, nextDay)).CompletedAt);
+        await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, nextDay)).Question!, nextDay);
+        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, nextDay)).CompletedAt);
     }
 
     [Fact]
@@ -480,6 +483,188 @@ public sealed class VocabularyLearningServiceTests : IDisposable
         Assert.Equal(["book-a", "book-a", "book-b"], issued.Select(q => q.BookId));
         Assert.Equal(["ua1", "ua1", null], issued.Select(q => q.UnitId));
         Assert.Equal("scope-exhausted", (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).DoneReason);
+    }
+
+    [Theory]
+    [InlineData(20, 100, false)]
+    [InlineData(3, 100, false)]
+    [InlineData(3, 100, true)]
+    [InlineData(0, 100, false)]
+    [InlineData(3, 4, false)]
+    [InlineData(0, 0, false)]
+    public async Task DailyGroupsHaveIndependentLimitsAndNeverShareReviewWords(int newCount, int oldCount, bool reviewFirst)
+    {
+        const int limit = 20;
+        _scopeReader.Entries = Enumerable.Range(1, newCount).Select(i => Entry($"new-{i}", "m1"))
+            .Concat(Enumerable.Range(1, oldCount).Select(i => Entry($"old-{i}", "m1"))).ToList();
+        if (_scopeReader.Entries.Count == 0) _scopeReader.Entries.Add(Entry("removed", "m1"));
+        var plan = await CreatePlanAsync(limit);
+        if (newCount == 0 && oldCount == 0) _scopeReader.Entries.Clear();
+        for (var i = 1; i <= oldCount; i++)
+        {
+            var word = $"old-{i}";
+            await _memoryService.RecordAsync(plan.StudentId, word, $"mk-{word}-m1", ReviewRating.Again,
+                DateTimeOffset.UtcNow.AddDays(-2).AddSeconds(i), plan.Id);
+            await SeedQuestionHistoryAsync(plan, word, $"mk-{word}-m1", $"wid-{word}-m1", $"mid-{word}-m1");
+        }
+        var initial = await _service.GetTodayAsync(plan.StudentId, Day);
+        var reviewCount = Math.Min(limit, oldCount);
+        var fillCount = Math.Min(limit - newCount, Math.Max(0, oldCount - limit));
+        Assert.Equal(reviewCount, initial.ReviewRequired);
+        Assert.Equal(fillCount, initial.FillReviewRequired);
+        Assert.Equal(newCount + fillCount, initial.LearningRequired);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var mode in reviewFirst ? new[] { VocabQuestionMode.Review, VocabQuestionMode.New } : new[] { VocabQuestionMode.New, VocabQuestionMode.Review })
+        {
+            var count = 0;
+            while (true)
+            {
+                // Round-trip the saved lists and pending question after every request, as on another device.
+                _dbContext.ChangeTracker.Clear();
+                var service = CreateService();
+                var next = await service.GetNextAsync(plan.StudentId, mode, Day);
+                if (next.Question is not { } question) break;
+                Assert.True(seen.Add(question.WordKey), "The two daily groups must not repeat a word.");
+                Assert.Equal(question.Id, (await service.GetNextAsync(plan.StudentId, mode, Day)).Question!.Id);
+                await service.AnswerAsync(question.Id, plan.StudentId, null, true, 100, Day);
+                Assert.True(++count <= limit);
+            }
+        }
+        var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.Equal(newCount, today.NewWordsLearned);
+        Assert.Equal(newCount + fillCount, today.LearningCompleted);
+        Assert.Equal(reviewCount, today.ReviewCompleted);
+        Assert.Equal(newCount + fillCount + reviewCount, seen.Count);
+        Assert.Equal(seen.Count > 0, today.CompletedAt is not null);
+        Assert.Null((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question);
+        Assert.Null((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day)).Question);
+    }
+
+    [Fact]
+    public async Task ReviewLimitCountsDistinctWordsAndWaitsForAllDueMeanings()
+    {
+        _scopeReader.Entries = [Entry("old", "m1"), Entry("old", "m2"), Entry("fill", "m1")];
+        var plan = await CreatePlanAsync(1);
+        foreach (var entry in _scopeReader.Entries)
+        {
+            await _memoryService.RecordAsync(plan.StudentId, entry.NormalizedWord, entry.MeaningKey,
+                ReviewRating.Again, DateTimeOffset.UtcNow.AddDays(-1), plan.Id);
+            await SeedQuestionHistoryAsync(plan, entry.NormalizedWord, entry.MeaningKey, entry.WordId, entry.MeaningId);
+        }
+        Assert.Equal(1, (await _service.GetTodayAsync(plan.StudentId, Day)).ReviewRequired);
+        var first = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day)).Question!;
+        Assert.Equal("old", first.WordKey);
+        await AnswerWrongAsync(first);
+        Assert.Equal(0, (await _service.GetTodayAsync(plan.StudentId, Day)).ReviewCompleted);
+        await AnswerWrongAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day)).Question!);
+        Assert.Equal(1, (await _service.GetTodayAsync(plan.StudentId, Day)).ReviewCompleted);
+        Assert.Null((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day)).Question);
+        Assert.Null((await _service.GetTodayAsync(plan.StudentId, Day)).CompletedAt);
+        var fill = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
+        Assert.Equal(VocabQuestionKind.Review, fill.Kind);
+        Assert.Equal("fill", fill.WordKey);
+        await AnswerWrongAsync(fill);
+        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, Day)).CompletedAt);
+        Assert.Equal(0, (await _service.GetTodayAsync(plan.StudentId, Day)).NewWordsLearned);
+    }
+
+    [Fact]
+    public async Task DueSnapshotScansPastFiveHundredOutOfScopeCardsAndStaysFixed()
+    {
+        _scopeReader.Entries = [Entry("inside", "m1")];
+        var plan = await CreatePlanAsync(1);
+        for (var i = 0; i < 501; i++)
+            await _memoryService.RecordAsync(plan.StudentId, $"outside-{i}", "meaning", ReviewRating.Again, DateTimeOffset.UtcNow.AddDays(-3));
+        await _memoryService.RecordAsync(plan.StudentId, "inside", "mk-inside-m1", ReviewRating.Again, DateTimeOffset.UtcNow.AddDays(-2));
+        Assert.Equal(1, (await _service.GetTodayAsync(plan.StudentId, Day)).ReviewRequired);
+        _scopeReader.Entries.Add(Entry("later", "m1"));
+        await _memoryService.RecordAsync(plan.StudentId, "later", "mk-later-m1", ReviewRating.Again, DateTimeOffset.UtcNow.AddDays(-1));
+        var day = await new VocabPlanDayRepository(_dbContext).FindAsync(plan.Id, Day);
+        Assert.Single(day!.DueInScope);
+        Assert.Equal("inside", day.DueInScope[0].WordKey);
+        Assert.Equal(1, (await _service.GetTodayAsync(plan.StudentId, Day)).ReviewRequired);
+    }
+
+    [Fact]
+    public async Task LegacyCompletedDaysKeepTheirFactsAndUnfinishedDaysKeepProgress()
+    {
+        var plan = await CreatePlanWithWordsAsync(4, 2);
+        var completedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var repository = new VocabPlanDayRepository(_dbContext);
+        await repository.AddAsync(new VocabPlanDayModel
+        {
+            PlanId = plan.Id, LocalDate = Day.AddDays(-1), NewWordsTarget = 2, NewWordsLearned = 2,
+            CompletedAt = completedAt, CreatedAt = completedAt, UpdatedAt = completedAt,
+        });
+        await repository.AddAsync(new VocabPlanDayModel
+        {
+            PlanId = plan.Id, LocalDate = Day, NewWordsTarget = 2, NewWordsLearned = 1,
+            CreatedAt = completedAt, UpdatedAt = completedAt,
+        });
+        await _dbContext.SaveChangesAsync();
+        Assert.Equal(completedAt, (await _service.GetTodayAsync(plan.StudentId, Day.AddDays(-1))).CompletedAt);
+        Assert.Null((await repository.FindAsync(plan.Id, Day.AddDays(-1)))!.Tasks);
+        var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.Equal(1, today.NewWordsLearned);
+        Assert.Equal(1, today.LearningCompleted);
+        Assert.Equal(2, today.LearningRequired);
+        await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!);
+        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, Day)).CompletedAt);
+    }
+
+    [Fact]
+    public async Task DailyNewWordsKeepSavedBookAndOrderAfterSameDayPlanChange()
+    {
+        _scopeReader.Entries = [Entry("old-a", "m1"), Entry("old-b", "m1")];
+        var plan = await CreatePlanAsync(2);
+        await _service.GetTodayAsync(plan.StudentId, Day);
+        _scopeReader.Entries = [Entry("changed-a", "m1"), Entry("changed-b", "m1")];
+        await _planService.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version,
+            [new VocabPlanSegment("book-2", null)], 3);
+        foreach (var word in new[] { "old-a", "old-b" })
+        {
+            var question = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
+            Assert.Equal(word, question.WordKey);
+            Assert.Equal("book-1", question.BookId);
+            await AnswerCorrectAsync(question);
+        }
+        var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.Equal(2, today.NewWordsTarget);
+        Assert.NotNull(today.CompletedAt);
+        var next = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day.AddDays(1))).Question!;
+        Assert.Equal("changed-a", next.WordKey);
+        Assert.Equal("book-2", next.BookId);
+    }
+
+    [Fact]
+    public async Task LegacyConversionDefersDuringCatalogFailureAndPreservesAnswerProgress()
+    {
+        var plan = await CreatePlanWithWordsAsync(4, 2);
+        var keys = new[] { new CardKey("w3", "mk-w3-m1"), new CardKey("w4", "mk-w4-m1") };
+        foreach (var key in keys)
+            await _memoryService.RecordAsync(plan.StudentId, key.WordKey, key.MeaningKey, ReviewRating.Good, DateTimeOffset.UtcNow.AddDays(-1));
+        await new VocabPlanDayRepository(_dbContext).AddAsync(new VocabPlanDayModel
+        {
+            PlanId = plan.Id, LocalDate = Day, NewWordsTarget = 2, NewWordsLearned = 1,
+            DueInScope = keys.ToList(), ReviewedInScope = [keys[0]],
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync();
+        var question = SeedQuestion(plan, "w2", "mk-w2-m1", "wid-w2-m1", "mid-w2-m1", DateTimeOffset.UtcNow);
+        _scopeReader.Unavailable = true;
+        await AnswerCorrectAsync(question);
+        var saved = (await new VocabPlanDayRepository(_dbContext).FindAsync(plan.Id, Day))!;
+        Assert.Null(saved.Tasks);
+        Assert.Equal(2, saved.NewWordsLearned);
+        Assert.Equal(keys, saved.DueInScope);
+        Assert.Equal([keys[0]], saved.ReviewedInScope);
+        Assert.Null(saved.CompletedAt);
+        _scopeReader.Unavailable = false;
+        var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.Equal(2, today.NewWordsLearned);
+        Assert.Equal(2, today.ReviewRequired);
+        Assert.Equal(1, today.ReviewCompleted);
+        Assert.NotNull((await new VocabPlanDayRepository(_dbContext).FindAsync(plan.Id, Day))!.Tasks);
     }
 
     // ===== 判分 =====

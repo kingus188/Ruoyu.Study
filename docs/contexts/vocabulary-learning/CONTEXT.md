@@ -25,7 +25,7 @@ _Avoid_: Mistake Item、Practice
 _Avoid_: Grade、Review
 
 **Due Review**:
-今天到期需要复习的 Memory Card，包括以前计划遗留的到期卡；其中只有当前计划范围内的部分计入当天完成要求；无进行中计划时仍可独立复习。
+今天到期需要复习的 Memory Card，包括以前计划遗留的到期卡；进行中计划每天按两组上限从当前范围挑选，只有入选者计入当日要求；无进行中计划时仍可独立复习。
 _Avoid_: Daily Submission、Practice
 
 **Free Review**:
@@ -33,8 +33,12 @@ _Avoid_: Daily Submission、Practice
 _Avoid_: New Learning、Plan Day、Session
 
 **Plan Day / Check-in Day**:
-Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，记录当日新词完成与范围内到期复习完成情况；当天有任务且全部完成才算打卡。新词已学完且没有范围内到期复习的一天没有任务，学生不追加范围就不算打卡。
+Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，保存两组固定名单：今日学习优先新词、不足用到期词补位，今日复习独立安排到期词；两组各以每日计划数量为上限，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
 _Avoid_: Daily Submission、Periodic Check-In
+
+**Extra Learning Batch**:
+当天打卡后的有限新词学习批次，大小取开始时的每日计划数量，不足时取实际剩余词数；完成后可显式再开一批。保存独立进度并可恢复，推进真实学习进度而不增加新的打卡。
+_Avoid_: Plan Day、Free Review
 
 **Cumulative Check-in Days**:
 Student 在所有计划（进行中、已结束、历史已完成）中打卡的不同本地日期数；换计划不清零，同一天多个计划只算一天。

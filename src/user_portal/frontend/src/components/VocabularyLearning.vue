@@ -16,22 +16,25 @@
           <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
           <div class="meters">
             <div class="meter">
-              <div class="meter-label"><span>今日新词</span><b>{{ today.newWords.learned }} / {{ today.newWords.target }}</b></div>
-              <div class="bar" :data-full="today.newWords.learned >= today.newWords.target || undefined"><i :style="{ width: percent(today.newWords.learned, today.newWords.target) + '%' }"></i></div>
+              <div class="meter-label"><span>今日学习</span><b>{{ today.learning?.completed ?? today.newWords.learned }} / {{ today.learning?.required ?? today.newWords.target }}</b></div>
+              <div class="bar" :data-full="(today.learning?.completed ?? today.newWords.learned) >= (today.learning?.required ?? today.newWords.target) || undefined"><i :style="{ width: percent(today.learning?.completed ?? today.newWords.learned, today.learning?.required ?? today.newWords.target) + '%' }"></i></div>
             </div>
             <div class="meter">
-              <div class="meter-label"><span>计划范围内复习</span><b>{{ today.review.inScopeCompleted }} / {{ today.review.inScopeRequired }}</b></div>
+              <div class="meter-label"><span>今日复习</span><b>{{ today.review.inScopeCompleted }} / {{ today.review.inScopeRequired }}</b></div>
               <div class="bar" :data-full="today.review.inScopeCompleted >= today.review.inScopeRequired || undefined"><i :style="{ width: percent(today.review.inScopeCompleted, today.review.inScopeRequired) + '%' }"></i></div>
             </div>
           </div>
+          <p v-if="today.learning" class="hint">今日已学新词 {{ today.newWords.learned }} 个 · 复习补位 {{ today.learning.fillReviewCompleted }} / {{ today.learning.fillReviewRequired }} 个；补位与今日复习分别计数。</p>
           <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
           <div v-else-if="noTaskToday" class="expand-prompt" role="status">
-            <p>计划范围内的新词已经学完，今天也没有范围内的到期复习。追加词书或单元并学习新词后才能打卡。</p>
+            <p v-if="today.learning">今天暂无任务。可以追加词书或单元，明天继续学习。</p>
+            <p v-else>计划范围内的新词已经学完，今天也没有范围内的到期复习。追加词书或单元并学习新词后才能打卡。</p>
             <button :disabled="loading" class="primary" @click="$emit('create-plan')">去追加词书或单元</button>
           </div>
+          <p v-else-if="today.learning" class="checkin">完成今日学习与今日复习即可打卡</p>
           <p v-else-if="today.newWords.exhausted" class="checkin">新词已学完，完成范围内复习即可打卡</p>
           <p v-else class="checkin">完成今日新词与范围内复习即可打卡</p>
-          <p class="due">全部到期复习 <b>{{ today.review.allDue }}</b> · 范围外复习不影响打卡要求</p>
+          <p class="due">全部到期复习 <b>{{ today.review.allDue }}</b> · 今天只需完成上方安排，其余以后分批复习</p>
         </div>
         <div v-if="noPlan" class="card progress">
           <div class="card-head">
@@ -53,9 +56,9 @@
           <p v-if="loading" class="loading" role="status">正在读取…</p>
         </template>
         <div v-if="!noPlan" class="modes-row">
-          <button :disabled="loading || !today" :data-recommended="recommended === 'new' || undefined" @click="start('new')">学习今日新词</button>
-          <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="start('review')">复习到期词</button>
-          <button :disabled="loading || !today?.canLearnExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再学一组</button>
+          <button :disabled="loading || !today" :data-recommended="recommended === 'new' || undefined" @click="start('new')">开始今日学习</button>
+          <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="start('review')">开始今日复习</button>
+          <button :disabled="loading || !today?.canLearnExtra || !!today?.extraBatchSize && !!today.newWords.exhausted && !activeExtraBatch" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">{{ extraButtonLabel }}</button>
         </div>
       </div>
       <!-- Phones and tablets: keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS.
@@ -108,7 +111,8 @@
               <span class="done-mark" :data-unavailable="finished === 'no-reviewable-due-cards' || undefined" aria-hidden="true">{{ finished === 'no-reviewable-due-cards' ? '!' : '✓' }}</span>
               <h2>{{ finishedTitle }}</h2>
               <p v-if="finishedDetail">{{ finishedDetail }}</p>
-              <button v-if="finished === 'scope-exhausted'" class="secondary" @click="openPlans">去追加词书或单元</button>
+              <button v-if="finished === 'scope-exhausted' || finished === 'extra-batch-completed' && today?.newWords.exhausted" class="secondary" @click="openPlans">去追加词书或单元</button>
+              <p v-if="finished === 'extra-batch-completed' && extraBatch">本组已学 <b>{{ extraBatch.completed }} / {{ extraBatch.required }}</b> 个词</p>
               <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
               <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
             </div>
@@ -121,7 +125,7 @@
             <p v-if="notice" class="message" role="status">{{ notice }}</p>
             <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
             <template v-if="question && questionVisible">
-              <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">下一题</button>
+              <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">{{ mode === 'extra' && extraBatch?.completedAt ? '本组完成' : '下一题' }}</button>
               <template v-else>
                 <button key="unknown" :disabled="loading || expired || answerLocked || composing" class="secondary study-btn" :class="{ half: question.direction === 'FillLetters' }" @click="answer(null)">不认识</button>
                 <button v-if="question.direction === 'FillLetters'" key="submit" class="primary study-btn half"
@@ -148,10 +152,11 @@ import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
-const { studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 // No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.
-const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && !!today.value.newWords.exhausted
-  && today.value.newWords.learned === 0 && today.value.review.inScopeRequired === 0)
+const activeExtraBatch = computed(() => !!today.value?.extraBatch && !today.value.extraBatch.completedAt)
+const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
+  && (today.value.learning ? today.value.learning.required === 0 : !!today.value.newWords.exhausted && today.value.newWords.learned === 0))
 // Refresh the check-in strip whenever today's check-in or the study session may have changed it.
 const checkInRefreshKey = computed(() => `${today.value?.dayCompleted ?? ''}|${studying.value}`)
 function openPlans() {
@@ -228,17 +233,22 @@ function focusLetter(index: number) {
   input?.focus(); input?.select()
 }
 const percent = (done: number, total: number) => total > 0 ? Math.min(100, Math.round(done / total * 100)) : 100
-const modeLabel = (value: VocabularyMode) => value === 'new' ? '学习今日新词' : value === 'review' ? '复习到期词' : '再学一组'
+const modeLabel = (value: VocabularyMode) => value === 'new' ? '开始今日学习' : value === 'review' ? '开始今日复习' : extraButtonLabel.value
 // The result shows only on the options: correct gets a check, the chosen wrong one a cross.
 function optionMark(optionId: string) {
   if (result.value) return result.value.correctOptionId === optionId ? 'correct' : selectedOption.value === optionId ? 'wrong' : ''
   return selectedOption.value === optionId ? 'selected' : ''
 }
-const finishedTitle = computed(() => finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
+const finishedTitle = computed(() => finished.value === 'extra-batch-completed' ? '本组学习已完成'
+  : finished.value === 'daily-learning-completed' ? '今日学习已完成'
+  : finished.value === 'daily-reviews-completed' ? '今日复习已完成'
+  : finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
   : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')
     : finished.value === 'no-reviewable-due-cards' ? '暂时无法出题' : '今日新词已学完')
 // Plans never complete on their own (ADR-0019 continuous plans): reviews continue and new words need a larger scope.
-const finishedDetail = computed(() => finished.value === 'scope-exhausted' ? '计划仍在进行，到期复习每天继续。想继续学新词、保持打卡，请在计划页追加词书或单元。'
+const finishedDetail = computed(() => finished.value === 'extra-batch-completed'
+  ? (today.value?.newWords.exhausted ? '计划范围内的新词已学完，追加词书或单元后可以继续。' : '可以再学一组，或返回今日。')
+  : finished.value === 'scope-exhausted' ? '计划仍在进行，复习会每天分批安排。可以在计划页追加词书或单元，继续学习新词。'
   : finished.value === 'no-reviewable-due-cards' ? '还有到期词，但当前词库内容无法出题，请稍后重试。' : '')
 // Fill questions keep the layer inside the visual viewport so 提交 stays above the on-screen keyboard.
 const viewportBox = ref<{ top: number; height: number } | null>(null)
@@ -368,7 +378,7 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .loading { font-size: 12px; color: var(--color-text-tertiary); text-align: center; }
 .modes-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.modes-row button { padding: 12px 8px; font-size: 13px; }
+.modes-row button { padding: 12px 8px; font-size: 13px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .modes-row button[data-recommended] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface-elevated); font-weight: 600; }
 
 /* Focus study layer: covers the app chrome and the today card, one question per screen,

@@ -133,6 +133,13 @@ public static class VocabularyLearningHttpEndpoints
         {
             return Error(400, "VOCAB_MODE_INVALID", "Mode must be 'new', 'review' or 'extra'.");
         }
+        Guid? batchId = null;
+        if (request.ExtraBatchId is not null)
+        {
+            if (mode != VocabQuestionMode.Extra || !Guid.TryParse(request.ExtraBatchId, out var parsed) || parsed == Guid.Empty)
+                return Error(400, "VOCAB_EXTRA_BATCH_INVALID", "Extra batch id must be a nonempty GUID in extra mode.");
+            batchId = parsed;
+        }
         if (localDate is null || tzOffsetMinutes is null || !IsTimezoneInRange(tzOffsetMinutes.Value))
         {
             return Error(400, "VOCAB_LOCAL_DATE_INVALID", "A valid localDate and tzOffsetMinutes (-720..840) are required.");
@@ -140,7 +147,11 @@ public static class VocabularyLearningHttpEndpoints
 
         try
         {
-            var outcome = await learningService.GetNextAsync(studentId, mode, localDate.Value, cancellationToken).ConfigureAwait(false);
+            var outcome = await learningService.GetNextAsync(studentId, mode, localDate.Value, cancellationToken, batchId).ConfigureAwait(false);
+            if (mode == VocabQuestionMode.Extra)
+                return outcome.Question is { } extra
+                    ? Results.Ok(new { success = true, data = new { status = "question", question = ToDto(extra), extraBatch = outcome.ExtraBatch } })
+                    : Results.Ok(new { success = true, data = new { status = "done", reason = outcome.DoneReason, extraBatch = outcome.ExtraBatch } });
             if (outcome.Question is not null)
             {
                 return Results.Ok(new { success = true, data = new { status = "question", question = ToDto(outcome.Question) } });
@@ -246,6 +257,13 @@ public static class VocabularyLearningHttpEndpoints
             // 当日范围内已无可学新词（ADR-0019「持续计划」）；与无范围内复习同时出现时学习页提示追加范围。
             exhausted = snapshot.NewWordsExhausted,
         },
+        learning = new
+        {
+            required = snapshot.LearningRequired ?? snapshot.NewWordsTarget,
+            completed = snapshot.LearningCompleted ?? snapshot.NewWordsLearned,
+            fillReviewRequired = snapshot.FillReviewRequired,
+            fillReviewCompleted = snapshot.FillReviewCompleted,
+        },
         review = new
         {
             inScopeRequired = snapshot.ReviewRequired,
@@ -255,6 +273,8 @@ public static class VocabularyLearningHttpEndpoints
         dayCompleted = snapshot.CompletedAt is not null,
         completedAt = snapshot.CompletedAt,
         canLearnExtra = snapshot.CanLearnExtra,
+        extraBatchSize = snapshot.ExtraBatchSize,
+        extraBatch = snapshot.ExtraBatch,
         teacherAdjustedAt = snapshot.TeacherAdjustedAt,
     };
 
@@ -337,6 +357,7 @@ public static class VocabularyLearningHttpEndpoints
 
 public sealed class NextVocabQuestionRequest
 {
+    public string? ExtraBatchId { get; set; }
     /// <summary>"new" / "review" / "extra"（不区分大小写）。</summary>
     public string? Mode { get; set; }
 }

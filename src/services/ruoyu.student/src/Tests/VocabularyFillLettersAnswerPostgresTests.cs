@@ -22,6 +22,7 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
         await using var fixture = await FreeReviewFixture.CreateAsync();
         var plan = free ? (Guid?)null : await fixture.PlanAsync(VocabPlanStatus.Active);
         var question = await SeedAsync(fixture, plan, "𐐀A-C 😀", ["𐐀", null, "-", null, " ", "😀"]);
+        if (plan is not null) await SeedDayAsync(fixture, plan.Value, question);
         await fixture.StartHttpAsync();
         var before = await fixture.FingerprintAsync();
         var path = free ? fixture.Next() : $"/api/vocabulary/students/{fixture.StudentId}/questions/next?localDate=2026-10-11&tzOffsetMinutes=0";
@@ -369,7 +370,8 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
         await using var context = fixture.Context();
         await new VocabPlanDayRepository(context).AddAsync(new VocabPlanDayModel
         {
-            PlanId = plan, LocalDate = FreeReviewFixture.Day, NewWordsTarget = 0, DueInScope = [new(question.WordKey, question.MeaningKey)],
+            PlanId = plan, LocalDate = FreeReviewFixture.Day, NewWordsTarget = 1, DueInScope = [new(question.WordKey, question.MeaningKey)],
+            Tasks = new VocabDailyTasks { QuestionIds = [question.Id] },
             CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
         });
         await context.SaveChangesAsync();

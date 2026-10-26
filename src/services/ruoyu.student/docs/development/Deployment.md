@@ -225,3 +225,56 @@ during maintenance. See [migrations](../database/migrations.md#填字母存储�
 完整备份 Student 数据库，升级全部 Student 实例并确认启动迁移成功，再部署兼容的 Teacher/User Portal 后端与前端，最后恢复流量。
 旧 Student 二进制不能与多书段范围混跑。迁移在第一次启动时一次性恢复符合条件的历史 Completed 计划；之后的重复启动
 只收敛结构。未升级的 Portal 读取计划时 `bookId`/`unitIds` 返回第一个书段，不会报错，但看不到追加的书。
+
+## 每日两组任务升级
+
+本次只给 `vocab_plan_day` 增加可空 text 列 `daily_tasks`，没有删表、重建记忆卡、重置计划或批量改写学习记录。升级分为结构扩展和业务切换两步；生产执行前必须在实际数据库上完成下面的只读检查和备份。仓库中的受控演练不代表生产已迁移。
+
+### 迁移前检查
+
+在实际 Student 数据库执行并保存结果；以下查询只读。最后三天按存储的学生本地日期分组，不能把数据库服务器日期当作所有学生的今天。
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL statement_timeout = '30s';
+SELECT current_database(), current_setting('server_version');
+SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 3;
+SELECT column_name, data_type, is_nullable, column_default
+FROM information_schema.columns
+WHERE table_schema = current_schema() AND table_name = 'vocab_plan_day' AND column_name = 'daily_tasks';
+SELECT pg_size_pretty(pg_total_relation_size('vocab_plan_day')) AS plan_day_size;
+SELECT local_date, count(*) AS days,
+       count(*) FILTER (WHERE completed_at IS NOT NULL) AS checked_in,
+       count(*) FILTER (WHERE completed_at IS NULL) AS unfinished,
+       sum(new_words_learned) AS recorded_new_words
+FROM vocab_plan_day WHERE local_date >= CURRENT_DATE - 2
+GROUP BY local_date ORDER BY local_date;
+SELECT 'plan_days' AS fact, count(*) FROM vocab_plan_day
+UNION ALL SELECT 'checked_in_days', count(*) FROM vocab_plan_day WHERE completed_at IS NOT NULL
+UNION ALL SELECT 'cards', count(*) FROM vocab_memory_card
+UNION ALL SELECT 'attempts', count(*) FROM vocab_attempt
+UNION ALL SELECT 'review_logs', count(*) FROM vocab_review_log;
+COMMIT;
+```
+
+升级前允许没有该列；已有列必须是可空 text。实际旧库缺少此前迁移、列形态异常或查询失败时先定位差异，不手工盖迁移章、不清空历史继续。结构变更只追加可空列、不带默认值；取得短暂表锁后完成，不做全表数据回填。DDL 设置5秒锁等待上限；被长事务阻挡时迁移失败且不盖成功章，解除阻挡后重试，不长期堵住请求。已有启动锁仍负责多个新实例之间的迁移串行化。
+
+### 备份与切换顺序
+
+1. 预先准备兼容 Student 镜像与 User Portal 前端。进入低峰维护窗口，暂停学生、教师和内部调用方对 `/api/vocabulary` 的访问并等待在途请求结束；`today` 也会写计划日，不能仅停 answer。停止全部旧 Student 写方及其自动重启，避免新旧规则混跑。
+2. 在停止写入后备份完整 Student 数据库，保留已部署镜像与配置版本；将备份恢复到隔离库并核对迁移历史、计划日、卡、题目、作答与评分日志。保留迁移前对账结果。只生成备份文件或查看目录不算验证恢复成功。
+3. 启动新 Student，自动执行 [AddVocabularyDailyTasks](../../src/Database/Migrations/20261026000000_AddVocabularyDailyTasks.cs) 并收敛列。确认所有实例启动成功、迁移历史已登记，再部署兼容 User Portal 前端。BFF today 原样转发 learning，Teacher Portal/Homework 继续消费真实进度与打卡结果。
+4. 在学习流量尚未恢复时重新运行对账查询：加列本身不改变任何旧行，已打卡日、卡、作答和评分日志数量应保持。确认新前端正确显示两组与补位进度后恢复访问。客户端刷新今日任务；旧未答题保留可判分，只复用属于当前计划且入选当天名单的待答题。
+5. 观察首批当天任务转换。已打卡日不重算；未打卡日延续已学新词数量和真实已复习集合，已复习词优先计入独立复习组及补位组，超过新上限的已做记录也保留。两个组均已满足时可直接完成打卡，不要求重做、不重放历史 Attempt 或 FSRS 评分。当天修改范围或数量从次日每日任务生效。
+
+可提前做纯加列扩展：旧服务在尚无新名单时可继续使用原字段。列存在本身不启用新规则，也不需要伪造 EF 迁移历史；最终由新 Student 正常登记迁移。切换业务时仍按上述顺序暂停写入。若词库暂时不可用，旧题仍可判分，旧日进度按原记录保存，延迟名单转换；词库恢复后再转换，不能把半份或空名单永久保存为新规则。
+
+### 回退边界
+
+仅完成加列、尚未保存新名单时，可保留新增列并恢复旧应用；没有必要删除列。启用新规则并保存名单后，保留能读写新名单的服务/schema，暂停学习并修复或发布兼容版本，不能直接恢复旧 Student 写方。Down 在存在任一新名单时拒绝并保全数据。
+
+恢复升级前备份会舍弃升级后的学习记录，不能宣称无损回退；确需恢复时先停止写入、完整保存升级后的数据库并核对增量，明确处理这些记录后再执行。不得删除名单、作答或记忆卡来绕过回退保护。
+
+验证入口：`VocabularyDailyTasksPostgresTests` 覆盖真实旧版本升级、当天部分/超额复习进度承接、表锁超时后的重试、完整备份恢复和重复初始化；`VocabularyLearningServiceTests` 覆盖词库故障后延迟转换，完整链发现/幂等和结构收敛分别由 `MigrationDiscoveryPostgresTests` 与 `VocabularyDailyMigrationPostgresTests` 验证。需专用 PG15 与自有容器的 `STUDENT_SCAN_TEST_CONNECTION` / `STUDENT_SNAPSHOT_TEST_PG_CONTAINER`。
+
+继续学习的有限批次复用 daily_tasks JSON，无额外数据库迁移。旧JSON字段缺省保持可读；旧打卡、新词累计和记忆卡不重置，旧无限加学记录不改造为虚构批次。旧版本不能维护批次停止与进度，因此恢复学习前需一起升级Student、User Portal BFF和前端。历史跨日期/计划/书籍的同键卡始终参与新词排除；旧打卡历史不因本批完成再记一次。验证入口包含 `VocabularyLearningServiceTests.Extra.cs` 与 `VocabularyDailyTasksPostgresTests` 的跨日、并发、有限批次和历史数据保留场景。

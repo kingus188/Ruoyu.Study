@@ -99,10 +99,22 @@ public sealed class VocabularyLearningController(
         JsonObject? body = null;
         if (next)
         {
-            body = await ParseAsync(freeReview ? Array.Empty<HomeworkJsonParser.FieldDefinition>() : new[] { new HomeworkJsonParser.FieldDefinition("mode", HomeworkJsonParser.FieldType.String) }, ct);
+            body = await ParseAsync(freeReview ? Array.Empty<HomeworkJsonParser.FieldDefinition>() : new[]
+            {
+                new HomeworkJsonParser.FieldDefinition("mode", HomeworkJsonParser.FieldType.String),
+                new HomeworkJsonParser.FieldDefinition("extraBatchId", HomeworkJsonParser.FieldType.String)
+            }, ct);
             var mode = Text(body?["mode"])?.Trim().ToLowerInvariant();
             if (body == null || !freeReview && mode is not ("new" or "review" or "extra")) return Invalid();
-            if (!freeReview) body["mode"] = mode;
+            if (!freeReview)
+            {
+                body["mode"] = mode;
+                if (body.ContainsKey("extraBatchId"))
+                {
+                    if (mode != "extra" || !Guid.TryParse(Text(body["extraBatchId"]), out var batch) || batch == Guid.Empty) return Invalid();
+                    body["extraBatchId"] = batch.ToString();
+                }
+            }
         }
         var response = await proxy.SendAsync(next ? HttpMethod.Post : HttpMethod.Get,
             $"students/{Uri.EscapeDataString(student!)}/{(freeReview ? next ? "reviews/next" : "reviews" : next ? "questions/next" : "today")}?localDate={date}&tzOffsetMinutes={offset}", body, ct);
@@ -118,7 +130,7 @@ public sealed class VocabularyLearningController(
         }
         if (next && response.Status == 200)
         {
-            var safe = ProjectNext(response.Body["data"], freeReview);
+            var safe = ProjectNext(response.Body["data"], freeReview, Text(body?["mode"]) == "extra");
             if (safe == null) return Unavailable();
             response.Body = new JsonObject { ["success"] = true, ["data"] = safe };
         }
@@ -146,19 +158,33 @@ public sealed class VocabularyLearningController(
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
     }
 
-    private static JsonObject? ProjectNext(JsonNode? node, bool freeReview)
+    private static JsonObject? ProjectNext(JsonNode? node, bool freeReview, bool extraMode)
     {
         try
         {
             if (node is not JsonObject data) return null;
+            JsonObject? safe;
             if (Text(data["status"]) == "question")
             {
                 var question = ProjectQuestion(data["question"], freeReview);
-                return question == null ? null : new JsonObject { ["status"] = "question", ["question"] = question };
+                safe = question == null ? null : new JsonObject { ["status"] = "question", ["question"] = question };
             }
-            return Text(data["status"]) == "done" && Text(data["reason"]) is string reason
+            else safe = Text(data["status"]) == "done" && Text(data["reason"]) is string reason
                 && (!freeReview || reason is "no-due-reviews" or "no-reviewable-due-cards")
                 ? new JsonObject { ["status"] = "done", ["reason"] = reason } : null;
+            if (safe != null && extraMode && data["extraBatch"] != null)
+            {
+                if (data["extraBatch"] is not JsonObject batch || !Guid.TryParse(Text(batch["id"]), out var id) || id == Guid.Empty
+                    || batch["target"] is not JsonValue targetValue || !targetValue.TryGetValue<int>(out var target) || target < 1
+                    || batch["required"] is not JsonValue requiredValue || !requiredValue.TryGetValue<int>(out var required) || required < 0 || required > target
+                    || batch["completed"] is not JsonValue completedValue || !completedValue.TryGetValue<int>(out var completed) || completed < 0 || completed > required
+                    || !batch.ContainsKey("completedAt") || batch["completedAt"] != null && (completed != required
+                        || !DateTimeOffset.TryParse(Text(batch["completedAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))) return null;
+                if (Text(data["reason"]) == "extra-batch-completed" && (completed != required || batch["completedAt"] is null)) return null;
+                safe["extraBatch"] = new JsonObject { ["id"] = id.ToString(), ["target"] = target, ["required"] = required,
+                    ["completed"] = completed, ["completedAt"] = batch["completedAt"]?.DeepClone() };
+            }
+            return safe;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
     }

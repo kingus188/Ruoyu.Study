@@ -1,0 +1,115 @@
+using Ruoyu.Study.Student.Domain.Models;
+
+namespace Ruoyu.Study.Student.Domain.Services;
+
+public sealed partial class VocabularyLearningService
+{
+    private async Task<VocabNextQuestionOutcome> GetNextExtraAsync(VocabPlanModel plan, DateOnly date, Guid? requestedId, CancellationToken cancellationToken)
+    {
+        for (var retry = 0; ; retry++)
+        {
+            var today = await _planDayRepository.FindAsync(plan.Id, date, cancellationToken).ConfigureAwait(false);
+            if (today?.CompletedAt is null) throw new VocabDayNotCompletedException();
+            var requestedDay = requestedId is { } lookup
+                ? await _planDayRepository.FindExtraBatchDayAsync(plan.Id, lookup, cancellationToken).ConfigureAwait(false) : null;
+            var day = requestedDay ?? await _planDayRepository.FindExtraBatchDayAsync(plan.Id, cancellationToken: cancellationToken).ConfigureAwait(false) ?? today;
+            day.Tasks ??= new VocabDailyTasks { LegacyDay = true };
+            var batches = day.Tasks.ExtraBatches;
+            var batch = requestedId is { } id ? batches.FirstOrDefault(item => item.Id == id || item.RequestIds.Contains(id)) : null;
+            batch ??= batches.LastOrDefault(item => item.CompletedAt is null);
+            if (batch is null && requestedId is null) batch = batches.LastOrDefault();
+            if (batch?.CompletedAt is not null)
+            {
+                if (day.NewWordsExhausted && batch.PlanVersion == plan.Version)
+                {
+                    var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
+                    await _planService.RefreshTotalWordsAsync(plan.Id, plan.Version,
+                        scope.Select(item => item.Entry.NormalizedWord).Distinct(StringComparer.Ordinal).Count(), cancellationToken).ConfigureAwait(false);
+                }
+                return VocabNextQuestionOutcome.Done("extra-batch-completed", batch.Snapshot());
+            }
+
+            if (batch is null)
+            {
+                if (day.NewWordsExhausted) return VocabNextQuestionOutcome.Done("scope-exhausted");
+                var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
+                var keys = scope.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
+                // Cards belong to the student across every historical date, plan and book.
+                var existing = await _cardRepository.FindExistingKeysAsync(plan.StudentId, keys, cancellationToken).ConfigureAwait(false);
+                var words = scope.Where(item => !existing.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
+                    .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal).ToList();
+                if (words.Count == 0)
+                {
+                    await MarkNewWordsExhaustedAsync(plan, date, cancellationToken).ConfigureAwait(false);
+                    await _planService.RefreshTotalWordsAsync(plan.Id, plan.Version,
+                        scope.Select(item => item.Entry.NormalizedWord).Distinct(StringComparer.Ordinal).Count(), cancellationToken).ConfigureAwait(false);
+                    return VocabNextQuestionOutcome.Done("scope-exhausted");
+                }
+                var selected = words.Take(plan.DailyNewWords).ToList();
+                batch = new VocabExtraBatch
+                {
+                    Id = requestedId ?? Guid.NewGuid(), Target = plan.DailyNewWords, Required = selected.Count,
+                    PlanVersion = plan.Version, AllRemainingSelected = words.Count <= plan.DailyNewWords,
+                    Words = selected.SelectMany(word => word.Select(item => new VocabDailyWord(item.BookId,
+                        item.UnitScoped ? item.Entry.UnitId : null, item.Entry.WordId, item.Entry.NormalizedWord,
+                        item.Entry.MeaningId, item.Entry.MeaningKey))).ToList(),
+                };
+                batches.Add(batch);
+            }
+            if (requestedId is { } request && request != batch.Id && !batch.RequestIds.Contains(request)) batch.RequestIds.Add(request);
+            var now = DateTimeOffset.UtcNow;
+            var pending = await _questionRepository.FindPendingDailyAsync(plan.Id, VocabQuestionKind.Extra,
+                batch.Words.Select(word => new CardKey(word.WordKey, word.MeaningKey)).ToList(), now, cancellationToken).ConfigureAwait(false);
+            var questions = new List<VocabIssuedQuestionModel>();
+            if (pending is null)
+            {
+                var frozen = batch.Words.Select(word => new VocabularyPlanScopeEntry(word.BookId, word.UnitId is not null,
+                    new VocabularyScopeEntry(word.WordId, word.WordKey, word.MeaningId, word.MeaningKey, word.UnitId))).ToList();
+                questions = await PickNewWordQuestionsAsync(plan, VocabQuestionKind.Extra, frozen, now, cancellationToken).ConfigureAwait(false);
+                if (questions.Count == 0)
+                {
+                    // Deleted or unavailable remaining targets cannot hold a batch open forever.
+                    batch.Required = batch.LearnedWords.Count;
+                    batch.CompletedAt ??= now;
+                }
+                batch.QuestionIds.AddRange(questions.Select(question => question.Id));
+            }
+            else if (!batch.QuestionIds.Contains(pending.Id)) batch.QuestionIds.Add(pending.Id);
+            try
+            {
+                await _questionRepository.AddRangeAsync(questions, cancellationToken).ConfigureAwait(false);
+                await SaveDailyAsync(day, true, cancellationToken).ConfigureAwait(false);
+                var next = pending ?? questions.FirstOrDefault();
+                return next is null ? VocabNextQuestionOutcome.Done("extra-batch-completed", batch.Snapshot())
+                    : VocabNextQuestionOutcome.Next(next, batch.Snapshot());
+            }
+            catch (VocabPlanDayConflictException) when (retry < 4) { _unitOfWork.DiscardChanges(); }
+        }
+    }
+
+    private async Task ApplyExtraProgressAsync(VocabPlanDayModel today, VocabIssuedQuestionModel question, CancellationToken cancellationToken)
+    {
+        var owner = today.Tasks?.ExtraBatches.Any(batch => batch.QuestionIds.Contains(question.Id)
+            || batch.CompletedAt is null && batch.Words.Any(word => word.WordKey == question.WordKey)) == true ? today
+            : await _planDayRepository.FindExtraBatchDayAsync(today.PlanId, question.Id, cancellationToken).ConfigureAwait(false)
+                ?? await _planDayRepository.FindExtraBatchDayAsync(today.PlanId, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (owner is null) return;
+        if (owner.LocalDate == today.LocalDate) owner = today;
+        var batch = owner.Tasks!.ExtraBatches.FirstOrDefault(item => item.QuestionIds.Contains(question.Id)
+            || item.CompletedAt is null && item.Words.Any(word => word.WordKey == question.WordKey));
+        if (batch is null || batch.LearnedWords.Contains(question.WordKey, StringComparer.Ordinal)) return;
+        var keys = batch.Words.Where(word => word.WordKey == question.WordKey).Select(word => new CardKey(word.WordKey, word.MeaningKey)).ToHashSet();
+        var existing = await _cardRepository.FindExistingKeysAsync(question.StudentId, keys, cancellationToken).ConfigureAwait(false);
+        if (keys.Count == 0 || !keys.All(existing.Contains)) return;
+        batch.LearnedWords.Add(question.WordKey);
+        if (batch.LearnedWords.Count >= batch.Required)
+        {
+            batch.CompletedAt ??= DateTimeOffset.UtcNow;
+            var plan = await _planRepository.FindByIdAsync(today.PlanId, cancellationToken).ConfigureAwait(false);
+            if (batch.AllRemainingSelected && plan?.Version == batch.PlanVersion) today.NewWordsExhausted = true;
+        }
+        if (!ReferenceEquals(owner, today))
+            await _planDayRepository.UpdateAsync(owner, cancellationToken).ConfigureAwait(false);
+    }
+
+}
