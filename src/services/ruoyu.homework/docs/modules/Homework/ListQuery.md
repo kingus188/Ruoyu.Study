@@ -1,0 +1,35 @@
+# 作业清单查询
+
+`GET /api/homework` 查询一个学生的作业，由 Portal 在请求边界验证学生归属。数据主责仍在 Homework；详情、提交和批阅契约保持独立。
+
+## 请求
+
+| 参数 | 说明 |
+|---|---|
+| `studentId` | 由 BFF 验证并注入的学生 ID |
+| `createdFrom` | 布置时间下界，包含；带 UTC offset 的本地零点，例如 `2026-10-04T00:00:00+08:00` |
+| `createdBefore` | 布置时间上界，不包含；结束日期的次日本地零点，例如 `2026-10-18T00:00:00+08:00` |
+| `status` | 可选；0/不传表示全部，1 待提交，2 已提交，3 已批阅 |
+| `subject` | 既有可选兼容参数，正数时过滤；学生作业页面不发送、不提供该筛选 |
+| `page` | 默认 1，小于等于 0 按 1 处理 |
+| `size` | 服务端默认 10，小于等于 0 按 10，最大 100；学生页面显式传 20 |
+
+两个日期边界必须同时提供，各自为零点，本地日期跨度 1–90 天；上界不能超过其 offset 所在日期的明天零点。两个边界保留各自 offset，允许夏令时变化使自然日不等于 24 小时。比较持久化的 `created_at` 时转换为 UTC，使用 `>= createdFrom AND < createdBefore`。
+
+兼容未升级的调用方：两个边界都省略时，服务端使用最近 14 个 UTC 自然日（含当天），仍有界。只提供一个边界、非零点、反向、未来或超长范围返回 400 `HOMEWORK_INVALID_DATE_RANGE`；无法绑定的日期字符串由 HTTP 层返回 400。分页偏移超过 Int32 返回 400 `HOMEWORK_INVALID_PAGINATION`。
+
+## 过滤、计数与分页
+
+仓储首先按学生、时间和已有可选学科条件过滤，在数据库内按状态汇总，再应用选择的状态与分页。按 `created_at DESC, id DESC` 稳定排序。所有作业类型使用同一时间规则，包括 PeriodicCheckIn 和 VocabularyPlan，不按任务周期、更新时间或计划状态扩展窗口。
+
+响应维持 `success/data` 信封；`data.items`、`data.pageMeta` 保持既有结构，增加 `data.statusCounts`：键 `0` 表示时间范围内全部状态的总数，键 `1/2/3` 对应待提交/已提交/已批阅，缺失键视为 0。状态计数不受选择的状态或当前页影响，`pageMeta.totalCount/totalPages` 则按当前状态过滤后的结果计算。
+
+本变更不增加数据库列或迁移，不改详情授权、提交生命周期及教师任务聚合端点。User Portal 继续重建已验证学生参数并编码透传日期，不把客户端选择当作授权事实。
+
+## 验证与部署
+
+在 `src/services/ruoyu.homework/src` 运行 `dotnet build Ruoyu.Study.Homework.sln --configuration Release` 和 `dotnet test Ruoyu.Study.Homework.sln --configuration Release`。`HomeworkListRangeTests` 覆盖默认范围、DST offset、无效范围、半开边界、跨学科/类型、状态计数及稳定分页。
+
+设置 `HOMEWORK_REFERENCE_TEST_CONNECTION` 为自有 PostgreSQL 15 的管理连接后，测试会在唯一命名的临时数据库中执行真实 Npgsql 查询并清理；不指向共享或生产数据库。未配置时 PostgreSQL 专项显式跳过。
+
+先部署此 Homework 服务，再部署发送边界的新学生前端。旧前端查询获得有界默认范围；新前端在旧服务返回缺少状态计数时隐藏计数。真实部署联调与物理手机验证需另行执行，不由单元测试或受控浏览器替代。

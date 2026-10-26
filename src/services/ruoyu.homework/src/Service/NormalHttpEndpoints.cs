@@ -166,6 +166,8 @@ public static partial class NormalHttpEndpoints
         [FromQuery] int? status,
         [FromQuery] int? page,
         [FromQuery] int? size,
+        [FromQuery] DateTimeOffset? createdFrom,
+        [FromQuery] DateTimeOffset? createdBefore,
         HomeworkDomainService service)
     {
         // Keep pagination normalization aligned with HomeworkDomainService.
@@ -177,20 +179,30 @@ public static partial class NormalHttpEndpoints
             _ => size.Value
         };
 
-        var (items, totalCount) = await service.GetHomeworkListAsync(
-            studentId ?? string.Empty,
-            subject ?? 0,
-            status ?? 0,
-            normalizedPage,
-            normalizedSize);
-
-        var totalPages = normalizedSize > 0 ? (totalCount + normalizedSize - 1) / normalizedSize : 0;
-
-        return HomeworkHttpResponse.Ok(new
+        try
         {
-            items,
-            pageMeta = new { page = normalizedPage, size = normalizedSize, totalCount, totalPages }
-        });
+            var (items, totalCount, statusCounts) = await service.GetHomeworkListAsync(
+                studentId ?? string.Empty,
+                subject ?? 0,
+                status ?? 0,
+                normalizedPage,
+                normalizedSize,
+                createdFrom,
+                createdBefore);
+
+            var totalPages = normalizedSize > 0 ? (totalCount + normalizedSize - 1) / normalizedSize : 0;
+
+            return HomeworkHttpResponse.Ok(new
+            {
+                items,
+                statusCounts,
+                pageMeta = new { page = normalizedPage, size = normalizedSize, totalCount, totalPages }
+            });
+        }
+        catch (HomeworkValidationException ex)
+        {
+            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+        }
     }
 
     // PUT /api/homework/{id}: update homework.
