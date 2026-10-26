@@ -232,12 +232,8 @@
   /* ----------------------------------------------------------------------
      Small view helpers
      ---------------------------------------------------------------------- */
-  function pageHead(overline, title, sub, side) {
-    return '<header class="page-head"><div class="page-head-main">' +
-      '<div class="eyebrow"><span class="cn">' + overline.cn + '</span><span>' + overline.en + '</span></div>' +
-      '<h1 class="page-title">' + title + '</h1>' +
-      (sub ? '<p class="page-sub">' + sub + '</p>' : '') +
-      '</div>' + (side ? '<div class="page-side">' + side + '</div>' : '') + '</header>';
+  function pageOverline(cn, en) {
+    return '<div class="page-overline eyebrow"><span class="cn">' + cn + '</span><span lang="en">' + en + '</span></div>';
   }
   function emptyBox(kind, title, desc, action) {
     return '<div class="empty">' + ART.empty(kind) + '<h3>' + esc(title) + '</h3>' +
@@ -806,9 +802,7 @@
     var gradeBtn = '<button type="button" class="filter-btn ' + (UI.mistakeGrade !== 'all' ? 'on' : '') + '" data-act="mistake-grade-sheet">' + icon('filter', 13) + (UI.mistakeGrade === 'all' ? '年级' : UI.mistakeGrade) + '</button>';
     var emptyAction = '<button type="button" class="btn btn--secondary btn--sm" data-act="start-upload">' + icon('camera', 14) + '拍错题</button>';
     return '<div class="page page--wide">' +
-      pageHead({ cn: '错题本', en: 'MISTAKES' }, '错题',
-        '拍下错题交给老师确认，确认后的错题按学科归档在这里。',
-        '<span class="page-head-note">' + icon('seal', 13) + '已确认错题不可由学生删除</span>') +
+      pageOverline('错题本', 'MISTAKES') +
       renderHero() +
       renderProcessing() +
       '<div class="section-head" style="margin-top:6px"><h2 class="section-title">已确认错题</h2>' +
@@ -1006,9 +1000,7 @@
     });
     var empty = emptyBox('ok', filter === 'all' ? '还没有作业' : '这个分组没有作业', '老师布置的作业会显示在这里，完成情况会自动更新。', '');
     return '<div class="page page--wide">' +
-      pageHead({ cn: '作业与打卡', en: 'HOMEWORK' }, '作业',
-        '从布置到批阅，按自己的节奏完成。截止时间、批阅方式与结果都在详情里。',
-        '<span class="page-head-note">' + icon('calendarCheck', 13) + '今天 · 周' + RY.WEEKDAYS[RY.parseDate(TODAY).getDay()] + '</span>') +
+      pageOverline('作业与批阅', 'HOMEWORK') +
       '<div class="filter-bar"><div class="chip-scroll"><div class="chips chips--nowrap">' + filters.map(function (f) {
         return '<button type="button" class="chip ' + (filter === f.key ? 'on' : '') + '" data-act="hw-filter" data-filter="' + f.key + '">' + f.label + ' <span class="n">' + counts[f.key] + '</span></button>';
       }).join('') + '</div></div></div>' +
@@ -1324,8 +1316,8 @@
     var reviewLeft = plan && today ? Math.max(0, today.review.inScopeRequired - today.review.inScopeCompleted) : 0;
     var freeDue = !plan ? vocab().freeReviewDue : 0;
     var modes = plan ? [
-      { key: 'new', title: '学习新词', sub: newLeft ? '还剩 ' + newLeft + ' 个' : '今日已完成', icon: 'vocab', disabled: newLeft <= 0 },
-      { key: 'review', title: '复习到期', sub: today.review.allDue ? today.review.allDue + ' 个到期' : '暂无到期', icon: 'refresh', disabled: today.review.allDue <= 0 },
+      { key: 'new', title: '开始学习', sub: newLeft ? '还剩 ' + newLeft + ' 个' : '今日已完成', icon: 'vocab', disabled: newLeft <= 0 },
+      { key: 'review', title: '开始复习', sub: today.review.allDue ? today.review.allDue + ' 个到期' : '暂无到期', icon: 'refresh', disabled: today.review.allDue <= 0 },
       { key: 'extra', title: '再学一组', sub: canExtra ? '额外加练' : '打卡后解锁', icon: 'plus', disabled: !canExtra }
     ] : [
       { key: 'review', title: '开始复习', sub: freeDue ? freeDue + ' 个到期' : '暂无到期', icon: 'refresh', disabled: freeDue <= 0 }
@@ -1347,20 +1339,16 @@
           '<button type="button" class="btn btn--secondary btn--sm" data-act="open-plan-editor">创建新计划</button></div>' +
       '</div>';
     }
-    var newPct = today.newWords.target ? Math.min(100, Math.round(today.newWords.learned / today.newWords.target * 100)) : 100;
-    var reviewPct = today.review.inScopeRequired ? Math.min(100, Math.round(today.review.inScopeCompleted / today.review.inScopeRequired * 100)) : 100;
     var note = withInDays(plan.teacherAdjustedAt, 7) ? teacherAdjustedLine(plan) : '';
     return '<div class="card daily-card">' +
       '<div class="daily-head"><div class="daily-book"><div class="card-sub">今日任务 · ' + (function () { var d = RY.parseDate(TODAY); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · 周' + RY.WEEKDAYS[d.getDay()]; })() + '</div><h3>' + esc(bookTitle(plan)) + '</h3><p>' + esc(planScope(plan)) + ' · 每日 ' + plan.dailyNewWords + ' 词</p></div>' +
         '<div class="plan-status">' + planBadges(plan) + '</div></div>' +
       (note ? '<div class="teacher-line">' + icon('sparkles', 13) + '<span>' + esc(note) + '</span></div>' : '') +
-      '<div class="daily-rings"><div class="ring" style="--p:' + newPct + '"><div class="ring-content"><b>' + today.newWords.learned + '/' + today.newWords.target + '</b><small>今日新词</small></div></div>' +
-        '<div class="daily-meters">' +
-          '<div class="meter"><div class="meter-head"><span>计划范围内复习</span><b>' + today.review.inScopeCompleted + ' / ' + today.review.inScopeRequired + '</b></div>' + progressHTML(today.review.inScopeCompleted, today.review.inScopeRequired, 'ok') + '</div>' +
-          '<div class="due-line"><span>全部到期复习</span><b>' + today.review.allDue + ' 个</b><span class="hint">范围外不计入打卡</span></div>' +
-        '</div></div>' +
-      '<div class="daily-status">' + (today.dayCompleted ? '<span class="stamp stamp--done">' + icon('checkCircle', 14) + '今天已打卡</span>' : '<span class="stamp">' + icon('clock', 14) + '完成两项即可打卡</span>') +
-        '<span class="hint">范围外复习不影响打卡要求</span></div>' +
+      '<div class="today-meters">' +
+        '<div class="meter"><div class="meter-head"><span>今日学习</span><b>' + today.newWords.learned + ' / ' + today.newWords.target + '</b></div>' + progressHTML(today.newWords.learned, today.newWords.target, 'accent') + '</div>' +
+        '<div class="meter"><div class="meter-head"><span>今日复习</span><b>' + today.review.inScopeCompleted + ' / ' + today.review.inScopeRequired + '</b></div>' + progressHTML(today.review.inScopeCompleted, today.review.inScopeRequired, 'ok') + '</div>' +
+      '</div>' +
+      (today.dayCompleted ? '<div class="daily-status"><span class="stamp stamp--done">' + icon('checkCircle', 14) + '今天已打卡</span></div>' : '') +
     '</div>';
   }
   function renderQuizIdle(plan, today) {
@@ -1783,9 +1771,7 @@
       body = renderVocabStats();
     }
     return '<div class="page page--wide">' +
-      pageHead({ cn: '每日学习', en: 'DAILY' }, '日常',
-        '每天一点：背单词，之后还会有每日知识点和听课文。',
-        '<span class="page-head-note">' + icon('bookOpen', 13) + '数据来自学习记录' + '</span>') +
+      pageOverline('每日学习', 'DAILY') +
       dailyModules() + vocabTabs() + body +
     '</div>';
   }
@@ -1894,9 +1880,7 @@
     }
     settings.push('<button type="button" class="profile-row profile-row--danger" data-act="logout"><span class="ic">' + icon('logout', 15) + '</span><span class="label">退出登录</span>' + icon('chevronRight', 14, 'chev') + '</button>');
     return '<div class="page">' +
-      pageHead({ cn: '账号与设置', en: 'ACCOUNT' }, '我的',
-        '管理账号、关联学生与学习设置。学习记录会跟随当前选中的学生。',
-        '<span class="page-head-note">' + icon('lock', 13) + '账号由管理员统一维护</span>') +
+      pageOverline('学生账号', 'ACCOUNT') +
       '<div class="profile-hero"><div class="profile-identity">' + avatar('学生', { className: 'avatar--xl avatar--seal', bg: '#2f6350' }) +
         '<div class="who"><div class="name">学生账号</div><div class="sub mono">' + esc(acct.username) + ' · ' + (acct.authMethod === 'Password' ? '账号密码登录' : '手机验证码登录') + '</div>' +
           '<div class="role-tag"><span class="pill pill--accent">学生</span>' + (acct.isTeacher ? '<span class="pill">教师身份可用</span>' : '') + '<span class="pill">已关联 ' + STUDENTS.length + ' 名学生</span></div></div></div>' +
