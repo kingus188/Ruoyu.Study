@@ -65,7 +65,7 @@ public sealed class VocabularyFillLettersIssuanceTests
         await using var context = fixture.Context();
         var saved = (await new VocabIssuedQuestionRepository(context).FindByIdAsync(data.GetProperty("id").GetGuid()))!;
         Assert.Equal(plan, saved.PlanId);
-        Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
+        Assert.Equal(free ? "0" : "1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
         if (pick != 2) { Assert.Equal(4, data.GetProperty("options").GetArrayLength()); Assert.Null(saved.AnswerWord); Assert.Null(saved.LetterPattern); return; }
         Assert.Equal("explode", saved.AnswerWord);
         Assert.Equal("中文释义", saved.Prompt);

@@ -24,6 +24,20 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
         return entity is null ? null : ToModel(entity);
     }
 
+    public async Task<VocabPlanDayModel?> FindExtraBatchDayAsync(Guid planId, Guid? batchOrQuestionId = null, CancellationToken cancellationToken = default)
+    {
+        var marker = batchOrQuestionId?.ToString() ?? "\"CompletedAt\":null";
+        var candidates = _dbContext.VocabPlanDays.Where(day => day.PlanId == planId && day.DailyTasks != null && day.DailyTasks.Contains(marker))
+            .OrderByDescending(day => day.LocalDate).AsAsyncEnumerable();
+        await foreach (var entity in candidates.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            var day = ToModel(entity);
+            if (day.Tasks!.ExtraBatches.Any(batch => batchOrQuestionId is { } id
+                ? batch.Id == id || batch.RequestIds.Contains(id) || batch.QuestionIds.Contains(id) : batch.CompletedAt is null)) return day;
+        }
+        return null;
+    }
+
     public Task AddAsync(VocabPlanDayModel day, CancellationToken cancellationToken = default)
     {
         return _dbContext.VocabPlanDays.AddAsync(ToEntity(day), cancellationToken).AsTask();
@@ -41,6 +55,7 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
                 $"Vocabulary plan day ({day.PlanId}, {day.LocalDate}) is not loaded and cannot be updated.");
         }
 
+        entity.DailyTasks = day.Tasks is null ? null : JsonSerializer.Serialize(day.Tasks);
         entity.NewWordsTarget = day.NewWordsTarget;
         entity.NewWordsLearned = day.NewWordsLearned;
         entity.DueInScope = SerializeKeys(day.DueInScope);
@@ -71,6 +86,7 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
     {
         PlanId = model.PlanId,
         LocalDate = model.LocalDate,
+        DailyTasks = model.Tasks is null ? null : JsonSerializer.Serialize(model.Tasks),
         NewWordsTarget = model.NewWordsTarget,
         NewWordsLearned = model.NewWordsLearned,
         DueInScope = SerializeKeys(model.DueInScope),
@@ -86,6 +102,7 @@ public class VocabPlanDayRepository : IVocabPlanDayRepository
     {
         PlanId = entity.PlanId,
         LocalDate = entity.LocalDate,
+        Tasks = entity.DailyTasks is null ? null : JsonSerializer.Deserialize<VocabDailyTasks>(entity.DailyTasks),
         NewWordsTarget = entity.NewWordsTarget,
         NewWordsLearned = entity.NewWordsLearned,
         DueInScope = DeserializeKeys(entity.DueInScope),
@@ -154,7 +171,7 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         return entity is null ? null : ToModel(entity);
     }
 
-    public async Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, Guid? exceptPlanId = null, CancellationToken cancellationToken = default)
     {
         if (wordKeys.Count == 0)
         {
@@ -166,7 +183,8 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
                 && (question.Kind == (int)VocabQuestionKind.New || question.Kind == (int)VocabQuestionKind.Extra)
                 && question.AnsweredAt == null
                 && question.ExpiresAt > now
-                && wordKeys.Contains(question.WordKey))
+                && wordKeys.Contains(question.WordKey)
+                && (exceptPlanId == null || question.PlanId != exceptPlanId))
             .Select(question => question.WordKey)
             .Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -205,6 +223,19 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
                 && (question.Kind == (int)VocabQuestionKind.New || question.Kind == (int)VocabQuestionKind.Extra)
                 && question.AnsweredAt == null
                 && question.ExpiresAt > now, cancellationToken);
+    }
+
+    public async Task<VocabIssuedQuestionModel?> FindPendingDailyAsync(Guid planId, VocabQuestionKind kind,
+        IReadOnlyCollection<CardKey> keys, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        if (keys.Count == 0) return null;
+        var pending = await _dbContext.VocabIssuedQuestions.AsNoTracking()
+            .Where(question => question.PlanId == planId && question.Kind == (int)kind
+                && question.AnsweredAt == null && question.ExpiresAt > now)
+            .OrderBy(question => question.IssuedAt).ThenBy(question => question.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var match = pending.FirstOrDefault(question => keys.Contains(new CardKey(question.WordKey, question.MeaningKey)));
+        return match is null ? null : ToModel(match);
     }
 
     public Task AddRangeAsync(IReadOnlyCollection<VocabIssuedQuestionModel> questions, CancellationToken cancellationToken = default)

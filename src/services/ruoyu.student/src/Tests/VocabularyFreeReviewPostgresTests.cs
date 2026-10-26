@@ -112,7 +112,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ActiveQueueKeepsLegacyPlanAssociatedPendingScope()
+    public async Task ActiveDailyQueueDoesNotReuseOtherPlanOrFreePendingQuestions()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         var oldPlan = await fixture.PlanAsync(VocabPlanStatus.Ended);
@@ -120,8 +120,9 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         await fixture.QuestionAsync(null, word: "free", meaning: "m", answered: false, issued: DateTimeOffset.UtcNow.AddMinutes(-2));
         await fixture.PlanAsync(VocabPlanStatus.Active, "book-B"); await fixture.StartHttpAsync();
         using var response = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/students/{fixture.StudentId}/questions/next?localDate=2026-10-11&tzOffsetMinutes=0", new { mode = "review" });
-        Assert.Equal(prior.Id, (await DataAsync(response)).GetProperty("question").GetProperty("id").GetGuid());
+        Assert.Equal("daily-reviews-completed", (await DataAsync(response)).GetProperty("reason").GetString());
         Assert.Empty(fixture.Targets);
+        Assert.Equal("1", await fixture.ScalarAsync($"SELECT count(*) FROM vocab_issued_question WHERE id='{prior.Id}' AND answered_at IS NULL"));
     }
 
     [Fact]

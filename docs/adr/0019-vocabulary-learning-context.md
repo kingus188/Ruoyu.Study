@@ -44,7 +44,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 评分日志 ReviewLog | Student | cardKey、rating、reviewedAt、stateBefore、stateAfter、评分前后 FSRS 值 | 只追加；成功评分与卡更新同次保存；状态为实际输入/结果，新版本首次评分 stateBefore=New；历史缺证据或旧写方不提供时为 NULL，不重建历史 |
 | 已发题目 IssuedQuestion | Student | id、studentId、cardKey、wordId、meaningId、bookId、direction（题型：英译中/中译英/填字母）、选择题的选项快照（含选项 ID）与正确选项 ID、填字母题的字母模式与隐藏字母答案、kind（new/review/extra）、planId、issuedAt、expiresAt、answeredAt | 正确答案由 Student 持久化；选择题恰有选项快照与正确选项 ID，填字母题恰有字母模式与答案，二者互斥；未判分题目不含答案，授权学生作答判分后可查看该题正确选项或完整单词；每题至多被判分一次；planId 可空且空时只能是 Review，直接属于 Student |
 | 作答 Attempt | Student | issuedQuestionId、结果（correct/wrong/unknown）、所选选项（选择题）或所填字母（填字母题）、用时、answeredAt、FSRS 评分 | 与 IssuedQuestion 一对一 |
-| 计划日 PlanDay | Student | planId、localDate、newWordsTarget、newWordsLearned、dueReviewsInScope（当日首次生成时快照的卡集合）、reviewedInScope、completedAt | (planId, localDate) 唯一；completedAt 一旦写入不撤销；写入条件见「持续计划」节的当日打卡 |
+| 计划日 PlanDay | Student | planId、localDate、newWordsTarget、newWordsLearned、dailyTasks（新词与补位名单、实际目标、进度与签发题目ID）、dueReviewsInScope（独立复习组）、reviewedInScope、completedAt | (planId, localDate) 唯一；completedAt 一旦写入不撤销；写入条件见「持续计划」节的当日打卡 |
 | 背单词作业 | Homework | homework 行 `homework_type='VocabularyPlan'`、`plan_id`、`batch_id`、teacherId、studentId | 不保存计划参数和统计 |
 
 ### 事件 × 产物 × 结果
@@ -56,7 +56,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 教师接管（Student adopt 端点） | 学生已有 Active | Plan.controller 改为 Teacher，记录变更；不新建 Plan。仅为兼容旧调用保留，语义不变，无 Portal 入口 |
 | 修改计划 | Active | version 校验后更新，写 PlanChange（actor 为实际修改方）；教师可修改任意进行中计划的全部字段，计划原为 controller=Student 时同次改为 controller=Teacher、controllerTeacherId=该教师；学生对 controller=Student 的计划可改全部字段，对 controller=Teacher 的计划只能扩大范围（见「持续计划」节）或提高 dailyNewWords，任何缩小、调低或重排 403，计划不变 |
 | 结束计划 | Active；学生只能结束 controller=Student 的 | status=Ended；这是计划唯一的结束方式 |
-| 开始当日学习 | 有 Active 计划 | 生成/读取 PlanDay；按顺序挑新词（未学过 = 不存在对应 Card，含跨书同键）与范围内到期卡 |
+| 开始当日学习 | 有 Active 计划 | 生成/读取 PlanDay；按两组当日任务规则挑选并保存新词与范围内到期卡 |
 | 无 Active 查询复习 | Student 存在且无 Active | 只读全部到期卡数；存在 Active → 409，不转换成日学习 |
 | 无 Active 复习发题 | Student 存在且无 Active | 新或复用 NULL-plan Review 题；无 Plan/PlanDay/PlanChange 写入 |
 | 发题 | — | 调 Lexarbor 出题，存 IssuedQuestion，返回不含对错标记的题目；填字母题由 Student 按「填字母题型」节从中译英题生成，只返回释义与字母模式 |
@@ -64,7 +64,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 | 取发音（只读，不改状态） | 已发题目属于该学生；中译英与填字母须已存 AnsweredAt | 单口音临时链接或missing；拒绝/不可用见下文，不写题目、Attempt、Card或PlanDay |
 | 最后一个新词学完 | Active | 计划保持 Active，不写 PlanChange；此后每日只有范围内到期复习，学生追加范围后继续学新词 |
 | 历史 Completed 恢复（一次性数据迁移） | 学生无 Active | 该学生 updatedAt 最大的 Completed 计划改回 Active，写 reactivate 变更；学生已有 Active 时其 Completed 计划全部保持不变 |
-| 再学一组 | 当天打卡已完成 | 提前学后续新词，计入 newWordsLearned 与进度 |
+| 再学一组 | 当天打卡已完成 | 开始或恢复有限批次，每批按开始时 dailyNewWords 选新词；完成后停止，再显式开始下一批；计入真实新词进度，不另增打卡 |
 | Lexarbor 中词义被删 | — | 不再进入选词和计划总数；Card 与历史作答保留，已掌握仍计入词汇量 |
 | Lexarbor 中释义文字被改 | — | meaningKey 变化，视为新词义 |
 | 学生被删除 | — | 本上下文数据随 Student 删除；Homework 行保留，Portal 显示“计划不存在” |
@@ -77,7 +77,23 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 **控制权**：教师修改 controller=Student 的计划时，计划同次转为 controller=Teacher、controllerTeacherId=该教师，不建 Homework 行；已是 Teacher 控制的计划被其他教师修改时 controllerTeacherId 不变。转为教师控制后，学生只能扩大或调高，不能结束；教师可以经撤销指派（release）把控制权交还学生。
 
-**当日打卡**：PlanDay 的 newWordsTarget 仍是当日首次生成时的 dailyNewWords 快照。当日新词完成 = newWordsLearned ≥ newWordsTarget，或范围内已无可学新词。completedAt 只在同时满足以下三条时写入：当日至少有一项任务（newWordsLearned ≥ 1 或 dueReviewsInScope 非空）；当日新词完成；dueReviewsInScope 全部已复习。新词学完且当天没有范围内到期复习时，当天没有任务，不打卡；学习页提示学生追加范围以继续打卡，学生在教师控制的计划上也可以追加。学生当天追加并完成新词后即打卡，不追加则该日计为未打卡。打卡率口径不变，仍为打卡天数 ÷ 经过天数。
+**当日任务与打卡（维护者 2026-10-26 确认，取代此前无上限复习规则）**：以首次安排当天任务时的 dailyNewWords 快照 N 为两组独立的数量上限，按不同单词计数；同一词的多个到期词义可能对应多道题，需要完成该组中所选的全部词义。
+
+- 今日学习：优先安排最多 N 个范围内新词，缺口由范围内已到期的旧词补位。
+- 今日复习：另外安排最多 N 个范围内已到期旧词。先给本组预留旧词，再用剩余旧词补今日学习；两组的旧词按 wordKey 去重，互不重叠，也不与当日所选新词重叠。
+- 到期旧词按到期时间升序选择，同一词的多个到期词义归入同组。新词学完时，两组各安排最多 N 个不同旧词；例如 N=20、只剩3个新词且旧词充足，今日学习为3新+17旧，今日复习仍为20旧。
+- 任务不足时按实际可用数量安排，不用未到期词凑数。当天两组至少有一项实际任务且均作答完成才写 completedAt；错误、不认识仍计作答完成。补位复习不增加 newWordsLearned、Learning Progress 或首次学习来源。
+- 首次 today 或成功 next 保存当天名单；当天新到期、再次到期、计划范围或每日数量变化均不追加必做任务，下一天重新安排。内容已删除、缺少定位或无法出题的目标可从该日要求移除，保留卡与历史。当天范围扩大后仍可在已打卡时自愿再学一组新词。
+- 全部到期数量只是积压展示；两组完成后常规出题停止。未选中的卡保留真实 FSRS 到期时间，后续分批安排；自由复习仍仅适用于无 Active 计划。
+- 无任务日不自动打卡，打卡率分母保持经过天数。completedAt 一旦写入不撤销；历史已打卡日保留旧事实。未打卡旧日首次访问时建立新名单，保留已学新词数量及所选旧词的真实已复习记录，独立组和补位组均承接已有完成事实；超额已复习记录保留。词库不可用时延迟转换并继续保存旧题的真实作答，恢复后再建立完整名单。
+
+
+**继续学习批次（维护者 2026-10-26 确认）**：当天打卡后，继续学习按开始本批时的 dailyNewWords=N 分批，每批最多 N 个不同新词；不足 N 时以实际剩余词数为目标，学完即结束，不用旧词补位。仍只对尚无对应记忆卡的词义出新词题，查询学生全部历史计划/日期的卡，跨书同键也跳过；历史已学词仅在安排复习时出现，不重新计为新词。
+
+批次保存词库定位、目标、已学单词集合、待答题与完成时刻，词的多个未学词义均作答后才完成一个词。退出、刷新、换设备可恢复同批；跨日后，在当天打卡完成时仍可继续未完成批次，次日每日学习中对同一批词的真实新词作答也推进原批进度，各日已学数量按实际作答日期分别保存。改每日数量只影响新批次，已有批次不重排。正确、错误或不认识沿用现行计数规则。
+
+显式开始下一批使用新的请求ID；同一请求ID及并发恢复请求始终指向原批，重复/迟到请求不会意外开新批。没有新请求ID的旧调用允许开始首批或恢复未完成批次，已完成后只返回本批完成。批次完成不改当天 completedAt、不增加第二次打卡；之前的无限加学记录保留原计数，不编造历史批次。旧已打卡日需要首次加学时，仅补批次容器并保留原日完成口径。
+
 
 **进度与展示**：Learning Progress 达到 100% 只表示当前范围新词已学完，计划仍在进行；Portal 对此显示“新词已学完 · 复习中”，不显示“已完成”。追加范围后 totalWords 刷新，进度随之下降。只有历史 Completed 计划显示“已完成”。
 
@@ -100,9 +116,9 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 ### 独立复习生命周期与边界
 
-独立复习只对已存在且到期的卡出题，不获取新词、不创建替代计划或 session。NULL-plan Review Question → Attempt 直接属于 Student；非NULL Question 保留计划级联，删除其他计划不删除自由题。待答队列按 student、kind 和是否关联计划（NULL/非NULL）隔离；题目签发后创建新计划也不能将自由题归到新计划。
+独立复习只对已存在且到期的卡出题，不获取新词、不创建替代计划或 session。NULL-plan Review Question → Attempt 直接属于 Student；非NULL Question 保留计划级联，删除其他计划不删除自由题。自由待答队列按 student、kind、NULL-plan 隔离；Active 每日队列另受当前计划及当天所选卡键约束；题目签发后创建新计划也不能将自由题归到新计划。
 
-Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习在英译中、中译英、填字母三种题型间等概率随机（不满足填字母条件的词义只在两方向间随机），sameEntryKind=true、无 unitId。按到期时刻与两列精确卡键分页扫描全部到期卡，同次请求固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。无到期与到期但全不可出题有不同 done 原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
+Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习在英译中、中译英、填字母三种题型间等概率随机（不满足填字母条件的词义只在两方向间随机），sameEntryKind=true、无 unitId。自由复习按到期时刻与两列精确卡键分页扫描全部到期卡；Active 每日出题只消费当天两组名单。同次扫描固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。自由复习的无到期与到期但全不可出题有不同 done 原因，Active 则返回对应每日组完成原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
 
 作答先在既有事务保存 Attempt/AnsweredAt，再由 MemoryService 自有事务保存卡与真实状态日志；这两个事务并非整体原子。写前取消不写，题目已提交则重试复用；Attempt已提交后取消/故障可能没有对应评分，不删除或补造已提交事实，重试仍返回首次结果。卡与其日志同次保存，既有卡首次学习来源不改；跨设备不同题仍沿用卡乐观并发重试，不保证题序。
 
@@ -182,7 +198,7 @@ Lexarbor音频存储和真实手机播放另行验收，不能由受控fixtures�
 6. Lexarbor 不可用 → 开始学习/发题 503，无状态变化；已发出的题仍可判分。
 7. 发题后词义被删 → 仍按已存答案判分并更新 Card。
 8. 学生想调低教师计划每日数量 → 403，计划不变。
-9. 最后一个新词学完 → 计划保持 Active；当天范围内到期复习完成即打卡；之后每天只做范围内到期复习；Homework 行展示“新词已学完 · 复习中”（由 Portal 按 planId 查询）；学生不能新建第二个计划，要学新内容就追加范围。
+9. 最后一个新词学完 → 计划保持 Active；当天范围内到期复习完成即打卡；之后每天按两组上限分批复习范围内到期词；Homework 行展示“新词已学完 · 复习中”（由 Portal 按 planId 查询）；学生不能新建第二个计划，要学新内容就追加范围。
 10. 学生跨时区或跨零点作答 → 有计划题以请求本地日期归属 PlanDay，不回溯修改已完成的日；自由题仅保存作答本地日期事实。
 11. book-A 卡到期 → 结束计划 → 独立复习 → NULL题和真实作答/评分，无计划日或打卡；其后建立book-B也不改变旧题NULL关联。
 12. book-B进行中复习旧book-A卡 → 出站完整目标仍是最新book-A快照；范围外复习不影响book-B打卡。
@@ -198,7 +214,7 @@ Lexarbor音频存储和真实手机播放另行验收，不能由受控fixtures�
 22. 教师计划为 book-A 第 1–2 单元，学生追加第 3 单元并追加 book-B 整本书 → 成功，scope 为 [book-A 第 1、2、3 单元, book-B 整本书]，totalWords 按两本书去重重算；book-A 的到期卡继续计入当天打卡。
 23. 学生在教师计划上删除 book-A 第 2 单元，或同时追加 book-B 又删除第 2 单元 → 整次 403，计划不变；学生在自建且未被教师调整的计划上做同样的修改 → 成功。
 24. 每日 20 个、范围只剩 3 个新词 → 学完 3 个且范围内到期复习完成 → 当天打卡；之后范围内无可学新词。
-25. 新词已学完、当天没有范围内到期复习 → 不打卡，学习页提示追加范围；学生追加 book-B 并学完当天 20 个新词 → 当天打卡；学生不追加 → 该日计为未打卡。
+25. 新词已学完、当天没有范围内到期复习 → 不打卡，学习页提示追加范围；学生追加 book-B → 当日名单保持不变，次日按新范围安排；无任务当日计为未打卡。
 26. 新词已学完、当天有 5 张范围内到期卡 → 复习完 5 张即打卡，不要求新词。
 27. 上线迁移：学生 S1 最近一个已结束计划为 Completed 且无 Active → 恢复为 Active 并写 reactivate；S2 已有 Active，另有 Completed 计划 → 都不变；S3 先 Completed 后又结束了另一个计划（Ended 更晚）→ 不恢复。
 28. S1 的计划于 10-01 complete、10-25 reactivate → 打卡率分母扣除 10-02 至 10-24 共 23 天，complete 当天与 reactivate 当天仍计入。

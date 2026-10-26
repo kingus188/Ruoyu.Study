@@ -122,10 +122,11 @@ public sealed class VocabularyLearningBoundaryTests
     [Theory]
     [InlineData("2026-10-15T06:00:00.1234567+00:00")]
     [InlineData(null)]
-    public async Task TodayPassesTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
+    public async Task TodayPassesLearningGroupsAndTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
     {
         using var f = new VocabularyFactory(); using var c = Client(f);
-        f.Handler.Data = new JsonObject { ["planId"] = Question, ["localDate"] = "2026-10-11", ["newWords"] = new JsonObject { ["target"] = 1, ["learned"] = 0 },
+        f.Handler.Data = new JsonObject { ["planId"] = Question, ["localDate"] = "2026-10-11", ["newWords"] = new JsonObject { ["target"] = 20, ["learned"] = 3 },
+            ["learning"] = new JsonObject { ["required"] = 20, ["completed"] = 3, ["fillReviewRequired"] = 17, ["fillReviewCompleted"] = 0 },
             ["review"] = new JsonObject { ["inScopeRequired"] = 1, ["inScopeCompleted"] = 0, ["allDue"] = 5 }, ["dayCompleted"] = false, ["completedAt"] = null,
             ["canLearnExtra"] = false, ["teacherAdjustedAt"] = adjustedAt };
         var response = await c.GetAsync($"/api/vocabulary/students/{Student}/today?{DateQuery}");
@@ -134,7 +135,10 @@ public sealed class VocabularyLearningBoundaryTests
         data.ContainsKey("teacherAdjustedAt").Should().BeTrue();
         var passed = data["teacherAdjustedAt"]?.GetValue<string>();
         passed.Should().Be(adjustedAt);
-        data["newWords"]!["target"]!.GetValue<int>().Should().Be(1);
+        data["newWords"]!["target"]!.GetValue<int>().Should().Be(20);
+        data["newWords"]!["learned"]!.GetValue<int>().Should().Be(3);
+        data["learning"]!["required"]!.GetValue<int>().Should().Be(20);
+        data["learning"]!["fillReviewRequired"]!.GetValue<int>().Should().Be(17);
         f.Handler.Requests.Single().Path.Should().Be($"/api/vocabulary/students/{Student}/today?{DateQuery}");
         f.Handler.Requests.Single().HasCredentials.Should().BeFalse();
     }
@@ -571,6 +575,68 @@ public sealed class VocabularyLearningBoundaryTests
         f.Handler.Data = JsonNode.Parse("{\"status\":\"question\",\"question\":" + raw.TrimEnd('}') + ",\"pattern\":[null]}}");
         using var response = await c.PostAsync(NextPath(free), Json(NextBody(free)));
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); NoStore(response);
+    }
+
+    [Theory]
+    [InlineData("new", "55555555-5555-4555-8555-555555555555")]
+    [InlineData("extra", "invalid")]
+    [InlineData("extra", "00000000-0000-0000-0000-000000000000")]
+    public async Task ExtraBatchIdsAreValidatedBeforeDownstreamAsync(string mode, string batch)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}",
+            Json(new JsonObject { ["mode"] = mode, ["extraBatchId"] = batch }.ToJsonString()));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        f.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExtraBatchCanonicalizationAndProgressProjectionExcludeSavedWordsAsync(bool done)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        const string batch = "55555555-5555-4555-8555-555555555555";
+        f.Handler.Data = new JsonObject
+        {
+            ["status"] = "done", ["reason"] = "extra-batch-completed",
+            ["extraBatch"] = new JsonObject { ["id"] = batch, ["target"] = 20, ["required"] = 20, ["completed"] = done ? 20 : 7,
+                ["completedAt"] = done ? "2026-10-26T12:00:00Z" : null, ["words"] = "answer-canary" },
+        };
+        if (!done)
+        {
+            f.Handler.Data!["status"] = "question";
+            f.Handler.Data.AsObject().Remove("reason");
+            f.Handler.Data["question"] = new JsonObject
+            {
+                ["id"] = Question, ["kind"] = "Extra", ["direction"] = "EnglishToChinese", ["prompt"] = "hello", ["expiresAt"] = "2026-10-26T12:00:00Z",
+                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject { ["optionId"] = Option, ["text"] = $"Option {i}" }).ToArray()),
+            };
+        }
+        using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}",
+            Json(new JsonObject { ["Mode"] = " EXTRA ", ["extraBatchId"] = "{" + batch + "}" }.ToJsonString()));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        f.Handler.Requests.Single().Body!["extraBatchId"]!.GetValue<string>().Should().Be(batch);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().NotContain("answer-canary").And.NotContain("words");
+        var progress = JsonNode.Parse(text)!["data"]!["extraBatch"]!.AsObject();
+        progress.Count.Should().Be(5);
+        progress["required"]!.GetValue<int>().Should().Be(20);
+        progress["completed"]!.GetValue<int>().Should().Be(done ? 20 : 7);
+    }
+
+    [Theory]
+    [InlineData(-1, 20, 0)]
+    [InlineData(20, 21, 0)]
+    [InlineData(20, 20, 21)]
+    [InlineData(20, 20, 20)]
+    public async Task InvalidExtraBatchProgressFailsClosedAsync(int target, int required, int completed)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject { ["status"] = "done", ["reason"] = "extra-batch-completed", ["extraBatch"] = new JsonObject
+        { ["id"] = Other, ["target"] = target, ["required"] = required, ["completed"] = completed, ["completedAt"] = null } };
+        using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}", Json("{\"mode\":\"extra\"}"));
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }
 
 }

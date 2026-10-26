@@ -24,6 +24,7 @@
 | AddVocabularyLearningDaily | 2026-10-11 | 新增 `vocab_plan_day`、`vocab_issued_question`、`vocab_attempt` 三张表（每日学习编排、出题与判分，IKKT4V）：计划日复合主键 (plan_id, local_date) 并随计划级联删除；已发题目含选项快照与正确选项 ID（只存服务端），直挂学生级联删除；作答记录主键 = issued_question_id（一对一兜底每题至多判分一次），随题目级联删除。幂等 SQL（`CREATE TABLE IF NOT EXISTS`）；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增表，无存量改写 |
 | AddVocabularyFreeReviews | 2026-10-11 | `vocab_issued_question.plan_id` 可空，CHECK只允许NULL Review；幂等追加迁移与启动收敛，不改已有行；NULL题存在时Down拒绝 |
 | AddVocabularyFillLetters | 2026-10-16 | 新增字母模式/完整答案与作答字母存储，选择题列可空，互斥CHECK；方向3存在时独占锁下Down拒绝 |
+| AddVocabularyDailyTasks | 2026-10-26 | `vocab_plan_day` 追加可空 `daily_tasks`，保存两组每日名单与真实进度；不回填已打卡历史，有名单时Down拒绝 |
 | AddVocabularyContinuousPlans | 2026-10-24 | `vocab_plan` 新增非空 `segments`（既有 book_id/unit_ids 原样转为单书段），`vocab_plan_day` 新增 `new_words_exhausted`；一次性把符合条件学生的最近 Completed 计划恢复为 Active 并写 reactivate 变更；存在多书段计划时Down拒绝 |
 | AddVocabularyReviewState | 2026-10-11 | 新增 `vocab_review_log.state_before/state_after` 可空 smallint 状态快照，无默认值/历史回填；迁移与启动收敛共用幂等补列 SQL，旧版本写方可继续写 NULL |
 
@@ -151,3 +152,11 @@ Down 在 `vocab_plan` 独占锁下检查多书段计划，存在则固定错误 
 Down 删除视图和表，全部听课记录随之丢失；执行前先停写并备份。旧 Student 二进制不读写该表，可在表存在时运行。
 
 验证入口：`Tests/TextbookListeningPostgresTests.cs`（真实 PostgreSQL 与 Student 路由、模拟 Doctheca，含模型快照一致性、级联删除与有效视图）和 `Tests/MigrationDiscoveryPostgresTests.cs`（完整迁移链）。
+
+## 每日两组任务迁移与回退
+
+`20261026000000_AddVocabularyDailyTasks` 追加可空 text 列 `vocab_plan_day.daily_tasks`。EF迁移与启动收敛共用幂等补列，不回填历史、不修改 completed_at。新服务对未打卡旧日按需建立名单，保留已学数量，已复习词同时承接到独立复习组和补位组，不重放 Attempt/FSRS；超出上限的已做记录保留。词库故障时延迟转换，避免保存不完整名单；旧题仍按原有记录判分。新名单和作答不兼容旧写方覆盖，升级须停止旧 Student 写方。加列与受控Down的表锁等待上限为5秒，超时不盖成功章，解除阻挡后可重试。
+
+已有非NULL名单时 Down 在独占表锁下固定拒绝并保留数据。安全回退保留兼容读写方和schema，或停机恢复经过核验的完整备份，不删除名单或学习事实来允许降级。验证入口：`Tests/VocabularyDailyTasksPostgresTests.cs`、`Tests/VocabularyDailyMigrationPostgresTests.cs`。
+
+生产只读检查、完整备份与恢复验证、切换和回退步骤见[每日两组任务升级](../development/Deployment.md#每日两组任务升级)。

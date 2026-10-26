@@ -1,12 +1,22 @@
+export interface VocabularyExtraBatch {
+  id: string
+  target: number
+  required: number
+  completed: number
+  completedAt: string | null
+}
 export interface VocabularyToday {
   planId: string
   localDate: string
   /** exhausted: the plan scope has no new words left today (absent from older Student versions). */
   newWords: { target: number; learned: number; exhausted?: boolean }
+  learning?: { required: number; completed: number; fillReviewRequired: number; fillReviewCompleted: number }
   review: { inScopeRequired: number; inScopeCompleted: number; allDue: number }
   dayCompleted: boolean
   completedAt: string | null
   canLearnExtra: boolean
+  extraBatchSize?: number
+  extraBatch?: VocabularyExtraBatch | null
   /** Latest teacher parameter change of this plan (UTC ISO); absent from older Student versions. */
   teacherAdjustedAt?: string | null
 }
@@ -20,7 +30,7 @@ export interface VocabularyQuestion {
   pattern?: (string | null)[]
   expiresAt: string
 }
-export type VocabularyNext = { status: 'question'; question: VocabularyQuestion } | { status: 'done'; reason: string }
+export type VocabularyNext = ({ status: 'question'; question: VocabularyQuestion } | { status: 'done'; reason: string }) & { extraBatch?: VocabularyExtraBatch | null }
 export interface VocabularyAnswer {
   questionId: string
   result: 'Correct' | 'Wrong' | 'Unknown'

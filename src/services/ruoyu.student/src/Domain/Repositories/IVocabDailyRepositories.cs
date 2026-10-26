@@ -8,6 +8,8 @@ public interface IVocabPlanDayRepository
 
     Task AddAsync(VocabPlanDayModel day, CancellationToken cancellationToken = default);
 
+    Task<VocabPlanDayModel?> FindExtraBatchDayAsync(Guid planId, Guid? batchOrQuestionId = null, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// 按乐观版本约定更新（实体版本 = 读到的版本 + 1，OriginalValue 固定为读到的版本）；
     /// 并发写由保存时的 VocabPlanDayConflictException 暴露，调用方重读后重放增量。
@@ -31,8 +33,8 @@ public interface IVocabIssuedQuestionRepository
     /// <summary>Next pending question of the requested kind, ordered by issuance. Free and plan-associated queues remain separate.</summary>
     Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, bool freeReview, DateTimeOffset now, CancellationToken cancellationToken = default);
 
-    /// <summary>存在待答新词/再学一组题目的 wordKey 集合（选词时跳过在途单词）。</summary>
-    Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, CancellationToken cancellationToken = default);
+    /// <summary>Pending new/extra word keys, optionally excluding the plan whose queue can be resumed.</summary>
+    Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, Guid? exceptPlanId = null, CancellationToken cancellationToken = default);
 
     /// <summary>待答复习题的卡键集合（复习发题时跳过在途卡）。</summary>
     Task<HashSet<CardKey>> FindPendingReviewCardKeysAsync(Guid studentId, DateTimeOffset now, CancellationToken cancellationToken = default);
@@ -42,6 +44,9 @@ public interface IVocabIssuedQuestionRepository
 
     /// <summary>该单词是否仍有待答（未判分且未过期）的新词/再学一组题目。</summary>
     Task<bool> HasPendingForWordAsync(Guid studentId, string wordKey, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    Task<VocabIssuedQuestionModel?> FindPendingDailyAsync(Guid planId, VocabQuestionKind kind,
+        IReadOnlyCollection<CardKey> keys, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     Task AddRangeAsync(IReadOnlyCollection<VocabIssuedQuestionModel> questions, CancellationToken cancellationToken = default);
 }

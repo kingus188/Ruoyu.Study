@@ -14,9 +14,10 @@
 |------|------|------|------|
 | plan_id | UUID | NOT NULL, PK, 外键 | 计划 ID → `vocab_plan(id)` ON DELETE CASCADE |
 | local_date | DATE | NOT NULL, PK | 学生本地日期（作答/请求携带，PlanDay 归属口径） |
+| daily_tasks | TEXT | NULL | 两组固定名单（含新词词库定位）、实际新词要求、补位完成集合、已计数词、签发题目ID及有限加学批次的JSON；旧历史为NULL |
 | new_words_target | INT | NOT NULL | 当日新词目标（= 生成时的 daily_new_words，含跨零点生成的次日行） |
 | new_words_learned | INT | NOT NULL | 当日已学新词数（按单词计，含再学一组） |
-| due_in_scope | TEXT | NOT NULL | 当日首次生成时快照的范围内到期卡键集合（JSON：`[{"w":wordKey,"m":meaningKey}]`） |
+| due_in_scope | TEXT | NOT NULL | 独立复习组所选到期卡键（按词数封顶，JSON：`[{"w":wordKey,"m":meaningKey}]`） |
 | reviewed_in_scope | TEXT | NOT NULL | 当日已复习的范围内卡键集合（JSON，只增） |
 | completed_at | TIMESTAMPTZ | NULL | 完成当日要求的时刻（条件见下）；**一旦写入不撤销** |
 | new_words_exhausted | BOOLEAN | NOT NULL DEFAULT false | 当日已观察到范围内没有可学新词；计划范围变化时清除（含已打卡的日，`completed_at` 不变） |
@@ -36,13 +37,16 @@
 
 ## 业务规则
 
-- 当天打卡 = 当日至少有一项任务（`new_words_learned >= 1` 或 `due_in_scope` 非空）且新词完成（`new_words_learned >= new_words_target` 或 `new_words_exhausted`）且 `reviewed_in_scope ⊇ due_in_scope`（ADR-0019「持续计划」）
-- 首次生成由 `today`/作答路径完成；`questions/next` 通常只读不生成（词库故障时 503 不留行），只有选词发现范围已无新词需要写 `new_words_exhausted` 且当日行不存在时才生成
-- `new_words_exhausted` 在生成时按“范围内每个卡键都已有卡”取值；计划范围变化时与计划更新同一事务清除该计划所有日（含已打卡的日）的标记并递增其 version；`completed_at` 不变，已打卡的日追加范围后可再学一组
-- 作答路径生成当日行时词库不可用退化为空复习快照（已发题目仍可判分，已知边界）
-- 并发增量（新词计数、复习集合并集）由 version 乐观并发 + 重读重放保护
+- 两组数量、优先级、按词计数与打卡规则唯一引用 ADR-0019「持续计划」。`due_in_scope` / `reviewed_in_scope` 为独立复习组，补位卡与完成集合放在 `daily_tasks`；补位不增加 `new_words_learned`。
+- `today` 和成功 `questions/next` 首次保存名单；发题与名单更新在同次保存中，version 冲突重读后重放，失败或取消不留下半份签发。已发题作答仍沿用 Attempt、FSRS、计划日的既有保存边界。
+- 旧已打卡行不改写；旧未打卡行首次访问时保存新名单并保留已有真实进度，已复习卡可分别满足独立组或补位组；词库故障时延迟转换并继续保存旧进度。`completed_at` 不撤销。
+- 修改范围只清除 `new_words_exhausted` 并递增 version；当天两组名单保持，次日使用新范围。已打卡后仍可自愿再学新词。
 
 ## 迁移
 
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
 - `new_words_exhausted`：`20261024000000_AddVocabularyContinuousPlans`
+
+- `daily_tasks`：`20261026000000_AddVocabularyDailyTasks`，可空追加列，不回填历史。
+
+继续学习批次也保存在 `daily_tasks` 中，不增加列。旧JSON缺少 ExtraBatches/LegacyDay 时默认空批次/false；旧已打卡日附加批次时显式 LegacyDay=true，保留原完成口径。新增字段不重置历史新词计数、卡或打卡，批次目标、词表、完成集合与题目关联支持刷新和跨日恢复。

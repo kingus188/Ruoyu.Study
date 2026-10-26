@@ -37,6 +37,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal int CatalogStatus { get; set; } = 200;
     internal TimeSpan CatalogDelay { get; set; }
     internal bool Flip { get; set; }
+    internal List<VocabularyScopeEntry> ScopeEntries { get; } = [];
     internal VocabularyLearningOptions LearningOptions { get; } = new();
     internal Func<int, int>? PickIndex { get; set; }
     internal string? CatalogCorrectWord { get; set; }
@@ -144,8 +145,8 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         unit ??= new UnitOfWork(context);
         return new(new StudentProfileRepository(context), new VocabPlanRepository(context), new VocabPlanDayRepository(context),
             new VocabIssuedQuestionRepository(context), new VocabAttemptRepository(context), new MemoryCardRepository(context), Memory(context, unit),
-            new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new VocabPlanDayRepository(context), new EmptyScope(), unit),
-            new EmptyScope(), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions), pickIndex: PickIndex ?? (_ => Flip ? 1 : 0));
+            new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new VocabPlanDayRepository(context), new EmptyScope(ScopeEntries), unit),
+            new EmptyScope(ScopeEntries), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions), pickIndex: PickIndex ?? (_ => Flip ? 1 : 0));
     }
 
     internal async Task SeedStudentAsync(Guid id)
@@ -173,6 +174,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     }
     internal async Task CardAsync(string word = "take\na", string meaning = "a\nmeaning", Guid? firstPlan = null, Guid? student = null, DateTimeOffset? due = null)
     {
+        ScopeEntries.Add(new VocabularyScopeEntry("missing-word", word, "missing-meaning", meaning, null));
         await using var context = Context();
         var now = DateTimeOffset.UtcNow;
         await new MemoryCardRepository(context).AddAsync(new MemoryCardModel { StudentId = student ?? StudentId, WordKey = word, MeaningKey = meaning,
@@ -188,6 +190,8 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
             IssuedAt = now, ExpiresAt = answered ? now.AddMinutes(30) : DateTimeOffset.UtcNow.AddMinutes(30), AnsweredAt = answered ? now.AddSeconds(1) : null };
         q.Options = [new(q.CorrectOptionId!.Value, "meaning"), new(Guid.NewGuid(), "distractor")];
         await using var context = Context(); await new VocabIssuedQuestionRepository(context).AddRangeAsync([q]); await context.SaveChangesAsync();
+        ScopeEntries.RemoveAll(entry => entry.NormalizedWord == word && entry.MeaningKey == meaning);
+        ScopeEntries.Add(new VocabularyScopeEntry(wordId, word, meaningId, meaning, null));
         CatalogEntries[wordId] = (book, meaningId); return q;
     }
     internal string Reviews(Guid? id = null, string? query = null) => $"/api/vocabulary/students/{id ?? StudentId}/reviews?{query ?? "localDate=2026-10-11&tzOffsetMinutes=480"}";
@@ -230,9 +234,9 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         await using var connection = new NpgsqlConnection(_admin); await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"DROP DATABASE \"{_name}\" WITH (FORCE)", connection); await command.ExecuteNonQueryAsync();
     }
-    private sealed class EmptyScope : IVocabularyScopeEntryReader, IVocabularyPlanScopeReader
+    private sealed class EmptyScope(List<VocabularyScopeEntry> entries) : IVocabularyScopeEntryReader, IVocabularyPlanScopeReader
     {
-        public Task<IReadOnlyList<VocabularyScopeEntry>> ReadOrderedScopeEntriesAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<VocabularyScopeEntry>>([]);
+        public Task<IReadOnlyList<VocabularyScopeEntry>> ReadOrderedScopeEntriesAsync(string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<VocabularyScopeEntry>>(entries);
         public Task<VocabularyPlanScope> ReadScopeAsync(IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default) => Task.FromResult(new VocabularyPlanScope(10));
     }
     private sealed class UnusedGenerator : IVocabularyQuestionGenerator

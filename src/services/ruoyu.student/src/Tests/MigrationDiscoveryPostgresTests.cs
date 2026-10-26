@@ -53,6 +53,7 @@ public sealed class MigrationDiscoveryPostgresTests
         "20261016000000_AddVocabularyFillLetters",
         "20261024000000_AddVocabularyContinuousPlans",
         "20261025000000_AddTextbookListeningSessions",
+        "20261026000000_AddVocabularyDailyTasks",
     };
 
     [Fact]

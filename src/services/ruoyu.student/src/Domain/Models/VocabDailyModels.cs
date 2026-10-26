@@ -45,7 +45,9 @@ public sealed class VocabPlanDayModel
     /// <summary>当日已学新词数（按单词计，含再学一组）。</summary>
     public int NewWordsLearned { get; set; }
 
-    /// <summary>当日首次生成时快照的范围内到期卡键集合。</summary>
+    public VocabDailyTasks? Tasks { get; set; }
+
+    /// <summary>Meaning keys assigned to the independent, word-limited review group.</summary>
     public List<CardKey> DueInScope { get; set; } = [];
 
     /// <summary>当日已复习的范围内卡键集合（只增）。</summary>
@@ -154,16 +156,23 @@ public sealed record VocabTodaySnapshot(
     DateTimeOffset? CompletedAt,
     bool CanLearnExtra,
     DateTimeOffset? TeacherAdjustedAt,
-    bool NewWordsExhausted = false);
+    bool NewWordsExhausted = false,
+    int? LearningRequired = null,
+    int? LearningCompleted = null,
+    int FillReviewRequired = 0,
+    int FillReviewCompleted = 0,
+    int? ExtraBatchSize = null,
+    VocabExtraBatchSnapshot? ExtraBatch = null);
 
 /// <summary>questions/next 的结果：下一题，或 done 及原因。</summary>
 public sealed record VocabNextQuestionOutcome(
     VocabIssuedQuestionModel? Question,
-    string? DoneReason)
+    string? DoneReason,
+    VocabExtraBatchSnapshot? ExtraBatch = null)
 {
-    public static VocabNextQuestionOutcome Next(VocabIssuedQuestionModel question) => new(question, null);
+    public static VocabNextQuestionOutcome Next(VocabIssuedQuestionModel question, VocabExtraBatchSnapshot? extraBatch = null) => new(question, null, extraBatch);
 
-    public static VocabNextQuestionOutcome Done(string reason) => new(null, reason);
+    public static VocabNextQuestionOutcome Done(string reason, VocabExtraBatchSnapshot? extraBatch = null) => new(null, reason, extraBatch);
 }
 
 /// <summary>判分结果（含返回给 Portal 的正确选项 ID）。</summary>

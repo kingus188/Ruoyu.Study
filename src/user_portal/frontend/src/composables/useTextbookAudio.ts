@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useAuth } from './useAuth'
+import { newId } from '../utils/uuid'
 import type { TextbookDocument, TextbookNodeAudio, TextbookPlayback, TextbookStructureNode, TextbookTrack } from '../types/textbookAudio'
 
 class AudioRequestError extends Error {
@@ -25,19 +26,6 @@ function silentWav() {
   view.setUint16(32, 1, true); view.setUint16(34, 8, true); ascii(36, 'data'); view.setUint32(40, samples, true)
   bytes.fill(128, 44)
   return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes))
-}
-
-/** Version 4 UUID; plain-HTTP deployments have no crypto.randomUUID. */
-function newId() {
-  const source = globalThis.crypto
-  if (source && typeof source.randomUUID === 'function') return source.randomUUID()
-  const bytes = new Uint8Array(16)
-  if (source && typeof source.getRandomValues === 'function') source.getRandomValues(bytes)
-  else bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256) })
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80
-  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 /** Listening of one recording in one visit (ADR-0022); the server keeps the cumulative maximum. */
