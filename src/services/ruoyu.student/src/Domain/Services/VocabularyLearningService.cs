@@ -509,7 +509,7 @@ public sealed partial class VocabularyLearningService
             var chunkKeys = chunk.SelectMany(word => word.Meanings, (_, item) => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToList();
             var existingKeys = await _cardRepository.FindExistingKeysAsync(plan.StudentId, chunkKeys, cancellationToken).ConfigureAwait(false);
             var pendingWordKeys = await _questionRepository.FindPendingNewWordKeysAsync(
-                plan.StudentId, chunk.Select(word => word.WordKey).ToList(), now, cancellationToken).ConfigureAwait(false);
+                plan.StudentId, chunk.Select(word => word.WordKey).ToList(), now, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             foreach (var word in chunk)
             {

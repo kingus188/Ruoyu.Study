@@ -33,8 +33,8 @@ public interface IVocabIssuedQuestionRepository
     /// <summary>Next pending question of the requested kind, ordered by issuance. Free and plan-associated queues remain separate.</summary>
     Task<VocabIssuedQuestionModel?> FindPendingByKindAsync(Guid studentId, VocabQuestionKind kind, bool freeReview, DateTimeOffset now, CancellationToken cancellationToken = default);
 
-    /// <summary>存在待答新词/再学一组题目的 wordKey 集合（选词时跳过在途单词）。</summary>
-    Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, CancellationToken cancellationToken = default);
+    /// <summary>Pending new/extra word keys, optionally excluding the plan whose queue can be resumed.</summary>
+    Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, Guid? exceptPlanId = null, CancellationToken cancellationToken = default);
 
     /// <summary>待答复习题的卡键集合（复习发题时跳过在途卡）。</summary>
     Task<HashSet<CardKey>> FindPendingReviewCardKeysAsync(Guid studentId, DateTimeOffset now, CancellationToken cancellationToken = default);

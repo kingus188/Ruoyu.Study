@@ -261,9 +261,9 @@ COMMIT;
 
 ### 备份与切换顺序
 
-1. 预先准备兼容 Student 镜像与 User Portal 前端。进入低峰维护窗口，暂停学生、教师和内部调用方对 `/api/vocabulary` 的访问并等待在途请求结束；`today` 也会写计划日，不能仅停 answer。停止全部旧 Student 写方及其自动重启，避免新旧规则混跑。
+1. 预先准备兼容 Student 镜像与 User Portal BFF、前端。进入低峰维护窗口，暂停学生、教师和内部调用方对 `/api/vocabulary` 的访问并等待在途请求结束；`today` 也会写计划日，不能仅停 answer。停止全部旧 Student 写方及其自动重启，避免新旧规则混跑。
 2. 在停止写入后备份完整 Student 数据库，保留已部署镜像与配置版本；将备份恢复到隔离库并核对迁移历史、计划日、卡、题目、作答与评分日志。保留迁移前对账结果。只生成备份文件或查看目录不算验证恢复成功。
-3. 启动新 Student，自动执行 [AddVocabularyDailyTasks](../../src/Database/Migrations/20261026000000_AddVocabularyDailyTasks.cs) 并收敛列。确认所有实例启动成功、迁移历史已登记，再部署兼容 User Portal 前端。BFF today 原样转发 learning，Teacher Portal/Homework 继续消费真实进度与打卡结果。
+3. 启动新 Student，自动执行 [AddVocabularyDailyTasks](../../src/Database/Migrations/20261026000000_AddVocabularyDailyTasks.cs) 并收敛列。确认所有实例启动成功、迁移历史已登记，再部署兼容 User Portal BFF 与前端。BFF today 原样转发 learning，Teacher Portal/Homework 继续消费真实进度与打卡结果。
 4. 在学习流量尚未恢复时重新运行对账查询：加列本身不改变任何旧行，已打卡日、卡、作答和评分日志数量应保持。确认新前端正确显示两组与补位进度后恢复访问。客户端刷新今日任务；旧未答题保留可判分，只复用属于当前计划且入选当天名单的待答题。
 5. 观察首批当天任务转换。已打卡日不重算；未打卡日延续已学新词数量和真实已复习集合，已复习词优先计入独立复习组及补位组，超过新上限的已做记录也保留。两个组均已满足时可直接完成打卡，不要求重做、不重放历史 Attempt 或 FSRS 评分。当天修改范围或数量从次日每日任务生效。
 

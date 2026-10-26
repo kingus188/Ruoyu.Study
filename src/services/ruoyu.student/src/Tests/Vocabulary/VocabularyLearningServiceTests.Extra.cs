@@ -48,6 +48,77 @@ public sealed partial class VocabularyLearningServiceTests
         Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day, extraBatchId: Guid.NewGuid())).DoneReason);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FrozenGroupsSkipOtherPlansPendingWordsBeforeTakingTheDailyLimit(bool extra)
+    {
+        var plan = await CreatePlanWithWordsAsync(7, 2);
+        if (extra)
+            for (var i = 0; i < 2; i++) await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        var oldPlan = new VocabPlanModel
+        {
+            Id = Guid.NewGuid(), StudentId = plan.StudentId, BookId = plan.BookId, DailyNewWords = 2,
+            Controller = VocabPlanController.Student, Status = VocabPlanStatus.Ended,
+            StartDate = Day.AddDays(-1), TotalWords = 7, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
+        };
+        await new VocabPlanRepository(_dbContext).AddAsync(oldPlan);
+        await _dbContext.SaveChangesAsync();
+        var held = extra ? "w3" : "w1";
+        SeedQuestion(oldPlan, held, $"mk-{held}-m1", $"wid-{held}-m1", $"mid-{held}-m1", DateTimeOffset.UtcNow);
+        var batchId = Guid.NewGuid();
+        var mode = extra ? VocabQuestionMode.Extra : VocabQuestionMode.New;
+        for (var i = 0; i < 2; i++)
+        {
+            var next = await _service.GetNextAsync(plan.StudentId, mode, Day, extraBatchId: extra ? batchId : null);
+            Assert.NotNull(next.Question);
+            Assert.Equal($"w{(extra ? 4 : 2) + i}", next.Question!.WordKey);
+            await AnswerCorrectAsync(next.Question);
+        }
+        var done = await _service.GetNextAsync(plan.StudentId, mode, Day, extraBatchId: extra ? batchId : null);
+        Assert.Null(done.Question);
+        var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.NotNull(today.CompletedAt);
+        Assert.False(today.NewWordsExhausted);
+        if (extra)
+        {
+            Assert.Equal(2, done.ExtraBatch!.Required);
+            Assert.Equal(2, done.ExtraBatch.Completed);
+        }
+        else Assert.Equal(2, today.NewWordsLearned);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExtraResumesCurrentPlanPendingWordsAndTemporaryHoldsDoNotExhaustScope(bool otherPlan)
+    {
+        var plan = await CreatePlanWithWordsAsync(3, 2);
+        for (var i = 0; i < 2; i++) await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        var pending = SeedQuestion(plan, "w3", "mk-w3-m1", "wid-w3-m1", "mid-w3-m1", DateTimeOffset.UtcNow);
+        if (otherPlan)
+        {
+            var entity = await _dbContext.VocabIssuedQuestions.SingleAsync(question => question.Id == pending.Id);
+            entity.PlanId = Guid.NewGuid();
+            await _dbContext.SaveChangesAsync();
+        }
+        var next = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day, extraBatchId: Guid.NewGuid());
+        if (otherPlan)
+        {
+            Assert.Null(next.Question);
+            Assert.Equal(0, next.ExtraBatch!.Required);
+            Assert.NotNull(next.ExtraBatch.CompletedAt);
+            Assert.False((await _service.GetTodayAsync(plan.StudentId, Day)).NewWordsExhausted);
+        }
+        else
+        {
+            Assert.Equal(pending.Id, next.Question!.Id);
+            Assert.Equal(1, next.ExtraBatch!.Required);
+            await AnswerCorrectAsync(next.Question);
+            Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, Day)).ExtraBatch!.CompletedAt);
+        }
+    }
+
     [Fact]
     public async Task ResumeAliasesAndSizeSnapshotsSurviveConfigurationChanges()
     {

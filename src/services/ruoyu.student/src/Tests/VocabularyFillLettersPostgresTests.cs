@@ -39,6 +39,8 @@ public sealed class VocabularyFillLettersPostgresTests
             Check(question, await repository.FindPendingByKindAsync(fixture.StudentId, VocabQuestionKind.New, false, now));
             Check(question, await repository.FindLatestByCardKeyAsync(fixture.StudentId, question.WordKey, question.MeaningKey));
             Assert.Contains(question.WordKey, await repository.FindPendingNewWordKeysAsync(fixture.StudentId, [question.WordKey], now));
+            Assert.Empty(await repository.FindPendingNewWordKeysAsync(fixture.StudentId, [question.WordKey], now, plan));
+            Assert.Contains(question.WordKey, await repository.FindPendingNewWordKeysAsync(fixture.StudentId, [question.WordKey], now, Guid.NewGuid()));
             Assert.True(await repository.HasPendingForWordAsync(fixture.StudentId, question.WordKey, now));
             await repository.MarkAnsweredAsync(question.Id, now);
             await new VocabAttemptRepository(context).AddAsync(new VocabAttemptModel

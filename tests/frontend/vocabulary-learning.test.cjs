@@ -680,6 +680,18 @@ test('bounded completion messages identify the finished daily group',async()=>{
  }
 })
 
+test('finishing either daily group does not offer another batch when new words are exhausted',async()=>{
+ for(const mode of ['new','review']) {
+  const h=harness((url,o)=>url.includes('/today?')?response({...exhausted(20,true),
+   learning:{required:20,completed:20,fillReviewRequired:20,fillReviewCompleted:20},extraBatchSize:20})
+   :url.includes('/questions/next?')?response({status:'done',reason:mode==='new'?'daily-learning-completed':'daily-reviews-completed'}):basic(url,o))
+  await flush();await h.state.start(mode)
+  assert.equal(h.state.nextMode.value,null)
+  assert.doesNotMatch(layer(await rendered(h.state)),/继续 · 新词已学完/)
+  h.dispose()
+ }
+})
+
 test('extra batches resume server word progress, stop at twenty and require an explicit new round',async()=>{
  let batch={id:'55555555-5555-4555-8555-555555555555',target:20,required:20,completed:7,completedAt:null},issued=0
  const h=harness((url,o)=>{

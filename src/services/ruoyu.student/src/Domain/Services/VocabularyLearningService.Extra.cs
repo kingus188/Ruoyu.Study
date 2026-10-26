@@ -45,11 +45,13 @@ public sealed partial class VocabularyLearningService
                         scope.Select(item => item.Entry.NormalizedWord).Distinct(StringComparer.Ordinal).Count(), cancellationToken).ConfigureAwait(false);
                     return VocabNextQuestionOutcome.Done("scope-exhausted");
                 }
-                var selected = words.Take(plan.DailyNewWords).ToList();
+                var held = await _questionRepository.FindPendingNewWordKeysAsync(plan.StudentId,
+                    words.Select(word => word.Key).ToList(), DateTimeOffset.UtcNow, plan.Id, cancellationToken).ConfigureAwait(false);
+                var selected = words.Where(word => !held.Contains(word.Key)).Take(plan.DailyNewWords).ToList();
                 batch = new VocabExtraBatch
                 {
                     Id = requestedId ?? Guid.NewGuid(), Target = plan.DailyNewWords, Required = selected.Count,
-                    PlanVersion = plan.Version, AllRemainingSelected = words.Count <= plan.DailyNewWords,
+                    PlanVersion = plan.Version, AllRemainingSelected = selected.Count == words.Count,
                     Words = selected.SelectMany(word => word.Select(item => new VocabDailyWord(item.BookId,
                         item.UnitScoped ? item.Entry.UnitId : null, item.Entry.WordId, item.Entry.NormalizedWord,
                         item.Entry.MeaningId, item.Entry.MeaningKey))).ToList(),
@@ -58,8 +60,11 @@ public sealed partial class VocabularyLearningService
             }
             if (requestedId is { } request && request != batch.Id && !batch.RequestIds.Contains(request)) batch.RequestIds.Add(request);
             var now = DateTimeOffset.UtcNow;
+            var pendingKeys = batch.Words.Select(word => new CardKey(word.WordKey, word.MeaningKey)).ToList();
             var pending = await _questionRepository.FindPendingDailyAsync(plan.Id, VocabQuestionKind.Extra,
-                batch.Words.Select(word => new CardKey(word.WordKey, word.MeaningKey)).ToList(), now, cancellationToken).ConfigureAwait(false);
+                pendingKeys, now, cancellationToken).ConfigureAwait(false)
+                ?? await _questionRepository.FindPendingDailyAsync(plan.Id, VocabQuestionKind.New,
+                    pendingKeys, now, cancellationToken).ConfigureAwait(false);
             var questions = new List<VocabIssuedQuestionModel>();
             if (pending is null)
             {

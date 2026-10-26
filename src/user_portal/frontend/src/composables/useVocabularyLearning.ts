@@ -149,7 +149,8 @@ export function useVocabularyLearning() {
     if (mode.value === 'extra' && finished.value === 'extra-batch-completed')
       return value.canLearnExtra && !value.newWords.exhausted ? 'extra' : null
     return (['new', 'review', 'extra'] as const).find(item => item !== mode.value
-      && (item === 'new' ? learningRemaining(value) : item === 'review' ? reviewRemaining(value) : value.canLearnExtra)) ?? null
+      && (item === 'new' ? learningRemaining(value) : item === 'review' ? reviewRemaining(value) : value.canLearnExtra
+        && (!value.extraBatchSize || !value.newWords.exhausted || value.extraBatch?.completedAt === null))) ?? null
   })
   // Teacher adjustment notice stays only for 7 days by the client clock; free review has no snapshot.
   const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))

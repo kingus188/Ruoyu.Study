@@ -171,7 +171,7 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         return entity is null ? null : ToModel(entity);
     }
 
-    public async Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task<HashSet<string>> FindPendingNewWordKeysAsync(Guid studentId, IReadOnlyCollection<string> wordKeys, DateTimeOffset now, Guid? exceptPlanId = null, CancellationToken cancellationToken = default)
     {
         if (wordKeys.Count == 0)
         {
@@ -183,7 +183,8 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
                 && (question.Kind == (int)VocabQuestionKind.New || question.Kind == (int)VocabQuestionKind.Extra)
                 && question.AnsweredAt == null
                 && question.ExpiresAt > now
-                && wordKeys.Contains(question.WordKey))
+                && wordKeys.Contains(question.WordKey)
+                && (exceptPlanId == null || question.PlanId != exceptPlanId))
             .Select(question => question.WordKey)
             .Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
