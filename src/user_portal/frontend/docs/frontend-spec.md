@@ -16,7 +16,7 @@
 
 ```
 src/user_portal/frontend/src/
-├── App.vue                          # 主应用：PortalShell + PageHead + 五个一级页
+├── App.vue                          # 主应用：PortalShell + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── AiTutor.vue                  # 答疑（真实题目 / 图片与增量详细解答）
@@ -52,7 +52,7 @@ src/user_portal/frontend/src/
 | 类别 | 组件 / 文件 | 引用路径 |
 |------|------------|---------|
 | 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
-| layout | `PortalShell.vue` / `PageHead.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
+| layout | `PortalShell.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
 | data 组件 | `UploadZone.vue` | `@shared/components/data/UploadZone.vue`（`studentSelectionMode="selector"`） |
@@ -77,7 +77,7 @@ PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
-   ├─ PageHead（当前一级页）
+   ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
    ├─ 错题（登录后默认）：UploadZone（错题上传）→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
@@ -452,7 +452,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ## 词汇计划入口
 
-App 一级导航依次为答疑 / 错题 / 作业 / 日常 / 我的。“日常”页（tab id `daily`）顶部由 `DailyModules` 列出日常学习模块：背单词与听课文是按钮，当前模块标记 `aria-current`，点击切换其下内容（默认背单词，不引入路由）；每日知识点显示“即将上线”、不可操作。桌面答题时模块卡片与页头一起让位；切到听课文会结束答题布局，从作业进入每日学习回到背单词。背单词内“今日 / 计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、按学习顺序的多本书与有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能追加词书或单元（老师安排的书与单元锁定）、提高每日数量，不能结束；409 刷新后重新核对。新词学完后计划不结束，学习页在当天没有任务时提示去追加范围。切换学生、退出或卸载会取消请求并拒绝迟到响应。“今日”顶部的打卡摘要条与可展开月历使用 VocabularyCheckIns/useVocabularyCheckIns，见[打卡日历](../../docs/modules/Vocabulary/CheckIns.md)。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示两组独立任务：今日学习（新词优先、到期词补位）和今日复习（上限为每日计划数量），补位单独计数、不抵扣复习组；全部到期只作积压展示，常规两组完成后停止出题、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
+App 一级导航依次为答疑 / 错题 / 作业 / 日常 / 我的。“日常”页（tab id `daily`）保留带短横线的“每日学习 DAILY”眉题，不显示“日常”大标题和介绍说明，眉题下方由 `DailyModules` 列出日常学习模块：背单词与听课文是按钮，当前模块标记 `aria-current`，点击切换其下内容（默认背单词，不引入路由）；每日知识点显示“即将上线”、不可操作。桌面答题时眉题与模块卡片一起让位；切到听课文会结束答题布局，从作业进入每日学习回到背单词。背单词内“今日 / 计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供词库原文筛选、按学习顺序的多本书与有序单元、计划创建、修改、结束和最近结束计划只读。教师控制计划只能追加词书或单元（老师安排的书与单元锁定）、提高每日数量，不能结束；409 刷新后重新核对。新词学完后计划不结束，学习页在当天没有任务时提示去追加范围。切换学生、退出或卸载会取消请求并拒绝迟到响应。“今日”顶部的打卡摘要条与可展开月历使用 VocabularyCheckIns/useVocabularyCheckIns，见[打卡日历](../../docs/modules/Vocabulary/CheckIns.md)。“每日学习”通过 VocabularyLearning 与 useVocabularyLearning 显示两组独立任务：今日学习（新词优先、到期词补位）和今日复习（上限为每日计划数量），补位单独计数、不抵扣复习组；今日任务卡片的展示与模式按钮文案见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md#页面)，常规两组完成后停止出题、选择题或填字母题、判分答案和再学一组；无Active时同入口使用授权reviews/reviews/next、保留创建计划按钮及已判分结果，409刷新既有今日流程，详见[无计划复习](../../docs/modules/Vocabulary/FreeReview.md)。三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 FillLetters questions display the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot, without a visible instruction or word-count label. Visible whitespace separates whole-word groups; punctuation stays in its word and original pattern positions and blank order remain intact. Phrases prefer one centered word per row when the entire prompt, audio and answer feedback fit vertically; shorter visual viewports use compact rows without splitting a word. Long words reduce cell width to fit. Compact spacing follows visual height even when layout-viewport media queries do not change; unused pre-answer gaps collapse, and the active blank is kept visible by scrolling only the question area, whose beginning remains reachable. Resize observation is disconnected on unmount. Accessible labels identify the word and blank. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. Each box accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. Composition is committed at compositionend and suppresses submission/shortcuts. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard.
 

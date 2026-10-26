@@ -31,13 +31,10 @@
 
     <template v-else>
       <div v-if="activeTab === 'mistakes'" class="ip-page">
-        <PageHead
-          title="错题"
-          overline="错题本"
-          overline-en="MISTAKES"
-          subtitle="拍下错题交给老师确认，确认后的错题都收在这里。"
-          note="图片仅用于识别与审核"
-        />
+        <div class="page-overline">
+          <span class="cn">错题本</span>
+          <span lang="en">MISTAKES</span>
+        </div>
 
         <section class="mistake-capture ip-panel">
           <div class="mistake-capture-head">
@@ -85,13 +82,10 @@
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
-        <PageHead
-          title="作业"
-          overline="作业与批阅"
-          overline-en="HOMEWORK"
-          subtitle="提交作业、查看批改；打卡只看提交，不额外制造评分。"
-          :note="selectedStudent?.name || ''"
-        />
+        <div class="page-overline">
+          <span class="cn">作业与批阅</span>
+          <span lang="en">HOMEWORK</span>
+        </div>
         <RecordList
           category="homework"
           embedded
@@ -101,13 +95,10 @@
       </div>
 
       <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': dailyModule === 'vocabulary' && vocabularySession }">
-        <PageHead
-          title="日常"
-          overline="每日学习"
-          overline-en="DAILY"
-          subtitle="每天一点：背单词、听课文，之后还会有每日知识点。"
-          note="数据来自学习记录"
-        />
+        <div class="page-overline">
+          <span class="cn">每日学习</span>
+          <span lang="en">DAILY</span>
+        </div>
         <DailyModules :active="dailyModule" @select="setDailyModule" />
         <section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">
           <TextbookAudio />
@@ -134,13 +125,10 @@
       />
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
-        <PageHead
-          title="我的"
-          overline="学生账号"
-          overline-en="ACCOUNT"
-          subtitle="账号、关联学生与登录设置；切换学生会同步更新学习数据。"
-          note="账号由管理员维护"
-        />
+        <div class="page-overline">
+          <span class="cn">学生账号</span>
+          <span lang="en">ACCOUNT</span>
+        </div>
         <ProfilePanel
           role="student"
           role-name="学生"
@@ -184,7 +172,6 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
-import PageHead from '@shared/components/layout/PageHead.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
 import UploadZone from '@shared/components/data/UploadZone.vue'
@@ -461,6 +448,32 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
   color: var(--color-text-muted);
 }
 
+
+.page-overline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.page-overline::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: var(--color-brand);
+  opacity: 0.7;
+}
+
+.page-overline .cn {
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.08em;
+}
 
 .vocabulary-area,
 .listening-area {

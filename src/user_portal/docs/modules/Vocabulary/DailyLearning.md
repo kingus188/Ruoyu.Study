@@ -58,7 +58,7 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 ## 页面
 
-页面以“今日任务”卡片显示“今日学习”和“今日复习”两条实际进度。第一组使用 `learning.required/completed`，另列真实已学新词数及 `fillReviewCompleted/fillReviewRequired`；第二组使用 `review.inScopeRequired/inScopeCompleted`，补位不抵扣第二组。全部到期数量作为积压信息，提示以后分批复习。两组完成后的模式建议与“继续”只看各组未完成量，不因 allDue 非零继续推荐复习；打卡与再学权限仍以服务端为准。无实际任务时提示明天继续或追加范围，追加范围的日常任务从次日安排。
+页面以“今日任务”卡片显示“今日学习”和“今日复习”两条实际进度。第一组使用 `learning.required/completed`；第二组使用 `review.inScopeRequired/inScopeCompleted`，补位不抵扣第二组。进度条下方不再显示新词与补位统计、打卡条件说明或全部到期复习说明；卡片下方前两个按钮为“开始学习”“开始复习”，第三个按钮沿用当前加学批次文案。已打卡状态与无实际任务时的追加范围入口保留。两组完成后的模式建议与“继续”只看各组未完成量，不因 allDue 非零继续推荐复习；打卡与再学权限仍以服务端为准。无实际任务时提示明天继续或追加范围，追加范围的日常任务从次日安排。
 
 兼容尚未返回 learning 的旧 Student：回退既有 newWords 与 review 展示判断。教师调整提示仍采用 teacherAdjustedAt 的原7天窗口和本地日期，认证、取消、重试与发音规则保持既有合同。
 

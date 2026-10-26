@@ -126,7 +126,7 @@ for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer 
  const html=await rendered(h.state)
  assert.match(layer(html),correctMark);assert.doesNotMatch(html,banner);assert.match(html,/没有进行中的计划/)
  assert.match(layer(html),/>下一题<\/button>/)
- assert.doesNotMatch(html,/>开始今日学习<|>开始今日复习<|>再学一组<|>不认识<\/button>/)
+ assert.doesNotMatch(html,/class="modes-row"|>开始学习<|>再学一组<|>不认识<\/button>/)
  const count=h.requests.filter(r=>r.url.includes('/answer?')).length;await h.state.answer('b');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,count)
  h.auth.selectedStudent.value={id:'student-b'};await flush()
  const switched=await rendered(h.state);assert.equal(h.state.studying.value,false);assert.doesNotMatch(switched,/aria-label="正确答案"|class="study"/)
@@ -145,7 +145,7 @@ test('ended plan hides an unanswered question and leaving clears the retained sc
 const free = (url, options) => url.includes('/today?') ? response(null,404,'VOCAB_PLAN_NOT_FOUND') : url.includes('/reviews?') ? response(reviewSnapshot(3)) : url.includes('/reviews/next?') ? response({status:'question',question:{...question,kind:'Review'}}) : response(score('Correct'))
 for (const history of ['none','Completed','Ended']) test(`free review with ${history} history needs no plan or check-in`,async()=>{
  const h=harness(free); await flush();assert.equal(h.state.noPlan.value,true);assert.equal(h.state.reviews.value.allDue,3)
- let html=await rendered(h.state);assert.match(html,/开始复习|创建新计划/);assert.doesNotMatch(html,/开始今日学习|再学一组|今天已打卡|计划范围内复习/)
+ let html=await rendered(h.state);assert.match(html,/开始复习|创建新计划/);assert.doesNotMatch(html,/开始学习|再学一组|今天已打卡|计划范围内复习/)
  await h.state.start('new');assert.equal(h.state.freeQuestion.value,true);assert.equal(h.requests.find(r=>r.url.includes('/reviews/next?')).options.body,'{}');assert.equal(h.state.mode.value,'review')
  html=layer(await rendered(h.state));assert.match(html,/>hello</);assert.match(html,/>不认识<\/button>/);assert.match(html,/<span>自由复习<\/span><b>剩余 3<\/b>/);assert.doesNotMatch(html,/正确答案|今日新词|再学一组/)
  await h.state.answer('a');html=layer(await rendered(h.state));assert.match(html,correctMark);assert.doesNotMatch(html,banner);assert.equal(h.state.today.value,null);h.dispose()
@@ -192,7 +192,7 @@ for(const mode of ['review','extra'])test(`daily completion replaces the last sc
   if(url.includes('/next?'))return response(issueDone?{status:'done',reason:'new-words-completed'}:{status:'question',question:{...question,id:'question-'+(++issued)}})
   done=true;return response(score('Correct'))
  });await flush();await h.state.start('new')
- let html=layer(await rendered(h.state));assert.doesNotMatch(html,/>开始今日学习<|>开始今日复习<|>再学一组<|继续 ·/)
+ let html=layer(await rendered(h.state));assert.doesNotMatch(html,/>开始学习<|>开始复习<|>再学一组<|继续 ·/)
  const count=h.requests.length;await h.state.next(mode);assert.equal(h.requests.length,count)
  await h.state.answer('a');issueDone=true;await h.state.next()
  assert.equal(h.state.finished.value,'new-words-completed');assert.equal(h.state.question.value,null);assert.equal(h.state.result.value,null);assert.equal(h.state.nextMode.value,mode)
@@ -233,10 +233,10 @@ test('layer header shows the current mode progress from server snapshots',async(
 test('mode entries honor canLearnExtra and every action locks during a request',async()=>{
  let hold=false,holdToday=false,resolve,resolveToday;const pending=new Promise(r=>resolve=r),pendingToday=new Promise(r=>resolveToday=r)
  const h=harness((url,o)=>holdToday&&url.includes('/today?')?pendingToday:hold&&url.includes('/next?')?pending:basic(url,o));await flush()
- let html=await rendered(h.state);assert.match(html,/<button disabled[^>]*>再学一组<\/button>/);assert.match(html,/<button>开始今日复习<\/button>/)
+ let html=await rendered(h.state);assert.match(html,/<button disabled[^>]*>再学一组<\/button>/);assert.match(html,/<button>开始复习<\/button>/)
  await h.state.start('extra');assert.equal(h.state.studying.value,false);assert.equal(h.requests.filter(r=>r.url.includes('/next?')).length,0)
  holdToday=true;const refreshing=h.state.refresh();await flush();html=await rendered(h.state)
- for(const label of ['开始今日学习','开始今日复习','再学一组'])assert.match(html,new RegExp('<button disabled[^>]*>'+label+'</button>'))
+ for(const label of ['开始学习','开始复习','再学一组'])assert.match(html,new RegExp('<button disabled[^>]*>'+label+'</button>'))
  await h.state.start('new');assert.equal(h.state.studying.value,false);holdToday=false;resolveToday(response(snapshot()));await refreshing
  await h.state.start('new');await h.state.answer('a');hold=true;const op=h.state.next();await flush();html=layer(await rendered(h.state))
  assert.match(html,/<button disabled[^>]*>下一题<\/button>/)
@@ -259,12 +259,12 @@ for(const mode of ['extra','review'])for(const phase of ['next','done-snapshot']
 test('today card highlights one server-derived next step and the layer has no mode switches',async()=>{
  let state={learned:0,completed:0,allDue:5,extra:false}
  const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:1,learned:state.learned},review:{inScopeRequired:1,inScopeCompleted:state.completed,allDue:state.allDue},canLearnExtra:state.extra}):basic(url,o));await flush()
- assert.equal(h.state.recommended.value,'new');assert.match(await rendered(h.state),/<button data-recommended="true">开始今日学习<\/button>/)
+ assert.equal(h.state.recommended.value,'new');assert.match(await rendered(h.state),/<button data-recommended="true">开始学习<\/button>/)
  state.learned=1;await h.state.refresh();assert.equal(h.state.recommended.value,'review')
  state={learned:1,completed:1,allDue:0,extra:true};await h.state.refresh();assert.equal(h.state.recommended.value,'extra')
  state.extra=false;await h.state.refresh();assert.equal(h.state.recommended.value,null)
  state.extra=true;await h.state.refresh();await h.state.start('extra');assert.equal(h.state.recommended.value,null);await h.state.answer('a')
- const html=layer(await rendered(h.state));assert.doesNotMatch(html,/data-recommended|<button[^>]*>(再学一组|开始今日学习|开始今日复习)</);h.dispose()
+ const html=layer(await rendered(h.state));assert.doesNotMatch(html,/data-recommended|<button[^>]*>(再学一组|开始学习|开始复习)</);h.dispose()
 })
 test('keyboard shortcuts only act on the visible question card',async()=>{
  let ended=false
@@ -290,7 +290,7 @@ const localDay = value => { const d=new Date(value); return `${d.getMonth()+1} �
 for(const [label,value,shown] of [['missing',undefined,false],['null',null,false],['6 days',daysAgo(6),true],['8 days',daysAgo(8),false],['future',daysAgo(-1),false],['.NET offset',daysAgo(1).replace('Z','0000+00:00'),true],['invalid text','not-a-date',false],['impossible date','2026-02-30T08:00:00Z',false],['number',1792044000000,false]])test(`daily notice with ${label} teacherAdjustedAt`,async()=>{
  const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),...(value===undefined?{}:{teacherAdjustedAt:value})}):basic(url,o));await flush()
  const html=await rendered(h.state)
- assert.match(html,/今日任务/);assert.match(html,/今日新词/);assert.match(html,/<button data-recommended="true">开始今日学习<\/button>/)
+ assert.match(html,/今日任务/);assert.match(html,/今日学习/);assert.match(html,/<button data-recommended="true">开始学习<\/button>/)
  if(shown){assert.equal(h.state.teacherAdjusted.value,localDay(value));assert.ok(html.includes(`老师在 ${localDay(value)}调整了你的计划`))}
  else{assert.equal(h.state.teacherAdjusted.value,'');assert.doesNotMatch(html,/老师在|调整了你的计划/)}
  h.dispose()
@@ -639,11 +639,11 @@ test('no new words and no in-scope review: the day shows the expand prompt and n
  assert.doesNotMatch(html,/计划已完成|完成今日新词与范围内复习即可打卡/)
  h.dispose()
 })
-test('exhausted scope with in-scope reviews recommends review and says reviews alone check in',async()=>{
+test('exhausted scope with in-scope reviews recommends review without check-in instructions',async()=>{
  const h=harness((url,o)=>url.includes('/today?')?response(exhausted(5)):basic(url,o));await flush()
  assert.equal(h.state.recommended.value,'review')
  const html=await rendered(h.state)
- assert.ok(html.includes('新词已学完，完成范围内复习即可打卡'));assert.doesNotMatch(html,/去追加词书或单元/)
+ assert.match(html,/<button data-recommended="true">开始复习<\/button>/);assert.doesNotMatch(html,/即可打卡|去追加词书或单元/)
  h.dispose()
 })
 test('scope-exhausted finish keeps the plan running and links to expanding the scope',async()=>{
@@ -656,7 +656,7 @@ test('scope-exhausted finish keeps the plan running and links to expanding the s
  h.dispose()
 })
 
-test('two bounded daily groups display fill reviews without inflating new progress or recommending the backlog',async()=>{
+test('two bounded daily groups show concise tasks without inflating new progress or recommending the backlog',async()=>{
  let learningDone=false,reviewDone=false
  const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),
   newWords:{target:20,learned:3,exhausted:true},
@@ -664,8 +664,11 @@ test('two bounded daily groups display fill reviews without inflating new progre
   review:{inScopeRequired:20,inScopeCompleted:reviewDone?20:0,allDue:100},
   dayCompleted:learningDone&&reviewDone,canLearnExtra:learningDone&&reviewDone}):basic(url,o))
  await flush();assert.equal(h.state.recommended.value,'new')
+ const html=await rendered(h.state)
+ assert.match(html,/<span>今日学习<\/span><b>3 \/ 20<\/b>/);assert.match(html,/<span>今日复习<\/span><b>0 \/ 20<\/b>/)
+ assert.match(html,/>开始学习<\/button>/);assert.match(html,/>开始复习<\/button>/)
+ assert.doesNotMatch(html,/今日已学新词|复习补位|即可打卡|全部到期复习|以后分批复习|开始今日学习|开始今日复习/)
  await h.state.start('new');assert.deepEqual({...h.state.progress.value},{label:'今日学习',done:3,total:20})
- const html=await rendered(h.state);assert.match(html,/复习补位 0 \/ 17 个/)
  learningDone=true;await h.state.exit();await flush();assert.equal(h.state.recommended.value,'review')
  await h.state.start('review');assert.deepEqual({...h.state.progress.value},{label:'今日复习',done:0,total:20})
  reviewDone=true;await h.state.exit();await flush();assert.equal(h.state.recommended.value,'extra')

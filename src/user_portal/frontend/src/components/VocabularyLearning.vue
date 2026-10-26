@@ -24,17 +24,12 @@
               <div class="bar" :data-full="today.review.inScopeCompleted >= today.review.inScopeRequired || undefined"><i :style="{ width: percent(today.review.inScopeCompleted, today.review.inScopeRequired) + '%' }"></i></div>
             </div>
           </div>
-          <p v-if="today.learning" class="hint">今日已学新词 {{ today.newWords.learned }} 个 · 复习补位 {{ today.learning.fillReviewCompleted }} / {{ today.learning.fillReviewRequired }} 个；补位与今日复习分别计数。</p>
           <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
           <div v-else-if="noTaskToday" class="expand-prompt" role="status">
             <p v-if="today.learning">今天暂无任务。可以追加词书或单元，明天继续学习。</p>
             <p v-else>计划范围内的新词已经学完，今天也没有范围内的到期复习。追加词书或单元并学习新词后才能打卡。</p>
             <button :disabled="loading" class="primary" @click="$emit('create-plan')">去追加词书或单元</button>
           </div>
-          <p v-else-if="today.learning" class="checkin">完成今日学习与今日复习即可打卡</p>
-          <p v-else-if="today.newWords.exhausted" class="checkin">新词已学完，完成范围内复习即可打卡</p>
-          <p v-else class="checkin">完成今日新词与范围内复习即可打卡</p>
-          <p class="due">全部到期复习 <b>{{ today.review.allDue }}</b> · 今天只需完成上方安排，其余以后分批复习</p>
         </div>
         <div v-if="noPlan" class="card progress">
           <div class="card-head">
@@ -56,8 +51,8 @@
           <p v-if="loading" class="loading" role="status">正在读取…</p>
         </template>
         <div v-if="!noPlan" class="modes-row">
-          <button :disabled="loading || !today" :data-recommended="recommended === 'new' || undefined" @click="start('new')">开始今日学习</button>
-          <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="start('review')">开始今日复习</button>
+          <button :disabled="loading || !today" :data-recommended="recommended === 'new' || undefined" @click="start('new')">开始学习</button>
+          <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="start('review')">开始复习</button>
           <button :disabled="loading || !today?.canLearnExtra || !!today?.extraBatchSize && !!today.newWords.exhausted && !activeExtraBatch" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">{{ extraButtonLabel }}</button>
         </div>
       </div>
@@ -362,7 +357,7 @@ h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--col
 .expand-prompt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
 .expand-prompt p { color: inherit; }
 .checkin.done { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 6px 12px; font-weight: 600; color: var(--color-accent-green); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-full); animation: pop 0.4s var(--ease-spring); }
-.due, .hint { font-size: 12px; color: var(--color-text-tertiary); } .due b { color: var(--color-text-primary); }
+.hint { font-size: 12px; color: var(--color-text-tertiary); }
 .due-count { display: flex; align-items: baseline; gap: 8px; } .due-count b { font-size: 32px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 button { font: inherit; font-size: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); padding: 10px 16px; cursor: pointer; overflow-wrap: anywhere; transition: border-color 0.2s var(--ease-out-quart), background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
