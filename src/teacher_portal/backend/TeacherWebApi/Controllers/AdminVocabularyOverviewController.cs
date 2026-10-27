@@ -23,8 +23,8 @@ public sealed class AdminVocabularyOverviewController(
         if (entries.Length > 0 && (entries.Sum(pair => pair.Value.Count) != 1
             || !int.TryParse(entries[0].Value[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out offset))) return Invalid();
         if (offset is < -720 or > 840) return Invalid();
-        return await statistics.ReadAsync($"students/{student}/overview?tzOffsetMinutes={offset.ToString(CultureInfo.InvariantCulture)}",
-            node => VocabularyStatisticsProjection.Overview(node, student, offset), ct);
+        return await statistics.ReadAsync($"students/{student}/overview?tzOffsetMinutes=480",
+            node => VocabularyStatisticsProjection.Overview(node, student, 480), ct);
     }
     private static IActionResult Invalid() => VocabularyStatisticsProxyService.Error(400, "VOCAB_INVALID_REQUEST", "统计参数无效");
 }

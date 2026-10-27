@@ -33,7 +33,7 @@ _Avoid_: Daily Submission、Practice
 _Avoid_: New Learning、Plan Day、Session
 
 **Plan Day / Check-in Day**:
-Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，保存两组固定名单：今日学习优先新词、不足用已学词补位，今日复习独立安排已学词；两组各以每组词数为上限，到期优先，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
+Vocabulary Learning Plan 在服务端北京时间日历上的一日学习单位，保存两组固定名单：今日学习优先新词、不足用已学词补位，今日复习独立安排已学词；两组各以每组词数为上限，到期优先，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
 _Avoid_: Daily Submission、Periodic Check-In
 
 **Extra Learning Batch**:
@@ -41,7 +41,7 @@ _Avoid_: Daily Submission、Periodic Check-In
 _Avoid_: Plan Day、Free Review
 
 **Cumulative Check-in Days**:
-Student 在所有计划（进行中、已结束、历史已完成）中打卡的不同本地日期数；换计划不清零，同一天多个计划只算一天。
+Student 在所有计划（进行中、已结束、历史已完成）中打卡的不同北京时间日期数；换计划不清零，同一天多个计划只算一天。
 _Avoid_: Check-in Rate、Vocabulary Size
 
 **Check-in Streak**:

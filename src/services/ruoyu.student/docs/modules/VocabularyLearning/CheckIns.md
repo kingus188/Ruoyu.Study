@@ -1,5 +1,7 @@
 # CheckIns — 打卡日历只读读取
 
+Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learning-calendar.md). Student determines daily writes and statistics from its server Beijing calendar; client date/timezone fields are compatibility hints only. Saved historical local dates remain unchanged. This supersedes earlier client-local date descriptions below.
+
 状态规则引用 [ADR-0019](../../../../../../docs/adr/0019-vocabulary-learning-context.md)（PlanDay 当日打卡、「持续计划」节的历史恢复空档），
 术语引用 [Vocabulary Learning](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)（Cumulative Check-in Days、Check-in Streak）。
 这是只读观察：不生成计划日、不评分、不改计划，也没有表结构变化或配置。
@@ -10,14 +12,14 @@
 
 沿用 ADR-0019 的受信任内部边界：Student 不校验 JWT，Portal 必须先校验账户与学生的关联。User Portal 的
 [打卡日历](../../../../../user_portal/docs/modules/Vocabulary/CheckIns.md)消费此接口。`from`/`to` 各一次、首尾包含，
-跨度 1..62 天；时区默认 0，整数 -720..840。
+跨度 1..62 天；时区输入仅为兼容校验（整数 -720..840），实际固定使用北京时间 +480。
 
 成功为 `{success:true,data:{studentId,today,firstPlanDate,totalCheckInDays,currentStreak,days}}`：
 
 | 字段 | 口径 |
 |---|---|
-| today | 请求时刻按偏移换算的本地日期 |
-| firstPlanDate | 该学生最早计划的本地开始日（created_at 加偏移）；没有计划为 null，供前端限制翻月 |
+| today | 服务端当前时刻对应的北京时间日期 |
+| firstPlanDate | 该学生最早计划的本地开始日（created_at 换算为北京时间）；没有计划为 null，供前端限制翻月 |
 | totalCheckInDays | 该学生所有计划（Active、Ended、历史 Completed）中 completed_at 非空的计划日的去重 local_date 数；换计划不清零，同一天两个计划只计一次 |
 | currentStreak | 今天已打卡时从今天、否则从昨天往回数连续的已打卡日；遇到未打卡日停止，无计划日跳过不中断，今天未完成不中断 |
 | days | 请求范围内每天一项 `{date, state}`，按日期升序 |
@@ -44,7 +46,7 @@
 `VocabularyCheckInRepository` 在显式 `REPEATABLE READ READ ONLY` 事务中读取学生是否存在、该学生全部计划的状态与
 created_at/updated_at、complete/reactivate 变更时间，以及计划日中 completed_at 非空的去重 local_date；不读题目、作答或
 记忆卡，不写任何数据，释放时回滚。`VocabularyCheckInService` 在内存中计算覆盖区间、状态、累计与连续天数；连续天数最多回看到
-最早计划开始日或最早打卡日。计划日的 local_date 是作答请求携带的学生本地日期，本接口按原值使用，不换算历史日期。
+最早计划开始日或最早打卡日。新计划日的 local_date 由服务端北京时间确定，本接口按已保存值使用，不改写历史日期。
 
 ## 验证入口
 

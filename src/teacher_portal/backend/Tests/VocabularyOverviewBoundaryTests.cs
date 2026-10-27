@@ -23,7 +23,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace TeacherWebApi.Tests;
 
-public sealed class VocabularyOverviewBoundaryTests
+public sealed partial class VocabularyOverviewBoundaryTests
 {
     private static readonly Guid Teacher = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Student = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -31,18 +31,32 @@ public sealed class VocabularyOverviewBoundaryTests
     private static string Path => $"/api/admin/vocabulary/students/{Student}/overview";
     private static JsonObject Plan(string status = "Active") => new()
     {
-        ["id"] = Other.ToString(), ["studentId"] = Student.ToString(), ["bookId"] = "fixture-book",
-        ["unitIds"] = new JsonArray("unit-1"), ["dailyNewWords"] = 20, ["controller"] = "Teacher",
-        ["controllerTeacherId"] = Teacher.ToString(), ["status"] = status, ["startDate"] = "2026-10-01",
-        ["totalWords"] = 10, ["version"] = 2, ["createdAt"] = "2026-10-01T00:00:00Z", ["updatedAt"] = "2026-10-01T00:00:00Z",
+        ["id"] = Other.ToString(),
+        ["studentId"] = Student.ToString(),
+        ["bookId"] = "fixture-book",
+        ["unitIds"] = new JsonArray("unit-1"),
+        ["dailyNewWords"] = 20,
+        ["controller"] = "Teacher",
+        ["controllerTeacherId"] = Teacher.ToString(),
+        ["status"] = status,
+        ["startDate"] = "2026-10-01",
+        ["totalWords"] = 10,
+        ["version"] = 2,
+        ["createdAt"] = "2026-10-01T00:00:00Z",
+        ["updatedAt"] = "2026-10-01T00:00:00Z",
         ["correctOptionId"] = "secret-answer"
     };
     private static JsonObject Overview() => new()
     {
-        ["studentId"] = Student.ToString(), ["requestNow"] = "2026-10-11T00:00:00Z", ["localDate"] = "2026-10-11",
-        ["tzOffsetMinutes"] = 0, ["vocabularySize"] = 3, ["dueReviews"] = 4,
+        ["studentId"] = Student.ToString(),
+        ["requestNow"] = "2026-10-11T00:00:00Z",
+        ["localDate"] = "2026-10-11",
+        ["tzOffsetMinutes"] = 480,
+        ["vocabularySize"] = 3,
+        ["dueReviews"] = 4,
         ["stages"] = new JsonObject { ["new"] = 7, ["learning"] = 2, ["familiar"] = 1, ["mastered"] = 3, ["options"] = "secret-options" },
-        ["plan"] = Plan(), ["questionId"] = "secret-question"
+        ["plan"] = Plan(),
+        ["questionId"] = "secret-question"
     };
     private static HttpResponseMessage Response(int status, JsonNode data, bool success = true) => new((HttpStatusCode)status)
     {
@@ -102,10 +116,10 @@ public sealed class VocabularyOverviewBoundaryTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest); factory.Calls.Should().BeEmpty();
     }
     [Theory]
-    [InlineData("", "0")]
+    [InlineData("", "480")]
     [InlineData("?TZOFFSETMINUTES=%20%2B480%20&actor=admin&studentId=garbage&teacherId=garbage", "480")]
-    [InlineData("?tzOffsetMinutes=-720", "-720")]
-    [InlineData("?tzOffsetMinutes=840", "840")]
+    [InlineData("?tzOffsetMinutes=-720", "480")]
+    [InlineData("?tzOffsetMinutes=840", "480")]
     public async Task Http_CanonicalCredentialFreeOutbound_WhitelistSuccessAsync(string query, string offset)
     {
         using var factory = new Factory();
@@ -154,7 +168,7 @@ public sealed class VocabularyOverviewBoundaryTests
             case "finished-active": value["plan"]!["status"] = "Ended"; break;
             case "controller-owner": value["plan"]!["controllerTeacherId"] = null; break;
             case "missing-plan": value.Remove("plan"); break;
-            case "wrong-offset": value["tzOffsetMinutes"] = 480; break;
+            case "wrong-offset": value["tzOffsetMinutes"] = 0; break;
             case "wrong-type": value["stages"]!["mastered"] = "3"; break;
             case "overflow-count": value["vocabularySize"] = (long)int.MaxValue + 1; break;
             case "invalid-unit": value["plan"]!["unitIds"] = new JsonArray(123); break;
@@ -189,7 +203,8 @@ public sealed class VocabularyOverviewBoundaryTests
     }
     private static JsonObject Segment(string book, params string[] units) => new()
     {
-        ["bookId"] = book, ["unitIds"] = units.Length == 0 ? null : new JsonArray(units.Select(unit => JsonValue.Create(unit)!).ToArray()),
+        ["bookId"] = book,
+        ["unitIds"] = units.Length == 0 ? null : new JsonArray(units.Select(unit => JsonValue.Create(unit)!).ToArray()),
         ["secret"] = "secret-segment",
     };
     [Fact]
@@ -325,6 +340,7 @@ public sealed class VocabularyOverviewBoundaryTests
                 services.RemoveAll<TeacherDbService>(); services.AddSingleton(Teachers.Object);
                 services.RemoveAll<ISubjectResolver>(); services.AddSingleton(Subjects.Object);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
+                services.AddHttpClient(Ruoyu.Study.PortalAuthBff.Shared.Services.ListeningCalendarProxy.ClientName).ConfigurePrimaryHttpMessageHandler(() => new Handler(this));
                 services.AddHttpClient<VocabularyStatisticsProxyService>().ConfigurePrimaryHttpMessageHandler(() => new Handler(this));
                 services.AddAuthentication(BoundaryTestAuthHandler.AuthenticationScheme).AddScheme<AuthenticationSchemeOptions, BoundaryTestAuthHandler>(BoundaryTestAuthHandler.AuthenticationScheme, null);
             });

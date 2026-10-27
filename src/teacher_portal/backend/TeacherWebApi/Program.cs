@@ -158,6 +158,13 @@ builder.Services.AddSwaggerGen(c =>
     c.SwaggerDoc("v1", new() { Title = "Teacher Portal API", Version = "v1" });
 });
 
+builder.Services.AddScoped<Ruoyu.Study.PortalAuthBff.Shared.Services.ListeningCalendarProxy>();
+builder.Services.AddHttpClient(Ruoyu.Study.PortalAuthBff.Shared.Services.ListeningCalendarProxy.ClientName, client =>
+{
+    client.BaseAddress = new Uri((builder.Configuration["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+
 var app = builder.Build();
 var identityTrust = app.Services
     .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityAuthenticationOptions>>()
@@ -218,6 +225,12 @@ if (app.Environment.IsDevelopment())
 
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/admin/textbook-audio"))
+        context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,6 +1,8 @@
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
+using Ruoyu.Study.Common.Learning;
+
 namespace Ruoyu.Study.Student.Domain.Services;
 
 /// <summary>
@@ -58,7 +60,7 @@ public sealed class VocabularyCheckInService(IVocabularyCheckInRepository reposi
     }
 
     private static DateOnly LocalDate(DateTimeOffset instant, int tzOffsetMinutes) =>
-        DateOnly.FromDateTime(instant.ToUniversalTime().AddMinutes(tzOffsetMinutes).DateTime);
+        LearningDay.From(instant);
 
     private static PlanCoverage Coverage(VocabularyCheckInPlan plan, DateOnly today, int tzOffsetMinutes)
     {

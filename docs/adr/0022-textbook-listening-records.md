@@ -1,5 +1,7 @@
 # ADR 0022: 听课记录由 Student 保存
 
+New browser statistics and per-pass content time are governed by [ADR-0025](./0025-server-learning-calendar.md). This ADR remains the legacy elapsed-time storage contract; legacy rows are excluded from the new calendar.
+
 - 状态：Accepted
 - 日期：2026-10-25
 

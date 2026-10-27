@@ -28,7 +28,7 @@ export function useHomeworkList() {
     try {
       const response = await apiFetch(`/api/vocabulary/plans/stats?studentId=${encodeURIComponent(id)}`, {
         method: 'POST', signal: controller.signal,
-        body: JSON.stringify({ planIds: ids, tzOffsetMinutes: -new Date().getTimezoneOffset() })
+        body: JSON.stringify({ planIds: ids, tzOffsetMinutes: 480 })
       })
       const result = await response.json()
       if (!response.ok || result.success !== true || !Array.isArray(result.data)) throw new Error('Statistics unavailable')

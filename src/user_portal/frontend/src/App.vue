@@ -102,6 +102,7 @@
         <DailyModules :active="dailyModule" @select="setDailyModule" />
         <section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">
           <TextbookAudio />
+          <ListeningCalendar :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
         </section>
         <section v-else class="vocabulary-area" aria-label="背单词">
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
@@ -171,6 +172,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
+import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
@@ -207,7 +209,7 @@ const tabs = [
 ]
 
 const {
-  isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
+  apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
   showLogin, isRestoringSession, restoreSession, navigateToPortal, pendingAction, isTeacher, logout, selectStudent,
 } = useAuth()
 const { showToast } = useToast()

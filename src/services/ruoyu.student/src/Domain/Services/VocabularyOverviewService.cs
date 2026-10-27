@@ -1,6 +1,8 @@
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
+using Ruoyu.Study.Common.Learning;
+
 namespace Ruoyu.Study.Student.Domain.Services;
 
 public sealed class VocabularyOverviewService(
@@ -15,6 +17,7 @@ public sealed class VocabularyOverviewService(
         if (studentId == Guid.Empty) throw new ArgumentException("Student id is required.", nameof(studentId));
         if (tzOffsetMinutes is < -720 or > 840)
             throw new ArgumentOutOfRangeException(nameof(tzOffsetMinutes));
+        tzOffsetMinutes = LearningDay.OffsetMinutes;
         cancellationToken.ThrowIfCancellationRequested();
         var now = clock.GetUtcNow().ToUniversalTime();
         await using var snapshot = await repository.OpenAsync(studentId, cancellationToken).ConfigureAwait(false);

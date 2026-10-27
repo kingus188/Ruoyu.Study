@@ -36,8 +36,8 @@ function calendar(url, { firstPlanDate = shift(today, -40), total = 12, streak =
 
 function harness(fetchImpl) {
   const lifecycle = [], requests = []
-  const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: async (url, options) => { requests.push({ url, options }); return fetchImpl(url, options) } }
-  const context = vm.createContext({ console, AbortController, Response, URL, Date })
+  const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: async (url, options) => { requests.push({ url, options }); return url === '/api/learning/clock' ? reply({today, now:today+'T04:00:00Z',offsetMinutes:480}) : fetchImpl(url, options) } }
+  const context = vm.createContext({ console, AbortController, Response, URL, Date, setInterval:()=>0, clearInterval:()=>{} })
   const cache = new Map()
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
     if (cache.has(filename)) return cache.get(filename)
@@ -78,10 +78,10 @@ const text = html => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').re
 test('the strip reads this Monday-to-Sunday week with the local offset and shows totals and seven dots', async () => {
   const h = composable(url => reply(calendar(url)))
   await flush()
-  const request = new URL('http://fixture' + h.requests[0].url)
+  const request = new URL('http://fixture' + h.requests.filter(r=>r.url!=='/api/learning/clock')[0].url)
   assert.equal(request.pathname, '/api/vocabulary/students/student-a/check-ins')
   assert.equal(request.searchParams.get('from'), week[0]); assert.equal(request.searchParams.get('to'), week[6])
-  assert.equal(request.searchParams.get('tzOffsetMinutes'), String(-new Date().getTimezoneOffset()))
+  assert.equal(request.searchParams.get('tzOffsetMinutes'), String(480))
   assert.equal(h.state.week.value.totalCheckInDays, 12)
   assert.equal(h.state.week.value.days.length, 7)
   assert.equal(h.state.week.value.days.find(d => d.date === today).state, 'pending')
@@ -99,7 +99,7 @@ test('the rendered strip shows 已打卡 N 天, 连续 M 天, pending today and 
   if (week.indexOf(shift(today, -3)) >= 0) assert.equal(dots[week.indexOf(shift(today, -3))], 'noPlan')
   assert.ok(html.includes('aria-expanded="false"'))
   assert.doesNotMatch(html, /id="vocabulary-checkin-calendar"/, 'the month calendar stays closed until tapped')
-  assert.equal(p.requests.length, 1, 'only the week is read before the calendar opens')
+  assert.equal(p.requests.filter(r=>r.url!=='/api/learning/clock').length, 1, 'only the week is read before the calendar opens')
   p.dispose()
 })
 
@@ -107,9 +107,9 @@ test('the month calendar opens on demand, aligns Monday-first and navigates only
   const firstPlanDate = shift(thisMonth + '-01', -1) // last day of the previous month
   const p = page(url => reply(calendar(url, { firstPlanDate })))
   await flush()
-  assert.equal(p.requests.length, 1)
+  assert.equal(p.requests.filter(r=>r.url!=='/api/learning/clock').length, 1)
   p.ui.toggle(); await flush()
-  const monthQuery = new URL('http://fixture' + p.requests[1].url).searchParams
+  const monthQuery = new URL('http://fixture' + p.requests.filter(r=>r.url!=='/api/learning/clock')[1].url).searchParams
   assert.equal(monthQuery.get('from'), thisMonth + '-01')
   assert.equal(monthQuery.get('to').slice(0, 7), thisMonth)
   let html = await p.html()
@@ -130,9 +130,9 @@ test('the month calendar opens on demand, aligns Monday-first and navigates only
 test('refreshKey changes reload the strip and an opened month', async () => {
   const p = page(url => reply(calendar(url)))
   await flush(); p.ui.toggle(); await flush()
-  const before = p.requests.length
+  const before = p.requests.filter(r=>r.url!=='/api/learning/clock').length
   p.props.refreshKey = 1; await flush()
-  assert.equal(p.requests.length, before + 2)
+  assert.equal(p.requests.filter(r=>r.url!=='/api/learning/clock').length, before + 2)
   p.dispose()
 })
 
@@ -140,7 +140,7 @@ for (const action of ['switch', 'logout', 'dispose', 'reload']) test(`late check
   let hold = true; const late = deferred()
   const h = composable((url, options) => hold ? late.promise : reply(calendar(url, { total: 2, student: 'student-b' })))
   await flush()
-  const held = h.requests[0]
+  const held = h.requests.filter(r=>r.url!=='/api/learning/clock')[0]
   hold = false
   if (action === 'switch') h.auth.selectedStudent.value = { id: 'student-b' }
   else if (action === 'logout') h.auth.isLoggedIn.value = false

@@ -1,6 +1,6 @@
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useAuth } from './useAuth'
-import { isoDate, monthRange, weekRange, type VocabularyCheckIns } from '../types/vocabularyCheckIns'
+import { monthRange, weekRange, type VocabularyCheckIns } from '../types/vocabularyCheckIns'
 
 /**
  * Read-only check-in calendar: this week for the summary strip and one month for the expanded calendar.
@@ -18,7 +18,7 @@ export function useVocabularyCheckIns() {
   let weekRequest: AbortController | null = null, monthRequest: AbortController | null = null
 
   async function fetchRange(id: string, from: string, to: string, signal: AbortSignal) {
-    const query = `from=${from}&to=${to}&tzOffsetMinutes=${-new Date().getTimezoneOffset()}`
+    const query = `from=${from}&to=${to}&tzOffsetMinutes=${480}`
     const response = await apiFetch(`/api/vocabulary/students/${encodeURIComponent(id)}/check-ins?${query}`, { signal })
     const result = await response.json()
     if (!response.ok || result?.success !== true || !result.data || !Array.isArray(result.data.days)) throw new Error('Check-ins unavailable')
@@ -33,7 +33,11 @@ export function useVocabularyCheckIns() {
     const valid = () => !disposed && epoch === generation && sequence === weekSequence && studentId.value === id && !controller.signal.aborted
     weekLoading.value = true; weekError.value = ''
     try {
-      const { from, to } = weekRange(isoDate(new Date()))
+      const clockResponse = await apiFetch('/api/learning/clock', { signal: controller.signal, cache: 'no-store' })
+      const clock = await clockResponse.json()
+      if (!clockResponse.ok || clock?.success !== true || !/^\d{4}-\d{2}-\d{2}$/.test(clock.data?.today)) throw new Error('Learning clock unavailable')
+      if (!valid()) return
+      const { from, to } = weekRange(clock.data.today)
       const data = await fetchRange(id, from, to, controller.signal)
       if (valid()) week.value = data
     } catch {
@@ -42,11 +46,11 @@ export function useVocabularyCheckIns() {
   }
 
   /** Loads one month (yyyy-MM); defaults to the month shown or the current month. */
-  async function loadMonth(key = monthKey.value || isoDate(new Date()).slice(0, 7)) {
+  async function loadMonth(key = monthKey.value || week.value?.today.slice(0, 7) || '') {
     monthRequest?.abort()
     const id = studentId.value, epoch = generation, sequence = ++monthSequence
     monthKey.value = key
-    if (!id) return
+    if (!id || !key) return
     const controller = new AbortController(); monthRequest = controller
     const valid = () => !disposed && epoch === generation && sequence === monthSequence && studentId.value === id && !controller.signal.aborted
     monthLoading.value = true; monthError.value = ''
@@ -68,6 +72,7 @@ export function useVocabularyCheckIns() {
     weekError.value = ''; monthError.value = ''; weekLoading.value = false; monthLoading.value = false
   }
   watch(studentId, () => { reset(); void loadWeek() }, { immediate: true, flush: 'sync' })
-  onUnmounted(() => { disposed = true; reset() })
+  const timer = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState === 'visible') void refresh() }, 60_000)
+  onUnmounted(() => { clearInterval(timer); disposed = true; reset() })
   return { studentId, week, month, monthKey, weekError, monthError, weekLoading, monthLoading, loadWeek, loadMonth, refresh }
 }

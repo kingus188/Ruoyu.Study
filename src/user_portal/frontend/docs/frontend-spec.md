@@ -1,8 +1,10 @@
 # User Portal 前端 Spec
 
+Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 单词 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+
 ## Continuous daily vocabulary (current)
 
-[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Words (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
 
 ## 技术栈
 
@@ -498,10 +500,7 @@ docks above the tab bar. The last choice is remembered per student in
 `localStorage` (IDs only) and resumes playing on entry; `unlockTextbookAudio()`
 runs inside the tap that opens 听课文. The next link is prefetched so the ended
 event can switch and play at once on a locked phone; Media Session drives the
-lock-screen controls. The composable also measures actual
-playback per recording and reports it to `PUT /api/textbook-audio/listening/{id}`
-(ADR-0022): at the first progress, every 30 s of listening, on pause/end/switch,
-and with `keepalive` when the page hides or unmounts; failures never affect playback. The five main destinations are
+lock-screen controls. The composable measures played content independently per playback pass and reports to `PUT /api/textbook-audio/listening-passes/{id}`. Each pass registers zero progress on play; progress, pause/end/switch and keepalive on leaving update the same pass. Loops register independent passes, seeks add no skipped content, and failures never interrupt playback. The server owns Beijing dates, effectiveness and strict ten-minute check-ins. The five main destinations are
 retained; 背单词 keeps 今日 / 计划 / 统计. Switching modules unmounts the
 player and cancels its requests.
 

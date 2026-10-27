@@ -10,9 +10,12 @@ public sealed class VocabularyOverviewServiceTests
     [Fact]
     public async Task HistoricalWordsUseHighestMeaningStageAndKeepDeletedMeaningsAndPhrases()
     {
-        var repository = new Repository { Cards = [Card("apple", "a", 6.999), Card("apple", "b", 21),
+        var repository = new Repository
+        {
+            Cards = [Card("apple", "a", 6.999), Card("apple", "b", 21),
             Card("familiar", "c", 7), Card("below", "d", 20.999), Card("take off", "e", 21),
-            Card("deleted-from-catalog", "f", 50), Card("null", "g", null)] };
+            Card("deleted-from-catalog", "f", 50), Card("null", "g", null)]
+        };
         var scope = new Scope();
         var result = await new VocabularyOverviewService(repository, scope, Memory(), new Clock()).GetAsync(TestStudent);
         Assert.NotNull(result);
@@ -27,10 +30,17 @@ public sealed class VocabularyOverviewServiceTests
     [Fact]
     public async Task NewCountsExactScopeKeysAndDistinctWordsIndependentlyOfHistoricalStages()
     {
-        var repository = new Repository { ActivePlan = Plan(), Cards = [Card("apple", "known", 21),
-            Card("outside", "old", 21), Card("a\nb", "c", 7), Card("changed", "old", 21)] };
-        var scope = new Scope { Entries = [Entry("apple", "unknown"), Entry("apple", "known"),
-            Entry("new", "1"), Entry("new", "2"), Entry("new", "2"), Entry("a", "b\nc"), Entry("changed", "new")] };
+        var repository = new Repository
+        {
+            ActivePlan = Plan(),
+            Cards = [Card("apple", "known", 21),
+            Card("outside", "old", 21), Card("a\nb", "c", 7), Card("changed", "old", 21)]
+        };
+        var scope = new Scope
+        {
+            Entries = [Entry("apple", "unknown"), Entry("apple", "known"),
+            Entry("new", "1"), Entry("new", "2"), Entry("new", "2"), Entry("a", "b\nc"), Entry("changed", "new")]
+        };
         var result = await new VocabularyOverviewService(repository, scope, Memory(), new Clock()).GetAsync(TestStudent);
         Assert.NotNull(result);
         Assert.Equal(3, result.Stages.New);
@@ -53,14 +63,17 @@ public sealed class VocabularyOverviewServiceTests
     }
 
     [Theory]
-    [InlineData(-720, "2026-10-10")]
+    [InlineData(-720, "2026-10-11")]
     [InlineData(0, "2026-10-11")]
     [InlineData(840, "2026-10-11")]
     public async Task OneUtcInstantControlsDueBoundaryAndLocalDate(int offset, string date)
     {
         var clock = new Clock();
-        var repository = new Repository { Cards = Enumerable.Range(0, 101).Select(i => Card("w" + i, "m", 1)).Append(
-            Card("future", "m", 1, Now.AddTicks(1))).Append(Card("old-plan", "m", 1, Now.AddYears(-1))).ToArray() };
+        var repository = new Repository
+        {
+            Cards = Enumerable.Range(0, 101).Select(i => Card("w" + i, "m", 1)).Append(
+            Card("future", "m", 1, Now.AddTicks(1))).Append(Card("old-plan", "m", 1, Now.AddYears(-1))).ToArray()
+        };
         var result = await new VocabularyOverviewService(repository, new Scope(), Memory(), clock).GetAsync(TestStudent, offset);
         Assert.NotNull(result);
         Assert.Equal(102, result.DueReviews);

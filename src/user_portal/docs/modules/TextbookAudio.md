@@ -1,5 +1,7 @@
 # Student textbook audio
 
+[Current listening calendar](../../../services/ruoyu.student/docs/modules/ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass and drive the shared student/teacher calendar. Legacy sessions remain separate.
+
 The authenticated User Portal BFF exposes the Student [textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, ordering, Doctheca mappings, link lifetime and deployment requirements ([ADR-0021](../../../../docs/adr/0021-textbook-audio-from-doctheca.md)).
 
 | GET path | Access |
@@ -23,7 +25,7 @@ BFF errors use `{success:false,errorCode,message}`. Student 400/404 keep their `
 
 The listening route accepts a canonical session GUID and a JSON body of at most 4 KB with exactly the nine report fields; any other field, a wrong type or an out-of-range value is 400 before authorization or Student. The body is rebuilt with canonical GUIDs and forwarded with the verified student; Student 204 becomes 204, 400/404/409 keep their codes (`TEXTBOOK_LISTENING_CONFLICT` for 409), anything else is 503.
 
-A link already held by a browser can remain usable until its Doctheca expiry after linkage changes; content changes are refused on the next byte request. No learning record, database table or dependency is added. Rollback removes the routes and preserves existing learning data. Question pronunciation, its answer gate and existing vocabulary errors remain unchanged.
+A link already held by a browser can remain usable until its Doctheca expiry after linkage changes; content changes are refused on the next byte request. Catalog/media reads do not write learning records; listening reporting has separate versioned storage. Rollback removes the routes and preserves existing learning data. Question pronunciation, its answer gate and existing vocabulary errors remain unchanged.
 
 ## Browser directory and player
 
@@ -99,7 +101,7 @@ visible and needs another click, without renewal or a false playing state.
 Other media failures remain visible and retryable; a new explicit click
 starts a new attempt. There is no background retry.
 
-Listening is measured in the same composable (ADR-0022). Each started recording is one session with a browser-generated ID; the visit ID is created when 听课文 opens and renewed on a student switch. Only time the media actually advances while playing counts, converted to time actually spent at the current speed; forward seeks, paused seeks, stalls and loading add nothing, and a loop keeps counting. The first progress, every further 30 s of listening, pause, end, a new recording, a directory/student change and stop report the cumulative values; becoming hidden, `pagehide` and unmount report with `keepalive`. A recording that never advanced is never reported. One report per session is in flight at a time; failures are silent and the next report carries the same cumulative values, so playback is never interrupted.
+Listening is measured per independent pass as played content time, without dividing by speed. Seeks add no skipped content; unique coverage is tracked for short recordings. Each loop closes a pass and starts another. The browser registers zero progress at `PUT /api/textbook-audio/listening-passes/{id}` before cumulative updates. The server owns date, effectiveness and check-in; the shared calendar requests these values after successful progress and periodically while visible. Clicking a day lists only effective passes, each separately. Reports remain best effort and use keepalive on leaving. The Student listening-calendar document owns the complete contract.
 
 Document/node/recording changes, student changes, module or page changes,
 logout and unmount invalidate owned requests and callbacks before aborting

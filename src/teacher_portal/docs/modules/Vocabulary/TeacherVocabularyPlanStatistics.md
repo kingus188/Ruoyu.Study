@@ -1,5 +1,7 @@
 # 教师查看计划进度与打卡统计
 
+日期统一由服务端按北京时间计算；请求中的时区只保留兼容校验，不改变日期、统计窗口或打卡口径。已有打卡日期不重写，见 [ADR-0025](../../../../../docs/adr/0025-server-learning-calendar.md)。
+
 作业本当前页的背单词卡片、计划详情和背单词概览当前计划区显示 Student 的真实进度、打卡及跨计划已学词数。统计口径唯一引用 [Student PlanStats](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)。Portal 不计算领域计数、不写计划日、不把背单词作业改成签到。
 
 ## HTTP 与权限

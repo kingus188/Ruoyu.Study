@@ -1,5 +1,7 @@
 # VocabularyOverview — 词汇量与记忆阶段概览
 
+Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learning-calendar.md). Student determines daily writes and statistics from its server Beijing calendar; client date/timezone fields are compatibility hints only. Saved historical local dates remain unchanged. This supersedes earlier client-local date descriptions below.
+
 状态规则引用 [ADR-0019](../../../../../../docs/adr/0019-vocabulary-learning-context.md)，术语引用
 [Vocabulary Learning](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)。本接口提供只读观察，
 不开始学习、不更新计划总词数，也不生成计划日。
@@ -17,7 +19,7 @@ User Portal 的[统计展示与作业进度](../../../../../user_portal/docs/mod
 | 字段 | 口径 |
 |---|---|
 | studentId | 请求学生 |
-| requestNow / localDate / tzOffsetMinutes | 捕获一次 UTC 请求时刻，本地日期由该时刻加偏移得出 |
+| requestNow / localDate / tzOffsetMinutes | 捕获一次服务端 UTC 请求时刻，按固定北京时间 +480 换算日期，返回的偏移固定为480 |
 | vocabularySize | 全部历史卡中，按 wordKey 去重后最高阶段为 Mastered 的词数，短语同样计一 |
 | stages.learning / familiar / mastered | 全部历史卡，每词取所有词义的最高阶段；使用已有 Fsrs 阶段阈值（默认 7/21 天），null stability 按 0 |
 | stages.new | 当前 Active 范围内没有任何对应卡的去重词数；无 Active 为 0 |

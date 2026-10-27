@@ -45,7 +45,7 @@ export function useVocabularyOverview() {
     loading.value = true
     error.value = ''
     try {
-      const offset = -new Date().getTimezoneOffset()
+      const offset = 480
       const suffix = kind === 'overview' ? `?tzOffsetMinutes=${offset}` : ''
       const response = await apiFetch(`/api/admin/vocabulary/students/${encodeURIComponent(id)}/${kind}${suffix}`, { signal: controller.signal })
       const body = await response.json()

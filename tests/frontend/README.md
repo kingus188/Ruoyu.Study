@@ -216,3 +216,7 @@ Ctrl+C both owned hosts after acceptance. Their temporary fixture database/boots
 ## Continuous daily vocabulary
 
 The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-daily-routine.md). Build both portals, then run the vocabulary plan/learning/stats, teacher assignment/edit/progress and homework card Node suites. The production student-build smoke check is `node tests/frontend/vocabulary-routine.browser.cjs`, using the existing external Playwright runtime through NODE_PATH. Its owned loopback fixture covers mobile/desktop review-only settings, saving the per-group quota without an end action, and navigation to the homework page. This controlled replay is separate from the real PostgreSQL list/count and history-preservation tests, and does not claim real deployment acceptance. Stop the owned test database after backend checks.
+
+### Listening calendar and server dates
+
+Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap and skipped short recordings. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](../../src/services/ruoyu.student/docs/modules/ListeningCalendar.md).

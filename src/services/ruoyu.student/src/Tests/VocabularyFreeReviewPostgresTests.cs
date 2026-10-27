@@ -187,8 +187,15 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         await fixture.PlanAsync(VocabPlanStatus.Active, "book-B"); var planFacts = await fixture.PlanFactsAsync();
         Guid correct; Guid wrong;
         await using (var context = fixture.Context()) { var question = await new VocabIssuedQuestionRepository(context).FindByIdAsync(id); correct = question!.CorrectOptionId!.Value; wrong = question.Options.Single(x => x.OptionId != correct && x.Text == "option-1").OptionId; }
-        var body = new { studentId = fixture.StudentId, optionId = choice == "unknown" ? (Guid?)null : choice == "wrong" ? wrong : correct,
-            unknown = choice == "unknown", elapsedMs = choice == "slow" ? 9000 : 100, localDate = "2026-10-12", tzOffsetMinutes = -720 };
+        var body = new
+        {
+            studentId = fixture.StudentId,
+            optionId = choice == "unknown" ? (Guid?)null : choice == "wrong" ? wrong : correct,
+            unknown = choice == "unknown",
+            elapsedMs = choice == "slow" ? 9000 : 100,
+            localDate = "2026-10-12",
+            tzOffsetMinutes = -720
+        };
         using var answer = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/questions/{id}/answer", body); var result = await DataAsync(answer); Assert.Equal(rating, result.GetProperty("rating").GetString());
         var scored = await fixture.FingerprintAsync();
         using var repeat = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/questions/{id}/answer", body); var first = await DataAsync(repeat);
@@ -203,7 +210,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         Assert.Equal("5", await fixture.ScalarAsync("SELECT reps FROM vocab_memory_card"));
         Assert.Equal("True", await fixture.ScalarAsync("SELECT a.answered_at=q.answered_at AND a.answered_at=l.reviewed_at FROM vocab_attempt a JOIN vocab_issued_question q ON q.id=a.issued_question_id CROSS JOIN vocab_review_log l"));
         Assert.Equal(old.ToString(), await fixture.ScalarAsync("SELECT first_learned_plan_id FROM vocab_memory_card"));
-        Assert.Equal("2026-10-12", await fixture.ScalarAsync("SELECT local_date::text FROM vocab_attempt")); Assert.Equal("True", await fixture.ScalarAsync($"SELECT plan_id IS NULL FROM vocab_issued_question WHERE id='{id}'"));
+        Assert.Equal("2026-10-11", await fixture.ScalarAsync("SELECT local_date::text FROM vocab_attempt")); Assert.Equal("True", await fixture.ScalarAsync($"SELECT plan_id IS NULL FROM vocab_issued_question WHERE id='{id}'"));
         Assert.Equal(choice is "wrong" or "unknown" ? "2|3" : "2|2", await fixture.ScalarAsync("SELECT state_before || '|' || state_after FROM vocab_review_log"));
         if (choice is "wrong" or "unknown")
         {

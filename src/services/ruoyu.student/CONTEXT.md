@@ -39,3 +39,9 @@ _Avoid_: Source Release、Garbage Collection
 **Source Handoff Receipt**:
 原完整来源条件消费的不可变提交证明，不随当前采集内容后续编辑或删除变化。
 _Avoid_: Current Upload Record、HTTP Success
+
+**Listening Pass**:
+一次录音从开始或循环起点到本遍结束的独立收听；暂停可继续，离开后重听与下一遍重新判断有效性。时长按实际播放过的内容长度计算，不随播放速度折算。
+
+**Listening Check-in Day**:
+按服务端北京时间归属的一日听课文统计，累计有效时长严格超过十分钟才完成打卡；一次收听全部归入开始日。

@@ -13,7 +13,7 @@ using Xunit;
 
 namespace WebApi.Tests;
 
-public sealed class TextbookAudioBoundaryTests
+public sealed partial class TextbookAudioBoundaryTests
 {
     private const string Student = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     private const string Other = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -36,7 +36,10 @@ public sealed class TextbookAudioBoundaryTests
     private static string Query(string path) => path + "?studentId=" + Student;
     private static string BodyFor(string path) => path switch
     {
-        Documents => DocumentsBody, Structure => StructureBody, NodeAudio => NodeAudioBody, _ => PlaybackBody
+        Documents => DocumentsBody,
+        Structure => StructureBody,
+        NodeAudio => NodeAudioBody,
+        _ => PlaybackBody
     };
 
     private static HttpClient Client(Factory f, bool authenticated = true)
@@ -74,7 +77,10 @@ public sealed class TextbookAudioBoundaryTests
         using var f = new Factory(); using var c = Client(f);
         var expected = new Dictionary<string, string[]>
         {
-            [Documents] = ["items"], [Structure] = ["documentId", "nodes"], [NodeAudio] = ["nodeId", "items"], [Playback] = ["audioId", "url", "expiresAt"]
+            [Documents] = ["items"],
+            [Structure] = ["documentId", "nodes"],
+            [NodeAudio] = ["nodeId", "items"],
+            [Playback] = ["audioId", "url", "expiresAt"]
         };
         foreach (var path in JsonRoutes)
         {
@@ -442,6 +448,7 @@ public sealed class TextbookAudioBoundaryTests
             {
                 services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
                 services.AddHttpClient(StudentTextbookAudioProxyService.JsonClient).ConfigureHttpClient(client => client.Timeout = Timeout).ConfigurePrimaryHttpMessageHandler(() => Handler);
+                services.AddHttpClient(Ruoyu.Study.PortalAuthBff.Shared.Services.ListeningCalendarProxy.ClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.AddHttpClient(StudentTextbookAudioProxyService.ContentClient).ConfigurePrimaryHttpMessageHandler(() => Handler);
             });
         }

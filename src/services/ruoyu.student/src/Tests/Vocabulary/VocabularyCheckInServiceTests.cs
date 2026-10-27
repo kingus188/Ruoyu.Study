@@ -102,24 +102,24 @@ public sealed class VocabularyCheckInServiceTests
         var plan = Plan(VocabPlanStatus.Active, 1, 20, new VocabularyPlanReactivation(At(5, 18), At(16, 3)));
         var result = (await GetAsync([plan], [D(4), D(5), D(16), D(17), D(18), D(19)]))!;
 
-        Assert.Equal(VocabularyCheckInService.NoPlan, StateOf(result, 6));
+        Assert.Equal(VocabularyCheckInService.Missed, StateOf(result, 6));
         Assert.Equal(VocabularyCheckInService.NoPlan, StateOf(result, 15));
         Assert.Equal(VocabularyCheckInService.CheckedIn, StateOf(result, 16));
         Assert.Equal(VocabularyCheckInService.Missed, StateOf(result, 3));
-        Assert.Equal(6, result.CurrentStreak);
+        Assert.Equal(4, result.CurrentStreak);
     }
 
     [Theory]
     [InlineData(0, 20)]
-    [InlineData(720, 21)]
+    [InlineData(720, 20)]
     [InlineData(-720, 20)]
-    public async Task TodayAndPlanCoverageFollowTheRequestedOffset(int offset, int today)
+    public async Task TodayAndPlanCoverageUseBeijingRegardlessOfRequestedOffset(int offset, int today)
     {
         // Created 2026-10-20 20:00 UTC: 10-21 local at +12h.
         var plan = new VocabularyCheckInPlan(Guid.NewGuid(), VocabPlanStatus.Active, new(2026, 10, 20, 20, 0, 0, TimeSpan.Zero), Now, null);
         var result = (await GetAsync([plan], [], 18, 22, offset, new DateTimeOffset(2026, 10, 20, 13, 0, 0, TimeSpan.Zero)))!;
         Assert.Equal(D(today), result.Today);
-        Assert.Equal(D(offset == 720 ? 21 : 20), result.FirstPlanDate);
+        Assert.Equal(D(21), result.FirstPlanDate);
     }
 
     [Fact]

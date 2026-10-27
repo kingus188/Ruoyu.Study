@@ -37,11 +37,20 @@ function createFixture() {
       if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
       if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }
       if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 3, label: '英语' }], grades: [] }); return }
-      if (url.pathname.startsWith('/api/textbook-audio/listening/') && req.method === 'PUT') {
+      if ((url.pathname.startsWith('/api/textbook-audio/listening/') || url.pathname.startsWith('/api/textbook-audio/listening-passes/')) && req.method === 'PUT') {
         // Listening reports (ADR-0022): record session, bearer presence and the cumulative body.
         let raw = ''; for await (const chunk of req) raw += chunk
         listening.push({ session: url.pathname.split('/').pop(), studentId: url.searchParams.get('studentId'), authorization: !!req.headers.authorization, ...JSON.parse(raw) })
         res.writeHead(204).end(); return
+      }
+      if (url.pathname === '/api/learning/clock') { ok({now:'2026-10-27T04:00:00Z',today:'2026-10-27',offsetMinutes:480}); return }
+      if (url.pathname === '/api/textbook-audio/listening-calendar') {
+        const month=url.searchParams.get('month') || '2026-10', count=new Date(month+'-01T00:00:00Z'); count.setUTCMonth(count.getUTCMonth()+1); count.setUTCDate(0)
+        ok({studentId:url.searchParams.get('studentId'),today:'2026-10-27',trackingFrom:'2026-10-27',month,days:Array.from({length:count.getUTCDate()},(_,i)=>({date:month+'-'+String(i+1).padStart(2,'0'),listenedMs:month==='2026-10'&&i===26?600001:null,completed:month==='2026-10'&&i===26,state:month==='2026-10'&&i===26?'checkedIn':month+'-'+String(i+1).padStart(2,'0')<'2026-10-27'?'noData':'future'}))}); return
+      }
+      if (url.pathname.startsWith('/api/textbook-audio/listening-days/')) {
+        const date=url.pathname.split('/').pop(), tracked=date==='2026-10-27'
+        ok({studentId:url.searchParams.get('studentId'),today:'2026-10-27',trackingFrom:'2026-10-27',date,listenedMs:tracked?600001:null,completed:tracked,page:1,pageSize:50,totalCount:tracked?2:0,items:tracked?[1,2].map(n=>({id:String(n),startedAt:`2026-10-27T0${n}:00:00Z`,documentTitle:'English textbook',scopePath:'Unit 1',nodePath:'Unit 1 > Section A',fileName:'lesson.mp3',listenedMs:n===1?300001:300000})):[]}); return
       }
       if (url.pathname.startsWith('/api/textbook-audio/')) {
         const scenario = control.scenario, parts = url.pathname.split('/')

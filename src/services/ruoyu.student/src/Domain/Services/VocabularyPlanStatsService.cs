@@ -2,6 +2,8 @@ using System.Text.Json;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
+using Ruoyu.Study.Common.Learning;
+
 namespace Ruoyu.Study.Student.Domain.Services;
 
 public sealed class VocabularyPlanStatsService(IVocabularyPlanStatsRepository repository,
@@ -56,7 +58,7 @@ public sealed class VocabularyPlanStatsService(IVocabularyPlanStatsRepository re
     }
 
     private static DateOnly LocalDate(DateTimeOffset instant, int tzOffsetMinutes) =>
-        DateOnly.FromDateTime(instant.ToUniversalTime().AddMinutes(tzOffsetMinutes).DateTime);
+        LearningDay.From(instant);
 
     /// <summary>
     /// 恢复计划的空档天数（「持续计划」节）：最后一次 complete 所在本地日的次日到 reactivate 所在本地日的
