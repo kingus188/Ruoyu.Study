@@ -72,11 +72,6 @@
       </div>
     </Transition>
 
-    <p v-if="!isLoading && allItems.length > 0" class="homework-note">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-      <span>普通作业每次最多提交 9 张图片，单份作业累计不超过 30 张；打卡任务每天提交一次，只允许当天打卡。</span>
-    </p>
-
     <!-- Pagination -->
     <div v-if="totalPages > 1" class="pagination">
       <button
@@ -326,24 +321,6 @@ defineExpose({
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-}
-
-.homework-note {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  padding: 11px 13px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--color-text-tertiary);
-}
-
-.homework-note svg {
-  flex: none;
-  margin-top: 3px;
 }
 
 .pagination {
