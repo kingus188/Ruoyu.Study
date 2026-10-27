@@ -1,0 +1,66 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
+
+/// <summary>Shared credential-free, whitelisted listening calendar transport for student and teacher portals.</summary>
+public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
+{
+    public const string ClientName = "StudentListeningCalendar";
+    public async Task<IActionResult> ReadAsync(Guid student, string path, bool details, CancellationToken ct)
+    {
+        try
+        {
+            using var client = clients.CreateClient(ClientName);
+            using var response = await client.GetAsync("api/textbook-audio/" + path, ct);
+            if (response.StatusCode != System.Net.HttpStatusCode.OK) return Error((int)response.StatusCode is 400 or 404 ? (int)response.StatusCode : 503);
+            var root = await response.Content.ReadFromJsonAsync<JsonObject>(ct);
+            if (root?["success"]?.GetValue<bool>() != true || root["data"] is not JsonObject data || data["studentId"]?.GetValue<Guid>() != student) return Error(503);
+            var result = Fields(data, details ? "studentId:g today:d trackingFrom:d date:d listenedMs:n? completed:b page:n pageSize:n totalCount:n" : "studentId:g today:d trackingFrom:d month:m");
+            var list = data[details ? "items" : "days"] as JsonArray ?? throw new JsonException();
+            if (list.Count > (details ? 100 : 31)) throw new JsonException();
+            result[details ? "items" : "days"] = new JsonArray(list.Select(item => Fields(item as JsonObject ?? throw new JsonException(),
+                details ? "id:g startedAt:t documentTitle:s scopePath:s nodePath:s fileName:s listenedMs:n" : "date:d listenedMs:n? completed:b state:s")).Cast<JsonNode?>().ToArray());
+            return new OkObjectResult(new { success = true, data = result });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException or FormatException or OverflowException or ArgumentException) { return Error(503); }
+    }
+    public static JsonObject Report(JsonElement data)
+    {
+        var names = new[] { "visitId", "documentId", "scopeNodeId", "nodeId", "audioId", "listenedMs", "coveredMs", "durationMs", "completed" };
+        if (data.ValueKind != JsonValueKind.Object || data.EnumerateObject().Count() != 9 || data.EnumerateObject().Any(p => !names.Contains(p.Name))) throw new JsonException();
+        var result = new JsonObject();
+        foreach (var key in names.Take(5)) { if (!Guid.TryParseExact(data.GetProperty(key).GetString(), "D", out var id) || id == Guid.Empty) throw new JsonException(); result[key] = id; }
+        foreach (var key in names.Skip(5).Take(3)) { var n = data.GetProperty(key).GetInt64(); if (n < 0 || n > 86400000 || key == "durationMs" && n == 0) throw new JsonException(); result[key] = n; }
+        if (result["coveredMs"]!.GetValue<long>() > result["listenedMs"]!.GetValue<long>() || result["listenedMs"]!.GetValue<long>() > result["durationMs"]!.GetValue<long>()) throw new JsonException();
+        result["completed"] = data.GetProperty("completed").GetBoolean(); return result;
+    }
+    private static JsonObject Fields(JsonObject source, string fields)
+    {
+        var result = new JsonObject();
+        foreach (var field in fields.Split(' '))
+        {
+            var parts = field.Split(':'); var key = parts[0]; var type = parts[1];
+            if (!source.ContainsKey(key)) throw new JsonException(); var value = source[key];
+            if (type == "n?" && value is null) { result[key] = null; continue; }
+            if (value is null) throw new JsonException();
+            var valid = type switch
+            {
+                "g" => Guid.TryParse(value.GetValue<string>(), out var id) && id != Guid.Empty,
+                "d" => DateOnly.TryParseExact(value.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+                "m" => DateOnly.TryParseExact(value.GetValue<string>() + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+                "t" => DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) && t.Offset == TimeSpan.Zero,
+                "n" or "n?" => value.GetValue<long>() >= 0,
+                "b" => value.GetValueKind() is JsonValueKind.True or JsonValueKind.False,
+                _ => !string.IsNullOrWhiteSpace(value.GetValue<string>())
+            };
+            if (!valid) throw new JsonException(); result[key] = value.DeepClone();
+        }
+        return result;
+    }
+    public static IActionResult Error(int status) => new ObjectResult(new { success = false, errorCode = status == 400 ? "TEXTBOOK_AUDIO_INVALID_REQUEST" : status == 404 ? "TEXTBOOK_AUDIO_NOT_FOUND" : "TEXTBOOK_AUDIO_UNAVAILABLE", message = "Listening calendar is unavailable." }) { StatusCode = status };
+}

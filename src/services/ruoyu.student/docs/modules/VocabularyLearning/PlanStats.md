@@ -1,5 +1,7 @@
 # VocabularyPlanStats — 计划批量进度与打卡统计
 
+Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learning-calendar.md). Student determines daily writes and statistics from its server Beijing calendar; client date/timezone fields are compatibility hints only. Saved historical local dates remain unchanged. This supersedes earlier client-local date descriptions below.
+
 状态规则引用 [ADR-0019](../../../../../../docs/adr/0019-vocabulary-learning-context.md)，术语引用
 [Vocabulary Learning](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)。这是只读观察，不刷新计划总词数、不生成计划日、不评分或结束计划。
 

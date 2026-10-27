@@ -40,6 +40,7 @@ function harness(fetcher = basic, media = {}) {
     removeItem: key => { writes.push([key, null]); saved.delete(key) } }
   const context = vm.createContext({ exports: {}, Error, Date: media.Date ?? Date, URL, AbortController, Audio: AudioStub, btoa,
     ...(media.navigator ? { navigator: media.navigator, MediaMetadata: class { constructor(value) { Object.assign(this, value) } } } : {}),
+    ...(media.document ? { document: media.document, window: media.window, Event } : {}),
     localStorage: storage, sessionStorage: storage, console: Object.fromEntries(['log', 'error', 'warn'].map(key => [key, (...values) => logs.push(values)])) })
   const ids = {}, idsCode = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/uuid.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${idsCode}\n})`, context)(ids)
@@ -320,36 +321,36 @@ test('an unknown node cannot be selected; a Unit without its own audio plays its
   assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-1', 'audio-2', 'audio-3']); h.dispose()
 })
 
-const reports = h => h.requests.filter(r => r.url.includes('/listening/')).map(r => ({ id: r.url.split('/listening/')[1].split('?')[0], query: r.url.split('?')[1],
+const reports = h => h.requests.filter(r => r.url.includes('/listening-passes/') && JSON.parse(r.options.body).listenedMs > 0).map(r => ({ id: r.url.split('/listening-passes/')[1].split('?')[0], query: r.url.split('?')[1],
   method: r.options.method, keepalive: r.options.keepalive, cache: r.options.cache, ...JSON.parse(r.options.body) }))
 const play = async (h, a) => { a.metadata(); await flush() }
 const ticks = (a, count, step = 0.25) => { for (let i = 0; i < count; i++) a.tick(step) }
-test('listening counts only actual playback and reports cumulative values for the visit, scope, node and recording', async () => {
+test('listening counts played content at any speed and reports cumulative values for one pass', async () => {
   const unit = [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 0, children: [node('node-a', 2), node('node-b', 1)] }]
-  const h = harness(url => url.includes('/listening/') ? new Response(null, { status: 204 }) : url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: unit }) : basic(url))
-  await h.select('unit-1'); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: unit }) : basic(url))
+  await h.select('unit-1'); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.duration = 120
   assert.equal(reports(h).length, 0)
   await play(h, a); a.tick(0.25); await flush()
   let sent = reports(h)
   assert.equal(sent.length, 1)
   assert.match(sent[0].id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   assert.deepEqual({ ...sent[0], id: undefined, visitId: undefined }, { id: undefined, visitId: undefined, query: 'studentId=student-a', method: 'PUT', keepalive: false, cache: 'no-store',
-    documentId: 'doc-a', scopeNodeId: 'unit-1', nodeId: 'node-a', audioId: 'audio-1', listenedMs: 250, maxPositionMs: 250, durationMs: 60000, completed: false })
-  a.tick(30); a.tick(0.25); h.state.pause(); a.tick(1); await flush()
-  sent = reports(h); assert.equal(sent.at(-1).listenedMs, 500, 'a forward seek and a paused seek add nothing'); assert.equal(sent.at(-1).maxPositionMs, 30500)
+    documentId: 'doc-a', scopeNodeId: 'unit-1', nodeId: 'node-a', audioId: 'audio-1', listenedMs: 250, coveredMs: 250, durationMs: 120000, completed: false })
+  h.state.seek(30.25); a.tick(0.25); h.state.pause(); a.tick(1); await flush()
+  sent = reports(h); assert.equal(sent.at(-1).listenedMs, 500, 'a forward seek and a paused seek add nothing'); assert.equal(sent.at(-1).coveredMs, 500)
   // At double speed, 0.5 s of audio per tick is 0.25 s actually spent; 30 s spent triggers the next periodic report.
-  await h.state.play(); h.state.setSpeed(2); ticks(a, 119, 0.5); await flush()
+  await h.state.play(); h.state.setSpeed(2); ticks(a, 59, 0.5); await flush()
   assert.equal(reports(h).length, sent.length, 'no report before 30 s of further listening')
   a.tick(0.5); await flush(); sent = reports(h)
-  assert.equal(sent.at(-1).listenedMs, 500 + 120 * 250, 'double speed counts the time actually spent')
+  assert.equal(sent.at(-1).listenedMs, 500 + 60 * 500, 'double speed counts the played content')
   a.onended(); await flush(); sent = reports(h)
   assert.equal(sent.at(-1).completed, true); assert.equal(new Set(sent.map(r => r.id)).size, 1); assert.equal(new Set(sent.map(r => r.visitId)).size, 1)
   h.dispose()
 })
 test('a new recording or a student switch closes the session; leaving reports with keepalive; silence is never reported', async () => {
-  const h = harness(url => url.includes('/listening/') ? new Response(null, { status: 204 }) : basic(url))
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
   await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
-  await play(h, a); h.state.stop(); await flush(); assert.equal(reports(h).length, 0, 'loaded but never advanced: nothing to report')
+  await play(h, a); h.state.stop(); await flush(); assert.equal(reports(h).length, 0, 'zero registration is not listening progress')
   await h.state.startTrack(h.state.tracks.value[0]); await play(h, a); ticks(a, 4); await flush()
   const first = reports(h).at(-1).id
   await h.state.startTrack(h.state.tracks.value[1]); await flush()
@@ -365,11 +366,11 @@ test('a new recording or a student switch closes the session; leaving reports wi
 })
 test('a failed report never interrupts playback and the next report carries the cumulative value', async () => {
   let fail = true
-  const h = harness(url => url.includes('/listening/') ? (fail ? Promise.reject(new Error('offline')) : new Response(null, { status: 204 })) : basic(url))
+  const h = harness(url => url.includes('/listening-passes/') ? (fail ? Promise.reject(new Error('offline')) : new Response(null, { status: 204 })) : basic(url))
   await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; await play(h, a)
   a.tick(0.25); await flush(); assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, '')
   fail = false; ticks(a, 3); h.state.pause(); await flush()
-  const sent = reports(h); assert.equal(sent.length, 2); assert.equal(sent[1].listenedMs, 1000); assert.equal(sent[0].id, sent[1].id); h.dispose()
+  const sent = reports(h); assert.equal(sent.at(-1).listenedMs, 1000); h.dispose()
 })
 
 const choiceKey = student => `textbookAudio:lastChoice:${student}`
@@ -431,4 +432,77 @@ test('the exported unlock prepares the shared element before the player mounts',
   const h = harness(); h.module.unlockTextbookAudio()
   assert.equal(h.audio.length, 1); assert.match(h.audio[0].src, /^data:audio\/wav;base64,/); assert.equal(h.state.unlock, h.module.unlockTextbookAudio)
   await h.select(); await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].src, content('node-a', 'audio-1')); h.dispose()
+})
+
+test('each native loop is a separate pass and a short second loop cannot borrow the first completion', async () => {
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.duration = 30
+  await play(h, a); h.state.setLoop(true); ticks(a, 30, 1); await flush()
+  a.currentTime = 0; a.ontimeupdate(); await flush(); ticks(a, 10, 1); h.state.pause(); await flush()
+  const sent = reports(h), ids = [...new Set(sent.map(r => r.id))]
+  assert.equal(ids.length, 2)
+  const first = sent.filter(r => r.id === ids[0]).at(-1), second = sent.filter(r => r.id === ids[1]).at(-1)
+  assert.equal(first.listenedMs, 30000); assert.equal(first.completed, true)
+  assert.equal(second.listenedMs, 10000); assert.equal(second.completed, false); h.dispose()
+})
+test('short recording coverage excludes skipped content and includes the final native ended interval', async () => {
+  for (const skip of [false, true]) {
+    const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+    await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.duration = 10
+    await play(h, a)
+    if (skip) h.state.seek(9); else ticks(a, 9, 1)
+    a.currentTime = 10; a.paused = true; a.onended(); await flush()
+    const last = reports(h).at(-1)
+    assert.equal(last.completed, true); assert.equal(last.coveredMs, skip ? 1000 : 10000)
+    assert.equal(last.listenedMs, skip ? 1000 : 10000); h.dispose()
+  }
+})
+
+test('a decoder duration adjustment on resume keeps the registered pass duration immutable', async () => {
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
+  await play(h, a); ticks(a, 4); h.state.pause(); await flush()
+  a.duration = 61; a.ondurationchange(); await h.state.play(); a.onplay(); ticks(a, 4); h.state.pause(); await flush()
+  assert.equal(reports(h).at(-1).durationMs, 60000)
+  assert.equal(new Set(reports(h).map(r => r.id)).size, 1); h.dispose()
+})
+
+for (const exit of ['native-pause', 'hidden', 'pagehide', 'unmount', 'stop', 'track-switch', 'student-switch']) test(`${exit} flushes native progress after the last timeupdate at the 20-second boundary`, async () => {
+  const handlers = new Map()
+  const document = { visibilityState: 'visible', addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event) }
+  const window = { addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event), dispatchEvent() {} }
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url), { document, window })
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
+  await play(h, a); ticks(a, 79); await flush()
+  a.currentTime = 20 // Native playback advanced another 250 ms without dispatching timeupdate yet.
+  if (exit === 'native-pause') a.pause()
+  else if (exit === 'hidden') { document.visibilityState = 'hidden'; handlers.get('visibilitychange')() }
+  else if (exit === 'pagehide') handlers.get('pagehide')()
+  else if (exit === 'stop') h.state.stop()
+  else if (exit === 'track-switch') await h.state.startTrack(h.state.tracks.value[1])
+  else if (exit === 'student-switch') h.auth.selectedStudent.value = { id: 'student-b' }
+  else h.dispose()
+  await flush()
+  assert.equal(reports(h).at(-1).listenedMs, 20000)
+  assert.equal(reports(h).at(-1).coveredMs, 20000)
+  if (['hidden', 'pagehide', 'unmount'].includes(exit)) assert.equal(reports(h).at(-1).keepalive, true)
+  assert.equal(reports(h).at(-1).query, 'studentId=student-a')
+  if (exit !== 'unmount') h.dispose()
+})
+
+test('a loop detected while switching students keeps both closing passes with the original student and visit', async () => {
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.duration = 30
+  await play(h, a); h.state.setLoop(true); ticks(a, 29, 1); await flush()
+  const first = reports(h).at(-1)
+  a.currentTime = 1 // The native loop wrapped since the last timeupdate.
+  h.auth.selectedStudent.value = { id: 'student-b' }; await flush()
+  const sent = reports(h), ids = [...new Set(sent.map(r => r.id))]
+  assert.equal(ids.length, 2)
+  const oldPass = sent.filter(r => r.id === ids[0]).at(-1), nextPass = sent.filter(r => r.id === ids[1]).at(-1)
+  assert.equal(oldPass.listenedMs, 30000); assert.equal(oldPass.completed, true)
+  assert.equal(nextPass.listenedMs, 1000); assert.equal(nextPass.completed, false)
+  assert.ok(sent.every(r => r.query === 'studentId=student-a' && r.visitId === first.visitId))
+  assert.ok(sent.every(r => r.documentId === first.documentId && r.scopeNodeId === first.scopeNodeId))
+  h.dispose()
 })

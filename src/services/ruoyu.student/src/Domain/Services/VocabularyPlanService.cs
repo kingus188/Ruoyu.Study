@@ -99,7 +99,7 @@ public sealed class VocabularyPlanService
             Controller = VocabPlanController.Student,
             ControllerTeacherId = null,
             Status = VocabPlanStatus.Active,
-            StartDate = DateOnly.FromDateTime(now.UtcDateTime),
+            StartDate = Ruoyu.Study.Common.Learning.LearningDay.From(now),
             TotalWords = scope.WordCount,
             Version = 0,
             CreatedAt = now,

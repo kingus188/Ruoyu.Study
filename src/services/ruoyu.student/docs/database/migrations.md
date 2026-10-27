@@ -160,3 +160,7 @@ Down 删除视图和表，全部听课记录随之丢失；执行前先停写并
 已有非NULL名单时 Down 在独占表锁下固定拒绝并保留数据。安全回退保留兼容读写方和schema，或停机恢复经过核验的完整备份，不删除名单或学习事实来允许降级。验证入口：`Tests/VocabularyDailyTasksPostgresTests.cs`、`Tests/VocabularyDailyMigrationPostgresTests.cs`。
 
 生产只读检查、完整备份与恢复验证、切换和回退步骤见[每日两组任务升级](../development/Deployment.md#每日两组任务升级)。
+
+## Listening calendar migration
+
+`20261027000000_AddListeningCalendar` adds SQL-managed per-pass and activation tables plus the validity view; no legacy session or vocabulary date is rewritten. Startup converges the same schema. Activation is preserved across restarts. Down removes only the new calendar structures and loses the new pass history: stop writers and back up first. See [ListeningCalendar](../modules/ListeningCalendar.md) and [ADR-0025](../../../../../docs/adr/0025-server-learning-calendar.md).

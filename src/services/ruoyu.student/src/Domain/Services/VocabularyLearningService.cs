@@ -183,7 +183,7 @@ public sealed partial class VocabularyLearningService
     /// 作答判分。同题重复提交返回首次结果不重复评分；过期返回 410；
     /// 评分：错/不认识 → Again，对且实际用时超 SlowAnswerMs → Hard，否则 Good；
     /// 每题至多评分一次由 attempt 唯一约束兜底（并发第二次提交重读首次结果）。
-    /// 作答按请求 localDate 归属 PlanDay；词库不可用时仍可判分已发题目。
+    /// Assigns the server-selected date to the attempt; issued questions remain answerable during catalog outages.
     /// </summary>
     public async Task<VocabAnswerResult> AnswerAsync(
         Guid questionId,

@@ -47,7 +47,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useVocabularyCheckIns } from '../composables/useVocabularyCheckIns'
-import { checkInStateLabel, isoDate, mondayIndex, shiftMonth, type VocabularyCheckInDay } from '../types/vocabularyCheckIns'
+import { checkInStateLabel, mondayIndex, shiftMonth, type VocabularyCheckInDay } from '../types/vocabularyCheckIns'
 
 // Changes when today's check-in may have changed (for example after answering), to refresh the strip.
 const props = defineProps<{ refreshKey?: unknown }>()
@@ -59,7 +59,7 @@ watch(() => props.refreshKey, () => { void refresh() })
 
 const weekDays = computed<VocabularyCheckInDay[]>(() => week.value?.days.length === 7 ? week.value.days
   : weekdays.map((_, index) => ({ date: `placeholder-${index}`, state: 'future' as const })))
-const currentMonth = computed(() => (week.value?.today ?? isoDate(new Date())).slice(0, 7))
+const currentMonth = computed(() => (week.value?.today ?? month.value?.today ?? '').slice(0, 7))
 const shownMonth = computed(() => monthKey.value || currentMonth.value)
 const firstMonth = computed(() => (month.value?.firstPlanDate ?? week.value?.firstPlanDate ?? currentMonth.value).slice(0, 7))
 // Navigation stays between the month of the first plan and the current month.

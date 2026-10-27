@@ -13,11 +13,21 @@ public sealed class VocabularyPlanStatsServiceTests
     public async Task DeduplicatesIdsAndPreciseScopeKeysReusesScopesAndPreservesOrderAndMissing()
     {
         var p = Plan(); var second = Plan(); var missing = Guid.NewGuid();
-        var repository = new Repository { Plans = [p, second], Counts = new Dictionary<Guid, VocabularyPlanStatsCounts> {
-            [p.Id] = new(3, 2, 2), [second.Id] = new(3, 1, 0) } };
+        var repository = new Repository
+        {
+            Plans = [p, second],
+            Counts = new Dictionary<Guid, VocabularyPlanStatsCounts>
+            {
+                [p.Id] = new(3, 2, 2),
+                [second.Id] = new(3, 1, 0)
+            }
+        };
         p.TotalWords = 2;
-        var scope = new Scope { Entries = [Entry("apple", "a"), Entry("apple", "a"), Entry("apple", "b"),
-            Entry("phrase word", "m"), Entry("a\nb", "c"), Entry("a", "b\nc")] };
+        var scope = new Scope
+        {
+            Entries = [Entry("apple", "a"), Entry("apple", "a"), Entry("apple", "b"),
+            Entry("phrase word", "m"), Entry("a\nb", "c"), Entry("a", "b\nc")]
+        };
         var clock = new Clock();
         var result = await new VocabularyPlanStatsService(repository, scope, clock).GetAsync([second.Id, missing, p.Id, second.Id]);
         Assert.Equal(new[] { second.Id, missing, p.Id }, result.Select(r => r.PlanId));
@@ -85,9 +95,9 @@ public sealed class VocabularyPlanStatsServiceTests
     }
 
     [Theory]
-    [InlineData(1, 0, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 3, "2026-10-09", "2026-10-11")]
-    [InlineData(2, 0, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 2, "2026-10-09", "2026-10-10")]
-    [InlineData(3, -720, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 1, "2026-10-09", "2026-10-09")]
+    [InlineData(1, 0, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 2, "2026-10-10", "2026-10-11")]
+    [InlineData(2, 0, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 1, "2026-10-10", "2026-10-10")]
+    [InlineData(3, -720, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 1, "2026-10-10", "2026-10-10")]
     [InlineData(2, 840, "2026-10-09T23:30:00Z", "2026-10-10T00:30:00Z", 1, "2026-10-10", "2026-10-10")]
     public async Task CalendarWindowUsesCreatedAndFinalUpdatedInstantsNotStoredUtcStartOrDailyTarget(
         int status, int offset, string created, string updated, int days, string start, string end)

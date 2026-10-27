@@ -1,5 +1,7 @@
 # DailyLearning — 每日新词与复习编排、出题与判分
 
+Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learning-calendar.md). Student determines daily writes and statistics from its server Beijing calendar; client date/timezone fields are compatibility hints only. Saved historical local dates remain unchanged. This supersedes earlier client-local date descriptions below.
+
 ## Current daily routine contract
 
 Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
@@ -22,8 +24,7 @@ Each group has a limit N. New words come only from the explicit scope. Independe
 ## HTTP 接口（`/api/vocabulary`）
 
 受信任内部调用（ADR-0002/ADR-0019）：本组端点**不新增认证**，`studentId` 由 Portal 在请求边界
-校验身份后注入，并原样传递学生本地日期（`localDate`，YYYY-MM-DD）与时区偏移
-（`tzOffsetMinutes`，-720..840，与 Homework 同范围）。浏览器不得直连 Lexarbor。
+校验身份后注入；`localDate`（YYYY-MM-DD）与 `tzOffsetMinutes`（-720..840）仅保留格式校验，学习日期由服务端北京时间确定。浏览器不得直连 Lexarbor。
 
 | 方法与路径 | 用途 |
 |---|---|

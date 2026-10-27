@@ -33,6 +33,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal HttpClient Client { get; private set; } = null!;
     internal Guid StudentId { get; } = Guid.NewGuid();
     internal static readonly DateOnly Day = new(2026, 10, 11);
+    internal LearningTestClock Clock { get; } = new(new DateTimeOffset(2026, 10, 11, 4, 0, 0, TimeSpan.Zero));
     internal ConcurrentQueue<JsonElement> Targets { get; } = new();
     internal int CatalogStatus { get; set; } = 200;
     internal TimeSpan CatalogDelay { get; set; }
@@ -92,18 +93,25 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
                 || entry.Book != target.GetProperty("bookId").GetString()
                 || entry.Meaning != target.GetProperty("meaningId").GetString())
                 return Results.Json(new { success = false }, statusCode: 404);
-            return Results.Ok(new { success = true, data = new
+            return Results.Ok(new
             {
-                word = target.GetProperty("chineseToEnglish").GetBoolean() ? CatalogPrompt ?? word : word, wordId = word, meaningId = entry.Meaning,
-                chineseToEnglish = target.GetProperty("chineseToEnglish").GetBoolean(),
-                options = Enumerable.Range(0, 4).Select(i => new { meaning = i == 0 && CatalogCorrectWord is not null ? CatalogCorrectWord : "option-" + i, isCorrect = i == 0 && !MissingCorrectOption, wordId = "word-" + i, meaningId = entry.Meaning }).ToArray()
-            }});
+                success = true,
+                data = new
+                {
+                    word = target.GetProperty("chineseToEnglish").GetBoolean() ? CatalogPrompt ?? word : word,
+                    wordId = word,
+                    meaningId = entry.Meaning,
+                    chineseToEnglish = target.GetProperty("chineseToEnglish").GetBoolean(),
+                    options = Enumerable.Range(0, 4).Select(i => new { meaning = i == 0 && CatalogCorrectWord is not null ? CatalogCorrectWord : "option-" + i, isCorrect = i == 0 && !MissingCorrectOption, wordId = "word-" + i, meaningId = entry.Meaning }).ToArray()
+                }
+            });
         });
         await _catalog.StartAsync();
         var address = Address(_catalog);
         _catalogClient = new HttpClient { Timeout = TimeSpan.FromMilliseconds(500) };
         _generator = new LexarborQuestionGenerator(new LexarborClient(_catalogClient, Options.Create(new LexarborOptions { BaseUrl = address })));
         var builder = Builder();
+        builder.Services.AddSingleton<TimeProvider>(Clock);
         builder.Services.AddDbContext<StudentDbContext>(options => options.UseNpgsql(_connection));
         builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
         builder.Services.AddScoped<IVocabPlanRepository, VocabPlanRepository>();
@@ -158,8 +166,19 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal async Task<Guid> PlanAsync(VocabPlanStatus status, string book = "book-A")
     {
         await using var context = Context();
-        var plan = new VocabPlanModel { Id = Guid.NewGuid(), StudentId = StudentId, BookId = book, DailyNewWords = 5, Status = status, Controller = VocabPlanController.Student,
-            StartDate = Day, TotalWords = 10, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+        var plan = new VocabPlanModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = StudentId,
+            BookId = book,
+            DailyNewWords = 5,
+            Status = status,
+            Controller = VocabPlanController.Student,
+            StartDate = Day,
+            TotalWords = 10,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
         await new VocabPlanRepository(context).AddAsync(plan); await context.SaveChangesAsync(); return plan.Id;
     }
     /// <summary>Inserts a plan with only the columns that existed before multi-book scopes (older schema versions).</summary>
@@ -177,17 +196,44 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         ScopeEntries.Add(new VocabularyScopeEntry("missing-word", word, "missing-meaning", meaning, null));
         await using var context = Context();
         var now = DateTimeOffset.UtcNow;
-        await new MemoryCardRepository(context).AddAsync(new MemoryCardModel { StudentId = student ?? StudentId, WordKey = word, MeaningKey = meaning,
-            State = MemoryCardState.Review, Stability = 3, Difficulty = 5, DueAt = due ?? now.AddDays(-1), LastReviewedAt = now.AddDays(-2), FirstLearnedAt = now.AddDays(-5), FirstLearnedPlanId = firstPlan, Reps = 4 });
+        await new MemoryCardRepository(context).AddAsync(new MemoryCardModel
+        {
+            StudentId = student ?? StudentId,
+            WordKey = word,
+            MeaningKey = meaning,
+            State = MemoryCardState.Review,
+            Stability = 3,
+            Difficulty = 5,
+            DueAt = due ?? now.AddDays(-1),
+            LastReviewedAt = now.AddDays(-2),
+            FirstLearnedAt = now.AddDays(-5),
+            FirstLearnedPlanId = firstPlan,
+            Reps = 4
+        });
         await context.SaveChangesAsync();
     }
     internal async Task<VocabIssuedQuestionModel> QuestionAsync(Guid? plan, string book = "book-A", string word = "take\na", string meaning = "a\nmeaning",
         string wordId = "word-A", string meaningId = "meaning-A", bool answered = true, Guid? student = null, DateTimeOffset? issued = null)
     {
         var now = issued ?? DateTimeOffset.UtcNow.AddDays(-2);
-        var q = new VocabIssuedQuestionModel { Id = Guid.NewGuid(), StudentId = student ?? StudentId, PlanId = plan, Kind = VocabQuestionKind.Review, WordKey = word, MeaningKey = meaning,
-            BookId = book, WordId = wordId, MeaningId = meaningId, Direction = VocabQuestionDirection.EnglishToChinese, Prompt = "take a", CorrectOptionId = Guid.NewGuid(),
-            IssuedAt = now, ExpiresAt = answered ? now.AddMinutes(30) : DateTimeOffset.UtcNow.AddMinutes(30), AnsweredAt = answered ? now.AddSeconds(1) : null };
+        var q = new VocabIssuedQuestionModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = student ?? StudentId,
+            PlanId = plan,
+            Kind = VocabQuestionKind.Review,
+            WordKey = word,
+            MeaningKey = meaning,
+            BookId = book,
+            WordId = wordId,
+            MeaningId = meaningId,
+            Direction = VocabQuestionDirection.EnglishToChinese,
+            Prompt = "take a",
+            CorrectOptionId = Guid.NewGuid(),
+            IssuedAt = now,
+            ExpiresAt = answered ? now.AddMinutes(30) : DateTimeOffset.UtcNow.AddMinutes(30),
+            AnsweredAt = answered ? now.AddSeconds(1) : null
+        };
         q.Options = [new(q.CorrectOptionId!.Value, "meaning"), new(Guid.NewGuid(), "distractor")];
         await using var context = Context(); await new VocabIssuedQuestionRepository(context).AddRangeAsync([q]); await context.SaveChangesAsync();
         ScopeEntries.RemoveAll(entry => entry.NormalizedWord == word && entry.MeaningKey == meaning);

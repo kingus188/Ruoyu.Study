@@ -24,7 +24,7 @@ export function useVocabularyStats() {
     const controller = new AbortController(); overviewRequest = controller
     overviewLoading.value = true; overviewError.value = ''
     try {
-      const data = await request<VocabularyOverview>(`students/${encodeURIComponent(id)}/overview?tzOffsetMinutes=${-new Date().getTimezoneOffset()}`, controller)
+      const data = await request<VocabularyOverview>(`students/${encodeURIComponent(id)}/overview?tzOffsetMinutes=${480}`, controller)
       if (current(epoch, id) && overviewRequest === controller && !controller.signal.aborted) overview.value = data
     } catch {
       if (current(epoch, id) && overviewRequest === controller && !controller.signal.aborted) overviewError.value = '词汇概览暂时不可用，请重试'

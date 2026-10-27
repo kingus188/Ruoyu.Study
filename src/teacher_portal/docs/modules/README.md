@@ -17,4 +17,5 @@
 | Mistake | [Mistake 模块（教师侧）](./Mistake/README.md) | 教师侧特有逻辑（TeacherSubjectResolver 查 teacher_subjects 表） |
 | MistakeReview | [AddMistakeItem](./MistakeReview/AddMistakeItem.md), [MistakeList](./MistakeReview/MistakeList/01-FEATURE.md), [PendingReview](./MistakeReview/PendingReview.md), [ReturnMistake](./MistakeReview/ReturnMistake.md), [ReviewAction](./MistakeReview/ReviewAction/01-FEATURE.md), [ReviewDetail](./MistakeReview/ReviewDetail.md) | 教师侧错题审核与查看能力 |
 | Homework | [Homework 模块](./H/Homework.md), [一次性作业查询与批阅](./H/NormalHomeworkReview.md) | 教师给学生指派通用作业 / 打卡任务并查看、批阅提交 |
+| Listening | [Listening calendar](./ListeningCalendar.md) — selected student daily listening and per-pass details |
 | Vocabulary | [背单词计划 BFF](./Vocabulary/TeacherVocabularyPlans.md), [学生词汇概览](./Vocabulary/TeacherVocabularyOverview.md), [学生易错词](./Vocabulary/TeacherVocabularyErrorProne.md), [计划进度与打卡](./Vocabulary/TeacherVocabularyPlanStatistics.md) | 教师指派、调整、结束与撤销词汇学习计划（IKKT4Z、IKLY0R，编排 Student + Homework） |

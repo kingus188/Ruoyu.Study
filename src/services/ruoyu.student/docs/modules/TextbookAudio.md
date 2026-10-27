@@ -1,5 +1,7 @@
 # Textbook audio read adapter
 
+[Current listening calendar](./ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass and drive the shared student/teacher calendar. Legacy sessions remain separate.
+
 Student consumes Doctheca's internal read API for textbook recordings ([ADR-0021](../../../../../docs/adr/0021-textbook-audio-from-doctheca.md)). Doctheca owns documents, structure trees, audio files, node links and objects. These routes need no vocabulary plan and create no question, attempt, memory card, plan-day, check-in or Homework records; the only data Student writes is the [listening record](#listening-records) of actual playback (ADR-0022). Lexarbor no longer provides textbook recordings (Lexarbor#323); word pronunciation is unchanged.
 
 ## Trusted internal requests
@@ -38,7 +40,7 @@ No raw upstream body, message, provider exception, token or storage location is 
 
 All textbook responses, including validation and routing failures, carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` from middleware registered before authentication. Tokens and links must not be logged, persisted, cached in browser storage or sent to analytics: keep framework request diagnostics (`Microsoft.AspNetCore`) at Warning or higher and keep `/api/textbook-audio/*/content` query strings out of reverse-proxy access logs.
 
-Doctheca tokens are process-local: a Doctheca restart invalidates them early and they are not shared across instances. Their lifetime is Doctheca's `DocumentAudio:PlaybackLinkSeconds` (default 300; 1800 is recommended for long recordings). A deletion or unlink after a request's final admission can let that one stream finish; the next request is refused. There is no listening history, schema change, migration or dependency. Rollback removes the routes only and preserves learning data; the previous Lexarbor routes cannot return because Lexarbor removed them.
+Doctheca tokens are process-local: a Doctheca restart invalidates them early and they are not shared across instances. Their lifetime is Doctheca's `DocumentAudio:PlaybackLinkSeconds` (default 300; 1800 is recommended for long recordings). A deletion or unlink after a request's final admission can let that one stream finish; the next request is refused. Catalog/media routes add no content persistence. Listening statistics have their own versioned storage. Rollback removes the routes only and preserves learning data; the previous Lexarbor routes cannot return because Lexarbor removed them.
 
 ## Listening records
 

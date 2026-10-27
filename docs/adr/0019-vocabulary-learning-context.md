@@ -1,5 +1,7 @@
 # ADR-0019：Vocabulary Learning 作为 Student 进程内的独立上下文
 
+Daily date authority is superseded by [ADR-0025](./0025-server-learning-calendar.md): server Beijing dates replace client localDate for current learning and statistics; historical saved dates are preserved.
+
 - 状态：Accepted；作业引用、范围必填、日常选词与结束生命周期由 [ADR-0024](./0024-vocabulary-continuous-daily-routine.md) 取代。相关旧内容保留为历史设计背景。
 - 日期：2026-10-11
 - 上下文：Vocabulary Learning / Learner / Homework / 外部 Lexarbor

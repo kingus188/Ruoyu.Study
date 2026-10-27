@@ -1,4 +1,4 @@
-﻿# 项目结构索引
+# 项目结构索引
 
 > 本文件是仓库级项目事实索引，供 agent 快速建立全局认知。结构变化时必须同步更新本文件。
 
@@ -12,7 +12,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（实际收听时长与有效收听视图，ADR-0022） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
+| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 
@@ -20,9 +20,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 后端协议/端口 | 前端端口 | 数据库 | 后端入口 |
 |--------|------|------|---------------|----------|--------|----------|
-| Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排与独立日常背单词设置 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
+| Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排、独立日常背单词设置与学生听课文日历 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权、只读转发、匿名能力型字节转发与听课记录上报、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
 
@@ -177,11 +177,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|----------|------|------|--------------|
 | User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON and incremental chat paths; no caller credentials forwarded; student UI uses direct detailed chat |
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
-| User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（可选新词范围/持续日常设置、每日学习/复习/判分/题目发音）；教材录音目录/播放链接/字节转发 `/api/textbook-audio/*`（无计划要求；字节路由匿名，以 Doctheca token 为能力）；听课记录上报 `PUT /api/textbook-audio/listening/{sessionId}`（ADR-0022） |
+| User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（可选新词范围/持续日常设置、每日学习/复习/判分/题目发音）；教材录音目录/播放链接/字节转发 `/api/textbook-audio/*`（无计划要求；字节路由匿名，以 Doctheca token 为能力）；逐遍收听上报与日历/每日明细（[ADR-0025](docs/adr/0025-server-learning-calendar.md)）；旧 `PUT /api/textbook-audio/listening/{sessionId}` 保留 |
 | User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
-| Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验） |
+| Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生听课文日历与逐遍明细（ADR-0025） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
 | Teacher Portal API | Homework | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |

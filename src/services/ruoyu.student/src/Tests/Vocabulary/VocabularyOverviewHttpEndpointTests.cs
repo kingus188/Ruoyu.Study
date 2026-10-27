@@ -84,7 +84,7 @@ public sealed class VocabularyOverviewHttpEndpointTests
         using var empty = await host.Client.GetAsync($"/api/vocabulary/students/{TestStudent}/overview?tzOffsetMinutes=-720");
         var data = (await empty.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
         Assert.Equal(JsonValueKind.Null, data.GetProperty("plan").ValueKind);
-        Assert.Equal("2026-10-10", data.GetProperty("localDate").GetString());
+        Assert.Equal("2026-10-11", data.GetProperty("localDate").GetString());
         Assert.Equal(0, scope.Reads);
         repository.ActivePlan = Plan();
         scope.BeforeRead = _ => throw new VocabCatalogUnavailableException();
@@ -100,8 +100,11 @@ public sealed class VocabularyOverviewHttpEndpointTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var repository = new Repository { ActivePlan = Plan() };
-        var scope = new Scope { BeforeRead = async token =>
-        { started.SetResult(); try { await Task.Delay(Timeout.Infinite, token); } finally { ended.SetResult(); } } };
+        var scope = new Scope
+        {
+            BeforeRead = async token =>
+        { started.SetResult(); try { await Task.Delay(Timeout.Infinite, token); } finally { ended.SetResult(); } }
+        };
         await using var host = await StartAsync(repository, scope);
         using var cancel = new CancellationTokenSource();
         var request = host.Client.GetAsync($"/api/vocabulary/students/{TestStudent}/overview", cancel.Token);

@@ -116,6 +116,8 @@ builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerat
 builder.Services.AddTextbookAudio(builder.Configuration);
 builder.Services.AddScoped<ITextbookListeningRepository, TextbookListeningRepository>();
 builder.Services.AddScoped<TextbookListeningService>();
+builder.Services.AddScoped<IListeningCalendarRepository, ListeningCalendarRepository>();
+builder.Services.AddScoped<ListeningCalendarService>();
 
 // VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
 // 错误只引用对应的配置键。
@@ -194,6 +196,7 @@ app.MapOssHttpEndpoints();
 app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();
 app.MapTextbookAudioHttpEndpoints();
+app.MapListeningCalendar();
 app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();

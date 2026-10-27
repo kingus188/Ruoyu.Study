@@ -1,8 +1,10 @@
 # Teacher Portal 前端 Spec
 
+Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 日常 → 听课文 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+
 ## Continuous daily vocabulary (current)
 
-[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Words (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
 
 ## 技术栈
 
@@ -26,7 +28,7 @@ src/teacher_portal/frontend/src/
 │   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有：依赖 useReanalyzePolling）
 │   ├── HomeworkCard.vue             # 作业页任务卡片（通用作业、打卡任务、背单词）
 │   ├── ReviewQueueCard.vue          # 待审核队列卡片（学生、学科、年级、AI 错因、“审核”入口）
-│   └── RecordList.vue               # 审核/错题/作业/单词页共用列表（嵌入时隐藏内部分类条，teacher_portal 独有逻辑）
+│   └── RecordList.vue               # 审核/错题/作业/日常页共用列表（嵌入时隐藏内部分类条，teacher_portal 独有逻辑）
 ├── composables/
 │   ├── useAuth.ts                   # 认证与用户状态（provide StudentContext）
 │   ├── useEnumOptions.ts            # 枚举选项加载
@@ -75,11 +77,11 @@ PortalShell（共享布局）
    ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
    ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
-   ├─ 单词：双语眉题 + RecordList(category="homework", view-mode="vocabulary")
+   ├─ 日常：背单词（RecordList view-mode="vocabulary"）/ 听课文（日历与明细）
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍是唯一的错题/作业数据入口，原有分页、详情、创建任务、打卡进度和计划弹窗均保留；审核、错题页按学科筛选，作业页按状态筛选。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在单词一级页只呈现 VocabularyOverview（含易错词与计划操作），不再显示列表区。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
+`RecordList` 仍是唯一的错题/作业数据入口，原有分页、详情、创建任务、打卡进度和计划弹窗均保留；审核、错题页按学科筛选，作业页按状态筛选。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在日常页的背单词模块呈现 VocabularyOverview（含易错词与计划操作）；听课文模块按需挂载独立日历与逐遍明细。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
 
 各一级页仅保留带短横线的中英文眉题，省略重复的大标题、介绍说明与页头旁注。作业页保留眉题右侧的“新建任务”，沿用原有创建入口。
 

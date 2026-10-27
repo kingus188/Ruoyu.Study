@@ -10,7 +10,7 @@ export async function fetchVocabularyPlanStats(studentId: string, planIds: strin
   if (!planIds.length) return []
   const { apiFetch } = useAuth()
   const response = await apiFetch(`/api/admin/vocabulary/plans/stats?studentId=${encodeURIComponent(studentId)}`, {
-    method: 'POST', signal, body: JSON.stringify({ planIds, tzOffsetMinutes: -new Date().getTimezoneOffset() }),
+    method: 'POST', signal, body: JSON.stringify({ planIds, tzOffsetMinutes: 480 }),
   })
   const body = await response.json()
   if (response.status !== 200 || body?.success !== true || !Array.isArray(body.data)) throw new VocabularyPlanStatsError(response.status)

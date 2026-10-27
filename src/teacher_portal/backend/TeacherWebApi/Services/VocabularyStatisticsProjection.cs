@@ -15,7 +15,7 @@ internal static class VocabularyStatisticsProjection
         result["plan"] = data["plan"] is null ? null : Plan(Object(data["plan"]), student);
         if (data["plan"] is JsonObject plan && plan["status"]!.GetValue<string>() != "Active") throw Invalid();
         var offset = data["tzOffsetMinutes"]!.GetValue<int>();
-        if (offset != requestedOffset || offset is < -720 or > 840) throw Invalid();
+        if (offset != 480) throw Invalid();
         return result;
     }
     public static JsonNode PlanPair(JsonNode? node, Guid student)
@@ -168,7 +168,8 @@ internal static class VocabularyStatisticsProjection
         return type.TrimEnd('?') switch
         {
             "s" => value.TryGetValue<string>(out var text) && text != null,
-            "g" => TryId(node, out _), "b" => value.TryGetValue<bool>(out _),
+            "g" => TryId(node, out _),
+            "b" => value.TryGetValue<bool>(out _),
             "i" => value.TryGetValue<int>(out _),
             "n" => value.TryGetValue<int>(out var count) && count >= 0,
             "l" => value.TryGetValue<long>(out var longCount) && longCount >= 0,

@@ -74,15 +74,18 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
         foreach (var day in new[] { "2026-10-08", "2026-10-09", "2026-10-11", "2026-10-12" }) await SeedDayAsync(db, current, day);
         await SeedDayAsync(db, current, "2026-10-10", false);
         await SeedDayAsync(db, old, "2026-10-09"); await SeedDayAsync(db, old, "2026-10-10"); await SeedDayAsync(db, old, "2026-10-11");
-        var scope = new Scope { Entries = [Entry("apple", "a"), Entry("apple", "a"), Entry("apple", "b"), Entry("phrase word", "m"),
-            Entry("null", "m"), Entry("a", "b\nc"), Entry("foreign", "m"), Entry("unlearned", "m")] };
+        var scope = new Scope
+        {
+            Entries = [Entry("apple", "a"), Entry("apple", "a"), Entry("apple", "b"), Entry("phrase word", "m"),
+            Entry("null", "m"), Entry("a", "b\nc"), Entry("foreign", "m"), Entry("unlearned", "m")]
+        };
         var before = await db.FingerprintAsync(); var counter = new Counter();
         await using var context = db.Context(counter);
         var results = await Service(context, scope).GetAsync([foreign, old, current, Guid.NewGuid(), current]);
         Assert.Equal(4, results.Count); Assert.Equal(1, results[0].LearnedWords); Assert.Equal(1, results[0].PreviouslyLearnedWords);
         Assert.Equal(3, results[2].LearnedWords); Assert.Equal(1, results[2].PreviouslyLearnedWords); Assert.Equal(1.5, results[2].LearningProgress);
         Assert.Equal(2, results[2].CheckInDays); Assert.Equal(3, results[2].ElapsedDays); Assert.Equal(2d / 3, results[2].CheckInRate);
-        Assert.Equal(2, results[1].ElapsedDays); Assert.Equal(2, results[1].CheckInDays); Assert.True(results[3].Missing);
+        Assert.Equal(1, results[1].ElapsedDays); Assert.Equal(1, results[1].CheckInDays); Assert.True(results[3].Missing);
         Assert.Equal(3, counter.Selects); Assert.Equal(4, counter.Commands); Assert.Equal(2, scope.Reads);
         Assert.Empty(context.ChangeTracker.Entries()); Assert.Null(context.Database.CurrentTransaction);
         Assert.Equal(before, await db.FingerprintAsync());
@@ -94,10 +97,15 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
     {
         await using var db = await Database.CreateAsync(); var plan = await SeedPlanAsync(db, db.StudentId);
         await SeedCardAsync(db, db.StudentId, "old", "m", plan); await SeedDayAsync(db, plan, "2026-10-09");
-        var scope = new Scope { Entries = [Entry("old", "m"), Entry("new", "m")], BeforeRead = async _ => {
-            await db.ExecuteAsync($"UPDATE vocab_plan SET total_words=20,version=2 WHERE id='{plan}'");
-            await SeedCardAsync(db, db.StudentId, "new", "m", plan); await SeedDayAsync(db, plan, "2026-10-11");
-        } };
+        var scope = new Scope
+        {
+            Entries = [Entry("old", "m"), Entry("new", "m")],
+            BeforeRead = async _ =>
+            {
+                await db.ExecuteAsync($"UPDATE vocab_plan SET total_words=20,version=2 WHERE id='{plan}'");
+                await SeedCardAsync(db, db.StudentId, "new", "m", plan); await SeedDayAsync(db, plan, "2026-10-11");
+            }
+        };
         await using var context = db.Context(); var first = Assert.Single(await Service(context, scope).GetAsync([plan]));
         Assert.Equal(10, first.TotalWords); Assert.Equal(1, first.LearnedWords); Assert.Equal(1, first.CheckInDays);
         scope.BeforeRead = null; var second = Assert.Single(await Service(context, scope).GetAsync([plan]));
@@ -137,7 +145,8 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
             """);
         foreach (var plan in plans) await SeedDayAsync(db, plan, "2026-10-09");
         await using var catalog = await Catalog.CreateAsync(); var counter = new Counter();
-        await using var host = await ApiHost.CreateAsync(services => {
+        await using var host = await ApiHost.CreateAsync(services =>
+        {
             services.AddScoped(_ => db.Context(counter)); services.AddScoped<IVocabularyPlanStatsRepository, VocabularyPlanStatsRepository>();
             services.AddSingleton<TimeProvider>(new Clock()); services.AddSingleton<IVocabularyScopeEntryReader>(catalog.Reader);
             services.AddScoped<VocabularyPlanStatsService>();
@@ -151,10 +160,13 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
             timer.Stop(); var validation = Stopwatch.StartNew();
             var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Equal(size, data.GetArrayLength());
-            for (var i = 0; i < size; i++) { Assert.Equal(plans[i], data[i].GetProperty("planId").GetGuid());
+            for (var i = 0; i < size; i++)
+            {
+                Assert.Equal(plans[i], data[i].GetProperty("planId").GetGuid());
                 Assert.Equal(100, data[i].GetProperty("learnedWords").GetInt32());
                 Assert.Equal(i == 0 ? 0 : 100, data[i].GetProperty("previouslyLearnedWords").GetInt32());
-                Assert.Equal(.5, data[i].GetProperty("learningProgress").GetDouble()); }
+                Assert.Equal(.5, data[i].GetProperty("learningProgress").GetDouble());
+            }
             output.WriteLine($"plans={size}; {(iteration == 0 ? "cold" : "warm")} complete HTTP ms={timer.Elapsed.TotalMilliseconds:F2}; with JSON/assertions ms={timer.Elapsed.TotalMilliseconds + validation.Elapsed.TotalMilliseconds:F2}; SELECT={counter.Selects}; commands={counter.Commands}; scopes=1; catalog pages={catalog.Requests}; SQLms=[{string.Join(",", counter.SqlMilliseconds.Select(t => t.ToString("F2")))}]");
             Assert.Equal(3, counter.Selects); Assert.Equal(4, counter.Commands); Assert.Equal(2, catalog.Requests);
             Assert.True(timer.Elapsed.TotalMilliseconds < 500, $"Complete HTTP took {timer.Elapsed.TotalMilliseconds:F2} ms.");
@@ -262,10 +274,19 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
             var plan = Plan();
             context.VocabPlans.Add(new VocabPlanEntity
             {
-                Id = plan.Id, StudentId = StudentId, BookId = plan.BookId, UnitIds = JsonSerializer.Serialize(plan.UnitIds),
-                DailyNewWords = plan.DailyNewWords, Controller = (int)plan.Controller, ControllerTeacherId = plan.ControllerTeacherId,
-                Status = 1, StartDate = plan.StartDate, TotalWords = plan.TotalWords, Version = plan.Version,
-                CreatedAt = Now, UpdatedAt = Now,
+                Id = plan.Id,
+                StudentId = StudentId,
+                BookId = plan.BookId,
+                UnitIds = JsonSerializer.Serialize(plan.UnitIds),
+                DailyNewWords = plan.DailyNewWords,
+                Controller = (int)plan.Controller,
+                ControllerTeacherId = plan.ControllerTeacherId,
+                Status = 1,
+                StartDate = plan.StartDate,
+                TotalWords = plan.TotalWords,
+                Version = plan.Version,
+                CreatedAt = Now,
+                UpdatedAt = Now,
             });
             await context.SaveChangesAsync();
         }

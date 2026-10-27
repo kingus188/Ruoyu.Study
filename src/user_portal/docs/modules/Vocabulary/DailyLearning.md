@@ -1,5 +1,7 @@
 # 学生每日词汇学习
 
+Daily dates are now owned by the server Beijing clock ([ADR-0025](../../../../../docs/adr/0025-server-learning-calendar.md)). Browser localDate/timezone fields are compatibility hints, not write authority. Calendar ranges use authenticated `GET /api/learning/clock`; the UI periodically refreshes across midnight.
+
 ## Continuous daily task
 
 Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).

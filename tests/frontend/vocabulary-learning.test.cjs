@@ -27,7 +27,7 @@ function harness(fetcher, media = {}) {
  }
  const captureStorage={setItem:(...args)=>storage.push(args),getItem:()=>null,removeItem:()=>{}}
  const context=vm.createContext({exports:{},crypto:Object.hasOwn(media,'crypto')?media.crypto:require('node:crypto').webcrypto,console:{log:(...args)=>logs.push(args),error:(...args)=>logs.push(args),warn:(...args)=>logs.push(args)},localStorage:captureStorage,sessionStorage:captureStorage,Audio:AudioStub,AbortController,URLSearchParams,Date,
-  setTimeout:(fn,ms)=>{assert.equal(ms,3000);timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id)})
+  setInterval:()=>0,clearInterval:()=>{},setTimeout:(fn,ms)=>{assert.equal(ms,3000);timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id)})
  const ids={};const idsCode=ts.transpileModule(fs.readFileSync(path.join(root,'src/user_portal/frontend/src/utils/uuid.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(exports){${idsCode}\n})`,context)(ids)
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/composables/useVocabularyLearning.ts'),'utf8')

@@ -24,7 +24,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// Listening sessions against real PostgreSQL and the actual Student route, with a fake Doctheca (ADR-0022).
 /// Requires STUDENT_SCAN_TEST_CONNECTION (same dedicated-admin contract as the other Student PostgreSQL suites).
 /// </summary>
-public sealed class TextbookListeningPostgresTests
+public sealed partial class TextbookListeningPostgresTests
 {
     private const string Document = "aaaaaaaa-0000-4000-8000-000000000001";
     private const string Unit = "bbbbbbbb-0000-4000-8000-000000000001";
@@ -36,8 +36,18 @@ public sealed class TextbookListeningPostgresTests
 
     private static object Report(string scope = SectionA, string node = SectionA, string audio = Audio1, long listened = 3000,
         long position = 3000, long? duration = 90000, bool completed = false, Guid? visit = null, string document = Document) =>
-        new { visitId = visit ?? Visit, documentId = document, scopeNodeId = scope, nodeId = node, audioId = audio, listenedMs = listened,
-            maxPositionMs = position, durationMs = duration, completed };
+        new
+        {
+            visitId = visit ?? Visit,
+            documentId = document,
+            scopeNodeId = scope,
+            nodeId = node,
+            audioId = audio,
+            listenedMs = listened,
+            maxPositionMs = position,
+            durationMs = duration,
+            completed
+        };
 
     [Fact]
     public async Task FirstReportChecksDocthecaAndSnapshotsNamesLaterReportsOnlyMoveForwardAsync()
@@ -260,8 +270,10 @@ public sealed class TextbookListeningPostgresTests
             builder.Services.AddHttpClient(DocthecaClient.JsonClient).ConfigurePrimaryHttpMessageHandler(() => f.Doctheca);
             builder.Services.AddScoped<ITextbookListeningRepository, TextbookListeningRepository>();
             builder.Services.AddScoped<TextbookListeningService>();
+            builder.Services.AddScoped<IListeningCalendarRepository, ListeningCalendarRepository>();
+            builder.Services.AddScoped<ListeningCalendarService>();
             builder.Services.AddSingleton<TimeProvider>(f.Clock);
-            f._app = builder.Build(); f._app.UseTextbookAudioNoStore(); f._app.MapTextbookAudioHttpEndpoints(); await f._app.StartAsync();
+            f._app = builder.Build(); f._app.UseTextbookAudioNoStore(); f._app.MapTextbookAudioHttpEndpoints(); f._app.MapListeningCalendar(); await f._app.StartAsync();
             f.Client = new HttpClient { BaseAddress = new Uri(f._app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()) };
             return f;
         }

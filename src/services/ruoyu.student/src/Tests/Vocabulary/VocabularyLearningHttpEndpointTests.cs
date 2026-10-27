@@ -102,8 +102,12 @@ public sealed class VocabularyLearningHttpEndpointTests
         Guid? option = result == "unknown" ? null : question.GetProperty("options")[result == "correct" ? 1 : 0].GetProperty("optionId").GetGuid();
         using var answer = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/questions/{id}/answer", new
         {
-            studentId = plan.StudentId, optionId = option, unknown = result == "unknown", elapsedMs = 500,
-            localDate = Day.ToString("yyyy-MM-dd"), tzOffsetMinutes = 0,
+            studentId = plan.StudentId,
+            optionId = option,
+            unknown = result == "unknown",
+            elapsedMs = 500,
+            localDate = Day.ToString("yyyy-MM-dd"),
+            tzOffsetMinutes = 0,
         });
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         using var answerBody = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
@@ -387,6 +391,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             builder.Services.AddScoped<IVocabularyQuestionGenerator>(_ => generator);
             builder.Services.AddSingleton(Options.Create(new VocabularyLearningOptions()));
             builder.Services.AddScoped<VocabularyLearningService>();
+            builder.Services.AddSingleton<TimeProvider>(new LearningTestClock(new DateTimeOffset(2026, 10, 11, 4, 0, 0, TimeSpan.Zero)));
             builder.Services.AddScoped<VocabularyAudioService>();
             var audio = new Moq.Mock<IVocabularyAudioSource>();
             audio.Setup(x => x.GetAsync(Moq.It.IsAny<string>(), Moq.It.IsAny<string>(), Moq.It.IsAny<string>(), Moq.It.IsAny<string>(), Moq.It.IsAny<CancellationToken>()))

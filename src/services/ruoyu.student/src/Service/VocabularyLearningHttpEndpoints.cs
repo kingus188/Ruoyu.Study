@@ -1,4 +1,5 @@
 using System.Globalization;
+using Ruoyu.Study.Common.Learning;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,10 +12,9 @@ using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// 每日学习编排端点（IKKT4V）。受信任内部调用（ADR-0002/ADR-0019）：本组端点不新增认证，
-/// studentId 由 Portal 在请求边界校验身份后注入，并原样传递学生本地日期与时区偏移；
-/// 浏览器不得直连 Lexarbor。返回给 Portal 的题目只含题干、选项文本与不透明选项 ID，
-/// 不含对错字段（isCorrect、正确 wordId、正确选项标记均不出域）。
+/// Trusted internal vocabulary endpoints. Portals authorize student identity; the server Beijing clock
+/// selects the learning day. Client date/timezone fields are validated compatibility hints only.
+/// Question responses never contain correct-answer metadata before judging.
 /// </summary>
 public static class VocabularyLearningHttpEndpoints
 {
@@ -77,7 +77,7 @@ public static class VocabularyLearningHttpEndpoints
             return Error(400, "VOCAB_REVIEW_QUERY_INVALID", "A student id, strict localDate and one valid tzOffsetMinutes are required.");
         try
         {
-            var snapshot = await learningService.GetFreeReviewsAsync(studentId, localDate, cancellationToken).ConfigureAwait(false);
+            var snapshot = await learningService.GetFreeReviewsAsync(studentId, LearningDay.Today(request.HttpContext.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider), cancellationToken).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = snapshot });
         }
         catch (Exception error) when (error is not OperationCanceledException) { return MapDomainError(error); }
@@ -103,6 +103,7 @@ public static class VocabularyLearningHttpEndpoints
         DateOnly? localDate,
         int? tzOffsetMinutes,
         VocabularyLearningService learningService,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         if (localDate is null || tzOffsetMinutes is null || !IsTimezoneInRange(tzOffsetMinutes.Value))
@@ -112,7 +113,7 @@ public static class VocabularyLearningHttpEndpoints
 
         try
         {
-            var snapshot = await learningService.GetTodayAsync(studentId, localDate.Value, cancellationToken).ConfigureAwait(false);
+            var snapshot = await learningService.GetTodayAsync(studentId, LearningDay.Today(context.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider), cancellationToken).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = ToDto(snapshot) });
         }
         catch (Exception error)
@@ -127,6 +128,7 @@ public static class VocabularyLearningHttpEndpoints
         int? tzOffsetMinutes,
         [FromBody] NextVocabQuestionRequest request,
         VocabularyLearningService learningService,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         if (!TryParseMode(request.Mode, out var mode))
@@ -147,7 +149,7 @@ public static class VocabularyLearningHttpEndpoints
 
         try
         {
-            var outcome = await learningService.GetNextAsync(studentId, mode, localDate.Value, cancellationToken, batchId).ConfigureAwait(false);
+            var outcome = await learningService.GetNextAsync(studentId, mode, LearningDay.Today(context.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider), cancellationToken, batchId).ConfigureAwait(false);
             if (mode == VocabQuestionMode.Extra)
                 return outcome.Question is { } extra
                     ? Results.Ok(new { success = true, data = new { status = "question", question = ToDto(extra), extraBatch = outcome.ExtraBatch } })
@@ -168,6 +170,7 @@ public static class VocabularyLearningHttpEndpoints
         Guid questionId,
         [FromBody] AnswerVocabQuestionRequest request,
         VocabularyLearningService learningService,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         if (request.StudentId == Guid.Empty)
@@ -207,7 +210,7 @@ public static class VocabularyLearningHttpEndpoints
         {
             var result = await learningService.AnswerAsync(
                 questionId, request.StudentId, request.OptionId, request.Unknown,
-                (int)Math.Min(request.ElapsedMs, int.MaxValue), localDate, cancellationToken, letters).ConfigureAwait(false);
+                (int)Math.Min(request.ElapsedMs, int.MaxValue), LearningDay.Today(context.RequestServices.GetService(typeof(TimeProvider)) as TimeProvider), cancellationToken, letters).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = ToDto(result) });
         }
         catch (VocabOptionInvalidException) when (!request.Unknown && request.OptionId is null && letters is null)
@@ -290,18 +293,18 @@ public static class VocabularyLearningHttpEndpoints
             expiresAt = question.ExpiresAt,
         }
         : new
-    {
-        question.Id,
-        kind = question.Kind.ToString(),
-        direction = question.Direction.ToString(),
-        question.Prompt,
-        options = question.Options.Select(option => new
         {
-            optionId = option.OptionId,
-            text = option.Text,
-        }).ToList(),
-        expiresAt = question.ExpiresAt,
-    };
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            options = question.Options.Select(option => new
+            {
+                optionId = option.OptionId,
+                text = option.Text,
+            }).ToList(),
+            expiresAt = question.ExpiresAt,
+        };
 
     private static object ToDto(VocabAnswerResult result) => result.CorrectWord is not null
         ? new
@@ -314,13 +317,13 @@ public static class VocabularyLearningHttpEndpoints
             dueAt = result.DueAt,
         }
         : new
-    {
-        questionId = result.QuestionId,
-        result = result.Result.ToString(),
-        correctOptionId = result.CorrectOptionId,
-        rating = result.Rating.ToString(),
-        dueAt = result.DueAt,
-    };
+        {
+            questionId = result.QuestionId,
+            result = result.Result.ToString(),
+            correctOptionId = result.CorrectOptionId,
+            rating = result.Rating.ToString(),
+            dueAt = result.DueAt,
+        };
 
     private static IResult Error(int statusCode, string code, string message) =>
         Results.Json(new { success = false, code, message }, statusCode: statusCode);

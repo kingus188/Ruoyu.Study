@@ -158,8 +158,8 @@ export function useVocabularyLearning() {
   const questionVisible = computed(() => !!question.value && (!noPlan.value || freeQuestion.value || !!result.value))
   const current = (epoch: number, id: string) => !disposed && generation === epoch && studentId.value === id
   function localTime() {
-    const now = new Date()
-    return { localDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, tzOffsetMinutes: -now.getTimezoneOffset() }
+    // Compatibility hints only: Student chooses the day from its own Beijing clock.
+    return { localDate: today.value?.localDate ?? '2000-01-01', tzOffsetMinutes: 480 }
   }
   const query = () => new URLSearchParams(Object.entries(localTime()).map(([key, value]) => [key, String(value)])).toString()
   async function request<T>(path: string, controller: AbortController, body?: object): Promise<T> {
@@ -320,6 +320,7 @@ export function useVocabularyLearning() {
   }, { flush: 'sync' })
   watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
-  onUnmounted(() => { disposed = true; reset() })
+  const dayRefresh = setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000)
+  onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
   return { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

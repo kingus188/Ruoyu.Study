@@ -1,0 +1,10 @@
+# Student listening calendar
+
+The selected student's “日常 → 听课文” page hosts a shared listening calendar. It shows daily effective content time and a check-in only after strictly more than ten minutes. Clicking a date lists each effective playback pass separately with Beijing start time, textbook, lesson, recording and played content time; repeated recordings remain separate. Previous months are available back to activation; earlier dates show no statistics. Errors are retryable and never display as zero. Student changes clear old calendar/detail and invalidate pending requests.
+
+- `GET /api/admin/textbook-audio/students/{studentId}/calendar?month=yyyy-MM`
+- `GET /api/admin/textbook-audio/students/{studentId}/days/{yyyy-MM-dd}?page=1&pageSize=50`
+
+Every request verifies current Teacher membership, English subject and managed student using the existing vocabulary authorization boundary. Denials do not call Student. A separate cookie-free, nonredirecting five-second client forwards only canonical student/date/paging fields. Responses are whitelisted, failures use fixed safe errors, and all outcomes are no-store. No identity credential is forwarded. There are no teacher write routes.
+
+Rules, Student route fields, storage and rollout are owned by [Student listening calendar](../../../services/ruoyu.student/docs/modules/ListeningCalendar.md) and [ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md). The same shared calendar component is used by the student portal. Validation: `Tests/ListeningCalendarBoundaryTests.cs`, `tests/frontend/listening-calendar.test.cjs`, TeacherPortal Release build/test and frontend `npm run build`.

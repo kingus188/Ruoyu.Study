@@ -21,7 +21,7 @@ public sealed class VocabularyStatsController(
         if (error != null) return error;
         if (!QueryInt("tzOffsetMinutes", 0, out var offset) || offset is < -720 or > 840) return Invalid();
         var response = await proxy.SendAsync(HttpMethod.Get,
-            $"students/{id}/overview?tzOffsetMinutes={offset.ToString(CultureInfo.InvariantCulture)}", null, ct);
+            $"students/{id}/overview?tzOffsetMinutes=480", null, ct);
         return Project(response, node => VocabularyStatsProjection.Overview(node, id));
     }
 
@@ -47,7 +47,7 @@ public sealed class VocabularyStatsController(
             || !QueryDate("from", out var from) || !QueryDate("to", out var to)
             || to < from || to.DayNumber - from.DayNumber + 1 > 62) return Invalid();
         var response = await proxy.SendAsync(HttpMethod.Get,
-            $"students/{id}/check-ins?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&tzOffsetMinutes={offset.ToString(CultureInfo.InvariantCulture)}", null, ct);
+            $"students/{id}/check-ins?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&tzOffsetMinutes=480", null, ct);
         return Project(response, node => VocabularyStatsProjection.CheckIns(node, id, from, to));
     }
 

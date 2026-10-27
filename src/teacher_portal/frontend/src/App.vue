@@ -64,15 +64,21 @@
 
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
         <div class="page-overline">
-          <span class="cn">词汇学习</span>
-          <span lang="en">VOCABULARY</span>
+          <span class="cn">每日学习</span>
+          <span lang="en">DAILY</span>
         </div>
+        <nav class="daily-switch" role="tablist" aria-label="每日学习模块">
+          <button type="button" role="tab" :aria-selected="dailyModule === 'vocabulary'" @click="dailyModule = 'vocabulary'">背单词</button>
+          <button type="button" role="tab" :aria-selected="dailyModule === 'listening'" @click="dailyModule = 'listening'">听课文</button>
+        </nav>
         <RecordList
+          v-if="dailyModule === 'vocabulary'"
           category="homework"
           embedded
           view-mode="vocabulary"
           @need-select-student="openStudentSelector"
         />
+        <ListeningCalendar v-else :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" teacher />
       </div>
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
@@ -132,6 +138,7 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
+import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
@@ -147,13 +154,15 @@ import { useHomework } from './composables/useHomework'
 
 type TabId = 'review' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
+const dailyModule = ref<'vocabulary' | 'listening'>('vocabulary')
+
 const landingTitle = '把每一次审核，\n都变成学生的底气。'
 
 const baseTabs = [
   { id: 'review', label: '审核', icon: 'review' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
-  { id: 'vocabulary', label: '单词', icon: 'vocabulary' },
+  { id: 'vocabulary', label: '日常', icon: 'vocabulary' },
   { id: 'me', label: '我的', icon: 'me' },
 ]
 
@@ -381,4 +390,8 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to { opacity: 0; transform: translateX(-50%) translateY(-10px); }
 }
+.daily-switch { display: flex; gap: 8px; margin: 16px 0; }
+.daily-switch button { min-height: 42px; padding: 8px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.daily-switch button[aria-selected="true"] { border-color: var(--color-brand); color: var(--color-brand); }
+.daily-switch button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 </style>
