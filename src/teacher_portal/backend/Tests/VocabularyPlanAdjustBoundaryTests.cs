@@ -135,7 +135,6 @@ public sealed class VocabularyPlanAdjustBoundaryTests
     }
 
     [Theory]
-    [InlineData("""{"version":4,"segments":[]}""", "VOCAB_PLAN_SCOPE_INVALID")]
     [InlineData("""{"version":4,"segments":"book-1"}""", "VOCAB_PLAN_SCOPE_INVALID")]
     [InlineData("""{"version":4,"segments":[{"bookId":""}]}""", "VOCAB_PLAN_SCOPE_INVALID")]
     [InlineData("""{"version":4,"segments":[{"bookId":"b","unitIds":[1]}]}""", "VOCAB_PLAN_SCOPE_INVALID")]
@@ -200,7 +199,7 @@ public sealed class VocabularyPlanAdjustBoundaryTests
         factory.StudentCalls.Select(call => $"{call.Method} {call.Path}").Should().Equal(
             $"GET /api/vocabulary/students/{Student}/plan");
         factory.StudentCalls.Should().NotContain(call => call.Path.Contains("/adopt"));
-        factory.HomeworkCalls.Should().Equal("POST /api/admin/homework/vocabulary-plan/by-plan-ids");
+        factory.HomeworkCalls.Should().BeEmpty();
     }
 
     private sealed class Factory : WebApplicationFactory<Program>

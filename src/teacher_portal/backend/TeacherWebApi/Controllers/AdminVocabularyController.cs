@@ -13,23 +13,9 @@ using TeacherWebApi.Services;
 namespace TeacherWebApi.Controllers;
 
 /// <summary>
-/// Teacher Portal BFF for vocabulary learning plan assignment, modification, revocation and
-/// catalog browsing (IKKT4Z, IKLY0R). The BFF is the authorization boundary
-/// (ADR-0002/ADR-0019): every endpoint verifies the Teacher identity, the English subject
-/// assignment and the managed-student relationship before any downstream call; the Student
-/// and Homework services trust the injected ids and never see the user JWT. Outbound JSON is
-/// always rebuilt from verified values (ADR-0002).
-///
-/// Assignment orchestration per student (IKLY0R): read the current plan and create one
-/// (actor=teacher) only when none is active. An existing active plan is never adopted or
-/// modified by the assignment: it is reported as already-assigned when it has a homework row,
-/// resumed (homework row only) when it is the unfinished result of this teacher's earlier
-/// assignment with the same parameters, and otherwise reported as hasActivePlan without any
-/// write; teachers adjust such plans through PUT plans/{planId}. A create rejected with
-/// VOCAB_PLAN_ACTIVE_EXISTS (a concurrent create won) is also hasActivePlan. One Homework
-/// request with a shared operationId then creates the check-in rows;
-/// HOMEWORK_PLAN_ALREADY_ASSIGNED is reported as already-assigned instead of a failure, and a
-/// retried request with the same operationId replays the original rows without duplicates.
+/// Authorized teacher management of continuous daily vocabulary settings.
+/// Student owns learning state; no Homework requests or reference rows are created.
+/// Existing routines are adjusted explicitly with their current version.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -44,7 +30,6 @@ public class AdminVocabularyController : ControllerBase
     private readonly VocabularyPlanProxyService _vocabulary;
     private readonly TeacherVocabularyAuthorization _statisticsAuthorization;
     private readonly VocabularyStatisticsProxyService _statistics;
-    private readonly HomeworkProxyService _homework;
     private readonly TeacherDbService _teacherDb;
     private readonly IStudentInfoFetcher _studentInfoFetcher;
     private readonly ISubjectResolver _subjectResolver;
@@ -52,7 +37,6 @@ public class AdminVocabularyController : ControllerBase
 
     public AdminVocabularyController(
         VocabularyPlanProxyService vocabulary,
-        HomeworkProxyService homework,
         TeacherDbService teacherDb,
         IStudentInfoFetcher studentInfoFetcher,
         ISubjectResolver subjectResolver,
@@ -61,7 +45,6 @@ public class AdminVocabularyController : ControllerBase
         VocabularyStatisticsProxyService statistics)
     {
         _vocabulary = vocabulary;
-        _homework = homework;
         _teacherDb = teacherDb;
         _studentInfoFetcher = studentInfoFetcher;
         _subjectResolver = subjectResolver;
@@ -70,7 +53,7 @@ public class AdminVocabularyController : ControllerBase
         _statistics = statistics;
     }
 
-    // POST /api/admin/vocabulary/assign: create plans for students without one and assign homework rows.
+    // Create settings only when the student has no active routine.
     [HttpPost("assign")]
     public async Task<IActionResult> AssignAsync(CancellationToken ct)
     {
@@ -98,10 +81,7 @@ public class AdminVocabularyController : ControllerBase
 
         // Validate the plan parameters.
         var bookId = GetString(normalized, "bookId")?.Trim();
-        if (string.IsNullOrEmpty(bookId))
-        {
-            return ErrorResult(400, "VOCAB_BOOK_ID_REQUIRED", "请选择词书");
-        }
+        bookId ??= string.Empty;
 
         var dailyNewWords = GetInt(normalized, "dailyNewWords") ?? 0;
         if (dailyNewWords is < 1 or > 200)
@@ -110,16 +90,15 @@ public class AdminVocabularyController : ControllerBase
         }
 
         var unitIds = GetStringList(normalized, "unitIds");
+        if (bookId.Length == 0 && unitIds is { Count: > 0 })
+            return ErrorResult(400, "VOCAB_BOOK_ID_REQUIRED", "A book is required when units are specified.");
         if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
         {
             return ErrorResult(400, "VOCAB_UNIT_IDS_INVALID", "单元选择包含空值");
         }
 
-        var title = GetString(normalized, "title");
-        var instructions = GetString(normalized, "assignmentInstructions");
 
-        // operationId is optional; a valid GUID may be supplied so a retried request replays
-        // the same Homework operation. Anything else is rejected.
+        // Accept the legacy operation id shape; retries converge through the one-Active constraint.
         Guid operationId;
         var operationIdText = GetString(normalized, "operationId");
         if (operationIdText is null)
@@ -185,36 +164,11 @@ public class AdminVocabularyController : ControllerBase
             entry["planId"] = resolution.PlanId.ToString();
         }
 
-        // Classify by homework rows: a plan with a row (any teacher's) is already assigned; a new
-        // plan or a resumable earlier assignment gets a row; any other active plan is left as is.
-        var assignedHomeworkByPlanId = await FindAssignedHomeworkAsync(
-            resolvedPlans.Select(item => item.Plan.PlanId).ToList(), ct);
-        var toAssign = new List<(string StudentId, Guid PlanId)>();
         foreach (var (studentId, resolution) in resolvedPlans)
         {
             var entry = entryByStudent[studentId];
-            if (assignedHomeworkByPlanId.TryGetValue(resolution.PlanId, out var existingHomeworkId))
-            {
-                entry["status"] = "alreadyAssigned";
-                entry["homeworkId"] = existingHomeworkId;
-                entry["plan"] = resolution.Snapshot.DeepClone();
-            }
-            else if (resolution.Created || resolution.Resumable)
-            {
-                entry["status"] = "created";
-                entry["plan"] = resolution.Snapshot.DeepClone();
-                toAssign.Add((studentId, resolution.PlanId));
-            }
-            else
-            {
-                entry["status"] = "hasActivePlan";
-            }
-        }
-
-        if (toAssign.Count > 0)
-        {
-            await CreateHomeworkRowsAsync(
-                gate.TeacherId!.Value, title, instructions, operationId, toAssign, entryByStudent, ct);
+            entry["status"] = resolution.Created ? "created" : "hasActivePlan";
+            entry["plan"] = resolution.Snapshot.DeepClone();
         }
 
         return Ok(new
@@ -399,8 +353,7 @@ public class AdminVocabularyController : ControllerBase
             return plan.Error;
         }
 
-        var result = await _vocabulary.EndPlanAsync(planId, gate.TeacherId!.Value, ct);
-        return ToVocabularyActionResult(result);
+        return ErrorResult(409, "VOCAB_ROUTINE_CONTINUOUS", "日常背单词持续进行，请调整学习设置");
     }
 
     // POST /api/admin/vocabulary/plans/{planId}/revoke: delete the homework row(s) referencing
@@ -420,22 +373,7 @@ public class AdminVocabularyController : ControllerBase
             return plan.Error;
         }
 
-        // Homework rows first: once they are gone the plan is no longer "assigned" anywhere,
-        // and a retry of this endpoint converges (delete is a no-op, release is idempotent).
-        var assigned = await FindAssignedHomeworkAsync(new List<Guid> { planId }, ct);
-        foreach (var homeworkId in assigned.Values)
-        {
-            using var deleteResult = await ForwardHomeworkAsync("DELETE", $"api/homework/{homeworkId}", null, ct);
-            if (!deleteResult.IsSuccessStatusCode && deleteResult.StatusCode != System.Net.HttpStatusCode.NotFound)
-            {
-                var error = await ParseHomeworkErrorAsync(deleteResult, ct);
-                return ErrorResult(
-                    (int)deleteResult.StatusCode,
-                    error.ErrorCode ?? "HOMEWORK_NOT_FOUND",
-                    error.Message ?? "作业行删除失败，无法撤销指派");
-            }
-        }
-
+        // Releasing control never deletes learning data or changes the daily routine.
         var release = await _vocabulary.ReleasePlanAsync(planId, gate.TeacherId!.Value, plan.Version, ct);
         if (!release.Success
             && release.StatusCode == 409
@@ -594,12 +532,6 @@ public class AdminVocabularyController : ControllerBase
         /// <summary>The plan was created by this request.</summary>
         public bool Created { get; init; }
 
-        /// <summary>
-        /// The active plan is the unfinished result of this teacher's earlier assignment with the
-        /// same parameters (controller=Teacher, controllerTeacherId=current teacher); it only
-        /// needs its homework row when it has none yet.
-        /// </summary>
-        public bool Resumable { get; init; }
     }
 
     /// <summary>
@@ -641,8 +573,6 @@ public class AdminVocabularyController : ControllerBase
             {
                 PlanId = activePlanId,
                 Snapshot = active,
-                Resumable = IsControlledByTeacher(active, teacherId)
-                    && !ParametersDiffer(active, bookId, unitIds, dailyNewWords),
             };
         }
 
@@ -678,271 +608,6 @@ public class AdminVocabularyController : ControllerBase
     }
 
     /// <summary>True when the plan is controlled by the given teacher.</summary>
-    private static bool IsControlledByTeacher(JsonObject plan, Guid teacherId)
-    {
-        var controller = plan["controller"] is JsonValue controllerValue
-            && controllerValue.TryGetValue<string>(out var parsedController)
-                ? parsedController
-                : null;
-        if (!string.Equals(controller, "Teacher", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        return plan["controllerTeacherId"] is JsonValue teacherValue
-            && teacherValue.TryGetValue<string>(out var teacherIdText)
-            && Guid.TryParse(teacherIdText, out var controllerTeacherId)
-            && controllerTeacherId == teacherId;
-    }
-
-    /// <summary>Compares the requested parameters with the active plan.</summary>
-    private static bool ParametersDiffer(JsonObject active, string bookId, List<string>? unitIds, int dailyNewWords)
-    {
-        var planBookId = active["bookId"] is JsonValue bookValue && bookValue.TryGetValue<string>(out var parsed)
-            ? parsed
-            : null;
-        if (!string.Equals(planBookId, bookId, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        var planDaily = active["dailyNewWords"] is JsonValue dailyValue && dailyValue.TryGetValue<int>(out var parsedDaily)
-            ? parsedDaily
-            : -1;
-        if (planDaily != dailyNewWords)
-        {
-            return true;
-        }
-
-        var requestedUnits = unitIds ?? new List<string>();
-        var planUnits = new List<string>();
-        if (active["unitIds"] is JsonArray units)
-        {
-            foreach (var unit in units)
-            {
-                if (unit is JsonValue unitValue && unitValue.TryGetValue<string>(out var unitId))
-                {
-                    planUnits.Add(unitId);
-                }
-            }
-        }
-
-        return !new HashSet<string>(planUnits, StringComparer.OrdinalIgnoreCase)
-            .SetEquals(requestedUnits);
-    }
-
-    /// <summary>
-    /// Looks up existing VocabularyPlan homework rows for the given plans.
-    /// Returns plan id to homework id; transport failures yield an empty map so the caller's
-    /// follow-up request decides the outcome.
-    /// </summary>
-    private async Task<Dictionary<Guid, string>> FindAssignedHomeworkAsync(IReadOnlyList<Guid> planIds, CancellationToken ct)
-    {
-        var assigned = new Dictionary<Guid, string>();
-        if (planIds.Count == 0)
-        {
-            return assigned;
-        }
-
-        var body = new JsonObject
-        {
-            ["planIds"] = new JsonArray(planIds.Select(id => JsonValue.Create(id.ToString())!).ToArray()),
-        };
-        var response = await ForwardHomeworkAsync(
-            "POST", "api/admin/homework/vocabulary-plan/by-plan-ids", HomeworkJsonParser.ToJsonContent(body), ct);
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                return assigned;
-            }
-
-            var envelope = await ParseJsonObjectAsync(response, ct);
-            if (envelope?["data"]?["items"] is JsonArray items)
-            {
-                foreach (var item in items)
-                {
-                    if (item is not JsonObject row
-                        || row["planId"] is not JsonValue planValue
-                        || !planValue.TryGetValue<string>(out var planIdText)
-                        || !Guid.TryParse(planIdText, out var rowPlanId)
-                        || row["id"] is not JsonValue idValue
-                        || !idValue.TryGetValue<string>(out var homeworkId))
-                    {
-                        continue;
-                    }
-                    assigned.TryAdd(rowPlanId, homeworkId);
-                }
-            }
-        }
-
-        return assigned;
-    }
-
-    /// <summary>
-    /// Creates the homework rows for the students whose plans are ready. Conflicts and
-    /// failures are written into the per-student result entries; a transport failure is
-    /// reported as retryable (the same operationId replays without duplicates).
-    /// </summary>
-    private async Task CreateHomeworkRowsAsync(
-        Guid teacherId,
-        string? title,
-        string? instructions,
-        Guid operationId,
-        List<(string StudentId, Guid PlanId)> toAssign,
-        Dictionary<string, JsonObject> entryByStudent,
-        CancellationToken ct)
-    {
-        var body = new JsonObject
-        {
-            ["teacherId"] = teacherId.ToString(),
-            ["title"] = title,
-            ["assignmentInstructions"] = instructions,
-            ["items"] = new JsonArray(toAssign
-                .Select(item => (JsonNode)new JsonObject
-                {
-                    ["studentId"] = item.StudentId,
-                    ["planId"] = item.PlanId.ToString(),
-                })
-                .ToArray()),
-            ["operationId"] = operationId.ToString(),
-        };
-
-        HttpResponseMessage? response = null;
-        try
-        {
-            response = await ForwardHomeworkAsync(
-                "POST", "api/admin/homework/vocabulary-plan", HomeworkJsonParser.ToJsonContent(body), ct);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception error)
-        {
-            _logger.LogWarning(
-                "Vocabulary homework creation failed at the Homework service. OperationId={OperationId}, ErrorType={ErrorType}",
-                operationId, error.GetType().Name);
-        }
-
-        if (response is null)
-        {
-            foreach (var (studentId, _) in toAssign)
-            {
-                var entry = entryByStudent[studentId];
-                entry["status"] = "failed";
-                entry["errorCode"] = "VOCAB_SERVICE_UNAVAILABLE";
-                entry["message"] = "作业服务暂时不可用，请重试（不会产生重复作业）";
-            }
-            return;
-        }
-
-        using (response)
-        {
-            var envelope = await ParseJsonObjectAsync(response, ct);
-            var succeeded = false;
-            if (response.IsSuccessStatusCode)
-            {
-                // A 2xx response without an explicit success flag counts as success; an explicit
-                // success=false envelope is treated as an error even over HTTP 200.
-                succeeded = envelope?["success"] is not JsonValue flag
-                    || (flag.TryGetValue<bool>(out var ok) && ok);
-            }
-
-            if (succeeded)
-            {
-                var homeworkIds = new List<string>();
-                if (envelope?["data"]?["homework_ids"] is JsonArray ids)
-                {
-                    foreach (var id in ids)
-                    {
-                        if (id is JsonValue idValue && idValue.TryGetValue<string>(out var homeworkId))
-                        {
-                            homeworkIds.Add(homeworkId);
-                        }
-                    }
-                }
-
-                for (var index = 0; index < toAssign.Count; index++)
-                {
-                    var entry = entryByStudent[toAssign[index].StudentId];
-                    if (index < homeworkIds.Count)
-                    {
-                        entry["homeworkId"] = homeworkIds[index];
-                    }
-                }
-                return;
-            }
-
-            // Conflict handling: ALREADY_ASSIGNED is a per-plan fact, OPERATION_CONFLICT means the
-            // operationId was replayed with a different payload and the caller must regenerate it.
-            var errorCode = (envelope?["errorCode"] as JsonValue) is { } codeValue
-                && codeValue.TryGetValue<string>(out var parsedCode)
-                    ? parsedCode
-                    : null;
-            var errorMessage = (envelope?["message"] as JsonValue) is { } messageValue
-                && messageValue.TryGetValue<string>(out var parsedMessage)
-                    ? parsedMessage
-                    : null;
-            if (response.StatusCode == System.Net.HttpStatusCode.Conflict
-                && errorCode == "HOMEWORK_PLAN_ALREADY_ASSIGNED")
-            {
-                var refreshed = await FindAssignedHomeworkAsync(toAssign.Select(item => item.PlanId).ToList(), ct);
-                foreach (var (studentId, planId) in toAssign)
-                {
-                    var entry = entryByStudent[studentId];
-                    if (refreshed.TryGetValue(planId, out var homeworkId))
-                    {
-                        entry["status"] = "alreadyAssigned";
-                        entry["homeworkId"] = homeworkId;
-                    }
-                    else
-                    {
-                        entry["status"] = "failed";
-                        entry["errorCode"] = "HOMEWORK_PLAN_ALREADY_ASSIGNED";
-                        entry["message"] = "该计划已被布置，请刷新后重试";
-                    }
-                }
-                return;
-            }
-
-            foreach (var (studentId, _) in toAssign)
-            {
-                var entry = entryByStudent[studentId];
-                entry["status"] = "failed";
-                entry["errorCode"] = errorCode ?? "VOCAB_SERVICE_UNAVAILABLE";
-                entry["message"] = errorMessage ?? "作业布置失败，请重试";
-            }
-        }
-    }
-
-    private Task<HttpResponseMessage> ForwardHomeworkAsync(string method, string path, HttpContent? content, CancellationToken ct) =>
-        _homework.ForwardWithPathAsync(method, path, content, ct);
-
-    private static async Task<JsonObject?> ParseJsonObjectAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        try
-        {
-            var body = await response.Content.ReadAsStringAsync(ct);
-            return string.IsNullOrWhiteSpace(body) ? null : JsonNode.Parse(body) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static async Task<(string? ErrorCode, string? Message)> ParseHomeworkErrorAsync(
-        HttpResponseMessage response, CancellationToken ct)
-    {
-        var envelope = await ParseJsonObjectAsync(response, ct);
-        var code = envelope?["errorCode"] as JsonValue;
-        var message = envelope?["message"] as JsonValue;
-        return (
-            code is not null && code.TryGetValue<string>(out var parsedCode) ? parsedCode : null,
-            message is not null && message.TryGetValue<string>(out var parsedMessage) ? parsedMessage : null);
-    }
-
     private static (List<string> CanonicalIds, int UnauthorizedCount) CanonicalizeStudents(
         List<StudentInfo> managedStudents,
         List<string> requestedStudentIds)
@@ -1035,7 +700,7 @@ public class AdminVocabularyController : ControllerBase
             return (null, null);
         }
         var invalid = ErrorResult(400, "VOCAB_PLAN_SCOPE_INVALID", "词书范围格式无效");
-        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20)
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count > 20)
         {
             return (null, invalid);
         }

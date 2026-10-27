@@ -42,7 +42,7 @@ export interface VocabularyPlans { active: VocabularyPlan | null; latestFinished
 
 /** Ordered books of a plan; a response without segments is one book. */
 export const planSegments = (plan: VocabularyPlan): VocabularyPlanSegment[] =>
-  plan.segments?.length ? plan.segments : [{ bookId: plan.bookId, unitIds: plan.unitIds }]
+  plan.segments ?? (plan.bookId ? [{ bookId: plan.bookId, unitIds: plan.unitIds }] : [])
 
 const isoInstant = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
 /**

@@ -37,8 +37,8 @@ export function useVocabularyPlanCatalog(plans: Ref<(VocabPlan | null)[]>, owner
     if (failed) catalogError.value = '词书名称或单元未刷新，保留已读取名称；缺失名称显示编号'
     catalogLoading.value = false
   }
-  const bookName = (plan: VocabPlan) => books.value.find(book => book.id === plan.bookId)?.bookName || plan.bookId
-  const bookNameMissing = (plan: VocabPlan) => !books.value.some(book => book.id === plan.bookId && book.bookName)
+  const bookName = (plan: VocabPlan) => books.value.find(book => book.id === plan.bookId)?.bookName || plan.bookId || '日常背单词'
+  const bookNameMissing = (plan: VocabPlan) => !!plan.bookId && !books.value.some(book => book.id === plan.bookId && book.bookName)
   const segmentUnitNames = (segment: VocabPlanSegment) => (segment.unitIds ?? []).map(id => {
     const unit = units.value[segment.bookId]?.find(unit => unit.id === id)
     return unit ? getVocabUnitDisplayName(unit) : `${id}（名称暂不可用）`

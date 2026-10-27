@@ -40,17 +40,18 @@ public sealed partial class VocabularyLearningService
             tasks.NewRequired = Math.Min(day.NewWordsTarget, day.NewWordsLearned + selected.Count);
             day.NewWordsExhausted = newWords.Count == 0;
 
-            // Reserve the independent review group first. A word never occupies both groups.
+            // All learned cards are eligible, ordered by due time: due first, then early reviews.
+            // Reserve the independent review group first; never repeat a word across groups.
             var newWordKeys = tasks.NewKeys.Select(key => key.WordKey).ToHashSet(StringComparer.Ordinal);
-            var due = day.ReviewedInScope.Concat(day.DueInScope).Where(keys.Contains).Where(key => !newWordKeys.Contains(key.WordKey)).ToList();
+            var due = day.ReviewedInScope.Concat(day.DueInScope).Where(key => !newWordKeys.Contains(key.WordKey)).ToList();
             MemoryCardCursor? cursor = null;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var page = await _cardRepository.GetDuePageAsync(plan.StudentId, now, cursor, ReviewScanLimit, cancellationToken).ConfigureAwait(false);
+                var page = await _cardRepository.GetDuePageAsync(plan.StudentId, DateTimeOffset.MaxValue, cursor, ReviewScanLimit, cancellationToken).ConfigureAwait(false);
                 if (page.Count == 0) break;
                 due.AddRange(page.Select(card => new CardKey(card.WordKey, card.MeaningKey))
-                    .Where(key => keys.Contains(key) && !newWordKeys.Contains(key.WordKey)));
+                    .Where(key => !newWordKeys.Contains(key.WordKey)));
                 var last = page[^1];
                 cursor = new(last.DueAt, last.WordKey, last.MeaningKey);
             }

@@ -1,5 +1,11 @@
 # VocabularyPlan — 词汇学习计划与 Lexarbor 词库客户端
 
+## Current daily settings contract
+
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+Plans now represent continuous daily settings. `segments: []` is valid for create/update and means review-only; no catalog read is needed for that scope. The legacy bookId is empty, unitIds is null and totalWords is zero. A nonempty scope still validates its book/unit contents. Student/Teacher ownership and optimistic versions are preserved. The public end endpoint returns 409 VOCAB_ROUTINE_CONTINUOUS without a write; Completed/Ended are historical only. Existing ids and daily history are retained. The historical lifecycle descriptions below are superseded where they require a book or allow ending.
+
 > 状态规则的唯一权威位置是 [ADR-0019 统一语义模型](../../../../../../docs/adr/0019-vocabulary-learning-context.md)；
 > 术语见 [docs/contexts/vocabulary-learning/CONTEXT.md](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)。
 > 本文档只记录接口契约、错误码与实现事实，不复制状态规则。

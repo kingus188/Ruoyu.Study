@@ -10,7 +10,7 @@ public sealed class VocabPlanModel
 
     public Guid StudentId { get; set; }
 
-    /// <summary>有序书段列表（至少一段，同一 bookId 至多一段）；新词按书段顺序挑选。</summary>
+    /// <summary>Ordered new-word scope; empty means review-only. Each book occurs at most once.</summary>
     public List<VocabPlanSegment> Segments { get; set; } = [];
 
     /// <summary>第一个书段的 bookId（兼容单书字段）；赋值只改第一个书段。</summary>
@@ -27,7 +27,7 @@ public sealed class VocabPlanModel
         set => SetFirstSegment(Segments.Count > 0 ? Segments[0] with { UnitIds = value } : new VocabPlanSegment(string.Empty, value));
     }
 
-    /// <summary>每日新词数量，1–200。</summary>
+    /// <summary>Compatibility field name for the daily per-group word limit, 1-200.</summary>
     public int DailyNewWords { get; set; }
 
     public VocabPlanController Controller { get; set; }

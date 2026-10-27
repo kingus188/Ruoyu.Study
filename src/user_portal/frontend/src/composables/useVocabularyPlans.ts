@@ -34,6 +34,7 @@ export function useVocabularyPlans() {
   const educationLevel = ref('')
   const grade = ref('')
   const ready = ref(false)
+  const reviewOnly = ref(false)
   let generation = 0
   let unitsGeneration = 0
   let disposed = false
@@ -48,7 +49,7 @@ export function useVocabularyPlans() {
   const usedElsewhere = (id: string) => segments.value.some((row, index) => index !== segmentIndex.value && row.bookId === id)
   const sameUnits = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every((id, index) => id === right[index])
   /** The drafts with the selected row's current edits applied. */
-  const drafts = (): PlanSegmentDraft[] => segments.value.map((row, index) =>
+  const drafts = (): PlanSegmentDraft[] => reviewOnly.value ? [] : segments.value.map((row, index) =>
     index === segmentIndex.value ? { ...row, bookId: bookId.value, unitIds: [...unitIds.value] } : row)
   const scopeChanged = computed(() => {
     const active = plans.value.active
@@ -58,14 +59,14 @@ export function useVocabularyPlans() {
       segment.bookId !== current[index]!.bookId || !sameUnits(segment.unitIds ?? [], current[index]!.unitIds))
   })
   // Each locked book is unchanged, extended at the end of its units, or turned into the whole book.
-  const expansionValid = computed(() => drafts().every(row => !row.locked || !row.unitIds.length
+  const expansionValid = computed(() => (!plans.value.active || drafts().length >= planSegments(plans.value.active).length) && drafts().every(row => !row.locked || !row.unitIds.length
     || (row.lockedUnitIds.length > 0 && row.unitIds.length >= row.lockedUnitIds.length && sameUnits(row.unitIds.slice(0, row.lockedUnitIds.length), row.lockedUnitIds))))
   const canSave = computed(() => {
     if (saving.value || loading.value || unitsLoading.value || !ready.value || drafts().some(row => !row.bookId)) return false
     const active = plans.value.active
-    if (!teacherControlled.value) return unitsReady.value
+    if (!teacherControlled.value) return reviewOnly.value || unitsReady.value
     if (!scopeChanged.value) return dailyNewWords.value > active!.dailyNewWords
-    return expansionValid.value && unitsReady.value && dailyNewWords.value >= active!.dailyNewWords
+    return expansionValid.value && (reviewOnly.value || unitsReady.value) && dailyNewWords.value >= active!.dailyNewWords
   })
   const filteredBooks = computed(() => books.value.filter(book =>
     (!category.value || book.category === category.value) &&
@@ -140,6 +141,8 @@ export function useVocabularyPlans() {
       segments.value = state.active ? planSegments(state.active).map(segment => ({
         bookId: segment.bookId, unitIds: [...(segment.unitIds ?? [])], locked, lockedUnitIds: locked ? [...(segment.unitIds ?? [])] : [],
       })) : [{ bookId: '', unitIds: [], locked: false, lockedUnitIds: [] }]
+      reviewOnly.value = !!state.active && planSegments(state.active).length === 0
+      if (!segments.value.length) segments.value = [{ bookId: '', unitIds: [], locked: false, lockedUnitIds: [] }]
       segmentIndex.value = 0
       bookId.value = segments.value[0]!.bookId
       unitIds.value = [...segments.value[0]!.unitIds]
@@ -197,17 +200,17 @@ export function useVocabularyPlans() {
     await loadUnits()
   }
 
-  async function mutate(end = false) {
+  async function mutate() {
     if (!studentId.value || saving.value || loading.value || unitsLoading.value || !ready.value) return
     const active = plans.value.active
-    const expanding = !end && teacherControlled.value && scopeChanged.value
-    if (!end && (!teacherControlled.value || expanding) && !unitsReady.value) return
-    if (teacherControlled.value && (end || (expanding ? !expansionValid.value || dailyNewWords.value < active!.dailyNewWords
-      : dailyNewWords.value <= active!.dailyNewWords))) {
-      error.value = '老师控制的计划只能追加词书或单元、提高每日新词数量'; return
+    const expanding = teacherControlled.value && scopeChanged.value
+    if ((!teacherControlled.value || expanding) && !reviewOnly.value && !unitsReady.value) return
+    if (teacherControlled.value && (expanding ? !expansionValid.value || dailyNewWords.value < active!.dailyNewWords
+      : dailyNewWords.value <= active!.dailyNewWords)) {
+      error.value = '老师控制的计划只能追加词书或单元、提高每组词数'; return
     }
-    if (!end && (drafts().some(row => !row.bookId) || !Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200)) {
-      error.value = '请选择词书，每日新词数量须为 1–200 的整数'; return
+    if ((drafts().some(row => !row.bookId) || !Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200)) {
+      error.value = '请选择新词范围或只复习，每组词数须为 1–200 的整数'; return
     }
     const rows = drafts()
     // One book on both sides keeps the original bookId / unitIds contract; otherwise send the whole list.
@@ -221,15 +224,15 @@ export function useVocabularyPlans() {
     notice.value = ''
     let refresh = false
     try {
-      const path = active ? `plans/${encodeURIComponent(active.id)}${end ? '/end' : ''}?studentId=${encodeURIComponent(id)}` :
+      const path = active ? `plans/${encodeURIComponent(active.id)}?studentId=${encodeURIComponent(id)}` :
         `students/${encodeURIComponent(id)}/plans`
-      const body = end ? {} : teacherControlled.value
+      const body = teacherControlled.value
         ? { version: active!.version, ...(expanding ? listBody : {}), dailyNewWords: dailyNewWords.value }
         : { ...(active ? { version: active.version } : {}), ...(single ? { bookId: rows[0]!.bookId, unitIds: [...rows[0]!.unitIds] } : listBody),
           dailyNewWords: dailyNewWords.value }
-      await request(path, controller, active && !end ? 'PUT' : 'POST', body)
+      await request(path, controller, active ? 'PUT' : 'POST', body)
       if (!current(epoch, id) || controller.signal.aborted) return
-      notice.value = end ? '计划已结束' : active ? '计划已更新' : '计划已创建'
+      notice.value = active ? '计划已更新' : '计划已创建'
       refresh = true
     } catch (failure) {
       if (!current(epoch, id) || controller.signal.aborted) return
@@ -251,14 +254,15 @@ export function useVocabularyPlans() {
     requests.clear()
     plans.value = { active: null, latestFinished: null }
     books.value = []; units.value = []; bookId.value = ''; unitIds.value = []; segments.value = []; segmentIndex.value = 0
+    reviewOnly.value = false
     dailyNewWords.value = 20; category.value = ''; educationLevel.value = ''; grade.value = ''
     loading.value = false; saving.value = false; unitsLoading.value = false; unitsReady.value = false; ready.value = false
     error.value = ''; notice.value = ''
   }
   watch(studentId, () => { reset(); void reload() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
+  return { reviewOnly, studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
     bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled, filteredBooks,
     segments, segmentIndex, currentLocked, wholeBookLocked, lockedUnit, usedElsewhere, scopeChanged, expansionValid, canSave,
-    values, reload, selectBook, selectSegment, addSegment, removeSegment, save: () => mutate(), end: () => mutate(true) }
+    values, reload, selectBook, selectSegment, addSegment, removeSegment, save: () => mutate() }
 }

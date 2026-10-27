@@ -20,6 +20,67 @@ public sealed class VocabularyDailyTasksPostgresTests
     private const string Previous = "20261025000000_AddTextbookListeningSessions";
 
     [Fact]
+    public async Task ConcurrentFirstDailyVisitsCreateOneRoutineAndOneDailySnapshot()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        await fixture.StartHttpAsync();
+        var path = $"/api/vocabulary/students/{fixture.StudentId}/today?localDate=2026-10-11&tzOffsetMinutes=480";
+        var responses = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => fixture.Client.GetAsync(path)));
+        var ids = new List<Guid>();
+        foreach (var response in responses)
+        {
+            using (response)
+            {
+                response.EnsureSuccessStatusCode();
+                var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+                ids.Add(data.GetProperty("planId").GetGuid());
+            }
+        }
+        Assert.Single(ids.Distinct());
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan"));
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
+        Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day WHERE completed_at IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task ReviewOnlyUpgradePreservesCardsAndPastCheckInsAcrossRepeatedStartup()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var plan = await fixture.PlanAsync(VocabPlanStatus.Active);
+        for (var index = 0; index < 4; index++)
+        {
+            await fixture.CardAsync($"word-{index}", "meaning", plan, due: DateTimeOffset.UtcNow.AddDays(index + 1));
+            await fixture.QuestionAsync(plan, word: $"word-{index}", meaning: "meaning", wordId: $"word-{index}", meaningId: $"meaning-{index}");
+        }
+        await fixture.ExecuteAsync($"""
+            INSERT INTO vocab_plan_day(plan_id,local_date,new_words_target,new_words_learned,due_in_scope,reviewed_in_scope,
+                completed_at,new_words_exhausted,version,created_at,updated_at)
+            VALUES ('{plan}','2026-10-10',2,2,'[]','[]','2026-10-10T12:00:00Z',true,4,now(),now());
+            UPDATE vocab_plan SET segments='[]', book_id='', unit_ids=NULL, total_words=0, daily_new_words=2 WHERE id='{plan}';
+            """);
+        const string history = """
+            SELECT jsonb_build_object(
+              'cards',(SELECT jsonb_agg(to_jsonb(c) ORDER BY word_key) FROM vocab_memory_card c),
+              'pastDays',(SELECT jsonb_agg(to_jsonb(d)) FROM vocab_plan_day d WHERE local_date='2026-10-10'),
+              'questions',(SELECT jsonb_agg(to_jsonb(q) ORDER BY id) FROM vocab_issued_question q))::text
+            """;
+        var before = await fixture.ScalarAsync(history);
+        await using (var context = fixture.Context())
+        {
+            await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
+            await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
+            Assert.Empty((await new VocabPlanRepository(context).FindByIdAsync(plan))!.Segments);
+        }
+        await fixture.StartHttpAsync();
+        using var response = await fixture.Client.GetAsync($"/api/vocabulary/students/{fixture.StudentId}/today?localDate=2026-10-11&tzOffsetMinutes=480");
+        response.EnsureSuccessStatusCode();
+        var today = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        Assert.Equal(2, today.GetProperty("learning").GetProperty("required").GetInt32());
+        Assert.Equal(2, today.GetProperty("review").GetProperty("inScopeRequired").GetInt32());
+        Assert.Equal(before, await fixture.ScalarAsync(history));
+    }
+
+    [Fact]
     public async Task ConcurrentIssuanceAndDuplicateAnswersKeepOneQuestionAndOneProgressIncrement()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();

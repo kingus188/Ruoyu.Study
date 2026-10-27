@@ -298,14 +298,14 @@ test('overview with an active plan offers 调整计划 that emits the plan id; w
       await settle()
       const view = c.render()
       if (withActive) {
-        assert.match(view.text, /学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每日新词/)
-        assert.equal(view.button('去新建任务'), undefined)
+        assert.match(view.text, /学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每组词数/)
+        assert.equal(view.button('设置日常背单词'), undefined)
         view.button('调整计划').props.onClick()
         assert.deepEqual(h.events.at(-1), ['adjust-plan', 'plan-student-b'])
       } else {
         assert.match(view.text, /没有进行中的计划/)
         assert.equal(view.button('调整计划'), undefined)
-        view.button('去新建任务').props.onClick()
+        view.button('设置日常背单词').props.onClick()
         assert.deepEqual(h.events.at(-1), ['create-task'])
       }
     } finally { c.stop() }
@@ -314,7 +314,7 @@ test('overview with an active plan offers 调整计划 that emits the plan id; w
 
 // ===== 计划详情：按控制方显示操作 =====
 
-test('student-controlled plan detail offers adjust and end with an explanation and never offers revoke', async () => {
+test('student-controlled daily settings offer adjustment without end or revoke', async () => {
   const plan = activePlan('student-b', 'Student')
   const h = harness({ detailPlan: plan })
   const props = vue.reactive({ visible: true, planId: plan.id, studentId: 'student-b' })
@@ -322,15 +322,15 @@ test('student-controlled plan detail offers adjust and end with an explanation a
   try {
     await settle()
     const view = c.render()
-    assert.match(view.text, /这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每日新词，不能缩小范围或结束计划/)
+    assert.match(view.text, /这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每组词数，不能缩小范围/)
     assert.ok(view.button('调整计划'))
-    assert.ok(view.button('结束计划'))
+    assert.equal(view.button('结束计划'), undefined)
     assert.equal(view.button('撤销指派'), undefined)
     assert.doesNotMatch(view.text, /撤销指派（/)
   } finally { c.stop() }
 })
 
-test('teacher-controlled plan detail offers adjust and end side by side and revoke as a confirmed text link', async () => {
+test('teacher-controlled daily settings offer adjustment and confirmed control release without end', async () => {
   const plan = activePlan('student-b', 'Teacher')
   const h = harness({ detailPlan: plan })
   const c = h.component('VocabPlanDetailModal', vue.reactive({ visible: true, planId: plan.id, studentId: 'student-b' }))
@@ -338,10 +338,10 @@ test('teacher-controlled plan detail offers adjust and end side by side and revo
     await settle()
     const view = c.render()
     assert.ok(view.button('调整计划'))
-    assert.ok(view.button('结束计划'))
+    assert.equal(view.button('结束计划'), undefined)
     const revoke = view.button('撤销指派')
     assert.equal(revoke.props.class, 'revoke-link', 'revoke is a text link, not a full-width button')
-    assert.match(view.text, /这是教师控制的计划。学生只能追加词书或单元、调高每日新词；撤销指派会把计划交还学生/)
+    assert.match(view.text, /这是教师控制的计划。学生只能追加词书或单元、调高每组词数；撤销指派会把计划交还学生/)
     assert.doesNotMatch(view.text, /这是学生自己建的计划/)
     revoke.props.onClick(); await settle()
     assert.equal(c.ui.showRevokeConfirm.value, true, 'revoking still asks for confirmation')
@@ -388,5 +388,25 @@ test('overview renders true four-stage proportions, catalog names and the counti
     assert.equal(segments[2].width, 0)
     assert.equal(segments[0].width, 2 / 3 * 100)
     assert.match(c.render().text, /其他阶段来自全部学习历史/)
+  } finally { c.stop() }
+})
+
+test('review-only creation clears a previously selected new-word scope and needs no homework title', async () => {
+  const h = harness({ withPlan: [] })
+  const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary' })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    c.ui.selectedBookId.value = 'book-a'; await settle()
+    c.ui.selectedUnitIds.value = ['unit-a']
+    c.ui.reviewOnly.value = true
+    c.ui.dailyNewWords.value = 12
+    assert.equal(c.ui.title.value, '')
+    assert.equal(c.ui.canSubmit.value, true)
+    await c.ui.handleSubmit()
+    const request = h.requests.find(request => request.url.endsWith('/assign'))
+    assert.equal(request.body.bookId, '')
+    assert.deepEqual(request.body.unitIds, [])
+    assert.equal(request.body.dailyNewWords, 12)
   } finally { c.stop() }
 })

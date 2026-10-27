@@ -113,7 +113,7 @@ test('日常 shows its modules above the vocabulary sections and 听课文 hosts
     assert.equal(view.named('/DailyModules.vue')[0].props.active, 'vocabulary')
     assert.equal(view.named('/VocabularyLearning.vue').length, 1)
     assert.equal(view.named('/TextbookAudio.vue').length, 0)
-    assert.match(view.text, /今日/); assert.match(view.text, /计划/); assert.match(view.text, /统计/)
+    assert.match(view.text, /今日/); assert.match(view.text, /学习设置/); assert.match(view.text, /统计/)
     assert.doesNotMatch(view.text, /教材录音/)
     assert.equal(h.unlocks.length, 0)
     app.ui.setDailyModule('listening'); await settle()

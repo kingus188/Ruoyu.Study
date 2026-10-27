@@ -1,5 +1,11 @@
 # 学生词汇计划管理
 
+## Continuous daily learning settings
+
+Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+The daily vocabulary task persists independently of Homework. Settings allow an explicit empty segments list for review-only, preserving the existing id, controller and version. The student settings page offers review-only or an ordered new-word scope and a per-group word count. There is no end action; legacy end requests return 409 VOCAB_ROUTINE_CONTINUOUS after ownership checks. Teacher-controlled scope may only be expanded by the student, including from an empty scope. Historic completed/ended settings remain read-only. These rules supersede minimum-scope and end actions described below.
+
 学生端“背单词”入口提供选书、选单元、创建、查看、修改和结束计划。浏览器只访问 User Portal BFF；每日学习与发题见[每日学习](./DailyLearning.md)，统计与作业卡片见[统计与作业进度](./Statistics.md)。
 
 计划状态与控制权规则引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)；下游 DTO、错误码、整书和省略字段语义引用 [Student VocabularyPlan](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/VocabularyPlan.md)，不在本门户维护第二套规则。创建入口沿用 Student 的 UTC 开始日期，未传时区。

@@ -43,5 +43,5 @@ Periodic Check-In 中某个 Student 在某一学习日的 Submission。
 _Avoid_: Homework Detail、Upload Record
 
 **Vocabulary Plan Homework**:
-引用一个 Vocabulary Learning Plan 的 Homework 类型。Homework 只保存计划标识（planId），不拥有计划的参数、进度或打卡统计——这些由 Vocabulary Learning 上下文拥有（ADR-0019），统计由 Portal 按 planId 向该上下文查询。计划存在性与归属由 Teacher Portal 在布置前校验。该类型不能提交、批阅、批注或每日打卡；删除 homework 行即释放计划引用。
+历史上引用 Vocabulary Learning Plan 的作业类型，只为审计保留。背单词已作为独立日常任务持续进行；不再创建该类型，不进入作业查询、数量统计或分页（ADR-0024）。
 _Avoid_: Plan Progress、Check-In Statistics、Daily Submission

@@ -145,7 +145,7 @@ public sealed class VocabularyLearningHttpEndpointTests
             $"/api/vocabulary/students/{Guid.NewGuid()}/today?localDate={Day:yyyy-MM-dd}&tzOffsetMinutes=0");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        await AssertEnvelopeAsync(response, "VOCAB_PLAN_NOT_FOUND");
+        await AssertEnvelopeAsync(response, "VOCAB_STUDENT_NOT_FOUND");
     }
 
     [Fact]

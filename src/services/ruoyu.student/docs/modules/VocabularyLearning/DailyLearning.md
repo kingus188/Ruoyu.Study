@@ -1,5 +1,13 @@
 # DailyLearning — 每日新词与复习编排、出题与判分
 
+## Current daily routine contract
+
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+The first today request for an existing student without Active settings creates one review-only routine with N=20; it does not reactivate or erase ended history. Repeated/concurrent visits converge on one Active id. Missing students return VOCAB_STUDENT_NOT_FOUND. Existing Active settings and already saved daily lists are reused.
+
+Each group has a limit N. New words come only from the explicit scope. Independent review reserves up to N distinct learned words from all history, due-time order first; the remaining learned words fill the learning-group gap, including not-yet-due cards. No cross-group/new-word duplication, no automatic catalog-wide new learning, no duplicate padding when history is insufficient. Every real review updates FSRS normally; fill progress does not become new-word progress. Saved daily assignments and completedAt never reset. This replaces the scope-only/due-only selection and no-Active rejection descriptions below. Extra batches remain optional new-word batches.
+
 > 状态规则的唯一权威位置是 [ADR-0019 统一语义模型](../../../../../../docs/adr/0019-vocabulary-learning-context.md)；
 > 术语见 [docs/contexts/vocabulary-learning/CONTEXT.md](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)。
 > 本文档只记录接口契约、错误码、配置与实现事实，不复制状态规则。

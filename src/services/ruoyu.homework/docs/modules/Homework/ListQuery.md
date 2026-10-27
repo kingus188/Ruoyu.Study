@@ -1,5 +1,11 @@
 # 作业清单查询
 
+## Vocabulary is excluded before counting
+
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+Both student lists and teacher task summaries exclude legacy VocabularyPlan rows before status counts, aggregation and pagination. An explicit VocabularyPlan filter returns an empty list. Historical rows remain stored; new creation returns 410 HOMEWORK_VOCABULARY_RETIRED. This replaces any previous statement that all three task types enter the same list.
+
 `GET /api/homework` 查询一个学生的作业，由 Portal 在请求边界验证学生归属。数据主责仍在 Homework；详情、提交和批阅契约保持独立。
 
 ## 请求

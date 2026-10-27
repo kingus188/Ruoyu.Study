@@ -1,0 +1,57 @@
+// Actual student production build and local synthetic API; no external services or credentials.
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { spawn } = require('node:child_process')
+const { chromium } = require('playwright')
+const root = path.resolve(__dirname, '../..')
+let fixture, browser
+async function main() {
+  fixture = spawn(process.execPath, ['tests/frontend/vocabulary-fixture.cjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
+  const base = await new Promise((resolve, reject) => {
+    fixture.stdout.on('data', chunk => { const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/); if (match) resolve(match[0]) })
+    fixture.once('exit', code => reject(new Error(`Fixture exited ${code}`)))
+  })
+  browser = await chromium.launch({ headless: true })
+  for (const width of [390, 1280]) {
+    await fetch(base + '/__control', { method: 'POST', body: JSON.stringify({ reset: true }) })
+    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } })
+    const errors = [], external = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('request', request => { if (!request.url().startsWith(base) && !/^(blob:|data:)/.test(request.url())) external.push(request.url()) })
+    await page.addInitScript(() => {
+      const token = `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 }))}.fixture`
+      const students = [{ id: '11111111-1111-1111-1111-111111111111', name: 'Routine learner', isDefault: true }]
+      localStorage.setItem('authToken', token)
+      localStorage.setItem('userData', JSON.stringify({ userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true }))
+      localStorage.setItem('lastSelectedStudentId', students[0].id)
+    })
+    await page.goto(base)
+    await page.getByRole('button', { name: '日常', exact: true }).click()
+    await page.getByRole('tab', { name: '学习设置', exact: true }).click()
+    await page.getByText('只复习已学词', { exact: true }).first().waitFor()
+    assert.equal(await page.getByRole('button', { name: '结束计划', exact: true }).count(), 0)
+    await page.getByRole('spinbutton', { name: '每组词数', exact: true }).fill('12')
+    const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/api/vocabulary/plans/'))
+    await page.getByRole('button', { name: '保存设置', exact: true }).click()
+    assert.equal((await saved).status(), 200)
+    await page.getByText('计划已更新', { exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
+    const evidence = (await (await fetch(base + '/__evidence')).json()).data
+    const plan = evidence.states['11111111-1111-1111-1111-111111111111'].active
+    assert.deepEqual(plan.segments, [])
+    assert.equal(plan.dailyNewWords, 12)
+    assert.equal(plan.status, 'Active')
+    assert.equal(evidence.requests.some(request => request.path.endsWith('/end')), false)
+    await page.getByRole('button', { name: '作业', exact: true }).click()
+    await page.getByText('当前条件下没有作业', { exact: true }).waitFor()
+    assert.equal(await page.locator('.homework-card').count(), 0)
+    assert.deepEqual(errors, [])
+    assert.deepEqual(external, [])
+    await page.close()
+  }
+  console.log('Daily vocabulary browser checks passed at mobile and desktop sizes.')
+}
+main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
+  if (browser) await browser.close()
+  if (fixture) fixture.kill('SIGTERM')
+})

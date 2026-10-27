@@ -112,8 +112,8 @@ public sealed class VocabularyPlanBoundaryTests
         state["data"]!["latestFinished"].Should().BeNull();
         (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json("{\"version\":1,\"bookId\":\"new-book\",\"unitIds\":[],\"dailyNewWords\":40}"))).StatusCode.Should().Be(HttpStatusCode.OK);
         factory.Handler.Requests.Last().Body!["unitIds"]!.ToJsonString().Should().Be("[]");
-        (await client.PostAsync($"/api/vocabulary/plans/{PlanId}/end?studentId={StudentId}", Json("{\"actor\":{\"type\":\"teacher\"},\"teacherId\":\"fake\"}"))).StatusCode.Should().Be(HttpStatusCode.OK);
-        factory.Handler.Requests.Last().Body!.ToJsonString().Should().Be("{\"actor\":{\"type\":\"student\"}}");
+        (await client.PostAsync($"/api/vocabulary/plans/{PlanId}/end?studentId={StudentId}", Json("{\"actor\":{\"type\":\"teacher\"},\"teacherId\":\"fake\"}"))).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        factory.Handler.Requests.Should().NotContain(request => request.Path.EndsWith("/end"));
         factory.Handler.Requests.Should().OnlyContain(request => !request.HasCredentials);
     }
 
@@ -145,7 +145,7 @@ public sealed class VocabularyPlanBoundaryTests
         using var factory = new VocabularyFactory(); using var client = Client(factory);
         factory.Handler.Plan = Plan(controller: "Teacher");
         (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json(body))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await client.PostAsync($"/api/vocabulary/plans/{PlanId}/end?studentId={StudentId}", Json("{\"actor\":{\"type\":\"teacher\"}}"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PostAsync($"/api/vocabulary/plans/{PlanId}/end?studentId={StudentId}", Json("{\"actor\":{\"type\":\"teacher\"}}"))).StatusCode.Should().Be(HttpStatusCode.Conflict);
         factory.Handler.Requests.Should().OnlyContain(r => r.Path.EndsWith("batch-get"));
         (await client.PutAsync($"/api/vocabulary/plans/{PlanId}?studentId={StudentId}", Json("{\"version\":1,\"dailyNewWords\":30}"))).StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -185,7 +185,7 @@ public sealed class VocabularyPlanBoundaryTests
     [InlineData("{\"version\":1,\"dailyNewWords\":19,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\",\"u2\",\"u3\"]}]}", HttpStatusCode.Forbidden)]
     [InlineData("{\"version\":1,\"bookId\":\"book\",\"segments\":[{\"bookId\":\"book\",\"unitIds\":null}]}", HttpStatusCode.BadRequest)]
     [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\"},{\"bookId\":\"book\"}]}", HttpStatusCode.BadRequest)]
-    [InlineData("{\"version\":1,\"segments\":[]}", HttpStatusCode.BadRequest)]
+    [InlineData("{\"version\":1,\"segments\":[]}", HttpStatusCode.Forbidden)]
     [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":\"u1\"}]}", HttpStatusCode.BadRequest)]
     public async Task StudentShrinkingTeacherControlledBookListNeverWritesAsync(string body, HttpStatusCode expected)
     {

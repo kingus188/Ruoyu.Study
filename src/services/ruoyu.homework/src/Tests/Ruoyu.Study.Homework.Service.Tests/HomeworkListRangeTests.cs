@@ -90,7 +90,9 @@ public sealed class HomeworkListRangeTests
             Row(5, 3, 3, range.From.AddDays(1)),
             Row(6, 2, 1, range.From.AddDays(1), student: "other"),
             Row(7, 2, 3, range.From.AddDays(1)),
-            Row(8, 2, 1, range.From.AddDays(1)));
+            Row(8, 2, 1, range.From.AddDays(1)),
+            Row(9, 2, 1, range.From.AddDays(2), "VocabularyPlan"),
+            Row(10, 2, 2, range.From.AddDays(2), "VocabularyPlan"));
         await db.SaveChangesAsync();
 
         var first = await repository.GetListAsync("student", 2, 0, 1, 1, range);

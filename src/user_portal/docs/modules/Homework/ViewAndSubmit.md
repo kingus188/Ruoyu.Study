@@ -1,5 +1,11 @@
 # 学生作业查看与提交
 
+## Vocabulary moved to daily learning
+
+Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+Homework list APIs exclude VocabularyPlan before counts and pagination, including legacy rows. Only Normal and PeriodicCheckIn appear in the student homework list. Vocabulary is reached and configured from the daily page. This supersedes the VocabularyPlan card description below; historical references stay stored.
+
 学生端“作业”由 `App → RecordList → HomeworkList → HomeworkCard` 展示当前选中学生的作业。页面沿用纸间主题与紧凑眉题；移动端单列，桌面每个状态分组两列。
 
 ## 时间与状态筛选
