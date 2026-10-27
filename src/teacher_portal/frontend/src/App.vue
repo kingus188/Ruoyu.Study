@@ -30,56 +30,43 @@
 
     <template v-else>
       <div v-if="activeTab === 'review'" class="ip-page">
-        <PageHead
-          title="待审核"
-          overline="错题审核"
-          overline-en="REVIEW"
-          subtitle="逐条核对 AI 的学科、年级与错因；确认后进入学生错题本。"
-          note="队列包含全部学生"
-        />
+        <div class="page-overline">
+          <span class="cn">错题审核</span>
+          <span lang="en">REVIEW</span>
+        </div>
         <RecordList category="pending" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
       </div>
 
       <div v-else-if="activeTab === 'mistakes'" class="ip-page">
-        <PageHead
-          title="错题本"
-          overline="错题归档"
-          overline-en="MISTAKES"
-          subtitle="当前学生已确认的错题，按学科归档；可查看原图并重新分析根因。"
-          :note="selectedStudent?.name || ''"
-        />
+        <div class="page-overline">
+          <span class="cn">错题归档</span>
+          <span lang="en">MISTAKES</span>
+        </div>
         <RecordList category="mistake" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
-        <PageHead
-          title="作业"
-          overline="作业与批阅"
-          overline-en="HOMEWORK"
-          subtitle="当前学生的普通作业与打卡任务；批阅结果会同步给学生。"
-          :note="selectedStudent?.name || ''"
-        >
-          <template #actions>
-            <button type="button" class="head-action" @click="homeworkList?.openCreateTask()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="12" y1="5" x2="12" y2="19"/>
-                <line x1="5" y1="12" x2="19" y2="12"/>
-              </svg>
-              新建任务
-            </button>
-          </template>
-        </PageHead>
+        <div class="page-overline-row">
+          <div class="page-overline">
+            <span class="cn">作业与批阅</span>
+            <span lang="en">HOMEWORK</span>
+          </div>
+          <button type="button" class="head-action" @click="homeworkList?.openCreateTask()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            新建任务
+          </button>
+        </div>
         <RecordList ref="homeworkList" category="homework" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
       </div>
 
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
-        <PageHead
-          title="单词"
-          overline="词汇学习"
-          overline-en="VOCABULARY"
-          subtitle="查看学习进度与易错词，调整每日学习设置。"
-          :note="selectedStudent?.name || ''"
-        />
+        <div class="page-overline">
+          <span class="cn">词汇学习</span>
+          <span lang="en">VOCABULARY</span>
+        </div>
         <RecordList
           category="homework"
           embedded
@@ -89,13 +76,10 @@
       </div>
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
-        <PageHead
-          title="我的"
-          overline="教师账号"
-          overline-en="ACCOUNT"
-          subtitle="账号、任教科目与关联学生；切换学生会同步更新教学数据。"
-          note="账号由管理员维护"
-        />
+        <div class="page-overline">
+          <span class="cn">教师账号</span>
+          <span lang="en">ACCOUNT</span>
+        </div>
         <ProfilePanel
           role="teacher"
           role-name="教师"
@@ -149,7 +133,6 @@
 import { ref, watch, computed, onMounted } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
-import PageHead from '@shared/components/layout/PageHead.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
@@ -289,6 +272,34 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 </script>
 
 <style scoped>
+.page-overline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.page-overline::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: var(--color-brand);
+  opacity: 0.7;
+}
+
+.page-overline .cn {
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.08em;
+}
+
+.page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
 .head-action {
   display: inline-flex;
   align-items: center;

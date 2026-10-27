@@ -7287,9 +7287,12 @@ body.is-tutoring .proto-dock { display: none; }
 /* The brand is always shown in full. */
 .topbar-brand { flex: none; white-space: nowrap; }
 
-/* Student page headings follow the approved compact application layout. */
-.portal--parent .page-overline { padding-top: 4px; margin-bottom: 18px; }
+/* Portal page headings follow the approved compact application layout. */
+.page-overline { padding-top: 4px; margin-bottom: 18px; }
 .portal--parent .today-meters { display: grid; gap: 16px; }
 @media (min-width: 1024px) {
   .portal--parent .today-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.page-overline-row .page-overline { margin-bottom: 0; }

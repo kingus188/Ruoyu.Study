@@ -95,10 +95,9 @@
 
   function currentStudent() { return STUDENTS.find(function (s) { return s.id === A.studentId; }) || STUDENTS[0]; }
   function currentData() { return A_DATA[A.studentId] || { records: [], mistakes: [] }; }
-  function pageHead(overline, title, sub, side) {
-    return '<header class="page-head"><div class="page-head-main"><div class="eyebrow"><span class="cn">' + overline.cn + '</span><span>' + overline.en + '</span></div>' +
-      '<h1 class="page-title">' + title + '</h1>' + (sub ? '<p class="page-sub">' + sub + '</p>' : '') + '</div>' +
-      (side ? '<div class="page-side">' + side + '</div>' : '') + '</header>';
+  function pageOverline(cn, en, actions) {
+    var label = '<div class="page-overline eyebrow"><span class="cn">' + cn + '</span><span lang="en">' + en + '</span></div>';
+    return actions ? '<div class="page-overline-row">' + label + actions + '</div>' : label;
   }
   function emptyBox(kind, title, desc, action) {
     return '<div class="empty">' + ART.empty(kind) + '<h3>' + esc(title) + '</h3>' + (desc ? '<p>' + esc(desc) + '</p>' : '') + (action || '') + '</div>';
@@ -117,9 +116,7 @@
       return '<button type="button" class="chip ' + (s.id === A.studentId ? 'on' : '') + '" data-act="assistant-student" data-id="' + s.id + '">' + esc(s.name) + '</button>';
     }).join('');
     return '<div class="page page--wide">' +
-      pageHead({ cn: '代传错题', en: 'UPLOAD' }, '代传',
-        '先选学生，再拍照上传。记录会计入该学生的错题流水线，不会混到其他学生。',
-        '<span class="page-head-note">' + icon('users', 13) + '已关联 ' + STUDENTS.length + ' 名学生</span>') +
+      pageOverline('代传错题', 'UPLOAD') +
       '<section class="section" style="margin-top:0"><div class="section-head"><h2 class="section-title">代谁上传</h2><span class="section-count">当前 · ' + esc(currentStudent().name) + '</span></div>' +
         '<div class="chip-scroll"><div class="chips chips--nowrap">' + chips + '</div></div></section>' +
       '<section class="section" style="margin-top:16px"><div class="hero"><div class="hero-copy"><div class="hero-eyebrow">代学生上传 · ON BEHALF</div>' +
@@ -292,9 +289,7 @@
       { key: 'attention', label: '需要处理', count: actionCount }
     ];
     return '<div class="page page--wide">' +
-      pageHead({ cn: '上传记录', en: 'RECORDS' }, '记录',
-        '当前学生的上传记录。退回可以补拍或再次提交；处理中的记录只需等待。',
-        '<span class="page-head-note">' + icon('users', 13) + esc(currentStudent().name) + '</span>') +
+      pageOverline('上传记录', 'RECORDS') +
       '<div class="attention" style="' + (actionCount ? '' : 'display:none') + '"><span class="attention-icon">' + icon('flag', 15) + '</span><div><b>' + actionCount + ' 条记录需要处理</b><p>退回的补拍后可再次提交；识别失败的可以删除后重新拍摄。</p></div><button type="button" class="btn btn--secondary btn--sm" data-act="record-filter" data-filter="attention">查看</button></div>' +
       '<div class="filter-bar" style="margin-top:14px"><div class="chips">' + filters.map(function (f) {
         return '<button type="button" class="chip ' + (filter === f.key ? 'on' : '') + '" data-act="record-filter" data-filter="' + f.key + '">' + f.label + ' <span class="n">' + f.count + '</span></button>';
@@ -431,9 +426,7 @@
     var chips = '<button type="button" class="chip ' + (A.reviewSubj === 0 ? 'on' : '') + '" data-act="assistant-review-subject" data-subject="0">全部 <span class="n">' + QUEUE.length + '</span></button>' +
       ACCOUNT.subjects.map(function (id) { return '<button type="button" class="chip ' + (A.reviewSubj === id ? 'on' : '') + '" data-act="assistant-review-subject" data-subject="' + id + '">' + subjectName(id) + ' <span class="n">' + counts(id) + '</span></button>'; }).join('');
     return '<div class="page">' +
-      pageHead({ cn: '错题审核', en: 'REVIEW' }, '待审核',
-        '逐条核对 AI 的学科、年级与错因。确认后进入学生错题本，退回会通知学生补拍。',
-        '<span class="page-head-note">' + icon('users', 13) + '队列包含全部学生' + '</span>') +
+      pageOverline('错题审核', 'REVIEW') +
       '<div class="queue-summary"><div style="flex:none"><div class="big display-num">' + QUEUE.length + '</div><div class="queue-label" style="font-size:10.5px;color:rgba(243,239,230,.5);white-space:nowrap">道待审核</div></div><div class="queue-text"><b>助教初审，逐条确认</b><p>核对科目、年级与错因后入库；退回会通知学生补拍。</p></div></div>' +
       '<div class="filter-bar"><div class="chips">' + chips + '</div></div>' +
       (visible.length ? '<div class="assistant-review-grid">' + visible.map(reviewCard).join('') + '</div>' : emptyBox('ok', '队列已清空', '全部待审核错题都处理完了。', '')) +
@@ -550,9 +543,7 @@
     var subs = ACCOUNT.subjects;
     if (subs.indexOf(A.mistakeSubj) < 0) A.mistakeSubj = subs[0];
     var list = currentData().mistakes.filter(function (m) { return m.subject === A.mistakeSubj; });
-    return '<div class="page page--wide">' + pageHead({ cn: '错题归档', en: 'MISTAKES' }, '错题',
-        '当前学生已确认的错题。助教可查看原图与重新分析根因，不直接编辑或删除错题。',
-        '<span class="page-head-note">' + icon('users', 13) + esc(currentStudent().name) + ' · ' + esc(currentStudent().grade) + '</span>') +
+    return '<div class="page page--wide">' + pageOverline('错题归档', 'MISTAKES') +
       '<div class="filter-bar"><div class="chips">' + subs.map(function (id) {
         return '<button type="button" class="chip ' + (A.mistakeSubj === id ? 'on' : '') + '" data-act="assistant-mistake-subject" data-subject="' + id + '">' + subjectName(id) + ' <span class="n">' + currentData().mistakes.filter(function (m) { return m.subject === id; }).length + '</span></button>';
       }).join('') + '</div></div>' +
@@ -619,9 +610,7 @@
       } });
   }
   function renderMe() {
-    return '<div class="page">' + pageHead({ cn: '助教账号', en: 'ACCOUNT' }, '我的',
-        '账号、授权科目与学生名单。切换学生会同步更新上传记录与错题数据。',
-        '<span class="page-head-note">' + icon('lock', 13) + '账号由管理员维护</span>') +
+    return '<div class="page">' + pageOverline('助教账号', 'ACCOUNT') +
       '<div class="profile-hero"><div class="profile-identity">' + avatar('助教', { className: 'avatar--xl avatar--seal', bg: '#896531', fg: '#fbf8f0' }) +
         '<div class="who"><div class="name">助教账号</div><div class="sub mono">' + esc(ACCOUNT.username) + ' · ' + (ACCOUNT.authMethod === 'Password' ? '账号密码登录' : '手机验证码登录') + '</div><div class="role-tag"><span class="pill pill--accent">助教</span>' + ACCOUNT.subjects.map(function (id) { return RY.subjectTag(id); }).join('') + '</div></div></div></div>' +
       '<div class="section"><div class="section-head"><h2 class="section-title">关联学生</h2><span class="section-count">' + STUDENTS.length + ' 名</span></div><div class="profile-rows">' + STUDENTS.map(function (s) {
