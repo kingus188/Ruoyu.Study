@@ -79,7 +79,7 @@ async function load(month?: string) {
     if (epoch !== generation || controller.signal.aborted) return
     calendar.value = data
     const date = selectedDate.value && selectedDate.value.slice(0, 7) === data.month ? selectedDate.value : data.today.slice(0, 7) === data.month ? data.today : data.days.find(d => d.state !== 'noData' && d.state !== 'future')?.date
-    if (date) void select(date)
+    if (date) void select(date, selectedDate.value === date ? page.value : 1)
   } catch { if (epoch === generation && !controller.signal.aborted) error.value = '听课文日历暂时不可用，请重试' }
   finally { if (epoch === generation && !controller.signal.aborted) loading.value = false }
 }

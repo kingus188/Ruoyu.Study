@@ -178,9 +178,14 @@ export function useTextbookAudio() {
     target.maxPositionMs = Math.max(target.maxPositionMs, currentPosition * 1000)
     if (target.listenedMs > 0 && (target.reportedMs === 0 || target.listenedMs - target.reportedMs >= REPORT_INTERVAL_MS)) void report(target)
   }
-  const onHidden = () => { if (typeof document === 'undefined' || document.visibilityState === 'hidden') { const target = session; if (target) void report(target, true) } }
+  const onPageHide = () => {
+    if (player) measure(player)
+    const target = session
+    if (target) void report(target, true)
+  }
+  const onHidden = () => { if (typeof document === 'undefined' || document.visibilityState === 'hidden') onPageHide() }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHidden)
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', onHidden)
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide)
 
   // Invalidate callbacks before pause/load can dispatch more media events; the element itself is kept.
   function detach(audio: HTMLAudioElement) {
@@ -468,7 +473,7 @@ export function useTextbookAudio() {
       }
       if (wantsPlay) playing.value = true; else audio.pause()
     }
-    audio.onpause = () => { if (active()) { playing.value = false; if (session) void report(session) } }
+    audio.onpause = () => { if (active()) { measure(audio, true); playing.value = false; if (session) void report(session) } }
     audio.onseeking = () => {
       if (!active() || !session) return
       if (loop.value && audio.currentTime < session.lastPosition) measure(audio)
@@ -579,9 +584,10 @@ export function useTextbookAudio() {
   watch(studentId, () => { endSession(); visitId = newId(); speed.value = 1; loop.value = false; continuous.value = true; void loadDocuments() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHidden)
-    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onHidden)
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide)
     bindMediaSession(false)
     if (mediaSession) { mediaSession.metadata = null; mediaSession.playbackState = 'none' }
+    if (player) measure(player)
     endSession(true); disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
     const audio = shared.element
     shared.element = null; shared.unlocked = false; shared.inUse = false

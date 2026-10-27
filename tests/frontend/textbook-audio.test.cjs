@@ -40,6 +40,7 @@ function harness(fetcher = basic, media = {}) {
     removeItem: key => { writes.push([key, null]); saved.delete(key) } }
   const context = vm.createContext({ exports: {}, Error, Date: media.Date ?? Date, URL, AbortController, Audio: AudioStub, btoa,
     ...(media.navigator ? { navigator: media.navigator, MediaMetadata: class { constructor(value) { Object.assign(this, value) } } } : {}),
+    ...(media.document ? { document: media.document, window: media.window, Event } : {}),
     localStorage: storage, sessionStorage: storage, console: Object.fromEntries(['log', 'error', 'warn'].map(key => [key, (...values) => logs.push(values)])) })
   const ids = {}, idsCode = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/uuid.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${idsCode}\n})`, context)(ids)
@@ -464,4 +465,23 @@ test('a decoder duration adjustment on resume keeps the registered pass duration
   a.duration = 61; a.ondurationchange(); await h.state.play(); a.onplay(); ticks(a, 4); h.state.pause(); await flush()
   assert.equal(reports(h).at(-1).durationMs, 60000)
   assert.equal(new Set(reports(h).map(r => r.id)).size, 1); h.dispose()
+})
+
+for (const exit of ['native-pause', 'hidden', 'pagehide', 'unmount']) test(`${exit} flushes native progress after the last timeupdate at the 20-second boundary`, async () => {
+  const handlers = new Map()
+  const document = { visibilityState: 'visible', addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event) }
+  const window = { addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event), dispatchEvent() {} }
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url), { document, window })
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]
+  await play(h, a); ticks(a, 79); await flush()
+  a.currentTime = 20 // Native playback advanced another 250 ms without dispatching timeupdate yet.
+  if (exit === 'native-pause') a.pause()
+  else if (exit === 'hidden') { document.visibilityState = 'hidden'; handlers.get('visibilitychange')() }
+  else if (exit === 'pagehide') handlers.get('pagehide')()
+  else h.dispose()
+  await flush()
+  assert.equal(reports(h).at(-1).listenedMs, 20000)
+  assert.equal(reports(h).at(-1).coveredMs, 20000)
+  if (exit !== 'native-pause') assert.equal(reports(h).at(-1).keepalive, true)
+  if (exit !== 'unmount') h.dispose()
 })

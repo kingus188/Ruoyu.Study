@@ -33,3 +33,14 @@ test('calendar failures are retryable and never turn into zero listening',async(
  let fail=true;const p=page(false,(url,options,id)=>fail?Promise.reject(new Error('offline')):Promise.resolve(reply(url.includes('listening-days')?detail(id,'2026-10-27'):calendar(id))))
  await flush();assert.ok(p.ui.error.value);assert.equal(p.ui.calendar.value,null);fail=false;await p.ui.load();await flush();assert.equal(p.ui.calendar.value.days[1].listenedMs,600001);p.dispose()
 })
+
+test('background calendar refresh preserves the selected daily detail page', async () => {
+  const p=page(false,(url,options,id)=>{
+    if(!url.includes('listening-days'))return Promise.resolve(reply(calendar(id)))
+    const data=detail(id,'2026-10-27');data.page=Number(new URL(url,'http://fixture').searchParams.get('page'));data.totalCount=100
+    return Promise.resolve(reply(data))
+  })
+  await flush();await p.ui.select('2026-10-27',2);assert.equal(p.ui.page.value,2)
+  await p.ui.load('2026-10');await flush()
+  assert.equal(p.ui.page.value,2);assert.equal(p.ui.details.value.page,2);p.dispose()
+})
