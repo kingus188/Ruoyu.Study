@@ -83,7 +83,7 @@
                     <template v-for="slot in group" :key="slot.position">
                       <span v-if="slot.character !== null" class="visible-letter" :class="{ punctuation: !/^\p{L}$/u.test(slot.character) }">{{ slot.character }}</span>
                       <input v-else :ref="element => setLetterInput(slot.blank, element)" :value="letters[slot.blank]"
-                        class="letter-input" :class="letterMark(slot.blank, slot.position)" :aria-label="`第 ${wordIndex + 1} 个词，第 ${slot.blank + 1} 个空`"
+                        class="letter-input" :class="[letterMark(slot.blank, slot.position), { filled: !!letters[slot.blank] }]" :aria-label="`第 ${wordIndex + 1} 个词，第 ${slot.blank + 1} 个空`"
                         :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
                         :spellcheck="false" inputmode="text" enterkeyhint="done"
                         @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
@@ -190,9 +190,10 @@ function fitLetterLayout() {
   if (!area?.isConnected || !row?.isConnected || !prompt || !row.clientWidth) return
   const groups = Array.from(row.querySelectorAll<HTMLElement>('.letter-group'))
   const longest = Math.max(1, ...groups.map(group => group.children.length))
-  const cell = Math.min(30, (row.clientWidth - (longest - 1) * 3 - 4) / longest)
+  // Match the monospaced glyph advance so filled letters read as one continuous word.
+  const cell = Math.min(24.4, (row.clientWidth - 4) / longest)
   row.style.setProperty('--letter-cell', `${cell}px`)
-  row.style.setProperty('--letter-size', `${Math.min(28, cell * 1.45)}px`)
+  row.style.setProperty('--letter-size', `${Math.min(40, cell / 0.61)}px`)
   const style = getComputedStyle(area)
   const otherHeight = prompt.getBoundingClientRect().height - row.getBoundingClientRect().height
   const available = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - otherHeight
@@ -389,7 +390,7 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 .study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; animation: study-q 0.24s var(--ease-out-quart); }
 /* The prompt centers in the free space above; options sit next to the answer slot. */
 .study-prompt { margin-block: auto; text-align: center; }
-/* Fill questions keep the prompt and letter boxes together. */
+/* Fill questions keep the prompt and word together. */
 .study-main.fill { justify-content: safe center; }
 .study-main.fill .study-prompt { margin-block: 0; }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
@@ -399,17 +400,20 @@ h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); 
 .audio-row.reserved { visibility: hidden; }
 button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 .audio-message:empty { display: none; }
-.letter-word { --letter-cell: 30px; --letter-size: 28px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; min-width: 0; }
+.letter-word { --letter-cell: 24.4px; --letter-size: 40px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; min-width: 0; }
 .letter-word.stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 16px; }
-.letter-group { display: inline-flex; flex: none; align-items: center; gap: 3px; white-space: nowrap; }
-.letter-word.phrase .letter-group { border-bottom: 1px solid var(--color-border); padding-bottom: 9px; }
-.visible-letter { flex: none; display: grid; place-items: center; width: var(--letter-cell); height: 47px; white-space: pre; font: 500 var(--letter-size)/1 var(--font-mono); }
+.letter-group { display: inline-flex; flex: none; align-items: center; gap: 0; white-space: nowrap; }
+.visible-letter, .letter-input { flex: none; width: var(--letter-cell); height: 50px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font: 500 var(--letter-size)/1 var(--font-mono); letter-spacing: 0; text-align: center; color: var(--color-text-primary); background: transparent; }
+.visible-letter { display: grid; place-items: center; white-space: pre; }
 .visible-letter.punctuation { width: calc(var(--letter-cell) * 0.55); }
-.letter-input { flex: none; width: var(--letter-cell); min-width: 0; height: 47px; padding: 0; box-sizing: border-box; text-align: center; font: 500 var(--letter-size)/1 var(--font-mono); color: var(--color-text-primary); background: var(--color-surface-elevated); border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); }
-.letter-input:focus { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.letter-input { min-width: 0; appearance: none; box-shadow: none; caret-color: var(--color-brand); border-bottom-color: var(--color-border-hover); transition: border-color 0.16s var(--ease-out-quart); }
+/* Override the shared form-field size so entered glyphs match the surrounding word. */
+.letter-input { font-size: var(--letter-size) !important; }
+.letter-input.filled { border-bottom-color: transparent; }
+.letter-input:focus { outline: none; border-bottom-color: var(--color-brand); }
 .letter-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
-.letter-input.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
-.letter-input.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); }
+.letter-input.correct { color: var(--color-accent-green); border-bottom-color: transparent; }
+.letter-input.wrong { color: var(--color-accent-red); border-bottom-color: var(--color-accent-red); }
 .correct-word { margin-top: 10px; text-align: center; overflow-wrap: anywhere; }
 .correct-word strong { font-family: var(--font-display); font-size: 20px; color: var(--color-accent-green); }
 .correct-word.reserved { visibility: hidden; }

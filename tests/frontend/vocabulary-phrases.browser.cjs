@@ -19,6 +19,14 @@ async function layout(page) {
     for (const group of row.children) {
       const children = Array.from(group.children, element => element.getBoundingClientRect())
       if (children.some(element => Math.abs(element.top - children[0].top) > 1)) issues.push('split word')
+      const known = group.querySelector('.visible-letter')
+      for (const input of group.querySelectorAll('.letter-input')) {
+        const style = getComputedStyle(input)
+        if (known && ['fontSize', 'fontFamily', 'fontWeight', 'lineHeight'].some(property =>
+          style[property] !== getComputedStyle(known)[property])) issues.push('input typography differs from known letters')
+        if (['borderTopWidth', 'borderLeftWidth', 'borderRightWidth'].some(property => parseFloat(style[property]) > 0)
+          || style.backgroundColor !== 'rgba(0, 0, 0, 0)') issues.push('letter input is still boxed')
+      }
     }
     if (layer.querySelector('.study-dir') || /每组是一个词|短语 ·/.test(layer.textContent)) issues.push('redundant question instructions')
     if (innerWidth >= 1024) {
@@ -58,7 +66,7 @@ async function open(width, height, free, example) {
   })
   await page.goto(base)
   await page.getByRole('button', { name: '日常', exact: true }).click()
-  await page.getByRole('button', { name: free ? '开始复习' : '复习到期词', exact: true }).click()
+  await page.getByRole('button', { name: '开始复习', exact: true }).click()
   await page.locator('.letter-group').first().waitFor()
   await page.waitForFunction(count => {
     const groups = document.querySelectorAll('.letter-group')
@@ -105,6 +113,27 @@ async function screenshot(page, name, options = {}) {
     assert.equal(await page.locator('.correct-word strong').innerText(), 'look forward to')
     await layout(page); assert.equal(await rows(page), 3)
     await page.close()
+
+    for (const [typed, wrongCount] of [['nesto', 0], ['xesto', 1]]) {
+      const word = await open(390, 844, false, 'single'), blanks = word.locator('.letter-input')
+      await word.keyboard.type('n')
+      assert.equal(await blanks.first().evaluate(input => input.classList.contains('filled')), true)
+      await word.keyboard.press('Backspace')
+      assert.equal(await blanks.first().inputValue(), '')
+      assert.equal(await blanks.first().evaluate(input => input.classList.contains('filled')), false)
+      await word.keyboard.type(typed)
+      assert.deepEqual(await blanks.evaluateAll(inputs => inputs.map(input => input.value)), Array.from(typed))
+      await layout(word)
+      await word.getByRole('button', { name: '提交', exact: true }).click()
+      await word.getByRole('button', { name: '下一题', exact: true }).waitFor()
+      assert.equal(await word.locator('.letter-input.wrong').count(), wrongCount)
+      assert.equal(await word.locator('.letter-input.correct').count(), 5 - wrongCount)
+      assert.equal(await word.locator('.correct-word strong').innerText(), 'conversation')
+      assert.equal(await blanks.evaluateAll(inputs => inputs.every(input => input.disabled)), true)
+      if (wrongCount) assert.notEqual(await word.locator('.letter-input.wrong').evaluate(input => getComputedStyle(input).borderBottomColor), 'rgba(0, 0, 0, 0)')
+      await layout(word); await word.close()
+    }
+    console.log('PASS: continuous word typography and unframed inputs before/after correct and wrong answers; clearing restores empty blanks')
 
     const resizing = await open(390, 844, true, 'five')
     await resizing.setViewportSize({ width: 390, height: 355 })
