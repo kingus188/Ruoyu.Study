@@ -1,5 +1,9 @@
 # User Portal 前端 Spec
 
+## Continuous daily vocabulary (current)
+
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Words (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
+
 ## 技术栈
 
 | 项目 | 技术 |

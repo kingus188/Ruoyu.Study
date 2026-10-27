@@ -136,7 +136,7 @@ internal static class VocabularyStatisticsProjection
     {
         if (!data.ContainsKey("segments"))
             return new JsonArray(new JsonObject { ["bookId"] = data["bookId"]!.DeepClone(), ["unitIds"] = data["unitIds"]?.DeepClone() });
-        if (data["segments"] is not JsonArray segments || segments.Count == 0) throw Invalid();
+        if (data["segments"] is not JsonArray segments || segments.Count == 0 && data["bookId"]!.GetValue<string>() != string.Empty) throw Invalid();
         var result = new JsonArray();
         var books = new HashSet<string>(StringComparer.Ordinal);
         foreach (var node in segments)
@@ -147,7 +147,7 @@ internal static class VocabularyStatisticsProjection
             if (segment["unitIds"] is JsonArray units && units.Any(unit => !Valid(unit, "s"))) throw Invalid();
             result.Add(new JsonObject { ["bookId"] = segment["bookId"]!.DeepClone(), ["unitIds"] = segment["unitIds"]?.DeepClone() });
         }
-        if (result[0]!["bookId"]!.GetValue<string>() != data["bookId"]!.GetValue<string>()) throw Invalid();
+        if (result.Count > 0 && result[0]!["bookId"]!.GetValue<string>() != data["bookId"]!.GetValue<string>()) throw Invalid();
         return result;
     }
     private static JsonObject Fields(JsonObject source, string definitions)

@@ -27,7 +27,7 @@
               <span class="plan-status-pill" :class="planStatusClass">{{ planStatusLabel }}</span>
             </div>
             <h3>{{ bookDisplayName }}<small v-if="plan && bookNameMissing(plan)">书名暂不可用，显示编号</small></h3>
-            <p class="plan-sub">{{ plan.unitIds && plan.unitIds.length > 0 ? unitNames(plan).join(' · ') : '整本书' }}<template v-if="studentName"> · {{ studentName }}</template></p>
+            <p class="plan-sub">{{ !planSegments(plan).length ? '只复习已学词' : plan.unitIds && plan.unitIds.length > 0 ? unitNames(plan).join(' · ') : '整本书' }}<template v-if="studentName"> · {{ studentName }}</template></p>
             <ol v-if="planSegments(plan).length > 1" class="plan-books" aria-label="计划词书（按学习顺序）">
               <li v-for="label in segmentLabels(plan)" :key="label">{{ label }}</li>
             </ol>
@@ -38,13 +38,13 @@
         <p v-if="statsError" class="vocab-error-hint" role="alert">{{ statsError }}<span v-if="stats"> · 未刷新，保留上次数据</span> <button type="button" class="secondary-btn" :disabled="statsLoading" @click="refreshStats">重试统计</button></p>
         <p v-if="stats?.missing" class="plan-hint">计划不存在</p>
         <div v-else-if="stats" class="plan-progress">
-          <div class="meter-head"><span>学习进度</span><b>{{ stats.learnedWords }} / {{ stats.totalWords }} 词 · {{ percent(stats.learningProgress) }}</b></div>
-          <div class="meter-track"><i :style="{ width: `${Math.min(100, stats.learningProgress * 100)}%` }"></i></div>
+          <div v-if="planSegments(plan).length" class="meter-head"><span>学习进度</span><b>{{ stats.learnedWords }} / {{ stats.totalWords }} 词 · {{ percent(stats.learningProgress) }}</b></div>
+          <div v-if="planSegments(plan).length" class="meter-track"><i :style="{ width: `${Math.min(100, stats.learningProgress * 100)}%` }"></i></div>
           <p class="meta-row">打卡 {{ stats.checkInDays }} / {{ stats.elapsedDays }} 天 · 打卡率 {{ percent(stats.checkInRate) }} · 此前计划已学 {{ stats.previouslyLearnedWords }} 词</p>
         </div>
 
         <dl class="plan-facts">
-          <div><dt>每日新词</dt><dd>{{ plan.dailyNewWords }} 词</dd></div>
+          <div><dt>每组词数</dt><dd>{{ plan.dailyNewWords }} 词</dd></div>
           <div><dt>计划总词数</dt><dd>{{ plan.totalWords ?? '—' }}</dd></div>
           <div><dt>开始日期</dt><dd>{{ plan.startDate ? dayLabel(plan.startDate) : '—' }}</dd></div>
           <div><dt>控制方</dt><dd>{{ plan.controller === 'Teacher' ? '教师' : '学生' }}</dd></div>
@@ -52,13 +52,13 @@
         <p v-if="catalogError" class="vocab-error-hint" role="alert">{{ catalogError }} <button type="button" class="secondary-btn" :disabled="catalogLoading" @click="refreshCatalog">重试词书名称</button></p>
         <p class="controller-note">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          <span v-if="isStudentControlled">这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每日新词，不能缩小范围或结束计划。</span>
-          <span v-else>这是教师控制的计划。学生只能追加词书或单元、调高每日新词；撤销指派会把计划交还学生。</span>
+          <span v-if="isStudentControlled">这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每组词数，不能缩小范围。</span>
+          <span v-else>这是教师控制的计划。学生只能追加词书或单元、调高每组词数；撤销指派会把计划交还学生。</span>
         </p>
         <!-- 学生自建的计划不是教师指派的，没有可撤销的指派 -->
         <p v-if="isActive && !isStudentControlled && !editing" class="revoke-row">
           <button type="button" class="revoke-link" :disabled="actionBusy" @click="showRevokeConfirm = true">撤销指派</button>
-          <span>移除作业并将计划控制权归还学生</span>
+          <span>将学习设置的控制权归还学生</span>
         </p>
       </div>
 
@@ -70,7 +70,9 @@
         </div>
 
         <template v-if="editing">
+          <button type="button" class="secondary-btn" :aria-pressed="editReviewOnly" @click="editReviewOnly = !editReviewOnly">{{ editReviewOnly ? '只复习已学词' : '学习新词与复习' }}</button>
           <p v-if="isStudentControlled" class="transfer-note" role="note">保存后计划转为由你控制，不会新建作业。</p>
+          <template v-if="!editReviewOnly">
           <div class="form-section">
             <div class="section-label">
               <span>计划词书</span>
@@ -133,12 +135,13 @@
             </select>
           </div>
           <p v-if="estimatedWords !== null" class="scope-estimate">{{ editSegments.length > 1 ? '这本书' : '所选范围' }}约 {{ estimatedWords }} 词</p>
+          </template>
           <div class="form-section">
             <div class="section-label">
-              <span>每日新词数量</span>
+              <span>每组词数</span>
               <span class="section-hint">1 - 200</span>
             </div>
-            <div class="daily-stepper"><button type="button" class="secondary-btn" aria-label="减少每日新词" :disabled="editDailyNewWords <= 1" @click="setDailyWords(editDailyNewWords - 1)">−</button><input v-model.number="editDailyNewWords" aria-label="每日新词数量" type="number" min="1" max="200" class="text-input" /><button type="button" class="secondary-btn" aria-label="增加每日新词" :disabled="editDailyNewWords >= 200" @click="setDailyWords(editDailyNewWords + 1)">+</button></div>
+            <div class="daily-stepper"><button type="button" class="secondary-btn" aria-label="减少每组词数" :disabled="editDailyNewWords <= 1" @click="setDailyWords(editDailyNewWords - 1)">−</button><input v-model.number="editDailyNewWords" aria-label="每组词数" type="number" min="1" max="200" class="text-input" /><button type="button" class="secondary-btn" aria-label="增加每组词数" :disabled="editDailyNewWords >= 200" @click="setDailyWords(editDailyNewWords + 1)">+</button></div>
             <div class="daily-shortcuts"><button v-for="count in [10, 20, 30, 50]" :key="count" type="button" class="secondary-btn" :aria-pressed="editDailyNewWords === count" @click="setDailyWords(count)">{{ count }} 词</button></div>
           </div>
 
@@ -146,7 +149,7 @@
       </div>
     </template>
 
-    <!-- Fixed actions: end or adjust an active plan; while editing, cancel or save. -->
+    <!-- Daily routines remain active; edit their settings or release teacher control. -->
     <template v-if="plan && isActive && !loading" #footer>
       <template v-if="editing">
         <button type="button" class="footer-btn secondary" :disabled="saving" @click="cancelEdit">取消</button>
@@ -155,7 +158,6 @@
         </button>
       </template>
       <template v-else>
-        <button type="button" class="footer-btn danger" :disabled="actionBusy" @click="showEndConfirm = true">结束计划</button>
         <button type="button" class="footer-btn primary" :disabled="actionBusy" @click="startEdit">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
           调整计划
@@ -164,21 +166,9 @@
     </template>
 
     <ConfirmDialog
-      :visible="showEndConfirm"
-      title="结束计划"
-      description="结束后学生需要重新创建计划才能继续背单词，是否继续？"
-      icon="warning"
-      :confirm-disabled="actionBusy"
-      :confirm-loading-text="'结束中...'"
-      confirm-text="结束计划"
-      @confirm="executeEnd"
-      @cancel="showEndConfirm = false"
-    />
-
-    <ConfirmDialog
       :visible="showRevokeConfirm"
       title="撤销指派"
-      description="将删除该学生的背单词作业行，计划控制权回到学生（学生可继续修改或结束）。是否继续？"
+      description="将学习设置的控制权交还学生，学习和打卡记录保留。是否继续？"
       icon="warning"
       :confirm-disabled="actionBusy"
       :confirm-loading-text="'撤销中...'"
@@ -227,7 +217,7 @@ const emit = defineEmits<{
 }>()
 
 const { showToast } = useToast()
-const { fetchPlansByIds, updateVocabPlan, endVocabPlan, revokeVocabAssignment, fetchCatalogUnits } =
+const { fetchPlansByIds, updateVocabPlan, revokeVocabAssignment, fetchCatalogUnits } =
   useVocabulary()
 
 const { isLoggedIn, selectedStudent } = useAuth()
@@ -239,13 +229,12 @@ let contextGeneration = 0
 // Unit catalog requests belong to one edit session and one selected book.
 let unitsGeneration = 0
 let disposed = false
-const invalidatePlan = () => { contextGeneration++; unitsGeneration++; editUnitsController?.abort(); loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showEndConfirm.value = false; showRevokeConfirm.value = false }
+const invalidatePlan = () => { contextGeneration++; unitsGeneration++; editUnitsController?.abort(); loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showRevokeConfirm.value = false }
 const loading = ref(false)
 const loadError = ref('')
 const plan = ref<VocabPlan | null>(null)
 const actionBusy = ref(false)
 
-const showEndConfirm = ref(false)
 const showRevokeConfirm = ref(false)
 
 // Edit state
@@ -263,6 +252,7 @@ const editBookId = ref('')
 const editUnitIds = ref<string[]>([])
 const editUnitsBookId = ref('')
 const editUnitsError = ref('')
+const editReviewOnly = ref(false)
 const editDailyNewWords = ref<number>(20)
 const estimatedWords = computed(() => {
   if (editUnitsBookId.value !== editBookId.value) return null
@@ -307,7 +297,7 @@ const coverLabel = (title: string) => {
 const bookDisplayName = computed(() => {
   if (!plan.value) return ''
   const book = editBooks.value.find(b => b.id === plan.value?.bookId)
-  return book?.bookName || plan.value.bookId
+  return book?.bookName || plan.value.bookId || '日常背单词'
 })
 
 const sameUnitIds = (left: readonly string[], right: readonly string[]) =>
@@ -329,10 +319,11 @@ const editRowScope = (index: number) => {
 }
 
 const canSaveEdit = computed(() => {
+  if (!editReviewOnly.value && editSegments.value.some(row => !row.bookId)) return false
   if (!Number.isInteger(editDailyNewWords.value)) return false
   if (editDailyNewWords.value < 1 || editDailyNewWords.value > 200) return false
   // A changed scope is submitted only after the selected book's unit list has loaded.
-  if (editScopeChanged.value && editUnitsBookId.value !== editBookId.value) return false
+  if (!editReviewOnly.value && editScopeChanged.value && editUnitsBookId.value !== editBookId.value) return false
   return true
 })
 
@@ -371,6 +362,7 @@ watch(() => [props.visible, props.planId, props.studentId, props.startEditing, s
 onUnmounted(() => { disposed = true; invalidatePlan() })
 
 const loadEditUnits = (bookId: string) => {
+  if (!bookId) { editUnitsController?.abort(); unitsGeneration++; return }
   editUnitsController?.abort(); editUnitsController = new AbortController()
   const signal = editUnitsController.signal
   const generation = ++unitsGeneration
@@ -409,9 +401,13 @@ const commitEditRow = () => {
 const startEdit = () => {
   if (!plan.value) return
   editing.value = true
+  editReviewOnly.value = planSegments(plan.value).length === 0
+  editBookId.value = ''
+  editUnitIds.value = []
   editSegments.value = planSegments(plan.value).map(segment => ({
     bookId: segment.bookId, unitIds: segment.unitIds ? [...segment.unitIds] : [], originBookId: segment.bookId,
   }))
+  if (!editSegments.value.length) editSegments.value = [{ bookId: '', unitIds: [], originBookId: null }]
   editDailyNewWords.value = plan.value.dailyNewWords
 
   // Preserve the stored scope until the teacher explicitly changes it.
@@ -489,7 +485,9 @@ const saveEdit = async () => {
       dailyNewWords: editDailyNewWords.value,
     }
     commitEditRow()
-    if (originalSegments.value.length === 1 && editSegments.value.length === 1) {
+    if (editReviewOnly.value) {
+      payload.segments = []
+    } else if (originalSegments.value.length === 1 && editSegments.value.length === 1) {
       // 未改动的范围不发送 unitIds，Student 保持原范围；空数组只表示教师明确选择整本书。
       if (editBookChanged.value) payload.bookId = editBookId.value
       if (editScopeChanged.value) payload.unitIds = editUnitIds.value.slice()
@@ -521,33 +519,6 @@ const saveEdit = async () => {
   }
 }
 
-const executeEnd = async () => {
-  if (!plan.value || actionBusy.value) return
-  const generation = loadGeneration
-  const operationGeneration = contextGeneration
-  actionBusy.value = true
-  try {
-    const result = await endVocabPlan(plan.value.id)
-    if (generation !== loadGeneration || disposed || !props.visible || !isLoggedIn.value) return
-    if (result.success) {
-      showToast('计划已结束', 'success')
-      showEndConfirm.value = false
-      await loadPlan()
-      if (operationGeneration !== contextGeneration || disposed || !props.visible || !isLoggedIn.value) return
-      await refreshStats()
-      if (operationGeneration === contextGeneration && !disposed && props.visible && isLoggedIn.value) emit('changed')
-    } else {
-      showToast(result.message || '结束失败，请重试', 'warning')
-      if (result.errorCode === 'VOCAB_PLAN_VERSION_CONFLICT' || result.errorCode === 'VOCAB_PLAN_NOT_ACTIVE') {
-        await loadPlan()
-      }
-    }
-  } catch {
-    if (generation === loadGeneration && !disposed && props.visible && isLoggedIn.value) showToast('操作失败，请重试', 'warning')
-  } finally {
-    if (operationGeneration === contextGeneration) actionBusy.value = false
-  }
-}
 
 const executeRevoke = async () => {
   if (!plan.value || actionBusy.value) return

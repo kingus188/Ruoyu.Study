@@ -242,26 +242,11 @@ public static class VocabularyPlanHttpEndpoints
         }
     }
 
-    private static async Task<IResult> EndPlan(
-        Guid planId,
-        [FromBody] EndVocabPlanRequest request,
-        VocabularyPlanService planService,
-        CancellationToken cancellationToken)
+    private static IResult EndPlan([FromBody] EndVocabPlanRequest request)
     {
-        if (!TryParseActor(request.Actor, out var actor, out var actorError))
-        {
+        if (!TryParseActor(request.Actor, out _, out var actorError))
             return Error(400, "VOCAB_ACTOR_INVALID", actorError);
-        }
-
-        try
-        {
-            var plan = await planService.EndAsync(planId, actor, cancellationToken).ConfigureAwait(false);
-            return Results.Ok(new { success = true, data = ToDto(plan) });
-        }
-        catch (Exception error)
-        {
-            return MapDomainError(error);
-        }
+        return Error(409, "VOCAB_ROUTINE_CONTINUOUS", "Daily vocabulary is continuous; update its learning scope instead.");
     }
 
     private static async Task<IResult> BatchGetPlans(
@@ -321,9 +306,9 @@ public static class VocabularyPlanHttpEndpoints
     {
         segments = [];
         error = Results.Empty;
-        if (request.Count is < 1 or > 20)
+        if (request.Count > 20)
         {
-            error = Error(400, "VOCAB_PLAN_SCOPE_INVALID", "Send between one and 20 books.");
+            error = Error(400, "VOCAB_PLAN_SCOPE_INVALID", "Send between zero and 20 books.");
             return false;
         }
         foreach (var item in request)

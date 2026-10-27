@@ -77,7 +77,7 @@ public class HomeworkRepository : IHomeworkRepository
         var from = range.From.ToUniversalTime();
         var before = range.Before.ToUniversalTime();
         var query = _dbContext.Homeworks.AsNoTracking().Where(h => h.StudentId == studentId &&
-            h.CreatedAt >= from && h.CreatedAt < before);
+            h.CreatedAt >= from && h.CreatedAt < before && h.HomeworkType != HomeworkTypeConstants.VocabularyPlan);
 
         if (subject > 0) query = query.Where(h => h.Subject == subject);
         var statusCounts = await query.GroupBy(h => h.Status)
@@ -224,7 +224,7 @@ public class HomeworkRepository : IHomeworkRepository
     public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetStudentTasksAsync(
         string studentId, int subject, int status, string? homeworkType, int page, int size)
     {
-        var query = _dbContext.Homeworks.Where(h => h.StudentId == studentId);
+        var query = _dbContext.Homeworks.Where(h => h.StudentId == studentId && h.HomeworkType != HomeworkTypeConstants.VocabularyPlan);
         if (subject > 0) query = query.Where(h => h.Subject == subject);
         if (!string.IsNullOrWhiteSpace(homeworkType))
             query = query.Where(h => h.HomeworkType == homeworkType);
@@ -286,27 +286,6 @@ public class HomeworkRepository : IHomeworkRepository
                 CreatedAt = h.CreatedAt,
                 HomeworkType = HomeworkTypeConstants.Normal,
                 ThumbnailImagePath = normalThumbnailByHomework.GetValueOrDefault(h.Id),
-            }));
-
-        // VocabularyPlan rows reference one plan per student; expose them one row per item with
-        // the referenced plan id so the Portal can correlate homework with plans. They never
-        // produce thumbnails (no images are submitted for this type).
-        summaries.AddRange(rows
-            .Where(h => h.HomeworkType == HomeworkTypeConstants.VocabularyPlan)
-            .Select(h => new TeacherTaskSummaryModel
-            {
-                Id = h.Id,
-                BatchId = h.BatchId,
-                StudentId = h.StudentId,
-                TeacherId = h.TeacherId,
-                Subject = h.Subject,
-                Title = h.Title ?? string.Empty,
-                Status = h.Status,
-                StudentCount = 1,
-                Deadline = h.Deadline,
-                CreatedAt = h.CreatedAt,
-                HomeworkType = HomeworkTypeConstants.VocabularyPlan,
-                PlanId = h.PlanId,
             }));
 
         var periodicGroups = rows

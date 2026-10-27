@@ -87,7 +87,7 @@ public sealed partial class VocabularyLearningService
     /// </summary>
     public async Task<VocabTodaySnapshot> GetTodayAsync(Guid studentId, DateOnly localDate, CancellationToken cancellationToken = default)
     {
-        var plan = await RequireActivePlanAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var plan = await EnsureRoutineAsync(studentId, cancellationToken).ConfigureAwait(false);
         var now = DateTimeOffset.UtcNow;
         var day = await GetOrCreateDayAsync(plan, localDate, tolerateCatalogFailure: false, cancellationToken).ConfigureAwait(false);
         await TryCompleteDayAsync(day, cancellationToken).ConfigureAwait(false);
@@ -115,6 +115,23 @@ public sealed partial class VocabularyLearningService
             day.Tasks is null ? 0 : VocabDailyTasks.CompletedWords(day.Tasks.FillReviews, day.Tasks.FillReviewed),
             plan.DailyNewWords,
             extraBatch?.Snapshot());
+    }
+
+    private async Task<VocabPlanModel> EnsureRoutineAsync(Guid studentId, CancellationToken cancellationToken)
+    {
+        var existing = await _planRepository.FindActiveByStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
+        if (existing is not null) return existing;
+        if (!await _studentRepository.ExistsAsync(studentId, cancellationToken).ConfigureAwait(false))
+            throw new VocabStudentNotFoundException();
+        try
+        {
+            return await _planService.CreateAsync(studentId, VocabPlanActor.AsStudent(), [], 20, cancellationToken).ConfigureAwait(false);
+        }
+        catch (VocabPlanActiveExistsException)
+        {
+            _unitOfWork.DiscardChanges();
+            return await RequireActivePlanAsync(studentId, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     // ===== 发题 =====

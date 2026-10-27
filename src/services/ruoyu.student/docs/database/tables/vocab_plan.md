@@ -1,5 +1,11 @@
 # vocab_plan — 词汇学习计划表
 
+## Continuous settings representation
+
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+The existing table is reused without destructive schema migration: segments may be []; book_id is then the empty string, unit_ids is NULL and total_words is 0. daily_new_words is the compatibility name for the per-group word limit. Active rows are continuous settings; public end operations are retired. Historical rows and foreign-key ids remain unchanged. The old minimum-one-segment and endable-plan descriptions below are historical. A legacy empty array with a nonempty book_id still reads as the original one-book scope.
+
 ## 基本信息
 
 - 表名：`vocab_plan`

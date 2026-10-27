@@ -96,13 +96,13 @@ public class VocabPlanRepository : IVocabPlanRepository
         JsonSerializer.Serialize(segments.Select(segment => new VocabPlanSegment(
             segment.BookId, segment.UnitIds is { Count: > 0 } ? segment.UnitIds : null)), UnitIdsJsonOptions);
 
-    /// <summary>读取 segments 列；空值（不应出现）退回 book_id / unit_ids 单书段。</summary>
+    /// <summary>Preserve review-only scopes; retain legacy one-book fallback when a book id exists.</summary>
     internal static List<VocabPlanSegment> DeserializeSegments(string? segments, string bookId, string? unitIds)
     {
         var parsed = string.IsNullOrEmpty(segments) ? null : JsonSerializer.Deserialize<List<VocabPlanSegment>>(segments, UnitIdsJsonOptions);
-        if (parsed is null || parsed.Count == 0)
+        if (parsed is null || (parsed.Count == 0 && !string.IsNullOrWhiteSpace(bookId)))
         {
-            return [new VocabPlanSegment(bookId, DeserializeUnitIds(unitIds))];
+            return string.IsNullOrWhiteSpace(bookId) ? [] : [new VocabPlanSegment(bookId, DeserializeUnitIds(unitIds))];
         }
         return parsed.Select(segment => segment with { UnitIds = segment.UnitIds is { Count: > 0 } ? segment.UnitIds : null }).ToList();
     }

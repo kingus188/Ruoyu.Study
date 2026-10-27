@@ -404,7 +404,7 @@ public class HomeworkRepositoryBatchTests : IDisposable
         };
 
     [Fact]
-    public async Task GetStudentTasks_IncludesVocabularyPlanRows_WithPlanId()
+    public async Task GetStudentTasks_ExcludesLegacyVocabularyWithoutDeletingRows()
     {
         var studentId = Guid.NewGuid().ToString();
         var otherStudentId = Guid.NewGuid().ToString();
@@ -436,17 +436,13 @@ public class HomeworkRepositoryBatchTests : IDisposable
         var (items, totalCount) = await _repository.GetStudentTasksAsync(
             studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
 
-        totalCount.Should().Be(3, "vocabulary plan rows must be listed next to normal and periodic");
-        var vocabularyItem = items.Single(item => item.HomeworkType == HomeworkTypeConstants.VocabularyPlan);
-        vocabularyItem.PlanId.Should().Be(planId);
-        vocabularyItem.StudentId.Should().Be(studentId);
-        vocabularyItem.ThumbnailImagePath.Should().BeNull();
-        items.Single(item => item.HomeworkType == HomeworkTypeConstants.Normal).PlanId.Should().BeNull();
-        items.Single(item => item.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn).PlanId.Should().BeNull();
+        totalCount.Should().Be(2);
+        items.Should().NotContain(item => item.HomeworkType == HomeworkTypeConstants.VocabularyPlan);
+        _dbContext.Homeworks.Count().Should().Be(4, "historical references are preserved");
     }
 
     [Fact]
-    public async Task GetStudentTasks_HomeworkTypeFilter_VocabularyPlan_ReturnsOnlyVocabularyRows()
+    public async Task GetStudentTasks_LegacyVocabularyFilterReturnsEmpty()
     {
         var studentId = Guid.NewGuid().ToString();
         var teacherId = Guid.NewGuid();
@@ -469,13 +465,12 @@ public class HomeworkRepositoryBatchTests : IDisposable
             studentId, subject: 0, status: 0,
             homeworkType: HomeworkTypeConstants.VocabularyPlan, page: 1, size: 20);
 
-        totalCount.Should().Be(1);
-        items.Should().ContainSingle();
-        items[0].HomeworkType.Should().Be(HomeworkTypeConstants.VocabularyPlan);
+        totalCount.Should().Be(0);
+        items.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task GetListAsync_IncludesVocabularyPlanRowWithPlanId()
+    public async Task GetListAsync_ExcludesLegacyVocabularyAndPreservesItsReference()
     {
         var studentId = Guid.NewGuid().ToString();
         var vocabulary = MakeVocabularyEntity(
@@ -485,10 +480,9 @@ public class HomeworkRepositoryBatchTests : IDisposable
 
         var (items, totalCount, _) = await _repository.GetListAsync(studentId, 0, 0, 1, 10, HomeworkDateRange.Create(null, null));
 
-        totalCount.Should().Be(1);
-        items.Should().ContainSingle();
-        items[0].PlanId.Should().Be(vocabulary.PlanId);
-        items[0].HomeworkType.Should().Be(HomeworkTypeConstants.VocabularyPlan);
+        totalCount.Should().Be(0);
+        items.Should().BeEmpty();
+        _dbContext.Homeworks.Single().PlanId.Should().Be(vocabulary.PlanId);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # ADR-0019：Vocabulary Learning 作为 Student 进程内的独立上下文
 
-- 状态：Accepted
+- 状态：Accepted；作业引用、范围必填、日常选词与结束生命周期由 [ADR-0024](./0024-vocabulary-continuous-daily-routine.md) 取代。相关旧内容保留为历史设计背景。
 - 日期：2026-10-11
 - 上下文：Vocabulary Learning / Learner / Homework / 外部 Lexarbor
 - 来源：产品规则与方案由维护者逐项确认，定稿于 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)（背单词训练 tracker，含第 1–19 条产品规则的出处正文）

@@ -37,6 +37,30 @@ public sealed class VocabularyPlanHttpEndpointTests
     ];
 
     [Fact]
+    public async Task EmptyScopeRoundTripsAsReviewOnlyAndCanLaterGainNewWords()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var student = Guid.NewGuid();
+        var created = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans", new
+        {
+            actor = new { type = "student" }, segments = Array.Empty<object>(), dailyNewWords = 12,
+        });
+        var id = created.GetProperty("id").GetGuid();
+        Assert.Equal("", created.GetProperty("bookId").GetString());
+        Assert.Empty(created.GetProperty("segments").EnumerateArray());
+        var active = (await fixture.GetPlanDataAsync(student)).GetProperty("active");
+        Assert.Equal("Active", active.GetProperty("status").GetString());
+        Assert.Empty(active.GetProperty("segments").EnumerateArray());
+        var expanded = await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{id}", new
+        {
+            actor = new { type = "student" }, version = 0,
+            segments = new[] { new { bookId = "book-new" } },
+        });
+        Assert.Equal("book-new", expanded.GetProperty("bookId").GetString());
+        Assert.Equal(id, expanded.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task ActiveTeacherAdjustedAtFollowsOnlyTeacherUpdates()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -79,11 +103,9 @@ public sealed class VocabularyPlanHttpEndpointTests
         Assert.True(secondTeacherUpdate > firstTeacherUpdate);
         Assert.Equal(secondTeacherUpdate, await fixture.ReadActiveTeacherAdjustedAtAsync(student));
 
-        // Ending does not add it to latestFinished.
-        await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/plans/{planId}/end", new { actor = new { type = "teacher", teacherId = TeacherA } });
-        var data = await fixture.GetPlanDataAsync(student);
-        Assert.Equal(JsonValueKind.Null, data.GetProperty("active").ValueKind);
-        Assert.Equal(PlanFields, PropertyNames(data.GetProperty("latestFinished")));
+        Assert.Equal((HttpStatusCode.Conflict, "VOCAB_ROUTINE_CONTINUOUS"), await fixture.SendRawAsync(
+            HttpMethod.Post, $"/api/vocabulary/plans/{planId}/end", new { actor = new { type = "teacher", teacherId = TeacherA } }));
+        Assert.Equal(secondTeacherUpdate, await fixture.ReadActiveTeacherAdjustedAtAsync(student));
     }
 
     [Fact]
@@ -129,9 +151,9 @@ public sealed class VocabularyPlanHttpEndpointTests
         Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), duplicate);
         var empty = await fixture.SendRawAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}", new
         {
-            actor = new { type = "teacher", teacherId = TeacherA }, version = 1, segments = Array.Empty<object>(),
+            actor = new { type = "student" }, version = 1, segments = Array.Empty<object>(),
         });
-        Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), empty);
+        Assert.Equal((HttpStatusCode.Forbidden, "VOCAB_PLAN_FORBIDDEN"), empty);
 
         // A legacy bookId-only update changes the first segment and keeps the appended book.
         var legacy = await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}",
@@ -139,7 +161,7 @@ public sealed class VocabularyPlanHttpEndpointTests
         Assert.Equal(["book-z", "book-b"], legacy.GetProperty("segments").EnumerateArray().Select(segment => segment.GetProperty("bookId").GetString()));
 
         // A student cannot end the teacher-controlled plan.
-        Assert.Equal((HttpStatusCode.Forbidden, "VOCAB_PLAN_FORBIDDEN"), await fixture.SendRawAsync(HttpMethod.Post,
+        Assert.Equal((HttpStatusCode.Conflict, "VOCAB_ROUTINE_CONTINUOUS"), await fixture.SendRawAsync(HttpMethod.Post,
             $"/api/vocabulary/plans/{planId}/end", new { actor = new { type = "student" } }));
     }
 
@@ -179,9 +201,9 @@ public sealed class VocabularyPlanHttpEndpointTests
         Assert.Equal(PlanFields.Append("teacherAdjustedAt").ToArray(), PropertyNames(active));
         Assert.Equal(JsonValueKind.String, active.GetProperty("teacherAdjustedAt").ValueKind);
 
-        var ended = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/plans/{planId}/end", new { actor = new { type = "student" } });
+        Assert.Equal((HttpStatusCode.Conflict, "VOCAB_ROUTINE_CONTINUOUS"), await fixture.SendRawAsync(HttpMethod.Post, $"/api/vocabulary/plans/{planId}/end", new { actor = new { type = "student" } }));
 
-        foreach (var plan in new[] { created, updated, adopted, released, ended, Assert.Single(batch.GetProperty("plans").EnumerateArray()) })
+        foreach (var plan in new[] { created, updated, adopted, released, Assert.Single(batch.GetProperty("plans").EnumerateArray()) })
         {
             Assert.Equal(PlanFields, PropertyNames(plan));
         }

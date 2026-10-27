@@ -73,6 +73,16 @@ public sealed class VocabularyStatsBoundaryTests
         text.Should().NotContain("private");
         Parse(text)["data"]!["plan"]!["segments"]!.ToJsonString().Should().Be("""[{"bookId":"book-a","unitIds":["u1"]},{"bookId":"book-b","unitIds":null}]""");
 
+        overview["plan"]!["bookId"] = "";
+        overview["plan"]!["unitIds"] = null;
+        overview["plan"]!["segments"] = new JsonArray();
+        overview["plan"]!["totalWords"] = 0;
+        factory.Handler.RoutedData["/overview"] = overview;
+        using var reviewOnly = await client.GetAsync($"/api/vocabulary/students/{Student}/overview");
+        reviewOnly.StatusCode.Should().Be(HttpStatusCode.OK);
+        Parse(await reviewOnly.Content.ReadAsStringAsync())["data"]!["plan"]!["segments"]!.ToJsonString().Should().Be("[]");
+        overview["plan"]!["bookId"] = "book-a";
+
         overview["plan"]!["segments"] = Parse("""[{"bookId":"book-a","unitIds":null},{"bookId":"book-a","unitIds":null}]""");
         factory.Handler.RoutedData["/overview"] = overview;
         (await client.GetAsync($"/api/vocabulary/students/{Student}/overview")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);

@@ -278,3 +278,7 @@ COMMIT;
 验证入口：`VocabularyDailyTasksPostgresTests` 覆盖真实旧版本升级、当天部分/超额复习进度承接、表锁超时后的重试、完整备份恢复和重复初始化；`VocabularyLearningServiceTests` 覆盖词库故障后延迟转换，完整链发现/幂等和结构收敛分别由 `MigrationDiscoveryPostgresTests` 与 `VocabularyDailyMigrationPostgresTests` 验证。需专用 PG15 与自有容器的 `STUDENT_SCAN_TEST_CONNECTION` / `STUDENT_SNAPSHOT_TEST_PG_CONTAINER`。
 
 继续学习的有限批次复用 daily_tasks JSON，无额外数据库迁移。旧JSON字段缺省保持可读；旧打卡、新词累计和记忆卡不重置，旧无限加学记录不改造为虚构批次。旧版本不能维护批次停止与进度，因此恢复学习前需一起升级Student、User Portal BFF和前端。历史跨日期/计划/书籍的同键卡始终参与新词排除；旧打卡历史不因本批完成再记一次。验证入口包含 `VocabularyLearningServiceTests.Extra.cs` 与 `VocabularyDailyTasksPostgresTests` 的跨日、并发、有限批次和历史数据保留场景。
+
+## Continuous daily vocabulary upgrade
+
+Follow [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md). Existing ids, cards, attempts, review logs, saved daily assignments and completedAt are retained. No database columns are dropped or added. Empty segments with an empty legacy book id is the new review-only representation. Upgrade Student and Homework, then both BFFs and frontends before restoring vocabulary traffic; the new Homework query/creation behavior is required to hide historical vocabulary assignments. Once empty-scope settings exist, do not roll back to an old binary that requires a book; forward-fix or restore a complete pre-upgrade backup while writes are stopped. Tests use dedicated disposable PostgreSQL databases and verify repeat-startup history preservation.

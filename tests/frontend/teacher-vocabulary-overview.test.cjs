@@ -128,7 +128,7 @@ test('continuous plan: a learned multi-book scope stays in progress and lists ev
   })
   await flush()
   const html = await render(h.state, { stats: { planId: 'plan', missing: false, studentId: 'student-a', status: 'Active', totalWords: 10, learnedWords: 10, learningProgress: 1, checkInDays: 1, elapsedDays: 1, checkInRate: 1, previouslyLearnedWords: 0 } })
-  for (const text of ['新词已学完 · 复习中', '2 本书', 'book-2 · 整本书', '计划不会因新词学完而结束']) assert.ok(html.includes(text), text)
+  for (const text of ['新词已学完 · 复习中', '2 本书', 'book-2 · 整本书', '背单词每天持续进行']) assert.ok(html.includes(text), text)
   assert.doesNotMatch(html, /已完成/)
   h.dispose()
 })

@@ -1,19 +1,19 @@
 # Vocabulary Learning
 
-Vocabulary Learning 定义学生的词汇学习计划、记忆状态与复习调度。它不拥有词库内容（由外部产品 Lexarbor 提供），也不拥有打卡作业的布置与提交（Homework）。
+Vocabulary Learning 定义学生持续的日常背单词、记忆状态与复习调度。日常打卡属于本上下文；词库内容由外部产品 Lexarbor 提供。
 
 ## Language
 
 **Vocabulary Learning Plan**:
-学生自建或教师指派的持续词汇学习计划，两者是同一种计划；每个 Student 同一时间至多有一个进行中。新词学完后计划不结束，每天继续安排范围内的到期复习，只有被结束才终止；漏打卡则顺延。
+学生自建或教师设置的持续日常背单词；每个 Student 同一时间至多有一份当前设置。新词范围可以为空；只完成当天任务，长期任务不结束。
 _Avoid_: Homework、Periodic Check-In
 
 **Plan Scope**:
-计划要学的内容：按顺序排列的一本或多本书，每本书可以限定单元。Scope Expansion 只指追加书、追加单元或把部分单元改为整本书；删除、换书和调整顺序都不是扩大。
+可选的新词来源：按顺序排列的词书，每本书可以限定单元；空范围表示只复习已学词。Scope Expansion 指追加书、追加单元或把部分单元改为整本书；删除、换书和调整顺序都不是扩大。
 _Avoid_: Book、Range
 
 **Plan Controller**:
-当前拥有 Vocabulary Learning Plan 控制权的主体：学生自建且未被教师调整的计划为 Student；教师新建、调整过或接管过的计划为 Teacher。学生对 Student 控制的计划可改全部参数并可结束；对 Teacher 控制的计划只能扩大范围或调高每日新词数量，不能结束。
+当前拥有 Vocabulary Learning Plan 控制权的主体：学生自建且未被教师调整的为 Student；教师新建、调整过或接管过的为 Teacher。学生对 Student 控制的设置可改全部参数；对 Teacher 控制的设置只能扩大新词范围或调高每组词数。
 _Avoid_: Teacher、Staff Membership
 
 **Memory Card**:
@@ -25,7 +25,7 @@ _Avoid_: Mistake Item、Practice
 _Avoid_: Grade、Review
 
 **Due Review**:
-今天到期需要复习的 Memory Card，包括以前计划遗留的到期卡；进行中计划每天按两组上限从当前范围挑选，只有入选者计入当日要求；无进行中计划时仍可独立复习。
+今天到期需要复习的 Memory Card，包括历史范围遗留的卡。日常任务从全部已学词选词，到期词优先，不足时用未到期词补足；只有当天入选者计入要求。
 _Avoid_: Daily Submission、Practice
 
 **Free Review**:
@@ -33,7 +33,7 @@ _Avoid_: Daily Submission、Practice
 _Avoid_: New Learning、Plan Day、Session
 
 **Plan Day / Check-in Day**:
-Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，保存两组固定名单：今日学习优先新词、不足用到期词补位，今日复习独立安排到期词；两组各以每日计划数量为上限，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
+Vocabulary Learning Plan 在 Student 本地日历上的一日学习单位，保存两组固定名单：今日学习优先新词、不足用已学词补位，今日复习独立安排已学词；两组各以每组词数为上限，到期优先，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
 _Avoid_: Daily Submission、Periodic Check-In
 
 **Extra Learning Batch**:

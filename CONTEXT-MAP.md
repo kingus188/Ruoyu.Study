@@ -21,7 +21,7 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - **Learner → Mistake Learning**：Learner 提供 Student、Source Upload 和已分类学习图片；Mistake Learning 独立拥有审核与练习生命周期。
 - **Learner → Homework**：Learner 提供 Student 和学习图片采集结果；Homework 独立拥有布置、提交和评分生命周期。
 - **Learner → Vocabulary Learning**：Learner 提供 Student；Vocabulary Learning 独立拥有计划、记忆卡、复习调度和统计的生命周期（[ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)）。
-- **Vocabulary Learning → Homework**：Homework 以 `planId` 引用词汇学习计划（背单词打卡作业类型），不取得计划参数、进度或打卡统计的所有权；统计由 Portal 按 `planId` 向 Student 批量查询。
+- **Vocabulary Learning 与 Homework**：背单词是独立的持续日常任务。历史 planId 作业引用仅作审计保留，不进入作业清单、计数或分页（[ADR-0024](./docs/adr/0024-vocabulary-continuous-daily-routine.md)）。
 - **Teaching Staff → Learner**：Staff Membership 决定教职人员身份；Learner 仍独立拥有 Student。
 - **Teaching Staff → Mistake Learning**：Staff 以 reviewer 身份审核 Mistake Item，不取得其所有权。
 - **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。教师身份、管辖学生与学科权限由 Teacher Portal BFF 在请求边界校验（PD-006 方案 A，参见 [ADR-0002](docs/adr/0002-homework-identity-authority.md)）。

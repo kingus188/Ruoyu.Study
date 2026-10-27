@@ -27,6 +27,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
     if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }
     if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 3, label: '英语' }], grades: [] }); return }
+    if (url.pathname === '/api/homework') { ok({ items: [], statusCounts: { 0: 0, 1: 0, 2: 0, 3: 0 }, pageMeta: { page: 1, size: 20, totalCount: 0, totalPages: 0 } }); return }
     if (url.pathname.startsWith('/api/vocabulary/')) {
       if (fail) { json({ success: false, errorCode: 'VOCAB_UNAVAILABLE' }, 503); return }
       if (url.pathname.endsWith('/catalog/books')) { ok(books.length ? { books } : { books: [] }); return }
@@ -34,13 +35,18 @@ const server = http.createServer(async (req, res) => {
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')
       const state = states[selected]
       if (!state) { json({ success: false }, 403); return }
+      if (url.pathname.endsWith('/today')) {
+        state.active ??= { id: '33333333-3333-3333-3333-333333333333', studentId: selected, bookId: '', unitIds: null, segments: [], dailyNewWords: 20, controller: 'Student', status: 'Active', startDate: '2026-10-27', totalWords: 0, version: 1 }
+        ok({ planId: state.active.id, localDate: url.searchParams.get('localDate'), newWords: { target: state.active.dailyNewWords, learned: 0, exhausted: true }, learning: { required: 0, completed: 0, fillReviewRequired: 0, fillReviewCompleted: 0 }, review: { inScopeRequired: 0, inScopeCompleted: 0, allDue: 0 }, dayCompleted: false, canLearnExtra: false, extraBatchSize: state.active.dailyNewWords }); return
+      }
+      if (url.pathname.endsWith('/check-ins')) { ok({ studentId: selected, today: new Date().toISOString().slice(0, 10), firstPlanDate: null, totalCheckInDays: 0, currentStreak: 0, days: [] }); return }
       if (url.pathname.endsWith('/plan')) { ok(state); return }
       if (conflict && req.method === 'PUT') { conflict = false; state.active.version++; state.active.controller = 'Teacher'; json({ success: false, errorCode: 'VOCAB_PLAN_VERSION_CONFLICT' }, 409); return }
       if (url.pathname.endsWith('/plans')) {
         state.active = { id: '33333333-3333-3333-3333-333333333333', studentId: selected, ...body, controller: 'Student', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }; ok(state.active); return
       }
-      if (url.pathname.endsWith('/end')) { state.latestFinished = { ...state.active, status: 'Ended' }; state.active = null; ok(state.latestFinished); return }
-      if (req.method === 'PUT') { state.active = { ...state.active, ...body, version: state.active.version + 1 }; ok(state.active); return }
+      if (url.pathname.endsWith('/end')) { json({ success: false, code: 'VOCAB_ROUTINE_CONTINUOUS' }, 409); return }
+      if (req.method === 'PUT') { state.active = { ...state.active, ...body, ...(body.segments ? { bookId: body.segments[0]?.bookId ?? '', unitIds: body.segments[0]?.unitIds ?? null, totalWords: body.segments.length ? 50 : 0 } : {}), version: state.active.version + 1 }; ok(state.active); return }
     }
     json({ success: true, data: [], items: [], totalCount: 0 }); return
   }

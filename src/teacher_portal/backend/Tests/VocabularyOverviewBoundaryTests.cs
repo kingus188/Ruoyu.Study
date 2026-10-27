@@ -193,6 +193,24 @@ public sealed class VocabularyOverviewBoundaryTests
         ["secret"] = "secret-segment",
     };
     [Fact]
+    public async Task OverviewAcceptsReviewOnlyScopeWithoutLosingHistoricalStatistics()
+    {
+        using var factory = new Factory();
+        var overview = Overview();
+        overview["plan"]!["bookId"] = "";
+        overview["plan"]!["unitIds"] = null;
+        overview["plan"]!["segments"] = new JsonArray();
+        overview["plan"]!["totalWords"] = 0;
+        factory.Reply = (_, _) => Task.FromResult(Response(200, overview));
+        using var client = factory.Client();
+        using var response = await client.GetAsync(Path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
+        data["plan"]!["segments"]!.ToJsonString().Should().Be("[]");
+        data["vocabularySize"]!.GetValue<int>().Should().Be(3);
+    }
+
+    [Fact]
     public async Task Http_PlanSegmentsAreProjectedInOrderAndLegacyPlansGetOneSegmentAsync()
     {
         using var factory = new Factory();
