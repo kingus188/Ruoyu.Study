@@ -467,7 +467,7 @@ test('a decoder duration adjustment on resume keeps the registered pass duration
   assert.equal(new Set(reports(h).map(r => r.id)).size, 1); h.dispose()
 })
 
-for (const exit of ['native-pause', 'hidden', 'pagehide', 'unmount']) test(`${exit} flushes native progress after the last timeupdate at the 20-second boundary`, async () => {
+for (const exit of ['native-pause', 'hidden', 'pagehide', 'unmount', 'stop', 'track-switch', 'student-switch']) test(`${exit} flushes native progress after the last timeupdate at the 20-second boundary`, async () => {
   const handlers = new Map()
   const document = { visibilityState: 'visible', addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event) }
   const window = { addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event), dispatchEvent() {} }
@@ -478,10 +478,31 @@ for (const exit of ['native-pause', 'hidden', 'pagehide', 'unmount']) test(`${ex
   if (exit === 'native-pause') a.pause()
   else if (exit === 'hidden') { document.visibilityState = 'hidden'; handlers.get('visibilitychange')() }
   else if (exit === 'pagehide') handlers.get('pagehide')()
+  else if (exit === 'stop') h.state.stop()
+  else if (exit === 'track-switch') await h.state.startTrack(h.state.tracks.value[1])
+  else if (exit === 'student-switch') h.auth.selectedStudent.value = { id: 'student-b' }
   else h.dispose()
   await flush()
   assert.equal(reports(h).at(-1).listenedMs, 20000)
   assert.equal(reports(h).at(-1).coveredMs, 20000)
-  if (exit !== 'native-pause') assert.equal(reports(h).at(-1).keepalive, true)
+  if (['hidden', 'pagehide', 'unmount'].includes(exit)) assert.equal(reports(h).at(-1).keepalive, true)
+  assert.equal(reports(h).at(-1).query, 'studentId=student-a')
   if (exit !== 'unmount') h.dispose()
+})
+
+test('a loop detected while switching students keeps both closing passes with the original student and visit', async () => {
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.duration = 30
+  await play(h, a); h.state.setLoop(true); ticks(a, 29, 1); await flush()
+  const first = reports(h).at(-1)
+  a.currentTime = 1 // The native loop wrapped since the last timeupdate.
+  h.auth.selectedStudent.value = { id: 'student-b' }; await flush()
+  const sent = reports(h), ids = [...new Set(sent.map(r => r.id))]
+  assert.equal(ids.length, 2)
+  const oldPass = sent.filter(r => r.id === ids[0]).at(-1), nextPass = sent.filter(r => r.id === ids[1]).at(-1)
+  assert.equal(oldPass.listenedMs, 30000); assert.equal(oldPass.completed, true)
+  assert.equal(nextPass.listenedMs, 1000); assert.equal(nextPass.completed, false)
+  assert.ok(sent.every(r => r.query === 'studentId=student-a' && r.visitId === first.visitId))
+  assert.ok(sent.every(r => r.documentId === first.documentId && r.scopeNodeId === first.scopeNodeId))
+  h.dispose()
 })

@@ -141,6 +141,7 @@ export function useTextbookAudio() {
     }
   }
   function endSession(keepalive = false) {
+    if (player) measure(player, true)
     const ended = session
     session = null
     if (ended) void report(ended, keepalive)
@@ -167,7 +168,8 @@ export function useTextbookAudio() {
     if (currentPosition < target.lastPosition && loop.value && !audio.paused) {
       addContent(target, target.lastPosition, (target.durationMs ?? 0) / 1000)
       target.completed = true; void report(target)
-      session = target = newSession(target.track)
+      // A synchronous student switch may be closing this pass; keep the original owner.
+      session = target = newSession(target.track, target)
       target.durationMs = Math.round(audio.duration * 1000)
       void report(target)
       addContent(target, 0, currentPosition)
@@ -504,8 +506,9 @@ export function useTextbookAudio() {
       if (!wantsPlay) audio.pause(); else started()
     }, failure => { if (active() && wantsPlay && intent === playIntent) refused(failure) })
   }
-  const newSession = (track: TextbookTrack): ListeningSession => ({ id: newId(), visitId, studentId: studentId.value, documentId: documentId.value,
-    scopeNodeId: nodeId.value, track, listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0,
+  const newSession = (track: TextbookTrack, previous?: ListeningSession): ListeningSession => ({ id: newId(),
+    visitId: previous?.visitId ?? visitId, studentId: previous?.studentId ?? studentId.value, documentId: previous?.documentId ?? documentId.value,
+    scopeNodeId: previous?.scopeNodeId ?? nodeId.value, track, listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0,
     sending: false, again: false, coveredMs: 0, ranges: [], registered: false })
   async function startTrack(track: TextbookTrack) {
     if (!studentId.value || loading.value || !tracks.value.includes(track)) return
@@ -587,7 +590,6 @@ export function useTextbookAudio() {
     if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide)
     bindMediaSession(false)
     if (mediaSession) { mediaSession.metadata = null; mediaSession.playbackState = 'none' }
-    if (player) measure(player)
     endSession(true); disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
     const audio = shared.element
     shared.element = null; shared.unlocked = false; shared.inUse = false
