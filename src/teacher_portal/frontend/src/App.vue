@@ -56,7 +56,7 @@
           title="作业"
           overline="作业与批阅"
           overline-en="HOMEWORK"
-          subtitle="当前学生的作业、打卡与背单词计划；批阅结果会同步给学生。"
+          subtitle="当前学生的普通作业与打卡任务；批阅结果会同步给学生。"
           :note="selectedStudent?.name || ''"
         >
           <template #actions>
@@ -77,7 +77,7 @@
           title="单词"
           overline="词汇学习"
           overline-en="VOCABULARY"
-          subtitle="查看学习进度、计划与易错词；调整参数不改变控制方。"
+          subtitle="查看学习进度与易错词，调整每日学习设置。"
           :note="selectedStudent?.name || ''"
         />
         <RecordList
