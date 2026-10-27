@@ -38,9 +38,16 @@ async function layout(page) {
     return issues
   }), [])
 }
-async function open(width, height, free, example) {
-  await control({ reset: true }); await control({ direction: 'FillLetters', noPlan: free, fillExample: example })
+async function open(width, height, free, example, direction = 'FillLetters') {
+  await control({ reset: true }); await control({ direction, noPlan: free, fillExample: example, reviewRepeat: true })
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
+  if (example === 'long-choice') await page.route('**/next?*', async route => {
+    const response = await route.fetch(), body = await response.json()
+    for (const option of body.data.question.options) option.text = direction === 'EnglishToChinese'
+      ? '这是用于检查选项换行的较长中文释义，包含多个含义和一段补充说明。'
+      : 'a longer English definition with several meanings and an additional explanation'
+    await route.fulfill({ response, json: body })
+  })
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     if (message.type() !== 'error') return
@@ -67,12 +74,34 @@ async function open(width, height, free, example) {
   await page.goto(base)
   await page.getByRole('button', { name: '日常', exact: true }).click()
   await page.getByRole('button', { name: '开始复习', exact: true }).click()
-  await page.locator('.letter-group').first().waitFor()
-  await page.waitForFunction(count => {
-    const groups = document.querySelectorAll('.letter-group')
-    return groups.length === count && (count === 1 || document.querySelector('.letter-word').classList.contains('stacked'))
-  }, examples[example])
+  if (direction === 'FillLetters') {
+    await page.locator('.letter-group').first().waitFor()
+    await page.waitForFunction(count => {
+      const groups = document.querySelectorAll('.letter-group')
+      return groups.length === count && (count === 1 || document.querySelector('.letter-word').classList.contains('stacked'))
+    }, examples[example])
+  } else await page.locator('.options button').last().waitFor()
   return page
+}
+async function choiceLayout(page, fits) {
+  assert.deepEqual(await page.evaluate(fits => {
+    const issues = [], main = document.querySelector('.study-main'), saved = main.scrollTop
+    const bounds = main.getBoundingClientRect(), footer = document.querySelector('.study-foot').getBoundingClientRect()
+    const last = document.querySelector('.options button:last-child')
+    main.scrollTop = 0
+    if (fits && main.scrollHeight > main.clientHeight + 1) issues.push('normal choice question needs scrolling')
+    if (document.querySelector('.study-prompt').getBoundingClientRect().top < bounds.top) issues.push('prompt beginning unreachable')
+    if (main.scrollHeight <= main.clientHeight + 1 && last.getBoundingClientRect().bottom > bounds.bottom - 4) issues.push('fourth option clipped without scrolling')
+    main.scrollTop = main.scrollHeight
+    const option = last.getBoundingClientRect()
+    if (option.bottom > bounds.bottom - 4 || option.bottom > footer.top - 4) issues.push('fourth option border clipped at scroll end')
+    const hit = document.elementFromPoint(option.x + option.width / 2, option.bottom - 0.5)
+    if (!last.contains(hit)) issues.push('fourth option bottom border covered')
+    if (footer.bottom > document.querySelector('.study').getBoundingClientRect().bottom + 1) issues.push('footer outside study layer')
+    if (document.documentElement.scrollWidth > innerWidth + 1) issues.push('horizontal overflow')
+    main.scrollTop = saved
+    return issues
+  }, fits), [])
 }
 async function screenshot(page, name, options = {}) {
   if (!process.env.PROTOTYPE_SCREENSHOT_DIR) return
@@ -88,6 +117,30 @@ async function screenshot(page, name, options = {}) {
       fixture.once('error', reject); fixture.once('exit', code => { clearTimeout(timer); reject(Error(`Fixture exited: ${code}`)) })
     })
     browser = await chromium.launch({ headless: true })
+    let choiceFlows = 0
+    for (const [width, height] of [[1280, 720], [1280, 667], [375, 667], [390, 844], [375, 400], [1440, 900]]) {
+      for (const free of [false, true]) for (const direction of ['EnglishToChinese', 'ChineseToEnglish']) for (const example of ['single', 'long-choice']) {
+        const page = await open(width, height, free, example, direction)
+        const fits = example === 'single' && height >= 667
+        await choiceLayout(page, fits)
+        for (const action of ['fourth', 'correct', 'unknown']) {
+          if (action === 'unknown') await page.getByRole('button', { name: '不认识', exact: true }).click()
+          else await page.locator('.options button').nth(action === 'fourth' ? 3 : 0).click()
+          await page.getByRole('button', { name: '下一题', exact: true }).waitFor()
+          if (action === 'fourth') assert.equal(await page.locator('.options button').last().evaluate(option =>
+            option.getBoundingClientRect().bottom <= document.querySelector('.study-main').getBoundingClientRect().bottom - 4), true, 'scored fourth option retains space below its border')
+          await choiceLayout(page, fits)
+          if (action !== 'unknown') {
+            if (!free) await control({ reviewRepeat: true })
+            await page.getByRole('button', { name: '下一题', exact: true }).click()
+            await page.getByRole('button', { name: '不认识', exact: true }).waitFor()
+          }
+        }
+        if (width === 1280 && !free && direction === 'EnglishToChinese' && example === 'single') await screenshot(page, 'implemented-choice-short-desktop.png')
+        await page.close(); choiceFlows++
+      }
+    }
+    console.log(`PASS: ${choiceFlows} daily/free choice layouts, both directions, wrapped options and correct/wrong/unknown feedback; fourth borders remain reachable above fixed actions`)
     for (const [width, height] of [[320, 667], [375, 667], [390, 844], [1440, 900]]) {
       for (const free of [false, true]) for (const [example, count] of Object.entries(examples)) {
         const page = await open(width, height, free, example)
