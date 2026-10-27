@@ -82,8 +82,9 @@ public sealed class VocabularyPlanService
             throw new VocabPlanActiveExistsException();
         }
 
-        var scope = await _scopeReader.ReadScopeAsync(normalized, cancellationToken).ConfigureAwait(false);
-        if (scope.WordCount <= 0)
+        var scope = normalized.Count == 0 ? new VocabularyPlanScope(0)
+            : await _scopeReader.ReadScopeAsync(normalized, cancellationToken).ConfigureAwait(false);
+        if (normalized.Count > 0 && scope.WordCount <= 0)
         {
             throw new VocabPlanScopeEmptyException();
         }
@@ -144,7 +145,7 @@ public sealed class VocabularyPlanService
         List<VocabPlanSegment>? segments = null;
         if (bookId is not null || unitIds is not null)
         {
-            var first = plan.Segments[0];
+            var first = plan.Segments.FirstOrDefault() ?? new VocabPlanSegment(string.Empty, null);
             segments = [new VocabPlanSegment(bookId ?? first.BookId, unitIds is null ? first.UnitIds : unitIds.ToList()), .. plan.Segments.Skip(1)];
         }
         return await UpdateAsync(plan, actor, expectedVersion, segments, dailyNewWords, cancellationToken).ConfigureAwait(false);
@@ -203,8 +204,9 @@ public sealed class VocabularyPlanService
 
         if (normalized is not null)
         {
-            var scope = await _scopeReader.ReadScopeAsync(plan.Segments, cancellationToken).ConfigureAwait(false);
-            if (scope.WordCount <= 0)
+            var scope = plan.Segments.Count == 0 ? new VocabularyPlanScope(0)
+                : await _scopeReader.ReadScopeAsync(plan.Segments, cancellationToken).ConfigureAwait(false);
+            if (plan.Segments.Count > 0 && scope.WordCount <= 0)
             {
                 // 范围读取失败/为空：不落库，内存副本的改动也不会被保存。
                 throw new VocabPlanScopeEmptyException();
@@ -359,9 +361,9 @@ public sealed class VocabularyPlanService
     /// </summary>
     private static List<VocabPlanSegment> NormalizeSegments(IReadOnlyList<VocabPlanSegment> segments)
     {
-        if (segments.Count == 0)
+        if (segments.Count > 20)
         {
-            throw new VocabPlanScopeInvalidException("The vocabulary plan scope needs at least one book.");
+            throw new VocabPlanScopeInvalidException("The vocabulary scope supports at most twenty books.");
         }
 
         var normalized = new List<VocabPlanSegment>(segments.Count);

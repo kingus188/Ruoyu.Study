@@ -1,7 +1,7 @@
 <template>
   <section class="vocabulary-plans" aria-labelledby="vocabulary-title">
-    <div class="heading" :class="{ compact: embedded }"><h2 v-if="!embedded" id="vocabulary-title">学习计划</h2><button v-if="studentId" class="link" :disabled="loading || saving" @click="reload">刷新</button></div>
-    <div v-if="!isLoggedIn" class="card empty"><p>登录后选择词书，建立自己的词汇学习计划。</p><button class="primary" @click="showLogin()">登录</button></div>
+    <div class="heading" :class="{ compact: embedded }"><h2 v-if="!embedded" id="vocabulary-title">学习设置</h2><button v-if="studentId" class="link" :disabled="loading || saving" @click="reload">刷新</button></div>
+    <div v-if="!isLoggedIn" class="card empty"><p>登录后选择词书，建立自己的词汇学习设置。</p><button class="primary" @click="showLogin()">登录</button></div>
     <div v-else-if="!studentId" class="card empty"><p>请先选择关联学生。</p><button class="primary" @click="openStudentSelector">选择学生</button></div>
     <template v-else>
       <p v-if="loading" class="loading" role="status">正在读取计划…</p>
@@ -16,18 +16,19 @@
           </ol>
           <dl class="facts">
             <div><dt>范围</dt><dd>{{ scope(plans.active) }}</dd></div>
-            <div><dt>每日新词</dt><dd>{{ plans.active.dailyNewWords }} 个</dd></div>
+            <div><dt>每组词数</dt><dd>{{ plans.active.dailyNewWords }} 个</dd></div>
             <div><dt>总词数</dt><dd>{{ plans.active.totalWords }}</dd></div>
             <div><dt>开始日期</dt><dd>{{ plans.active.startDate }}</dd></div>
           </dl>
           <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了这个计划</p>
-          <p v-if="teacherControlled" class="hint">老师控制的计划可以追加词书或单元、提高每日新词；删除、换书、调整顺序和结束计划请联系老师。</p>
-          <p class="hint">新词学完后计划不会结束，每天继续复习到期词；想学新内容就追加词书或单元。</p>
+          <p v-if="teacherControlled" class="hint">老师控制的计划可以追加词书或单元、提高每组词数；删除、换书和调整顺序请联系老师。</p>
+          <p class="hint">背单词每天持续进行。优先复习到期词，不足时用未到期已学词补足；新词范围可以不设置。</p>
         </article>
         <form class="card" @submit.prevent="save">
-          <h3>{{ plans.active ? '调整计划' : '创建新计划' }}</h3>
-          <p v-if="!plans.active" class="hint">还没有进行中计划，选择词书开始创建。</p>
-          <div class="segments" aria-label="计划词书">
+          <h3>{{ plans.active ? '调整计划' : '设置日常背单词' }}</h3>
+          <p v-if="!plans.active" class="hint">设置每日词数，可选新词范围；不选范围时只复习已学词。</p>
+          <label class="hint"><input v-model="reviewOnly" type="checkbox" :disabled="teacherControlled && planSegments(plans.active!).length > 0" /> 暂不学习新词，只复习已学词</label>
+          <div v-show="!reviewOnly" class="segments" aria-label="计划词书">
             <p class="segments-title">学习顺序<small>学完一本再学下一本</small></p>
             <ol>
               <li v-for="(row, index) in segments" :key="index" class="segment" :class="{ active: index === segmentIndex }">
@@ -40,7 +41,7 @@
             </ol>
             <button type="button" class="link add-book" :disabled="loading || saving || !bookId || books.length <= segments.length" @click="addSegment">＋ 追加词书</button>
           </div>
-          <fieldset :disabled="loading || saving || currentLocked">
+          <fieldset v-show="!reviewOnly" :disabled="loading || saving || currentLocked">
             <legend><span class="step">1</span>选择词书</legend>
             <div class="filters">
               <label>分类<select v-model="category"><option value="">全部</option><option v-for="value in values('category')" :key="value">{{ value }}</option></select></label>
@@ -57,7 +58,7 @@
             </div>
             <p v-if="!books.length" class="hint">暂无可用词书。</p><p v-else-if="!filteredBooks.length" class="hint">没有符合筛选条件的词书。</p>
           </fieldset>
-          <fieldset v-if="bookId" :disabled="loading || saving || wholeBookLocked">
+          <fieldset v-if="bookId && !reviewOnly" :disabled="loading || saving || wholeBookLocked">
             <legend><span class="step">2</span>选择单元</legend>
             <div class="units-head"><p class="hint">{{ wholeBookLocked ? '老师安排了整本书。' : currentLocked ? '可以在老师安排的单元后追加单元，或改为整本书。' : '不勾选单元表示整书；所选单元按勾选顺序学习。' }}</p><button type="button" class="link" :disabled="!unitIds.length" @click="unitIds = []">{{ currentLocked ? '改为整本书' : '清空，学整书' }}</button></div>
             <p v-if="unitsLoading" class="loading">正在读取单元…</p>
@@ -74,20 +75,19 @@
             <p v-if="teacherControlled && !expansionValid" class="hint warn" role="alert">老师安排的单元不能取消或调整顺序，只能在后面追加。</p>
           </fieldset>
           <fieldset :disabled="loading || saving">
-            <legend><span class="step">{{ bookId ? 3 : 2 }}</span>每日新词</legend>
+            <legend><span class="step">{{ bookId ? 3 : 2 }}</span>每组词数</legend>
             <div class="daily">
-              <button type="button" class="stepper" aria-label="减少每日新词" :disabled="dailyNewWords <= dailyMin" @click="adjust(-1)">−</button>
-              <input v-model.number="dailyNewWords" type="number" aria-label="每日新词数量" :min="dailyMin" max="200" required />
-              <button type="button" class="stepper" aria-label="增加每日新词" :disabled="dailyNewWords >= 200" @click="adjust(1)">＋</button>
-              <span class="unit-label">个 / 天</span>
+              <button type="button" class="stepper" aria-label="减少每组词数" :disabled="dailyNewWords <= dailyMin" @click="adjust(-1)">−</button>
+              <input v-model.number="dailyNewWords" type="number" aria-label="每组词数" :min="dailyMin" max="200" required />
+              <button type="button" class="stepper" aria-label="增加每组词数" :disabled="dailyNewWords >= 200" @click="adjust(1)">＋</button>
+              <span class="unit-label">个 / 组</span>
             </div>
             <div class="presets"><button v-for="value in presets" :key="value" type="button" :class="{ active: dailyNewWords === value }" :disabled="value < dailyMin" @click="dailyNewWords = value">{{ value }}</button></div>
             <p v-if="estimateDays" class="hint">按每日 {{ dailyNewWords }} 个，约 {{ estimateDays }} 天学完所选范围的新词</p>
             <p v-if="teacherControlled && plans.active!.dailyNewWords === 200" class="hint">当前已达到每日 200 词上限。</p>
           </fieldset>
           <div class="actions">
-            <button type="submit" class="primary" :disabled="!canSave">{{ saving ? '提交中…' : plans.active ? '保存计划' : '创建计划' }}</button>
-            <button v-if="plans.active && !teacherControlled" type="button" class="danger" :disabled="saving || loading || unitsLoading" @click="showEndConfirm = true">结束计划</button>
+            <button type="submit" class="primary" :disabled="!canSave">{{ saving ? '提交中…' : '保存设置' }}</button>
           </div>
         </form>
         <article v-if="plans.latestFinished" class="card plan-summary finished">
@@ -95,35 +95,31 @@
           <h3>{{ planSegments(plans.latestFinished).map(segment => bookName(segment.bookId)).join('、') }}</h3>
           <dl class="facts">
             <div><dt>范围</dt><dd>{{ scope(plans.latestFinished) }}</dd></div>
-            <div><dt>每日新词</dt><dd>{{ plans.latestFinished.dailyNewWords }} 个</dd></div>
+            <div><dt>每组词数</dt><dd>{{ plans.latestFinished.dailyNewWords }} 个</dd></div>
             <div><dt>开始日期</dt><dd>{{ plans.latestFinished.startDate }}</dd></div>
           </dl>
         </article>
       </template>
     </template>
-    <ConfirmDialog :visible="showEndConfirm" title="结束词汇计划" description="结束后不能再修改此计划，已有学习记录会保留。" confirm-text="结束计划" @confirm="confirmEnd" @cancel="showEndConfirm = false" />
   </section>
 </template>
 
 <script setup lang="ts">
 
-import { computed, ref, watch } from 'vue'
-import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
+import { computed } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useVocabularyPlans } from '../composables/useVocabularyPlans'
 import type { VocabularyBook, VocabularyPlan, VocabularyPlanSegment } from '../types/vocabulary'
 import { planSegments, teacherAdjustedDay } from '../types/vocabulary'
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { isLoggedIn, showLogin, openStudentSelector } = useAuth()
-const { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
+const { reviewOnly, studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
   bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled,
   segments, segmentIndex, currentLocked, wholeBookLocked, lockedUnit, usedElsewhere, expansionValid, canSave,
-  filteredBooks, values, reload, selectBook, selectSegment, addSegment, removeSegment, save, end } = useVocabularyPlans()
-const showEndConfirm = ref(false)
+  filteredBooks, values, reload, selectBook, selectSegment, addSegment, removeSegment, save } = useVocabularyPlans()
 const presets = [10, 20, 30, 50]
-watch(studentId, () => { showEndConfirm.value = false }, { flush: 'sync' })
 const teacherAdjusted = computed(() => teacherAdjustedDay(plans.value.active?.teacherAdjustedAt))
-const bookName = (id: string) => books.value.find(book => book.id === id)?.bookName ?? id
+const bookName = (id: string) => books.value.find(book => book.id === id)?.bookName ?? (id || '日常背单词')
 const bookTags = (book: VocabularyBook) => [book.category, book.educationLevel, book.grade].filter((tag): tag is string => !!tag)
 // Keep the current selection visible even when the filters hide it.
 const bookChoices = computed(() => {
@@ -131,8 +127,8 @@ const bookChoices = computed(() => {
   return selected && !filteredBooks.value.includes(selected) ? [selected, ...filteredBooks.value] : filteredBooks.value
 })
 const segmentScope = (segment: VocabularyPlanSegment) => segment.unitIds?.length ? segment.unitIds.map(id =>
-  segment.bookId === bookId.value ? units.value.find(unit => unit.id === id)?.title ?? id : id).join('、') : '整书'
-const scope = (plan: VocabularyPlan) => planSegments(plan).length > 1 ? `${planSegments(plan).length} 本书` : segmentScope(planSegments(plan)[0]!)
+  segment.bookId === bookId.value ? units.value.find(unit => unit.id === id)?.title ?? (id || '日常背单词') : id).join('、') : '整书'
+const scope = (plan: VocabularyPlan) => planSegments(plan).length === 0 ? '只复习已学词' : planSegments(plan).length > 1 ? `${planSegments(plan).length} 本书` : segmentScope(planSegments(plan)[0]!)
 // The selected row shows its live edits; other rows show their saved drafts.
 const rowBook = (index: number) => index === segmentIndex.value ? bookId.value : segments.value[index]?.bookId ?? ''
 const rowScope = (index: number) => {
@@ -147,7 +143,6 @@ const selectedWords = computed(() => units.value.filter(unit => !unitIds.value.l
   .reduce((sum, unit) => sum + unit.wordCount, 0))
 const estimateDays = computed(() => !plans.value.active && unitsReady.value && selectedWords.value > 0 && dailyNewWords.value >= 1
   ? Math.ceil(selectedWords.value / dailyNewWords.value) : 0)
-const confirmEnd = () => { showEndConfirm.value = false; void end() }
 </script>
 
 <style scoped>

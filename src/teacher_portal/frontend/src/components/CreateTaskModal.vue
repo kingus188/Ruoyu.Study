@@ -6,8 +6,8 @@
 
     <!-- Title -->
     <div class="modal-title-section">
-      <h2 class="modal-title">新建任务</h2>
-      <p class="modal-subtitle">选择学生与任务类型，逐人返回创建结果</p>
+      <h2 class="modal-title">{{ taskType === 'vocabulary' ? '设置日常背单词' : '新建任务' }}</h2>
+      <p class="modal-subtitle">{{ taskType === 'vocabulary' ? '设置每组词数与可选的新词范围' : '选择学生与任务类型，逐人返回创建结果' }}</p>
     </div>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
@@ -47,7 +47,7 @@
     </div>
 
     <!-- Segmented: 通用作业 / 打卡任务 / 背单词 -->
-    <div class="segmented-bar">
+    <div v-if="initialTaskType !== 'vocabulary'" class="segmented-bar">
       <button
         class="segmented-btn"
         :class="{ active: taskType === 'normal' }"
@@ -62,13 +62,7 @@
       >
         打卡任务
       </button>
-      <button
-        class="segmented-btn"
-        :class="{ active: taskType === 'vocabulary' }"
-        @click="switchTaskType('vocabulary')"
-      >
-        背单词
-      </button>
+
     </div>
 
     <!-- Student multi-select -->
@@ -124,6 +118,7 @@
     </div>
 
     <!-- Title input -->
+    <template v-if="taskType !== 'vocabulary'">
     <div class="form-section">
       <div class="section-label">
         <span>作业标题 <span class="required-mark">*</span></span>
@@ -152,6 +147,7 @@
       <div class="input-counter">{{ assignmentInstructions.length }}/2000</div>
     </div>
 
+    </template>
     <template v-if="taskType === 'normal'">
       <div class="form-section task-specific-section">
         <div class="section-label">
@@ -232,7 +228,8 @@
       </div>
       <template v-else>
         <div class="vocab-parameters"><h3>学习安排</h3>
-        <div class="form-section task-specific-section">
+        <label class="section-hint"><input v-model="reviewOnly" type="checkbox" /> 暂不学习新词，只复习已学词</label>
+        <div v-show="!reviewOnly" class="form-section task-specific-section">
           <div class="section-label">
             <span>选择词书 <span class="required-mark">*</span></span>
             <span class="section-hint">词库来自背单词词库</span>
@@ -245,7 +242,7 @@
           </select>
         </div>
 
-        <div v-if="selectedBookId" class="form-section">
+        <div v-if="selectedBookId && !reviewOnly" class="form-section">
           <div class="section-label">
             <span>单元范围（可选）</span>
             <span class="section-hint">不选 = 整本书</span>
@@ -272,7 +269,7 @@
 
         <div class="form-section">
           <div class="section-label">
-            <span>每日新词数量 <span class="required-mark">*</span></span>
+            <span>每组词数 <span class="required-mark">*</span></span>
             <span class="section-hint">1 - 200</span>
           </div>
           <input
@@ -362,6 +359,7 @@ const vocabBooksLoading = ref(false)
 const vocabBooksLoaded = ref(false)
 const vocabUnits = ref<VocabCatalogUnit[]>([])
 const vocabUnitsLoading = ref(false)
+const reviewOnly = ref(false)
 const selectedBookId = ref('')
 const selectedUnitIds = ref<string[]>([])
 const dailyNewWords = ref<number>(20)
@@ -428,11 +426,11 @@ const getSubjectName = (subj: number): string => {
 
 const canSubmit = computed(() => {
   if (selectedStudentIds.value.length === 0) return false
-  if (!title.value.trim()) return false
+  if (taskType.value !== 'vocabulary' && !title.value.trim()) return false
   if (taskType.value === 'vocabulary') {
     // 背单词固定为英语学科，教师须有英语授权；学科选择器不适用。
     if (!hasEnglishSubject.value) return false
-    if (!selectedBookId.value) return false
+    if (!reviewOnly.value && !selectedBookId.value) return false
     if (!Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200) return false
     return true
   }
@@ -613,6 +611,7 @@ const resetForm = () => {
   maxScore.value = 100
   periodDays.value = 7
   startDate.value = todayDateString()
+  reviewOnly.value = false
   selectedBookId.value = ''
   selectedUnitIds.value = []
   vocabUnits.value = []
@@ -750,12 +749,12 @@ const handleSubmit = async () => {
         showToast(result.message || '创建打卡任务失败', 'warning')
       }
     } else {
-      // Vocabulary: POST /api/admin/vocabulary/assign（BFF 编排：无计划的学生新建计划 + 布置作业）
+      // Create daily settings through Student; vocabulary never creates homework.
       const operationId = vocabOperationId.value || newOperationId()
       const result = await assignVocabularyPlans({
         studentIds: selectedStudentIds.value,
-        bookId: selectedBookId.value,
-        unitIds: selectedUnitIds.value.slice(),
+        bookId: reviewOnly.value ? '' : selectedBookId.value,
+        unitIds: reviewOnly.value ? [] : selectedUnitIds.value.slice(),
         dailyNewWords: dailyNewWords.value,
         title: title.value.trim(),
         assignmentInstructions: assignmentInstructions.value.trim() || undefined,

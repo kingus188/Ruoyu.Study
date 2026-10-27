@@ -2,6 +2,12 @@
 
 只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。三个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
 
+## 学生作业筛选
+
+学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`。日期按本地自然日转换边界，专项覆盖跨夏令时、90 天上限、筛选与分页、状态总计、无学科参数、刷新保留范围和过期响应隔离。
+
+`node tests/frontend/homework-fixture.cjs` 服务真实学生构建与虚构 BFF 响应，输出动态 loopback 地址。使用虚构账户/密码登录，检查作业默认 14 天、最近一月、自动日期筛选、无学科/汇总/查询按钮、状态总计和两页列表；切换学生后恢复默认范围与全部状态。`POST /__homework_control` 可设置 `fail` 和 `delay`，`GET /__homework_evidence` 返回仅虚构作业查询和错误计数，不记录凭据。此项不访问真实服务，不替代后端授权和真实 PostgreSQL 查询验证。契约见[查看与提交](../../src/user_portal/docs/modules/Homework/ViewAndSubmit.md)。
+
 ## Textbook audio
 
 Run `npm ci && npm run build` in `src/user_portal/frontend`, then from the
@@ -206,3 +212,7 @@ Use the existing external Playwright runtime through `NODE_PATH`; no frontend de
 Six fresh-browser cases start with password/SMS in each Portal, without prior destination login. Each performs all six directed transitions, checks the same account and source-session preservation, and asserts one form login. Further cases cover replacement of another destination account, membership revoked after menu lookup, invalid bearer signature, removed trust and disabled account. Unit tests separately cover malformed/network failures, storage rollback and late results after either account changes. This proves the local integrated path, not a production deployment or external SMS delivery.
 
 Ctrl+C both owned hosts after acceptance. Their temporary fixture database/bootstrap files are disposed; remove the output JSON files. No running service, real account, deployment configuration or production database is used.
+
+## Continuous daily vocabulary
+
+The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-daily-routine.md). Build both portals, then run the vocabulary plan/learning/stats, teacher assignment/edit/progress and homework card Node suites. The production student-build smoke check is `node tests/frontend/vocabulary-routine.browser.cjs`, using the existing external Playwright runtime through NODE_PATH. Its owned loopback fixture covers mobile/desktop review-only settings, saving the per-group quota without an end action, and navigation to the homework page. This controlled replay is separate from the real PostgreSQL list/count and history-preservation tests, and does not claim real deployment acceptance. Stop the owned test database after backend checks.

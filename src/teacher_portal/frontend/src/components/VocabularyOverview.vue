@@ -43,12 +43,12 @@
             <p v-if="error" class="read-error inline" role="alert">{{ error }}<span v-if="stats"> · 未刷新，保留上次数据</span> <button type="button" :disabled="loading" @click="refresh">重试统计</button></p>
             <p v-if="stats?.missing" class="hint">计划不存在</p>
             <div v-else-if="stats" class="plan-progress">
-              <div class="meter-head"><span>学习进度</span><b>{{ stats.learnedWords }} / {{ stats.totalWords }} 词 · {{ percent(stats.learningProgress) }}</b></div>
-              <div class="meter-track"><i :style="{ width: `${Math.min(100, stats.learningProgress * 100)}%` }"></i></div>
+              <div v-if="planSegments(overview.plan).length" class="meter-head"><span>学习进度</span><b>{{ stats.learnedWords }} / {{ stats.totalWords }} 词 · {{ percent(stats.learningProgress) }}</b></div>
+              <div v-if="planSegments(overview.plan).length" class="meter-track"><i :style="{ width: `${Math.min(100, stats.learningProgress * 100)}%` }"></i></div>
               <p class="meta-row">打卡 {{ stats.checkInDays }} / {{ stats.elapsedDays }} 天 · 打卡率 {{ percent(stats.checkInRate) }} · 此前计划已学 {{ stats.previouslyLearnedWords }} 词</p>
             </div>
             <dl class="plan-facts">
-              <div><dt>每日新词</dt><dd>{{ overview.plan.dailyNewWords }} 词</dd></div>
+              <div><dt>每组词数</dt><dd>{{ overview.plan.dailyNewWords }} 词</dd></div>
               <div><dt>范围</dt><dd>{{ planScopeSummary(overview.plan) }}</dd></div>
               <div><dt>控制方</dt><dd>{{ overview.plan.controller === 'Teacher' ? '教师' : '学生' }}</dd></div>
               <div><dt>计划总词数</dt><dd>{{ overview.plan.totalWords }}</dd></div>
@@ -57,12 +57,12 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               查看 / 调整计划
             </button>
-            <small v-if="overview.plan.controller === 'Student'" class="hint">学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每日新词</small>
+            <small v-if="overview.plan.controller === 'Student'" class="hint">学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每组词数</small>
           </div>
           <div v-else class="card no-plan">
             <h3>没有进行中的计划</h3>
-            <p class="hint">在作业本“新建任务 → 背单词”中为学生指派计划</p>
-            <button type="button" class="primary-action" @click="$emit('create-task')">去新建任务</button>
+            <p class="hint">设置每日词数和可选的新词范围，背单词持续进行</p>
+            <button type="button" class="primary-action" @click="$emit('create-task')">设置日常背单词</button>
           </div>
         </template>
         <p v-if="catalogError" class="read-error" role="alert">{{ catalogError }} <button type="button" :disabled="catalogLoading" @click="refreshCatalog">重试词书名称</button></p>
@@ -88,7 +88,7 @@
         <p v-else-if="plans && !plans.active && !overview?.plan" class="card hint">没有历史计划</p>
         <div class="card tip-card">
           <span class="plan-overline">教学提示</span>
-          <p>计划不会因新词学完而结束，之后每天复习到期词；要学新内容就追加词书或单元。教师调整学生自建的计划后转为教师控制，学生只能追加范围或调高每日新词；教师可以调整、结束或撤销指派。</p>
+          <p>背单词每天持续进行。优先复习到期词，不足时用未到期已学词补足；新词范围可以不设置。教师可以调整学习设置或交还管理权，学习和打卡记录保留。</p>
         </div>
         <p class="note"><InfoIcon />系统内词汇量为已掌握的词数（含短语）；到期复习按卡片计数，含旧计划与范围外的卡。统计不写学习记录。</p>
       </aside>
@@ -112,10 +112,11 @@ const { bookName, bookNameMissing, unitNames, segmentLabels, catalogError, catal
   computed(() => isLoggedIn.value && hasEnglish.value ? selectedStudent.value?.id ?? null : null))
 const InfoIcon = () => h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, [h('circle', { cx: 12, cy: 12, r: 9 }), h('path', { d: 'M12 11v5M12 8h.01' })])
 const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
-const planScopeNames = (plan: VocabPlan) => plan.unitIds?.length ? unitNames(plan).join(' · ') : '整本书'
+const planScopeNames = (plan: VocabPlan) => !planSegments(plan).length ? '只复习已学词' : plan.unitIds?.length ? unitNames(plan).join(' · ') : '整本书'
 const planBooksLabel = (plan: VocabPlan) => planSegments(plan).length > 1 ? segmentLabels(plan).join('；') : `${bookName(plan)} · ${planScopeNames(plan)}`
 const planScopeSummary = (plan: VocabPlan) => {
   const segments = planSegments(plan)
+  if (!segments.length) return '只复习已学词'
   if (segments.length > 1) return `${segments.length} 本书`
   return plan.unitIds?.length ? `${plan.unitIds.length} 个单元` : '整本书'
 }

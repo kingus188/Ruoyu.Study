@@ -564,7 +564,7 @@ const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
   invalidateList()
-  if (!isLoggedIn.value || disposed) { clearStudentData(); return }
+  if (!isLoggedIn.value || disposed || props.viewMode === 'vocabulary') { clearStudentData(); return }
   const controller = new AbortController()
   listController = controller
   const generation = listGeneration

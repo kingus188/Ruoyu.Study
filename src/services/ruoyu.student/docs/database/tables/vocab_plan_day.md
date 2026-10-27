@@ -1,5 +1,11 @@
 # vocab_plan_day — 计划日表
 
+## Continuous daily assignments
+
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+No columns or saved rows are removed. Both fixed word groups can contain due or not-yet-due learned words from all student history. The independent review group reserves words first; remaining words fill the learning group. No scope requirement applies to learned words. New words still require an explicit scope. Existing daily_tasks, completed_at and real progress remain authoritative and unchanged on upgrade.
+
 ## 基本信息
 
 - 表名：`vocab_plan_day`

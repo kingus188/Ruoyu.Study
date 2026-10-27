@@ -176,7 +176,9 @@ public sealed partial class VocabularyLearningServiceTests
         await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).Question!, tomorrow);
         var current = await _service.GetTodayAsync(plan.StudentId, tomorrow);
         Assert.Equal(2, current.NewWordsLearned);
-        Assert.NotNull(current.CompletedAt);
+        while ((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, tomorrow)).Question is { } review)
+            await AnswerCorrectAsync(review, tomorrow);
+        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, tomorrow)).CompletedAt);
         var prior = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.Equal(3, prior.NewWordsLearned);
         Assert.Equal(2, prior.ExtraBatch!.Completed);

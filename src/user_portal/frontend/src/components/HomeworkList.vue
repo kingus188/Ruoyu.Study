@@ -1,12 +1,32 @@
 <template>
   <div class="homework-list">
+    <section class="homework-filters" aria-label="作业筛选">
+      <div class="homework-filter-row homework-filter-row--range">
+        <span class="homework-filter-label" id="homework-time-label">布置时间</span>
+        <div class="homework-range-control" role="group" aria-labelledby="homework-time-label">
+          <div class="homework-range-fields">
+            <input v-model="startDate" type="date" aria-label="开始日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
+            <span aria-hidden="true">至</span>
+            <input v-model="endDate" type="date" aria-label="结束日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
+          </div>
+          <div class="homework-range-tools">
+            <div class="homework-shortcuts" role="group" aria-label="快捷日期范围">
+              <button v-for="shortcut in shortcuts" :key="shortcut.days" type="button" class="filter-btn" :class="{ active: isRecent(shortcut.days) }" :aria-pressed="isRecent(shortcut.days)" @click="setRecent(shortcut.days)">{{ shortcut.label }}</button>
+            </div>
+            <p id="homework-range-help">单次最多查询 90 天</p>
+          </div>
+          <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
+        </div>
+      </div>
+    </section>
     <!-- Status filter bar -->
-    <div class="filter-bar">
+    <div class="filter-bar" role="group" aria-label="作业状态">
       <button
         v-for="opt in statusFilters"
         :key="opt.value"
         class="filter-btn"
         :class="{ active: selectedStatus === opt.value }"
+        :aria-pressed="selectedStatus === opt.value"
         @click="setStatus(opt.value)"
       >
         {{ opt.label }}
@@ -24,8 +44,8 @@
       <div v-else-if="allItems.length === 0" key="empty">
         <EmptyState
           icon="inbox"
-          title="暂无作业"
-          description="教师布置的作业会显示在这里"
+          title="当前条件下没有作业"
+          description="试试调整日期范围，或作业状态。"
         />
       </div>
       <div v-else key="list" class="list-groups">
@@ -106,22 +126,26 @@ import HomeworkCard from './HomeworkCard.vue'
 import HomeworkDetail from './HomeworkDetail.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 
 const emit = defineEmits<{ (e: 'vocabulary-learning'): void }>()
-const { studentId, allItems, planStats, calendars, details, isLoading, statsLoading, listError, statsError, selectedStatus, currentPage, totalPages, loadList, loadStats, setStatus, goToPage } = useHomeworkList()
+const { studentId, allItems, planStats, calendars, details, isLoading, statsLoading, listError, statsError, selectedStatus, currentPage, totalPages, loadList, loadStats, setStatus, goToPage,
+  appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
+const shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }]
+const isRecent = (days: number) => {
+  const range = recentHomeworkRange(days)
+  return appliedRange.value.start === range.start && appliedRange.value.end === range.end
+}
 
 const showDetail = ref(false)
 const detailHomeworkId = ref<string | null>(null)
 
 const statusFilters = computed(() => {
-  const pendingCount = allItems.value.filter(i => i.status === 1).length
-  const submittedCount = allItems.value.filter(i => i.status === 2).length
-  const reviewedCount = allItems.value.filter(i => i.status === 3).length
   return [
-    { value: 0, label: '全部', count: allItems.value.length },
-    { value: 1, label: '待提交', count: pendingCount },
-    { value: 2, label: '已提交', count: submittedCount },
-    { value: 3, label: '已批阅', count: reviewedCount },
+    { value: 0, label: '全部', count: statusCounts.value?.[0] ?? null },
+    { value: 1, label: '待提交', count: statusCounts.value ? statusCounts.value[1] ?? 0 : null },
+    { value: 2, label: '已提交', count: statusCounts.value ? statusCounts.value[2] ?? 0 : null },
+    { value: 3, label: '已批阅', count: statusCounts.value ? statusCounts.value[3] ?? 0 : null },
   ]
 })
 
@@ -187,6 +211,28 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.homework-filters { display: flex; flex-direction: column; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--color-border); }
+.homework-filter-row { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.homework-filter-label { flex: 0 0 56px; padding-top: 12px; color: var(--color-text-secondary); font-size: 12px; }
+.homework-range-control { min-width: 0; }
+.homework-range-fields { display: flex; align-items: center; gap: 4px; width: 340px; max-width: 100%; border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); background: var(--color-surface-elevated); }
+.homework-range-fields:focus-within { border-color: var(--color-brand); }
+.homework-range-fields input { flex: 1 1 0; width: 0; min-width: 0; height: 40px; padding: 7px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-primary); color-scheme: light; }
+.homework-range-fields > span { color: var(--color-text-tertiary); font-size: 12px; }
+.homework-range-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
+.homework-range-tools p { margin: 0; color: var(--color-text-tertiary); font-size: 11.5px; }
+.homework-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.homework-shortcuts .filter-btn { min-height: 34px; font-size: 12px; }
+.homework-range-error { margin: 6px 0 0; color: var(--color-accent-red); font-size: 12px; }
+@media (max-width: 420px) {
+  .homework-filter-row--range { display: block; }
+  .homework-filter-row--range .homework-filter-label { display: block; padding: 0; margin-bottom: 9px; }
+  .homework-range-fields { width: 100%; }
+  .homework-range-fields input { padding: 7px; }
+  .homework-filter-row { gap: 8px; }
+  .homework-filter-label { flex-basis: 48px; font-size: 11px; }
 }
 
 .filter-bar {

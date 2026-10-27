@@ -263,34 +263,34 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task GetHomeworkListAsync_InvalidPageDefaultsTo1()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10))
-            .ReturnsAsync((new List<HomeworkModel>(), 0));
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10, It.IsAny<HomeworkDateRange>()))
+            .ReturnsAsync((new List<HomeworkModel>(), 0, new Dictionary<int, int>()));
 
         await _service.GetHomeworkListAsync("student-1", 3, 0, 0, 10);
 
-        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 10), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 10, It.IsAny<HomeworkDateRange>()), Times.Once);
     }
 
     [Fact]
     public async Task GetHomeworkListAsync_InvalidSizeDefaultsTo10()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10))
-            .ReturnsAsync((new List<HomeworkModel>(), 0));
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10, It.IsAny<HomeworkDateRange>()))
+            .ReturnsAsync((new List<HomeworkModel>(), 0, new Dictionary<int, int>()));
 
         await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 0);
 
-        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 10), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 10, It.IsAny<HomeworkDateRange>()), Times.Once);
     }
 
     [Fact]
     public async Task GetHomeworkListAsync_SizeOver100_CappedTo100()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 100))
-            .ReturnsAsync((new List<HomeworkModel>(), 0));
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 100, It.IsAny<HomeworkDateRange>()))
+            .ReturnsAsync((new List<HomeworkModel>(), 0, new Dictionary<int, int>()));
 
         await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 200);
 
-        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 100), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 100, It.IsAny<HomeworkDateRange>()), Times.Once);
     }
 
     [Fact]

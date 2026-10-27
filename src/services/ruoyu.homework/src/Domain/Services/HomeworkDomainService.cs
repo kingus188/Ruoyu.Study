@@ -387,14 +387,18 @@ public class HomeworkDomainService
         return true;
     }
 
-    public async Task<(List<HomeworkModel> Items, int TotalCount)> GetHomeworkListAsync(
-        string studentId, int subject, int status, int page, int size)
+    public async Task<(List<HomeworkModel> Items, int TotalCount, Dictionary<int, int> StatusCounts)> GetHomeworkListAsync(
+        string studentId, int subject, int status, int page, int size,
+        DateTimeOffset? createdFrom = null, DateTimeOffset? createdBefore = null)
     {
         if (page <= 0) page = 1;
         if (size <= 0) size = 10;
         if (size > 100) size = 100;
 
-        return await _homeworkRepository.GetListAsync(studentId, subject, status, page, size);
+        var range = HomeworkDateRange.Create(createdFrom, createdBefore);
+        if ((long)(page - 1) * size > int.MaxValue)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_PAGINATION", "Pagination offset is too large.");
+        return await _homeworkRepository.GetListAsync(studentId, subject, status, page, size, range);
     }
 
     public async Task<bool> LogHomeworkProcessAsync(Guid homeworkId, string studentId,

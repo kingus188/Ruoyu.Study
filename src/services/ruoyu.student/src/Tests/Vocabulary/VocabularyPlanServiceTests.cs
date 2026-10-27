@@ -335,7 +335,7 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         await Assert.ThrowsAsync<VocabPlanScopeInvalidException>(() => _service.CreateAsync(Guid.NewGuid(),
             VocabPlanActor.AsStudent(), [new VocabPlanSegment("book-a", null), new VocabPlanSegment(" book-a ", ["u1"])], 20));
         await Assert.ThrowsAsync<VocabPlanScopeInvalidException>(() => _service.CreateAsync(Guid.NewGuid(),
-            VocabPlanActor.AsStudent(), [], 20));
+            VocabPlanActor.AsStudent(), [new VocabPlanSegment("", null)], 20));
         Assert.Empty(await _dbContext.VocabPlans.ToListAsync());
     }
 

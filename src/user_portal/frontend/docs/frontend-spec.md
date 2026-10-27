@@ -1,5 +1,9 @@
 # User Portal 前端 Spec
 
+## Continuous daily vocabulary (current)
+
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Words (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
+
 ## 技术栈
 
 | 项目 | 技术 |
@@ -220,6 +224,8 @@ PortalShell（共享布局）
 上传记录的删除、追加图片和再次提交只在 `returned` 状态的详情抽屉中提供。
 
 **作业列表（HomeworkList / HomeworkCard，作业页）**：按“待提交 / 已提交 / 已批阅”分组（分组名与后端状态一致，组名后接数量和细分隔线），桌面（≥1024px）每组两列；列表下方说明“普通作业每次最多提交 9 张图片，单份作业累计不超过 30 张；打卡任务每天提交一次，只允许当天打卡”。卡片左缘 3px 色条，头部为学科、类型或状态标签和时间：
+
+列表上方只保留布置时间范围和“最近 2 周 / 最近一月”快捷按钮，默认包含今天的 14 个自然日，选定有效日期后自动更新，最多 90 天。没有学科筛选、错题页学科联动、独立查询按钮或重复日期/总数汇总行；状态按钮数量来自整个日期范围，分组数量来自当前页。筛选、授权、分页和过期请求隔离的完整契约见[查看与提交](../../docs/modules/Homework/ViewAndSubmit.md)。
 
 - 普通作业：“截止 今天/明天/M月D日 HH:mm（无截止为“不限截止”）· 评分方式”（分数制 · 满分 N 分 / 正确率（0–100%）/ 仅评语，不打分），未批阅且已过截止加“已过截止”；已批阅显示分数（正确率为 N%，分数制为 N / 满分 分，仅评语不显示数值）和批阅日期；底部为“尚未提交 / 已提交 N 张图片”与“去提交 / 查看详情”。
 - 打卡任务：头部显示任务周期，提示“今天待打卡 / 今天已打卡”，显示截至今天的 7 天打卡格（已打卡、未打卡、今天、周期外），底部“已打卡 N / 总天数 天”与“查看日历”。

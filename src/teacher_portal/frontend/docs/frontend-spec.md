@@ -1,5 +1,9 @@
 # Teacher Portal 前端 Spec
 
+## Continuous daily vocabulary (current)
+
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Words (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
+
 ## 技术栈
 
 | 项目 | 技术 |
@@ -119,8 +123,8 @@ PortalShell（共享布局）
 |-------|------|
 | 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
 | 错题 | 保留“错题归档 MISTAKES”眉题；当前学生的已确认错题与 AI 重新分析 |
-| 作业 | 当前学生的作业、打卡与背单词任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
-| 单词 | 背单词概览、计划与易错词；复用 RecordList 的作业数据动作 |
+| 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
+| 单词 | 独立的背单词概览、学习设置与易错词；复用 RecordList 的单词视图，不加载作业清单 |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
 **导航角标**：“审核”显示待审核总数（`pending-items?page=1&pageSize=1` 的 `total`，跨学生、跨授权学科）；“作业”显示当前学生待批阅的作业数（`/api/homework?studentId=&status=2&page=1&size=1` 的 `totalCount`）。登录、切换学生、切换一级页以及完成错题审核或作业批阅后刷新；读取失败或为 0 时不显示角标。

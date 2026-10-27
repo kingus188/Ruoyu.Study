@@ -1,5 +1,11 @@
 # homework
 
+## Historical vocabulary references
+
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+VocabularyPlan rows and their plan_id/operation_id indexes remain stored for audit, but no longer enter student or teacher homework queries or counts. The creation endpoint is retired (410); by-plan-ids remains read-only. No learning tables or referenced plans are deleted. Normal and PeriodicCheckIn retain their existing contracts.
+
 ## 表名
 
 `homework`

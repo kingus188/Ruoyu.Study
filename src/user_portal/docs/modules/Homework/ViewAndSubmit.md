@@ -1,0 +1,49 @@
+# 学生作业查看与提交
+
+## Vocabulary moved to daily learning
+
+Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+
+Homework list APIs exclude VocabularyPlan before counts and pagination, including legacy rows. Only Normal and PeriodicCheckIn appear in the student homework list. Vocabulary is reached and configured from the daily page. This supersedes the VocabularyPlan card description below; historical references stay stored.
+
+学生端“作业”由 `App → RecordList → HomeworkList → HomeworkCard` 展示当前选中学生的作业。页面沿用纸间主题与紧凑眉题；移动端单列，桌面每个状态分组两列。
+
+## 时间与状态筛选
+
+- 默认按布置时间查询最近 2 周，包含今天共 14 个本地自然日。
+- 一个起止日期控件，保留“最近 2 周”和“最近一月”快捷按钮；最近一月表示最近 30 个自然日。
+- 手动提交完整、有效的日期变更或点击快捷按钮后立即更新列表，没有独立查询按钮。
+- 单次最多查询 90 个自然日，不提供“全部时间”；可移动日期范围查看更早的作业。
+- 日期缺失、无效、倒置、结束日期晚于今天或跨度超过 90 天时就地提示，保留之前有效的结果，不发送无界查询。
+- 不提供学科过滤、不加载学科筛选选项，也不继承错题页选中的学科；卡片仍显示其学科标签。
+- 状态筛选为全部、待提交、已提交、已批阅。按钮数量来自整个日期范围内当前学生的状态计数，不是当前页的卡片数量；分组标题数量表示本页该组卡片数。不重复显示日期范围或总数汇总行。
+- 切换时间或状态回到第一页；翻页和提交后的刷新保留有效筛选。切换学生重置为最近 2 周和全部状态，关闭原学生详情；退出、切学生、重查和卸载取消旧请求并拒绝迟到结果。
+
+## 清单接口
+
+`GET /api/homework` 的参数和服务端过滤规则以 Homework 的[作业清单查询](../../../../services/ruoyu.homework/docs/modules/Homework/ListQuery.md)为准。前端发送 `studentId`、`createdFrom`、`createdBefore`、`page`、`size`，选中特定状态时增加 `status`，不发送 `subject`。
+
+日期开始转换为本地当日零点；结束转换为本地次日零点，保留两个边界各自的 UTC offset，正确覆盖跨夏令时的自然日。分页前先按学生和 `createdAt` 区间过滤，再按状态过滤；每页 20 条，按创建时间和 ID 倒序稳定排序。普通作业、周期打卡和背单词作业引用统一遵守日期范围，没有长期任务豁免。
+
+响应为 `success/data` 信封，`data` 含 `items`、`pageMeta` 与 `statusCounts`。新前端兼容旧服务暂未返回 `statusCounts` 的情况：隐藏状态数量，不用当前页数量冒充总计。先部署 Homework 后端，再部署学生前端。
+
+## 授权与错误
+
+前端的学生 ID 是当前选择，不是身份权威。User Portal 从 JWT 取得 Account ID，通过 Student 验证所选学生与账户关联，向 Homework 只转发唯一的已验证 `studentId`，保留编码后的日期、状态和分页条件，不转发用户 JWT。未关联学生返回 403 `HOMEWORK_FORBIDDEN`；依据 [ADR-0002](../../../../../docs/adr/0002-homework-identity-authority.md)。
+
+列表失败就地显示重试；日期校验错误不清空已有有效结果。作业详情的 403/404 和提交错误沿用对应能力文档。图片上传经 BFF、Student 暂存及 Homework 提交转正，不接受把不可信路径直接当作最终图片引用。
+
+## 卡片与详情
+
+- Normal：显示标题、学科、状态、布置时间、截止日期和批阅方式；详情在提交前显示详情及要求、正确率/分数制/仅评语方案，批阅后显示当前结果。提交、追加和图片引用规则见[一次性作业提交](./NormalHomeworkSubmission.md)。
+- PeriodicCheckIn：卡片后台读取日历展示周期、今日状态和完成天数；详情展示 `submitted/absent` 日历。只允许当天提交，已打卡照片可预览，不伪造迟到或评分状态。见[每日打卡提交](./DailyCheckInSubmission.md)。
+- VocabularyPlan：当前页按 `planId` 一次批量读取进度，点击进入每日学习，不走普通提交或打卡日历。状态、缺失计划与统计口径见[统计与作业进度](../Vocabulary/Statistics.md)。
+
+清单不携带完整提交图片、分数或日历。`useHomeworkList` 为当前页的周期任务读取日历，为已提交/已批阅的普通作业读取详情；单个后台读取失败不阻断其他卡片。教师姓名不由学生清单契约提供，不构造姓名展示。
+
+## 验证
+
+- 学生前端执行 `npm ci && npm run build`。
+- 仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`，覆盖真实 composable、日期/DST、无学科请求、分页、计数、刷新、失败与过期请求隔离。
+- User Portal 执行 `dotnet build UserPortal.sln --configuration Release` 与适用的 `dotnet test`；`HomeworkAuthorizationTests` 校验学生授权及日期 offset 透传。
+- Homework 端点、真实仓储和 PostgreSQL 验证入口见服务端清单文档。受控浏览器可用 [homework-fixture.cjs](../../../../../tests/frontend/homework-fixture.cjs) 服务学生真实构建与虚构作业，核对日期自动生效、两个快捷按钮、状态、分页、手机布局和学生切换；不访问真实服务。

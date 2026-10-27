@@ -70,6 +70,7 @@ public sealed class VocabularyPlanController(
             || !Guid.TryParse(Text(plan["id"]), out var foundId) || foundId != id
             || !Guid.TryParse(Text(plan["studentId"]), out var owner)) return Unavailable();
         if (owner != Guid.Parse(verified!)) return Forbidden();
+        if (end) return Fail(409, "VOCAB_ROUTINE_CONTINUOUS", "日常背单词持续进行，请调整学习设置");
         // Domain authorization is also enforced downstream against its current state. On a
         // teacher-controlled plan a student may only expand the book list or raise the daily
         // count, never end the plan (ADR-0019 continuous plans).
@@ -160,7 +161,7 @@ public sealed class VocabularyPlanController(
         catch (System.Text.Json.JsonException) { return (null, false); }
         var variants = root?.Where(pair => pair.Key.Equals("segments", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
         if (variants.Count == 0) return (null, true);
-        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20) return (null, false);
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count > 20) return (null, false);
         var segments = new JsonArray();
         var books = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in items)
@@ -190,7 +191,7 @@ public sealed class VocabularyPlanController(
     {
         static List<string>? Units(JsonNode? node) => node is JsonArray array && array.Count > 0
             ? array.Select(unit => Text(unit) ?? string.Empty).ToList() : null;
-        if (plan["segments"] is JsonArray segments && segments.Count > 0)
+        if (plan["segments"] is JsonArray segments)
             return segments.OfType<JsonObject>().Select(segment => (Text(segment["bookId"]) ?? string.Empty, Units(segment["unitIds"]))).ToList();
         return [(Text(plan["bookId"]) ?? string.Empty, Units(plan["unitIds"]))];
     }

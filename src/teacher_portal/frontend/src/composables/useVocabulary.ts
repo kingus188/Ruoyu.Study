@@ -54,7 +54,7 @@ export interface VocabCatalogUnit {
 
 /** 计划的有序书段；兼容只有 bookId / unitIds 的旧响应。 */
 export function planSegments(plan: VocabPlan): VocabPlanSegment[] {
-  return plan.segments?.length ? plan.segments : [{ bookId: plan.bookId, unitIds: plan.unitIds ?? null }]
+  return plan.segments ?? (plan.bookId ? [{ bookId: plan.bookId, unitIds: plan.unitIds ?? null }] : [])
 }
 
 /**

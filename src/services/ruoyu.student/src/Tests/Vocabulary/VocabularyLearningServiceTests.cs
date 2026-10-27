@@ -179,7 +179,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OutOfScopeDueCardCountsInAllDueButNotInCheckIn()
+    public async Task OutOfScopeDueCardIsIncludedInDailyReview()
     {
         var plan = await CreatePlanWithWordsAsync(wordCount: 5, dailyNewWords: 2);
         // 范围外（zzz 书）的到期卡：计入全部到期数，不进入打卡要求。
@@ -187,22 +187,15 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         await SeedQuestionHistoryAsync(plan, "zzz", "mk-zzz", "wid-zzz", "mid-zzz");
 
         var today = await _service.GetTodayAsync(plan.StudentId, Day);
-        Assert.Equal(0, today.ReviewRequired);
+        Assert.Equal(1, today.ReviewRequired);
         Assert.Equal(1, today.AllDueCount);
-
-        for (var learned = 0; learned < 2; learned++)
-        {
-            var question = await LearnOneNewWordAsync(plan);
-            await AnswerCorrectAsync(question);
-        }
-
-        today = await _service.GetTodayAsync(plan.StudentId, Day);
-        Assert.True(today.CompletedAt is not null);
-
-        // Daily review stops at its assigned list even when other books have overdue cards.
-        var review = await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day);
-        Assert.Null(review.Question);
-        Assert.Equal("daily-reviews-completed", review.DoneReason);
+        for (var learned = 0; learned < 2; learned++) await AnswerCorrectAsync(await LearnOneNewWordAsync(plan));
+        Assert.Null((await _service.GetTodayAsync(plan.StudentId, Day)).CompletedAt);
+        var review = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day)).Question!;
+        Assert.Equal("zzz", review.WordKey);
+        await AnswerCorrectAsync(review);
+        Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, Day)).CompletedAt);
+        Assert.Equal("daily-reviews-completed", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, Day)).DoneReason);
     }
 
     // ===== 场景：多词义 / 跨书同键 / 未分类 =====
@@ -381,7 +374,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
 
         var noTask = await _service.GetTodayAsync(plan.StudentId, tomorrow);
         Assert.True(noTask.NewWordsExhausted);
-        Assert.Equal(0, noTask.ReviewRequired);
+        Assert.Equal(1, noTask.ReviewRequired);
         Assert.Null(noTask.CompletedAt);
         Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).DoneReason);
 
@@ -400,6 +393,8 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         await AnswerCorrectAsync(first, nextDay);
         Assert.Null((await _service.GetTodayAsync(plan.StudentId, nextDay)).CompletedAt);
         await AnswerCorrectAsync((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, nextDay)).Question!, nextDay);
+        while ((await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Review, nextDay)).Question is { } review)
+            await AnswerCorrectAsync(review, nextDay);
         Assert.NotNull((await _service.GetTodayAsync(plan.StudentId, nextDay)).CompletedAt);
     }
 
@@ -581,7 +576,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         await _memoryService.RecordAsync(plan.StudentId, "later", "mk-later-m1", ReviewRating.Again, DateTimeOffset.UtcNow.AddDays(-1));
         var day = await new VocabPlanDayRepository(_dbContext).FindAsync(plan.Id, Day);
         Assert.Single(day!.DueInScope);
-        Assert.Equal("inside", day.DueInScope[0].WordKey);
+        Assert.Equal("outside-0", day.DueInScope[0].WordKey);
         Assert.Equal(1, (await _service.GetTodayAsync(plan.StudentId, Day)).ReviewRequired);
     }
 
@@ -864,7 +859,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
     public async Task NoActivePlanTodayIsRejected()
     {
         var student = Guid.NewGuid();
-        await Assert.ThrowsAsync<VocabPlanNotFoundException>(() => _service.GetTodayAsync(student, Day));
+        await Assert.ThrowsAsync<VocabStudentNotFoundException>(() => _service.GetTodayAsync(student, Day));
         await Assert.ThrowsAsync<VocabPlanNotFoundException>(
             () => _service.GetNextAsync(student, VocabQuestionMode.New, Day));
     }

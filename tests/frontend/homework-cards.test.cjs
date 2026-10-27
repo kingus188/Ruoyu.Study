@@ -132,6 +132,88 @@ const items = [
 ]
 const listResponse = () => ok({ items, pageMeta: { page: 1, size: 20, totalCount: items.length, totalPages: 1 } })
 
+test('date helpers use local calendar days and individual offsets across DST', () => {
+  const previous = process.env.TZ
+  try {
+    process.env.TZ = 'America/New_York'
+    const dates = loader()(path.join(frontend, 'src/utils/homeworkDates.ts'))
+    const spring = dates.homeworkDateBounds({ start: '2026-03-08', end: '2026-03-08' })
+    assert.equal(spring.createdFrom, '2026-03-08T00:00:00-05:00')
+    assert.equal(spring.createdBefore, '2026-03-09T00:00:00-04:00')
+    assert.equal(new Date(spring.createdBefore) - new Date(spring.createdFrom), 23 * 3600e3)
+    process.env.TZ = 'Asia/Singapore'
+    assert.equal(dates.homeworkDateBounds({ start: '2026-01-01', end: '2026-01-01' }).createdFrom, '2026-01-01T00:00:00+08:00')
+    for (const range of [{ start: '', end: day(0) }, { start: '2026-02-30', end: day(0) },
+      { start: day(0), end: day(-1) }, { start: day(0), end: day(1) }, { start: day(-90), end: day(0) }])
+      assert.notEqual(dates.homeworkRangeError(range), '')
+    assert.equal(dates.homeworkRangeError({ start: day(-89), end: day(0) }), '')
+    assert.equal(dates.recentHomeworkRange().start, day(-13))
+  } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous }
+})
+
+test('homework queries combine dates, status and paging across all subjects with global counts', async () => {
+  const h = listHarness(url => {
+    if (!url.startsWith('/api/homework?')) throw new Error(`Unexpected ${url}`)
+    return ok({ items: [{ id: 'n', homeworkType: 'Normal', status: 1 }],
+      statusCounts: { 0: 61, 1: 41, 2: 13, 3: 7 }, pageMeta: { page: 1, size: 20, totalCount: 61, totalPages: 4 } })
+  })
+  const lists = () => h.requests.filter(r => r.url.startsWith('/api/homework?'))
+  try {
+    await flush()
+    let query = new URL(lists().at(-1).url, 'http://fixture').searchParams
+    assert.equal(query.has('subject'), false, 'all subjects is the initial selection')
+    assert.equal(query.get('studentId'), 'student-a')
+    assert.equal(query.get('size'), '20')
+    assert.equal(new Date(query.get('createdFrom')).getDate(), new Date(day(-13) + 'T00:00:00').getDate())
+    assert.equal(h.state.statusCounts.value[1], 41, 'counts represent the filtered range, not this single card')
+    h.state.goToPage(3); await flush()
+    assert.equal(new URL(lists().at(-1).url, 'http://fixture').searchParams.get('page'), '3')
+    h.state.setStatus(1); await flush()
+    query = new URL(lists().at(-1).url, 'http://fixture').searchParams
+    assert.equal(query.has('subject'), false); assert.equal(query.get('page'), '1')
+    h.state.setStatus(1); await flush()
+    h.state.setRecent(30); await flush()
+    query = new URL(lists().at(-1).url, 'http://fixture').searchParams
+    assert.equal(query.get('status'), '1'); assert.equal(query.has('subject'), false)
+    assert.equal(h.state.appliedRange.value.start, day(-29))
+    const before = lists().length
+    h.state.startDate.value = day(-90); h.state.applyDates(); await flush()
+    assert.equal(lists().length, before, 'an invalid draft never makes an unbounded request')
+    assert.match(h.state.rangeError.value, /90/)
+    assert.equal(h.state.allItems.value.length, 1, 'invalid dates retain the previous results')
+    h.state.startDate.value = day(-3); h.state.endDate.value = day(-2); h.state.applyDates(); await flush()
+    assert.equal(h.state.rangeError.value, '')
+    assert.equal(h.state.appliedRange.value.end, day(-2))
+    h.state.loadList(); await flush()
+    assert.equal(h.state.appliedRange.value.start, day(-3), 'refresh keeps the applied range')
+    assert.equal(h.state.appliedRange.value.end, day(-2))
+    h.auth.selectedStudent.value = { id: 'student-b' }; await flush()
+    assert.equal(h.state.selectedStatus.value, 0)
+    assert.equal(h.state.appliedRange.value.start, day(-13))
+  } finally { h.dispose() }
+})
+
+test('filter changes cancel obsolete pages and late data cannot replace current counts or cards', async () => {
+  const pending = []
+  const h = listHarness((url, options) => new Promise(resolve => pending.push({ url, resolve, signal: options.signal })))
+  try {
+    await flush()
+    h.state.setStatus(1); await flush()
+    assert.equal(pending[0].signal.aborted, true)
+    pending[1].resolve(ok({ items: [{ id: 'current', homeworkType: 'Normal', status: 1 }],
+      statusCounts: { 0: 1, 1: 1 }, pageMeta: { page: 1, size: 20, totalCount: 1, totalPages: 1 } }))
+    await flush()
+    pending[0].resolve(ok({ items: [{ id: 'old' }], statusCounts: { 0: 99 }, pageMeta: { page: 1, size: 20, totalCount: 99, totalPages: 5 } }))
+    await flush()
+    assert.equal(h.state.allItems.value[0].id, 'current')
+    assert.equal(h.state.totalCount.value, 1)
+    assert.equal(h.state.statusCounts.value[0], 1)
+    h.auth.isLoggedIn.value = false; await flush()
+    assert.equal(h.state.totalCount.value, 0)
+    assert.equal(h.state.statusCounts.value, null)
+  } finally { h.dispose() }
+})
+
 test('the list loads check-in calendars and submitted/reviewed details in the background, best effort', async () => {
   const h = listHarness(url => {
     if (url.startsWith('/api/homework?')) return listResponse()

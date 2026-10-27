@@ -394,3 +394,14 @@ test('a student-controlled plan warns that saving transfers control to the teach
     assert.ok(h.render().text.includes('保存后计划转为由你控制，不会新建作业。'))
   } finally { h.stop() }
 })
+
+test('review-only teacher settings send an empty scope without ending the routine', async () => {
+  const h = harness()
+  await openEditor(h)
+  h.ui.editReviewOnly.value = true
+  await h.ui.saveEdit()
+  const put = h.requests.find(request => request.method === 'PUT')
+  assert.deepEqual(put.body.segments, [])
+  assert.equal(h.requests.some(request => request.url.includes('/end')), false)
+  h.stop()
+})

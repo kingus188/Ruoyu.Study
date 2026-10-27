@@ -71,7 +71,7 @@ test('catalog filters preserve source values, create uses only selected paramete
   h.dispose()
 })
 
-test('active/finished state, changing whole-book scope and ending use Student contract', async () => {
+test('active settings preserve historical state and update scope without an end action', async () => {
   let state = { active: plan(), latestFinished: plan({ id: 'old', status: 'Completed' }) }
   const h = harness((url, options) => {
     if (options.method === 'PUT') { state.active = plan({ unitIds: [], version: 2 }); return reply(state.active) }
@@ -84,10 +84,8 @@ test('active/finished state, changing whole-book scope and ending use Student co
   h.state.unitIds.value = []; await h.state.save()
   const put = h.requests.find(r => r.options.method === 'PUT')
   assert.deepEqual(JSON.parse(put.options.body), { version: 1, bookId: 'book-a', unitIds: [], dailyNewWords: 20 })
-  await h.state.end()
-  assert.equal(h.state.plans.value.active, null)
-  assert.equal(h.state.plans.value.latestFinished.status, 'Ended')
-  assert.deepEqual(JSON.parse(h.requests.find(r => r.url.includes('/end?')).options.body), {})
+  assert.equal(h.state.end, undefined)
+  assert.equal(h.requests.some(r => r.url.includes('/end?')), false)
   h.dispose()
 })
 
@@ -97,7 +95,7 @@ test('teacher plans only increase daily quantity, fields and end are read-only',
   await h.state.selectBook('book-b')
   assert.equal(h.state.bookId.value, 'book-a')
   for (const count of [10, 20]) { h.state.dailyNewWords.value = count; await h.state.save() }
-  await h.state.end()
+  assert.equal(h.state.end, undefined)
   assert.equal(h.requests.filter(r => r.options.method !== 'GET').length, 0)
   h.state.dailyNewWords.value = 30; await h.state.save()
   assert.deepEqual(JSON.parse(h.requests.find(r => r.options.method === 'PUT').options.body), { version: 1, dailyNewWords: 30 })
@@ -286,8 +284,36 @@ test('the page lists teacher books in order, explains expansion and never says a
   const p = page(backend({ active, latestFinished: null }))
   await flush()
   const html = await p.html()
-  for (const text of ['学习顺序', '老师安排', 'Fixture B · 整书', '2 本书', '可以追加词书或单元、提高每日新词', '新词学完后计划不会结束', '可以在老师安排的单元后追加单元，或改为整本书', '＋ 追加词书'])
+  for (const text of ['学习顺序', '老师安排', 'Fixture B · 整书', '2 本书', '可以追加词书或单元、提高每组词数', '背单词每天持续进行', '可以在老师安排的单元后追加单元，或改为整本书', '＋ 追加词书'])
     assert.ok(html.includes(text), text)
   assert.doesNotMatch(html, /只能提高每日数量/)
   p.dispose()
+})
+
+test('review-only settings save an empty scope and preserve the active routine id', async () => {
+  let active = plan({ bookId: '', unitIds: null, segments: [], totalWords: 0 })
+  const h = harness((url, options) => {
+    if (options.method === 'PUT') { active = { ...active, ...JSON.parse(options.body) }; return reply(active) }
+    return backend({ active, latestFinished: null })(url, options)
+  })
+  await flush()
+  assert.equal(h.state.reviewOnly.value, true)
+  assert.equal(h.state.canSave.value, true)
+  h.state.dailyNewWords.value = 12
+  await h.state.save()
+  assert.deepEqual(JSON.parse(h.requests.find(r => r.options.method === 'PUT').options.body), { version: 1, segments: [], dailyNewWords: 12 })
+  assert.equal(h.state.plans.value.active.id, 'plan-a')
+  assert.equal(h.state.plans.value.active.segments.length, 0)
+  assert.equal(h.state.end, undefined)
+  h.dispose()
+})
+
+test('clearing a teacher scope cannot be submitted by a student', async () => {
+  const h = harness(backend({ active: plan({ controller: 'Teacher' }), latestFinished: null }))
+  await flush()
+  h.state.reviewOnly.value = true
+  assert.equal(h.state.canSave.value, false)
+  await h.state.save()
+  assert.equal(h.requests.some(r => r.options.method !== 'GET'), false)
+  h.dispose()
 })
