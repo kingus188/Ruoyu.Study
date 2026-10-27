@@ -387,11 +387,13 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 .study-progress-text { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-tertiary); }
 .study-progress-text b { font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
 .study-progress .bar { height: 4px; }
-.study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; animation: study-q 0.24s var(--ease-out-quart); }
+/* Overflow starts at the reachable top; focused options keep their borders clear of the footer. */
+.study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; scroll-padding-block: 8px; animation: study-q 0.24s var(--ease-out-quart); }
 /* The prompt centers in the free space above; options sit next to the answer slot. */
 .study-prompt { margin-block: auto; text-align: center; }
+/* Inline desktop cards can have less question space than the viewport height suggests. */
+.study-main:not(.fill) { container: choice-question / size; }
 /* Fill questions keep the prompt and word together. */
-.study-main.fill { justify-content: safe center; }
 .study-main.fill .study-prompt { margin-block: 0; }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
 h3 { margin-top: 6px; font-family: var(--font-display); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
@@ -465,6 +467,13 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
   .options button { min-height: 46px; padding: 7px 12px; }
   .text { font-size: 15px; }
   .study-btn { min-height: 48px; }
+}
+@container choice-question (max-height: 420px) {
+  h3 { font-size: 30px; }
+  .audio-row { margin-top: 6px; }
+  .options { gap: 7px; }
+  .options button { min-height: 44px; padding: 6px 12px; }
+  .text { font-size: 15px; }
 }
 @media (min-width: 1024px) {
   .study { padding-top: 0; }
