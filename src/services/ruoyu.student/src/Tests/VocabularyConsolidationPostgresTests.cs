@@ -7,6 +7,7 @@ using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 using Xunit;
+using static Ruoyu.Study.Student.Domain.Tests.OverviewTestSupport;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
@@ -37,6 +38,13 @@ public sealed class VocabularyConsolidationPostgresTests
         return JsonSerializer.Serialize(await service.GetAsync(fixture.StudentId, new(2026, 10, 16), new(2026, 10, 28)));
     }
 
+    private static async Task<int?> CheckInCountAsync(FreeReviewFixture fixture, Guid plan)
+    {
+        await using var db = fixture.Context();
+        var service = new VocabularyPlanStatsService(new VocabularyPlanStatsRepository(db), new Scope(), new CalendarClock());
+        return Assert.Single(await service.GetAsync([plan])).CheckInDays;
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -64,6 +72,7 @@ public sealed class VocabularyConsolidationPostgresTests
         Assert.Equal(current.ToString(), await f.ScalarAsync($"SELECT plan_id FROM vocab_issued_question WHERE id='{question.Id}'"));
         Assert.Equal(old.ToString(), await f.ScalarAsync("SELECT first_learned_plan_id FROM vocab_memory_card"));
         Assert.Equal("1", await f.ScalarAsync($"SELECT count(*) FROM vocab_plan_legacy_history WHERE source_plan_id='{old}' AND target_plan_id='{current}'"));
+        Assert.Equal(2, await CheckInCountAsync(f, current));
         var facts = await f.FingerprintAsync();
         await f.ExecuteAsync(Script());
         Assert.Equal(facts, await f.FingerprintAsync());
@@ -91,6 +100,8 @@ public sealed class VocabularyConsolidationPostgresTests
         var calendar = JsonDocument.Parse(await CalendarAsync(f)).RootElement;
         Assert.Equal(1, calendar.GetProperty("TotalCheckInDays").GetInt32());
         Assert.Equal("2026-10-16", calendar.GetProperty("FirstPlanDate").GetString());
+        var current = Guid.Parse(await f.ScalarAsync($"SELECT id FROM vocab_plan WHERE student_id='{f.StudentId}' AND status=1"));
+        Assert.Equal(1, await CheckInCountAsync(f, current));
     }
 
     [Fact]
