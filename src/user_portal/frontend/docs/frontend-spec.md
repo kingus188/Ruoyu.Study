@@ -1,6 +1,8 @@
 # User Portal 前端 Spec
 
-Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 单词 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 日常 → 听课文 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+
+The student listening calendar starts folded above textbook selection, showing a monthly check-in count and today's effective listening feedback. Click to expand month navigation and daily details. See [TextbookAudio](../../docs/modules/TextbookAudio.md#check-in-summary). The vocabulary strip prioritizes a positive streak, falling back to cumulative check-ins; see [CheckIns](../../docs/modules/Vocabulary/CheckIns.md#页面行为).
 
 ## Continuous daily vocabulary (current)
 

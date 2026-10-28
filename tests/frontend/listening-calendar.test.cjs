@@ -6,19 +6,21 @@ const reply=data=>new Response(JSON.stringify({success:true,data}),{status:200})
 const calendar=id=>({studentId:id,today:'2026-10-27',trackingFrom:'2026-10-27',month:'2026-10',days:[{date:'2026-10-26',listenedMs:null,completed:false,state:'noData'},{date:'2026-10-27',listenedMs:600001,completed:true,state:'checkedIn'},{date:'2026-10-28',listenedMs:null,completed:false,state:'future'}]})
 const detail=(id,date)=>({studentId:id,today:'2026-10-27',trackingFrom:'2026-10-27',date,listenedMs:date.endsWith('26')?null:600001,completed:date.endsWith('27'),page:1,pageSize:50,totalCount:2,items:date.endsWith('26')?[]:[1,2].map(n=>({id:String(n),startedAt:`2026-10-27T0${n}:00:00Z`,documentTitle:'教材',scopePath:'Unit 1',nodePath:'Unit 1 > Section A',fileName:'lesson.mp3',listenedMs:n===1?300001:300000}))})
 function page(teacher=false,fetcher){
- const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options)=>{calls.push({url,options});return fetcher?fetcher(url,options,props.studentId):reply(url.includes('/days/')||url.includes('/listening-days/')?detail(props.studentId,url.match(/\d{4}-\d{2}-\d{2}/)[0]):calendar(props.studentId))}})
+ const calls=[],lifecycle=[],timers=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options)=>{calls.push({url,options});return fetcher?fetcher(url,options,props.studentId):reply(url.includes('/days/')||url.includes('/listening-days/')?detail(props.studentId,url.match(/\d{4}-\d{2}-\d{2}/)[0]):calendar(props.studentId))}})
  const filename=path.join(root,'src/ruoyu.common/frontend/shared/components/data/ListeningCalendar.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
  const script=compiler.compileScript(descriptor,{id:'listening-calendar'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'listening-calendar',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
- const context=vm.createContext({exports:{},AbortController,Date,Intl,setInterval:()=>1,clearInterval:()=>{},setTimeout:()=>2,clearTimeout:()=>{}})
+ const context=vm.createContext({exports:{},AbortController,Date,Intl,setInterval:fn=>{timers.push(fn);return 1},clearInterval:()=>{},setTimeout:()=>2,clearTimeout:()=>{}})
  function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
  const scope=vue.effectScope(),ui=scope.run(()=>evaluate(script.content).default.setup(props,{expose(){},emit(){}})),render=evaluate(template.code).render
- return{props,ui,calls,html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
+ return{props,ui,calls,refreshClock:()=>timers[0](),html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
 for(const teacher of [false,true])test(`${teacher?'teacher':'student'} calendar uses server dates, exposes each valid pass separately, and preserves no-data history`,async()=>{
  const p=page(teacher);await flush();assert.equal(p.ui.calendar.value.today,'2026-10-27')
  assert.ok(p.calls[0].url.includes(teacher?'api/admin/textbook-audio/students/student-a/calendar':'/api/textbook-audio/listening-calendar?studentId=student-a'))
- let html=await p.html();assert.match(html,/已打卡/);assert.match(html,/09:00:00/);assert.match(html,/10:00:00/)
+ let html=await p.html();assert.match(html,/已打卡/)
+ if(!teacher){assert.equal(p.calls.length,1,'collapsed summary reads no daily details');assert.doesNotMatch(html,/class="days"/);p.ui.toggle();await flush()}
+ html=await p.html();assert.match(html,/09:00:00/);assert.match(html,/10:00:00/)
  assert.equal((html.match(/<li>/g)||[]).length,2,'repeated recordings stay separate')
  await p.ui.select('2026-10-26');html=await p.html();assert.match(html,/暂无统计数据/)
  p.dispose()
@@ -27,7 +29,7 @@ test('switching students discards a late calendar response and clears old detail
  let resolve;const pending=new Promise(r=>resolve=r)
  const p=page(false,(url,options,id)=>id==='student-a'?pending:Promise.resolve(reply(url.includes('listening-days')?detail(id,'2026-10-27'):calendar(id))))
  p.props.studentId='student-b';await flush();resolve(reply(calendar('student-a')));await flush()
- assert.equal(p.ui.calendar.value.studentId,'student-b');assert.equal(p.ui.details.value.studentId,'student-b');p.dispose()
+ assert.equal(p.ui.calendar.value.studentId,'student-b');assert.equal(p.ui.details.value,null);assert.equal(p.ui.open.value,false);p.ui.toggle();await flush();assert.equal(p.ui.details.value.studentId,'student-b');p.dispose()
 })
 test('calendar failures are retryable and never turn into zero listening',async()=>{
  let fail=true;const p=page(false,(url,options,id)=>fail?Promise.reject(new Error('offline')):Promise.resolve(reply(url.includes('listening-days')?detail(id,'2026-10-27'):calendar(id))))
@@ -40,7 +42,53 @@ test('background calendar refresh preserves the selected daily detail page', asy
     const data=detail(id,'2026-10-27');data.page=Number(new URL(url,'http://fixture').searchParams.get('page'));data.totalCount=100
     return Promise.resolve(reply(data))
   })
-  await flush();await p.ui.select('2026-10-27',2);assert.equal(p.ui.page.value,2)
+  await flush();p.ui.toggle();await flush();await p.ui.select('2026-10-27',2);assert.equal(p.ui.page.value,2)
   await p.ui.load('2026-10');await flush()
   assert.equal(p.ui.page.value,2);assert.equal(p.ui.details.value.page,2);p.dispose()
+})
+
+test('collapsed listening summary counts server check-in days and labels the month without inferring a streak',async()=>{
+ const p=page();await flush();const html=await p.html()
+ assert.match(html,/本月已打卡 <b>1<\/b> 天/);assert.match(html,/今日已打卡 · 有效收听 10分0秒/)
+ assert.match(html,/aria-expanded="false"/);assert.match(html,/查看日历/);assert.doesNotMatch(html,/连续|class="days"|每日听课文明细/)
+ p.dispose()
+})
+
+test('folded minute refresh follows the server into a new month without loading details',async()=>{
+ let newMonth=false
+ const p=page(false,(url,options,id)=>{const data=calendar(id);if(newMonth)Object.assign(data,{today:'2026-11-01',month:'2026-11',days:[{date:'2026-11-01',listenedMs:0,completed:false,state:'pending'}]});return Promise.resolve(reply(data))})
+ await flush();assert.equal(p.ui.checkedInDays.value,1);newMonth=true;p.refreshClock();await flush()
+ assert.equal(p.ui.calendar.value.month,'2026-11');assert.equal(p.ui.checkedInDays.value,0)
+ assert.equal(p.calls.length,2);assert.ok(p.calls.every(call=>!call.url.includes('month=')&&!call.url.includes('listening-days')))
+ assert.match(await p.html(),/从今天开始积累/);p.dispose()
+})
+
+for(const [ms,completed,message] of [[0,false,'从今天开始积累'],[600000,false,'今日有效收听 10分0秒 · 继续加油'],[600001,true,'今日已打卡']])test(`listening summary respects the server result at ${ms}ms`,async()=>{
+ const p=page(false,(url,options,id)=>{const data=calendar(id);Object.assign(data.days[1],{listenedMs:ms,completed,state:completed?'checkedIn':'pending'});return Promise.resolve(reply(data))})
+ await flush();const html=await p.html();assert.match(html,new RegExp(`本月已打卡 <b>${completed?1:0}<\\/b> 天`));assert.ok(html.includes(message));p.dispose()
+})
+
+test('folding a historical month restores the current summary and avoids further detail requests',async()=>{
+ const p=page(false,(url,options,id)=>{
+  if(url.includes('listening-days'))return Promise.resolve(reply(detail(id,url.match(/\d{4}-\d{2}-\d{2}/)[0])))
+  const data=calendar(id)
+  if(url.includes('month=2026-09')){data.month='2026-09';data.trackingFrom='2026-09-01';data.days=[{date:'2026-09-30',listenedMs:650000,completed:true,state:'checkedIn'}]}
+  return Promise.resolve(reply(data))
+ })
+ await flush();p.ui.toggle();await flush();await p.ui.load('2026-09');await flush()
+ assert.match(await p.html(),/2026年9月已打卡/)
+ const before=p.calls.filter(call=>call.url.includes('listening-days')).length
+ p.ui.toggle();await flush();assert.equal(p.ui.open.value,false);assert.equal(p.ui.calendar.value.month,'2026-10')
+ assert.equal(p.calls.filter(call=>call.url.includes('listening-days')).length,before)
+ assert.match(await p.html(),/本月已打卡/);assert.doesNotMatch(await p.html(),/class="days"/)
+ p.ui.toggle();await flush();assert.equal(p.ui.selectedDate.value,'2026-10-27');assert.equal(p.ui.details.value.date,'2026-10-27');p.dispose()
+})
+
+test('closing cancels pending detail and a student switch folds and clears previous records',async()=>{
+ let resolve;const pending=new Promise(done=>resolve=done)
+ const p=page(false,(url,options,id)=>url.includes('listening-days')&&id==='student-a'?pending:Promise.resolve(reply(calendar(id))))
+ await flush();p.ui.toggle();await flush();const request=p.calls.find(call=>call.url.includes('listening-days'))
+ p.ui.toggle();assert.equal(request.options.signal.aborted,true);resolve(reply(detail('student-a','2026-10-27')));await flush()
+ assert.equal(p.ui.details.value,null);assert.doesNotMatch(await p.html(),/<li>/)
+ p.ui.toggle();p.props.studentId='student-b';await flush();assert.equal(p.ui.open.value,false);assert.equal(p.ui.details.value,null);assert.equal(p.ui.calendar.value.studentId,'student-b');p.dispose()
 })
