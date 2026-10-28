@@ -33,15 +33,4 @@ public interface IHomeworkRepository
 
     Task<(List<string> Paths, bool HasMore)> GetImageReferencesAsync(int page, int size);
 
-    /// <summary>
-    /// Returns every homework row carrying the given VocabularyPlan operation idempotency key,
-    /// in creation order.
-    /// </summary>
-    Task<List<HomeworkModel>> GetByOperationIdAsync(Guid operationId);
-
-    /// <summary>
-    /// Returns VocabularyPlan homework rows referencing the given plan ids, deterministically
-    /// ordered by (plan id, created at, id).
-    /// </summary>
-    Task<List<HomeworkModel>> GetByPlanIdsAsync(List<Guid> planIds);
 }

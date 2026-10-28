@@ -139,20 +139,6 @@ public class VocabularyPlanProxyService
         return SendAsync("PUT", $"api/vocabulary/plans/{planId}", body, ct);
     }
 
-    // POST /api/vocabulary/plans/{planId}/end: end the plan (actor=teacher).
-    public virtual Task<VocabularyPlanServiceResult> EndPlanAsync(Guid planId, Guid teacherId, CancellationToken ct)
-    {
-        var body = new JsonObject
-        {
-            ["actor"] = new JsonObject
-            {
-                ["type"] = "teacher",
-                ["teacherId"] = teacherId.ToString(),
-            },
-        };
-        return SendAsync("POST", $"api/vocabulary/plans/{planId}/end", body, ct);
-    }
-
     // POST /api/vocabulary/plans/{planId}/release: return control to the student.
     public virtual Task<VocabularyPlanServiceResult> ReleasePlanAsync(
         Guid planId, Guid teacherId, int version, CancellationToken ct)

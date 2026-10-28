@@ -15,8 +15,8 @@ namespace Ruoyu.Study.Homework.Service.Tests;
 
 /// <summary>
 /// PostgreSQL-backed tests for the VocabularyPlan homework schema and guarantees: column/index
-/// parity between fresh and upgraded databases, partial unique index enforcement, and
-/// concurrency arbitration for plan and operation duplicates. Skipped unless
+/// parity between fresh and upgraded databases and retained partial unique indexes.
+/// No test invokes the retired assignment operation. Skipped unless
 /// HOMEWORK_REFERENCE_TEST_CONNECTION points at an owned PostgreSQL 15 instance.
 /// </summary>
 public sealed class VocabularyPlanPostgresTests
@@ -150,118 +150,6 @@ public sealed class VocabularyPlanPostgresTests
         upgradedIndexes.Should().Equal(freshIndexes);
     }
 
-    [VocabularyPlanPostgresFact]
-    public async Task ConcurrentCreate_SamePlanId_OnlyOneRequestSucceedsAsync()
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        await using (var context = fixture.Context())
-        {
-            await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
-        }
-
-        var planId = Guid.NewGuid();
-        var studentId = Guid.NewGuid();
-        var teacherId = Guid.NewGuid();
-
-        var first = Task.Run(() => CreateAsync(fixture, teacherId, studentId, planId, Guid.NewGuid()));
-        var second = Task.Run(() => CreateAsync(fixture, teacherId, studentId, planId, Guid.NewGuid()));
-        var results = await Task.WhenAll(first, second);
-
-        results.Count(result => result.Created).Should().Be(1,
-            "the partial unique index UX_homework_plan_id arbitrates the race");
-        results.Count(result => !result.Created).Should().Be(1);
-        var loser = results.Single(result => !result.Created);
-        loser.ErrorCode.Should().Be("HOMEWORK_PLAN_ALREADY_ASSIGNED");
-
-        var planRowCount = await fixture.QuerySingleAsync(
-            $"SELECT count(*) FROM homework WHERE plan_id='{planId}'");
-        planRowCount[0].Should().Be(1L,
-            "the losing transaction must be rolled back completely");
-    }
-
-    [VocabularyPlanPostgresFact]
-    public async Task ConcurrentCreate_SameOperationId_CreatesExactlyOneRowSetAsync()
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        await using (var context = fixture.Context())
-        {
-            await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
-        }
-
-        var planId = Guid.NewGuid();
-        var studentId = Guid.NewGuid();
-        var teacherId = Guid.NewGuid();
-        var operationId = Guid.NewGuid();
-
-        var first = Task.Run(() => CreateAsync(fixture, teacherId, studentId, planId, operationId));
-        var second = Task.Run(() => CreateAsync(fixture, teacherId, studentId, planId, operationId));
-        var results = await Task.WhenAll(first, second);
-
-        var winners = results.Where(result => result.Created).ToList();
-        winners.Should().NotBeEmpty();
-        // Idempotent replays return the same ids; losing races surface as a conflict.
-        var distinctIdSets = winners
-            .Select(result => string.Join(",", result.HomeworkIds.Order()))
-            .Distinct()
-            .ToList();
-        distinctIdSets.Should().ContainSingle("successful replays return the original rows");
-
-        var operationRowCount = await fixture.QuerySingleAsync(
-            $"SELECT count(*) FROM homework WHERE operation_id='{operationId}'");
-        operationRowCount[0].Should().Be(1L,
-            "UX_homework_operation_student keeps one row set per operation");
-    }
-
-    [VocabularyPlanPostgresFact]
-    public async Task Delete_ReleasesPlanIdForReassignmentAsync()
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        await using (var context = fixture.Context())
-        {
-            await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
-        }
-
-        var planId = Guid.NewGuid();
-        var studentId = Guid.NewGuid();
-        var teacherId = Guid.NewGuid();
-
-        var created = await CreateAsync(fixture, teacherId, studentId, planId, Guid.NewGuid());
-        created.Created.Should().BeTrue();
-
-        await using (var context = fixture.Context())
-        {
-            var service = fixture.DomainService(context);
-            var deleted = await service.DeleteHomeworkAsync(created.HomeworkIds[0]);
-            deleted.Should().BeTrue("vocabulary homework deletes reuse the Pending-only rule");
-        }
-
-        var reassigned = await CreateAsync(fixture, teacherId, studentId, planId, Guid.NewGuid());
-        reassigned.Created.Should().BeTrue(
-            "deleting the homework row releases the plan for a later assignment");
-    }
-
-    private static async Task<CreateResult> CreateAsync(
-        Fixture fixture, Guid teacherId, Guid studentId, Guid planId, Guid operationId)
-    {
-        await using var context = fixture.Context();
-        var service = fixture.DomainService(context);
-        try
-        {
-            var ids = await service.CreateVocabularyPlanHomeworkAsync(
-                teacherId, "Words Unit 1", null,
-                new List<VocabularyPlanAssignmentItem>
-                {
-                    new() { StudentId = studentId.ToString(), PlanId = planId },
-                },
-                operationId);
-            return new CreateResult(true, null, ids);
-        }
-        catch (HomeworkValidationException exception)
-        {
-            return new CreateResult(false, exception.ErrorCode, new List<Guid>());
-        }
-    }
-
     private static string VocabularyInsert(Guid planId, Guid operationId, Guid? studentId = null)
         => $"""
             INSERT INTO homework(id,student_id,subject,status,created_at,homework_type,plan_id,operation_id,batch_id)
@@ -292,7 +180,6 @@ public sealed class VocabularyPlanPostgresTests
         return rows.Select(row => (string)row[0]).ToList();
     }
 
-    private sealed record CreateResult(bool Created, string? ErrorCode, List<Guid> HomeworkIds);
 
     private sealed class Fixture(string admin, string name) : IAsyncDisposable
     {

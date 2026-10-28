@@ -381,7 +381,6 @@ public class AdminVocabularyOrchestrationTests
         var result = ErrorActionResult(await _controller.EndPlanAsync(planId, CancellationToken.None));
         result.StatusCode.Should().Be(409);
         JsonResponse(result.Value).Should().Contain("VOCAB_ROUTINE_CONTINUOUS");
-        _mockVocabulary.Verify(v => v.EndPlanAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ===== 撤销：删除作业行后 release，version 冲突重取一次 =====

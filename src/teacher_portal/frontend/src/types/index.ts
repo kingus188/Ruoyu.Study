@@ -1,4 +1,3 @@
-import type { VocabularyPlanStats } from './vocabularyPlanStats'
 export interface Student {
   id: string
   name: string
@@ -39,8 +38,6 @@ export interface JwtPayload {
 }
 
 export interface RecordItem {
-  vocabStats?: VocabularyPlanStats | null
-  vocabStatsError?: string
 
   id: string
   recordType?: string

@@ -2,49 +2,15 @@
   <button type="button" class="homework-card" :class="`kind-${cardKind}`" @click="emit('click', item)">
     <span class="hw-head">
       <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
-      <template v-if="kind === 'vocabulary'">
-        <span class="hw-pill accent">背单词</span>
-        <span v-if="planStatusLabel" class="hw-pill">{{ planStatusLabel }}</span>
-      </template>
-      <span v-else-if="kind === 'checkin'" class="hw-pill">打卡任务</span>
+      <span v-if="kind === 'checkin'" class="hw-pill">打卡任务</span>
       <span v-else-if="statusLabel" class="hw-pill" :class="`status-${statusKey}`">{{ statusLabel }}</span>
       <span class="hw-time">{{ headTime }}</span>
     </span>
 
     <span class="hw-title">{{ item.title || '未命名任务' }}</span>
 
-    <!-- 背单词 -->
-    <template v-if="kind === 'vocabulary'">
-      <span class="hw-sub">
-        <template v-if="plan">
-          <span>{{ planScope }} · 每日 {{ plan.dailyNewWords }} 词</span>
-          <span class="hw-pill small">{{ plan.controller === 'Teacher' ? '教师控制' : '学生自控' }}</span>
-        </template>
-        <span v-else>计划信息不可用</span>
-      </span>
-      <template v-if="stats && !stats.missing">
-        <span class="hw-progress">
-          <span class="hw-meter"><i :style="{ width: `${Math.min(100, stats.learningProgress * 100)}%` }"></i></span>
-          <b>{{ stats.learnedWords }} / {{ stats.totalWords }} 词 · {{ percent(stats.learningProgress) }}</b>
-        </span>
-        <span class="hw-sub muted">此前计划已学 {{ stats.previouslyLearnedWords }} 词</span>
-      </template>
-      <span v-else-if="stats?.missing" class="hw-sub muted">计划不存在</span>
-      <span v-if="item.vocabStatsError" class="hw-sub warn" role="alert">
-        {{ item.vocabStatsError }}<template v-if="stats"> · 未刷新</template>
-        <span class="hw-retry" role="button" tabindex="0" @click.stop="emit('retry-statistics')" @keydown.enter.stop="emit('retry-statistics')">重试</span>
-      </span>
-      <span class="hw-foot">
-        <span class="meta">
-          <template v-if="stats && !stats.missing">打卡 <b>{{ stats.checkInDays }}</b> / {{ stats.elapsedDays }} 天 · {{ percent(stats.checkInRate) }}</template>
-          <template v-else>背单词计划</template>
-        </span>
-        <span class="hw-link">查看计划 <ChevronIcon /></span>
-      </span>
-    </template>
-
     <!-- 打卡任务 -->
-    <template v-else-if="kind === 'checkin'">
+    <template v-if="kind === 'checkin'">
       <span class="hw-sub">
         <span v-if="item.studentCount">{{ item.studentCount }} 名学生 · 每人每天一次</span>
         <span v-else>每人每天一次</span>
@@ -84,9 +50,7 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
-import { planSegments, vocabPlanStatusLabel, type VocabPlan } from '@/composables/useVocabulary'
 import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
-import type { VocabularyPlanStats } from '@/types/vocabularyPlanStats'
 import { getSubjectClass } from '@shared/utils/record'
 
 const props = defineProps<{
@@ -100,13 +64,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   click: [item: RecordItem]
-  'retry-statistics': []
 }>()
 
 const ChevronIcon = () => h('svg', { width: 13, height: 13, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, [h('polyline', { points: '9 18 15 12 9 6' })])
 
 const kind = computed(() => {
-  if (props.item.taskType === 'VocabularyPlan') return 'vocabulary'
   if (props.item.taskType === 'PeriodicCheckIn') return 'checkin'
   return 'normal'
 })
@@ -117,23 +79,6 @@ const statusKey = computed(() => ({ 1: 'pending', 2: 'submitted', 3: 'reviewed' 
 const statusLabel = computed(() => ({ 1: '待学生提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[status.value] || '')
 const cardKind = computed(() => kind.value === 'normal' ? statusKey.value : kind.value)
 const actionText = computed(() => status.value === 2 ? '去批阅' : status.value === 3 ? '查看批阅' : '查看详情')
-
-const plan = computed(() => {
-  const value = props.item.vocabPlan
-  return value && typeof value === 'object' ? value as VocabPlan : null
-})
-const stats = computed(() => (props.item.vocabStats ?? null) as VocabularyPlanStats | null)
-// Active plans never show "已完成": a finished scope reads "新词已学完 · 复习中" (ADR-0019 continuous plans).
-const planStatusLabel = computed(() => stats.value && !stats.value.missing
-  ? vocabPlanStatusLabel(stats.value.status, stats.value.learningProgress)
-  : vocabPlanStatusLabel(plan.value?.status))
-const planScope = computed(() => {
-  if (!plan.value) return ''
-  const segments = planSegments(plan.value)
-  if (segments.length > 1) return `${segments.length} 本书`
-  return segments[0].unitIds?.length ? `${segments[0].unitIds.length} 个单元` : '整本书'
-})
-const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
 
 const checkinPercent = computed(() => {
   const p = props.progress
@@ -224,8 +169,7 @@ const submissionText = computed(() => {
 .homework-card.kind-pending::before { background: var(--color-accent-yellow); }
 .homework-card.kind-submitted::before { background: var(--color-accent-blue); }
 .homework-card.kind-reviewed::before,
-.homework-card.kind-checkin::before,
-.homework-card.kind-vocabulary::before { background: var(--color-brand); }
+.homework-card.kind-checkin::before { background: var(--color-brand); }
 
 .homework-card:focus-visible {
   outline: 2px solid var(--color-brand);
@@ -292,7 +236,6 @@ const submissionText = computed(() => {
   white-space: nowrap;
 }
 .hw-pill.small { height: 19px; padding: 0 6px; font-size: 10px; }
-.hw-pill.accent { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-brand); }
 .hw-pill.status-reviewed { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
 .hw-pill.warn,
 .hw-pill.status-pending { border-color: var(--color-accent-yellow-border); background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
@@ -322,14 +265,6 @@ const submissionText = computed(() => {
 .hw-sub.warn { color: var(--color-accent-orange); font-size: 11px; }
 .hw-sub-side { margin-left: auto; white-space: nowrap; }
 
-.hw-retry {
-  padding: 1px 7px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
 
 .hw-link {
   display: inline-flex;

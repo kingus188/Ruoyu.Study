@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
+using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
@@ -51,6 +52,20 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     {
         var s = student ?? Guid.NewGuid();
         return await _service.CreateAsync(s, VocabPlanActor.AsTeacher(TeacherA), "book-1", null, 20);
+    }
+
+    private async Task SeedHistoricalEndAsync(Guid id)
+    {
+        var plan = await _dbContext.VocabPlans.SingleAsync(p => p.Id == id);
+        plan.Status = (int)VocabPlanStatus.Ended;
+        plan.Version++;
+        plan.UpdatedAt = DateTimeOffset.UtcNow;
+        _dbContext.VocabPlanChanges.Add(new VocabPlanChangeEntity
+        {
+            Id = Guid.NewGuid(), PlanId = id, Action = VocabPlanChangeActions.End,
+            ActorType = (int)VocabPlanActorType.Student, CreatedAt = plan.UpdatedAt,
+        });
+        await _dbContext.SaveChangesAsync();
     }
 
     [Fact]
@@ -153,10 +168,6 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
             _service.UpdateAsync(raised.Id, VocabPlanActor.AsStudent(), raised.Version, null, ["u1"], null));
 
-        // 结束教师计划：403。
-        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
-            _service.EndAsync(raised.Id, VocabPlanActor.AsStudent()));
-
         // 只有 create 与成功的那次提高留痕；三次 403 都不写变更。
         var actions = (await _dbContext.VocabPlanChanges.ToListAsync()).Select(c => c.Action).ToList();
         Assert.Equal([VocabPlanChangeActions.Create, VocabPlanChangeActions.Update], actions);
@@ -233,8 +244,6 @@ public sealed class VocabularyPlanServiceTests : IDisposable
 
         await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
             _service.UpdateAsync(byTeacher.Id, VocabPlanActor.AsStudent(), byTeacher.Version, "book-1", [], 20));
-        await Assert.ThrowsAsync<VocabPlanForbiddenException>(() =>
-            _service.EndAsync(byTeacher.Id, VocabPlanActor.AsStudent()));
 
         var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync();
         Assert.Equal("book-2", stored.BookId);
@@ -373,33 +382,11 @@ public sealed class VocabularyPlanServiceTests : IDisposable
 
         // 非 Active：409。
         _scopeReader.NextWordCount = 10;
-        await _service.EndAsync(plan.Id, VocabPlanActor.AsStudent());
+        await SeedHistoricalEndAsync(plan.Id);
         await Assert.ThrowsAsync<VocabPlanNotActiveException>(() =>
             _service.UpdateAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA), 1, null, null, 30));
         Assert.DoesNotContain(await _dbContext.VocabPlanChanges.ToListAsync(),
             c => c.ActorType == (int)VocabPlanActorType.Teacher);
-    }
-
-    [Fact]
-    public async Task TeacherCanEndStudentControlledPlan()
-    {
-        var plan = await CreateStudentPlanAsync();
-
-        // 教师可以结束任意计划（结束权限按维护者决定保持不变）。
-        var ended = await _service.EndAsync(plan.Id, VocabPlanActor.AsTeacher(TeacherA));
-        Assert.Equal(VocabPlanStatus.Ended, ended.Status);
-    }
-
-    [Fact]
-    public async Task StudentCanEndOwnStudentControlledPlan()
-    {
-        var plan = await CreateStudentPlanAsync();
-
-        var ended = await _service.EndAsync(plan.Id, VocabPlanActor.AsStudent());
-
-        Assert.Equal(VocabPlanStatus.Ended, ended.Status);
-        var lastChange = (await _dbContext.VocabPlanChanges.ToListAsync()).Single(c => c.Action == VocabPlanChangeActions.End);
-        Assert.Equal((int)VocabPlanActorType.Student, lastChange.ActorType);
     }
 
     // ===== version 冲突与状态保护 =====
@@ -453,7 +440,7 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     public async Task EndedPlanRejectsFurtherModification()
     {
         var plan = await CreateStudentPlanAsync();
-        await _service.EndAsync(plan.Id, VocabPlanActor.AsStudent());
+        await SeedHistoricalEndAsync(plan.Id);
 
         await Assert.ThrowsAsync<VocabPlanNotActiveException>(() =>
             _service.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), 0, null, null, 30));
@@ -475,7 +462,7 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     {
         var plan = await CreateStudentPlanAsync();
         var ended = await CreateStudentPlanAsync();
-        await _service.EndAsync(ended.Id, VocabPlanActor.AsStudent());
+        await SeedHistoricalEndAsync(ended.Id);
 
         Assert.True(await _service.RefreshTotalWordsAsync(plan.Id, plan.Version, 12));
         var stored = await _dbContext.VocabPlans.AsNoTracking().SingleAsync(p => p.Id == plan.Id);
@@ -493,20 +480,18 @@ public sealed class VocabularyPlanServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetStudentPlansReturnsActiveAndLatestFinished()
+    public async Task GetStudentPlanReturnsOnlyCurrentSettings()
     {
         var student = Guid.NewGuid();
         var first = await CreateStudentPlanAsync(student);
-        await _service.EndAsync(first.Id, VocabPlanActor.AsStudent());
+        await SeedHistoricalEndAsync(first.Id);
         var second = await CreateStudentPlanAsync(student);
 
-        var (active, latestFinished) = await _service.GetStudentPlansAsync(student);
+        var active = await _service.GetStudentPlanAsync(student);
 
         Assert.Equal(second.Id, active!.Id);
-        Assert.Equal(first.Id, latestFinished!.Id);
-        var other = await _service.GetStudentPlansAsync(Guid.NewGuid());
-        Assert.Null(other.Active);
-        Assert.Null(other.LatestFinished);
+        var other = await _service.GetStudentPlanAsync(Guid.NewGuid());
+        Assert.Null(other);
     }
 
     // ===== teacherAdjustedAt (IKLY0N: latest teacher update time, read-only value derived from PlanChange) =====
@@ -520,7 +505,7 @@ public sealed class VocabularyPlanServiceTests : IDisposable
         var adopted = await _service.AdoptAsync(studentPlan.Id, TeacherA, studentPlan.Version);
         var released = await _service.ReleaseAsync(adopted.Id, TeacherA, adopted.Version);
         var raised = await _service.UpdateAsync(released.Id, VocabPlanActor.AsStudent(), released.Version, null, null, 30);
-        await _service.EndAsync(raised.Id, VocabPlanActor.AsTeacher(TeacherA));
+        await SeedHistoricalEndAsync(raised.Id);
         Assert.Null(await _service.GetTeacherAdjustedAtAsync(studentPlan.Id));
 
         var teacherPlan = await CreateTeacherControlledPlanAsync();

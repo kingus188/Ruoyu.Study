@@ -35,7 +35,6 @@ export interface VocabPlan {
 
 export interface VocabStudentPlanPair {
   active: VocabPlan | null
-  latestFinished: VocabPlan | null
 }
 
 export interface VocabCatalogBook {
@@ -57,13 +56,10 @@ export function planSegments(plan: VocabPlan): VocabPlanSegment[] {
   return plan.segments ?? (plan.bookId ? [{ bookId: plan.bookId, unitIds: plan.unitIds ?? null }] : [])
 }
 
-/**
- * 计划状态文案：计划不会因新词学完而结束，进行中且当前范围新词已学完时显示“新词已学完 · 复习中”；
- * 只有历史 Completed 计划显示“已完成”。
- */
+/** Current settings stay active after the new-word scope is learned. */
 export function vocabPlanStatusLabel(status: string | undefined, learningProgress?: number | null): string {
   if (status === 'Active') return learningProgress != null && learningProgress >= 1 ? '新词已学完 · 复习中' : '进行中'
-  return status ? ({ Completed: '已完成', Ended: '已结束' } as Record<string, string>)[status] ?? '' : ''
+  return ''
 }
 
 export function getVocabUnitDisplayName(unit: VocabCatalogUnit): string {
@@ -153,7 +149,7 @@ async function requestVocab<T>(
 
 export function useVocabulary() {
   /**
-   * 查询一名学生的当前计划对（active / latestFinished）。
+   * Read one student's current daily settings.
    * GET /api/admin/vocabulary/students/{studentId}/plan → BFF(5004) → Student:5005
    */
   const fetchStudentPlan = async (
@@ -165,7 +161,7 @@ export function useVocabulary() {
       signal ? { signal } : undefined
     )
     return result.ok
-      ? { success: true, data: result.data ?? { active: null, latestFinished: null } }
+      ? { success: true, data: { active: result.data?.active ?? null } }
       : { success: false, errorCode: result.errorCode, message: result.message }
   }
 
@@ -272,17 +268,7 @@ export function useVocabulary() {
       : { success: false, errorCode: result.errorCode, message: result.message }
   }
 
-  /** 结束计划。 */
-  const endVocabPlan = async (
-    planId: string
-  ): Promise<{ success: boolean; errorCode?: string; message?: string }> => {
-    const result = await requestVocab<unknown>(`/api/admin/vocabulary/plans/${planId}/end`, { method: 'POST' })
-    return result.ok
-      ? { success: true }
-      : { success: false, errorCode: result.errorCode, message: result.message }
-  }
-
-  /** 撤销指派：删除作业行并把计划控制权还给学生。 */
+  /** Return management to the student while retaining learning and check-ins. */
   const revokeVocabAssignment = async (
     planId: string
   ): Promise<{ success: boolean; errorCode?: string; message?: string }> => {
@@ -299,7 +285,6 @@ export function useVocabulary() {
     assignVocabularyPlans,
     fetchPlansByIds,
     updateVocabPlan,
-    endVocabPlan,
     revokeVocabAssignment,
   }
 }

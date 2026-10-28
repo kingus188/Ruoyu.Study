@@ -71,7 +71,7 @@ test('catalog filters preserve source values, create uses only selected paramete
   h.dispose()
 })
 
-test('active settings preserve historical state and update scope without an end action', async () => {
+test('active settings ignore retired response data and update scope without an end action', async () => {
   let state = { active: plan(), latestFinished: plan({ id: 'old', status: 'Completed' }) }
   const h = harness((url, options) => {
     if (options.method === 'PUT') { state.active = plan({ unitIds: [], version: 2 }); return reply(state.active) }
@@ -79,7 +79,7 @@ test('active settings preserve historical state and update scope without an end 
     return backend(state)(url, options)
   })
   await flush()
-  assert.equal(h.state.plans.value.latestFinished.status, 'Completed')
+  assert.equal(h.state.plans.value.latestFinished, undefined)
   assert.deepEqual([...h.state.unitIds.value], ['unit-b', 'unit-a'])
   h.state.unitIds.value = []; await h.state.save()
   const put = h.requests.find(r => r.options.method === 'PUT')
@@ -194,7 +194,7 @@ for (const [label, value, shown] of [['missing', undefined, false], ['null', nul
   const p = page(backend({ active, latestFinished: plan({ id: 'old', status: 'Ended', teacherAdjustedAt: '2026-10-15T06:00:00Z' }) }))
   await flush()
   const html = await p.html()
-  assert.match(html, /进行中/); assert.match(html, /老师控制/); assert.match(html, /2026-10-01/); assert.match(html, /最近已结束计划/)
+  assert.match(html, /进行中/); assert.match(html, /老师控制/); assert.match(html, /2026-10-01/); assert.doesNotMatch(html, /最近已结束计划/)
   if (shown) assert.ok(html.includes(`老师在 ${localDay(value)}调整了这个计划`))
   else assert.doesNotMatch(html, /老师在|调整了这个计划/)
   assert.equal((html.match(/调整了这个计划/g) ?? []).length, shown ? 1 : 0)
@@ -316,4 +316,8 @@ test('clearing a teacher scope cannot be submitted by a student', async () => {
   await h.state.save()
   assert.equal(h.requests.some(r => r.options.method !== 'GET'), false)
   h.dispose()
+})
+
+test('current settings load without a retired-plan response field',async()=>{
+ const h=harness(backend({active:plan()}));await flush();assert.equal(h.state.error.value,'');assert.equal(h.state.plans.value.active.id,plan().id);assert.equal(h.state.plans.value.latestFinished,undefined);h.dispose()
 })

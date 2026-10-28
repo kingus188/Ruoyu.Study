@@ -70,22 +70,6 @@
       </div>
 
       <aside class="overview-aside">
-        <div v-if="planError" class="read-error" role="alert">
-          最近计划{{ planError }}<span v-if="plans"> · 未刷新，保留上次数据</span>
-          <button type="button" :disabled="planLoading" @click="loadPlan">重试计划</button>
-        </div>
-        <p v-if="planLoading" class="state-note" role="status">正在读取最近计划…</p>
-        <div v-if="recentPlan" class="card recent-plan">
-          <div class="plan-book">
-            <span class="book-cover muted" aria-hidden="true"><small>RUOYU · VOCAB</small><span>{{ coverLabel(bookName(recentPlan)) }}</span></span>
-            <div class="plan-book-copy">
-              <span class="plan-overline">最近结束的计划 · {{ recentPlan.status === 'Completed' ? '已完成' : '已结束' }}</span>
-              <h3>{{ bookName(recentPlan) }}<small v-if="bookNameMissing(recentPlan)">（书名暂不可用，显示编号）</small></h3>
-              <p class="plan-sub">{{ planBooksLabel(recentPlan) }} · 每日 {{ recentPlan.dailyNewWords }} 词 · 总词数 {{ recentPlan.totalWords }} · {{ recentPlan.controller === 'Teacher' ? '教师控制' : '学生控制' }}</p>
-            </div>
-          </div>
-        </div>
-        <p v-else-if="plans && !plans.active && !overview?.plan" class="card hint">没有历史计划</p>
         <div class="card tip-card">
           <span class="plan-overline">教学提示</span>
           <p>背单词每天持续进行。优先复习到期词，不足时用未到期已学词补足；新词范围可以不设置。教师可以调整学习设置或交还管理权，学习和打卡记录保留。</p>
@@ -104,11 +88,11 @@ import { useVocabularyPlanCatalog } from '@/composables/useVocabularyPlanCatalog
 import { useVocabularyOverview } from '@/composables/useVocabularyOverview'
 import { planSegments, vocabPlanStatusLabel, type VocabPlan } from '@/composables/useVocabulary'
 defineEmits<{ close: []; 'adjust-plan': [planId: string]; 'create-task': [] }>()
-const { overview, plans, recentPlan, overviewError, planError, overviewLoading, planLoading,
-  hasEnglish, isLoggedIn, selectedStudent, loadOverview, loadPlan, refresh: refreshOverview } = useVocabularyOverview()
+const { overview, overviewError, overviewLoading,
+  hasEnglish, isLoggedIn, selectedStudent, loadOverview, refresh: refreshOverview } = useVocabularyOverview()
 const { stats, error, loading, refresh } = useVocabularyPlanStats(computed(() => overview.value?.plan?.id), computed(() => hasEnglish.value))
 const { bookName, bookNameMissing, unitNames, segmentLabels, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
-  computed(() => [overview.value?.plan ?? null, recentPlan.value]),
+  computed(() => [overview.value?.plan ?? null]),
   computed(() => isLoggedIn.value && hasEnglish.value ? selectedStudent.value?.id ?? null : null))
 const InfoIcon = () => h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, [h('circle', { cx: 12, cy: 12, r: 9 }), h('path', { d: 'M12 11v5M12 8h.01' })])
 const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
@@ -196,7 +180,6 @@ p { margin: 0; line-height: 1.6; font-size: 13px; overflow-wrap: anywhere; }
 .pill.ok { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
 
 .book-cover { position: relative; flex: none; display: flex; flex-direction: column; justify-content: flex-end; width: 48px; height: 62px; padding: 8px 5px; overflow: hidden; border-radius: 4px 7px 7px 4px; background: linear-gradient(145deg, #2f6350, #20473c); color: #f9f4e8; box-shadow: 3px 4px 10px -5px rgba(32, 43, 38, 0.6), inset 2px 0 0 rgba(0, 0, 0, 0.15); }
-.book-cover.muted { background: linear-gradient(145deg, #5b5478, #3e3a57); }
 .book-cover::after { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(249, 244, 232, 0.22); border-radius: 2px 4px 4px 2px; }
 .book-cover span { position: relative; z-index: 1; font-family: var(--font-display); font-size: 9px; line-height: 1.35; text-align: center; letter-spacing: 0.04em; white-space: pre-line; }
 .book-cover small { position: absolute; top: 7px; left: 0; right: 0; z-index: 1; font-family: var(--font-mono); font-size: 5px; letter-spacing: 0.1em; text-align: center; color: rgba(249, 244, 232, 0.45); }
@@ -216,7 +199,6 @@ p { margin: 0; line-height: 1.6; font-size: 13px; overflow-wrap: anywhere; }
 .no-plan { align-items: flex-start; }
 .no-plan h3 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; }
 
-.recent-plan .plan-book h3 { font-size: 15px; }
 .tip-card { display: flex; flex-direction: column; gap: 8px; }
 .tip-card p { font-size: 12.5px; line-height: 1.75; color: var(--color-text-secondary); }
 

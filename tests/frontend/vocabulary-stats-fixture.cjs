@@ -34,8 +34,7 @@ const server = http.createServer(async (req, res) => {
       if(delayHomework)await new Promise(r=>setTimeout(r,1500))
       const selected=url.searchParams.get('studentId'),sid=selected===b?'乙':'甲'
       ok({items:[{id:'homework-normal',studentId:selected,subject:3,title:'普通作业'+sid,homeworkType:'Normal',status:1,detail:null},
-        {id:'homework-periodic',studentId:selected,subject:3,title:'周期打卡'+sid,homeworkType:'PeriodicCheckIn',status:1,detail:null},
-        ...['Active','Completed','Ended','missing'].map((status,i)=>({id:'hw-'+i,studentId:selected,subject:3,title:'背单词'+sid+'-'+status,homeworkType:'VocabularyPlan',planId:'plan-'+i,status:1,detail:null}))],pageMeta:{page:1,size:20,totalCount:6,totalPages:1}});return
+        {id:'homework-periodic',studentId:selected,subject:3,title:'周期打卡'+sid,homeworkType:'PeriodicCheckIn',status:1,detail:null}],pageMeta:{page:1,size:20,totalCount:2,totalPages:1}});return
     }
     if(url.pathname.startsWith('/api/homework/')){ok({id:'homework-normal',subject:3,title:'普通作业',homeworkType:'Normal',status:1,detail:null});return}
     if(url.pathname.includes('/calendar')){json({requiredDays:1,windowStart:'2026-10-11',windowEnd:'2026-10-11',submissions:[]});return}
@@ -77,7 +76,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.endsWith('/plans')) {
         state.active = { id: '33333333-3333-3333-3333-333333333333', studentId: selected, ...body, controller: 'Student', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }; ok(state.active); return
       }
-      if (url.pathname.endsWith('/end')) { state.latestFinished = { ...state.active, status: 'Ended' }; state.active = null; ok(state.latestFinished); return }
+      if (url.pathname.endsWith('/end')) { json({success:false,errorCode:'VOCAB_ROUTINE_CONTINUOUS'},409); return }
       if (req.method === 'PUT') { state.active = { ...state.active, ...body, version: state.active.version + 1 }; ok(state.active); return }
     }
     json({ success: true, data: [], items: [], totalCount: 0 }); return

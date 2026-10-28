@@ -17,7 +17,9 @@
 
 2026-10-28 维护决定：用户明确批准归并并清除多余旧设置时，已有 Active 保持参数和身份；只有旧设置时继承最近设置建立一份 Active。先保存最小历史日历/来源事实，迁移题目和每日进度，再移除旧设置及其配置变更；原始打卡日期和完成时刻不以新要求重评。历史有效区间和空档继续参与日历，词卡、首学来源、答题和评分事实保持。退役的 Homework VocabularyPlan 引用可在同次获批维护中清除。此例外取代“历史任务行永久保留”的要求，仅限显式维护，启动迁移不自动清理。见 [Consolidation](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Consolidation.md)。
 
-两端 BFF 与 Student 的旧 `end` HTTP 入口返回 409 `VOCAB_ROUTINE_CONTINUOUS`，没有结束写入。教师释放管理权只调用 Student release，不删除任何学习历史。原学生/教师修改权限继续适用：学生不能清空教师安排的新词范围，教师可以清空范围，学生可以扩大范围或提高数量。
+界面仅展示当前设置，移除最近已完成/已结束计划卡片，以及作业页的背单词卡片、统计补充和跳转。Student 不再查询最近终态计划；`GET …/plan` 暂留 `latestFinished: null` 给未刷新页面，新前端只依赖 `active`。教师概览只读取 overview，不额外加载终态计划。历史归档、历史状态解释及迁移链继续保留。旧客户端访问日志确认无调用后，才在后续明确的契约退役中移除这些空字段和拒绝壳。
+
+两端 BFF 与 Student 的旧 `end` HTTP 入口返回 409 `VOCAB_ROUTINE_CONTINUOUS`，没有结束写入；领域层不再提供结束方法。教师释放管理权只调用 Student release，不删除任何学习历史。原学生/教师修改权限继续适用：学生不能清空教师安排的新词范围，教师可以清空范围，学生可以扩大范围或提高数量。
 
 ### 每日选词与打卡
 
@@ -38,7 +40,7 @@ N=20 且剩 3 新词、旧词充足时：今日学习 3 新+17 旧，今日复�
 
 教师 assign 只创建 Student 学习设置，已有 Active 返回 hasActivePlan；不查询或创建 Homework 引用。创建无范围设置时，Student 使用 `segments: []`，教师兼容 assign 使用空/省略 bookId，由 BFF 规范为 `segments: []`。旧 operationId 仍接受以兼容请求，但不会触发跨服务写入。
 
-Homework 保留既有 VocabularyPlan 行供历史审计，不删除。学生作业清单在状态计数及分页前排除该类型；教师任务汇总也在聚合和分页前排除，显式筛选 VocabularyPlan 返回空。旧创建端点返回 410 `HOMEWORK_VOCABULARY_RETIRED`，旧调用方不能继续生成新行。历史 by-plan-ids 只读查询保留。
+Homework 保留既有 VocabularyPlan 行供历史审计，不删除。学生作业清单在状态计数及分页前排除该类型；教师任务汇总也在聚合和分页前排除，显式筛选 VocabularyPlan 返回空。旧创建端点返回 410 `HOMEWORK_VOCABULARY_RETIRED`，旧调用方不能继续生成新行。旧 by-plan-ids 查询现同样返回 410；两条路由只保留不依赖持久化的拒绝壳。旧作业创建、重试去重与按计划查询的领域/仓储实现已退役。
 
 新词范围的学习进度与日常任务的坚持统计分开。无范围时不展示无意义的范围进度百分比，打卡历史、词汇量和记忆阶段继续展示。
 

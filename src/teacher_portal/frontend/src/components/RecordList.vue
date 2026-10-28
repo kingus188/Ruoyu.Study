@@ -103,7 +103,7 @@
           key="empty-homework"
           icon="inbox"
           title="当前学生暂无作业"
-          description="可以新建通用作业、打卡任务或背单词计划。"
+          description="可以新建通用作业或打卡任务。"
         />
         <EmptyState
           v-else-if="recordList.length === 0"
@@ -127,7 +127,6 @@
                 :progress="homeworkProgress[item.id]"
                 :student-name="selectedStudent?.name"
                 @click="handleCardClick"
-                @retry-statistics="loadRecords"
               />
             </div>
           </section>
@@ -156,7 +155,6 @@
               :key="item.id"
               :record="item"
               :style="{ '--stagger-index': index }"
-              @retry-statistics="loadRecords"
               @view-detail="handleCardClick"
               @view-images="openImageViewer"
             />
@@ -259,9 +257,7 @@
       :visible="showVocabPlanDetail"
       :plan-id="vocabPlanId"
       :student-id="selectedStudent?.id ?? null"
-      :homework-id="vocabHomeworkId"
       :student-name="selectedStudent?.name ?? null"
-      :task-title="vocabPlanTitle"
       :start-editing="vocabPlanStartEditing"
       @close="showVocabPlanDetail = false"
       @changed="refreshVocabularyRecords"
@@ -274,8 +270,6 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type HomeworkListItem, type StudentProgress, type TaskType } from '@/composables/useHomework'
-import { fetchVocabularyPlanStats, VocabularyPlanStatsError } from '@/composables/useVocabularyPlanStats'
-import { useVocabulary, type VocabPlan } from '@/composables/useVocabulary'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -316,7 +310,6 @@ const emit = defineEmits<{ reviewed: [] }>()
 const { isLoggedIn, students, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks, fetchHomeworkDetail, getStudentsProgress } = useHomework()
-const { fetchPlansByIds } = useVocabulary()
 const { showToast } = useToast()
 
 const showVocabularyOverview = ref(props.viewMode === 'vocabulary')
@@ -333,7 +326,7 @@ const invalidateList = () => { listGeneration++; listController?.abort(); listCo
 const clearStudentData = () => {
   recordList.value = []; totalCount.value = 0; totalPages.value = 0; listError.value = ''; subjectCounts.value = null
   homeworkDetails.value = {}; homeworkProgress.value = {}; homeworkFilter.value = 'all'
-  showVocabPlanDetail.value = false; vocabPlanId.value = null; vocabHomeworkId.value = null
+  showVocabPlanDetail.value = false; vocabPlanId.value = null
 }
 
 const totalCount = ref(0)
@@ -347,17 +340,12 @@ const isPendingQueue = computed(() => props.viewMode !== 'vocabulary' && activeC
 const isMistakeBook = computed(() => props.viewMode !== 'vocabulary' && activeCategory.value === 'mistake')
 const isHomeworkBoard = computed(() => props.viewMode !== 'vocabulary' && activeCategory.value === 'homework')
 
-// 作业 groups: 待批阅 (submitted), 进行中 (waiting for the student, check-ins, active plans), 已批阅 (reviewed, finished plans).
+// Homework groups: submitted, ongoing (pending work and check-ins), and reviewed.
 type HomeworkGroup = 'submitted' | 'ongoing' | 'reviewed'
 const HOMEWORK_GROUP_LABELS: Record<HomeworkGroup, string> = { submitted: '待批阅', ongoing: '进行中', reviewed: '已批阅' }
 const homeworkFilter = ref<'all' | HomeworkGroup>('all')
 const homeworkGroupOf = (item: RecordItem): HomeworkGroup => {
   if (item.taskType === 'PeriodicCheckIn') return 'ongoing'
-  if (item.taskType === 'VocabularyPlan') {
-    const stats = item.vocabStats
-    const status = stats && !stats.missing ? stats.status : (item.vocabPlan as VocabPlan | null | undefined)?.status
-    return status && status !== 'Active' ? 'reviewed' : 'ongoing'
-  }
   return item.status === '2' ? 'submitted' : item.status === '3' ? 'reviewed' : 'ongoing'
 }
 const homeworkFilters = computed(() => {
@@ -406,15 +394,11 @@ const normalHomeworkId = ref<string | null>(null)
 
 const showVocabPlanDetail = ref(false)
 const vocabPlanId = ref<string | null>(null)
-const vocabHomeworkId = ref<string | null>(null)
-const vocabPlanTitle = ref('')
 const vocabPlanStartEditing = ref(false)
 
 // 背单词概览“调整计划”：打开同一个计划详情并直接进入编辑（不经过作业卡片）。
 const openVocabPlanAdjust = (planId: string) => {
   vocabPlanId.value = planId
-  vocabHomeworkId.value = null
-  vocabPlanTitle.value = ''
   vocabPlanStartEditing.value = true
   showVocabPlanDetail.value = true
 }
@@ -697,7 +681,7 @@ const loadHomeworkRecords = async (context: ListRequest) => {
   if (!context.current()) return
 
   if (result.success && result.items) {
-    const previousStats = new Map(recordList.value.map(item => [item.planId, item.vocabStats]))
+    if (result.items.some(item => !['Normal', 'PeriodicCheckIn'].includes(item.homeworkType))) throw new Error('Unsupported homework type.')
     recordList.value = result.items.map((item): RecordItem => ({
       id: item.id,
       title: item.title ?? '',
@@ -721,15 +705,12 @@ const loadHomeworkRecords = async (context: ListRequest) => {
       taskType: item.homeworkType,
       gradingType: item.gradingType ?? undefined,
       maxScore: item.maxScore ?? undefined,
-      planId: item.planId ?? undefined,
-      vocabStats: previousStats.get(item.planId ?? undefined),
     }))
     totalCount.value = result.totalCount ?? 0
     totalPages.value = result.totalPages ?? 0
 
     homeworkDetails.value = {}; homeworkProgress.value = {}
     if (props.viewMode !== 'vocabulary') void loadHomeworkExtras(context)
-    await enrichVocabularyPlans(context)
   } else { throw new Error('Homework list unavailable.') }
 }
 
@@ -749,32 +730,6 @@ const loadHomeworkExtras = async (context: ListRequest) => {
   }))
 }
 
-/** Fetch each page once, preserving only same-plan successful statistics on a retry failure. */
-const enrichVocabularyPlans = async (context: ListRequest) => {
-  const planIds = Array.from(new Set(recordList.value
-    .filter(item => item.type === 'homework' && item.taskType === 'VocabularyPlan' && typeof item.planId === 'string')
-    .map(item => item.planId as string)))
-  if (!planIds.length || !context.student || !context.current()) return
-  try {
-    const result = await fetchPlansByIds(planIds, context.signal)
-    if (!context.current()) return
-    if (result.success && result.data) {
-      const byId = new Map<string, VocabPlan>(result.data.map(plan => [plan.id.toLowerCase(), plan]))
-      recordList.value = recordList.value.map(item => item.taskType === 'VocabularyPlan'
-        ? { ...item, vocabPlan: byId.get(String(item.planId).toLowerCase()) ?? null } : item)
-    }
-    const stats = await fetchVocabularyPlanStats(context.student, planIds, context.signal)
-    if (!context.current()) return
-    const byId = new Map(stats.map(row => [row.planId.toLowerCase(), row]))
-    recordList.value = recordList.value.map(item => item.taskType === 'VocabularyPlan'
-      ? { ...item, vocabStats: byId.get(String(item.planId).toLowerCase()) ?? null, vocabStatsError: '' } : item)
-  } catch (failure) {
-    const status = failure instanceof VocabularyPlanStatsError ? failure.status : 503
-    if (context.current()) recordList.value = recordList.value.map(item => item.taskType === 'VocabularyPlan'
-      ? { ...item, vocabStats: [403, 404].includes(status) ? null : item.vocabStats, vocabStatsError: status === 404 ? '计划不存在' : status === 403 ? '无权查看该计划统计' : '统计暂不可用，请重试' } : item)
-  }
-}
-
 const handleCardClick = (item: RecordItem) => {
   if (activeCategory.value === 'pending') {
     reviewDetailItemId.value = item.id
@@ -785,13 +740,6 @@ const handleCardClick = (item: RecordItem) => {
     // 点击打卡任务卡片应打开学生进度查看面板。
     if (item.taskType === 'PeriodicCheckIn' || item.homeworkType === 'PeriodicCheckIn') {
       handleViewProgress(item.id, item.title ?? '')
-    } else if (item.taskType === 'VocabularyPlan' || item.homeworkType === 'VocabularyPlan') {
-      // 背单词作业卡片：打开计划详情（修改参数 / 结束 / 撤销指派入口）。
-      vocabPlanId.value = typeof item.planId === 'string' ? item.planId : null
-      vocabHomeworkId.value = item.id
-      vocabPlanTitle.value = item.title ?? ''
-      vocabPlanStartEditing.value = false
-      showVocabPlanDetail.value = true
     } else {
       normalHomeworkId.value = item.id
       showNormalHomework.value = true

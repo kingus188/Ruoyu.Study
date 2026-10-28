@@ -45,7 +45,6 @@
     <HomeworkList
       v-else-if="activeCategory === 'homework'"
       ref="homeworkListRef"
-      @vocabulary-learning="emit('vocabulary-learning')"
     />
 
     <!-- List content (when pending/mistake tab is active) -->
@@ -248,7 +247,6 @@ const selectedSubject = ref<number | null>(null)
 
 const emit = defineEmits<{
   (e: 'need-select-student'): void
-  (e: 'vocabulary-learning'): void
 }>()
 
 const props = withDefaults(defineProps<{

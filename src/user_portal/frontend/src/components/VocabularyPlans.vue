@@ -90,15 +90,6 @@
             <button type="submit" class="primary" :disabled="!canSave">{{ saving ? '提交中…' : '保存设置' }}</button>
           </div>
         </form>
-        <article v-if="plans.latestFinished" class="card plan-summary finished">
-          <div class="badges"><span class="badge">最近{{ plans.latestFinished.status === 'Completed' ? '已完成' : '已结束' }}计划</span><span class="badge">{{ plans.latestFinished.controller === 'Teacher' ? '老师控制' : '学生控制' }}</span></div>
-          <h3>{{ planSegments(plans.latestFinished).map(segment => bookName(segment.bookId)).join('、') }}</h3>
-          <dl class="facts">
-            <div><dt>范围</dt><dd>{{ scope(plans.latestFinished) }}</dd></div>
-            <div><dt>每组词数</dt><dd>{{ plans.latestFinished.dailyNewWords }} 个</dd></div>
-            <div><dt>开始日期</dt><dd>{{ plans.latestFinished.startDate }}</dd></div>
-          </dl>
-        </article>
       </template>
     </template>
   </section>
@@ -166,7 +157,6 @@ p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .teacher-note { font-size: 13px; color: var(--color-accent-blue); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
 .facts dt { font-size: 12px; color: var(--color-text-tertiary); } .facts dd { margin-top: 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.finished { opacity: 0.8; box-shadow: none; background: var(--color-surface-subtle); }
 fieldset { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 0; border: none; border-top: 1px solid var(--color-border-subtle); padding-top: 14px; }
 legend { display: flex; align-items: center; gap: 8px; padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; float: left; width: 100%; }
 legend + * { clear: both; }

@@ -281,19 +281,22 @@ public sealed partial class VocabularyOverviewBoundaryTests
     [InlineData("Completed")]
     [InlineData("Ended")]
     [InlineData("None")]
-    public async Task Http_ExistingPlanRoute_ProjectsOwnedRecentTerminalPlanAsync(string status)
+    public async Task Http_CurrentPlanRoute_DiscardsRetiredPayloadAndKeepsNullPlaceholderAsync(string status)
     {
         using var factory = new Factory();
         factory.Reply = (_, _) => Task.FromResult(Response(200, new JsonObject { ["active"] = null, ["latestFinished"] = status == "None" ? null : Plan(status), ["options"] = "secret" }));
         using var client = factory.Client(); using var response = await client.GetAsync($"/api/admin/vocabulary/students/{Student}/plan");
         response.StatusCode.Should().Be(HttpStatusCode.OK); (await response.Content.ReadAsStringAsync()).Should().NotContain("secret");
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        body["data"]!.AsObject().ContainsKey("latestFinished").Should().BeTrue();
+        body["data"]!["latestFinished"].Should().BeNull();
         factory.Calls.Should().ContainSingle().Which.Should().EndWith("/plan");
     }
     [Fact]
-    public async Task Http_PlanPairWrongOwner_IsUnavailableAsync()
+    public async Task Http_CurrentPlanWrongOwner_IsUnavailableAsync()
     {
-        using var factory = new Factory(); var value = Plan("Ended"); value["studentId"] = Other.ToString();
-        factory.Reply = (_, _) => Task.FromResult(Response(200, new JsonObject { ["active"] = null, ["latestFinished"] = value }));
+        using var factory = new Factory(); var value = Plan("Active"); value["studentId"] = Other.ToString();
+        factory.Reply = (_, _) => Task.FromResult(Response(200, new JsonObject { ["active"] = value, ["latestFinished"] = null }));
         using var client = factory.Client(); using var response = await client.GetAsync($"/api/admin/vocabulary/students/{Student}/plan");
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }

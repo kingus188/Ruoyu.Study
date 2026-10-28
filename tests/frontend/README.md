@@ -107,9 +107,9 @@ FillLetters verification uses the same learning test and fixture. The native Nod
 
 After a fresh student build, POST `/__control` with `{ "direction": "FillLetters", "reviewRepeat": true, "audioStub": true }`; for free review also set `noPlan: true`. The fixture issues `conversation` (12 letters, five blanks), without options or the complete word before scoring. Paste `NeStO` for Correct, `Xesto` for Wrong, or choose “不认识”; the scored response supplies the full word and audio unlock. `answerDelay` sets a response delay in milliseconds for duplicate-click and student-switch/late-result checks. Evidence records only action field names and counts, never typed letters. At 375×667, 390×844 and desktop width, check no horizontal scroll, focus/advance/Backspace/paste, “不认识” and “提交” side by side in the fixed answer slot, the focus layer following a reduced visual viewport (resize the viewport height) with “提交” still visible, result colors and both system color schemes. The existing portal uses the same theme tokens in both schemes. A controlled resized viewport does not prove real mobile keyboard behavior or deployment acceptance; those remain on the parent rollout task. Stop only the owned fixture and close its tab/profile.
 
-## 学生统计与背单词作业进度
+## 学生词汇统计
 
-学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、批量计划、普通/周期兼容和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“单词→我的统计”和一级页“作业”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示、作业进度与每日入口。退出自有fixture即清理，不访问真实后端或替代部署联测。
+学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、普通/周期作业和拒绝旧任务类型和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“单词→我的统计”和一级页“作业”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示与普通/周期作业。退出自有fixture即清理，不访问真实后端或替代部署联测。
 
 Fill-letter statistics use that same stats fixture and test. Normal shows all three rows with fillLetters 4 attempts, 1 error and 75%; `statsScenario: "zero"` shows 4 errors and 0%; `insufficient` shows 0/0/null, “暂无作答” and an empty bar. At 390×844 and desktop width inspect count/error/accuracy group labels, three readable rows without horizontal overflow, details, paging, failed refresh/retry and delayed student/logout isolation. The product has one token palette in both system schemes; the stats fixture query `?fixtureDark=1` applies a fixture-only dark token override to check readability but does not establish a shipped dark theme. This fixture and `vocabulary-learning-fixture.cjs` remain controlled UI replays, not a real deployment or physical-phone acceptance.
 
@@ -121,7 +121,7 @@ Fill-letter statistics use that same stats fixture and test. Normal shows all th
 
 ## 教师词汇概览
 
-在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/Completed/Ended/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
+在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/忽略旧终态/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
 
 运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到一级导航“单词”查看“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。
 
@@ -133,9 +133,9 @@ Fill-letter statistics use that same stats fixture and test. Normal shows all th
 
 ## 教师计划进度与打卡统计
 
-Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回归需要）；仓库根运行 `node --test tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实Vue/composable与useAuth，断言真实统计显示、Homework→batch→stats全链迟到/取消、三分类注销零unhandled与普通/周期详情保留。
+Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回归需要）；仓库根运行 `node --test tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实Vue/composable与useAuth，断言真实统计显示、日常概览/详情统计和作业请求各自的迟到/取消、三分类注销零unhandled与普通/周期详情保留。
 
-`node tests/frontend/teacher-vocabulary-progress-fixture.cjs` 在动态loopback `/teacher/` 服务实际Teacher dist，以虚构教师/学生/BFF响应验收390×844和1365×900：卡片/详情/概览、终态/零总数/超过100%、missing/503重试、修改与切学生、各阶段延迟注销pageerror严格0，不能过滤旧错误。`/__control` 可设置 `scenario` Active/Completed/Ended、`statsScenario` normal/zero/missing/failure、`stageDelay` homework/batch-get/stats/pending/mistake、`stageWait` 毫秒、`homeworkScenario` vocabulary/ordinary；`/__evidence` 保存虚构请求。停止只清理fixture自有进程，不访问真实服务；不代替父级真实部署整体演示。
+`node tests/frontend/teacher-vocabulary-progress-fixture.cjs` 在动态loopback `/teacher/` 服务实际Teacher dist，以虚构教师/学生/BFF响应验收390×844和1365×900：日常详情/概览、忽略终态旧计划、零总数/超过100%、missing/503重试、修改与切学生、各阶段延迟注销pageerror严格0，不能过滤旧错误。`/__control` 可设置 `scenario` Active/Completed/Ended、`statsScenario` normal/zero/missing/failure、`stageDelay` homework/batch-get/stats/pending/mistake、`stageWait` 毫秒、`homeworkScenario` ordinary/legacy（默认普通/周期作业；legacy 只用于验证拒绝不支持的旧类型）；`/__evidence` 保存虚构请求。停止只清理fixture自有进程，不访问真实服务；不代替父级真实部署整体演示。
 
 ## 教师修改计划时保持单元范围
 

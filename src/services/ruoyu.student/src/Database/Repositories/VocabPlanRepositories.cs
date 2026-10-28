@@ -24,23 +24,12 @@ public class VocabPlanRepository : IVocabPlanRepository
     }
 
     public virtual Task<VocabPlanModel?> FindActiveByStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
-        FirstByStudentAsync(studentId, (int)VocabPlanStatus.Active, cancellationToken);
+        FirstByStudentAsync(studentId, cancellationToken);
 
-    public Task<VocabPlanModel?> FindLatestFinishedByStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
-        FirstByStudentAsync(studentId, null, cancellationToken);
-
-    private async Task<VocabPlanModel?> FirstByStudentAsync(Guid studentId, int? status, CancellationToken cancellationToken)
+    private async Task<VocabPlanModel?> FirstByStudentAsync(Guid studentId, CancellationToken cancellationToken)
     {
         var query = _dbContext.VocabPlans.AsNoTracking().Where(p => p.StudentId == studentId);
-        if (status.HasValue)
-        {
-            query = query.Where(p => p.Status == status.Value);
-        }
-        else
-        {
-            // 最近一个已结束计划：Completed/Ended 中 UpdatedAt 最大者。
-            query = query.Where(p => p.Status != (int)VocabPlanStatus.Active);
-        }
+        query = query.Where(p => p.Status == (int)VocabPlanStatus.Active);
 
         var entity = await query
             .OrderByDescending(p => p.UpdatedAt)

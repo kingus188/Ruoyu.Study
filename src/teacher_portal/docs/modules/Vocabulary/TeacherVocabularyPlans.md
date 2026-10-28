@@ -9,7 +9,7 @@ All routes remain under `/api/admin/vocabulary`. Before any downstream call the 
 | Route | Current behavior |
 |---|---|
 | POST assign | Create Student settings only for a student without Active settings; existing Active returns hasActivePlan without changing it. No Homework calls. |
-| GET students/{studentId}/plan | Active settings plus latest historical finished settings. |
+| GET students/{studentId}/plan | Active settings plus a null latestFinished compatibility placeholder; retired settings are not queried. |
 | POST plans/batch-get | At most 100 ids; managed-student filtering remains. |
 | PUT plans/{id} | Explicit version and complete ordered segments, or compatible single-book fields; segments may be empty for review-only. Teacher adjustment transfers student control as before. |
 | POST plans/{id}/end | 409 VOCAB_ROUTINE_CONTINUOUS after authorization/ownership checks; no Student end request. |
@@ -24,7 +24,7 @@ PUT accepts segments as 0-20 objects with nonempty bookId and optional string-ar
 
 The Words page owns vocabulary creation/adjustment through its overview. Homework creation offers only ordinary homework and periodic check-ins. The daily-settings form supports review-only, an ordered multi-book scope, per-group size, version-aware saves and independent catalog retries. The public end action is absent. Revoke returns management to the student and preserves learning/check-ins. Empty scope does not display a scope-progress percentage; check-in statistics remain available. Student changes, logout, close and unmount cancel requests and reject late responses.
 
-Student and teacher homework queries exclude all legacy VocabularyPlan rows before counting and paging; no frontend-only filtering is used. Historic references remain stored. See Homework [list query](../../../../services/ruoyu.homework/docs/modules/Homework/ListQuery.md).
+Student and teacher homework queries exclude all legacy VocabularyPlan rows before counting and paging. Frontends remove vocabulary homework cards, enrichment and navigation; unexpected task types fail the list rather than silently changing its counts. Historical references in unconsolidated environments remain excluded. See Homework [list query](../../../../services/ruoyu.homework/docs/modules/Homework/ListQuery.md).
 
 ## Verification and deployment
 

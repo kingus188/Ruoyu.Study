@@ -5,11 +5,9 @@ using Ruoyu.Study.Student.Domain.Repositories;
 namespace Ruoyu.Study.Student.Domain.Services;
 
 /// <summary>
-/// 词汇学习计划领域服务（IKKT4U）。状态规则以 ADR-0019 统一语义模型与「持续计划」节为唯一权威：
-/// 每个 studentId 至多一个 Active（数据库部分唯一索引兜底）；所有修改按 version 串行并写一条
-/// vocab_plan_change；计划不自动结束，只有 EndAsync 使其 Ended；教师修改学生控制的计划时同次转为
-/// 该教师控制；学生对教师控制的计划只能扩大范围或提高 dailyNewWords，其余修改 403；
-/// 词库故障在写入任何计划数据前抛出（不产生半条计划）。
+/// Manages continuous settings with one Active routine per student. Versioned changes are
+/// recorded once; teacher adjustments transfer control and students may only expand a
+/// teacher-controlled scope or raise its per-group size. Catalog failures precede writes.
 /// </summary>
 public sealed class VocabularyPlanService
 {
@@ -35,14 +33,10 @@ public sealed class VocabularyPlanService
         _unitOfWork = unitOfWork;
     }
 
-    /// <summary>当前 Active 计划（无则 null）与最近一个已结束（Completed/Ended）计划。</summary>
-    public async Task<(VocabPlanModel? Active, VocabPlanModel? LatestFinished)> GetStudentPlansAsync(
-        Guid studentId, CancellationToken cancellationToken = default)
-    {
-        var active = await _planRepository.FindActiveByStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
-        var finished = await _planRepository.FindLatestFinishedByStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
-        return (active, finished);
-    }
+    /// <summary>Read the current continuous routine without loading retired settings.</summary>
+    public Task<VocabPlanModel?> GetStudentPlanAsync(
+        Guid studentId, CancellationToken cancellationToken = default) =>
+        _planRepository.FindActiveByStudentAsync(studentId, cancellationToken);
 
     /// <summary>
     /// teacherAdjustedAt (IKLY0N): time (UTC) of the plan's latest teacher update change, or null.
@@ -262,21 +256,6 @@ public sealed class VocabularyPlanService
     }
 
     /// <summary>结束计划（→ Ended），这是计划唯一的结束方式。学生只能结束 controller=Student 的计划；教师可结束任意。</summary>
-    public async Task<VocabPlanModel> EndAsync(
-        Guid planId, VocabPlanActor actor, CancellationToken cancellationToken = default)
-    {
-        var plan = await RequireActivePlanAsync(planId, cancellationToken).ConfigureAwait(false);
-        if (actor.Type == VocabPlanActorType.Student && plan.Controller == VocabPlanController.Teacher)
-        {
-            throw new VocabPlanForbiddenException("A student cannot end a teacher-controlled plan.");
-        }
-
-        var before = SerializeSnapshot(plan);
-        plan.Status = VocabPlanStatus.Ended;
-
-        await ApplyChangeAsync(plan, actor, VocabPlanChangeActions.End, before, SerializeSnapshot(plan), cancellationToken).ConfigureAwait(false);
-        return plan;
-    }
 
     /// <summary>
     /// 学习编排发现范围内已无可学新词时按当前范围词数刷新 total_words（「持续计划」：计划保持 Active，

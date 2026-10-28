@@ -35,8 +35,6 @@ const homework = [
   { id: 'hw-submitted', homeworkType: 'Normal', status: 2, subject: 2, title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' },
   { id: 'hw-reviewed', homeworkType: 'Normal', status: 3, subject: 2, title: 'Geometry', gradingType: 'Points', maxScore: 100, createdAt: '2026-10-09T08:00:00Z' },
   { id: 'hw-checkin', homeworkType: 'PeriodicCheckIn', subject: 3, title: 'Morning reading', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' },
-  { id: 'hw-vocab', homeworkType: 'VocabularyPlan', planId: 'plan-1', subject: 3, title: 'Core words', createdAt: '2026-10-01T08:00:00Z' },
-  { id: 'hw-vocab-ended', homeworkType: 'VocabularyPlan', planId: 'plan-2', subject: 3, title: 'Old words', createdAt: '2026-09-01T08:00:00Z' },
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
@@ -257,10 +255,10 @@ test('作业 groups tasks by status under counted status filters, without a subj
     h.auth.setSelectedSubject(2); await settle()
     const board = h.board(); await board.ui.loadRecords(); await settle()
     let view = board.render()
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 6', '待批阅 1', '进行中 3', '已批阅 2'], 'status filters replace the subject filter')
-    assert.deepEqual(view.classed('group-header').map(textOf), ['待批阅 1', '进行中 3', '已批阅 2'])
+    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'], 'status filters replace the subject filter')
+    assert.deepEqual(view.classed('group-header').map(textOf), ['待批阅 1', '进行中 2', '已批阅 1'])
     const groups = view.classed('homework-group').map(group => collect(group).filter(x => x?.type?.name?.endsWith('/HomeworkCard.vue')).map(card => card.props.item.id))
-    assert.deepEqual(groups, [['hw-submitted'], ['hw-pending', 'hw-checkin', 'hw-vocab'], ['hw-reviewed', 'hw-vocab-ended']])
+    assert.deepEqual(groups, [['hw-submitted'], ['hw-pending', 'hw-checkin'], ['hw-reviewed']])
     assert.equal(view.classed('list-stats').length, 0)
     assert.match(textOf(view.classed('list-note')[0]), /打卡任务查看逐人日历/)
 
@@ -277,7 +275,7 @@ test('作业 groups tasks by status under counted status filters, without a subj
 
     board.ui.homeworkFilter.value = 'reviewed'; await settle()
     view = board.render()
-    assert.deepEqual(view.classed('group-header').map(textOf), ['已批阅 2'])
+    assert.deepEqual(view.classed('group-header').map(textOf), ['已批阅 1'])
   } finally { h.stop() }
 })
 
@@ -323,20 +321,6 @@ test('homework cards show the deadline, grading, score, submission and progress'
     assert.match(checkin.text, /3 名学生 · 每人每天一次/); assert.match(checkin.text, /陈若愚 10 \/ 21 天/)
     assert.equal(textOf(checkin.classed('hw-progress')[0]), '48%')
 
-    const vocab = h.homeworkCard({ item: { ...base, subjectName: '英语', id: 'e', taskType: 'VocabularyPlan', title: 'Core words', createdAt: '2026-10-01T08:00:00Z', vocabPlan: plan('plan-1', 'Active'), vocabStats: { planId: 'plan-1', missing: false, studentId: 's', status: 'Active', totalWords: 360, learnedWords: 214, learningProgress: 214 / 360, checkInDays: 15, elapsedDays: 17, checkInRate: 15 / 17, previouslyLearnedWords: 12 } } }).render()
-    assert.deepEqual(vocab.classed('hw-pill').map(textOf), ['背单词', '进行中', '教师控制'])
-    assert.match(vocab.text, /2 个单元 · 每日 20 词/)
-    assert.equal(textOf(vocab.classed('hw-progress')[0]), '214 / 360 词 · 59.4%')
-    assert.equal(textOf(vocab.classed('meta')[0]), '打卡 15 / 17 天 · 88.2%')
-
-    // ADR-0019 continuous plans: a learned scope stays in progress and multi-book scopes count books.
-    const twoBooks = { ...plan('plan-2', 'Active'), segments: [{ bookId: 'book-a', unitIds: ['u1'] }, { bookId: 'book-b', unitIds: null }] }
-    const learned = h.homeworkCard({ item: { ...base, subjectName: '英语', id: 'f', taskType: 'VocabularyPlan', title: 'All words', createdAt: '2026-10-01T08:00:00Z', vocabPlan: twoBooks, vocabStats: { planId: 'plan-2', missing: false, studentId: 's', status: 'Active', totalWords: 100, learnedWords: 100, learningProgress: 1, checkInDays: 3, elapsedDays: 4, checkInRate: 0.75, previouslyLearnedWords: 0 } } }).render()
-    assert.deepEqual(learned.classed('hw-pill').map(textOf), ['背单词', '新词已学完 · 复习中', '教师控制'])
-    assert.match(learned.text, /2 本书 · 每日 20 词/)
-    assert.doesNotMatch(learned.text, /已完成/)
-    const historical = h.homeworkCard({ item: { ...base, subjectName: '英语', id: 'g', taskType: 'VocabularyPlan', title: 'Old', createdAt: '2026-09-01T08:00:00Z', vocabPlan: plan('plan-3', 'Completed') } }).render()
-    assert.equal(textOf(historical.classed('hw-pill')[1]), '已完成')
   } finally { h.stop() }
 })
 

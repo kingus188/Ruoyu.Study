@@ -8,9 +8,6 @@ public interface IVocabPlanRepository
 
     Task<VocabPlanModel?> FindActiveByStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
 
-    /// <summary>最近一个非 Active 计划（Completed/Ended 中 UpdatedAt 最大者）。</summary>
-    Task<VocabPlanModel?> FindLatestFinishedByStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
-
     Task<List<VocabPlanModel>> ListByIdsAsync(IReadOnlyCollection<Guid> planIds, CancellationToken cancellationToken = default);
 
     Task AddAsync(VocabPlanModel plan, CancellationToken cancellationToken = default);

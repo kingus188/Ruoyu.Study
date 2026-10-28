@@ -27,13 +27,12 @@ function harness({realEnums=false,realLogin=false}={}){
   if(name==='./useAuth')return {useAuth:()=>auth}
   if(name==='@/composables/useAuth')return {useAuth:()=>auth}
   if(name.startsWith('@/composables/')){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/'+name.slice(2)+'.ts','utf8')));return cache.get(name)}
-  if(name.endsWith('VocabularyPlanStatistics.vue')){const file=frontend+'/src/components/VocabularyPlanStatistics.vue';const d=compiler.parse(fs.readFileSync(file,'utf8'),{filename:file}).descriptor;return load(compiler.compileScript(d,{id:'real-statistics',inlineTemplate:true}).content)}
   if(name.endsWith('.vue'))return {default:{render:()=>null}}
   throw new Error('Unexpected import '+name)
  }
  auth=load(fs.readFileSync(frontend+'/src/composables/useAuth.ts','utf8')).useAuth();auth.isLoggedIn.value=true;auth.selectedStudent.value={id:student,name:'Alice'};auth.selectedSubject.value=3;auth.teacherSubjects.value=[3]
  storage.setItem('teacherAuthToken','e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture')
- handler=(url,init)=>{if(url.includes('/plans/stats?'))return response([stats(new URL(url,'http://fixture').searchParams.get('studentId'))]);if(url.endsWith('/batch-get'))return response({plans:[plan(auth.selectedStudent.value?.id)]});if(url.startsWith('/api/homework?'))return response({items:[{id:'task',homeworkType:'VocabularyPlan',planId,studentId:auth.selectedStudent.value?.id,subject:3,title:'Fixture assignment'}],pageMeta:{totalCount:1,totalPages:2}});return response([])}
+ handler=(url,init)=>{if(url.includes('/plans/stats?'))return response([stats(new URL(url,'http://fixture').searchParams.get('studentId'))]);if(url.endsWith('/batch-get'))return response({plans:[plan(auth.selectedStudent.value?.id)]});if(url.startsWith('/api/homework?'))return response({items:[{id:'task',homeworkType:'Normal',status:1,studentId:auth.selectedStudent.value?.id,subject:3,title:'Fixture assignment'}],pageMeta:{totalCount:1,totalPages:2}});return response([])}
  const scope=vue.effectScope()
  function component(name,props={}){const filename=frontend+'/src/components/'+name+'.vue',descriptor=compiler.parse(fs.readFileSync(filename,'utf8'),{filename}).descriptor,script=compiler.compileScript(descriptor,{id:name});return scope.run(()=>load(script.content).default.setup(props,{expose(){},emit(){}}))}
  function composable(name,args){return scope.run(()=>resolve('@/composables/'+name)[name](...args))}
@@ -44,9 +43,9 @@ for(const category of ['pending','mistake','homework'])test(`real auth logout ${
  const errors=[],listener=e=>errors.push(e);process.on('unhandledRejection',listener)
  try{h.auth.logout();await settle();assert.deepEqual(errors,[]);assert.equal(h.requests.length,before);assert.equal(state.recordList.value.length,0);assert.equal(state.showVocabPlanDetail.value,false)}finally{process.off('unhandledRejection',listener);h.dispose()}
 })
-for(const stage of ['homework','batch-get','stats'])for(const action of ['switch','logout','refresh','unmount'])test(`outer ${stage} ${action}: cancel signal, reject late data and stop old enrichment`,async()=>{
+for(const stage of ['homework'])for(const action of ['switch','logout','refresh','unmount'])test(`outer ${stage} ${action}: cancel signal, reject late data and stop old enrichment`,async()=>{
  const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';const basic=h.basic();let release,delayed=true
- h.setHandler((url,init)=>delayed&&url.includes(stage==='homework'?'/api/homework?':stage==='stats'?'/plans/stats?':'/batch-get')?new Promise(r=>release=()=>r(stage==='homework'?response({items:[{id:'late',homeworkType:'VocabularyPlan',planId,subject:3}],pageMeta:{totalCount:1,totalPages:1}}):stage==='stats'?response([stats()]):response({plans:[plan()]}))):basic(url,init))
+ h.setHandler((url,init)=>delayed&&url.includes(stage==='homework'?'/api/homework?':stage==='stats'?'/plans/stats?':'/batch-get')?new Promise(r=>release=()=>r(stage==='homework'?response({items:[{id:'late',homeworkType:'Normal',status:1,subject:3}],pageMeta:{totalCount:1,totalPages:1}}):stage==='stats'?response([stats()]):response({plans:[plan()]}))):basic(url,init))
  const pending=state.loadRecords();await settle();const held=h.requests.at(-1);assert.equal(typeof release,'function');delayed=false
  if(action==='switch')h.auth.selectedStudent.value={id:other,name:'Bob'};else if(action==='logout')h.auth.logout();else if(action==='refresh')await state.loadRecords();else h.dispose()
  const requestsAfter=h.requests.length;assert.equal(held.init.signal.aborted,true);release();await pending;await settle()
@@ -60,13 +59,6 @@ test('no vocabulary row makes zero batch/stats calls; ordinary and periodic reta
  assert.equal(h.requests.filter(r=>/batch-get|plans\/stats/.test(r.url??r.path??String(r))).length,0);assert.equal(h.requests.filter(r=>/\/api\/homework\?/.test(r.url??r.path??String(r))).length,1)
  state.handleCardClick(state.recordList.value[0]);assert.equal(state.showNormalHomework.value,true);state.handleCardClick(state.recordList.value[1]);assert.equal(state.showTaskProgress.value,true);h.dispose()
 })
-test('list stats failure preserves same-plan successful snapshot with explicit retry, missing stays missing',async()=>{
- const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';await state.loadRecords();assert.equal(state.recordList.value[0].vocabStats.learningProgress,1.2);const basic=h.basic();h.setHandler((url,init)=>url.includes('/plans/stats?')?response(null,503):basic(url,init));await state.loadRecords();assert.match(state.recordList.value[0].vocabStatsError,/统计暂不可用/);assert.equal(state.recordList.value[0].vocabStats.learningProgress,1.2)
- h.setHandler((url,init)=>url.includes('/plans/stats?')?response([{planId,missing:true}]):basic(url,init));await state.loadRecords();assert.equal(state.recordList.value[0].vocabStats.missing,true);assert.equal(state.recordList.value[0].vocabStatsError,'');h.dispose()
-})
-for(const error of ['no-token','401','abort','unknown'])test(`shared auth/error boundary ${error} never becomes unhandled or fake successful empty data`,async()=>{
- const h=harness(),state=h.component('RecordList');state.activeCategory.value='mistake';if(error==='no-token')h.storage.removeItem('teacherAuthToken');else h.setHandler(()=>{if(error==='401')return response(null,401);throw error==='abort'?new DOMException('Aborted','AbortError'):new Error('Unexpected failure')});await state.loadRecords();await settle();assert.equal(state.isLoading.value,false);assert.equal(state.listError.value,error==='unknown'?'列表暂不可用，请重试':'');if(['no-token','401'].includes(error))assert.equal(h.auth.isLoggedIn.value,false);h.dispose()
-})
 for(const action of ['switch','logout','close','unmount','replace-plan'])test(`detail ${action} rejects late plan and cancels stats`,async()=>{
  const h=harness(),props=vue.reactive({visible:false,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);const basic=h.basic();let release
  h.setHandler((url,init)=>url.endsWith('/batch-get')?new Promise(r=>release=()=>r(response({plans:[plan()]}))):basic(url,init));props.visible=true;await settle();const held=h.requests.find(r=>r.url.endsWith('/batch-get'))
@@ -74,16 +66,12 @@ for(const action of ['switch','logout','close','unmount','replace-plan'])test(`d
  if(action==='switch'){props.studentId=other;h.auth.selectedStudent.value={id:other}}else if(action==='logout')h.auth.logout();else if(action==='close')props.visible=false;else if(action==='replace-plan')props.planId='new-plan';else h.dispose()
  assert.equal(held.init.signal.aborted,true);releaseOriginal();await settle();assert.notEqual(state.plan.value?.studentId,student);if(action!=='unmount')h.dispose()
 })
-test('true statistics template displays statuses, zero denominators and unclamped ratios',async()=>{
- const file=frontend+'/src/components/VocabularyPlanStatistics.vue',d=compiler.parse(fs.readFileSync(file,'utf8')).descriptor,template=compiler.compileTemplate({source:d.template.content,filename:file,id:'statistics'}),exports={};const code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;vm.runInNewContext('(function(require,exports){'+code+'})')(()=>vue,exports)
- for(const status of ['Active','Completed','Ended']){const value={...stats(),status,totalWords:0};const html=await renderToString(vue.createSSRApp({setup:()=>({stats:value,error:'',loading:false,percentage:v=>`${v*100}%`,vocabPlanStatusLabel:realStatusLabel()}),render:exports.render}));for(const text of ['12 / 0','120%','150%','已在其他计划中学过 4 个',status==='Active'?'新词已学完 · 复习中':status==='Completed'?'已完成':'已结束'])assert.ok(html.includes(text),text)}
-})
 // The real status helper: an Active plan whose scope is learned reads "新词已学完 · 复习中", never "已完成".
 function realStatusLabel(){const exports={},code=ts.transpileModule(fs.readFileSync(frontend+'/src/composables/useVocabulary.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext('(function(require,exports){'+code+'})')(()=>({useAuth:()=>({})}),exports);return exports.vocabPlanStatusLabel}
 test('continuous plan status labels distinguish a learned scope from a historical completion',()=>{
  const label=realStatusLabel()
  assert.equal(label('Active',0.5),'进行中');assert.equal(label('Active',1),'新词已学完 · 复习中');assert.equal(label('Active',null),'进行中')
- assert.equal(label('Completed',1),'已完成');assert.equal(label('Ended',0.2),'已结束')
+ assert.equal(label('Completed',1),'');assert.equal(label('Ended',0.2),'')
 })
 
 for(const action of ['switch','logout','disable','unmount','retry'])test(`statistics composable ${action} cancels and rejects late snapshot`,async()=>{
@@ -103,7 +91,7 @@ for(const operation of ['saveEdit','executeRevoke'])test(`detail ${operation} lo
  const pending=state[operation]();await settle();assert.equal(typeof release,'function');h.auth.logout();release();await pending;await settle();assert.equal(state.plan.value,null);assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
 })
 test('category failure cannot reveal rows from the previous category',async()=>{const h=harness(),state=h.component('RecordList');state.setCategory('homework');await settle();await new Promise(r=>setTimeout(r,260));assert.equal(state.recordList.value.length,1);h.setHandler(()=>{throw new Error('Unknown failure')});state.setCategory('mistake');await settle();assert.equal(state.recordList.value.length,0);assert.equal(state.listError.value,'列表暂不可用，请重试');h.dispose()})
-test('VocabularyPlan without planId and null detail never request parameters or statistics',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);const detail=h.component('VocabPlanDetailModal',vue.reactive({visible:true,planId:null,studentId:student}));await settle();assert.equal(h.requests.length,1);assert.equal(detail.plan.value,null);h.dispose()})
+test('retired vocabulary homework is rejected without parameter or statistics requests',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);assert.equal(state.recordList.value.length,0);assert.ok(state.listError.value);const detail=h.component('VocabPlanDetailModal',vue.reactive({visible:true,planId:null,studentId:student}));await settle();assert.equal(h.requests.length,1);assert.equal(detail.plan.value,null);h.dispose()})
 
 for(const operation of ['saveEdit'])test(`detail ${operation} conflict reload unlocks controls and permits retry`,async()=>{
  const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let writes=0
@@ -136,4 +124,9 @@ for(const category of ['pending','mistake'])test(`real cold ${category} login in
  const h=harness({realEnums:true,realLogin:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic(),errors=[],listener=error=>errors.push(error);process.on('unhandledRejection',listener)
  h.setHandler((url,init)=>url.includes('password-login')?new Response(JSON.stringify({success:true,accessToken:'e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture',isTeacher:true,userInfo:{userId:'fixture-teacher',subjects:[3,1]},students:[{id:student,name:'Alice',isDefault:true}],hasStudent:true})):url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,displayName:'英语'},{value:1,displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
  try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes(category==='pending'?'pending-items':'mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before)}finally{process.off('unhandledRejection',listener);h.dispose()}
+})
+
+for(const status of ['Completed','Ended'])test(`daily settings detail rejects retired ${status} data`,async()=>{
+ const h=harness(),basic=h.basic();h.setHandler((url,init)=>url.endsWith('/batch-get')?response({plans:[{...plan(),status}]}):basic(url,init))
+ const state=h.component('VocabPlanDetailModal',vue.reactive({visible:true,planId,studentId:student}));await settle();assert.equal(state.plan.value,null);assert.match(state.loadError.value,/当前学习设置不可用/);h.dispose()
 })

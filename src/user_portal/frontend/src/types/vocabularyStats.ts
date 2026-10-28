@@ -4,11 +4,6 @@ export interface VocabularyOverview {
   vocabularySize: number; stages: { new: number; learning: number; familiar: number; mastered: number }
   dueReviews: number; plan: VocabularyPlan | null
 }
-export type VocabularyPlanStats = { planId: string; missing: true } | {
-  planId: string; missing: false; studentId: string; status: 'Active' | 'Completed' | 'Ended'
-  totalWords: number; learnedWords: number; learningProgress: number; previouslyLearnedWords: number
-  checkInDays: number; elapsedDays: number; checkInRate: number
-}
 export interface VocabularyCoverage {
   stateCoverageStart: string | null; answerCoverageStart: string | null
   knownStateLogCount: number; unknownStateLogCount: number; historyInsufficient: boolean
@@ -34,4 +29,4 @@ export const vocabularyTime = (value: string | null) => value === null ? '暂无
 /** Plans never complete on their own: an Active plan whose scope is learned reads "新词已学完 · 复习中". */
 export const vocabularyPlanStatus = (status: string, learningProgress?: number | null) => status === 'Active'
   ? (learningProgress != null && learningProgress >= 1 ? '新词已学完 · 复习中' : '进行中')
-  : ({ Completed: '已完成', Ended: '已结束' } as Record<string, string>)[status] ?? status
+  : ''

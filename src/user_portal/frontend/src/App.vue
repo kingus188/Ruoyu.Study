@@ -90,7 +90,6 @@
           category="homework"
           embedded
           @need-select-student="openStudentSelector"
-          @vocabulary-learning="openVocabularyLearning"
         />
       </div>
 
@@ -252,12 +251,6 @@ const setDailyModule = (module: DailyModule) => {
   if (module === 'listening') unlockTextbookAudio()
   if (module !== 'vocabulary') vocabularySession.value = false
   dailyModule.value = module
-}
-
-const openVocabularyLearning = () => {
-  activeTab.value = 'daily'
-  dailyModule.value = 'vocabulary'
-  setVocabularySection('learning')
 }
 
 const handleLogout = () => {

@@ -78,7 +78,7 @@ public static class VocabularyPlanHttpEndpoints
         VocabularyPlanService planService,
         CancellationToken cancellationToken)
     {
-        var (active, latestFinished) = await planService.GetStudentPlansAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var active = await planService.GetStudentPlanAsync(studentId, cancellationToken).ConfigureAwait(false);
         var teacherAdjustedAt = active is null
             ? null
             : await planService.GetTeacherAdjustedAtAsync(active.Id, cancellationToken).ConfigureAwait(false);
@@ -88,7 +88,8 @@ public static class VocabularyPlanHttpEndpoints
             data = new
             {
                 active = ToActiveDto(active, teacherAdjustedAt),
-                latestFinished = ToDto(latestFinished),
+                // Null keeps cached clients readable without querying or exposing retired settings.
+                latestFinished = (object?)null,
             },
         });
     }
@@ -354,7 +355,7 @@ public static class VocabularyPlanHttpEndpoints
 
     /// <summary>
     /// Active view for GET plan: every ToDto field plus teacherAdjustedAt (IKLY0N). Used only by that endpoint;
-    /// latestFinished and create/update/adopt/release/end/batch-get keep ToDto so their shape is unchanged.
+    /// The retired latestFinished field is always null; create/update/adopt/release/batch-get use ToDto.
     /// </summary>
     private static object? ToActiveDto(VocabPlanModel? plan, DateTimeOffset? teacherAdjustedAt) => plan is null ? null : new
     {

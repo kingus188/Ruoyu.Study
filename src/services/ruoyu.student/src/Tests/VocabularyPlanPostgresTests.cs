@@ -127,7 +127,7 @@ public sealed class VocabularyPlanPostgresTests
         {
             var service = CreateService(context);
             var first = await service.CreateAsync(student, VocabPlanActor.AsStudent(), "book-1", null, 20);
-            await service.EndAsync(first.Id, VocabPlanActor.AsStudent());
+            await context.Database.ExecuteSqlRawAsync("UPDATE vocab_plan SET status=3 WHERE id={0}", first.Id);
         }
 
         await using (var context = database.CreateContext())
@@ -137,9 +137,9 @@ public sealed class VocabularyPlanPostgresTests
 
             // 部分唯一索引只约束 Active：Ended + Active 共存。
             Assert.Equal(VocabPlanStatus.Active, second.Status);
-            var (active, finished) = await service.GetStudentPlansAsync(student);
+            var active = await service.GetStudentPlanAsync(student);
             Assert.Equal(second.Id, active!.Id);
-            Assert.Equal("book-1", finished!.BookId);
+            Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM vocab_plan WHERE status=3"));
         }
     }
 
@@ -257,7 +257,7 @@ public sealed class VocabularyPlanPostgresTests
         await using (var context = database.CreateContext())
         {
             var service = CreateService(context);
-            var (active, _) = await service.GetStudentPlansAsync(database.StudentId);
+            var active = await service.GetStudentPlanAsync(database.StudentId);
             Assert.Equal(new List<string> { "u2", "u1", "u3" }, active!.UnitIds);
         }
     }

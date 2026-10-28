@@ -6,6 +6,8 @@ Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../doc
 
 [ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
 
+Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
+
 ## 技术栈
 
 | 项目 | 技术 |
@@ -26,7 +28,7 @@ src/teacher_portal/frontend/src/
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有：依赖 useReanalyzePolling）
-│   ├── HomeworkCard.vue             # 作业页任务卡片（通用作业、打卡任务、背单词）
+│   ├── HomeworkCard.vue             # 作业页任务卡片（通用作业、打卡任务）
 │   ├── ReviewQueueCard.vue          # 待审核队列卡片（学生、学科、年级、AI 错因、“审核”入口）
 │   └── RecordList.vue               # 审核/错题/作业/日常页共用列表（嵌入时隐藏内部分类条，teacher_portal 独有逻辑）
 ├── composables/
@@ -224,16 +226,15 @@ PortalShell（共享布局）
 | 功能 | 说明 |
 |------|------|
 | 状态筛选 | “全部 / 待批阅 / 进行中 / 已批阅”，数量按当前已加载的一页统计；切换学生或退出后回到“全部” |
-| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务、进行中的背单词计划（含新词已学完、仍在复习的计划；计划状态未知时也归入进行中）；已批阅：已批阅的通用作业（status=3）、历史已完成或已结束的背单词计划。组标题带细分隔线和条数，桌面两列、手机一列 |
+| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。组标题带细分隔线和条数，桌面两列、手机一列 |
 | 卡片 | `HomeworkCard`，与学生端作业卡片同款：左侧状态色条（待学生提交黄、待批阅蓝、其余为品牌色）、学科与状态标签、创建日期 |
 | 通用作业 | 截止时间（“今天 / 明天 / 昨天 / M月D日 HH:mm”，无截止为“不限截止”）与批阅方式；待学生提交且已过截止时显示“已过截止”；已批阅显示分数（正确率为“N%”，分数制为“N / 满分”，仅评语不显示分数）与批阅日期；底部“已提交 N 张图片 · 有学生备注 / 尚未提交”与“去批阅 / 查看批阅 / 查看详情” |
 | 打卡任务 | 开始日期“M月D日 起”、“N 名学生 · 每人每天一次”、当前学生“X / Y 天”与进度条；底部“连续 N 天 · 查看逐人日历”与“查看进度” |
-| 背单词 | “背单词”与计划状态标签（进行中且学习进度达到 100% 为“新词已学完 · 复习中”，只有历史计划显示“已完成”）、范围与每日词数、控制方；已学 / 总词数进度条与学习进度、此前计划已学词数；底部打卡天数与打卡率、“查看计划”。统计失败显示原因与“重试” |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
-| 说明 | 列表下方提示三类任务各自的操作入口 |
+| 说明 | 列表下方提示两类作业各自的操作入口 |
 
 - 学科标签必须显示枚举名称，不直接显示 `subject` 数字值。
-- 点击卡片：通用作业进入批阅详情，打卡任务进入进度详情，背单词进入计划详情。
+- 点击卡片：通用作业进入批阅详情，打卡任务进入进度详情。
 
 ### 4.2 通用作业详情
 
@@ -241,41 +242,18 @@ PortalShell（共享布局）
 - 有管理权（`canManage`）时点缩略图进入该图片的在线批改；没有管理权时点缩略图用 `ImagePreview` 查看原图。批阅编辑器定位到所点的图片，编辑器内切换图片时同步当前索引。
 - 底部固定操作见 2.1；学生尚未提交、无权批阅或只读查看批阅结果时，正文显示对应状态，不显示提交按钮。
 
-### 4.3 背单词任务（IKKT4Z）
+### 4.3 日常背单词设置
 
-背单词概览位于“单词”一级页（`RecordList` 的 `view-mode="vocabulary"`），“作业”“错题”页不显示概览入口。计划详情以书封面、控制方与状态标签、目录书名和单元名称开头，多本书时按学习顺序列出各书与单元，下面是学习进度条与打卡统计、每日新词 / 计划总词数 / 开始日期 / 控制方四项参数和控制方说明（学生自建计划说明教师调整后转为教师控制；教师控制计划说明学生只能追加范围或调高每日新词）；底部固定并排“结束计划 / 调整计划”（编辑时为“取消 / 保存修改”），教师安排的计划另有红色文字链接“撤销指派”（仍二次确认，编辑时隐藏）。编辑区先列出按顺序编号的“计划词书”（点选切换、可移除多余的书），其下为当前书的选书与单元卡片（标记选择顺序，支持清空学整本书、约数总词数）和“＋ 追加一本词书”，再下为每日数量加减与快捷值；学生自建计划编辑时提示保存后转为由你控制。新建任务也按学习安排分区，只指派一本书。
-
-**新建任务弹窗（CreateTaskModal）**
-
-- 桌面宽 560px（手机从底部弹出）；任务类型三段切换下是“选择学生”，两列方形复选框，前后用虚线分隔。
-- 打开时如果没有保留的已选学生，默认勾选顶栏当前学生；关闭再打开保留未提交的选择，创建成功清空。
-- “取消 / 创建任务”固定在底部（`BaseDrawer` 的 `#footer`）；逐人创建结果显示在标题下方，不用滚动就能看到。
-
-**创建（CreateTaskModal「背单词」类型）**
-
-- 任务类型切换增加「背单词」；学科固定为英语（3），不显示学科选择器；教师无英语学科授权时显示提示并禁用提交。
-- 参数：词书（必选，`GET /api/admin/vocabulary/catalog/books`）、单元（可选多选，选书后加载，不选 = 整本书）、每日新词数量（1–200）。
-- 已有计划规则（IKLY0R）：学生已有进行中计划时教师不能再指派，只能在背单词概览中调整。切到背单词、学生列表变化或重新打开弹窗时读取列表中每名学生的计划状态（`fetchStudentPlan`，最多 4 个并发，代次 + AbortController 丢弃迟到结果；离开背单词、关闭或卸载即取消并清空）。有进行中计划的学生显示“已有计划”且不能选中，学生列表下方（参数之前）提示“可在背单词概览中直接调整”；已选中的这类学生自动取消选择并提示一次；读取失败的学生显示“计划状态未获取”，仍可选，以 BFF 结果为准。
-- 提交 `POST /api/admin/vocabulary/assign`，逐学生显示结果：已新建计划 / 已有计划，未指派 / 已指派（作业已存在）/ 失败原因。全部是“已有计划”时面板以提示样式显示“已有计划，未指派”，不关闭弹窗。
-- 失败重试沿用同一 `operationId`（BFF 续做本教师中断的指派、Homework 按 operationId 重放）；教师修改参数后前端自动更换 operationId。
-
-**列表卡片（HomeworkCard）**
-
-- VocabularyPlan 作业行带 `planId`；RecordList 加载后按 planId 批量查询计划参数（`POST /api/admin/vocabulary/plans/batch-get`）就地写入卡片。
-- 卡片显示「背单词」与计划状态标签、范围（整本书/N 个单元/N 本书）、每日词数与控制方、已学 / 总词数进度条；学习进度、打卡率及跨计划已学词数读取[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)，不存在/失败明确提示与重试，不填零或夹到100%。
-- 点击卡片打开 `VocabPlanDetailModal.vue`：查看计划概览、修改参数（version 透传，409 提示刷新并重取）、结束计划、撤销指派（删除作业行并释放控制权，二次确认）。
-- 详情按控制方显示操作，从作业卡片或概览进入一致：教师控制的计划可修改、结束、撤销指派；学生控制的计划可“调整计划”和结束，并说明“这是学生自己建的计划，调整后仍由学生管理，学生也可以再改”，不显示撤销指派。传入 `startEditing` 时（概览入口）计划加载后直接进入编辑。
-
-**composable**：`src/composables/useVocabulary.ts`（计划查询、词库、指派、修改、结束、撤销与 VOCAB_* 错误码中文映射；指派状态 `created | hasActivePlan | alreadyAssigned | failed`）。
+背单词位于“日常”，从概览创建或调整持续学习设置；作业新建只提供普通作业与周期打卡。创建弹窗在日常入口以背单词模式打开，支持只复习、新词范围与每组词数；已有 Active 的学生不能重复创建。学习设置详情支持版本校验、教师调整和交还管理权，不提供结束长期任务或作业关联。见[教师学习设置](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md)。
 
 ### 4.4 学生背单词概览
 
-桌面两栏：左栏为概览卡、当前计划卡与易错词义，右栏为最近结束的计划、教学提示与口径说明；手机单列。词汇量与到期复习用大数字，四阶段用按数量比例的分段条与图例，口径说明直接显示在概览卡内。当前计划卡有书封面、控制方与状态标签、目录书名、按计划顺序的单元名与开始日期、学习进度条与打卡统计、四项参数和整宽“查看 / 调整计划”。不显示概览日期、快照时间与“刷新概览”。目录失败保留已有名称并注明编号回退，可独立重试。
+桌面两栏：左栏为概览卡、当前计划卡与易错词义，右栏为教学提示与口径说明；手机单列。词汇量与到期复习用大数字，四阶段用按数量比例的分段条与图例，口径说明直接显示在概览卡内。当前计划卡有书封面、控制方与状态标签、目录书名、按计划顺序的单元名与开始日期、学习进度条与打卡统计、四项参数和整宽“查看 / 调整计划”。不显示概览日期、快照时间与“刷新概览”。目录失败保留已有名称并注明编号回退，可独立重试。
 
 - “单词”一级页直接显示概览面板（隐藏面板关闭按钮），无新路由；沿用当前学生。无英语权限/未选学生显示提示并不读取。
-- 显示系统内词汇量、New/Learning/Familiar/Mastered、全部到期卡、当前 Active 参数与控制方；最近 Completed/Ended 复用现有计划端点。无计划/无卡明确显示，不造进度或打卡率零值。
+- 显示系统内词汇量、New/Learning/Familiar/Mastered、全部到期卡、当前 Active 参数与控制方；不读取或展示终态计划。无计划/无卡明确显示，不造进度或打卡率零值。
 - 有进行中计划时显示“查看 / 调整计划”，RecordList 打开 `VocabPlanDetailModal` 并直接进入编辑，保存后刷新概览；没有计划时显示“去新建任务”，打开 `CreateTaskModal` 并切到背单词（IKLY0R）。
-- New 仅当前范围，其他阶段全历史；四阶段相加不代表计划总词数。概览与最近计划独立错误/重试，同学生503保留快照并标“未刷新”，403/404清空。
+- New 仅当前范围，其他阶段全历史；四阶段相加不代表计划总词数。概览、词库与当前统计独立错误/重试，同学生503保留快照并标“未刷新”，403/404清空。
 - 切学生/退出/失去英语授权/关闭/卸载取消清空并拒绝迟到响应。`VocabularyOverview.vue`、`useVocabularyOverview.ts` 使用原 apiFetch 与 Teacher tokens，支持 `/teacher/` 部署前缀。
 - 权限、字段与统计口径见[教师概览能力](../../docs/modules/Vocabulary/TeacherVocabularyOverview.md)。
 
@@ -287,7 +265,7 @@ PortalShell（共享布局）
 
 ### 4.6 计划进度与打卡统计
 
-作业本当前页按planId一次批量stats，详情与概览当前计划区独立读取相同统计。RecordList从Homework外层到计划参数/stats全链signal与请求代次保护；切学生/退出关闭旧词汇详情且清空，迟到不回写；pending/mistake/homework注销不发无token请求、不产生未处理错误，未知失败明确重试。修改/结束/撤销/指派后刷新卡片与打开的概览，普通/周期详情保留。完整HTTP权限、两阶段归属及页面合同见[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)。
+统计只在日常概览与学习设置详情读取；作业列表不再补充背单词参数、统计或展示旧计划。学生切换、退出和卸载仍取消并拒绝迟到结果，普通作业与周期打卡详情保持。完整合同见[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)。
 
 ### 5. 学生选择器
 
@@ -321,7 +299,7 @@ PortalShell（共享布局）
 | `/api/admin/vocabulary/plans/stats?studentId=…` | POST | 选中学生的批量计划进度/打卡统计（先完整计划归属校验） |
 | `/api/admin/vocabulary/plans/batch-get` | POST | 按 planId 批量查询计划参数（卡片显示） |
 | `/api/admin/vocabulary/plans/{id}` | PUT | 修改/调整计划参数（version 透传；`segments` 为完整有序书单；含学生自建计划，保存后转为教师控制） |
-| `/api/admin/vocabulary/plans/{id}/end` | POST | 结束计划 |
+| `/api/admin/vocabulary/plans/{id}/end` | POST | 旧入口授权后返回409，不结束任务 |
 | `/api/admin/vocabulary/plans/{id}/revoke` | POST | 撤销指派（删作业行 + 控制权归还学生） |
 | `/api/admin/vocabulary/catalog/books` / `.../units` | GET | 词书与单元列表 |
 | `/api/student/set-default` | POST | 设置默认学生 |
