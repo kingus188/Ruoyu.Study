@@ -21,6 +21,7 @@
 | vocab_review_log | 记忆卡评分日志（只追加） | [tables/vocab_review_log.md](./tables/vocab_review_log.md) |
 | vocab_plan | 词汇学习计划 | [tables/vocab_plan.md](./tables/vocab_plan.md) |
 | vocab_plan_change | 计划变更记录（只追加） | [tables/vocab_plan_change.md](./tables/vocab_plan_change.md) |
+| vocab_plan_legacy_history | Consolidated calendar and first-learning origin facts | [tables/vocab_plan_legacy_history.md](./tables/vocab_plan_legacy_history.md) |
 | vocab_plan_day | 计划日（打卡口径快照与进度） | [tables/vocab_plan_day.md](./tables/vocab_plan_day.md) |
 | vocab_issued_question | 已发题目（含正确选项 ID，只存服务端） | [tables/vocab_issued_question.md](./tables/vocab_issued_question.md) |
 | vocab_attempt | 作答记录（与题目一对一，只追加） | [tables/vocab_attempt.md](./tables/vocab_attempt.md) |

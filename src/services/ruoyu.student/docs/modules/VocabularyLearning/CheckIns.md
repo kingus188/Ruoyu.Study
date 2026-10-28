@@ -43,6 +43,8 @@ Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learni
 
 ## 实现边界
 
+经用户批准归并旧设置后，已移除计划的覆盖区间、恢复空档和原始完成日期从 [历史事实表](../../database/tables/vocab_plan_legacy_history.md) 读取，与当前计划在同一只读快照内合并。日期去重，历史完成不按新规则重算；当前设置的创建时间保持原值。维护过程见 [Consolidation](./Consolidation.md)。
+
 `VocabularyCheckInRepository` 在显式 `REPEATABLE READ READ ONLY` 事务中读取学生是否存在、该学生全部计划的状态与
 created_at/updated_at、complete/reactivate 变更时间，以及计划日中 completed_at 非空的去重 local_date；不读题目、作答或
 记忆卡，不写任何数据，释放时回滚。`VocabularyCheckInService` 在内存中计算覆盖区间、状态、累计与连续天数；连续天数最多回看到
