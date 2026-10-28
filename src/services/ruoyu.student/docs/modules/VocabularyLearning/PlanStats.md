@@ -23,13 +23,14 @@ Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learni
 | learnedWords | 当前全部书段范围中，存在对应学生与精确 wordKey/meaningKey 卡的去重 wordKey 数；多义、跨书同键与短语都按一个词计 |
 | learningProgress | learnedWords/totalWords，零分母为 0；不夹到 100%，词库变化可能使当前已学数超过旧总数快照 |
 | previouslyLearnedWords | 已学范围中，卡的 first_learned_plan_id 非空且不同于该计划的去重 wordKey 数；NULL 不能证明在其他计划学过，不计入 |
-| checkInDays | 统计窗口内 completed_at 非空的计划日数；与 new_words_learned 数量无关 |
+| checkInDays | 统计窗口内 completed_at 非空的计划日数；Active 另纳入该学生归并归档中截至今日的已打卡日期，按日期去重，包括早于当前计划创建日的历史打卡；与 new_words_learned 数量无关 |
 | elapsedDays | 本地开始日到 Active 的今日或终态结束日，首尾包含，扣除历史恢复空档后至少 1 日 |
 | checkInRate | checkInDays/elapsedDays，比例值而非百分数 |
 
 创建接口未携带时区且旧 start_date 为 UTC 日期，统计从 created_at 加请求偏移计算开始日；
 Completed/Ended 从不可再修改的最终 updated_at 加同一偏移计算结束日。Active 的今日使用一次捕获的请求时刻。
 只计窗口内 local_date，不回写存储、不迁移历史日期；提高每日数量不会改变日历分母，终态分母不随时间增长。
+显式归并后，Active 的打卡分子并入原来已完成的历史日期，当前计划创建日和 elapsedDays 分母保持原口径，checkInRate 仍为二者相除、不夹到 100%。Completed/Ended 统计不并入其他计划的归档。归档与计划日聚合仍在同一条 SELECT、同一只读快照中完成。
 被一次性迁移恢复的计划（[ADR-0019「持续计划」](../../../../../../docs/adr/0019-vocabulary-learning-context.md#持续计划)）从分母扣除空档：
 最后一次 `complete` 变更所在本地日的次日，到其后最近的 `reactivate` 所在本地日的前一日（按同一偏移换算，截断在统计窗口内）；
 complete 当天与 reactivate 当天仍计入。没有 reactivate 的计划不扣除。

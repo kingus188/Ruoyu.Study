@@ -130,11 +130,21 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
                     counts.Add(reader.GetGuid(0), new(reader.GetInt32(1), reader.GetInt32(2), 0));
             }
             await using (var rows = await ExecuteReaderAsync(context, """
-                SELECT q.plan_id, count(d.local_date)::integer
-                FROM jsonb_to_recordset(CAST({0} AS jsonb)->'plans') q(plan_id uuid, start_date date, end_date date)
-                JOIN vocab_plan_day d ON d.plan_id = q.plan_id
-                    AND d.local_date BETWEEN q.start_date AND q.end_date AND d.completed_at IS NOT NULL
-                GROUP BY q.plan_id
+                WITH requested AS MATERIALIZED (
+                    SELECT * FROM jsonb_to_recordset(CAST({0} AS jsonb)->'plans')
+                        q(plan_id uuid, student_id uuid, start_date date, end_date date)
+                ), completed_dates AS (
+                    SELECT q.plan_id, d.local_date
+                    FROM requested q JOIN vocab_plan_day d ON d.plan_id = q.plan_id
+                        AND d.local_date BETWEEN q.start_date AND q.end_date AND d.completed_at IS NOT NULL
+                    UNION
+                    SELECT q.plan_id, (day->>'date')::date
+                    FROM requested q JOIN vocab_plan p ON p.id=q.plan_id AND p.status=1
+                    JOIN vocab_plan_legacy_history h ON h.student_id=q.student_id
+                    CROSS JOIN LATERAL jsonb_array_elements(h.completed_days) day
+                    WHERE (day->>'date')::date <= q.end_date
+                )
+                SELECT plan_id, count(*)::integer FROM completed_dates GROUP BY plan_id
                 """, payload, cancellationToken).ConfigureAwait(false))
             {
                 var reader = rows.DbDataReader;

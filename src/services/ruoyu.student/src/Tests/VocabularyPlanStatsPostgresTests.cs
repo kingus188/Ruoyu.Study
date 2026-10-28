@@ -93,6 +93,36 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
         var west = await Service(context, scope).GetAsync([old], -720); Assert.Equal(1, west[0].ElapsedDays); Assert.Equal(1, west[0].CheckInDays);
     }
     [Fact]
+    public async Task ArchivedCheckInsDeduplicateBeforeCreationAndRespectStudentStatusAndToday()
+    {
+        await using var db = await Database.CreateAsync();
+        var other = Guid.NewGuid();
+        await db.ExecuteAsync($"INSERT INTO student_profile(id,name,grade,created_at,updated_at) VALUES ('{other}','other',3,now(),now())");
+        var current = await SeedPlanAsync(db, db.StudentId);
+        var ended = await SeedPlanAsync(db, db.StudentId, status: 3);
+        var foreign = await SeedPlanAsync(db, other);
+        await SeedDayAsync(db, current, "2026-10-09");
+        await SeedDayAsync(db, current, "2026-10-11");
+        await SeedDayAsync(db, ended, "2026-10-09");
+        await db.ExecuteAsync($$"""
+            INSERT INTO vocab_plan_legacy_history(source_plan_id,student_id,target_plan_id,status,started_at,ended_at,completed_days)
+            VALUES ('{{Guid.NewGuid()}}','{{db.StudentId}}','{{current}}',2,'2026-10-07T00:00:00Z','2026-10-12T00:00:00Z',
+              '[{"date":"2026-10-08","completedAt":"2026-10-08T12:00:00Z"},{"date":"2026-10-09","completedAt":"2026-10-09T12:00:00Z"},{"date":"2026-10-12","completedAt":"2026-10-12T12:00:00Z"}]'),
+            ('{{Guid.NewGuid()}}','{{other}}','{{foreign}}',2,'2026-10-07T00:00:00Z','2026-10-08T00:00:00Z',
+              '[{"date":"2026-10-07","completedAt":"2026-10-07T12:00:00Z"}]');
+            """);
+        var before = await db.FingerprintAsync();
+        await using var context = db.Context();
+        var results = await Service(context, new Scope()).GetAsync([current, ended, foreign]);
+        Assert.Equal(3, results[0].CheckInDays);
+        Assert.Equal(3, results[0].ElapsedDays);
+        Assert.Equal(1, results[1].CheckInDays);
+        Assert.Equal(1, results[2].CheckInDays);
+        Assert.Equal(before, await db.FingerprintAsync());
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
     public async Task ConcurrentCommitDuringScopeReadCannotMixPlanCardsAndDaysAcrossSnapshot()
     {
         await using var db = await Database.CreateAsync(); var plan = await SeedPlanAsync(db, db.StudentId);
