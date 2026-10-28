@@ -12,7 +12,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 public sealed partial class TextbookListeningPostgresTests
 {
     [Fact]
-    public async Task LegacyReportsUseOriginalVisitThresholdAndDoNotDuplicateOnConcurrentRetries()
+    public async Task LegacyReportsUseOriginalVisitThresholdAndDoNotDuplicateOnConcurrentRetriesAsync()
     {
         await using var f = await Fixture.CreateAsync();
         await PrepareCalendarAsync(f);
@@ -48,7 +48,7 @@ public sealed partial class TextbookListeningPostgresTests
     }
 
     [Fact]
-    public async Task LegacyElapsedTimePreservesLoopsUnknownDurationStrictTenMinutesAndNativePasses()
+    public async Task LegacyElapsedTimePreservesLoopsUnknownDurationStrictTenMinutesAndNativePassesAsync()
     {
         await using var f = await Fixture.CreateAsync();
         await PrepareCalendarAsync(f);
@@ -78,7 +78,7 @@ public sealed partial class TextbookListeningPostgresTests
     }
 
     [Fact]
-    public async Task UpgradeBackfillsOnlyPostActivationSessionsAndRepeatedStartupPreservesBothSources()
+    public async Task UpgradeBackfillsOnlyPostActivationSessionsAndRepeatedStartupPreservesBothSourcesAsync()
     {
         await using var f = await Fixture.CreateAsync();
         await PrepareCalendarAsync(f);
@@ -126,7 +126,7 @@ public sealed partial class TextbookListeningPostgresTests
     }
 
     [Fact]
-    public async Task UpgradeRecoversTheNineRecordingLegacyVisitThatWasMissingFromTheCalendar()
+    public async Task UpgradeRecoversTheNineRecordingLegacyVisitThatWasMissingFromTheCalendarAsync()
     {
         await using var f = await Fixture.CreateAsync();
         await PrepareCalendarAsync(f);
@@ -149,7 +149,7 @@ public sealed partial class TextbookListeningPostgresTests
     }
 
     [Fact]
-    public async Task LegacyMirrorFailureRollsBackTheOriginalProgress()
+    public async Task LegacyMirrorFailureRollsBackTheOriginalProgressAsync()
     {
         await using var f = await Fixture.CreateAsync();
         await PrepareCalendarAsync(f);
@@ -163,7 +163,7 @@ public sealed partial class TextbookListeningPostgresTests
     }
 
     [Fact]
-    public async Task LegacySessionKeepsItsBeijingStartDayAcrossMidnight()
+    public async Task LegacySessionKeepsItsBeijingStartDayAcrossMidnightAsync()
     {
         await using var f = await Fixture.CreateAsync();
         await PrepareCalendarAsync(f);
