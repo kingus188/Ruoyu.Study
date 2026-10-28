@@ -18,10 +18,11 @@ public sealed class ListeningCalendarRepository(StudentDbContext db) : IListenin
     }
     public async Task<ListeningCalendar.Pass?> FindAsync(Guid id, CancellationToken ct)
     {
-        await using var cmd = await CommandAsync("SELECT id,student_id,visit_id,document_id,scope_node_id,node_id,audio_id,duration_ms,listened_ms,covered_ms,completed,started_at FROM textbook_listening_pass WHERE id=@id", ct, ("id", id));
+        await using var cmd = await CommandAsync("SELECT id,student_id,visit_id,document_id,scope_node_id,node_id,audio_id,duration_ms,listened_ms,covered_ms,completed,started_at,legacy_session_id FROM textbook_listening_pass WHERE id=@id", ct, ("id", id));
         await using var row = await cmd.ExecuteReaderAsync(ct);
         return !await row.ReadAsync(ct) ? null : new(row.GetGuid(0), row.GetGuid(1), row.GetGuid(2), row.GetGuid(3), row.GetGuid(4), row.GetGuid(5), row.GetGuid(6),
-            row.GetInt64(7), row.GetInt64(8), row.GetInt64(9), row.GetBoolean(10), row.GetFieldValue<DateTimeOffset>(11));
+            row.IsDBNull(7) ? null : row.GetInt64(7), row.GetInt64(8), row.GetInt64(9), row.GetBoolean(10), row.GetFieldValue<DateTimeOffset>(11),
+            row.IsDBNull(12) ? null : row.GetGuid(12));
     }
     public async Task InsertAsync(ListeningCalendar.Pass pass, TextbookListeningSnapshot snapshot, CancellationToken ct)
     {
@@ -40,7 +41,7 @@ public sealed class ListeningCalendarRepository(StudentDbContext db) : IListenin
             UPDATE textbook_listening_pass SET
               listened_ms=GREATEST(listened_ms,LEAST({listenedMs},duration_ms,(EXTRACT(EPOCH FROM ({now}-started_at))*2000)::bigint+1000)),
               covered_ms=GREATEST(covered_ms,LEAST({coveredMs},{listenedMs},duration_ms,(EXTRACT(EPOCH FROM ({now}-started_at))*2000)::bigint+1000)),
-              completed=completed OR {completed}, updated_at=GREATEST(updated_at,{now}) WHERE id={id}
+              completed=completed OR {completed}, updated_at=GREATEST(updated_at,{now}) WHERE id={id} AND legacy_session_id IS NULL
             """, ct);
     }
     public async Task<DateOnly?> TrackingFromAsync(Guid student, CancellationToken ct)

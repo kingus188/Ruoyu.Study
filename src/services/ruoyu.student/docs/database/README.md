@@ -24,7 +24,7 @@
 | vocab_plan_day | 计划日（打卡口径快照与进度） | [tables/vocab_plan_day.md](./tables/vocab_plan_day.md) |
 | vocab_issued_question | 已发题目（含正确选项 ID，只存服务端） | [tables/vocab_issued_question.md](./tables/vocab_issued_question.md) |
 | vocab_attempt | 作答记录（与题目一对一，只追加） | [tables/vocab_attempt.md](./tables/vocab_attempt.md) |
-| textbook_listening_pass / listening_calendar_epoch | Versioned per-pass content time and durable activation; SQL-managed | [ListeningCalendar](../modules/ListeningCalendar.md#storage-and-migration) |
+| textbook_listening_pass / listening_calendar_epoch | Native content-time passes, source-marked legacy elapsed-time compatibility sessions and durable activation; SQL-managed | [ListeningCalendar](../modules/ListeningCalendar.md#storage-and-migration) |
 | textbook_listening_session | 听课记录（实际收听时长，视图 textbook_listening_effective_session 判断有效性） | [tables/textbook_listening_session.md](./tables/textbook_listening_session.md) |
 
 ## 实体关系
