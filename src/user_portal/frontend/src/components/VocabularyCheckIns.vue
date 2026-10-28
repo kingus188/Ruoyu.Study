@@ -2,8 +2,9 @@
   <section class="checkins" aria-label="背单词打卡记录">
     <button type="button" class="strip" :aria-expanded="open" aria-controls="vocabulary-checkin-calendar" @click="toggle">
       <span class="totals">
-        <span class="total">已打卡 <b>{{ week ? week.totalCheckInDays : '—' }}</b> 天</span>
-        <span class="streak">连续 {{ week ? week.currentStreak : '—' }} 天</span>
+        <span v-if="week && week.currentStreak > 0" class="total">已连续打卡 <b>{{ week.currentStreak }}</b> 天</span>
+        <span v-else class="total">已打卡 <b>{{ week ? week.totalCheckInDays : '—' }}</b> 天</span>
+        <span class="streak">{{ week ? week.currentStreak > 0 ? `累计已打卡 ${week.totalCheckInDays} 天` : week.totalCheckInDays > 0 ? '每一天的坚持都算数' : '从今天开始积累' : '正在加载打卡记录…' }}</span>
       </span>
       <span class="week" aria-label="本周打卡">
         <span v-for="(day, index) in weekDays" :key="day.date" class="week-day">
@@ -11,7 +12,7 @@
           <small aria-hidden="true">{{ weekdays[index] }}</small>
         </span>
       </span>
-      <span class="chevron" aria-hidden="true">{{ open ? '▴' : '▾' }}</span>
+      <span class="chevron" aria-hidden="true"><span class="toggle-label">{{ open ? '收起日历' : '查看日历' }}</span> {{ open ? '▴' : '▾' }}</span>
     </button>
     <p v-if="weekError" class="error" role="alert">{{ weekError }} <button type="button" class="link" :disabled="weekLoading" @click="loadWeek()">重试</button></p>
 
@@ -79,6 +80,7 @@ function toggle() {
 .checkins { display: flex; flex-direction: column; gap: 8px; }
 .strip { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; font: inherit; text-align: left; color: var(--color-text-primary); background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); cursor: pointer; }
 .strip:hover { border-color: var(--color-border-hover); }
+.strip:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .totals { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
 .total { font-size: 14px; font-weight: 600; } .total b { font-size: 24px; font-variant-numeric: tabular-nums; }
 .streak { font-size: 12px; color: var(--color-text-tertiary); }
@@ -89,7 +91,7 @@ function toggle() {
 .dot[data-state="checkedIn"] { background: var(--color-accent-green); border-color: var(--color-accent-green); }
 .dot[data-state="pending"] { border: 2px solid var(--color-brand); background: var(--color-surface-elevated); }
 .dot[data-state="future"] { background: transparent; border-style: dashed; }
-.chevron { font-size: 12px; color: var(--color-text-tertiary); }
+.chevron { flex-shrink: 0; font-size: 12px; color: var(--color-text-tertiary); }
 .error { font-size: 12px; color: var(--color-accent-red); }
 .loading { font-size: 12px; color: var(--color-text-tertiary); text-align: center; }
 button.link { padding: 4px 8px; border: none; background: transparent; font: inherit; font-size: 14px; color: var(--color-text-secondary); cursor: pointer; }
@@ -118,5 +120,5 @@ button.link:disabled { opacity: 0.4; cursor: default; }
 .legend-dot.status-missed { background: var(--color-surface-subtle); }
 .legend-dot.status-noPlan { border-style: dashed; }
 .legend-dot.status-pending { border: 2px solid var(--color-brand); }
-@media (max-width: 480px) { .strip { gap: 8px; padding: 8px 10px; } .total b { font-size: 20px; } }
+@media (max-width: 480px) { .strip { gap: 8px; padding: 8px 10px; } .total b { font-size: 20px; } .toggle-label { display: none; } }
 </style>

@@ -2,6 +2,8 @@
 
 The selected student's “日常 → 听课文” page hosts a shared listening calendar. It shows daily effective content time and a check-in only after strictly more than ten minutes. Clicking a date lists each effective playback pass separately with Beijing start time, textbook, lesson, recording and played content time; repeated recordings remain separate. Previous months are available back to activation; earlier dates show no statistics. Errors are retryable and never display as zero. Student changes clear old calendar/detail and invalidate pending requests.
 
+The teacher calendar starts expanded and can be folded using its monthly check-in summary. Student Portal starts the same component folded above textbook selection; the display behavior is documented in [TextbookAudio](../../../user_portal/docs/modules/TextbookAudio.md#check-in-summary).
+
 - `GET /api/admin/textbook-audio/students/{studentId}/calendar?month=yyyy-MM`
 - `GET /api/admin/textbook-audio/students/{studentId}/days/{yyyy-MM-dd}?page=1&pageSize=50`
 

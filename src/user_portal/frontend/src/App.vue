@@ -101,8 +101,8 @@
         </div>
         <DailyModules :active="dailyModule" @select="setDailyModule" />
         <section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">
-          <TextbookAudio />
           <ListeningCalendar :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
+          <TextbookAudio />
         </section>
         <section v-else class="vocabulary-area" aria-label="背单词">
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">

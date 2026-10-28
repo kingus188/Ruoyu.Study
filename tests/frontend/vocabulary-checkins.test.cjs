@@ -92,7 +92,8 @@ test('the rendered strip shows 已打卡 N 天, 连续 M 天, pending today and 
   const p = page(url => reply(calendar(url, { total: 30, streak: 7 })))
   await flush()
   const html = await p.html(), view = text(html)
-  assert.match(view, /已打卡 30 天/); assert.match(view, /连续 7 天/)
+  assert.match(view, /累计已打卡 30 天/); assert.match(view, /已连续打卡 7 天/)
+  assert.ok(view.indexOf('已连续打卡 7 天') < view.indexOf('累计已打卡 30 天'), 'streak is the primary feedback')
   const dots = [...html.matchAll(/data-state="([a-zA-Z]+)"/g)].map(m => m[1])
   assert.equal(dots.length, 7)
   assert.equal(dots[week.indexOf(today)], 'pending')
@@ -100,6 +101,15 @@ test('the rendered strip shows 已打卡 N 天, 连续 M 天, pending today and 
   assert.ok(html.includes('aria-expanded="false"'))
   assert.doesNotMatch(html, /id="vocabulary-checkin-calendar"/, 'the month calendar stays closed until tapped')
   assert.equal(p.requests.filter(r=>r.url!=='/api/learning/clock').length, 1, 'only the week is read before the calendar opens')
+  p.dispose()
+})
+
+for (const total of [0,30]) test(`without a streak the strip preserves ${total} accumulated days with encouraging feedback`, async () => {
+  const p = page(url => reply(calendar(url, { total, streak: 0 })))
+  await flush()
+  const view = text(await p.html())
+  assert.match(view, new RegExp(`已打卡 ${total} 天`)); assert.doesNotMatch(view, /连续.*0 天/)
+  assert.ok(view.includes(total ? '每一天的坚持都算数' : '从今天开始积累'))
   p.dispose()
 })
 

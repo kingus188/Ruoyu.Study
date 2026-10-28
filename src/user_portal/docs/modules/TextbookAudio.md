@@ -115,6 +115,12 @@ carries no Portal Bearer header and needs no CORS mode. Real Doctheca,
 storage, identity and device acceptance remain deployment checks, including
 the expiry limits above.
 
+## Check-in summary
+
+The student 日常 → 听课文 page places the shared `ListeningCalendar` above textbook selection. Its month grid and daily details start folded. The compact button shows “本月已打卡 N 天” from the server month's completed days and today's effective listening time/check-in, with encouraging copy before the first check-in. Initial loading or failures show an unknown count, never a false zero. This is a monthly count; it does not infer all-time totals or cross-month streaks from a single month. The strict server check-in result remains authoritative even when displayed durations round down.
+
+Clicking the summary opens the month grid and loads daily details; folding aborts pending details and returns the summary to the server's current month. Browsing history explicitly labels its year/month. Minute refresh and accepted playback reports update the summary while folded without requesting daily details; student changes fold it and clear old data. The teacher view keeps its initially expanded calendar. Shared tests cover both views, month counts, thresholds, cancellation and retry; the existing browser fixture covers phone and desktop rendering.
+
 ## Verification
 
 The [real deployment case](../../../../docs/deploy-test/TextbookAudio.md)
