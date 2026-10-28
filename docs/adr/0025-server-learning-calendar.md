@@ -16,9 +16,17 @@ Daily check-in requires strictly more than 600,000 ms of effective content time.
 
 ## Historical data and rollout
 
-Legacy elapsed-time sessions are preserved and remain writable by old clients, but never enter the new calendar. A separate pass table and a persistent singleton activation instant make the change explicit; old dates show no data rather than zero. The activation instant is inserted once by migration/startup, never advanced on restart. No attempt is made to infer speed, loop boundaries or coverage from legacy rows.
+The persistent singleton activation instant is inserted once by migration/startup, never advanced on restart; earlier dates show no data rather than zero.
 
-Deploy Student migration/code first, both Portal BFFs second and frontends last. Existing vocabulary local_date hints remain compatible. Old frontends continue reporting legacy sessions without producing new-calendar statistics. Rolling back binaries retains both datasets and the activation instant; migration Down destroys the new pass data and must only run after stopping writes and taking a backup. No new runtime dependency or remote content change is required.
+### Legacy-client compatibility amendment (2026-10-28)
+
+The initial exclusion of legacy sessions caused successful reports from unrefreshed browsers to disappear from the calendar. Accepted legacy sessions whose server-owned start instant is at or after activation now also enter the calendar table, including already saved sessions. This supersedes the initial legacy-exclusion decision and provides an explicit elapsed-time exception to the native content-time statistics.
+
+Each legacy session has one compatibility row with a separate calendar ID and a unique source reference. A database trigger atomically mirrors the original accepted, server-bounded elapsed time and snapshots; migration/startup idempotently backfills the same range. Legacy effectiveness retains ADR-0022's five-second session and thirty-second visit thresholds. Repeated or out-of-order reports update the same row monotonically. Native passes retain their independent twenty-second/full-coverage rules. Both sources contribute once to the daily total using their original server start dates, including across midnight. The strict ten-minute daily check-in threshold remains unchanged.
+
+Legacy duration can be unknown, and elapsed time can exceed recording duration after loops. These facts remain unchanged; no speed, pass boundaries or coverage are inferred. Compatibility rows cannot be updated through the native pass endpoint. Pre-activation sessions remain excluded. Backfill preserves all original sessions, native passes, vocabulary dates and the activation instant.
+
+Deploy Student migration/code first, both Portal BFFs second and frontends last. Existing vocabulary local_date hints remain compatible. Old frontends continue reporting legacy sessions and now contribute compatibility statistics without needing a refresh. The compatibility update needs only Student; existing Portal contracts are unchanged. Keep compatibility code/schema when rolling back other components. Its Down refuses while compatibility rows exist, preserving learning history. The original calendar migration Down destroys pass history and must only run after stopping writes and taking a backup. No new runtime dependency or remote content change is required.
 
 ## Authority
 

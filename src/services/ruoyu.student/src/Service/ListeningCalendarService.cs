@@ -19,7 +19,7 @@ public sealed class ListeningCalendarService(IListeningCalendarRepository reposi
             await repository.InsertAsync(new(id, student, report.VisitId, report.DocumentId, report.ScopeNodeId, report.NodeId, report.AudioId, report.DurationMs, 0, 0, false, now), snapshot, ct);
             pass = await repository.FindAsync(id, ct) ?? throw new TextbookAudioException(503);
         }
-        if (pass.StudentId != student || pass.VisitId != report.VisitId || pass.DocumentId != report.DocumentId || pass.ScopeNodeId != report.ScopeNodeId
+        if (pass.LegacySessionId is not null || pass.StudentId != student || pass.VisitId != report.VisitId || pass.DocumentId != report.DocumentId || pass.ScopeNodeId != report.ScopeNodeId
            || pass.NodeId != report.NodeId || pass.AudioId != report.AudioId || pass.DurationMs != report.DurationMs) throw new TextbookAudioException(409);
         await repository.UpdateAsync(id, report.ListenedMs, report.CoveredMs, report.Completed, now, ct);
     }

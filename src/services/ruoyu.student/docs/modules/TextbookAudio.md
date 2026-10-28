@@ -1,6 +1,6 @@
 # Textbook audio read adapter
 
-[Current listening calendar](./ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass and drive the shared student/teacher calendar. Legacy sessions remain separate.
+[Current listening calendar](./ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass. Accepted legacy sessions starting at or after calendar activation also contribute recorded elapsed time through source-marked compatibility rows.
 
 Student consumes Doctheca's internal read API for textbook recordings ([ADR-0021](../../../../../docs/adr/0021-textbook-audio-from-doctheca.md)). Doctheca owns documents, structure trees, audio files, node links and objects. These routes need no vocabulary plan and create no question, attempt, memory card, plan-day, check-in or Homework records; the only data Student writes is the [listening record](#listening-records) of actual playback (ADR-0022). Lexarbor no longer provides textbook recordings (Lexarbor#323); word pronunciation is unchanged.
 
@@ -49,6 +49,7 @@ Doctheca tokens are process-local: a Doctheca restart invalidates them early and
 - **First report.** Student asks Doctheca for the node's audio list (the audio must be listed and the list must belong to `documentId`), the document's current tree (`nodeId` must be `scopeNodeId` or one of its descendants) and the documents list (title), then stores the IDs with a snapshot of the title, scope path, node path, level name and file name. Content that does not match is 404; Doctheca failures are 503; nothing is stored in either case. A first report counts at most 15 s of listening, and `started_at` is set that far back. An unknown student is 404. Concurrent first reports create one row.
 - **Later reports.** Only progress changes, without Doctheca calls: listened time and maximum position keep the larger value, listened time never exceeds the real time since `started_at` plus 5 s, the first known duration is kept and `completed` never goes back to false. A session ID that belongs to another student, visit, scope, node or recording is 409 `TEXTBOOK_LISTENING_CONFLICT` and changes nothing.
 - **Effectiveness.** The view `textbook_listening_effective_session` marks a row effective when it has at least 5 s of listening and its visit (same `visit_id` and student) has at least 30 s in total. Raw rows are kept so the rule can change later.
+- **Calendar compatibility.** Accepted writes atomically mirror into the shared calendar, retaining legacy effectiveness and elapsed time. Saved post-activation sessions are backfilled at upgrade. The request/204 contract is unchanged; see [ListeningCalendar](./ListeningCalendar.md#storage-and-migration).
 
 ## Deployment requirements
 

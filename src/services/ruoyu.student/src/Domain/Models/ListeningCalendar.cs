@@ -7,5 +7,5 @@ public sealed record ListeningCalendar(Guid StudentId, DateOnly Today, DateOnly 
     public sealed record Details(Guid StudentId, DateOnly Today, DateOnly TrackingFrom, DateOnly Date, long? ListenedMs,
         bool Completed, int Page, int PageSize, long TotalCount, IReadOnlyList<Entry> Items);
     public sealed record Pass(Guid Id, Guid StudentId, Guid VisitId, Guid DocumentId, Guid ScopeNodeId, Guid NodeId, Guid AudioId,
-        long DurationMs, long ListenedMs, long CoveredMs, bool Completed, DateTimeOffset StartedAt);
+        long? DurationMs, long ListenedMs, long CoveredMs, bool Completed, DateTimeOffset StartedAt, Guid? LegacySessionId = null);
 }

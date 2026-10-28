@@ -1,6 +1,6 @@
 # Student textbook audio
 
-[Current listening calendar](../../../services/ruoyu.student/docs/modules/ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass and drive the shared student/teacher calendar. Legacy sessions remain separate.
+[Current listening calendar](../../../services/ruoyu.student/docs/modules/ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass. Student also includes accepted post-activation legacy sessions from unrefreshed browsers through compatibility records, without changing this Portal's forwarding contract.
 
 The authenticated User Portal BFF exposes the Student [textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, ordering, Doctheca mappings, link lifetime and deployment requirements ([ADR-0021](../../../../docs/adr/0021-textbook-audio-from-doctheca.md)).
 
