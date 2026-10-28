@@ -168,3 +168,7 @@ Down 删除视图和表，全部听课记录随之丢失；执行前先停写并
 ## Legacy listening calendar compatibility
 
 `20261028000000_AddLegacyListeningCalendar` adds a unique, nullable legacy-session reference and transactional mirror trigger, relaxing only compatibility rows' duration bounds. It backfills sessions starting at or after calendar activation, preserving all original rows and native passes. Startup converges the same schema/backfill idempotently. Down locks both tables and refuses while compatibility records exist; it never deletes learning history to permit downgrade. With no compatibility rows, it restores the native-only schema/view. See [structure and verification](../modules/ListeningCalendar.md#storage-and-migration) and [deployment](../development/Deployment.md#legacy-listening-calendar-compatibility).
+
+## Consolidated vocabulary history
+
+`20261028010000_AddVocabularyLegacyHistory` adds the SQL-managed [calendar/origin facts table](./tables/vocab_plan_legacy_history.md). Migration/startup create an empty structure only; cleanup requires the separately approved [maintenance operation](../modules/VocabularyLearning/Consolidation.md). Nonempty history blocks Down. Preserve new code/schema after consolidation; older binaries would hide historical intervals and change statistics.

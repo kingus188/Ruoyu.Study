@@ -1,5 +1,9 @@
 using System.Data;
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
@@ -41,7 +45,25 @@ public sealed class VocabularyCheckInRepository(StudentDbContext context) : IVoc
             return new VocabularyCheckInPlan(plan.Id, (VocabPlanStatus)plan.Status, plan.CreatedAt, plan.UpdatedAt,
                 reactivatedAt is { } reactivated && completedAt is { } completed ? new VocabularyPlanReactivation(completed, reactivated) : null);
         }).ToList();
+        await using var command = context.Database.GetDbConnection().CreateCommand();
+        command.Transaction = transaction.GetDbTransaction();
+        command.CommandText = """
+            SELECT source_plan_id,status,started_at,ended_at,completed_at,reactivated_at,completed_days::text
+            FROM vocab_plan_legacy_history WHERE student_id=@student
+            """;
+        command.Parameters.Add(new NpgsqlParameter("student", studentId));
+        await using var rows = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            result.Add(new(rows.GetGuid(0), (VocabPlanStatus)rows.GetInt16(1),
+                rows.GetFieldValue<DateTimeOffset>(2), rows.GetFieldValue<DateTimeOffset>(3),
+                rows.IsDBNull(4) ? null : new VocabularyPlanReactivation(
+                    rows.GetFieldValue<DateTimeOffset>(4), rows.GetFieldValue<DateTimeOffset>(5))));
+            using var completed = JsonDocument.Parse(rows.GetString(6));
+            foreach (var day in completed.RootElement.EnumerateArray())
+                dates.Add(DateOnly.ParseExact(day.GetProperty("date").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
         // No writes: disposing rolls back the read-only transaction.
-        return new VocabularyCheckInHistory(true, result, dates);
+        return new VocabularyCheckInHistory(true, result, dates.Distinct().ToList());
     }
 }
