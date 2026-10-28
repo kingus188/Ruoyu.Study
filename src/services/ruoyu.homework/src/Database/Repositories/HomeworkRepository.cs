@@ -342,38 +342,5 @@ public class HomeworkRepository : IHomeworkRepository
         return (paths, hasMore);
     }
 
-    /// <summary>
-    /// Returns every homework row created by the VocabularyPlan assignment operation with the
-    /// given idempotency key, in creation order. Only VocabularyPlan rows carry operation ids.
-    /// </summary>
-    public async Task<List<HomeworkModel>> GetByOperationIdAsync(Guid operationId)
-    {
-        var entities = await _dbContext.Homeworks
-            .AsNoTracking()
-            .Where(h => h.OperationId == operationId)
-            .OrderBy(h => h.CreatedAt)
-            .ThenBy(h => h.Id)
-            .ToListAsync();
-        return entities.Adapt<List<HomeworkModel>>();
-    }
 
-    /// <summary>
-    /// Returns VocabularyPlan homework rows referencing the given plan ids, ordered
-    /// deterministically. Used for assignment-conflict checks and Portal plan-lookup queries.
-    /// </summary>
-    public async Task<List<HomeworkModel>> GetByPlanIdsAsync(List<Guid> planIds)
-    {
-        if (planIds.Count == 0) return new List<HomeworkModel>();
-
-        var entities = await _dbContext.Homeworks
-            .AsNoTracking()
-            .Where(h => h.PlanId != null
-                     && planIds.Contains(h.PlanId!.Value)
-                     && h.HomeworkType == HomeworkTypeConstants.VocabularyPlan)
-            .OrderBy(h => h.PlanId)
-            .ThenBy(h => h.CreatedAt)
-            .ThenBy(h => h.Id)
-            .ToListAsync();
-        return entities.Adapt<List<HomeworkModel>>();
-    }
 }

@@ -2,43 +2,15 @@
   <button type="button" class="homework-card" :class="`kind-${cardKind}`" @click="handleClick">
     <span class="hw-head">
       <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
-      <template v-if="item.homeworkType === 'VocabularyPlan'">
-        <span class="hw-pill accent">背单词</span>
-        <span v-if="planStats && !planStats.missing" class="hw-pill">{{ statusLabel }}</span>
-      </template>
-      <span v-else-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-pill">打卡任务</span>
+      <span v-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-pill">打卡任务</span>
       <span v-else class="hw-pill" :class="`status-${statusKey}`">{{ statusLabel }}</span>
       <span class="hw-time">{{ headTime }}</span>
     </span>
 
     <span class="hw-title">{{ item.title || '未命名作业' }}</span>
 
-    <!-- 背单词 -->
-    <template v-if="item.homeworkType === 'VocabularyPlan'">
-      <template v-if="planStats && !planStats.missing">
-        <span class="hw-progress">
-          <span class="hw-meter"><i :style="{ width: `${Math.min(100, planStats.learningProgress * 100)}%` }"></i></span>
-          <b>{{ planStats.learnedWords }} / {{ planStats.totalWords }} 词 · {{ vocabularyPercent(planStats.learningProgress) }}</b>
-        </span>
-        <span class="hw-sub">
-          <span>打卡 {{ planStats.checkInDays }} / {{ planStats.elapsedDays }} 天 · {{ vocabularyPercent(planStats.checkInRate) }}</span>
-          <span class="hw-link">进入每日学习 <ChevronIcon /></span>
-        </span>
-        <span class="hw-sub muted">此前计划已学 {{ planStats.previouslyLearnedWords }} 词</span>
-      </template>
-      <template v-else>
-        <span class="hw-sub">
-          <span v-if="!item.planId || planStats?.missing">计划不存在</span>
-          <span v-else-if="statsLoading">正在读取词汇进度…</span>
-          <span v-else>词汇进度暂时不可用</span>
-          <span class="hw-link">进入每日学习 <ChevronIcon /></span>
-        </span>
-      </template>
-      <span v-if="statsError" class="hw-sub muted">进度未刷新，可重试</span>
-    </template>
-
     <!-- 打卡任务 -->
-    <template v-else-if="item.homeworkType === 'PeriodicCheckIn'">
+    <template v-if="item.homeworkType === 'PeriodicCheckIn'">
       <span class="hw-sub">
         <span>每天上传一张学习照片</span>
         <span v-if="checkedToday" class="hw-pill ok small">今天已打卡</span>
@@ -80,15 +52,11 @@
 
 <script setup lang="ts">
 import { computed, h } from 'vue'
-import { vocabularyPercent, vocabularyPlanStatus, type VocabularyPlanStats } from '../types/vocabularyStats'
 import type { CalendarViewModel, HomeworkDetailView, HomeworkView } from '@/composables/useHomework'
 import { getSubjectClass } from '@/utils/record'
 
 const props = defineProps<{
   item: HomeworkView
-  planStats?: VocabularyPlanStats
-  statsLoading?: boolean
-  statsError?: boolean
   calendar?: CalendarViewModel
   detail?: HomeworkDetailView
 }>()
@@ -113,13 +81,11 @@ const statusKey = computed(() => {
 })
 
 const statusLabel = computed(() => {
-  if (props.item.homeworkType === 'VocabularyPlan') return props.planStats && !props.planStats.missing ? vocabularyPlanStatus(props.planStats.status, props.planStats.learningProgress) : '背单词计划'
   const map: Record<number, string> = { 1: '待提交', 2: '已提交', 3: '已批阅' }
   return map[props.item.status] || '待提交'
 })
 
 const cardKind = computed(() => {
-  if (props.item.homeworkType === 'VocabularyPlan') return 'vocabulary'
   if (props.item.homeworkType === 'PeriodicCheckIn') return 'checkin'
   return statusKey.value
 })
@@ -236,8 +202,7 @@ const handleClick = () => {
 .homework-card.kind-pending::before { background: var(--color-accent-yellow); }
 .homework-card.kind-submitted::before { background: var(--color-accent-blue); }
 .homework-card.kind-reviewed::before,
-.homework-card.kind-checkin::before,
-.homework-card.kind-vocabulary::before { background: var(--color-brand); }
+.homework-card.kind-checkin::before { background: var(--color-brand); }
 
 .homework-card:focus-visible {
   outline: 2px solid var(--color-brand);
@@ -302,7 +267,6 @@ const handleClick = () => {
   white-space: nowrap;
 }
 .hw-pill.small { height: 19px; padding: 0 6px; font-size: 10px; }
-.hw-pill.accent { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-brand); }
 .hw-pill.ok,
 .hw-pill.status-reviewed { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
 .hw-pill.warn,
@@ -368,32 +332,6 @@ const handleClick = () => {
 .hw-score small { font-size: 11px; color: var(--color-text-tertiary); }
 .hw-score-note { margin-left: auto; font-size: 11px; color: var(--color-text-tertiary); }
 
-.hw-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-.hw-meter {
-  flex: 1;
-  height: 5px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  overflow: hidden;
-}
-.hw-meter i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-brand);
-}
-.hw-progress b {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
 
 .checkin-week {
   display: grid;

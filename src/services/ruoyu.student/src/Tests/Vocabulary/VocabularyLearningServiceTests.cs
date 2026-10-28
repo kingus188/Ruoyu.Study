@@ -332,11 +332,10 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         Assert.Null(outcome.Question);
         Assert.Equal("scope-exhausted", outcome.DoneReason);
 
-        var plans = await _planService.GetStudentPlansAsync(plan.StudentId);
-        Assert.Equal(plan.Id, plans.Active!.Id);
-        Assert.Equal(VocabPlanStatus.Active, plans.Active.Status);
-        Assert.Equal(2, plans.Active.TotalWords);
-        Assert.Null(plans.LatestFinished);
+        var plans = await _planService.GetStudentPlanAsync(plan.StudentId);
+        Assert.Equal(plan.Id, plans!.Id);
+        Assert.Equal(VocabPlanStatus.Active, plans.Status);
+        Assert.Equal(2, plans.TotalWords);
         Assert.Equal([VocabPlanChangeActions.Create],
             await _dbContext.VocabPlanChanges.Select(c => c.Action).ToListAsync());
         Assert.True((await _service.GetTodayAsync(plan.StudentId, Day)).NewWordsExhausted);
@@ -379,7 +378,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, tomorrow)).DoneReason);
 
         _scopeReader.Entries = [.. _scopeReader.Entries, Entry("b1", "m1"), Entry("b2", "m1"), Entry("b3", "m1")];
-        var current = (await _planService.GetStudentPlansAsync(plan.StudentId)).Active!;
+        var current = (await _planService.GetStudentPlanAsync(plan.StudentId))!;
         await _planService.UpdateAsync(current.Id, VocabPlanActor.AsStudent(), current.Version,
             [.. current.Segments, new VocabPlanSegment("book-2", null)], null);
 
@@ -435,7 +434,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         Assert.Equal("scope-exhausted", (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, tomorrow)).DoneReason);
 
         _scopeReader.Entries = [.. _scopeReader.Entries, Entry("b1", "m1")];
-        var current = (await _planService.GetStudentPlansAsync(plan.StudentId)).Active!;
+        var current = (await _planService.GetStudentPlanAsync(plan.StudentId))!;
         await _planService.UpdateAsync(current.Id, VocabPlanActor.AsStudent(), current.Version,
             [.. current.Segments, new VocabPlanSegment("book-2", null)], null);
 

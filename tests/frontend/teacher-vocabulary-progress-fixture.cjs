@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const students = [{ id: '22222222-2222-2222-2222-222222222222', name: 'Fixture Alice', isDefault: true }, { id: '33333333-3333-3333-3333-333333333333', name: 'Fixture Bob' }]
-let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'vocabulary', mutationScenario = 'normal', unitScenario = 'normal', controller = 'Teacher', bobScenario = null, planReadScenario = 'normal', catalogScenario = 'normal', catalogDelay = 0
+let scenario = 'Active', delay = 0, errorScenario = 'normal', errorDelay = 0, statsScenario = 'normal', stageDelay = '', stageWait = 0, homeworkScenario = 'ordinary', mutationScenario = 'normal', unitScenario = 'normal', controller = 'Teacher', bobScenario = null, planReadScenario = 'normal', catalogScenario = 'normal', catalogDelay = 0
 const requests = [], clientErrors = []
 const identity = { userId: '11111111-1111-1111-1111-111111111111', id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
 const token = `e30.${Buffer.from(JSON.stringify({sub:identity.id,exp:4102444800})).toString('base64url')}.fixture`
@@ -29,12 +29,12 @@ const server = http.createServer(async (req, res) => {
     requests.push({ path: pathname+url.search, method: req.method, body: raw ? JSON.parse(raw) : null })
     const captureStats=statsScenario, captureHomework=homeworkScenario, captureScenario=scenario
     if(stageWait && ((stageDelay==='homework' && api==='/api/homework') || (stageDelay==='batch-get' && api.endsWith('/batch-get')) || (stageDelay==='stats' && api.endsWith('/plans/stats')) || (stageDelay==='pending' && api.includes('/pending-items')) || (stageDelay==='mistake' && api==='/api/mistake/list'))) await new Promise(resolve=>setTimeout(resolve,stageWait))
-    if(api==='/api/homework') { const student=url.searchParams.get('studentId');const kinds=captureHomework==='ordinary'?['Normal','PeriodicCheckIn']:['VocabularyPlan'];json({success:true,data:{items:kinds.map((kind,i)=>({id:kind+'-'+student,title:kind==='VocabularyPlan'?'Fixture assignment '+(student===students[1].id?'Bob':'Alice'):kind,studentId:student,subject:3,homeworkType:kind,planId:kind==='VocabularyPlan'?plan(student,'Active').id:null,createdAt:'2026-10-01T00:00:00Z'})),pageMeta:{totalCount:kinds.length,totalPages:2}}});return }
+    if(api==='/api/homework') { const student=url.searchParams.get('studentId');const kinds=captureHomework==='legacy'?['VocabularyPlan']:['Normal','PeriodicCheckIn'];json({success:true,data:{items:kinds.map((kind,i)=>({id:kind+'-'+student,title:kind==='VocabularyPlan'?'Fixture assignment '+(student===students[1].id?'Bob':'Alice'):kind,studentId:student,subject:3,homeworkType:kind,planId:kind==='VocabularyPlan'?plan(student,'Active').id:null,createdAt:'2026-10-01T00:00:00Z'})),pageMeta:{totalCount:kinds.length,totalPages:2}}});return }
     if(api.endsWith('/plans/batch-get')){json({success:true,data:{plans:JSON.parse(raw).planIds.map(id=>plan(id.startsWith('5555')?students[1].id:students[0].id,captureScenario))}});return}
     if(api.endsWith('/plans/stats')){if(captureStats==='failure'){json({success:false,errorCode:'VOCAB_SERVICE_UNAVAILABLE'},503);return}const student=url.searchParams.get('studentId'),body=JSON.parse(raw);json({success:true,data:body.planIds.map(planId=>captureStats==='missing'?{planId,missing:true}:{planId,missing:false,studentId:student,status:captureScenario,totalWords:captureStats==='zero'?0:10,learnedWords:12,learningProgress:captureStats==='zero'?0:1.2,checkInDays:3,elapsedDays:2,checkInRate:1.5,previouslyLearnedWords:4})});return}
-    if(mutationScenario==='conflict' && ((req.method==='PUT' && api.includes('/vocabulary/plans/')) || api.endsWith('/end'))){json({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT',message:'Fixture version conflict'},409);return}
+    if(mutationScenario==='conflict' && ((req.method==='PUT' && api.includes('/vocabulary/plans/')))){json({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT',message:'Fixture version conflict'},409);return}
     if(req.method==='PUT' && api.includes('/vocabulary/plans/')){json({success:true,data:{...plan(students[0].id,'Active'),...JSON.parse(raw)}});return}
-    if(api.endsWith('/end')){scenario='Ended';json({success:true});return}
+    if(api.endsWith('/end')){json({success:false,errorCode:'VOCAB_ROUTINE_CONTINUOUS'},409);return}
     if(api.endsWith('/vocabulary/assign')){const body=JSON.parse(raw);json({success:true,data:{operationId:body.operationId,results:body.studentIds.map(student=>{const name=students.find(s=>s.id===student)?.name??student;if(scenarioFor(student,captureScenario)==='Active')return{studentId:student,studentName:name,status:'hasActivePlan',planId:plan(student,'Active').id};return{studentId:student,studentName:name,status:'created',planId:plan(student,'Active').id,homeworkId:'hw-'+student}})}});return}
     if(api.endsWith('/revoke')){homeworkScenario='ordinary';json({success:true});return}
     if (api === '/api/auth/me' || api === '/api/auth/password-login' || api === '/api/auth/sms-login') { json(session()); return }
@@ -55,7 +55,7 @@ const server = http.createServer(async (req, res) => {
       if (wait) await new Promise(resolve => setTimeout(resolve, wait))
       if (capture === 'failure' || (match[2] === 'plan' && planReadScenario === 'failure')) { json({ success:false, errorCode:'VOCAB_SERVICE_UNAVAILABLE', message:'Fixture unavailable' },503); return }
       const active = capture === 'Active' ? plan(student, 'Active') : null
-      if (match[2] === 'plan') { json({ success:true, data: { active, latestFinished:['Completed','Ended'].includes(capture)?plan(student,capture):null } }); return }
+      if (match[2] === 'plan') { json({ success:true, data: { active, latestFinished:null } }); return }
       const empty = capture === 'empty', bob = student === students[1].id
       json({ success:true, data: { studentId:student, requestNow:'2026-10-11T00:00:00Z', localDate:'2026-10-11', tzOffsetMinutes:Number(url.searchParams.get('tzOffsetMinutes')||0), vocabularySize:empty?0:bob?11:3, dueReviews:empty?0:8, stages:{new:active?7:0,learning:empty?0:2,familiar:empty?0:1,mastered:empty?0:bob?11:3},plan:active } }); return
     }

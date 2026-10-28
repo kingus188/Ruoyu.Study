@@ -38,7 +38,7 @@ export interface VocabularyPlan {
   /** Latest teacher parameter change (UTC ISO), only on GET plan's active; absent from older Student versions. */
   teacherAdjustedAt?: string | null
 }
-export interface VocabularyPlans { active: VocabularyPlan | null; latestFinished: VocabularyPlan | null }
+export interface VocabularyPlans { active: VocabularyPlan | null }
 
 /** Ordered books of a plan; a response without segments is one book. */
 export const planSegments = (plan: VocabularyPlan): VocabularyPlanSegment[] =>

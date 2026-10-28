@@ -35,7 +35,6 @@
     </div>
 
     <p v-if="listError" role="alert">{{ listError }} <button @click="loadList">重试作业</button></p>
-    <p v-if="statsError" role="alert">{{ statsError }} <button @click="loadStats">重试进度</button></p>
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
       <div v-if="isLoading" key="loading">
@@ -60,9 +59,6 @@
               v-for="item in group.items"
               :key="item.id"
               :item="item"
-              :plan-stats="item.planId ? planStats[item.planId] : undefined"
-              :stats-loading="statsLoading"
-              :stats-error="!!statsError"
               :calendar="calendars[item.id]"
               :detail="details[item.id]"
               @click="openDetail(item)"
@@ -123,8 +119,7 @@ import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 
-const emit = defineEmits<{ (e: 'vocabulary-learning'): void }>()
-const { studentId, allItems, planStats, calendars, details, isLoading, statsLoading, listError, statsError, selectedStatus, currentPage, totalPages, loadList, loadStats, setStatus, goToPage,
+const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, loadList, setStatus, goToPage,
   appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
 const shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }]
 const isRecent = (days: number) => {
@@ -183,7 +178,6 @@ const visiblePages = computed(() => {
 })
 
 const openDetail = (item: HomeworkView) => {
-  if (item.homeworkType === 'VocabularyPlan') { emit('vocabulary-learning'); return }
   detailHomeworkId.value = item.id
   showDetail.value = true
 }

@@ -17,7 +17,7 @@ export function useVocabularyPlans() {
   const { isLoggedIn, selectedStudent, apiFetch } = useAuth()
   const books = ref<VocabularyBook[]>([])
   const units = ref<VocabularyUnit[]>([])
-  const plans = ref<VocabularyPlans>({ active: null, latestFinished: null })
+  const plans = ref<VocabularyPlans>({ active: null })
   const loading = ref(false)
   const saving = ref(false)
   const unitsLoading = ref(false)
@@ -133,10 +133,10 @@ export function useVocabularyPlans() {
         request<VocabularyPlans>(`students/${encodeURIComponent(id)}/plan`, controller)
       ])
       if (!current(epoch, id) || controller.signal.aborted) return
-      if (!Array.isArray(catalog.books) || !state || !Object.prototype.hasOwnProperty.call(state, 'active') || !Object.prototype.hasOwnProperty.call(state, 'latestFinished'))
+      if (!Array.isArray(catalog.books) || !state || !Object.prototype.hasOwnProperty.call(state, 'active'))
         throw new VocabularyError(503)
       books.value = catalog.books
-      plans.value = state
+      plans.value = { active: state.active }
       const locked = state.active?.controller === 'Teacher'
       segments.value = state.active ? planSegments(state.active).map(segment => ({
         bookId: segment.bookId, unitIds: [...(segment.unitIds ?? [])], locked, lockedUnitIds: locked ? [...(segment.unitIds ?? [])] : [],
@@ -252,7 +252,7 @@ export function useVocabularyPlans() {
     unitsGeneration++
     requests.forEach(controller => controller.abort())
     requests.clear()
-    plans.value = { active: null, latestFinished: null }
+    plans.value = { active: null }
     books.value = []; units.value = []; bookId.value = ''; unitIds.value = []; segments.value = []; segmentIndex.value = 0
     reviewOnly.value = false
     dailyNewWords.value = 20; category.value = ''; educationLevel.value = ''; grade.value = ''

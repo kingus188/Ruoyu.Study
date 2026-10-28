@@ -4,7 +4,7 @@
 
 Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
 
-Both student lists and teacher task summaries exclude legacy VocabularyPlan rows before status counts, aggregation and pagination. An explicit VocabularyPlan filter returns an empty list. Historical rows remain stored; new creation returns 410 HOMEWORK_VOCABULARY_RETIRED. This replaces any previous statement that all three task types enter the same list.
+Both student lists and teacher task summaries exclude legacy VocabularyPlan rows before status counts, aggregation and pagination. An explicit VocabularyPlan filter returns an empty list. Historical rows remain in environments not explicitly consolidated. Both creation and by-plan-ids lookup return 410 HOMEWORK_VOCABULARY_RETIRED without database access; retired creation/idempotency/lookup implementations are removed. Generic domain creation also rejects the retired type before persistence. Frontend homework lists support only Normal and PeriodicCheckIn, with no vocabulary enrichment or navigation. This replaces any previous statement that all three task types enter the same list.
 
 `GET /api/homework` 查询一个学生的作业，由 Portal 在请求边界验证学生归属。数据主责仍在 Homework；详情、提交和批阅契约保持独立。
 
@@ -26,7 +26,7 @@ Both student lists and teacher task summaries exclude legacy VocabularyPlan rows
 
 ## 过滤、计数与分页
 
-仓储首先按学生、时间和已有可选学科条件过滤，在数据库内按状态汇总，再应用选择的状态与分页。按 `created_at DESC, id DESC` 稳定排序。所有作业类型使用同一时间规则，包括 PeriodicCheckIn 和 VocabularyPlan，不按任务周期、更新时间或计划状态扩展窗口。
+仓储首先按学生、时间和已有可选学科条件过滤，在数据库内按状态汇总，再应用选择的状态与分页。按 `created_at DESC, id DESC` 稳定排序。Normal 与 PeriodicCheckIn 使用同一时间规则，不按任务周期或更新时间扩展窗口；VocabularyPlan 在计数和分页前排除。
 
 响应维持 `success/data` 信封；`data.items`、`data.pageMeta` 保持既有结构，增加 `data.statusCounts`：键 `0` 表示时间范围内全部状态的总数，键 `1/2/3` 对应待提交/已提交/已批阅，缺失键视为 0。状态计数不受选择的状态或当前页影响，`pageMeta.totalCount/totalPages` 则按当前状态过滤后的结果计算。
 

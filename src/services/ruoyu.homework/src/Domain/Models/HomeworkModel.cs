@@ -45,17 +45,6 @@ public class HomeworkModel
     public Guid? OperationId { get; set; }
 }
 
-/// <summary>
-/// One VocabularyPlan assignment target: the student that receives the homework and the
-/// vocabulary learning plan the homework references. Plan existence and ownership are validated
-/// by the Teacher Portal BFF before the request reaches this service.
-/// </summary>
-public class VocabularyPlanAssignmentItem
-{
-    public string StudentId { get; set; } = string.Empty;
-    public Guid PlanId { get; set; }
-}
-
 public class HomeworkDetailModel
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -33,20 +33,13 @@
         <div class="info-header">
           <div class="header-left header-tags">
             <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
-            <span v-if="isVocabularyPlan(record)" class="subject-pill vocab-pill">背单词</span>
           </div>
           <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
         </div>
         <div class="info-body">
           <p class="record-title">{{ record.title || '未命名任务' }}</p>
           <div class="homework-meta">
-            <template v-if="isVocabularyPlan(record)">
-              <span v-if="vocabPlanLabel(record)" class="meta-item">{{ vocabPlanLabel(record) }}</span>
-              <span v-if="vocabDailyLabel(record)" class="meta-item">{{ vocabDailyLabel(record) }}</span>
-              <span v-if="vocabStatusLabel(record)" class="meta-item">{{ vocabStatusLabel(record) }}</span>
-              <span v-if="!record.vocabPlan" class="meta-item">计划信息不可用</span>
-            </template>
-            <template v-else-if="isPeriodicCheckIn(record)">
+            <template v-if="isPeriodicCheckIn(record)">
               <span v-if="record.startDate" class="meta-item">开始：{{ record.startDate }}</span>
               <span v-if="record.periodDays" class="meta-item">连续 {{ record.periodDays }} 天</span>
             </template>
@@ -55,7 +48,6 @@
               <span v-if="record.deadline" class="meta-item">截止：{{ formatDate(record.deadline) }}</span>
             </template>
           </div>
-          <VocabularyPlanStatistics v-if="isVocabularyPlan(record)" :stats="record.vocabStats" :error="record.vocabStatsError" @retry="$emit('retry-statistics')" />
         </div>
       </template>
 
@@ -113,9 +105,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import VocabularyPlanStatistics from './VocabularyPlanStatistics.vue'
 import type { RecordItem, ReanalyzeJobUiStatus } from '@/types'
-import type { VocabPlan } from '@/composables/useVocabulary'
 import { formatTime, getSubjectClass } from '@shared/utils/record'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useLazyImage } from '@shared/composables/useLazyImage'
@@ -125,7 +115,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'retry-statistics': []
   'view-detail': [record: RecordItem]
   'view-images': [record: RecordItem]
 }>()
@@ -151,47 +140,6 @@ const handleImgError = (e: Event) => {
 // 判断是否为 PeriodicCheckIn 任务卡片（type==="homework" 且 taskType==="PeriodicCheckIn"）。
 const isPeriodicCheckIn = (record: RecordItem): boolean => {
   return record.type === 'homework' && record.taskType === 'PeriodicCheckIn'
-}
-
-// 判断是否为背单词（VocabularyPlan）作业卡片。
-const isVocabularyPlan = (record: RecordItem): boolean => {
-  return record.type === 'homework'
-    && (record.taskType === 'VocabularyPlan' || record.homeworkType === 'VocabularyPlan')
-}
-
-// 背单词卡片的计划数据（由 RecordList 按 planId 批量查询后写入；可能为 null）。
-const vocabPlan = (record: RecordItem): VocabPlan | null => {
-  const plan = record.vocabPlan
-  return plan && typeof plan === 'object' ? (plan as VocabPlan) : null
-}
-
-const vocabPlanLabel = (record: RecordItem): string => {
-  const plan = vocabPlan(record)
-  if (!plan) return ''
-  const scope = plan.unitIds && plan.unitIds.length > 0 ? `${plan.unitIds.length} 个单元` : '整本书'
-  return `范围：${scope}`
-}
-
-const vocabDailyLabel = (record: RecordItem): string => {
-  const plan = vocabPlan(record)
-  if (!plan) return ''
-  const total = typeof plan.totalWords === 'number' ? ` / 共 ${plan.totalWords} 词` : ''
-  return `每日 ${plan.dailyNewWords} 词${total}`
-}
-
-const vocabStatusLabel = (record: RecordItem): string => {
-  const plan = vocabPlan(record)
-  if (!plan) return ''
-  switch (plan.status) {
-    case 'Active':
-      return plan.controller === 'Teacher' ? '进行中 · 教师控制' : '进行中 · 学生自控'
-    case 'Completed':
-      return '已完成'
-    case 'Ended':
-      return '已结束'
-    default:
-      return ''
-  }
 }
 
 const isHomework = (record: RecordItem): boolean => record.type === 'homework'
@@ -431,11 +379,6 @@ const handleImageClick = () => {
 .subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
-.subject-pill.vocab-pill {
-  background: var(--color-accent-yellow-bg);
-  color: var(--color-accent-yellow);
-  border-color: var(--color-accent-yellow-border);
-}
 
 .reanalyze-badge {
   display: inline-flex;

@@ -23,7 +23,9 @@ public sealed partial class VocabularyLearningServiceTests
             NewWordsLearned = 7, CompletedAt = completedAt, CreatedAt = completedAt, UpdatedAt = completedAt,
         });
         await _dbContext.SaveChangesAsync();
-        await _planService.EndAsync(historical.Id, VocabPlanActor.AsStudent());
+        var historicalRow = await _dbContext.VocabPlans.SingleAsync(p => p.Id == historical.Id);
+        historicalRow.Status = (int)VocabPlanStatus.Ended;
+        await _dbContext.SaveChangesAsync();
         _scopeReader.Unavailable = true;
 
         var today = await _service.GetTodayAsync(student, Day);
@@ -31,7 +33,7 @@ public sealed partial class VocabularyLearningServiceTests
         Assert.Equal(0, today.LearningRequired);
         Assert.Equal(today.PlanId, (await _service.GetTodayAsync(student, Day)).PlanId);
         Assert.Equal(2, await _dbContext.VocabPlans.CountAsync());
-        Assert.Empty((await _planService.GetStudentPlansAsync(student)).Active!.Segments);
+        Assert.Empty((await _planService.GetStudentPlanAsync(student))!.Segments);
         Assert.Equal(completedAt, (await new VocabPlanDayRepository(_dbContext).FindAsync(historical.Id, Day.AddDays(-2)))!.CompletedAt);
     }
 
@@ -65,7 +67,7 @@ public sealed partial class VocabularyLearningServiceTests
         Assert.NotNull(today.CompletedAt);
         Assert.Equal(0, today.NewWordsLearned);
         Assert.Equal(5, await _dbContext.MemoryCards.CountAsync());
-        Assert.Equal(VocabPlanStatus.Active, (await _planService.GetStudentPlansAsync(plan.StudentId)).Active!.Status);
+        Assert.Equal(VocabPlanStatus.Active, (await _planService.GetStudentPlanAsync(plan.StudentId))!.Status);
         var nextDay = await _service.GetTodayAsync(plan.StudentId, Day.AddDays(1));
         Assert.Null(nextDay.CompletedAt);
         Assert.Equal(2, nextDay.LearningRequired);

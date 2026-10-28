@@ -6,7 +6,7 @@ import { useAuth } from '@/composables/useAuth'
 export type HomeworkStatus = 0 | 1 | 2 | 3
 
 /** 作业类型：Normal 普通作业 / PeriodicCheckIn 打卡任务 */
-export type HomeworkType = 'Normal' | 'PeriodicCheckIn' | 'VocabularyPlan'
+export type HomeworkType = 'Normal' | 'PeriodicCheckIn'
 
 /** 日历每日状态 */
 export type CalendarDayStatus = 'absent' | 'submitted'
@@ -38,7 +38,6 @@ export interface HomeworkView {
   deadline?: string | null
   createdAt: string
   updatedAt?: string | null
-  planId?: string | null
   homeworkType: HomeworkType
   detail: HomeworkDetailView | null
 }

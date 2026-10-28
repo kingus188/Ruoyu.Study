@@ -1,5 +1,5 @@
 // 作业 cards follow the v2 prototype: deadline/grading line, submission footer, score, check-in week and
-// vocabulary progress. Renders the actual HomeworkCard.vue (script + template) and runs the actual
+// ordinary/check-in homework. Renders the actual HomeworkCard.vue (script + template) and runs the actual
 // useHomeworkList/useHomework with controlled responses; only network and auth are replaced.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -98,22 +98,6 @@ test('check-in card shows the window, the seven days ending today and the checke
 
   html = text(await renderCard({ item }))
   assert.match(html, /查看日历/); assert.doesNotMatch(html, /已打卡 \d/, 'no counts before the calendar arrives')
-})
-
-test('vocabulary card shows a progress bar, check-in days and the learning link', async () => {
-  const item = { ...base, id: 'v', subject: 3, title: '核心词汇', homeworkType: 'VocabularyPlan', planId: 'plan', status: 1, detail: null }
-  const stats = { planId: 'plan', missing: false, status: 'Ended', learningProgress: 1.2, learnedWords: 12, totalWords: 10, checkInDays: 2, elapsedDays: 3, checkInRate: 2 / 3, previouslyLearnedWords: 4 }
-  let html = await renderCard({ item, planStats: stats })
-  assert.match(text(html), /背单词/); assert.match(text(html), /已结束/)
-  assert.match(text(html), /12 \/ 10 词 · 120%/); assert.match(html, /width:100%/, 'the bar never overflows')
-  assert.match(text(html), /打卡 2 \/ 3 天 · 66\.7%/); assert.match(text(html), /此前计划已学 4 词/); assert.match(text(html), /进入每日学习/)
-  html = text(await renderCard({ item, planStats: { planId: 'plan', missing: true } }))
-  assert.match(html, /计划不存在/); assert.doesNotMatch(html, /0%/)
-  // ADR-0019 continuous plans: a learned scope on an Active plan keeps reviewing instead of completing.
-  html = text(await renderCard({ item, planStats: { ...stats, status: 'Active', learningProgress: 1 } }))
-  assert.match(html, /新词已学完 · 复习中/); assert.doesNotMatch(html, /已完成/)
-  html = text(await renderCard({ item, planStats: { ...stats, status: 'Active', learningProgress: 0.4 } }))
-  assert.match(html, /进行中/)
 })
 
 function listHarness(respond) {

@@ -76,7 +76,7 @@ public sealed class VocabularyPlanController(
         // count, never end the plan (ADR-0019 continuous plans).
         if (Text(plan["controller"]) == "Teacher")
         {
-            if (end || body.ContainsKey("bookId") || body.ContainsKey("unitIds")
+            if (body.ContainsKey("bookId") || body.ContainsKey("unitIds")
                 || (!body.ContainsKey("segments") && !body.ContainsKey("dailyNewWords"))
                 || plan["dailyNewWords"] is not JsonValue daily || !daily.TryGetValue<int>(out var current))
                 return Forbidden();
@@ -86,8 +86,8 @@ public sealed class VocabularyPlanController(
                     : body["dailyNewWords"]!.GetValue<int>() <= current))
                 return Forbidden();
         }
-        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(end ? HttpMethod.Post : HttpMethod.Put,
-            $"plans/{id}" + (end ? "/end" : ""), body, ct));
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Put,
+            $"plans/{id}", body, ct));
     }
 
     private async Task<(string? StudentId, IActionResult? Error)> VerifyAsync(string? requested, CancellationToken ct)

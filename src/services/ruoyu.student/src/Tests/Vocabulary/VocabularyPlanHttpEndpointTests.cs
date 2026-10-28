@@ -37,6 +37,24 @@ public sealed class VocabularyPlanHttpEndpointTests
     ];
 
     [Fact]
+    public async Task CurrentSettingsKeepNullWirePlaceholderWithoutExposingRetiredPlans()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var student = Guid.NewGuid();
+        var retired = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans",
+            new { actor = new { type = "student" }, bookId = "retired-book", dailyNewWords = 20 });
+        await fixture.SeedHistoricalEndAsync(retired.GetProperty("id").GetGuid());
+        var empty = await fixture.GetPlanDataAsync(student);
+        Assert.Equal(JsonValueKind.Null, empty.GetProperty("active").ValueKind);
+        Assert.Equal(JsonValueKind.Null, empty.GetProperty("latestFinished").ValueKind);
+        var current = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans",
+            new { actor = new { type = "student" }, segments = Array.Empty<object>(), dailyNewWords = 12 });
+        var data = await fixture.GetPlanDataAsync(student);
+        Assert.Equal(current.GetProperty("id").GetGuid(), data.GetProperty("active").GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("latestFinished").ValueKind);
+    }
+
+    [Fact]
     public async Task EmptyScopeRoundTripsAsReviewOnlyAndCanLaterGainNewWords()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -287,6 +305,13 @@ public sealed class VocabularyPlanHttpEndpointTests
         public HttpClient Client { get; }
 
         public ProbeChangeRepository Changes { get; }
+
+        public async Task SeedHistoricalEndAsync(Guid id)
+        {
+            var plan = await _dbContext.VocabPlans.SingleAsync(p => p.Id == id);
+            plan.Status = (int)VocabPlanStatus.Ended;
+            await _dbContext.SaveChangesAsync();
+        }
 
         public static async Task<Fixture> CreateAsync()
         {

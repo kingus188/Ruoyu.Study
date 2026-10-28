@@ -6,7 +6,7 @@
 
     <div class="modal-title-section">
       <h2 class="modal-title">背单词计划</h2>
-      <p class="modal-subtitle">{{ taskTitle || studentName || '计划详情' }}</p>
+      <p class="modal-subtitle">{{ studentName || '学习设置' }}</p>
     </div>
 
     <div v-if="loading" class="empty-hint">计划加载中...</div>
@@ -204,9 +204,7 @@ const props = defineProps<{
   visible: boolean
   planId: string | null
   studentId?: string | null
-  homeworkId?: string | null
   studentName?: string | null
-  taskTitle?: string | null
   /** 打开后计划加载完成即进入编辑（背单词概览“调整计划”入口）。 */
   startEditing?: boolean
 }>()
@@ -272,16 +270,7 @@ let autoEditPending = false
 const planStatusLabel = computed(() =>
   vocabPlanStatusLabel(plan.value?.status, stats.value && !stats.value.missing ? stats.value.learningProgress : null) || '未知')
 
-const planStatusClass = computed(() => {
-  switch (plan.value?.status) {
-    case 'Active':
-      return 'active'
-    case 'Completed':
-      return 'completed'
-    default:
-      return 'ended'
-  }
-})
+const planStatusClass = computed(() => plan.value?.status === 'Active' ? 'active' : '')
 
 const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
 const dayLabel = (value: string) => {
@@ -343,6 +332,7 @@ const loadPlan = async () => {
     if (result.success) {
       const loaded = result.data?.find(row => row.id.toLowerCase() === id.toLowerCase()) ?? null
       if (loaded && loaded.studentId.toLowerCase() !== student?.toLowerCase()) throw new Error('Invalid plan owner.')
+      if (loaded && loaded.status !== 'Active') { plan.value = null; loadError.value = '当前学习设置不可用'; return }
       plan.value = loaded
       if (!loaded) loadError.value = '计划不存在'
       if (loaded && autoEditPending) {
@@ -915,17 +905,7 @@ const handleClose = () => {
   border: 1px solid var(--color-accent-green-border);
 }
 
-.plan-status-pill.completed {
-  background: var(--color-accent-blue-bg);
-  color: var(--color-accent-blue);
-  border: 1px solid var(--color-accent-blue-border);
-}
 
-.plan-status-pill.ended {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
-}
 
 .controller-note {
   display: flex;

@@ -21,13 +21,13 @@ internal static class VocabularyStatisticsProjection
     public static JsonNode PlanPair(JsonNode? node, Guid student)
     {
         var data = Object(node);
-        if (!data.ContainsKey("active") || !data.ContainsKey("latestFinished")) throw Invalid();
-        var result = new JsonObject();
-        foreach (var key in new[] { "active", "latestFinished" })
+        if (!data.ContainsKey("active")) throw Invalid();
+        var result = new JsonObject
         {
-            result[key] = data[key] is null ? null : Plan(Object(data[key]), student);
-            if (data[key] is JsonObject plan && (plan["status"]!.GetValue<string>() == "Active") != (key == "active")) throw Invalid();
-        }
+            ["active"] = data["active"] is null ? null : Plan(Object(data["active"]), student),
+            ["latestFinished"] = null,
+        };
+        if (data["active"] is JsonObject plan && plan["status"]!.GetValue<string>() != "Active") throw Invalid();
         return result;
     }
     public static JsonNode ErrorProne(JsonNode? node, Guid student, int page, int size)
