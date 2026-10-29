@@ -27,6 +27,7 @@ async function layout(page) {
           style[property] !== getComputedStyle(known)[property])) issues.push('input typography differs from known letters')
         if (!/^Inter\b/.test(style.fontFamily)) issues.push('letters do not use the Latin sans typeface')
         if (style.backgroundColor === 'rgba(0, 0, 0, 0)' || style.boxShadow === 'none') issues.push('blank is not a tile')
+        if (input.scrollWidth > input.clientWidth + 1) issues.push('letter clipped in its tile')
         const next = input.nextElementSibling
         if (next?.classList.contains('letter-input') && next.getBoundingClientRect().left - input.getBoundingClientRect().right < 2) issues.push('adjacent blanks touch')
       }

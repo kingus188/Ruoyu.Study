@@ -191,10 +191,11 @@ function fitLetterLayout() {
   const groups = Array.from(row.querySelectorAll<HTMLElement>('.letter-group'))
   const longest = Math.max(1, ...groups.map(group => group.children.length))
   // Given letters keep their natural Inter width; only blanks are fixed tiles, separated so each stays countable.
-  // Budget each slot as a tile or a wide glyph plus the gap, inside the word chip's padding and border.
-  const size = Math.min(34, (row.clientWidth - 28 - (longest - 1) * 3) / (longest * 0.86))
+  // A tile is one em so wide letters such as m, M and w fit inside it. Budget each slot as a tile or a wide
+  // glyph plus the gap, inside the word chip's padding and border.
+  const size = Math.min(34, (row.clientWidth - 28 - (longest - 1) * 3) / (longest * 0.95))
   row.style.setProperty('--letter-size', `${size}px`)
-  row.style.setProperty('--letter-cell', `${size * 0.82}px`)
+  row.style.setProperty('--letter-cell', `${size}px`)
   const style = getComputedStyle(area)
   const otherHeight = prompt.getBoundingClientRect().height - row.getBoundingClientRect().height
   const available = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - otherHeight
@@ -425,7 +426,7 @@ h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); 
 .audio-row.reserved { visibility: hidden; }
 button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 .audio-message:empty { display: none; }
-.letter-word { --letter-cell: 23px; --letter-size: 28px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.letter-word { --letter-cell: 28px; --letter-size: 28px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
 .letter-word.stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 10px; }
 /* Each word is its own chip: word boundaries never depend on a gap the size of a letter. */
 .letter-group { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 8px 12px; white-space: nowrap; background: var(--color-surface-elevated); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); box-shadow: var(--shadow-rest); }
