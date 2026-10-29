@@ -86,7 +86,7 @@
                         class="letter-input" :class="[letterMark(slot.blank, slot.position), { filled: !!letters[slot.blank] }]" :aria-label="`第 ${wordIndex + 1} 个词，第 ${slot.blank + 1} 个空`"
                         :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
                         :spellcheck="false" inputmode="text" enterkeyhint="done"
-                        @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
+                        @focus="capturedBlanks.delete(slot.blank)" @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
                         @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
                     </template>
                   </span>
@@ -190,14 +190,15 @@ function fitLetterLayout() {
   if (!area?.isConnected || !row?.isConnected || !prompt || !row.clientWidth) return
   const groups = Array.from(row.querySelectorAll<HTMLElement>('.letter-group'))
   const longest = Math.max(1, ...groups.map(group => group.children.length))
-  // Match the monospaced glyph advance so filled letters read as one continuous word.
-  const cell = Math.min(24.4, (row.clientWidth - 4) / longest)
-  row.style.setProperty('--letter-cell', `${cell}px`)
-  row.style.setProperty('--letter-size', `${Math.min(40, cell / 0.61)}px`)
+  // Given letters keep their natural Inter width; only blanks are fixed tiles, separated so each stays countable.
+  // Budget each slot as a tile or a wide glyph plus the gap, inside the word chip's padding and border.
+  const size = Math.min(34, (row.clientWidth - 28 - (longest - 1) * 3) / (longest * 0.86))
+  row.style.setProperty('--letter-size', `${size}px`)
+  row.style.setProperty('--letter-cell', `${size * 0.82}px`)
   const style = getComputedStyle(area)
   const otherHeight = prompt.getBoundingClientRect().height - row.getBoundingClientRect().height
   const available = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - otherHeight
-  const stackedHeight = groups.reduce((height, group) => height + group.getBoundingClientRect().height, 0) + Math.max(0, groups.length - 1) * 16
+  const stackedHeight = groups.reduce((height, group) => height + group.getBoundingClientRect().height, 0) + Math.max(0, groups.length - 1) * 10
   wordsStacked.value = groups.length > 1 && stackedHeight + 4 <= available
   void nextTick(() => {
     // Reflow after a keyboard resize can move the already-focused blank out of view.
@@ -255,12 +256,31 @@ function syncViewport() {
 const layerStyle = computed(() => viewportBox.value && question.value?.direction === 'FillLetters' && questionVisible.value
   ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
 const compactFill = computed(() => question.value?.direction === 'FillLetters' && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
+// A Chinese IME holds the raw keystroke as marked text. The blank keeps that Latin letter and focus moves on,
+// which commits the composition; whatever the IME commits for a captured blank is ignored until it is refocused.
+const capturedBlanks = new Set<number>()
+watch(question, () => capturedBlanks.clear())
+function advanceFrom(index: number, input: HTMLInputElement) {
+  if (letterInputs.has(index + 1)) focusLetter(index + 1)
+  else if (capturedBlanks.has(index)) input.blur()
+}
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
-  if (inputsLocked(owner) || composing.value || (event as InputEvent).isComposing) return
+  if (inputsLocked(owner)) return
   const input = event.target as HTMLInputElement
-  const value = Array.from(input.value).find(character => /^\p{L}$/u.test(character)) ?? ''
+  if (capturedBlanks.has(index)) { input.value = letters.value[index] ?? ''; return }
+  if (composing.value || (event as InputEvent).isComposing) {
+    // The composition text excludes a letter already in the blank; older engines omit it and leave only the field value.
+    const typed = Array.from((event as InputEvent).data || input.value).find(character => /^[a-z]$/i.test(character))
+    if (!typed) return
+    capturedBlanks.add(index); letters.value[index] = typed; composing.value = false
+    advanceFrom(index, input)
+    return
+  }
+  // The letter just typed replaces an existing one wherever the caret was.
+  const isLetter = (character: string) => /^\p{L}$/u.test(character)
+  const value = Array.from((event as InputEvent).data ?? '').filter(isLetter).pop() ?? Array.from(input.value).find(isLetter) ?? ''
   letters.value[index] = value; input.value = value
-  if (value) focusLetter(index + 1)
+  if (value) advanceFrom(index, input)
 }
 function pasteLetters(event: ClipboardEvent, index: number, owner: VocabularyQuestion | null) {
   event.preventDefault()
@@ -277,6 +297,7 @@ function startComposition(owner: VocabularyQuestion | null) {
 function endComposition(event: CompositionEvent, index: number, owner: VocabularyQuestion | null) {
   if (inputsLocked(owner)) return
   composing.value = false
+  if (capturedBlanks.has(index)) { (event.target as HTMLInputElement).value = letters.value[index] ?? ''; return }
   inputLetter(event, index, owner)
 }
 function letterKeydown(event: KeyboardEvent, index: number, owner: VocabularyQuestion | null) {
@@ -340,6 +361,8 @@ onUnmounted(() => {
 })
 </script>
 <style scoped>
+/* The study layer teleports out of .learning on phones, so both carry the token. */
+.learning, .study { --font-latin: 'Inter', var(--font-sans); }
 .learning { width: 100%; color: var(--color-text-primary); }
 .today { display: flex; flex-direction: column; gap: 12px; }
 .card { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
@@ -396,28 +419,29 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 /* Fill questions keep the prompt and word together. */
 .study-main.fill .study-prompt { margin-block: 0; }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
-h3 { margin-top: 6px; font-family: var(--font-display); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+h3 { margin-top: 6px; font-family: var(--font-latin); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); letter-spacing: 0.04em; }
 .audio-row { min-height: 34px; margin-top: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
 .audio-row.reserved { visibility: hidden; }
 button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
 .audio-message:empty { display: none; }
-.letter-word { --letter-cell: 24.4px; --letter-size: 40px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; min-width: 0; }
-.letter-word.stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 16px; }
-.letter-group { display: inline-flex; flex: none; align-items: center; gap: 0; white-space: nowrap; }
-.visible-letter, .letter-input { flex: none; width: var(--letter-cell); height: 50px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font: 500 var(--letter-size)/1 var(--font-mono); letter-spacing: 0; text-align: center; color: var(--color-text-primary); background: transparent; }
-.visible-letter { display: grid; place-items: center; white-space: pre; }
-.visible-letter.punctuation { width: calc(var(--letter-cell) * 0.55); }
-.letter-input { min-width: 0; appearance: none; box-shadow: none; caret-color: var(--color-brand); border-bottom-color: var(--color-border-hover); transition: border-color 0.16s var(--ease-out-quart); }
+.letter-word { --letter-cell: 23px; --letter-size: 28px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.letter-word.stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 10px; }
+/* Each word is its own chip: word boundaries never depend on a gap the size of a letter. */
+.letter-group { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 8px 12px; white-space: nowrap; background: var(--color-surface-elevated); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); box-shadow: var(--shadow-rest); }
+.visible-letter, .letter-input { flex: none; width: var(--letter-cell); height: calc(var(--letter-size) * 1.4); box-sizing: border-box; padding: 0; border: 0; border-radius: 8px; font: 600 var(--letter-size)/1 var(--font-latin); letter-spacing: 0; text-align: center; color: var(--color-text-primary); background: transparent; }
+.visible-letter { display: grid; place-items: center; width: auto; padding-inline: 0.02em; white-space: pre; }
+.visible-letter.punctuation { color: var(--color-text-tertiary); }
+.letter-input { min-width: 0; appearance: none; box-shadow: inset 0 0 0 1.5px var(--color-border-hover); background: var(--color-surface-subtle); caret-color: var(--color-brand); transition: box-shadow 0.16s var(--ease-out-quart), background 0.16s var(--ease-out-quart); }
 /* Override the shared form-field size so entered glyphs match the surrounding word. */
 .letter-input { font-size: var(--letter-size) !important; }
-.letter-input.filled { border-bottom-color: transparent; }
-.letter-input:focus { outline: none; border-bottom-color: var(--color-brand); }
+.letter-input.filled { color: var(--color-brand); background: var(--color-accent-green-bg); box-shadow: inset 0 0 0 1.5px var(--color-accent-green-border); }
+.letter-input:focus { outline: none; background: var(--color-surface-elevated); box-shadow: inset 0 0 0 2px var(--color-brand), 0 0 0 3px var(--color-accent-green-bg); }
 .letter-input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
-.letter-input.correct { color: var(--color-accent-green); border-bottom-color: transparent; }
-.letter-input.wrong { color: var(--color-accent-red); border-bottom-color: var(--color-accent-red); }
+.letter-input.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); box-shadow: inset 0 0 0 1.5px var(--color-accent-green); }
+.letter-input.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); box-shadow: inset 0 0 0 1.5px var(--color-accent-red); }
 .correct-word { margin-top: 10px; text-align: center; overflow-wrap: anywhere; }
-.correct-word strong { font-family: var(--font-display); font-size: 20px; color: var(--color-accent-green); }
+.correct-word strong { font-family: var(--font-latin); font-weight: 600; font-size: 22px; letter-spacing: 0.01em; color: var(--color-accent-green); }
 .correct-word.reserved { visibility: hidden; }
 .options { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .options button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; text-align: left; background: var(--color-surface-elevated); }
@@ -452,7 +476,8 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study[data-compact-fill] .audio-row { margin-top: 6px; }
 .study[data-compact-fill] .audio-row.reserved { min-height: 0; height: 0; margin-top: 0; }
 .study[data-compact-fill] .correct-word.reserved { height: 0; line-height: 0; margin-top: 0; }
-.study[data-compact-fill] .letter-word { row-gap: 16px; }
+.study[data-compact-fill] .letter-word { row-gap: 8px; }
+.study[data-compact-fill] .letter-group { padding-block: 4px; }
 .study[data-compact-fill] .study-foot { padding-block: 5px calc(10px + env(safe-area-inset-bottom)); }
 .study[data-compact-fill] .study-btn { min-height: 44px; }
 @media (min-width: 560px) { .card { padding: 24px; } }

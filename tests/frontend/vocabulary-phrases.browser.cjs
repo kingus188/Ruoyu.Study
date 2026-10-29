@@ -20,12 +20,15 @@ async function layout(page) {
       const children = Array.from(group.children, element => element.getBoundingClientRect())
       if (children.some(element => Math.abs(element.top - children[0].top) > 1)) issues.push('split word')
       const known = group.querySelector('.visible-letter')
+      if (getComputedStyle(group).backgroundColor === 'rgba(0, 0, 0, 0)') issues.push('word is not its own chip')
       for (const input of group.querySelectorAll('.letter-input')) {
         const style = getComputedStyle(input)
         if (known && ['fontSize', 'fontFamily', 'fontWeight', 'lineHeight'].some(property =>
           style[property] !== getComputedStyle(known)[property])) issues.push('input typography differs from known letters')
-        if (['borderTopWidth', 'borderLeftWidth', 'borderRightWidth'].some(property => parseFloat(style[property]) > 0)
-          || style.backgroundColor !== 'rgba(0, 0, 0, 0)') issues.push('letter input is still boxed')
+        if (!/^Inter\b/.test(style.fontFamily)) issues.push('letters do not use the Latin sans typeface')
+        if (style.backgroundColor === 'rgba(0, 0, 0, 0)' || style.boxShadow === 'none') issues.push('blank is not a tile')
+        const next = input.nextElementSibling
+        if (next?.classList.contains('letter-input') && next.getBoundingClientRect().left - input.getBoundingClientRect().right < 2) issues.push('adjacent blanks touch')
       }
     }
     if (layer.querySelector('.study-dir') || /每组是一个词|短语 ·/.test(layer.textContent)) issues.push('redundant question instructions')
@@ -183,10 +186,10 @@ async function screenshot(page, name, options = {}) {
       assert.equal(await word.locator('.letter-input.correct').count(), 5 - wrongCount)
       assert.equal(await word.locator('.correct-word strong').innerText(), 'conversation')
       assert.equal(await blanks.evaluateAll(inputs => inputs.every(input => input.disabled)), true)
-      if (wrongCount) assert.notEqual(await word.locator('.letter-input.wrong').evaluate(input => getComputedStyle(input).borderBottomColor), 'rgba(0, 0, 0, 0)')
+      if (wrongCount) assert.notEqual(await word.locator('.letter-input.wrong').evaluate(input => getComputedStyle(input).backgroundColor), await word.locator('.letter-input.correct').first().evaluate(input => getComputedStyle(input).backgroundColor))
       await layout(word); await word.close()
     }
-    console.log('PASS: continuous word typography and unframed inputs before/after correct and wrong answers; clearing restores empty blanks')
+    console.log('PASS: shared Inter typography, separate blank tiles and word chips before/after correct and wrong answers; clearing restores empty blanks')
 
     const resizing = await open(390, 844, true, 'five')
     await resizing.setViewportSize({ width: 390, height: 355 })

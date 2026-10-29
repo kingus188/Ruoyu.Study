@@ -397,7 +397,7 @@ function learningUI(h) {
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{},window:browser,document,console:{warn:(...v)=>h.logs.push(v),error:(...v)=>h.logs.push(v),log:(...v)=>h.logs.push(v)}})
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>h.state,useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''},context.exports)
- const make=(tag,text='')=>vue.markRaw({tag,text,props:{},children:[],parent:null,value:'',selected:0,focus(){if(this.props.disabled)return;document.activeElement=this;this.props.onFocus?.({target:this})},select(){this.selected++},scrollIntoView(options){scrolls.push({tag:this.tag,options})},contains(node){return this===node||this.children.some(child=>child.contains(node))}})
+ const make=(tag,text='')=>vue.markRaw({tag,text,props:{},children:[],parent:null,value:'',selected:0,focus(){if(this.props.disabled)return;document.activeElement=this;this.props.onFocus?.({target:this})},blur(){if(document.activeElement===this)document.activeElement=null},select(){this.selected++},scrollIntoView(options){scrolls.push({tag:this.tag,options})},contains(node){return this===node||this.children.some(child=>child.contains(node))}})
  const body=make('body')
  const renderer=vue.createRenderer({
   createElement:tag=>make(tag),createText:text=>make('#text',text),createComment:text=>make('#comment',text),
@@ -469,6 +469,20 @@ test('fill composition defers input and suppresses Enter, shortcuts and unknown 
  assert.equal(h.state.composing.value,true);assert.equal(h.state.letters.value[0],'N');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
  ui.end(0,'𐐨');await flush();assert.equal(h.state.composing.value,false);assert.equal(h.state.letters.value[0],'𐐨');assert.equal(ui.inputs()[0].value,'𐐨');assert.equal(ui.document.activeElement,ui.inputs()[1])
  ui.key(1,'Enter',{keyCode:229});ui.global('Enter',{keyCode:229});await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
+ ui.dispose();h.dispose()
+})
+test('fill takes the Latin keystroke a Chinese IME is composing, advances and ignores the later commit',async()=>{
+ const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
+ ui.start(0);ui.input(0,'n',{isComposing:true});await flush()
+ assert.equal(h.state.letters.value[0],'n');assert.equal(h.state.composing.value,false);assert.equal(ui.document.activeElement,ui.inputs()[1])
+ // Moving focus commits the composition; a Chinese candidate committed into the captured blank is discarded.
+ ui.input(0,'你');ui.end(0,'你');await flush();assert.equal(h.state.letters.value[0],'n');assert.equal(ui.inputs()[0].value,'n');assert.equal(ui.document.activeElement,ui.inputs()[1])
+ for(const [index,letter] of [[1,'e'],[2,'s'],[3,'t'],[4,'o']]){ui.start(index);ui.input(index,letter,{isComposing:true});await flush()}
+ assert.deepEqual([...h.state.letters.value],['n','e','s','t','o']);assert.equal(ui.document.activeElement,null);assert.equal(ui.button('提交').props.disabled,false)
+ ui.inputs()[0].focus();ui.input(0,'nx',{data:'x'});await flush();assert.equal(h.state.letters.value[0],'x');assert.equal(ui.inputs()[0].value,'x');assert.equal(ui.document.activeElement,ui.inputs()[1])
+ // Composing in a filled blank takes the composed keystroke, not the letter already there.
+ ui.start(1);ui.input(1,'ea',{isComposing:true,data:'a'});await flush();assert.equal(h.state.letters.value[1],'a');assert.equal(ui.document.activeElement,ui.inputs()[2])
+ await ui.click('提交');await flush();assert.deepEqual(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).letters,['x','a','s','t','o'])
  ui.dispose();h.dispose()
 })
 test('fill exact original-case request, duplicate click and network retry preserve the complete immutable action',async()=>{
