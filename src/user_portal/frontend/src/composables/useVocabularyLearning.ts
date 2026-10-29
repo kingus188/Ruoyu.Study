@@ -47,7 +47,7 @@ export function useVocabularyLearning() {
   let audioTimer: ReturnType<typeof setTimeout> | null = null
   let audioFeedbackGeneration = 0
   let manualAudioRequest: AbortController | null = null
-  let manualAudioPlayed = false, automaticAudioAttempted = false
+  let manualAudioPlayed = false, automaticAudioAttempted = false, promptAudioRefused = false
   function clearAudio(clearFeedback = true) {
     audioGeneration++
     audioRequest?.abort(); audioRequest = null; manualAudioRequest = null
@@ -60,9 +60,14 @@ export function useVocabularyLearning() {
     }
   }
   function automaticAudio() {
-    if (!result.value || !questionVisible.value || manualAudioPlayed || automaticAudioAttempted || manualAudioRequest) return
+    const issued = question.value
+    if (!issued || !questionVisible.value || manualAudioPlayed || manualAudioRequest) return
+    // English prompts are read once shown; other directions wait for the score so audio cannot give the answer away.
+    if (!result.value && (issued.direction !== 'EnglishToChinese' || automaticAudioAttempted)) return
+    // A prompt attempt the browser refused gets one retry at the score.
+    if (result.value && automaticAudioAttempted && !promptAudioRefused) return
     // Consume before any asynchronous work, including missing audio or browser refusal.
-    automaticAudioAttempted = true
+    automaticAudioAttempted = true; promptAudioRefused = false
     void initiateAudio('en-US', true)
   }
   async function playAudio(locale: VocabularyAudio['locale']) { await initiateAudio(locale, false) }
@@ -72,7 +77,7 @@ export function useVocabularyLearning() {
       || issued.direction !== 'EnglishToChinese' && !result.value) return
     // A silent attempt must preserve an earlier manual announcement and its deadline.
     clearAudio(!automatic)
-    const epoch = audioGeneration, session = generation, id = studentId.value, questionId = issued.id
+    const epoch = audioGeneration, session = generation, id = studentId.value, questionId = issued.id, promptAttempt = automatic && !result.value
     const controller = new AbortController()
     audioRequest = controller; audioLoading.value = locale
     if (!automatic) manualAudioRequest = controller
@@ -98,13 +103,19 @@ export function useVocabularyLearning() {
       const audio = new Audio(data.url)
       player = audio
       audio.onerror = () => message('发音暂不可用')
-      await audio.play()
+      try { await audio.play() } catch (failure) {
+        // Only the autoplay policy refusal is retried; source and decoding failures would fail again.
+        if (promptAttempt && valid() && (failure as Error | null)?.name === 'NotAllowedError') promptAudioRefused = true
+        throw failure
+      }
       if (!automatic && valid()) manualAudioPlayed = true
     } catch { message('发音暂不可用') }
     finally {
       if (valid()) {
         audioLoading.value = null; audioRequest = null
         if (manualAudioRequest === controller) { manualAudioRequest = null; automaticAudio() }
+        // A refusal that settles after the score takes its retry now.
+        else if (promptAudioRefused && result.value) automaticAudio()
       }
     }
   }
@@ -247,6 +258,7 @@ export function useVocabularyLearning() {
       if (data.status === 'question') {
         freeQuestion.value = free; question.value = data.question; result.value = null; pendingAnswer = null; selectedOption.value = null; answerLocked.value = false
         started = Date.now(); expired.value = false; notice.value = ''; finished.value = null
+        automaticAudio()
       } else {
         // The mode ran out: the completion view replaces the last (already recorded) question.
         question.value = null; result.value = null; pendingAnswer = null; freeQuestion.value = false
@@ -315,7 +327,7 @@ export function useVocabularyLearning() {
     await refresh()
   }
   watch(question, value => {
-    clearAudio(); manualAudioPlayed = false; automaticAudioAttempted = false; composing.value = false
+    clearAudio(); manualAudioPlayed = false; automaticAudioAttempted = false; promptAudioRefused = false; composing.value = false
     letters.value = value?.direction === 'FillLetters' ? (value.pattern ?? []).filter(char => char === null).map(() => '') : []
   }, { flush: 'sync' })
   watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
