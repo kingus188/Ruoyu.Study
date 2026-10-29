@@ -86,7 +86,7 @@
                         class="letter-input" :class="[letterMark(slot.blank, slot.position), { filled: !!letters[slot.blank] }]" :aria-label="`第 ${wordIndex + 1} 个词，第 ${slot.blank + 1} 个空`"
                         :disabled="loading || !!result || expired || answerLocked" autocomplete="off" autocapitalize="off" autocorrect="off"
                         :spellcheck="false" inputmode="text" enterkeyhint="done"
-                        @focus="capturedBlanks.delete(slot.blank)" @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
+                        @input="inputLetter($event, slot.blank, slot.owner)" @paste="pasteLetters($event, slot.blank, slot.owner)"
                         @keydown="letterKeydown($event, slot.blank, slot.owner)" @compositionstart="startComposition(slot.owner)" @compositionend="endComposition($event, slot.blank, slot.owner)" />
                     </template>
                   </span>
@@ -257,31 +257,16 @@ function syncViewport() {
 const layerStyle = computed(() => viewportBox.value && question.value?.direction === 'FillLetters' && questionVisible.value
   ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
 const compactFill = computed(() => question.value?.direction === 'FillLetters' && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
-// A Chinese IME holds the raw keystroke as marked text. The blank keeps that Latin letter and focus moves on,
-// which commits the composition; whatever the IME commits for a captured blank is ignored until it is refocused.
-const capturedBlanks = new Set<number>()
-watch(question, () => capturedBlanks.clear())
-function advanceFrom(index: number, input: HTMLInputElement) {
-  if (letterInputs.has(index + 1)) focusLetter(index + 1)
-  else if (capturedBlanks.has(index)) input.blur()
-}
+// Letters wait for compositionend: moving focus mid-composition lets some WebViews (WeChat) commit the
+// pending keystroke into the next blank as well, so one key would fill two blanks.
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
-  if (inputsLocked(owner)) return
+  if (inputsLocked(owner) || composing.value || (event as InputEvent).isComposing) return
   const input = event.target as HTMLInputElement
-  if (capturedBlanks.has(index)) { input.value = letters.value[index] ?? ''; return }
-  if (composing.value || (event as InputEvent).isComposing) {
-    // The composition text excludes a letter already in the blank; older engines omit it and leave only the field value.
-    const typed = Array.from((event as InputEvent).data || input.value).find(character => /^[a-z]$/i.test(character))
-    if (!typed) return
-    capturedBlanks.add(index); letters.value[index] = typed; composing.value = false
-    advanceFrom(index, input)
-    return
-  }
   // The letter just typed replaces an existing one wherever the caret was.
   const isLetter = (character: string) => /^\p{L}$/u.test(character)
   const value = Array.from((event as InputEvent).data ?? '').filter(isLetter).pop() ?? Array.from(input.value).find(isLetter) ?? ''
   letters.value[index] = value; input.value = value
-  if (value) advanceFrom(index, input)
+  if (value) focusLetter(index + 1)
 }
 function pasteLetters(event: ClipboardEvent, index: number, owner: VocabularyQuestion | null) {
   event.preventDefault()
@@ -298,7 +283,6 @@ function startComposition(owner: VocabularyQuestion | null) {
 function endComposition(event: CompositionEvent, index: number, owner: VocabularyQuestion | null) {
   if (inputsLocked(owner)) return
   composing.value = false
-  if (capturedBlanks.has(index)) { (event.target as HTMLInputElement).value = letters.value[index] ?? ''; return }
   inputLetter(event, index, owner)
 }
 function letterKeydown(event: KeyboardEvent, index: number, owner: VocabularyQuestion | null) {
