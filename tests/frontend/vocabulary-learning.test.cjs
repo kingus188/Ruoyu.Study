@@ -471,18 +471,13 @@ test('fill composition defers input and suppresses Enter, shortcuts and unknown 
  ui.key(1,'Enter',{keyCode:229});ui.global('Enter',{keyCode:229});await flush();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,0)
  ui.dispose();h.dispose()
 })
-test('fill takes the Latin keystroke a Chinese IME is composing, advances and ignores the later commit',async()=>{
+test('fill leaves a composing Latin keystroke in its blank until compositionend; typing over a letter replaces it',async()=>{
  const h=harness(fillFetch),ui=learningUI(h);await flush();await h.state.start('new');await flush()
+ // Moving focus mid-composition made WeChat commit the same keystroke into the next blank too.
  ui.start(0);ui.input(0,'n',{isComposing:true});await flush()
- assert.equal(h.state.letters.value[0],'n');assert.equal(h.state.composing.value,false);assert.equal(ui.document.activeElement,ui.inputs()[1])
- // Moving focus commits the composition; a Chinese candidate committed into the captured blank is discarded.
- ui.input(0,'你');ui.end(0,'你');await flush();assert.equal(h.state.letters.value[0],'n');assert.equal(ui.inputs()[0].value,'n');assert.equal(ui.document.activeElement,ui.inputs()[1])
- for(const [index,letter] of [[1,'e'],[2,'s'],[3,'t'],[4,'o']]){ui.start(index);ui.input(index,letter,{isComposing:true});await flush()}
- assert.deepEqual([...h.state.letters.value],['n','e','s','t','o']);assert.equal(ui.document.activeElement,null);assert.equal(ui.button('提交').props.disabled,false)
+ assert.equal(h.state.letters.value[0],'');assert.equal(h.state.composing.value,true);assert.equal(ui.document.activeElement,ui.inputs()[0])
+ ui.end(0,'n');await flush();assert.deepEqual([...h.state.letters.value],['n','','','','']);assert.equal(h.state.composing.value,false);assert.equal(ui.document.activeElement,ui.inputs()[1])
  ui.inputs()[0].focus();ui.input(0,'nx',{data:'x'});await flush();assert.equal(h.state.letters.value[0],'x');assert.equal(ui.inputs()[0].value,'x');assert.equal(ui.document.activeElement,ui.inputs()[1])
- // Composing in a filled blank takes the composed keystroke, not the letter already there.
- ui.start(1);ui.input(1,'ea',{isComposing:true,data:'a'});await flush();assert.equal(h.state.letters.value[1],'a');assert.equal(ui.document.activeElement,ui.inputs()[2])
- await ui.click('提交');await flush();assert.deepEqual(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).letters,['x','a','s','t','o'])
  ui.dispose();h.dispose()
 })
 test('fill exact original-case request, duplicate click and network retry preserve the complete immutable action',async()=>{
