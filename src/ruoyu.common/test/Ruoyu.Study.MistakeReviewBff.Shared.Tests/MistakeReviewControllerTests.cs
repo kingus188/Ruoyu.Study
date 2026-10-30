@@ -72,6 +72,33 @@ public class MistakeReviewControllerTests : TestBase
     // ========== GET /api/mistake/pending-items ==========
 
     [Fact]
+    public async Task PendingItems_ReturnsAuthorizedSubjectCountsFromTheSameTraversal()
+    {
+        SetupAuthenticatedClient(); ResetMistakeMock();
+        Factory.MockSubjectResolver.Setup(resolver => resolver.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(new List<int> { 1, 2 });
+        var uploads = new PendingReviewUploadListResult();
+        uploads.Uploads.AddRange(new[]
+        {
+            new PendingReviewUploadDto { SourceUploadId = "one", StudentId = "student", Subject = 1, Grade = 1, PendingCount = 2 },
+            new PendingReviewUploadDto { SourceUploadId = "two", StudentId = "student", Subject = 2, Grade = 1, PendingCount = 3 },
+            new PendingReviewUploadDto { SourceUploadId = "foreign", StudentId = "student", Subject = 3, Grade = 1, PendingCount = 50 },
+        });
+        Factory.MockMistakeClient.Setup(client => client.GetPendingReviewUploadsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<IReadOnlyList<int>?>(), It.IsAny<CancellationToken>())).ReturnsAsync(uploads);
+        Factory.MockMistakeClient.Setup(client => client.GetMistakeItemsByUploadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemsByUploadResult());
+        using var response = await Client.GetAsync("/api/mistake/pending-items?subjects=2");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var body = document.RootElement;
+        body.GetProperty("total").GetInt32().Should().Be(3);
+        body.GetProperty("allSubjectsTotal").GetInt32().Should().Be(5);
+        body.GetProperty("subjectCounts").GetProperty("1").GetInt32().Should().Be(2);
+        body.GetProperty("subjectCounts").GetProperty("2").GetInt32().Should().Be(3);
+        body.GetProperty("subjectCounts").TryGetProperty("3", out _).Should().BeFalse();
+        Factory.MockMistakeClient.Verify(client => client.GetMistakeItemsByUploadAsync("foreign", It.IsAny<CancellationToken>()), Times.Never);
+        Factory.MockMistakeClient.Verify(client => client.GetPendingReviewUploadsAsync(It.IsAny<int>(), It.IsAny<int>(), It.Is<IReadOnlyList<int>?>(subjects => subjects != null && subjects.SequenceEqual(new[] { 1, 2 })), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task PendingItems_ReturnsList()
     {
         // Arrange

@@ -65,6 +65,8 @@ public class PendingReviewItemListResponse
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
     public int Total { get; set; }
+    public int AllSubjectsTotal { get; set; }
+    public Dictionary<int, int> SubjectCounts { get; set; } = new();
     public int TotalPages { get; set; }
     public int Page { get; set; }
     public int PageSize { get; set; }

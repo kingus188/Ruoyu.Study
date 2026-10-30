@@ -24,8 +24,8 @@ export interface VocabularyRosterRow {
   studentId: string
   available: boolean
   localDate?: string
-  vocabularySize?: number
-  dueReviews?: number
+  vocabularySize?: number | null
+  dueReviews?: number | null
   plan?: VocabPlan | null
   checkIns?: RosterCheckIns | null
   errorProne?: { total: number; items: RosterErrorWord[] } | null

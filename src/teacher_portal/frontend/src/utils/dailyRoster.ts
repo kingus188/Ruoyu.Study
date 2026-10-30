@@ -48,7 +48,7 @@ export function missedRun(row: VocabularyRosterRow): number {
 }
 
 export function isBacklog(row: VocabularyRosterRow): boolean {
-  return !!row.plan && row.dueReviews !== undefined && row.dueReviews >= BACKLOG_GROUPS * row.plan.dailyNewWords
+  return !!row.plan && row.dueReviews != null && row.dueReviews >= BACKLOG_GROUPS * row.plan.dailyNewWords
 }
 
 export function vocabularyFlags(row: VocabularyRosterRow): RosterFlag[] {
@@ -76,9 +76,9 @@ export const VOCABULARY_FILTERS: { id: VocabularyFilter; label: string }[] = [
 export function matchesVocabularyFilter(row: VocabularyRosterRow, filter: VocabularyFilter): boolean {
   if (filter === 'all') return true
   if (filter === 'attention') return vocabularyFlags(row).length > 0
-  if (!row.available) return false
   if (filter === 'missed') return !!row.checkIns && checkInState(row, shiftDate(row.checkIns.today, -1)) === 'missed'
   if (filter === 'today') return !!row.checkIns && checkInState(row, row.checkIns.today) === 'checkedIn'
+  if (!row.available) return false
   if (filter === 'backlog') return isBacklog(row)
   return !row.plan
 }

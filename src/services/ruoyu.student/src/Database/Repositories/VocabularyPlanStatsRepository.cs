@@ -27,7 +27,7 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
             // One plan query also reads each plan's latest reactivate and the latest complete before it (ADR-0019 continuous plans).
             await using (var rows = await ExecuteReaderAsync(context, """
                 SELECT p.id, p.student_id, p.book_id, p.unit_ids, p.segments, p.status::integer, p.total_words, p.created_at, p.updated_at,
-                    r.created_at, c.created_at
+                    r.created_at, c.created_at, p.version
                 FROM vocab_plan p
                 LEFT JOIN LATERAL (SELECT max(created_at) AS created_at FROM vocab_plan_change
                     WHERE plan_id = p.id AND action = 'reactivate') r ON true
@@ -41,7 +41,7 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
                 {
                     var id = reader.GetGuid(0);
                     plans.Add(new VocabPlanModel {
-                        Id = id, StudentId = reader.GetGuid(1),
+                        Id = id, StudentId = reader.GetGuid(1), Version = reader.GetInt32(11),
                         Segments = VocabPlanRepository.DeserializeSegments(reader.GetString(4), reader.GetString(2),
                             reader.IsDBNull(3) ? null : reader.GetString(3)),
                         Status = (VocabPlanStatus)reader.GetInt32(5), TotalWords = reader.GetInt32(6),
@@ -115,13 +115,17 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
                     SELECT (s.ordinality - 1)::integer AS scope_id, k.word_key, k.meaning_key
                     FROM jsonb_array_elements(CAST({0} AS jsonb)->'scopes') WITH ORDINALITY s(keys, ordinality)
                     CROSS JOIN LATERAL jsonb_to_recordset(s.keys) k(word_key text, meaning_key text)
+                ), matching_cards AS MATERIALIZED (
+                    SELECT q.student_id, q.scope_id, c.word_key, c.first_learned_plan_id
+                    FROM (SELECT DISTINCT student_id, scope_id FROM requested) q
+                    JOIN scope_keys k ON k.scope_id = q.scope_id
+                    JOIN vocab_memory_card c ON c.student_id = q.student_id
+                        AND c.word_key = k.word_key AND c.meaning_key = k.meaning_key
                 )
                 SELECT q.plan_id, count(DISTINCT c.word_key)::integer,
                     count(DISTINCT c.word_key) FILTER (WHERE c.first_learned_plan_id IS NOT NULL
                         AND c.first_learned_plan_id <> q.plan_id)::integer
-                FROM requested q JOIN scope_keys k ON k.scope_id = q.scope_id
-                JOIN vocab_memory_card c ON c.student_id = q.student_id
-                    AND c.word_key = k.word_key AND c.meaning_key = k.meaning_key
+                FROM requested q JOIN matching_cards c ON c.student_id = q.student_id AND c.scope_id = q.scope_id
                 GROUP BY q.plan_id
                 """, payload, cancellationToken).ConfigureAwait(false))
             {

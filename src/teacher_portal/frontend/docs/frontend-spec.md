@@ -131,7 +131,7 @@ PortalShell（共享布局）
 | 日常 | 全部管辖学生的背单词 / 听课文名单与提醒；点学生打开详情（打卡月历、背单词概览或听课日历），行内调整或开启设置，支持批量设置；该页顶栏不显示学生切换 |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
-**导航角标**：“审核”显示待审核总数（`pending-items?page=1&pageSize=1` 的 `total`，跨学生、跨授权学科）；“作业”显示当前学生待批阅的作业数（`/api/homework?studentId=&status=2&page=1&size=1` 的 `totalCount`）。登录、切换学生、切换一级页以及完成错题审核或作业批阅后刷新；读取失败或为 0 时不显示角标。
+**导航角标**：“审核”显示待审核总数（`pending-items?page=1&pageSize=1` 的 `total`，跨学生、跨授权学科）；“作业”显示当前学生待批阅的作业数（`/api/homework?studentId=&status=2&page=1&size=1` 的 `totalCount`）。登录、切换学生以及完成错题审核或作业批阅后刷新；切换一级页不重复读取角标，新一轮刷新取消旧请求；读取失败或为 0 时不显示角标。
 
 ### 2.1 作业批改入口（2026-10 UI 调整）
 
@@ -151,7 +151,7 @@ PortalShell（共享布局）
 | 编辑学科/年级 | 详情页可修改学科和年级 |
 | 确认错题 | 点击"确认"按钮，调用 `POST /api/mistake/review-item` |
 | 退回错题 | 点击"退回"按钮，弹出退回原因模态框，填写后调用 `POST /api/mistake/review-item`（status=3，含 returnReason） |
-| 科目筛选 | 按教师负责的科目筛选待审核错题；多科目教师的“全部”和每个科目后显示待审核条数。条数用 `pending-items?page=1&pageSize=1`（分别不带和带 `subjects`）的 `total` 读取，与列表并行请求；读取失败只隐藏数字，不影响列表 |
+| 科目筛选 | 按教师负责的科目筛选待审核错题；多科目教师的“全部”和每个科目后显示待审核条数。条数直接使用列表响应中的 `allSubjectsTotal` 与 `subjectCounts`，只涵盖教师授权学科；不再为每个学科另发计数请求；计数缺失时只隐藏数字，不影响列表 |
 
 **审核详情页布局（ReviewDetail）**：
 ```
@@ -508,3 +508,12 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
 
 连续切换使用现有登录表单和各门户独立凭据；完整接口、权限和兼容规则见[同域连续切换](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。
+
+## Daily and review request budgets
+
+Daily loads only the visible vocabulary/listening roster. Closing a read-only student drawer
+does not reload the class; successful settings writes still refresh it. An unavailable vocabulary
+overview does not hide independently available check-ins. Navigation badges refresh on login,
+student changes and completed reviews, not each tab switch; superseded badge requests are aborted.
+Pending-review list responses carry all authorized subject counts, so that list does not issue
+additional per-subject page-size-one queries.

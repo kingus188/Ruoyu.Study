@@ -59,6 +59,21 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
         """);
 
     [Fact]
+    public async Task CatalogWaitRunsOutsideTheDatabaseTransaction()
+    {
+        await using var database = await Database.CreateAsync();
+        var plan = await SeedPlanAsync(database, database.StudentId);
+        await using var context = database.Context();
+        var scope = new Scope { BeforeRead = _ =>
+        {
+            Assert.Null(context.Database.CurrentTransaction);
+            Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+            return Task.CompletedTask;
+        } };
+        Assert.False(Assert.Single(await Service(context, scope).GetAsync([plan])).Missing);
+    }
+
+    [Fact]
     public async Task ExactCompositeKeysFirstPlanAndCalendarWindowAreReadOnlyAndStudentIsolated()
     {
         await using var db = await Database.CreateAsync();
@@ -86,12 +101,42 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
         Assert.Equal(3, results[2].LearnedWords); Assert.Equal(1, results[2].PreviouslyLearnedWords); Assert.Equal(1.5, results[2].LearningProgress);
         Assert.Equal(2, results[2].CheckInDays); Assert.Equal(3, results[2].ElapsedDays); Assert.Equal(2d / 3, results[2].CheckInRate);
         Assert.Equal(1, results[1].ElapsedDays); Assert.Equal(1, results[1].CheckInDays); Assert.True(results[3].Missing);
-        Assert.Equal(3, counter.Selects); Assert.Equal(4, counter.Commands); Assert.Equal(2, scope.Reads);
+        Assert.Equal(4, counter.Selects); Assert.Equal(6, counter.Commands); Assert.Equal(2, scope.Reads);
         Assert.Empty(context.ChangeTracker.Entries()); Assert.Null(context.Database.CurrentTransaction);
         Assert.Equal(before, await db.FingerprintAsync());
         var east = await Service(context, scope).GetAsync([old], 840); Assert.Equal(1, east[0].ElapsedDays); Assert.Equal(1, east[0].CheckInDays);
         var west = await Service(context, scope).GetAsync([old], -720); Assert.Equal(1, west[0].ElapsedDays); Assert.Equal(1, west[0].CheckInDays);
     }
+    [Fact]
+    public async Task SharedScopesCountMixedFirstOwnersWithoutCrossingStudents()
+    {
+        await using var db = await Database.CreateAsync();
+        var other = Guid.NewGuid();
+        await db.ExecuteAsync($"INSERT INTO student_profile(id,name,grade,created_at,updated_at) VALUES ('{other}','other',3,now(),now())");
+        var first = await SeedPlanAsync(db, db.StudentId, status: 3);
+        var second = await SeedPlanAsync(db, db.StudentId, status: 3);
+        var foreign = await SeedPlanAsync(db, other, status: 3);
+        await SeedCardAsync(db, db.StudentId, "mixed", "a", first);
+        await SeedCardAsync(db, db.StudentId, "mixed", "b", second);
+        await SeedCardAsync(db, db.StudentId, "own", "a", first);
+        await SeedCardAsync(db, db.StudentId, "own", "b", null);
+        await SeedCardAsync(db, db.StudentId, "legacy", "a", null);
+        await SeedCardAsync(db, db.StudentId, "outside", "a", second);
+        await SeedCardAsync(db, other, "mixed", "a", foreign);
+        var scope = new Scope { Entries = [Entry("mixed", "a"), Entry("mixed", "b"),
+            Entry("own", "a"), Entry("own", "b"), Entry("legacy", "a")] };
+        var before = await db.FingerprintAsync();
+        var counter = new Counter();
+        await using var context = db.Context(counter);
+        var results = await Service(context, scope).GetAsync([first, second, foreign]);
+        Assert.Equal(new int?[] { 3, 3, 1 }, results.Select(result => result.LearnedWords));
+        Assert.Equal(new int?[] { 1, 2, 0 }, results.Select(result => result.PreviouslyLearnedWords));
+        Assert.Equal(1, scope.Reads);
+        Assert.Equal(4, counter.Selects); Assert.Equal(6, counter.Commands);
+        Assert.Empty(context.ChangeTracker.Entries());
+        Assert.Equal(before, await db.FingerprintAsync());
+    }
+
     [Fact]
     public async Task ArchivedCheckInsDeduplicateBeforeCreationAndRespectStudentStatusAndToday()
     {
@@ -137,7 +182,7 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
             }
         };
         await using var context = db.Context(); var first = Assert.Single(await Service(context, scope).GetAsync([plan]));
-        Assert.Equal(10, first.TotalWords); Assert.Equal(1, first.LearnedWords); Assert.Equal(1, first.CheckInDays);
+        Assert.Equal(20, first.TotalWords); Assert.Equal(2, first.LearnedWords); Assert.Equal(2, first.CheckInDays);
         scope.BeforeRead = null; var second = Assert.Single(await Service(context, scope).GetAsync([plan]));
         Assert.Equal(20, second.TotalWords); Assert.Equal(2, second.LearnedWords); Assert.Equal(2, second.CheckInDays);
     }
@@ -198,7 +243,7 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
                 Assert.Equal(.5, data[i].GetProperty("learningProgress").GetDouble());
             }
             output.WriteLine($"plans={size}; {(iteration == 0 ? "cold" : "warm")} complete HTTP ms={timer.Elapsed.TotalMilliseconds:F2}; with JSON/assertions ms={timer.Elapsed.TotalMilliseconds + validation.Elapsed.TotalMilliseconds:F2}; SELECT={counter.Selects}; commands={counter.Commands}; scopes=1; catalog pages={catalog.Requests}; SQLms=[{string.Join(",", counter.SqlMilliseconds.Select(t => t.ToString("F2")))}]");
-            Assert.Equal(3, counter.Selects); Assert.Equal(4, counter.Commands); Assert.Equal(2, catalog.Requests);
+            Assert.Equal(4, counter.Selects); Assert.Equal(6, counter.Commands); Assert.Equal(2, catalog.Requests);
             Assert.True(timer.Elapsed.TotalMilliseconds < 500, $"Complete HTTP took {timer.Elapsed.TotalMilliseconds:F2} ms.");
         }
         Assert.Equal(before, await db.FingerprintAsync()); Assert.Equal(5000, await db.CountAsync("vocab_memory_card")); Assert.Equal(20000, await db.CountAsync("vocab_review_log"));

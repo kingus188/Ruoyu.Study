@@ -11,6 +11,7 @@ from pathlib import Path
 
 PROJECT = "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
 TIMING_TESTS = (
+    "Ruoyu.Study.Student.Domain.Tests.VocabularyOverviewPostgresTests.CompleteHttpOverviewWith5000CardsAnd20000LogsHasConstantSqlAndBoundedLatency",
     "Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.ColdSinglePlanCompleteHttpUnder500ms",
     "Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.Cold100PlansCompleteHttpUnder500ms",
     "Ruoyu.Study.Student.Domain.Tests.VocabularyErrorPronePostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards20000LogsAnd15000AttemptsStayUnder500ms",

@@ -563,7 +563,7 @@ const loadRecords = async () => {
   isLoading.value = true
   listError.value = ''
   try {
-    if (category === 'pending') await Promise.all([loadPendingItems(context), loadSubjectCounts(context, 'pending')])
+    if (category === 'pending') await loadPendingItems(context)
     else if (category === 'mistake') await Promise.all([loadMistakeRecords(context), loadSubjectCounts(context, 'mistake')])
     else if (category === 'homework') await loadHomeworkRecords(context)
     if (!context.current()) return
@@ -601,6 +601,9 @@ const loadPendingItems = async (context: ListRequest) => {
       type: 'pending',
       status: 'pending',
     }))
+    subjectCounts.value = result.subjectCounts && typeof result.allSubjectsTotal === 'number'
+      ? { all: result.allSubjectsTotal, bySubject: result.subjectCounts }
+      : null
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
   } else { throw new Error('List unavailable.') }

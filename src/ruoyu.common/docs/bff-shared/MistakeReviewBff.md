@@ -99,3 +99,16 @@ pending-items 任一来源取数失败，立即终止当前完整页的成功响
 实际 HTTP 客户端按[固定机器合同](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md)检查受管 review：202 内层 false 保留 operationId/returnState/errorKind 并显示“退回处理中，请稍后重试”，只有 durable Completed 的 200/内层 true 显示成功。不得以外层 success 或 HTTP 成功码代替终态；未知/缺失/矛盾字段进入安全 502。身份、reviewer 绑定、来源交接与永久 pins 沿原 producer guards。
 
 共享 controller 测试及 Teacher/Assistant 实际 Program 的 DI/HTTP 专项覆盖全部 action，包括发送/读取/RequestAborted 取消、并发请求隔离、故障停止后续 I/O 和 TCP DELETE 断响应。回退须使用完整 Portal 版本；旧版本错误报告与新负向断言的边界见共享 HTTP client 文档。
+
+## Pending queue counts
+
+`GET /api/mistake/pending-items` additionally returns `allSubjectsTotal` and `subjectCounts`
+(keyed by the teacher's authorized subject IDs, including zero counts). The BFF derives them
+from the same authorized upload-summary traversal, then applies the requested subject filter
+to the existing list/total/page. It never counts or fetches details outside authorized subjects.
+Teacher Portal uses these aggregates instead of one extra list request per subject. Mistake
+performs upload grouping, count and paging in PostgreSQL and propagates request cancellation
+to database queries. The existing item ordering and pagination contract remains unchanged.
+
+Pending-upload offsets use 64-bit arithmetic. A page beyond the grouped total returns an empty
+list with the same total and skips the page query, including very large positive page numbers.

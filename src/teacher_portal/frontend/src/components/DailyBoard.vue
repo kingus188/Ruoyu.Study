@@ -250,7 +250,7 @@
           <span v-for="flag in drawerEntry.flags" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
         </span>
         <template v-if="module === 'vocabulary'">
-          <VocabularyCheckInMonth v-if="drawerEntry.vocabulary?.available" :student-id="drawerEntry.id" :today="drawerEntry.vocabulary.checkIns?.today ?? drawerEntry.vocabulary.localDate ?? today" />
+          <VocabularyCheckInMonth v-if="drawerEntry.vocabulary?.checkIns || drawerEntry.vocabulary?.available" :student-id="drawerEntry.id" :today="drawerEntry.vocabulary.checkIns?.today ?? drawerEntry.vocabulary.localDate ?? today" />
           <RecordList :key="drawerEntry.id" class="sd-overview" category="homework" embedded view-mode="vocabulary" />
         </template>
         <ListeningCalendar v-else :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
@@ -315,9 +315,9 @@ interface Stat { label: string; value: number | string; of?: number; unit: strin
 
 const { students, selectStudent, apiFetch } = useAuth()
 const module = ref<Module>('vocabulary')
-// Both rosters load while the page is open so each tab can show yesterday's count.
-const vocabulary = useDailyRoster<VocabularyRosterRow>('/api/admin/vocabulary/roster', ref(true))
-const listening = useDailyRoster<ListeningRosterRow>('/api/admin/textbook-audio/roster', ref(true))
+// Read only the visible module; opening Daily must not fan out both full class rosters.
+const vocabulary = useDailyRoster<VocabularyRosterRow>('/api/admin/vocabulary/roster', computed(() => module.value === 'vocabulary'))
+const listening = useDailyRoster<ListeningRosterRow>('/api/admin/textbook-audio/roster', computed(() => module.value === 'listening'))
 const roster = computed(() => module.value === 'vocabulary' ? vocabulary : listening)
 const hasEnglish = vocabulary.hasEnglish
 const error = computed(() => roster.value.error.value)
@@ -361,7 +361,7 @@ const vocabularyEntry = (row: VocabularyRosterRow): Entry => {
   return {
     id: row.studentId,
     name: student?.name || '学生',
-    sub: !row.available ? '暂时无法读取' : row.plan ? `每组 ${row.plan.dailyNewWords} 词 · ${row.plan.controller === 'Teacher' ? '教师安排' : '学生自控'}${planSegments(row.plan).length ? '' : ' · 只复习'}` : '还没有学习设置',
+    sub: !row.available ? row.checkIns ? '概览暂不可用 · 打卡记录已读取' : '暂时无法读取' : row.plan ? `每组 ${row.plan.dailyNewWords} 词 · ${row.plan.controller === 'Teacher' ? '教师安排' : '学生自控'}${planSegments(row.plan).length ? '' : ' · 只复习'}` : '还没有学习设置',
     flags: vocabularyFlags(row),
     week,
     weekText: week.map(day => `${day.date} ${day.label}`).join('，'),

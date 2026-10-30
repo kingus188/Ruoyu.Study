@@ -189,16 +189,17 @@ cd src/assistant_portal/frontend && npm run build
 
 #### Student HTTP 性能进程边界
 
-Student 项目由 `scripts/run_student_tests.py` 顺序启动四个独立 `dotnet test` 进程，均使用本次 Release 构建和 `--no-build`：
+Student 项目由 `scripts/run_student_tests.py` 顺序启动五个独立 `dotnet test` 进程，均使用本次 Release 构建和 `--no-build`：
 
-1. 普通组：仅按完整 `FullyQualifiedName!=...` 排除下列三个方法；其余已有和未来新增测试自动保留。
-2. `Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.ColdSinglePlanCompleteHttpUnder500ms`
-3. `Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.Cold100PlansCompleteHttpUnder500ms`
-4. `Ruoyu.Study.Student.Domain.Tests.VocabularyErrorPronePostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards20000LogsAnd15000AttemptsStayUnder500ms`
+1. 普通组：仅按完整 `FullyQualifiedName!=...` 排除下列四个方法；其余已有和未来新增测试自动保留。
+2. `Ruoyu.Study.Student.Domain.Tests.VocabularyOverviewPostgresTests.CompleteHttpOverviewWith5000CardsAnd20000LogsHasConstantSqlAndBoundedLatency`
+3. `Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.ColdSinglePlanCompleteHttpUnder500ms`
+4. `Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.Cold100PlansCompleteHttpUnder500ms`
+5. `Ruoyu.Study.Student.Domain.Tests.VocabularyErrorPronePostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards20000LogsAnd15000AttemptsStayUnder500ms`
 
-后三组使用精确 `FullyQualifiedName=...`，每组必须有且只有该方法的一次通过记录。runner 校验每次新建的 TRX，拒绝缺失/空报告、错误方法、额外结果或跳过的性能用例；VSTest 的零匹配成功不能通过门禁。普通组也必须产生实际测试记录。任一组失败仍继续记录其余组，最终整体失败；没有自动重试或预热。
+后四组使用精确 `FullyQualifiedName=...`，每组必须有且只有该方法的一次通过记录。runner 校验每次新建的 TRX，拒绝缺失/空报告、错误方法、额外结果或跳过的性能用例；VSTest 的零匹配成功不能通过门禁。普通组也必须产生实际测试记录。任一组失败仍继续记录其余组，最终整体失败；没有自动重试或预热。
 
-四组合计为完整 Student 覆盖，不能把普通组计数单独称为完整结果，也不固定总数。性能日志保留原冷请求及五次暖请求；[PlanStats](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md#验证入口) 和 [ErrorProne](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md#验证入口) 的真实 PG、数据量、HTTP/JSON/SQL 断言及每次500ms要求不变。运行方须为计时组提供隔离的资源窗口；任意外部负载下的确定性延迟不在保证内。首次失败应保留并调查，不能以重复运行覆盖记录。
+五组合计为完整 Student 覆盖，不能把普通组计数单独称为完整结果，也不固定总数。性能日志保留原冷请求及五次暖请求；[Overview](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)、[PlanStats](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md#验证入口) 和 [ErrorProne](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md#验证入口) 的真实 PG、数据量、HTTP/JSON/SQL 断言及每次500ms要求不变。运行方须为计时组提供隔离的资源窗口；任意外部负载下的确定性延迟不在保证内。首次失败应保留并调查，不能以重复运行覆盖记录。
 
 这些组与真实 Mistake provider 验证均属于常规必跑测试，`--skip-integration` 不省略它们；`--skip-tests` 才省略整个 .NET 测试阶段。
 
@@ -215,7 +216,7 @@ dotnet test --configuration Release --verbosity normal
 # 仓库根目录：已有本次 Release 构建时，完整 Student 分组验收
 python3 tests/integration/scripts/run_student_tests.py Release
 
-# 标准快速入口（包含四个 Student 组及真实 provider）
+# 标准快速入口（包含五个 Student 组及真实 provider）
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
 ```
 

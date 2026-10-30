@@ -9,7 +9,7 @@ namespace TeacherWebApi.Services;
 /// makes one request instead of one per student. A failed read marks that part unavailable (null)
 /// rather than reporting zeros; Student still owns every count and calendar state.
 /// </summary>
-public sealed class DailyRosterService(VocabularyStatisticsProxyService statistics, ListeningCalendarProxy listening)
+public sealed class DailyRosterService(VocabularyStatisticsProxyService statistics, ListeningCalendarProxy listening, TimeProvider? clock = null)
 {
     /// <summary>Concurrent students; each student issues up to three reads.</summary>
     private const int Concurrency = 4;
@@ -42,7 +42,7 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
         }
         foreach (var row in rows.Where(row => row["available"]!.GetValue<bool>()))
             row["progress"] = row["plan"] is JsonObject plan && progress.TryGetValue(Guid.Parse(plan["id"]!.GetValue<string>()), out var value) ? value : null;
-        return new JsonObject { ["students"] = new JsonArray(rows.Cast<JsonNode?>().ToArray()) };
+        return new JsonObject { ["students"] = new JsonArray(rows.Cast<JsonNode?>().ToArray()), ["unavailableCount"] = rows.Count(row => !row["available"]!.GetValue<bool>()) };
     }
 
     public async Task<JsonObject> ListeningAsync(IReadOnlyList<Guid> students, CancellationToken ct) =>
@@ -52,24 +52,25 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
     {
         var overview = await statistics.TryReadDataAsync(HttpMethod.Get, $"students/{student}/overview?tzOffsetMinutes=480", null,
             node => VocabularyStatisticsProjection.Overview(node, student, 480), ct);
-        if (overview is null) return Unavailable(student);
-        var today = DateOnly.ParseExact(overview["localDate"]!.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var today = overview is null
+            ? DateOnly.FromDateTime((clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(8))
+            : DateOnly.ParseExact(overview["localDate"]!.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var from = today.AddDays(-RecentDays);
         var checkIns = statistics.TryReadDataAsync(HttpMethod.Get,
             $"students/{student}/check-ins?from={Day(from)}&to={Day(today)}&tzOffsetMinutes=480", null,
             node => VocabularyStatisticsProjection.CheckIns(node, student, from, today), ct);
-        var errorProne = statistics.TryReadDataAsync(HttpMethod.Get,
+        var errorProne = overview is null ? Task.FromResult<JsonNode?>(null) : statistics.TryReadDataAsync(HttpMethod.Get,
             $"students/{student}/error-prone?page=1&size={ErrorProneSize.ToString(CultureInfo.InvariantCulture)}", null,
             node => VocabularyStatisticsProjection.ErrorProneSummary(node, student, ErrorProneSize), ct);
         await Task.WhenAll(checkIns, errorProne);
         return new JsonObject
         {
             ["studentId"] = student.ToString(),
-            ["available"] = true,
+            ["available"] = overview is not null,
             ["localDate"] = Day(today),
-            ["vocabularySize"] = overview["vocabularySize"]!.DeepClone(),
-            ["dueReviews"] = overview["dueReviews"]!.DeepClone(),
-            ["plan"] = overview["plan"]?.DeepClone(),
+            ["vocabularySize"] = overview?["vocabularySize"]?.DeepClone(),
+            ["dueReviews"] = overview?["dueReviews"]?.DeepClone(),
+            ["plan"] = overview?["plan"]?.DeepClone(),
             ["checkIns"] = checkIns.Result,
             ["errorProne"] = errorProne.Result,
         };

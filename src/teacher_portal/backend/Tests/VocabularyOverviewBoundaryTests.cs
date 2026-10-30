@@ -338,6 +338,10 @@ public sealed partial class VocabularyOverviewBoundaryTests
             var database = "vocabulary-overview-" + Guid.NewGuid();
             builder.ConfigureTestServices(services =>
             {
+                services.RemoveAll<TimeProvider>();
+                var clock = new Mock<TimeProvider>();
+                clock.Setup(c => c.GetUtcNow()).Returns(DateTimeOffset.Parse("2026-10-11T00:00:00Z"));
+                services.AddSingleton(clock.Object);
                 services.RemoveAll<DbContextOptions<TeacherDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>(); services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(database));
                 services.RemoveAll<TeacherDbService>(); services.AddSingleton(Teachers.Object);

@@ -10,6 +10,20 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 public sealed class VocabularyPlanStatsServiceTests
 {
     [Fact]
+    public async Task RepeatedPlanChangesFailAfterTwoAttemptsWithoutMixedCounts()
+    {
+        var plan = Plan();
+        var repository = new Repository { OnOpen = _ => { plan.Version++; return [plan]; } };
+        var scope = new Scope();
+        await Assert.ThrowsAsync<VocabularyStatisticsUnavailableException>(() =>
+            new VocabularyPlanStatsService(repository, scope, new Clock()).GetAsync([plan.Id]));
+        Assert.Equal(4, repository.Opens);
+        Assert.Equal(4, repository.Disposals);
+        Assert.Empty(repository.Scopes);
+        Assert.Equal(1, scope.Reads);
+    }
+
+    [Fact]
     public async Task DeduplicatesIdsAndPreciseScopeKeysReusesScopesAndPreservesOrderAndMissing()
     {
         var p = Plan(); var second = Plan(); var missing = Guid.NewGuid();
@@ -37,7 +51,7 @@ public sealed class VocabularyPlanStatsServiceTests
         Assert.Equal(2, result[2].PreviouslyLearnedWords);
         Assert.Equal(5, repository.Scopes[0].Keys.Count);
         Assert.Same(repository.Scopes[0].Keys, repository.Scopes[1].Keys);
-        Assert.Equal(1, scope.Reads); Assert.Equal(1, clock.Reads); Assert.Equal(1, repository.Disposals);
+        Assert.Equal(1, scope.Reads); Assert.Equal(1, clock.Reads); Assert.Equal(2, repository.Disposals);
     }
 
     [Fact]

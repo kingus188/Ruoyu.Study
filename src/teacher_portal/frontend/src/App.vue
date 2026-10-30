@@ -164,15 +164,19 @@ const { fetchTeacherTasks } = useHomework()
 const reviewBadge = ref(0)
 const homeworkBadge = ref(0)
 let badgeGeneration = 0
+let badgeController: AbortController | null = null
 const refreshBadges = async () => {
   const generation = ++badgeGeneration
+  badgeController?.abort()
+  const request = new AbortController()
+  badgeController = request
   const student = selectedStudent.value?.id
   if (!isLoggedIn.value) { reviewBadge.value = 0; homeworkBadge.value = 0; return }
   const [review, homework] = await Promise.allSettled([
-    apiFetch('/api/mistake/pending-items?page=1&pageSize=1').then(response => response.json()),
-    student ? fetchTeacherTasks({ studentId: student, status: 2, page: 1, size: 1 }) : Promise.resolve(null),
+    apiFetch('/api/mistake/pending-items?page=1&pageSize=1', { signal: request.signal }).then(response => response.json()),
+    student ? fetchTeacherTasks({ studentId: student, status: 2, page: 1, size: 1 }, request.signal) : Promise.resolve(null),
   ])
-  if (generation !== badgeGeneration) return
+  if (request.signal.aborted || generation !== badgeGeneration) return
   // A failed read hides the badge rather than showing a stale or invented number.
   reviewBadge.value = review.status === 'fulfilled' && review.value?.success ? Number(review.value.total) || 0 : 0
   homeworkBadge.value = homework.status === 'fulfilled' && homework.value?.success ? homework.value.totalCount ?? 0 : 0
@@ -243,7 +247,7 @@ watch(isLoggedIn, loggedIn => {
   if (loggedIn) void loadEnumOptions()
 })
 
-watch(() => [isLoggedIn.value, selectedStudent.value?.id, activeTab.value] as const, () => { void refreshBadges() }, { immediate: true })
+watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => { void refreshBadges() }, { immediate: true })
 
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)

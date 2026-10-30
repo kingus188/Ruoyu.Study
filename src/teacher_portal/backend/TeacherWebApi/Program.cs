@@ -90,11 +90,14 @@ builder.Services.AddHttpClient<VocabularyPlanProxyService>(client =>
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 
+builder.Services.AddSingleton<StudentStatisticsBudget>();
+builder.Services.AddTransient<StudentStatisticsHandler>();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddHttpClient<VocabularyStatisticsProxyService>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
-});
+}).AddHttpMessageHandler<StudentStatisticsHandler>();
 builder.Services.AddScoped<TeacherVocabularyAuthorization>();
 builder.Services.AddScoped<DailyRosterService>();
 
@@ -164,9 +167,11 @@ builder.Services.AddHttpClient(Ruoyu.Study.PortalAuthBff.Shared.Services.Listeni
 {
     client.BaseAddress = new Uri((builder.Configuration["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(5);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+    .AddHttpMessageHandler<StudentStatisticsHandler>();
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<StudentStatisticsBudget>();
 var identityTrust = app.Services
     .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityAuthenticationOptions>>()
     .Value;
@@ -192,6 +197,9 @@ app.Logger.LogInformation("Listening: http://+:{Port}", httpPort);
 if (!string.IsNullOrEmpty(connectionString))
 {
     var csb = new DbConnectionStringBuilder { ConnectionString = connectionString };
+    var pool = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+    app.Logger.LogInformation("Database pool: {Pool}", StartupDiagnosticsFormatter.SummarizePostgreSqlPool(
+        pool.MaxPoolSize, pool.MinPoolSize, pool.ConnectionIdleLifetime, pool.ConnectionPruningInterval, pool.Timeout, pool.Pooling));
     app.Logger.LogInformation("Database: PostgreSQL {Host}:{Port}/{Database}", csb["Host"], csb.TryGetValue("Port", out var dbPort) ? dbPort : "5432", csb["Database"]);
 }
 app.Logger.LogInformation(

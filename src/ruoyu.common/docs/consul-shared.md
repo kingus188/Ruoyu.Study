@@ -134,3 +134,43 @@
 
 - `Identity` 继续保留当前本地实现，后续如需完全脱离仓库，可直接带走，不依赖 `ruoyu.common`
 - 其余服务后续按同一共享项目逐步接入，不再复制粘贴 `Identity` 当前的私有 Consul 代码
+
+## PostgreSQL connection pool budgets
+
+Pool settings are service-private, under `Database:Pool`; do not put one maximum for every
+consumer in the shared Consul KV. Environment variables use double underscores, for example
+`Database__Pool__MaximumSize=6`. Supported keys are:
+
+| Key | Npgsql connection-string option | Valid values |
+| --- | --- | --- |
+| `MaximumSize` | `Maximum Pool Size` | integer >= 1 |
+| `MinimumSize` | `Minimum Pool Size` | integer >= 0, no greater than the maximum |
+| `IdleLifetimeSeconds` | `Connection Idle Lifetime` | integer >= 0 |
+| `PruningIntervalSeconds` | `Connection Pruning Interval` | integer >= 1 |
+| `ConnectionLifetimeSeconds` | `Connection Lifetime` | integer >= 0 |
+| `ConnectionTimeoutSeconds` | `Timeout` | integer 0–1024 |
+| `CommandTimeoutSeconds` | `Command Timeout` | integer >= 0 |
+
+With pooling enabled, idle lifetime must be at least the pruning interval (defaults: 300 and 10 seconds).
+`MaximumSize` limits physical connections only when pooling is enabled. Mixed aliases follow Npgsql's
+last-value-wins rule.
+
+`Database:ApplicationName` optionally sets `Application Name`. It must be nonempty and contain
+no control characters. Explicit service settings override fallback connection-string pool
+options. When shared PostgreSQL credentials are complete, they still replace fallback host,
+port, database and credentials; only the listed pool/timing options, `Pooling` and application
+name survive from the fallback. Without complete shared credentials, the ordinary fallback
+connection string remains supported and receives the same explicit service overrides.
+Malformed values fail startup with a fixed message and no configuration values or inner exception.
+Omitted settings preserve driver defaults; adding this capability alone does not impose a budget.
+
+Startup logs report effective pool sizes, idle/pruning intervals, connection timeout and pooling
+state without credentials. Confirm the effective values after rebuilding every consumer.
+Budget the sum of maximum sizes across every pool and service replica below both the shared
+login role limit and PostgreSQL's total connection limit, leaving room for identity, maintenance
+and migrations. Include background workers and separate pools with different connection strings.
+A closed logical connection usually returns its physical connection to its own pool; that idle
+connection still counts against the login role limit. Shorter transactions and HTTP throttling
+therefore complement pool budgets rather than replacing them. No schema or data migration is
+required. Rollback removes the service-specific overrides and restores the previous application
+version; it does not change database role limits or learning records.

@@ -181,10 +181,12 @@ public sealed partial class VocabularyOverviewBoundaryTests
         using var response = await client.GetAsync("/api/admin/vocabulary/roster");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var rows = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["students"]!.AsArray();
-        rows[1]!.AsObject().Select(pair => pair.Key).Should().BeEquivalentTo("studentId", "available");
+        rows[1]!["checkIns"]!["days"]!.AsArray().Should().HaveCount(8);
+        rows[1]!["vocabularySize"].Should().BeNull();
         rows[1]!["available"]!.GetValue<bool>().Should().BeFalse();
         rows[0]!["available"]!.GetValue<bool>().Should().BeTrue();
-        factory.Calls.Should().NotContain(call => call.Contains($"{Second}/check-ins") || call.Contains($"{Second}/error-prone"));
+        factory.Calls.Should().Contain(call => call.Contains($"{Second}/check-ins"));
+        factory.Calls.Should().NotContain(call => call.Contains($"{Second}/error-prone"));
     }
 
     [Theory]
