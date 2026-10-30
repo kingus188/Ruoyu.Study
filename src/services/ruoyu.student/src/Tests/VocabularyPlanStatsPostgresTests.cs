@@ -108,6 +108,36 @@ public sealed class VocabularyPlanStatsPostgresTests(ITestOutputHelper output)
         var west = await Service(context, scope).GetAsync([old], -720); Assert.Equal(1, west[0].ElapsedDays); Assert.Equal(1, west[0].CheckInDays);
     }
     [Fact]
+    public async Task SharedScopesCountMixedFirstOwnersWithoutCrossingStudents()
+    {
+        await using var db = await Database.CreateAsync();
+        var other = Guid.NewGuid();
+        await db.ExecuteAsync($"INSERT INTO student_profile(id,name,grade,created_at,updated_at) VALUES ('{other}','other',3,now(),now())");
+        var first = await SeedPlanAsync(db, db.StudentId, status: 3);
+        var second = await SeedPlanAsync(db, db.StudentId, status: 3);
+        var foreign = await SeedPlanAsync(db, other, status: 3);
+        await SeedCardAsync(db, db.StudentId, "mixed", "a", first);
+        await SeedCardAsync(db, db.StudentId, "mixed", "b", second);
+        await SeedCardAsync(db, db.StudentId, "own", "a", first);
+        await SeedCardAsync(db, db.StudentId, "own", "b", null);
+        await SeedCardAsync(db, db.StudentId, "legacy", "a", null);
+        await SeedCardAsync(db, db.StudentId, "outside", "a", second);
+        await SeedCardAsync(db, other, "mixed", "a", foreign);
+        var scope = new Scope { Entries = [Entry("mixed", "a"), Entry("mixed", "b"),
+            Entry("own", "a"), Entry("own", "b"), Entry("legacy", "a")] };
+        var before = await db.FingerprintAsync();
+        var counter = new Counter();
+        await using var context = db.Context(counter);
+        var results = await Service(context, scope).GetAsync([first, second, foreign]);
+        Assert.Equal(new int?[] { 3, 3, 1 }, results.Select(result => result.LearnedWords));
+        Assert.Equal(new int?[] { 1, 2, 0 }, results.Select(result => result.PreviouslyLearnedWords));
+        Assert.Equal(1, scope.Reads);
+        Assert.Equal(4, counter.Selects); Assert.Equal(6, counter.Commands);
+        Assert.Empty(context.ChangeTracker.Entries());
+        Assert.Equal(before, await db.FingerprintAsync());
+    }
+
+    [Fact]
     public async Task ArchivedCheckInsDeduplicateBeforeCreationAndRespectStudentStatusAndToday()
     {
         await using var db = await Database.CreateAsync();

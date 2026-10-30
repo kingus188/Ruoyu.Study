@@ -115,13 +115,17 @@ public sealed class VocabularyPlanStatsRepository(StudentDbContext context) : IV
                     SELECT (s.ordinality - 1)::integer AS scope_id, k.word_key, k.meaning_key
                     FROM jsonb_array_elements(CAST({0} AS jsonb)->'scopes') WITH ORDINALITY s(keys, ordinality)
                     CROSS JOIN LATERAL jsonb_to_recordset(s.keys) k(word_key text, meaning_key text)
+                ), matching_cards AS MATERIALIZED (
+                    SELECT q.student_id, q.scope_id, c.word_key, c.first_learned_plan_id
+                    FROM (SELECT DISTINCT student_id, scope_id FROM requested) q
+                    JOIN scope_keys k ON k.scope_id = q.scope_id
+                    JOIN vocab_memory_card c ON c.student_id = q.student_id
+                        AND c.word_key = k.word_key AND c.meaning_key = k.meaning_key
                 )
                 SELECT q.plan_id, count(DISTINCT c.word_key)::integer,
                     count(DISTINCT c.word_key) FILTER (WHERE c.first_learned_plan_id IS NOT NULL
                         AND c.first_learned_plan_id <> q.plan_id)::integer
-                FROM requested q JOIN scope_keys k ON k.scope_id = q.scope_id
-                JOIN vocab_memory_card c ON c.student_id = q.student_id
-                    AND c.word_key = k.word_key AND c.meaning_key = k.meaning_key
+                FROM requested q JOIN matching_cards c ON c.student_id = q.student_id AND c.scope_id = q.scope_id
                 GROUP BY q.plan_id
                 """, payload, cancellationToken).ConfigureAwait(false))
             {

@@ -49,6 +49,7 @@ complete 当天与 reactivate 当天仍计入。没有 reactivate 的计划不�
 
 先在短只读事务中读取候选计划并释放连接，再获取外部词库范围。随后开启新的 `REPEATABLE READ READ ONLY` 事务，重读并比较计划版本、归属、状态、范围和窗口字段，只有一致时才在该快照聚合卡和打卡日期。变化时最多重试一次；持续变化返回固定 503 / `VOCAB_STATISTICS_UNAVAILABLE`。词库等待不持有数据库事务。
 计划查询投影所需列，并以两个 LATERAL 子查询同时读出每个计划最近的 reactivate 与其前最近的 complete 时间；参数化 JSON 关系表按 student_id、word_key、meaning_key 三列匹配，
+卡片先按去重的 `(student_id, scope_id)` 匹配并物化，再关联各计划计算去重单词数和首次学习归属，避免同一学生多个计划重复扫描同一范围。
 SQL 集合聚合按词去重，不拼接复合键，不逐计划/逐词查询。
 正常存在计划时四条数据 SELECT、两次 SET TRANSACTION READ ONLY；版本重试增加有界的元数据读取。全缺失时一条 SELECT。
 沿用现有索引，不读评分日志，不增加迁移或依赖。退出与取消释放事务并回滚，不 SaveChanges。
