@@ -265,8 +265,13 @@ public sealed class LayoutJobPostgresTests
             var job = await service.EnqueueAsync(record.Id, record.ContentRevision, Guid.NewGuid(), "actor-1");
             var client = new FakeLayoutClient();
             await RunUntilAsync(Worker(fixture, client, service),
-                async () => (await service.GetJobAsync(job.JobId))!.Images
-                    .All(image => image.Attempts >= 1 || image.Status == "Failed"), TimeSpan.FromSeconds(30));
+                async () =>
+                {
+                    var current = (await service.GetJobAsync(job.JobId))!;
+                    // Observing the last image precedes ReleaseAsync; stop only after the generation requeues.
+                    return current.Status == "Queued" && current.Images
+                        .All(image => image.Attempts >= 1 || image.Status == "Failed");
+                }, TimeSpan.FromSeconds(30));
 
             var view = (await service.GetJobAsync(job.JobId))!;
             var a = view.Images.Single(image => image.ImagePath == "uploads/layout/a.png");

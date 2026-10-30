@@ -19,6 +19,8 @@ public sealed class StudentStatisticsBudget : IDisposable
 
     public async Task<IDisposable?> TryAcquireAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        if (_gate.Wait(0, ct)) return new Lease(_gate);
         if (Interlocked.Increment(ref _waiting) > _queueLimit)
         { Interlocked.Decrement(ref _waiting); return null; }
         try

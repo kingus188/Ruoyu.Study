@@ -44,6 +44,24 @@ public sealed class StudentStatisticsBudgetTests
     }
 
     [Fact]
+    public async Task CancelledRequestStillPropagatesCancellationWhenTheQueueIsFullAsync()
+    {
+        using var budget = new StudentStatisticsBudget(Configuration(1, 1));
+        using var active = await budget.TryAcquireAsync(default);
+        using var cancellation = new CancellationTokenSource();
+        var waiting = budget.TryAcquireAsync(cancellation.Token);
+        try
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => budget.TryAcquireAsync(new CancellationToken(true)));
+        }
+        finally
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        }
+    }
+
+    [Fact]
     public async Task TransportFailureReleasesTheSharedPermitAsync()
     {
         using var budget = new StudentStatisticsBudget(Configuration(1));

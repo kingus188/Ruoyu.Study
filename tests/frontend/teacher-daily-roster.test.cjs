@@ -76,6 +76,16 @@ test('the class trend counts only students with settings on each day', () => {
   assert.deepEqual(trend.at(-1), { date: TODAY, done: 1, total: 2, today: true })
 })
 
+test('readable check-ins still participate in filters when overview failed', () => {
+  const row = vocab('partial', 'ccccccmc', { available: false, vocabularySize: null, dueReviews: null, plan: null })
+  assert.equal(roster.checkInState(row, TODAY), 'checkedIn')
+  assert.equal(roster.matchesVocabularyFilter(row, 'today'), true)
+  assert.equal(roster.matchesVocabularyFilter(row, 'missed'), true)
+  assert.equal(roster.matchesVocabularyFilter(row, 'unset'), false, 'an unread setting is not an absent setting')
+  assert.equal(roster.matchesVocabularyFilter(row, 'backlog'), false)
+  assert.equal(roster.vocabularySortValue(row, 'mastered'), -1)
+})
+
 test('shared error-prone words need two or more students', () => {
   const rows = [
     vocab('a', 'cccccccc', { errorProne: { total: 2, items: [word('library'), word('receive')] } }),

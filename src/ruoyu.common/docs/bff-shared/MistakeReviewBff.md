@@ -109,3 +109,6 @@ to the existing list/total/page. It never counts or fetches details outside auth
 Teacher Portal uses these aggregates instead of one extra list request per subject. Mistake
 performs upload grouping, count and paging in PostgreSQL and propagates request cancellation
 to database queries. The existing item ordering and pagination contract remains unchanged.
+
+Pending-upload offsets use 64-bit arithmetic. A page beyond the grouped total returns an empty
+list with the same total and skips the page query, including very large positive page numbers.

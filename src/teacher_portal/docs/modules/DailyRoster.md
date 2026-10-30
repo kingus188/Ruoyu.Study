@@ -14,7 +14,7 @@
 
 - 名单路由复用教师身份、英语学科 3 的校验，再由 `IStudentInfoFetcher` 取全部管辖学生；没有关联学生时返回空名单且不调用 Student。未登录 401，无教师身份或英语 403，身份依赖异常固定 503；取消继续传播。查询参数（如 `studentId`）不参与授权或出站。打卡路由沿用单学生三步授权，`from`/`to` 必须各出现一次且为 `yyyy-MM-dd`，否则 400。
 - 名单在 BFF 内逐人调用已有 Student 只读接口，最多 4 名学生并发：背单词每人读概览，再以概览的 `localDate` 读打卡与易错词第一页；概览失败时仍使用 BFF 服务端北京时间读取打卡历史，保留 `localDate`、`checkIns`，其他统计为 null；全部计划的进度合并为每 100 个一次 `plans/stats`，每个计划的归属必须与概览中的学生一致。听课文每人读本月日历，最近 7 天跨月时再读上个月；日期缺漏或重复视为读取失败。
-- 单个学生的概览失败时 `available:false`，但独立可读的打卡历史仍展示；听课日历失败时该行只有 `studentId` 与 `available:false`；概览成功但打卡、易错词或进度失败时，对应字段为 `null`。前端把 `null` 显示为“—”，不当作 0。名单整体保持 200，便于看到其他学生；词汇名单另返回 `unavailableCount`，前端明确提示部分统计不可用。
+- 单个学生的概览失败时 `available:false`，但独立可读的打卡历史仍展示，并参与“今天已完成／昨天未完成”筛选；听课日历失败时该行只有 `studentId` 与 `available:false`；概览成功但打卡、易错词或进度失败时，对应字段为 `null`。前端把 `null` 显示为“—”，不当作 0。名单整体保持 200，便于看到其他学生；词汇名单另返回 `unavailableCount`，前端明确提示部分统计不可用。
 - 出站沿用 `StudentService:Url`、只发送规范学生 ID、日期与分页，不携带浏览器 JWT 或 Identity 凭据；全部响应 `Cache-Control: no-store`，上游未列明字段丢弃。
 
 ## 页面
@@ -42,7 +42,8 @@ Teacher frontend 执行 `npm run build`；仓库根运行 `node --test tests/fro
 
 Vocabulary statistics and listening calendars share one process-wide request budget across all
 teachers. `Teacher:Statistics:MaxConcurrency` defaults to 4 (1–32), `QueueLimit` to 64 (1–1024),
-and `QueueTimeoutSeconds` to 2 (1–30). A full or expired queue returns fixed 503, and cancellation
+and `QueueTimeoutSeconds` to 2 (1–30). The queue limit counts waiting requests; available permits
+are acquired immediately. A full or expired queue returns fixed 503, and cancellation
 removes a waiter without consuming a permit. The permit covers the complete response body and
 is released on transport/body failures. Each replica has its own budget; database pool budgets
 must include all replicas. These limits do not replace the database pool configuration.
