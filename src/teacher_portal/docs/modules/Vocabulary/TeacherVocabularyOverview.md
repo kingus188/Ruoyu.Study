@@ -2,7 +2,7 @@
 
 日期统一由服务端按北京时间计算；请求中的时区只保留兼容校验，不改变日期、统计窗口或打卡口径。已有打卡日期不重写，见 [ADR-0025](../../../../../docs/adr/0025-server-learning-calendar.md)。
 
-教师在既有学生列表选择学生后，进入“日常 → 背单词”模块的“背单词概览”，查看当前计划参数、控制方、系统内词汇量、四个记忆阶段与全部到期卡。不读取或显示旧计划卡片。没有计划、没有历史卡、学生不存在与读取失败分别呈现；本能力不写学习记录、不发题、不计算领域统计；当前计划区从[计划统计能力](./TeacherVocabularyPlanStatistics.md)读取真实进度与打卡率。
+教师在“日常 → 背单词”的[全班看板](../DailyRoster.md)点开学生，在学生详情中查看“背单词概览”：当前计划参数、控制方、系统内词汇量、四个记忆阶段与全部到期卡。不读取或显示旧计划卡片。没有计划、没有历史卡、学生不存在与读取失败分别呈现；本能力不写学习记录、不发题、不计算领域统计；当前计划区从[计划统计能力](./TeacherVocabularyPlanStatistics.md)读取真实进度与打卡率。
 
 统计口径唯一引用 Student [Overview](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)及[ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)。New 仅当前 Active 范围，其他阶段属于全部历史；四项相加不代表计划总词数，系统内词汇量不是真实词汇量估算。
 
@@ -17,7 +17,7 @@
 
 ## 前端与兼容
 
-`VocabularyOverview.vue` 与 `useVocabularyOverview.ts` 由 RecordList 在教师端“日常 → 背单词”模块以 `view-mode="vocabulary"` 挂载，无新路由；该页只显示概览（不显示作业列表，面板关闭按钮隐藏），“作业”“错题”页不显示概览入口，离开“日常 → 背单词”模块即卸载概览。使用 Teacher CSS tokens 及已有 apiFetch，支持 `/teacher/` 前缀；浏览器不直连 Student。
+`VocabularyOverview.vue` 与 `useVocabularyOverview.ts` 由 RecordList 以 `view-mode="vocabulary"` 挂载在全班看板的学生详情抽屉中（打开详情即把该学生设为当前学生；抽屉内单列显示，不显示右栏教学提示），无新路由；该页只显示概览（不显示作业列表，面板关闭按钮隐藏），“作业”“错题”页不显示概览入口，离开“日常 → 背单词”模块即卸载概览。使用 Teacher CSS tokens 及已有 apiFetch，支持 `/teacher/` 前缀；浏览器不直连 Student。
 
 概览仅请求 overview，不为旧计划发额外 plan 请求；词库和当前计划统计仍可独立重试。同学生临时读取失败保留上次成功快照并显示“未刷新”；403/404清空对应结果。切学生、退出、失去英语权限、关闭入口或卸载立即取消与清空；每次请求独立代次，迟到响应不能恢复旧学生数据。离开“日常 → 背单词”模块时卸载面板。作业与审核走各自一级页。
 

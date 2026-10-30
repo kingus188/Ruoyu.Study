@@ -85,7 +85,10 @@ internal static class VocabularyStatisticsProjection
         }
         return result;
     }
-    public static JsonNode PlanStats(JsonNode? node, IReadOnlySet<Guid> requested, IReadOnlySet<Guid> authorized, Guid student)
+    public static JsonNode PlanStats(JsonNode? node, IReadOnlySet<Guid> requested, IReadOnlySet<Guid> authorized, Guid student) =>
+        PlanStats(node, requested.ToDictionary(id => id, _ => student), authorized);
+    /// <summary>Plan statistics for plans of several students; each plan must still belong to its expected owner.</summary>
+    public static JsonNode PlanStats(JsonNode? node, IReadOnlyDictionary<Guid, Guid> owners, IReadOnlySet<Guid> authorized)
     {
         if (node is not JsonArray rows) throw Invalid();
         var seen = new HashSet<Guid>();
@@ -93,21 +96,53 @@ internal static class VocabularyStatisticsProjection
         foreach (var nodeRow in rows)
         {
             var row = Object(nodeRow);
-            if (!TryId(row["planId"], out var id) || !requested.Contains(id) || !seen.Add(id) || !Valid(row["missing"], "b")) throw Invalid();
+            if (!TryId(row["planId"], out var id) || !owners.ContainsKey(id) || !seen.Add(id) || !Valid(row["missing"], "b")) throw Invalid();
             if (row["missing"]!.GetValue<bool>())
             {
                 result.Add(Fields(row, "planId:g missing:b"));
                 continue;
             }
             if (!authorized.Contains(id)) throw Invalid();
-            RequireOwner(row, student);
+            RequireOwner(row, owners[id]);
             RequireEnum(row, "status", "Active", "Completed", "Ended");
             var output = Fields(row, "planId:g missing:b studentId:g status:s totalWords:n learnedWords:n learningProgress:r checkInDays:n elapsedDays:n checkInRate:r previouslyLearnedWords:n");
             if (row["elapsedDays"]!.GetValue<int>() < 1 || row["previouslyLearnedWords"]!.GetValue<int>() > row["learnedWords"]!.GetValue<int>()) throw Invalid();
             result.Add(output);
         }
-        if (!seen.SetEquals(requested)) throw Invalid();
+        if (seen.Count != owners.Count) throw Invalid();
         return result;
+    }
+    /// <summary>Check-in calendar for one inclusive local-date range, in ascending order.</summary>
+    public static JsonNode CheckIns(JsonNode? node, Guid student, DateOnly from, DateOnly to)
+    {
+        var data = Object(node);
+        RequireOwner(data, student);
+        var result = Fields(data, "studentId:g today:d firstPlanDate:d? totalCheckInDays:n currentStreak:n");
+        if (result["currentStreak"]!.GetValue<int>() > result["totalCheckInDays"]!.GetValue<int>()) throw Invalid();
+        if (data["days"] is not JsonArray days || days.Count != to.DayNumber - from.DayNumber + 1) throw Invalid();
+        var projected = new JsonArray();
+        var expected = from;
+        foreach (var item in days)
+        {
+            var day = Fields(Object(item), "date:d state:s");
+            if (DateOnly.ParseExact(day["date"]!.GetValue<string>(), "yyyy-MM-dd") != expected) throw Invalid();
+            if (day["state"]!.GetValue<string>() is not ("checkedIn" or "missed" or "noPlan" or "pending" or "future")) throw Invalid();
+            projected.Add(day);
+            expected = expected.AddDays(1);
+        }
+        result["days"] = projected;
+        return result;
+    }
+    /// <summary>Total plus the word identity of each listed entry; the full detail stays on the per-student read.</summary>
+    public static JsonNode ErrorProneSummary(JsonNode? node, Guid student, int size)
+    {
+        var page = ErrorProne(node, student, 1, size);
+        return new JsonObject
+        {
+            ["total"] = page["total"]!.DeepClone(),
+            ["items"] = new JsonArray(page["items"]!.AsArray()
+                .Select(item => (JsonNode?)Fields(Object(item), "wordKey:s meaningKey:s word:s meaning:s")).ToArray()),
+        };
     }
     private static void AddCoverage(JsonObject source, JsonObject target)
     {

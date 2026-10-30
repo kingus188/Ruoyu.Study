@@ -67,38 +67,70 @@
     { wordKey: 'participate', meaningKey: 'v. 参加；参与', word: 'participate', meaning: 'v. 参加；参与', attemptCount: 4, errorCount: 2, errorRate: 0.5, lastAnsweredAt: '2026-10-12T20:02:00', englishToChinese: { attempts: 1, errors: 0, correctRate: 1 }, chineseToEnglish: { attempts: 2, errors: 1, correctRate: 0.5 }, fillLetters: { attempts: 1, errors: 1, correctRate: 0 }, recordedForgetCount: 0, forgetCount: 0, reasons: ['high-error-rate'], historyInsufficient: false, stateCoverageStart: '2026-07-20', answerCoverageStart: '2026-07-20' }
   ];
 
-  var VOCAB_CACHE = {};
-  function vocabFor(studentId) {
-    if (VOCAB_CACHE[studentId]) return VOCAB_CACHE[studentId];
-    if (studentId === 'stu-cy') {
-      VOCAB_CACHE[studentId] = {
-        plan: { id: 'plan-77', bookId: 'b1', bookTitle: '人教版八年级上册', unitIds: ['b1u1', 'b1u2', 'b1u3'], unitNames: ['Unit 1', 'Unit 2', 'Unit 3'], dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-09-28', totalWords: 156, version: 4 },
-        stats: { learnedWords: 66, totalWords: 156, learningProgress: 0.423, checkInDays: 15, elapsedDays: 19, checkInRate: 0.789, previouslyLearnedWords: 12 },
-        overview: { vocabularySize: 486, dueReviews: 31, stages: { new: 90, learning: 58, familiar: 132, mastered: 486 } },
-        latestFinished: { id: 'plan-70', bookId: 'b2', bookTitle: '中考英语核心词汇', unitIds: [], unitNames: ['整本书'], dailyNewWords: 15, controller: 'Student', status: 'Completed', startDate: '2026-06-01', totalWords: 326, version: 3 },
-        ep: EP_ITEMS, epTotal: 4
-      };
-      return VOCAB_CACHE[studentId];
+  /* Daily learning per student. Each figure maps to an existing per-student read
+     (overview, plan stats, check-ins, error-prone, listening calendar); the roster
+     only lines them up side by side. */
+  var EP_EXTRA = [
+    { wordKey: 'accompany', meaningKey: 'v. 陪伴；伴随', word: 'accompany', meaning: 'v. 陪伴；伴随', attemptCount: 5, errorCount: 3, errorRate: 0.6, lastAnsweredAt: '2026-10-14T14:00:00', englishToChinese: { attempts: 2, errors: 1, correctRate: 0.5 }, chineseToEnglish: { attempts: 2, errors: 1, correctRate: 0.5 }, fillLetters: { attempts: 1, errors: 1, correctRate: 0 }, recordedForgetCount: 1, forgetCount: 1, reasons: ['high-error-rate'], historyInsufficient: false, stateCoverageStart: '2026-08-01', answerCoverageStart: '2026-08-01' },
+    { wordKey: 'environment', meaningKey: 'n. 环境', word: 'environment', meaning: 'n. 环境', attemptCount: 6, errorCount: 4, errorRate: 0.667, lastAnsweredAt: '2026-10-16T19:30:00', englishToChinese: { attempts: 2, errors: 0, correctRate: 1 }, chineseToEnglish: { attempts: 2, errors: 2, correctRate: 0 }, fillLetters: { attempts: 2, errors: 2, correctRate: 0 }, recordedForgetCount: 2, forgetCount: 2, reasons: ['high-error-rate', 'recorded-forgetting'], historyInsufficient: false, stateCoverageStart: '2026-10-01', answerCoverageStart: '2026-10-01' },
+    { wordKey: 'necessary', meaningKey: 'adj. 必要的', word: 'necessary', meaning: 'adj. 必要的', attemptCount: 5, errorCount: 3, errorRate: 0.6, lastAnsweredAt: '2026-10-15T20:12:00', englishToChinese: { attempts: 2, errors: 0, correctRate: 1 }, chineseToEnglish: { attempts: 1, errors: 1, correctRate: 0 }, fillLetters: { attempts: 2, errors: 2, correctRate: 0 }, recordedForgetCount: 1, forgetCount: 1, reasons: ['high-error-rate'], historyInsufficient: false, stateCoverageStart: '2026-10-01', answerCoverageStart: '2026-10-01' }
+  ];
+  var VOCAB = {
+    'stu-cy': {
+      plan: { id: 'plan-77', segments: [{ bookId: 'b1', unitIds: ['b1u1', 'b1u2', 'b1u3'] }], dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-09-28', totalWords: 156, version: 4 },
+      stats: { learnedWords: 66, totalWords: 156, learningProgress: 0.423, previouslyLearnedWords: 12 },
+      overview: { vocabularySize: 486, dueReviews: 31, stages: { new: 90, learning: 58, familiar: 132, mastered: 486 } },
+      ep: EP_ITEMS, epTotal: 4,
+      checkIns: { from: '2026-09-28', missed: ['2026-10-02', '2026-10-05', '2026-10-08', '2026-10-12'], todayDone: true }
+    },
+    'stu-ly': {
+      plan: { id: 'plan-81', segments: [{ bookId: 'b3', unitIds: [] }], dailyNewWords: 30, controller: 'Student', status: 'Active', startDate: '2026-09-15', totalWords: 545, version: 1 },
+      stats: { learnedWords: 338, totalWords: 545, learningProgress: 0.62, previouslyLearnedWords: 204 },
+      overview: { vocabularySize: 1320, dueReviews: 58, stages: { new: 207, learning: 96, familiar: 210, mastered: 1320 } },
+      ep: [EP_ITEMS[0], EP_EXTRA[0]], epTotal: 2,
+      checkIns: { from: '2026-09-15', missed: ['2026-09-20', '2026-10-04'], todayDone: false }
+    },
+    'stu-zh': {
+      plan: { id: 'plan-84', segments: [{ bookId: 'b1', unitIds: ['b1u1', 'b1u2'] }], dailyNewWords: 15, controller: 'Teacher', status: 'Active', startDate: '2026-10-01', totalWords: 100, version: 2 },
+      stats: { learnedWords: 58, totalWords: 100, learningProgress: 0.58, previouslyLearnedWords: 0 },
+      overview: { vocabularySize: 210, dueReviews: 96, stages: { new: 42, learning: 71, familiar: 64, mastered: 210 } },
+      ep: [EP_ITEMS[0], EP_ITEMS[1], EP_EXTRA[1], EP_ITEMS[3], EP_EXTRA[2], EP_ITEMS[2], EP_EXTRA[0]], epTotal: 7,
+      checkIns: { from: '2026-10-01', missed: ['2026-10-03', '2026-10-04', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-13', '2026-10-14', '2026-10-16'], todayDone: false }
+    },
+    'stu-ws': {
+      plan: { id: 'plan-86', segments: [{ bookId: 'b2', unitIds: ['b2u1'] }], dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-09-22', totalWords: 120, version: 1 },
+      stats: { learnedWords: 92, totalWords: 120, learningProgress: 0.767, previouslyLearnedWords: 31 },
+      overview: { vocabularySize: 342, dueReviews: 44, stages: { new: 28, learning: 40, familiar: 88, mastered: 342 } },
+      ep: [EP_ITEMS[1], EP_EXTRA[1], EP_ITEMS[3]], epTotal: 3,
+      checkIns: { from: '2026-09-22', missed: ['2026-09-27', '2026-10-06', '2026-10-14', '2026-10-15', '2026-10-16'], todayDone: false }
+    },
+    'stu-lm': {
+      plan: { id: 'plan-62', segments: [], dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-09-01', totalWords: 0, version: 6 },
+      stats: { learnedWords: 0, totalWords: 0, learningProgress: 0, previouslyLearnedWords: 0 },
+      overview: { vocabularySize: 760, dueReviews: 12, stages: { new: 0, learning: 22, familiar: 104, mastered: 760 } },
+      ep: [EP_ITEMS[0]], epTotal: 1,
+      checkIns: { from: '2026-09-01', missed: ['2026-09-10', '2026-09-25'], todayDone: true }
+    },
+    'stu-zz': {
+      plan: null, stats: null,
+      overview: { vocabularySize: 35, dueReviews: 18, stages: { new: 0, learning: 9, familiar: 14, mastered: 35 } },
+      ep: [], epTotal: 0,
+      checkIns: { from: null, missed: [], todayDone: false }
     }
-    if (studentId === 'stu-ly') {
-      VOCAB_CACHE[studentId] = {
-        plan: { id: 'plan-81', bookId: 'b3', bookTitle: '新概念英语 第二册', unitIds: [], unitNames: ['整本书'], dailyNewWords: 30, controller: 'Student', status: 'Active', startDate: '2026-09-15', totalWords: 545, version: 1 },
-        stats: { learnedWords: 338, totalWords: 545, learningProgress: 0.62, checkInDays: 29, elapsedDays: 32, checkInRate: 0.906, previouslyLearnedWords: 204 },
-        overview: { vocabularySize: 1320, dueReviews: 58, stages: { new: 988, learning: 96, familiar: 210, mastered: 1320 } },
-        latestFinished: null,
-        ep: [EP_ITEMS[0], { wordKey: 'accompany', meaningKey: 'v. 陪伴；伴随', word: 'accompany', meaning: 'v. 陪伴；伴随', attemptCount: 5, errorCount: 3, errorRate: 0.6, lastAnsweredAt: '2026-10-14T14:00:00', englishToChinese: { attempts: 2, errors: 1, correctRate: 0.5 }, chineseToEnglish: { attempts: 2, errors: 1, correctRate: 0.5 }, fillLetters: { attempts: 1, errors: 1, correctRate: 0 }, recordedForgetCount: 1, forgetCount: 1, reasons: ['high-error-rate'], historyInsufficient: false, stateCoverageStart: '2026-08-01', answerCoverageStart: '2026-08-01' }],
-        epTotal: 2
-      };
-      return VOCAB_CACHE[studentId];
-    }
-    VOCAB_CACHE[studentId] = {
-      plan: null,
-      stats: null,
-      overview: { vocabularySize: 0, dueReviews: 0, stages: { new: 0, learning: 0, familiar: 0, mastered: 0 } },
-      latestFinished: null, ep: [], epTotal: 0
-    };
-    return VOCAB_CACHE[studentId];
-  }
+  };
+  function vocabFor(studentId) { return VOCAB[studentId] || VOCAB['stu-zz']; }
+
+  /* Textbook listening: effective minutes for the last seven days (oldest first,
+     ending today), the latest lesson and the first tracked date. */
+  var LISTEN = {
+    'stu-cy': { week: [16, 0, 12, 18, 9, 14, 11], base: 13, book: '人教版八年级上册 · 课文录音', lesson: 'Unit 3 · Section A 2d', file: '2d.mp3' },
+    'stu-ly': { week: [22, 25, 19, 30, 21, 24, 0], base: 22, book: '新概念英语 第二册', lesson: 'Lesson 27 · A wet night', file: 'L27.mp3' },
+    'stu-zh': { week: [0, 0, 0, 0, 0, 0, 0], base: 4, book: '人教版八年级上册 · 课文录音', lesson: 'Unit 1 · Section B 2b', file: '2b.mp3', lastDate: '2026-10-09' },
+    'stu-ws': { week: [8, 11, 6, 0, 9, 7, 4], base: 9, book: '人教版八年级上册 · 课文录音', lesson: 'Unit 2 · Section A 3a', file: '3a.mp3' },
+    'stu-lm': { week: [15, 13, 17, 12, 16, 14, 13], base: 15, book: '人教版八年级上册 · 课文录音', lesson: 'Unit 4 · Section A 1b', file: '1b.mp3' },
+    'stu-zz': { week: [12, 0, 11, 13, 0, 12, 0], base: 11, book: '人教版八年级上册 · 课文录音', lesson: 'Unit 3 · Section B 1d', file: '1d.mp3' }
+  };
+  var LISTEN_FROM = '2026-10-01';
 
   var T_DATA = {
     'stu-cy': {
@@ -117,8 +149,7 @@
           { studentId: 'stu-ly', actualDays: 15, requiredDays: 21 },
           { studentId: 'stu-zh', actualDays: 16, requiredDays: 21 },
           { studentId: 'stu-ws', actualDays: 9, requiredDays: 21 }
-        ] },
-        { id: 'hw-t5', type: 'VocabularyPlan', subject: 3, status: 1, title: '背单词 · 人教版八年级上册 U1–U3', createdAt: '2026-09-28T08:00:00', planId: 'plan-77', instructions: '每天完成当日新词与范围内复习。' }
+        ] }
       ]
     },
     'stu-ly': {
@@ -165,7 +196,15 @@
     selectedReviewId: 'q1',
     mistakeSubj: 2,
     hwFilter: 'all',
-    epPage: 0,
+    dailyModule: 'vocab',
+    dailyFilter: 'all',
+    dailySort: 'attention',
+    dailySelect: false,
+    dailyPicked: [],
+    dailyDrawerId: null,
+    dailyEpPage: 0,
+    dailyMonth: null,
+    dailyDay: null,
     reviewImageIndex: 0
   };
 
@@ -948,7 +987,7 @@
       return b.units.filter(function (u) { return unitIds.indexOf(u.id) >= 0; }).reduce(function (n, u) { return n + u.wordCount; }, 0);
     }
     function draw() {
-      var typeTabs = '<div class="segmented" style="width:100%"><button type="button" class="' + (type === 'normal' ? 'on' : '') + '" data-new-type="normal">通用作业</button><button type="button" class="' + (type === 'periodic' ? 'on' : '') + '" data-new-type="periodic">打卡任务</button><button type="button" class="' + (type === 'vocab' ? 'on' : '') + '" data-new-type="vocab">背单词</button></div>';
+      var typeTabs = '<div class="segmented" style="width:100%"><button type="button" class="' + (type === 'normal' ? 'on' : '') + '" data-new-type="normal">通用作业</button><button type="button" class="' + (type === 'periodic' ? 'on' : '') + '" data-new-type="periodic">打卡任务</button></div>';
       var students = '<div class="student-cards" style="margin-top:8px">' + STUDENTS.map(function (s) {
         var blocked = type === 'vocab' && studentsWithPlan(s.id);
         return '<button type="button" class="student-check ' + (selected.has(s.id) ? 'on' : '') + ' ' + (blocked ? 'disabled' : '') + '" data-new-student="' + s.id + '" ' + (blocked ? 'disabled' : '') + '><span class="cb">' + icon('check', 11) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.isDefault ? '<span class="pill pill--quiet" style="height:17px;font-size:8px">默认</span>' : '') + (blocked ? '<span class="tag">已有计划</span>' : '') + '</button>';
@@ -979,7 +1018,7 @@
           '<label class="field" style="margin-top:12px"><span class="field-label">详情及要求<span class="opt">（可选）</span></span><textarea class="textarea" data-new-instructions maxlength="2000" rows="3" placeholder="例如：完成第 1–5 题，书写过程清晰。">' + esc(instructions) + '</textarea></label>' +
         '</div>' +
         typeBody +
-        '<div class="note" style="margin-top:14px">' + icon('info', 14) + '<span>创建前会逐人校验：已有进行中背单词计划的学生不会被重复指派；结果会逐人显示。</span></div>';
+        '<div class="note" style="margin-top:14px">' + icon('info', 14) + '<span>逐人创建，结果会逐人显示。背单词在「日常」里为学生开启和调整。</span></div>';
       if (footEl) {
         footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-new-cancel>取消</button><button type="button" class="btn btn--primary" data-new-create>' + icon('send', 14) + '创建任务</button>';
         footEl.querySelector('[data-new-cancel]').addEventListener('click', function () { RY.closeDialog(); });
@@ -1054,7 +1093,7 @@
 
 
   /* ----------------------------------------------------------------------
-     Vocabulary overview
+     Vocabulary pieces shared by the daily roster and student detail
      ---------------------------------------------------------------------- */
   function stageBlock(ov) {
     var total = ov.stages.new + ov.stages.learning + ov.stages.familiar + ov.stages.mastered;
@@ -1082,146 +1121,562 @@
       '<div class="ep-tags">' + item.reasons.map(function (r) { return '<span>' + (r === 'high-error-rate' ? '错误率高' : '反复遗忘') + '</span>'; }).join('') + (item.historyInsufficient ? '<span style="color:var(--warn);background:var(--warn-soft)">历史数据不足</span>' : '') + '</div>' +
       '<details class="fold" style="margin-top:10px"><summary>详细记录</summary><div class="fold-body"><p>真实作答 ' + item.attemptCount + ' 次，错误 ' + item.errorCount + ' 次；最近作答：' + (item.lastAnsweredAt ? RY.dateLabel(item.lastAnsweredAt.slice(0, 10)) : '暂无作答') + '。</p><p>真实遗忘 ' + item.recordedForgetCount + ' 次；窗口总次数：' + (item.forgetCount == null ? '未知（历史数据不足）' : item.forgetCount + ' 次') + '。</p><p>状态覆盖起点：' + esc(item.stateCoverageStart || '暂无可验证起点') + ' · 作答覆盖起点：' + esc(item.answerCoverageStart || '暂无可验证起点') + '。</p></div></details></article>';
   }
-  function renderVocabulary() {
-    var v = currentVocab();
-    var ov = v.overview;
-    var plan = v.plan;
-    var stats = v.stats;
-    var ep = v.ep || [];
-    var perPage = 3;
-    var pages = Math.max(1, Math.ceil(ep.length / perPage));
-    if (T.epPage >= pages) T.epPage = 0;
-    var items = ep.slice(T.epPage * perPage, T.epPage * perPage + perPage);
-    var overviewCard = '<div class="card card--pad-lg"><div class="metrics-row">' +
-      '<div class="metric"><div class="metric-label">系统内词汇量 · 已掌握</div><div class="metric-value display-num">' + ov.vocabularySize + '<small>词</small></div></div>' +
-      '<div class="metric"><div class="metric-label">全部到期复习</div><div class="metric-value display-num" style="color:var(--accent)">' + ov.dueReviews + '<small>个</small></div></div></div>' +
-      stageBlock(ov) +
-      '<div class="note" style="margin-top:14px">' + icon('info', 14) + '<span>新词只统计当前计划范围，其他阶段来自全部学习历史；四阶段相加不代表计划总词数，词汇量不是真实词汇量估算。</span></div>' +
-      (plan ? '<p class="hint" style="margin-top:12px">当前计划：' + esc(bookTitle(plan)) + ' · 每日 ' + plan.dailyNewWords + ' 词 · 共 ' + plan.totalWords + ' 词</p>' : '<p class="hint" style="margin-top:12px">当前学生没有进行中的计划，历史统计仍保留。</p>') +
-    '</div>';
-    var planCard = plan ? '<div class="card plan-card"><div class="plan-book">' + bookCover(bookTitle(plan), 0) +
-        '<div style="min-width:0;flex:1"><div class="plan-status">' + '<span class="pill pill--accent">' + (plan.controller === 'Teacher' ? '教师安排' : '学生自控') + '</span><span class="status status--completed status--dotless">' + (plan.status === 'Active' ? '进行中' : plan.status === 'Completed' ? '已完成' : '已结束') + '</span></div>' +
-        '<h3 class="card-title" style="margin-top:7px;font-size:17px">' + esc(bookTitle(plan)) + '</h3><p class="card-sub">' + esc(planScope(plan)) + ' · 开始于 ' + esc(RY.dateLabel(plan.startDate)) + '</p></div></div>' +
-      (stats ? '<div style="margin-top:14px">' + '<div class="meter"><div class="meter-head"><span>学习进度</span><b>' + stats.learnedWords + ' / ' + (plan.totalWords || stats.totalWords) + ' 词 · ' + RY.fmtPercent(stats.learningProgress, 0) + '</b></div><div class="meter-track"><i data-meter="' + Math.min(100, Math.round(stats.learningProgress * 100)) + '"></i></div></div>' +
-        '<div class="meta-row" style="margin-top:10px"><span>打卡 ' + stats.checkInDays + ' / ' + stats.elapsedDays + ' 天</span><span class="sep"></span><span>打卡率 ' + RY.fmtPercent(stats.checkInRate, 0) + '</span>' + (stats.previouslyLearnedWords ? '<span class="sep"></span><span>此前计划已学 ' + stats.previouslyLearnedWords + ' 词</span>' : '') + '</div></div>' : '') +
-      '<dl class="plan-facts"><div class="fact"><dt>每日新词</dt><dd>' + plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>范围</dt><dd>' + (plan.unitIds && plan.unitIds.length ? plan.unitIds.length + ' 个单元' : '整本书') + '</dd></div><div class="fact"><dt>控制方</dt><dd>' + (plan.controller === 'Teacher' ? '教师' : '学生') + '</dd></div><div class="fact"><dt>计划总词数</dt><dd class="mono">' + plan.totalWords + '</dd></div></dl>' +
-      '<button type="button" class="btn btn--primary btn--block" style="margin-top:14px" data-act="open-teacher-plan">' + icon('edit', 14) + '查看 / 调整计划</button></div>'
-      : '<div class="card card--quiet" style="padding:24px"><div class="empty" style="border:0;padding:18px 10px"><div class="empty-art">' + ART.empty('paper') + '</div><h3>没有进行中的计划</h3><p>在「新建任务 → 背单词」中为学生指派计划，或先在作业本新建。</p><button type="button" class="btn btn--primary btn--sm" data-act="new-vocab-task">' + icon('plus', 14) + '新建背单词任务</button></div></div>';
-    var latest = v.latestFinished ? '<div class="card" style="margin-top:12px"><div class="plan-book">' + bookCover(bookTitle(v.latestFinished), 2) +
-      '<div><div class="section-count">最近结束 · ' + (v.latestFinished.status === 'Completed' ? '已完成' : '已结束') + '</div><h3 class="card-title" style="font-size:14px;margin-top:2px">' + esc(bookTitle(v.latestFinished)) + '</h3><p class="card-sub">' + esc(planScope(v.latestFinished)) + ' · 每日 ' + v.latestFinished.dailyNewWords + ' 词</p></div></div></div>' : '';
-    var epHtml = '<div class="section"><div class="section-head"><h3 class="section-title">易错词义</h3><span class="section-count">近 ' + (ep.length ? 30 : 30) + ' 天 · 共 ' + (v.epTotal || 0) + ' 个</span><button type="button" class="section-link" data-act="refresh-vocab">' + icon('refresh', 12) + '刷新</button></div>' +
-      '<details class="fold" style="margin-bottom:10px"><summary>判定依据与数据覆盖</summary><div class="fold-body"><p>作答至少 4 次且错误率 ≥ 50%，或记录到复习→重新学习至少 2 次。覆盖来自完整学习历史，不由当前页重算。</p><p>比例为空表示暂无作答；未知遗忘显示为「未知」，不会被换算成 0。</p></div></details>' +
-      (items.length ? '<div class="list-stack">' + items.map(epCard).join('') + '</div>' : '<div class="empty">' + ART.empty('search') + '<h3>暂无可分析的易错词义</h3><p>继续学习并积累作答记录后，这里会自动出现判定结果。</p></div>') +
-      (ep.length > perPage ? '<div class="pagination"><span>第 ' + (T.epPage + 1) + ' 页 · 共 ' + pages + ' 页</span><div class="page-ctrl"><button type="button" data-act="ep-page" data-page="' + Math.max(0, T.epPage - 1) + '" ' + (T.epPage === 0 ? 'disabled' : '') + '>上一页</button><button type="button" data-act="ep-page" data-page="' + Math.min(pages - 1, T.epPage + 1) + '" ' + (T.epPage >= pages - 1 ? 'disabled' : '') + '>下一页</button></div></div>' : '') +
-    '</div>';
-    return '<div class="page page--wide">' +
-      pageOverline('词汇学习', 'VOCABULARY') +
-      '<div class="two-col"><div>' + overviewCard + planCard + epHtml + '</div><div>' + latest +
-        '<div class="card" style="margin-top:12px"><div class="field-label">教学提示</div><p class="hint" style="margin-top:8px;line-height:1.75">教师调整学生自控的计划后，控制方仍为学生；教师安排的计划可以调整、结束与撤销指派。</p></div>' +
-        '<div class="note" style="margin-top:12px">' + icon('info', 14) + '<span>词汇量是系统内已掌握的词义数量；到期复习按词义卡计数。统计不写学习记录。</span></div>' +
-      '</div></div></div>';
+  /* ----------------------------------------------------------------------
+     日常 · class roster first
+     The page answers "how are all my students doing" before "how is one
+     student doing": every row lines up one student's yesterday/today, streak,
+     mastery, review backlog and error-prone words; a row opens that student.
+     ---------------------------------------------------------------------- */
+  var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+  function shiftDay(iso, n) { return RY.ymd(RY.addDays(RY.parseDate(iso), n)); }
+  var YESTERDAY = shiftDay(TODAY, -1);
+  var STATE_LABEL = { checkedIn: '已完成', missed: '未完成', pending: '今天还没完成', noPlan: '无安排', future: '' };
+
+  function segBooks(plan) {
+    return (plan && plan.segments || []).map(function (seg) {
+      var b = bookById(seg.bookId) || { title: '词书', units: [] };
+      var units = seg.unitIds && seg.unitIds.length ? seg.unitIds.map(function (u) { var x = b.units.find(function (y) { return y.id === u; }); return x ? x.title.split(' ').slice(0, 2).join(' ') : u; }) : [];
+      return { book: b, label: b.title + ' · ' + (units.length ? units.join('、') : '整本书') };
+    });
+  }
+  function planLine(plan) {
+    if (!plan) return '还没有背单词设置';
+    return '每日 ' + plan.dailyNewWords + ' 词 · ' + (plan.controller === 'Teacher' ? '教师安排' : '学生自定');
+  }
+  function scopeWords(segments) {
+    return segments.reduce(function (n, seg) {
+      var b = bookById(seg.bookId);
+      if (!b) return n;
+      return n + b.units.filter(function (u) { return !seg.unitIds.length || seg.unitIds.indexOf(u.id) >= 0; }).reduce(function (m, u) { return m + u.wordCount; }, 0);
+    }, 0);
+  }
+  function names(list) {
+    if (!list.length) return '';
+    var n = list.map(function (s) { return s.name; });
+    return n.length <= 3 ? n.join('、') : n.slice(0, 2).join('、') + ' 等 ' + n.length + ' 人';
   }
 
-  /* ----- teacher plan detail / editor ----- */
-  function openTeacherPlanDetail(studentId) {
-    var v = vocabFor(studentId || T.studentId);
-    var plan = v.plan;
-    if (!plan) { RY.toast('该学生没有进行中的背单词计划', 'info'); return; }
-    var stats = v.stats;
-    function bodyHTML() {
-      return '<div class="plan-book">' + bookCover(bookTitle(plan), 0) + '<div style="min-width:0;flex:1"><div class="plan-status">' +
-          '<span class="pill pill--accent">' + (plan.controller === 'Teacher' ? '教师控制' : '学生自控') + '</span><span class="status status--completed status--dotless">' + (plan.status === 'Active' ? '进行中' : plan.status === 'Completed' ? '已完成' : '已结束') + '</span></div>' +
-          '<h2 class="card-title" style="font-size:19px;margin-top:6px">' + esc(bookTitle(plan)) + '</h2><p class="card-sub">' + esc(planScope(plan)) + ' · ' + esc(stuName(studentId || T.studentId)) + '</p></div></div>' +
-        (stats ? '<div class="meter" style="margin-top:16px"><div class="meter-head"><span>学习进度</span><b>' + stats.learnedWords + ' / ' + (plan.totalWords || stats.totalWords) + ' 词 · ' + RY.fmtPercent(stats.learningProgress, 0) + '</b></div><div class="meter-track"><i data-meter="' + Math.min(100, Math.round(stats.learningProgress * 100)) + '"></i></div>' +
-          '<div class="meta-row" style="margin-top:8px"><span>打卡 ' + stats.checkInDays + ' / ' + stats.elapsedDays + ' 天</span><span class="sep"></span><span>打卡率 ' + RY.fmtPercent(stats.checkInRate, 0) + '</span>' + (stats.previouslyLearnedWords ? '<span class="sep"></span><span>此前已学 ' + stats.previouslyLearnedWords + ' 词</span>' : '') + '</div></div>' : '') +
-        '<dl class="plan-facts"><div class="fact"><dt>每日新词</dt><dd>' + plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>计划总词数</dt><dd class="mono">' + plan.totalWords + '</dd></div><div class="fact"><dt>开始日期</dt><dd>' + esc(RY.dateLabel(plan.startDate)) + '</dd></div><div class="fact"><dt>控制方</dt><dd>' + (plan.controller === 'Teacher' ? '教师' : '学生') + '</dd></div></dl>' +
-        '<div class="note" style="margin-top:14px">' + icon('info', 14) + '<span>' + (plan.controller === 'Teacher' ? '这是教师安排的计划。调整参数不会改变控制方；撤销指派会把计划交还学生。' : '这是学生自己创建的计划。教师调整后仍由学生管理，学生也可以再改。') + '</span></div>' +
-        (plan.controller === 'Teacher' ? '<div style="margin-top:14px"><button type="button" class="text-link" style="color:var(--bad)" data-plan-revoke>撤销指派</button><span class="hint" style="margin-left:8px">移除作业并将计划控制权归还学生</span></div>' : '');
+  /* ----- vocabulary check-ins ----- */
+  function checkInState(id, iso) {
+    var c = vocabFor(id).checkIns;
+    if (iso > TODAY) return 'future';
+    if (!c.from || iso < c.from) return 'noPlan';
+    if (iso === TODAY) return c.todayDone ? 'checkedIn' : 'pending';
+    return c.missed.indexOf(iso) >= 0 ? 'missed' : 'checkedIn';
+  }
+  function checkInSummary(id) {
+    var c = vocabFor(id).checkIns;
+    var out = { total: 0, streak: 0, missedRun: 0, elapsed: 0 };
+    if (!c.from) return out;
+    var day;
+    for (day = TODAY; day >= c.from; day = shiftDay(day, -1)) if (checkInState(id, day) === 'checkedIn') out.total++;
+    for (day = c.todayDone ? TODAY : YESTERDAY; day >= c.from && checkInState(id, day) === 'checkedIn'; day = shiftDay(day, -1)) out.streak++;
+    for (day = YESTERDAY; day >= c.from && checkInState(id, day) === 'missed'; day = shiftDay(day, -1)) out.missedRun++;
+    out.elapsed = RY.daysBetween(c.from, TODAY) + 1;
+    return out;
+  }
+  function vocabFlags(s) {
+    var v = vocabFor(s.id), sum = checkInSummary(s.id), flags = [];
+    if (!v.plan) flags.push({ key: 'unset', label: '未设置', tone: 'quiet', weight: 2 });
+    else if (sum.missedRun >= 3) flags.push({ key: 'missed', label: '已 ' + sum.missedRun + ' 天未完成', tone: 'bad', weight: 5 });
+    else if (sum.missedRun >= 1) flags.push({ key: 'missed', label: '昨天未完成', tone: 'warn', weight: 3 });
+    if (v.plan && v.overview.dueReviews >= v.plan.dailyNewWords * 3) flags.push({ key: 'backlog', label: '复习积压', tone: 'warn', weight: 2 });
+    if (v.epTotal >= 6) flags.push({ key: 'ep', label: '易错词偏多', tone: 'quiet', weight: 1 });
+    return flags;
+  }
+
+  /* ----- textbook listening ----- */
+  function hashOf(text) { var h = 7; for (var i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 100003; return h; }
+  function listenMinutes(id, iso) {
+    var L = LISTEN[id];
+    if (!L || iso < LISTEN_FROM || iso > TODAY) return null;
+    var back = RY.daysBetween(iso, TODAY);
+    if (back <= 6) return L.week[6 - back];
+    if (L.lastDate && iso > L.lastDate) return 0;
+    var h = hashOf(id + iso) % 100;
+    if (h < 14) return 0;
+    var m = Math.max(0, L.base + (h % 9) - 4);
+    return m === 10 ? 11 : m;
+  }
+  function listenState(id, iso) {
+    var m = listenMinutes(id, iso);
+    if (iso > TODAY) return 'future';
+    if (m == null) return 'noPlan';
+    if (m > 10) return 'checkedIn';
+    return iso === TODAY ? 'pending' : 'missed';
+  }
+  function listenSummary(id) {
+    var out = { monthDays: 0, monthMinutes: 0, streak: 0, missedRun: 0, weekMinutes: 0 };
+    var day;
+    for (day = TODAY.slice(0, 8) + '01'; day <= TODAY; day = shiftDay(day, 1)) {
+      var m = listenMinutes(id, day) || 0;
+      out.monthMinutes += m;
+      if (m > 10) out.monthDays++;
     }
-    var dialog = RY.openDialog({
-      title: '背单词计划', subtitle: stuName(studentId || T.studentId) + ' · 计划参数与真实进度', tall: false,
-      body: bodyHTML(),
-      footer: '<button type="button" class="btn btn--danger" data-plan-end>结束计划</button><button type="button" class="btn btn--primary" data-plan-edit>' + icon('sliders', 14) + '调整计划</button>',
-      onMount: function (bodyEl, layer) {
-        var revoke = bodyEl.querySelector('[data-plan-revoke]');
-        if (revoke) revoke.addEventListener('click', function () {
-          RY.confirmDialog({
-            title: '撤销指派', message: '撤销后该背单词作业从作业本移除，计划保留并把控制权归还学生。', confirmText: '撤销指派', danger: true,
-            onConfirm: function () {
-              plan.controller = 'Student';
-              var d = T_DATA[studentId || T.studentId];
-              if (d) d.homework = d.homework.filter(function (hw) { return hw.type !== 'VocabularyPlan'; });
-              RY.closeDialog();
-              RY.refresh();
-              RY.refreshChrome();
-              RY.toast('已撤销指派，控制权已归还学生', 'ok');
-            }
-          });
-        });
-        layer.querySelector('[data-plan-edit]').addEventListener('click', function () { openTeacherPlanEditor(studentId || T.studentId); });
-        layer.querySelector('[data-plan-end]').addEventListener('click', function () {
-          RY.confirmDialog({
-            title: '结束计划', message: '结束后不再安排新词，已学单词的复习仍会继续。', confirmText: '结束计划', danger: true,
-            onConfirm: function () {
-              v.latestFinished = Object.assign({}, plan, { status: 'Ended' });
-              v.plan = null; v.stats = null;
-              var d = T_DATA[studentId || T.studentId];
-              if (d) d.homework = d.homework.filter(function (hw) { return hw.type !== 'VocabularyPlan'; });
-              RY.closeDialog(); RY.refresh(); RY.refreshChrome();
-              RY.toast('计划已结束', 'ok');
-            }
-          });
-        });
-      }
+    for (day = listenState(id, TODAY) === 'checkedIn' ? TODAY : YESTERDAY; day >= LISTEN_FROM && listenState(id, day) === 'checkedIn'; day = shiftDay(day, -1)) out.streak++;
+    for (day = YESTERDAY; day >= LISTEN_FROM && listenState(id, day) === 'missed'; day = shiftDay(day, -1)) out.missedRun++;
+    out.weekMinutes = LISTEN[id].week.reduce(function (a, b) { return a + b; }, 0);
+    return out;
+  }
+  function listenFlags(s) {
+    var sum = listenSummary(s.id), flags = [];
+    if (!sum.weekMinutes) flags.push({ key: 'missed', label: '近 7 天没有听', tone: 'bad', weight: 5 });
+    else if (sum.missedRun >= 3) flags.push({ key: 'missed', label: '已 ' + sum.missedRun + ' 天未达标', tone: 'bad', weight: 4 });
+    else if (sum.missedRun >= 1) flags.push({ key: 'missed', label: '昨天未达标', tone: 'warn', weight: 3 });
+    return flags;
+  }
+  function listenPasses(id, iso) {
+    var m = listenMinutes(id, iso) || 0;
+    if (!m) return [];
+    var L = LISTEN[id];
+    var parts = m > 16 ? [Math.ceil(m * 0.45), Math.floor(m * 0.35), m - Math.ceil(m * 0.45) - Math.floor(m * 0.35)] : m > 8 ? [Math.ceil(m / 2), Math.floor(m / 2)] : [m];
+    var start = 19 * 60 + (hashOf(id + iso) % 50);
+    return parts.map(function (p, i) {
+      var t = start + parts.slice(0, i).reduce(function (a, b) { return a + b + 1; }, 0);
+      return { time: String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'), book: L.book, lesson: L.lesson, file: L.file, minutes: p };
     });
   }
-  function openTeacherPlanEditor(studentId) {
-    var v = vocabFor(studentId || T.studentId);
-    var plan = v.plan;
-    if (!plan) return;
-    var state = { bookId: plan.bookId, unitIds: (plan.unitIds || []).slice(), daily: plan.dailyNewWords };
-    var b = bookById(state.bookId);
-    var dialog = RY.openDialog({
-      title: '调整计划', subtitle: stuName(studentId || T.studentId) + ' · 调整后不会改变计划控制方', tall: true, body: '', footer: ''
+
+  /* ----- roster model ----- */
+  function rosterFlags(s) { return T.dailyModule === 'listen' ? listenFlags(s) : vocabFlags(s); }
+  function rosterYesterday(s) { return T.dailyModule === 'listen' ? listenState(s.id, YESTERDAY) : checkInState(s.id, YESTERDAY); }
+  function rosterToday(s) { return T.dailyModule === 'listen' ? listenState(s.id, TODAY) : checkInState(s.id, TODAY); }
+  var FILTERS = {
+    all: function () { return true; },
+    attention: function (s) { return rosterFlags(s).some(function (f) { return f.weight >= 2; }); },
+    missed: function (s) { return rosterYesterday(s) === 'missed'; },
+    today: function (s) { return rosterToday(s) === 'pending'; },
+    backlog: function (s) { return vocabFlags(s).some(function (f) { return f.key === 'backlog'; }); },
+    unset: function (s) { return !vocabFor(s.id).plan; }
+  };
+  function sortKey(s) {
+    var v = vocabFor(s.id);
+    switch (T.dailySort) {
+      case 'streak': return -(T.dailyModule === 'listen' ? listenSummary(s.id).streak : checkInSummary(s.id).streak);
+      case 'mastered': return -v.overview.vocabularySize;
+      case 'due': return -v.overview.dueReviews;
+      case 'ep': return -v.epTotal;
+      case 'month': return -listenSummary(s.id).monthDays;
+      default: return -rosterFlags(s).reduce(function (n, f) { return n + f.weight; }, 0);
+    }
+  }
+  function rosterList() {
+    var pass = FILTERS[T.dailyFilter] || FILTERS.all;
+    return STUDENTS.filter(pass).sort(function (a, b) { return sortKey(a) - sortKey(b) || STUDENTS.indexOf(a) - STUDENTS.indexOf(b); });
+  }
+
+  /* ----- shared bits ----- */
+  function flagPills(flags) {
+    if (!flags.length) return '';
+    return '<span class="rr-flags">' + flags.map(function (f) { return '<span class="rr-flag rr-flag--' + f.tone + '">' + esc(f.label) + '</span>'; }).join('') + '</span>';
+  }
+  function topFlags(flags) { return flags.slice().sort(function (a, b) { return b.weight - a.weight; }).slice(0, 2); }
+  function weekdayOf(i) { return i === 0 ? '今' : WEEK_CN[RY.parseDate(shiftDay(TODAY, -i)).getDay()]; }
+  function weekLabels() {
+    var html = '';
+    for (var i = 6; i >= 0; i--) html += '<span class="wk"><em>' + weekdayOf(i) + '</em></span>';
+    return '<div class="wk-row wk-row--labels">' + html + '</div>';
+  }
+  function weekDots(id) {
+    var html = '', aria = [];
+    for (var i = 6; i >= 0; i--) {
+      var iso = shiftDay(TODAY, -i), st = checkInState(id, iso);
+      aria.push(RY.dateLabel(iso) + STATE_LABEL[st]);
+      html += '<span class="wk"><i class="wk-dot s-' + st + '">' + (st === 'checkedIn' ? icon('check', 10) : '') + '</i><em>' + weekdayOf(i) + '</em></span>';
+    }
+    return '<div class="wk-row" role="img" aria-label="近 7 天：' + esc(aria.join('，')) + '">' + html + '</div>';
+  }
+  function weekBars(id) {
+    var html = '', aria = [];
+    for (var i = 6; i >= 0; i--) {
+      var iso = shiftDay(TODAY, -i), m = listenMinutes(id, iso) || 0, st = listenState(id, iso);
+      aria.push(RY.dateLabel(iso) + ' ' + m + ' 分钟');
+      html += '<span class="wk"><span class="wb-track"><i class="s-' + (m > 10 ? 'checkedIn' : m > 0 ? 'short' : st) + '" style="height:' + Math.max(m ? 10 : 0, Math.min(100, Math.round(m / 30 * 100))) + '%"></i></span><em>' + weekdayOf(i) + '</em></span>';
+    }
+    return '<div class="wk-row wk-row--bars" role="img" aria-label="近 7 天每日有效时长：' + esc(aria.join('，')) + '"><span class="wb-line" aria-hidden="true"></span>' + html + '</div>';
+  }
+  function num(label, value, unit, tone) {
+    return '<div class="rr-num' + (tone ? ' rr-num--' + tone : '') + '"><b>' + value + '<small>' + unit + '</small></b><span>' + label + '</span></div>';
+  }
+  function dayCell(label, state, value) {
+    var tone = state === 'checkedIn' ? 'ok' : state === 'missed' ? 'bad' : 'muted';
+    return '<div class="rr-num rr-num--' + tone + '"><b>' + value + '<small>分钟</small></b><span>' + label + '</span></div>';
+  }
+
+  /* ----- summary band ----- */
+  function faces(list, stateFn, labels) {
+    return '<div class="dz-faces">' + list.map(function (s) {
+      var st = stateFn(s);
+      return '<span class="dz-face s-' + st + '" title="' + esc(s.name + ' · ' + labels[st]) + '">' + avatar(s.name, { className: 'avatar--sm' }) +
+        '<i aria-hidden="true">' + (st === 'checkedIn' ? icon('check', 9) : st === 'missed' ? icon('close', 9) : '') + '</i><em>' + esc(s.name.slice(-2)) + '</em></span>';
+    }).join('') + '</div>';
+  }
+  function stat(o) {
+    var inner = '<span class="dz-stat-label">' + o.label + '</span><span class="dz-stat-value"><b>' + o.value + '</b>' + (o.total != null ? '<i>/ ' + o.total + '</i>' : '') + '<small>' + o.unit + '</small></span><span class="dz-stat-sub">' + esc(o.sub) + '</span>';
+    if (!o.filter) return '<div class="dz-stat dz-stat--static">' + inner + '</div>';
+    var on = T.dailyFilter === o.filter;
+    return '<button type="button" class="dz-stat' + (o.tone ? ' dz-stat--' + o.tone : '') + (on ? ' on' : '') + '" data-act="daily-filter" data-filter="' + (on ? 'all' : o.filter) + '" aria-pressed="' + on + '">' + inner + '</button>';
+  }
+  function trend(pool, stateFn, label) {
+    var bars = '';
+    for (var i = 6; i >= 0; i--) {
+      var iso = shiftDay(TODAY, -i);
+      var counted = pool.filter(function (s) { return stateFn(s, iso) !== 'noPlan'; });
+      var done = counted.filter(function (s) { return stateFn(s, iso) === 'checkedIn'; }).length;
+      bars += '<span class="dz-tb' + (i === 0 ? ' is-today' : '') + '" title="' + esc(RY.dateLabel(iso) + ' ' + done + ' / ' + counted.length + ' 人') + '"><b>' + done + '</b><span class="dz-tb-track"><i style="height:' + (counted.length ? Math.round(done / counted.length * 100) : 0) + '%"></i></span><em>' + weekdayOf(i) + '</em></span>';
+    }
+    return '<div class="dz-trend"><span class="dz-kicker">' + label + '</span><div class="dz-trend-bars">' + bars + '</div></div>';
+  }
+  function hero(o) {
+    return '<section class="dz-hero" aria-label="' + esc(o.label) + '">' +
+      '<div class="dz-hero-main"><div class="dz-hero-lead"><span class="dz-kicker">' + o.label + '</span>' +
+        '<div class="dz-big' + (o.miss.length ? '' : ' dz-big--ok') + '"><b>' + o.value + '</b><i>/ ' + o.total + '</i><small>人</small></div>' +
+        o.faces +
+        '<p class="dz-hero-note">' + (o.miss.length
+          ? '<b>' + esc(names(o.miss)) + '</b> ' + o.missText + ' <button type="button" class="text-link" data-act="daily-filter" data-filter="missed">只看' + (o.miss.length > 1 ? '他们' : 'TA') + '</button>'
+          : o.allText) + '</p></div>' + o.trend + '</div>' +
+      '<div class="dz-hero-stats">' + o.stats.map(stat).join('') + '</div></section>';
+  }
+  function vocabHero() {
+    var active = STUDENTS.filter(function (s) { return vocabFor(s.id).plan; });
+    var yState = function (s) { return checkInState(s.id, YESTERDAY); };
+    var tPend = active.filter(function (s) { return checkInState(s.id, TODAY) === 'pending'; });
+    var backlog = STUDENTS.filter(FILTERS.backlog), unset = STUDENTS.filter(FILTERS.unset);
+    return hero({
+      label: '昨天完成背单词', total: active.length,
+      value: active.filter(function (s) { return yState(s) === 'checkedIn'; }).length,
+      miss: active.filter(function (s) { return yState(s) === 'missed'; }),
+      missText: '昨天没有完成', allText: '有安排的学生昨天全部完成。',
+      faces: faces(active, yState, { checkedIn: '昨天已完成', missed: '昨天未完成', noPlan: '无安排', pending: '', future: '' }),
+      trend: trend(active, function (s, iso) { return checkInState(s.id, iso); }, '近 7 天完成人数'),
+      stats: [
+        { filter: 'today', label: '今天已完成', value: active.length - tPend.length, total: active.length, unit: '人', sub: tPend.length ? tPend.length + ' 人还在进行' : '全部完成' },
+        { filter: 'backlog', label: '复习积压', value: backlog.length, unit: '人', sub: backlog.length ? names(backlog) : '没有积压', tone: backlog.length ? 'warn' : '' },
+        { filter: 'unset', label: '未设置', value: unset.length, unit: '人', sub: unset.length ? names(unset) : '都已设置', tone: unset.length ? 'quiet' : '' }
+      ]
     });
+  }
+  function listenHero() {
+    var yState = function (s) { return listenState(s.id, YESTERDAY); };
+    var tDone = STUDENTS.filter(function (s) { return listenState(s.id, TODAY) === 'checkedIn'; });
+    var idle = STUDENTS.filter(function (s) { return !listenSummary(s.id).weekMinutes; });
+    var avg = Math.round(STUDENTS.reduce(function (n, s) { return n + listenSummary(s.id).weekMinutes; }, 0) / STUDENTS.length / 7);
+    return hero({
+      label: '昨天听课文达标', total: STUDENTS.length,
+      value: STUDENTS.filter(function (s) { return yState(s) === 'checkedIn'; }).length,
+      miss: STUDENTS.filter(function (s) { return yState(s) === 'missed'; }),
+      missText: '昨天不足 10 分钟', allText: '全部学生昨天都听满了 10 分钟。',
+      faces: faces(STUDENTS, yState, { checkedIn: '昨天达标', missed: '昨天未达标', noPlan: '未开始统计', pending: '', future: '' }),
+      trend: trend(STUDENTS, function (s, iso) { return listenState(s.id, iso); }, '近 7 天达标人数'),
+      stats: [
+        { filter: 'today', label: '今天已达标', value: tDone.length, total: STUDENTS.length, unit: '人', sub: (STUDENTS.length - tDone.length) + ' 人未满 10 分钟' },
+        { filter: 'attention', label: '近 7 天没听', value: idle.length, unit: '人', sub: idle.length ? names(idle) : '每个人都在听', tone: idle.length ? 'bad' : '' },
+        { label: '人均每天', value: avg, unit: '分钟', sub: '近 7 天有效时长' }
+      ]
+    });
+  }
+
+  /* ----- vocabulary roster ----- */
+  function vocabRow(s) {
+    var v = vocabFor(s.id), sum = checkInSummary(s.id), flags = vocabFlags(s), plan = v.plan;
+    var backlog = flags.some(function (f) { return f.key === 'backlog'; });
+    var prog = !plan ? '<span class="rr-prog-none">—</span>'
+      : !plan.segments.length ? '<span class="rr-prog-none">只复习</span>'
+      : '<div class="rr-bar"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div><span class="rr-prog-text">' + Math.round(v.stats.learningProgress * 100) + '%</span>';
+    var picked = T.dailyPicked.indexOf(s.id) >= 0;
+    return '<article class="rr' + (picked ? ' is-picked' : '') + '" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + (T.dailySelect ? (picked ? '，已选中' : '，未选中') : '，查看背单词详情') + '">' +
+      '<div class="rr-who">' + (T.dailySelect ? '<span class="rr-pick" aria-hidden="true">' + icon('check', 11) + '</span>' : '') + avatar(s.name) +
+        '<div class="rr-name"><b>' + esc(s.name) + '</b><small>' + esc(planLine(plan)) + '</small></div></div>' +
+      '<div class="rr-flagcol">' + (flags.length ? flagPills(topFlags(flags)) : '<span class="rr-ok">' + icon('check', 11) + '正常</span>') + '</div>' +
+      '<div class="rr-week">' + weekDots(s.id) + '</div>' +
+      '<div class="rr-nums">' +
+        num('连续打卡', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') +
+        num('已掌握', v.overview.vocabularySize, '词') +
+        num('待复习', v.overview.dueReviews, '个', backlog ? 'warn' : '') +
+        num('易错词', v.epTotal, '个', v.epTotal >= 6 ? 'warn' : '') +
+        '<div class="rr-prog"><span class="rr-prog-label">范围进度</span>' + prog + '</div>' +
+      '</div>' +
+      '<div class="rr-go">' + (T.dailySelect ? '' : '<button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">' + (plan ? '调整' : '开启') + '</button>') + icon('chevronRight', 15) + '</div>' +
+    '</article>';
+  }
+  function vocabHead(n) {
+    return '<div class="rr rr--head" aria-hidden="true"><div class="rr-who">学生 · ' + n + '</div><div class="rr-flagcol">提醒</div><div class="rr-week">' + weekLabels() + '</div>' +
+      '<div class="rr-nums"><div class="rr-num">连续</div><div class="rr-num">已掌握</div><div class="rr-num">待复习</div><div class="rr-num">易错词</div><div class="rr-prog">范围进度</div></div><div class="rr-go"></div></div>';
+  }
+  function commonErrorWords() {
+    var map = {}, list = [];
+    STUDENTS.forEach(function (s) {
+      vocabFor(s.id).ep.forEach(function (item) {
+        var key = item.wordKey + '|' + item.meaningKey;
+        if (!map[key]) { map[key] = { item: item, students: [] }; list.push(map[key]); }
+        map[key].students.push(s);
+      });
+    });
+    return list.filter(function (x) { return x.students.length >= 2; }).sort(function (a, b) { return b.students.length - a.students.length; });
+  }
+  function commonErrorSection() {
+    var list = commonErrorWords();
+    if (!list.length) return '';
+    return '<section class="dz-common"><div class="dz-sec-head"><h3>班级共性易错词</h3><span>2 名及以上学生同时易错，适合课上集中讲</span></div>' +
+      '<div class="dz-common-grid">' + list.slice(0, 6).map(function (x) {
+        return '<div class="dz-word"><div class="dz-word-top"><b lang="en">' + esc(x.item.word) + '</b><span class="dz-word-n">' + x.students.length + '<small> 人</small></span></div>' +
+          '<p>' + esc(x.item.meaning) + '</p>' +
+          '<div class="dz-word-meter" aria-hidden="true">' + STUDENTS.map(function (s) { return '<i class="' + (x.students.indexOf(s) >= 0 ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+          '<small>' + esc(x.students.map(function (s) { return s.name; }).join('、')) + '</small></div>';
+      }).join('') + '</div></section>';
+  }
+
+  /* ----- listening roster ----- */
+  function listenRow(s) {
+    var sum = listenSummary(s.id), flags = listenFlags(s), L = LISTEN[s.id];
+    var sub = sum.weekMinutes ? L.lesson : '最近一次 ' + RY.dateLabel(L.lastDate || LISTEN_FROM);
+    return '<article class="rr rr--listen" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + '，查看听课文详情">' +
+      '<div class="rr-who">' + avatar(s.name) + '<div class="rr-name"><b>' + esc(s.name) + '</b><small>' + esc(sub) + '</small></div></div>' +
+      '<div class="rr-flagcol">' + (flags.length ? flagPills(topFlags(flags)) : '<span class="rr-ok">' + icon('check', 11) + '正常</span>') + '</div>' +
+      '<div class="rr-week">' + weekBars(s.id) + '</div>' +
+      '<div class="rr-nums">' +
+        dayCell('昨天', listenState(s.id, YESTERDAY), listenMinutes(s.id, YESTERDAY) || 0) +
+        dayCell('今天', listenState(s.id, TODAY), listenMinutes(s.id, TODAY) || 0) +
+        num('连续达标', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') +
+        num('本月达标', sum.monthDays, '天') +
+      '</div>' +
+      '<div class="rr-go">' + icon('chevronRight', 15) + '</div>' +
+    '</article>';
+  }
+  function listenHead(n) {
+    return '<div class="rr rr--listen rr--head" aria-hidden="true"><div class="rr-who">学生 · ' + n + '</div><div class="rr-flagcol">提醒</div><div class="rr-week">' + weekLabels() + '</div>' +
+      '<div class="rr-nums"><div class="rr-num">昨天</div><div class="rr-num">今天</div><div class="rr-num">连续达标</div><div class="rr-num">本月达标</div></div><div class="rr-go"></div></div>';
+  }
+
+  /* ----- page ----- */
+  function dailyTabs() {
+    var vocabActive = STUDENTS.filter(function (s) { return vocabFor(s.id).plan; });
+    var vDone = vocabActive.filter(function (s) { return checkInState(s.id, YESTERDAY) === 'checkedIn'; }).length;
+    var lDone = STUDENTS.filter(function (s) { return listenState(s.id, YESTERDAY) === 'checkedIn'; }).length;
+    var mods = [
+      { id: 'vocab', name: '背单词', icon: 'vocab', sub: '昨天 ' + vDone + '/' + vocabActive.length },
+      { id: 'listen', name: '听课文', icon: 'headphones', sub: '昨天 ' + lDone + '/' + STUDENTS.length }
+    ];
+    return '<div class="dz-tabs" role="tablist" aria-label="日常学习模块">' + mods.map(function (m) {
+      var on = T.dailyModule === m.id;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="dz-tab' + (on ? ' on' : '') + '" data-act="daily-module" data-module="' + m.id + '">' + icon(m.icon, 17) + '<b>' + m.name + '</b><small>' + esc(m.sub) + '</small></button>';
+    }).join('') + '<span class="dz-asof">' + esc(RY.dateLabel(TODAY, { relative: false }) + ' · 周' + RY.WEEKDAYS[RY.parseDate(TODAY).getDay()]) + '</span></div>';
+  }
+  function rosterToolbar() {
+    var listen = T.dailyModule === 'listen';
+    var chips = listen
+      ? [['all', '全部'], ['attention', '需关注'], ['missed', '昨天未达标'], ['today', '今天未满 10 分钟']]
+      : [['all', '全部'], ['attention', '需关注'], ['missed', '昨天未完成'], ['today', '今天未完成'], ['backlog', '复习积压'], ['unset', '未设置']];
+    var sorts = listen
+      ? [['attention', '需关注优先'], ['streak', '连续达标'], ['month', '本月达标']]
+      : [['attention', '需关注优先'], ['streak', '连续打卡'], ['mastered', '已掌握'], ['due', '待复习'], ['ep', '易错词']];
+    return '<div class="dz-toolbar"><div class="chip-scroll"><div class="dz-filters">' + chips.map(function (c) {
+        return '<button type="button" class="dz-filter' + (T.dailyFilter === c[0] ? ' on' : '') + '" data-act="daily-filter" data-filter="' + c[0] + '">' + c[1] + '<span>' + STUDENTS.filter(FILTERS[c[0]]).length + '</span></button>';
+      }).join('') + '</div></div>' +
+      '<div class="dz-tools"><label class="dz-sort"><span>排序</span><select data-daily-sort aria-label="排序">' + sorts.map(function (o) { return '<option value="' + o[0] + '"' + (T.dailySort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' + icon('chevronDown', 12) + '</label>' +
+      (listen ? '' : '<button type="button" class="dz-batch-btn' + (T.dailySelect ? ' on' : '') + '" data-act="daily-select">' + icon(T.dailySelect ? 'close' : 'users', 14) + (T.dailySelect ? '取消选择' : '批量设置') + '</button>') + '</div></div>';
+  }
+  function renderDaily() {
+    var listen = T.dailyModule === 'listen';
+    var list = rosterList();
+    var rows = list.length ? (listen ? listenHead(list.length) + list.map(listenRow).join('') : vocabHead(list.length) + list.map(vocabRow).join(''))
+      : '<div class="dz-empty"><h3>没有符合条件的学生</h3><p>换一个筛选看看。</p><button type="button" class="text-link" data-act="daily-filter" data-filter="all">查看全部</button></div>';
+    var batch = !listen && T.dailySelect ? '<div class="dz-batch" role="region" aria-label="批量设置"><span><b>' + T.dailyPicked.length + '</b> 人已选</span><button type="button" class="text-link" data-act="daily-pick-all">' + (T.dailyPicked.length === list.length && list.length ? '取消全选' : '全选当前 ' + list.length + ' 人') + '</button>' +
+      '<button type="button" class="btn btn--primary btn--sm" data-act="daily-batch" ' + (T.dailyPicked.length ? '' : 'disabled') + '>' + icon('sliders', 14) + '统一设置</button></div>' : '';
+    return '<div class="page page--wide page--daily">' +
+      pageOverline('每日学习', 'DAILY') +
+      dailyTabs() +
+      (listen ? listenHero() : vocabHero()) +
+      rosterToolbar() +
+      '<div class="roster' + (listen ? ' roster--listen' : '') + (T.dailySelect ? ' is-picking' : '') + '">' + rows + '</div>' +
+      batch +
+      (listen ? '<p class="dz-foot">单日有效时长严格超过 10 分钟记为达标。听什么由学生在学生端选择，这里只看不改。</p>'
+        : commonErrorSection() + '<p class="dz-foot">完成 = 当天两组任务做完并打卡；连续打卡跳过无安排的日子；复习积压 = 到期复习 ≥ 3 天的量；已掌握是系统内最高阶段为掌握的词数，不是真实词汇量估算。</p>') +
+    '</div>';
+  }
+
+  /* ----- student detail ----- */
+  function monthGrid(ym, cellFn) {
+    var y = ym[0], m = ym[1], off = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(), html = '';
+    for (var i = 0; i < off; i++) html += '<span class="mc mc--blank"></span>';
+    for (var d = 1; d <= days; d++) html += cellFn(RY.ymd(new Date(y, m, d)), d);
+    return '<div class="calendar-weekdays">' + ['一', '二', '三', '四', '五', '六', '日'].map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div><div class="mc-grid">' + html + '</div>';
+  }
+  function monthNav() {
+    var ym = T.dailyMonth, cur = TODAY.slice(0, 7), here = ym[0] + '-' + String(ym[1] + 1).padStart(2, '0');
+    return '<div class="mc-nav"><button type="button" class="icon-btn" data-act="daily-month" data-delta="-1" aria-label="上个月">' + icon('chevronLeft', 15) + '</button><b>' + RY.monthLabel(ym[0], ym[1]) + '</b><button type="button" class="icon-btn" data-act="daily-month" data-delta="1" aria-label="下个月" ' + (here >= cur ? 'disabled' : '') + '>' + icon('chevronRight', 15) + '</button></div>';
+  }
+  function vocabDetail(s) {
+    var v = vocabFor(s.id), sum = checkInSummary(s.id), plan = v.plan, flags = vocabFlags(s);
+    var cal = monthGrid(T.dailyMonth, function (iso, d) {
+      var st = checkInState(s.id, iso);
+      return '<span class="mc s-' + st + (iso === TODAY ? ' today' : '') + '" title="' + esc(RY.dateLabel(iso) + ' ' + STATE_LABEL[st]) + '"><b>' + d + '</b></span>';
+    });
+    var books = segBooks(plan);
+    var settings = plan
+      ? '<div class="card sd-plan"><div class="sd-plan-head"><div class="sd-covers">' + (books.length ? books.slice(0, 2).map(function (b, i) { return bookCover(b.book.title, i); }).join('') : '<span class="book-cover book-cover--3"><small>RUOYU · VOCAB</small><span>只<br>复习</span></span>') + '</div>' +
+          '<div style="min-width:0;flex:1"><div class="plan-status"><span class="pill pill--accent">' + (plan.controller === 'Teacher' ? '教师安排' : '学生自定') + '</span>' + (plan.segments.length && v.stats.learningProgress >= 1 ? '<span class="pill">新词已学完 · 复习中</span>' : '') + '</div>' +
+          (books.length ? books.map(function (b) { return '<p class="sd-scope">' + esc(b.label) + '</p>'; }).join('') : '<p class="sd-scope">只复习到期词，不学新词</p>') + '</div></div>' +
+        (plan.segments.length ? '<div class="meter" style="margin-top:14px"><div class="meter-head"><span>范围进度</span><b>' + v.stats.learnedWords + ' / ' + plan.totalWords + ' 词 · ' + RY.fmtPercent(v.stats.learningProgress, 0) + '</b></div><div class="meter-track"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div></div>' : '') +
+        '<dl class="plan-facts"><div class="fact"><dt>每日词数</dt><dd>' + plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>打卡率</dt><dd>' + RY.fmtPercent(sum.elapsed ? sum.total / sum.elapsed : 0, 0) + '</dd></div><div class="fact"><dt>开始</dt><dd>' + esc(RY.dateLabel(plan.startDate)) + '</dd></div><div class="fact"><dt>此前已学</dt><dd>' + v.stats.previouslyLearnedWords + ' 词</dd></div></dl>' +
+        '<div class="sd-plan-actions"><button type="button" class="btn btn--primary btn--sm" data-act="daily-adjust" data-id="' + s.id + '">' + icon('sliders', 14) + '调整设置</button>' +
+          (plan.controller === 'Teacher' ? '<button type="button" class="text-link text-link--muted" data-act="daily-release" data-id="' + s.id + '">交还学生自己管理</button>' : '<span class="hint">学生自定的设置，调整后转为由你安排</span>') + '</div></div>'
+      : '<div class="card card--quiet sd-plan"><p class="hint" style="margin:0 0 12px">还没有背单词设置。以往的掌握与易错记录保留，可直接开启。</p><button type="button" class="btn btn--primary btn--sm" data-act="daily-adjust" data-id="' + s.id + '">' + icon('plus', 14) + '开启背单词</button></div>';
+    var per = 3, pages = Math.max(1, Math.ceil(v.ep.length / per));
+    if (T.dailyEpPage >= pages) T.dailyEpPage = 0;
+    var epItems = v.ep.slice(T.dailyEpPage * per, T.dailyEpPage * per + per);
+    return '<div class="sd-hero">' + avatar(s.name, { className: 'avatar--lg' }) + '<div><small>' + esc(s.gradeFull) + ' · ' + esc(planLine(plan)) + '</small>' + flagPills(flags) + '</div></div>' +
+      '<div class="sd-metrics">' + num('连续打卡', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') + num('累计打卡', sum.total, '天') + num('已掌握', v.overview.vocabularySize, '词') + num('待复习', v.overview.dueReviews, '个', vocabFlags(s).some(function (f) { return f.key === 'backlog'; }) ? 'warn' : '') + '</div>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>打卡日历</h3>' + monthNav() + '</div>' + cal +
+        '<div class="mc-legend"><span><i class="s-checkedIn"></i>已完成</span><span><i class="s-missed"></i>未完成</span><span><i class="s-noPlan"></i>无安排</span><span><i class="s-pending"></i>今天</span></div></section>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>学习设置</h3></div>' + settings + '</section>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>记忆阶段</h3><span class="section-count">全部学习历史</span></div>' + stageBlock(v.overview) + '</section>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>易错词</h3><span class="section-count">共 ' + v.epTotal + ' 个</span></div>' +
+        (epItems.length ? '<div class="list-stack">' + epItems.map(epCard).join('') + '</div>' : '<p class="hint">暂无易错词。继续学习积累作答后会自动出现。</p>') +
+        (v.ep.length > per ? '<div class="pagination"><span>第 ' + (T.dailyEpPage + 1) + ' / ' + pages + ' 页</span><div class="page-ctrl"><button type="button" data-act="daily-ep-page" data-page="' + (T.dailyEpPage - 1) + '" ' + (T.dailyEpPage === 0 ? 'disabled' : '') + '>上一页</button><button type="button" data-act="daily-ep-page" data-page="' + (T.dailyEpPage + 1) + '" ' + (T.dailyEpPage >= pages - 1 ? 'disabled' : '') + '>下一页</button></div></div>' : '') +
+      '</section>';
+  }
+  function listenDetail(s) {
+    var sum = listenSummary(s.id);
+    var cal = monthGrid(T.dailyMonth, function (iso, d) {
+      var st = listenState(s.id, iso), m = listenMinutes(s.id, iso);
+      var cls = 'mc mc--listen s-' + (st === 'missed' && m ? 'short' : st) + (iso === TODAY ? ' today' : '') + (iso === T.dailyDay ? ' on' : '');
+      if (m == null) return '<span class="' + cls + '"><b>' + d + '</b></span>';
+      return '<button type="button" class="' + cls + '" data-act="daily-day" data-date="' + iso + '" aria-label="' + esc(RY.dateLabel(iso)) + ' ' + m + ' 分钟"><b>' + d + '</b><small>' + m + '′</small></button>';
+    });
+    var passes = listenPasses(s.id, T.dailyDay), total = listenMinutes(s.id, T.dailyDay) || 0;
+    return '<div class="sd-hero">' + avatar(s.name, { className: 'avatar--lg' }) + '<div><small>' + esc(s.gradeFull) + ' · 最近：' + esc(LISTEN[s.id].lesson) + '</small>' + flagPills(listenFlags(s)) + '</div></div>' +
+      '<div class="sd-metrics">' + num('连续达标', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') + num('本月达标', sum.monthDays, '天') + num('本月累计', sum.monthMinutes, '分钟') + num('近 7 天', sum.weekMinutes, '分钟') + '</div>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>听课日历</h3>' + monthNav() + '</div>' + cal +
+        '<div class="mc-legend"><span><i class="s-checkedIn"></i>超过 10 分钟</span><span><i class="s-short"></i>不足 10 分钟</span><span><i class="s-missed"></i>没有听</span><span><i class="s-noPlan"></i>开始统计前</span></div></section>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>' + esc(RY.dateWithWeek(T.dailyDay)) + '</h3><span class="section-count">有效 ' + total + ' 分钟 · ' + (total > 10 ? '达标' : '未达标') + '</span></div>' +
+        (passes.length ? '<div class="pass-list">' + passes.map(function (p) {
+          return '<div class="pass"><span class="pass-time">' + p.time + '</span><div class="pass-main"><b>' + esc(p.lesson) + '</b><small>' + esc(p.book) + ' · ' + esc(p.file) + '</small></div><span class="pass-min">' + p.minutes + ' 分钟</span></div>';
+        }).join('') + '</div>' : '<p class="hint">这一天没有有效的听课记录。</p>') +
+        '<p class="hint" style="margin-top:10px">每一遍单独列出，同一段录音听多遍也分别计时。</p></section>';
+  }
+  function drawerStudent() { return STUDENTS.find(function (s) { return s.id === T.dailyDrawerId; }); }
+  function drawerNav() {
+    var list = rosterList(), i = list.findIndex(function (s) { return s.id === T.dailyDrawerId; });
+    return '<div class="sd-nav"><button type="button" class="icon-btn" data-act="daily-step" data-delta="-1" aria-label="上一位学生" ' + (i <= 0 ? 'disabled' : '') + '>' + icon('chevronLeft', 15) + '</button><span>' + (i + 1) + ' / ' + list.length + '</span><button type="button" class="icon-btn" data-act="daily-step" data-delta="1" aria-label="下一位学生" ' + (i < 0 || i >= list.length - 1 ? 'disabled' : '') + '>' + icon('chevronRight', 15) + '</button></div>';
+  }
+  function drawerBody() {
+    var s = drawerStudent();
+    return s ? (T.dailyModule === 'listen' ? listenDetail(s) : vocabDetail(s)) : '';
+  }
+  function openDailyStudent(id) {
+    T.dailyDrawerId = id; T.dailyEpPage = 0;
+    T.dailyMonth = [RY.parseDate(TODAY).getFullYear(), RY.parseDate(TODAY).getMonth()];
+    T.dailyDay = listenMinutes(id, TODAY) ? TODAY : YESTERDAY;
+    var s = drawerStudent();
+    RY.openDrawer({
+      overline: T.dailyModule === 'listen' ? '听课文 · 学生详情' : '背单词 · 学生详情',
+      title: s.name,
+      headActions: '<span data-sd-nav>' + drawerNav() + '</span>',
+      body: drawerBody(),
+      footer: '',
+      onClose: function () { T.dailyDrawerId = null; }
+    });
+  }
+  function redrawDrawer() {
+    var layer = document.querySelector('.drawer-layer');
+    if (!layer || !T.dailyDrawerId) return;
+    RY.updateDrawer(drawerBody());
+    var h = layer.querySelector('.drawer-title h2'); if (h) h.textContent = drawerStudent().name;
+    var nav = layer.querySelector('[data-sd-nav]'); if (nav) nav.innerHTML = drawerNav();
+    RY.activateMeters(layer);
+  }
+
+  /* ----- settings editor (one or many students) ----- */
+  function openDailySettings(ids) {
+    var many = ids.length > 1;
+    var plans = ids.map(function (id) { return vocabFor(id).plan; });
+    var first = !many && plans[0];
+    var state = {
+      reviewOnly: first ? first.segments.length === 0 : false,
+      segments: first ? first.segments.map(function (x) { return { bookId: x.bookId, unitIds: x.unitIds.slice() }; }) : [],
+      daily: first ? first.dailyNewWords : 20
+    };
+    var existing = ids.filter(function (id) { return vocabFor(id).plan; });
+    var studentOwned = ids.filter(function (id) { var p = vocabFor(id).plan; return p && p.controller === 'Student'; });
+    var title = many ? '统一设置 · ' + ids.length + ' 名学生' : (first ? '调整设置' : '开启背单词');
+    var dialog = RY.openDialog({ title: title, subtitle: many ? names(ids.map(function (id) { return STUDENTS.find(function (s) { return s.id === id; }); })) : stuName(ids[0]) + ' · 背单词设置', tall: true, body: '', footer: '' });
     var bodyEl = dialog.querySelector('.dialog-body');
     var footEl = dialog.querySelector('.dialog-foot');
+    function seg(bookId) { return state.segments.find(function (x) { return x.bookId === bookId; }); }
+    function left() { return Math.max(0, scopeWords(state.segments) - (first && vocabFor(ids[0]).stats ? vocabFor(ids[0]).stats.learnedWords : 0)); }
     function draw() {
-      b = bookById(state.bookId);
-      var options = BOOKS.map(function (bk, i) {
-        return '<button type="button" class="book-option ' + (state.bookId === bk.id ? 'on' : '') + '" data-tp-book="' + bk.id + '">' + bookCover(bk.title, i) + '<span class="book-meta"><b>' + esc(bk.title) + '</b><small>' + esc(bk.publisher) + '</small></span><span class="check">' + icon('check', 11) + '</span></button>';
+      var words = scopeWords(state.segments);
+      var books = BOOKS.map(function (bk, i) {
+        var s = seg(bk.id), order = state.segments.indexOf(s);
+        return '<div class="sd-book' + (s ? ' on' : '') + '"><button type="button" class="book-option' + (s ? ' on' : '') + '" data-ds-book="' + bk.id + '">' + bookCover(bk.title, i) + '<span class="book-meta"><b>' + esc(bk.title) + '</b><small>' + esc(bk.publisher) + ' · ' + bk.units.reduce(function (n, u) { return n + u.wordCount; }, 0) + ' 词</small></span><span class="check">' + (s ? order + 1 : '') + '</span></button>' +
+          (s ? '<div class="chips sd-units"><button type="button" class="chip' + (s.unitIds.length ? '' : ' on') + '" data-ds-whole="' + bk.id + '">整本书</button>' + bk.units.map(function (u) { return '<button type="button" class="chip' + (s.unitIds.indexOf(u.id) >= 0 ? ' on' : '') + '" data-ds-unit="' + bk.id + '|' + u.id + '">' + esc(u.title.split(' ').slice(0, 2).join(' ')) + '</button>'; }).join('') + '</div>' : '') + '</div>';
       }).join('');
-      var units = b.units.map(function (u) {
-        var order = state.unitIds.indexOf(u.id);
-        return '<button type="button" class="unit-option ' + (order >= 0 ? 'on' : '') + '" data-tp-unit="' + u.id + '"><span class="order">' + (order >= 0 ? order + 1 : '') + '</span><span>' + esc(u.title) + '</span><span class="words">' + u.wordCount + ' 词</span></button>';
-      }).join('');
-      var total = state.unitIds.length ? b.units.filter(function (u) { return state.unitIds.indexOf(u.id) >= 0; }).reduce(function (n, u) { return n + u.wordCount; }, 0) : b.units.reduce(function (n, u) { return n + u.wordCount; }, 0);
-      bodyEl.innerHTML = '<div class="form-section"><div class="form-section-head"><b>词书</b><small>换书会清空当前单元选择</small></div><div class="book-list">' + options + '</div></div>' +
-        '<div class="form-section"><div class="form-section-head"><b>单元范围</b><small>不选即整本书</small></div><div class="unit-list">' + units + '</div><div class="row" style="margin-top:8px"><span class="hint">' + (state.unitIds.length ? '已选 ' + state.unitIds.length + ' 个单元' : '整本书') + '</span><button type="button" class="text-link" style="margin-left:auto" data-tp-clear>清空，学整本书</button></div></div>' +
-        '<div class="form-section"><div class="form-section-head"><b>每日新词</b><small>1–200 个</small></div><div class="row"><div class="stepper"><button type="button" data-tp-step="-5">−</button><input type="number" data-tp-daily min="1" max="200" value="' + state.daily + '"><button type="button" data-tp-step="5">+</button></div><div class="presets">' + [10, 20, 30, 50].map(function (n) { return '<button type="button" class="preset ' + (state.daily === n ? 'on' : '') + '" data-tp-preset="' + n + '">' + n + '</button>'; }).join('') + '</div></div><p class="f-hint">当前范围约 ' + total + ' 词。</p></div>' +
-        '<div class="note" style="margin-top:12px">' + icon('info', 14) + '<span>调整不会改变控制方，也不会生成新的作业卡片。' + (plan.controller === 'Student' ? '这是学生自建的计划，调整后仍由学生管理。' : '') + '</span></div>';
-      footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-tp-cancel>取消</button><button type="button" class="btn btn--primary" data-tp-save>保存调整</button>';
-      bodyEl.querySelectorAll('[data-tp-book]').forEach(function (btn) { btn.addEventListener('click', function () { if (state.bookId !== btn.dataset.tpBook) { state.bookId = btn.dataset.tpBook; state.unitIds = []; } draw(); }); });
-      bodyEl.querySelectorAll('[data-tp-unit]').forEach(function (btn) { btn.addEventListener('click', function () { var id = btn.dataset.tpUnit; var i = state.unitIds.indexOf(id); if (i >= 0) state.unitIds.splice(i, 1); else state.unitIds.push(id); draw(); }); });
-      bodyEl.querySelectorAll('[data-tp-step]').forEach(function (btn) { btn.addEventListener('click', function () { state.daily = Math.max(1, Math.min(200, state.daily + +btn.dataset.tpStep)); draw(); }); });
-      bodyEl.querySelectorAll('[data-tp-preset]').forEach(function (btn) { btn.addEventListener('click', function () { state.daily = +btn.dataset.tpPreset; draw(); }); });
-      var input = bodyEl.querySelector('[data-tp-daily]'); if (input) input.addEventListener('change', function () { state.daily = Math.max(1, Math.min(200, +input.value || 20)); draw(); });
-      var clear = bodyEl.querySelector('[data-tp-clear]'); if (clear) clear.addEventListener('click', function () { state.unitIds = []; draw(); });
-      footEl.querySelector('[data-tp-cancel]').addEventListener('click', function () { RY.closeDialog(); });
-      footEl.querySelector('[data-tp-save]').addEventListener('click', function () {
-        var bnew = bookById(state.bookId);
-        plan.bookId = state.bookId; plan.bookTitle = bnew.title; plan.unitIds = state.unitIds.slice(); plan.unitNames = state.unitIds.length ? state.unitIds.map(function (id) { var u = bnew.units.find(function (x) { return x.id === id; }); return u ? u.title : id; }) : ['整本书'];
-        plan.totalWords = state.unitIds.length ? bnew.units.filter(function (u) { return state.unitIds.indexOf(u.id) >= 0; }).reduce(function (n, u) { return n + u.wordCount; }, 0) : bnew.units.reduce(function (n, u) { return n + u.wordCount; }, 0);
-        plan.dailyNewWords = state.daily; plan.version = (plan.version || 1) + 1;
-        var d = T_DATA[studentId || T.studentId];
-        if (d) d.homework.forEach(function (hw) { if (hw.type === 'VocabularyPlan') hw.title = '背单词 · ' + bnew.title; });
-        RY.closeDialog();
-        RY.closeDialog();
-        RY.refresh();
-        RY.toast('计划参数已保存', 'ok');
+      bodyEl.innerHTML =
+        (many ? '<div class="note" style="margin-bottom:14px">' + icon('users', 14) + '<span>' + (existing.length ? existing.length + ' 人已有设置，将统一改成下面的内容；' : '') + (ids.length - existing.length ? (ids.length - existing.length) + ' 人新开启。' : '') + '学习记录和打卡都保留。</span></div>' : '') +
+        '<div class="form-section"><div class="form-section-head"><b>学习内容</b></div><div class="segmented" style="width:100%"><button type="button" class="' + (state.reviewOnly ? '' : 'on') + '" data-ds-mode="learn">学新词 + 复习</button><button type="button" class="' + (state.reviewOnly ? 'on' : '') + '" data-ds-mode="review">只复习</button></div>' +
+          (state.reviewOnly ? '<p class="f-hint">不学新词，每天只复习已学过且到期的词。</p>' : '') + '</div>' +
+        (state.reviewOnly ? '' : '<div class="form-section"><div class="form-section-head"><b>新词范围</b><small>按点选顺序学习，可选多本</small></div><div class="sd-books">' + books + '</div>' + (state.segments.length ? '<p class="f-hint">范围共约 ' + words + ' 词。</p>' : '') + '</div>') +
+        '<div class="form-section"><div class="form-section-head"><b>每日词数</b><small>每组 1–200 个</small></div><div class="row"><div class="stepper"><button type="button" data-ds-step="-5" aria-label="减少 5 个">−</button><input type="number" data-ds-daily min="1" max="200" value="' + state.daily + '" aria-label="每日词数"><button type="button" data-ds-step="5" aria-label="增加 5 个">+</button></div><div class="presets">' + [10, 15, 20, 30].map(function (n) { return '<button type="button" class="preset' + (state.daily === n ? ' on' : '') + '" data-ds-preset="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
+          (!state.reviewOnly && left() ? '<p class="f-hint">还有约 ' + left() + ' 个新词，按每天 ' + state.daily + ' 个约 ' + Math.ceil(left() / state.daily) + ' 天学完，之后继续复习。</p>' : '') + '</div>' +
+        (studentOwned.length ? '<div class="note note--warn" style="margin-top:12px">' + icon('info', 14) + '<span>' + esc(names(studentOwned.map(function (id) { return STUDENTS.find(function (s) { return s.id === id; }); }))) + ' 的设置原本由学生自定，保存后改为由你安排；学生之后只能追加范围或调高每日词数。</span></div>' : '');
+      footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-ds-cancel>取消</button><button type="button" class="btn btn--primary" data-ds-save>' + (many ? '保存 ' + ids.length + ' 人' : '保存') + '</button>';
+      bodyEl.querySelectorAll('[data-ds-mode]').forEach(function (b) { b.addEventListener('click', function () { state.reviewOnly = b.dataset.dsMode === 'review'; draw(); }); });
+      bodyEl.querySelectorAll('[data-ds-book]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var s = seg(b.dataset.dsBook);
+          if (s) state.segments.splice(state.segments.indexOf(s), 1); else state.segments.push({ bookId: b.dataset.dsBook, unitIds: [] });
+          draw();
+        });
       });
+      bodyEl.querySelectorAll('[data-ds-whole]').forEach(function (b) { b.addEventListener('click', function () { seg(b.dataset.dsWhole).unitIds = []; draw(); }); });
+      bodyEl.querySelectorAll('[data-ds-unit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var parts = b.dataset.dsUnit.split('|'), s = seg(parts[0]), i = s.unitIds.indexOf(parts[1]);
+          if (i >= 0) s.unitIds.splice(i, 1); else s.unitIds.push(parts[1]);
+          draw();
+        });
+      });
+      bodyEl.querySelectorAll('[data-ds-step]').forEach(function (b) { b.addEventListener('click', function () { state.daily = Math.max(1, Math.min(200, state.daily + +b.dataset.dsStep)); draw(); }); });
+      bodyEl.querySelectorAll('[data-ds-preset]').forEach(function (b) { b.addEventListener('click', function () { state.daily = +b.dataset.dsPreset; draw(); }); });
+      var input = bodyEl.querySelector('[data-ds-daily]');
+      input.addEventListener('change', function () { state.daily = Math.max(1, Math.min(200, Math.round(+input.value) || 20)); draw(); });
+      footEl.querySelector('[data-ds-cancel]').addEventListener('click', function () { RY.closeDialog(); });
+      footEl.querySelector('[data-ds-save]').addEventListener('click', save);
+    }
+    function save() {
+      if (!state.reviewOnly && !state.segments.length) { RY.toast('请选择新词范围，或改为只复习', 'bad'); return; }
+      var segments = state.reviewOnly ? [] : state.segments;
+      var total = scopeWords(segments);
+      ids.forEach(function (id) {
+        var v = vocabFor(id);
+        var copy = segments.map(function (x) { return { bookId: x.bookId, unitIds: x.unitIds.slice() }; });
+        if (v.plan) {
+          v.plan.segments = copy; v.plan.dailyNewWords = state.daily; v.plan.controller = 'Teacher'; v.plan.totalWords = total; v.plan.version++;
+          v.stats.learnedWords = Math.min(v.stats.learnedWords, total); v.stats.totalWords = total; v.stats.learningProgress = total ? v.stats.learnedWords / total : 0;
+        } else {
+          v.plan = { id: 'plan-new-' + id, segments: copy, dailyNewWords: state.daily, controller: 'Teacher', status: 'Active', startDate: TODAY, totalWords: total, version: 1 };
+          v.stats = { learnedWords: 0, totalWords: total, learningProgress: 0, previouslyLearnedWords: 0 };
+          v.checkIns = { from: TODAY, missed: [], todayDone: false };
+        }
+      });
+      RY.closeDialog();
+      T.dailySelect = false; T.dailyPicked = [];
+      RY.refresh();
+      redrawDrawer();
+      RY.toast(many ? '已为 ' + ids.length + ' 名学生保存设置' : '已保存 ' + stuName(ids[0]) + ' 的设置', 'ok');
     }
     draw();
+  }
+  function releaseToStudent(id) {
+    RY.confirmDialog({
+      title: '交还学生自己管理', message: stuName(id) + ' 之后可以自己改范围和每日词数。学习记录、打卡和当前设置都保留。', confirmText: '交还',
+      onConfirm: function () {
+        vocabFor(id).plan.controller = 'Student';
+        RY.refresh(); redrawDrawer();
+        RY.toast('已交还 ' + stuName(id) + ' 自己管理', 'ok');
+      }
+    });
   }
 
   /* ----------------------------------------------------------------------
@@ -1291,18 +1746,47 @@
     'teacher-mistake-reanalyze': function (el) { reanalyzeMistake(el.dataset.id); },
     'hw-filter': function (el) { T.hwFilter = el.dataset.filter || 'all'; RY.refresh(); },
     'new-task': function () { openNewTask(); },
-    'new-vocab-task': function () { openNewTask('vocab'); },
     'open-hw': function (el) { openHomeworkDetail(el.dataset.id); },
     'open-progress': function (el) { openPeriodicProgress(el.dataset.id); },
-    'open-hw-vocab': function () { openTeacherPlanDetail(T.studentId); },
-    'open-teacher-plan': function () { openTeacherPlanDetail(T.studentId); },
-    'ep-page': function (el) { T.epPage = +el.dataset.page; RY.refresh(); },
+    'daily-module': function (el) { T.dailyModule = el.dataset.module; T.dailyFilter = 'all'; T.dailySort = 'attention'; T.dailySelect = false; T.dailyPicked = []; RY.go('vocab', T.dailyModule === 'listen' ? 'listening' : ''); },
+    'daily-filter': function (el) { T.dailyFilter = el.dataset.filter; RY.refresh(); },
+    'daily-open': function (el) {
+      var id = el.dataset.id;
+      if (!T.dailySelect) { openDailyStudent(id); return; }
+      var i = T.dailyPicked.indexOf(id);
+      if (i >= 0) T.dailyPicked.splice(i, 1); else T.dailyPicked.push(id);
+      RY.refresh();
+    },
+    'daily-adjust': function (el) { openDailySettings([el.dataset.id]); },
+    'daily-release': function (el) { releaseToStudent(el.dataset.id); },
+    'daily-select': function () { T.dailySelect = !T.dailySelect; T.dailyPicked = []; RY.refresh(); },
+    'daily-pick-all': function () {
+      var ids = rosterList().map(function (s) { return s.id; });
+      T.dailyPicked = T.dailyPicked.length === ids.length ? [] : ids;
+      RY.refresh();
+    },
+    'daily-batch': function () { if (T.dailyPicked.length) openDailySettings(T.dailyPicked.slice()); },
+    'daily-step': function (el) {
+      var list = rosterList(), i = list.findIndex(function (s) { return s.id === T.dailyDrawerId; }), next = list[i + +el.dataset.delta];
+      if (!next) return;
+      T.dailyDrawerId = next.id; T.dailyEpPage = 0;
+      T.dailyDay = listenMinutes(next.id, TODAY) ? TODAY : YESTERDAY;
+      redrawDrawer();
+    },
+    'daily-month': function (el) {
+      var d = new Date(T.dailyMonth[0], T.dailyMonth[1] + +el.dataset.delta, 1);
+      if (RY.ymd(d).slice(0, 7) > TODAY.slice(0, 7)) return;
+      T.dailyMonth = [d.getFullYear(), d.getMonth()];
+      redrawDrawer();
+    },
+    'daily-day': function (el) { T.dailyDay = el.dataset.date; redrawDrawer(); },
+    'daily-ep-page': function (el) { T.dailyEpPage = Math.max(0, +el.dataset.page); redrawDrawer(); },
     'refresh-vocab': function () { RY.refresh(); RY.toast('已刷新词汇概览', 'ok'); },
     'switch-to-teacher-student': function (el) {
       var s = STUDENTS.find(function (x) { return x.id === el.dataset.id; });
       if (!s) return;
       T.studentId = s.id;
-      T.mistakeSubj = ACCOUNT.subjects[0]; T.hwFilter = 'all'; T.epPage = 0;
+      T.mistakeSubj = ACCOUNT.subjects[0]; T.hwFilter = 'all';
       RY.refreshChrome(); RY.refresh();
       RY.toast('已切换到 ' + s.name, 'info');
     },
@@ -1311,6 +1795,8 @@
     'demo-login': function () { RY.showAuth(); }
   };
   function afterRender(view) {
+    var sort = view.querySelector('[data-daily-sort]');
+    if (sort) sort.addEventListener('change', function () { T.dailySort = sort.value; RY.refresh(); });
     view.querySelectorAll('[data-meter]').forEach(function (el) {
       var target = el.dataset.meter + '%';
       el.style.width = '0%';
@@ -1329,7 +1815,7 @@
     if (tab === 'review') return renderReview();
     if (tab === 'mistakes') return renderMistakes();
     if (tab === 'homework') return renderHomework();
-    if (tab === 'vocab') return renderVocabulary();
+    if (tab === 'vocab') { T.dailyModule = RY.state.sub === 'listening' ? 'listen' : 'vocab'; return renderDaily(); }
     if (tab === 'me') return renderMe();
     return renderReview();
   }
@@ -1356,7 +1842,9 @@
       setTimeout(function () { var h = currentData().homework.find(function (x) { return x.type === 'Normal' && x.images.length; }); if (h) openAnnotationEditor(h); }, 250);
       return;
     }
-    if (key === 'plan') { RY.go('vocab'); setTimeout(function () { openTeacherPlanDetail(T.studentId); }, 250); return; }
+    if (key === 'plan') { RY.go('vocab'); setTimeout(function () { openDailyStudent('stu-zh'); }, 250); return; }
+    if (key === 'plan-edit') { RY.go('vocab'); setTimeout(function () { openDailySettings(['stu-cy']); }, 250); return; }
+    if (key === 'listen') { RY.go('vocab', 'listening'); setTimeout(function () { openDailyStudent('stu-ws'); }, 250); return; }
     if (key === 'mistake') { RY.go('mistakes'); return; }
   }
   function hwSubmittedCount() {
@@ -1370,7 +1858,7 @@
     setStudent: function (s) {
       T.studentId = s.id;
       T.mistakeSubj = ACCOUNT.subjects[0];
-      T.hwFilter = 'all'; T.epPage = 0;
+      T.hwFilter = 'all';
     },
     canSetDefault: true, defaultHint: '设为默认后，下次登录会优先选中这名学生。',
     defaultTab: 'review',
@@ -1378,7 +1866,7 @@
       { id: 'review', label: '审核', icon: 'review' },
       { id: 'mistakes', label: '错题', icon: 'mistake' },
       { id: 'homework', label: '作业', icon: 'homework' },
-      { id: 'vocab', label: '单词', icon: 'vocab' },
+      { id: 'vocab', label: '日常', icon: 'sun' },
       { id: 'me', label: '我的', icon: 'me' }
     ],
     badge: function (tab) {
@@ -1386,6 +1874,7 @@
       if (tab === 'homework') return hwSubmittedCount() || null;
       return null;
     },
+    classWideTab: function (tab) { return tab === 'vocab'; },
     primaryActionFor: function (tab) { return tab === 'homework' ? { act: 'new-task', icon: 'plus', label: '新建任务' } : null; },
     login: {
       title: '教师工作台',
@@ -1402,7 +1891,9 @@
       { key: 'annotation', label: '在线批改', icon: 'brush', tag: 'ANNOTATE' },
       { key: 'progress', label: '打卡任务进度', icon: 'calendarCheck', tag: 'PROGRESS' },
       { key: 'new-task', label: '新建任务', icon: 'plus', tag: 'CREATE' },
-      { key: 'plan', label: '背单词计划', icon: 'vocab', tag: 'PLAN' },
+      { key: 'plan', label: '日常 · 学生详情', icon: 'vocab', tag: 'DAILY' },
+      { key: 'plan-edit', label: '背单词设置', icon: 'sliders', tag: 'SETTINGS' },
+      { key: 'listen', label: '听课文详情', icon: 'headphones', tag: 'LISTEN' },
       { key: 'mistake', label: '错题本', icon: 'mistake', tag: 'MISTAKES' },
       { key: 'login', label: '登录页', icon: 'lock', tag: 'AUTH' }
     ],

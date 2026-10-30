@@ -96,6 +96,7 @@ builder.Services.AddHttpClient<VocabularyStatisticsProxyService>(client =>
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 builder.Services.AddScoped<TeacherVocabularyAuthorization>();
+builder.Services.AddScoped<DailyRosterService>();
 
 builder.Services.AddSingleton<TeacherDbService>();
 builder.Services.AddSingleton<ISubjectResolver, TeacherSubjectResolver>();

@@ -52,7 +52,7 @@
         </button>
 
         <button
-          v-if="isAuthenticated"
+          v-if="isAuthenticated && !hideStudentSwitch"
           type="button"
           class="student-switch"
           aria-haspopup="dialog"
@@ -156,6 +156,8 @@ const props = withDefaults(defineProps<{
   studentName?: string
   studentSub?: string
   canSwitch?: boolean
+  /** The current page covers every student, so it has no single-student switch. */
+  hideStudentSwitch?: boolean
   /** A full-screen page layer is open above the shell. */
   immersive?: boolean
 }>(), {
@@ -166,6 +168,7 @@ const props = withDefaults(defineProps<{
   studentName: '',
   studentSub: '',
   canSwitch: false,
+  hideStudentSwitch: false,
   immersive: false,
 })
 

@@ -24,10 +24,16 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
             if (list.Count > (details ? 100 : 31)) throw new JsonException();
             result[details ? "items" : "days"] = new JsonArray(list.Select(item => Fields(item as JsonObject ?? throw new JsonException(),
                 details ? "id:g startedAt:t documentTitle:s scopePath:s nodePath:s fileName:s listenedMs:n" : "date:d listenedMs:n? completed:b state:s")).Cast<JsonNode?>().ToArray());
-            return new OkObjectResult(new { success = true, data = result });
+            return new OkObjectResult(new JsonObject { ["success"] = true, ["data"] = result });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException or FormatException or OverflowException or ArgumentException) { return Error(503); }
+    }
+    /// <summary>One month of the validated calendar (the server's current month when null), or null when the read failed.</summary>
+    public async Task<JsonObject?> TryReadCalendarAsync(Guid student, string? month, CancellationToken ct)
+    {
+        var path = "listening-calendar?studentId=" + student + (month is null ? "" : "&month=" + Uri.EscapeDataString(month));
+        return await ReadAsync(student, path, false, ct) is OkObjectResult { Value: JsonObject root } ? root["data"] as JsonObject : null;
     }
     public static JsonObject Report(JsonElement data)
     {
