@@ -19,6 +19,18 @@ public sealed class VocabularyPlanStatsHttpEndpointTests
         services.AddSingleton<IVocabularyScopeEntryReader>(scope); services.AddSingleton<TimeProvider>(new Clock());
         services.AddScoped<VocabularyPlanStatsService>();
     });
+    [Fact]
+    public async Task RepeatedPlanChangesReturnFixedUnavailableResponse()
+    {
+        var plan = Plan();
+        var repository = new Repository { OnOpen = _ => { plan.Version++; return [plan]; } };
+        await using var host = await StartAsync(repository, new Scope());
+        using var response = await host.Client.PostAsJsonAsync("/api/vocabulary/plans/stats", new { planIds = new[] { plan.Id } });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("VOCAB_STATISTICS_UNAVAILABLE", body.GetProperty("code").GetString());
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"planIds\":[]}")]

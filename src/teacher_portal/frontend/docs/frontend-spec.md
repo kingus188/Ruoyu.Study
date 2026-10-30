@@ -508,3 +508,12 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 回归：仓库根 `node --test tests/frontend/portal-change-password.test.cjs` 与既有登录专项；本端 `npm ci && npm run build`。手机/桌面受控验证见[测试入口](../../../../tests/frontend/README.md)。后端先部署；真实 SignaCore 改密及跨设备会话撤销仍需部署验收，其他站点本地 token 不在本站退出范围。
 
 连续切换使用现有登录表单和各门户独立凭据；完整接口、权限和兼容规则见[同域连续切换](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约)。
+
+## Daily and review request budgets
+
+Daily loads only the visible vocabulary/listening roster. Closing a read-only student drawer
+does not reload the class; successful settings writes still refresh it. An unavailable vocabulary
+overview does not hide independently available check-ins. Navigation badges refresh on login,
+student changes and completed reviews, not each tab switch; superseded badge requests are aborted.
+Pending-review list responses carry all authorized subject counts, so that list does not issue
+additional per-subject page-size-one queries.

@@ -57,7 +57,7 @@ function harness(counts = { all: 5, 2: 3, 3: 2 }) {
           if (counts === 'failure') return json({ success: false })
           return json({ success: true, data: [], total: counts[params.get('subjects') ?? 'all'], totalPages: 1 })
         }
-        return json({ success: true, data: items, total: items.length, totalPages: 1 })
+        return json({ success: true, data: items, total: items.length, totalPages: 1, ...(counts === 'failure' ? {} : { allSubjectsTotal: counts.all, subjectCounts: { 2: counts[2], 3: counts[3] } }) })
       }
       if (/\/api\/homework\?/.test(url)) {
         const status = new URL(url, 'http://fixture').searchParams.get('status')
@@ -172,7 +172,7 @@ test('the review queue shows the summary, counted subject filters and queue card
     assert.equal(view.named('/ReviewQueueCard.vue')[0].props.record.studentName, '陈若愚')
 
     const counts = h.requests.filter(url => url.includes('pending-items') && url.includes('pageSize=1'))
-    assert.deepEqual(counts.map(url => new URL(url, 'http://fixture').searchParams.get('subjects')).sort(), ['2', '3', null].sort())
+    assert.equal(counts.length, 0, 'the list returns all authorized subject counts without extra requests')
   } finally { h.stop() }
 })
 

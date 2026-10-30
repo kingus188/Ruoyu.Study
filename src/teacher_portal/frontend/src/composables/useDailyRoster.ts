@@ -43,6 +43,7 @@ export function useDailyRoster<Row extends { studentId: string }>(path: string, 
         return
       }
       rows.value = body.data.students as Row[]
+      if (body.data.unavailableCount > 0) error.value = '部分日常数据暂时无法读取，已显示可读取的记录'
     } catch {
       if (current()) error.value = '日常数据暂时不可用，请重试'
     } finally {

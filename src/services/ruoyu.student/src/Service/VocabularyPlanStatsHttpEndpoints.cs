@@ -45,6 +45,8 @@ public static class VocabularyPlanStatsHttpEndpoints
             var stats = await service.GetAsync(ids, offset, context.RequestAborted).ConfigureAwait(false);
             return Results.Json(new VocabularyPlanStatsResponse(true, stats), VocabularyPlanStatsJsonContext.Default.VocabularyPlanStatsResponse);
         }
+        catch (VocabularyStatisticsUnavailableException)
+        { return Error(503, "VOCAB_STATISTICS_UNAVAILABLE", "Vocabulary statistics are temporarily unavailable."); }
         catch (VocabCatalogUnavailableException)
         { return Error(503, "VOCAB_CATALOG_UNAVAILABLE", "The vocabulary catalog is unavailable."); }
     }

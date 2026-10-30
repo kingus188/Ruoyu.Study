@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -54,6 +55,24 @@ public sealed partial class TextbookListeningPostgresTests
         Assert.Equal(expected > 0 ? 1 : 0, details.GetProperty("totalCount").GetInt64());
         Assert.Equal(HttpStatusCode.Conflict, (await PutPassAsync(f, id, PassReport(ms, duration + 1, complete, coverage))).StatusCode);
     }
+    [Fact]
+    public async Task CalendarQueriesReturnConnectionsBeforeTheNextOperation()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await PrepareCalendarAsync(fixture);
+        await using var context = fixture.Context();
+        var repository = new Ruoyu.Study.Student.Database.Repositories.ListeningCalendarRepository(context);
+        var student = await context.StudentProfiles.Select(row => row.Id).FirstAsync();
+        Assert.NotNull(await repository.TrackingFromAsync(student, default));
+        Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+        await repository.TotalsAsync(student, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31), default);
+        Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+        await repository.DetailsAsync(student, new DateOnly(2026, 10, 25), 1, 10, default);
+        Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+        Assert.Null(await repository.FindAsync(Guid.NewGuid(), default));
+        Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+    }
+
     [Fact]
     public async Task CalendarStrictTenMinutesDistinctRepeatsPaginationLegacyExclusionAndMonotonicReports()
     {

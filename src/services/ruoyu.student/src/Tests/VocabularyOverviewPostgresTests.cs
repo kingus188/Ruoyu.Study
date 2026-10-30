@@ -30,6 +30,29 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 public sealed class VocabularyOverviewPostgresTests(ITestOutputHelper output)
 {
     [Fact]
+    public async Task CatalogWaitReleasesDatabaseConnectionAndCancellationKeepsContextUsable()
+    {
+        await using var database = await Database.CreateAsync();
+        await database.AddPlanAsync();
+        await using var context = database.Context();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scope = new Scope { BeforeRead = async ct =>
+        {
+            Assert.Null(context.Database.CurrentTransaction);
+            Assert.Equal(System.Data.ConnectionState.Closed, context.Database.GetDbConnection().State);
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+        } };
+        using var cancellation = new CancellationTokenSource();
+        var request = Service(context, scope).GetAsync(database.StudentId, 480, cancellation.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        Assert.Null(context.Database.CurrentTransaction);
+        Assert.Equal(1, await context.StudentProfiles.CountAsync());
+    }
+
+    [Fact]
     public async Task RealDatabaseSeparatesStudentsAndCountsEveryDueCardWithoutWrites()
     {
         await using var db = await Database.CreateAsync();

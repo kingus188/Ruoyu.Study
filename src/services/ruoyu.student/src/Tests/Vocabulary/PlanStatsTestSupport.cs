@@ -19,10 +19,11 @@ internal static class PlanStatsTestSupport
         public IReadOnlyList<Guid> Requested { get; private set; } = [];
         public IReadOnlyList<VocabularyPlanStatsScope> Scopes { get; private set; } = [];
         public IReadOnlyDictionary<Guid, VocabularyPlanStatsCounts> Counts { get; set; } = new Dictionary<Guid, VocabularyPlanStatsCounts>();
+        public Func<int, IReadOnlyList<VocabPlanModel>>? OnOpen { get; set; }
         public int Opens { get; private set; }
         public int Disposals { get; private set; }
         public Task<IVocabularyPlanStatsSnapshot> OpenAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default)
-        { cancellationToken.ThrowIfCancellationRequested(); Opens++; Requested = ids; return Task.FromResult<IVocabularyPlanStatsSnapshot>(this); }
+        { cancellationToken.ThrowIfCancellationRequested(); Opens++; if (OnOpen is not null) Plans = OnOpen(Opens); Requested = ids; return Task.FromResult<IVocabularyPlanStatsSnapshot>(this); }
         public Task<IReadOnlyDictionary<Guid, VocabularyPlanStatsCounts>> ReadCountsAsync(IReadOnlyList<VocabularyPlanStatsScope> scopes, CancellationToken cancellationToken = default)
         { cancellationToken.ThrowIfCancellationRequested(); Scopes = scopes; return Task.FromResult(Counts); }
         public ValueTask DisposeAsync() { Disposals++; return ValueTask.CompletedTask; }

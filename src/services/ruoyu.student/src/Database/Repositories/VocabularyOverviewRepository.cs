@@ -12,6 +12,14 @@ public sealed class VocabularyOverviewRepository(StudentDbContext context) : IVo
 {
     public async Task<IVocabularyOverviewSnapshot> OpenAsync(Guid studentId, CancellationToken cancellationToken = default)
     {
+        await using var live = await OpenLiveAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var cards = live.StudentExists ? await live.ReadCardsAsync(cancellationToken).ConfigureAwait(false) : [];
+        // Materialize the consistent database snapshot before the caller waits for catalog HTTP.
+        return new MaterializedSnapshot(live.StudentExists, live.ActivePlan, cards);
+    }
+
+    private async Task<IVocabularyOverviewSnapshot> OpenLiveAsync(Guid studentId, CancellationToken cancellationToken)
+    {
         var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
             .ConfigureAwait(false);
         try
@@ -60,6 +68,15 @@ public sealed class VocabularyOverviewRepository(StudentDbContext context) : IVo
         return command.RelationalCommand.ExecuteReaderAsync(new RelationalCommandParameterObject(
             context.GetService<IRelationalConnection>(), command.ParameterValues, null, context,
             context.GetService<IRelationalCommandDiagnosticsLogger>()), cancellationToken);
+    }
+
+    private sealed class MaterializedSnapshot(bool exists, VocabPlanModel? plan, IReadOnlyList<MemoryCardModel> cards) : IVocabularyOverviewSnapshot
+    {
+        public bool StudentExists => exists;
+        public VocabPlanModel? ActivePlan => plan;
+        public Task<IReadOnlyList<MemoryCardModel>> ReadCardsAsync(CancellationToken cancellationToken = default)
+        { cancellationToken.ThrowIfCancellationRequested(); return Task.FromResult(cards); }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class Snapshot(StudentDbContext context, IDbContextTransaction transaction,

@@ -110,11 +110,16 @@ public class MistakeReviewController : ControllerBase
             do
             {
                 grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
-                    uploadPage, uploadPageSize, subjects, cancellationToken);
+                    uploadPage, uploadPageSize, reviewerSubjects, cancellationToken);
                 allUploads.AddRange(grpcResponse.Uploads);
                 uploadPage++;
             } while (grpcResponse.Uploads.Count == uploadPageSize);
 
+            allUploads = allUploads.Where(upload => reviewerSubjects.Contains(upload.Subject)).ToList();
+            var allTotal = allUploads.Sum(upload => (int)upload.PendingCount);
+            var subjectCounts = reviewerSubjects.Distinct().ToDictionary(subject => subject,
+                subject => allUploads.Where(upload => upload.Subject == subject).Sum(upload => (int)upload.PendingCount));
+            allUploads = allUploads.Where(upload => subjects.Contains(upload.Subject)).ToList();
             var total = allUploads.Sum(u => (int)u.PendingCount);
 
             if (total == 0)
@@ -123,6 +128,8 @@ public class MistakeReviewController : ControllerBase
                 {
                     Success = true,
                     Total = 0,
+                    AllSubjectsTotal = allTotal,
+                    SubjectCounts = subjectCounts,
                     TotalPages = 0,
                     Page = page,
                     PageSize = pageSize,
@@ -202,6 +209,8 @@ public class MistakeReviewController : ControllerBase
             {
                 Success = true,
                 Total = total,
+                AllSubjectsTotal = allTotal,
+                SubjectCounts = subjectCounts,
                 TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)total / pageSize) : 0,
                 Page = page,
                 PageSize = pageSize,
