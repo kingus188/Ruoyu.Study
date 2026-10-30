@@ -221,7 +221,7 @@ Ctrl+C both owned hosts after acceptance. Their temporary fixture database/boots
 
 ## Continuous daily vocabulary
 
-The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-daily-routine.md). Build both portals, then run the vocabulary plan/learning/stats, teacher assignment/edit/progress and homework card Node suites. The production student-build smoke check is `node tests/frontend/vocabulary-routine.browser.cjs`, using the existing external Playwright runtime through NODE_PATH. Its owned loopback fixture covers mobile/desktop review-only settings, saving the per-group quota without an end action, and navigation to the homework page. This controlled replay is separate from the real PostgreSQL list/count and history-preservation tests, and does not claim real deployment acceptance. Stop the owned test database after backend checks.
+The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-daily-routine.md). Build both portals, then run the vocabulary plan/learning/stats, teacher assignment/edit/progress and homework card Node suites. The production student-build smoke check is `node tests/frontend/vocabulary-routine.browser.cjs`, using the existing external Playwright runtime through NODE_PATH. Its owned loopback fixture covers the mobile/desktop no-plan page, creating settings with a required book and per-group quota without an end action or review-only option ([ADR-0026](../../docs/adr/0026-vocabulary-plan-requires-book.md)), and navigation to the homework page. This controlled replay is separate from the real PostgreSQL list/count and history-preservation tests, and does not claim real deployment acceptance. Stop the owned test database after backend checks.
 
 ### Listening calendar and server dates
 

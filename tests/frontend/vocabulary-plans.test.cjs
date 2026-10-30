@@ -290,32 +290,38 @@ test('the page lists teacher books in order, explains expansion and never says a
   p.dispose()
 })
 
-test('review-only settings save an empty scope and preserve the active routine id', async () => {
-  let active = plan({ bookId: '', unitIds: null, segments: [], totalWords: 0 })
-  const h = harness((url, options) => {
-    if (options.method === 'PUT') { active = { ...active, ...JSON.parse(options.body) }; return reply(active) }
-    return backend({ active, latestFinished: null })(url, options)
-  })
+test('settings always need a book and never send an empty scope', async () => {
+  // A scope-less row can only come from data written before ADR-0026; it is edited like a new plan.
+  const active = plan({ bookId: '', unitIds: null, segments: [], totalWords: 0 })
+  const h = harness(backend({ active, latestFinished: null }))
   await flush()
-  assert.equal(h.state.reviewOnly.value, true)
-  assert.equal(h.state.canSave.value, true)
+  assert.equal(h.state.reviewOnly, undefined)
+  assert.deepEqual([...h.state.segments.value.map(row => row.bookId)], [''])
+  assert.equal(h.state.canSave.value, false)
   h.state.dailyNewWords.value = 12
   await h.state.save()
-  assert.deepEqual(JSON.parse(h.requests.find(r => r.options.method === 'PUT').options.body), { version: 1, segments: [], dailyNewWords: 12 })
-  assert.equal(h.state.plans.value.active.id, 'plan-a')
-  assert.equal(h.state.plans.value.active.segments.length, 0)
-  assert.equal(h.state.end, undefined)
+  assert.equal(h.requests.some(r => r.options.method !== 'GET'), false)
+  await h.state.selectBook('book-b')
+  await flush()
+  assert.equal(h.state.canSave.value, true)
   h.dispose()
 })
 
-test('clearing a teacher scope cannot be submitted by a student', async () => {
-  const h = harness(backend({ active: plan({ controller: 'Teacher' }), latestFinished: null }))
+test('an empty catalog explains that no plan can be set yet', async () => {
+  const emptyCatalog = () => reply({ books: [] })
+  const fetchImpl = (url, options) => url.endsWith('/plan') ? reply({ active: null, latestFinished: null }) : emptyCatalog(url, options)
+  const h = harness(fetchImpl)
   await flush()
-  h.state.reviewOnly.value = true
+  assert.equal(h.state.ready.value, true)
+  assert.equal(h.state.books.value.length, 0)
   assert.equal(h.state.canSave.value, false)
-  await h.state.save()
-  assert.equal(h.requests.some(r => r.options.method !== 'GET'), false)
   h.dispose()
+  const p = page(fetchImpl)
+  await flush()
+  const html = await p.html()
+  assert.match(html, /词库暂时没有可用的词书，暂时无法设置背单词计划/)
+  assert.doesNotMatch(html, /暂不学习新词|只复习已学词/)
+  p.dispose()
 })
 
 test('current settings load without a retired-plan response field',async()=>{

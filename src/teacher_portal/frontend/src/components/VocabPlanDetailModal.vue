@@ -27,7 +27,7 @@
               <span class="plan-status-pill" :class="planStatusClass">{{ planStatusLabel }}</span>
             </div>
             <h3>{{ bookDisplayName }}<small v-if="plan && bookNameMissing(plan)">书名暂不可用，显示编号</small></h3>
-            <p class="plan-sub">{{ !planSegments(plan).length ? '只复习已学词' : plan.unitIds && plan.unitIds.length > 0 ? unitNames(plan).join(' · ') : '整本书' }}<template v-if="studentName"> · {{ studentName }}</template></p>
+            <p class="plan-sub">{{ !planSegments(plan).length ? '未设置词书' : plan.unitIds && plan.unitIds.length > 0 ? unitNames(plan).join(' · ') : '整本书' }}<template v-if="studentName"> · {{ studentName }}</template></p>
             <ol v-if="planSegments(plan).length > 1" class="plan-books" aria-label="计划词书（按学习顺序）">
               <li v-for="label in segmentLabels(plan)" :key="label">{{ label }}</li>
             </ol>
@@ -70,9 +70,7 @@
         </div>
 
         <template v-if="editing">
-          <button type="button" class="secondary-btn" :aria-pressed="editReviewOnly" @click="editReviewOnly = !editReviewOnly">{{ editReviewOnly ? '只复习已学词' : '学习新词与复习' }}</button>
           <p v-if="isStudentControlled" class="transfer-note" role="note">保存后计划转为由你控制，不会新建作业。</p>
-          <template v-if="!editReviewOnly">
           <div class="form-section">
             <div class="section-label">
               <span>计划词书</span>
@@ -135,7 +133,6 @@
             </select>
           </div>
           <p v-if="estimatedWords !== null" class="scope-estimate">{{ editSegments.length > 1 ? '这本书' : '所选范围' }}约 {{ estimatedWords }} 词</p>
-          </template>
           <div class="form-section">
             <div class="section-label">
               <span>每组词数</span>
@@ -250,7 +247,6 @@ const editBookId = ref('')
 const editUnitIds = ref<string[]>([])
 const editUnitsBookId = ref('')
 const editUnitsError = ref('')
-const editReviewOnly = ref(false)
 const editDailyNewWords = ref<number>(20)
 const estimatedWords = computed(() => {
   if (editUnitsBookId.value !== editBookId.value) return null
@@ -308,11 +304,11 @@ const editRowScope = (index: number) => {
 }
 
 const canSaveEdit = computed(() => {
-  if (!editReviewOnly.value && editSegments.value.some(row => !row.bookId)) return false
+  if (editSegments.value.some(row => !row.bookId)) return false
   if (!Number.isInteger(editDailyNewWords.value)) return false
   if (editDailyNewWords.value < 1 || editDailyNewWords.value > 200) return false
   // A changed scope is submitted only after the selected book's unit list has loaded.
-  if (!editReviewOnly.value && editScopeChanged.value && editUnitsBookId.value !== editBookId.value) return false
+  if (editScopeChanged.value && editUnitsBookId.value !== editBookId.value) return false
   return true
 })
 
@@ -391,7 +387,6 @@ const commitEditRow = () => {
 const startEdit = () => {
   if (!plan.value) return
   editing.value = true
-  editReviewOnly.value = planSegments(plan.value).length === 0
   editBookId.value = ''
   editUnitIds.value = []
   editSegments.value = planSegments(plan.value).map(segment => ({
@@ -475,9 +470,7 @@ const saveEdit = async () => {
       dailyNewWords: editDailyNewWords.value,
     }
     commitEditRow()
-    if (editReviewOnly.value) {
-      payload.segments = []
-    } else if (originalSegments.value.length === 1 && editSegments.value.length === 1) {
+    if (originalSegments.value.length === 1 && editSegments.value.length === 1) {
       // 未改动的范围不发送 unitIds，Student 保持原范围；空数组只表示教师明确选择整本书。
       if (editBookChanged.value) payload.bookId = editBookId.value
       if (editScopeChanged.value) payload.unitIds = editUnitIds.value.slice()

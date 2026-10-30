@@ -76,9 +76,8 @@ public sealed class VocabularyPlanService
             throw new VocabPlanActiveExistsException();
         }
 
-        var scope = normalized.Count == 0 ? new VocabularyPlanScope(0)
-            : await _scopeReader.ReadScopeAsync(normalized, cancellationToken).ConfigureAwait(false);
-        if (normalized.Count > 0 && scope.WordCount <= 0)
+        var scope = await _scopeReader.ReadScopeAsync(normalized, cancellationToken).ConfigureAwait(false);
+        if (scope.WordCount <= 0)
         {
             throw new VocabPlanScopeEmptyException();
         }
@@ -198,9 +197,8 @@ public sealed class VocabularyPlanService
 
         if (normalized is not null)
         {
-            var scope = plan.Segments.Count == 0 ? new VocabularyPlanScope(0)
-                : await _scopeReader.ReadScopeAsync(plan.Segments, cancellationToken).ConfigureAwait(false);
-            if (plan.Segments.Count > 0 && scope.WordCount <= 0)
+            var scope = await _scopeReader.ReadScopeAsync(plan.Segments, cancellationToken).ConfigureAwait(false);
+            if (scope.WordCount <= 0)
             {
                 // 范围读取失败/为空：不落库，内存副本的改动也不会被保存。
                 throw new VocabPlanScopeEmptyException();
@@ -340,9 +338,9 @@ public sealed class VocabularyPlanService
     /// </summary>
     private static List<VocabPlanSegment> NormalizeSegments(IReadOnlyList<VocabPlanSegment> segments)
     {
-        if (segments.Count > 20)
+        if (segments.Count is < 1 or > 20)
         {
-            throw new VocabPlanScopeInvalidException("The vocabulary scope supports at most twenty books.");
+            throw new VocabPlanScopeInvalidException("The vocabulary plan scope needs between one and twenty books.");
         }
 
         var normalized = new List<VocabPlanSegment>(segments.Count);

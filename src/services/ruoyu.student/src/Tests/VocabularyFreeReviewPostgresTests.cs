@@ -61,12 +61,10 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         Assert.Equal("no-due-reviews", done.GetProperty("reason").GetString());
         Assert.Equal(fingerprint, await fixture.FingerprintAsync()); Assert.Empty(fixture.Targets);
         using var old = await fixture.Client.GetAsync($"/api/vocabulary/students/{fixture.StudentId}/today?localDate=2026-10-11&tzOffsetMinutes=0");
-        var daily = await DataAsync(old);
-        Assert.Equal(0, daily.GetProperty("learning").GetProperty("required").GetInt32());
-        Assert.Equal("2", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan"));
-        Assert.Equal("1", await fixture.ScalarAsync($"SELECT count(*) FROM vocab_plan WHERE status={(int)status}"));
+        await ErrorAsync(old, HttpStatusCode.NotFound, "VOCAB_PLAN_NOT_FOUND");
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan"));
         using var oldNext = await fixture.Client.PostAsJsonAsync($"/api/vocabulary/students/{fixture.StudentId}/questions/next?localDate=2026-10-11&tzOffsetMinutes=0", new { mode = "review" });
-        Assert.Equal("daily-reviews-completed", (await DataAsync(oldNext)).GetProperty("reason").GetString());
+        await ErrorAsync(oldNext, HttpStatusCode.NotFound, "VOCAB_PLAN_NOT_FOUND");
     }
 
     [Fact]

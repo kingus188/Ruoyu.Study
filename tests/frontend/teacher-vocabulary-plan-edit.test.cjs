@@ -395,13 +395,14 @@ test('a student-controlled plan warns that saving transfers control to the teach
   } finally { h.stop() }
 })
 
-test('review-only teacher settings send an empty scope without ending the routine', async () => {
+test('teacher edit offers no review-only switch and always sends a book', async () => {
   const h = harness()
   await openEditor(h)
-  h.ui.editReviewOnly.value = true
+  assert.equal(h.ui.editReviewOnly, undefined)
+  assert.doesNotMatch(h.render().text, /只复习已学词|学习新词与复习/)
   await h.ui.saveEdit()
   const put = h.requests.find(request => request.method === 'PUT')
-  assert.deepEqual(put.body.segments, [])
+  assert.notDeepEqual(put.body.segments, [])
   assert.equal(h.requests.some(request => request.url.includes('/end')), false)
   h.stop()
 })

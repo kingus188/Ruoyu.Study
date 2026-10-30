@@ -76,12 +76,6 @@ public class VocabularyPlanProxyService
             ["unitIds"] = unitIds is null ? null : new JsonArray(unitIds.Select(id => JsonValue.Create(id)!).ToArray()),
             ["dailyNewWords"] = dailyNewWords,
         };
-        if (string.IsNullOrWhiteSpace(bookId))
-        {
-            body.Remove("bookId");
-            body.Remove("unitIds");
-            body["segments"] = new JsonArray();
-        }
         return SendAsync("POST", $"api/vocabulary/students/{studentId}/plans", body, ct);
     }
 

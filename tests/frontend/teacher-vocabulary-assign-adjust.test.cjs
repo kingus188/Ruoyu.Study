@@ -22,7 +22,7 @@ const activePlan = (studentId, controller = 'Student') => ({ id: `plan-${student
 const books = [{ id: 'book-1', bookName: 'fixture-book' }]
 const units = [{ id: 'unit-1', number: 1, title: 'unit one' }, { id: 'unit-2', number: 2, title: 'unit two' }]
 
-function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, overviewPlan = null } = {}) {
+function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, overviewPlan = null, catalogBooks = books } = {}) {
   const requests = [], toasts = [], events = [], held = []
   let inFlight = 0, maxInFlight = 0
   const context = vm.createContext({ console, Response, AbortController, crypto: require('node:crypto').webcrypto })
@@ -49,7 +49,7 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
         const studentId = url.match(/students\/([^/]+)\/overview/)[1]
         return json({ studentId, requestNow: '2026-10-15T00:00:00Z', localDate: '2026-10-15', tzOffsetMinutes: 0, vocabularySize: 3, dueReviews: 1, stages: { new: 2, learning: 1, familiar: 0, mastered: 0 }, plan: overviewPlan })
       }
-      if (url.endsWith('/catalog/books')) return json({ books })
+      if (url.endsWith('/catalog/books')) return json({ books: catalogBooks })
       if (url.endsWith('/units')) return json({ units })
       if (url.endsWith('/batch-get')) return json({ plans: detailPlan ? [detailPlan] : [] })
       if (url.includes('/plans/stats?')) return json(body.planIds.map(planId => ({ planId, missing: true })))
@@ -391,22 +391,32 @@ test('overview renders true four-stage proportions, catalog names and the counti
   } finally { c.stop() }
 })
 
-test('review-only creation clears a previously selected new-word scope and needs no homework title', async () => {
+test('creation needs a book and offers no review-only option', async () => {
   const h = harness({ withPlan: [] })
   const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary' })
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
-    c.ui.selectedBookId.value = 'book-a'; await settle()
-    c.ui.selectedUnitIds.value = ['unit-a']
-    c.ui.reviewOnly.value = true
+    assert.equal(c.ui.reviewOnly, undefined)
+    assert.doesNotMatch(c.render().text, /暂不学习新词|只复习已学词/)
     c.ui.dailyNewWords.value = 12
-    assert.equal(c.ui.title.value, '')
+    assert.equal(c.ui.canSubmit.value, false)
+    c.ui.selectedBookId.value = 'book-1'; await settle()
     assert.equal(c.ui.canSubmit.value, true)
     await c.ui.handleSubmit()
     const request = h.requests.find(request => request.url.endsWith('/assign'))
-    assert.equal(request.body.bookId, '')
-    assert.deepEqual(request.body.unitIds, [])
+    assert.equal(request.body.bookId, 'book-1')
     assert.equal(request.body.dailyNewWords, 12)
+  } finally { c.stop() }
+})
+
+test('an empty catalog explains that no plan can be set yet', async () => {
+  const h = harness({ withPlan: [], catalogBooks: [] })
+  const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary' })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    assert.match(c.render().text, /词库暂时没有可用的词书，暂时无法设置背单词计划/)
+    assert.equal(c.ui.canSubmit.value, false)
   } finally { c.stop() }
 })

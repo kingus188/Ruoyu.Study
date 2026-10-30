@@ -10,7 +10,7 @@ public sealed class VocabPlanModel
 
     public Guid StudentId { get; set; }
 
-    /// <summary>Ordered new-word scope; empty means review-only. Each book occurs at most once.</summary>
+    /// <summary>Ordered new-word scope with at least one book for Active plans; each book occurs at most once. Retired rows may be empty.</summary>
     public List<VocabPlanSegment> Segments { get; set; } = [];
 
     /// <summary>第一个书段的 bookId（兼容单书字段）；赋值只改第一个书段。</summary>

@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Ruoyu.Study.Common.Learning;
+using Ruoyu.Study.Student.Domain.Models;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
@@ -18,6 +19,7 @@ public sealed class LearningDayTests
     public async Task VocabularyTodayIgnoresForgedDeviceDatesAndRollsAtServerBeijingMidnight()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
+        await fixture.PlanAsync(VocabPlanStatus.Active);
         await fixture.StartHttpAsync();
         fixture.Clock.Now = new DateTimeOffset(2026, 10, 11, 15, 59, 59, TimeSpan.Zero);
         var path = $"/api/vocabulary/students/{fixture.StudentId}/today?localDate=2099-01-01&tzOffsetMinutes=-720";

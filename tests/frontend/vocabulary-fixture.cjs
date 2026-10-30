@@ -36,9 +36,10 @@ const server = http.createServer(async (req, res) => {
       const state = states[selected]
       if (!state) { json({ success: false }, 403); return }
       if (url.pathname.endsWith('/today')) {
-        state.active ??= { id: '33333333-3333-3333-3333-333333333333', studentId: selected, bookId: '', unitIds: null, segments: [], dailyNewWords: 20, controller: 'Student', status: 'Active', startDate: '2026-10-27', totalWords: 0, version: 1 }
+        if (!state.active) { json({ success: false, errorCode: 'VOCAB_PLAN_NOT_FOUND' }, 404); return }
         ok({ planId: state.active.id, localDate: url.searchParams.get('localDate'), newWords: { target: state.active.dailyNewWords, learned: 0, exhausted: true }, learning: { required: 0, completed: 0, fillReviewRequired: 0, fillReviewCompleted: 0 }, review: { inScopeRequired: 0, inScopeCompleted: 0, allDue: 0 }, dayCompleted: false, canLearnExtra: false, extraBatchSize: state.active.dailyNewWords }); return
       }
+      if (url.pathname.endsWith('/reviews')) { ok({ studentId: selected, localDate: url.searchParams.get('localDate'), allDue: 0 }); return }
       if (url.pathname.endsWith('/check-ins')) { ok({ studentId: selected, today: new Date().toISOString().slice(0, 10), firstPlanDate: null, totalCheckInDays: 0, currentStreak: 0, days: [] }); return }
       if (url.pathname.endsWith('/plan')) { ok(state); return }
       if (conflict && req.method === 'PUT') { conflict = false; state.active.version++; state.active.controller = 'Teacher'; json({ success: false, errorCode: 'VOCAB_PLAN_VERSION_CONFLICT' }, 409); return }

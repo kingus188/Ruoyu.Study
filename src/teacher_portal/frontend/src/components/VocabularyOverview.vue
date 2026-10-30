@@ -61,7 +61,7 @@
           </div>
           <div v-else class="card no-plan">
             <h3>没有进行中的计划</h3>
-            <p class="hint">设置每日词数和可选的新词范围，背单词持续进行</p>
+            <p class="hint">选择词书并设置每组词数，背单词持续进行</p>
             <button type="button" class="primary-action" @click="$emit('create-task')">设置日常背单词</button>
           </div>
         </template>
@@ -72,7 +72,7 @@
       <aside class="overview-aside">
         <div class="card tip-card">
           <span class="plan-overline">教学提示</span>
-          <p>背单词每天持续进行。优先复习到期词，不足时用未到期已学词补足；新词范围可以不设置。教师可以调整学习设置或交还管理权，学习和打卡记录保留。</p>
+          <p>背单词每天持续进行。优先复习到期词，新词学完后用已学词补足，需要时追加词书。教师可以调整学习设置或交还管理权，学习和打卡记录保留。</p>
         </div>
         <p class="note"><InfoIcon />系统内词汇量为已掌握的词数（含短语）；到期复习按卡片计数，含旧计划与范围外的卡。统计不写学习记录。</p>
       </aside>
@@ -96,11 +96,11 @@ const { bookName, bookNameMissing, unitNames, segmentLabels, catalogError, catal
   computed(() => isLoggedIn.value && hasEnglish.value ? selectedStudent.value?.id ?? null : null))
 const InfoIcon = () => h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, [h('circle', { cx: 12, cy: 12, r: 9 }), h('path', { d: 'M12 11v5M12 8h.01' })])
 const percent = (value: number) => `${Number((value * 100).toFixed(1))}%`
-const planScopeNames = (plan: VocabPlan) => !planSegments(plan).length ? '只复习已学词' : plan.unitIds?.length ? unitNames(plan).join(' · ') : '整本书'
+const planScopeNames = (plan: VocabPlan) => !planSegments(plan).length ? '未设置词书' : plan.unitIds?.length ? unitNames(plan).join(' · ') : '整本书'
 const planBooksLabel = (plan: VocabPlan) => planSegments(plan).length > 1 ? segmentLabels(plan).join('；') : `${bookName(plan)} · ${planScopeNames(plan)}`
 const planScopeSummary = (plan: VocabPlan) => {
   const segments = planSegments(plan)
-  if (!segments.length) return '只复习已学词'
+  if (!segments.length) return '未设置词书'
   if (segments.length > 1) return `${segments.length} 本书`
   return plan.unitIds?.length ? `${plan.unitIds.length} 个单元` : '整本书'
 }

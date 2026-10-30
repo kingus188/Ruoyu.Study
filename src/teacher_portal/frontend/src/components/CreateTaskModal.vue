@@ -7,7 +7,7 @@
     <!-- Title -->
     <div class="modal-title-section">
       <h2 class="modal-title">{{ taskType === 'vocabulary' ? '设置日常背单词' : '新建任务' }}</h2>
-      <p class="modal-subtitle">{{ taskType === 'vocabulary' ? '设置每组词数与可选的新词范围' : '选择学生与任务类型，逐人返回创建结果' }}</p>
+      <p class="modal-subtitle">{{ taskType === 'vocabulary' ? '设置词书范围与每组词数' : '选择学生与任务类型，逐人返回创建结果' }}</p>
     </div>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
@@ -231,8 +231,7 @@
       </div>
       <template v-else>
         <div class="vocab-parameters"><h3>学习安排</h3>
-        <label class="section-hint"><input v-model="reviewOnly" type="checkbox" /> 暂不学习新词，只复习已学词</label>
-        <div v-show="!reviewOnly" class="form-section task-specific-section">
+        <div class="form-section task-specific-section">
           <div class="section-label">
             <span>选择词书 <span class="required-mark">*</span></span>
             <span class="section-hint">词库来自背单词词库</span>
@@ -243,9 +242,10 @@
               {{ book.bookName }}
             </option>
           </select>
+          <div v-if="vocabCatalogEmpty" class="empty-hint">词库暂时没有可用的词书，暂时无法设置背单词计划</div>
         </div>
 
-        <div v-if="selectedBookId && !reviewOnly" class="form-section">
+        <div v-if="selectedBookId" class="form-section">
           <div class="section-label">
             <span>单元范围（可选）</span>
             <span class="section-hint">不选 = 整本书</span>
@@ -365,9 +365,10 @@ const startDate = ref('')
 const vocabBooks = ref<VocabCatalogBook[]>([])
 const vocabBooksLoading = ref(false)
 const vocabBooksLoaded = ref(false)
+// The catalog answered with no books: no plan can be set until a book is published.
+const vocabCatalogEmpty = ref(false)
 const vocabUnits = ref<VocabCatalogUnit[]>([])
 const vocabUnitsLoading = ref(false)
-const reviewOnly = ref(false)
 const selectedBookId = ref('')
 const selectedUnitIds = ref<string[]>([])
 const dailyNewWords = ref<number>(20)
@@ -441,7 +442,7 @@ const canSubmit = computed(() => {
   if (taskType.value === 'vocabulary') {
     // 背单词固定为英语学科，教师须有英语授权；学科选择器不适用。
     if (!hasEnglishSubject.value) return false
-    if (!reviewOnly.value && !selectedBookId.value) return false
+    if (!selectedBookId.value) return false
     if (!Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200) return false
     return true
   }
@@ -502,8 +503,10 @@ watch(taskType, (type) => {
     vocabBooksLoading.value = true
     fetchCatalogBooks()
       .then((result) => {
-        if (result.success) vocabBooks.value = result.data ?? []
-        else showToast(result.message || '词书列表加载失败', 'warning')
+        if (result.success) {
+          vocabBooks.value = result.data ?? []
+          vocabCatalogEmpty.value = vocabBooks.value.length === 0
+        } else showToast(result.message || '词书列表加载失败', 'warning')
       })
       .finally(() => {
         vocabBooksLoading.value = false
@@ -631,7 +634,6 @@ const resetForm = () => {
   maxScore.value = 100
   periodDays.value = 7
   startDate.value = todayDateString()
-  reviewOnly.value = false
   selectedBookId.value = ''
   selectedUnitIds.value = []
   vocabUnits.value = []
@@ -684,8 +686,8 @@ const submitVocabularySettings = async () => {
       const operationId = vocabOperationId.value || newOperationId()
       const result = await assignVocabularyPlans({
         studentIds: fresh,
-        bookId: reviewOnly.value ? '' : selectedBookId.value,
-        unitIds: reviewOnly.value ? [] : selectedUnitIds.value.slice(),
+        bookId: selectedBookId.value,
+        unitIds: selectedUnitIds.value.slice(),
         dailyNewWords: dailyNewWords.value,
         operationId,
       })
@@ -708,7 +710,7 @@ const submitVocabularySettings = async () => {
         }
       }
     }
-    const segments = reviewOnly.value ? [] : [{ bookId: selectedBookId.value, unitIds: selectedUnitIds.value.length ? selectedUnitIds.value.slice() : null }]
+    const segments = [{ bookId: selectedBookId.value, unitIds: selectedUnitIds.value.length ? selectedUnitIds.value.slice() : null }]
     for (const id of existing) {
       const plan = vocabPlanRefs.value[id]
       const result = await updateVocabPlan(plan.id, { version: plan.version, segments, dailyNewWords: dailyNewWords.value })
@@ -846,8 +848,8 @@ const handleSubmit = async () => {
       const operationId = vocabOperationId.value || newOperationId()
       const result = await assignVocabularyPlans({
         studentIds: selectedStudentIds.value,
-        bookId: reviewOnly.value ? '' : selectedBookId.value,
-        unitIds: reviewOnly.value ? [] : selectedUnitIds.value.slice(),
+        bookId: selectedBookId.value,
+        unitIds: selectedUnitIds.value.slice(),
         dailyNewWords: dailyNewWords.value,
         title: title.value.trim(),
         assignmentInstructions: assignmentInstructions.value.trim() || undefined,

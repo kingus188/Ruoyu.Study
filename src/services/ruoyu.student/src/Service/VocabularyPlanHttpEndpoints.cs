@@ -307,9 +307,9 @@ public static class VocabularyPlanHttpEndpoints
     {
         segments = [];
         error = Results.Empty;
-        if (request.Count > 20)
+        if (request.Count is < 1 or > 20)
         {
-            error = Error(400, "VOCAB_PLAN_SCOPE_INVALID", "Send between zero and 20 books.");
+            error = Error(400, "VOCAB_PLAN_SCOPE_INVALID", "Send between one and 20 books.");
             return false;
         }
         foreach (var item in request)

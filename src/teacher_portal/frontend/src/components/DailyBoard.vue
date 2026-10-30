@@ -361,7 +361,7 @@ const vocabularyEntry = (row: VocabularyRosterRow): Entry => {
   return {
     id: row.studentId,
     name: student?.name || '学生',
-    sub: !row.available ? row.checkIns ? '概览暂不可用 · 打卡记录已读取' : '暂时无法读取' : row.plan ? `每组 ${row.plan.dailyNewWords} 词 · ${row.plan.controller === 'Teacher' ? '教师安排' : '学生自控'}${planSegments(row.plan).length ? '' : ' · 只复习'}` : '还没有学习设置',
+    sub: !row.available ? row.checkIns ? '概览暂不可用 · 打卡记录已读取' : '暂时无法读取' : row.plan ? `每组 ${row.plan.dailyNewWords} 词 · ${row.plan.controller === 'Teacher' ? '教师安排' : '学生自控'}${planSegments(row.plan).length ? '' : ' · 未设置词书'}` : '还没有学习设置',
     flags: vocabularyFlags(row),
     week,
     weekText: week.map(day => `${day.date} ${day.label}`).join('，'),
@@ -485,7 +485,7 @@ const errorReadCount = computed(() => Math.max(1, (vocabulary.rows.value ?? []).
 const progressNote = (row: VocabularyRosterRow) => {
   if (!row.available) return '—'
   if (!row.plan) return '未设置'
-  if (!planSegments(row.plan).length) return '只复习已学词'
+  if (!planSegments(row.plan).length) return '未设置词书'
   return '进度暂不可用'
 }
 const minutes = (row: ListeningRosterRow, offset: number) => row.today ? num(listenedMinutes(row, shiftDate(row.today, offset))) : '—'

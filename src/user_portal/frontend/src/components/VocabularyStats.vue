@@ -19,7 +19,7 @@
           <div><dt><i class="familiar"></i>熟悉</dt><dd>{{ overview.stages.familiar }}</dd></div>
           <div><dt><i class="mastered"></i>掌握</dt><dd>{{ overview.stages.mastered }}</dd></div>
         </dl>
-        <p v-if="overview.plan" class="plan">当前计划：{{ vocabularyPlanStatus(overview.plan.status) }} · 每组 {{ overview.plan.dailyNewWords }} 词<template v-if="overview.plan.bookId"> · 当前范围共 {{ overview.plan.totalWords }} 词</template><template v-else> · 只复习已学词</template></p>
+        <p v-if="overview.plan" class="plan">当前计划：{{ vocabularyPlanStatus(overview.plan.status) }} · 每组 {{ overview.plan.dailyNewWords }} 词<template v-if="overview.plan.bookId"> · 当前范围共 {{ overview.plan.totalWords }} 词</template><template v-else> · 未设置词书</template></p>
         <p v-else class="plan">没有进行中的计划，仍可查看历史统计。</p>
         <details>
           <summary>数据说明</summary>

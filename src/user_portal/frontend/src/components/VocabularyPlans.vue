@@ -22,13 +22,12 @@
           </dl>
           <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了这个计划</p>
           <p v-if="teacherControlled" class="hint">老师控制的计划可以追加词书或单元、提高每组词数；删除、换书和调整顺序请联系老师。</p>
-          <p class="hint">背单词每天持续进行。优先复习到期词，不足时用未到期已学词补足；新词范围可以不设置。</p>
+          <p class="hint">背单词每天持续进行。新词学完后用已学词补足，想学新内容就追加词书或单元。</p>
         </article>
         <form class="card" @submit.prevent="save">
           <h3>{{ plans.active ? '调整计划' : '设置日常背单词' }}</h3>
-          <p v-if="!plans.active" class="hint">设置每日词数，可选新词范围；不选范围时只复习已学词。</p>
-          <label class="hint"><input v-model="reviewOnly" type="checkbox" :disabled="teacherControlled && planSegments(plans.active!).length > 0" /> 暂不学习新词，只复习已学词</label>
-          <div v-show="!reviewOnly" class="segments" aria-label="计划词书">
+          <p v-if="!plans.active" class="hint">选择词书和每组词数，开始日常背单词。</p>
+          <div class="segments" aria-label="计划词书">
             <p class="segments-title">学习顺序<small>学完一本再学下一本</small></p>
             <ol>
               <li v-for="(row, index) in segments" :key="index" class="segment" :class="{ active: index === segmentIndex }">
@@ -41,7 +40,7 @@
             </ol>
             <button type="button" class="link add-book" :disabled="loading || saving || !bookId || books.length <= segments.length" @click="addSegment">＋ 追加词书</button>
           </div>
-          <fieldset v-show="!reviewOnly" :disabled="loading || saving || currentLocked">
+          <fieldset :disabled="loading || saving || currentLocked">
             <legend><span class="step">1</span>选择词书</legend>
             <div class="filters">
               <label>分类<select v-model="category"><option value="">全部</option><option v-for="value in values('category')" :key="value">{{ value }}</option></select></label>
@@ -56,9 +55,9 @@
                 <span v-if="book.description" class="book-desc">{{ book.description }}</span>
               </label>
             </div>
-            <p v-if="!books.length" class="hint">暂无可用词书。</p><p v-else-if="!filteredBooks.length" class="hint">没有符合筛选条件的词书。</p>
+            <p v-if="!books.length" class="hint" role="status">词库暂时没有可用的词书，暂时无法设置背单词计划。</p><p v-else-if="!filteredBooks.length" class="hint">没有符合筛选条件的词书。</p>
           </fieldset>
-          <fieldset v-if="bookId && !reviewOnly" :disabled="loading || saving || wholeBookLocked">
+          <fieldset v-if="bookId" :disabled="loading || saving || wholeBookLocked">
             <legend><span class="step">2</span>选择单元</legend>
             <div class="units-head"><p class="hint">{{ wholeBookLocked ? '老师安排了整本书。' : currentLocked ? '可以在老师安排的单元后追加单元，或改为整本书。' : '不勾选单元表示整书；所选单元按勾选顺序学习。' }}</p><button type="button" class="link" :disabled="!unitIds.length" @click="unitIds = []">{{ currentLocked ? '改为整本书' : '清空，学整书' }}</button></div>
             <p v-if="unitsLoading" class="loading">正在读取单元…</p>
@@ -104,7 +103,7 @@ import type { VocabularyBook, VocabularyPlan, VocabularyPlanSegment } from '../t
 import { planSegments, teacherAdjustedDay } from '../types/vocabulary'
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { isLoggedIn, showLogin, openStudentSelector } = useAuth()
-const { reviewOnly, studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
+const { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
   bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled,
   segments, segmentIndex, currentLocked, wholeBookLocked, lockedUnit, usedElsewhere, expansionValid, canSave,
   filteredBooks, values, reload, selectBook, selectSegment, addSegment, removeSegment, save } = useVocabularyPlans()
@@ -119,7 +118,7 @@ const bookChoices = computed(() => {
 })
 const segmentScope = (segment: VocabularyPlanSegment) => segment.unitIds?.length ? segment.unitIds.map(id =>
   segment.bookId === bookId.value ? units.value.find(unit => unit.id === id)?.title ?? (id || '日常背单词') : id).join('、') : '整书'
-const scope = (plan: VocabularyPlan) => planSegments(plan).length === 0 ? '只复习已学词' : planSegments(plan).length > 1 ? `${planSegments(plan).length} 本书` : segmentScope(planSegments(plan)[0]!)
+const scope = (plan: VocabularyPlan) => planSegments(plan).length === 0 ? '未设置词书' : planSegments(plan).length > 1 ? `${planSegments(plan).length} 本书` : segmentScope(planSegments(plan)[0]!)
 // The selected row shows its live edits; other rows show their saved drafts.
 const rowBook = (index: number) => index === segmentIndex.value ? bookId.value : segments.value[index]?.bookId ?? ''
 const rowScope = (index: number) => {

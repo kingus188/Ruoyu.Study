@@ -36,6 +36,7 @@
 
 - **只追加**：仓储只提供 `Add` 与只读查询，不提供更新或删除（ADR-0019「PlanChange 只追加」不变量）
 - 每次成功修改（含创建、接管、释放、结束）写一行；version 冲突或权限拒绝不写；计划不再自动完成，新词学完与刷新 total_words 都不写行
+- 公共结束入口退役后，新的 `end` 行只由 `20261030000000_EndReviewOnlyVocabularyPlans` 及其启动收敛写入（无范围的 Active 设置，actor_type=1、created_at=结束时刻，前后快照只改 status；[ADR-0026](../../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)）
 - `reactivate` 只由迁移 `20261024000000_AddVocabularyContinuousPlans` 写入（actor_type=1、created_at=迁移时刻）；计划统计以该计划最后一次 `complete` 与其后最近的 `reactivate` 计算打卡率空档
 - 多位教师先后操作时后写生效，历史按 `created_at` 排序回放
 - **只读查询 teacherAdjustedAt**（IKLY0N）：`max(created_at) WHERE plan_id = ? AND actor_type = 2 AND action = 'update'`，

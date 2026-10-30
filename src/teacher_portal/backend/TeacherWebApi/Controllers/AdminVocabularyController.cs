@@ -81,7 +81,10 @@ public class AdminVocabularyController : ControllerBase
 
         // Validate the plan parameters.
         var bookId = GetString(normalized, "bookId")?.Trim();
-        bookId ??= string.Empty;
+        if (string.IsNullOrEmpty(bookId))
+        {
+            return ErrorResult(400, "VOCAB_BOOK_ID_REQUIRED", "请选择词书");
+        }
 
         var dailyNewWords = GetInt(normalized, "dailyNewWords") ?? 0;
         if (dailyNewWords is < 1 or > 200)
@@ -90,8 +93,6 @@ public class AdminVocabularyController : ControllerBase
         }
 
         var unitIds = GetStringList(normalized, "unitIds");
-        if (bookId.Length == 0 && unitIds is { Count: > 0 })
-            return ErrorResult(400, "VOCAB_BOOK_ID_REQUIRED", "A book is required when units are specified.");
         if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
         {
             return ErrorResult(400, "VOCAB_UNIT_IDS_INVALID", "单元选择包含空值");
@@ -700,7 +701,7 @@ public class AdminVocabularyController : ControllerBase
             return (null, null);
         }
         var invalid = ErrorResult(400, "VOCAB_PLAN_SCOPE_INVALID", "词书范围格式无效");
-        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count > 20)
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20)
         {
             return (null, invalid);
         }

@@ -858,7 +858,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
     public async Task NoActivePlanTodayIsRejected()
     {
         var student = Guid.NewGuid();
-        await Assert.ThrowsAsync<VocabStudentNotFoundException>(() => _service.GetTodayAsync(student, Day));
+        await Assert.ThrowsAsync<VocabPlanNotFoundException>(() => _service.GetTodayAsync(student, Day));
         await Assert.ThrowsAsync<VocabPlanNotFoundException>(
             () => _service.GetNextAsync(student, VocabQuestionMode.New, Day));
     }

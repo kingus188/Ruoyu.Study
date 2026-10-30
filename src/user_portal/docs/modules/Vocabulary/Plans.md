@@ -4,7 +4,7 @@
 
 Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
 
-The daily vocabulary task persists independently of Homework. Settings allow an explicit empty segments list for review-only, preserving the existing id, controller and version. The student settings page offers review-only or an ordered new-word scope and a per-group word count. There is no end action; legacy end requests return 409 VOCAB_ROUTINE_CONTINUOUS after ownership checks. Teacher-controlled scope may only be expanded by the student, including from an empty scope. Retired settings are not displayed; GET plan retains only a null latestFinished wire placeholder for cached clients. These rules supersede minimum-scope and end actions described below.
+The daily vocabulary task persists independently of Homework. Settings need one to twenty books ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); the BFF rejects an empty segments list with 400 before calling Student. The student settings page offers an ordered book list and a per-group word count, and explains when the catalog has no books. There is no end action; legacy end requests return 409 VOCAB_ROUTINE_CONTINUOUS after ownership checks. Teacher-controlled scope may only be expanded by the student. Retired settings are not displayed; GET plan retains only a null latestFinished wire placeholder for cached clients. These rules supersede minimum-scope and end actions described below.
 
 学生端“背单词”入口提供选书、选单元、创建、查看和修改持续日常设置。浏览器只访问 User Portal BFF；每日学习与发题见[每日学习](./DailyLearning.md)，统计与作业卡片见[统计与作业进度](./Statistics.md)。
 

@@ -48,34 +48,33 @@ public sealed class VocabularyPlanHttpEndpointTests
         Assert.Equal(JsonValueKind.Null, empty.GetProperty("active").ValueKind);
         Assert.Equal(JsonValueKind.Null, empty.GetProperty("latestFinished").ValueKind);
         var current = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans",
-            new { actor = new { type = "student" }, segments = Array.Empty<object>(), dailyNewWords = 12 });
+            new { actor = new { type = "student" }, segments = new[] { new { bookId = "current-book" } }, dailyNewWords = 12 });
         var data = await fixture.GetPlanDataAsync(student);
         Assert.Equal(current.GetProperty("id").GetGuid(), data.GetProperty("active").GetProperty("id").GetGuid());
         Assert.Equal(JsonValueKind.Null, data.GetProperty("latestFinished").ValueKind);
     }
 
     [Fact]
-    public async Task EmptyScopeRoundTripsAsReviewOnlyAndCanLaterGainNewWords()
+    public async Task EmptyScopeIsRejectedOnCreateAndUpdate()
     {
         await using var fixture = await Fixture.CreateAsync();
         var student = Guid.NewGuid();
-        var created = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans", new
+        var rejected = await fixture.SendRawAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans", new
         {
             actor = new { type = "student" }, segments = Array.Empty<object>(), dailyNewWords = 12,
         });
-        var id = created.GetProperty("id").GetGuid();
-        Assert.Equal("", created.GetProperty("bookId").GetString());
-        Assert.Empty(created.GetProperty("segments").EnumerateArray());
-        var active = (await fixture.GetPlanDataAsync(student)).GetProperty("active");
-        Assert.Equal("Active", active.GetProperty("status").GetString());
-        Assert.Empty(active.GetProperty("segments").EnumerateArray());
-        var expanded = await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{id}", new
+        Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), rejected);
+        Assert.Equal(JsonValueKind.Null, (await fixture.GetPlanDataAsync(student)).GetProperty("active").ValueKind);
+        var created = await fixture.SendAsync(HttpMethod.Post, $"/api/vocabulary/students/{student}/plans",
+            new { actor = new { type = "student" }, bookId = "book-new", dailyNewWords = 12 });
+        var cleared = await fixture.SendRawAsync(HttpMethod.Put, $"/api/vocabulary/plans/{created.GetProperty("id").GetGuid()}", new
         {
-            actor = new { type = "student" }, version = 0,
-            segments = new[] { new { bookId = "book-new" } },
+            actor = new { type = "teacher", teacherId = TeacherA }, version = 0, segments = Array.Empty<object>(),
         });
-        Assert.Equal("book-new", expanded.GetProperty("bookId").GetString());
-        Assert.Equal(id, expanded.GetProperty("id").GetGuid());
+        Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), cleared);
+        var active = (await fixture.GetPlanDataAsync(student)).GetProperty("active");
+        Assert.Equal(["book-new"], active.GetProperty("segments").EnumerateArray().Select(segment => segment.GetProperty("bookId").GetString()));
+        Assert.Equal(0, active.GetProperty("version").GetInt32());
     }
 
     [Fact]
@@ -171,7 +170,7 @@ public sealed class VocabularyPlanHttpEndpointTests
         {
             actor = new { type = "student" }, version = 1, segments = Array.Empty<object>(),
         });
-        Assert.Equal((HttpStatusCode.Forbidden, "VOCAB_PLAN_FORBIDDEN"), empty);
+        Assert.Equal((HttpStatusCode.BadRequest, "VOCAB_PLAN_SCOPE_INVALID"), empty);
 
         // A legacy bookId-only update changes the first segment and keeps the appended book.
         var legacy = await fixture.SendAsync(HttpMethod.Put, $"/api/vocabulary/plans/{planId}",

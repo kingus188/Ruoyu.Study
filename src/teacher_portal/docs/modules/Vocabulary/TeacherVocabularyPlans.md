@@ -11,14 +11,14 @@ All routes remain under `/api/admin/vocabulary`. Before any downstream call the 
 | POST assign | Create Student settings only for a student without Active settings; existing Active returns hasActivePlan without changing it. No Homework calls. |
 | GET students/{studentId}/plan | Active settings plus a null latestFinished compatibility placeholder; retired settings are not queried. |
 | POST plans/batch-get | At most 100 ids; managed-student filtering remains. |
-| PUT plans/{id} | Explicit version and complete ordered segments, or compatible single-book fields; segments may be empty for review-only. Teacher adjustment transfers student control as before. |
+| PUT plans/{id} | Explicit version and complete ordered segments, or compatible single-book fields; segments may not be empty. Teacher adjustment transfers student control as before. |
 | POST plans/{id}/end | 409 VOCAB_ROUTINE_CONTINUOUS after authorization/ownership checks; no Student end request. |
 | POST plans/{id}/revoke | Release teacher control through Student; no deletion of learning history or Homework references. Version conflict refreshes and retries once. |
 | GET catalog/books, catalog/books/{id}/units | Existing Student/Lexarbor read-only proxy. |
 
-Assign accepts studentIds, optional bookId/unitIds and dailyNewWords (the compatible name for per-group size, 1-200). Empty/omitted bookId means review-only and is normalized to Student segments: []. An explicit book still requires valid units. Existing title, instructions and operationId fields may be accepted from older clients but do not create a second-service operation. Results contain created, hasActivePlan or failed; retries see the existing routine. Concurrent create conflicts become hasActivePlan. Cancellation propagates.
+Assign accepts studentIds, bookId, optional unitIds and dailyNewWords (the compatible name for per-group size, 1-200). An empty or omitted bookId returns 400 VOCAB_BOOK_ID_REQUIRED without downstream calls ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); units must be valid. Existing title, instructions and operationId fields may be accepted from older clients but do not create a second-service operation. Results contain created, hasActivePlan or failed; retries see the existing routine. Concurrent create conflicts become hasActivePlan. Cancellation propagates.
 
-PUT accepts segments as 0-20 objects with nonempty bookId and optional string-array/null unitIds. Empty segments clears only the new-word scope. Mixing legacy scope fields with segments or duplicate case variants is rejected. Responses retain the legacy first-book fields; empty scope has bookId empty and unitIds null. Overview projection accepts that representation. Remaining validation, fixed error mapping and no-secret response policy are unchanged.
+PUT accepts segments as 1-20 objects with nonempty bookId and optional string-array/null unitIds; an empty list returns 400 VOCAB_PLAN_SCOPE_INVALID. Mixing legacy scope fields with segments or duplicate case variants is rejected. Responses retain the legacy first-book fields; historical empty scopes (bookId empty, unitIds null) stay readable by the overview projection. Remaining validation, fixed error mapping and no-secret response policy are unchanged.
 
 ## UI
 
@@ -28,4 +28,4 @@ Student and teacher homework queries exclude all legacy VocabularyPlan rows befo
 
 ## Verification and deployment
 
-Build/test TeacherPortal.sln in Release and build the frontend with npm run build. Run teacher-vocabulary-assign-adjust.test.cjs, teacher-vocabulary-plan-edit.test.cjs and teacher-vocabulary-catalog.test.cjs from the repository frontend tests. HTTP boundary tests cover authorization, versions, empty scopes and no Homework requests. The controlled fixture tests UI only; deployment must upgrade Student/Homework, both BFFs and both frontends before restoring vocabulary traffic. Rollback restrictions and data-preservation evidence are in ADR-0024.
+Build/test TeacherPortal.sln in Release and build the frontend with npm run build. Run teacher-vocabulary-assign-adjust.test.cjs, teacher-vocabulary-plan-edit.test.cjs and teacher-vocabulary-catalog.test.cjs from the repository frontend tests. HTTP boundary tests cover authorization, versions, rejected empty scopes and no Homework requests. The controlled fixture tests UI only; deployment must upgrade Student/Homework, both BFFs and both frontends before restoring vocabulary traffic. Rollback restrictions and data-preservation evidence are in ADR-0024.
