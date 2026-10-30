@@ -27,7 +27,7 @@
             <line x1="9" y1="9" x2="15" y2="15"/>
           </svg>
         </div>
-        <span class="result-title">{{ resultPanel.success ? `已给 ${resultPanel.createdCount} 名学生创建任务` : resultPanel.notice || '创建失败' }}</span>
+        <span class="result-title">{{ resultPanel.success ? (savesSettings ? `已保存 ${resultPanel.createdCount} 名学生的设置` : `已给 ${resultPanel.createdCount} 名学生创建任务`) : resultPanel.notice || (savesSettings ? '保存失败' : '创建失败') }}</span>
       </div>
 
       <div v-if="resultPanel.success || resultPanel.notice" class="result-list">
@@ -97,7 +97,10 @@
         </label>
       </div>
       <!-- 背单词：已有进行中计划的学生不能再指派，只能在概览中调整（显示在参数之前） -->
-      <p v-if="taskType === 'vocabulary' && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
+      <p v-if="savesSettings && selectedWithPlan.length > 0" class="vocab-plan-notice" role="note">
+        {{ selectedWithPlan.join('、') }} 已有学习设置，保存后改为这里的设置；学生自己管理的设置会转为由你管理，学习和打卡记录保留。
+      </p>
+      <p v-else-if="taskType === 'vocabulary' && !props.updateExisting && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
         {{ vocabStudentsWithPlan.join('、') }} 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整。
       </p>
     </div>
@@ -290,7 +293,7 @@
       <button type="button" class="footer-btn submit-btn" :disabled="!canSubmit || isSubmitting" @click="handleSubmit">
         <span v-if="isSubmitting" class="btn-spinner"></span>
         <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-        <span>{{ isSubmitting ? '创建中...' : '创建任务' }}</span>
+        <span>{{ savesSettings ? (isSubmitting ? '保存中...' : '保存设置') : isSubmitting ? '创建中...' : '创建任务' }}</span>
       </button>
     </template>
   </BaseDrawer>
@@ -317,6 +320,10 @@ const props = defineProps<{
   visible: boolean
   /** 打开时切到的任务类型（背单词概览“去新建任务”入口传 vocabulary）。 */
   initialTaskType?: TaskType
+  /** 打开时选中的学生（日常名单的“开启 / 批量设置”传入）；不传时预选当前学生。 */
+  initialStudentIds?: string[]
+  /** 背单词：已有设置的学生也可选，保存时改为同一设置（教师调整后转为教师控制）。 */
+  updateExisting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -333,6 +340,7 @@ const {
   fetchCatalogBooks,
   fetchCatalogUnits,
   assignVocabularyPlans,
+  updateVocabPlan,
 } = useVocabulary()
 
 const taskType = ref<TaskType>('normal')
@@ -370,6 +378,9 @@ const vocabAttemptFailed = ref(false)
 // hasPlan 的学生不能被选中；读取失败（error）的学生仍可选，最终以 BFF 结果为准。
 type VocabPlanState = 'loading' | 'none' | 'hasPlan' | 'error'
 const vocabPlanStates = ref<Record<string, VocabPlanState>>({})
+// updateExisting：已有设置学生的计划 ID 与版本，保存时据此修改。
+const vocabPlanRefs = ref<Record<string, { id: string; version: number; controller: string }>>({})
+const savesSettings = computed(() => taskType.value === 'vocabulary' && !!props.updateExisting)
 const VOCAB_PLAN_READ_CONCURRENCY = 4
 let vocabPlanGeneration = 0
 let vocabPlanController: AbortController | null = null
@@ -456,7 +467,11 @@ const studentName = (studentId: string): string =>
   students.value.find(s => s.id === studentId)?.name || studentId
 
 const hasActiveVocabPlan = (studentId: string): boolean =>
-  taskType.value === 'vocabulary' && vocabPlanStates.value[studentId] === 'hasPlan'
+  taskType.value === 'vocabulary' && !props.updateExisting && vocabPlanStates.value[studentId] === 'hasPlan'
+
+const selectedWithPlan = computed(() =>
+  selectedStudentIds.value.filter(id => vocabPlanRefs.value[id]).map(studentName)
+)
 
 const vocabStudentsWithPlan = computed(() =>
   students.value.filter(s => vocabPlanStates.value[s.id] === 'hasPlan').map(s => s.name || s.id)
@@ -523,6 +538,7 @@ const cancelVocabPlanReads = () => {
 const clearVocabPlanStates = () => {
   cancelVocabPlanReads()
   vocabPlanStates.value = {}
+  vocabPlanRefs.value = {}
 }
 
 // 背单词：读取列表中所有学生的进行中计划（最多 4 个并发）。已选中但已有计划的学生自动取消选择并提示。
@@ -545,12 +561,16 @@ const loadVocabPlanStates = () => {
       try {
         const result = await fetchStudentPlan(studentId, controller.signal)
         state = result.success ? (result.data?.active ? 'hasPlan' : 'none') : 'error'
+        const active = result.data?.active
+        if (active && current()) {
+          vocabPlanRefs.value = { ...vocabPlanRefs.value, [studentId]: { id: active.id, version: active.version, controller: active.controller } }
+        }
       } catch {
         state = 'error'
       }
       if (!current()) return
       vocabPlanStates.value = { ...vocabPlanStates.value, [studentId]: state }
-      if (state === 'hasPlan' && selectedStudentIds.value.includes(studentId)) {
+      if (state === 'hasPlan' && !props.updateExisting && selectedStudentIds.value.includes(studentId)) {
         selectedStudentIds.value = selectedStudentIds.value.filter(id => id !== studentId)
         deselected.push(studentName(studentId))
       }
@@ -635,7 +655,9 @@ watch(() => props.visible, (newVal) => {
     if (props.initialTaskType) taskType.value = props.initialTaskType
     // Start from the student the teacher is looking at; a kept draft selection wins.
     const current = selectedStudent.value?.id
-    if (selectedStudentIds.value.length === 0 && current && students.value.some(student => student.id === current)) {
+    if (props.initialStudentIds?.length) {
+      selectedStudentIds.value = props.initialStudentIds.filter(id => students.value.some(student => student.id === id))
+    } else if (selectedStudentIds.value.length === 0 && current && students.value.some(student => student.id === current)) {
       selectedStudentIds.value = [current]
     }
     resultPanel.value = null
@@ -648,8 +670,79 @@ watch(() => props.visible, (newVal) => {
   }
 })
 
+// 日常名单：没有设置的学生新开启，已有设置的学生改为同一设置；逐人返回结果，失败的保留选择以便重试。
+const submitVocabularySettings = async () => {
+  isSubmitting.value = true
+  resultPanel.value = null
+  const selected = selectedStudentIds.value.slice()
+  const existing = selected.filter(id => vocabPlanRefs.value[id])
+  const fresh = selected.filter(id => !vocabPlanRefs.value[id])
+  const results: { studentName: string; success: boolean; statusLabel?: string; errorMessage?: string }[] = []
+  const saved: string[] = []
+  try {
+    if (fresh.length > 0) {
+      const operationId = vocabOperationId.value || newOperationId()
+      const result = await assignVocabularyPlans({
+        studentIds: fresh,
+        bookId: reviewOnly.value ? '' : selectedBookId.value,
+        unitIds: reviewOnly.value ? [] : selectedUnitIds.value.slice(),
+        dailyNewWords: dailyNewWords.value,
+        operationId,
+      })
+      if (result.operationId) vocabOperationId.value = result.operationId
+      if (!result.success) {
+        for (const id of fresh) results.push({ studentName: studentName(id), success: false, errorMessage: result.message || '开启失败，请重试' })
+      }
+      for (const item of result.results) {
+        if (item.status === 'created' || item.status === 'alreadyAssigned') {
+          saved.push(item.studentId)
+          results.push({ studentName: studentName(item.studentId), success: true, statusLabel: '已开启' })
+        } else {
+          results.push({
+            studentName: studentName(item.studentId),
+            success: false,
+            errorMessage: item.status === 'hasActivePlan'
+              ? '刚刚已有了学习设置，请关闭后重新打开再保存'
+              : item.message || getVocabErrorMessage(item.errorCode, '开启失败，请重试'),
+          })
+        }
+      }
+    }
+    const segments = reviewOnly.value ? [] : [{ bookId: selectedBookId.value, unitIds: selectedUnitIds.value.length ? selectedUnitIds.value.slice() : null }]
+    for (const id of existing) {
+      const plan = vocabPlanRefs.value[id]
+      const result = await updateVocabPlan(plan.id, { version: plan.version, segments, dailyNewWords: dailyNewWords.value })
+      if (result.success) {
+        saved.push(id)
+        if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { id: plan.id, version: result.data.version, controller: result.data.controller } }
+        results.push({ studentName: studentName(id), success: true, statusLabel: plan.controller === 'Student' ? '已修改，转为由你管理' : '已修改' })
+      } else {
+        results.push({ studentName: studentName(id), success: false, errorMessage: getVocabErrorMessage(result.errorCode, result.message || '保存失败，请重试') })
+      }
+    }
+    if (results.length > 0 && results.every(item => item.success)) {
+      finishWithSuccess(`已保存 ${saved.length} 名学生的背单词设置`)
+      return
+    }
+    vocabAttemptFailed.value = true
+    selectedStudentIds.value = selected.filter(id => !saved.includes(id))
+    resultPanel.value = { success: saved.length > 0, createdCount: saved.length, results }
+    if (saved.length > 0) emit('created')
+    showToast(`${results.length - saved.length} 名学生没有保存成功，可重试`, 'warning')
+  } catch {
+    resultPanel.value = { success: false, createdCount: 0, results: [], errorMessage: '保存失败，请稍后重试' }
+    showToast('保存失败，请稍后重试', 'warning')
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
 const handleSubmit = async () => {
   if (!canSubmit.value || isSubmitting.value) return
+  if (savesSettings.value) {
+    await submitVocabularySettings()
+    return
+  }
 
   isSubmitting.value = true
   resultPanel.value = null

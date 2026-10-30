@@ -11,7 +11,7 @@ Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learni
 `GET /api/vocabulary/students/{studentId}/check-ins?from=yyyy-MM-dd&to=yyyy-MM-dd&tzOffsetMinutes=0`
 
 沿用 ADR-0019 的受信任内部边界：Student 不校验 JWT，Portal 必须先校验账户与学生的关联。User Portal 的
-[打卡日历](../../../../../user_portal/docs/modules/Vocabulary/CheckIns.md)消费此接口。`from`/`to` 各一次、首尾包含，
+[打卡日历](../../../../../user_portal/docs/modules/Vocabulary/CheckIns.md)与 Teacher Portal 的[日常全班看板](../../../../../teacher_portal/docs/modules/DailyRoster.md)消费此接口。`from`/`to` 各一次、首尾包含，
 跨度 1..62 天；时区输入仅为兼容校验（整数 -720..840），实际固定使用北京时间 +480。
 
 成功为 `{success:true,data:{studentId,today,firstPlanDate,totalCheckInDays,currentStreak,days}}`：

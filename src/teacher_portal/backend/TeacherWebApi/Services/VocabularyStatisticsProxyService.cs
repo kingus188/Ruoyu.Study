@@ -14,6 +14,10 @@ public sealed class VocabularyStatisticsProxyService(HttpClient client)
     public Task<IActionResult> PostAsync(string path, object body, Func<JsonNode?, JsonNode> project, CancellationToken ct) =>
         SendAsync(HttpMethod.Post, path, body, project, ct);
 
+    /// <summary>Projected data, or null when the read failed for any reason other than cancellation.</summary>
+    public async Task<JsonNode?> TryReadDataAsync(HttpMethod method, string path, object? body, Func<JsonNode?, JsonNode> project, CancellationToken ct) =>
+        await SendAsync(method, path, body, project, ct) is OkObjectResult { Value: JsonObject result } ? result["data"]?.DeepClone() : null;
+
     private async Task<IActionResult> SendAsync(HttpMethod method, string path, object? body, Func<JsonNode?, JsonNode> project, CancellationToken ct)
     {
         try

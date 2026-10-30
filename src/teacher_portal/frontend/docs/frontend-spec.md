@@ -1,10 +1,10 @@
 # Teacher Portal 前端 Spec
 
-Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 日常 → 听课文 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is a student's detail drawer on the 日常 → 听课文 class roster. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
 
 ## Continuous daily vocabulary (current)
 
-[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Words overview, never the homework type selector.
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (row “开启”, batch settings or the student overview), never the homework type selector.
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
@@ -75,15 +75,15 @@ src/teacher_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
+   ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单（按权限显示切站目标）
    ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
    ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
-   ├─ 日常：背单词（RecordList view-mode="vocabulary"）/ 听课文（日历与明细）
+   ├─ 日常：DailyBoard 全班看板（背单词 / 听课文名单，学生详情抽屉与批量设置）
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍是唯一的错题/作业数据入口，原有分页、详情、创建任务、打卡进度和计划弹窗均保留；审核、错题页按学科筛选，作业页按状态筛选。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在日常页的背单词模块呈现 VocabularyOverview（含易错词与计划操作）；听课文模块按需挂载独立日历与逐遍明细。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
+`RecordList` 仍是唯一的错题/作业数据入口，原有分页、详情、创建任务、打卡进度和计划弹窗均保留；审核、错题页按学科筛选，作业页按状态筛选。`embedded` 隐藏内部一级分类条并适配 `.ip-page`；`view-mode="vocabulary"` 在日常页的学生详情抽屉中呈现 VocabularyOverview（含易错词与计划操作）。日常页由 `DailyBoard` 呈现全部管辖学生，规则与接口见 [教师日常：全班看板](../../docs/modules/DailyRoster.md)。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
 
 各一级页仅保留带短横线的中英文眉题，省略重复的大标题、介绍说明与页头旁注。作业页保留眉题右侧的“新建任务”，沿用原有创建入口。
 
@@ -128,7 +128,7 @@ PortalShell（共享布局）
 | 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
 | 错题 | 保留“错题归档 MISTAKES”眉题；当前学生的已确认错题与 AI 重新分析 |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
-| 单词 | 独立的背单词概览、学习设置与易错词；复用 RecordList 的单词视图，不加载作业清单 |
+| 日常 | 全部管辖学生的背单词 / 听课文名单与提醒；点学生打开详情（打卡月历、背单词概览或听课日历），行内调整或开启设置，支持批量设置；该页顶栏不显示学生切换 |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
 **导航角标**：“审核”显示待审核总数（`pending-items?page=1&pageSize=1` 的 `total`，跨学生、跨授权学科）；“作业”显示当前学生待批阅的作业数（`/api/homework?studentId=&status=2&page=1&size=1` 的 `totalCount`）。登录、切换学生、切换一级页以及完成错题审核或作业批阅后刷新；读取失败或为 0 时不显示角标。

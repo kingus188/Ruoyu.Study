@@ -155,6 +155,12 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 `teacher-vocabulary-progress-fixture.cjs` 新增 `catalogScenario: normal/failure` 与 `catalogDelay`（毫秒），模拟目录失败与迟到；概览和易错词仍各自用原开关。桌面1365×900、手机390×844检查书名/单元名/本地时间、四阶段条与折叠说明、详情/编辑单元卡与数量快捷值、易错词详细记录及失败重试。两个 fixture 在 HTML 中只监听 `error`/`unhandledrejection` 并写入 `GET /__evidence` 的 `clientErrors`，不抑制浏览器错误，不修改应用构建脚本。浏览器证据只验证真实前端与受控响应，不宣称已完成真实 Student/Homework 跨端持久化联测。
 
+## 教师日常全班看板
+
+教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、近 7 天趋势、2 名及以上学生的共性易错词，以及听课文严格超过 10 分钟与未开始记录的日子。
+
+浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单、共性易错词与听课文名单，无横向滚动；点学生打开详情（打卡月历、背单词概览、上一位 / 下一位）；“批量设置”选中一名有设置与一名没有设置的学生后保存，`GET /__evidence` 中应只有一次 `assign`（没有设置的学生）与一次带 version 的 `PUT`。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+
 ## 教师端与助教端待审核卡片
 
 教师端与助教端分别 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-pending-record-card.test.cjs`。专项用各自门户的 Vue 编译并服务端渲染真实 RecordCard，断言待审核卡片同时显示学生姓名与 AI 根因摘要（`description`），没有摘要时显示核对提示，错题卡片仍显示原描述。

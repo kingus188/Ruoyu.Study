@@ -15,6 +15,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
+    :hide-student-switch="activeTab === 'vocabulary'"
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
@@ -64,21 +65,10 @@
 
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
         <div class="page-overline">
-          <span class="cn">每日学习</span>
+          <span class="cn">每日学习 · 全班</span>
           <span lang="en">DAILY</span>
         </div>
-        <nav class="daily-switch" role="tablist" aria-label="每日学习模块">
-          <button type="button" role="tab" :aria-selected="dailyModule === 'vocabulary'" @click="dailyModule = 'vocabulary'">背单词</button>
-          <button type="button" role="tab" :aria-selected="dailyModule === 'listening'" @click="dailyModule = 'listening'">听课文</button>
-        </nav>
-        <RecordList
-          v-if="dailyModule === 'vocabulary'"
-          category="homework"
-          embedded
-          view-mode="vocabulary"
-          @need-select-student="openStudentSelector"
-        />
-        <ListeningCalendar v-else :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" teacher />
+        <DailyBoard />
       </div>
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
@@ -138,7 +128,6 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
-import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
@@ -147,14 +136,13 @@ import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
+import DailyBoard from './components/DailyBoard.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
 import { useHomework } from './composables/useHomework'
 
 type TabId = 'review' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
-
-const dailyModule = ref<'vocabulary' | 'listening'>('vocabulary')
 
 const landingTitle = '把每一次审核，\n都变成学生的底气。'
 
@@ -390,8 +378,4 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to { opacity: 0; transform: translateX(-50%) translateY(-10px); }
 }
-.daily-switch { display: flex; gap: 8px; margin: 16px 0; }
-.daily-switch button { min-height: 42px; padding: 8px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; cursor: pointer; }
-.daily-switch button[aria-selected="true"] { border-color: var(--color-brand); color: var(--color-brand); }
-.daily-switch button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 </style>
