@@ -575,11 +575,14 @@
     var primary = typeof config.primaryActionFor === 'function' ? config.primaryActionFor(state.tab) : config.primaryAction;
     var cam = primary ? '<button type="button" class="topbar-cam" data-act="' + primary.act + '" aria-label="' + esc(primary.label) + '">' + icon(primary.icon || 'camera', 17) + '</button>' : '';
     var accountName = config.userName || '我';
-    return '<span class="topbar-brand" aria-hidden="true">若愚智库</span>' +
-      '<button type="button" class="student-switch" data-act="switch-student" aria-label="切换学生">' +
-        avatar(s.name, { className: 'avatar--sm' }) +
-        '<span class="meta"><span class="name">' + esc(s.name) + icon('chevronDown', 12) + '</span><span class="sub">' + esc(s.gradeFull || s.grade || '') + '</span></span>' +
-      '</button>' +
+    // A page that covers every student has no single-student switch.
+    var classWide = typeof config.classWideTab === 'function' && config.classWideTab(state.tab);
+    var who = classWide ? '<span class="topbar-spacer"></span>'
+      : '<button type="button" class="student-switch" data-act="switch-student" aria-label="切换学生">' +
+          avatar(s.name, { className: 'avatar--sm' }) +
+          '<span class="meta"><span class="name">' + esc(s.name) + icon('chevronDown', 12) + '</span><span class="sub">' + esc(s.gradeFull || s.grade || '') + '</span></span>' +
+        '</button>';
+    return '<span class="topbar-brand" aria-hidden="true">若愚智库</span>' + who +
       '<div class="topbar-actions">' +
         '<span class="topbar-label hide-auth">' + esc(config.roleEn || '') + ' · ' + esc(config.roleName) + '</span>' +
         cam +
