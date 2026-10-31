@@ -14,6 +14,14 @@ export interface VocabPlanSegment {
   unitIds?: string[] | null
 }
 
+/** VocabScopeEditor 的当前内容：有序书段（null 单元 = 整本书）、每组词数，以及是否可以保存、范围是否改动。 */
+export interface VocabScopeValue {
+  segments: { bookId: string; unitIds: string[] | null }[]
+  dailyNewWords: number
+  ready: boolean
+  scopeChanged: boolean
+}
+
 /** Student 服务返回的词汇学习计划（教师视角只读快照）；bookId / unitIds 是第一本书的兼容字段。 */
 export interface VocabPlan {
   id: string
@@ -198,7 +206,9 @@ export function useVocabulary() {
    */
   const assignVocabularyPlans = async (payload: {
     studentIds: string[]
-    bookId: string
+    /** 有序书段；提供时不发送兼容的 bookId / unitIds。 */
+    segments?: VocabPlanSegment[]
+    bookId?: string
     unitIds?: string[]
     dailyNewWords: number
     title?: string
@@ -207,10 +217,13 @@ export function useVocabulary() {
   }): Promise<VocabAssignResult> => {
     const body: Record<string, unknown> = {
       studentIds: payload.studentIds,
-      bookId: payload.bookId,
       dailyNewWords: payload.dailyNewWords,
     }
-    if (payload.unitIds !== undefined) body.unitIds = payload.unitIds
+    if (payload.segments) body.segments = payload.segments
+    else {
+      body.bookId = payload.bookId
+      if (payload.unitIds !== undefined) body.unitIds = payload.unitIds
+    }
     if (payload.title !== undefined) body.title = payload.title
     if (payload.assignmentInstructions !== undefined) body.assignmentInstructions = payload.assignmentInstructions
     if (payload.operationId !== undefined) body.operationId = payload.operationId

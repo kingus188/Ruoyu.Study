@@ -71,77 +71,17 @@
 
         <template v-if="editing">
           <p v-if="isStudentControlled" class="transfer-note" role="note">保存后计划转为由你控制，不会新建作业。</p>
-          <div class="form-section">
-            <div class="section-label">
-              <span>计划词书</span>
-              <span class="section-hint">按顺序学完一本再学下一本</span>
-            </div>
-            <ol class="segment-list">
-              <li v-for="(row, index) in editSegments" :key="index" class="segment-row" :class="{ current: index === editSegmentIndex }">
-                <button type="button" class="segment-select" :aria-pressed="index === editSegmentIndex" @click="selectEditSegment(index)">
-                  <span class="unit-order">{{ index + 1 }}</span>
-                  <span>{{ segmentBookName({ bookId: index === editSegmentIndex ? editBookId : row.bookId }) }}<small>{{ editRowScope(index) }}</small></span>
-                </button>
-                <button v-if="editSegments.length > 1" type="button" class="secondary-btn segment-remove" :aria-label="`移除第 ${index + 1} 本书`" @click="removeEditSegment(index)">移除</button>
-              </li>
-            </ol>
-          </div>
-
-          <div class="form-section">
-            <div class="section-label">
-              <span>{{ editSegments.length > 1 ? `第 ${editSegmentIndex + 1} 本书` : '选择词书' }}</span>
-            </div>
-            <select :value="editBookId" class="subject-select" @change="onEditBookChange">
-              <option v-if="!editBooks.some(book => book.id === editBookId)" :value="editBookId" disabled>{{ segmentBookName({ bookId: editBookId }) }}</option>
-              <option v-for="book in editBooks" :key="book.id" :value="book.id" :disabled="otherEditBookIds.includes(book.id)">{{ book.bookName }}</option>
-            </select>
-          </div>
-
-          <div v-if="editUnitsError" class="form-section vocab-error-hint" role="alert">
-            {{ editScopeChanged ? '单元列表加载失败，加载成功后才能保存' : '单元列表加载失败，已保留原单元范围' }}
-            <button type="button" class="secondary-btn" @click="retryEditUnits">重试单元</button>
-          </div>
-          <div v-else-if="editUnits.length > 0" class="form-section">
-            <div class="section-label">
-              <span>单元范围（可选）</span>
-              <span class="section-hint">不选 = 整本书</span>
-            </div>
-            <button type="button" class="clear-units secondary-btn" @click="editUnitIds = []">清空，学整本书</button>
-            <div class="unit-chip-list">
-              <label
-                v-for="unit in editUnits"
-                :key="unit.id"
-                class="unit-chip"
-                :class="{ checked: editUnitIds.includes(unit.id) }"
-              >
-                <input
-                  type="checkbox"
-                  :value="unit.id"
-                  :checked="editUnitIds.includes(unit.id)"
-                  @change="toggleEditUnit(unit.id)"
-                />
-                <span class="unit-order">{{ editUnitIds.includes(unit.id) ? editUnitIds.indexOf(unit.id) + 1 : '+' }}</span>
-                <span>{{ getVocabUnitDisplayName(unit) }}<small>{{ unit.wordCount }} 词</small></span>
-              </label>
-            </div>
-          </div>
-
-          <div v-if="addableBooks.length > 0" class="form-section">
-            <select value="" class="subject-select add-book" aria-label="追加词书" @change="onAddBookChange">
-              <option value="" disabled>＋ 追加一本词书（排在最后）</option>
-              <option v-for="book in addableBooks" :key="book.id" :value="book.id">{{ book.bookName }}</option>
-            </select>
-          </div>
-          <p v-if="estimatedWords !== null" class="scope-estimate">{{ editSegments.length > 1 ? '这本书' : '所选范围' }}约 {{ estimatedWords }} 词</p>
-          <div class="form-section">
-            <div class="section-label">
-              <span>每组词数</span>
-              <span class="section-hint">1 - 200</span>
-            </div>
-            <div class="daily-stepper"><button type="button" class="secondary-btn" aria-label="减少每组词数" :disabled="editDailyNewWords <= 1" @click="setDailyWords(editDailyNewWords - 1)">−</button><input v-model.number="editDailyNewWords" aria-label="每组词数" type="number" min="1" max="200" class="text-input" /><button type="button" class="secondary-btn" aria-label="增加每组词数" :disabled="editDailyNewWords >= 200" @click="setDailyWords(editDailyNewWords + 1)">+</button></div>
-            <div class="daily-shortcuts"><button v-for="count in [10, 20, 30, 50]" :key="count" type="button" class="secondary-btn" :aria-pressed="editDailyNewWords === count" @click="setDailyWords(count)">{{ count }} 词</button></div>
-          </div>
-
+          <VocabScopeEditor
+            :key="editEpoch"
+            :books="editBooks"
+            :books-loading="catalogLoading && !editBooks.length"
+            :books-error="editBooks.length ? '' : catalogError"
+            :initial-segments="originalSegments"
+            :initial-daily="plan?.dailyNewWords ?? null"
+            :disabled="saving"
+            @change="editScope = $event"
+            @retry-books="refreshCatalog"
+          />
         </template>
       </div>
     </template>
@@ -185,17 +125,17 @@ import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
 import {
   useVocabulary,
   getVocabErrorMessage,
-  getVocabUnitDisplayName,
   planSegments,
   vocabPlanStatusLabel,
   type VocabPlan,
   type VocabPlanSegment,
-  type VocabCatalogUnit,
+  type VocabScopeValue,
 } from '@/composables/useVocabulary'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
+import VocabScopeEditor from './VocabScopeEditor.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -212,7 +152,7 @@ const emit = defineEmits<{
 }>()
 
 const { showToast } = useToast()
-const { fetchPlansByIds, updateVocabPlan, revokeVocabAssignment, fetchCatalogUnits } =
+const { fetchPlansByIds, updateVocabPlan, revokeVocabAssignment } =
   useVocabulary()
 
 const { isLoggedIn, selectedStudent } = useAuth()
@@ -221,10 +161,8 @@ let loadController: AbortController | null = null
 let loadGeneration = 0
 // Refreshing reads does not change which detail context owns an operation lock.
 let contextGeneration = 0
-// Unit catalog requests belong to one edit session and one selected book.
-let unitsGeneration = 0
 let disposed = false
-const invalidatePlan = () => { contextGeneration++; unitsGeneration++; editUnitsController?.abort(); loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showRevokeConfirm.value = false }
+const invalidatePlan = () => { contextGeneration++; loadGeneration++; loadController?.abort(); loadController = null; loading.value = false; plan.value = null; loadError.value = ''; editing.value = false; saving.value = false; actionBusy.value = false; showRevokeConfirm.value = false }
 const loading = ref(false)
 const loadError = ref('')
 const plan = ref<VocabPlan | null>(null)
@@ -237,25 +175,9 @@ const editing = ref(false)
 const saving = ref(false)
 const { books: editBooks, bookNameMissing, unitNames, segmentBookName, segmentLabels, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
   computed(() => [plan.value]), computed(() => props.visible && isLoggedIn.value ? props.studentId ?? selectedStudent.value?.id ?? null : null))
-const editUnits = ref<VocabCatalogUnit[]>([])
-// The ordered book list being edited. editBookId / editUnitIds hold the selected row and are
-// written back into the list when another row is selected, added, removed or saved.
-interface EditSegmentRow { bookId: string; unitIds: string[]; originBookId: string | null }
-const editSegments = ref<EditSegmentRow[]>([])
-const editSegmentIndex = ref(0)
-const editBookId = ref('')
-const editUnitIds = ref<string[]>([])
-const editUnitsBookId = ref('')
-const editUnitsError = ref('')
-const editDailyNewWords = ref<number>(20)
-const estimatedWords = computed(() => {
-  if (editUnitsBookId.value !== editBookId.value) return null
-  const selected = editUnitIds.value.length ? editUnits.value.filter(unit => editUnitIds.value.includes(unit.id)) : editUnits.value
-  if (editUnitIds.value.length && selected.length !== editUnitIds.value.length) return null
-  return selected.reduce((total, unit) => total + unit.wordCount, 0)
-})
-const setDailyWords = (count: number) => { editDailyNewWords.value = Math.max(1, Math.min(200, count)) }
-let editUnitsController: AbortController | null = null
+// The settings form's current content; each edit session starts a new form from the saved plan.
+const editScope = ref<VocabScopeValue | null>(null)
+const editEpoch = ref(0)
 
 const isActive = computed(() => plan.value?.status === 'Active')
 const isStudentControlled = computed(() => plan.value?.controller === 'Student')
@@ -285,32 +207,8 @@ const bookDisplayName = computed(() => {
   return book?.bookName || plan.value.bookId || '日常背单词'
 })
 
-const sameUnitIds = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length && left.every((id, index) => id === right[index])
-
 const originalSegments = computed<VocabPlanSegment[]>(() => plan.value ? planSegments(plan.value) : [])
-const editRowOrigin = computed(() => editSegments.value[editSegmentIndex.value]?.originBookId ?? null)
-const editBookChanged = computed(() => !!plan.value && editBookId.value !== editRowOrigin.value)
-const editScopeChanged = computed(() => {
-  if (!plan.value) return false
-  const original = originalSegments.value.find(segment => segment.bookId === editRowOrigin.value)
-  return editBookChanged.value || !original || !sameUnitIds(editUnitIds.value, original.unitIds ?? [])
-})
-const otherEditBookIds = computed(() => editSegments.value.filter((_, index) => index !== editSegmentIndex.value).map(row => row.bookId))
-const addableBooks = computed(() => editBooks.value.filter(book => book.id !== editBookId.value && !otherEditBookIds.value.includes(book.id)))
-const editRowScope = (index: number) => {
-  const units = index === editSegmentIndex.value ? editUnitIds.value : editSegments.value[index]?.unitIds ?? []
-  return units.length ? `${units.length} 个单元` : '整本书'
-}
-
-const canSaveEdit = computed(() => {
-  if (editSegments.value.some(row => !row.bookId)) return false
-  if (!Number.isInteger(editDailyNewWords.value)) return false
-  if (editDailyNewWords.value < 1 || editDailyNewWords.value > 200) return false
-  // A changed scope is submitted only after the selected book's unit list has loaded.
-  if (editScopeChanged.value && editUnitsBookId.value !== editBookId.value) return false
-  return true
-})
+const canSaveEdit = computed(() => !!editScope.value?.ready)
 
 const loadPlan = async () => {
   const id = props.planId
@@ -347,115 +245,14 @@ watch(() => [props.visible, props.planId, props.studentId, props.startEditing, s
 }, { flush: 'sync', immediate: true })
 onUnmounted(() => { disposed = true; invalidatePlan() })
 
-const loadEditUnits = (bookId: string) => {
-  if (!bookId) { editUnitsController?.abort(); unitsGeneration++; return }
-  editUnitsController?.abort(); editUnitsController = new AbortController()
-  const signal = editUnitsController.signal
-  const generation = ++unitsGeneration
-  const context = contextGeneration
-  const current = () => !disposed && !signal.aborted && generation === unitsGeneration && context === contextGeneration && editing.value && editBookId.value === bookId
-  editUnitsError.value = ''
-  void fetchCatalogUnits(bookId, signal).then((result) => {
-    if (!current()) return
-    if (result.success) {
-      editUnits.value = result.data ?? []
-      editUnitsBookId.value = bookId
-    } else editUnitsError.value = result.message || '单元列表加载失败'
-  }).catch(() => {
-    if (current()) editUnitsError.value = '单元列表加载失败'
-  })
-}
-
-// Shows one row of the book list in the unit editor and loads that book's units.
-const showEditRow = (index: number) => {
-  const row = editSegments.value[index]
-  if (!row) return
-  editSegmentIndex.value = index
-  editBookId.value = row.bookId
-  editUnitIds.value = [...row.unitIds]
-  editUnits.value = []
-  editUnitsBookId.value = ''
-  editUnitsError.value = ''
-  loadEditUnits(row.bookId)
-}
-
-const commitEditRow = () => {
-  const row = editSegments.value[editSegmentIndex.value]
-  if (row) editSegments.value[editSegmentIndex.value] = { ...row, bookId: editBookId.value, unitIds: editUnitIds.value.slice() }
-}
-
 const startEdit = () => {
   if (!plan.value) return
+  editScope.value = null
+  editEpoch.value++
   editing.value = true
-  editBookId.value = ''
-  editUnitIds.value = []
-  editSegments.value = planSegments(plan.value).map(segment => ({
-    bookId: segment.bookId, unitIds: segment.unitIds ? [...segment.unitIds] : [], originBookId: segment.bookId,
-  }))
-  if (!editSegments.value.length) editSegments.value = [{ bookId: '', unitIds: [], originBookId: null }]
-  editDailyNewWords.value = plan.value.dailyNewWords
-
-  // Preserve the stored scope until the teacher explicitly changes it.
-  showEditRow(0)
-}
-
-const selectEditSegment = (index: number) => {
-  if (!editing.value || index === editSegmentIndex.value || !editSegments.value[index]) return
-  commitEditRow()
-  showEditRow(index)
-}
-
-// Appends a whole book after the current list; the teacher can then pick its units.
-const addEditBook = (bookId: string) => {
-  if (!editing.value || !bookId || bookId === editBookId.value || otherEditBookIds.value.includes(bookId)) return
-  commitEditRow()
-  editSegments.value = [...editSegments.value, { bookId, unitIds: [], originBookId: null }]
-  showEditRow(editSegments.value.length - 1)
-}
-
-const onAddBookChange = (event: Event) => {
-  const target = event.target as HTMLSelectElement
-  addEditBook(target.value)
-  target.value = ''
-}
-
-const removeEditSegment = (index: number) => {
-  if (!editing.value || editSegments.value.length <= 1 || !editSegments.value[index]) return
-  commitEditRow()
-  editSegments.value = editSegments.value.filter((_, rowIndex) => rowIndex !== index)
-  showEditRow(Math.min(index < editSegmentIndex.value ? editSegmentIndex.value - 1 : editSegmentIndex.value, editSegments.value.length - 1))
-}
-
-// 只有教师主动换书才清空单元并加载新书单元。
-const changeEditBook = (bookId: string) => {
-  if (!editing.value || !bookId || bookId === editBookId.value || otherEditBookIds.value.includes(bookId)) return
-  editBookId.value = bookId
-  editUnitIds.value = []
-  editUnits.value = []
-  editUnitsBookId.value = ''
-  loadEditUnits(bookId)
-}
-
-const onEditBookChange = (event: Event) => {
-  changeEditBook((event.target as HTMLSelectElement).value)
-}
-
-const retryEditUnits = () => {
-  if (editing.value && editBookId.value) loadEditUnits(editBookId.value)
-}
-
-const toggleEditUnit = (unitId: string) => {
-  const idx = editUnitIds.value.indexOf(unitId)
-  if (idx >= 0) {
-    editUnitIds.value = editUnitIds.value.filter(id => id !== unitId)
-  } else {
-    editUnitIds.value = [...editUnitIds.value, unitId]
-  }
 }
 
 const cancelEdit = () => {
-  unitsGeneration++
-  editUnitsController?.abort()
   editing.value = false
 }
 
@@ -465,18 +262,22 @@ const saveEdit = async () => {
   const operationGeneration = contextGeneration
   saving.value = true
   try {
+    const scope = editScope.value!
     const payload: { version: number; bookId?: string; unitIds?: string[]; segments?: VocabPlanSegment[]; dailyNewWords?: number } = {
       version: plan.value.version,
-      dailyNewWords: editDailyNewWords.value,
+      dailyNewWords: scope.dailyNewWords,
     }
-    commitEditRow()
-    if (originalSegments.value.length === 1 && editSegments.value.length === 1) {
-      // 未改动的范围不发送 unitIds，Student 保持原范围；空数组只表示教师明确选择整本书。
-      if (editBookChanged.value) payload.bookId = editBookId.value
-      if (editScopeChanged.value) payload.unitIds = editUnitIds.value.slice()
-    } else {
-      // More than one book: send the complete ordered list (null units = whole book).
-      payload.segments = editSegments.value.map(row => ({ bookId: row.bookId, unitIds: row.unitIds.length ? row.unitIds.slice() : null }))
+    // 未改动的范围不发送范围字段，Student 保持原范围。
+    if (scope.scopeChanged) {
+      const [original] = originalSegments.value, [next] = scope.segments
+      if (originalSegments.value.length === 1 && scope.segments.length === 1 && original && next) {
+        // 单本书沿用兼容字段：换书才发送 bookId；unitIds 为空数组表示教师明确选择整本书。
+        if (next.bookId !== original.bookId) payload.bookId = next.bookId
+        payload.unitIds = next.unitIds ?? []
+      } else {
+        // More than one book: send the complete ordered list (null units = whole book).
+        payload.segments = scope.segments
+      }
     }
 
     const result = await updateVocabPlan(plan.value.id, payload)
@@ -593,55 +394,21 @@ const handleClose = () => {
   font-size: 12px;
 }
 
-.segment-list {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.segment-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
 
-.segment-select {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
+
+
+
 
 .segment-row.current .segment-select {
   border-color: var(--color-brand);
 }
 
-.segment-select small {
-  display: block;
-  color: var(--color-text-muted);
-  font-size: 11px;
-}
 
-.segment-remove {
-  flex: none;
-}
 
-.add-book {
-  margin-top: 2px;
-}
+
+
+
 
 .plan-card {
   display: flex;
@@ -947,83 +714,34 @@ const handleClose = () => {
   font-weight: 400;
 }
 
-.unit-chip-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
 
-.unit-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
 
-.unit-chip:hover {
-  border-color: var(--color-border-hover);
-}
 
-.unit-chip.checked {
-  border-color: var(--color-brand);
-  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
-  color: var(--color-text-primary);
-  font-weight: 600;
-}
 
-.unit-chip input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
 
-.unit-order { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
-.unit-chip.checked .unit-order { color: var(--color-surface-elevated); background: var(--color-brand); }
-.unit-chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.unit-chip small { display: block; font-weight: 400; color: var(--color-text-tertiary); margin-top: 4px; }
-.unit-chip > span { min-width: 0; overflow-wrap: anywhere; }
-.clear-units { margin-bottom: 10px; }
-.scope-estimate { font-size: 13px; color: var(--color-text-secondary); margin: 10px 0 18px; }
-.daily-stepper { display: flex; gap: 8px; }
-.daily-stepper input { min-width: 0; text-align: center; }
-.daily-stepper button { flex: 0 0 42px; padding: 8px; }
-.daily-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.daily-shortcuts button { padding: 6px 10px; }
-.daily-shortcuts [aria-pressed="true"] { border-color: var(--color-brand); background: var(--color-surface-subtle); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 @media (max-width: 480px) { .unit-chip-list { grid-template-columns: minmax(0, 1fr); } }
 
-.subject-select {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font-size: 14px;
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 36px;
-}
 
-.text-input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font-size: 14px;
-}
+
+
 
 .secondary-btn {
   padding: 10px 16px;

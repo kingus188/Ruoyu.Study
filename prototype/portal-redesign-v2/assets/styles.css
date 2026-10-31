@@ -7583,12 +7583,16 @@ button.mc:hover { border-color: var(--line-strong); }
 .pass-main small { display: block; font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pass-min { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 
-/* settings editor */
-.sd-books { display: grid; gap: 8px; }
-.sd-book.on { padding-bottom: 4px; }
-.sd-book .book-option { width: 100%; }
-.sd-book .book-option .check { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; }
-.sd-units { flex-wrap: wrap; margin: 8px 0 4px 6px; gap: 6px; }
+/* settings editor (开启 / 调整 / 统一设置) */
+.ds-students .chip { cursor: default; }
+.ds-order { display: grid; gap: 6px; }
+.ds-row { display: flex; align-items: center; gap: 8px; }
+.ds-row .unit-option { flex: 1; min-width: 0; }
+.ds-row-name { min-width: 0; font-size: 12px; font-weight: 600; }
+.ds-row-name small { display: block; margin-top: 1px; font-size: 10px; font-weight: 400; color: var(--ink-3); }
+.ds-step { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); font-family: var(--font-mono); font-size: 10px; vertical-align: 1px; }
+.ds-books .book-option:disabled { opacity: .5; cursor: default; }
+@media (min-width: 560px) { .ds-books, .ds-units { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 @media (max-width: 559px) {
   .sd-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

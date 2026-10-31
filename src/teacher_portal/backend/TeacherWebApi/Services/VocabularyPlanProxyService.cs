@@ -79,6 +79,23 @@ public class VocabularyPlanProxyService
         return SendAsync("POST", $"api/vocabulary/students/{studentId}/plans", body, ct);
     }
 
+    // POST /api/vocabulary/students/{studentId}/plans with the complete ordered book list (actor=teacher).
+    public virtual Task<VocabularyPlanServiceResult> CreatePlanSegmentsAsync(
+        Guid studentId, Guid teacherId, IReadOnlyList<VocabularyPlanSegment> segments, int dailyNewWords, CancellationToken ct)
+    {
+        var body = new JsonObject
+        {
+            ["actor"] = new JsonObject
+            {
+                ["type"] = "teacher",
+                ["teacherId"] = teacherId.ToString(),
+            },
+            ["segments"] = SegmentsJson(segments),
+            ["dailyNewWords"] = dailyNewWords,
+        };
+        return SendAsync("POST", $"api/vocabulary/students/{studentId}/plans", body, ct);
+    }
+
     // PUT /api/vocabulary/plans/{planId}: modify plan parameters (actor=teacher).
     public virtual Task<VocabularyPlanServiceResult> UpdatePlanAsync(
         Guid planId, Guid teacherId, int version, string? bookId, List<string>? unitIds, int? dailyNewWords, CancellationToken ct)
@@ -120,11 +137,7 @@ public class VocabularyPlanProxyService
                 ["teacherId"] = teacherId.ToString(),
             },
             ["version"] = version,
-            ["segments"] = new JsonArray(segments.Select(segment => (JsonNode)new JsonObject
-            {
-                ["bookId"] = segment.BookId,
-                ["unitIds"] = segment.UnitIds is null ? null : new JsonArray(segment.UnitIds.Select(id => JsonValue.Create(id)!).ToArray()),
-            }).ToArray()),
+            ["segments"] = SegmentsJson(segments),
         };
         if (dailyNewWords.HasValue)
         {
@@ -132,6 +145,13 @@ public class VocabularyPlanProxyService
         }
         return SendAsync("PUT", $"api/vocabulary/plans/{planId}", body, ct);
     }
+
+    private static JsonArray SegmentsJson(IReadOnlyList<VocabularyPlanSegment> segments) =>
+        new(segments.Select(segment => (JsonNode)new JsonObject
+        {
+            ["bookId"] = segment.BookId,
+            ["unitIds"] = segment.UnitIds is null ? null : new JsonArray(segment.UnitIds.Select(id => JsonValue.Create(id)!).ToArray()),
+        }).ToArray());
 
     // POST /api/vocabulary/plans/{planId}/release: return control to the student.
     public virtual Task<VocabularyPlanServiceResult> ReleasePlanAsync(

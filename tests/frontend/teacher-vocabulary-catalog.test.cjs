@@ -98,26 +98,18 @@ function labels(component) {
   app.mount({}); app.unmount()
   return { text: rendered.filter(x => typeof x === 'string').join(' '), options: rendered.filter(x => x?.type === 'option'), checkboxes: rendered.filter(x => x?.type === 'input' && x.props?.type === 'checkbox') }
 }
-function checkCatalog(component) {
-  const rendered = labels(component)
-  for (const label of ['fixture-book', 'fixture-unit', '第2单元', '第3单元', '第4单元']) assert.ok(rendered.text.includes(label), label)
-  assert.ok(rendered.options.some(x => x.props.value === 'book-1' && x.children.includes('fixture-book')))
-  for (const unit of units) assert.ok(rendered.checkboxes.some(x => x.props.value === unit.id))
-}
-
-test('CreateTaskModal renders real DTOs and assigns original book/unit ids in selection order', async () => {
+test('CreateTaskModal passes the real catalog DTOs to the form and assigns original book/unit ids in selection order', async () => {
   const h = harness()
-  const c = h.component('CreateTaskModal', vue.reactive({ visible: false }))
+  const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary', initialStudentIds: ['student-1'] })
+  const c = h.component('CreateTaskModal', props)
   try {
-    c.ui.switchTaskType('vocabulary'); await settle()
-    c.ui.selectedBookId.value = 'book-1'; await settle()
-    checkCatalog(c)
-    c.ui.toggleStudent('student-1'); c.ui.title.value = 'Fixture assignment'
-    c.ui.toggleUnit('unit-2'); c.ui.toggleUnit('unit-1'); await settle()
+    props.visible = true; await settle()
+    assert.deepEqual(c.ui.vocabBooks.value.map(book => [book.id, book.bookName]), [['book-1', 'fixture-book'], ['book-2', 'fixture-other-book']])
+    // The form (VocabScopeEditor) reports book and unit ids in the teacher's order.
+    c.ui.vocabScope.value = { segments: [{ bookId: 'book-1', unitIds: ['unit-2', 'unit-1'] }], dailyNewWords: 20, ready: true, scopeChanged: true }; await settle()
     await c.ui.handleSubmit()
     const request = h.requests.find(x => x.url.endsWith('/assign'))
-    assert.equal(request.body.bookId, 'book-1')
-    assert.deepEqual(request.body.unitIds, ['unit-2', 'unit-1'])
+    assert.deepEqual(request.body.segments, [{ bookId: 'book-1', unitIds: ['unit-2', 'unit-1'] }])
     assert.deepEqual(request.body.studentIds, ['student-1'])
     assert.equal(request.body.dailyNewWords, 20)
     assert.equal(typeof request.body.operationId, 'string')
@@ -125,17 +117,17 @@ test('CreateTaskModal renders real DTOs and assigns original book/unit ids in se
   } finally { c.stop() }
 })
 
-test('Detail loads bookName and real unit labels before editing and saves original ids', async () => {
+test('Detail loads bookName before editing, passes the catalog to the form and saves original ids', async () => {
   const h = harness()
   const props = vue.reactive({ visible: false, planId: 'plan-1' })
   const c = h.component('VocabPlanDetailModal', props)
   try {
     props.visible = true; await settle()
     assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
-    c.ui.startEdit(); await settle(); checkCatalog(c)
+    c.ui.startEdit(); await settle()
+    assert.ok(c.ui.editBooks.value.some(book => book.id === 'book-2' && book.bookName === 'fixture-other-book'))
     assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
-    c.ui.changeEditBook('book-2'); await settle()
-    c.ui.toggleEditUnit('unit-4'); c.ui.toggleEditUnit('unit-1')
+    c.ui.editScope.value = { segments: [{ bookId: 'book-2', unitIds: ['unit-4', 'unit-1'] }], dailyNewWords: 20, ready: true, scopeChanged: true }
     await c.ui.saveEdit()
     const request = h.requests.find(x => x.method === 'PUT')
     assert.deepEqual(request.body, { version: 7, dailyNewWords: 20, bookId: 'book-2', unitIds: ['unit-4', 'unit-1'] })
@@ -152,20 +144,9 @@ for (const catalogSuccess of [true, false]) {
       props.visible = true; await settle(); c.ui.startEdit(); await settle()
       assert.equal(c.ui.bookDisplayName.value, 'book-1')
       assert.ok(labels(c).text.includes('book-1'))
-      assert.equal(labels(c).checkboxes.length, 0)
     } finally { c.stop() }
   })
 }
-
-test('Create empty unit catalog retains the existing whole-book hint', async () => {
-  const h = harness({ catalogUnits: [] })
-  const c = h.component('CreateTaskModal', { visible: false })
-  try {
-    c.ui.switchTaskType('vocabulary'); await settle(); c.ui.selectedBookId.value = 'book-1'; await settle()
-    assert.ok(labels(c).text.includes('该书没有可选单元，将按整本书学习'))
-    assert.equal(labels(c).checkboxes.filter(x => String(x.props.value).startsWith('unit-')).length, 0)
-  } finally { c.stop() }
-})
 
 function catalogHarness() {
   const requests = [], cache = new Map(), context = vm.createContext({ console, Response, AbortController })

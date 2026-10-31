@@ -126,37 +126,52 @@ function rendered(render) {
   }
 }
 
-// ===== 新建任务 → 背单词：已有计划的学生不可选 =====
+// ===== 背单词：只针对打开时给定的学生，已有计划的学生不再指派 =====
 
-test('switching to vocabulary reads every listed student with at most 4 concurrent requests and disables students with a plan', async () => {
+const ids = studentList.map(s => s.id)
+// What the shared settings form (VocabScopeEditor, stubbed here) reports to the drawer.
+const formValue = (segments = [{ bookId: 'book-1', unitIds: null }], dailyNewWords = 20, extra = {}) => ({ segments, dailyNewWords, ready: true, scopeChanged: true, ...extra })
+const vocabProps = (initialStudentIds, extra = {}) => vue.reactive({ visible: false, initialTaskType: 'vocabulary', initialStudentIds, ...extra })
+
+test('vocabulary reads only the given students with at most 4 concurrent requests and drops those with a plan', async () => {
   const h = harness({ hold: true, withPlan: ['student-b', 'student-f'] })
-  const props = vue.reactive({ visible: true })
+  const props = vocabProps(ids)
   const c = h.component('CreateTaskModal', props)
   try {
-    await settle()
-    assert.equal(h.planReads().length, 0, 'no reads before switching to vocabulary')
-    c.ui.switchTaskType('vocabulary'); await settle()
+    props.visible = true; await settle()
     assert.equal(h.planReads().length, 4, 'first wave capped at 4')
     assert.match(c.render().text, /查询中/)
     await h.releaseAll()
     assert.equal(h.planReads().length, 6)
     assert.ok(h.maxInFlight() <= 4, `max in flight ${h.maxInFlight()}`)
+    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a', 'student-c', 'student-d', 'student-e'])
     const view = c.render()
-    assert.equal(view.checkbox('student-b').props.disabled, true)
-    assert.equal(view.checkbox('student-f').props.disabled, true)
-    assert.equal(view.checkbox('student-a').props.disabled, false)
-    assert.match(view.text, /已有计划/)
     assert.match(view.text, /Student B、Student F 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整/)
-    // 已有计划的提示显示在参数（选择词书）之前。
-    assert.ok(view.text.indexOf('可在背单词概览中直接调整') < view.text.indexOf('选择词书'))
     c.ui.toggleStudent('student-b')
-    assert.deepEqual([...c.ui.selectedStudentIds.value], [])
-    c.ui.toggleStudent('student-a')
-    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a'])
+    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a', 'student-c', 'student-d', 'student-e'], 'the drawer cannot change who is set')
   } finally { c.stop() }
 })
 
-test('opening 新建任务 ticks the current student, keeps a draft selection and still drops a student with a plan', async () => {
+test('a row entry shows only that student, without a student picker or subject selector', async () => {
+  const h = harness({ withPlan: [] })
+  h.auth.teacherSubjects.value = [1, 3]
+  const props = vocabProps(['student-c'], { updateExisting: true })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    assert.deepEqual(h.planReads().map(r => r.url.match(/students\/([^/]+)\/plan$/)[1]), ['student-c'])
+    const view = c.render()
+    assert.match(view.text, /Student C/)
+    for (const other of ['Student A', 'Student B', 'Student D']) assert.ok(!view.text.includes(other), other)
+    assert.equal(ids.some(id => view.checkbox(id)), false, 'no student checkboxes')
+    assert.doesNotMatch(view.text, /选择学生|请选择学科/)
+    c.ui.vocabScope.value = formValue(); await settle()
+    await c.ui.handleSubmit()
+    assert.deepEqual(h.requests.find(r => r.url.endsWith('/assign')).body.studentIds, ['student-c'])
+  } finally { c.stop() }
+})
+
+test('the overview entry targets the current student and ignores a kept homework draft', async () => {
   const h = harness({ withPlan: [] })
   const props = vue.reactive({ visible: false })
   const c = h.component('CreateTaskModal', props)
@@ -165,7 +180,13 @@ test('opening 新建任务 ticks the current student, keeps a draft selection an
     assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b'], 'the student in the top bar is ticked')
     c.ui.toggleStudent('student-a')
     props.visible = false; await settle(); props.visible = true; await settle()
-    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b', 'student-a'], 'a kept draft is not replaced')
+    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b', 'student-a'], 'a kept homework draft is not replaced')
+    props.visible = false; await settle()
+    props.initialTaskType = 'vocabulary'; props.visible = true; await settle()
+    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b'], 'vocabulary only sets the student being viewed')
+    props.visible = false; await settle()
+    props.initialTaskType = undefined; props.visible = true; await settle()
+    assert.equal(c.ui.taskType.value, 'normal', 'a homework open never resumes vocabulary')
   } finally { c.stop() }
 
   const withPlan = harness({ withPlan: ['student-b'] })
@@ -173,40 +194,19 @@ test('opening 新建任务 ticks the current student, keeps a draft selection an
   const v = withPlan.component('CreateTaskModal', reopened)
   try {
     reopened.visible = true; await settle()
-    assert.deepEqual([...v.ui.selectedStudentIds.value], [], 'a ticked student with an active plan is dropped')
+    assert.deepEqual([...v.ui.selectedStudentIds.value], [], 'a student with an active plan is dropped')
     assert.match(withPlan.toasts.at(-1)[0], /Student B 已有进行中的计划，已取消选择/)
   } finally { v.stop() }
 })
 
-test('switching to vocabulary deselects already selected students that have a plan and tells the teacher once', async () => {
-  const h = harness({ withPlan: ['student-b', 'student-c'] })
-  const c = h.component('CreateTaskModal', vue.reactive({ visible: true }))
-  try {
-    c.ui.toggleStudent('student-a'); c.ui.toggleStudent('student-b'); c.ui.toggleStudent('student-c')
-    c.ui.switchTaskType('vocabulary'); await settle()
-    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a'])
-    const notices = h.toasts.filter(([message]) => message.includes('已取消选择'))
-    assert.equal(notices.length, 1)
-    assert.match(notices[0][0], /Student B、Student C 已有进行中的计划，已取消选择；可在背单词概览中直接调整/)
-    // 离开背单词时清空状态，回到背单词时重新读取。
-    c.ui.switchTaskType('normal'); await settle()
-    assert.deepEqual({ ...c.ui.vocabPlanStates.value }, {})
-    assert.equal(c.render().checkbox('student-b').props.disabled, false)
-    c.ui.switchTaskType('vocabulary'); await settle()
-    assert.equal(h.planReads().length, 12)
-  } finally { c.stop() }
-})
-
-test('a student whose plan status cannot be read stays selectable and is sent to the BFF', async () => {
+test('a student whose plan status cannot be read stays and is sent to the BFF', async () => {
   const h = harness({ withPlan: [], failing: ['student-d'] })
-  const c = h.component('CreateTaskModal', vue.reactive({ visible: true }))
+  const props = vocabProps(['student-d'])
+  const c = h.component('CreateTaskModal', props)
   try {
-    c.ui.switchTaskType('vocabulary'); await settle()
-    const view = c.render()
-    assert.match(view.text, /计划状态未获取/)
-    assert.equal(view.checkbox('student-d').props.disabled, false)
-    c.ui.toggleStudent('student-d'); c.ui.title.value = 'Fixture'
-    c.ui.selectedBookId.value = 'book-1'; await settle()
+    props.visible = true; await settle()
+    assert.match(c.render().text, /计划状态未获取/)
+    c.ui.vocabScope.value = formValue(); await settle()
     await c.ui.handleSubmit()
     assert.deepEqual(h.requests.find(r => r.url.endsWith('/assign')).body.studentIds, ['student-d'])
   } finally { c.stop() }
@@ -214,12 +214,11 @@ test('a student whose plan status cannot be read stays selectable and is sent to
 
 for (const action of ['switch-type', 'close', 'students-change', 'unmount']) {
   test(`late plan status after ${action} is aborted and never written back`, async () => {
-    const h = harness({ hold: true, withPlan: studentList.map(s => s.id) })
-    const props = vue.reactive({ visible: true })
+    const h = harness({ hold: true, withPlan: ids })
+    const props = vocabProps(ids)
     const c = h.component('CreateTaskModal', props)
     try {
-      c.ui.toggleStudent('student-a')
-      c.ui.switchTaskType('vocabulary'); await settle()
+      props.visible = true; await settle()
       const firstWave = h.held.slice()
       assert.equal(firstWave.length, 4)
       if (action === 'switch-type') c.ui.switchTaskType('normal')
@@ -233,7 +232,7 @@ for (const action of ['switch-type', 'close', 'students-change', 'unmount']) {
       for (const studentId of ['student-a', 'student-b', 'student-c', 'student-d']) {
         assert.notEqual(c.ui.vocabPlanStates.value[studentId], 'hasPlan', `${studentId} not written back`)
       }
-      assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a'], 'selection untouched by late results')
+      assert.deepEqual([...c.ui.selectedStudentIds.value], ids, 'selection untouched by late results')
       assert.equal(h.toasts.length, 0)
     } finally { c.stop() }
   })
@@ -243,11 +242,11 @@ for (const action of ['switch-type', 'close', 'students-change', 'unmount']) {
 
 test('hasActivePlan result shows "已有计划，未指派", keeps the drawer open and marks the student', async () => {
   const h = harness({ withPlan: [], assignResults: [{ studentId: 'student-a', studentName: 'Student A', status: 'hasActivePlan', planId: 'plan-student-a' }] })
-  const c = h.component('CreateTaskModal', vue.reactive({ visible: true }))
+  const props = vocabProps(['student-a'])
+  const c = h.component('CreateTaskModal', props)
   try {
-    c.ui.switchTaskType('vocabulary'); await settle()
-    c.ui.toggleStudent('student-a'); c.ui.title.value = 'Fixture'
-    c.ui.selectedBookId.value = 'book-1'; await settle()
+    props.visible = true; await settle()
+    c.ui.vocabScope.value = formValue(); await settle()
     await c.ui.handleSubmit(); await settle()
     const view = c.render()
     assert.match(view.text, /已有计划，未指派/)
@@ -266,11 +265,11 @@ test('mixed created and hasActivePlan results list both labels and report the as
     { studentId: 'student-a', studentName: 'Student A', status: 'created', planId: 'plan-a', homeworkId: 'hw-a' },
     { studentId: 'student-c', studentName: 'Student C', status: 'hasActivePlan', planId: 'plan-c' },
   ] })
-  const c = h.component('CreateTaskModal', vue.reactive({ visible: true }))
+  const props = vocabProps(['student-a', 'student-c'])
+  const c = h.component('CreateTaskModal', props)
   try {
-    c.ui.switchTaskType('vocabulary'); await settle()
-    c.ui.toggleStudent('student-a'); c.ui.toggleStudent('student-c'); c.ui.title.value = 'Fixture'
-    c.ui.selectedBookId.value = 'book-1'; await settle()
+    props.visible = true; await settle()
+    c.ui.vocabScope.value = formValue(); await settle()
     await c.ui.handleSubmit(); await settle()
     const view = c.render()
     assert.match(view.text, /已给 1 名学生创建任务/)
@@ -361,8 +360,8 @@ test('opening from the overview enters the editor directly and saves the student
   try {
     await settle()
     assert.equal(c.ui.editing.value, true, 'editor opened after load')
-    assert.deepEqual([...c.ui.editUnitIds.value], ['unit-1'])
-    c.ui.editDailyNewWords.value = 35
+    assert.deepEqual(JSON.parse(JSON.stringify(c.ui.originalSegments.value)), [{ bookId: 'book-1', unitIds: ['unit-1'] }])
+    c.ui.editScope.value = formValue([{ bookId: 'book-1', unitIds: ['unit-1'] }], 35, { scopeChanged: false })
     await c.ui.saveEdit(); await settle()
     const put = h.requests.find(r => r.method === 'PUT')
     assert.equal(put.url, `/api/admin/vocabulary/plans/${plan.id}`)
@@ -391,7 +390,7 @@ test('overview renders true four-stage proportions, catalog names and the counti
   } finally { c.stop() }
 })
 
-test('creation needs a book and offers no review-only option', async () => {
+test('creation needs a ready form with a book and sends the ordered book list', async () => {
   const h = harness({ withPlan: [] })
   const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary' })
   const c = h.component('CreateTaskModal', props)
@@ -399,24 +398,64 @@ test('creation needs a book and offers no review-only option', async () => {
     props.visible = true; await settle()
     assert.equal(c.ui.reviewOnly, undefined)
     assert.doesNotMatch(c.render().text, /暂不学习新词|只复习已学词/)
-    c.ui.dailyNewWords.value = 12
-    assert.equal(c.ui.canSubmit.value, false)
-    c.ui.selectedBookId.value = 'book-1'; await settle()
+    assert.equal(c.ui.vocabTitle.value, '开启背单词')
+    assert.equal(c.ui.canSubmit.value, false, 'no form value yet')
+    c.ui.vocabScope.value = formValue([{ bookId: 'book-1', unitIds: null }], 12, { ready: false })
+    assert.equal(c.ui.canSubmit.value, false, 'the form is not ready')
+    const segments = [{ bookId: 'book-1', unitIds: ['unit-2', 'unit-1'] }, { bookId: 'book-2', unitIds: null }]
+    c.ui.vocabScope.value = formValue(segments, 12); await settle()
     assert.equal(c.ui.canSubmit.value, true)
     await c.ui.handleSubmit()
     const request = h.requests.find(request => request.url.endsWith('/assign'))
-    assert.equal(request.body.bookId, 'book-1')
+    assert.deepEqual(Object.keys(request.body).sort(), ['dailyNewWords', 'operationId', 'segments', 'studentIds'])
+    assert.deepEqual(request.body.segments, segments)
     assert.equal(request.body.dailyNewWords, 12)
   } finally { c.stop() }
 })
 
-test('an empty catalog explains that no plan can be set yet', async () => {
+test('the catalog is passed to the form, and an empty catalog cannot be submitted', async () => {
   const h = harness({ withPlan: [], catalogBooks: [] })
   const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary' })
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
-    assert.match(c.render().text, /词库暂时没有可用的词书，暂时无法设置背单词计划/)
+    assert.equal(c.ui.vocabBooksLoaded.value, true)
+    assert.deepEqual([...c.ui.vocabBooks.value], [])
     assert.equal(c.ui.canSubmit.value, false)
+  } finally { c.stop() }
+})
+
+test('adjusting one student starts the form from that student settings and saves them with the read version', async () => {
+  const h = harness({ withPlan: ['student-b'], detailPlan: activePlan('student-b') })
+  const props = vocabProps(['student-b'], { updateExisting: true })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true
+    await vue.nextTick()
+    assert.equal(c.ui.vocabEditorReady.value, false, 'the form waits for the current settings')
+    await settle()
+    assert.equal(c.ui.vocabEditorReady.value, true)
+    assert.equal(c.ui.vocabTitle.value, '调整背单词设置')
+    assert.deepEqual(JSON.parse(JSON.stringify(c.ui.vocabPrefill.value)), { id: 'plan-student-b', version: 4, controller: 'Student', segments: [{ bookId: 'book-1', unitIds: ['unit-1'] }], dailyNewWords: 20 })
+    assert.match(c.render().text, /Student B 的设置原本由学生自己管理，保存后转为由你管理/)
+    assert.doesNotMatch(c.render().text, /已有计划/)
+    c.ui.vocabScope.value = formValue([{ bookId: 'book-1', unitIds: ['unit-2'] }], 25); await settle()
+    await c.ui.handleSubmit(); await settle()
+    const put = h.requests.find(request => request.method === 'PUT')
+    assert.ok(put.url.endsWith('/plans/plan-student-b'))
+    assert.deepEqual(put.body, { version: 4, segments: [{ bookId: 'book-1', unitIds: ['unit-2'] }], dailyNewWords: 25 })
+    assert.equal(h.requests.some(request => request.url.endsWith('/assign')), false)
+  } finally { c.stop() }
+})
+
+test('batch settings start from an empty form and name the number of students', async () => {
+  const h = harness({ withPlan: ['student-b'] })
+  const props = vocabProps(['student-a', 'student-b'], { updateExisting: true })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    assert.equal(c.ui.vocabTitle.value, '统一设置 · 2 名学生')
+    assert.equal(c.ui.vocabPrefill.value, null)
+    assert.match(c.render().text, /Student B 已有学习设置，保存后改为这里的设置/)
   } finally { c.stop() }
 })

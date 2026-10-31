@@ -202,6 +202,57 @@ public sealed class VocabularyPlanAdjustBoundaryTests
         factory.HomeworkCalls.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Http_AssignOrderedBooks_ForwardsTheCompleteListAsync()
+    {
+        using var factory = new Factory();
+        factory.StudentReply = request => request.Method == HttpMethod.Post
+            ? Envelope(StudentPlan(0))
+            : Envelope(new JsonObject { ["active"] = null, ["latestFinished"] = null });
+        using var client = factory.Client();
+
+        var input = new JsonObject
+        {
+            ["studentIds"] = new JsonArray(Student.ToString()),
+            ["segments"] = new JsonArray(
+                new JsonObject { ["bookId"] = " book-1 ", ["unitIds"] = new JsonArray("u2", "u1") },
+                new JsonObject { ["bookId"] = "book-2" }),
+            ["dailyNewWords"] = 15,
+        }.ToJsonString();
+        using var response = await client.PostAsync(
+            "/api/admin/vocabulary/assign", new StringContent(input, Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["results"]![0]!["status"]!.GetValue<string>().Should().Be("created");
+        factory.StudentCalls.Select(call => $"{call.Method} {call.Path}").Should().Equal(
+            $"GET /api/vocabulary/students/{Student}/plan",
+            $"POST /api/vocabulary/students/{Student}/plans");
+        var post = JsonNode.Parse(factory.StudentCalls[1].Body!)!.AsObject();
+        post.Select(property => property.Key).Should().BeEquivalentTo("actor", "segments", "dailyNewWords");
+        post["segments"]!.ToJsonString().Should().Be("[{\"bookId\":\"book-1\",\"unitIds\":[\"u2\",\"u1\"]},{\"bookId\":\"book-2\",\"unitIds\":null}]");
+        post["dailyNewWords"]!.GetValue<int>().Should().Be(15);
+        post["actor"]!["type"]!.GetValue<string>().Should().Be("teacher");
+        factory.HomeworkCalls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("""{"studentIds":["{student}"],"segments":[],"dailyNewWords":20}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"studentIds":["{student}"],"segments":[{"bookId":""}],"dailyNewWords":20}""", "VOCAB_PLAN_SCOPE_INVALID")]
+    [InlineData("""{"studentIds":["{student}"],"bookId":"book-1","segments":[{"bookId":"book-1"}],"dailyNewWords":20}""", "VOCAB_INVALID_REQUEST")]
+    public async Task Http_AssignInvalidBookList_Is400WithoutStudentCallsAsync(string input, string code)
+    {
+        using var factory = new Factory();
+        factory.StudentReply = _ => Envelope(new JsonObject { ["active"] = null, ["latestFinished"] = null });
+        using var client = factory.Client();
+
+        using var response = await client.PostAsync("/api/admin/vocabulary/assign",
+            new StringContent(input.Replace("{student}", Student.ToString()), Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(code);
+        factory.StudentCalls.Should().BeEmpty();
+    }
+
     private sealed class Factory : WebApplicationFactory<Program>
     {
         public Mock<TeacherDbService> Teachers { get; } = new(Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());

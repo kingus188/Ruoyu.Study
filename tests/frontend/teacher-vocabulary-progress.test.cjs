@@ -84,8 +84,10 @@ for(const action of ['switch','logout','disable','unmount','retry'])test(`statis
 })
 
 for(const status of [403,404])test(`statistics ${status} clears previously authorized snapshot`,async()=>{const h=harness(),state=h.composable('useVocabularyPlanStats',[vue.ref(planId),vue.ref(true)]);await settle();assert.ok(state.stats.value);h.setHandler(()=>response(null,status));await state.refresh();assert.equal(state.stats.value,null);assert.match(state.error.value,status===403?/无权/:/计划不存在/);h.dispose()})
+// The settings form reports a ready, unchanged scope; saveEdit then sends only the per-group count.
+const readyScope={segments:[{bookId:'book-1',unitIds:null}],dailyNewWords:20,ready:true,scopeChanged:false}
 for(const operation of ['saveEdit','executeRevoke'])test(`detail ${operation} logout during HTTP failure is safely contained`,async()=>{
- const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();assert.ok(state.plan.value)
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();state.editScope.value=readyScope;assert.ok(state.plan.value)
  const basic=h.basic();let release
  h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')||url.endsWith('/revoke')?new Promise(r=>release=()=>r(response(null,401))):basic(url,init))
  const pending=state[operation]();await settle();assert.equal(typeof release,'function');h.auth.logout();release();await pending;await settle();assert.equal(state.plan.value,null);assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
@@ -94,17 +96,17 @@ test('category failure cannot reveal rows from the previous category',async()=>{
 test('retired vocabulary homework is rejected without parameter or statistics requests',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);assert.equal(state.recordList.value.length,0);assert.ok(state.listError.value);const detail=h.component('VocabPlanDetailModal',vue.reactive({visible:true,planId:null,studentId:student}));await settle();assert.equal(h.requests.length,1);assert.equal(detail.plan.value,null);h.dispose()})
 
 for(const operation of ['saveEdit'])test(`detail ${operation} conflict reload unlocks controls and permits retry`,async()=>{
- const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let writes=0
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();state.editScope.value=readyScope;const basic=h.basic();let writes=0
  h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?(writes++,new Response(JSON.stringify({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT'}),{status:409})):basic(url,init))
  await state[operation]();assert.equal(state.plan.value.status,'Active');assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);await state[operation]();assert.equal(writes,2);h.dispose()
 })
 for(const operation of ['saveEdit'])test(`old ${operation} finally cannot unlock a new student's operation`,async()=>{
- const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic(),releases=[]
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();state.editScope.value=readyScope;const basic=h.basic(),releases=[]
  h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?new Promise(resolve=>releases.push(()=>resolve(response(null,503)))):basic(url,init))
  const old=state[operation]();await settle();props.studentId=other;h.auth.selectedStudent.value={id:other};await settle();const next=state[operation]();await settle();assert.equal(releases.length,2);releases[0]();await old;assert.equal(operation==='saveEdit'?state.saving.value:state.actionBusy.value,true);assert.equal(state.plan.value.studentId,other);releases[1]();await next;assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
 })
 for(const operation of ['saveEdit'])test(`old ${operation} result cannot overwrite a newer plan reload`,async()=>{
- const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let release
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();state.editScope.value=readyScope;const basic=h.basic();let release
  h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?new Promise(resolve=>release=()=>resolve(response({...plan(),version:1}))):url.endsWith('/batch-get')?response({plans:[{...plan(),version:5}]}):basic(url,init))
  const pending=state[operation]();await settle();await state.loadPlan();release();await pending;assert.equal(state.plan.value.version,5);assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
 })
@@ -115,7 +117,7 @@ for(const category of ['pending','mistake'])test(`cold login directly into ${cat
 })
 
 for(const operation of ['saveEdit'])test(`old ${operation} conflict refresh cannot change the replacement detail`,async()=>{
- const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();const basic=h.basic();let release,delayed=false
+ const h=harness(),props=vue.reactive({visible:true,planId,studentId:student}),state=h.component('VocabPlanDetailModal',props);await settle();state.editScope.value=readyScope;const basic=h.basic();let release,delayed=false
  h.setHandler((url,init)=>init.method==='PUT'||url.endsWith('/end')?(delayed=true,new Response(JSON.stringify({success:false,errorCode:'VOCAB_PLAN_VERSION_CONFLICT'}),{status:409})):delayed&&url.endsWith('/batch-get')?new Promise(resolve=>release=()=>resolve(response({plans:[plan()]}))):basic(url,init))
  const old=state[operation]();await settle();assert.equal(typeof release,'function');h.setHandler(basic);props.studentId=other;h.auth.selectedStudent.value={id:other};await settle();state.editing.value=true;release();await old;assert.equal(state.plan.value.studentId,other);assert.equal(state.editing.value,true);assert.equal(state.saving.value,false);assert.equal(state.actionBusy.value,false);h.dispose()
 })
