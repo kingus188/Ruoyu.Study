@@ -6,7 +6,7 @@ Current date authority: [ADR-0025](../../../../../../docs/adr/0025-server-learni
 
 Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
 
-The first today request for an existing student without Active settings creates one review-only routine with N=20; it does not reactivate or erase ended history. Repeated/concurrent visits converge on one Active id. Missing students return VOCAB_STUDENT_NOT_FOUND. Existing Active settings and already saved daily lists are reused.
+Today and next require Active settings ([ADR-0026](../../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); without them they return 404 VOCAB_PLAN_NOT_FOUND and create nothing, and the student may use [FreeReview](./FreeReview.md) for due cards. Ended history is never reactivated or erased. Existing Active settings and already saved daily lists are reused.
 
 Each group has a limit N. New words come only from the explicit scope. Independent review reserves up to N distinct learned words from all history, due-time order first; the remaining learned words fill the learning-group gap, including not-yet-due cards. No cross-group/new-word duplication, no automatic catalog-wide new learning, no duplicate padding when history is insufficient. Every real review updates FSRS normally; fill progress does not become new-word progress. Saved daily assignments and completedAt never reset. This replaces the scope-only/due-only selection and no-Active rejection descriptions below. Extra batches remain optional new-word batches.
 

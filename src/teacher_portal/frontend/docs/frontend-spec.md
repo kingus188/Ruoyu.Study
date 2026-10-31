@@ -4,7 +4,7 @@ Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../doc
 
 ## Continuous daily vocabulary (current)
 
-[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings support review-only with an empty new-word scope and per-group word count. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (row “开启”, batch settings or the student overview), never the homework type selector.
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings need at least one book ([ADR-0026](../../../../docs/adr/0026-vocabulary-plan-requires-book.md)) plus a per-group word count; there is no review-only option, and an empty catalog shows that no plan can be set yet. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (row “开启”, batch settings or the student overview), never the homework type selector.
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
@@ -244,7 +244,7 @@ PortalShell（共享布局）
 
 ### 4.3 日常背单词设置
 
-背单词位于“日常”，从概览创建或调整持续学习设置；作业新建只提供普通作业与周期打卡。创建弹窗在日常入口以背单词模式打开，支持只复习、新词范围与每组词数；已有 Active 的学生不能重复创建。学习设置详情支持版本校验、教师调整和交还管理权，不提供结束长期任务或作业关联。见[教师学习设置](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md)。
+背单词位于“日常”，从概览创建或调整持续学习设置；作业新建只提供普通作业与周期打卡。创建弹窗在日常入口以背单词模式打开，只针对打开时给定的学生（行内“开启”为该学生，批量设置为名单中选中的学生，概览入口为当前学生），只读显示学生，不提供学生选择和学科选择。开启、调整与批量设置共用设置表单 `VocabScopeEditor`，结构与学生端学习设置一致：学习顺序（可追加多本书、移除、切换）、① 选择词书（分类 / 学段 / 年级筛选与词书卡片）、② 选择单元（按点选顺序编号、清空为整书、约词数）、③ 每组词数（步进、10/20/30/50 常用值与预计天数）；单名学生调整时从其当前设置开始，批量设置从空白开始；须为每一本选择词书，换书后单元加载完成才能保存。学习设置详情支持版本校验、教师调整和交还管理权，不提供结束长期任务或作业关联。见[教师学习设置](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md)。
 
 ### 4.4 学生背单词概览
 

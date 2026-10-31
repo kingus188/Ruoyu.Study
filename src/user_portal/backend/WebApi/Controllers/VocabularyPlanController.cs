@@ -161,7 +161,7 @@ public sealed class VocabularyPlanController(
         catch (System.Text.Json.JsonException) { return (null, false); }
         var variants = root?.Where(pair => pair.Key.Equals("segments", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
         if (variants.Count == 0) return (null, true);
-        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count > 20) return (null, false);
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20) return (null, false);
         var segments = new JsonArray();
         var books = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in items)

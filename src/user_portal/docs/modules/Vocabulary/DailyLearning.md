@@ -6,7 +6,7 @@ Daily dates are now owned by the server Beijing clock ([ADR-0025](../../../../..
 
 Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
 
-Entering today initializes review-only settings when the student has no Active routine; old free-review routes remain compatible for older clients but are not the new daily entry. Both N-sized groups support all-history learned words, due first and early review for any gap. The learning group first uses new words from the explicit scope. No scope means no new words. The existing learning/review response fields and cancellation/answer/audio protections remain; daily completion never ends the long-term task. Saved history is retained.
+Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); the page then shows the free-review card for due cards (no check-in) and a link to set up a plan. Both N-sized groups support all-history learned words, due first and early review for any gap. The learning group first uses new words from the scope. The existing learning/review response fields and cancellation/answer/audio protections remain; daily completion never ends the long-term task. Saved history is retained.
 
 “背单词”下的“每日学习”提供今日学习、限量复习和有限批次的继续学习。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
 

@@ -63,3 +63,4 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - [ADR-0023：Mistake 直接消费 StructaDoc 版面检测](./docs/adr/0023-mistake-structadoc-layout-detection.md)
 
 - [ADR-0025: Server Beijing dates and per-pass listening](./docs/adr/0025-server-learning-calendar.md)
+- [ADR-0026：背单词计划必须有新词范围](./docs/adr/0026-vocabulary-plan-requires-book.md)

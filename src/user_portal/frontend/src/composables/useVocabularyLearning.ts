@@ -183,7 +183,7 @@ export function useVocabularyLearning() {
   function failureMessage(failure: unknown) {
     if (failure instanceof LearningError) {
       if (failure.code === 'VOCAB_STUDENT_NOT_FOUND') return '学生不存在，请重新选择学生'
-      if (failure.code === 'VOCAB_PLAN_NOT_FOUND') return '没有进行中的计划，可复习到期词或创建新计划'
+      if (failure.code === 'VOCAB_PLAN_NOT_FOUND') return '还没有背单词计划，请先设置词书'
       if (failure.status === 410) return '题目已过期，请获取下一题'
       if (failure.status === 404) return '题目不存在或不属于当前学生，请重新获取'
       if (failure.status === 409) return '请先完成今日学习和今日复习，再学一组'

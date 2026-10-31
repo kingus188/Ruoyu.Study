@@ -79,9 +79,22 @@ public class AdminVocabularyController : ControllerBase
         }
         var normalized = parsed.Normalized!;
 
-        // Validate the plan parameters.
+        // Validate the plan parameters: an ordered book list (segments) or the legacy single book.
         var bookId = GetString(normalized, "bookId")?.Trim();
-        bookId ??= string.Empty;
+        var unitIds = GetStringList(normalized, "unitIds");
+        var segments = await ReadSegmentsAsync(ct);
+        if (segments.Error != null)
+        {
+            return segments.Error;
+        }
+        if (segments.Value != null && (bookId != null || unitIds != null))
+        {
+            return ErrorResult(400, "VOCAB_INVALID_REQUEST", "segments 不能与 bookId / unitIds 同时提交");
+        }
+        if (segments.Value == null && string.IsNullOrEmpty(bookId))
+        {
+            return ErrorResult(400, "VOCAB_BOOK_ID_REQUIRED", "请选择词书");
+        }
 
         var dailyNewWords = GetInt(normalized, "dailyNewWords") ?? 0;
         if (dailyNewWords is < 1 or > 200)
@@ -89,9 +102,6 @@ public class AdminVocabularyController : ControllerBase
             return ErrorResult(400, "VOCAB_DAILY_NEW_WORDS_INVALID", "每日新词数量必须在 1 到 200 之间");
         }
 
-        var unitIds = GetStringList(normalized, "unitIds");
-        if (bookId.Length == 0 && unitIds is { Count: > 0 })
-            return ErrorResult(400, "VOCAB_BOOK_ID_REQUIRED", "A book is required when units are specified.");
         if (unitIds is { Count: > 0 } && unitIds.Any(string.IsNullOrEmpty))
         {
             return ErrorResult(400, "VOCAB_UNIT_IDS_INVALID", "单元选择包含空值");
@@ -154,7 +164,7 @@ public class AdminVocabularyController : ControllerBase
             }
 
             var resolution = await ResolveStudentPlanAsync(
-                gate.TeacherId!.Value, studentGuid, bookId!, unitIds, dailyNewWords, entry, ct);
+                gate.TeacherId!.Value, studentGuid, bookId, unitIds, segments.Value, dailyNewWords, entry, ct);
             if (resolution == null)
             {
                 continue; // final status (failed / hasActivePlan) already written to the entry
@@ -542,8 +552,9 @@ public class AdminVocabularyController : ControllerBase
     private async Task<StudentPlanResolution?> ResolveStudentPlanAsync(
         Guid teacherId,
         Guid studentId,
-        string bookId,
+        string? bookId,
         List<string>? unitIds,
+        IReadOnlyList<VocabularyPlanSegment>? segments,
         int dailyNewWords,
         JsonObject entry,
         CancellationToken ct)
@@ -576,7 +587,9 @@ public class AdminVocabularyController : ControllerBase
             };
         }
 
-        var create = await _vocabulary.CreatePlanAsync(studentId, teacherId, bookId, unitIds, dailyNewWords, ct);
+        var create = segments != null
+            ? await _vocabulary.CreatePlanSegmentsAsync(studentId, teacherId, segments, dailyNewWords, ct)
+            : await _vocabulary.CreatePlanAsync(studentId, teacherId, bookId!, unitIds, dailyNewWords, ct);
         if (!create.Success
             && create.StatusCode == 409
             && create.ErrorCode == "VOCAB_PLAN_ACTIVE_EXISTS")
@@ -700,7 +713,7 @@ public class AdminVocabularyController : ControllerBase
             return (null, null);
         }
         var invalid = ErrorResult(400, "VOCAB_PLAN_SCOPE_INVALID", "词书范围格式无效");
-        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count > 20)
+        if (variants.Count > 1 || variants[0].Value is not JsonArray items || items.Count is < 1 or > 20)
         {
             return (null, invalid);
         }

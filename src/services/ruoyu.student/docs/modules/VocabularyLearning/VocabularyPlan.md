@@ -2,9 +2,9 @@
 
 ## Current daily settings contract
 
-Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
+Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md), with the scope rule from [ADR-0026](../../../../../../docs/adr/0026-vocabulary-plan-requires-book.md).
 
-Plans represent continuous daily settings. Retired settings are no longer queried for management views; the wire response retains latestFinished:null for cached clients. The old end method is removed. `segments: []` is valid for create/update and means review-only; no catalog read is needed for that scope. The legacy bookId is empty, unitIds is null and totalWords is zero. A nonempty scope still validates its book/unit contents. Student/Teacher ownership and optimistic versions are preserved. The public end endpoint returns 409 VOCAB_ROUTINE_CONTINUOUS without a write; Completed/Ended are historical only. Existing ids and daily history are retained. Historical state parsing, archived check-ins and migration history are retained.
+Plans represent continuous daily settings. Retired settings are no longer queried for management views; the wire response retains latestFinished:null for cached clients. The old end method is removed. Create and update require one to twenty books; `segments: []` returns 400 `VOCAB_PLAN_SCOPE_INVALID` and no Active settings are created implicitly. Historical rows and change snapshots may still contain an empty scope (empty bookId, null unitIds, zero totalWords) and remain readable; migration `20261030000000_EndReviewOnlyVocabularyPlans` ended the Active ones. Student/Teacher ownership and optimistic versions are preserved. The public end endpoint returns 409 VOCAB_ROUTINE_CONTINUOUS without a write; Completed/Ended are historical only. Existing ids and daily history are retained. Historical state parsing, archived check-ins and migration history are retained.
 
 > 状态规则的唯一权威位置是 [ADR-0019 统一语义模型](../../../../../../docs/adr/0019-vocabulary-learning-context.md)；
 > 术语见 [docs/contexts/vocabulary-learning/CONTEXT.md](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)。
@@ -28,7 +28,7 @@ Plans represent continuous daily settings. Retired settings are no longer querie
 | `GET /api/vocabulary/catalog/books/{bookId}/units` | 词库浏览转发：书的单元列表（含 wordCount/meaningCount） |
 | `GET /api/vocabulary/students/{studentId}/plan` | 当前 Active 设置（无则 null）；latestFinished 固定为 null 占位；`active` 额外带 `teacherAdjustedAt`（见下） |
 | `POST /api/vocabulary/students/{studentId}/plans` | 创建计划：`{actor, segments, dailyNewWords}` 或兼容的 `{actor, bookId, unitIds?, dailyNewWords}`（视为一个书段）；actor=teacher 时 controller=Teacher |
-| `PUT /api/vocabulary/plans/{planId}` | 修改计划：`{actor, version, segments?, dailyNewWords?}`，`segments` 是完整的新书段列表（允许空范围）；兼容字段 `bookId?`/`unitIds?` 只改第一个书段（`unitIds: []` 回到整书），其余书段不变；同时提供时以 `segments` 为准。教师修改 controller=Student 的计划时同次转为该教师控制 |
+| `PUT /api/vocabulary/plans/{planId}` | 修改计划：`{actor, version, segments?, dailyNewWords?}`，`segments` 是完整的新书段列表（1–20 段，不允许空范围）；兼容字段 `bookId?`/`unitIds?` 只改第一个书段（`unitIds: []` 回到整书），其余书段不变；同时提供时以 `segments` 为准。教师修改 controller=Student 的计划时同次转为该教师控制 |
 | `POST /api/vocabulary/plans/{planId}/adopt` | 教师接管（兼容保留，Portal 不再调用）：`{teacherId, version}`；已是 Teacher 时更新 controllerTeacherId |
 | `POST /api/vocabulary/plans/{planId}/release` | 教师释放控制权（撤销指派）：`{teacherId, version}`；已是 Student 时无操作 |
 | `POST /api/vocabulary/plans/{planId}/end` | 兼容拒绝入口：`{actor}`；有效 actor 返回409 VOCAB_ROUTINE_CONTINUOUS，无领域结束实现 |
@@ -39,7 +39,7 @@ Plans represent continuous daily settings. Retired settings are no longer querie
 ### 书段范围 segments
 
 计划范围是有序书段列表（[ADR-0019「持续计划」](../../../../../../docs/adr/0019-vocabulary-learning-context.md#持续计划)）：
-`segments: [{bookId, unitIds}]`，`unitIds` 为有序单元或 `null`（整本书）。请求中允许零段、至多 20 段，
+`segments: [{bookId, unitIds}]`，`unitIds` 为有序单元或 `null`（整本书）。请求中须有 1–20 段，
 `bookId` 去空白后非空且不重复，单元 ID 去空白后非空，同段内重复单元按首次出现去重，空数组等同整本书；
 不满足返回 400 `VOCAB_PLAN_SCOPE_INVALID`（书或单元为空仍用 `VOCAB_BOOK_ID_REQUIRED`/`VOCAB_UNIT_IDS_INVALID`）。
 

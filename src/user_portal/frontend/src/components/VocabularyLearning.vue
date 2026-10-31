@@ -36,13 +36,13 @@
             <h2>自由复习</h2>
             <button :disabled="loading" class="link" @click="refresh">刷新到期复习</button>
           </div>
-          <p>没有进行中的计划，可复习到期词或创建新计划。</p>
+          <p>还没有背单词计划。设置词书后开始每天学习和打卡，现在可以先复习到期词。</p>
           <p v-if="reviews" class="due-count"><b>{{ reviews.allDue }}</b>全部到期复习</p>
           <p v-if="reviews && reviews.allDue === 0" class="hint">暂无到期复习</p>
           <p class="hint">独立复习不计入计划进度或打卡。</p>
           <div class="row">
             <button :disabled="loading || !reviews || reviews.allDue === 0" class="primary" @click="start('review')">开始复习</button>
-            <button :disabled="loading" class="secondary" @click="$emit('create-plan')">创建新计划</button>
+            <button :disabled="loading" class="secondary" @click="$emit('create-plan')">设置背单词计划</button>
           </div>
         </div>
         <template v-if="!studying">

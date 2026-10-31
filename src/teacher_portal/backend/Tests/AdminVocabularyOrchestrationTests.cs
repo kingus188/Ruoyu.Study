@@ -237,10 +237,25 @@ public class AdminVocabularyOrchestrationTests
     }
 
     [Theory]
-    [InlineData("book-1")]
     [InlineData("")]
-    public async Task Assign_CreatesDailySettingsWithoutHomework(string bookId)
+    [InlineData("  ")]
+    public async Task Assign_WithoutBook_BadRequest_NoDownstreamCalls(string bookId)
     {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, [3], ManagedStudents());
+        SetRequestBody(AssignBody(EnglishSubjectStudentId, bookId: bookId));
+
+        var response = ErrorActionResult(await _controller.AssignAsync(CancellationToken.None));
+
+        response.StatusCode.Should().Be(400);
+        JsonResponse(response.Value).Should().Contain("VOCAB_BOOK_ID_REQUIRED");
+        _mockVocabulary.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Assign_CreatesDailySettingsWithoutHomework()
+    {
+        const string bookId = "book-1";
         var planId = Guid.NewGuid();
         SetTeacherUser(TeacherUserId);
         SetupTeacher(TeacherUserId, [3], ManagedStudents());

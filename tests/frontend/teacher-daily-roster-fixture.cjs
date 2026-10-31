@@ -1,6 +1,6 @@
 // Serve the actual Teacher dist with synthetic class-roster BFF responses on an isolated loopback port.
 // Six students cover a long streak, a student-controlled plan, a review backlog, three missed days,
-// review-only settings and no settings. No downstream services or real accounts are contacted.
+// a finished scope and no settings. No downstream services or real accounts are contacted.
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const TODAY = '2026-10-17'
@@ -22,7 +22,7 @@ const vocab = {
   [id(2)]: { plan: { daily: 30, controller: 'Student', segments: [{ bookId: 'b2', unitIds: null }], total: 545 }, size: 1320, due: 58, streak: 6, total: 29, days: 'cccccccp', errors: ['accompany', 'library'], learned: 338 },
   [id(3)]: { plan: { daily: 15, controller: 'Teacher', segments: [{ bookId: 'b1', unitIds: ['u1', 'u2'] }], total: 100 }, size: 210, due: 96, streak: 0, total: 9, days: 'cmmcmcmp', errors: ['accompany', 'environment', 'necessary', 'library', 'separate', 'pronounce', 'receive'], learned: 58 },
   [id(4)]: { plan: { daily: 20, controller: 'Teacher', segments: [{ bookId: 'b2', unitIds: ['u1'] }], total: 120 }, size: 342, due: 44, streak: 0, total: 20, days: 'ccccmmmp', errors: ['environment', 'separate', 'pronounce'], learned: 92 },
-  [id(5)]: { plan: { daily: 20, controller: 'Teacher', segments: [], total: 0 }, size: 760, due: 12, streak: 14, total: 40, days: 'cccccccc', errors: ['library'], learned: 0 },
+  [id(5)]: { plan: { daily: 20, controller: 'Teacher', segments: [{ bookId: 'b2', unitIds: ['u1'] }], total: 120 }, size: 760, due: 12, streak: 14, total: 40, days: 'cccccccc', errors: ['library'], learned: 120 },
   [id(6)]: { plan: null, size: 35, due: 18, streak: 0, total: 0, days: 'nnnnnnnn', errors: [], learned: 0 },
 }
 const listen = {
@@ -115,7 +115,7 @@ const server = http.createServer(async (req, res) => {
     if (api === '/api/admin/vocabulary/plans/batch-get') { ok({ plans: body.planIds.map(planId => planOf(planId.replace('4444444', '2222222'))).filter(Boolean) }); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/plans\/([^/]+)$/)) && req.method === 'PUT') { const plan = planOf(m[1].replace('4444444', '2222222')); ok({ ...plan, ...body, controller: 'Teacher', version: plan.version + 1 }); return }
     if (api === '/api/admin/vocabulary/assign') { ok({ operationId: body.operationId, results: body.studentIds.map(studentId => ({ studentId, studentName: studentId, status: 'created', planId: studentId })) }); return }
-    if (api === '/api/admin/vocabulary/catalog/books') { ok({ books: [{ id: 'b1', bookName: '人教版八年级上册' }, { id: 'b2', bookName: '新概念英语 第二册' }] }); return }
+    if (api === '/api/admin/vocabulary/catalog/books') { ok({ books: [{ id: 'b1', bookName: '人教版八年级上册', category: '教材同步', educationLevel: '初中', grade: '八年级', description: '按课本单元编排的核心词汇' }, { id: 'b2', bookName: '新概念英语 第二册', category: '拓展阅读', educationLevel: '初中', grade: '通用', description: '经典课文中的高频词' }, { id: 'b3', bookName: '中考核心 1600 词', category: '考试', educationLevel: '初中', grade: '九年级' }] }); return }
     if (api.startsWith('/api/admin/vocabulary/catalog/books/')) { ok({ units: [1, 2, 3].map(n => ({ id: `u${n}`, number: n, title: `Unit ${n}`, wordCount: 40, meaningCount: 42 })) }); return }
     if ((m = api.match(/^\/api\/admin\/textbook-audio\/students\/([^/]+)\/calendar$/))) { const month = url.searchParams.get('month') || '2026-10'; ok({ studentId: m[1], today: TODAY, trackingFrom: '2026-10-01', month, days: listeningDays(m[1], month) }); return }
     if ((m = api.match(/^\/api\/admin\/textbook-audio\/students\/([^/]+)\/days\/([^/]+)$/))) { ok({ studentId: m[1], today: TODAY, trackingFrom: '2026-10-01', date: m[2], listenedMs: 0, completed: false, page: 1, pageSize: 50, totalCount: 0, items: [] }); return }

@@ -105,8 +105,8 @@
       checkIns: { from: '2026-09-22', missed: ['2026-09-27', '2026-10-06', '2026-10-14', '2026-10-15', '2026-10-16'], todayDone: false }
     },
     'stu-lm': {
-      plan: { id: 'plan-62', segments: [], dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-09-01', totalWords: 0, version: 6 },
-      stats: { learnedWords: 0, totalWords: 0, learningProgress: 0, previouslyLearnedWords: 0 },
+      plan: { id: 'plan-62', segments: [{ bookId: 'b1', unitIds: [] }], dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-09-01', totalWords: 307, version: 6 },
+      stats: { learnedWords: 307, totalWords: 307, learningProgress: 1, previouslyLearnedWords: 120 },
       overview: { vocabularySize: 760, dueReviews: 12, stages: { new: 0, learning: 22, familiar: 104, mastered: 760 } },
       ep: [EP_ITEMS[0]], epTotal: 1,
       checkIns: { from: '2026-09-01', missed: ['2026-09-10', '2026-09-25'], todayDone: true }
@@ -1381,7 +1381,7 @@
     var v = vocabFor(s.id), sum = checkInSummary(s.id), flags = vocabFlags(s), plan = v.plan;
     var backlog = flags.some(function (f) { return f.key === 'backlog'; });
     var prog = !plan ? '<span class="rr-prog-none">—</span>'
-      : !plan.segments.length ? '<span class="rr-prog-none">只复习</span>'
+      : !plan.segments.length ? '<span class="rr-prog-none">未设置词书</span>'
       : '<div class="rr-bar"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div><span class="rr-prog-text">' + Math.round(v.stats.learningProgress * 100) + '%</span>';
     var picked = T.dailyPicked.indexOf(s.id) >= 0;
     return '<article class="rr' + (picked ? ' is-picked' : '') + '" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + (T.dailySelect ? (picked ? '，已选中' : '，未选中') : '，查看背单词详情') + '">' +
@@ -1516,7 +1516,7 @@
     var settings = plan
       ? '<div class="card sd-plan"><div class="sd-plan-head"><div class="sd-covers">' + (books.length ? books.slice(0, 2).map(function (b, i) { return bookCover(b.book.title, i); }).join('') : '<span class="book-cover book-cover--3"><small>RUOYU · VOCAB</small><span>只<br>复习</span></span>') + '</div>' +
           '<div style="min-width:0;flex:1"><div class="plan-status"><span class="pill pill--accent">' + (plan.controller === 'Teacher' ? '教师安排' : '学生自定') + '</span>' + (plan.segments.length && v.stats.learningProgress >= 1 ? '<span class="pill">新词已学完 · 复习中</span>' : '') + '</div>' +
-          (books.length ? books.map(function (b) { return '<p class="sd-scope">' + esc(b.label) + '</p>'; }).join('') : '<p class="sd-scope">只复习到期词，不学新词</p>') + '</div></div>' +
+          (books.length ? books.map(function (b) { return '<p class="sd-scope">' + esc(b.label) + '</p>'; }).join('') : '<p class="sd-scope">未设置词书</p>') + '</div></div>' +
         (plan.segments.length ? '<div class="meter" style="margin-top:14px"><div class="meter-head"><span>范围进度</span><b>' + v.stats.learnedWords + ' / ' + plan.totalWords + ' 词 · ' + RY.fmtPercent(v.stats.learningProgress, 0) + '</b></div><div class="meter-track"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div></div>' : '') +
         '<dl class="plan-facts"><div class="fact"><dt>每日词数</dt><dd>' + plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>打卡率</dt><dd>' + RY.fmtPercent(sum.elapsed ? sum.total / sum.elapsed : 0, 0) + '</dd></div><div class="fact"><dt>开始</dt><dd>' + esc(RY.dateLabel(plan.startDate)) + '</dd></div><div class="fact"><dt>此前已学</dt><dd>' + v.stats.previouslyLearnedWords + ' 词</dd></div></dl>' +
         '<div class="sd-plan-actions"><button type="button" class="btn btn--primary btn--sm" data-act="daily-adjust" data-id="' + s.id + '">' + icon('sliders', 14) + '调整设置</button>' +
@@ -1587,56 +1587,95 @@
     RY.activateMeters(layer);
   }
 
-  /* ----- settings editor (one or many students) ----- */
+  /* ----- settings editor (开启 / 调整 / 统一设置): the same form, laid out like the student settings page ----- */
   function openDailySettings(ids) {
     var many = ids.length > 1;
-    var plans = ids.map(function (id) { return vocabFor(id).plan; });
-    var first = !many && plans[0];
+    var first = !many && vocabFor(ids[0]).plan;
     var state = {
-      reviewOnly: first ? first.segments.length === 0 : false,
-      segments: first ? first.segments.map(function (x) { return { bookId: x.bookId, unitIds: x.unitIds.slice() }; }) : [],
-      daily: first ? first.dailyNewWords : 20
+      // Ordered books; idx is the book whose units are being edited. A new form starts with one empty book.
+      rows: first && first.segments.length ? first.segments.map(function (x) { return { bookId: x.bookId, unitIds: x.unitIds.slice() }; }) : [{ bookId: '', unitIds: [] }],
+      idx: 0,
+      daily: first ? first.dailyNewWords : 20,
+      category: '全部',
+      grade: '全部'
     };
     var existing = ids.filter(function (id) { return vocabFor(id).plan; });
     var studentOwned = ids.filter(function (id) { var p = vocabFor(id).plan; return p && p.controller === 'Student'; });
-    var title = many ? '统一设置 · ' + ids.length + ' 名学生' : (first ? '调整设置' : '开启背单词');
-    var dialog = RY.openDialog({ title: title, subtitle: many ? names(ids.map(function (id) { return STUDENTS.find(function (s) { return s.id === id; }); })) : stuName(ids[0]) + ' · 背单词设置', tall: true, body: '', footer: '' });
+    var title = many ? '统一设置 · ' + ids.length + ' 名学生' : (first ? '调整背单词设置' : '开启背单词');
+    var dialog = RY.openDialog({ title: title, subtitle: '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留', tall: true, body: '', footer: '' });
     var bodyEl = dialog.querySelector('.dialog-body');
     var footEl = dialog.querySelector('.dialog-foot');
-    function seg(bookId) { return state.segments.find(function (x) { return x.bookId === bookId; }); }
-    function left() { return Math.max(0, scopeWords(state.segments) - (first && vocabFor(ids[0]).stats ? vocabFor(ids[0]).stats.learnedWords : 0)); }
+    function row() { return state.rows[state.idx]; }
+    function usedElsewhere(bookId) { return state.rows.some(function (r, i) { return i !== state.idx && r.bookId === bookId; }); }
+    function rowWords(r) { return r.bookId ? scopeWords([r]) : 0; }
+    function ready() { return state.rows.every(function (r) { return r.bookId; }) && state.daily >= 1 && state.daily <= 200; }
     function draw() {
-      var words = scopeWords(state.segments);
-      var books = BOOKS.map(function (bk, i) {
-        var s = seg(bk.id), order = state.segments.indexOf(s);
-        return '<div class="sd-book' + (s ? ' on' : '') + '"><button type="button" class="book-option' + (s ? ' on' : '') + '" data-ds-book="' + bk.id + '">' + bookCover(bk.title, i) + '<span class="book-meta"><b>' + esc(bk.title) + '</b><small>' + esc(bk.publisher) + ' · ' + bk.units.reduce(function (n, u) { return n + u.wordCount; }, 0) + ' 词</small></span><span class="check">' + (s ? order + 1 : '') + '</span></button>' +
-          (s ? '<div class="chips sd-units"><button type="button" class="chip' + (s.unitIds.length ? '' : ' on') + '" data-ds-whole="' + bk.id + '">整本书</button>' + bk.units.map(function (u) { return '<button type="button" class="chip' + (s.unitIds.indexOf(u.id) >= 0 ? ' on' : '') + '" data-ds-unit="' + bk.id + '|' + u.id + '">' + esc(u.title.split(' ').slice(0, 2).join(' ')) + '</button>'; }).join('') + '</div>' : '') + '</div>';
-      }).join('');
-      bodyEl.innerHTML =
-        (many ? '<div class="note" style="margin-bottom:14px">' + icon('users', 14) + '<span>' + (existing.length ? existing.length + ' 人已有设置，将统一改成下面的内容；' : '') + (ids.length - existing.length ? (ids.length - existing.length) + ' 人新开启。' : '') + '学习记录和打卡都保留。</span></div>' : '') +
-        '<div class="form-section"><div class="form-section-head"><b>学习内容</b></div><div class="segmented" style="width:100%"><button type="button" class="' + (state.reviewOnly ? '' : 'on') + '" data-ds-mode="learn">学新词 + 复习</button><button type="button" class="' + (state.reviewOnly ? 'on' : '') + '" data-ds-mode="review">只复习</button></div>' +
-          (state.reviewOnly ? '<p class="f-hint">不学新词，每天只复习已学过且到期的词。</p>' : '') + '</div>' +
-        (state.reviewOnly ? '' : '<div class="form-section"><div class="form-section-head"><b>新词范围</b><small>按点选顺序学习，可选多本</small></div><div class="sd-books">' + books + '</div>' + (state.segments.length ? '<p class="f-hint">范围共约 ' + words + ' 词。</p>' : '') + '</div>') +
-        '<div class="form-section"><div class="form-section-head"><b>每日词数</b><small>每组 1–200 个</small></div><div class="row"><div class="stepper"><button type="button" data-ds-step="-5" aria-label="减少 5 个">−</button><input type="number" data-ds-daily min="1" max="200" value="' + state.daily + '" aria-label="每日词数"><button type="button" data-ds-step="5" aria-label="增加 5 个">+</button></div><div class="presets">' + [10, 15, 20, 30].map(function (n) { return '<button type="button" class="preset' + (state.daily === n ? ' on' : '') + '" data-ds-preset="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
-          (!state.reviewOnly && left() ? '<p class="f-hint">还有约 ' + left() + ' 个新词，按每天 ' + state.daily + ' 个约 ' + Math.ceil(left() / state.daily) + ' 天学完，之后继续复习。</p>' : '') + '</div>' +
-        (studentOwned.length ? '<div class="note note--warn" style="margin-top:12px">' + icon('info', 14) + '<span>' + esc(names(studentOwned.map(function (id) { return STUDENTS.find(function (s) { return s.id === id; }); }))) + ' 的设置原本由学生自定，保存后改为由你安排；学生之后只能追加范围或调高每日词数。</span></div>' : '');
-      footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-ds-cancel>取消</button><button type="button" class="btn btn--primary" data-ds-save>' + (many ? '保存 ' + ids.length + ' 人' : '保存') + '</button>';
-      bodyEl.querySelectorAll('[data-ds-mode]').forEach(function (b) { b.addEventListener('click', function () { state.reviewOnly = b.dataset.dsMode === 'review'; draw(); }); });
+      var cur = row(), book = bookById(cur.bookId);
+      var categories = ['全部'].concat(Array.from(new Set(BOOKS.map(function (x) { return x.category; }))));
+      var grades = ['全部'].concat(Array.from(new Set(BOOKS.map(function (x) { return x.grade; }))));
+      var shown = BOOKS.filter(function (bk) {
+        return bk.id === cur.bookId || ((state.category === '全部' || bk.category === state.category) && (state.grade === '全部' || bk.grade === state.grade));
+      });
+      var words = rowWords(cur);
+      var students = '<div class="form-section"><div class="form-section-head"><b>学生</b>' + (many ? '<small>共 ' + ids.length + ' 人</small>' : '') + '</div>' +
+        '<div class="chips ds-students">' + ids.map(function (id) { return '<span class="chip">' + esc(stuName(id)) + '</span>'; }).join('') + '</div>' +
+        (many && existing.length ? '<div class="note" style="margin-top:10px">' + icon('users', 14) + '<span>' + existing.length + ' 人已有设置，将统一改成下面的内容；' + (ids.length - existing.length ? (ids.length - existing.length) + ' 人新开启。' : '') + '学习记录和打卡都保留。</span></div>' : '') +
+        (studentOwned.length ? '<div class="note note--warn" style="margin-top:10px">' + icon('info', 14) + '<span>' + esc(names(studentOwned.map(function (id) { return STUDENTS.find(function (s) { return s.id === id; }); }))) + ' 的设置原本由学生自己管理，保存后转为由你管理；学习和打卡记录保留。</span></div>' : '') + '</div>';
+      var order = '<div class="form-section"><div class="form-section-head"><b>学习顺序</b><small>学完一本再学下一本</small></div><div class="ds-order">' +
+        state.rows.map(function (r, i) {
+          var b = bookById(r.bookId);
+          return '<div class="ds-row"><button type="button" class="unit-option' + (i === state.idx ? ' on' : '') + '" data-ds-row="' + i + '"><span class="order">' + (i + 1) + '</span><span class="ds-row-name">' + (b ? esc(b.title) : '请选择词书') + '<small>' + (r.unitIds.length ? r.unitIds.length + ' 个单元' : '整书') + '</small></span></button>' +
+            (state.rows.length > 1 ? '<button type="button" class="text-link" data-ds-remove="' + i + '" aria-label="移除第 ' + (i + 1) + ' 本书">移除</button>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<button type="button" class="text-link" style="margin-top:8px" data-ds-add' + (state.rows.some(function (r) { return !r.bookId; }) || state.rows.length >= BOOKS.length ? ' disabled' : '') + '>＋ 追加词书</button></div>';
+      var bookStep = '<div class="form-section"><div class="form-section-head"><b><span class="ds-step">1</span>选择词书</b><small>词库目录</small></div>' +
+        '<div class="chips" style="margin-bottom:8px">' + categories.map(function (c) { return '<button type="button" class="chip' + (state.category === c ? ' on' : '') + '" data-ds-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+        '<div class="chips" style="margin-bottom:10px">' + grades.map(function (g) { return '<button type="button" class="chip' + (state.grade === g ? ' on' : '') + '" data-ds-grade="' + esc(g) + '">' + esc(g) + '</button>'; }).join('') + '</div>' +
+        '<div class="book-list ds-books">' + shown.map(function (bk) {
+          var i = BOOKS.indexOf(bk), on = bk.id === cur.bookId, taken = usedElsewhere(bk.id);
+          return '<button type="button" class="book-option' + (on ? ' on' : '') + '" data-ds-book="' + bk.id + '"' + (taken ? ' disabled' : '') + '>' + bookCover(bk.title, i) +
+            '<span class="book-meta"><b>' + esc(bk.title) + '</b><small>' + esc(bk.publisher) + ' · ' + esc(bk.grade) + ' · ' + bk.units.reduce(function (n, u) { return n + u.wordCount; }, 0) + ' 词' + (taken ? ' · 已在计划中' : '') + '</small></span><span class="check">' + icon('check', 11) + '</span></button>';
+        }).join('') + '</div></div>';
+      var unitStep = book ? '<div class="form-section"><div class="form-section-head"><b><span class="ds-step">2</span>选择单元</b><small>不选即整本书；按点选顺序学习</small></div>' +
+        '<div class="unit-list ds-units">' + book.units.map(function (u) {
+          var at = cur.unitIds.indexOf(u.id);
+          return '<button type="button" class="unit-option' + (at >= 0 ? ' on' : '') + '" data-ds-unit="' + u.id + '"><span class="order">' + (at >= 0 ? at + 1 : '') + '</span><span>' + esc(u.title) + '</span><span class="words">' + u.wordCount + ' 词</span></button>';
+        }).join('') + '</div>' +
+        '<div class="row" style="margin-top:8px"><span class="hint">' + (cur.unitIds.length ? '已选 ' + cur.unitIds.length + ' 个单元' : '整书') + ' · 约 ' + words + ' 词</span><button type="button" class="text-link" style="margin-left:auto" data-ds-whole' + (cur.unitIds.length ? '' : ' disabled') + '>清空，学整书</button></div></div>' : '';
+      var dailyStep = '<div class="form-section"><div class="form-section-head"><b><span class="ds-step">' + (book ? 3 : 2) + '</span>每组词数</b><small>1–200 个</small></div>' +
+        '<div class="row"><div class="stepper"><button type="button" data-ds-step="-1" aria-label="减少每组词数">−</button><input type="number" data-ds-daily min="1" max="200" value="' + state.daily + '" aria-label="每组词数"><button type="button" data-ds-step="1" aria-label="增加每组词数">+</button></div>' +
+        '<div class="presets">' + [10, 20, 30, 50].map(function (n) { return '<button type="button" class="preset' + (state.daily === n ? ' on' : '') + '" data-ds-preset="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
+        (words ? '<p class="f-hint">按每组 ' + state.daily + ' 个，约 ' + Math.ceil(words / state.daily) + ' 天学完' + (state.rows.length > 1 ? '这本书' : '所选范围') + '的新词，之后继续复习。</p>' : '') + '</div>';
+      bodyEl.innerHTML = students + order + bookStep + unitStep + dailyStep;
+      footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-ds-cancel>取消</button><button type="button" class="btn btn--primary" data-ds-save' + (ready() ? '' : ' disabled') + '>' + (many ? '保存 ' + ids.length + ' 人' : '保存设置') + '</button>';
+      bodyEl.querySelectorAll('[data-ds-row]').forEach(function (b) { b.addEventListener('click', function () { state.idx = +b.dataset.dsRow; draw(); }); });
+      bodyEl.querySelectorAll('[data-ds-remove]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var i = +b.dataset.dsRemove;
+          state.rows.splice(i, 1);
+          state.idx = Math.min(i < state.idx ? state.idx - 1 : state.idx, state.rows.length - 1);
+          draw();
+        });
+      });
+      var add = bodyEl.querySelector('[data-ds-add]');
+      add.addEventListener('click', function () { state.rows.push({ bookId: '', unitIds: [] }); state.idx = state.rows.length - 1; draw(); });
+      bodyEl.querySelectorAll('[data-ds-cat]').forEach(function (b) { b.addEventListener('click', function () { state.category = b.dataset.dsCat; draw(); }); });
+      bodyEl.querySelectorAll('[data-ds-grade]').forEach(function (b) { b.addEventListener('click', function () { state.grade = b.dataset.dsGrade; draw(); }); });
       bodyEl.querySelectorAll('[data-ds-book]').forEach(function (b) {
         b.addEventListener('click', function () {
-          var s = seg(b.dataset.dsBook);
-          if (s) state.segments.splice(state.segments.indexOf(s), 1); else state.segments.push({ bookId: b.dataset.dsBook, unitIds: [] });
+          if (row().bookId !== b.dataset.dsBook) { row().bookId = b.dataset.dsBook; row().unitIds = []; }
           draw();
         });
       });
-      bodyEl.querySelectorAll('[data-ds-whole]').forEach(function (b) { b.addEventListener('click', function () { seg(b.dataset.dsWhole).unitIds = []; draw(); }); });
       bodyEl.querySelectorAll('[data-ds-unit]').forEach(function (b) {
         b.addEventListener('click', function () {
-          var parts = b.dataset.dsUnit.split('|'), s = seg(parts[0]), i = s.unitIds.indexOf(parts[1]);
-          if (i >= 0) s.unitIds.splice(i, 1); else s.unitIds.push(parts[1]);
+          var list = row().unitIds, i = list.indexOf(b.dataset.dsUnit);
+          if (i >= 0) list.splice(i, 1); else list.push(b.dataset.dsUnit);
           draw();
         });
       });
+      var whole = bodyEl.querySelector('[data-ds-whole]');
+      if (whole) whole.addEventListener('click', function () { row().unitIds = []; draw(); });
       bodyEl.querySelectorAll('[data-ds-step]').forEach(function (b) { b.addEventListener('click', function () { state.daily = Math.max(1, Math.min(200, state.daily + +b.dataset.dsStep)); draw(); }); });
       bodyEl.querySelectorAll('[data-ds-preset]').forEach(function (b) { b.addEventListener('click', function () { state.daily = +b.dataset.dsPreset; draw(); }); });
       var input = bodyEl.querySelector('[data-ds-daily]');
@@ -1645,8 +1684,8 @@
       footEl.querySelector('[data-ds-save]').addEventListener('click', save);
     }
     function save() {
-      if (!state.reviewOnly && !state.segments.length) { RY.toast('请选择新词范围，或改为只复习', 'bad'); return; }
-      var segments = state.reviewOnly ? [] : state.segments;
+      if (!ready()) { RY.toast('请为每一本选择词书', 'bad'); return; }
+      var segments = state.rows;
       var total = scopeWords(segments);
       ids.forEach(function (id) {
         var v = vocabFor(id);

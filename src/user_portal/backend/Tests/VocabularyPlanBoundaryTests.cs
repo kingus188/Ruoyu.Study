@@ -185,7 +185,7 @@ public sealed class VocabularyPlanBoundaryTests
     [InlineData("{\"version\":1,\"dailyNewWords\":19,\"segments\":[{\"bookId\":\"book\",\"unitIds\":[\"u1\",\"u2\",\"u3\"]}]}", HttpStatusCode.Forbidden)]
     [InlineData("{\"version\":1,\"bookId\":\"book\",\"segments\":[{\"bookId\":\"book\",\"unitIds\":null}]}", HttpStatusCode.BadRequest)]
     [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\"},{\"bookId\":\"book\"}]}", HttpStatusCode.BadRequest)]
-    [InlineData("{\"version\":1,\"segments\":[]}", HttpStatusCode.Forbidden)]
+    [InlineData("{\"version\":1,\"segments\":[]}", HttpStatusCode.BadRequest)]
     [InlineData("{\"version\":1,\"segments\":[{\"bookId\":\"book\",\"unitIds\":\"u1\"}]}", HttpStatusCode.BadRequest)]
     public async Task StudentShrinkingTeacherControlledBookListNeverWritesAsync(string body, HttpStatusCode expected)
     {

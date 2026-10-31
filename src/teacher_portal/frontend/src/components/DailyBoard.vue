@@ -257,15 +257,6 @@
       </div>
     </BaseDrawer>
 
-    <VocabPlanDetailModal
-      :visible="!!planTarget"
-      :plan-id="planTarget?.planId ?? null"
-      :student-id="planTarget?.studentId ?? null"
-      :student-name="planTarget?.name ?? null"
-      start-editing
-      @close="planTarget = null"
-      @changed="reload"
-    />
     <CreateTaskModal
       :visible="createTarget !== null"
       initial-task-type="vocabulary"
@@ -294,7 +285,6 @@ import {
 } from '@/utils/dailyRoster'
 import CreateTaskModal from './CreateTaskModal.vue'
 import RecordList from './RecordList.vue'
-import VocabPlanDetailModal from './VocabPlanDetailModal.vue'
 import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
 
 type Module = 'vocabulary' | 'listening'
@@ -330,7 +320,6 @@ const sort = ref<string>('attention')
 const selecting = ref(false)
 const picked = ref<string[]>([])
 const drawerId = ref<string | null>(null)
-const planTarget = ref<{ planId: string; studentId: string; name: string } | null>(null)
 const createTarget = ref<string[] | null>(null)
 
 const STATE_LABELS: Record<string, string> = { checkedIn: '已完成', missed: '未完成', noPlan: '无安排', pending: '今天待完成', future: '未到日期' }
@@ -361,7 +350,7 @@ const vocabularyEntry = (row: VocabularyRosterRow): Entry => {
   return {
     id: row.studentId,
     name: student?.name || '学生',
-    sub: !row.available ? row.checkIns ? '概览暂不可用 · 打卡记录已读取' : '暂时无法读取' : row.plan ? `每组 ${row.plan.dailyNewWords} 词 · ${row.plan.controller === 'Teacher' ? '教师安排' : '学生自控'}${planSegments(row.plan).length ? '' : ' · 只复习'}` : '还没有学习设置',
+    sub: !row.available ? row.checkIns ? '概览暂不可用 · 打卡记录已读取' : '暂时无法读取' : row.plan ? `每组 ${row.plan.dailyNewWords} 词 · ${row.plan.controller === 'Teacher' ? '教师安排' : '学生自控'}${planSegments(row.plan).length ? '' : ' · 未设置词书'}` : '还没有学习设置',
     flags: vocabularyFlags(row),
     week,
     weekText: week.map(day => `${day.date} ${day.label}`).join('，'),
@@ -485,7 +474,7 @@ const errorReadCount = computed(() => Math.max(1, (vocabulary.rows.value ?? []).
 const progressNote = (row: VocabularyRosterRow) => {
   if (!row.available) return '—'
   if (!row.plan) return '未设置'
-  if (!planSegments(row.plan).length) return '只复习已学词'
+  if (!planSegments(row.plan).length) return '未设置词书'
   return '进度暂不可用'
 }
 const minutes = (row: ListeningRosterRow, offset: number) => row.today ? num(listenedMinutes(row, shiftDate(row.today, offset))) : '—'
@@ -512,11 +501,8 @@ const closeCreate = () => {
   selecting.value = false
   picked.value = []
 }
-const adjust = (id: string) => {
-  const row = vocabulary.rows.value?.find(item => item.studentId === id)
-  if (row?.plan) planTarget.value = { planId: row.plan.id, studentId: id, name: nameOf(id) }
-  else createTarget.value = [id]
-}
+// 开启、调整与批量设置共用同一个设置表单；已有设置的学生从当前设置开始修改。
+const adjust = (id: string) => { createTarget.value = [id] }
 
 // The drawer reuses the per-student vocabulary view, which follows the current student.
 const drawerEntry = computed(() => entries.value.find(entry => entry.id === drawerId.value) ?? null)

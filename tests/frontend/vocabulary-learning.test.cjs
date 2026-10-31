@@ -125,7 +125,7 @@ for(const phase of ['after-answer','manual-refresh','next'])test(`scored answer 
  if(phase==='next'){ended=true;await h.state.next()}
  assert.equal(h.state.noPlan.value,true)
  const html=await rendered(h.state)
- assert.match(layer(html),correctMark);assert.doesNotMatch(html,banner);assert.match(html,/没有进行中的计划/)
+ assert.match(layer(html),correctMark);assert.doesNotMatch(html,banner);assert.match(html,/还没有背单词计划/)
  assert.match(layer(html),/>下一题<\/button>/)
  assert.doesNotMatch(html,/class="modes-row"|>开始学习<|>再学一组<|>不认识<\/button>/)
  const count=h.requests.filter(r=>r.url.includes('/answer?')).length;await h.state.answer('b');assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,count)

@@ -1,13 +1,13 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="560px" drawer-class="create-task-drawer" @close="handleClose">
+  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '560px'" :drawer-class="taskType === 'vocabulary' ? 'create-task-drawer vocab-settings-drawer' : 'create-task-drawer'" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
     </template>
 
     <!-- Title -->
     <div class="modal-title-section">
-      <h2 class="modal-title">{{ taskType === 'vocabulary' ? '设置日常背单词' : '新建任务' }}</h2>
-      <p class="modal-subtitle">{{ taskType === 'vocabulary' ? '设置每组词数与可选的新词范围' : '选择学生与任务类型，逐人返回创建结果' }}</p>
+      <h2 class="modal-title">{{ taskType === 'vocabulary' ? vocabTitle : '新建任务' }}</h2>
+      <p class="modal-subtitle">{{ taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : '选择学生与任务类型，逐人返回创建结果' }}</p>
     </div>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
@@ -65,8 +65,35 @@
 
     </div>
 
+    <!-- Vocabulary: settings apply only to the students the drawer was opened for (row or roster batch). -->
+    <div v-if="taskType === 'vocabulary'" class="form-section divided">
+      <div class="section-label">
+        <span>学生</span>
+        <span v-if="selectedStudentIds.length > 1" class="section-count">共 {{ selectedStudentIds.length }} 人</span>
+      </div>
+      <div v-if="vocabTargets.length === 0" class="empty-hint">请先选择学生</div>
+      <ul v-else-if="selectedStudentIds.length > 0" class="vocab-target-list" aria-label="设置的学生">
+        <li v-for="id in selectedStudentIds" :key="id" class="vocab-target">
+          <span class="student-name-text">{{ studentName(id) }}</span>
+          <span v-if="vocabPlanStates[id] === 'hasPlan' && !vocabPrefill" class="plan-state-badge has-plan">已有计划</span>
+          <span v-else-if="vocabPlanStates[id] === 'loading'" class="plan-state-badge">查询中</span>
+          <span v-else-if="vocabPlanStates[id] === 'error'" class="plan-state-badge plan-state-error">计划状态未获取</span>
+        </li>
+      </ul>
+      <!-- 背单词：已有进行中计划的学生不能再指派，只能在概览中调整（显示在参数之前） -->
+      <p v-if="vocabPrefill" v-show="vocabPrefill.controller === 'Student'" class="vocab-plan-notice" role="note">
+        {{ studentName(vocabSingle!) }} 的设置原本由学生自己管理，保存后转为由你管理；学习和打卡记录保留。
+      </p>
+      <p v-else-if="savesSettings && selectedWithPlan.length > 0" class="vocab-plan-notice" role="note">
+        {{ selectedWithPlan.join('、') }} 已有学习设置，保存后改为这里的设置；学生自己管理的设置会转为由你管理，学习和打卡记录保留。
+      </p>
+      <p v-else-if="!props.updateExisting && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
+        {{ vocabStudentsWithPlan.join('、') }} 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整。
+      </p>
+    </div>
+
     <!-- Student multi-select -->
-    <div class="form-section divided">
+    <div v-else class="form-section divided">
       <div class="section-label">
         <span>选择学生</span>
         <span v-if="selectedStudentIds.length > 0" class="section-count">已选 {{ selectedStudentIds.length }} 人</span>
@@ -77,36 +104,23 @@
           v-for="student in students"
           :key="student.id"
           class="student-checkbox-item"
-          :class="{ checked: selectedStudentIds.includes(student.id), disabled: hasActiveVocabPlan(student.id) }"
+          :class="{ checked: selectedStudentIds.includes(student.id) }"
         >
           <input
             type="checkbox"
             :value="student.id"
             :checked="selectedStudentIds.includes(student.id)"
-            :disabled="hasActiveVocabPlan(student.id)"
             @change="toggleStudent(student.id)"
           />
           <span class="checkbox-mark"></span>
           <span class="student-name-text">{{ student.name }}</span>
           <span v-if="student.isDefault" class="default-badge">默认</span>
-          <template v-if="taskType === 'vocabulary'">
-            <span v-if="vocabPlanStates[student.id] === 'hasPlan'" class="plan-state-badge has-plan">已有计划</span>
-            <span v-else-if="vocabPlanStates[student.id] === 'loading'" class="plan-state-badge">查询中</span>
-            <span v-else-if="vocabPlanStates[student.id] === 'error'" class="plan-state-badge plan-state-error">计划状态未获取</span>
-          </template>
         </label>
       </div>
-      <!-- 背单词：已有进行中计划的学生不能再指派，只能在概览中调整（显示在参数之前） -->
-      <p v-if="savesSettings && selectedWithPlan.length > 0" class="vocab-plan-notice" role="note">
-        {{ selectedWithPlan.join('、') }} 已有学习设置，保存后改为这里的设置；学生自己管理的设置会转为由你管理，学习和打卡记录保留。
-      </p>
-      <p v-else-if="taskType === 'vocabulary' && !props.updateExisting && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
-        {{ vocabStudentsWithPlan.join('、') }} 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整。
-      </p>
     </div>
 
-    <!-- Subject selector (only when multiple subjects) -->
-    <div v-if="teacherSubjects.length > 1" class="form-section">
+    <!-- Subject selector (homework only, when multiple subjects; vocabulary is always English) -->
+    <div v-if="taskType !== 'vocabulary' && teacherSubjects.length > 1" class="form-section">
       <div class="section-label">
         <span>学科 <span class="required-mark">*</span></span>
       </div>
@@ -230,60 +244,19 @@
         背单词任务需要英语学科权限，当前账号未授权英语学科
       </div>
       <template v-else>
-        <div class="vocab-parameters"><h3>学习安排</h3>
-        <label class="section-hint"><input v-model="reviewOnly" type="checkbox" /> 暂不学习新词，只复习已学词</label>
-        <div v-show="!reviewOnly" class="form-section task-specific-section">
-          <div class="section-label">
-            <span>选择词书 <span class="required-mark">*</span></span>
-            <span class="section-hint">词库来自背单词词库</span>
-          </div>
-          <select v-model="selectedBookId" class="subject-select">
-            <option :value="''" disabled>{{ vocabBooksLoading ? '词书加载中...' : '请选择词书' }}</option>
-            <option v-for="book in vocabBooks" :key="book.id" :value="book.id">
-              {{ book.bookName }}
-            </option>
-          </select>
-        </div>
-
-        <div v-if="selectedBookId && !reviewOnly" class="form-section">
-          <div class="section-label">
-            <span>单元范围（可选）</span>
-            <span class="section-hint">不选 = 整本书</span>
-          </div>
-          <div v-if="vocabUnitsLoading" class="empty-hint">单元加载中...</div>
-          <div v-else-if="vocabUnits.length === 0" class="empty-hint">该书没有可选单元，将按整本书学习</div>
-          <div v-else class="unit-chip-list">
-            <label
-              v-for="unit in vocabUnits"
-              :key="unit.id"
-              class="unit-chip"
-              :class="{ checked: selectedUnitIds.includes(unit.id) }"
-            >
-              <input
-                type="checkbox"
-                :value="unit.id"
-                :checked="selectedUnitIds.includes(unit.id)"
-                @change="toggleUnit(unit.id)"
-              />
-              <span class="unit-order">{{ selectedUnitIds.includes(unit.id) ? selectedUnitIds.indexOf(unit.id) + 1 : '+' }}</span><span>{{ getVocabUnitDisplayName(unit) }}<small>{{ unit.wordCount }} 词</small></span>
-            </label>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <div class="section-label">
-            <span>每组词数 <span class="required-mark">*</span></span>
-            <span class="section-hint">1 - 200</span>
-          </div>
-          <input
-            v-model.number="dailyNewWords"
-            type="number"
-            min="1"
-            max="200"
-            class="text-input"
-            placeholder="如 20"
+        <div class="form-section vocab-parameters">
+          <p v-if="!vocabEditorReady" class="empty-hint" role="status">正在读取当前设置…</p>
+          <VocabScopeEditor
+            v-else
+            :key="vocabEditorKey"
+            :books="vocabBooks"
+            :books-loading="vocabBooksLoading"
+            :books-error="vocabBooksError"
+            :initial-segments="vocabPrefill?.segments ?? null"
+            :initial-daily="vocabPrefill?.dailyNewWords ?? null"
+            @change="vocabScope = $event"
+            @retry-books="loadVocabBooks"
           />
-        </div>
         </div>
       </template>
     </template>
@@ -307,14 +280,16 @@ import { useHomework, type GradingType, type TaskType } from '@/composables/useH
 import {
   useVocabulary,
   getVocabErrorMessage,
-  getVocabUnitDisplayName,
   type VocabCatalogBook,
-  type VocabCatalogUnit,
+  planSegments,
+  type VocabPlanSegment,
+  type VocabScopeValue,
   type VocabAssignStatus,
 } from '@/composables/useVocabulary'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import VocabScopeEditor from './VocabScopeEditor.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -365,12 +340,11 @@ const startDate = ref('')
 const vocabBooks = ref<VocabCatalogBook[]>([])
 const vocabBooksLoading = ref(false)
 const vocabBooksLoaded = ref(false)
-const vocabUnits = ref<VocabCatalogUnit[]>([])
-const vocabUnitsLoading = ref(false)
-const reviewOnly = ref(false)
-const selectedBookId = ref('')
-const selectedUnitIds = ref<string[]>([])
-const dailyNewWords = ref<number>(20)
+const vocabBooksError = ref('')
+// The settings form's current content; null until it reports.
+const vocabScope = ref<VocabScopeValue | null>(null)
+// Restarts the form on each open so a closed draft never carries over.
+const vocabEditorEpoch = ref(0)
 const vocabOperationId = ref('')
 const vocabAttemptFailed = ref(false)
 
@@ -378,9 +352,21 @@ const vocabAttemptFailed = ref(false)
 // hasPlan 的学生不能被选中；读取失败（error）的学生仍可选，最终以 BFF 结果为准。
 type VocabPlanState = 'loading' | 'none' | 'hasPlan' | 'error'
 const vocabPlanStates = ref<Record<string, VocabPlanState>>({})
+// 背单词：本次打开所针对的学生（日常名单的行或批量选择；概览入口为当前学生），弹窗内不能改选。
+const vocabTargets = ref<string[]>([])
 // updateExisting：已有设置学生的计划 ID 与版本，保存时据此修改。
-const vocabPlanRefs = ref<Record<string, { id: string; version: number; controller: string }>>({})
+// 单名学生调整时，表单从其当前设置（segments / dailyNewWords）开始。
+interface VocabPlanRef { id: string; version: number; controller: string; segments: VocabPlanSegment[]; dailyNewWords: number }
+const vocabPlanRefs = ref<Record<string, VocabPlanRef>>({})
 const savesSettings = computed(() => taskType.value === 'vocabulary' && !!props.updateExisting)
+// One student with settings: adjust them. Several students start from an empty form (统一设置).
+const vocabSingle = computed(() => vocabTargets.value.length === 1 ? vocabTargets.value[0]! : null)
+const vocabPrefill = computed(() => savesSettings.value && vocabSingle.value ? vocabPlanRefs.value[vocabSingle.value] ?? null : null)
+const vocabEditorReady = computed(() => !savesSettings.value || !vocabSingle.value
+  || ['none', 'hasPlan', 'error'].includes(vocabPlanStates.value[vocabSingle.value] ?? ''))
+const vocabEditorKey = computed(() => `${vocabEditorEpoch.value}:${vocabTargets.value.join('|')}:${vocabPrefill.value?.id ?? ''}`)
+const vocabTitle = computed(() => vocabTargets.value.length > 1 ? `统一设置 · ${vocabTargets.value.length} 名学生`
+  : vocabPrefill.value ? '调整背单词设置' : '开启背单词')
 const VOCAB_PLAN_READ_CONCURRENCY = 4
 let vocabPlanGeneration = 0
 let vocabPlanController: AbortController | null = null
@@ -441,8 +427,7 @@ const canSubmit = computed(() => {
   if (taskType.value === 'vocabulary') {
     // 背单词固定为英语学科，教师须有英语授权；学科选择器不适用。
     if (!hasEnglishSubject.value) return false
-    if (!reviewOnly.value && !selectedBookId.value) return false
-    if (!Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200) return false
+    if (!vocabScope.value?.ready || !vocabScope.value.segments.length) return false
     return true
   }
   if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
@@ -466,19 +451,16 @@ const switchTaskType = (type: TaskType) => {
 const studentName = (studentId: string): string =>
   students.value.find(s => s.id === studentId)?.name || studentId
 
-const hasActiveVocabPlan = (studentId: string): boolean =>
-  taskType.value === 'vocabulary' && !props.updateExisting && vocabPlanStates.value[studentId] === 'hasPlan'
-
 const selectedWithPlan = computed(() =>
   selectedStudentIds.value.filter(id => vocabPlanRefs.value[id]).map(studentName)
 )
 
 const vocabStudentsWithPlan = computed(() =>
-  students.value.filter(s => vocabPlanStates.value[s.id] === 'hasPlan').map(s => s.name || s.id)
+  vocabTargets.value.filter(id => vocabPlanStates.value[id] === 'hasPlan').map(studentName)
 )
 
 const toggleStudent = (studentId: string) => {
-  if (hasActiveVocabPlan(studentId) && !selectedStudentIds.value.includes(studentId)) return
+  if (taskType.value === 'vocabulary') return
   const idx = selectedStudentIds.value.indexOf(studentId)
   if (idx >= 0) {
     selectedStudentIds.value = selectedStudentIds.value.filter(id => id !== studentId)
@@ -487,45 +469,24 @@ const toggleStudent = (studentId: string) => {
   }
 }
 
-const toggleUnit = (unitId: string) => {
-  const idx = selectedUnitIds.value.indexOf(unitId)
-  if (idx >= 0) {
-    selectedUnitIds.value = selectedUnitIds.value.filter(id => id !== unitId)
-  } else {
-    selectedUnitIds.value = [...selectedUnitIds.value, unitId]
-  }
-}
-
-// 背单词：懒加载词书列表（首次切到该类型时）。
-watch(taskType, (type) => {
-  if (type === 'vocabulary' && !vocabBooksLoaded.value && !vocabBooksLoading.value) {
-    vocabBooksLoading.value = true
-    fetchCatalogBooks()
-      .then((result) => {
-        if (result.success) vocabBooks.value = result.data ?? []
-        else showToast(result.message || '词书列表加载失败', 'warning')
-      })
-      .finally(() => {
-        vocabBooksLoading.value = false
-        vocabBooksLoaded.value = true
-      })
-  }
-})
-
-// 背单词：切换词书后重置单元选择并加载单元。
-watch(selectedBookId, (bookId) => {
-  selectedUnitIds.value = []
-  vocabUnits.value = []
-  if (!bookId) return
-  vocabUnitsLoading.value = true
-  fetchCatalogUnits(bookId)
+// 背单词：懒加载词书列表（首次切到该类型时）；失败后可在表单中重试。
+const loadVocabBooks = () => {
+  if (vocabBooksLoading.value) return
+  vocabBooksLoading.value = true
+  vocabBooksError.value = ''
+  fetchCatalogBooks()
     .then((result) => {
-      if (result.success) vocabUnits.value = result.data ?? []
-      else showToast(result.message || '单元列表加载失败', 'warning')
+      if (result.success) vocabBooks.value = result.data ?? []
+      else vocabBooksError.value = result.message || '词书列表加载失败'
     })
+    .catch(() => { vocabBooksError.value = '词书列表加载失败' })
     .finally(() => {
-      vocabUnitsLoading.value = false
+      vocabBooksLoading.value = false
+      vocabBooksLoaded.value = true
     })
+}
+watch(taskType, (type) => {
+  if (type === 'vocabulary' && !vocabBooksLoaded.value) loadVocabBooks()
 })
 
 // 背单词：取消进行中的计划状态读取；迟到的结果按代次丢弃，不写回。
@@ -541,7 +502,7 @@ const clearVocabPlanStates = () => {
   vocabPlanRefs.value = {}
 }
 
-// 背单词：读取列表中所有学生的进行中计划（最多 4 个并发）。已选中但已有计划的学生自动取消选择并提示。
+// 背单词：读取本次设置对象的进行中计划（最多 4 个并发）。不修改已有设置时，已有计划的学生自动移出并提示。
 const loadVocabPlanStates = () => {
   cancelVocabPlanReads()
   const generation = vocabPlanGeneration
@@ -550,7 +511,7 @@ const loadVocabPlanStates = () => {
   const current = () =>
     !disposed && generation === vocabPlanGeneration && !controller.signal.aborted &&
     props.visible && taskType.value === 'vocabulary'
-  const queue = students.value.map(s => s.id)
+  const queue = vocabTargets.value.slice()
   vocabPlanStates.value = Object.fromEntries(queue.map(id => [id, 'loading' as VocabPlanState]))
   const deselected: string[] = []
 
@@ -563,7 +524,7 @@ const loadVocabPlanStates = () => {
         state = result.success ? (result.data?.active ? 'hasPlan' : 'none') : 'error'
         const active = result.data?.active
         if (active && current()) {
-          vocabPlanRefs.value = { ...vocabPlanRefs.value, [studentId]: { id: active.id, version: active.version, controller: active.controller } }
+          vocabPlanRefs.value = { ...vocabPlanRefs.value, [studentId]: { id: active.id, version: active.version, controller: active.controller, segments: planSegments(active), dailyNewWords: active.dailyNewWords } }
         }
       } catch {
         state = 'error'
@@ -585,11 +546,11 @@ const loadVocabPlanStates = () => {
   })
 }
 
-// 只在切到背单词、学生列表变化或重新打开弹窗时读取；离开背单词、关闭弹窗或卸载时取消并清空。
+// 只在打开背单词、设置对象或学生列表变化时读取；离开背单词、关闭弹窗或卸载时取消并清空。
 watch(
-  () => [props.visible, taskType.value, students.value.map(s => s.id).join('|')] as const,
-  ([visible, type, studentIds], previous) => {
-    if (previous && visible === previous[0] && type === previous[1] && studentIds === previous[2]) return
+  () => [props.visible, taskType.value, students.value.map(s => s.id).join('|'), vocabTargets.value.join('|')] as const,
+  ([visible, type, studentIds, targets], previous) => {
+    if (previous && visible === previous[0] && type === previous[1] && studentIds === previous[2] && targets === previous[3]) return
     if (visible && type === 'vocabulary') loadVocabPlanStates()
     else clearVocabPlanStates()
   }
@@ -603,9 +564,7 @@ onUnmounted(() => {
 watch(
   () => [
     selectedStudentIds.value.slice(),
-    selectedBookId.value,
-    selectedUnitIds.value.slice(),
-    dailyNewWords.value,
+    JSON.stringify(vocabScope.value ? [vocabScope.value.segments, vocabScope.value.dailyNewWords] : null),
     title.value,
     assignmentInstructions.value,
   ] as const,
@@ -624,6 +583,7 @@ const handleClose = () => {
 // Clear the draft so the next open starts empty instead of repeating what was just created.
 const resetForm = () => {
   selectedStudentIds.value = []
+  vocabTargets.value = []
   title.value = ''
   assignmentInstructions.value = ''
   deadline.value = ''
@@ -631,11 +591,7 @@ const resetForm = () => {
   maxScore.value = 100
   periodDays.value = 7
   startDate.value = todayDateString()
-  reviewOnly.value = false
-  selectedBookId.value = ''
-  selectedUnitIds.value = []
-  vocabUnits.value = []
-  dailyNewWords.value = 20
+  vocabScope.value = null
   vocabAttemptFailed.value = false
   resultPanel.value = null
 }
@@ -652,12 +608,22 @@ const finishWithSuccess = (message: string) => {
 // Reset form when modal opens
 watch(() => props.visible, (newVal) => {
   if (newVal) {
+    // Vocabulary is only opened for given students; a homework open never resumes it.
     if (props.initialTaskType) taskType.value = props.initialTaskType
+    else if (taskType.value === 'vocabulary') taskType.value = 'normal'
     // Start from the student the teacher is looking at; a kept draft selection wins.
     const current = selectedStudent.value?.id
-    if (props.initialStudentIds?.length) {
-      selectedStudentIds.value = props.initialStudentIds.filter(id => students.value.some(student => student.id === id))
-    } else if (selectedStudentIds.value.length === 0 && current && students.value.some(student => student.id === current)) {
+    const known = (id: string) => students.value.some(student => student.id === id)
+    if (taskType.value === 'vocabulary') {
+      // Vocabulary settings apply only to the given students, or the student being viewed; no draft carries over.
+      selectedStudentIds.value = props.initialStudentIds?.length
+        ? props.initialStudentIds.filter(known)
+        : current && known(current) ? [current] : []
+      vocabTargets.value = selectedStudentIds.value.slice()
+      vocabEditorEpoch.value++
+    } else if (props.initialStudentIds?.length) {
+      selectedStudentIds.value = props.initialStudentIds.filter(known)
+    } else if (selectedStudentIds.value.length === 0 && current && known(current)) {
       selectedStudentIds.value = [current]
     }
     resultPanel.value = null
@@ -684,9 +650,8 @@ const submitVocabularySettings = async () => {
       const operationId = vocabOperationId.value || newOperationId()
       const result = await assignVocabularyPlans({
         studentIds: fresh,
-        bookId: reviewOnly.value ? '' : selectedBookId.value,
-        unitIds: reviewOnly.value ? [] : selectedUnitIds.value.slice(),
-        dailyNewWords: dailyNewWords.value,
+        segments: vocabScope.value!.segments,
+        dailyNewWords: vocabScope.value!.dailyNewWords,
         operationId,
       })
       if (result.operationId) vocabOperationId.value = result.operationId
@@ -708,13 +673,16 @@ const submitVocabularySettings = async () => {
         }
       }
     }
-    const segments = reviewOnly.value ? [] : [{ bookId: selectedBookId.value, unitIds: selectedUnitIds.value.length ? selectedUnitIds.value.slice() : null }]
+    const { segments, dailyNewWords, scopeChanged } = vocabScope.value!
     for (const id of existing) {
       const plan = vocabPlanRefs.value[id]
-      const result = await updateVocabPlan(plan.id, { version: plan.version, segments, dailyNewWords: dailyNewWords.value })
+      // Adjusting one student without touching the books sends only the group size, so the scope is not
+      // re-read and the "new words exhausted" mark stays.
+      const keepScope = vocabPrefill.value?.id === plan.id && !scopeChanged
+      const result = await updateVocabPlan(plan.id, keepScope ? { version: plan.version, dailyNewWords } : { version: plan.version, segments, dailyNewWords })
       if (result.success) {
         saved.push(id)
-        if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { id: plan.id, version: result.data.version, controller: result.data.controller } }
+        if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { ...plan, version: result.data.version, controller: result.data.controller, segments: planSegments(result.data), dailyNewWords: result.data.dailyNewWords } }
         results.push({ studentName: studentName(id), success: true, statusLabel: plan.controller === 'Student' ? '已修改，转为由你管理' : '已修改' })
       } else {
         results.push({ studentName: studentName(id), success: false, errorMessage: getVocabErrorMessage(result.errorCode, result.message || '保存失败，请重试') })
@@ -846,11 +814,8 @@ const handleSubmit = async () => {
       const operationId = vocabOperationId.value || newOperationId()
       const result = await assignVocabularyPlans({
         studentIds: selectedStudentIds.value,
-        bookId: reviewOnly.value ? '' : selectedBookId.value,
-        unitIds: reviewOnly.value ? [] : selectedUnitIds.value.slice(),
-        dailyNewWords: dailyNewWords.value,
-        title: title.value.trim(),
-        assignmentInstructions: assignmentInstructions.value.trim() || undefined,
+        segments: vocabScope.value!.segments,
+        dailyNewWords: vocabScope.value!.dailyNewWords,
         operationId,
       })
       if (result.operationId) {
@@ -941,17 +906,7 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
-.vocab-parameters { border: 1px solid var(--color-border); background: var(--color-surface); padding: 16px; border-radius: var(--radius-md); margin-bottom: 18px; }
-.vocab-parameters h3 { color: var(--color-text-primary); font-size: 15px; margin: 0 0 16px; }
-.vocab-parameters .unit-chip-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.vocab-parameters .unit-chip { border-radius: var(--radius-md); padding: 10px; }
-.vocab-parameters .unit-chip.checked::before { display: none; }
-.unit-order { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
-.unit-chip.checked .unit-order { background: var(--color-brand); color: var(--color-surface-elevated); }
-.unit-chip small { display: block; color: var(--color-text-tertiary); font-size: 11px; font-weight: 400; margin-top: 4px; }
-.unit-chip > span { min-width: 0; overflow-wrap: anywhere; }
-.unit-chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-@media (max-width: 480px) { .vocab-parameters { padding: 12px; } .vocab-parameters .unit-chip-list { grid-template-columns: minmax(0, 1fr); } }
+.vocab-parameters { margin-bottom: 8px; }
 
 :global(.drawer-overlay > .drawer-container.create-task-drawer) {
   width: min(560px, 100%);
@@ -962,6 +917,11 @@ const handleSubmit = async () => {
   /* Specific enough to beat BaseDrawer's desktop width: auto, which shrank the form to its minimum. */
   :global(.drawer-overlay > .drawer-container.create-task-drawer) {
     width: min(560px, calc(100vw - 48px));
+  }
+  /* The vocabulary form lays book and unit cards out in two columns. */
+  :global(.drawer-overlay > .drawer-container.create-task-drawer.vocab-settings-drawer) {
+    width: min(680px, calc(100vw - 48px));
+    height: min(860px, 92vh);
   }
 }
 
@@ -1161,6 +1121,25 @@ const handleSubmit = async () => {
   overflow-y: auto;
 }
 
+.vocab-target-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vocab-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
 .student-checkbox-item {
   display: flex;
   align-items: center;
@@ -1282,50 +1261,11 @@ const handleSubmit = async () => {
   background: var(--color-accent-orange-bg);
 }
 
-.unit-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
-.unit-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
 
-.unit-chip:hover {
-  border-color: var(--color-border-hover);
-}
 
-.unit-chip.checked {
-  border-color: var(--color-brand);
-  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
-  color: var(--color-text-primary);
-  font-weight: 600;
-}
 
-.unit-chip input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
 
-.unit-chip.checked::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-brand);
-}
 
 .subject-select-wrapper {
   position: relative;

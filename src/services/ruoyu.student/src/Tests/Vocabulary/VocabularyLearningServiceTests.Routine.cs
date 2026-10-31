@@ -10,12 +10,13 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 public sealed partial class VocabularyLearningServiceTests
 {
     [Fact]
-    public async Task FirstDailyVisitCreatesOneReviewOnlyRoutineAndKeepsHistoricalCheckIns()
+    public async Task DailyVisitWithoutActivePlanCreatesNoRoutineAndKeepsHistoricalCheckIns()
     {
         var student = Guid.NewGuid();
         _dbContext.StudentProfiles.Add(new StudentProfileEntity { Id = student, Name = "Routine learner" });
         await _dbContext.SaveChangesAsync();
-        var historical = await _planService.CreateAsync(student, VocabPlanActor.AsStudent(), [], 7);
+        _planScopeCountReader.WordCountOverride = 7;
+        var historical = await _planService.CreateAsync(student, VocabPlanActor.AsStudent(), "book-1", null, 7);
         var completedAt = DateTimeOffset.UtcNow.AddDays(-2);
         await new VocabPlanDayRepository(_dbContext).AddAsync(new VocabPlanDayModel
         {
@@ -28,19 +29,17 @@ public sealed partial class VocabularyLearningServiceTests
         await _dbContext.SaveChangesAsync();
         _scopeReader.Unavailable = true;
 
-        var today = await _service.GetTodayAsync(student, Day);
-        Assert.Null(today.CompletedAt);
-        Assert.Equal(0, today.LearningRequired);
-        Assert.Equal(today.PlanId, (await _service.GetTodayAsync(student, Day)).PlanId);
-        Assert.Equal(2, await _dbContext.VocabPlans.CountAsync());
-        Assert.Empty((await _planService.GetStudentPlanAsync(student))!.Segments);
+        await Assert.ThrowsAsync<VocabPlanNotFoundException>(() => _service.GetTodayAsync(student, Day));
+        Assert.Equal(1, await _dbContext.VocabPlans.CountAsync());
+        Assert.Null(await _planService.GetStudentPlanAsync(student));
         Assert.Equal(completedAt, (await new VocabPlanDayRepository(_dbContext).FindAsync(historical.Id, Day.AddDays(-2)))!.CompletedAt);
     }
 
     [Fact]
-    public async Task ReviewOnlyFillsBothGroupsDueFirstThenEarlyCardsWithoutRepeatingWords()
+    public async Task ExhaustedScopeFillsBothGroupsDueFirstThenEarlyCardsWithoutRepeatingWords()
     {
-        var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), [], 2);
+        _planScopeCountReader.WordCountOverride = 5;
+        var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), "book-1", null, 2);
         for (var index = 0; index < 5; index++)
         {
             var word = $"old-{index}";
@@ -50,8 +49,9 @@ public sealed partial class VocabularyLearningServiceTests
             card.DueAt = DateTimeOffset.UtcNow.AddDays(index - 1);
             await _dbContext.SaveChangesAsync();
         }
-        _scopeReader.Unavailable = true;
+        _scopeReader.Entries = [];
         var today = await _service.GetTodayAsync(plan.StudentId, Day);
+        Assert.True(today.NewWordsExhausted);
         Assert.Equal(2, today.LearningRequired);
         Assert.Equal(2, today.ReviewRequired);
         var snapshot = (await new VocabPlanDayRepository(_dbContext).FindAsync(plan.Id, Day))!;
@@ -76,9 +76,10 @@ public sealed partial class VocabularyLearningServiceTests
     }
 
     [Fact]
-    public async Task ReviewOnlyWithFewerLearnedWordsUsesActualDistinctCount()
+    public async Task ExhaustedScopeWithFewerLearnedWordsUsesActualDistinctCount()
     {
-        var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), [], 20);
+        _planScopeCountReader.WordCountOverride = 1;
+        var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(), "book-1", null, 20);
         await _memoryService.RecordAsync(plan.StudentId, "old", "meaning", ReviewRating.Good, DateTimeOffset.UtcNow);
         var today = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.Equal(0, today.LearningRequired);
@@ -87,17 +88,17 @@ public sealed partial class VocabularyLearningServiceTests
     }
 
     [Fact]
-    public async Task ClearingNewWordScopeKeepsTheRoutineAndFrozenDailyTasks()
+    public async Task ClearingNewWordScopeIsRejectedAndKeepsTheRoutine()
     {
         var plan = await CreatePlanWithWordsAsync(3, 2);
         var before = await _service.GetTodayAsync(plan.StudentId, Day);
-        var updated = await _planService.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, [], null);
-        Assert.Empty(updated.Segments);
-        Assert.Equal(0, updated.TotalWords);
-        Assert.Equal(VocabPlanStatus.Active, updated.Status);
+        await Assert.ThrowsAsync<VocabPlanScopeInvalidException>(
+            () => _planService.UpdateAsync(plan.Id, VocabPlanActor.AsStudent(), plan.Version, [], null));
+        var current = (await _planService.GetStudentPlanAsync(plan.StudentId))!;
+        Assert.Equal(["book-1"], current.Segments.Select(segment => segment.BookId));
+        Assert.Equal(plan.Version, current.Version);
         var after = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.Equal(before.PlanId, after.PlanId);
-        Assert.Equal(before.LearningRequired, after.LearningRequired);
         Assert.Equal(2, after.LearningRequired);
     }
 }

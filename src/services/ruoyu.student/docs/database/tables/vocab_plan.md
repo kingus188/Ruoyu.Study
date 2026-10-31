@@ -4,7 +4,7 @@
 
 Current authority: [ADR-0024](../../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
 
-The existing table is reused without destructive schema migration: segments may be []; book_id is then the empty string, unit_ids is NULL and total_words is 0. daily_new_words is the compatibility name for the per-group word limit. Active rows are continuous settings; public end operations are retired. Historical rows and foreign-key ids remain unchanged. The old minimum-one-segment and endable-plan descriptions below are historical. A legacy empty array with a nonempty book_id still reads as the original one-book scope.
+The existing table is reused without destructive schema migration. Active rows always have one to twenty segments ([ADR-0026](../../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); data migration `20261030000000_EndReviewOnlyVocabularyPlans` (re-run idempotently at startup) set every Active row with segments [] and an empty book_id to Ended with an `end` change. Historical rows may keep segments []; book_id is then the empty string, unit_ids is NULL and total_words is 0. daily_new_words is the compatibility name for the per-group word limit. Active rows are continuous settings; public end operations are retired. Historical rows and foreign-key ids remain unchanged. The old minimum-one-segment and endable-plan descriptions below are historical. A legacy empty array with a nonempty book_id still reads as the original one-book scope.
 
 ## 基本信息
 
