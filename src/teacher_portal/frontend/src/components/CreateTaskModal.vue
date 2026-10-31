@@ -673,10 +673,13 @@ const submitVocabularySettings = async () => {
         }
       }
     }
-    const { segments, dailyNewWords } = vocabScope.value!
+    const { segments, dailyNewWords, scopeChanged } = vocabScope.value!
     for (const id of existing) {
       const plan = vocabPlanRefs.value[id]
-      const result = await updateVocabPlan(plan.id, { version: plan.version, segments, dailyNewWords })
+      // Adjusting one student without touching the books sends only the group size, so the scope is not
+      // re-read and the "new words exhausted" mark stays.
+      const keepScope = vocabPrefill.value?.id === plan.id && !scopeChanged
+      const result = await updateVocabPlan(plan.id, keepScope ? { version: plan.version, dailyNewWords } : { version: plan.version, segments, dailyNewWords })
       if (result.success) {
         saved.push(id)
         if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { ...plan, version: result.data.version, controller: result.data.controller, segments: planSegments(result.data), dailyNewWords: result.data.dailyNewWords } }

@@ -448,6 +448,32 @@ test('adjusting one student starts the form from that student settings and saves
   } finally { c.stop() }
 })
 
+test('adjusting only the group size of one student sends no book list', async () => {
+  const h = harness({ withPlan: ['student-b'], detailPlan: activePlan('student-b') })
+  const props = vocabProps(['student-b'], { updateExisting: true })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    c.ui.vocabScope.value = formValue([{ bookId: 'book-1', unitIds: ['unit-1'] }], 30, { scopeChanged: false }); await settle()
+    await c.ui.handleSubmit(); await settle()
+    const put = h.requests.find(request => request.method === 'PUT')
+    assert.deepEqual(put.body, { version: 4, dailyNewWords: 30 })
+  } finally { c.stop() }
+})
+
+test('batch settings always send the full book list to students with settings', async () => {
+  const h = harness({ withPlan: ['student-b'] })
+  const props = vocabProps(['student-a', 'student-b'], { updateExisting: true })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    c.ui.vocabScope.value = formValue([{ bookId: 'book-1', unitIds: null }], 15, { scopeChanged: false }); await settle()
+    await c.ui.handleSubmit(); await settle()
+    const put = h.requests.find(request => request.method === 'PUT')
+    assert.deepEqual(put.body, { version: 4, segments: [{ bookId: 'book-1', unitIds: null }], dailyNewWords: 15 })
+  } finally { c.stop() }
+})
+
 test('batch settings start from an empty form and name the number of students', async () => {
   const h = harness({ withPlan: ['student-b'] })
   const props = vocabProps(['student-a', 'student-b'], { updateExisting: true })
