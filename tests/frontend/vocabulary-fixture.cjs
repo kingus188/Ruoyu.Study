@@ -9,6 +9,7 @@ const students = [{ id: a, name: '验收学生甲', isDefault: true }, { id: b, 
 const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: '验收词书乙', category: '进阶', educationLevel: '初中', grade: '七年级' }]
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
+const notebooks = {}
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
 const requests = []
 const server = http.createServer(async (req, res) => {
@@ -35,6 +36,21 @@ const server = http.createServer(async (req, res) => {
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')
       const state = states[selected]
       if (!state) { json({ success: false }, 403); return }
+      // ADR-0027 notebook: search answers one synthetic word; unknown words open the submission form.
+      if (url.pathname === '/api/vocabulary/notebook/search') {
+        const word = (url.searchParams.get('keyword') ?? '').trim().toLowerCase()
+        ok({ items: word === 'apple' ? [['m-apple-1', '苹果', '验收词书甲'], ['m-apple-2', '苹果树', '验收词书乙']].map(([meaningId, meaning, bookName]) => ({ wordId: 'w-apple', word: 'apple', wordKey: 'apple', phoneticUk: 'ˈæpl', phoneticUs: 'ˈæpl', bookId: 'book-a', bookName, meaningId, partOfSpeech: 'n.', meaning, meaningKey: meaning })) : [] }); return
+      }
+      if (url.pathname.startsWith('/api/vocabulary/notebook')) {
+        const items = notebooks[selected] ??= [{ id: '55555555-5555-5555-5555-555555555555', wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'teacher', addedAt: '2026-10-30T08:00:00Z', learned: true }]
+        if (url.pathname.endsWith('/remove')) { notebooks[selected] = items.filter(item => !url.pathname.includes(item.id)); ok(null); return }
+        if (req.method === 'POST') {
+          const pending = !body.meaningId
+          const item = { id: `66666666-6666-6666-6666-${String(items.length).padStart(12, '0')}`, wordKey: body.word.toLowerCase(), meaningKey: pending ? body.meaning : (body.meaningId === 'm-apple-1' ? '苹果' : '苹果树'), word: body.word, partOfSpeech: body.partOfSpeech ?? 'n.', meaning: pending ? body.meaning : (body.meaningId === 'm-apple-1' ? '苹果' : '苹果树'), status: pending ? 'pending' : 'ready', addedBy: 'student', addedAt: new Date().toISOString(), learned: false }
+          items.unshift(item); ok(item); return
+        }
+        ok({ items }); return
+      }
       if (url.pathname.endsWith('/today')) {
         if (!state.active) { json({ success: false, errorCode: 'VOCAB_PLAN_NOT_FOUND' }, 404); return }
         ok({ planId: state.active.id, localDate: url.searchParams.get('localDate'), newWords: { target: state.active.dailyNewWords, learned: 0, exhausted: true }, learning: { required: 0, completed: 0, fillReviewRequired: 0, fillReviewCompleted: 0 }, review: { inScopeRequired: 0, inScopeCompleted: 0, allDue: 0 }, dayCompleted: false, canLearnExtra: false, extraBatchSize: state.active.dailyNewWords }); return

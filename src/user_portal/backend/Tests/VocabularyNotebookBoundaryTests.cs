@@ -1,0 +1,102 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Xunit;
+
+namespace WebApi.Tests;
+
+/// <summary>ADR-0027 生词本：只转发当前账户可访问学生的请求，actor 固定为 student，请求体只保留白名单字段。</summary>
+public sealed class VocabularyNotebookBoundaryTests
+{
+    private const string StudentId = "11111111-1111-1111-1111-111111111111";
+    private const string OtherId = "22222222-2222-2222-2222-222222222222";
+    private const string ItemId = "33333333-3333-3333-3333-333333333333";
+
+    private static HttpClient Client(VocabularyFactory factory, bool authenticated = true)
+    {
+        factory.AllowedStudents = new() { new StudentInfo { Id = StudentId, Name = "Fixture student" } };
+        var client = factory.CreateClient();
+        if (authenticated)
+        {
+            var token = new JwtSecurityToken(claims: new[] { new Claim("sub", "fixture-account") });
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+                new JwtSecurityTokenHandler().WriteToken(token));
+        }
+        return client;
+    }
+
+    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+    [Fact]
+    public async Task ForeignOrMissingStudentsNeverReachStudentAsync()
+    {
+        using var factory = new VocabularyFactory();
+        using (var anonymous = Client(factory, false))
+            (await anonymous.GetAsync($"/api/vocabulary/notebook?studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var client = Client(factory);
+        (await client.GetAsync("/api/vocabulary/notebook")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.GetAsync($"/api/vocabulary/notebook?studentId={OtherId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PostAsync($"/api/vocabulary/notebook/items/{ItemId}/remove?studentId={OtherId}", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.GetAsync($"/api/vocabulary/notebook?studentId={StudentId}&studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"meaningId\":\"m\"}")]
+    [InlineData("{\"word\":\"apple\"}")]
+    [InlineData("{\"word\":\"apple\",\"Word\":\"pear\",\"meaning\":\"x\"}")]
+    [InlineData("[]")]
+    public async Task InvalidAddNeverCallsStudentAsync(string body)
+    {
+        using var factory = new VocabularyFactory();
+        using var client = Client(factory);
+        (await client.PostAsync($"/api/vocabulary/notebook/items?studentId={StudentId}", Json(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.GetAsync($"/api/vocabulary/notebook/search?studentId={StudentId}&keyword=%20")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/vocabulary/notebook/items/not-a-guid/remove?studentId={StudentId}", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Handler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RequestsAreForwardedAsTheStudentWithWhitelistedFieldsAsync()
+    {
+        using var factory = new VocabularyFactory();
+        factory.Handler.Data = new JsonObject { ["items"] = new JsonArray() };
+        using var client = Client(factory);
+
+        (await client.GetAsync($"/api/vocabulary/notebook?studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync($"/api/vocabulary/notebook/search?studentId={StudentId}&keyword=Seren%20dip")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"/api/vocabulary/notebook/items?studentId={StudentId}",
+            Json("{\"word\":\"serendipity\",\"meaning\":\"意外发现\",\"actor\":{\"type\":\"teacher\"},\"studentId\":\"x\"}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"/api/vocabulary/notebook/items/{ItemId}/remove?studentId={StudentId}", Json("{\"actor\":{\"type\":\"teacher\"}}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var requests = factory.Handler.Requests;
+        requests.Select(request => request.Path).Should().Equal(
+            $"/api/vocabulary/students/{StudentId}/notebook",
+            "/api/vocabulary/notebook/search?keyword=Seren%20dip",
+            $"/api/vocabulary/students/{StudentId}/notebook/items",
+            $"/api/vocabulary/students/{StudentId}/notebook/items/{ItemId}/remove");
+        requests[2].Body!["actor"]!["type"]!.GetValue<string>().Should().Be("student");
+        requests[2].Body!.ContainsKey("studentId").Should().BeFalse();
+        requests[3].Body!["actor"]!["type"]!.GetValue<string>().Should().Be("student");
+        requests.Should().OnlyContain(request => !request.HasCredentials);
+    }
+
+    [Fact]
+    public async Task StudentErrorsKeepTheirCodesAndHideUpstreamTextAsync()
+    {
+        using var factory = new VocabularyFactory();
+        factory.Handler.Status = 403;
+        factory.Handler.Code = "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN";
+        using var client = Client(factory);
+        var response = await client.PostAsync($"/api/vocabulary/notebook/items/{ItemId}/remove?studentId={StudentId}", Json("{}"));
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().Contain("VOCAB_NOTEBOOK_REMOVE_FORBIDDEN").And.Contain("老师加入的词只能由老师移除").And.NotContain("private upstream body");
+    }
+}

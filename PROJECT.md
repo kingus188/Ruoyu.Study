@@ -177,11 +177,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|----------|------|------|--------------|
 | User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON and incremental chat paths; no caller credentials forwarded; student UI uses direct detailed chat |
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
-| User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（必选新词范围/持续日常设置、每日学习/复习/判分/题目发音）；教材录音目录/播放链接/字节转发 `/api/textbook-audio/*`（无计划要求；字节路由匿名，以 Doctheca token 为能力）；逐遍收听上报与日历/每日明细（[ADR-0025](docs/adr/0025-server-learning-calendar.md)）；旧 `PUT /api/textbook-audio/listening/{sessionId}` 保留 |
+| User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（必选新词范围/持续日常设置、每日学习/复习/判分/题目发音）；教材录音目录/播放链接/字节转发 `/api/textbook-audio/*`（无计划要求；字节路由匿名，以 Doctheca token 为能力）；逐遍收听上报与日历/每日明细（[ADR-0025](docs/adr/0025-server-learning-calendar.md)）；旧 `PUT /api/textbook-audio/listening/{sessionId}` 保留；学生生词本 `/api/vocabulary/notebook*` 与 `.../students/{id}/notebook*`（actor=student，[ADR-0027](docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)） |
 | User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
-| Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；日常全班名单在 BFF 内逐人编排上述只读接口（最多 4 名学生并发） |
+| Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；日常全班名单在 BFF 内逐人编排上述只读接口（最多 4 名学生并发）；学生生词本查看/加词/移除（actor=teacher，ADR-0027） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
 | Teacher Portal API | Homework | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
@@ -197,7 +197,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback）、自助改密（POST /api/profile/password） |
 | Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
-| Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；内网匿名调用，ADR-0019 |
+| Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；内网匿名调用，ADR-0019。学生生词本 `/integration/vocabulary/search`、`/integration/meaning-submissions*`（搜索、投稿、查状态、投稿出题），Student 本地私钥签发的 RS256 服务令牌（`Lexarbor:Integration:*`，默认关闭，ADR-0027） |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
 | Mistake | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |

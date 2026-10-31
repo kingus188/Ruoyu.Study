@@ -840,6 +840,92 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabNotebookItemEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<short>("AddedBy")
+                        .HasColumnType("smallint")
+                        .HasColumnName("added_by");
+
+                    b.Property<Guid?>("AddedByTeacherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_teacher_id");
+
+                    b.Property<string>("BookId")
+                        .HasColumnType("text")
+                        .HasColumnName("book_id");
+
+                    b.Property<string>("Meaning")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("meaning");
+
+                    b.Property<string>("MeaningId")
+                        .HasColumnType("text")
+                        .HasColumnName("meaning_id");
+
+                    b.Property<string>("MeaningKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("meaning_key");
+
+                    b.Property<string>("PartOfSpeech")
+                        .HasColumnType("text")
+                        .HasColumnName("part_of_speech");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<string>("SubmissionId")
+                        .HasColumnType("text")
+                        .HasColumnName("submission_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("word");
+
+                    b.Property<string>("WordId")
+                        .HasColumnType("text")
+                        .HasColumnName("word_id");
+
+                    b.Property<string>("WordKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("word_key");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "AddedAt");
+
+                    b.HasIndex("StudentId", "WordKey", "MeaningKey")
+                        .IsUnique();
+
+                    b.ToTable("vocab_notebook_item", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_vocab_notebook_item_added_by", "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status = 2 AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabPlanChangeEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1112,6 +1198,17 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("Plan");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabNotebookItemEntity", b =>
+                {
+                    b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Student");
                 });

@@ -108,6 +108,18 @@ builder.Services.AddHttpClient<ILexarborClient, LexarborClient>()
 builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
 builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader>();
 builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
+// 学生生词本（ADR-0027）：Lexarbor 集成接口用本地服务身份签名（Lexarbor:Integration:*）。
+// 未启用时生词本搜索与投稿返回 503；已有条目、背单词与其余能力不受影响。
+builder.Services.AddSingleton(provider => LexarborIntegrationOptions.Read(provider.GetRequiredService<IConfiguration>()));
+builder.Services.AddTransient<LexarborServiceTokenHandler>();
+builder.Services.AddHttpClient(LexarborIntegrationClient.HttpClientName)
+    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5))
+    .AddHttpMessageHandler<LexarborServiceTokenHandler>();
+builder.Services.AddScoped<LexarborIntegrationClient>();
+builder.Services.AddScoped<IVocabularyNotebookCatalog>(provider => provider.GetRequiredService<LexarborIntegrationClient>());
+builder.Services.AddScoped<IVocabNotebookRepository, VocabNotebookRepository>();
+builder.Services.AddScoped<VocabularyNotebookService>();
+builder.Services.AddScoped<IVocabularyNotebookSource>(provider => provider.GetRequiredService<VocabularyNotebookService>());
 
 // Doctheca 教材录音只读适配（ADR-0021）：内网匿名调用，不带凭据、Cookie 或重定向；
 // 基地址来自 Consul/环境变量/appsettings 的 Doctheca:BaseUrl（空默认值 = 未配置，路由返回 503）。
@@ -181,6 +193,7 @@ app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");
 _ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyFsrsOptions>>().Value;
 _ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyErrorProneOptions>>().Value;
 _ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyLearningOptions>>().Value;
+_ = app.Services.GetRequiredService<LexarborIntegrationOptions>();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -201,6 +214,7 @@ app.MapSourceHandoffHttpEndpoints();
 app.MapTextbookAudioHttpEndpoints();
 app.MapListeningCalendar();
 app.MapVocabularyPlanHttpEndpoints();
+app.MapVocabularyNotebookHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();
 app.MapVocabularyPlanStatsHttpEndpoints();

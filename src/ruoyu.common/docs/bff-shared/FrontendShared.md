@@ -124,6 +124,7 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 | `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher + assistant 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `UploadZone.vue` | `data/UploadZone.vue` | props: `studentSelectionMode: 'selector' \| 'manual-input'`（默认 `'selector'`）；emits: `upload-success`、`need-select-student`（仅 selector 模式）、`view-record-list` | 图片上传区；selector 模式（user/assistant）通过 StudentSelector 选人，manual-input 模式作为死代码保留 | C/D 级第二批 |
 | `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`images-appended`、`resubmitted` | 上传记录详情（user + assistant 共用）；学生 ID 来源 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示并终止请求 | C/D 级第三批 |
+| `VocabularyNotebook.vue` | `data/VocabularyNotebook.vue` | props: `studentId: string`、`fetcher: (url, options?) => Promise<Response>`、`teacher?: boolean` | 学生生词本（ADR-0027）：搜索 Lexarbor 释义、加入、提交新释义审核、移除；`teacher` 切换到 Teacher Portal 路由并允许移除任何条目（user + teacher 共用） | ADR-0027 |
 
 ### composables/
 

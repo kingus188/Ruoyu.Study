@@ -19,4 +19,4 @@
 | Homework | [Homework 模块](./H/Homework.md), [一次性作业查询与批阅](./H/NormalHomeworkReview.md) | 教师给学生指派通用作业 / 打卡任务并查看、批阅提交 |
 | Daily | [教师日常：全班看板](./DailyRoster.md) | 全部管辖学生的背单词与听课文名单、提醒、学生详情与批量设置 |
 | Listening | [Listening calendar](./ListeningCalendar.md) — selected student daily listening and per-pass details |
-| Vocabulary | [背单词计划 BFF](./Vocabulary/TeacherVocabularyPlans.md), [学生词汇概览](./Vocabulary/TeacherVocabularyOverview.md), [学生易错词](./Vocabulary/TeacherVocabularyErrorProne.md), [计划进度与打卡](./Vocabulary/TeacherVocabularyPlanStatistics.md) | 教师创建、调整与交还持续学习设置管理权；学习记录由 Student 主责 |
+| Vocabulary | [背单词计划 BFF](./Vocabulary/TeacherVocabularyPlans.md), [学生词汇概览](./Vocabulary/TeacherVocabularyOverview.md), [学生易错词](./Vocabulary/TeacherVocabularyErrorProne.md), [计划进度与打卡](./Vocabulary/TeacherVocabularyPlanStatistics.md), [学生生词本](./Vocabulary/TeacherVocabularyNotebook.md) | 教师创建、调整与交还持续学习设置管理权；学习记录由 Student 主责 |

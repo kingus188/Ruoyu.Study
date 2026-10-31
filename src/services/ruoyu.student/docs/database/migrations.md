@@ -27,6 +27,7 @@
 | AddVocabularyDailyTasks | 2026-10-26 | `vocab_plan_day` 追加可空 `daily_tasks`，保存两组每日名单与真实进度；不回填已打卡历史，有名单时Down拒绝 |
 | AddVocabularyContinuousPlans | 2026-10-24 | `vocab_plan` 新增非空 `segments`（既有 book_id/unit_ids 原样转为单书段），`vocab_plan_day` 新增 `new_words_exhausted`；一次性把符合条件学生的最近 Completed 计划恢复为 Active 并写 reactivate 变更；存在多书段计划时Down拒绝 |
 | AddVocabularyReviewState | 2026-10-11 | 新增 `vocab_review_log.state_before/state_after` 可空 smallint 状态快照，无默认值/历史回填；迁移与启动收敛共用幂等补列 SQL，旧版本写方可继续写 NULL |
+| AddVocabularyNotebook | 2026-11-01 | 新增 `vocab_notebook_item` 表（学生生词本，ADR-0027）：(student_id, word_key, meaning_key) 唯一、定位/加入方 CHECK、学生级联删除；`DatabaseInitializer.GetTableCreationSql` 同步双轨建表。纯新增，不改已有数据；Down 只删除本表（丢失生词本条目，不影响记忆卡与学习记录） |
 
 `processing_entered_at` 由 PostgreSQL 触发器在 INSERT 为 Processing 或从其它状态转入 Processing 时写入，离开该状态时清空。扫描界限使用数据库时钟，不依赖应用节点时钟。迁移会锁定 `image_upload_record` 并为已有 Processing 行回填；部署前先停写、备份并评估锁等待。旧版本应用可忽略新增可空列，回退应用时保留列与触发器；若必须回退数据库结构，先停写与备份，再确认新扫描消费者已停用，不能在新消费者仍运行时执行 Down。
 

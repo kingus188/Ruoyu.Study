@@ -33,10 +33,11 @@ public sealed partial class VocabularyLearningService
             {
                 if (day.NewWordsExhausted) return VocabNextQuestionOutcome.Done("scope-exhausted");
                 var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
-                var keys = scope.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
+                var sources = await WithNotebookAsync(plan, scope, cancellationToken).ConfigureAwait(false);
+                var keys = sources.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
                 // Cards belong to the student across every historical date, plan and book.
                 var existing = await _cardRepository.FindExistingKeysAsync(plan.StudentId, keys, cancellationToken).ConfigureAwait(false);
-                var words = scope.Where(item => !existing.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
+                var words = sources.Where(item => !existing.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
                     .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal).ToList();
                 if (words.Count == 0)
                 {

@@ -46,6 +46,7 @@ public sealed partial class VocabularyLearningService
     private readonly VocabularyLearningOptions _options;
     private readonly ILogger<VocabularyLearningService>? _logger;
     private readonly Func<int, int> _pickIndex;
+    private readonly IVocabularyNotebookSource? _notebookSource;
 
     public VocabularyLearningService(
         IStudentProfileRepository studentRepository,
@@ -61,8 +62,10 @@ public sealed partial class VocabularyLearningService
         IUnitOfWork unitOfWork,
         IOptions<VocabularyLearningOptions> options,
         ILogger<VocabularyLearningService>? logger = null,
-        Func<int, int>? pickIndex = null)
+        Func<int, int>? pickIndex = null,
+        IVocabularyNotebookSource? notebookSource = null)
     {
+        _notebookSource = notebookSource;
         _studentRepository = studentRepository;
         _planRepository = planRepository;
         _planDayRepository = planDayRepository;
@@ -489,6 +492,23 @@ public sealed partial class VocabularyLearningService
 
     private Task<IReadOnlyList<VocabularyPlanScopeEntry>> ReadScopeAsync(VocabPlanModel plan, CancellationToken cancellationToken) =>
         VocabularyPlanScopeEntry.ReadAsync(_scopeEntryReader, plan.Segments, cancellationToken);
+
+    /// <summary>
+    /// 新词来源（ADR-0027）：生词本条目按加入先后排在 Plan Scope 之前，同卡键只保留第一次。
+    /// 调用方再按已有记忆卡过滤，所以已学过的生词本条目不会重新当新词。
+    /// 计划总词数与学习进度仍只按 Plan Scope 计算。
+    /// </summary>
+    private async Task<IReadOnlyList<VocabularyPlanScopeEntry>> WithNotebookAsync(
+        VocabPlanModel plan, IReadOnlyList<VocabularyPlanScopeEntry> scope, CancellationToken cancellationToken)
+    {
+        if (_notebookSource is null) return scope;
+        var notebook = await _notebookSource.ReadNewWordSourcesAsync(plan.StudentId, cancellationToken).ConfigureAwait(false);
+        if (notebook.Count == 0) return scope;
+        var seen = new HashSet<CardKey>();
+        return notebook.Concat(scope)
+            .Where(item => seen.Add(new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
+            .ToList();
+    }
 
     /// <summary>
     /// 范围内按书段顺序取下一个可学单词（无任何对应卡、无在途新词题），为其全部未学词义发题。

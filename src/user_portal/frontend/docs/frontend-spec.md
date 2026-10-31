@@ -10,6 +10,10 @@ The student listening calendar starts folded above textbook selection, showing a
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
+## Vocabulary notebook
+
+背单词的「生词本」页签使用共享组件 `@shared/components/data/VocabularyNotebook.vue`（与教师端共用，`teacher` 属性切换路由），行为与 BFF 契约见 [Notebook](../../docs/modules/Vocabulary/Notebook.md)（[ADR-0027](../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）。
+
 ## 技术栈
 
 | 项目 | 技术 |
@@ -91,7 +95,7 @@ PortalShell（共享布局）
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
    ├─ 错题（登录后默认）：UploadZone（错题上传）→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
-   ├─ 日常：DailyModules → 背单词（VocabularyLearning / VocabularyPlans / VocabularyStats）| 听课文（TextbookAudio）
+   ├─ 日常：DailyModules → 背单词（VocabularyLearning / VocabularyPlans / 生词本 @shared VocabularyNotebook / VocabularyStats）| 听课文（TextbookAudio）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
 ```
 

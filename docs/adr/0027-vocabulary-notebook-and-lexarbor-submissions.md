@@ -1,6 +1,6 @@
 # ADR-0027：学生生词本与 Lexarbor 释义投稿
 
-- 状态：Accepted（维护者 2026-11-01 确认业务规则；尚未实施）
+- 状态：Accepted（维护者 2026-11-01 确认业务规则；Lexarbor 侧随 [Lexarbor#331](https://github.com/philfanzhou/Lexarbor/pull/331) 合入，Ruoyu.Study 侧随本仓库同名变更实施）
 - 日期：2026-11-01
 - 上下文：Vocabulary Learning / Teaching Staff / 外部 Lexarbor
 - 修订范围：ADR-0019 第 3 条「Student 对 Lexarbor 只读匿名调用、不新增服务凭据」，仅对本 ADR 的投稿接口放开；其余 Lexarbor 边界、不可用语义与内容可变规则继续适用。ADR-0026 的「必须有新词范围」不变，本 ADR 只在新词来源前增加生词本。
@@ -73,9 +73,16 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - 审核前学生可能先学到不准确的释义；管理员改了释义文字时，学生要重新学一张新卡。
 - 被驳回的条目静默消失，学生不会知道原因。
 
-## 实施与验证要求
+## 实施
 
-实施拆为 Lexarbor 与 Ruoyu.Study 两组 Issue，先发布 Lexarbor。Ruoyu.Study 侧至少覆盖：
+- Lexarbor（[ADR-009](https://github.com/philfanzhou/Lexarbor/blob/main/docs/adr/ADR-009-meaning-submissions.md)、[API](https://github.com/philfanzhou/Lexarbor/blob/main/docs/api/MeaningSubmissions.md)）：投稿表、`/integration/vocabulary/search` 与 `/integration/meaning-submissions*`、管理端「投稿审核」、可选 AI 建议、补充词书跨书补足干扰项；投稿响应带与公共词条一致的 `wordKey`/`meaningKey`。
+- Student：表 `vocab_notebook_item`、生词本服务与接口、集成客户端与服务令牌（`Lexarbor:Integration:*`，默认关闭）、`Lexarbor:SupplementaryBookId` 过滤计划书单；待审词义以 `bookId = "lexarbor-submission"` 出题。契约见 [Student Notebook](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md)。
+- Portal：User Portal 与 Teacher Portal 的生词本 BFF；两端共用前端组件 `VocabularyNotebook`。
+- 测试环境启用需要先建补充词书、生成密钥对并配置两侧，见 [Student 部署](../../src/services/ruoyu.student/docs/development/Deployment.md#学生生词本lexarbor-集成)。
+
+## 验证要求
+
+至少覆盖：
 
 - 加词：引用已有释义、提交新投稿、待审投稿合并、重复加入不产生重复条目、教师再次加入改变加入方。
 - 权限：学生不能移除教师加入的条目；教师只能操作管辖的英语学生。
@@ -83,4 +90,3 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - 审核结果：通过未改、通过改字（新卡、旧卡停止出题）、驳回（静默移除、旧卡保留）。
 - Lexarbor 不可用时 503 且无状态变化。
 
-上线后同步 `PROJECT.md` 的服务通信表、Student 与两个 Portal 的模块与接口文档、数据库表文档。

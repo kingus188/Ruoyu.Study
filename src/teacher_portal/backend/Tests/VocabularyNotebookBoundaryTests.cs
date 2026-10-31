@@ -1,0 +1,167 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Moq;
+using Ruoyu.Study.MistakeReviewBff.Shared;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
+using TeacherWebApi.Database;
+using TeacherWebApi.Services;
+using Xunit;
+
+namespace TeacherWebApi.Tests;
+
+/// <summary>ADR-0027 教师管理学生生词本：只有管辖该学生的英语教师可访问，写入以 teacher actor 转发。</summary>
+public sealed class VocabularyNotebookBoundaryTests
+{
+    private static readonly Guid Teacher = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid Student = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid Other = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid Item = Guid.Parse("44444444-4444-4444-4444-444444444444");
+
+    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+    [Theory]
+    [InlineData("anonymous", 401)]
+    [InlineData("non-teacher", 403)]
+    [InlineData("no-english", 403)]
+    [InlineData("unmanaged", 403)]
+    public async Task DeniedTeachersNeverReachStudentAsync(string scenario, int status)
+    {
+        using var factory = new Factory();
+        if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Returns(false);
+        if (scenario == "no-english") factory.Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([1]);
+        if (scenario == "unmanaged") factory.Students.Setup(s => s.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([new StudentInfo { Id = Other.ToString() }]);
+        using var client = factory.Client(scenario != "anonymous");
+        ((int)(await client.GetAsync($"/api/admin/vocabulary/students/{Student}/notebook")).StatusCode).Should().Be(status);
+        ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
+        ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode).Should().Be(status);
+        if (scenario != "unmanaged")
+            ((int)(await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=apple")).StatusCode).Should().Be(status);
+        factory.Calls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"meaning\":\"b\"}")]
+    [InlineData("{\"word\":\"a\"}")]
+    [InlineData("[]")]
+    public async Task InvalidRequestsNeverReachStudentAsync(string body)
+    {
+        using var factory = new Factory();
+        using var client = factory.Client();
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items", Json(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.GetAsync("/api/admin/vocabulary/students/garbage/notebook")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/garbage/remove", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WritesAreForwardedAsTheVerifiedTeacherAsync()
+    {
+        using var factory = new Factory();
+        using var client = factory.Client();
+        (await client.GetAsync($"/api/admin/vocabulary/students/{Student}/notebook")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=Seren")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items",
+            Json("{\"word\":\"apple\",\"meaningId\":\"m1\",\"actor\":{\"type\":\"student\"}}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        factory.Calls.Should().Equal(
+            $"/api/vocabulary/students/{Student}/notebook",
+            "/api/vocabulary/notebook/search?keyword=Seren",
+            $"/api/vocabulary/students/{Student}/notebook/items",
+            $"/api/vocabulary/students/{Student}/notebook/items/{Item}/remove");
+        foreach (var body in factory.Bodies)
+        {
+            body!["actor"]!["type"]!.GetValue<string>().Should().Be("teacher");
+            body["actor"]!["teacherId"]!.GetValue<string>().Should().Be(Teacher.ToString());
+        }
+        factory.Bodies.Should().HaveCount(2);
+        factory.CredentialSeen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task StudentErrorsAreMappedWithoutUpstreamTextAsync()
+    {
+        using var factory = new Factory
+        {
+            Reply = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)
+            {
+                Content = new StringContent("{\"success\":false,\"code\":\"VOCAB_NOTEBOOK_ITEM_NOT_FOUND\",\"message\":\"secret\"}")
+            })
+        };
+        using var client = factory.Client();
+        var response = await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"));
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_NOTEBOOK_ITEM_NOT_FOUND").And.NotContain("secret");
+    }
+
+    private sealed class Factory : WebApplicationFactory<Program>
+    {
+        public Mock<TeacherDbService> Teachers { get; } = new(Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
+        public Mock<ISubjectResolver> Subjects { get; } = new();
+        public Mock<IStudentInfoFetcher> Students { get; } = new();
+        public List<string> Calls { get; } = [];
+        public List<JsonObject?> Bodies { get; } = [];
+        public bool CredentialSeen { get; private set; }
+        public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Reply { get; set; } = (_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"success\":true,\"data\":{\"items\":[]}}") });
+
+        public Factory()
+        {
+            Teachers.Setup(d => d.IsTeacherByUserId(Teacher.ToString())).Returns(true);
+            Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([3]);
+            Students.Setup(s => s.FetchAsync(Teacher.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync([new StudentInfo { Id = Student.ToString(), Name = "Fixture" }]);
+        }
+
+        public HttpClient Client(bool loggedIn = true)
+        {
+            var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            if (loggedIn) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+                new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(claims: [new Claim("sub", Teacher.ToString())])));
+            return client;
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+            var database = "vocabulary-notebook-" + Guid.NewGuid();
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<TeacherDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>(); services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(database));
+                services.RemoveAll<TeacherDbService>(); services.AddSingleton(Teachers.Object);
+                services.RemoveAll<ISubjectResolver>(); services.AddSingleton(Subjects.Object);
+                services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
+                services.AddHttpClient<VocabularyNotebookProxyService>().ConfigurePrimaryHttpMessageHandler(() => new Handler(this));
+                services.AddAuthentication(BoundaryTestAuthHandler.AuthenticationScheme).AddScheme<AuthenticationSchemeOptions, BoundaryTestAuthHandler>(BoundaryTestAuthHandler.AuthenticationScheme, null);
+            });
+        }
+
+        private sealed class Handler(Factory factory) : HttpMessageHandler
+        {
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            {
+                factory.Calls.Add(request.RequestUri!.PathAndQuery);
+                if (request.Content != null) factory.Bodies.Add(JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject);
+                factory.CredentialSeen |= request.Headers.Any(h => h.Key.Contains("Authorization", StringComparison.OrdinalIgnoreCase));
+                return await factory.Reply(request, ct);
+            }
+        }
+    }
+}

@@ -149,17 +149,32 @@ public sealed class LexarborScopeEntryReader : IVocabularyScopeEntryReader
 /// 词/词义/单元目标不存在（404）或单元内候选不足（422）返回 null（调用方按
 /// “带 unitId 重试一次→跳过”处理）；词库不可用抛 VocabCatalogUnavailableException。
 /// </summary>
+/// <remarks>
+/// 书 ID 为 VocabNotebook.SubmissionBookId 的生词本待审词义（ADR-0027）改走 Lexarbor 投稿出题，
+/// MeaningId 即投稿 ID；投稿被驳回或通过时改了字返回 null。
+/// </remarks>
 public sealed class LexarborQuestionGenerator : IVocabularyQuestionGenerator
 {
     private readonly ILexarborClient _client;
+    private readonly LexarborIntegrationClient? _integration;
 
-    public LexarborQuestionGenerator(ILexarborClient client)
+    public LexarborQuestionGenerator(ILexarborClient client, LexarborIntegrationClient? integration = null)
     {
         _client = client;
+        _integration = integration;
     }
 
     public async Task<VocabGeneratedQuestion?> CreateAsync(VocabQuestionSpec spec, CancellationToken cancellationToken = default)
     {
+        if (spec.BookId == VocabNotebook.SubmissionBookId)
+        {
+            if (_integration is null) throw new VocabCatalogUnavailableException();
+            var submitted = await _integration.CreateSubmissionQuestionAsync(spec.MeaningId, spec.ChineseToEnglish, cancellationToken).ConfigureAwait(false);
+            return submitted is null ? null : new VocabGeneratedQuestion(
+                submitted.Word,
+                submitted.Options.Select(option => new VocabGeneratedOption(option.Meaning, option.IsCorrect)).ToList());
+        }
+
         LexarborQuestion question;
         try
         {

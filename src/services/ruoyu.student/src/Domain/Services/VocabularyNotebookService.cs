@@ -1,0 +1,310 @@
+using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+
+namespace Ruoyu.Study.Student.Domain.Services;
+
+/// <summary>
+/// 学生生词本（ADR-0027）。每个 Student 一本；学生或其英语教师按拼写搜索 Lexarbor 全库，
+/// 选中已有释义直接引用，全库都没有时填写词性与中文释义提交 Lexarbor 审核。
+/// 条目与 Memory Card 同键：已学过的词义加入后只出现在清单里，不会重新当新词。
+/// 审核结果在读取生词本与安排当日新词时同步：通过且未改字 → 指向正式释义；
+/// 通过但改了单词或释义 → 改指新词义（原卡保留为历史）；驳回 → 静默移除。
+/// 学生只能移除自己加入的条目，教师可以移除任何条目；教师再次加入同一条目时加入方改为教师。
+/// </summary>
+public sealed class VocabularyNotebookService : IVocabularyNotebookSource
+{
+    private const int LookupChunkSize = 100;
+
+    private readonly IStudentProfileRepository _studentRepository;
+    private readonly IVocabNotebookRepository _notebookRepository;
+    private readonly IMemoryCardRepository _cardRepository;
+    private readonly IVocabularyNotebookCatalog _catalog;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<VocabularyNotebookService>? _logger;
+
+    public VocabularyNotebookService(
+        IStudentProfileRepository studentRepository,
+        IVocabNotebookRepository notebookRepository,
+        IMemoryCardRepository cardRepository,
+        IVocabularyNotebookCatalog catalog,
+        IUnitOfWork unitOfWork,
+        ILogger<VocabularyNotebookService>? logger = null)
+    {
+        _studentRepository = studentRepository;
+        _notebookRepository = notebookRepository;
+        _cardRepository = cardRepository;
+        _catalog = catalog;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
+    }
+
+    /// <summary>生词本清单，最近加入的在前；先尽力同步审核结果。</summary>
+    public async Task<IReadOnlyList<VocabNotebookEntry>> ListAsync(Guid studentId, CancellationToken cancellationToken = default)
+    {
+        await RequireStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
+        await TrySyncPendingAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var items = await _notebookRepository.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var learned = items.Count == 0
+            ? []
+            : await _cardRepository.FindExistingKeysAsync(studentId, items.Select(item => item.Key).ToList(), cancellationToken).ConfigureAwait(false);
+        return items
+            .OrderByDescending(item => item.AddedAt)
+            .ThenBy(item => item.Id)
+            .Select(item => new VocabNotebookEntry(item, learned.Contains(item.Key)))
+            .ToList();
+    }
+
+    public Task<IReadOnlyList<VocabCatalogMeaning>> SearchAsync(string? keyword, CancellationToken cancellationToken = default)
+    {
+        var text = Required(keyword, VocabNotebook.MaxWordLength);
+        return _catalog.SearchAsync(text, cancellationToken);
+    }
+
+    /// <summary>引用一条已有释义。Lexarbor 搜索不到这条释义（已删或所在书停用）→ VocabNotebookMeaningNotFoundException。</summary>
+    public async Task<VocabNotebookEntry> AddExistingAsync(
+        Guid studentId, VocabNotebookActor actor, string? word, string? meaningId, CancellationToken cancellationToken = default)
+    {
+        var spelling = Required(word, VocabNotebook.MaxWordLength);
+        var id = Required(meaningId, 128);
+        await RequireStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var matches = await _catalog.SearchAsync(spelling, cancellationToken).ConfigureAwait(false);
+        var meaning = matches.FirstOrDefault(match => match.MeaningId == id)
+            ?? throw new VocabNotebookMeaningNotFoundException();
+        var item = NewItem(studentId, actor, meaning.WordKey, meaning.MeaningKey, meaning.Word, meaning.PartOfSpeech, meaning.Meaning);
+        Locate(item, meaning.BookId, meaning.WordId, meaning.MeaningId);
+        return await UpsertAsync(item, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 提交全库都没有的释义。Lexarbor 合并等价投稿；补充词书里已有同一释义时投稿直接为已通过。
+    /// </summary>
+    public async Task<VocabNotebookEntry> SubmitAsync(
+        Guid studentId, VocabNotebookActor actor, string? word, string? partOfSpeech, string? meaning,
+        CancellationToken cancellationToken = default)
+    {
+        var spelling = Required(word, VocabNotebook.MaxWordLength);
+        var definition = Required(meaning, VocabNotebook.MaxMeaningLength);
+        var pos = Optional(partOfSpeech, VocabNotebook.MaxPartOfSpeechLength);
+        await RequireStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var submission = await _catalog.SubmitAsync(spelling, pos, definition, cancellationToken).ConfigureAwait(false);
+        if (submission.Status == VocabSubmissionStatus.Rejected)
+        {
+            // Lexarbor answers a new pending submission for a rejected definition; a rejected answer is not expected.
+            throw new VocabCatalogUnavailableException();
+        }
+
+        var item = submission.Status == VocabSubmissionStatus.Approved
+            ? ApprovedItem(studentId, actor, submission)
+            : PendingItem(studentId, actor, submission);
+        return await UpsertAsync(item, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RemoveAsync(Guid studentId, VocabNotebookActor actor, Guid itemId, CancellationToken cancellationToken = default)
+    {
+        var item = await _notebookRepository.FindAsync(studentId, itemId, cancellationToken).ConfigureAwait(false)
+            ?? throw new VocabNotebookItemNotFoundException();
+        if (actor.Type == VocabNotebookActorType.Student && item.AddedBy == VocabNotebookActorType.Teacher)
+        {
+            throw new VocabNotebookRemovalForbiddenException();
+        }
+
+        await _notebookRepository.RemoveAsync(item, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<VocabularyPlanScopeEntry>> ReadNewWordSourcesAsync(Guid studentId, CancellationToken cancellationToken = default)
+    {
+        await TrySyncPendingAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var items = await _notebookRepository.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
+        return items
+            .OrderBy(item => item.AddedAt)
+            .ThenBy(item => item.Id)
+            .Select(ToSource)
+            .ToList();
+    }
+
+    /// <summary>
+    /// 待审条目出题时以 SubmissionBookId 代替书 ID，词与词义 ID 都是投稿 ID；出题端口据此改走投稿出题。
+    /// </summary>
+    private static VocabularyPlanScopeEntry ToSource(VocabNotebookItemModel item) => item.Status == VocabNotebookItemStatus.Pending
+        ? new(VocabNotebook.SubmissionBookId, false,
+            new VocabularyScopeEntry(item.SubmissionId!, item.WordKey, item.SubmissionId!, item.MeaningKey, null))
+        : new(item.BookId!, false,
+            new VocabularyScopeEntry(item.WordId!, item.WordKey, item.MeaningId!, item.MeaningKey, null));
+
+    private async Task TrySyncPendingAsync(Guid studentId, CancellationToken cancellationToken)
+    {
+        var items = await _notebookRepository.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var pending = items.Where(item => item.Status == VocabNotebookItemStatus.Pending && item.SubmissionId is not null).ToList();
+        if (pending.Count == 0) return;
+        var results = new Dictionary<string, VocabMeaningSubmission>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var chunk in pending.Select(item => item.SubmissionId!).Distinct(StringComparer.Ordinal).Chunk(LookupChunkSize))
+            {
+                foreach (var submission in await _catalog.LookupAsync(chunk, cancellationToken).ConfigureAwait(false))
+                    results[submission.Id] = submission;
+            }
+        }
+        catch (VocabCatalogUnavailableException)
+        {
+            // Only the lookup can fail, before any row changed; the snapshot stays as it was.
+            _logger?.LogWarning("Vocabulary notebook review results could not be synchronized for student {StudentId}.", studentId);
+            return;
+        }
+
+        var changed = false;
+        foreach (var item in pending)
+        {
+            if (!results.TryGetValue(item.SubmissionId!, out var submission) || submission.Status == VocabSubmissionStatus.Pending)
+                continue;
+            changed = true;
+            await _notebookRepository.RemoveAsync(item, cancellationToken).ConfigureAwait(false);
+            if (submission.Status == VocabSubmissionStatus.Rejected) continue;
+            var approved = ApprovedItem(studentId, new VocabNotebookActor(item.AddedBy, item.AddedByTeacherId), submission);
+            approved.Id = item.Id;
+            approved.AddedAt = item.AddedAt;
+            // Flush the removal first: an unchanged definition keeps the same key.
+            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await MergeAsync(approved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (changed) await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<VocabNotebookEntry> UpsertAsync(VocabNotebookItemModel item, CancellationToken cancellationToken)
+    {
+        var stored = await MergeAsync(item, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var learned = await _cardRepository.FindExistingKeysAsync(item.StudentId, [stored.Key], cancellationToken).ConfigureAwait(false);
+        return new VocabNotebookEntry(stored, learned.Contains(stored.Key));
+    }
+
+    /// <summary>
+    /// 同键条目已存在时合并：已审核的定位优先于待审投稿；教师加入覆盖学生加入；保留最早加入时间。
+    /// </summary>
+    private async Task<VocabNotebookItemModel> MergeAsync(VocabNotebookItemModel item, CancellationToken cancellationToken)
+    {
+        var existing = await _notebookRepository.FindByKeyAsync(item.StudentId, item.Key, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            await _notebookRepository.AddAsync(item, cancellationToken).ConfigureAwait(false);
+            return item;
+        }
+
+        var changed = false;
+        if (item.Status == VocabNotebookItemStatus.Ready && existing.Status == VocabNotebookItemStatus.Pending)
+        {
+            existing.Status = VocabNotebookItemStatus.Ready;
+            existing.SubmissionId = null;
+            Locate(existing, item.BookId!, item.WordId!, item.MeaningId!);
+            existing.Word = item.Word;
+            existing.PartOfSpeech = item.PartOfSpeech;
+            existing.Meaning = item.Meaning;
+            changed = true;
+        }
+
+        if (item.AddedBy == VocabNotebookActorType.Teacher && existing.AddedBy == VocabNotebookActorType.Student)
+        {
+            existing.AddedBy = VocabNotebookActorType.Teacher;
+            existing.AddedByTeacherId = item.AddedByTeacherId;
+            changed = true;
+        }
+
+        if (item.AddedAt < existing.AddedAt)
+        {
+            existing.AddedAt = item.AddedAt;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            existing.UpdatedAt = DateTimeOffset.UtcNow;
+            await _notebookRepository.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
+        }
+
+        return existing;
+    }
+
+    private static VocabNotebookItemModel ApprovedItem(Guid studentId, VocabNotebookActor actor, VocabMeaningSubmission submission)
+    {
+        var item = NewItem(studentId, actor,
+            submission.ResultWordKey ?? submission.WordKey,
+            submission.ResultMeaningKey ?? submission.MeaningKey,
+            submission.ResultWord ?? submission.Word,
+            submission.ResultPartOfSpeech ?? submission.PartOfSpeech,
+            submission.ResultMeaning ?? submission.Meaning);
+        if (submission.ResultBookId is null || submission.ResultWordId is null || submission.ResultMeaningId is null)
+            throw new VocabCatalogUnavailableException();
+        Locate(item, submission.ResultBookId, submission.ResultWordId, submission.ResultMeaningId);
+        return item;
+    }
+
+    private static VocabNotebookItemModel PendingItem(Guid studentId, VocabNotebookActor actor, VocabMeaningSubmission submission)
+    {
+        var item = NewItem(studentId, actor, submission.WordKey, submission.MeaningKey,
+            submission.Word, submission.PartOfSpeech, submission.Meaning);
+        item.Status = VocabNotebookItemStatus.Pending;
+        item.SubmissionId = submission.Id;
+        return item;
+    }
+
+    private static VocabNotebookItemModel NewItem(
+        Guid studentId, VocabNotebookActor actor, string wordKey, string meaningKey, string word, string? partOfSpeech, string meaning)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new VocabNotebookItemModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            WordKey = wordKey,
+            MeaningKey = meaningKey,
+            Word = word,
+            PartOfSpeech = string.IsNullOrWhiteSpace(partOfSpeech) ? null : partOfSpeech,
+            Meaning = meaning,
+            AddedBy = actor.Type,
+            AddedByTeacherId = actor.Type == VocabNotebookActorType.Teacher ? actor.TeacherId : null,
+            AddedAt = now,
+            UpdatedAt = now,
+        };
+    }
+
+    private static void Locate(VocabNotebookItemModel item, string bookId, string wordId, string meaningId)
+    {
+        item.Status = VocabNotebookItemStatus.Ready;
+        item.BookId = bookId;
+        item.WordId = wordId;
+        item.MeaningId = meaningId;
+        item.SubmissionId = null;
+    }
+
+    private async Task RequireStudentAsync(Guid studentId, CancellationToken cancellationToken)
+    {
+        if (!await _studentRepository.ExistsAsync(studentId, cancellationToken).ConfigureAwait(false))
+            throw new VocabStudentNotFoundException();
+    }
+
+    private static string Required(string? value, int maxLength)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0 || trimmed.Length > maxLength) throw new VocabNotebookInvalidException();
+        return trimmed;
+    }
+
+    private static string? Optional(string? value, int maxLength)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > maxLength) throw new VocabNotebookInvalidException();
+        return trimmed;
+    }
+}
+
+public sealed class VocabNotebookInvalidException() : Exception("The notebook word or meaning is missing or too long.");
+
+public sealed class VocabNotebookItemNotFoundException() : Exception("The notebook item was not found.");
+
+public sealed class VocabNotebookMeaningNotFoundException() : Exception("The catalog meaning was not found.");
+
+public sealed class VocabNotebookRemovalForbiddenException() : Exception("A student cannot remove a word a teacher added.");

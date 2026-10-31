@@ -263,6 +263,8 @@ PortalShell（共享布局）
 
 背单词概览中的独立易错词区域显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 
+易错词下方显示所选学生的生词本（共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
+
 ### 4.6 计划进度与打卡统计
 
 统计只在日常概览与学习设置详情读取；作业列表不再补充背单词参数、统计或展示旧计划。学生切换、退出和卸载仍取消并拒绝迟到结果，普通作业与周期打卡详情保持。完整合同见[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)。

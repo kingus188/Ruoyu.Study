@@ -1,0 +1,71 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+const {createRequire}=require('node:module'),root=path.resolve(__dirname,'../..'),portal=createRequire(path.join(root,'src/user_portal/frontend/package.json'))
+const ts=portal('typescript'),vue=portal('vue'),compiler=portal('@vue/compiler-sfc'),{renderToString}=portal('@vue/server-renderer')
+const flush=async()=>{for(let i=0;i<12;i++){await new Promise(r=>setImmediate(r));await vue.nextTick()}}
+const reply=data=>new Response(JSON.stringify({success:true,data}),{status:200})
+const failure=(status,message)=>new Response(JSON.stringify({success:false,errorCode:'X',message}),{status})
+const item=(id,extra={})=>({id,wordKey:'apple',meaningKey:'苹果',word:'apple',partOfSpeech:'n.',meaning:'苹果',status:'ready',addedBy:'student',addedAt:'2026-11-01T00:00:00Z',learned:false,...extra})
+const match=(id,word,meaning)=>({wordId:'w-'+word,word,wordKey:word,phoneticUk:null,phoneticUs:'ˈæpl',bookId:'b',bookName:'七年级上册',meaningId:id,partOfSpeech:'n.',meaning,meaningKey:meaning})
+// ADR-0027 shared notebook panel: the same SFC serves the student page and the teacher's student view.
+function page(teacher,handler){
+ const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body?JSON.parse(options.body):null});return handler(url,options)}})
+ const filename=path.join(root,'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
+ const script=compiler.compileScript(descriptor,{id:'vocabulary-notebook'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'vocabulary-notebook',compilerOptions:{bindingMetadata:script.bindings}})
+ assert.deepEqual(template.errors,[])
+ const context=vm.createContext({exports:{},AbortController,Date})
+ function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
+ const scope=vue.effectScope(),ui=scope.run(()=>evaluate(script.content).default.setup(props,{expose(){},emit(){}})),render=evaluate(template.code).render
+ return{props,ui,calls,html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
+}
+
+for(const teacher of [false,true])test(`${teacher?'teacher':'student'} routes cover list, search, add and remove`,async()=>{
+ let items=[item('i1',{addedBy:'teacher',status:'pending',learned:true})]
+ const p=page(teacher,(url,options)=>{
+  if(url.includes('/search'))return Promise.resolve(reply({items:[match('m1','apple','苹果'),match('m2','apple','苹果树')]}))
+  if(options.method==='POST'&&url.includes('/remove')){items=[];return Promise.resolve(reply(null))}
+  if(options.method==='POST'){items=[...items,item('i2',{meaning:'苹果树',meaningKey:'苹果树'})];return Promise.resolve(reply(items[1]))}
+  return Promise.resolve(reply({items}))
+ })
+ await flush()
+ const base=teacher?'api/admin/vocabulary/students/student-a/notebook':'/api/vocabulary/notebook'
+ assert.ok(p.calls[0].url.startsWith(base))
+ let html=await p.html()
+ assert.match(html,/审核中/);assert.match(html,/已学/);assert.match(html,/老师加入/)
+ assert.equal(/移除 apple/.test(html),teacher,'only a teacher can remove a teacher-added word')
+ p.ui.keyword.value='Apple';await p.ui.search();await flush()
+ assert.ok(p.calls.at(-1).url.includes(teacher?'api/admin/vocabulary/notebook/search?keyword=Apple':'/api/vocabulary/notebook/search?studentId=student-a&keyword=Apple'))
+ html=await p.html();assert.match(html,/已在生词本/);assert.match(html,/七年级上册/)
+ await p.ui.addExisting(p.ui.groups.value[0].meanings[1]);await flush()
+ const add=p.calls.find(call=>call.method==='POST')
+ assert.ok(add.url.startsWith(teacher?base+'/items':'/api/vocabulary/notebook/items?studentId=student-a'))
+ assert.deepEqual(add.body,{word:'apple',meaningId:'m2'})
+ assert.equal(p.ui.items.value.length,2)
+ if(teacher){await p.ui.remove(p.ui.items.value[0]);await flush();assert.ok(p.calls.some(call=>call.url===base+'/items/i1/remove'))}
+ p.dispose()
+})
+
+test('an unknown word opens the submission form and posts the definition for review',async()=>{
+ const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?reply(item('i3')):reply({items:[]})))
+ await flush();p.ui.keyword.value=' serendipity ';await p.ui.search();await flush()
+ assert.equal(p.ui.showSubmit.value,true);assert.equal(p.ui.draft.word,'serendipity')
+ assert.match(await p.html(),/经管理员审核/)
+ p.ui.draft.meaning=' 意外发现 ';p.ui.draft.partOfSpeech='n.';await p.ui.submit();await flush()
+ assert.deepEqual(p.calls.find(call=>call.method==='POST').body,{word:'serendipity',meaning:'意外发现',partOfSpeech:'n.'})
+ assert.equal(p.ui.showSubmit.value,false);assert.match(p.ui.notice.value,/审核前就可以先学/)
+ p.dispose()
+})
+
+test('server messages are shown and a failed add keeps the form open',async()=>{
+ const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?failure(503,'词库暂时不可用，请重试'):reply({items:[]})))
+ await flush();p.ui.keyword.value='zeal';await p.ui.search();await flush();p.ui.draft.meaning='热情';await p.ui.submit();await flush()
+ assert.equal(p.ui.error.value,'词库暂时不可用，请重试');assert.equal(p.ui.showSubmit.value,true)
+ p.dispose()
+})
+
+test('switching students discards a late list and clears the search',async()=>{
+ let resolve;const pending=new Promise(r=>resolve=r)
+ const p=page(false,url=>url.includes('student-a')&&!url.includes('search')?pending:Promise.resolve(reply({items:[item('b1')]})))
+ p.ui.keyword.value='apple';p.props.studentId='student-b';await flush();resolve(reply({items:[item('a1'),item('a2')]}));await flush()
+ assert.deepEqual(p.ui.items.value.map(entry=>entry.id),['b1']);assert.equal(p.ui.keyword.value,'')
+ p.dispose()
+})

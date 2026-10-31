@@ -29,6 +29,7 @@ public class StudentDbContext : DbContext
     public DbSet<VocabIssuedQuestionEntity> VocabIssuedQuestions => Set<VocabIssuedQuestionEntity>();
     public DbSet<VocabAttemptEntity> VocabAttempts => Set<VocabAttemptEntity>();
     public DbSet<TextbookListeningSessionEntity> TextbookListeningSessions => Set<TextbookListeningSessionEntity>();
+    public DbSet<VocabNotebookItemEntity> VocabNotebookItems => Set<VocabNotebookItemEntity>();
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -214,6 +215,24 @@ public class StudentDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.StudentId, e.StartedAt });
             entity.HasIndex(e => e.VisitId);
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VocabNotebookItemEntity>(entity =>
+        {
+            entity.ToTable("vocab_notebook_item", table =>
+            {
+                table.HasCheckConstraint("CK_vocab_notebook_item_location",
+                    "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status = 2 AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
+                table.HasCheckConstraint("CK_vocab_notebook_item_added_by",
+                    "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
+            });
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.StudentId, e.WordKey, e.MeaningKey }).IsUnique();
+            entity.HasIndex(e => new { e.StudentId, e.AddedAt });
             entity.HasOne(e => e.Student)
                   .WithMany()
                   .HasForeignKey(e => e.StudentId)

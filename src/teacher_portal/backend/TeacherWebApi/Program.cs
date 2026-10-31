@@ -98,6 +98,11 @@ builder.Services.AddHttpClient<VocabularyStatisticsProxyService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 }).AddHttpMessageHandler<StudentStatisticsHandler>();
+builder.Services.AddHttpClient<VocabularyNotebookProxyService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+});
 builder.Services.AddScoped<TeacherVocabularyAuthorization>();
 builder.Services.AddScoped<DailyRosterService>();
 
