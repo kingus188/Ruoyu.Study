@@ -25,7 +25,7 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - **Teaching Staff → Learner**：Staff Membership 决定教职人员身份；Learner 仍独立拥有 Student。
 - **Teaching Staff → Mistake Learning**：Staff 以 reviewer 身份审核 Mistake Item，不取得其所有权。
 - **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。教师身份、管辖学生与学科权限由 Teacher Portal BFF 在请求边界校验（PD-006 方案 A，参见 [ADR-0002](docs/adr/0002-homework-identity-authority.md)）。
-- **Teaching Staff → Vocabulary Learning**：Teacher 指派、接管或修改学生的词汇学习计划，不取得学习记录所有权；教师身份、英语学科与管辖学生校验由 Teacher Portal 在请求边界完成。
+- **Teaching Staff → Vocabulary Learning**：Teacher 指派、接管或修改学生的词汇学习计划，并可为学生的生词本加词或移除条目，不取得学习记录所有权；教师身份、英语学科与管辖学生校验由 Teacher Portal 在请求边界完成。
 - **Storage Audit → Learner / Mistake Learning / Homework**：Storage Audit 通过三域完整不可变引用快照形成只读观察，不改写业务主数据。外部Ruoyu.Admin消费[StorageReferences v1](./docs/integrations/StorageReferences.md)；任一缺失/不全必须整体失败，capture时未观察到引用不证明未来无引用或授予物理删除。改变三域图片路径/永久pins/引用合同须同步实际Admin消费者。
 - **Question Catalog 与 Mistake Learning**：Question Catalog 已迁出为独立仓库 Quaestura（ADR-0011），迁出前与 Mistake Learning 即无直接集成，也无本仓库消费方；Question 是可复用内容，Mistake Item 是学习者特定记录。
 - **Document Library 与 Question Catalog**：二者已分别迁出为独立仓库 Doctheca（ADR-0012）与 Quaestura（ADR-0011）；迁出前后均无已实施的导入契约，不建立规划依赖。
@@ -49,7 +49,7 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 - `ruoyu.common`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。
 - StructaDoc（独立仓库）是 Document Library 的外部解析适配：Document File 原件与 Document Parse 产物由 StructaDoc 主责存储，Document Library 保留引用、Parse Block/Parse Image 本地副本、搜索与元数据分析（ADR-0009）。Document Library 已迁出为独立仓库 Doctheca（ADR-0012），该解析适配关系现完全存在于两个外部仓库之间。Mistake Learning 另经其专用非归档 layout 端点直接消费 StructaDoc 的版面检测（ADR-0023）：Student 保留原件与不可变快照，Mistake 拥有版面作业与接受的结果，StructaDoc 对该路由不归档任何内容。
 - Doctheca（独立仓库，Document Library，ADR-0012）拥有教材录音及其结构挂接：Student 与 User Portal 仅经其内部 API 提供[只读目录、播放链接与字节转发](./src/services/ruoyu.student/docs/modules/TextbookAudio.md)（ADR-0021），属于对外部产品的消费关系，不构成上下文关系，也不改变词汇学习的数据主责。学生的听课记录（逐遍内容时长、有效性与日历打卡）由 Student 保存，只引用 Doctheca 的 ID 并在创建时快照名称（ADR-0022）。
-- Lexarbor（独立仓库，ADR-0004）是 Vocabulary Learning 的外部词库消费：Student 经内网匿名调用其公共只读词表与出题接口，属于对外部产品的消费关系，不构成上下文关系；词汇学习不可用时的影响范围与降级语义见 [ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)。
+- Lexarbor（独立仓库，ADR-0004）是 Vocabulary Learning 的外部词库消费：Student 经内网匿名调用其公共只读词表与出题接口，属于对外部产品的消费关系，不构成上下文关系；词汇学习不可用时的影响范围与降级语义见 [ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)。生词本的释义投稿以服务身份写入 Lexarbor，投稿不携带学生身份（[ADR-0027](./docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)，尚未实施）。
 
 ## Decisions
 
@@ -64,3 +64,4 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 
 - [ADR-0025: Server Beijing dates and per-pass listening](./docs/adr/0025-server-learning-calendar.md)
 - [ADR-0026：背单词计划必须有新词范围](./docs/adr/0026-vocabulary-plan-requires-book.md)
+- [ADR-0027：学生生词本与 Lexarbor 释义投稿](./docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)

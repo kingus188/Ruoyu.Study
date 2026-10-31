@@ -12,6 +12,22 @@ _Avoid_: Homework、Periodic Check-In
 新词来源：按顺序排列的一到多本词书，每本书可以限定单元。范围内新词学完后两组都从已学词安排，直到追加词书或单元。Scope Expansion 指追加书、追加单元或把部分单元改为整本书；删除、换书和调整顺序都不是扩大。
 _Avoid_: Book、Range
 
+**Vocabulary Notebook**:
+每个 Student 一本的生词本，由学生本人或其英语教师手动加入词义；其中尚无 Memory Card 的词义优先作为新词学习。它不是 Plan Scope 的一段，不计入计划总词数与 Learning Progress。
+_Avoid_: Plan Scope、Error-prone Meaning、自定义词书
+
+**Notebook Item**:
+Vocabulary Notebook 中的一个词义，与 Memory Card 同样按单词和释义识别，并记录由学生还是教师加入。学生只能移除自己加入的条目，教师可以移除任何条目；移除不影响记忆卡与复习。
+_Avoid_: Memory Card、Vocabulary Entry
+
+**Meaning Submission**:
+Lexarbor 全库都没有的词义，由加词的学生或教师填写词性与中文释义后提交 Lexarbor 管理员审核。审核前只有该生词本的学生能学；通过后进入 Supplementary Book，被驳回则静默移出生词本。
+_Avoid_: 自定义词书、Mistake Item
+
+**Supplementary Book**:
+Lexarbor 中唯一一本收纳审核通过的 Meaning Submission 的词书；可被搜索引用和出题，但不能作为 Plan Scope。
+_Avoid_: Vocabulary Notebook、自定义词书
+
 **Plan Controller**:
 当前拥有 Vocabulary Learning Plan 控制权的主体：学生自建且未被教师调整的为 Student；教师新建、调整过或接管过的为 Teacher。学生对 Student 控制的设置可改全部参数；对 Teacher 控制的设置只能扩大新词范围或调高每组词数。
 _Avoid_: Teacher、Staff Membership
@@ -33,11 +49,11 @@ _Avoid_: Daily Submission、Practice
 _Avoid_: New Learning、Plan Day、Session
 
 **Plan Day / Check-in Day**:
-Vocabulary Learning Plan 在服务端北京时间日历上的一日学习单位，保存两组固定名单：今日学习优先新词、不足用已学词补位，今日复习独立安排已学词；两组各以每组词数为上限，到期优先，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
+Vocabulary Learning Plan 在服务端北京时间日历上的一日学习单位，保存两组固定名单：今日学习优先新词（先 Vocabulary Notebook、后 Plan Scope）、不足用已学词补位，今日复习独立安排已学词；两组各以每组词数为上限，到期优先，旧词互不重复且优先保证独立复习组。有实际任务且两组均完成才算打卡，无任务日不自动打卡。
 _Avoid_: Daily Submission、Periodic Check-In
 
 **Extra Learning Batch**:
-当天打卡后的有限新词学习批次，大小取开始时的每日计划数量，不足时取实际剩余词数；完成后可显式再开一批。保存独立进度并可恢复，推进真实学习进度而不增加新的打卡。
+当天打卡后的有限新词学习批次，新词来源顺序与 Plan Day 相同，大小取开始时的每日计划数量，不足时取实际剩余词数；完成后可显式再开一批。保存独立进度并可恢复，推进真实学习进度而不增加新的打卡。
 _Avoid_: Plan Day、Free Review
 
 **Cumulative Check-in Days**:
