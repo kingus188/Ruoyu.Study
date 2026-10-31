@@ -107,10 +107,12 @@
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习设置</button>
+            <button type="button" role="tab" :aria-selected="vocabularySection === 'notebook'" :class="{ active: vocabularySection === 'notebook' }" @click="setVocabularySection('notebook')">生词本</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
           <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
           <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
+          <VocabularyNotebook v-else-if="vocabularySection === 'notebook'" :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
           <VocabularyStats v-else embedded />
         </section>
       </div>
@@ -172,6 +174,7 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
+import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
@@ -193,7 +196,7 @@ import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
-type VocabularySection = 'learning' | 'plans' | 'statistics'
+type VocabularySection = 'learning' | 'plans' | 'notebook' | 'statistics'
 type DailyModule = 'vocabulary' | 'listening'
 
 const landingTitle = '把每一次订正，\n都变成下一次的底气。'

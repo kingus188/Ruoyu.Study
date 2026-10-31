@@ -1,0 +1,156 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Services;
+
+namespace Ruoyu.Study.Student.Service;
+
+/// <summary>
+/// 学生生词本 HTTP 端点（ADR-0027）。受信任内部调用（ADR-0002/ADR-0019）：studentId 与
+/// actor（student / teacher+teacherId）由 Portal 在请求边界校验身份与管辖关系后注入。
+/// </summary>
+public static class VocabularyNotebookHttpEndpoints
+{
+    public static IEndpointRouteBuilder MapVocabularyNotebookHttpEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/vocabulary");
+        group.MapGet("/notebook/search", Search);
+        group.MapGet("/students/{studentId:guid}/notebook", List);
+        group.MapPost("/students/{studentId:guid}/notebook/items", Add);
+        group.MapPost("/students/{studentId:guid}/notebook/items/{itemId:guid}/remove", Remove);
+        return app;
+    }
+
+    private static async Task<IResult> Search([FromQuery] string? keyword, VocabularyNotebookService service, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var items = await service.SearchAsync(keyword, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = new { items } });
+        }
+        catch (Exception error) when (IsMapped(error))
+        {
+            return MapError(error);
+        }
+    }
+
+    private static async Task<IResult> List(Guid studentId, VocabularyNotebookService service, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var entries = await service.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = new { items = entries.Select(ToDto).ToList() } });
+        }
+        catch (Exception error) when (IsMapped(error))
+        {
+            return MapError(error);
+        }
+    }
+
+    /// <summary>meaningId 有值 = 引用已有释义（word 为搜索用拼写）；否则按 word/partOfSpeech/meaning 提交投稿。</summary>
+    private static async Task<IResult> Add(Guid studentId, [FromBody] VocabNotebookAddRequest request,
+        VocabularyNotebookService service, CancellationToken cancellationToken)
+    {
+        if (!TryParseActor(request.Actor, out var actor, out var actorError)) return actorError;
+        try
+        {
+            var entry = string.IsNullOrWhiteSpace(request.MeaningId)
+                ? await service.SubmitAsync(studentId, actor, request.Word, request.PartOfSpeech, request.Meaning, cancellationToken).ConfigureAwait(false)
+                : await service.AddExistingAsync(studentId, actor, request.Word, request.MeaningId, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = ToDto(entry) });
+        }
+        catch (Exception error) when (IsMapped(error))
+        {
+            return MapError(error);
+        }
+    }
+
+    private static async Task<IResult> Remove(Guid studentId, Guid itemId, [FromBody] VocabNotebookRemoveRequest request,
+        VocabularyNotebookService service, CancellationToken cancellationToken)
+    {
+        if (!TryParseActor(request.Actor, out var actor, out var actorError)) return actorError;
+        try
+        {
+            await service.RemoveAsync(studentId, actor, itemId, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { success = true });
+        }
+        catch (Exception error) when (IsMapped(error))
+        {
+            return MapError(error);
+        }
+    }
+
+    private static object ToDto(VocabNotebookEntry entry) => new
+    {
+        entry.Item.Id,
+        entry.Item.WordKey,
+        entry.Item.MeaningKey,
+        entry.Item.Word,
+        entry.Item.PartOfSpeech,
+        entry.Item.Meaning,
+        status = entry.Item.Status == VocabNotebookItemStatus.Pending ? "pending" : "ready",
+        addedBy = entry.Item.AddedBy == VocabNotebookActorType.Teacher ? "teacher" : "student",
+        entry.Item.AddedByTeacherId,
+        entry.Item.AddedAt,
+        entry.Learned,
+    };
+
+    private static bool TryParseActor(VocabNotebookActorRequest? request, out VocabNotebookActor actor, out IResult error)
+    {
+        actor = VocabNotebookActor.AsStudent();
+        error = Results.Empty;
+        switch ((request?.Type ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "student":
+                return true;
+            case "teacher" when request!.TeacherId is { } teacherId && teacherId != Guid.Empty:
+                actor = VocabNotebookActor.AsTeacher(teacherId);
+                return true;
+            default:
+                error = Error(400, "VOCAB_NOTEBOOK_ACTOR_INVALID", "Actor must be a student, or a teacher with a teacher id.");
+                return false;
+        }
+    }
+
+    private static bool IsMapped(Exception error) => error is VocabStudentNotFoundException or VocabNotebookInvalidException
+        or VocabNotebookItemNotFoundException or VocabNotebookMeaningNotFoundException or VocabNotebookRemovalForbiddenException
+        or VocabCatalogUnavailableException;
+
+    private static IResult MapError(Exception error) => error switch
+    {
+        VocabStudentNotFoundException => Error(404, "VOCAB_STUDENT_NOT_FOUND", error.Message),
+        VocabNotebookInvalidException => Error(400, "VOCAB_NOTEBOOK_INVALID", error.Message),
+        VocabNotebookItemNotFoundException => Error(404, "VOCAB_NOTEBOOK_ITEM_NOT_FOUND", error.Message),
+        VocabNotebookMeaningNotFoundException => Error(404, "VOCAB_NOTEBOOK_MEANING_NOT_FOUND", error.Message),
+        VocabNotebookRemovalForbiddenException => Error(403, "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", error.Message),
+        _ => Error(503, "VOCAB_CATALOG_UNAVAILABLE", "The vocabulary catalog is temporarily unavailable."),
+    };
+
+    private static IResult Error(int statusCode, string code, string message) =>
+        Results.Json(new { success = false, code, message }, statusCode: statusCode);
+}
+
+public sealed class VocabNotebookActorRequest
+{
+    /// <summary>"student" 或 "teacher"（不区分大小写）。</summary>
+    public string? Type { get; set; }
+
+    /// <summary>type=teacher 时必填。</summary>
+    public Guid? TeacherId { get; set; }
+}
+
+public sealed class VocabNotebookAddRequest
+{
+    public VocabNotebookActorRequest? Actor { get; set; }
+    public string? Word { get; set; }
+    public string? MeaningId { get; set; }
+    public string? PartOfSpeech { get; set; }
+    public string? Meaning { get; set; }
+}
+
+public sealed class VocabNotebookRemoveRequest
+{
+    public VocabNotebookActorRequest? Actor { get; set; }
+}

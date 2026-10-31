@@ -61,6 +61,8 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 | `ConnectionStrings:StudentDb` | 连接串兜底（开发环境） | appsettings.json |
 | `FingerprintCleanup` | 指纹清理配置 | appsettings.json |
 | `Lexarbor:BaseUrl` | Lexarbor 词库基地址（内网匿名调用，超时 5 秒，不带凭据；空 = 未配置，词库接口返回 503 `VOCAB_CATALOG_UNAVAILABLE`） | Consul / 环境变量 / appsettings.json（空默认值） |
+| `Lexarbor:SupplementaryBookId` | Lexarbor 补充词书 ID，必须与 Lexarbor 的 `MeaningSubmissions:BookId` 相同；不出现在计划书单中，也不能作为计划范围（ADR-0027）。空 = 不过滤 | Consul / 环境变量（`Lexarbor__SupplementaryBookId`）/ appsettings.json（空默认值） |
+| `Lexarbor:Integration:*` | 学生生词本调用 Lexarbor 集成接口的服务身份，见下文[学生生词本 Lexarbor 集成](#学生生词本lexarbor-集成) | Consul / 环境变量 / appsettings.json（默认关闭） |
 | `Doctheca:BaseUrl` | Doctheca 内部 API 基地址（含 PathBase；教材录音，ADR-0021；内网匿名调用，JSON 5 秒、字节等待响应头 40 秒，不带凭据；空/非法 = 未配置，`/api/textbook-audio/*` 返回 503 `TEXTBOOK_AUDIO_UNAVAILABLE`）。需 Doctheca ≥ v0.1.2、内部 S3 配置完整，且公网入口屏蔽 `/internal/*`（内部 API 始终开启，无需开关），见[教材录音](../modules/TextbookAudio.md#deployment-requirements) | Consul / 环境变量（`Doctheca__BaseUrl`）/ appsettings.json（空默认值） |
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。
@@ -292,3 +294,25 @@ Follow [ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)
 The Student-only update adds [AddLegacyListeningCalendar](../../src/Database/Migrations/20261028000000_AddLegacyListeningCalendar.cs); Portal and browser contracts stay compatible. Stop all Student writers during the schema change, back up the complete database and verify restoration into an isolated database before switching. Let the upgraded Student run the migration/startup convergence, then verify the mirror trigger, unique source reference, backfilled post-activation count/totals and unchanged original sessions, native passes and activation instant. Resume traffic and confirm an old-interface report contributes once to the same student/teacher calendar. Existing qualifying records are included without requiring replay or browser refresh.
 
 Legacy compatibility retains elapsed time and the original visit/session effectiveness; it cannot reconstruct speed, individual loops or coverage. See [ListeningCalendar](../modules/ListeningCalendar.md#storage-and-migration). Keep the compatibility schema and code when repairing an upgrade. Down refuses if compatibility rows exist; use a forward fix or a verified full restore with writers stopped and post-backup learning accounted for. Do not delete learning records to force downgrade. Verify locally with the Student Release build/tests and a dedicated PostgreSQL connection; the focused suite is `TextbookListeningPostgresTests` (including `LegacyListeningCalendarPostgresTests.cs`).
+
+## 学生生词本：Lexarbor 集成
+
+[生词本](../modules/VocabularyLearning/Notebook.md)的搜索与投稿调用 Lexarbor 集成接口（Lexarbor ≥ 包含 [Lexarbor#331](https://github.com/philfanzhou/Lexarbor/pull/331) 的版本），用本地服务身份签名（[ADR-0027](../../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）。未启用时生词本读取、背单词与其余能力不受影响，搜索和投稿返回 503 `VOCAB_CATALOG_UNAVAILABLE`。
+
+| `Lexarbor:Integration:` 后缀 | 说明 |
+|---|---|
+| `Enabled` | 默认 false，严格布尔；true 时下列项必须完整，否则启动失败（只报配置键） |
+| `AllowInsecureHttp` | 默认 false；`Lexarbor:BaseUrl` 为 HTTP 时必须显式 true（仅限受控内网） |
+| `Issuer` / `Audience` / `Subject` | 默认 `urn:ruoyu:student` / `urn:lexarbor:integration` / `ruoyu.student`，必须与 Lexarbor `MeaningSubmissions:Integration:*` 一致；显式空值非法 |
+| `KeyId` | 1–128 个字母、数字、`.`、`_`、`-`，与 Lexarbor 公钥 ring 中登记的 kid 相同 |
+| `PrivateKeyPath` | PEM RSA 私钥（≥2048 位）；文件不得有组或其他用户权限（0600），目录建议 0700，以只读方式挂载 |
+
+启用步骤：
+
+1. 在 Lexarbor 管理端建一本启用词书作为补充词书，把它的 ID 同时配置为 Lexarbor `MeaningSubmissions:BookId` 和 Student `Lexarbor:SupplementaryBookId`。
+2. 生成密钥对（例如 `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out student-lexarbor.pem` 与 `openssl pkey -in student-lexarbor.pem -pubout -out student-lexarbor.pub.pem`），私钥只挂载给 Student，公钥只挂载给 Lexarbor。
+3. Lexarbor 配置 `MeaningSubmissions:Integration:Issuer/Subject` 与 `PublicKeys:0:KeyId/PublicKeyPath`；Student 配置上表，重启两侧。
+4. 轮换：先把新公钥追加到 Lexarbor ring 并重启，再切换 Student 的 `KeyId`/`PrivateKeyPath` 并重启，至少 65 秒后从 ring 移除旧公钥。
+
+令牌和密钥不写日志、不进响应。测试环境脚本未自动生成这对密钥，启用前按上述步骤配置。
+

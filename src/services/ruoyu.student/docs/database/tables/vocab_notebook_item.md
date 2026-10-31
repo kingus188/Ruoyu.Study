@@ -1,0 +1,32 @@
+# vocab_notebook_item — 学生生词本条目
+
+## 基本信息
+
+- 表名：`vocab_notebook_item`
+- 所属数据库：`ruoyu_study_student`
+- 实体类：`VocabNotebookItemEntity`
+- 模块：[Notebook](../../modules/VocabularyLearning/Notebook.md)
+- 决策：[ADR-0027](../../../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)
+
+## 字段定义
+
+| 字段 | 类型 | 约束 | 说明 |
+|------|------|------|------|
+| id | UUID | PK | 条目 ID |
+| student_id | UUID | NOT NULL, FK | → `student_profile(id)` ON DELETE CASCADE |
+| word_key | TEXT | NOT NULL | Lexarbor 单词比较键（与记忆卡相同） |
+| meaning_key | TEXT | NOT NULL | Lexarbor 释义比较键（与记忆卡相同） |
+| word / part_of_speech / meaning | TEXT | word、meaning NOT NULL | 显示快照 |
+| status | SMALLINT | NOT NULL | 1 = Ready（指向 Lexarbor 释义），2 = Pending（指向审核中的投稿） |
+| book_id / word_id / meaning_id | TEXT | NULL | Ready 时的 Lexarbor 定位 |
+| submission_id | TEXT | NULL | Pending 时的 Lexarbor 投稿 ID |
+| added_by | SMALLINT | NOT NULL | 1 = 学生，2 = 教师 |
+| added_by_teacher_id | UUID | NULL | 教师加入时的教师 ID |
+| added_at / updated_at | TIMESTAMPTZ | NOT NULL | 加入时间 / 更新时间 |
+
+## 约束与索引
+
+- `CK_vocab_notebook_item_location`：Ready 必须有三项定位且无投稿 ID；Pending 必须有投稿 ID 且无定位。
+- `CK_vocab_notebook_item_added_by`：学生加入无教师 ID，教师加入必须有教师 ID。
+- 唯一索引 `IX_vocab_notebook_item_student_id_word_key_meaning_key`。
+- 索引 `IX_vocab_notebook_item_student_id_added_at`（按加入先后取新词）。

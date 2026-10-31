@@ -1,0 +1,58 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Ruoyu.Study.Student.Database.Entities;
+
+/// <summary>生词本条目（ADR-0027）；状态与加入方取值见 VocabNotebookItemStatus / VocabNotebookActorType。</summary>
+[Table("vocab_notebook_item")]
+public class VocabNotebookItemEntity
+{
+    [Column("id")]
+    public Guid Id { get; set; }
+
+    [Column("student_id")]
+    public Guid StudentId { get; set; }
+
+    [Column("word_key")]
+    public string WordKey { get; set; } = string.Empty;
+
+    [Column("meaning_key")]
+    public string MeaningKey { get; set; } = string.Empty;
+
+    [Column("word")]
+    public string Word { get; set; } = string.Empty;
+
+    [Column("part_of_speech")]
+    public string? PartOfSpeech { get; set; }
+
+    [Column("meaning")]
+    public string Meaning { get; set; } = string.Empty;
+
+    [Column("status")]
+    public short Status { get; set; }
+
+    [Column("book_id")]
+    public string? BookId { get; set; }
+
+    [Column("word_id")]
+    public string? WordId { get; set; }
+
+    [Column("meaning_id")]
+    public string? MeaningId { get; set; }
+
+    [Column("submission_id")]
+    public string? SubmissionId { get; set; }
+
+    [Column("added_by")]
+    public short AddedBy { get; set; }
+
+    [Column("added_by_teacher_id")]
+    public Guid? AddedByTeacherId { get; set; }
+
+    [Column("added_at")]
+    public DateTimeOffset AddedAt { get; set; }
+
+    [Column("updated_at")]
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public StudentProfileEntity? Student { get; set; }
+}

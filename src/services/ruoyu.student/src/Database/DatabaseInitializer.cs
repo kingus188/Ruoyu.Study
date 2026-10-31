@@ -166,6 +166,8 @@ public static class DatabaseInitializer
             "vocab_attempt" => VocabularyDailySchema.AttemptSql,
             // Textbook listening (ADR-0022): the view is recreated on every startup after the table exists.
             "textbook_listening_session" => TextbookListeningSchema.TableSql,
+            // Vocabulary notebook (ADR-0027).
+            "vocab_notebook_item" => VocabularyNotebookSchema.Sql,
             _ => null
         };
     }

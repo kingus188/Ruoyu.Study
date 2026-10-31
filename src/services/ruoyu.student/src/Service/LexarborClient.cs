@@ -27,14 +27,22 @@ public sealed partial class LexarborClient : ILexarborClient
         _logger = logger;
     }
 
-    public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default) =>
-        GetListAsync<LexarborBookList, IReadOnlyList<LexarborBook>>("api/vocabulary-books/all", BookNotFound, static list => (IReadOnlyList<LexarborBook>)list.Books, cancellationToken);
+    /// <summary>启用词书；补充词书（ADR-0027）不在计划可选书单中。</summary>
+    public async Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default)
+    {
+        var books = await GetListAsync<LexarborBookList, IReadOnlyList<LexarborBook>>("api/vocabulary-books/all", BookNotFound, static list => (IReadOnlyList<LexarborBook>)list.Books, cancellationToken).ConfigureAwait(false);
+        return books.Where(book => !IsSupplementary(book.Id)).ToList();
+    }
 
-    public Task<IReadOnlyList<LexarborUnit>> GetUnitsAsync(string bookId, CancellationToken cancellationToken = default) =>
-        GetListAsync<LexarborUnitList, IReadOnlyList<LexarborUnit>>($"api/vocabulary-books/{EscapeSegment(bookId)}/units", BookNotFound, static list => (IReadOnlyList<LexarborUnit>)list.Units, cancellationToken);
+    public Task<IReadOnlyList<LexarborUnit>> GetUnitsAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        RejectSupplementary(bookId);
+        return GetListAsync<LexarborUnitList, IReadOnlyList<LexarborUnit>>($"api/vocabulary-books/{EscapeSegment(bookId)}/units", BookNotFound, static list => (IReadOnlyList<LexarborUnit>)list.Units, cancellationToken);
+    }
 
     public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default)
     {
+        RejectSupplementary(bookId);
         // 书已由调用方（范围读取器）经 units 校验；此处 404 在带 unitId 时归因为单元
         // 在读取中途被删（Lexarbor 对缺失书与缺失单元不区分）。
         var notFound = string.IsNullOrEmpty(unitId) ? BookNotFound : UnitNotFound;
@@ -213,6 +221,17 @@ public sealed partial class LexarborClient : ILexarborClient
         {
             return null;
         }
+    }
+
+    private bool IsSupplementary(string? bookId) =>
+        !string.IsNullOrWhiteSpace(_options.SupplementaryBookId)
+        && string.Equals(bookId?.Trim(), _options.SupplementaryBookId.Trim(), StringComparison.Ordinal);
+
+    /// <summary>补充词书不能作为计划范围：按“书不存在”回答，计划创建与修改因此被拒绝。</summary>
+    private void RejectSupplementary(string bookId)
+    {
+        if (IsSupplementary(bookId))
+            throw new LexarborCatalogException(BookNotFound, retryable: false, "The vocabulary book was not found.");
     }
 
     private static string EscapeSegment(string segment) => Uri.EscapeDataString((segment ?? string.Empty).Trim());

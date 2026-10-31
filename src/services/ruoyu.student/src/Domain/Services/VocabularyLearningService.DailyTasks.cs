@@ -25,7 +25,7 @@ public sealed partial class VocabularyLearningService
         var tasks = new VocabDailyTasks();
         try
         {
-            var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
+            var scope = await WithNotebookAsync(plan, await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             var keys = scope.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
             var existing = await _cardRepository.FindExistingKeysAsync(plan.StudentId, keys, cancellationToken).ConfigureAwait(false);
             var newWords = scope.Where(item => (!existing.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey)) || item.Entry.NormalizedWord == answeredNewWord))

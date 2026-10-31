@@ -58,6 +58,7 @@ public sealed class MigrationDiscoveryPostgresTests
         "20261028000000_AddLegacyListeningCalendar",
         "20261028010000_AddVocabularyLegacyHistory",
         "20261030000000_EndReviewOnlyVocabularyPlans",
+        "20261101000000_AddVocabularyNotebook",
     };
 
     [Fact]

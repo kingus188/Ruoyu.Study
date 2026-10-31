@@ -40,4 +40,10 @@ public sealed class LexarborOptions
 
     /// <summary>Lexarbor 基地址（内网，如 http://lexarbor:5008）；从 Consul/环境变量读取，默认空。</summary>
     public string BaseUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Lexarbor 补充词书（ADR-0027，与 Lexarbor 的 MeaningSubmissions:BookId 相同）。它只收审核通过的生词本释义，
+    /// 不出现在计划可选书单中，也不能作为计划范围；空 = 不过滤。
+    /// </summary>
+    public string SupplementaryBookId { get; set; } = string.Empty;
 }

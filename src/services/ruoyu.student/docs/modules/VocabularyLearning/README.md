@@ -14,6 +14,7 @@
 [ErrorProne](./ErrorProne.md) 提供只读易错词义与真实历史覆盖统计。
 [PlanStats](./PlanStats.md) 提供只读批量计划进度、打卡率与其他计划已学词统计。
 [CheckIns](./CheckIns.md) 提供只读打卡日历：逐日打卡状态、累计打卡天数与连续打卡天数。
+[Notebook](./Notebook.md) 提供学生生词本：引用或投稿 Lexarbor 释义，生词优先作为当日新词（ADR-0027）。
 
 ## 范围
 

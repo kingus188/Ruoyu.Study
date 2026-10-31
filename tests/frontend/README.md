@@ -226,3 +226,13 @@ The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-dai
 ### Listening calendar and server dates
 
 Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap, skipped short recordings, final unsampled progress at pause/hide/stop/track change/student switch/unmount, and the original student/visit ownership of closing loop passes. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](../../src/services/ruoyu.student/docs/modules/ListeningCalendar.md).
+
+## Vocabulary notebook
+
+Run `npm ci && npm run build` in `src/user_portal/frontend` and
+`src/teacher_portal/frontend`, then from the repository root run
+`node --test tests/frontend/vocabulary-notebook.test.cjs`. It compiles the
+shared `VocabularyNotebook.vue` with controlled HTTP and covers the student
+and teacher routes, search, adding an existing meaning, submitting a new one,
+removal rights, server error messages and late responses after switching
+students ([ADR-0027](../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)).
