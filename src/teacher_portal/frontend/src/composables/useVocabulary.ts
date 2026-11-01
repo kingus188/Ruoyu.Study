@@ -244,20 +244,6 @@ export function useVocabulary() {
     }
   }
 
-  /** 批量查询计划参数（卡片显示用，BFF 已按管辖学生过滤）。 */
-  const fetchPlansByIds = async (
-    planIds: string[], signal?: AbortSignal
-  ): Promise<{ success: boolean; data?: VocabPlan[]; errorCode?: string; message?: string }> => {
-    if (planIds.length === 0) return { success: true, data: [] }
-    const result = await requestVocab<{ plans: VocabPlan[] }>('/api/admin/vocabulary/plans/batch-get', {
-      method: 'POST',
-      body: JSON.stringify({ planIds }), signal,
-    })
-    return result.ok
-      ? { success: true, data: result.data?.plans ?? [] }
-      : { success: false, errorCode: result.errorCode, message: result.message }
-  }
-
   /**
    * 修改计划参数（透传 version，409 提示刷新）。segments 是完整的有序书单，与 bookId / unitIds 二选一；
    * 教师修改学生自建的计划后，计划转为该教师控制。
@@ -296,7 +282,6 @@ export function useVocabulary() {
     fetchCatalogBooks,
     fetchCatalogUnits,
     assignVocabularyPlans,
-    fetchPlansByIds,
     updateVocabPlan,
     revokeVocabAssignment,
   }

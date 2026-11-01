@@ -485,26 +485,6 @@ public class AdminVocabularyOrchestrationTests
     // ===== 计划查询按管辖学生过滤 =====
 
     [Fact]
-    public async Task BatchGetPlans_FiltersOutPlansOfUnmanagedStudents()
-    {
-        SetTeacherUser(TeacherUserId);
-        SetupTeacher(TeacherUserId, new List<int> { 3 }, ManagedStudents());
-        SetRequestBody($$"""{"planIds":["11111111-1111-1111-1111-111111111111","22222222-2222-2222-2222-222222222222"]}""");
-
-        var managedPlan = PlanJson(Guid.Parse("11111111-1111-1111-1111-111111111111"), studentId: EnglishSubjectStudentId);
-        var unmanagedPlan = PlanJson(Guid.Parse("22222222-2222-2222-2222-222222222222"), studentId: OtherStudentId);
-        _mockVocabulary
-            .Setup(v => v.BatchGetPlansAsync(It.IsAny<List<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StudentOk(BatchGetResponse(managedPlan, unmanagedPlan)));
-
-        var result = await _controller.BatchGetPlansAsync(CancellationToken.None);
-
-        var plans = ResponseData(result)["plans"]!.AsArray();
-        plans.Should().HaveCount(1);
-        plans[0]!["studentId"]!.GetValue<string>().Should().Be(EnglishSubjectStudentId);
-    }
-
-    [Fact]
     public async Task GetStudentPlan_UnmanagedStudent_Forbidden()
     {
         SetTeacherUser(TeacherUserId);

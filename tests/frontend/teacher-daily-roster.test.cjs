@@ -66,7 +66,8 @@ test('filters never count an unread student as done or missed', () => {
   assert.deepEqual(ids('backlog'), ['b'])
   assert.deepEqual(ids('unset'), ['c'])
   assert.deepEqual(ids('attention'), ['a', 'b', 'c', 'd'])
-  assert.equal(roster.vocabularySortValue({ studentId: 'd', available: false }, 'streak'), -1, 'unknown values sort last')
+  assert.equal(roster.vocabularyAttention({ studentId: 'd', available: false }), 0, 'an unread student does not jump the queue')
+  assert.ok(roster.vocabularyAttention(rows[0]) > roster.vocabularyAttention(vocab('e', 'cccccccc')), 'a missed day comes before a clean week')
 })
 
 test('the class trend counts only students with settings on each day', () => {
@@ -83,7 +84,6 @@ test('readable check-ins still participate in filters when overview failed', () 
   assert.equal(roster.matchesVocabularyFilter(row, 'missed'), true)
   assert.equal(roster.matchesVocabularyFilter(row, 'unset'), false, 'an unread setting is not an absent setting')
   assert.equal(roster.matchesVocabularyFilter(row, 'backlog'), false)
-  assert.equal(roster.vocabularySortValue(row, 'mastered'), -1)
 })
 
 test('shared error-prone words need two or more students', () => {

@@ -90,18 +90,6 @@
               {{ item.label }}<span>{{ item.count }}</span>
             </button>
           </div>
-          <div class="dz-tools">
-            <label class="dz-sort">
-              <span>排序</span>
-              <select v-model="sort" aria-label="排序方式">
-                <option v-for="item in sorts" :key="item.id" :value="item.id">{{ item.label }}</option>
-              </select>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            </label>
-            <button v-if="module === 'vocabulary'" type="button" class="dz-batch-btn" :class="{ on: selecting }" :aria-pressed="selecting" @click="toggleSelecting">
-              {{ selecting ? '取消批量' : '批量设置' }}
-            </button>
-          </div>
         </div>
 
         <div class="roster" :class="{ 'roster--listen': module === 'listening' }">
@@ -120,17 +108,14 @@
             v-for="entry in visible"
             :key="entry.id"
             class="rr"
-            :class="{ 'is-picked': selecting && picked.includes(entry.id) }"
             role="button"
             tabindex="0"
-            :aria-pressed="selecting ? picked.includes(entry.id) : undefined"
-            :aria-label="selecting ? `选择 ${entry.name}` : `查看 ${entry.name}`"
+            :aria-label="`查看 ${entry.name}`"
             @click="activate(entry.id)"
             @keydown.enter.prevent="activate(entry.id)"
             @keydown.space.prevent="activate(entry.id)"
           >
             <div class="rr-who">
-              <span v-if="selecting" class="rr-pick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
               <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
               <span class="rr-name"><b>{{ entry.name }}</b><small>{{ entry.sub }}</small></span>
             </div>
@@ -184,21 +169,13 @@
 
             <div class="rr-go">
               <button
-                v-if="entry.vocabulary && !selecting"
+                v-if="entry.vocabulary?.available"
                 type="button"
                 class="rr-edit"
-                :aria-label="`${entry.name}的生词本`"
-                @click.stop="openDrawer(entry.id, 'notebook')"
-                @keydown.stop
-              >生词本</button>
-              <button
-                v-if="entry.vocabulary?.available && !selecting"
-                type="button"
-                class="rr-edit"
-                @click.stop="adjust(entry.id)"
+                @click.stop="openStudent(entry.id, 'settings')"
                 @keydown.stop
               >{{ entry.vocabulary.plan ? '调整' : '开启' }}</button>
-              <svg v-if="!selecting" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </div>
           </div>
 
@@ -207,11 +184,6 @@
             <button type="button" class="text-link" @click="setFilter('all')">查看全部</button>
           </div>
 
-          <div v-if="selecting" class="dz-batch" role="region" aria-label="批量设置">
-            <span>已选 <b>{{ picked.length }}</b> 人</span>
-            <button type="button" class="text-link" @click="pickAll">{{ allPicked ? '取消全选' : '全选当前' }}</button>
-            <button type="button" class="dz-primary" :disabled="!picked.length" @click="openBatch">统一设置</button>
-          </div>
         </div>
 
         <section v-if="module === 'vocabulary'" class="dz-common" aria-label="班级共性易错词">
@@ -243,7 +215,7 @@
           <span class="dz-avatar dz-avatar--lg">{{ drawerEntry.name.slice(0, 1) }}</span>
           <div class="sd-title">
             <b>{{ drawerEntry.name }}</b>
-            <small>{{ module === 'vocabulary' ? '背单词' : '听课文' }}<template v-if="drawerEntry.sub"> · {{ drawerEntry.sub }}</template></small>
+            <small>听课文<template v-if="drawerEntry.sub"> · {{ drawerEntry.sub }}</template></small>
           </div>
           <div class="sd-nav">
             <button type="button" aria-label="上一位学生" :disabled="drawerIndex <= 0" @click="stepDrawer(-1)">‹</button>
@@ -257,26 +229,20 @@
         <span v-if="drawerEntry.flags.length" class="rr-flags">
           <span v-for="flag in drawerEntry.flags" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
         </span>
-        <template v-if="module === 'vocabulary'">
-          <nav class="sd-tabs" role="tablist" aria-label="学生详情">
-            <button v-for="tab in drawerTabs" :key="tab.id" type="button" role="tab" class="dz-tab" :class="{ on: drawerView === tab.id }" :aria-selected="drawerView === tab.id" @click="drawerView = tab.id"><b>{{ tab.label }}</b></button>
-          </nav>
-          <VocabularyNotebook v-if="drawerView === 'notebook'" :key="`notebook-${drawerEntry.id}`" :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
-          <template v-else>
-            <VocabularyCheckInMonth v-if="drawerEntry.vocabulary?.checkIns || drawerEntry.vocabulary?.available" :student-id="drawerEntry.id" :today="drawerEntry.vocabulary.checkIns?.today ?? drawerEntry.vocabulary.localDate ?? today" />
-            <RecordList :key="drawerEntry.id" class="sd-overview" category="homework" embedded view-mode="vocabulary" />
-          </template>
-        </template>
-        <ListeningCalendar v-else :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
+        <ListeningCalendar :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
       </div>
     </BaseDrawer>
 
+    <!-- One student's vocabulary: overview, notebook and settings in the settings drawer. -->
     <CreateTaskModal
-      :visible="createTarget !== null"
+      :visible="studentPanel !== null"
       initial-task-type="vocabulary"
-      :initial-student-ids="createTarget ?? []"
+      :initial-student-ids="studentPanel ? [studentPanel.id] : []"
       update-existing
-      @close="closeCreate"
+      :initial-view="studentPanel?.view"
+      :check-in-today="studentPanel?.today"
+      :student-sub="studentPanel?.sub"
+      @close="closeStudent"
       @created="reload"
     />
   </section>
@@ -292,15 +258,12 @@ import { useDailyRoster } from '@/composables/useDailyRoster'
 import { planSegments } from '@/composables/useVocabulary'
 import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
 import {
-  BACKLOG_GROUPS, MANY_ERRORS, LISTEN_PASS_MS, LISTENING_FILTERS, LISTENING_SORTS, VOCABULARY_FILTERS, VOCABULARY_SORTS,
-  checkInState, commonErrorWords, isBacklog, listenedMinutes, listeningDay, listeningFlags, listeningSortValue, listeningTrend,
-  matchesListeningFilter, matchesVocabularyFilter, recentDates, shiftDate, silentWeek, vocabularyFlags, vocabularySortValue,
+  BACKLOG_GROUPS, MANY_ERRORS, LISTEN_PASS_MS, LISTENING_FILTERS, VOCABULARY_FILTERS,
+  checkInState, commonErrorWords, isBacklog, listenedMinutes, listeningAttention, listeningDay, listeningFlags, listeningTrend,
+  matchesListeningFilter, matchesVocabularyFilter, recentDates, shiftDate, silentWeek, vocabularyAttention, vocabularyFlags,
   vocabularyTrend, weekdayLabel, weekPasses, type RosterFlag, type TrendDay,
 } from '@/utils/dailyRoster'
 import CreateTaskModal from './CreateTaskModal.vue'
-import RecordList from './RecordList.vue'
-import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
-import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 
 type Module = 'vocabulary' | 'listening'
 interface WeekDay { date: string; state?: string | null; label: string; className?: string; height?: number }
@@ -331,11 +294,9 @@ const hasRows = computed(() => roster.value.rows.value !== null)
 const reload = () => roster.value.load()
 
 const filter = ref<string>('all')
-const sort = ref<string>('attention')
-const selecting = ref(false)
-const picked = ref<string[]>([])
 const drawerId = ref<string | null>(null)
-const createTarget = ref<string[] | null>(null)
+type StudentView = 'overview' | 'notebook' | 'settings'
+const studentPanel = ref<{ id: string; view: StudentView; today?: string; sub?: string } | null>(null)
 
 const STATE_LABELS: Record<string, string> = { checkedIn: '已完成', missed: '未完成', noPlan: '无安排', pending: '今天待完成', future: '未到日期' }
 const studentOf = (id: string) => students.value.find(student => student.id === id)
@@ -410,14 +371,12 @@ const entries = computed<Entry[]>(() => module.value === 'vocabulary'
 const matches = (entry: Entry, id: string) => entry.vocabulary
   ? matchesVocabularyFilter(entry.vocabulary, id as never)
   : matchesListeningFilter(entry.listening!, id as never)
-const sortValue = (entry: Entry) => entry.vocabulary
-  ? vocabularySortValue(entry.vocabulary, sort.value as never)
-  : listeningSortValue(entry.listening!, sort.value as never)
+// Students needing attention first, then by name.
+const attention = (entry: Entry) => entry.vocabulary ? vocabularyAttention(entry.vocabulary) : listeningAttention(entry.listening!)
 const visible = computed(() => entries.value.filter(entry => matches(entry, filter.value))
-  .sort((a, b) => sort.value === 'name' ? a.name.localeCompare(b.name, 'zh') : sortValue(b) - sortValue(a) || a.name.localeCompare(b.name, 'zh')))
+  .sort((a, b) => attention(b) - attention(a) || a.name.localeCompare(b.name, 'zh')))
 const filters = computed(() => (module.value === 'vocabulary' ? VOCABULARY_FILTERS : LISTENING_FILTERS)
   .map(item => ({ ...item, count: entries.value.filter(entry => matches(entry, item.id)).length })))
-const sorts = computed(() => module.value === 'vocabulary' ? VOCABULARY_SORTS : LISTENING_SORTS)
 
 const hero = computed(() => {
   const yesterday = today.value ? shiftDate(today.value, -1) : ''
@@ -498,50 +457,32 @@ const setModule = (id: Module) => {
   if (module.value === id) return
   module.value = id
   filter.value = 'all'
-  sort.value = 'attention'
-  selecting.value = false
-  picked.value = []
 }
 const setFilter = (id: string) => { filter.value = id }
-const toggleSelecting = () => { selecting.value = !selecting.value; picked.value = [] }
-const allPicked = computed(() => visible.value.length > 0 && visible.value.every(entry => picked.value.includes(entry.id)))
-const pickAll = () => { picked.value = allPicked.value ? [] : visible.value.map(entry => entry.id) }
-const activate = (id: string) => {
-  if (!selecting.value) { openDrawer(id); return }
-  picked.value = picked.value.includes(id) ? picked.value.filter(item => item !== id) : [...picked.value, id]
-}
-const openBatch = () => { if (picked.value.length) createTarget.value = picked.value.slice() }
-const closeCreate = () => {
-  createTarget.value = null
-  selecting.value = false
-  picked.value = []
-}
-// 开启、调整与批量设置共用同一个设置表单；已有设置的学生从当前设置开始修改。
-const adjust = (id: string) => { createTarget.value = [id] }
+const activate = (id: string) => module.value === 'vocabulary' ? openStudent(id, 'overview') : openDrawer(id)
 
-// The drawer reuses the per-student vocabulary view, which follows the current student.
+// 背单词：学习概览、生词本和学习设置在同一个抽屉；概览跟随当前学生，所以打开时先选中该学生。
+const openStudent = (id: string, view: StudentView) => {
+  const student = studentOf(id)
+  if (student) selectStudent(student)
+  const entry = entries.value.find(item => item.id === id)
+  studentPanel.value = { id, view, today: entry?.vocabulary?.checkIns?.today ?? entry?.vocabulary?.localDate ?? (today.value || undefined), sub: entry?.sub }
+}
+// Closing re-reads the roster: settings, hand-back or notebook changes may alter the row.
+const closeStudent = () => {
+  studentPanel.value = null
+  void reload()
+}
+
+// 听课文详情抽屉：上一位 / 下一位翻看当前筛选结果。
 const drawerEntry = computed(() => entries.value.find(entry => entry.id === drawerId.value) ?? null)
 const drawerIndex = computed(() => visible.value.findIndex(entry => entry.id === drawerId.value))
-// The row's 生词本 button opens the drawer on the notebook; stepping keeps the current view.
-type DrawerView = 'overview' | 'notebook'
-const drawerTabs: { id: DrawerView; label: string }[] = [{ id: 'overview', label: '学习概览' }, { id: 'notebook', label: '生词本' }]
-const drawerView = ref<DrawerView>('overview')
-const openDrawer = (id: string, view?: DrawerView) => {
-  const student = studentOf(id)
-  if (module.value === 'vocabulary' && student) selectStudent(student)
-  if (view) drawerView.value = view
-  else if (!drawerId.value) drawerView.value = 'overview'
-  drawerId.value = id
-}
+const openDrawer = (id: string) => { drawerId.value = id }
 const stepDrawer = (step: number) => {
   const next = visible.value[drawerIndex.value + step]
   if (next) openDrawer(next.id)
 }
-const closeDrawer = () => {
-  const changed = module.value === 'vocabulary'
-  drawerId.value = null
-  if (changed) void reload()
-}
+const closeDrawer = () => { drawerId.value = null }
 watch(module, () => { drawerId.value = null })
 </script>
 
@@ -622,16 +563,6 @@ watch(module, () => { drawerId.value = null })
 .dz-filter:hover { background: var(--color-surface-subtle); }
 .dz-filter.on { background: var(--color-brand); color: var(--paper-high); }
 .dz-filter.on span { color: var(--paper-high); opacity: .75; }
-.dz-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.dz-sort, .dz-batch-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); font: inherit; font-size: 12.5px; color: var(--color-text-secondary); white-space: nowrap; }
-.dz-sort span { color: var(--color-text-tertiary); }
-.dz-sort select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; color: var(--color-text-primary); padding: 0 16px 0 0; cursor: pointer; }
-.dz-sort select:focus-visible { outline: none; }
-.dz-sort:focus-within { border-color: var(--color-brand); }
-.dz-sort svg { position: absolute; right: 11px; color: var(--color-text-tertiary); pointer-events: none; }
-.dz-batch-btn { cursor: pointer; }
-.dz-batch-btn:hover { border-color: var(--color-border-hover); }
-.dz-batch-btn.on { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-brand); }
 
 /* roster: cards below 1280px, a table above */
 .roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -670,13 +601,6 @@ watch(module, () => { drawerId.value = null })
 .rr-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-brand); }
 .rr-prog-text { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; }
 .rr-prog-none { font-size: 11.5px; color: var(--color-text-tertiary); }
-.rr-pick { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--color-border-hover); color: transparent; flex: none; background: var(--color-surface-elevated); }
-.rr.is-picked { border-color: var(--color-brand); background: var(--color-accent-green-bg); }
-.rr.is-picked .rr-pick { background: var(--color-brand); border-color: var(--color-brand); color: var(--paper-high); }
-.dz-batch { position: sticky; bottom: 76px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px 10px 16px; border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); font-size: 13px; }
-.dz-batch b { font-family: var(--font-display); font-size: 17px; color: var(--color-brand); }
-.dz-primary { margin-left: auto; height: 34px; padding: 0 16px; border: 1px solid var(--color-brand); border-radius: var(--radius-sm); background: var(--color-brand); color: var(--paper-high); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.dz-primary:disabled { opacity: .5; cursor: default; }
 
 /* last seven days */
 .wk-row { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 270px; gap: 4px; }
@@ -724,18 +648,13 @@ watch(module, () => { drawerId.value = null })
 .sd-nav > button { width: 30px; height: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); color: var(--color-text-secondary); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .sd-nav > button:disabled { opacity: .35; cursor: default; }
 .sd-body { display: flex; flex-direction: column; gap: 16px; }
-.sd-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--color-border-subtle); }
-.sd-tabs .dz-tab b { font-size: 15px; }
 /* The per-student overview keeps its own layout but stacks inside the drawer. */
-.sd-overview :deep(.overview-layout) { grid-template-columns: minmax(0, 1fr); }
-.sd-overview :deep(.overview-aside) { display: none; }
 
 @media (min-width: 560px) {
   .dz-common-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 760px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dz-batch { grid-column: 1 / -1; }
 }
 @media (min-width: 900px) {
   .dz-hero { grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); }
@@ -751,7 +670,6 @@ watch(module, () => { drawerId.value = null })
 }
 @media (min-width: 1024px) {
   .dz-common-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dz-batch { bottom: 12px; }
 }
 @media (min-width: 1180px) {
   .dz-hero { grid-template-columns: minmax(0, 2.1fr) minmax(250px, 1fr); }
@@ -761,17 +679,15 @@ watch(module, () => { drawerId.value = null })
 }
 @media (min-width: 1280px) {
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
-  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 136px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
+  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
   .rr:last-of-type { border-bottom: 0; }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
   .rr:not(.rr--head):hover { background: var(--color-surface); }
-  .rr.is-picked { background: var(--color-accent-green-bg); }
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }
   .rr:not(.rr--head) .wk em { display: none; }
   .wk-dot { width: 17px; height: 17px; }
   .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); align-items: center; padding: 0; border: 0; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
-  .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; }
   .rr-go { justify-content: flex-end; }
   .rr-num > span { display: none; }
   .rr-num b { font-size: 17px; }
@@ -781,7 +697,6 @@ watch(module, () => { drawerId.value = null })
   .rr--head { display: grid; padding-top: 10px; padding-bottom: 9px; background: var(--color-surface); font-size: 11.5px; color: var(--color-text-tertiary); cursor: default; }
   .rr--head:hover { border-color: transparent; }
   .rr--head .wk em { font-size: 10.5px; }
-  .dz-batch { margin-top: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
 }
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
@@ -791,7 +706,5 @@ watch(module, () => { drawerId.value = null })
   .dz-faces { gap: 8px 10px; }
   .dz-stat { padding: 12px; }
   .dz-stat-value b { font-size: 22px; }
-  .dz-tools { width: 100%; margin-left: 0; }
-  .dz-tools .dz-batch-btn { margin-left: auto; }
 }
 </style>

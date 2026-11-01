@@ -1,5 +1,5 @@
 <template>
-  <div class="record-list-wrapper" :class="{ embedded: props.embedded, 'vocabulary-mode': props.viewMode === 'vocabulary' }">
+  <div class="record-list-wrapper" :class="{ embedded: props.embedded }">
     <div v-if="!props.embedded" class="list-toolbar">
       <div class="category-filter-bar">
         <div class="category-slider" :style="sliderStyle"></div>
@@ -30,7 +30,7 @@
     </div>
 
     <!-- Subject filter tags (teacher-specific) -->
-    <div v-if="props.viewMode !== 'vocabulary' && !isHomeworkBoard && teacherSubjects.length > 1" class="subject-selector">
+    <div v-if="!isHomeworkBoard && teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
         <button
           class="subject-tag-btn"
@@ -68,10 +68,6 @@
     </div>
 
     <template v-else>
-    <button v-if="!props.embedded && props.viewMode !== 'vocabulary' && activeCategory === 'homework'" type="button" class="vocabulary-toggle" :aria-expanded="showVocabularyOverview" @click="showVocabularyOverview = !showVocabularyOverview">
-      <span><strong>背单词概览</strong><small>{{ selectedStudent?.name || '请选择学生' }} · 学习进度、当前计划与易错词</small></span><span aria-hidden="true">{{ showVocabularyOverview ? '收起 ↑' : '查看 →' }}</span>
-    </button>
-    <VocabularyOverview ref="overviewPanel" v-if="(props.viewMode === 'vocabulary' || showVocabularyOverview) && activeCategory === 'homework'" @close="showVocabularyOverview = false" @adjust-plan="openVocabPlanAdjust" @create-task="openCreateTask('vocabulary')" />
     <!-- Homework status filter: groups are read from the loaded page. -->
     <div v-if="isHomeworkBoard" class="subject-tags status-filter">
       <button
@@ -93,7 +89,7 @@
     </div>
 
     <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
-    <div v-if="props.viewMode !== 'vocabulary'" class="record-list-container">
+    <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading">
           <SkeletonCard :count="3" />
@@ -163,7 +159,7 @@
       </Transition>
     </div>
 
-    <div v-if="props.viewMode !== 'vocabulary' && totalPages > 1" class="pagination">
+    <div v-if="totalPages > 1" class="pagination">
       <button
         class="page-btn"
         :disabled="currentPage === 1"
@@ -236,7 +232,7 @@
       :visible="showCreateTask"
       :initial-task-type="createTaskInitialType"
       @close="showCreateTask = false"
-      @created="refreshVocabularyRecords"
+      @created="loadRecords"
     />
 
     <TaskProgressModal
@@ -252,15 +248,6 @@
       :student-name="selectedStudent?.name ?? null"
       @close="showNormalHomework = false"
       @reviewed="handleHomeworkReviewed"
-    />
-    <VocabPlanDetailModal
-      :visible="showVocabPlanDetail"
-      :plan-id="vocabPlanId"
-      :student-id="selectedStudent?.id ?? null"
-      :student-name="selectedStudent?.name ?? null"
-      :start-editing="vocabPlanStartEditing"
-      @close="showVocabPlanDetail = false"
-      @changed="refreshVocabularyRecords"
     />
   </div>
 </template>
@@ -279,8 +266,6 @@ import HomeworkCard from './HomeworkCard.vue'
 import CreateTaskModal from './CreateTaskModal.vue'
 import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
-import VocabPlanDetailModal from './VocabPlanDetailModal.vue'
-import VocabularyOverview from './VocabularyOverview.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
@@ -297,11 +282,9 @@ interface CategoryFilter {
 const props = withDefaults(defineProps<{
   category?: string
   embedded?: boolean
-  viewMode?: 'list' | 'vocabulary'
 }>(), {
   category: 'pending',
   embedded: false,
-  viewMode: 'list',
 })
 
 // Tells the page a mistake or homework review finished, so navigation counts can refresh.
@@ -312,9 +295,6 @@ const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks, fetchHomeworkDetail, getStudentsProgress } = useHomework()
 const { showToast } = useToast()
 
-const showVocabularyOverview = ref(props.viewMode === 'vocabulary')
-const overviewPanel = ref<{ refresh: () => Promise<void> } | null>(null)
-const refreshVocabularyRecords = async () => { await Promise.all([loadRecords(), overviewPanel.value?.refresh()]) }
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
 const listError = ref('')
@@ -326,7 +306,6 @@ const invalidateList = () => { listGeneration++; listController?.abort(); listCo
 const clearStudentData = () => {
   recordList.value = []; totalCount.value = 0; totalPages.value = 0; listError.value = ''; subjectCounts.value = null
   homeworkDetails.value = {}; homeworkProgress.value = {}; homeworkFilter.value = 'all'
-  showVocabPlanDetail.value = false; vocabPlanId.value = null
 }
 
 const totalCount = ref(0)
@@ -335,10 +314,10 @@ const pageSize = ref(20)
 const totalPages = ref(0)
 
 const activeCategory = ref(props.category)
-const isPendingQueue = computed(() => props.viewMode !== 'vocabulary' && activeCategory.value === 'pending')
+const isPendingQueue = computed(() => activeCategory.value === 'pending')
 
-const isMistakeBook = computed(() => props.viewMode !== 'vocabulary' && activeCategory.value === 'mistake')
-const isHomeworkBoard = computed(() => props.viewMode !== 'vocabulary' && activeCategory.value === 'homework')
+const isMistakeBook = computed(() => activeCategory.value === 'mistake')
+const isHomeworkBoard = computed(() => activeCategory.value === 'homework')
 
 // Homework groups: submitted, ongoing (pending work and check-ins), and reviewed.
 type HomeworkGroup = 'submitted' | 'ongoing' | 'reviewed'
@@ -392,18 +371,7 @@ const progressTaskTitle = ref('')
 const showNormalHomework = ref(false)
 const normalHomeworkId = ref<string | null>(null)
 
-const showVocabPlanDetail = ref(false)
-const vocabPlanId = ref<string | null>(null)
-const vocabPlanStartEditing = ref(false)
-
-// 背单词概览“调整计划”：打开同一个计划详情并直接进入编辑（不经过作业卡片）。
-const openVocabPlanAdjust = (planId: string) => {
-  vocabPlanId.value = planId
-  vocabPlanStartEditing.value = true
-  showVocabPlanDetail.value = true
-}
-
-// 新建任务；概览没有计划时的“去新建任务”直接切到背单词类型。
+// 新建任务。
 const openCreateTask = (type?: TaskType) => {
   createTaskInitialType.value = type
   showCreateTask.value = true
@@ -548,7 +516,7 @@ const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
   invalidateList()
-  if (!isLoggedIn.value || disposed || props.viewMode === 'vocabulary') { clearStudentData(); return }
+  if (!isLoggedIn.value || disposed) { clearStudentData(); return }
   const controller = new AbortController()
   listController = controller
   const generation = listGeneration
@@ -713,7 +681,7 @@ const loadHomeworkRecords = async (context: ListRequest) => {
     totalPages.value = result.totalPages ?? 0
 
     homeworkDetails.value = {}; homeworkProgress.value = {}
-    if (props.viewMode !== 'vocabulary') void loadHomeworkExtras(context)
+    void loadHomeworkExtras(context)
   } else { throw new Error('Homework list unavailable.') }
 }
 
@@ -871,11 +839,6 @@ const openImageViewer = (item: RecordItem) => {
 </script>
 
 <style scoped>
-.vocabulary-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; margin: 12px 0; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); cursor: pointer; }
-.vocabulary-toggle strong { display: block; color: var(--color-text-primary); font-size: 15px; margin-bottom: 5px; }
-.vocabulary-toggle small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
-.vocabulary-toggle > span { min-width: 0; overflow-wrap: anywhere; }
-.vocabulary-toggle:hover { background: var(--color-surface-subtle); }
 .record-list-wrapper {
   width: min(720px, 92vw);
   display: flex;
@@ -1283,23 +1246,10 @@ const openImageViewer = (item: RecordItem) => {
   gap: 12px;
 }
 
-/* The 单词 page head already names the student, so the overview header is not shown there. */
-.record-list-wrapper.vocabulary-mode :deep(.vocabulary-overview > .overview-header) {
-  display: none;
-}
-
-.record-list-wrapper.vocabulary-mode .list-toolbar {
-  display: none;
-}
-
 .record-list-wrapper.embedded {
   width: 100%;
   max-width: none;
   gap: 12px;
-}
-
-.record-list-wrapper.embedded .vocabulary-toggle {
-  margin: 0;
 }
 
 @media (min-width: 1024px) {
