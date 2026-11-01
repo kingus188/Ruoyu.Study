@@ -270,10 +270,10 @@ const checkInLabel = computed(() => {
 })
 
 /** 教师批注按原图路径对应；没有批注或非作业原图（如打卡照片）时显示原图 */
-const annotationFor = (path: string | undefined) => {
-  if (!path) return null
-  return homework.value?.detail?.annotations?.find(item => item.sourceImagePath === path) ?? null
-}
+const annotationsByPath = computed(() =>
+  new Map((homework.value?.detail?.annotations ?? []).map(item => [item.sourceImagePath, item]))
+)
+const annotationFor = (path: string | undefined) => (path ? annotationsByPath.value.get(path) : undefined) ?? null
 
 const resolveImageUrl = (path: string, size: 'medium' | 'full' = 'medium'): string => {
   return `/api/image?path=${encodeURIComponent(path)}&size=${size}`

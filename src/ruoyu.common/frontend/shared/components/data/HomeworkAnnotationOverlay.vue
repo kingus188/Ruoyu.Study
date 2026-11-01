@@ -45,7 +45,16 @@ const redraw = () => {
   }))
 }
 
-watch(() => [props.documentJson, props.scale], () => nextTick(redraw))
+// Pinch and wheel zoom change `scale` every frame. Re-rasterising a canvas of up to 16M pixels
+// per frame would stall the gesture, so CSS scales the current bitmap until the zoom settles.
+const ZOOM_SETTLE_MS = 150
+let zoomTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(() => props.documentJson, () => nextTick(redraw))
+watch(() => props.scale, () => {
+  clearTimeout(zoomTimer)
+  zoomTimer = setTimeout(redraw, ZOOM_SETTLE_MS)
+})
 
 onMounted(() => {
   resizeObserver = new ResizeObserver(redraw)
@@ -53,7 +62,10 @@ onMounted(() => {
   redraw()
 })
 
-onBeforeUnmount(() => resizeObserver?.disconnect())
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  clearTimeout(zoomTimer)
+})
 </script>
 
 <style scoped>

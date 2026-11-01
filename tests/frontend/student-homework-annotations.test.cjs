@@ -15,6 +15,7 @@ const req = createRequire(path.join(frontend, 'package.json'))
 const ts = req('typescript')
 const vue = req('vue')
 const { parse, compileScript, compileTemplate } = req('@vue/compiler-sfc')
+const settleZoom = () => new Promise(resolve => setTimeout(resolve, 200))
 const flush = async () => { for (let i = 0; i < 6; i++) { await new Promise(r => setImmediate(r)); await vue.nextTick() } }
 
 const MARKS = JSON.stringify({ version: 1, marks: [
@@ -34,7 +35,7 @@ const reviewed = {
 function harness(extraGlobals = {}) {
   const cache = new Map()
   const scope = vue.effectScope()
-  const context = vm.createContext({ console, Date, Math, JSON, Promise, Set, Map, ...extraGlobals })
+  const context = vm.createContext({ console, Date, Math, JSON, Promise, Set, Map, setTimeout, clearTimeout, ...extraGlobals })
   const module = base => fs.existsSync(base + '.ts') ? base + '.ts' : path.join(base, 'index.ts')
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
     if (cache.has(filename)) return cache.get(filename)
@@ -142,10 +143,13 @@ test('the overlay draws every mark and sizes its backing store to the zoom withi
     assert.ok(calls.some(([name]) => name === 'stroke'), 'the check mark is stroked')
     assert.ok(calls.some(([name, text]) => name === 'fillText' && text === '很好'), 'the text mark is written')
 
-    props.scale = 3; await flush()
-    assert.deepEqual([canvas.width, canvas.height], [2400, 1800], 'zooming in redraws at the zoomed resolution')
+    // A pinch changes the zoom every frame; the canvas is re-rasterised once, after it settles.
+    for (const scale of [1.5, 2, 2.5, 3]) { props.scale = scale; await flush() }
+    assert.deepEqual([canvas.width, canvas.height], [800, 600], 'no reallocation while the zoom is still changing')
+    await settleZoom()
+    assert.deepEqual([canvas.width, canvas.height], [2400, 1800], 'the settled zoom redraws at the zoomed resolution')
 
-    canvas.clientWidth = 1600; canvas.clientHeight = 1200; props.scale = 5; await flush()
+    canvas.clientWidth = 1600; canvas.clientHeight = 1200; props.scale = 5; await flush(); await settleZoom()
     assert.ok(canvas.width * canvas.height <= 16_000_000, 'the backing store stays under the browser canvas limit')
   } finally { h.stop() }
 })
