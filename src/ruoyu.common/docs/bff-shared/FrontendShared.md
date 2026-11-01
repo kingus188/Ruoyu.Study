@@ -115,7 +115,7 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 
 | 组件 | 路径 | props / emits | 用途 | 抽取批次 |
 |------|------|---------------|------|---------|
-| `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | B 级第一批 |
+| `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index`；slots: `#overlay="{ index, scale }"`（可选，高清图加载后覆盖其显示框并随缩放/拖动变换，不拦截手势） | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | B 级第一批 |
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
 | `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default` / `#footer`（可选，不随正文滚动，放固定在底部的操作按钮）；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
 | `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；与账号菜单同款的下拉面板 / 底部面板（见[学生选择器](#学生选择器)），`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
@@ -124,6 +124,8 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 | `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher + assistant 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `UploadZone.vue` | `data/UploadZone.vue` | props: `studentSelectionMode: 'selector' \| 'manual-input'`（默认 `'selector'`）；emits: `upload-success`、`need-select-student`（仅 selector 模式）、`view-record-list` | 图片上传区；selector 模式（user/assistant）通过 StudentSelector 选人，manual-input 模式作为死代码保留 | C/D 级第二批 |
 | `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`images-appended`、`resubmitted` | 上传记录详情（user + assistant 共用）；学生 ID 来源 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示并终止请求 | C/D 级第三批 |
+| `HomeworkAnnotationThumbnail.vue` | `data/HomeworkAnnotationThumbnail.vue` | props: `imageUrl: string`、`documentJson?: string \| null`、`alt?: string`、`fit?: 'cover' \| 'contain'`；原生 `click` | 作业原图缩略图，透明 Canvas 叠加当前 Annotation Document（ADR-0007）；teacher 详情与 user 作业详情共用 | 学生可见批注 |
+| `HomeworkAnnotationOverlay.vue` | `data/HomeworkAnnotationOverlay.vue` | props: `documentJson?: string \| null`、`scale?: number`（默认 1） | 填满恰好覆盖一张图片的容器并绘制批注；缩放停止 150ms 后按 `scale` 重绘以保持清晰（手势过程中由 CSS 缩放现有位图，画布上限 1600 万像素），用于 `ImagePreview` 的 `#overlay`；当前仅 user 作业详情使用 | 学生可见批注 |
 | `VocabularyNotebook.vue` | `data/VocabularyNotebook.vue` | props: `studentId: string`、`fetcher: (url, options?) => Promise<Response>`、`teacher?: boolean` | 学生生词本（ADR-0027）：搜索 Lexarbor 释义、加入、提交新释义审核、移除；`teacher` 切换到 Teacher Portal 路由并允许移除任何条目（user + teacher 共用） | ADR-0027 |
 
 ### composables/
@@ -138,6 +140,7 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 
 | 文件 | 路径 | 导出 | 用途 |
 |------|------|------|------|
+| `homeworkAnnotation.ts` | `utils/homeworkAnnotation.ts` | `parseAnnotationDocument`、`drawAnnotationMark`、`newAnnotationId` 及 Annotation 类型 | 作业批注文档解析与 Canvas 绘制规则（教师编辑器、教师缩略图、学生缩略图与预览共用同一实现）；`newAnnotationId` 仅教师编辑器使用 |
 | `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal + assistant_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
 | `sessionRefresh.ts` | `utils/sessionRefresh.ts` | `renewSession`、`usableAccessToken`、`sendWithSession`、`needsRenewal`、`isAccessTokenExpired` | 三端 `useAuth` 的会话自动续期（[ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)）：access token 缺失、过期或 60 秒内到期时先续期，业务请求 401 时续期一次并只重试一次；同标签页同 Portal 共享一个请求，Web Locks 跨标签页串行；轮换竞态、退出与换账号时丢弃迟到结果；被拒绝时调用方清除本站凭据，暂时失败时保留 refresh token。续期 URL 由各端按自身 API 路径传入（教职端 `apiUrl('api/auth/refresh')`，学生端 `/api/auth/refresh`） |
 | `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；三端共有函数抽取为共享版本。teacher_portal + assistant_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 5 个 user 独有函数（`getScoreStatusClass` / `getScoreStatusText` / `getScoreRingOffset` / `getTaskEmoji` / `getTaskTypeLabel`） |

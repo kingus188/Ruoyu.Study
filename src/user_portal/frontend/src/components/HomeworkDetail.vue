@@ -42,12 +42,13 @@
       <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="section-heading">已提交内容<span v-if="homework.detail.imagePaths?.length">（{{ normalImageCount }}/{{ MAX_TOTAL_IMAGE_COUNT }} 张）</span></h3>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
-          <img
+          <HomeworkAnnotationThumbnail
             v-for="(path, idx) in homework.detail.imagePaths"
             :key="idx"
-            :src="resolveImageUrl(path)"
-            alt="提交图片"
-            loading="lazy"
+            class="image-thumb"
+            :image-url="resolveImageUrl(path)"
+            :document-json="annotationFor(path)?.documentJson"
+            :alt="annotationFor(path) ? `查看第 ${idx + 1} 张（含教师批注）` : `查看第 ${idx + 1} 张`"
             @click="openImagePreview(idx)"
           />
         </div>
@@ -143,7 +144,15 @@
       :image-urls="previewUrls"
       :thumbnail-urls="previewThumbUrls"
       :initial-index="previewIndex"
-    />
+    >
+      <template #overlay="{ index, scale }">
+        <HomeworkAnnotationOverlay
+          v-if="annotationFor(previewPaths[index])"
+          :document-json="annotationFor(previewPaths[index])?.documentJson"
+          :scale="scale"
+        />
+      </template>
+    </ImagePreview>
   </BaseDrawer>
 </template>
 
@@ -158,6 +167,8 @@ import CalendarGrid from './CalendarGrid.vue'
 import SubmitModal from './SubmitModal.vue'
 import DailySubmitModal from './DailySubmitModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
+import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
+import HomeworkAnnotationOverlay from '@shared/components/data/HomeworkAnnotationOverlay.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -185,6 +196,8 @@ const showImagePreview = ref(false)
 const previewIndex = ref(0)
 const previewUrls = ref<string[]>([])
 const previewThumbUrls = ref<string[]>([])
+/** 预览中各张图的原始路径，用于匹配教师批注 */
+const previewPaths = ref<string[]>([])
 
 const SUBJECT_NAMES: Record<number, string> = {
   1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学',
@@ -255,6 +268,12 @@ const checkInLabel = computed(() => {
   if (calendarView.value === null) return '今日签到'
   return todayEntry.value === null ? '不在打卡周期内' : '今日签到'
 })
+
+/** 教师批注按原图路径对应；没有批注或非作业原图（如打卡照片）时显示原图 */
+const annotationsByPath = computed(() =>
+  new Map((homework.value?.detail?.annotations ?? []).map(item => [item.sourceImagePath, item]))
+)
+const annotationFor = (path: string | undefined) => (path ? annotationsByPath.value.get(path) : undefined) ?? null
 
 const resolveImageUrl = (path: string, size: 'medium' | 'full' = 'medium'): string => {
   return `/api/image?path=${encodeURIComponent(path)}&size=${size}`
@@ -327,6 +346,7 @@ const openImagePreview = (idx: number) => {
 
 /** 大图看全尺寸，缩略图先占位，复用 ImagePreview 的渐进加载 */
 const openPreview = (paths: string[], idx: number) => {
+  previewPaths.value = [...paths]
   previewUrls.value = paths.map(p => resolveImageUrl(p, 'full'))
   previewThumbUrls.value = paths.map(p => resolveImageUrl(p, 'medium'))
   previewIndex.value = idx
@@ -458,17 +478,11 @@ watch(() => props.homeworkId, (val) => {
   gap: 8px;
 }
 
-.image-grid img {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
+.image-grid .image-thumb {
   border: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: transform 0.2s var(--ease-out-quart);
 }
 
-.image-grid img:hover {
+.image-grid .image-thumb:hover {
   transform: scale(1.05);
 }
 

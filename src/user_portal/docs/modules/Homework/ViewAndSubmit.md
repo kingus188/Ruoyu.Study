@@ -45,5 +45,6 @@ Homework list APIs exclude VocabularyPlan before counts and pagination, includin
 
 - 学生前端执行 `npm ci && npm run build`。
 - 仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`，覆盖真实 composable、日期/DST、无学科请求、分页、计数、刷新、失败与过期请求隔离。
+- 仓库根执行 `node --test tests/frontend/student-homework-annotations.test.cjs`，覆盖详情缩略图与全屏预览叠加教师批注、无批注图片与打卡照片保持原图，以及叠加层随缩放提高分辨率且不超过画布上限。
 - User Portal 执行 `dotnet build UserPortal.sln --configuration Release` 与适用的 `dotnet test`；`HomeworkAuthorizationTests` 校验学生授权及日期 offset 透传。
 - Homework 端点、真实仓储和 PostgreSQL 验证入口见服务端清单文档。受控浏览器可用 [homework-fixture.cjs](../../../../../tests/frontend/homework-fixture.cjs) 服务学生真实构建与虚构作业，核对日期自动生效、两个快捷按钮、状态、分页、手机布局和学生切换；不访问真实服务。

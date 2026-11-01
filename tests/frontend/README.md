@@ -8,6 +8,10 @@
 
 `node tests/frontend/homework-fixture.cjs` 服务真实学生构建与虚构 BFF 响应，输出动态 loopback 地址。使用虚构账户/密码登录，检查作业默认 14 天、最近一月、自动日期筛选、无学科/汇总/查询按钮、状态总计和两页列表；切换学生后恢复默认范围与全部状态。`POST /__homework_control` 可设置 `fail` 和 `delay`，`GET /__homework_evidence` 返回仅虚构作业查询和错误计数，不记录凭据。此项不访问真实服务，不替代后端授权和真实 PostgreSQL 查询验证。契约见[查看与提交](../../src/user_portal/docs/modules/Homework/ViewAndSubmit.md)。
 
+## 学生作业批注
+
+学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/student-homework-annotations.test.cjs`。执行真实 `HomeworkDetail.vue` 与共享 `HomeworkAnnotationOverlay.vue`：已批注原图的缩略图和全屏预览携带当前 Annotation Document，叠加层跟随预览缩放；无批注图片与打卡照片保持原图；画布分辨率随缩放提高且不超过 1600 万像素。契约见[一次性作业提交](../../src/user_portal/docs/modules/Homework/NormalHomeworkSubmission.md#教师批注)。
+
 ## Textbook audio
 
 Run `npm ci && npm run build` in `src/user_portal/frontend`, then from the

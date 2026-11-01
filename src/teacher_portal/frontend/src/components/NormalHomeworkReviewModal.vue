@@ -137,7 +137,7 @@ import { getSubjectClass } from '@shared/utils/record'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
-import HomeworkAnnotationThumbnail from './HomeworkAnnotationThumbnail.vue'
+import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 
 const props = defineProps<{ visible: boolean; homeworkId: string | null; studentName?: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()

@@ -130,7 +130,7 @@ import {
   type AnnotationDocument,
   type AnnotationMark,
   type AnnotationPoint as Point,
-} from '@/utils/homeworkAnnotation'
+} from '@shared/utils/homeworkAnnotation'
 
 type Tool = 'select' | 'pen' | 'check' | 'text' | 'pan'
 type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw'

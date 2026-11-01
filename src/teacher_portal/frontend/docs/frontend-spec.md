@@ -56,6 +56,7 @@ src/teacher_portal/frontend/src/
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
 | data 组件 | `BaseDrawer.vue` | `@shared/components/data/BaseDrawer.vue` |
 | data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
+| data 组件 | `HomeworkAnnotationThumbnail.vue` | `@shared/components/data/HomeworkAnnotationThumbnail.vue`（批注渲染规则在 `@shared/utils/homeworkAnnotation`，与学生端共用） |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
 | data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
 | data 组件 | `ReviewDetail.vue` | `@shared/components/data/ReviewDetail.vue`（教师审核详情） |

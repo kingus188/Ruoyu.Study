@@ -1,0 +1,155 @@
+// Students see the teacher's current annotations on their submitted homework pictures: the detail
+// thumbnails and the full-size preview overlay each picture's Annotation Document (ADR-0007).
+// Executes the actual HomeworkDetail.vue and the shared HomeworkAnnotationOverlay.vue with real Vue
+// refs; only the homework request, toast, lifecycle registration, canvas and child components are replaced.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..')
+const frontend = path.join(root, 'src/user_portal/frontend')
+const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
+const req = createRequire(path.join(frontend, 'package.json'))
+const ts = req('typescript')
+const vue = req('vue')
+const { parse, compileScript, compileTemplate } = req('@vue/compiler-sfc')
+const settleZoom = () => new Promise(resolve => setTimeout(resolve, 200))
+const flush = async () => { for (let i = 0; i < 6; i++) { await new Promise(r => setImmediate(r)); await vue.nextTick() } }
+
+const MARKS = JSON.stringify({ version: 1, marks: [
+  { id: 'm1', batchId: 'b1', type: 'check', color: '#e11d48', width: 0.004, x: 0.5, y: 0.5, size: 0.07 },
+  { id: 'm2', batchId: 'b1', type: 'text', color: '#e11d48', width: 0.004, x: 0.1, y: 0.1, text: '很好', fontSize: 0.035 },
+] })
+const reviewed = {
+  id: 'hw-1', studentId: 'student-a', subject: 2, title: 'Equations', status: 3, homeworkType: 'Normal',
+  createdAt: '2026-10-20T08:00:00Z', gradingType: 'Points', maxScore: 100,
+  detail: {
+    imagePaths: ['uploads/homework/hw-1/student-a/a.jpg', 'uploads/homework/hw-1/student-a/b.jpg'],
+    gradeValue: 92,
+    annotations: [{ id: 'an-1', sourceImagePath: 'uploads/homework/hw-1/student-a/a.jpg', documentJson: MARKS, updatedAt: '2026-10-21T08:00:00Z' }],
+  },
+}
+
+function harness(extraGlobals = {}) {
+  const cache = new Map()
+  const scope = vue.effectScope()
+  const context = vm.createContext({ console, Date, Math, JSON, Promise, Set, Map, setTimeout, clearTimeout, ...extraGlobals })
+  const module = base => fs.existsSync(base + '.ts') ? base + '.ts' : path.join(base, 'index.ts')
+  function load(filename, source = fs.readFileSync(filename, 'utf8')) {
+    if (cache.has(filename)) return cache.get(filename)
+    const exports = {}; cache.set(filename, exports)
+    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    const resolve = name => {
+      if (name === 'vue') return { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} }
+      if (name === '@/composables/useHomework') return { useHomework: () => ({ fetchHomeworkDetail: async () => ({ success: true, data: reviewed }) }) }
+      if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
+      if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
+      if (name.startsWith('@shared/')) return load(module(path.join(shared, name.slice(8))))
+      if (name.startsWith('@/')) return load(module(path.join(frontend, 'src', name.slice(2))))
+      throw new Error(`Unexpected import ${name}`)
+    }
+    vm.runInContext(`(function(require,exports){${code}\n})`, context)(resolve, exports)
+    return exports
+  }
+  function component(filename, props) {
+    const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+    const script = compileScript(descriptor, { id: 'under-test' })
+    const ui = scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit: () => {} }))
+    if (!descriptor.template) return { ui }
+    const template = compileTemplate({ source: descriptor.template.content, filename, id: 'under-test', compilerOptions: { bindingMetadata: script.bindings } })
+    assert.deepEqual(template.errors, [])
+    const render = load(filename + '.render', template.code).render
+    return { ui, render: () => rendered(() => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})) }
+  }
+  return { component, stop: () => scope.stop() }
+}
+
+// Scoped slots (the preview overlay) are left for the test to call with its own arguments.
+function collect(node, out = []) {
+  if (node == null || node?.type === vue.Comment) return out
+  if (Array.isArray(node)) { node.forEach(x => collect(x, out)); return out }
+  out.push(node)
+  if (typeof node !== 'object') return out
+  if (Array.isArray(node.children) || typeof node.children === 'string') collect(node.children, out)
+  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && k !== 'overlay' && typeof slot === 'function') collect(slot(), out)
+  return out
+}
+function rendered(render) {
+  let nodes
+  const renderer = vue.createRenderer({ createComment: () => ({}), createText: () => ({}), createElement: () => ({}), setElementText: () => {}, patchProp: () => {}, insert: () => {}, remove: () => {}, parentNode: () => null, nextSibling: () => null })
+  const app = renderer.createApp({ render: () => { nodes = collect(render()); return null } })
+  app.mount({}); app.unmount()
+  return { nodes, named: suffix => nodes.filter(x => x?.type?.name?.endsWith(suffix)) }
+}
+const overlayAt = (preview, index, scale = 1) => collect(preview.children.overlay({ index, scale }))
+  .filter(x => x?.type?.name?.endsWith('/HomeworkAnnotationOverlay.vue'))
+
+test('a reviewed picture shows the teacher annotations in the thumbnail and the full-size preview', async () => {
+  const h = harness()
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    await detail.ui.loadDetail(); await flush()
+    let view = detail.render()
+    const thumbs = view.named('/HomeworkAnnotationThumbnail.vue')
+    assert.equal(thumbs.length, 2, 'every submitted picture renders through the annotation thumbnail')
+    assert.equal(thumbs[0].props['document-json'], MARKS, 'the annotated picture carries its current document')
+    assert.equal(thumbs[1].props['document-json'], undefined, 'a picture without annotations stays the original')
+    assert.match(thumbs[0].props['image-url'], /a\.jpg&size=medium$/, 'the original upload is still the image source')
+    assert.match(thumbs[0].props.alt, /含教师批注/)
+
+    thumbs[0].props.onClick()
+    await flush()
+    view = detail.render()
+    const preview = view.named('/ImagePreview.vue')[0]
+    assert.equal(preview.props.visible, true)
+    assert.match(preview.props['image-urls'][0], /a\.jpg&size=full$/)
+    const overlay = overlayAt(preview, 0, 2.5)
+    assert.equal(overlay.length, 1, 'the full-size preview draws the annotations over the picture')
+    assert.equal(overlay[0].props['document-json'], MARKS)
+    assert.equal(overlay[0].props.scale, 2.5, 'the overlay follows the preview zoom')
+    assert.equal(overlayAt(preview, 1).length, 0, 'an unannotated picture has no overlay')
+  } finally { h.stop() }
+})
+
+test('check-in photos in the same preview never pick up homework annotations', async () => {
+  const h = harness()
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    await detail.ui.loadDetail(); await flush()
+    detail.ui.openDailyPreview({ date: '2026-10-20', status: 'submitted', imageCount: 1, imagePaths: ['uploads/checkin/day.jpg'] })
+    const preview = detail.render().named('/ImagePreview.vue')[0]
+    assert.equal(overlayAt(preview, 0).length, 0)
+  } finally { h.stop() }
+})
+
+test('the overlay draws every mark and sizes its backing store to the zoom within the canvas limit', async () => {
+  const calls = []
+  const ctx = new Proxy({}, {
+    get: (target, key) => key in target ? target[key] : (...args) => { calls.push([key, ...args]) },
+    set: (target, key, value) => { target[key] = value; return true },
+  })
+  const window = { devicePixelRatio: 2 }
+  const h = harness({ window, ResizeObserver: class { observe() {} disconnect() {} } })
+  try {
+    const props = vue.reactive({ documentJson: MARKS, scale: 1 })
+    const { ui } = h.component(path.join(shared, 'components/data/HomeworkAnnotationOverlay.vue'), props)
+    const canvas = { clientWidth: 400, clientHeight: 300, width: 0, height: 0, getContext: () => ctx }
+    ui.canvasRef.value = canvas
+
+    ui.redraw()
+    assert.deepEqual([canvas.width, canvas.height], [800, 600])
+    assert.ok(calls.some(([name]) => name === 'stroke'), 'the check mark is stroked')
+    assert.ok(calls.some(([name, text]) => name === 'fillText' && text === '很好'), 'the text mark is written')
+
+    // A pinch changes the zoom every frame; the canvas is re-rasterised once, after it settles.
+    for (const scale of [1.5, 2, 2.5, 3]) { props.scale = scale; await flush() }
+    assert.deepEqual([canvas.width, canvas.height], [800, 600], 'no reallocation while the zoom is still changing')
+    await settleZoom()
+    assert.deepEqual([canvas.width, canvas.height], [2400, 1800], 'the settled zoom redraws at the zoomed resolution')
+
+    canvas.clientWidth = 1600; canvas.clientHeight = 1200; props.scale = 5; await flush(); await settleZoom()
+    assert.ok(canvas.width * canvas.height <= 16_000_000, 'the backing store stays under the browser canvas limit')
+  } finally { h.stop() }
+})
