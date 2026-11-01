@@ -220,7 +220,8 @@
     homeworkRangeError: '',
     quiz: null,
     epPage: 0,
-    uploadDraft: []
+    uploadDraft: [],
+    nb: null
   };
 
   function currentStudent() {
@@ -1326,6 +1327,68 @@
      Vocabulary
      ---------------------------------------------------------------------- */
   function vocab() { return currentData().vocab; }
+
+  /* ----- 生词本 (synthetic, ADR-0027): search the Lexarbor catalogue, add a meaning, or submit a new one for review ----- */
+  var CATALOG = [
+    { word: 'apple', phonetic: 'ˈæpl', meanings: [{ pos: 'n.', meaning: '苹果', book: '人教版七年级上册' }, { pos: 'n.', meaning: '苹果树', book: '新概念英语 第一册' }] },
+    { word: 'library', phonetic: 'ˈlaɪbreri', meanings: [{ pos: 'n.', meaning: '图书馆', book: '人教版八年级上册' }] },
+    { word: 'running', phonetic: 'ˈrʌnɪŋ', meanings: [{ pos: 'n.', meaning: '跑步', book: '中考英语核心词汇' }] }
+  ];
+  var NOTEBOOKS = {};
+  function notebook() {
+    var id = currentStudent().id;
+    return NOTEBOOKS[id] || (NOTEBOOKS[id] = [
+      { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'teacher', learned: true },
+      { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'student', learned: false }
+    ]);
+  }
+  // Lexarbor's key: trimmed, ASCII letters lowered. The search also lists longer words with the same prefix.
+  function catalogKey(text) { return String(text || '').trim().replace(/[A-Z]/g, function (c) { return c.toLowerCase(); }); }
+  function nbState() { return UI.nb || (UI.nb = { keyword: '', searched: '', matches: [], showSubmit: false, draft: { word: '', pos: '', meaning: '' } }); }
+  function nbSearch(keyword) {
+    var nb = nbState(), key = catalogKey(keyword);
+    nb.keyword = keyword; nb.searched = keyword.trim();
+    nb.matches = [];
+    CATALOG.filter(function (g) { return g.word.indexOf(key) === 0; }).forEach(function (g) {
+      g.meanings.forEach(function (m) { nb.matches.push({ word: g.word, phonetic: g.phonetic, pos: m.pos, meaning: m.meaning, book: m.book }); });
+    });
+    var exact = nb.matches.some(function (m) { return m.word === key; });
+    nb.showSubmit = !exact;
+    nb.draft = { word: nb.searched, pos: '', meaning: '' };
+  }
+  function renderVocabNotebook() {
+    var nb = nbState(), items = notebook(), key = catalogKey(nb.searched);
+    var inNotebook = function (m) { return items.some(function (it) { return catalogKey(it.word) === m.word && it.meaning === m.meaning; }); };
+    var exact = nb.matches.some(function (m) { return m.word === key; });
+    var groups = [];
+    nb.matches.forEach(function (m, i) {
+      var g = groups.find(function (x) { return x.word === m.word; });
+      if (!g) groups.push(g = { word: m.word, phonetic: m.phonetic, rows: [] });
+      g.rows.push('<div class="nb-meaning"><span class="nb-text"><b>' + esc(m.pos) + '</b> ' + esc(m.meaning) + '<small>' + esc(m.book) + '</small></span>' +
+        (inNotebook(m) ? '<button type="button" class="btn btn--secondary btn--sm" disabled>已在生词本</button>' : '<button type="button" class="btn btn--secondary btn--sm" data-act="nb-add" data-index="' + i + '">加入</button>') + '</div>');
+    });
+    var results = nb.searched ? '<div class="card nb-results" aria-label="词库中的释义">' +
+        (exact ? '' : '<p class="hint">词库里没有「' + esc(nb.searched) + '」' + (groups.length ? '，下面是拼写相近的词' : '') + '。</p>') +
+        groups.map(function (g) { return '<div class="nb-group"><h4>' + esc(g.word) + '<small> /' + esc(g.phonetic) + '/</small></h4>' + g.rows.join('') + '</div>'; }).join('') +
+        (nb.showSubmit ? '' : '<button type="button" class="btn btn--secondary btn--sm nb-add-new" data-act="nb-open-submit">' + (exact ? '没有我要的释义，自己填写' : '自己填写「' + esc(nb.searched) + '」的释义') + '</button>') +
+      '</div>' : '<p class="hint">先在词库里搜索；词库里没有的词，可以自己填写释义提交审核。</p>';
+    var submit = nb.showSubmit ? '<form class="card nb-submit" data-nb-submit><h4>填写新释义</h4>' +
+        '<label class="field"><span class="field-label">单词或短语</span><input class="input" data-nb-draft="word" maxlength="100" value="' + esc(nb.draft.word) + '"></label>' +
+        '<label class="field"><span class="field-label">词性</span><input class="input" data-nb-draft="pos" maxlength="32" placeholder="可选，如 n. / v." value="' + esc(nb.draft.pos) + '"></label>' +
+        '<label class="field"><span class="field-label">中文释义</span><input class="input" data-nb-draft="meaning" maxlength="500" value="' + esc(nb.draft.meaning) + '"></label>' +
+        '<p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见，没通过会从生词本移除。全新单词审核通过前没有音标和发音。</p>' +
+        '<div class="nb-actions"><button type="submit" class="btn btn--primary">提交并加入</button><button type="button" class="btn btn--secondary" data-act="nb-cancel-submit">取消</button></div></form>' : '';
+    var list = items.length ? '<ul class="nb-items" aria-label="生词本里的词">' + items.map(function (it, i) {
+      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + '</span><span class="nb-badges">' +
+        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
+        '</span>' + (it.by === 'student' ? '<button type="button" class="text-link text-link--muted" data-act="nb-remove" data-index="' + i + '" aria-label="移除 ' + esc(it.word) + '">移除</button>' : '') + '</li>';
+    }).join('') + '</ul>' : '<p class="hint">生词本还是空的，搜索单词加入吧。</p>';
+    return '<div class="nb-page">' +
+      '<div class="nb-head"><div><h3>生词本<small> · ' + items.length + ' 个</small></h3><p class="hint">加入的词会优先作为每天的新词；已经学过的词只记在清单里。</p></div></div>' +
+      '<form class="nb-search" role="search" data-nb-search><input class="input" data-nb-keyword maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" value="' + esc(nb.keyword) + '"><button type="submit" class="btn btn--primary">搜索</button></form>' +
+      results + submit + list +
+    '</div>';
+  }
   function withInDays(iso, days) {
     if (!iso) return false;
     var diff = RY.daysBetween(iso.slice(0, 10), TODAY);
@@ -1340,6 +1403,7 @@
     var tabs = [
       { key: 'today', label: '今日' },
       { key: 'plans', label: '计划' },
+      { key: 'notebook', label: '生词本' },
       { key: 'stats', label: '统计' }
     ];
     return '<div class="vocab-tabs" role="tablist">' + tabs.map(function (t) {
@@ -1779,7 +1843,7 @@
   }
   function renderVocabulary(sub) {
     UI.vocabTab = sub || UI.vocabTab || 'today';
-    if (['today', 'plans', 'stats'].indexOf(UI.vocabTab) < 0) UI.vocabTab = 'today';
+    if (['today', 'plans', 'notebook', 'stats'].indexOf(UI.vocabTab) < 0) UI.vocabTab = 'today';
     var v = vocab();
     var body = '';
     if (UI.vocabTab === 'today') {
@@ -1816,6 +1880,8 @@
             '<li>' + icon('check', 13) + '结束计划不再安排新词，已学词继续复习。</li>' +
           '</ul></div>' +
       '</div></div>';
+    } else if (UI.vocabTab === 'notebook') {
+      body = renderVocabNotebook();
     } else {
       body = renderVocabStats();
     }
@@ -2268,6 +2334,15 @@ function createTutorDemo(options) {
     'open-homework': function (el) { openHomeworkDetail(el.dataset.id); },
     'open-checkin': function (el) { openCheckinDetail(el.dataset.id); },
     'vocab-tab': function (el) { RY.go('vocab', el.dataset.sub || 'today'); },
+    'nb-add': function (el) {
+      var m = nbState().matches[+el.dataset.index];
+      if (!m) return;
+      notebook().unshift({ word: m.word, pos: m.pos, meaning: m.meaning, status: 'ready', by: 'student', learned: false });
+      RY.refresh(); RY.toast('已加入「' + m.word + '」', 'ok');
+    },
+    'nb-open-submit': function () { var nb = nbState(); nb.showSubmit = true; nb.draft = { word: nb.searched, pos: '', meaning: '' }; RY.refresh(); },
+    'nb-cancel-submit': function () { nbState().showSubmit = false; RY.refresh(); },
+    'nb-remove': function (el) { notebook().splice(+el.dataset.index, 1); RY.refresh(); },
     'start-quiz': function (el) { startQuiz(el.dataset.mode); },
     'answer-option': function (el) {
       if (!UI.quiz || UI.quiz.result) return;
@@ -2316,7 +2391,7 @@ function createTutorDemo(options) {
     'switch-to-student': function (el) {
       var s = STUDENTS.find(function (x) { return x.id === el.dataset.id; });
       if (!s) return;
-      UI.studentId = s.id;
+      UI.studentId = s.id; UI.nb = null;
       resetChildUi();
       RY.refreshChrome();
       RY.refresh();
@@ -2326,6 +2401,27 @@ function createTutorDemo(options) {
   };
 
   function afterRender(view, tab) {
+    var nbSearchForm = view.querySelector('[data-nb-search]');
+    if (nbSearchForm) nbSearchForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var keyword = nbSearchForm.querySelector('[data-nb-keyword]').value;
+      if (!keyword.trim()) return;
+      nbSearch(keyword); RY.refresh();
+    });
+    var nbSubmitForm = view.querySelector('[data-nb-submit]');
+    if (nbSubmitForm) {
+      nbSubmitForm.querySelectorAll('[data-nb-draft]').forEach(function (input) {
+        input.addEventListener('input', function () { nbState().draft[input.dataset.nbDraft] = input.value; });
+      });
+      nbSubmitForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var d = nbState().draft, word = d.word.trim(), meaning = d.meaning.trim();
+        if (!word || !meaning) { RY.toast('请填写单词和中文释义', 'bad'); return; }
+        notebook().unshift({ word: word, pos: d.pos.trim(), meaning: meaning, status: 'pending', by: 'student', learned: false });
+        nbState().showSubmit = false;
+        RY.refresh(); RY.toast('已提交「' + word + '」，审核前就可以先学', 'ok');
+      });
+    }
     var rangeControl = view.querySelector('.hw-range-control');
     if (rangeControl) {
       var startInput = rangeControl.querySelector('[data-hw-start]');
@@ -2433,6 +2529,7 @@ function createTutorDemo(options) {
       return;
     }
     if (key === 'plans') { RY.go('vocab', 'plans'); return; }
+    if (key === 'notebook') { RY.go('vocab', 'notebook'); return; }
     if (key === 'stats') { RY.go('vocab', 'stats'); return; }
     if (key === 'me') { RY.go('me'); return; }
   }
@@ -2455,7 +2552,7 @@ function createTutorDemo(options) {
     students: STUDENTS,
     currentStudent: currentStudent,
     setStudent: function (s) {
-      UI.studentId = s.id;
+      UI.studentId = s.id; UI.nb = null;
       resetChildUi();
     },
     canSetDefault: true,
@@ -2490,6 +2587,7 @@ function createTutorDemo(options) {
       { key: 'checkin', label: '打卡任务与日历', icon: 'calendarCheck', tag: 'CHECK-IN' },
       { key: 'quiz', label: '单词测验', icon: 'vocab', tag: 'QUIZ' },
       { key: 'plans', label: '背单词计划', icon: 'list', tag: 'PLANS' },
+      { key: 'notebook', label: '生词本', icon: 'bookOpen', tag: 'NOTEBOOK' },
       { key: 'stats', label: '词汇统计', icon: 'bookOpen', tag: 'STATS' },
       { key: 'login', label: '登录页', icon: 'lock', tag: 'AUTH' }
     ],
