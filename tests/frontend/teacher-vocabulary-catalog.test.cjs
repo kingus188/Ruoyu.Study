@@ -32,7 +32,6 @@ function harness({ catalog = books, catalogSuccess = true, catalogUnits = units 
     let data
     if (url.endsWith('/units')) data = { units: catalogUnits }
     else if (url.endsWith('/catalog/books')) return new Response(JSON.stringify({ success: catalogSuccess, data: { books: catalog }, message: 'Fixture unavailable' }))
-    else if (url.endsWith('/batch-get')) data = { plans: [plan] }
     else if (url.includes('/plans/stats?')) data = [{ planId: 'plan-1', missing: true }]
     else if (url.endsWith('/plan')) data = { active: null, latestFinished: null }
     else if (url.endsWith('/assign')) data = { operationId: body.operationId, results: [{ studentId: 'student-1', studentName: 'Fixture student', status: 'created' }] }
@@ -76,28 +75,7 @@ function harness({ catalog = books, catalogSuccess = true, catalogUnits = units 
   }
   return { component, requests, events }
 }
-function nodes(vnode, output = []) {
-  if (vnode == null) return output
-  if (Array.isArray(vnode)) { vnode.forEach(item => nodes(item, output)); return output }
-  if (typeof vnode !== 'object') { output.push(vnode); return output }
-  output.push(vnode)
-  if (Array.isArray(vnode.children) || typeof vnode.children === 'string') nodes(vnode.children, output)
-  else if (vnode.children && typeof vnode.children === 'object') {
-    for (const [name, slot] of Object.entries(vnode.children)) if (name !== '_' && typeof slot === 'function') nodes(slot(), output)
-  }
-  return output
-}
-function labels(component) {
-  let rendered
-  // Keep Vue's render context active while evaluating directives and slot bodies.
-  const renderer = vue.createRenderer({
-    createComment: () => ({}), insert: () => {}, remove: () => {},
-    parentNode: () => null, nextSibling: () => null,
-  })
-  const app = renderer.createApp({ render() { rendered = nodes(component.render()); return null } })
-  app.mount({}); app.unmount()
-  return { text: rendered.filter(x => typeof x === 'string').join(' '), options: rendered.filter(x => x?.type === 'option'), checkboxes: rendered.filter(x => x?.type === 'input' && x.props?.type === 'checkbox') }
-}
+
 test('CreateTaskModal passes the real catalog DTOs to the form and assigns original book/unit ids in selection order', async () => {
   const h = harness()
   const props = vue.reactive({ visible: false, initialTaskType: 'vocabulary', initialStudentIds: ['student-1'] })
@@ -116,37 +94,6 @@ test('CreateTaskModal passes the real catalog DTOs to the form and assigns origi
     assert.ok(!Object.hasOwn(request.body, 'teacherId'))
   } finally { c.stop() }
 })
-
-test('Detail loads bookName before editing, passes the catalog to the form and saves original ids', async () => {
-  const h = harness()
-  const props = vue.reactive({ visible: false, planId: 'plan-1' })
-  const c = h.component('VocabPlanDetailModal', props)
-  try {
-    props.visible = true; await settle()
-    assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
-    c.ui.startEdit(); await settle()
-    assert.ok(c.ui.editBooks.value.some(book => book.id === 'book-2' && book.bookName === 'fixture-other-book'))
-    assert.equal(c.ui.bookDisplayName.value, 'fixture-book')
-    c.ui.editScope.value = { segments: [{ bookId: 'book-2', unitIds: ['unit-4', 'unit-1'] }], dailyNewWords: 20, ready: true, scopeChanged: true }
-    await c.ui.saveEdit()
-    const request = h.requests.find(x => x.method === 'PUT')
-    assert.deepEqual(request.body, { version: 7, dailyNewWords: 20, bookId: 'book-2', unitIds: ['unit-4', 'unit-1'] })
-    assert.equal(c.ui.bookDisplayName.value, 'fixture-other-book')
-  } finally { c.stop() }
-})
-
-for (const catalogSuccess of [true, false]) {
-  test(`Detail empty/unavailable catalog keeps bookId fallback (${catalogSuccess})`, async () => {
-    const h = harness({ catalog: [], catalogSuccess, catalogUnits: [] })
-    const props = vue.reactive({ visible: false, planId: 'plan-1' })
-    const c = h.component('VocabPlanDetailModal', props)
-    try {
-      props.visible = true; await settle(); c.ui.startEdit(); await settle()
-      assert.equal(c.ui.bookDisplayName.value, 'book-1')
-      assert.ok(labels(c).text.includes('book-1'))
-    } finally { c.stop() }
-  })
-}
 
 function catalogHarness() {
   const requests = [], cache = new Map(), context = vm.createContext({ console, Response, AbortController })

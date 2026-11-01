@@ -6,9 +6,29 @@
 
     <!-- Title -->
     <div class="modal-title-section">
-      <h2 class="modal-title">{{ taskType === 'vocabulary' ? vocabTitle : '新建任务' }}</h2>
-      <p class="modal-subtitle">{{ taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : '选择学生与任务类型，逐人返回创建结果' }}</p>
+      <h2 class="modal-title">{{ studentTabs ? studentName(vocabSingle!) : taskType === 'vocabulary' ? vocabTitle : '新建任务' }}</h2>
+      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : '选择学生与任务类型，逐人返回创建结果' }}</p>
     </div>
+
+    <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
+    <nav v-if="studentTabs" ref="studentTabsNav" class="segmented-bar" role="tablist" aria-label="学生背单词">
+      <button
+        v-for="tab in STUDENT_TABS"
+        :key="tab.id"
+        type="button"
+        role="tab"
+        class="segmented-btn"
+        :class="{ active: studentView === tab.id }"
+        :aria-selected="studentView === tab.id"
+        @click="studentView = tab.id"
+      >{{ tab.label }}</button>
+    </nav>
+    <div v-if="studentTabs && studentView === 'overview'" class="student-overview">
+      <VocabularyCheckInMonth :student-id="vocabSingle!" :today="props.checkInToday || todayDateString()" />
+      <VocabularyOverview class="embedded-overview" @adjust-plan="studentView = 'settings'" @create-task="studentView = 'settings'" />
+    </div>
+    <VocabularyNotebook v-else-if="studentTabs && studentView === 'notebook'" :key="vocabSingle!" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
+    <template v-else>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
     <div v-if="resultPanel" class="result-panel" :class="{ success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
@@ -65,14 +85,14 @@
 
     </div>
 
-    <!-- Vocabulary: settings apply only to the students the drawer was opened for (row or roster batch). -->
-    <div v-if="taskType === 'vocabulary'" class="form-section divided">
-      <div class="section-label">
+    <!-- Vocabulary: settings apply only to the student the drawer was opened for. -->
+    <div v-if="taskType === 'vocabulary'" class="form-section" :class="{ divided: !studentTabs }">
+      <div v-if="!studentTabs" class="section-label">
         <span>学生</span>
         <span v-if="selectedStudentIds.length > 1" class="section-count">共 {{ selectedStudentIds.length }} 人</span>
       </div>
       <div v-if="vocabTargets.length === 0" class="empty-hint">请先选择学生</div>
-      <ul v-else-if="selectedStudentIds.length > 0" class="vocab-target-list" aria-label="设置的学生">
+      <ul v-else-if="!studentTabs && selectedStudentIds.length > 0" class="vocab-target-list" aria-label="设置的学生">
         <li v-for="id in selectedStudentIds" :key="id" class="vocab-target">
           <span class="student-name-text">{{ studentName(id) }}</span>
           <span v-if="vocabPlanStates[id] === 'hasPlan' && !vocabPrefill" class="plan-state-badge has-plan">已有计划</span>
@@ -258,10 +278,28 @@
             @retry-books="loadVocabBooks"
           />
         </div>
+        <p v-if="studentTabs && vocabPrefill && vocabPrefill.controller === 'Teacher'" class="hand-back-row">
+          由你管理的设置可以交还学生自己管理，学习和打卡记录保留。
+          <button type="button" class="hand-back-link" :disabled="handingBack || isSubmitting" @click="showHandBack = true">撤销指派</button>
+        </p>
       </template>
     </template>
+    </template>
 
-    <template #footer>
+    <ConfirmDialog
+      :visible="showHandBack"
+      title="撤销指派"
+      description="将学习设置的控制权交还学生，学习和打卡记录保留。是否继续？"
+      icon="warning"
+      :confirm-disabled="handingBack"
+      :confirm-loading-text="'撤销中...'"
+      confirm-text="撤销指派"
+      confirm-btn-class="danger"
+      @confirm="executeHandBack"
+      @cancel="showHandBack = false"
+    />
+
+    <template v-if="!studentTabs || studentView === 'settings'" #footer>
       <button type="button" class="footer-btn secondary" @click="handleClose">取消</button>
       <button type="button" class="footer-btn submit-btn" :disabled="!canSubmit || isSubmitting" @click="handleSubmit">
         <span v-if="isSubmitting" class="btn-spinner"></span>
@@ -290,15 +328,25 @@ import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import VocabScopeEditor from './VocabScopeEditor.vue'
+import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
+import VocabularyOverview from './VocabularyOverview.vue'
+import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
+import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
 const props = defineProps<{
   visible: boolean
   /** 打开时切到的任务类型（背单词概览“去新建任务”入口传 vocabulary）。 */
   initialTaskType?: TaskType
-  /** 打开时选中的学生（日常名单的“开启 / 批量设置”传入）；不传时预选当前学生。 */
+  /** 打开时选中的学生（日常名单的学生抽屉传入）；不传时预选当前学生。 */
   initialStudentIds?: string[]
   /** 背单词：已有设置的学生也可选，保存时改为同一设置（教师调整后转为教师控制）。 */
   updateExisting?: boolean
+  /** 日常名单打开单个学生时传入：抽屉分学习概览、生词本、学习设置三个标签，从这个标签开始。 */
+  initialView?: StudentView
+  /** 打卡月历的“今天”（名单快照的日期）。 */
+  checkInToday?: string
+  /** 学生名下的副标题（年级等）。 */
+  studentSub?: string
 }>()
 
 const emit = defineEmits<{
@@ -306,7 +354,7 @@ const emit = defineEmits<{
   created: []
 }>()
 
-const { students, teacherSubjects, selectedStudent } = useAuth()
+const { students, teacherSubjects, selectedStudent, apiFetch } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 const { createNormalHomework, createPeriodicTask } = useHomework()
@@ -316,7 +364,21 @@ const {
   fetchCatalogUnits,
   assignVocabularyPlans,
   updateVocabPlan,
+  revokeVocabAssignment,
 } = useVocabulary()
+
+type StudentView = 'overview' | 'notebook' | 'settings'
+const STUDENT_TABS: { id: StudentView; label: string }[] = [
+  { id: 'overview', label: '学习概览' },
+  { id: 'notebook', label: '生词本' },
+  { id: 'settings', label: '学习设置' },
+]
+const studentView = ref<StudentView>('settings')
+const studentTabsNav = ref<HTMLElement | null>(null)
+// Each tab starts at the top of the drawer rather than where the previous tab was scrolled to.
+watch(studentView, () => { studentTabsNav.value?.closest('.drawer-body')?.scrollTo({ top: 0 }) })
+const showHandBack = ref(false)
+const handingBack = ref(false)
 
 const taskType = ref<TaskType>('normal')
 const selectedStudentIds = ref<string[]>([])
@@ -352,7 +414,7 @@ const vocabAttemptFailed = ref(false)
 // hasPlan 的学生不能被选中；读取失败（error）的学生仍可选，最终以 BFF 结果为准。
 type VocabPlanState = 'loading' | 'none' | 'hasPlan' | 'error'
 const vocabPlanStates = ref<Record<string, VocabPlanState>>({})
-// 背单词：本次打开所针对的学生（日常名单的行或批量选择；概览入口为当前学生），弹窗内不能改选。
+// 背单词：本次打开所针对的学生（日常名单的学生），弹窗内不能改选。
 const vocabTargets = ref<string[]>([])
 // updateExisting：已有设置学生的计划 ID 与版本，保存时据此修改。
 // 单名学生调整时，表单从其当前设置（segments / dailyNewWords）开始。
@@ -365,8 +427,9 @@ const vocabPrefill = computed(() => savesSettings.value && vocabSingle.value ? v
 const vocabEditorReady = computed(() => !savesSettings.value || !vocabSingle.value
   || ['none', 'hasPlan', 'error'].includes(vocabPlanStates.value[vocabSingle.value] ?? ''))
 const vocabEditorKey = computed(() => `${vocabEditorEpoch.value}:${vocabTargets.value.join('|')}:${vocabPrefill.value?.id ?? ''}`)
-const vocabTitle = computed(() => vocabTargets.value.length > 1 ? `统一设置 · ${vocabTargets.value.length} 名学生`
-  : vocabPrefill.value ? '调整背单词设置' : '开启背单词')
+const studentTabs = computed(() => !!props.initialView && taskType.value === 'vocabulary' && !!vocabSingle.value)
+const studentSubtitle = computed(() => ['背单词', props.studentSub].filter(Boolean).join(' · '))
+const vocabTitle = computed(() => vocabPrefill.value ? '调整背单词设置' : '开启背单词')
 const VOCAB_PLAN_READ_CONCURRENCY = 4
 let vocabPlanGeneration = 0
 let vocabPlanController: AbortController | null = null
@@ -605,9 +668,31 @@ const finishWithSuccess = (message: string) => {
   emit('close')
 }
 
+// Hand the settings back to the student (the old plan detail's 撤销指派); the drawer closes like a save.
+const executeHandBack = async () => {
+  const plan = vocabPrefill.value
+  if (!plan || handingBack.value) return
+  handingBack.value = true
+  try {
+    const result = await revokeVocabAssignment(plan.id)
+    if (result.success) {
+      showHandBack.value = false
+      finishWithSuccess('已撤销指派，学习设置交还学生管理')
+    } else {
+      showToast(getVocabErrorMessage(result.errorCode, result.message || '撤销失败，请重试'), 'warning')
+    }
+  } catch {
+    showToast('操作失败，请重试', 'warning')
+  } finally {
+    handingBack.value = false
+  }
+}
+
 // Reset form when modal opens
 watch(() => props.visible, (newVal) => {
   if (newVal) {
+    studentView.value = props.initialView ?? 'settings'
+    showHandBack.value = false
     // Vocabulary is only opened for given students; a homework open never resumes it.
     if (props.initialTaskType) taskType.value = props.initialTaskType
     else if (taskType.value === 'vocabulary') taskType.value = 'normal'
@@ -1241,6 +1326,13 @@ const handleSubmit = async () => {
   color: var(--color-accent-orange);
   background: var(--color-accent-orange-bg);
 }
+
+.student-overview { display: flex; flex-direction: column; gap: 16px; }
+.embedded-overview :deep(.overview-header), .embedded-overview :deep(.overview-aside) { display: none; }
+.embedded-overview :deep(.overview-layout) { grid-template-columns: minmax(0, 1fr); }
+.hand-back-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; font-size: 12.5px; color: var(--color-text-tertiary); }
+.hand-back-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--color-accent-red); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hand-back-link:disabled { opacity: 0.5; cursor: default; }
 
 .vocab-plan-notice {
   margin: 8px 0 0;

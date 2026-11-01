@@ -83,24 +83,9 @@ export function matchesVocabularyFilter(row: VocabularyRosterRow, filter: Vocabu
   return !row.plan
 }
 
-export type VocabularySort = 'attention' | 'streak' | 'mastered' | 'due' | 'errors' | 'name'
-export const VOCABULARY_SORTS: { id: VocabularySort; label: string }[] = [
-  { id: 'attention', label: '需关注优先' },
-  { id: 'streak', label: '连续打卡' },
-  { id: 'mastered', label: '已掌握' },
-  { id: 'due', label: '待复习' },
-  { id: 'errors', label: '易错词' },
-  { id: 'name', label: '姓名' },
-]
-
-/** Larger first, except name; unknown values sort last. */
-export function vocabularySortValue(row: VocabularyRosterRow, sort: VocabularySort): number {
-  if (sort === 'attention') return vocabularyFlags(row).reduce((sum, flag) => sum + flag.weight, 0)
-  if (sort === 'streak') return row.checkIns?.currentStreak ?? -1
-  if (sort === 'mastered') return row.vocabularySize ?? -1
-  if (sort === 'due') return row.dueReviews ?? -1
-  if (sort === 'errors') return row.errorProne?.total ?? -1
-  return 0
+/** The roster lists students needing attention first: more and heavier reminders weigh more. */
+export function vocabularyAttention(row: VocabularyRosterRow): number {
+  return vocabularyFlags(row).reduce((sum, flag) => sum + flag.weight, 0)
 }
 
 export interface TrendDay { date: string; done: number; total: number; today: boolean }
@@ -178,22 +163,8 @@ export function matchesListeningFilter(row: ListeningRosterRow, filter: Listenin
   return !!yesterday && yesterday.listenedMs !== null && !yesterday.completed
 }
 
-export type ListeningSort = 'attention' | 'week' | 'month' | 'today' | 'name'
-export const LISTENING_SORTS: { id: ListeningSort; label: string }[] = [
-  { id: 'attention', label: '需关注优先' },
-  { id: 'week', label: '近 7 天达标' },
-  { id: 'month', label: '本月达标' },
-  { id: 'today', label: '今天时长' },
-  { id: 'name', label: '姓名' },
-]
-
-export function listeningSortValue(row: ListeningRosterRow, sort: ListeningSort): number {
-  if (sort === 'attention') return listeningFlags(row).reduce((sum, flag) => sum + flag.weight, 0)
-  if (!row.available || !row.today) return -1
-  if (sort === 'week') return weekPasses(row)
-  if (sort === 'month') return row.monthCheckIns ?? -1
-  if (sort === 'today') return listeningDay(row, row.today)?.listenedMs ?? -1
-  return 0
+export function listeningAttention(row: ListeningRosterRow): number {
+  return listeningFlags(row).reduce((sum, flag) => sum + flag.weight, 0)
 }
 
 /** Students over ten minutes on each recent day, out of those already tracked that day. */

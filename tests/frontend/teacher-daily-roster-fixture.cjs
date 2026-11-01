@@ -128,7 +128,6 @@ const server = http.createServer(async (req, res) => {
     }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/error-prone$/))) { ok(errorPage(m[1], Number(url.searchParams.get('page') || 1), Number(url.searchParams.get('size') || 20))); return }
     if (api === '/api/admin/vocabulary/plans/stats') { ok(body.planIds.map(planId => stats(planId.replace('4444444', '2222222')))); return }
-    if (api === '/api/admin/vocabulary/plans/batch-get') { ok({ plans: body.planIds.map(planId => planOf(planId.replace('4444444', '2222222'))).filter(Boolean) }); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/plans\/([^/]+)$/)) && req.method === 'PUT') { const plan = planOf(m[1].replace('4444444', '2222222')); ok({ ...plan, ...body, controller: 'Teacher', version: plan.version + 1 }); return }
     if (api === '/api/admin/vocabulary/assign') { ok({ operationId: body.operationId, results: body.studentIds.map(studentId => ({ studentId, studentName: studentId, status: 'created', planId: studentId })) }); return }
     if (api === '/api/admin/vocabulary/catalog/books') { ok({ books: [{ id: 'b1', bookName: '人教版八年级上册', category: '教材同步', educationLevel: '初中', grade: '八年级', description: '按课本单元编排的核心词汇' }, { id: 'b2', bookName: '新概念英语 第二册', category: '拓展阅读', educationLevel: '初中', grade: '通用', description: '经典课文中的高频词' }, { id: 'b3', bookName: '中考核心 1600 词', category: '考试', educationLevel: '初中', grade: '九年级' }] }); return }

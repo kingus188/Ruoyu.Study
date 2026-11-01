@@ -28,10 +28,9 @@ fs.writeFileSync(path.join(temp, 'toast.ts'), `export const useToast=()=>({showT
 fs.writeFileSync(path.join(temp, 'App.vue'), `<script setup>
 import { ref } from 'vue';
 import Create from ${JSON.stringify(path.join(frontend, 'src/components/CreateTaskModal.vue'))};
-import Detail from ${JSON.stringify(path.join(frontend, 'src/components/VocabPlanDetailModal.vue'))};
-const create=ref(false), detail=ref(false);
-</script><template><button @click="create=true">Open create</button><button @click="detail=true">Open detail</button>
-<Create :visible="create" @close="create=false"/><Detail :visible="detail" plan-id="plan-1" @close="detail=false"/></template>`)
+const create=ref(false);
+</script><template><button @click="create=true">Open create</button>
+<Create :visible="create" @close="create=false"/></template>`)
 fs.writeFileSync(path.join(temp, 'main.ts'), `import {createApp} from 'vue'; import App from './App.vue'; import ${JSON.stringify(path.join(frontend,'src/styles/global.css'))}; createApp(App).mount('#app');`)
 async function main() {
   const { createServer } = await import(pathToFileURL(portalRequire.resolve('vite')).href)
@@ -55,7 +54,6 @@ async function main() {
         if(pathname.endsWith('/catalog/books')) {json({success:scenario!=='failure',data:{books:scenario==='empty'?[]:books}});return}
         let data
         if(pathname.endsWith('/units')) data={units:scenario==='empty'?[]:units}
-        else if(pathname.endsWith('/batch-get')) data={plans:[plan]}
         else if(pathname.endsWith('/plan')) data={active:null,latestFinished:null}
         else if(pathname.endsWith('/assign')) data={operationId:body.operationId,results:[{studentId:'student-1',studentName:'Fixture student',status:'created'}]}
         else {plan={...plan,...body};data=plan}

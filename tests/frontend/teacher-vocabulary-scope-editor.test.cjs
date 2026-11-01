@@ -1,4 +1,4 @@
-// The teacher's shared vocabulary settings form (开启 / 调整 / 批量设置). Compiles and runs the real
+// The teacher's shared vocabulary settings form (开启 / 调整). Compiles and runs the real
 // VocabScopeEditor script/template with useVocabulary; only auth and BFF responses are fake.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')

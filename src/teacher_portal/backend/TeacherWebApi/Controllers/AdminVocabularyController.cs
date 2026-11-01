@@ -25,8 +25,6 @@ public class AdminVocabularyController : ControllerBase
     /// <summary>English subject id (SubjectConstants display name "英语"); vocabulary is English-only.</summary>
     private const int EnglishSubject = 3;
 
-    private const int MaxBatchPlanCount = 100;
-
     private readonly VocabularyPlanProxyService _vocabulary;
     private readonly TeacherVocabularyAuthorization _statisticsAuthorization;
     private readonly VocabularyStatisticsProxyService _statistics;
@@ -201,74 +199,6 @@ public class AdminVocabularyController : ControllerBase
         if (denied != null) return denied;
         return await _statistics.ReadAsync($"students/{studentId}/plan",
             node => VocabularyStatisticsProjection.PlanPair(node, studentId), ct);
-    }
-
-    // POST /api/admin/vocabulary/plans/batch-get: plan parameters for list cards, filtered to
-    // students managed by the current teacher.
-    [HttpPost("plans/batch-get")]
-    public async Task<IActionResult> BatchGetPlansAsync(CancellationToken ct)
-    {
-        var gate = await ValidateRequestGateAsync(loadManagedStudents: true, ct);
-        if (gate.Error != null)
-        {
-            return gate.Error;
-        }
-
-        var parsed = await ParseRequestBodyAsync(ct, new[]
-        {
-            new HomeworkJsonParser.FieldDefinition("planIds", HomeworkJsonParser.FieldType.StringArray),
-        });
-        if (parsed.ErrorCode != null)
-        {
-            return ErrorResult(400, parsed.ErrorCode, parsed.ErrorMessage ?? "请求体格式无效或存在冲突的重复字段");
-        }
-
-        var planIdTexts = GetStringList(parsed.Normalized!, "planIds");
-        if (planIdTexts is not { Count: > 0 })
-        {
-            return ErrorResult(400, "VOCAB_PLAN_IDS_REQUIRED", "planIds 不能为空");
-        }
-        if (planIdTexts.Count > MaxBatchPlanCount)
-        {
-            return ErrorResult(400, "VOCAB_PLAN_IDS_TOO_MANY", $"planIds 每次最多 {MaxBatchPlanCount} 个");
-        }
-
-        var planIds = new List<Guid>();
-        foreach (var text in planIdTexts)
-        {
-            if (!Guid.TryParse(text, out var planId) || planId == Guid.Empty)
-            {
-                return ErrorResult(400, "VOCAB_INVALID_REQUEST", "planId 必须是合法 GUID");
-            }
-            planIds.Add(planId);
-        }
-
-        var result = await _vocabulary.BatchGetPlansAsync(planIds, ct);
-        if (!result.Success)
-        {
-            return ToVocabularyActionResult(result);
-        }
-
-        var managed = new HashSet<string>(
-            gate.ManagedStudents!.Where(s => !string.IsNullOrWhiteSpace(s.Id)).Select(s => s.Id!),
-            StringComparer.OrdinalIgnoreCase);
-        var plans = new JsonArray();
-        if (result.Data is JsonObject data && data["plans"] is JsonArray allPlans)
-        {
-            foreach (var plan in allPlans)
-            {
-                if (plan is not JsonObject planObject
-                    || planObject["studentId"] is not JsonValue studentValue
-                    || !studentValue.TryGetValue<string>(out var planStudentId)
-                    || !managed.Contains(planStudentId))
-                {
-                    continue;
-                }
-                plans.Add(planObject.DeepClone());
-            }
-        }
-
-        return Ok(new { success = true, data = new { plans } });
     }
 
     // PUT /api/admin/vocabulary/plans/{planId}: modify plan parameters (transparent version

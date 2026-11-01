@@ -1,7 +1,7 @@
 // IKLY0R: students with an active plan cannot be assigned again; teachers adjust that plan
-// from the vocabulary overview. Compiles and runs the real CreateTaskModal,
-// VocabularyOverview and VocabPlanDetailModal scripts/templates with useVocabulary and
-// useVocabularyOverview; only auth, toast, neighboring components and BFF responses are fake.
+// in the student's vocabulary drawer. Compiles and runs the real CreateTaskModal and
+// VocabularyOverview scripts/templates with useVocabulary and useVocabularyOverview; only auth,
+// toast, neighboring components and BFF responses are fake.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -22,7 +22,7 @@ const activePlan = (studentId, controller = 'Student') => ({ id: `plan-${student
 const books = [{ id: 'book-1', bookName: 'fixture-book' }]
 const units = [{ id: 'unit-1', number: 1, title: 'unit one' }, { id: 'unit-2', number: 2, title: 'unit two' }]
 
-function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, overviewPlan = null, catalogBooks = books } = {}) {
+function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, overviewPlan = null, catalogBooks = books, planController = 'Student' } = {}) {
   const requests = [], toasts = [], events = [], held = []
   let inFlight = 0, maxInFlight = 0
   const context = vm.createContext({ console, Response, AbortController, crypto: require('node:crypto').webcrypto })
@@ -40,7 +40,7 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
         const studentId = decodeURIComponent(planRead[1])
         const respond = () => failing.includes(studentId)
           ? json(null, 503)
-          : json({ active: withPlan.includes(studentId) ? activePlan(studentId) : null, latestFinished: null })
+          : json({ active: withPlan.includes(studentId) ? activePlan(studentId, planController) : null, latestFinished: null })
         if (!hold) return respond()
         inFlight++; maxInFlight = Math.max(maxInFlight, inFlight)
         return new Promise(resolve => held.push({ studentId, request, release: () => { inFlight--; resolve(respond()) } }))
@@ -51,7 +51,6 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
       }
       if (url.endsWith('/catalog/books')) return json({ books: catalogBooks })
       if (url.endsWith('/units')) return json({ units })
-      if (url.endsWith('/batch-get')) return json({ plans: detailPlan ? [detailPlan] : [] })
       if (url.includes('/plans/stats?')) return json(body.planIds.map(planId => ({ planId, missing: true })))
       if (url.endsWith('/assign')) {
         const results = assignResults ?? body.studentIds.map(studentId => ({ studentId, studentName: studentId, status: 'created', planId: `plan-${studentId}`, homeworkId: `hw-${studentId}` }))
@@ -121,6 +120,7 @@ function rendered(render) {
   const buttonText = node => collect(node.children).filter(x => typeof x === 'string').join('').trim()
   return {
     text,
+    nodes,
     checkbox: value => nodes.find(x => x?.type === 'input' && x.props?.type === 'checkbox' && x.props.value === value),
     button: label => nodes.find(x => x?.type === 'button' && buttonText(x).includes(label)),
   }
@@ -311,70 +311,68 @@ test('overview with an active plan offers 调整计划 that emits the plan id; w
   }
 })
 
-// ===== 计划详情：按控制方显示操作 =====
+// ===== 日常名单：学生背单词抽屉（学习概览 / 生词本 / 学习设置） =====
 
-test('student-controlled daily settings offer adjustment without end or revoke', async () => {
-  const plan = activePlan('student-b', 'Student')
-  const h = harness({ detailPlan: plan })
-  const props = vue.reactive({ visible: true, planId: plan.id, studentId: 'student-b' })
-  const c = h.component('VocabPlanDetailModal', props)
-  try {
-    await settle()
-    const view = c.render()
-    assert.match(view.text, /这是学生自己建的计划。你调整后计划转为由你控制，学生之后只能追加词书或单元、调高每组词数，不能缩小范围/)
-    assert.ok(view.button('调整计划'))
-    assert.equal(view.button('结束计划'), undefined)
-    assert.equal(view.button('撤销指派'), undefined)
-    assert.doesNotMatch(view.text, /撤销指派（/)
-  } finally { c.stop() }
-})
+const studentDrawer = (initialView, extra = {}) => vocabProps(['student-b'], { updateExisting: true, initialView, ...extra })
+// Neighboring components are stubs named by their import path (wrapped once by the CommonJS default interop).
+const stub = (view, name) => view.nodes.find(node => [node?.type?.name, node?.type?.default?.name].some(n => n === `./${name}.vue` || n === `@shared/components/data/${name}.vue`))
 
-test('teacher-controlled daily settings offer adjustment and confirmed control release without end', async () => {
-  const plan = activePlan('student-b', 'Teacher')
-  const h = harness({ detailPlan: plan })
-  const c = h.component('VocabPlanDetailModal', vue.reactive({ visible: true, planId: plan.id, studentId: 'student-b' }))
+test('the student drawer opens on the requested tab, saves only from settings and the overview adjust jumps to settings', async () => {
+  const h = harness()
+  const props = studentDrawer('overview')
+  const c = h.component('CreateTaskModal', props)
   try {
-    await settle()
-    const view = c.render()
-    assert.ok(view.button('调整计划'))
-    assert.equal(view.button('结束计划'), undefined)
-    const revoke = view.button('撤销指派')
-    assert.equal(revoke.props.class, 'revoke-link', 'revoke is a text link, not a full-width button')
-    assert.match(view.text, /这是教师控制的计划。学生只能追加词书或单元、调高每组词数；撤销指派会把计划交还学生/)
-    assert.doesNotMatch(view.text, /这是学生自己建的计划/)
-    revoke.props.onClick(); await settle()
-    assert.equal(c.ui.showRevokeConfirm.value, true, 'revoking still asks for confirmation')
-    view.button('调整计划').props.onClick(); await settle()
-    assert.equal(c.ui.editing.value, true)
-    const editing = c.render()
-    assert.ok(editing.button('保存修改')); assert.ok(editing.button('取消'))
-    assert.equal(editing.button('撤销指派'), undefined, 'revoke is hidden while editing')
-  } finally { c.stop() }
-})
-
-test('opening from the overview enters the editor directly and saves the student plan with its version', async () => {
-  const plan = activePlan('student-b', 'Student')
-  const h = harness({ detailPlan: plan })
-  const props = vue.reactive({ visible: true, planId: plan.id, studentId: 'student-b', startEditing: true })
-  const c = h.component('VocabPlanDetailModal', props)
-  try {
-    await settle()
-    assert.equal(c.ui.editing.value, true, 'editor opened after load')
-    assert.deepEqual(JSON.parse(JSON.stringify(c.ui.originalSegments.value)), [{ bookId: 'book-1', unitIds: ['unit-1'] }])
-    c.ui.editScope.value = formValue([{ bookId: 'book-1', unitIds: ['unit-1'] }], 35, { scopeChanged: false })
-    await c.ui.saveEdit(); await settle()
-    const put = h.requests.find(r => r.method === 'PUT')
-    assert.equal(put.url, `/api/admin/vocabulary/plans/${plan.id}`)
-    assert.deepEqual(put.body, { version: 4, dailyNewWords: 35 })
-    assert.ok(h.events.some(([name]) => name === 'changed'), 'overview refresh is requested')
-    assert.equal(c.ui.editing.value, false)
-    // 关闭再从作业卡片打开（不带 startEditing）不会自动进入编辑。
-    props.visible = false; props.startEditing = false; await settle()
     props.visible = true; await settle()
-    assert.equal(c.ui.editing.value, false)
+    let view = c.render()
+    assert.match(view.text, /Student B/)
+    for (const label of ['学习概览', '生词本', '学习设置']) assert.ok(view.button(label), label)
+    assert.ok(stub(view, 'VocabularyOverview'))
+    assert.equal(view.button('保存设置'), undefined, 'no save button outside the settings tab')
+    stub(view, 'VocabularyOverview').props.onAdjustPlan('plan-student-b'); await settle()
+    view = c.render()
+    assert.equal(c.ui.studentView.value, 'settings')
+    assert.ok(view.button('保存设置'))
+    assert.doesNotMatch(view.text, /共 \d+ 人/, 'the one student is the title, not a target list')
+    view.button('生词本').props.onClick(); await settle()
+    view = c.render()
+    const notebook = stub(view, 'VocabularyNotebook')
+    assert.equal(notebook.props['student-id'], 'student-b'); assert.ok('teacher' in notebook.props)
+    props.visible = false; await settle(); props.initialView = 'notebook'; props.visible = true; await settle()
+    assert.equal(c.ui.studentView.value, 'notebook', 'each open starts on the requested tab')
   } finally { c.stop() }
 })
 
+test('student-controlled settings warn about the transfer and offer no revoke', async () => {
+  const h = harness()
+  const props = studentDrawer('settings')
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    const view = c.render()
+    assert.match(view.text, /原本由学生自己管理，保存后转为由你管理/)
+    assert.equal(view.button('撤销指派'), undefined)
+  } finally { c.stop() }
+})
+
+test('teacher-controlled settings hand control back after confirmation and close the drawer', async () => {
+  const h = harness({ planController: 'Teacher' })
+  const props = studentDrawer('settings')
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    const view = c.render()
+    const revoke = view.button('撤销指派')
+    assert.equal(revoke.props.class, 'hand-back-link', 'revoke is a text link, not a full-width button')
+    revoke.props.onClick(); await settle()
+    assert.equal(c.ui.showHandBack.value, true, 'revoking still asks for confirmation')
+    assert.equal(h.requests.filter(r => r.url.endsWith('/revoke')).length, 0)
+    await c.ui.executeHandBack(); await settle()
+    const revokeCall = h.requests.find(r => r.url.endsWith('/revoke'))
+    assert.equal(revokeCall.url, '/api/admin/vocabulary/plans/plan-student-b/revoke'); assert.equal(revokeCall.method, 'POST')
+    assert.ok(h.events.some(([name]) => name === 'created') && h.events.some(([name]) => name === 'close'))
+    assert.match(h.toasts.at(-1)[0], /撤销指派/)
+  } finally { c.stop() }
+})
 
 test('overview renders true four-stage proportions, catalog names and the counting-scope note', async () => {
   const h = harness()
@@ -458,30 +456,5 @@ test('adjusting only the group size of one student sends no book list', async ()
     await c.ui.handleSubmit(); await settle()
     const put = h.requests.find(request => request.method === 'PUT')
     assert.deepEqual(put.body, { version: 4, dailyNewWords: 30 })
-  } finally { c.stop() }
-})
-
-test('batch settings always send the full book list to students with settings', async () => {
-  const h = harness({ withPlan: ['student-b'] })
-  const props = vocabProps(['student-a', 'student-b'], { updateExisting: true })
-  const c = h.component('CreateTaskModal', props)
-  try {
-    props.visible = true; await settle()
-    c.ui.vocabScope.value = formValue([{ bookId: 'book-1', unitIds: null }], 15, { scopeChanged: false }); await settle()
-    await c.ui.handleSubmit(); await settle()
-    const put = h.requests.find(request => request.method === 'PUT')
-    assert.deepEqual(put.body, { version: 4, segments: [{ bookId: 'book-1', unitIds: null }], dailyNewWords: 15 })
-  } finally { c.stop() }
-})
-
-test('batch settings start from an empty form and name the number of students', async () => {
-  const h = harness({ withPlan: ['student-b'] })
-  const props = vocabProps(['student-a', 'student-b'], { updateExisting: true })
-  const c = h.component('CreateTaskModal', props)
-  try {
-    props.visible = true; await settle()
-    assert.equal(c.ui.vocabTitle.value, '统一设置 · 2 名学生')
-    assert.equal(c.ui.vocabPrefill.value, null)
-    assert.match(c.render().text, /Student B 已有学习设置，保存后改为这里的设置/)
   } finally { c.stop() }
 })
