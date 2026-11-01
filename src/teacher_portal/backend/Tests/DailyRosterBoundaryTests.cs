@@ -35,11 +35,11 @@ public sealed partial class VocabularyOverviewBoundaryTests
         ["windowStart"] = "2026-09-11T00:00:00Z",
         ["windowEnd"] = "2026-10-11T00:00:00Z",
         ["page"] = 1,
-        ["size"] = 20,
+        ["size"] = 1,
         ["total"] = count,
         ["thresholds"] = new JsonObject { ["windowDays"] = 30, ["minimumAttempts"] = 3, ["errorRateThreshold"] = 0.5, ["minimumForgetCount"] = 2 },
         ["stateCoverageStart"] = null, ["answerCoverageStart"] = null, ["knownStateLogCount"] = 0, ["unknownStateLogCount"] = 0, ["historyInsufficient"] = false,
-        ["items"] = new JsonArray(Enumerable.Range(0, count).Select(i => (JsonNode?)new JsonObject
+        ["items"] = new JsonArray(Enumerable.Range(0, Math.Min(count, 1)).Select(i => (JsonNode?)new JsonObject
         {
             ["wordKey"] = $"word-{i}", ["meaningKey"] = $"meaning-{i}", ["word"] = $"word{i}", ["meaning"] = $"n. 词义{i}",
             ["snapshotIncomplete"] = false, ["attemptCount"] = 4, ["errorCount"] = 3, ["errorRate"] = 0.75, ["lastAnsweredAt"] = "2026-10-10T00:00:00Z",
@@ -137,10 +137,10 @@ public sealed partial class VocabularyOverviewBoundaryTests
         factory.Calls.Should().BeEquivalentTo(
             $"/api/vocabulary/students/{Student}/overview?tzOffsetMinutes=480",
             $"/api/vocabulary/students/{Student}/check-ins?from=2026-10-04&to=2026-10-11&tzOffsetMinutes=480",
-            $"/api/vocabulary/students/{Student}/error-prone?page=1&size=20",
+            $"/api/vocabulary/students/{Student}/error-prone?page=1&size=1",
             $"/api/vocabulary/students/{Second}/overview?tzOffsetMinutes=480",
             $"/api/vocabulary/students/{Second}/check-ins?from=2026-10-04&to=2026-10-11&tzOffsetMinutes=480",
-            $"/api/vocabulary/students/{Second}/error-prone?page=1&size=20",
+            $"/api/vocabulary/students/{Second}/error-prone?page=1&size=1",
             "/api/vocabulary/plans/stats");
         factory.Calls.Last().Should().Be("/api/vocabulary/plans/stats", "statistics wait for every plan and are read in one batch");
         var text = await response.Content.ReadAsStringAsync();
@@ -156,7 +156,8 @@ public sealed partial class VocabularyOverviewBoundaryTests
         first["checkIns"]!["currentStreak"]!.GetValue<int>().Should().Be(2);
         first["checkIns"]!["days"]!.AsArray().Should().HaveCount(8);
         first["errorProne"]!["total"]!.GetValue<int>().Should().Be(1);
-        first["errorProne"]!["items"]![0]!.AsObject().Select(pair => pair.Key).Should().BeEquivalentTo("wordKey", "meaningKey", "word", "meaning");
+        first["errorProne"]!.AsObject().Select(pair => pair.Key).Should().Equal("total");
+        rows[1]!["errorProne"]!["total"]!.GetValue<int>().Should().Be(2);
         first["progress"]!["learnedWords"]!.GetValue<int>().Should().Be(4);
         rows[1]!["progress"]!["learningProgress"]!.GetValue<double>().Should().Be(0.4);
     }

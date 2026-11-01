@@ -1401,28 +1401,6 @@
     return '<div class="rr rr--head" aria-hidden="true"><div class="rr-who">学生 · ' + n + '</div><div class="rr-flagcol">提醒</div><div class="rr-week">' + weekLabels() + '</div>' +
       '<div class="rr-nums"><div class="rr-num">连续</div><div class="rr-num">已掌握</div><div class="rr-num">待复习</div><div class="rr-num">易错词</div><div class="rr-prog">范围进度</div></div><div class="rr-go"></div></div>';
   }
-  function commonErrorWords() {
-    var map = {}, list = [];
-    STUDENTS.forEach(function (s) {
-      vocabFor(s.id).ep.forEach(function (item) {
-        var key = item.wordKey + '|' + item.meaningKey;
-        if (!map[key]) { map[key] = { item: item, students: [] }; list.push(map[key]); }
-        map[key].students.push(s);
-      });
-    });
-    return list.filter(function (x) { return x.students.length >= 2; }).sort(function (a, b) { return b.students.length - a.students.length; });
-  }
-  function commonErrorSection() {
-    var list = commonErrorWords();
-    if (!list.length) return '';
-    return '<section class="dz-common"><div class="dz-sec-head"><h3>班级共性易错词</h3><span>2 名及以上学生同时易错，适合课上集中讲</span></div>' +
-      '<div class="dz-common-grid">' + list.slice(0, 6).map(function (x) {
-        return '<div class="dz-word"><div class="dz-word-top"><b lang="en">' + esc(x.item.word) + '</b><span class="dz-word-n">' + x.students.length + '<small> 人</small></span></div>' +
-          '<p>' + esc(x.item.meaning) + '</p>' +
-          '<div class="dz-word-meter" aria-hidden="true">' + STUDENTS.map(function (s) { return '<i class="' + (x.students.indexOf(s) >= 0 ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
-          '<small>' + esc(x.students.map(function (s) { return s.name; }).join('、')) + '</small></div>';
-      }).join('') + '</div></section>';
-  }
 
   /* ----- listening roster ----- */
   function listenRow(s) {
@@ -1480,8 +1458,6 @@
       (listen ? listenHero() : vocabHero()) +
       rosterToolbar() +
       '<div class="roster' + (listen ? ' roster--listen' : '') + '">' + rows + '</div>' +
-      (listen ? '<p class="dz-foot">单日有效时长严格超过 10 分钟记为达标。听什么由学生在学生端选择，这里只看不改。</p>'
-        : commonErrorSection() + '<p class="dz-foot">完成 = 当天两组任务做完并打卡；连续打卡跳过无安排的日子；复习积压 = 到期复习 ≥ 3 天的量；已掌握是系统内最高阶段为掌握的词数，不是真实词汇量估算。</p>') +
     '</div>';
   }
 

@@ -161,9 +161,9 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 教师日常全班看板
 
-教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、近 7 天趋势、2 名及以上学生的共性易错词，以及听课文严格超过 10 分钟与未开始记录的日子。
+教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、需关注优先的排列、近 7 天趋势，以及听课文严格超过 10 分钟与未开始记录的日子。
 
-浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单、共性易错词与听课文名单，无横向滚动；名单没有排序和批量设置。背单词点学生打开学生抽屉的“学习概览”（打卡月历与背单词概览），行内只有“调整 / 开启”一个按钮，打开同一抽屉的学习设置标签，抽屉内可切到生词本，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。背单词点学生打开学生抽屉的“学习概览”（打卡月历与背单词概览），行内只有“调整 / 开启”一个按钮，打开同一抽屉的学习设置标签，抽屉内可切到生词本，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
 
 ## 教师端与助教端待审核卡片
 

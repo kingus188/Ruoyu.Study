@@ -1,5 +1,5 @@
-// Display rules of the teacher Daily class roster: reminders, filters, sorting, the class trend and
-// shared error-prone words. Transpiles and runs the real utils/dailyRoster.ts.
+// Display rules of the teacher Daily class roster: reminders, filters, the attention order and the
+// class trend. Transpiles and runs the real utils/dailyRoster.ts.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -21,7 +21,7 @@ const vocab = (studentId, pattern, extra = {}) => ({
   studentId, available: true, localDate: TODAY, vocabularySize: 100, dueReviews: 10,
   plan: { id: `plan-${studentId}`, studentId, bookId: 'b', dailyNewWords: 20, controller: 'Teacher', status: 'Active', segments: [{ bookId: 'b', unitIds: null }] },
   checkIns: { today: TODAY, firstPlanDate: '2026-09-01', totalCheckInDays: 5, currentStreak: 1, days: [...pattern].map((c, i) => ({ date: roster.shiftDate(TODAY, i - 7), state: STATES[c] })) },
-  errorProne: { total: 0, items: [] },
+  errorProne: { total: 0 },
   progress: null,
   ...extra,
 })
@@ -50,7 +50,7 @@ test('reminders are ordered by importance', () => {
   const labels = row => roster.vocabularyFlags(row).map(flag => flag.label)
   assert.deepEqual(labels(vocab('a', 'cccccccp')), [])
   assert.deepEqual(labels(vocab('a', 'ccccccmp')), ['昨天未完成'])
-  assert.deepEqual(labels(vocab('a', 'ccccmmmp', { dueReviews: 60, errorProne: { total: 6, items: [] } })), ['已 3 天未完成', '复习积压', '易错词偏多'])
+  assert.deepEqual(labels(vocab('a', 'ccccmmmp', { dueReviews: 60, errorProne: { total: 6 } })), ['已 3 天未完成', '复习积压', '易错词偏多'])
   assert.deepEqual(labels(vocab('a', 'nnnnnnnn', { plan: null })), ['未设置'])
   assert.deepEqual(labels({ studentId: 'x', available: false }), ['读取失败'])
   assert.equal(roster.isBacklog(vocab('a', 'cccccccc', { dueReviews: 59 })), false)
@@ -84,17 +84,6 @@ test('readable check-ins still participate in filters when overview failed', () 
   assert.equal(roster.matchesVocabularyFilter(row, 'missed'), true)
   assert.equal(roster.matchesVocabularyFilter(row, 'unset'), false, 'an unread setting is not an absent setting')
   assert.equal(roster.matchesVocabularyFilter(row, 'backlog'), false)
-})
-
-test('shared error-prone words need two or more students', () => {
-  const rows = [
-    vocab('a', 'cccccccc', { errorProne: { total: 2, items: [word('library'), word('receive')] } }),
-    vocab('b', 'cccccccc', { errorProne: { total: 2, items: [word('library'), word('accompany')] } }),
-    vocab('c', 'cccccccc', { errorProne: { total: 2, items: [word('library'), word('accompany')] } }),
-    vocab('d', 'cccccccc', { errorProne: null }),
-  ]
-  const words = roster.commonErrorWords(rows)
-  assert.deepEqual(words.map(entry => [entry.word, entry.studentIds]), [['library', ['a', 'b', 'c']], ['accompany', ['b', 'c']]])
 })
 
 test('listening uses the strict ten-minute pass and untracked days are not zero', () => {

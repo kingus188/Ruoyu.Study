@@ -183,29 +183,7 @@
             <h3>没有符合条件的学生</h3>
             <button type="button" class="text-link" @click="setFilter('all')">查看全部</button>
           </div>
-
         </div>
-
-        <section v-if="module === 'vocabulary'" class="dz-common" aria-label="班级共性易错词">
-          <div class="dz-sec-head">
-            <h3>班级共性易错词</h3>
-            <span>2 名及以上学生同时易错 · 共 {{ commonWords.length }} 个</span>
-          </div>
-          <div v-if="commonWords.length" class="dz-common-grid">
-            <article v-for="word in commonWords.slice(0, 9)" :key="word.key" class="dz-word">
-              <div class="dz-word-top"><b lang="en">{{ word.word }}</b><span class="dz-word-n">{{ word.studentIds.length }}<small> 人</small></span></div>
-              <p>{{ word.meaning }}</p>
-              <div class="dz-word-meter" aria-hidden="true"><i v-for="index in 10" :key="index" :class="{ on: index <= Math.round(word.studentIds.length / errorReadCount * 10) }"></i></div>
-              <small>{{ word.studentIds.map(nameOf).join('、') }}</small>
-            </article>
-          </div>
-          <p v-else class="dz-state">暂时没有多名学生同时易错的词。</p>
-        </section>
-
-        <p class="dz-foot">
-          <template v-if="module === 'vocabulary'">“完成”沿用学生的打卡口径：连续打卡跳过无安排的日子，今天还没完成不算中断；“复习积压”指全部到期复习不少于每组词数的 {{ BACKLOG_GROUPS }} 倍；共性易错词取每名学生最多 20 个易错词义。提醒只用于排序和查看，不写入学习记录。</template>
-          <template v-else>每天有效收听严格超过 10 分钟才算达标（虚线为 10 分钟）。开始记录之前的日子不计入。教师只能查看，不能修改收听记录。</template>
-        </p>
       </template>
     </template>
 
@@ -259,7 +237,7 @@ import { planSegments } from '@/composables/useVocabulary'
 import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
 import {
   BACKLOG_GROUPS, MANY_ERRORS, LISTEN_PASS_MS, LISTENING_FILTERS, VOCABULARY_FILTERS,
-  checkInState, commonErrorWords, isBacklog, listenedMinutes, listeningAttention, listeningDay, listeningFlags, listeningTrend,
+  checkInState, isBacklog, listenedMinutes, listeningAttention, listeningDay, listeningFlags, listeningTrend,
   matchesListeningFilter, matchesVocabularyFilter, recentDates, shiftDate, silentWeek, vocabularyAttention, vocabularyFlags,
   vocabularyTrend, weekdayLabel, weekPasses, type RosterFlag, type TrendDay,
 } from '@/utils/dailyRoster'
@@ -300,7 +278,6 @@ const studentPanel = ref<{ id: string; view: StudentView; today?: string; sub?: 
 
 const STATE_LABELS: Record<string, string> = { checkedIn: '已完成', missed: '未完成', noPlan: '无安排', pending: '今天待完成', future: '未到日期' }
 const studentOf = (id: string) => students.value.find(student => student.id === id)
-const nameOf = (id: string) => studentOf(id)?.name || '学生'
 const num = (value: number | undefined | null) => value === undefined || value === null ? '—' : value
 
 const today = computed(() => {
@@ -442,8 +419,6 @@ const tabs = computed(() => {
   ]
 })
 
-const commonWords = computed(() => commonErrorWords(vocabulary.rows.value ?? []))
-const errorReadCount = computed(() => Math.max(1, (vocabulary.rows.value ?? []).filter(row => row.errorProne).length))
 
 const progressNote = (row: VocabularyRosterRow) => {
   if (!row.available) return '—'
@@ -619,22 +594,6 @@ watch(module, () => { drawerId.value = null })
 .wb-line { position: absolute; left: 0; right: 0; top: 9.5px; border-top: 1px dashed var(--color-text-muted); opacity: .6; pointer-events: none; z-index: 1; }
 
 /* class-wide error-prone words */
-.dz-common { margin-top: 32px; }
-.dz-sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
-.dz-sec-head h3 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 600; }
-.dz-sec-head span { font-size: 12px; color: var(--color-text-tertiary); }
-.dz-common-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.dz-word { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
-.dz-word-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.dz-word-top b { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-sans); font-size: 20px; font-weight: 600; }
-.dz-word-n { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--color-accent-red); white-space: nowrap; }
-.dz-word-n small { font-family: var(--font-sans); font-size: 11.5px; font-weight: 400; color: var(--color-text-tertiary); }
-.dz-word p { margin: 0; font-size: 12.5px; color: var(--color-text-secondary); }
-.dz-word-meter { display: flex; gap: 3px; margin-top: 2px; }
-.dz-word-meter i { flex: 1; height: 4px; border-radius: 2px; background: var(--color-surface-subtle); }
-.dz-word-meter i.on { background: var(--color-accent-red); opacity: .7; }
-.dz-word > small { font-size: 11px; color: var(--color-text-tertiary); }
-.dz-foot { margin-top: 20px; font-size: 11.5px; line-height: 1.7; color: var(--color-text-tertiary); }
 .dz-empty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; color: var(--color-text-tertiary); }
 .dz-empty h3 { margin: 0 0 4px; font-size: 15px; color: var(--color-text-secondary); }
 .dz-empty p { margin: 0 0 8px; font-size: 12.5px; }
@@ -651,7 +610,6 @@ watch(module, () => { drawerId.value = null })
 /* The per-student overview keeps its own layout but stacks inside the drawer. */
 
 @media (min-width: 560px) {
-  .dz-common-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 760px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -669,7 +627,6 @@ watch(module, () => { drawerId.value = null })
   .dz-stat.on::after { left: 0; right: auto; top: 12px; bottom: 12px; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
 }
 @media (min-width: 1024px) {
-  .dz-common-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 1180px) {
   .dz-hero { grid-template-columns: minmax(0, 2.1fr) minmax(250px, 1fr); }

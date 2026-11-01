@@ -87,7 +87,7 @@ const vocabularyRoster = () => students.map(({ id: studentId }) => {
   return {
     studentId, available: true, localDate: TODAY, vocabularySize: v.size, dueReviews: v.due, plan: planOf(studentId),
     checkIns: checkIns(studentId, shift(TODAY, -7), TODAY),
-    errorProne: { total: v.errors.length, items: v.errors.map(word => ({ wordKey: word, meaningKey: meanings[word], word, meaning: meanings[word] })) },
+    errorProne: { total: v.errors.length },
     progress: v.plan ? { learnedWords: v.learned, totalWords: v.plan.total, learningProgress: v.plan.total ? v.learned / v.plan.total : 0 } : null,
   }
 })

@@ -12,13 +12,6 @@ export interface RosterCheckIns {
   days: { date: string; state: CheckInState }[]
 }
 
-export interface RosterErrorWord {
-  wordKey: string
-  meaningKey: string
-  word: string
-  meaning: string
-}
-
 /** One managed student on the vocabulary roster; a null part was not read and is never shown as zero. */
 export interface VocabularyRosterRow {
   studentId: string
@@ -28,7 +21,7 @@ export interface VocabularyRosterRow {
   dueReviews?: number | null
   plan?: VocabPlan | null
   checkIns?: RosterCheckIns | null
-  errorProne?: { total: number; items: RosterErrorWord[] } | null
+  errorProne?: { total: number } | null
   progress?: { learnedWords: number; totalWords: number; learningProgress: number } | null
 }
 

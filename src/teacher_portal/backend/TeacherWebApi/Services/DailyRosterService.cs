@@ -13,8 +13,8 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
 {
     /// <summary>Concurrent students; each student issues up to three reads.</summary>
     private const int Concurrency = 4;
-    /// <summary>Error-prone entries listed per student for the class-wide common words.</summary>
-    public const int ErrorProneSize = 20;
+    /// <summary>The roster shows only each student's error-prone total, so one entry per page is enough.</summary>
+    public const int ErrorProneSize = 1;
     /// <summary>Days before today returned in each recent calendar.</summary>
     private const int RecentDays = 7;
     private const int StatsBatch = 100;

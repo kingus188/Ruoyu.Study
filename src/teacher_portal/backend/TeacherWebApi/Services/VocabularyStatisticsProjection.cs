@@ -133,16 +133,11 @@ internal static class VocabularyStatisticsProjection
         result["days"] = projected;
         return result;
     }
-    /// <summary>Total plus the word identity of each listed entry; the full detail stays on the per-student read.</summary>
+    /// <summary>Only the total; the entries stay on the per-student read.</summary>
     public static JsonNode ErrorProneSummary(JsonNode? node, Guid student, int size)
     {
         var page = ErrorProne(node, student, 1, size);
-        return new JsonObject
-        {
-            ["total"] = page["total"]!.DeepClone(),
-            ["items"] = new JsonArray(page["items"]!.AsArray()
-                .Select(item => (JsonNode?)Fields(Object(item), "wordKey:s meaningKey:s word:s meaning:s")).ToArray()),
-        };
+        return new JsonObject { ["total"] = page["total"]!.DeepClone() };
     }
     private static void AddCoverage(JsonObject source, JsonObject target)
     {
