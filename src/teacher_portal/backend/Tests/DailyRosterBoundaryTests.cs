@@ -190,6 +190,89 @@ public sealed partial class VocabularyOverviewBoundaryTests
         factory.Calls.Should().NotContain(call => call.Contains($"{Second}/error-prone"));
     }
 
+    /// <summary>The roster's first student, with the overview reply replaced.</summary>
+    private static async Task<JsonNode> FirstRowWithOverviewAsync(JsonObject overview)
+    {
+        using var factory = RosterFactory(path => path.Contains($"{Student}/overview") ? Response(200, overview) : null);
+        using var client = factory.Client();
+        using var response = await client.GetAsync("/api/admin/vocabulary/roster");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().NotContain("secret");
+        return JsonNode.Parse(text)!["data"]!["students"]![0]!;
+    }
+
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("plan-owner")]
+    [InlineData("negative-count")]
+    [InlineData("missing-stage")]
+    [InlineData("invalid-date")]
+    [InlineData("invalid-enum")]
+    [InlineData("finished-active")]
+    [InlineData("controller-owner")]
+    [InlineData("missing-plan")]
+    [InlineData("wrong-offset")]
+    [InlineData("wrong-type")]
+    [InlineData("overflow-count")]
+    [InlineData("invalid-unit")]
+    [InlineData("duplicate-segment-book")]
+    [InlineData("segment-first-book-mismatch")]
+    [InlineData("empty-segments")]
+    public async Task VocabularyRoster_UnsafeOverview_MarksTheStudentUnavailableAsync(string scenario)
+    {
+        var value = Overview();
+        switch (scenario)
+        {
+            case "owner": value["studentId"] = Other.ToString(); break;
+            case "plan-owner": value["plan"]!["studentId"] = Other.ToString(); break;
+            case "negative-count": value["vocabularySize"] = -1; break;
+            case "missing-stage": value["stages"]!.AsObject().Remove("mastered"); break;
+            case "invalid-date": value["localDate"] = "invalid"; break;
+            case "invalid-enum": value["plan"]!["controller"] = "admin"; break;
+            case "finished-active": value["plan"]!["status"] = "Ended"; break;
+            case "controller-owner": value["plan"]!["controllerTeacherId"] = null; break;
+            case "missing-plan": value.Remove("plan"); break;
+            case "wrong-offset": value["tzOffsetMinutes"] = 0; break;
+            case "wrong-type": value["stages"]!["mastered"] = "3"; break;
+            case "overflow-count": value["vocabularySize"] = (long)int.MaxValue + 1; break;
+            case "invalid-unit": value["plan"]!["unitIds"] = new JsonArray(123); break;
+            case "duplicate-segment-book": value["plan"]!["segments"] = new JsonArray(Segment("fixture-book"), Segment("fixture-book")); break;
+            case "segment-first-book-mismatch": value["plan"]!["segments"] = new JsonArray(Segment("other-book"), Segment("fixture-book")); break;
+            case "empty-segments": value["plan"]!["segments"] = new JsonArray(); break;
+        }
+        var row = await FirstRowWithOverviewAsync(value);
+        row["available"]!.GetValue<bool>().Should().BeFalse();
+        row["vocabularySize"].Should().BeNull();
+    }
+
+    [Fact]
+    public async Task VocabularyRoster_OverviewProjection_KeepsSegmentOrderReviewOnlyScopeAndRealZerosAsync()
+    {
+        var ordered = Overview();
+        ordered["plan"]!["segments"] = new JsonArray(Segment("fixture-book", "unit-1"), Segment("second-book"));
+        var segments = (await FirstRowWithOverviewAsync(ordered))["plan"]!["segments"]!.AsArray();
+        segments.Select(segment => segment!["bookId"]!.GetValue<string>()).Should().Equal("fixture-book", "second-book");
+        segments[1]!["unitIds"].Should().BeNull();
+
+        var legacy = (await FirstRowWithOverviewAsync(Overview()))["plan"]!["segments"]!.AsArray();
+        legacy.Should().ContainSingle();
+        legacy[0]!["unitIds"]!.AsArray().Select(unit => unit!.GetValue<string>()).Should().Equal("unit-1");
+
+        var reviewOnly = Overview();
+        reviewOnly["plan"]!["bookId"] = ""; reviewOnly["plan"]!["unitIds"] = null;
+        reviewOnly["plan"]!["segments"] = new JsonArray(); reviewOnly["plan"]!["totalWords"] = 0;
+        var kept = await FirstRowWithOverviewAsync(reviewOnly);
+        kept["plan"]!["segments"]!.ToJsonString().Should().Be("[]");
+        kept["vocabularySize"]!.GetValue<int>().Should().Be(3);
+
+        var empty = Overview(); empty["plan"] = null; empty["vocabularySize"] = 0; empty["dueReviews"] = 0;
+        foreach (var stage in new[] { "new", "learning", "familiar", "mastered" }) empty["stages"]![stage] = 0;
+        var zero = await FirstRowWithOverviewAsync(empty);
+        zero["available"]!.GetValue<bool>().Should().BeTrue();
+        zero["plan"].Should().BeNull(); zero["vocabularySize"]!.GetValue<int>().Should().Be(0);
+    }
+
     [Theory]
     [InlineData("check-ins", "checkIns")]
     [InlineData("error-prone", "errorProne")]

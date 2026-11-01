@@ -1,7 +1,6 @@
 // IKLY0R: students with an active plan cannot be assigned again; teachers adjust that plan
-// in the student's vocabulary drawer. Compiles and runs the real CreateTaskModal and
-// VocabularyOverview scripts/templates with useVocabulary and useVocabularyOverview; only auth,
-// toast, neighboring components and BFF responses are fake.
+// in the student's vocabulary drawer. Compiles and runs the real CreateTaskModal script/template
+// with useVocabulary; only auth, toast, neighboring components and BFF responses are fake.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -22,7 +21,7 @@ const activePlan = (studentId, controller = 'Student') => ({ id: `plan-${student
 const books = [{ id: 'book-1', bookName: 'fixture-book' }]
 const units = [{ id: 'unit-1', number: 1, title: 'unit one' }, { id: 'unit-2', number: 2, title: 'unit two' }]
 
-function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, overviewPlan = null, catalogBooks = books, planController = 'Student' } = {}) {
+function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, catalogBooks = books, planController = 'Student' } = {}) {
   const requests = [], toasts = [], events = [], held = []
   let inFlight = 0, maxInFlight = 0
   const context = vm.createContext({ console, Response, AbortController, crypto: require('node:crypto').webcrypto })
@@ -45,13 +44,8 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
         inFlight++; maxInFlight = Math.max(maxInFlight, inFlight)
         return new Promise(resolve => held.push({ studentId, request, release: () => { inFlight--; resolve(respond()) } }))
       }
-      if (url.includes('/overview?')) {
-        const studentId = url.match(/students\/([^/]+)\/overview/)[1]
-        return json({ studentId, requestNow: '2026-10-15T00:00:00Z', localDate: '2026-10-15', tzOffsetMinutes: 0, vocabularySize: 3, dueReviews: 1, stages: { new: 2, learning: 1, familiar: 0, mastered: 0 }, plan: overviewPlan })
-      }
       if (url.endsWith('/catalog/books')) return json({ books: catalogBooks })
       if (url.endsWith('/units')) return json({ units })
-      if (url.includes('/plans/stats?')) return json(body.planIds.map(planId => ({ planId, missing: true })))
       if (url.endsWith('/assign')) {
         const results = assignResults ?? body.studentIds.map(studentId => ({ studentId, studentName: studentId, status: 'created', planId: `plan-${studentId}`, homeworkId: `hw-${studentId}` }))
         return json({ operationId: body.operationId, results })
@@ -67,7 +61,7 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
-      if (['@/composables/useVocabulary', '@/composables/useVocabularyPlanStats', '@/composables/useVocabularyOverview', '@/composables/useVocabularyPlanCatalog'].includes(name)) {
+      if (name === '@/composables/useVocabulary') {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src', name.slice(2) + '.ts')))
         return cache.get(name)
       }
@@ -287,30 +281,6 @@ test('the assign status type no longer contains adopted and the forbidden hint n
   assert.doesNotMatch(fs.readFileSync(path.join(frontend, 'src/components/CreateTaskModal.vue'), 'utf8'), /已接管计划|将接管/)
 })
 
-// ===== 背单词概览：调整入口 =====
-
-test('overview with an active plan offers 调整计划 that emits the plan id; without a plan it guides to 新建任务', async () => {
-  for (const withActive of [true, false]) {
-    const h = harness({ overviewPlan: withActive ? activePlan('student-b') : null })
-    const c = h.component('VocabularyOverview', vue.reactive({}))
-    try {
-      await settle()
-      const view = c.render()
-      if (withActive) {
-        assert.match(view.text, /学生自建的计划，调整后转为由你控制，学生之后只能追加范围或调高每组词数/)
-        assert.equal(view.button('设置日常背单词'), undefined)
-        view.button('调整计划').props.onClick()
-        assert.deepEqual(h.events.at(-1), ['adjust-plan', 'plan-student-b'])
-      } else {
-        assert.match(view.text, /没有进行中的计划/)
-        assert.equal(view.button('调整计划'), undefined)
-        view.button('设置日常背单词').props.onClick()
-        assert.deepEqual(h.events.at(-1), ['create-task'])
-      }
-    } finally { c.stop() }
-  }
-})
-
 // ===== 日常名单：学生背单词抽屉（学习概览 / 生词本 / 学习设置） =====
 
 const studentDrawer = (initialView, extra = {}) => vocabProps(['student-b'], { updateExisting: true, initialView, ...extra })
@@ -370,20 +340,6 @@ test('teacher-controlled settings hand control back after confirmation and close
     assert.equal(revokeCall.url, '/api/admin/vocabulary/plans/plan-student-b/revoke'); assert.equal(revokeCall.method, 'POST')
     assert.ok(h.events.some(([name]) => name === 'created') && h.events.some(([name]) => name === 'close'))
     assert.match(h.toasts.at(-1)[0], /撤销指派/)
-  } finally { c.stop() }
-})
-
-test('overview renders true four-stage proportions, catalog names and the counting-scope note', async () => {
-  const h = harness()
-  const c = h.component('VocabularyOverview')
-  try {
-    await settle()
-    const segments = c.ui.stageSegments.value
-    assert.deepEqual([...segments.map(stage => stage.count)], [2, 1, 0, 0])
-    assert.ok(Math.abs(segments.reduce((sum, stage) => sum + stage.width, 0) - 100) < 1e-9)
-    assert.equal(segments[2].width, 0)
-    assert.equal(segments[0].width, 2 / 3 * 100)
-    assert.match(c.render().text, /其他阶段来自全部学习历史/)
   } finally { c.stop() }
 })
 
