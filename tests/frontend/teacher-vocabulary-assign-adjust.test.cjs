@@ -317,28 +317,27 @@ const studentDrawer = (initialView, extra = {}) => vocabProps(['student-b'], { u
 // Neighboring components are stubs named by their import path (wrapped once by the CommonJS default interop).
 const stub = (view, name) => view.nodes.find(node => [node?.type?.name, node?.type?.default?.name].some(n => n === `./${name}.vue` || n === `@shared/components/data/${name}.vue`))
 
-test('the student drawer opens on the requested tab, saves only from settings and the overview adjust jumps to settings', async () => {
+test('the student drawer has only the notebook and settings tabs, opens on the requested one and saves only from settings', async () => {
   const h = harness()
-  const props = studentDrawer('overview')
+  const props = studentDrawer('notebook')
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
     let view = c.render()
     assert.match(view.text, /Student B/)
-    for (const label of ['学习概览', '生词本', '学习设置']) assert.ok(view.button(label), label)
-    assert.ok(stub(view, 'VocabularyOverview'))
+    for (const label of ['生词本', '学习设置']) assert.ok(view.button(label), label)
+    assert.equal(view.button('学习概览'), undefined, 'the overview tab is gone')
+    assert.equal(stub(view, 'VocabularyOverview'), undefined)
+    const notebook = stub(view, 'VocabularyNotebook')
+    assert.equal(notebook.props['student-id'], 'student-b'); assert.ok('teacher' in notebook.props)
     assert.equal(view.button('保存设置'), undefined, 'no save button outside the settings tab')
-    stub(view, 'VocabularyOverview').props.onAdjustPlan('plan-student-b'); await settle()
+    view.button('学习设置').props.onClick(); await settle()
     view = c.render()
     assert.equal(c.ui.studentView.value, 'settings')
     assert.ok(view.button('保存设置'))
     assert.doesNotMatch(view.text, /共 \d+ 人/, 'the one student is the title, not a target list')
-    view.button('生词本').props.onClick(); await settle()
-    view = c.render()
-    const notebook = stub(view, 'VocabularyNotebook')
-    assert.equal(notebook.props['student-id'], 'student-b'); assert.ok('teacher' in notebook.props)
-    props.visible = false; await settle(); props.initialView = 'notebook'; props.visible = true; await settle()
-    assert.equal(c.ui.studentView.value, 'notebook', 'each open starts on the requested tab')
+    props.visible = false; await settle(); props.initialView = 'settings'; props.visible = true; await settle()
+    assert.equal(c.ui.studentView.value, 'settings', 'each open starts on the requested tab')
   } finally { c.stop() }
 })
 

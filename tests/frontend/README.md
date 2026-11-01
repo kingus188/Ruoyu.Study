@@ -149,7 +149,7 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 教师指派时的已有计划与概览调整
 
-教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal、VocabularyOverview 与 useVocabulary/useVocabularyOverview，断言：背单词只读取打开时给定学生的计划状态且最多 4 个并发，弹窗里不能改选学生、不显示学科；不修改已有设置时有计划的学生自动移出并提示一次；读取失败仍保留；单名学生调整时表单从其当前设置开始并以读取的 version 保存；开启以有序 segments 调用 assign；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；概览“调整计划”/“去新建任务”入口；日常学生抽屉按传入标签打开（学习概览 / 生词本 / 学习设置），只有学习设置显示保存，概览的“调整计划”切到学习设置；学生控制的设置提示转为教师管理且不显示撤销指派，教师控制的设置确认后 POST revoke 并关闭抽屉。
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal、VocabularyOverview 与 useVocabulary/useVocabularyOverview，断言：背单词只读取打开时给定学生的计划状态且最多 4 个并发，弹窗里不能改选学生、不显示学科；不修改已有设置时有计划的学生自动移出并提示一次；读取失败仍保留；单名学生调整时表单从其当前设置开始并以读取的 version 保存；开启以有序 segments 调用 assign；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；概览“调整计划”/“去新建任务”入口；日常学生抽屉只有生词本与学习设置两个标签，按传入标签打开，只有学习设置显示保存；学生控制的设置提示转为教师管理且不显示撤销指派，教师控制的设置确认后 POST revoke 并关闭抽屉。
 
 浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`。`POST /__control` 新增：`controller` 设 Teacher/Student（计划控制方），`bobScenario` 设 None/Active 等（Fixture Bob 单独的计划状态，null 跟随 `scenario`），`planReadScenario` 设 normal/failure（只让 `/students/{id}/plan` 返回 503）。fixture 的 assign 对有进行中计划的学生返回 `hasActivePlan`，其余返回 `created`。例如 `{ "controller": "Student", "bobScenario": "None" }` 后：新建任务 → 背单词中 Alice 显示“已有计划”不可选、Bob 可选；概览中 Alice 显示“调整计划”，Bob 显示“去新建任务”；调整保存后检查 `GET /__evidence` 中 PUT 携带 version，且没有任何 adopt 请求。
 
@@ -163,7 +163,7 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、需关注优先的排列、近 7 天趋势，以及听课文严格超过 10 分钟与未开始记录的日子。
 
-浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。背单词点学生打开学生抽屉的“学习概览”（打卡月历与背单词概览），行内只有“调整 / 开启”一个按钮，打开同一抽屉的学习设置标签，抽屉内可切到生词本，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。背单词点近 7 天打卡点在该行下展开打卡月历、再点收起；点行其他位置打开学生抽屉的生词本，行内只有“调整 / 开启”一个按钮，打开同一抽屉的学习设置标签，抽屉没有学习概览，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
 
 ## 教师端与助教端待审核卡片
 

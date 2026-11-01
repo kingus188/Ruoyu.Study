@@ -23,11 +23,7 @@
         @click="studentView = tab.id"
       >{{ tab.label }}</button>
     </nav>
-    <div v-if="studentTabs && studentView === 'overview'" class="student-overview">
-      <VocabularyCheckInMonth :student-id="vocabSingle!" :today="props.checkInToday || todayDateString()" />
-      <VocabularyOverview class="embedded-overview" @adjust-plan="studentView = 'settings'" @create-task="studentView = 'settings'" />
-    </div>
-    <VocabularyNotebook v-else-if="studentTabs && studentView === 'notebook'" :key="vocabSingle!" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
+    <VocabularyNotebook v-if="studentTabs && studentView === 'notebook'" :key="vocabSingle!" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
     <template v-else>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
@@ -328,8 +324,6 @@ import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import VocabScopeEditor from './VocabScopeEditor.vue'
-import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
-import VocabularyOverview from './VocabularyOverview.vue'
 import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
@@ -341,10 +335,8 @@ const props = defineProps<{
   initialStudentIds?: string[]
   /** 背单词：已有设置的学生也可选，保存时改为同一设置（教师调整后转为教师控制）。 */
   updateExisting?: boolean
-  /** 日常名单打开单个学生时传入：抽屉分学习概览、生词本、学习设置三个标签，从这个标签开始。 */
+  /** 日常名单打开单个学生时传入：抽屉分生词本、学习设置两个标签，从这个标签开始。 */
   initialView?: StudentView
-  /** 打卡月历的“今天”（名单快照的日期）。 */
-  checkInToday?: string
   /** 学生名下的副标题（年级等）。 */
   studentSub?: string
 }>()
@@ -367,9 +359,8 @@ const {
   revokeVocabAssignment,
 } = useVocabulary()
 
-type StudentView = 'overview' | 'notebook' | 'settings'
+type StudentView = 'notebook' | 'settings'
 const STUDENT_TABS: { id: StudentView; label: string }[] = [
-  { id: 'overview', label: '学习概览' },
   { id: 'notebook', label: '生词本' },
   { id: 'settings', label: '学习设置' },
 ]
@@ -1327,9 +1318,6 @@ const handleSubmit = async () => {
   background: var(--color-accent-orange-bg);
 }
 
-.student-overview { display: flex; flex-direction: column; gap: 16px; }
-.embedded-overview :deep(.overview-header), .embedded-overview :deep(.overview-aside) { display: none; }
-.embedded-overview :deep(.overview-layout) { grid-template-columns: minmax(0, 1fr); }
 .hand-back-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; font-size: 12.5px; color: var(--color-text-tertiary); }
 .hand-back-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--color-accent-red); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .hand-back-link:disabled { opacity: 0.5; cursor: default; }
