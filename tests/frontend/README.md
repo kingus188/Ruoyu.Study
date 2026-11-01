@@ -123,41 +123,21 @@ Fill-letter statistics use that same stats fixture and test. Normal shows all th
 
 实际浏览器用独立用户配置检查手机与桌面布局、四项未判分无正确标记、答后正确项、空态/无法出题、409、创建计划、离开/切学生/退出清空；GET /__evidence只记录虚构请求字段、计数与状态，自由作答不增加learned/reviewed。fixture不连接真实Student/Lexarbor，不能代替整体部署演示。停止自有Node服务与浏览器即可清理。
 
-## 教师词汇概览
+## 教师易错词组件
 
-在教师端 npm ci/build 后，仓库根执行 `node --test tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（portal-login还需学生端 npm ci）。实际 Vue/composable/模板覆盖阶段范围、Active/忽略旧终态/无计划/无卡、独立错误与重试、切学生/退出/关闭/卸载/英语权限变化后的取消与迟到，以及既有创建/修改词库标签和登录回归。
+`VocabularyErrorProne` 目前不在任何页面挂载，展示方式待定。教师端 npm ci/build 后，仓库根运行 `node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs`：实际 Vue/composable/模板覆盖服务端理由/阈值、双向 nullable 比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry 与学生切换/退出/关闭/卸载的迟到响应。
 
-运行 `node tests/frontend/teacher-vocabulary-overview-fixture.cjs` 得到动态 loopback `/teacher/` 地址，使用虚构 fixture-account/任意虚构密码登录；切到一级导航“单词”查看“背单词概览”。`POST /__control` JSON 可设置 `scenario` 为 Active/Completed/Ended/None/empty/failure，`delay` 为响应延迟毫秒；只改变虚构响应。检查手机/桌面真实 dist、范围说明、独立刷新/失败未刷新/重试、关闭重开、学生切换/退出/审核与任务导航；`/__evidence`只记录请求路径/字段名，不保存凭据。停止自有服务和关闭自有标签页；不连接真实下游，不代替 BFF HTTP权限或部署整体演示。
+## 教师作业列表与计划状态
 
-## 教师易错词与历史覆盖
-
-教师端npm ci/build后，仓库根运行`node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`（登录测试还需学生端npm ci）。实际Vue/composable/模板覆盖服务端理由/阈值、双向nullable比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry与学生切换/退出/关闭/卸载的迟到响应。
-
-`node tests/frontend/teacher-vocabulary-error-prone-fixture.cjs`启动实际Teacher dist动态loopback `/teacher/`，虚构账号响应。进入“单词”一级页验证手机390×844/桌面1365×900独立易错区域；POST `/__control`的`errorScenario`可设normal/no-answers/empty/failure，`errorDelay`为毫秒，`scenario`/`delay`控制既有概览。检查双理由、两级覆盖/无起点、NULL非零、空页全局提示、分页/503保留与重试、概览独立、切学生/关闭/退出后的延迟不串数据；GET `/__evidence`仅记录虚构路径/字段名。停止自有fixture及浏览器。不连接真实Student，也不代替BFF HTTP权限或真实部署演示。原RecordList退出的既有未捕获认证错误归IKKVIE，新增区域必须独立取消且不引入错误。
-
-## 教师计划进度与打卡统计
-
-Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回归需要）；仓库根运行 `node --test tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实Vue/composable与useAuth，断言真实统计显示、日常概览/详情统计和作业请求各自的迟到/取消、三分类注销零unhandled与普通/周期详情保留。
-
-`node tests/frontend/teacher-vocabulary-progress-fixture.cjs` 在动态loopback `/teacher/` 服务实际Teacher dist，以虚构教师/学生/BFF响应验收390×844和1365×900：日常详情/概览、忽略终态旧计划、零总数/超过100%、missing/503重试、修改与切学生、各阶段延迟注销pageerror严格0，不能过滤旧错误。`/__control` 可设置 `scenario` Active/Completed/Ended、`statsScenario` normal/zero/missing/failure、`stageDelay` homework/stats/pending/mistake、`stageWait` 毫秒、`homeworkScenario` ordinary/legacy（默认普通/周期作业；legacy 只用于验证拒绝不支持的旧类型）；`/__evidence` 保存虚构请求。停止只清理fixture自有进程，不访问真实服务；不代替父级真实部署整体演示。
+Teacher frontend 先 `npm ci && npm run build`，学生端 `npm ci`（登录回归需要）；仓库根运行 `node --test tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 RecordList 与 useAuth，断言作业请求的迟到/取消、三分类注销零 unhandled、普通/周期详情保留、拒绝不支持的旧背单词作业，以及计划状态标签（范围学完为“新词已学完 · 复习中”）。
 
 ## 教师修改计划时保持单元范围
 
-教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-scope-editor.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。`teacher-vocabulary-scope-editor` 编译真实的共用设置表单 VocabScopeEditor 与 useVocabulary，断言原单元按顺序选中、只改每组词数不算范围变化、同书改单元按点选顺序、清空为整书、换书清空并加载新书单元、单元加载失败时未改动的书保留原范围而换过的书不能保存直到重试成功、快速换书与卸载后的迟到单元响应不写回、多本书追加 / 移除 / 不可重复、筛选与空词库提示。调整设置的 PUT（未改范围只发每组词数，改了范围发完整书单）由 `teacher-vocabulary-assign-adjust` 断言。
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-scope-editor.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。`teacher-vocabulary-scope-editor` 编译真实的共用设置表单 VocabScopeEditor 与 useVocabulary，断言原单元按顺序选中、只改每组词数不算范围变化、同书改单元按点选顺序、清空为整书、换书清空并加载新书单元、单元加载失败时未改动的书保留原范围而换过的书不能保存直到重试成功、快速换书与卸载后的迟到单元响应不写回、多本书追加 / 移除 / 不可重复、筛选与空词库提示。调整设置的 PUT（未改范围只发每组词数，改了范围发完整书单）由 `teacher-vocabulary-assign-adjust` 断言。
 
-浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`：计划原有 `unit-1`，词书目录含 Fixture book 与 Fixture book two。`POST /__control` 的 `unitScenario` 可设 normal/failure（单元列表 503），`mutationScenario` 设 conflict 验证 409 提示；`GET /__evidence` 核对 PUT 是否携带 unitIds。
+## 教师指派与学生抽屉
 
-## 教师指派时的已有计划与概览调整
-
-教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal、VocabularyOverview 与 useVocabulary/useVocabularyOverview，断言：背单词只读取打开时给定学生的计划状态且最多 4 个并发，弹窗里不能改选学生、不显示学科；不修改已有设置时有计划的学生自动移出并提示一次；读取失败仍保留；单名学生调整时表单从其当前设置开始并以读取的 version 保存；开启以有序 segments 调用 assign；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；概览“调整计划”/“去新建任务”入口；日常学生抽屉只有生词本与学习设置两个标签，按传入标签打开，只有学习设置显示保存；学生控制的设置提示转为教师管理且不显示撤销指派，教师控制的设置确认后 POST revoke 并关闭抽屉。
-
-浏览器验收沿用 `node tests/frontend/teacher-vocabulary-progress-fixture.cjs`。`POST /__control` 新增：`controller` 设 Teacher/Student（计划控制方），`bobScenario` 设 None/Active 等（Fixture Bob 单独的计划状态，null 跟随 `scenario`），`planReadScenario` 设 normal/failure（只让 `/students/{id}/plan` 返回 503）。fixture 的 assign 对有进行中计划的学生返回 `hasActivePlan`，其余返回 `created`。例如 `{ "controller": "Student", "bobScenario": "None" }` 后：新建任务 → 背单词中 Alice 显示“已有计划”不可选、Bob 可选；概览中 Alice 显示“调整计划”，Bob 显示“去新建任务”；调整保存后检查 `GET /__evidence` 中 PUT 携带 version，且没有任何 adopt 请求。
-
-## 教师背单词界面
-
-“背单词概览”位于教师端“单词”一级页，“作业”“错题”页不显示概览入口。沿用教师词汇进度与易错词专项及实际 dist fixture；另运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs`。目录专项同时覆盖名称回退、独立重试、保留已有名称和切学生/关闭/卸载/计划清空/新请求后的取消与迟到隔离；编辑专项验证约数、清空与数量控件，原“只改数量不改范围”断言保留。
-
-`teacher-vocabulary-progress-fixture.cjs` 新增 `catalogScenario: normal/failure` 与 `catalogDelay`（毫秒），模拟目录失败与迟到；概览和易错词仍各自用原开关。桌面1365×900、手机390×844检查书名/单元名/本地时间、四阶段条与折叠说明、详情/编辑单元卡与数量快捷值、易错词详细记录及失败重试。两个 fixture 在 HTML 中只监听 `error`/`unhandledrejection` 并写入 `GET /__evidence` 的 `clientErrors`，不抑制浏览器错误，不修改应用构建脚本。浏览器证据只验证真实前端与受控响应，不宣称已完成真实 Student/Homework 跨端持久化联测。
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal 与 useVocabulary，断言：背单词只读取打开时给定学生的计划状态且最多 4 个并发，弹窗里不能改选学生、不显示学科；不修改已有设置时有计划的学生自动移出并提示一次；读取失败仍保留；单名学生调整时表单从其当前设置开始并以读取的 version 保存；开启以有序 segments 调用 assign；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；日常学生抽屉只有生词本与学习设置两个标签，按传入标签打开，只有学习设置显示保存；学生控制的设置提示转为教师管理且不显示撤销指派，教师控制的设置确认后 POST revoke 并关闭抽屉。浏览器验收见下面的全班看板 fixture。
 
 ## 教师日常全班看板
 

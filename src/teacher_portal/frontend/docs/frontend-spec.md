@@ -249,26 +249,19 @@ PortalShell（共享布局）
 
 ### 4.4 学生背单词概览
 
-桌面两栏：左栏为概览卡、当前计划卡与易错词义，右栏为教学提示与口径说明；手机单列。词汇量与到期复习用大数字，四阶段用按数量比例的分段条与图例，口径说明直接显示在概览卡内。当前计划卡有书封面、控制方与状态标签、目录书名、按计划顺序的单元名与开始日期、学习进度条与打卡统计、四项参数和整宽“查看 / 调整计划”。不显示概览日期、快照时间与“刷新概览”。目录失败保留已有名称并注明编号回退，可独立重试。
-
-- “单词”一级页直接显示概览面板（隐藏面板关闭按钮），无新路由；沿用当前学生。无英语权限/未选学生显示提示并不读取。
-- 显示系统内词汇量、New/Learning/Familiar/Mastered、全部到期卡、当前 Active 参数与控制方；不读取或展示终态计划。无计划/无卡明确显示，不造进度或打卡率零值。
-- 有进行中计划时显示“查看 / 调整计划”，没有计划时显示“设置日常背单词”（IKLY0R）。概览目前不在任何页面挂载。
-- New 仅当前范围，其他阶段全历史；四阶段相加不代表计划总词数。概览、词库与当前统计独立错误/重试，同学生503保留快照并标“未刷新”，403/404清空。
-- 切学生/退出/失去英语授权/关闭/卸载取消清空并拒绝迟到响应。`VocabularyOverview.vue`、`useVocabularyOverview.ts` 使用原 apiFetch 与 Teacher tokens，支持 `/teacher/` 部署前缀。
-- 权限、字段与统计口径见[教师概览能力](../../docs/modules/Vocabulary/TeacherVocabularyOverview.md)。
+已移除：日常学生抽屉不再提供学习概览，概览组件、`useVocabularyOverview`/`useVocabularyPlanStats`/`useVocabularyPlanCatalog` 与 BFF 的概览、单学生计划统计接口均已删除。已掌握、待复习、易错词数与范围进度显示在[全班看板](../../docs/modules/DailyRoster.md)的名单上，打卡月历在名单行内展开。
 
 ### 4.5 学生易错词
 
 紧凑卡片默认展示单词与词义、“错 N / M”与错误率、英译中、中译英和“填字母”三行短正确率条（含百分比和可访问标签）与理由标签。“详细记录”保留各题型作答/错误次数、遗忘、覆盖和最近作答，页级“判定依据与数据覆盖”保留窗口、阈值和全局历史；全局历史不足仍直接提示。
 
-背单词概览中的独立易错词区域显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
+易错词组件（目前不在任何页面挂载）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 
 学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，点学生行直接打开；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
 
 ### 4.6 计划进度与打卡统计
 
-统计只在日常概览与学习设置详情读取；作业列表不再补充背单词参数、统计或展示旧计划。学生切换、退出和卸载仍取消并拒绝迟到结果，普通作业与周期打卡详情保持。完整合同见[计划统计能力](../../docs/modules/Vocabulary/TeacherVocabularyPlanStatistics.md)。
+全班看板的范围进度由名单接口一次读取，作业列表不补充背单词参数、统计或展示旧计划；单学生计划统计接口已删除。普通作业与周期打卡详情保持。
 
 ### 5. 学生选择器
 
@@ -297,9 +290,7 @@ PortalShell（共享布局）
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
 | `/api/admin/vocabulary/assign` | POST | 指派背单词计划并布置作业（只给无进行中计划的学生新建；BFF 编排，逐学生结果） |
 | `/api/admin/vocabulary/students/{id}/error-prone` | GET | 易错词义分页与真实历史覆盖 |
-| `/api/admin/vocabulary/students/{id}/overview` | GET | 学生词汇量、记忆阶段、全部到期与当前计划概览 |
 | `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗“已有计划”标记） |
-| `/api/admin/vocabulary/plans/stats?studentId=…` | POST | 选中学生的批量计划进度/打卡统计（先完整计划归属校验） |
 | `/api/admin/vocabulary/plans/{id}` | PUT | 修改/调整计划参数（version 透传；`segments` 为完整有序书单；含学生自建计划，保存后转为教师控制） |
 | `/api/admin/vocabulary/plans/{id}/end` | POST | 旧入口授权后返回409，不结束任务 |
 | `/api/admin/vocabulary/plans/{id}/revoke` | POST | 撤销指派（删作业行 + 控制权归还学生） |

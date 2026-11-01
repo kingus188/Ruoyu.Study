@@ -28,7 +28,10 @@ public sealed partial class VocabularyOverviewBoundaryTests
     private static readonly Guid Teacher = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Student = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid Other = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static string Path => $"/api/admin/vocabulary/students/{Student}/overview";
+    // The teacher overview route is gone; the shared read gate and statistics proxy are exercised through the
+    // current-plan route, and the overview projection through the class roster that still reads it.
+    private static string Path => $"/api/admin/vocabulary/students/{Student}/plan";
+    private static HttpResponseMessage PlanResponse() => Response(200, new JsonObject { ["active"] = Plan(), ["latestFinished"] = null, ["options"] = "secret" });
     private static JsonObject Plan(string status = "Active") => new()
     {
         ["id"] = Other.ToString(),
@@ -93,89 +96,35 @@ public sealed partial class VocabularyOverviewBoundaryTests
     }
 
     [Theory]
-    [InlineData("?tzOffsetMinutes=1&tzOffsetMinutes=1")]
-    [InlineData("?tzOffsetMinutes=1&TZOFFSETMINUTES=1")]
-    [InlineData("?tzOffsetMinutes=")]
-    [InlineData("?tzOffsetMinutes=abc")]
-    [InlineData("?tzOffsetMinutes=1.5")]
-    [InlineData("?tzOffsetMinutes=-721")]
-    [InlineData("?tzOffsetMinutes=841")]
-    public async Task Http_InvalidQuery_Is400WithZeroDownstreamCallsAsync(string query)
+    [InlineData("00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    [InlineData("garbage", HttpStatusCode.NotFound)]
+    public async Task Http_InvalidStudent_NeverCallsStatisticsAsync(string student, HttpStatusCode status)
     {
         using var factory = new Factory(); using var client = factory.Client();
-        using var response = await client.GetAsync(Path + query);
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest); factory.Calls.Should().BeEmpty();
+        using var response = await client.GetAsync($"/api/admin/vocabulary/students/{student}/plan");
+        response.StatusCode.Should().Be(status); factory.Calls.Should().BeEmpty();
     }
-    [Theory]
-    [InlineData("garbage")]
-    [InlineData("00000000-0000-0000-0000-000000000000")]
-    public async Task Http_InvalidStudent_Is400Async(string student)
+    [Fact]
+    public async Task Http_CanonicalCredentialFreeOutbound_WhitelistSuccessAsync()
     {
-        using var factory = new Factory(); using var client = factory.Client();
-        using var response = await client.GetAsync($"/api/admin/vocabulary/students/{student}/overview");
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest); factory.Calls.Should().BeEmpty();
-    }
-    [Theory]
-    [InlineData("", "480")]
-    [InlineData("?TZOFFSETMINUTES=%20%2B480%20&actor=admin&studentId=garbage&teacherId=garbage", "480")]
-    [InlineData("?tzOffsetMinutes=-720", "480")]
-    [InlineData("?tzOffsetMinutes=840", "480")]
-    public async Task Http_CanonicalCredentialFreeOutbound_WhitelistSuccessAsync(string query, string offset)
-    {
-        using var factory = new Factory();
-        factory.Reply = (_, _) => { var value = Overview(); value["tzOffsetMinutes"] = int.Parse(offset); return Task.FromResult(Response(200, value)); };
-        using var client = factory.Client(); using var response = await client.GetAsync(Path + query);
+        using var factory = new Factory(); factory.Reply = (_, _) => Task.FromResult(PlanResponse());
+        using var client = factory.Client(); using var response = await client.GetAsync(Path + "?actor=admin&studentId=garbage&teacherId=garbage");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        factory.Calls.Should().ContainSingle().Which.Should().Be($"/api/vocabulary/students/{Student}/overview?tzOffsetMinutes={offset}");
+        factory.Calls.Should().ContainSingle().Which.Should().Be($"/api/vocabulary/students/{Student}/plan");
         factory.CredentialSeen.Should().BeFalse();
         var text = await response.Content.ReadAsStringAsync(); text.Should().NotContain("secret");
-        var data = JsonNode.Parse(text)!["data"]!;
-        data["vocabularySize"]!.GetValue<int>().Should().Be(3); data["stages"]!["new"]!.GetValue<int>().Should().Be(7);
+        JsonNode.Parse(text)!["data"]!["active"]!["id"]!.GetValue<string>().Should().Be(Other.ToString());
     }
     [Theory]
-    [InlineData("owner")]
-    [InlineData("plan-owner")]
-    [InlineData("negative-count")]
-    [InlineData("missing-stage")]
-    [InlineData("invalid-date")]
-    [InlineData("invalid-enum")]
-    [InlineData("finished-active")]
-    [InlineData("controller-owner")]
-    [InlineData("missing-plan")]
-    [InlineData("wrong-offset")]
-    [InlineData("wrong-type")]
-    [InlineData("overflow-count")]
-    [InlineData("invalid-unit")]
-    [InlineData("duplicate-segment-book")]
-    [InlineData("segment-first-book-mismatch")]
-    [InlineData("empty-segments")]
     [InlineData("false-success")]
     [InlineData("wrong-status")]
     [InlineData("invalid-json")]
     [InlineData("network")]
     [InlineData("timeout")]
-    public async Task Http_UnsafeOrFailedUpstream_IsFixed503Async(string scenario)
+    public async Task Http_FailedUpstream_IsFixed503Async(string scenario)
     {
-        using var factory = new Factory(); var value = Overview();
-        switch (scenario)
-        {
-            case "owner": value["studentId"] = Other.ToString(); break;
-            case "plan-owner": value["plan"]!["studentId"] = Other.ToString(); break;
-            case "negative-count": value["vocabularySize"] = -1; break;
-            case "missing-stage": value["stages"]!.AsObject().Remove("mastered"); break;
-            case "invalid-date": value["localDate"] = "invalid"; break;
-            case "invalid-enum": value["plan"]!["controller"] = "admin"; break;
-            case "finished-active": value["plan"]!["status"] = "Ended"; break;
-            case "controller-owner": value["plan"]!["controllerTeacherId"] = null; break;
-            case "missing-plan": value.Remove("plan"); break;
-            case "wrong-offset": value["tzOffsetMinutes"] = 0; break;
-            case "wrong-type": value["stages"]!["mastered"] = "3"; break;
-            case "overflow-count": value["vocabularySize"] = (long)int.MaxValue + 1; break;
-            case "invalid-unit": value["plan"]!["unitIds"] = new JsonArray(123); break;
-            case "duplicate-segment-book": value["plan"]!["segments"] = new JsonArray(Segment("fixture-book"), Segment("fixture-book")); break;
-            case "segment-first-book-mismatch": value["plan"]!["segments"] = new JsonArray(Segment("other-book"), Segment("fixture-book")); break;
-            case "empty-segments": value["plan"]!["segments"] = new JsonArray(); break;
-        }
+        using var factory = new Factory();
+        var value = new JsonObject { ["active"] = Plan(), ["latestFinished"] = null };
         factory.Reply = (_, _) => scenario switch
         {
             "invalid-json" => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("not-json-secret") }),
@@ -207,58 +156,6 @@ public sealed partial class VocabularyOverviewBoundaryTests
         ["unitIds"] = units.Length == 0 ? null : new JsonArray(units.Select(unit => JsonValue.Create(unit)!).ToArray()),
         ["secret"] = "secret-segment",
     };
-    [Fact]
-    public async Task OverviewAcceptsReviewOnlyScopeWithoutLosingHistoricalStatistics()
-    {
-        using var factory = new Factory();
-        var overview = Overview();
-        overview["plan"]!["bookId"] = "";
-        overview["plan"]!["unitIds"] = null;
-        overview["plan"]!["segments"] = new JsonArray();
-        overview["plan"]!["totalWords"] = 0;
-        factory.Reply = (_, _) => Task.FromResult(Response(200, overview));
-        using var client = factory.Client();
-        using var response = await client.GetAsync(Path);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
-        data["plan"]!["segments"]!.ToJsonString().Should().Be("[]");
-        data["vocabularySize"]!.GetValue<int>().Should().Be(3);
-    }
-
-    [Fact]
-    public async Task Http_PlanSegmentsAreProjectedInOrderAndLegacyPlansGetOneSegmentAsync()
-    {
-        using var factory = new Factory();
-        var value = Overview();
-        value["plan"]!["segments"] = new JsonArray(Segment("fixture-book", "unit-1"), Segment("second-book"));
-        factory.Reply = (_, _) => Task.FromResult(Response(200, value));
-        using var client = factory.Client();
-        using var response = await client.GetAsync(Path);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var text = await response.Content.ReadAsStringAsync(); text.Should().NotContain("secret");
-        var segments = JsonNode.Parse(text)!["data"]!["plan"]!["segments"]!.AsArray();
-        segments.Select(segment => segment!["bookId"]!.GetValue<string>()).Should().Equal("fixture-book", "second-book");
-        segments[1]!["unitIds"].Should().BeNull();
-
-        factory.Reply = (_, _) => Task.FromResult(Response(200, Overview()));
-        using var legacy = await client.GetAsync(Path);
-        var single = JsonNode.Parse(await legacy.Content.ReadAsStringAsync())!["data"]!["plan"]!["segments"]!.AsArray();
-        single.Should().ContainSingle();
-        single[0]!["bookId"]!.GetValue<string>().Should().Be("fixture-book");
-        single[0]!["unitIds"]!.AsArray().Select(unit => unit!.GetValue<string>()).Should().Equal("unit-1");
-    }
-    [Fact]
-    public async Task Http_NoActiveAndNoCards_IsRealZeroSnapshotAsync()
-    {
-        using var factory = new Factory(); var value = Overview(); value["plan"] = null;
-        value["vocabularySize"] = 0; value["dueReviews"] = 0;
-        foreach (var stage in new[] { "new", "learning", "familiar", "mastered" }) value["stages"]![stage] = 0;
-        factory.Reply = (_, _) => Task.FromResult(Response(200, value));
-        using var client = factory.Client(); using var response = await client.GetAsync(Path);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
-        data["plan"].Should().BeNull(); data["vocabularySize"]!.GetValue<int>().Should().Be(0);
-    }
     [Fact]
     public async Task Http_AbortDuringIdentityFetch_NeverCallsStatisticsAsync()
     {

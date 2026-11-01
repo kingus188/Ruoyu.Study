@@ -59,14 +59,6 @@ const errorPage = (studentId, page, size) => {
     })),
   }
 }
-const overview = studentId => {
-  const v = vocab[studentId]
-  return { studentId, requestNow: `${TODAY}T08:00:00Z`, localDate: TODAY, tzOffsetMinutes: 480, vocabularySize: v.size, dueReviews: v.due, stages: { new: v.plan ? 40 : 0, learning: 30, familiar: 60, mastered: v.size }, plan: planOf(studentId) }
-}
-const stats = studentId => {
-  const v = vocab[studentId]
-  return { planId: planOf(studentId).id, missing: false, studentId, status: 'Active', totalWords: v.plan.total, learnedWords: v.learned, learningProgress: v.plan.total ? v.learned / v.plan.total : 0, checkInDays: v.total, elapsedDays: 28, checkInRate: v.total / 28, previouslyLearnedWords: 0 }
-}
 const listeningDays = (studentId, month) => {
   const minutes = listen[studentId], days = []
   const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()
@@ -112,7 +104,6 @@ const server = http.createServer(async (req, res) => {
     if (api === '/api/admin/vocabulary/roster') { ok({ students: vocabularyRoster() }); return }
     if (api === '/api/admin/textbook-audio/roster') { ok({ students: listeningRoster() }); return }
     let m
-    if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/overview$/))) { ok(overview(m[1])); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/plan$/))) { ok({ active: planOf(m[1]), latestFinished: null }); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/check-ins$/))) { ok(checkIns(m[1], url.searchParams.get('from'), url.searchParams.get('to'))); return }
     if (api === '/api/admin/vocabulary/notebook/search') { ok({ items: notebookSearch((url.searchParams.get('keyword') || '').trim().toLowerCase()) }); return }
@@ -127,7 +118,6 @@ const server = http.createServer(async (req, res) => {
       ok({ items }); return
     }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/error-prone$/))) { ok(errorPage(m[1], Number(url.searchParams.get('page') || 1), Number(url.searchParams.get('size') || 20))); return }
-    if (api === '/api/admin/vocabulary/plans/stats') { ok(body.planIds.map(planId => stats(planId.replace('4444444', '2222222')))); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/plans\/([^/]+)$/)) && req.method === 'PUT') { const plan = planOf(m[1].replace('4444444', '2222222')); ok({ ...plan, ...body, controller: 'Teacher', version: plan.version + 1 }); return }
     if (api === '/api/admin/vocabulary/assign') { ok({ operationId: body.operationId, results: body.studentIds.map(studentId => ({ studentId, studentName: studentId, status: 'created', planId: studentId })) }); return }
     if (api === '/api/admin/vocabulary/catalog/books') { ok({ books: [{ id: 'b1', bookName: '人教版八年级上册', category: '教材同步', educationLevel: '初中', grade: '八年级', description: '按课本单元编排的核心词汇' }, { id: 'b2', bookName: '新概念英语 第二册', category: '拓展阅读', educationLevel: '初中', grade: '通用', description: '经典课文中的高频词' }, { id: 'b3', bookName: '中考核心 1600 词', category: '考试', educationLevel: '初中', grade: '九年级' }] }); return }

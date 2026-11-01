@@ -67,16 +67,7 @@ test('continuous plan status labels distinguish a learned scope from a historica
  assert.equal(label('Completed',1),'');assert.equal(label('Ended',0.2),'')
 })
 
-for(const action of ['switch','logout','disable','unmount','retry'])test(`statistics composable ${action} cancels and rejects late snapshot`,async()=>{
- const h=harness(),id=vue.ref(planId),enabled=vue.ref(true),basic=h.basic();let release,delay=true
- h.setHandler((url,init)=>delay&&url.includes('/plans/stats?')?new Promise(r=>release=()=>r(response([stats()]))):basic(url,init))
- const state=h.composable('useVocabularyPlanStats',[id,enabled]);await settle();const held=h.requests.at(-1);delay=false
- if(action==='switch')h.auth.selectedStudent.value={id:other};else if(action==='logout')h.auth.logout();else if(action==='disable')enabled.value=false;else if(action==='unmount')h.dispose();else await state.refresh()
- assert.equal(held.init.signal.aborted,true);release();await settle();if(action==='switch')assert.equal(state.stats.value.studentId,other);else if(action==='retry')assert.equal(state.stats.value.studentId,student);else assert.equal(state.stats.value,null)
- if(action!=='unmount')h.dispose()
-})
 
-for(const status of [403,404])test(`statistics ${status} clears previously authorized snapshot`,async()=>{const h=harness(),state=h.composable('useVocabularyPlanStats',[vue.ref(planId),vue.ref(true)]);await settle();assert.ok(state.stats.value);h.setHandler(()=>response(null,status));await state.refresh();assert.equal(state.stats.value,null);assert.match(state.error.value,status===403?/无权/:/计划不存在/);h.dispose()})
 test('category failure cannot reveal rows from the previous category',async()=>{const h=harness(),state=h.component('RecordList');state.setCategory('homework');await settle();await new Promise(r=>setTimeout(r,260));assert.equal(state.recordList.value.length,1);h.setHandler(()=>{throw new Error('Unknown failure')});state.setCategory('mistake');await settle();assert.equal(state.recordList.value.length,0);assert.equal(state.listError.value,'列表暂不可用，请重试');h.dispose()})
 test('retired vocabulary homework is rejected without parameter or statistics requests',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);assert.equal(state.recordList.value.length,0);assert.ok(state.listError.value);h.dispose()})
 

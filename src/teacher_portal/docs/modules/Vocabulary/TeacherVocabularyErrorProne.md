@@ -1,10 +1,10 @@
 # 教师查看学生易错词义与真实历史覆盖
 
-“背单词概览”面板中的独立易错词区域分页显示服务端判定理由、生效阈值、真实作答/错误计数、英译中、中译英和填字母正确率与最近作答，以及全局和本词义的状态/作答覆盖起点。即使没有进行中计划或计划已结束，也可查看历史。判定与未知历史语义唯一引用 Student [ErrorProne](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md)与 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#易错词与可验证历史)，前端不重新判定。
+易错词组件 `VocabularyErrorProne`（目前不在任何页面挂载，展示方式待定）分页显示服务端判定理由、生效阈值、真实作答/错误计数、英译中、中译英和填字母正确率与最近作答，以及全局和本词义的状态/作答覆盖起点。即使没有进行中计划或计划已结束，也可查看历史。判定与未知历史语义唯一引用 Student [ErrorProne](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md)与 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#易错词与可验证历史)，前端不重新判定。
 
 ## HTTP 与安全边界
 
-`GET /api/admin/vocabulary/students/{studentId}/error-prone?page=1&size=20`。先复用[教师概览](./TeacherVocabularyOverview.md#http-与权限边界)的教师身份、英语学科3、管辖学生三步授权，身份依赖异常失败关闭；拒绝请求不调用 Student 词汇统计。规范非空 GUID，page≥1，size1..100，偏移≤Int32；参数省略采用默认，接受整数空白与正负号，空/非整数/重复（含大小写及同值）/越界为400。
+`GET /api/admin/vocabulary/students/{studentId}/error-prone?page=1&size=20`。先做与其他学生词汇读取相同的教师身份、英语学科3、管辖学生三步授权，身份依赖异常失败关闭；拒绝请求不调用 Student 词汇统计。规范非空 GUID，page≥1，size1..100，偏移≤Int32；参数省略采用默认，接受整数空白与正负号，空/非整数/重复（含大小写及同值）/越界为400。
 
 出站仅规范学生ID与唯一page/size，使用已有StudentService:Url，不转发浏览器JWT、actor/teacherId或未知参数。仅HTTP200且success=true可成功；白名单校验学生归属、返回page/size、阈值、所有覆盖字段与嵌套item/direction/reasons形状。整数类型依Student合同：页/总数/阈值Int32，作答/遗忘/覆盖计数Int64；比例0..1及nullable保留。每个题型只投影attempts/errors/correctRate，次数为非负Int64，errors≤attempts；比例为有限0..1，且仅attempts=0时为null。旧Student响应缺少fillLetters时补为{attempts:0,errors:0,correctRate:null}；显式null或畸形对象仍失败关闭。所有未列明题目、答案、选项、字母模式、填入字母、SQL与密钥字段剔除。合法Student400/403/404采用固定错误；500、网络、超时、畸形、归属/分页不符统一固定503，取消传播，不伪装成无数据。
 
@@ -22,4 +22,4 @@
 
 Teacher backend执行`dotnet build TeacherPortal.sln --configuration Release`与`dotnet test TeacherPortal.sln --configuration Release`。`Tests/VocabularyErrorProneBoundaryTests.cs`用真实BFF HTTP与独立InMemory教师库/Student handler验证权限、输入、白名单、上游失败与取消，不需要PG/S3。
 
-Teacher frontend执行`npm ci && npm run build`。仓库根执行`node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-overview.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`，登录测试需学生端npm ci。文档运行`python3 tests/documentation/check_docs.py`。真实dist手机/桌面受控方法见[前端入口](../../../../../tests/frontend/README.md#教师易错词与历史覆盖)，受控fixture不替代真实部署整体演示。
+Teacher frontend执行`npm ci && npm run build`。仓库根执行`node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`，登录测试需学生端npm ci。文档运行`python3 tests/documentation/check_docs.py`。真实dist手机/桌面受控方法见[前端入口](../../../../../tests/frontend/README.md#教师易错词组件)，受控fixture不替代真实部署整体演示。
