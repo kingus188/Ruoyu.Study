@@ -184,6 +184,14 @@
 
             <div class="rr-go">
               <button
+                v-if="entry.vocabulary && !selecting"
+                type="button"
+                class="rr-edit"
+                :aria-label="`${entry.name}的生词本`"
+                @click.stop="openDrawer(entry.id, 'notebook')"
+                @keydown.stop
+              >生词本</button>
+              <button
                 v-if="entry.vocabulary?.available && !selecting"
                 type="button"
                 class="rr-edit"
@@ -250,8 +258,14 @@
           <span v-for="flag in drawerEntry.flags" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
         </span>
         <template v-if="module === 'vocabulary'">
+          <nav class="sd-tabs" role="tablist" aria-label="学生详情">
+            <button v-for="tab in drawerTabs" :key="tab.id" type="button" role="tab" class="dz-tab" :class="{ on: drawerView === tab.id }" :aria-selected="drawerView === tab.id" @click="drawerView = tab.id"><b>{{ tab.label }}</b></button>
+          </nav>
+          <VocabularyNotebook v-if="drawerView === 'notebook'" :key="`notebook-${drawerEntry.id}`" :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
+          <template v-else>
           <VocabularyCheckInMonth v-if="drawerEntry.vocabulary?.checkIns || drawerEntry.vocabulary?.available" :student-id="drawerEntry.id" :today="drawerEntry.vocabulary.checkIns?.today ?? drawerEntry.vocabulary.localDate ?? today" />
           <RecordList :key="drawerEntry.id" class="sd-overview" category="homework" embedded view-mode="vocabulary" />
+          </template>
         </template>
         <ListeningCalendar v-else :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
       </div>
@@ -286,6 +300,7 @@ import {
 import CreateTaskModal from './CreateTaskModal.vue'
 import RecordList from './RecordList.vue'
 import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
+import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 
 type Module = 'vocabulary' | 'listening'
 interface WeekDay { date: string; state?: string | null; label: string; className?: string; height?: number }
@@ -507,9 +522,15 @@ const adjust = (id: string) => { createTarget.value = [id] }
 // The drawer reuses the per-student vocabulary view, which follows the current student.
 const drawerEntry = computed(() => entries.value.find(entry => entry.id === drawerId.value) ?? null)
 const drawerIndex = computed(() => visible.value.findIndex(entry => entry.id === drawerId.value))
-const openDrawer = (id: string) => {
+// The row's 生词本 button opens the drawer on the notebook; stepping keeps the current view.
+type DrawerView = 'overview' | 'notebook'
+const drawerTabs: { id: DrawerView; label: string }[] = [{ id: 'overview', label: '学习概览' }, { id: 'notebook', label: '生词本' }]
+const drawerView = ref<DrawerView>('overview')
+const openDrawer = (id: string, view?: DrawerView) => {
   const student = studentOf(id)
   if (module.value === 'vocabulary' && student) selectStudent(student)
+  if (view) drawerView.value = view
+  else if (!drawerId.value) drawerView.value = 'overview'
   drawerId.value = id
 }
 const stepDrawer = (step: number) => {
@@ -703,6 +724,8 @@ watch(module, () => { drawerId.value = null })
 .sd-nav > button { width: 30px; height: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); color: var(--color-text-secondary); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .sd-nav > button:disabled { opacity: .35; cursor: default; }
 .sd-body { display: flex; flex-direction: column; gap: 16px; }
+.sd-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--color-border-subtle); }
+.sd-tabs .dz-tab b { font-size: 15px; }
 /* The per-student overview keeps its own layout but stacks inside the drawer. */
 .sd-overview :deep(.overview-layout) { grid-template-columns: minmax(0, 1fr); }
 .sd-overview :deep(.overview-aside) { display: none; }
@@ -738,7 +761,7 @@ watch(module, () => { drawerId.value = null })
 }
 @media (min-width: 1280px) {
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
-  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
+  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 136px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
   .rr:last-of-type { border-bottom: 0; }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
   .rr:not(.rr--head):hover { background: var(--color-surface); }
@@ -748,6 +771,8 @@ watch(module, () => { drawerId.value = null })
   .wk-dot { width: 17px; height: 17px; }
   .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); align-items: center; padding: 0; border: 0; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
+  .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; }
+  .rr-go { justify-content: flex-end; }
   .rr-num > span { display: none; }
   .rr-num b { font-size: 17px; }
   .rr-prog { grid-column: auto; }

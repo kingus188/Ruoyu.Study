@@ -4,7 +4,7 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http')
 const root = path.resolve(__dirname, '../..'), dist = path.join(root, 'src/teacher_portal/frontend/dist')
 const TODAY = '2026-10-17'
-const identity = { id: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
+const identity = { id: '11111111-1111-1111-1111-111111111111', userId: '11111111-1111-1111-1111-111111111111', name: 'Fixture teacher', subjects: [3] }
 const token = `e30.${Buffer.from(JSON.stringify({ sub: identity.id, exp: 4102444800 })).toString('base64url')}.fixture`
 const id = n => `2222222${n}-2222-2222-2222-222222222222`
 const students = [
@@ -78,6 +78,10 @@ const listeningDays = (studentId, month) => {
   }
   return days
 }
+// Synthetic notebooks for the drawer's 生词本 tab; the search matches by prefix like Lexarbor.
+const notebooks = {}
+const notebookOf = studentId => notebooks[studentId] ??= [{ id: `nb-${studentId}`, wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'student', addedAt: '2026-10-16T08:00:00Z', learned: false }]
+const notebookSearch = keyword => keyword && 'library'.startsWith(keyword) ? [{ wordId: 'w-library', word: 'library', wordKey: 'library', phoneticUk: null, phoneticUs: 'ˈlaɪbreri', bookId: 'b1', bookName: '人教版八年级上册', meaningId: 'm-library', partOfSpeech: 'n.', meaning: '图书馆', meaningKey: '图书馆' }] : []
 const vocabularyRoster = () => students.map(({ id: studentId }) => {
   const v = vocab[studentId]
   return {
@@ -102,6 +106,7 @@ const server = http.createServer(async (req, res) => {
     const body = raw ? JSON.parse(raw) : null
     requests.push({ path: pathname + url.search, method: req.method, body })
     const ok = data => json({ success: true, data })
+    if (api === '/api/auth/login-options') { json({ passwordEnabled: true, smsLoginEnabled: false }); return }
     if (api === '/api/auth/me' || api === '/api/auth/password-login') { json({ success: true, accessToken: token, refreshToken: 'synthetic-refresh', userInfo: identity, students, isTeacher: true, hasStudent: true }); return }
     if (api === '/api/enum-options') { json({ subjects: [{ value: 3, displayName: '英语' }], grades: [] }); return }
     if (api === '/api/admin/vocabulary/roster') { ok({ students: vocabularyRoster() }); return }
@@ -110,6 +115,17 @@ const server = http.createServer(async (req, res) => {
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/overview$/))) { ok(overview(m[1])); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/plan$/))) { ok({ active: planOf(m[1]), latestFinished: null }); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/check-ins$/))) { ok(checkIns(m[1], url.searchParams.get('from'), url.searchParams.get('to'))); return }
+    if (api === '/api/admin/vocabulary/notebook/search') { ok({ items: notebookSearch((url.searchParams.get('keyword') || '').trim().toLowerCase()) }); return }
+    if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/notebook(\/items(?:\/([^/]+)\/remove)?)?$/))) {
+      const items = notebookOf(m[1])
+      if (m[3]) { notebooks[m[1]] = items.filter(item => item.id !== m[3]); ok(null); return }
+      if (m[2]) {
+        const pending = !body.meaningId, meaning = pending ? body.meaning : '图书馆'
+        const item = { id: `nb-${m[1]}-${items.length}`, wordKey: body.word.toLowerCase(), meaningKey: meaning, word: body.word, partOfSpeech: body.partOfSpeech ?? 'n.', meaning, status: pending ? 'pending' : 'ready', addedBy: 'teacher', addedAt: new Date().toISOString(), learned: false }
+        items.unshift(item); ok(item); return
+      }
+      ok({ items }); return
+    }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/error-prone$/))) { ok(errorPage(m[1], Number(url.searchParams.get('page') || 1), Number(url.searchParams.get('size') || 20))); return }
     if (api === '/api/admin/vocabulary/plans/stats') { ok(body.planIds.map(planId => stats(planId.replace('4444444', '2222222')))); return }
     if (api === '/api/admin/vocabulary/plans/batch-get') { ok({ plans: body.planIds.map(planId => planOf(planId.replace('4444444', '2222222'))).filter(Boolean) }); return }
