@@ -35,6 +35,8 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} routes co
  p.ui.keyword.value='Apple';await p.ui.search();await flush()
  assert.ok(p.calls.at(-1).url.includes(teacher?'api/admin/vocabulary/notebook/search?keyword=Apple':'/api/vocabulary/notebook/search?studentId=student-a&keyword=Apple'))
  html=await p.html();assert.match(html,/已在生词本/);assert.match(html,/七年级上册/)
+ // The word itself is in the catalog: the form stays closed behind a visible button.
+ assert.equal(p.ui.showSubmit.value,false);assert.match(html,/没有我要的释义，自己填写/);assert.doesNotMatch(html,/词库里没有/)
  await p.ui.addExisting(p.ui.groups.value[0].meanings[1]);await flush()
  const add=p.calls.find(call=>call.method==='POST')
  assert.ok(add.url.startsWith(teacher?base+'/items':'/api/vocabulary/notebook/items?studentId=student-a'))
@@ -52,6 +54,18 @@ test('an unknown word opens the submission form and posts the definition for rev
  p.ui.draft.meaning=' 意外发现 ';p.ui.draft.partOfSpeech='n.';await p.ui.submit();await flush()
  assert.deepEqual(p.calls.find(call=>call.method==='POST').body,{word:'serendipity',meaning:'意外发现',partOfSpeech:'n.'})
  assert.equal(p.ui.showSubmit.value,false);assert.match(p.ui.notice.value,/审核前就可以先学/)
+ p.dispose()
+})
+
+test('a keyword only matching longer words counts as unknown and opens the form',async()=>{
+ const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[match('m1','running','跑步')]}):reply({items:[]})))
+ await flush()
+ assert.match(await p.html(),/词库里没有的词，可以自己填写释义/)
+ p.ui.keyword.value='RUN ';await p.ui.search();await flush()
+ const html=await p.html()
+ assert.equal(p.ui.showSubmit.value,true);assert.equal(p.ui.draft.word,'RUN')
+ assert.match(html,/词库里没有「RUN」，下面是拼写相近的词/);assert.match(html,/running/)
+ p.ui.showSubmit.value=false;assert.match(await p.html(),/自己填写「RUN」的释义/)
  p.dispose()
 })
 
