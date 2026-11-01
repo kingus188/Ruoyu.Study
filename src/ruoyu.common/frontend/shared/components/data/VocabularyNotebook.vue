@@ -13,9 +13,11 @@
         <input v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">搜索</button>
       </form>
+      <p v-if="!searched && !searching && !searchError" class="hint">先在词库里搜索；词库里没有的词，可以自己填写释义提交审核。</p>
       <p v-if="searchError" class="status error" role="alert">{{ searchError }}</p>
       <p v-else-if="searching" class="status" role="status">正在搜索词库…</p>
       <div v-else-if="searched" class="results" aria-label="词库中的释义">
+        <p v-if="!exactFound" class="status">词库里没有「{{ searchedKeyword }}」{{ groups.length ? '，下面是拼写相近的词' : '' }}。</p>
         <article v-for="group in groups" :key="group.wordId" class="result">
           <h3>{{ group.word }}<small v-if="group.phonetic"> {{ group.phonetic }}</small></h3>
           <ul>
@@ -26,8 +28,7 @@
             </li>
           </ul>
         </article>
-        <p v-if="!groups.length" class="status">词库里没有找到「{{ searchedKeyword }}」。</p>
-        <button v-if="!showSubmit" type="button" class="link" @click="openSubmit">找不到合适的释义？自己填写</button>
+        <button v-if="!showSubmit" type="button" class="add-new" @click="openSubmit">{{ exactFound ? '没有我要的释义，自己填写' : `自己填写「${searchedKeyword}」的释义` }}</button>
       </div>
       <form v-if="showSubmit" class="submit" @submit.prevent="submit">
         <h3>填写新释义</h3>
@@ -81,14 +82,18 @@ const url = (path: '' | 'search' | 'items' | string) => props.teacher
 const append = (path: string, query: string) => path + (path.includes('?') ? '&' : '?') + query
 
 const groups = computed(() => {
-  const byWord = new Map<string, { wordId: string; word: string; phonetic: string; meanings: Match[] }>()
+  const byWord = new Map<string, { wordId: string; word: string; wordKey: string; phonetic: string; meanings: Match[] }>()
   for (const match of matches.value) {
-    const group = byWord.get(match.wordId) ?? { wordId: match.wordId, word: match.word, phonetic: match.phoneticUs || match.phoneticUk ? `/${match.phoneticUs || match.phoneticUk}/` : '', meanings: [] }
+    const group = byWord.get(match.wordId) ?? { wordId: match.wordId, word: match.word, wordKey: match.wordKey, phonetic: match.phoneticUs || match.phoneticUk ? `/${match.phoneticUs || match.phoneticUk}/` : '', meanings: [] }
     group.meanings.push(match)
     byWord.set(match.wordId, group)
   }
   return [...byWord.values()]
 })
+// Lexarbor's catalog key: trimmed, ASCII letters lowered. Its search also lists
+// longer words with the same prefix, which do not mean the keyword itself is known.
+const catalogKey = (text: string) => text.trim().replace(/[A-Z]/g, letter => letter.toLowerCase())
+const exactFound = computed(() => groups.value.some(group => group.wordKey === catalogKey(searchedKeyword.value)))
 // Notebook items and catalog meanings share Lexarbor's comparison keys (the memory-card key).
 const inNotebook = (wordKey: string, meaningKey: string) => items.value.some(item =>
   item.wordKey === wordKey && item.meaningKey === meaningKey)
@@ -128,7 +133,7 @@ async function search() {
     if (controller !== searchRequest) return
     matches.value = Array.isArray(data.items) ? data.items : []
     searchedKeyword.value = text; searched.value = true
-    if (!matches.value.length) openSubmit()
+    if (!exactFound.value) openSubmit()
   } catch (failure) {
     if (controller === searchRequest && !controller.signal.aborted) searchError.value = failure instanceof Error ? failure.message : '词库暂时不可用，请重试'
   } finally {
@@ -213,6 +218,7 @@ input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--col
 button { font: inherit; font-size: 13px; flex-shrink: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); padding: 8px 14px; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface-elevated); font-weight: 600; }
+button.add-new { align-self: flex-start; }
 button.link { align-self: flex-start; padding: 4px 8px; border: none; background: transparent; font-size: 12px; color: var(--color-text-tertiary); }
 @media (max-width: 480px) { .items li { flex-wrap: wrap; } }
 </style>

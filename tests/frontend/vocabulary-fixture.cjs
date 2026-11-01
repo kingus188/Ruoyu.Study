@@ -39,7 +39,8 @@ const server = http.createServer(async (req, res) => {
       // ADR-0027 notebook: search answers one synthetic word; unknown words open the submission form.
       if (url.pathname === '/api/vocabulary/notebook/search') {
         const word = (url.searchParams.get('keyword') ?? '').trim().toLowerCase()
-        ok({ items: word === 'apple' ? [['m-apple-1', '苹果', '验收词书甲'], ['m-apple-2', '苹果树', '验收词书乙']].map(([meaningId, meaning, bookName]) => ({ wordId: 'w-apple', word: 'apple', wordKey: 'apple', phoneticUk: 'ˈæpl', phoneticUs: 'ˈæpl', bookId: 'book-a', bookName, meaningId, partOfSpeech: 'n.', meaning, meaningKey: meaning })) : [] }); return
+        // Prefix matching like Lexarbor: "app" also lists apple.
+        ok({ items: word && 'apple'.startsWith(word) ? [['m-apple-1', '苹果', '验收词书甲'], ['m-apple-2', '苹果树', '验收词书乙']].map(([meaningId, meaning, bookName]) => ({ wordId: 'w-apple', word: 'apple', wordKey: 'apple', phoneticUk: 'ˈæpl', phoneticUs: 'ˈæpl', bookId: 'book-a', bookName, meaningId, partOfSpeech: 'n.', meaning, meaningKey: meaning })) : [] }); return
       }
       if (url.pathname.startsWith('/api/vocabulary/notebook')) {
         const items = notebooks[selected] ??= [{ id: '55555555-5555-5555-5555-555555555555', wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'teacher', addedAt: '2026-10-30T08:00:00Z', learned: true }]
