@@ -32,6 +32,11 @@ function harness(fetchImpl) {
       if (name.endsWith('useAuth')) return { useAuth: () => auth }
       if (name.endsWith('useVocabularyPlans')) return load(path.join(root, 'src/user_portal/frontend/src/composables/useVocabularyPlans.ts'))
       if (name.endsWith('/types/vocabulary')) return load(path.join(root, 'src/user_portal/frontend/src/types/vocabulary.ts'))
+      if (name === '@shared/components/data/VocabularyScopeBooks.vue') {
+        const file = path.join(root, 'src/ruoyu.common/frontend/shared/components/data/VocabularyScopeBooks.vue')
+        const { descriptor } = parse(fs.readFileSync(file, 'utf8'), { filename: file })
+        return { __esModule: true, default: load(file, compileScript(descriptor, { id: 'scope-books', inlineTemplate: true }).content).default }
+      }
       if (name.endsWith('.vue')) return { __esModule: true, default: { render: () => null } }
       throw Error(`Unexpected import ${name}`)
     }, exports)
@@ -45,19 +50,13 @@ function backend(state = { active: null, latestFinished: null }, failure) {
   return (url, options) => failure?.(url, options) ?? reply(url.endsWith('/plan') ? state : url.includes('/units?') ? { units } : { books })
 }
 
-test('catalog filters preserve source values, create uses only selected parameters and double click sends once', async () => {
+test('create uses only selected parameters and double click sends once', async () => {
   const pending = deferred()
   let active = null
   const h = harness((url, options) => options.method === 'POST' ? pending.promise : backend({ active, latestFinished: null })(url, options))
   await flush()
   assert.equal(h.state.ready.value, true)
-  assert.deepEqual([...h.state.values('grade')], ['Grade IV', '4'])
-  h.state.category.value = 'Original Category'
-  h.state.educationLevel.value = '小学'
-  h.state.grade.value = 'Grade IV'
-  assert.deepEqual(h.state.filteredBooks.value.map(b => b.id), ['book-a'])
-  h.state.grade.value = '4'
-  assert.equal(h.state.filteredBooks.value.length, 0)
+  assert.equal(h.state.values, undefined, 'catalog filters live in the shared book list')
   await h.state.selectBook('book-a')
   h.state.unitIds.value = ['unit-b', 'unit-a']; h.state.dailyNewWords.value = 30
   const first = h.state.save(); const second = h.state.save()
@@ -284,8 +283,10 @@ test('the page lists teacher books in order, explains expansion and never says a
   const p = page(backend({ active, latestFinished: null }))
   await flush()
   const html = await p.html()
-  for (const text of ['学习顺序', '老师安排', 'Fixture B · 整书', '2 本书', '可以追加词书或单元、提高每组词数', '背单词每天持续进行', '可以在老师安排的单元后追加单元，或改为整本书', '＋ 追加词书'])
+  for (const text of ['学习的词书', '按顺序学完一本再学下一本', '老师安排', 'Fixture B · 整书', '2 本书', '可以追加词书或单元、提高每组词数', '背单词每天持续进行', '＋ 添加词书'])
     assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, />换书<|>移除</, 'teacher books cannot be replaced or removed')
+  assert.doesNotMatch(html, /搜索词书名称|class="units"/, 'the catalog and units stay closed until asked for')
   assert.doesNotMatch(html, /只能提高每日数量/)
   p.dispose()
 })
@@ -326,4 +327,40 @@ test('an empty catalog explains that no plan can be set yet', async () => {
 
 test('current settings load without a retired-plan response field',async()=>{
  const h=harness(backend({active:plan()}));await flush();assert.equal(h.state.error.value,'');assert.equal(h.state.plans.value.active.id,plan().id);assert.equal(h.state.plans.value.latestFinished,undefined);h.dispose()
+})
+
+test('units toggle in click order, a teacher unit stays, whole book resets an own book only', async () => {
+  const h = harness(backend({ active: plan({ controller: 'Teacher', unitIds: ['unit-b'] }), latestFinished: null }))
+  await flush()
+  h.state.toggleUnit('unit-b')
+  assert.deepEqual([...h.state.unitIds.value], ['unit-b'], 'the teacher unit cannot be unticked')
+  h.state.toggleUnit('unit-a')
+  assert.deepEqual([...h.state.unitIds.value], ['unit-b', 'unit-a'])
+  h.state.toggleUnit('unit-a')
+  assert.deepEqual([...h.state.unitIds.value], ['unit-b'])
+  h.state.wholeBook()
+  assert.deepEqual([...h.state.unitIds.value], [], 'a teacher unit list can still become the whole book')
+  h.dispose()
+  const whole = harness(backend({ active: plan({ controller: 'Teacher', unitIds: null }), latestFinished: null }))
+  await flush()
+  whole.state.toggleUnit('unit-a')
+  assert.deepEqual([...whole.state.unitIds.value], [], 'a teacher whole book cannot be narrowed')
+  whole.dispose()
+})
+
+test('a unit failure stays on the book list, not the page error, and a retry reloads the units', async () => {
+  let failing = false
+  const h = harness((url, options) => failing && url.includes('/units?') ? new Response('private raw body', { status: 503 }) : backend({ active: plan(), latestFinished: null })(url, options))
+  await flush()
+  failing = true
+  await h.state.addSegment(); await h.state.selectBook('book-b')
+  assert.equal(h.state.error.value, '')
+  assert.match(h.state.unitsError.value, /暂时不可用/)
+  assert.ok(!h.state.unitsError.value.includes('private'))
+  assert.equal(h.state.canSave.value, false)
+  failing = false
+  await h.state.retryUnits()
+  assert.equal(h.state.unitsError.value, '')
+  assert.equal(h.state.canSave.value, true)
+  h.dispose()
 })

@@ -7545,14 +7545,32 @@ button.mc:hover { border-color: var(--line-strong); }
 .pass-min { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 
 /* settings editor (开启 / 调整 / 统一设置) */
-.ds-order { display: grid; gap: 6px; }
-.ds-row { display: flex; align-items: center; gap: 8px; }
-.ds-row .unit-option { flex: 1; min-width: 0; }
-.ds-row-name { min-width: 0; font-size: 12px; font-weight: 600; }
-.ds-row-name small { display: block; margin-top: 1px; font-size: 10px; font-weight: 400; color: var(--ink-3); }
-.ds-step { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); font-family: var(--font-mono); font-size: 10px; vertical-align: 1px; }
-.ds-books .book-option:disabled { opacity: .5; cursor: default; }
-@media (min-width: 560px) { .ds-books, .ds-units { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Plan book list (student and teacher settings): the plan's books by default, units per book on demand,
+   the catalog only to add or replace a book. Mirrors the shared VocabularyScopeBooks component. */
+.sb-rows { display: grid; gap: 8px; }
+.sb-row { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--surface); }
+.sb-row.open { border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); }
+.sb-row-main { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.sb-order { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); font-family: var(--font-mono); font-size: 10px; }
+.sb-body { flex: 1; min-width: 0; }
+.sb-body b { display: block; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.sb-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sb-meta small { font-size: 10.5px; color: var(--ink-3); }
+.sb-actions { display: flex; gap: 12px; flex: none; }
+.sb-units { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sb-picker { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-xs); background: var(--surface-2); }
+.sb-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.sb-search, .sb-filters select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--surface); font: inherit; font-size: 12px; color: inherit; }
+.sb-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sb-choices { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; }
+.sb-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--surface); text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+.sb-choice:disabled { opacity: .55; cursor: default; }
+.sb-choice small { font-size: 10.5px; color: var(--ink-3); }
+.sb-add { margin-top: 8px; padding: 8px 14px; border: 1px dashed var(--line); border-radius: var(--r-xs); background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.sb-add:disabled { opacity: .5; cursor: default; }
+@media (max-width: 559px) { .sb-add { width: 100%; } }
+.sb-units .text-link { white-space: nowrap; }
+@media (min-width: 560px) { .sb-units .unit-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 @media (max-width: 559px) {
   .sd-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

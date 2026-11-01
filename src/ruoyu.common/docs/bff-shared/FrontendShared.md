@@ -127,6 +127,7 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 | `HomeworkAnnotationThumbnail.vue` | `data/HomeworkAnnotationThumbnail.vue` | props: `imageUrl: string`、`documentJson?: string \| null`、`alt?: string`、`fit?: 'cover' \| 'contain'`；原生 `click` | 作业原图缩略图，透明 Canvas 叠加当前 Annotation Document（ADR-0007）；teacher 详情与 user 作业详情共用 | 学生可见批注 |
 | `HomeworkAnnotationOverlay.vue` | `data/HomeworkAnnotationOverlay.vue` | props: `documentJson?: string \| null`、`scale?: number`（默认 1） | 填满恰好覆盖一张图片的容器并绘制批注；缩放停止 150ms 后按 `scale` 重绘以保持清晰（手势过程中由 CSS 缩放现有位图，画布上限 1600 万像素），用于 `ImagePreview` 的 `#overlay`；当前仅 user 作业详情使用 | 学生可见批注 |
 | `VocabularyNotebook.vue` | `data/VocabularyNotebook.vue` | props: `studentId: string`、`fetcher: (url, options?) => Promise<Response>`、`teacher?: boolean` | 学生生词本（ADR-0027）：搜索 Lexarbor 释义、加入、提交新释义审核、移除；`teacher` 切换到 Teacher Portal 路由并允许移除任何条目（user + teacher 共用） | ADR-0027 |
+| `VocabularyScopeBooks.vue` | `data/VocabularyScopeBooks.vue` | props: `books`、`rows: { bookId, unitIds, locked?, lockedUnitIds? }[]`、`current`、`units`、`unitsLoading?`、`unitsReady?`、`unitsError?`、`booksLoading?`、`booksError?`、`disabled?`；emits: `select-row`、`select-book`、`add-row`、`remove-row`、`toggle-unit`、`whole-book`、`retry-units`、`retry-books` | 背单词学习设置的词书列表（user 学习设置页 + teacher 学习设置抽屉共用）：平时只列计划里的书（顺序号、书名、整本书或 N 个单元）；点“调整单元”才在该书下展开单元（按勾选顺序编号、清空为整本书、约词数）；点“添加词书 / 换书”才出现书名搜索、分类 / 学段 / 年级筛选和只显示书名的书单，已在计划中的书不可选；没有书时直接打开书单。行数据、当前书的单元加载与保存由使用方负责；`locked` 的书（学生看到的老师安排）不能换书或移除，`lockedUnitIds` 不能取消 | 学习设置统一 |
 
 ### composables/
 

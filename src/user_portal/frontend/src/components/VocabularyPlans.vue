@@ -27,54 +27,26 @@
         <form class="card" @submit.prevent="save">
           <h3>{{ plans.active ? '调整计划' : '设置日常背单词' }}</h3>
           <p v-if="!plans.active" class="hint">选择词书和每组词数，开始日常背单词。</p>
-          <div class="segments" aria-label="计划词书">
-            <p class="segments-title">学习顺序<small>学完一本再学下一本</small></p>
-            <ol>
-              <li v-for="(row, index) in segments" :key="index" class="segment" :class="{ active: index === segmentIndex }">
-                <button type="button" class="segment-pick" :aria-pressed="index === segmentIndex" :disabled="loading || saving" @click="selectSegment(index)">
-                  <span class="order" aria-hidden="true">{{ index + 1 }}</span>
-                  <span class="segment-name">{{ rowBook(index) ? bookName(rowBook(index)) : '请选择词书' }}<small>{{ rowScope(index) }}<template v-if="row.locked"> · 老师安排</template></small></span>
-                </button>
-                <button v-if="!row.locked && segments.length > 1" type="button" class="link" :disabled="loading || saving" :aria-label="`移除第 ${index + 1} 本书`" @click="removeSegment(index)">移除</button>
-              </li>
-            </ol>
-            <button type="button" class="link add-book" :disabled="loading || saving || !bookId || books.length <= segments.length" @click="addSegment">＋ 追加词书</button>
-          </div>
-          <fieldset :disabled="loading || saving || currentLocked">
-            <legend><span class="step">1</span>选择词书</legend>
-            <div class="filters">
-              <label>分类<select v-model="category"><option value="">全部</option><option v-for="value in values('category')" :key="value">{{ value }}</option></select></label>
-              <label>学段<select v-model="educationLevel"><option value="">全部</option><option v-for="value in values('educationLevel')" :key="value">{{ value }}</option></select></label>
-              <label>年级<select v-model="grade"><option value="">全部</option><option v-for="value in values('grade')" :key="value">{{ value }}</option></select></label>
-            </div>
-            <div v-if="bookChoices.length" class="books" role="radiogroup" aria-label="词书">
-              <label v-for="book in bookChoices" :key="book.id" class="choice book" :class="{ active: book.id === bookId }">
-                <input type="radio" name="vocabulary-book" :value="book.id" :checked="book.id === bookId" :disabled="usedElsewhere(book.id)" @change="selectBook(book.id)" />
-                <span class="book-name">{{ book.bookName }}<small v-if="!filteredBooks.some(item => item.id === book.id)">（当前选择）</small><small v-else-if="usedElsewhere(book.id)">（已在计划中）</small></span>
-                <span v-if="bookTags(book).length" class="tags"><span v-for="tag in bookTags(book)" :key="tag">{{ tag }}</span></span>
-                <span v-if="book.description" class="book-desc">{{ book.description }}</span>
-              </label>
-            </div>
-            <p v-if="!books.length" class="hint" role="status">词库暂时没有可用的词书，暂时无法设置背单词计划。</p><p v-else-if="!filteredBooks.length" class="hint">没有符合筛选条件的词书。</p>
-          </fieldset>
-          <fieldset v-if="bookId" :disabled="loading || saving || wholeBookLocked">
-            <legend><span class="step">2</span>选择单元</legend>
-            <div class="units-head"><p class="hint">{{ wholeBookLocked ? '老师安排了整本书。' : currentLocked ? '可以在老师安排的单元后追加单元，或改为整本书。' : '不勾选单元表示整书；所选单元按勾选顺序学习。' }}</p><button type="button" class="link" :disabled="!unitIds.length" @click="unitIds = []">{{ currentLocked ? '改为整本书' : '清空，学整书' }}</button></div>
-            <p v-if="unitsLoading" class="loading">正在读取单元…</p>
-            <p v-else-if="!units.length" class="hint">暂无单元，可选择整书。</p>
-            <div class="units">
-              <label v-for="unit in units" :key="unit.id" class="choice unit" :class="{ active: unitIds.includes(unit.id) }">
-                <input v-model="unitIds" type="checkbox" :value="unit.id" :disabled="unitsLoading || lockedUnit(unit.id)" />
-                <span class="order" aria-hidden="true">{{ unitIds.includes(unit.id) ? unitIds.indexOf(unit.id) + 1 : '' }}</span>
-                <span class="unit-title">{{ unit.number }} · {{ unit.title || '单元' }}</span>
-                <span class="unit-count">{{ unit.wordCount }} 词</span>
-              </label>
-            </div>
-            <p v-if="unitsReady && units.length" class="summary">{{ unitIds.length ? `已选 ${unitIds.length} 个单元` : '整书' }} · 约 {{ selectedWords }} 词</p>
-            <p v-if="teacherControlled && !expansionValid" class="hint warn" role="alert">老师安排的单元不能取消或调整顺序，只能在后面追加。</p>
-          </fieldset>
+          <VocabularyScopeBooks
+            :books="books"
+            :rows="rows"
+            :current="segmentIndex"
+            :units="units"
+            :units-loading="unitsLoading"
+            :units-ready="unitsReady"
+            :units-error="unitsError"
+            :disabled="loading || saving"
+            @select-row="selectSegment"
+            @select-book="selectBook"
+            @add-row="addSegment"
+            @remove-row="removeSegment"
+            @toggle-unit="toggleUnit"
+            @whole-book="wholeBook"
+            @retry-units="retryUnits"
+          />
+          <p v-if="teacherControlled && !expansionValid" class="hint warn" role="alert">老师安排的单元不能取消或调整顺序，只能在后面追加。</p>
           <fieldset :disabled="loading || saving">
-            <legend><span class="step">{{ bookId ? 3 : 2 }}</span>每组词数</legend>
+            <legend>每组词数</legend>
             <div class="daily">
               <button type="button" class="stepper" aria-label="减少每组词数" :disabled="dailyNewWords <= dailyMin" @click="adjust(-1)">−</button>
               <input v-model.number="dailyNewWords" type="number" aria-label="每组词数" :min="dailyMin" max="200" required />
@@ -97,34 +69,25 @@
 <script setup lang="ts">
 
 import { computed } from 'vue'
+import VocabularyScopeBooks from '@shared/components/data/VocabularyScopeBooks.vue'
 import { useAuth } from '../composables/useAuth'
 import { useVocabularyPlans } from '../composables/useVocabularyPlans'
-import type { VocabularyBook, VocabularyPlan, VocabularyPlanSegment } from '../types/vocabulary'
+import type { VocabularyPlan, VocabularyPlanSegment } from '../types/vocabulary'
 import { planSegments, teacherAdjustedDay } from '../types/vocabulary'
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { isLoggedIn, showLogin, openStudentSelector } = useAuth()
-const { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
-  bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled,
-  segments, segmentIndex, currentLocked, wholeBookLocked, lockedUnit, usedElsewhere, expansionValid, canSave,
-  filteredBooks, values, reload, selectBook, selectSegment, addSegment, removeSegment, save } = useVocabularyPlans()
+const { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, unitsError, ready, error, notice,
+  bookId, unitIds, dailyNewWords, teacherControlled, segments, segmentIndex, expansionValid, canSave,
+  reload, selectBook, selectSegment, addSegment, removeSegment, retryUnits, toggleUnit, wholeBook, save } = useVocabularyPlans()
 const presets = [10, 20, 30, 50]
 const teacherAdjusted = computed(() => teacherAdjustedDay(plans.value.active?.teacherAdjustedAt))
 const bookName = (id: string) => books.value.find(book => book.id === id)?.bookName ?? (id || '日常背单词')
-const bookTags = (book: VocabularyBook) => [book.category, book.educationLevel, book.grade].filter((tag): tag is string => !!tag)
-// Keep the current selection visible even when the filters hide it.
-const bookChoices = computed(() => {
-  const selected = books.value.find(book => book.id === bookId.value)
-  return selected && !filteredBooks.value.includes(selected) ? [selected, ...filteredBooks.value] : filteredBooks.value
-})
 const segmentScope = (segment: VocabularyPlanSegment) => segment.unitIds?.length ? segment.unitIds.map(id =>
   segment.bookId === bookId.value ? units.value.find(unit => unit.id === id)?.title ?? (id || '日常背单词') : id).join('、') : '整书'
 const scope = (plan: VocabularyPlan) => planSegments(plan).length === 0 ? '未设置词书' : planSegments(plan).length > 1 ? `${planSegments(plan).length} 本书` : segmentScope(planSegments(plan)[0]!)
 // The selected row shows its live edits; other rows show their saved drafts.
-const rowBook = (index: number) => index === segmentIndex.value ? bookId.value : segments.value[index]?.bookId ?? ''
-const rowScope = (index: number) => {
-  const ids = index === segmentIndex.value ? unitIds.value : segments.value[index]?.unitIds ?? []
-  return ids.length ? `${ids.length} 个单元` : '整书'
-}
+const rows = computed(() => segments.value.map((row, index) =>
+  index === segmentIndex.value ? { ...row, bookId: bookId.value, unitIds: unitIds.value } : row))
 // Teacher-controlled plans keep at least the current daily count (equal is allowed while expanding the books).
 const dailyMin = computed(() => teacherControlled.value ? plans.value.active!.dailyNewWords : 1)
 const adjust = (delta: number) => { dailyNewWords.value = Math.min(200, Math.max(dailyMin.value, (Number(dailyNewWords.value) || 0) + delta)) }
@@ -157,44 +120,11 @@ p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
 .facts dt { font-size: 12px; color: var(--color-text-tertiary); } .facts dd { margin-top: 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 fieldset { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 0; border: none; border-top: 1px solid var(--color-border-subtle); padding-top: 14px; }
-legend { display: flex; align-items: center; gap: 8px; padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; float: left; width: 100%; }
+legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; float: left; width: 100%; }
+input[type="number"] { font: inherit; font-size: 14px; padding: 8px 10px; min-width: 0; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 legend + * { clear: both; }
-.step { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 12px; color: var(--color-surface-elevated); background: var(--color-brand); border-radius: var(--radius-full); }
-.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-tertiary); }
-select, input[type="number"] { font: inherit; font-size: 14px; padding: 8px 10px; min-width: 0; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.books { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; }
-.choice { position: relative; display: flex; cursor: pointer; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); transition: border-color 0.2s var(--ease-out-quart), background 0.2s var(--ease-out-quart); }
-.choice:hover { border-color: var(--color-border-hover); }
-.choice.active { border-color: var(--color-brand); background: var(--color-surface-subtle); box-shadow: 0 0 0 1px var(--color-brand); }
-.choice input { position: absolute; opacity: 0; pointer-events: none; }
-.choice:has(input:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-fieldset:disabled .choice { cursor: default; opacity: 0.6; }
-.book { flex-direction: column; gap: 6px; padding: 12px 14px; }
-.book-name { font-size: 14px; font-weight: 600; } .book-name small { font-weight: 400; color: var(--color-text-tertiary); }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; } .tags span { padding: 1px 8px; font-size: 11px; color: var(--color-text-secondary); background: var(--color-surface-subtle); border-radius: var(--radius-full); }
-.book-desc { font-size: 12px; color: var(--color-text-tertiary); line-height: 1.5; }
-.units-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.units-head button { flex-shrink: 0; white-space: nowrap; }
-.units { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; }
-.unit { align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; }
-.order { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 11px; font-weight: 600; border: 1px solid var(--color-border-hover); border-radius: var(--radius-full); color: var(--color-surface-elevated); }
-.unit.active .order { background: var(--color-brand); border-color: var(--color-brand); }
-.unit-title { flex: 1; min-width: 0; overflow-wrap: anywhere; } .unit-count { flex-shrink: 0; font-size: 12px; color: var(--color-text-tertiary); }
-.summary { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
 .hint.warn { color: var(--color-accent-red); }
 .plan-books { margin: 0; padding-left: 20px; font-size: 13px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.segments { display: flex; flex-direction: column; gap: 8px; }
-.segments-title { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
-.segments-title small { font-size: 12px; font-weight: 400; color: var(--color-text-tertiary); }
-.segments ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.segment { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.segment-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left; }
-.segment.active .segment-pick { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
-.segment .order { color: var(--color-surface-elevated); background: var(--color-brand); border-color: var(--color-brand); }
-.segment-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.segment-name small { display: block; font-size: 12px; font-weight: 400; color: var(--color-text-tertiary); }
-.add-book { align-self: flex-start; }
 .daily { display: flex; align-items: center; gap: 8px; }
 .daily input { width: 88px; text-align: center; font-size: 18px; font-weight: 600; }
 .unit-label { font-size: 13px; color: var(--color-text-tertiary); }
@@ -212,5 +142,5 @@ button.link { padding: 4px 8px; border: none; background: transparent; font-size
 button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .actions .primary { flex: 1; min-height: 46px; }
-@media (max-width: 480px) { .card { padding: 16px; } .filters { grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .books { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .card { padding: 16px; } }
 </style>

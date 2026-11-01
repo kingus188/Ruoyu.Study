@@ -93,7 +93,7 @@ Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium
 
 ## 学生词汇计划
 
-仓库根执行 `node --test tests/frontend/vocabulary-plans.test.cjs`，先在学生端 `npm ci`。专项使用实际 useVocabularyPlans 与 Vue 响应式，替换 HTTP 与生命周期，覆盖原文筛选、有序单元、创建/修改/结束、Active/Completed/Ended、教师权限、错误重试、409 刷新、双击与学生切换/退出/卸载后的迟到响应。
+仓库根执行 `node --test tests/frontend/vocabulary-plans.test.cjs`，先在学生端 `npm ci`。专项使用实际 useVocabularyPlans 与 Vue 响应式，替换 HTTP 与生命周期，覆盖有序单元（老师单元不能取消、整本书锁定）、单元失败只在词书列表提示并可重试、创建/修改/结束、Active/Completed/Ended、教师权限、错误重试、409 刷新、双击与学生切换/退出/卸载后的迟到响应。
 
 学生端 `npm run build` 后运行 `node tests/frontend/vocabulary-fixture.cjs`；打开动态 loopback 地址，用虚构 `fixture-account`/任意虚构密码登录。点击一级导航“日常”→“计划管理”，选择词书甲和单元创建、修改或结束计划；点击学生名称切换到乙，检查教师计划只能提高每日数量、无法修改词书与结束。`POST /__control`、JSON `{ "conflict": true }` 模拟下一次修改遇到教师接管与 409，核对重新读取后的版本和只读限制；`{ "fail": true }` 模拟 503，改回 false 后重试。`/__evidence` 仅记录字段名和虚构计划状态，不记录凭据值。检查手机宽度布局、最近结束只读、退出清空与“错题”页上传/处理中列表入口；停止自有服务并关闭自有标签页。此 fixture 不连接真实后端，也不代替 HTTP 权限专项测试或部署联测。
 
@@ -133,7 +133,11 @@ Teacher frontend 先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 教师修改计划时保持单元范围
 
-教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-scope-editor.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。`teacher-vocabulary-scope-editor` 编译真实的共用设置表单 VocabScopeEditor 与 useVocabulary，断言原单元按顺序选中、只改每组词数不算范围变化、同书改单元按点选顺序、清空为整书、换书清空并加载新书单元、单元加载失败时未改动的书保留原范围而换过的书不能保存直到重试成功、快速换书与卸载后的迟到单元响应不写回、多本书追加 / 移除 / 不可重复、筛选与空词库提示。调整设置的 PUT（未改范围只发每组词数，改了范围发完整书单）由 `teacher-vocabulary-assign-adjust` 断言。
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-scope-editor.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。`teacher-vocabulary-scope-editor` 编译真实的设置表单 VocabScopeEditor、useVocabulary 与共享词书列表 VocabularyScopeBooks，断言默认只列计划书（不显示单元、目录和书的标签）、原单元按顺序保留、只改每组词数不算范围变化、同书改单元按点选顺序、清空为整书、换书清空并加载新书单元、单元加载失败时未改动的书保留原范围而换过的书不能保存直到重试成功、快速换书与卸载后的迟到单元响应不写回、多本书追加 / 移除 / 不可重复与空词库提示。
+
+## 学习设置的共享词书列表
+
+学生端 npm ci 后，仓库根运行 `node --test tests/frontend/vocabulary-scope-books.test.cjs`。专项编译真实的 `@shared` VocabularyScopeBooks，断言：没有书时直接显示书单且不能取消；平时只列计划书（书名、整本书 / N 个单元、多本书时的顺序提示），不显示目录、标签和单元；“调整单元”只展开该书单元（顺序号、未命名单元回退为“第 N 单元”、约词数），非当前书先请求选中；“添加词书”出现搜索与筛选、已在计划中的书不可选、选中后先追加再选书；“换书”先选中该行再选书；移除报告行号且只剩一本时不能移除；老师安排的书不能换或移除、老师单元不能取消、整本书不能调整；单元失败在行内提示重试；禁用时不响应。调整设置的 PUT（未改范围只发每组词数，改了范围发完整书单）由 `teacher-vocabulary-assign-adjust` 断言。
 
 ## 教师指派与学生抽屉
 

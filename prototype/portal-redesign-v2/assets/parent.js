@@ -1674,7 +1674,10 @@
       unitIds: plan && plan.unitIds ? plan.unitIds.slice() : [],
       daily: plan ? plan.dailyNewWords : 20,
       category: '全部',
-      grade: '全部'
+      grade: '全部',
+      // The plan's book shows by default; units open on 调整单元 and the catalog only to choose or replace the book.
+      adjusting: false,
+      picking: false
     };
     var dialog = RY.openDialog({
       title: plan ? (locked ? '调整每日新词' : '调整计划') : '创建背单词计划',
@@ -1701,33 +1704,33 @@
       var b = currentBook();
       var totalWords = scopeWords();
       var days = state.daily > 0 ? Math.ceil(totalWords / state.daily) : 0;
-      var categories = ['全部'].concat(Array.from(new Set(v.catalog.map(function (x) { return x.category; }))));
-      var grades = ['全部'].concat(Array.from(new Set(v.catalog.map(function (x) { return x.grade; }))));
-      var filterRow = locked ? '' :
-        '<div class="chips" style="margin-bottom:8px">' + categories.map(function (c) {
-          return '<button type="button" class="chip ' + (state.category === c ? 'on' : '') + '" data-plan-cat="' + esc(c) + '">' + esc(c) + '</button>';
-        }).join('') + '</div>' +
-        '<div class="chips" style="margin-bottom:10px">' + grades.map(function (g) {
-          return '<button type="button" class="chip ' + (state.grade === g ? 'on' : '') + '" data-plan-grade="' + esc(g) + '">' + esc(g) + '</button>';
-        }).join('') + '</div>';
-      var bookList = locked ? '<div class="book-option on">' + bookCover(bookTitle(plan), 0) + '<span class="book-meta"><b>' + esc(bookTitle(plan)) + '</b><small>' + esc(planScope(plan)) + ' · 共 ' + plan.totalWords + ' 词</small></span><span class="check">' + icon('check', 11) + '</span></div>' :
-        '<div class="book-list">' + (books().length ? books().map(function (bk, i) {
-          return '<button type="button" class="book-option ' + (state.bookId === bk.id ? 'on' : '') + '" data-plan-book="' + bk.id + '">' + bookCover(bk.title, i) +
-            '<span class="book-meta"><b>' + esc(bk.title) + '</b><small>' + esc(bk.publisher) + ' · ' + bk.units.reduce(function (n, u) { return n + u.wordCount; }, 0) + ' 词</small></span>' +
-            '<span class="check">' + icon('check', 11) + '</span></button>';
-        }).join('') : '<div class="empty" style="padding:20px"><h3>没有匹配的词书</h3><p>换一个筛选条件试试。</p></div>') + '</div>';
-      var unitSection = b && !locked ? '<div class="form-section"><div class="form-section-head"><b>单元范围</b><small>不选即整本书；按点选顺序显示</small></div>' +
+      var picking = !state.bookId || state.picking;
+      var row = b ? '<div class="sb-rows"><div class="sb-row' + (state.adjusting ? ' open' : '') + '"><div class="sb-row-main"><span class="sb-order">1</span><div class="sb-body"><b>' + esc(b.title) + '</b>' +
+        '<div class="sb-meta"><small>' + (state.unitIds.length ? state.unitIds.length + ' 个单元' : '整本书') + (locked ? ' · 老师安排' : '') + '</small>' +
+        (locked ? '' : '<span class="sb-actions"><button type="button" class="text-link" data-plan-adjust aria-expanded="' + state.adjusting + '">' + (state.adjusting ? '收起' : '调整单元') + '</button><button type="button" class="text-link" data-plan-replace>换书</button></span>') +
+        '</div></div></div>' +
+        (state.adjusting && !locked ? '<div class="sb-units"><div class="row"><span class="hint">不勾选单元表示整本书；所选单元按勾选顺序学习。</span><button type="button" class="text-link" style="margin-left:auto" data-plan-clear' + (state.unitIds.length ? '' : ' disabled') + '>清空，学整本书</button></div>' +
           '<div class="unit-list">' + b.units.map(function (u) {
             var order = state.unitIds.indexOf(u.id);
             return '<button type="button" class="unit-option ' + (order >= 0 ? 'on' : '') + '" data-plan-unit="' + u.id + '">' +
               '<span class="order">' + (order >= 0 ? order + 1 : '') + '</span><span>' + esc(u.title) + '</span><span class="words">' + u.wordCount + ' 词</span></button>';
           }).join('') + '</div>' +
-          '<div class="row" style="margin-top:8px"><span class="hint">' + (state.unitIds.length ? '已选择 ' + state.unitIds.length + ' 个单元' : '未选择单元，将学习整本书') + '</span><button type="button" class="text-link" style="margin-left:auto" data-plan-clear>清空，学整本书</button></div></div>' : '';
+          '<div class="row"><span class="hint">' + (state.unitIds.length ? '已选 ' + state.unitIds.length + ' 个单元' : '整本书') + ' · 约 ' + totalWords + ' 词</span><button type="button" class="btn btn--secondary btn--sm" style="margin-left:auto" data-plan-done>完成</button></div></div>' : '') +
+        '</div></div>' : '';
+      var categories = ['全部'].concat(Array.from(new Set(v.catalog.map(function (x) { return x.category; }))));
+      var grades = ['全部'].concat(Array.from(new Set(v.catalog.map(function (x) { return x.grade; }))));
+      var picker = picking && !locked ? '<div class="sb-picker"><div class="sb-picker-head"><b>' + (b ? '换掉「' + esc(b.title) + '」' : '选择词书') + '</b>' + (b ? '<button type="button" class="text-link" data-plan-cancel-pick>取消</button>' : '') + '</div>' +
+        '<input class="sb-search" type="search" placeholder="搜索词书名称" aria-label="搜索词书名称" data-plan-keyword>' +
+        '<div class="sb-filters"><select data-plan-cat aria-label="分类">' + categories.map(function (c) { return '<option value="' + esc(c) + '"' + (state.category === c ? ' selected' : '') + '>' + (c === '全部' ? '分类' : esc(c)) + '</option>'; }).join('') + '</select>' +
+        '<select data-plan-grade aria-label="年级">' + grades.map(function (g) { return '<option value="' + esc(g) + '"' + (state.grade === g ? ' selected' : '') + '>' + (g === '全部' ? '年级' : esc(g)) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="sb-choices">' + (books().length ? books().map(function (bk) {
+          var current = bk.id === state.bookId;
+          return '<button type="button" class="sb-choice" data-plan-book="' + bk.id + '" data-title="' + esc(bk.title) + '"' + (current ? ' disabled' : '') + '><span>' + esc(bk.title) + '</span>' + (current ? '<small>当前词书</small>' : '') + '</button>';
+        }).join('') : '<p class="hint">没有符合条件的词书。</p>') + '</div></div>' : '';
       var dailyMin = locked ? originalDaily : 1;
       var saveDisabled = !state.bookId || state.daily < dailyMin || state.daily > 200 || (locked && state.daily <= originalDaily);
       bodyEl.innerHTML =
-        '<div class="form-section"><div class="form-section-head"><b>选择词书</b><small>词库目录</small></div>' + filterRow + bookList + '</div>' +
-        unitSection +
+        '<div class="form-section"><div class="form-section-head"><b>学习的词书</b></div>' + row + picker + '</div>' +
         '<div class="form-section"><div class="form-section-head"><b>每日新词</b><small>1–200 个</small></div>' +
           '<div class="row"><div class="stepper"><button type="button" data-plan-step="-5" aria-label="减少 5 个">−</button><input type="number" min="' + dailyMin + '" max="200" value="' + state.daily + '" data-plan-daily><button type="button" data-plan-step="5" aria-label="增加 5 个">+</button></div>' +
             '<div class="presets">' + [10, 20, 30, 50].map(function (n) {
@@ -1744,10 +1747,24 @@
         footEl.querySelector('[data-plan-cancel]').addEventListener('click', function () { RY.closeDialog(); });
         footEl.querySelector('[data-plan-save]').addEventListener('click', save);
       }
-      bodyEl.querySelectorAll('[data-plan-cat]').forEach(function (btn) { btn.addEventListener('click', function () { state.category = btn.dataset.planCat; state.grade = '全部'; draw(); }); });
-      bodyEl.querySelectorAll('[data-plan-grade]').forEach(function (btn) { btn.addEventListener('click', function () { state.grade = btn.dataset.planGrade; draw(); }); });
+      bodyEl.querySelectorAll('[data-plan-cat], [data-plan-grade]').forEach(function (select) {
+        select.addEventListener('change', function () { state[select.hasAttribute('data-plan-cat') ? 'category' : 'grade'] = select.value; draw(); });
+      });
+      var keyword = bodyEl.querySelector('[data-plan-keyword]');
+      if (keyword) keyword.addEventListener('input', function () {
+        var text = keyword.value.trim().toLowerCase();
+        bodyEl.querySelectorAll('[data-plan-book]').forEach(function (btn) { btn.hidden = !!text && btn.dataset.title.toLowerCase().indexOf(text) < 0; });
+      });
+      [['[data-plan-adjust]', function () { state.picking = false; state.adjusting = !state.adjusting; }],
+        ['[data-plan-replace]', function () { state.adjusting = false; state.picking = true; }],
+        ['[data-plan-cancel-pick]', function () { state.picking = false; }],
+        ['[data-plan-done]', function () { state.adjusting = false; }]].forEach(function (pair) {
+        var btn = bodyEl.querySelector(pair[0]);
+        if (btn) btn.addEventListener('click', function () { pair[1](); draw(); });
+      });
       bodyEl.querySelectorAll('[data-plan-book]').forEach(function (btn) { btn.addEventListener('click', function () {
         if (state.bookId !== btn.dataset.planBook) { state.bookId = btn.dataset.planBook; state.unitIds = []; }
+        state.picking = false;
         draw();
       }); });
       bodyEl.querySelectorAll('[data-plan-unit]').forEach(function (btn) { btn.addEventListener('click', function () {
