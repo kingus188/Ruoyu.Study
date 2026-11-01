@@ -7591,3 +7591,16 @@ button.mc:hover { border-color: var(--line-strong); }
 .nb-text i { font-style: normal; color: var(--ink-3); }
 .nb-badges { display: flex; flex-shrink: 0; gap: 4px; }
 @media (max-width: 480px) { .nb-items li { flex-wrap: wrap; } }
+
+/* Student 生词本 tab: catalogue results and the new-meaning form. */
+.nb-page { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.nb-page .nb-head .hint { margin-bottom: 0; }
+.nb-page .nb-items { margin-top: 0; }
+.nb-results, .nb-submit { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.nb-results .hint, .nb-submit .hint { margin: 0; }
+.nb-group h4, .nb-submit h4 { margin: 0 0 6px; font-size: 15px; }
+.nb-group h4 small { margin-left: 4px; font-weight: 400; color: var(--ink-3); }
+.nb-meaning { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.nb-meaning small { display: block; font-size: 12px; color: var(--ink-3); }
+.nb-add-new { align-self: flex-start; }
+.nb-actions { display: flex; gap: 8px; }
