@@ -198,10 +198,8 @@
     hwFilter: 'all',
     dailyModule: 'vocab',
     dailyFilter: 'all',
-    dailySort: 'attention',
-    dailySelect: false,
-    dailyPicked: [],
     dailyDrawerId: null,
+    dailyView: 'overview',
     dailyEpPage: 0,
     dailyMonth: null,
     dailyDay: null,
@@ -1237,6 +1235,16 @@
     });
   }
 
+  /* ----- 生词本 (synthetic): teacher may remove any item; pending items wait for Lexarbor review ----- */
+  var NOTEBOOK = {
+    'stu-zh': [
+      { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'teacher', learned: false },
+      { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'student', learned: true }
+    ],
+    'stu-cy': [{ word: 'library', pos: 'n.', meaning: '图书馆', status: 'ready', by: 'student', learned: false }]
+  };
+  function notebookOf(id) { return NOTEBOOK[id] || (NOTEBOOK[id] = []); }
+
   /* ----- roster model ----- */
   function rosterFlags(s) { return T.dailyModule === 'listen' ? listenFlags(s) : vocabFlags(s); }
   function rosterYesterday(s) { return T.dailyModule === 'listen' ? listenState(s.id, YESTERDAY) : checkInState(s.id, YESTERDAY); }
@@ -1249,17 +1257,8 @@
     backlog: function (s) { return vocabFlags(s).some(function (f) { return f.key === 'backlog'; }); },
     unset: function (s) { return !vocabFor(s.id).plan; }
   };
-  function sortKey(s) {
-    var v = vocabFor(s.id);
-    switch (T.dailySort) {
-      case 'streak': return -(T.dailyModule === 'listen' ? listenSummary(s.id).streak : checkInSummary(s.id).streak);
-      case 'mastered': return -v.overview.vocabularySize;
-      case 'due': return -v.overview.dueReviews;
-      case 'ep': return -v.epTotal;
-      case 'month': return -listenSummary(s.id).monthDays;
-      default: return -rosterFlags(s).reduce(function (n, f) { return n + f.weight; }, 0);
-    }
-  }
+  // Students needing attention first; the roster has no other order.
+  function sortKey(s) { return -rosterFlags(s).reduce(function (n, f) { return n + f.weight; }, 0); }
   function rosterList() {
     var pass = FILTERS[T.dailyFilter] || FILTERS.all;
     return STUDENTS.filter(pass).sort(function (a, b) { return sortKey(a) - sortKey(b) || STUDENTS.indexOf(a) - STUDENTS.indexOf(b); });
@@ -1383,9 +1382,8 @@
     var prog = !plan ? '<span class="rr-prog-none">—</span>'
       : !plan.segments.length ? '<span class="rr-prog-none">未设置词书</span>'
       : '<div class="rr-bar"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div><span class="rr-prog-text">' + Math.round(v.stats.learningProgress * 100) + '%</span>';
-    var picked = T.dailyPicked.indexOf(s.id) >= 0;
-    return '<article class="rr' + (picked ? ' is-picked' : '') + '" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + (T.dailySelect ? (picked ? '，已选中' : '，未选中') : '，查看背单词详情') + '">' +
-      '<div class="rr-who">' + (T.dailySelect ? '<span class="rr-pick" aria-hidden="true">' + icon('check', 11) + '</span>' : '') + avatar(s.name) +
+    return '<article class="rr" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + '，查看背单词">' +
+      '<div class="rr-who">' + avatar(s.name) +
         '<div class="rr-name"><b>' + esc(s.name) + '</b><small>' + esc(planLine(plan)) + '</small></div></div>' +
       '<div class="rr-flagcol">' + (flags.length ? flagPills(topFlags(flags)) : '<span class="rr-ok">' + icon('check', 11) + '正常</span>') + '</div>' +
       '<div class="rr-week">' + weekDots(s.id) + '</div>' +
@@ -1396,7 +1394,7 @@
         num('易错词', v.epTotal, '个', v.epTotal >= 6 ? 'warn' : '') +
         '<div class="rr-prog"><span class="rr-prog-label">范围进度</span>' + prog + '</div>' +
       '</div>' +
-      '<div class="rr-go">' + (T.dailySelect ? '' : '<button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">' + (plan ? '调整' : '开启') + '</button>') + icon('chevronRight', 15) + '</div>' +
+      '<div class="rr-go"><button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">' + (plan ? '调整' : '开启') + '</button>' + icon('chevronRight', 15) + '</div>' +
     '</article>';
   }
   function vocabHead(n) {
@@ -1467,29 +1465,21 @@
     var chips = listen
       ? [['all', '全部'], ['attention', '需关注'], ['missed', '昨天未达标'], ['today', '今天未满 10 分钟']]
       : [['all', '全部'], ['attention', '需关注'], ['missed', '昨天未完成'], ['today', '今天未完成'], ['backlog', '复习积压'], ['unset', '未设置']];
-    var sorts = listen
-      ? [['attention', '需关注优先'], ['streak', '连续达标'], ['month', '本月达标']]
-      : [['attention', '需关注优先'], ['streak', '连续打卡'], ['mastered', '已掌握'], ['due', '待复习'], ['ep', '易错词']];
     return '<div class="dz-toolbar"><div class="chip-scroll"><div class="dz-filters">' + chips.map(function (c) {
         return '<button type="button" class="dz-filter' + (T.dailyFilter === c[0] ? ' on' : '') + '" data-act="daily-filter" data-filter="' + c[0] + '">' + c[1] + '<span>' + STUDENTS.filter(FILTERS[c[0]]).length + '</span></button>';
-      }).join('') + '</div></div>' +
-      '<div class="dz-tools"><label class="dz-sort"><span>排序</span><select data-daily-sort aria-label="排序">' + sorts.map(function (o) { return '<option value="' + o[0] + '"' + (T.dailySort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' + icon('chevronDown', 12) + '</label>' +
-      (listen ? '' : '<button type="button" class="dz-batch-btn' + (T.dailySelect ? ' on' : '') + '" data-act="daily-select">' + icon(T.dailySelect ? 'close' : 'users', 14) + (T.dailySelect ? '取消选择' : '批量设置') + '</button>') + '</div></div>';
+      }).join('') + '</div></div></div>';
   }
   function renderDaily() {
     var listen = T.dailyModule === 'listen';
     var list = rosterList();
     var rows = list.length ? (listen ? listenHead(list.length) + list.map(listenRow).join('') : vocabHead(list.length) + list.map(vocabRow).join(''))
       : '<div class="dz-empty"><h3>没有符合条件的学生</h3><p>换一个筛选看看。</p><button type="button" class="text-link" data-act="daily-filter" data-filter="all">查看全部</button></div>';
-    var batch = !listen && T.dailySelect ? '<div class="dz-batch" role="region" aria-label="批量设置"><span><b>' + T.dailyPicked.length + '</b> 人已选</span><button type="button" class="text-link" data-act="daily-pick-all">' + (T.dailyPicked.length === list.length && list.length ? '取消全选' : '全选当前 ' + list.length + ' 人') + '</button>' +
-      '<button type="button" class="btn btn--primary btn--sm" data-act="daily-batch" ' + (T.dailyPicked.length ? '' : 'disabled') + '>' + icon('sliders', 14) + '统一设置</button></div>' : '';
     return '<div class="page page--wide page--daily">' +
       pageOverline('每日学习', 'DAILY') +
       dailyTabs() +
       (listen ? listenHero() : vocabHero()) +
       rosterToolbar() +
-      '<div class="roster' + (listen ? ' roster--listen' : '') + (T.dailySelect ? ' is-picking' : '') + '">' + rows + '</div>' +
-      batch +
+      '<div class="roster' + (listen ? ' roster--listen' : '') + '">' + rows + '</div>' +
       (listen ? '<p class="dz-foot">单日有效时长严格超过 10 分钟记为达标。听什么由学生在学生端选择，这里只看不改。</p>'
         : commonErrorSection() + '<p class="dz-foot">完成 = 当天两组任务做完并打卡；连续打卡跳过无安排的日子；复习积压 = 到期复习 ≥ 3 天的量；已掌握是系统内最高阶段为掌握的词数，不是真实词汇量估算。</p>') +
     '</div>';
@@ -1519,9 +1509,9 @@
           (books.length ? books.map(function (b) { return '<p class="sd-scope">' + esc(b.label) + '</p>'; }).join('') : '<p class="sd-scope">未设置词书</p>') + '</div></div>' +
         (plan.segments.length ? '<div class="meter" style="margin-top:14px"><div class="meter-head"><span>范围进度</span><b>' + v.stats.learnedWords + ' / ' + plan.totalWords + ' 词 · ' + RY.fmtPercent(v.stats.learningProgress, 0) + '</b></div><div class="meter-track"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div></div>' : '') +
         '<dl class="plan-facts"><div class="fact"><dt>每日词数</dt><dd>' + plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>打卡率</dt><dd>' + RY.fmtPercent(sum.elapsed ? sum.total / sum.elapsed : 0, 0) + '</dd></div><div class="fact"><dt>开始</dt><dd>' + esc(RY.dateLabel(plan.startDate)) + '</dd></div><div class="fact"><dt>此前已学</dt><dd>' + v.stats.previouslyLearnedWords + ' 词</dd></div></dl>' +
-        '<div class="sd-plan-actions"><button type="button" class="btn btn--primary btn--sm" data-act="daily-adjust" data-id="' + s.id + '">' + icon('sliders', 14) + '调整设置</button>' +
-          (plan.controller === 'Teacher' ? '<button type="button" class="text-link text-link--muted" data-act="daily-release" data-id="' + s.id + '">交还学生自己管理</button>' : '<span class="hint">学生自定的设置，调整后转为由你安排</span>') + '</div></div>'
-      : '<div class="card card--quiet sd-plan"><p class="hint" style="margin:0 0 12px">还没有背单词设置。以往的掌握与易错记录保留，可直接开启。</p><button type="button" class="btn btn--primary btn--sm" data-act="daily-adjust" data-id="' + s.id + '">' + icon('plus', 14) + '开启背单词</button></div>';
+        '<div class="sd-plan-actions"><button type="button" class="btn btn--primary btn--sm" data-act="daily-view" data-view="settings">' + icon('sliders', 14) + '查看 / 调整计划</button>' +
+          (plan.controller === 'Teacher' ? '' : '<span class="hint">学生自定的设置，调整后转为由你安排</span>') + '</div></div>'
+      : '<div class="card card--quiet sd-plan"><p class="hint" style="margin:0 0 12px">还没有背单词设置。以往的掌握与易错记录保留，可直接开启。</p><button type="button" class="btn btn--primary btn--sm" data-act="daily-view" data-view="settings">' + icon('plus', 14) + '开启背单词</button></div>';
     var per = 3, pages = Math.max(1, Math.ceil(v.ep.length / per));
     if (T.dailyEpPage >= pages) T.dailyEpPage = 0;
     var epItems = v.ep.slice(T.dailyEpPage * per, T.dailyEpPage * per + per);
@@ -1529,7 +1519,7 @@
       '<div class="sd-metrics">' + num('连续打卡', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') + num('累计打卡', sum.total, '天') + num('已掌握', v.overview.vocabularySize, '词') + num('待复习', v.overview.dueReviews, '个', vocabFlags(s).some(function (f) { return f.key === 'backlog'; }) ? 'warn' : '') + '</div>' +
       '<section class="sd-sec"><div class="sd-sec-head"><h3>打卡日历</h3>' + monthNav() + '</div>' + cal +
         '<div class="mc-legend"><span><i class="s-checkedIn"></i>已完成</span><span><i class="s-missed"></i>未完成</span><span><i class="s-noPlan"></i>无安排</span><span><i class="s-pending"></i>今天</span></div></section>' +
-      '<section class="sd-sec"><div class="sd-sec-head"><h3>学习设置</h3></div>' + settings + '</section>' +
+      '<section class="sd-sec"><div class="sd-sec-head"><h3>当前计划</h3></div>' + settings + '</section>' +
       '<section class="sd-sec"><div class="sd-sec-head"><h3>记忆阶段</h3><span class="section-count">全部学习历史</span></div>' + stageBlock(v.overview) + '</section>' +
       '<section class="sd-sec"><div class="sd-sec-head"><h3>易错词</h3><span class="section-count">共 ' + v.epTotal + ' 个</span></div>' +
         (epItems.length ? '<div class="list-stack">' + epItems.map(epCard).join('') + '</div>' : '<p class="hint">暂无易错词。继续学习积累作答后会自动出现。</p>') +
@@ -1565,12 +1555,13 @@
     return s ? (T.dailyModule === 'listen' ? listenDetail(s) : vocabDetail(s)) : '';
   }
   function openDailyStudent(id) {
+    if (T.dailyModule !== 'listen') { openVocabStudent(id, 'overview'); return; }
     T.dailyDrawerId = id; T.dailyEpPage = 0;
     T.dailyMonth = [RY.parseDate(TODAY).getFullYear(), RY.parseDate(TODAY).getMonth()];
     T.dailyDay = listenMinutes(id, TODAY) ? TODAY : YESTERDAY;
     var s = drawerStudent();
     RY.openDrawer({
-      overline: T.dailyModule === 'listen' ? '听课文 · 学生详情' : '背单词 · 学生详情',
+      overline: '听课文 · 学生详情',
       title: s.name,
       headActions: '<span data-sd-nav>' + drawerNav() + '</span>',
       body: drawerBody(),
@@ -1578,7 +1569,9 @@
       onClose: function () { T.dailyDrawerId = null; }
     });
   }
+  var redrawVocabStudent = null;
   function redrawDrawer() {
+    if (redrawVocabStudent) { redrawVocabStudent(); return; }
     var layer = document.querySelector('.drawer-layer');
     if (!layer || !T.dailyDrawerId) return;
     RY.updateDrawer(drawerBody());
@@ -1587,10 +1580,28 @@
     RY.activateMeters(layer);
   }
 
-  /* ----- settings editor (开启 / 调整 / 统一设置): the same form, laid out like the student settings page ----- */
+  function notebookPanel(id) {
+    var items = notebookOf(id);
+    return '<div class="nb-head"><div><h3>生词本<small> · ' + items.length + ' 个</small></h3><p class="hint">为学生加入的词会优先作为每天的新词，学生不能移除老师加入的词。</p></div></div>' +
+      '<form class="nb-search" data-nb-search><input class="input" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词"><button type="submit" class="btn btn--primary">搜索</button></form>' +
+      '<p class="hint">先在词库里搜索；词库里没有的词，可以自己填写释义提交审核。</p>' +
+      (items.length ? '<ul class="nb-items">' + items.map(function (it, i) {
+        return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos) + '</i> ' + esc(it.meaning) + '</span><span class="nb-badges">' +
+          (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
+          '</span><button type="button" class="text-link text-link--muted" data-nb-remove="' + i + '">移除</button></li>';
+      }).join('') + '</ul>' : '<p class="hint">生词本还是空的，搜索单词加入吧。</p>');
+  }
+
+  /* ----- one vocabulary dialog per student: 学习概览 / 生词本 / 学习设置 (the settings form, laid out like the student settings page) ----- */
+  var STUDENT_VIEWS = [['overview', '学习概览'], ['notebook', '生词本'], ['settings', '学习设置']];
+  function openVocabStudent(id, view) {
+    T.dailyDrawerId = id; T.dailyView = view; T.dailyEpPage = 0;
+    T.dailyMonth = [RY.parseDate(TODAY).getFullYear(), RY.parseDate(TODAY).getMonth()];
+    openDailySettings([id]);
+  }
   function openDailySettings(ids) {
-    var many = ids.length > 1;
-    var first = !many && vocabFor(ids[0]).plan;
+    var id = ids[0], s = STUDENTS.find(function (x) { return x.id === id; });
+    var first = vocabFor(id).plan;
     var state = {
       // Ordered books; idx is the book whose units are being edited. A new form starts with one empty book.
       rows: first && first.segments.length ? first.segments.map(function (x) { return { bookId: x.bookId, unitIds: x.unitIds.slice() }; }) : [{ bookId: '', unitIds: [] }],
@@ -1599,10 +1610,8 @@
       category: '全部',
       grade: '全部'
     };
-    var existing = ids.filter(function (id) { return vocabFor(id).plan; });
-    var studentOwned = ids.filter(function (id) { var p = vocabFor(id).plan; return p && p.controller === 'Student'; });
-    var title = many ? '统一设置 · ' + ids.length + ' 名学生' : (first ? '调整背单词设置' : '开启背单词');
-    var dialog = RY.openDialog({ title: title, subtitle: '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留', tall: true, body: '', footer: '' });
+    var studentOwned = first && first.controller === 'Student';
+    var dialog = RY.openDialog({ title: s.name, subtitle: '背单词 · ' + s.gradeFull + ' · ' + planLine(first), tall: true, body: '', footer: '', onClose: function () { T.dailyDrawerId = null; redrawVocabStudent = null; } });
     var bodyEl = dialog.querySelector('.dialog-body');
     var footEl = dialog.querySelector('.dialog-foot');
     function row() { return state.rows[state.idx]; }
@@ -1617,10 +1626,7 @@
         return bk.id === cur.bookId || ((state.category === '全部' || bk.category === state.category) && (state.grade === '全部' || bk.grade === state.grade));
       });
       var words = rowWords(cur);
-      var students = '<div class="form-section"><div class="form-section-head"><b>学生</b>' + (many ? '<small>共 ' + ids.length + ' 人</small>' : '') + '</div>' +
-        '<div class="chips ds-students">' + ids.map(function (id) { return '<span class="chip">' + esc(stuName(id)) + '</span>'; }).join('') + '</div>' +
-        (many && existing.length ? '<div class="note" style="margin-top:10px">' + icon('users', 14) + '<span>' + existing.length + ' 人已有设置，将统一改成下面的内容；' + (ids.length - existing.length ? (ids.length - existing.length) + ' 人新开启。' : '') + '学习记录和打卡都保留。</span></div>' : '') +
-        (studentOwned.length ? '<div class="note note--warn" style="margin-top:10px">' + icon('info', 14) + '<span>' + esc(names(studentOwned.map(function (id) { return STUDENTS.find(function (s) { return s.id === id; }); }))) + ' 的设置原本由学生自己管理，保存后转为由你管理；学习和打卡记录保留。</span></div>' : '') + '</div>';
+      var students = studentOwned ? '<div class="note note--warn" style="margin-bottom:14px">' + icon('info', 14) + '<span>' + esc(s.name) + ' 的设置原本由学生自己管理，保存后转为由你管理；学习和打卡记录保留。</span></div>' : '';
       var order = '<div class="form-section"><div class="form-section-head"><b>学习顺序</b><small>学完一本再学下一本</small></div><div class="ds-order">' +
         state.rows.map(function (r, i) {
           var b = bookById(r.bookId);
@@ -1646,8 +1652,23 @@
         '<div class="row"><div class="stepper"><button type="button" data-ds-step="-1" aria-label="减少每组词数">−</button><input type="number" data-ds-daily min="1" max="200" value="' + state.daily + '" aria-label="每组词数"><button type="button" data-ds-step="1" aria-label="增加每组词数">+</button></div>' +
         '<div class="presets">' + [10, 20, 30, 50].map(function (n) { return '<button type="button" class="preset' + (state.daily === n ? ' on' : '') + '" data-ds-preset="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
         (words ? '<p class="f-hint">按每组 ' + state.daily + ' 个，约 ' + Math.ceil(words / state.daily) + ' 天学完' + (state.rows.length > 1 ? '这本书' : '所选范围') + '的新词，之后继续复习。</p>' : '') + '</div>';
-      bodyEl.innerHTML = students + order + bookStep + unitStep + dailyStep;
-      footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-ds-cancel>取消</button><button type="button" class="btn btn--primary" data-ds-save' + (ready() ? '' : ' disabled') + '>' + (many ? '保存 ' + ids.length + ' 人' : '保存设置') + '</button>';
+      var tabs = '<div class="segmented ds-tabs" role="tablist" aria-label="学生背单词">' + STUDENT_VIEWS.map(function (v) {
+        return '<button type="button" role="tab" aria-selected="' + (T.dailyView === v[0]) + '"' + (T.dailyView === v[0] ? ' class="on"' : '') + ' data-act="daily-view" data-view="' + v[0] + '">' + v[1] + '</button>';
+      }).join('') + '</div>';
+      if (T.dailyView !== 'settings') {
+        bodyEl.innerHTML = tabs + (T.dailyView === 'overview' ? vocabDetail(s) : notebookPanel(id));
+        footEl.innerHTML = '';
+        footEl.style.display = 'none';
+        RY.activateMeters(dialog);
+        var search = bodyEl.querySelector('[data-nb-search]');
+        if (search) search.addEventListener('submit', function (e) { e.preventDefault(); RY.toast('演示：在 Lexarbor 全库搜索；搜不到时展开“填写新释义”', 'info'); });
+        bodyEl.querySelectorAll('[data-nb-remove]').forEach(function (b) { b.addEventListener('click', function () { notebookOf(id).splice(+b.dataset.nbRemove, 1); draw(); }); });
+        return;
+      }
+      footEl.style.display = '';
+      var handBack = first && first.controller === 'Teacher' ? '<p class="ds-hand-back">由你管理的设置可以交还学生自己管理，学习和打卡记录保留。<button type="button" class="text-link text-link--danger" data-act="daily-release" data-id="' + id + '">撤销指派</button></p>' : '';
+      bodyEl.innerHTML = tabs + students + order + bookStep + unitStep + dailyStep + handBack;
+      footEl.innerHTML = '<button type="button" class="btn btn--secondary" data-ds-cancel>取消</button><button type="button" class="btn btn--primary" data-ds-save' + (ready() ? '' : ' disabled') + '>' + ('保存设置') + '</button>';
       bodyEl.querySelectorAll('[data-ds-row]').forEach(function (b) { b.addEventListener('click', function () { state.idx = +b.dataset.dsRow; draw(); }); });
       bodyEl.querySelectorAll('[data-ds-remove]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -1700,20 +1721,21 @@
         }
       });
       RY.closeDialog();
-      T.dailySelect = false; T.dailyPicked = [];
       RY.refresh();
-      redrawDrawer();
-      RY.toast(many ? '已为 ' + ids.length + ' 名学生保存设置' : '已保存 ' + stuName(ids[0]) + ' 的设置', 'ok');
+      RY.toast('已保存 ' + stuName(id) + ' 的设置', 'ok');
     }
+    // Redraws the open dialog; a tab switch also returns to its top.
+    redrawVocabStudent = function (toTop) { draw(); if (toTop) bodyEl.scrollTop = 0; };
     draw();
   }
   function releaseToStudent(id) {
     RY.confirmDialog({
-      title: '交还学生自己管理', message: stuName(id) + ' 之后可以自己改范围和每日词数。学习记录、打卡和当前设置都保留。', confirmText: '交还',
+      title: '撤销指派', message: '将学习设置的控制权交还学生，学习和打卡记录保留。是否继续？', confirmText: '撤销指派',
       onConfirm: function () {
         vocabFor(id).plan.controller = 'Student';
-        RY.refresh(); redrawDrawer();
-        RY.toast('已交还 ' + stuName(id) + ' 自己管理', 'ok');
+        // Like a save, handing back closes the student's dialog.
+        RY.closeDialog(); RY.refresh();
+        RY.toast('已撤销指派，' + stuName(id) + ' 的学习设置交还学生管理', 'ok');
       }
     });
   }
@@ -1787,24 +1809,15 @@
     'new-task': function () { openNewTask(); },
     'open-hw': function (el) { openHomeworkDetail(el.dataset.id); },
     'open-progress': function (el) { openPeriodicProgress(el.dataset.id); },
-    'daily-module': function (el) { T.dailyModule = el.dataset.module; T.dailyFilter = 'all'; T.dailySort = 'attention'; T.dailySelect = false; T.dailyPicked = []; RY.go('vocab', T.dailyModule === 'listen' ? 'listening' : ''); },
+    'daily-module': function (el) { T.dailyModule = el.dataset.module; T.dailyFilter = 'all'; RY.go('vocab', T.dailyModule === 'listen' ? 'listening' : ''); },
     'daily-filter': function (el) { T.dailyFilter = el.dataset.filter; RY.refresh(); },
-    'daily-open': function (el) {
-      var id = el.dataset.id;
-      if (!T.dailySelect) { openDailyStudent(id); return; }
-      var i = T.dailyPicked.indexOf(id);
-      if (i >= 0) T.dailyPicked.splice(i, 1); else T.dailyPicked.push(id);
-      RY.refresh();
+    'daily-open': function (el) { openDailyStudent(el.dataset.id); },
+    'daily-adjust': function (el) { openVocabStudent(el.dataset.id, 'settings'); },
+    'daily-view': function (el) {
+      T.dailyView = el.dataset.view;
+      if (redrawVocabStudent) redrawVocabStudent(true);
     },
-    'daily-adjust': function (el) { openDailySettings([el.dataset.id]); },
     'daily-release': function (el) { releaseToStudent(el.dataset.id); },
-    'daily-select': function () { T.dailySelect = !T.dailySelect; T.dailyPicked = []; RY.refresh(); },
-    'daily-pick-all': function () {
-      var ids = rosterList().map(function (s) { return s.id; });
-      T.dailyPicked = T.dailyPicked.length === ids.length ? [] : ids;
-      RY.refresh();
-    },
-    'daily-batch': function () { if (T.dailyPicked.length) openDailySettings(T.dailyPicked.slice()); },
     'daily-step': function (el) {
       var list = rosterList(), i = list.findIndex(function (s) { return s.id === T.dailyDrawerId; }), next = list[i + +el.dataset.delta];
       if (!next) return;
@@ -1834,8 +1847,6 @@
     'demo-login': function () { RY.showAuth(); }
   };
   function afterRender(view) {
-    var sort = view.querySelector('[data-daily-sort]');
-    if (sort) sort.addEventListener('change', function () { T.dailySort = sort.value; RY.refresh(); });
     view.querySelectorAll('[data-meter]').forEach(function (el) {
       var target = el.dataset.meter + '%';
       el.style.width = '0%';
@@ -1882,7 +1893,7 @@
       return;
     }
     if (key === 'plan') { RY.go('vocab'); setTimeout(function () { openDailyStudent('stu-zh'); }, 250); return; }
-    if (key === 'plan-edit') { RY.go('vocab'); setTimeout(function () { openDailySettings(['stu-cy']); }, 250); return; }
+    if (key === 'plan-edit') { RY.go('vocab'); setTimeout(function () { openVocabStudent('stu-cy', 'settings'); }, 250); return; }
     if (key === 'listen') { RY.go('vocab', 'listening'); setTimeout(function () { openDailyStudent('stu-ws'); }, 250); return; }
     if (key === 'mistake') { RY.go('mistakes'); return; }
   }

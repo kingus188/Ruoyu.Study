@@ -7372,16 +7372,6 @@ body.is-tutoring .proto-dock { display: none; }
 .dz-filter:hover { background: var(--surface-2); }
 .dz-filter.on { background: var(--accent); color: var(--accent-contrast); }
 .dz-filter.on span { color: color-mix(in srgb, var(--accent-contrast) 72%, transparent); }
-.dz-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.dz-sort, .dz-batch-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); font: inherit; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
-.dz-sort span { color: var(--ink-3); }
-.dz-sort select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; color: var(--ink); padding: 0 16px 0 0; cursor: pointer; }
-.dz-sort select:focus-visible { outline: none; }
-.dz-sort:focus-within { border-color: var(--accent); }
-.dz-sort svg { position: absolute; right: 11px; color: var(--ink-3); pointer-events: none; }
-.dz-batch-btn { cursor: pointer; }
-.dz-batch-btn:hover { border-color: var(--line-strong); }
-.dz-batch-btn.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
 
 /* roster: cards below 1280px, a table above */
 .roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -7423,12 +7413,6 @@ body.is-tutoring .proto-dock { display: none; }
 .rr-prog-none { font-size: 11.5px; color: var(--ink-3); }
 
 /* selection for batch settings */
-.rr-pick { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-strong); color: transparent; flex: none; background: var(--surface); }
-.rr.is-picked { border-color: var(--accent); background: var(--accent-soft); }
-.rr.is-picked .rr-pick { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
-.dz-batch { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px 10px 16px; border: 1px solid var(--accent-line); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px); box-shadow: var(--sh-2); font-size: 13px; }
-.dz-batch b { font-family: var(--font-display); font-size: 17px; color: var(--accent); }
-.dz-batch .btn { margin-left: auto; }
 
 /* last seven days */
 .wk-row { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 270px; gap: 4px; }
@@ -7473,7 +7457,6 @@ body.is-tutoring .proto-dock { display: none; }
 }
 @media (min-width: 760px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dz-batch { grid-column: 1 / -1; }
 }
 @media (min-width: 900px) {
   .dz-hero { grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); }
@@ -7502,7 +7485,6 @@ body.is-tutoring .proto-dock { display: none; }
   .rr:last-of-type { border-bottom: 0; }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
   .rr:not(.rr--head):hover { background: color-mix(in srgb, var(--accent-soft) 40%, var(--surface)); }
-  .rr.is-picked { background: var(--accent-soft); }
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }
   .rr:not(.rr--head) .wk em { display: none; }
   .wk-dot { width: 17px; height: 17px; }
@@ -7517,7 +7499,6 @@ body.is-tutoring .proto-dock { display: none; }
   .rr--head { display: grid; padding-top: 10px; padding-bottom: 9px; background: color-mix(in srgb, var(--surface-2) 80%, var(--surface)); font-size: 11.5px; color: var(--ink-3); cursor: default; }
   .rr--head .wk em { font-size: 10.5px; }
   .rr--head .rr-num, .rr--head .rr-prog { font-size: 11.5px; }
-  .dz-batch { margin-top: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
 }
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
@@ -7527,8 +7508,6 @@ body.is-tutoring .proto-dock { display: none; }
   .dz-faces { gap: 8px 10px; }
   .dz-stat { padding: 12px; }
   .dz-stat-value b { font-size: 22px; }
-  .dz-tools { width: 100%; margin-left: 0; }
-  .dz-tools .dz-batch-btn { margin-left: auto; }
 }
 
 
@@ -7584,7 +7563,6 @@ button.mc:hover { border-color: var(--line-strong); }
 .pass-min { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 
 /* settings editor (开启 / 调整 / 统一设置) */
-.ds-students .chip { cursor: default; }
 .ds-order { display: grid; gap: 6px; }
 .ds-row { display: flex; align-items: center; gap: 8px; }
 .ds-row .unit-option { flex: 1; min-width: 0; }
@@ -7597,3 +7575,19 @@ button.mc:hover { border-color: var(--line-strong); }
 @media (max-width: 559px) {
   .sd-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* One vocabulary dialog per student: tabs, notebook and the hand-back link. */
+.ds-tabs { margin-bottom: 16px; }
+.ds-hand-back { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 14px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.text-link--danger { color: var(--bad, #b5452f); }
+.nb-head h3 { margin: 0; font-family: var(--font-display); font-size: 17px; }
+.nb-head h3 small { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.nb-head .hint { margin: 4px 0 12px; }
+.nb-search { display: flex; gap: 8px; margin-bottom: 8px; }
+.nb-search .input { flex: 1; min-width: 0; }
+.nb-items { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nb-items li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md, 10px); background: var(--paper-high, #fff); }
+.nb-text { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.nb-text i { font-style: normal; color: var(--ink-3); }
+.nb-badges { display: flex; flex-shrink: 0; gap: 4px; }
+@media (max-width: 480px) { .nb-items li { flex-wrap: wrap; } }
