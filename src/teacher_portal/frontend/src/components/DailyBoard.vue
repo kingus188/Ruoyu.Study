@@ -104,80 +104,93 @@
             <span></span>
           </div>
 
-          <div
-            v-for="entry in visible"
-            :key="entry.id"
-            class="rr"
-            role="button"
-            tabindex="0"
-            :aria-label="`查看 ${entry.name}`"
-            @click="activate(entry.id)"
-            @keydown.enter.prevent="activate(entry.id)"
-            @keydown.space.prevent="activate(entry.id)"
-          >
-            <div class="rr-who">
-              <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
-              <span class="rr-name"><b>{{ entry.name }}</b><small>{{ entry.sub }}</small></span>
-            </div>
-            <div class="rr-flagcol">
-              <span v-if="entry.flags.length" class="rr-flags">
-                <span v-for="flag in entry.flags.slice(0, 2)" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
-              </span>
-              <span v-else class="rr-ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>正常</span>
-            </div>
+          <template v-for="entry in visible" :key="entry.id">
+            <div
+              class="rr"
+              :class="{ 'is-expanded': expandedId === entry.id }"
+              role="button"
+              tabindex="0"
+              :aria-label="`查看 ${entry.name}`"
+              @click="activate(entry.id)"
+              @keydown.enter.prevent="activate(entry.id)"
+              @keydown.space.prevent="activate(entry.id)"
+            >
+              <div class="rr-who">
+                <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
+                <span class="rr-name"><b>{{ entry.name }}</b><small>{{ entry.sub }}</small></span>
+              </div>
+              <div class="rr-flagcol">
+                <span v-if="entry.flags.length" class="rr-flags">
+                  <span v-for="flag in entry.flags.slice(0, 2)" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
+                </span>
+                <span v-else class="rr-ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>正常</span>
+              </div>
 
-            <template v-if="entry.vocabulary">
-              <div class="wk-row" :aria-label="`近 7 天：${entry.weekText}`">
-                <span v-for="day in entry.week" :key="day.date" class="wk">
-                  <span class="wk-dot" :class="`s-${day.state ?? 'unknown'}`" :title="`${day.date} ${day.label}`">
-                    <svg v-if="day.state === 'checkedIn'" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+              <template v-if="entry.vocabulary">
+                <div
+                  class="wk-row wk-row--toggle"
+                  role="button"
+                  tabindex="0"
+                  :aria-expanded="expandedId === entry.id"
+                  :aria-label="`近 7 天：${entry.weekText}，${expandedId === entry.id ? '收起' : '展开'}打卡月历`"
+                  @click.stop="toggleMonth(entry.id)"
+                  @keydown.enter.stop.prevent="toggleMonth(entry.id)"
+                  @keydown.space.stop.prevent="toggleMonth(entry.id)"
+                >
+                  <span v-for="day in entry.week" :key="day.date" class="wk">
+                    <span class="wk-dot" :class="`s-${day.state ?? 'unknown'}`" :title="`${day.date} ${day.label}`">
+                      <svg v-if="day.state === 'checkedIn'" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+                    </span>
+                    <em>{{ day.date === today ? '今' : weekdayLabel(day.date) }}</em>
                   </span>
-                  <em>{{ day.date === today ? '今' : weekdayLabel(day.date) }}</em>
-                </span>
-              </div>
-              <div class="rr-nums">
-                <span class="rr-num" :class="{ 'rr-num--ok': (entry.vocabulary.checkIns?.currentStreak ?? 0) >= 7 }"><b>{{ num(entry.vocabulary.checkIns?.currentStreak) }}<small>天</small></b><span>连续打卡</span></span>
-                <span class="rr-num"><b>{{ num(entry.vocabulary.vocabularySize) }}<small>词</small></b><span>已掌握</span></span>
-                <span class="rr-num" :class="{ 'rr-num--warn': isBacklog(entry.vocabulary) }"><b>{{ num(entry.vocabulary.dueReviews) }}<small>个</small></b><span>待复习</span></span>
-                <span class="rr-num" :class="{ 'rr-num--bad': (entry.vocabulary.errorProne?.total ?? 0) >= MANY_ERRORS }"><b>{{ num(entry.vocabulary.errorProne?.total) }}<small>个</small></b><span>易错词</span></span>
-                <span class="rr-prog">
-                  <span class="rr-prog-label">范围进度</span>
-                  <template v-if="entry.vocabulary.plan && planSegments(entry.vocabulary.plan).length && entry.vocabulary.progress">
-                    <span class="rr-bar"><i :style="{ width: `${Math.min(100, entry.vocabulary.progress.learningProgress * 100)}%` }"></i></span>
-                    <span class="rr-prog-text">{{ entry.vocabulary.progress.learnedWords }}/{{ entry.vocabulary.progress.totalWords }}</span>
-                  </template>
-                  <span v-else class="rr-prog-none">{{ progressNote(entry.vocabulary) }}</span>
-                </span>
-              </div>
-            </template>
+                </div>
+                <div class="rr-nums">
+                  <span class="rr-num" :class="{ 'rr-num--ok': (entry.vocabulary.checkIns?.currentStreak ?? 0) >= 7 }"><b>{{ num(entry.vocabulary.checkIns?.currentStreak) }}<small>天</small></b><span>连续打卡</span></span>
+                  <span class="rr-num"><b>{{ num(entry.vocabulary.vocabularySize) }}<small>词</small></b><span>已掌握</span></span>
+                  <span class="rr-num" :class="{ 'rr-num--warn': isBacklog(entry.vocabulary) }"><b>{{ num(entry.vocabulary.dueReviews) }}<small>个</small></b><span>待复习</span></span>
+                  <span class="rr-num" :class="{ 'rr-num--bad': (entry.vocabulary.errorProne?.total ?? 0) >= MANY_ERRORS }"><b>{{ num(entry.vocabulary.errorProne?.total) }}<small>个</small></b><span>易错词</span></span>
+                  <span class="rr-prog">
+                    <span class="rr-prog-label">范围进度</span>
+                    <template v-if="entry.vocabulary.plan && planSegments(entry.vocabulary.plan).length && entry.vocabulary.progress">
+                      <span class="rr-bar"><i :style="{ width: `${Math.min(100, entry.vocabulary.progress.learningProgress * 100)}%` }"></i></span>
+                      <span class="rr-prog-text">{{ entry.vocabulary.progress.learnedWords }}/{{ entry.vocabulary.progress.totalWords }}</span>
+                    </template>
+                    <span v-else class="rr-prog-none">{{ progressNote(entry.vocabulary) }}</span>
+                  </span>
+                </div>
+              </template>
 
-            <template v-else-if="entry.listening">
-              <div class="wk-row wk-row--bars" :aria-label="`近 7 天：${entry.weekText}`">
-                <span class="wb-line" aria-hidden="true"></span>
-                <span v-for="day in entry.week" :key="day.date" class="wk" :title="`${day.date} ${day.label}`">
-                  <span class="wb-track"><i :class="day.className" :style="{ height: `${day.height}%` }"></i></span>
-                  <em>{{ day.date === today ? '今' : weekdayLabel(day.date) }}</em>
-                </span>
-              </div>
-              <div class="rr-nums">
-                <span class="rr-num" :class="entry.yesterdayClass"><b>{{ minutes(entry.listening, -1) }}<small>分</small></b><span>昨天</span></span>
-                <span class="rr-num" :class="entry.todayClass"><b>{{ minutes(entry.listening, 0) }}<small>分</small></b><span>今天</span></span>
-                <span class="rr-num"><b>{{ entry.listening.available ? weekPasses(entry.listening) : '—' }}<small>天</small></b><span>近 7 天达标</span></span>
-                <span class="rr-num"><b>{{ num(entry.listening.monthCheckIns) }}<small>天</small></b><span>本月达标</span></span>
-              </div>
-            </template>
+              <template v-else-if="entry.listening">
+                <div class="wk-row wk-row--bars" :aria-label="`近 7 天：${entry.weekText}`">
+                  <span class="wb-line" aria-hidden="true"></span>
+                  <span v-for="day in entry.week" :key="day.date" class="wk" :title="`${day.date} ${day.label}`">
+                    <span class="wb-track"><i :class="day.className" :style="{ height: `${day.height}%` }"></i></span>
+                    <em>{{ day.date === today ? '今' : weekdayLabel(day.date) }}</em>
+                  </span>
+                </div>
+                <div class="rr-nums">
+                  <span class="rr-num" :class="entry.yesterdayClass"><b>{{ minutes(entry.listening, -1) }}<small>分</small></b><span>昨天</span></span>
+                  <span class="rr-num" :class="entry.todayClass"><b>{{ minutes(entry.listening, 0) }}<small>分</small></b><span>今天</span></span>
+                  <span class="rr-num"><b>{{ entry.listening.available ? weekPasses(entry.listening) : '—' }}<small>天</small></b><span>近 7 天达标</span></span>
+                  <span class="rr-num"><b>{{ num(entry.listening.monthCheckIns) }}<small>天</small></b><span>本月达标</span></span>
+                </div>
+              </template>
 
-            <div class="rr-go">
-              <button
-                v-if="entry.vocabulary?.available"
-                type="button"
-                class="rr-edit"
-                @click.stop="openStudent(entry.id, 'settings')"
-                @keydown.stop
-              >{{ entry.vocabulary.plan ? '调整' : '开启' }}</button>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              <div class="rr-go">
+                <button
+                  v-if="entry.vocabulary?.available"
+                  type="button"
+                  class="rr-edit"
+                  @click.stop="openStudent(entry.id, 'settings')"
+                  @keydown.stop
+                >{{ entry.vocabulary.plan ? '调整' : '开启' }}</button>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              </div>
             </div>
-          </div>
+            <div v-if="expandedId === entry.id && entry.vocabulary" class="rr-month">
+              <VocabularyCheckInMonth :student-id="entry.id" :today="entry.vocabulary.checkIns?.today ?? entry.vocabulary.localDate ?? today" />
+            </div>
+          </template>
 
           <div v-if="!visible.length" class="dz-empty">
             <h3>没有符合条件的学生</h3>
@@ -211,14 +224,13 @@
       </div>
     </BaseDrawer>
 
-    <!-- One student's vocabulary: overview, notebook and settings in the settings drawer. -->
+    <!-- One student's vocabulary: notebook and settings in the settings drawer. -->
     <CreateTaskModal
       :visible="studentPanel !== null"
       initial-task-type="vocabulary"
       :initial-student-ids="studentPanel ? [studentPanel.id] : []"
       update-existing
       :initial-view="studentPanel?.view"
-      :check-in-today="studentPanel?.today"
       :student-sub="studentPanel?.sub"
       @close="closeStudent"
       @created="reload"
@@ -242,6 +254,7 @@ import {
   vocabularyTrend, weekdayLabel, weekPasses, type RosterFlag, type TrendDay,
 } from '@/utils/dailyRoster'
 import CreateTaskModal from './CreateTaskModal.vue'
+import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
 
 type Module = 'vocabulary' | 'listening'
 interface WeekDay { date: string; state?: string | null; label: string; className?: string; height?: number }
@@ -273,8 +286,11 @@ const reload = () => roster.value.load()
 
 const filter = ref<string>('all')
 const drawerId = ref<string | null>(null)
-type StudentView = 'overview' | 'notebook' | 'settings'
-const studentPanel = ref<{ id: string; view: StudentView; today?: string; sub?: string } | null>(null)
+type StudentView = 'notebook' | 'settings'
+const studentPanel = ref<{ id: string; view: StudentView; sub?: string } | null>(null)
+// The row's mini calendar expands into the month calendar under the row.
+const expandedId = ref<string | null>(null)
+const toggleMonth = (id: string) => { expandedId.value = expandedId.value === id ? null : id }
 
 const STATE_LABELS: Record<string, string> = { checkedIn: '已完成', missed: '未完成', noPlan: '无安排', pending: '今天待完成', future: '未到日期' }
 const studentOf = (id: string) => students.value.find(student => student.id === id)
@@ -434,14 +450,14 @@ const setModule = (id: Module) => {
   filter.value = 'all'
 }
 const setFilter = (id: string) => { filter.value = id }
-const activate = (id: string) => module.value === 'vocabulary' ? openStudent(id, 'overview') : openDrawer(id)
+const activate = (id: string) => module.value === 'vocabulary' ? openStudent(id, 'notebook') : openDrawer(id)
 
-// 背单词：学习概览、生词本和学习设置在同一个抽屉；概览跟随当前学生，所以打开时先选中该学生。
+// 背单词：生词本和学习设置在同一个抽屉；打开时先选中该学生。
 const openStudent = (id: string, view: StudentView) => {
   const student = studentOf(id)
   if (student) selectStudent(student)
   const entry = entries.value.find(item => item.id === id)
-  studentPanel.value = { id, view, today: entry?.vocabulary?.checkIns?.today ?? entry?.vocabulary?.localDate ?? (today.value || undefined), sub: entry?.sub }
+  studentPanel.value = { id, view, sub: entry?.sub }
 }
 // Closing re-reads the roster: settings, hand-back or notebook changes may alter the row.
 const closeStudent = () => {
@@ -458,7 +474,7 @@ const stepDrawer = (step: number) => {
   if (next) openDrawer(next.id)
 }
 const closeDrawer = () => { drawerId.value = null }
-watch(module, () => { drawerId.value = null })
+watch(module, () => { drawerId.value = null; expandedId.value = null })
 </script>
 
 <style scoped>
@@ -578,6 +594,10 @@ watch(module, () => { drawerId.value = null })
 .rr-prog-none { font-size: 11.5px; color: var(--color-text-tertiary); }
 
 /* last seven days */
+.wk-row--toggle { cursor: pointer; border-radius: var(--radius-sm); }
+.wk-row--toggle:hover .wk-dot { filter: brightness(0.96); }
+.wk-row--toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 4px; }
+.rr-month { grid-column: 1 / -1; padding: 4px 0 8px; }
 .wk-row { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 270px; gap: 4px; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .wk em { font-style: normal; font-size: 10px; line-height: 1; color: var(--color-text-muted); }
@@ -638,6 +658,8 @@ watch(module, () => { drawerId.value = null })
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
   .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
   .rr:last-of-type { border-bottom: 0; }
+  .rr.is-expanded { border-bottom: 0; }
+  .rr-month { padding: 4px 20px 16px; border-bottom: 1px solid var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
   .rr:not(.rr--head):hover { background: var(--color-surface); }
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }

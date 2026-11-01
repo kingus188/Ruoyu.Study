@@ -199,8 +199,8 @@
     dailyModule: 'vocab',
     dailyFilter: 'all',
     dailyDrawerId: null,
-    dailyView: 'overview',
-    dailyEpPage: 0,
+    dailyView: 'notebook',
+    dailyExpanded: null,
     dailyMonth: null,
     dailyDay: null,
     reviewImageIndex: 0
@@ -1093,32 +1093,6 @@
   /* ----------------------------------------------------------------------
      Vocabulary pieces shared by the daily roster and student detail
      ---------------------------------------------------------------------- */
-  function stageBlock(ov) {
-    var total = ov.stages.new + ov.stages.learning + ov.stages.familiar + ov.stages.mastered;
-    function pct(v) { return total ? Math.round(v / total * 100) : 0; }
-    return '<div class="stage-block"><div class="stage-bar">' +
-        '<i class="st-new" style="flex-grow:' + Math.max(0.01, pct(ov.stages.new)) + '"></i>' +
-        '<i class="st-learning" style="flex-grow:' + Math.max(0.01, pct(ov.stages.learning)) + '"></i>' +
-        '<i class="st-familiar" style="flex-grow:' + Math.max(0.01, pct(ov.stages.familiar)) + '"></i>' +
-        '<i class="st-mastered" style="flex-grow:' + Math.max(0.01, pct(ov.stages.mastered)) + '"></i>' +
-      '</div><dl class="stage-legend">' +
-        '<div><dt><i style="--c:#d9c9ad"></i>新词</dt><dd>' + ov.stages.new + '</dd></div>' +
-        '<div><dt><i style="--c:#b48b57"></i>学习中</dt><dd>' + ov.stages.learning + '</dd></div>' +
-        '<div><dt><i style="--c:#6d927e"></i>熟悉</dt><dd>' + ov.stages.familiar + '</dd></div>' +
-        '<div><dt><i style="--c:var(--accent)"></i>掌握</dt><dd>' + ov.stages.mastered + '</dd></div>' +
-      '</dl></div>';
-  }
-  function epCard(item) {
-    function directionRow(label, d) {
-      var rate = d.correctRate;
-      return '<div class="ep-direction"><span>' + label + '</span><div class="bar"><i style="width:' + (rate == null ? 0 : Math.round(rate * 100)) + '%"></i></div><b>' + (rate == null ? '暂无作答' : RY.fmtPercent(rate, 0)) + '</b></div>';
-    }
-    return '<article class="card ep-card"><div class="ep-head"><div class="ep-word"><h4 lang="en">' + esc(item.word) + '</h4><p>' + esc(item.meaning) + '</p></div>' +
-      '<div class="ep-rate"><b>错 ' + item.errorCount + ' / ' + item.attemptCount + '</b><small>错误率 ' + RY.fmtPercent(item.errorRate, 0) + '</small></div></div>' +
-      '<div class="ep-directions">' + directionRow('英→中', item.englishToChinese) + directionRow('中→英', item.chineseToEnglish) + directionRow('填字母', item.fillLetters) + '</div>' +
-      '<div class="ep-tags">' + item.reasons.map(function (r) { return '<span>' + (r === 'high-error-rate' ? '错误率高' : '反复遗忘') + '</span>'; }).join('') + (item.historyInsufficient ? '<span style="color:var(--warn);background:var(--warn-soft)">历史数据不足</span>' : '') + '</div>' +
-      '<details class="fold" style="margin-top:10px"><summary>详细记录</summary><div class="fold-body"><p>真实作答 ' + item.attemptCount + ' 次，错误 ' + item.errorCount + ' 次；最近作答：' + (item.lastAnsweredAt ? RY.dateLabel(item.lastAnsweredAt.slice(0, 10)) : '暂无作答') + '。</p><p>真实遗忘 ' + item.recordedForgetCount + ' 次；窗口总次数：' + (item.forgetCount == null ? '未知（历史数据不足）' : item.forgetCount + ' 次') + '。</p><p>状态覆盖起点：' + esc(item.stateCoverageStart || '暂无可验证起点') + ' · 作答覆盖起点：' + esc(item.answerCoverageStart || '暂无可验证起点') + '。</p></div></details></article>';
-  }
   /* ----------------------------------------------------------------------
      日常 · class roster first
      The page answers "how are all my students doing" before "how is one
@@ -1130,13 +1104,6 @@
   var YESTERDAY = shiftDay(TODAY, -1);
   var STATE_LABEL = { checkedIn: '已完成', missed: '未完成', pending: '今天还没完成', noPlan: '无安排', future: '' };
 
-  function segBooks(plan) {
-    return (plan && plan.segments || []).map(function (seg) {
-      var b = bookById(seg.bookId) || { title: '词书', units: [] };
-      var units = seg.unitIds && seg.unitIds.length ? seg.unitIds.map(function (u) { var x = b.units.find(function (y) { return y.id === u; }); return x ? x.title.split(' ').slice(0, 2).join(' ') : u; }) : [];
-      return { book: b, label: b.title + ' · ' + (units.length ? units.join('、') : '整本书') };
-    });
-  }
   function planLine(plan) {
     if (!plan) return '还没有背单词设置';
     return '每日 ' + plan.dailyNewWords + ' 词 · ' + (plan.controller === 'Teacher' ? '教师安排' : '学生自定');
@@ -1382,11 +1349,12 @@
     var prog = !plan ? '<span class="rr-prog-none">—</span>'
       : !plan.segments.length ? '<span class="rr-prog-none">未设置词书</span>'
       : '<div class="rr-bar"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div><span class="rr-prog-text">' + Math.round(v.stats.learningProgress * 100) + '%</span>';
-    return '<article class="rr" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + '，查看背单词">' +
+    var expanded = T.dailyExpanded === s.id;
+    return '<article class="rr' + (expanded ? ' is-expanded' : '') + '" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + '，打开生词本">' +
       '<div class="rr-who">' + avatar(s.name) +
         '<div class="rr-name"><b>' + esc(s.name) + '</b><small>' + esc(planLine(plan)) + '</small></div></div>' +
       '<div class="rr-flagcol">' + (flags.length ? flagPills(topFlags(flags)) : '<span class="rr-ok">' + icon('check', 11) + '正常</span>') + '</div>' +
-      '<div class="rr-week">' + weekDots(s.id) + '</div>' +
+      '<div class="rr-week rr-week--toggle" data-act="daily-expand" data-id="' + s.id + '" role="button" tabindex="0" aria-expanded="' + (T.dailyExpanded === s.id) + '" aria-label="' + (T.dailyExpanded === s.id ? '收起' : '展开') + '打卡月历">' + weekDots(s.id) + '</div>' +
       '<div class="rr-nums">' +
         num('连续打卡', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') +
         num('已掌握', v.overview.vocabularySize, '词') +
@@ -1395,7 +1363,7 @@
         '<div class="rr-prog"><span class="rr-prog-label">范围进度</span>' + prog + '</div>' +
       '</div>' +
       '<div class="rr-go"><button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">' + (plan ? '调整' : '开启') + '</button>' + icon('chevronRight', 15) + '</div>' +
-    '</article>';
+    '</article>' + (expanded ? '<div class="rr-month">' + vocabMonth(s) + '</div>' : '');
   }
   function vocabHead(n) {
     return '<div class="rr rr--head" aria-hidden="true"><div class="rr-who">学生 · ' + n + '</div><div class="rr-flagcol">提醒</div><div class="rr-week">' + weekLabels() + '</div>' +
@@ -1472,35 +1440,14 @@
     var ym = T.dailyMonth, cur = TODAY.slice(0, 7), here = ym[0] + '-' + String(ym[1] + 1).padStart(2, '0');
     return '<div class="mc-nav"><button type="button" class="icon-btn" data-act="daily-month" data-delta="-1" aria-label="上个月">' + icon('chevronLeft', 15) + '</button><b>' + RY.monthLabel(ym[0], ym[1]) + '</b><button type="button" class="icon-btn" data-act="daily-month" data-delta="1" aria-label="下个月" ' + (here >= cur ? 'disabled' : '') + '>' + icon('chevronRight', 15) + '</button></div>';
   }
-  function vocabDetail(s) {
-    var v = vocabFor(s.id), sum = checkInSummary(s.id), plan = v.plan, flags = vocabFlags(s);
+  // The row's week dots expand into this month calendar under the row.
+  function vocabMonth(s) {
     var cal = monthGrid(T.dailyMonth, function (iso, d) {
       var st = checkInState(s.id, iso);
       return '<span class="mc s-' + st + (iso === TODAY ? ' today' : '') + '" title="' + esc(RY.dateLabel(iso) + ' ' + STATE_LABEL[st]) + '"><b>' + d + '</b></span>';
     });
-    var books = segBooks(plan);
-    var settings = plan
-      ? '<div class="card sd-plan"><div class="sd-plan-head"><div class="sd-covers">' + (books.length ? books.slice(0, 2).map(function (b, i) { return bookCover(b.book.title, i); }).join('') : '<span class="book-cover book-cover--3"><small>RUOYU · VOCAB</small><span>只<br>复习</span></span>') + '</div>' +
-          '<div style="min-width:0;flex:1"><div class="plan-status"><span class="pill pill--accent">' + (plan.controller === 'Teacher' ? '教师安排' : '学生自定') + '</span>' + (plan.segments.length && v.stats.learningProgress >= 1 ? '<span class="pill">新词已学完 · 复习中</span>' : '') + '</div>' +
-          (books.length ? books.map(function (b) { return '<p class="sd-scope">' + esc(b.label) + '</p>'; }).join('') : '<p class="sd-scope">未设置词书</p>') + '</div></div>' +
-        (plan.segments.length ? '<div class="meter" style="margin-top:14px"><div class="meter-head"><span>范围进度</span><b>' + v.stats.learnedWords + ' / ' + plan.totalWords + ' 词 · ' + RY.fmtPercent(v.stats.learningProgress, 0) + '</b></div><div class="meter-track"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div></div>' : '') +
-        '<dl class="plan-facts"><div class="fact"><dt>每日词数</dt><dd>' + plan.dailyNewWords + ' 词</dd></div><div class="fact"><dt>打卡率</dt><dd>' + RY.fmtPercent(sum.elapsed ? sum.total / sum.elapsed : 0, 0) + '</dd></div><div class="fact"><dt>开始</dt><dd>' + esc(RY.dateLabel(plan.startDate)) + '</dd></div><div class="fact"><dt>此前已学</dt><dd>' + v.stats.previouslyLearnedWords + ' 词</dd></div></dl>' +
-        '<div class="sd-plan-actions"><button type="button" class="btn btn--primary btn--sm" data-act="daily-view" data-view="settings">' + icon('sliders', 14) + '查看 / 调整计划</button>' +
-          (plan.controller === 'Teacher' ? '' : '<span class="hint">学生自定的设置，调整后转为由你安排</span>') + '</div></div>'
-      : '<div class="card card--quiet sd-plan"><p class="hint" style="margin:0 0 12px">还没有背单词设置。以往的掌握与易错记录保留，可直接开启。</p><button type="button" class="btn btn--primary btn--sm" data-act="daily-view" data-view="settings">' + icon('plus', 14) + '开启背单词</button></div>';
-    var per = 3, pages = Math.max(1, Math.ceil(v.ep.length / per));
-    if (T.dailyEpPage >= pages) T.dailyEpPage = 0;
-    var epItems = v.ep.slice(T.dailyEpPage * per, T.dailyEpPage * per + per);
-    return '<div class="sd-hero">' + avatar(s.name, { className: 'avatar--lg' }) + '<div><small>' + esc(s.gradeFull) + ' · ' + esc(planLine(plan)) + '</small>' + flagPills(flags) + '</div></div>' +
-      '<div class="sd-metrics">' + num('连续打卡', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') + num('累计打卡', sum.total, '天') + num('已掌握', v.overview.vocabularySize, '词') + num('待复习', v.overview.dueReviews, '个', vocabFlags(s).some(function (f) { return f.key === 'backlog'; }) ? 'warn' : '') + '</div>' +
-      '<section class="sd-sec"><div class="sd-sec-head"><h3>打卡日历</h3>' + monthNav() + '</div>' + cal +
-        '<div class="mc-legend"><span><i class="s-checkedIn"></i>已完成</span><span><i class="s-missed"></i>未完成</span><span><i class="s-noPlan"></i>无安排</span><span><i class="s-pending"></i>今天</span></div></section>' +
-      '<section class="sd-sec"><div class="sd-sec-head"><h3>当前计划</h3></div>' + settings + '</section>' +
-      '<section class="sd-sec"><div class="sd-sec-head"><h3>记忆阶段</h3><span class="section-count">全部学习历史</span></div>' + stageBlock(v.overview) + '</section>' +
-      '<section class="sd-sec"><div class="sd-sec-head"><h3>易错词</h3><span class="section-count">共 ' + v.epTotal + ' 个</span></div>' +
-        (epItems.length ? '<div class="list-stack">' + epItems.map(epCard).join('') + '</div>' : '<p class="hint">暂无易错词。继续学习积累作答后会自动出现。</p>') +
-        (v.ep.length > per ? '<div class="pagination"><span>第 ' + (T.dailyEpPage + 1) + ' / ' + pages + ' 页</span><div class="page-ctrl"><button type="button" data-act="daily-ep-page" data-page="' + (T.dailyEpPage - 1) + '" ' + (T.dailyEpPage === 0 ? 'disabled' : '') + '>上一页</button><button type="button" data-act="daily-ep-page" data-page="' + (T.dailyEpPage + 1) + '" ' + (T.dailyEpPage >= pages - 1 ? 'disabled' : '') + '>下一页</button></div></div>' : '') +
-      '</section>';
+    return '<section class="sd-sec"><div class="sd-sec-head"><h3>打卡日历</h3>' + monthNav() + '</div>' + cal +
+      '<div class="mc-legend"><span><i class="s-checkedIn"></i>已完成</span><span><i class="s-missed"></i>未完成</span><span><i class="s-noPlan"></i>无安排</span><span><i class="s-pending"></i>今天</span></div></section>';
   }
   function listenDetail(s) {
     var sum = listenSummary(s.id);
@@ -1528,11 +1475,11 @@
   }
   function drawerBody() {
     var s = drawerStudent();
-    return s ? (T.dailyModule === 'listen' ? listenDetail(s) : vocabDetail(s)) : '';
+    return s ? listenDetail(s) : '';
   }
   function openDailyStudent(id) {
-    if (T.dailyModule !== 'listen') { openVocabStudent(id, 'overview'); return; }
-    T.dailyDrawerId = id; T.dailyEpPage = 0;
+    if (T.dailyModule !== 'listen') { openVocabStudent(id, 'notebook'); return; }
+    T.dailyDrawerId = id;
     T.dailyMonth = [RY.parseDate(TODAY).getFullYear(), RY.parseDate(TODAY).getMonth()];
     T.dailyDay = listenMinutes(id, TODAY) ? TODAY : YESTERDAY;
     var s = drawerStudent();
@@ -1568,11 +1515,10 @@
       }).join('') + '</ul>' : '<p class="hint">生词本还是空的，搜索单词加入吧。</p>');
   }
 
-  /* ----- one vocabulary dialog per student: 学习概览 / 生词本 / 学习设置 (the settings form, laid out like the student settings page) ----- */
-  var STUDENT_VIEWS = [['overview', '学习概览'], ['notebook', '生词本'], ['settings', '学习设置']];
+  /* ----- one vocabulary dialog per student: 生词本 / 学习设置 (the settings form, laid out like the student settings page) ----- */
+  var STUDENT_VIEWS = [['notebook', '生词本'], ['settings', '学习设置']];
   function openVocabStudent(id, view) {
-    T.dailyDrawerId = id; T.dailyView = view; T.dailyEpPage = 0;
-    T.dailyMonth = [RY.parseDate(TODAY).getFullYear(), RY.parseDate(TODAY).getMonth()];
+    T.dailyDrawerId = id; T.dailyView = view;
     openDailySettings([id]);
   }
   function openDailySettings(ids) {
@@ -1632,7 +1578,7 @@
         return '<button type="button" role="tab" aria-selected="' + (T.dailyView === v[0]) + '"' + (T.dailyView === v[0] ? ' class="on"' : '') + ' data-act="daily-view" data-view="' + v[0] + '">' + v[1] + '</button>';
       }).join('') + '</div>';
       if (T.dailyView !== 'settings') {
-        bodyEl.innerHTML = tabs + (T.dailyView === 'overview' ? vocabDetail(s) : notebookPanel(id));
+        bodyEl.innerHTML = tabs + notebookPanel(id);
         footEl.innerHTML = '';
         footEl.style.display = 'none';
         RY.activateMeters(dialog);
@@ -1785,7 +1731,7 @@
     'new-task': function () { openNewTask(); },
     'open-hw': function (el) { openHomeworkDetail(el.dataset.id); },
     'open-progress': function (el) { openPeriodicProgress(el.dataset.id); },
-    'daily-module': function (el) { T.dailyModule = el.dataset.module; T.dailyFilter = 'all'; RY.go('vocab', T.dailyModule === 'listen' ? 'listening' : ''); },
+    'daily-module': function (el) { T.dailyModule = el.dataset.module; T.dailyFilter = 'all'; T.dailyExpanded = null; RY.go('vocab', T.dailyModule === 'listen' ? 'listening' : ''); },
     'daily-filter': function (el) { T.dailyFilter = el.dataset.filter; RY.refresh(); },
     'daily-open': function (el) { openDailyStudent(el.dataset.id); },
     'daily-adjust': function (el) { openVocabStudent(el.dataset.id, 'settings'); },
@@ -1797,18 +1743,23 @@
     'daily-step': function (el) {
       var list = rosterList(), i = list.findIndex(function (s) { return s.id === T.dailyDrawerId; }), next = list[i + +el.dataset.delta];
       if (!next) return;
-      T.dailyDrawerId = next.id; T.dailyEpPage = 0;
+      T.dailyDrawerId = next.id;
       T.dailyDay = listenMinutes(next.id, TODAY) ? TODAY : YESTERDAY;
       redrawDrawer();
+    },
+    'daily-expand': function (el) {
+      T.dailyExpanded = T.dailyExpanded === el.dataset.id ? null : el.dataset.id;
+      T.dailyMonth = [RY.parseDate(TODAY).getFullYear(), RY.parseDate(TODAY).getMonth()];
+      RY.refresh();
     },
     'daily-month': function (el) {
       var d = new Date(T.dailyMonth[0], T.dailyMonth[1] + +el.dataset.delta, 1);
       if (RY.ymd(d).slice(0, 7) > TODAY.slice(0, 7)) return;
       T.dailyMonth = [d.getFullYear(), d.getMonth()];
-      redrawDrawer();
+      // The listening drawer, or the vocabulary calendar expanded under a roster row.
+      if (T.dailyDrawerId) redrawDrawer(); else RY.refresh();
     },
     'daily-day': function (el) { T.dailyDay = el.dataset.date; redrawDrawer(); },
-    'daily-ep-page': function (el) { T.dailyEpPage = Math.max(0, +el.dataset.page); redrawDrawer(); },
     'refresh-vocab': function () { RY.refresh(); RY.toast('已刷新词汇概览', 'ok'); },
     'switch-to-teacher-student': function (el) {
       var s = STUDENTS.find(function (x) { return x.id === el.dataset.id; });
@@ -1917,7 +1868,7 @@
       { key: 'annotation', label: '在线批改', icon: 'brush', tag: 'ANNOTATE' },
       { key: 'progress', label: '打卡任务进度', icon: 'calendarCheck', tag: 'PROGRESS' },
       { key: 'new-task', label: '新建任务', icon: 'plus', tag: 'CREATE' },
-      { key: 'plan', label: '日常 · 学生详情', icon: 'vocab', tag: 'DAILY' },
+      { key: 'plan', label: '日常 · 学生生词本', icon: 'vocab', tag: 'DAILY' },
       { key: 'plan-edit', label: '背单词设置', icon: 'sliders', tag: 'SETTINGS' },
       { key: 'listen', label: '听课文详情', icon: 'headphones', tag: 'LISTEN' },
       { key: 'mistake', label: '错题本', icon: 'mistake', tag: 'MISTAKES' },
