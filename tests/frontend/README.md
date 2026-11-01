@@ -163,7 +163,7 @@ Teacher frontend先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、近 7 天趋势、2 名及以上学生的共性易错词，以及听课文严格超过 10 分钟与未开始记录的日子。
 
-浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单、共性易错词与听课文名单，无横向滚动；点学生打开详情（打卡月历、背单词概览、上一位 / 下一位）；“批量设置”选中一名有设置与一名没有设置的学生后保存，`GET /__evidence` 中应只有一次 `assign`（没有设置的学生）与一次带 version 的 `PUT`。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单、共性易错词与听课文名单，无横向滚动；点学生打开详情（打卡月历、背单词概览、上一位 / 下一位）；行内“生词本”打开详情的生词本标签，搜索 `library` 可加入、其他前缀会展开填写新释义，翻到下一位保持该标签；“批量设置”选中一名有设置与一名没有设置的学生后保存，`GET /__evidence` 中应只有一次 `assign`（没有设置的学生）与一次带 version 的 `PUT`。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
 
 ## 教师端与助教端待审核卡片
 

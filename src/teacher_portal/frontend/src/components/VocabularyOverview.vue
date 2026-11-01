@@ -67,9 +67,6 @@
         </template>
         <p v-if="catalogError" class="read-error" role="alert">{{ catalogError }} <button type="button" :disabled="catalogLoading" @click="refreshCatalog">重试词书名称</button></p>
         <VocabularyErrorProne />
-        <div v-if="notebookStudentId" class="card notebook-card">
-          <VocabularyNotebook :student-id="notebookStudentId" :fetcher="apiFetch" teacher />
-        </div>
       </div>
 
       <aside class="overview-aside">
@@ -87,17 +84,13 @@
 import { computed, h } from 'vue'
 import { useVocabularyPlanStats } from '@/composables/useVocabularyPlanStats'
 import VocabularyErrorProne from '@/components/VocabularyErrorProne.vue'
-import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
-import { useAuth } from '@/composables/useAuth'
 import { useVocabularyPlanCatalog } from '@/composables/useVocabularyPlanCatalog'
 import { useVocabularyOverview } from '@/composables/useVocabularyOverview'
 import { planSegments, vocabPlanStatusLabel, type VocabPlan } from '@/composables/useVocabulary'
 defineEmits<{ close: []; 'adjust-plan': [planId: string]; 'create-task': [] }>()
 const { overview, overviewError, overviewLoading,
   hasEnglish, isLoggedIn, selectedStudent, loadOverview, refresh: refreshOverview } = useVocabularyOverview()
-const { apiFetch } = useAuth()
 // 生词本（ADR-0027）随所选学生切换；英语教师才可读写。
-const notebookStudentId = computed(() => isLoggedIn.value && hasEnglish.value ? selectedStudent.value?.id ?? '' : '')
 const { stats, error, loading, refresh } = useVocabularyPlanStats(computed(() => overview.value?.plan?.id), computed(() => hasEnglish.value))
 const { bookName, bookNameMissing, unitNames, segmentLabels, catalogError, catalogLoading, refreshCatalog } = useVocabularyPlanCatalog(
   computed(() => [overview.value?.plan ?? null]),
@@ -145,7 +138,6 @@ button:hover { background: var(--color-surface-subtle); } button:disabled { opac
   .overview-layout { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; }
 }
 
-.notebook-card { margin-top: 16px; }
 .card { padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
 p { margin: 0; line-height: 1.6; font-size: 13px; overflow-wrap: anywhere; }
 .hint { color: var(--color-text-tertiary); font-size: 12px; }
