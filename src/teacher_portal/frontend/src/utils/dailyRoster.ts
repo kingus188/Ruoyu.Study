@@ -98,23 +98,6 @@ export function vocabularyTrend(rows: VocabularyRosterRow[], today: string): Tre
   })
 }
 
-export interface CommonWord { key: string; word: string; meaning: string; studentIds: string[] }
-
-/** Words listed for two or more students, most shared first. */
-export function commonErrorWords(rows: VocabularyRosterRow[]): CommonWord[] {
-  const words = new Map<string, CommonWord>()
-  for (const row of rows) {
-    for (const item of row.errorProne?.items ?? []) {
-      const key = `${item.wordKey}\u0000${item.meaningKey}`
-      const entry = words.get(key) ?? { key, word: item.word, meaning: item.meaning, studentIds: [] }
-      if (!entry.studentIds.includes(row.studentId)) entry.studentIds.push(row.studentId)
-      words.set(key, entry)
-    }
-  }
-  return [...words.values()].filter(entry => entry.studentIds.length >= 2)
-    .sort((a, b) => b.studentIds.length - a.studentIds.length || a.word.localeCompare(b.word))
-}
-
 export function listeningDay(row: ListeningRosterRow, date: string) {
   return row.days?.find(day => day.date === date) ?? null
 }
