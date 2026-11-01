@@ -9,7 +9,7 @@ const req = createRequire(path.join(root, 'src/teacher_portal/frontend/package.j
 const ts = req('typescript')
 
 function loadWithCrypto(cryptoValue) {
-  const source = fs.readFileSync(path.join(root, 'src/teacher_portal/frontend/src/utils/homeworkAnnotation.ts'), 'utf8')
+  const source = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/utils/homeworkAnnotation.ts'), 'utf8')
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText

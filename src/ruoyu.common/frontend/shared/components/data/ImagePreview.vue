@@ -70,6 +70,10 @@
               draggable="false"
               @load="handleImageLoad"
             />
+            <!-- Covers the loaded full image box and follows its zoom/pan, e.g. for homework annotations. -->
+            <div v-if="$slots.overlay && isHighResLoaded" class="preview-image-overlay" :style="imageStyle">
+              <slot name="overlay" :index="currentIndex" :scale="scale" />
+            </div>
             <div v-if="isImageLoading" class="image-loading-indicator">
               <div class="loading-spinner"></div>
             </div>
@@ -498,6 +502,13 @@ const handleImageLoad = () => {
 
 .preview-image-highres.highres-loaded {
   opacity: 1;
+}
+
+.preview-image-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .image-loading-indicator {

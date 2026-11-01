@@ -23,6 +23,15 @@ export interface HomeworkDetailView {
   reviewedBy?: string
   reviewedAt?: string
   comments?: string
+  /** 教师在原图上的当前批注，每张原图至多一份（ADR-0007） */
+  annotations?: HomeworkAnnotation[]
+}
+
+export interface HomeworkAnnotation {
+  id: string
+  sourceImagePath: string
+  documentJson: string
+  updatedAt: string
 }
 
 export interface HomeworkView {

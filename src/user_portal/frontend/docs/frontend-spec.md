@@ -71,6 +71,7 @@ src/user_portal/frontend/src/
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
 | data 组件 | `UploadZone.vue` | `@shared/components/data/UploadZone.vue`（`studentSelectionMode="selector"`） |
 | data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
+| data 组件 | `HomeworkAnnotationThumbnail.vue` / `HomeworkAnnotationOverlay.vue` | `@shared/components/data/*`（作业详情原图叠加教师批注；预览经 `ImagePreview` 的 `#overlay`） |
 | data 组件 | `AppendImages.vue` | `@shared/components/data/AppendImages.vue` |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
 | data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |

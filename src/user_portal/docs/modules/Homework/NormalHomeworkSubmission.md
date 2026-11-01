@@ -5,3 +5,9 @@
 BFF 先验证账号与 Student 关联并预检作业归属，再调用 Student 将暂存图片转正。Homework 提交失败时，BFF 对本次转正图片执行补偿删除。
 
 Normal 在 `Pending`、`Submitted` 和 `Reviewed` 状态都允许上传图片。首次提交把 `Pending` 更新为 `Submitted`；后续上传将新图片追加到已有图片，保持当前状态及已有批阅结果。单次最多上传 9 张，单个作业累计最多 30 张；未提供新备注时保留原提交备注。详情分别展示 `assignmentInstructions`、`submissionComments`、`score`、`reviewComments`。
+
+## 教师批注
+
+教师在任一原图上保存过批注后，学生打开作业详情看到的就是“原图 + 教师当前批注”：缩略图和全屏预览都在原图上叠加 `detail.annotations` 中该图的当前 Annotation Document，预览缩放、拖动时批注随图片同步变换并保持清晰。批注随教师保存实时生效，与作业是否已“完成批阅”无关；没有批注的图片（包括批阅后追加上传的图片）显示原图，周期打卡照片不叠加批注。
+
+按 [ADR-0007](../../../../../docs/adr/0007-homework-annotation-current-document.md)，学生原图与 JSON 是权威数据，学生端不下载合成图片；`/api/image` 重定向到跨域对象存储，前端也不在浏览器内合成新图片，而是与教师端共用 `@shared/utils/homeworkAnnotation` 的 Canvas 绘制规则叠加显示。Homework 详情接口与 User Portal BFF 已原样返回 `annotations`，无需后端变更。

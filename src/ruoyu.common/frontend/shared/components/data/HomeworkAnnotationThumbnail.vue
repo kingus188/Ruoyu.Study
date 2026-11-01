@@ -6,14 +6,14 @@
     :class="{ 'fit-contain': fit === 'contain' }"
     :aria-label="alt"
   >
-    <img ref="imageRef" :src="imageUrl" :alt="alt" draggable="false" @load="redraw" />
+    <img ref="imageRef" :src="imageUrl" :alt="alt" loading="lazy" draggable="false" @load="redraw" />
     <canvas ref="canvasRef" aria-hidden="true" />
   </button>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { drawAnnotationMark, parseAnnotationDocument } from '@/utils/homeworkAnnotation'
+import { drawAnnotationMark, parseAnnotationDocument } from '@shared/utils/homeworkAnnotation'
 
 const props = withDefaults(defineProps<{
   imageUrl: string
