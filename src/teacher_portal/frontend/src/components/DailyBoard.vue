@@ -263,8 +263,8 @@
           </nav>
           <VocabularyNotebook v-if="drawerView === 'notebook'" :key="`notebook-${drawerEntry.id}`" :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
           <template v-else>
-          <VocabularyCheckInMonth v-if="drawerEntry.vocabulary?.checkIns || drawerEntry.vocabulary?.available" :student-id="drawerEntry.id" :today="drawerEntry.vocabulary.checkIns?.today ?? drawerEntry.vocabulary.localDate ?? today" />
-          <RecordList :key="drawerEntry.id" class="sd-overview" category="homework" embedded view-mode="vocabulary" />
+            <VocabularyCheckInMonth v-if="drawerEntry.vocabulary?.checkIns || drawerEntry.vocabulary?.available" :student-id="drawerEntry.id" :today="drawerEntry.vocabulary.checkIns?.today ?? drawerEntry.vocabulary.localDate ?? today" />
+            <RecordList :key="drawerEntry.id" class="sd-overview" category="homework" embedded view-mode="vocabulary" />
           </template>
         </template>
         <ListeningCalendar v-else :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
