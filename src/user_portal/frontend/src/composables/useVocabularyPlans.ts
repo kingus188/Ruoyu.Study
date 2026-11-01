@@ -22,6 +22,7 @@ export function useVocabularyPlans() {
   const saving = ref(false)
   const unitsLoading = ref(false)
   const unitsReady = ref(false)
+  const unitsError = ref('')
   const error = ref('')
   const notice = ref('')
   // The ordered book list; bookId / unitIds edit the selected row and are written back on changes.
@@ -30,9 +31,6 @@ export function useVocabularyPlans() {
   const bookId = ref('')
   const unitIds = ref<string[]>([])
   const dailyNewWords = ref(20)
-  const category = ref('')
-  const educationLevel = ref('')
-  const grade = ref('')
   const ready = ref(false)
   let generation = 0
   let unitsGeneration = 0
@@ -67,12 +65,6 @@ export function useVocabularyPlans() {
     if (!scopeChanged.value) return dailyNewWords.value > active!.dailyNewWords
     return expansionValid.value && unitsReady.value && dailyNewWords.value >= active!.dailyNewWords
   })
-  const filteredBooks = computed(() => books.value.filter(book =>
-    (!category.value || book.category === category.value) &&
-    (!educationLevel.value || book.educationLevel === educationLevel.value) &&
-    (!grade.value || book.grade === grade.value)))
-  const values = (field: 'category' | 'educationLevel' | 'grade') =>
-    [...new Set(books.value.map(book => book[field]).filter((value): value is string => !!value))]
   const current = (epoch: number, id: string) => !disposed && epoch === generation && studentId.value === id
 
   async function request<T>(path: string, controller: AbortController, method = 'GET', body?: object): Promise<T> {
@@ -98,6 +90,7 @@ export function useVocabularyPlans() {
     units.value = []
     unitsLoading.value = false
     unitsReady.value = false
+    unitsError.value = ''
     if (!id || !selectedBook) return
     const controller = new AbortController()
     unitsController = controller
@@ -111,7 +104,7 @@ export function useVocabularyPlans() {
       units.value = data.units
       unitsReady.value = true
     } catch (failure) {
-      if (current(epoch, id) && unitEpoch === unitsGeneration && !controller.signal.aborted) error.value = message(failure)
+      if (current(epoch, id) && unitEpoch === unitsGeneration && !controller.signal.aborted) unitsError.value = message(failure)
     } finally {
       requests.delete(controller)
       if (current(epoch, id) && unitEpoch === unitsGeneration) unitsLoading.value = false
@@ -170,6 +163,22 @@ export function useVocabularyPlans() {
     unitIds.value = [...segments.value[index]!.unitIds]
     error.value = ''
     await loadUnits()
+  }
+
+  async function retryUnits() {
+    if (saving.value || loading.value || !bookId.value) return
+    await loadUnits()
+  }
+
+  /** Toggles a unit of the selected book; a teacher's unit stays selected. */
+  function toggleUnit(id: string) {
+    if (saving.value || loading.value || lockedUnit(id) || wholeBookLocked.value) return
+    unitIds.value = unitIds.value.includes(id) ? unitIds.value.filter(unit => unit !== id) : [...unitIds.value, id]
+  }
+
+  function wholeBook() {
+    if (saving.value || loading.value || wholeBookLocked.value) return
+    unitIds.value = []
   }
 
   async function selectSegment(index: number) {
@@ -252,14 +261,14 @@ export function useVocabularyPlans() {
     requests.clear()
     plans.value = { active: null }
     books.value = []; units.value = []; bookId.value = ''; unitIds.value = []; segments.value = []; segmentIndex.value = 0
-    dailyNewWords.value = 20; category.value = ''; educationLevel.value = ''; grade.value = ''
-    loading.value = false; saving.value = false; unitsLoading.value = false; unitsReady.value = false; ready.value = false
+    dailyNewWords.value = 20
+    loading.value = false; saving.value = false; unitsLoading.value = false; unitsReady.value = false; unitsError.value = ''; ready.value = false
     error.value = ''; notice.value = ''
   }
   watch(studentId, () => { reset(); void reload() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, ready, error, notice,
-    bookId, unitIds, dailyNewWords, category, educationLevel, grade, teacherControlled, filteredBooks,
+  return { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, unitsError, ready, error, notice,
+    bookId, unitIds, dailyNewWords, teacherControlled,
     segments, segmentIndex, currentLocked, wholeBookLocked, lockedUnit, usedElsewhere, scopeChanged, expansionValid, canSave,
-    values, reload, selectBook, selectSegment, addSegment, removeSegment, save: () => mutate() }
+    reload, selectBook, selectSegment, addSegment, removeSegment, retryUnits, toggleUnit, wholeBook, save: () => mutate() }
 }

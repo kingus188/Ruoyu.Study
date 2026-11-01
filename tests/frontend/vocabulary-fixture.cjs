@@ -6,8 +6,8 @@ const directory = path.resolve(__dirname, '../../src/user_portal/frontend/dist')
 const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 })).toString('base64url')}.fixture`
 const a = '11111111-1111-1111-1111-111111111111', b = '22222222-2222-2222-2222-222222222222'
 const students = [{ id: a, name: '验收学生甲', isDefault: true }, { id: b, name: '验收学生乙', isDefault: false }]
-const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: '验收词书乙', category: '进阶', educationLevel: '初中', grade: '七年级' }]
-const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }]
+const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: '验收词书乙', category: '进阶', educationLevel: '初中', grade: '七年级' }, { id: 'book-c', bookName: '验收词书丙', category: '基础', educationLevel: '小学', grade: 'Grade V' }, { id: 'book-d', bookName: '验收词书丁', category: '进阶', educationLevel: '初中', grade: '八年级' }, { id: 'book-e', bookName: '验收词书戊', category: '考试', educationLevel: '初中', grade: '九年级' }]
+const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }, { id: 'unit-c', number: 3, title: '家庭', wordCount: 25, meaningCount: 28 }, { id: 'unit-d', number: 4, title: '食物', wordCount: 28, meaningCount: 30 }, { id: 'unit-e', number: 5, title: '天气', wordCount: 22, meaningCount: 24 }, { id: 'unit-f', number: 6, title: '运动', wordCount: 26, meaningCount: 29 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
 const notebooks = {}
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
