@@ -1,6 +1,8 @@
 # AI Tutor adapter: JSON and incremental chat
 
-The User Portal provides authenticated, stateless recognition, solving and incremental chat endpoints. The [conversation UI](./Conversation.md) calls direct chat with actual questions/photos and completed history. Recognition/solve remain optional. Record import, learning writes and durable history are separate work. This adapter owns no student or record data and does not change the existing ownership filter.
+The User Portal provides authenticated recognition, solving and chat endpoints. The student page now uses student-authorized saved conversations and SSE; its current wire contract, trusted background, execution operations and response budgets are defined in [AI Tutor Agent integration](../../Integration/AiTutorAgent.md#9-当前实现合同). Recognition/solve remain optional. This BFF owns no database or learning records.
+
+The sections below describe recognize/solve/models and the retained **legacy chat without `studentId`**. Legacy chat remains stateless and rejects `conversationId`. Its older provider versions, public-web deployment path, text/NDJSON formats and EOF rules do not apply to the new student-scoped SSE deployment.
 
 ## Routes and trust boundary
 

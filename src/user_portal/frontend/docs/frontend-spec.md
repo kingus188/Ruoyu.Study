@@ -36,6 +36,7 @@ src/user_portal/frontend/src/
 │   ├── AiTutor.vue                  # 答疑（真实题目 / 图片与增量详细解答）
 │   ├── DailyModules.vue             # 日常页模块卡片（背单词、听课文可切换；每日知识点即将上线）
 │   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
+│   ├── AiTutorMemories.vue          # 辅导记忆查看、原文核对、更正和确认删除
 │   ├── TextbookAudio.vue             # 听课文：教材、课文目录与本次播放控制
 │   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有，指向错题页“处理中”区）
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
@@ -46,6 +47,7 @@ src/user_portal/frontend/src/
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
 │   ├── useAiTutor.ts                 # 请求隔离、完整历史与增量回复 / 取消
+│   ├── useTutorMemories.ts           # 按学生隔离的记忆读取、版本化维护与取消
 │   ├── useTextbookAudio.ts            # 独立目录读取、链接续签与媒体清理
 │   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
@@ -488,7 +490,11 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## 答疑
 
-主导航首位“答疑”使用 `AiTutor` / `useAiTutor`，手机与平板（< 1024px）与背单词一样进入全屏沉浸层（门户外壳 inert），顶部只有退出、标题、当前学生（可切换）与“新对话”，退出或 Esc 回到进入前的页面，有对话或输入时先确认；桌面（≥ 1024px）保留左侧导航，对话在页面内占满内容区，不显示退出按钮。断点由共享 `useMediaQuery(DESKTOP_QUERY)` 判断，背单词答题层使用同一规则。空白页只保留“有什么想问的？”，不显示示例和免责声明。底部输入行为单个图片按钮（系统选择器同时提供拍照与相册）、自动增高输入框和发送/停止；已选图片可在发送前移除。回复等待期间显示状态和已等待秒数，超过 15 秒提示可继续等待或停止生成；计时在正文开始、停止、失败或会话清理时结束，流式时显示光标，未闭合公式暂缓显示，离开底部时提供回到最新内容按钮；错误、重试和历史限制在对话末尾按需出现。通过既有 `apiFetch` 向本站 `/api/ai-tutor/tutoring/chat` 提交真实文字 / JPEG、PNG、WebP 图片与完整历史，首条回复直接增量展示详细解答；请求带 `reasoning: true`，上游返回 NDJSON reasoning 时在默认折叠的“思路摘要”区域以纯文本展示，正文开始前标记“正在接收”，展开状态由用户控制；没有真实 reasoning 事件时不生成摘要，摘要内容不进入后续历史；旧版上游返回纯文本时保持原有显示。AI 回答按需加载 `AiTutorAnswer`，使用 Markdown-it 与 KaTeX 展示排版和公式，按完整 Markdown 语义解析并复用未变化的顶层块及公式，保留已完成内容的 DOM、选区和横向滚动位置；宽公式/表格/代码在回答内滚动；用户提问仍按原文显示。安全渲染、限制、完整 / 未完成历史、明确重试与停止、新题及学生 / 账户 / 离页清理，统一见 [AI 辅导对话](../../docs/modules/AiTutor/Conversation.md)。不新增持久化；发音能力保持独立。
+主导航首位“答疑”使用 `AiTutor` / `useAiTutor`。手机与平板（< 1024px）进入全屏层，门户外壳 inert；桌面保留左侧导航，对话在页面内展示。沿用共享 `useMediaQuery(DESKTOP_QUERY)` 断点。顶部提供当前学生、对话历史与新对话；手机另有退出操作。退出或 Esc 保留原有确认与返回行为。
+
+对话历史面板使用现有色彩、字体和按钮样式，列出当前学生的会话，支持打开历史及查看未完成内容。运行中执行提供更新状态和停止，未完成执行可以明确恢复；Enter 与发送按钮遵守同一运行状态约束。SSE 以 `done` 确认本轮完成，停止恰逢服务端已保存时同步历史并保留新草稿。页面离开会清理本地上下文，已保存的服务端历史仍可重新打开。
+
+原有图片选择与压缩、详细答案、思路摘要、等待计时、流式光标、Markdown/公式安全渲染、跳转最新内容及无障碍交互继续沿用。独立的辅导记忆面板支持查看事实/推断、来源原文与对话、更新时间、更正和确认删除；更正/删除使用版本校验，学生/账号变化、退出及卸载清理请求和编辑状态。记忆处理异常提示不影响已保存回答；记忆不写浏览器存储或日志。[AI 辅导对话](../../docs/modules/AiTutor/Conversation.md) 定义页面行为，[Agent 接入合同](../../docs/Integration/AiTutorAgent.md#9-当前实现合同) 定义身份、持久化与流式协议。Portal 不新增数据库，发音能力保持独立。
 
 ## Textbook audio
 

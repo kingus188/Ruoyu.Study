@@ -1,8 +1,8 @@
 # AI Tutor Agent 接入方案
 
-> 文档性质：已确认的目标方案，尚未据此实施或部署。数据归属与架构选择以 [ADR-0028](../../../../docs/adr/0028-student-scoped-ai-tutor-state.md) 为准。
+> 文档性质：已确认的目标方案与当前接入合同。第 9 节描述本地源码已接入的身份、会话、SSE、执行与文字辅导记忆能力，不表示已经部署。数据归属与架构选择以 [ADR-0028](../../../../docs/adr/0028-student-scoped-ai-tutor-state.md) 为准。
 >
-> 当前 Ruoyu 行为仍见 [JSON / chat adapter](../modules/AiTutor/JsonAdapter.md) 与 [Conversation](../modules/AiTutor/Conversation.md)。本文中的新字段、SSE、执行操作和长期记忆均不能作为线上已具备能力的证明。
+> 页面行为见 [Conversation](../modules/AiTutor/Conversation.md)，识题/解题及旧无状态调用见 [JSON / chat adapter](../modules/AiTutor/JsonAdapter.md)。任何本地实现与测试结果均不能作为线上已具备能力的证明。
 
 ## 1. 目标与边界
 
@@ -10,7 +10,7 @@
 
 本方案不建设新的账号体系，不迁移学生档案及既有学习业务，不因协议改造增加自主调用业务工具的能力。模型选择、供应商切换和调用限额继续复用 AI Tutor 的现有实现。
 
-## 2. 当前基线
+## 2. 实施前基线
 
 以下是 2026-11-02 的代码核验快照，不代表部署状态：
 
@@ -139,3 +139,92 @@ AI Tutor 先兼容原文本 / NDJSON 和新 SSE，再更新 Ruoyu 的后端与�
 - 最后在授权的实际部署链路验证登录、流式输出、历史和相关记忆；分别记录模型回答质量与传输、存储成功，不能只凭 HTTP 200 宣布完成。
 
 仓库文档检查：`python3 tests/documentation/check_docs.py`。实施后执行 [当前适配器验证命令](../modules/AiTutor/JsonAdapter.md#verification-and-operator-smoke-procedure)、目标前端实际构建命令，以及 AI Tutor 自身的测试、类型检查、构建和 API 验证；新增契约的测试命令在实现时同步。
+
+## 9. 当前实现合同
+
+### 学生归属与请求
+
+学生页面通过 `?studentId=<所选学生 ID>` 访问答疑、历史和执行操作。BFF 逐请求复用 `StudentAuthorizationService.ResolveAsync` 读取可信学生资料并验证关联，失败返回 403，不访问 AI Tutor。浏览器传入的归属头或背景字段不可信，也不直接转发。
+
+BFF 设置 `X-Agent-Owner: ruoyu:student:<SHA-256>`，摘要输入是服务端返回的规范学生 ID 转小写后的 UTF-8；同一学生的授权账号得到同一归属。该映射不是匿名性或服务认证承诺，部署间不得随意改变规则。
+
+聊天 JSON 仅投影 `messages`、`reasoning`、可选 `model` 与 UUID `conversationId`，再由 BFF 追加 `studentContext`。背景仅含有效 `grade`、完整 `gradeName` 和最多 100 码点的可选 `displayName`，不携带账号关联列表、JWT、Cookie 或服务凭据。AI Tutor 接收可选背景并作为数据加入辅导提示词，不从年级推断能力。
+
+没有 `studentId` 的旧聊天继续按原合同无状态运行，不允许携带 `conversationId`。识题、结构化解题、模型列表保持原有认证和 JSON 合同。学生页面固定使用学生归属模式，不自动降级到旧格式。
+
+### 路由与状态
+
+以下路由均位于 `/api/ai-tutor/tutoring`，历史和执行操作必须提供 `studentId`；BFF 只访问 AI Tutor `/api/v1/tutoring` 下对应的固定路径。
+
+| 方法 | 路径 | 行为 |
+|---|---|---|
+| POST | `/chat` | 首轮发本轮消息；续聊追加 `conversationId`，由 AI Tutor 读取历史 |
+| GET | `/conversations` | 获取该学生的会话；包含可查询的未完成首轮 |
+| GET | `/conversations/{id}` | 读取完成消息、原图和最近一次启动的执行状态 |
+| GET | `/executions/{id}` | 查询所属执行状态和未完成输入/部分回答 |
+| POST | `/executions/{id}/stop` | 停止指定执行；已经完成时返回真实完成状态 |
+| POST | `/executions/{id}/resume` | 显式恢复原输入；BFF 只追加当前可信背景，不接受浏览器替换恢复输入 |
+| GET | `/memories` | 读取该学生的有效辅导记忆，最多 50 条 |
+| PUT | `/memories/{id}` | 更正内容、事实/推断性质，提交当前 `version` |
+| DELETE | `/memories/{id}` | 确认删除，JSON 请求体提交当前 `version` |
+
+会话和执行 ID 使用 UUID。AI Tutor 的旧历史响应保持不变；BFF 在列表固定请求 `includeIncomplete=true`，详情固定请求 `execution=true`。执行状态为 `running`、`completed`、`interrupted`、`cancelled` 或 `failed`。完成执行的输入和答案已在历史中，不重复嵌入状态详情；未完成执行单独保留其输入和部分回答。
+
+AI Tutor 使用新增的 `agent_executions` 表持久化原请求、会话版本和状态；启动/恢复次序独立于状态更新时间，停止旧执行不会把旧问题变成当前问题。完成历史与执行完成状态在同一事务提交。历史版本已推进时不能恢复旧执行；已完成执行可复用结果而不再次调用模型。恢复入口沿用模型调用限流。
+
+当前执行注册与恢复按单 Node 写入进程设计，两个 HTTP 监听器共享仓库。重启会把上一进程遗留的运行记录标为中断；不能把多个独立进程直接接到同一执行库来实现多实例运行。
+
+### SSE 与完成确认
+
+学生归属模式只接受 UTF-8 `text/event-stream`。`X-Conversation-Id` 和 `X-Execution-Id` 响应头在 BFF 验证 UUID 后转发；已受理但在首段输出前失败时，有效 ID 仍供显式恢复使用。成功流缺失有效 ID 或返回旧文本 / NDJSON 时，BFF 明确失败。
+
+SSE 使用 `event: reasoning|text|done|error`，`data` 为 JSON。文字事件为 `{text}`，`done` 为 `{conversationId,executionId,memoryStatus?}`，错误为安全的 `{code,message}`。前端支持跨分块 UTF-8、CR/LF/CRLF、多行 data 与注释，并核对完成 ID；EOF 不替代 `done`，未知事件不作为答案显示。思路摘要不写入完成历史。
+
+页面提供历史列表、打开会话、更新执行状态和显式恢复。读取历史不会启动模型。运行中执行不能通过 Enter 绕过发送限制。停止先取消本地流，再对已知执行请求停止；若服务端已完成，则重新读取已保存历史，保留新草稿和图片，不将完成回合误标为丢弃。首段响应前尚无执行 ID 时，只能先取消本地请求，再从历史核对受理状态。
+
+### 文字辅导记忆
+
+只对带可信归属的 SSE 生成启用自动记忆。答案与历史提交成功后，从准确的完成回合读取问题和回答文字，不附加图片、思路摘要、登录凭据、学生背景或归属标识。用户已授权将这些文字及已有辅导记忆发送给现有模型服务商；文字本身可能包含个人信息。旧无状态、文本与 NDJSON 调用不触发自动记忆；已完成执行的结果重放不重新提炼。
+
+模型决定是否提炼、添加、修订或失效记忆，以及下一次答疑需要哪些记忆。后端只接受结构合法且引用学生问题原文的操作；教师答案本身、提问和年级均不能证明掌握程度。记忆区分 `fact`（学生自述）和 `inference`（可修订判断），保存 `id/content/kind/provenance/sourceConversationId/sourcePosition/sourceQuote/version/updatedAt`。当前来源只使用本服务完成对话，没有接入成绩或作业记录。
+
+每学生最多 50 条有效记忆，每条内容最多 400 个 Unicode 字符、来源原文最多 200 个；每次提炼最多 3 个操作，每次答疑最多选 5 条相关记忆。完成回合文字 JSON 独立上限 64 KiB，超限明确跳过提炼，不截断历史；加入候选后的分析 JSON 上限 256 KiB，覆盖合法的满容量 Unicode 候选。选择/提炼超时分别为 15/20 秒，输出最多 2,048 tokens，不做服务层自动重试，供应商切换、日配额和日志元数据复用现有模型路由，操作标记为 `memory`。有候选记忆时一轮会多一次选择调用，完成后还可多一次提炼调用，实际供应商兜底可能增加调用次数。
+
+新增 `agent_memories` 和 `agent_memory_sources` 表分别管理记忆与已处理回合标记，`agent_memory_revisions` 记录每学生单调递增的人工维护版本，与成功更正/删除原子更新。自动记忆的原文来源失效时不再加载；更正使用预期版本并标记 `user-correction`，自动提炼不能覆盖。答疑开始时固定记忆快照及人工维护版本，提炼发起前及写入前均复核，选择结束后也复核条目版本；回答生成或记忆处理期间的人工更正/删除优先，即使活跃列表先新增后删除又恢复空集合，迟到结果也不能恢复旧内容。删除清空记忆内容及原文引用，保留墓碑和已处理回合标记，防止同一旧回合重新生成；不删除原始历史，也不禁止未来新对话提供新证据。
+
+BFF 的记忆请求上限 16 KiB、响应上限 512 KiB，只转发允许字段和重新解析的学生归属。跨学生记录返回 404，过期版本返回 409。页面的独立记忆面板支持来源核对、更正和确认删除，并对迟到响应做学生/账号隔离。读取、编辑和删除本身不调用模型。
+
+`memoryStatus` 为 `updated/unchanged/skipped/unavailable`。选择失败时仍可用当前对话回答；提炼失败不撤销已保存的回答和完成状态，页面提示本次记忆不可用。断流后先查询历史/执行状态；完成历史可能已经提交但 `done` 尚未送达。当前没有独立的旧回合重提炼入口，不自动后台重试。生命周期、自动保留期限与跨系统删除规则未扩展。
+
+### 预算、兼容与验证
+
+生成输入及合并历史预算仍为 8 MiB。执行部分回答和完成答案各自序列化后最多 8 MiB，超限明确失败，保留最近合法部分，不提交完整回合。状态 JSON 的独立读取和投影上限为 16 MiB + 64 KiB，覆盖输入、回答及元数据，不因答案追加或重复 Unicode 转义而让合法图片历史无法读取。字节超限不静默截断原图或历史。
+
+现代页面与新 AI Tutor 必须作为兼容组合部署，地址使用可信私有后端或来源受限入口；旧客户端仍可按原格式调用。当前没有自主业务工具调用接口。
+
+当前回归入口：
+
+```sh
+dotnet build src/user_portal/backend/UserPortal.sln --configuration Release
+dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj --configuration Release
+node --test tests/frontend/ai-tutor.test.cjs tests/frontend/ai-tutor-rendering.test.cjs tests/frontend/ai-tutor-memories.test.cjs
+python3 tests/documentation/check_docs.py
+```
+
+在 `src/user_portal/frontend/` 运行 `npm run build`；AI Tutor 仓库运行 `npm test`、`npm run typecheck`、`npm run format:check`、`npm run build` 和 `npm run verify:public-api`。模拟供应商验证不证明真实模型质量、实际部署或 GUI 已验收。
+
+### 本地实施验证记录（2026-11-02）
+
+| 验证范围 | 结果 |
+|---|---|
+| User Portal Release 构建与后端测试 | 构建 0 警告 / 0 错误；882 / 882 测试通过 |
+| 答疑、渲染及记忆前端测试 | 79 / 79 通过；`vue-tsc` 与 Vite 构建通过 |
+| AI Tutor 服务测试 | 188 / 188 通过，包含 12 项记忆专项 |
+| AI Tutor 类型、格式与构建 | 全部通过 |
+| 打包服务公共接口模拟联调 | 通过；包含两监听器、流式输出、取消、配额持久化、历史/原图重启读取及归属隔离 |
+| 文档校验 | 666 个 Markdown 文件通过，0 个基线失效链接 |
+| 独立代码复审 | 已修复满容量分析预算、主回答期间人工维护、双会话新增后删除导致空快照回退三类问题；无剩余可操作高/中风险发现 |
+
+专项覆盖完成文字提炼、图片/背景/归属不进入额外模型请求、来源原文核对、未完成回合拒绝、模型异常/取消、Unicode 与容量边界、版本竞争、更正/删除优先及旧来源不重复提炼。前端覆盖版本化维护、安全展示、学生/账号切换后的迟到响应隔离及记忆失败仍保留已保存回答。
+
+交付分支：Ruoyu 为 `zhf/dev`，AI Tutor 为 `main`；设计文档起始提交为 `c6bd8246`，本次实施与同步文档的最终提交以两仓库 Git 记录为准。上述验证是本地源码与模拟服务验证；未部署、未做真实模型质量或 GUI 验收，未执行生产迁移、旧历史迁移或跨系统学生删除。沿用已有依赖版本；前阶段审计发现的 5 项 high 依赖告警未在本次范围内升级。

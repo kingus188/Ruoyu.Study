@@ -4,4 +4,4 @@
 
 | 集成 | 文档 | 性质 |
 |---|---|---|
-| AI Tutor Agent | [学生归属、会话、SSE 与长期记忆](./AiTutorAgent.md) | 目标方案；当前行为仍见能力文档 |
+| AI Tutor Agent | [学生归属、会话、SSE 与长期记忆](./AiTutorAgent.md) | 目标方案与当前集成合同；页面行为见能力文档 |

@@ -40,6 +40,13 @@ public sealed class StudentAuthorizationService
         ClaimsPrincipal user,
         string? requestedStudentId,
         CancellationToken cancellationToken)
+        => (await ResolveAsync(user, requestedStudentId, cancellationToken))?.Id;
+
+    /// <summary>Returns trusted student fields after the same ownership check.</summary>
+    public async Task<StudentInfo?> ResolveAsync(
+        ClaimsPrincipal user,
+        string? requestedStudentId,
+        CancellationToken cancellationToken)
     {
         var accountId = GetAccountId(user);
         if (string.IsNullOrWhiteSpace(accountId))
@@ -82,7 +89,7 @@ public sealed class StudentAuthorizationService
         // Return the canonical server-side ID to avoid forwarding client casing differences.
         var canonical = allowedStudents.First(s =>
             string.Equals(s.Id, requestedStudentId, StringComparison.OrdinalIgnoreCase));
-        return canonical.Id;
+        return canonical;
     }
 
     /// <summary>

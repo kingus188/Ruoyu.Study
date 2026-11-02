@@ -43,7 +43,7 @@ Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主
 
 ## Adapters and Infrastructure
 
-- User Portal 是无业务数据主责的学生端 BFF。其可选 [AI Tutor adapter](./src/user_portal/docs/modules/AiTutor/JsonAdapter.md) 适配提交的题目、瞬时解题文本与[学生端临时对话](./src/user_portal/docs/modules/AiTutor/Conversation.md)，不新增学习记录主责或领域上下文。
+- User Portal 是无业务数据主责的学生端 BFF。其可选 [AI Tutor adapter](./src/user_portal/docs/modules/AiTutor/JsonAdapter.md) 适配题目与[学生端答疑](./src/user_portal/docs/modules/AiTutor/Conversation.md)，验证 Account Mapping 后提供学生归属和必要背景。外部 AI Tutor 拥有自身会话、执行记录及有来源的辅导记忆，不取得学生档案或业务学习记录主责（[ADR-0028](./docs/adr/0028-student-scoped-ai-tutor-state.md)），不新增本仓库领域上下文。
 - Teacher Portal 与 Assistant Portal 除 Teaching Staff 之外的能力属于 BFF 适配。
 - Ruoyu.Admin（独立仓库）除 Storage Audit 之外的能力属于管理适配；它对本仓库各服务的调用属于外部消费方，不构成上下文关系。
 - `ruoyu.common`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。

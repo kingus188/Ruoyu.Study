@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>One transient operation owns upload, deadlines, streaming and cleanup.</summary>
-public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger)
+public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger,
+    StudentAuthorizationService students)
 {
-    public async Task<IActionResult> ExecuteAsync(HttpContext context)
+    public async Task<IActionResult> ExecuteAsync(HttpContext context, Guid? resumeExecution = null)
     {
         using var total = new CancellationTokenSource(options.ChatTotalTimeout);
         using var first = new CancellationTokenSource(options.ChatFirstOutputTimeout);
@@ -21,6 +22,9 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
         {
             ct.ThrowIfCancellationRequested();
             if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
+            var scoped = context.Request.Query.ContainsKey("studentId") || resumeExecution.HasValue;
+            var student = scoped ? await students.ResolveAsync(context.User, AiTutorStudentContext.RequestedId(context), ct) : null;
+            if (scoped && student is null) return StudentAuthorizationService.StudentForbidden();
             var request = context.Request;
             if (!AiTutorJson.IsJson(request.ContentType, request.Headers.ContentEncoding.SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))))
                 return Error(415, "UNSUPPORTED_MEDIA_TYPE", "Use unencoded UTF-8 application/json.");
@@ -31,25 +35,48 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             try
             {
                 using var json = AiTutorJson.Parse(bytes);
-                body = AiTutorJson.ChatRequest(json.RootElement, out var invalid, out reasoning);
+                var invalid = json.RootElement.ValueKind != JsonValueKind.Object;
+                reasoning = false;
+                body = resumeExecution.HasValue ? "{}"u8.ToArray() : AiTutorJson.ChatRequest(json.RootElement, out invalid, out reasoning);
                 if (invalid) return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request.");
+                if (!scoped && json.RootElement.TryGetProperty("conversationId", out _)) return Error(400, "INVALID_REQUEST", "A student is required for a saved conversation.");
             }
             catch (Exception ex) when (ex is JsonException or DecoderFallbackException)
             { return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request."); }
             if (body is null) return TooLarge();
+            if (student is not null) body = AiTutorStudentContext.Add(body, student);
+            if (body is null) return TooLarge();
             ct.ThrowIfCancellationRequested();
-            using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress, "api/v1/tutoring/chat"));
-            if (reasoning) outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(NdjsonMedia));
-            outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
+            var path = resumeExecution.HasValue ? $"api/v1/tutoring/executions/{resumeExecution.Value:D}/resume" : "api/v1/tutoring/chat";
+            using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress, path));
+            if (student is not null)
+            {
+                outbound.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
+                outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+            }
+            else
+            {
+                if (reasoning) outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(NdjsonMedia));
+                outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
+            }
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
+            var identity = new Dictionary<string, string>();
+            if (scoped)
+                foreach (var name in new[] { "X-Conversation-Id", "X-Execution-Id" })
+                    if (response.Headers.TryGetValues(name, out var ids) && ids.Count() == 1 && Guid.TryParseExact(ids.Single(), "D", out var id) && id != Guid.Empty)
+                        identity[name] = id.ToString("D");
+            if (identity.Count == 2)
+                foreach (var pair in identity) context.Response.Headers[pair.Key] = pair.Value;
             if ((int)response.StatusCode != 200) return await PublicErrorAsync(response, ct);
             // A provider without reasoning support ignores the flag and still answers in plain text.
-            var media = IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/plain") ? "text/plain"
+            var media = scoped ? IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/event-stream") ? "text/event-stream" : null
+                : IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/plain") ? "text/plain"
                 : reasoning && IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, NdjsonMedia) ? NdjsonMedia : null;
             if (media is null) return Upstream(ct);
+            if (scoped && identity.Count != 2) return Upstream(ct);
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             idle.CancelAfter(options.ChatInactivityTimeout);
             var target = context.Response;
@@ -120,7 +147,10 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
                 var code = AiTutorJson.String(error, "code"); var message = AiTutorJson.String(error, "message");
                 var status = (int)response.StatusCode;
                 if (message is not null && code is not null && (status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED" or "MODEL_UNAVAILABLE"
-                    || status == 413 && code == "PAYLOAD_TOO_LARGE" || status == 502 && code == "LLM_UNAVAILABLE")) return Error(status, code, message);
+                    || status == 413 && code == "PAYLOAD_TOO_LARGE" || status == 502 && code == "LLM_UNAVAILABLE"
+                    || status == 404 && code is "CONVERSATION_NOT_FOUND" or "EXECUTION_NOT_FOUND"
+                    || status == 409 && code is "CONVERSATION_BUSY" or "CONVERSATION_CONTEXT_MISMATCH" or "EXECUTION_BUSY" or "EXECUTION_CONTEXT_MISMATCH" or "EXECUTION_STATE_CHANGED"
+                    || status == 429 && code is "LLM_DAILY_LIMIT" or "RATE_LIMITED")) return Error(status, code, message);
             }
         }
         catch (Exception ex) when (ex is JsonException or DecoderFallbackException) { }

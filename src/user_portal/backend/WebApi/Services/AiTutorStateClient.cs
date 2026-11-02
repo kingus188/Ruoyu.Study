@@ -1,0 +1,120 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+
+namespace WebApi.Services;
+
+/// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
+public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students)
+{
+    private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
+    public async Task<IActionResult> ExecuteAsync(HttpContext context, string resource, Guid? id = null, bool stop = false)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var ct = timeout.Token;
+        try
+        {
+            if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
+            var student = await students.ResolveAsync(context.User, AiTutorStudentContext.RequestedId(context), ct);
+            if (student is null) return StudentAuthorizationService.StudentForbidden();
+            var path = "api/v1/tutoring/" + resource + (id.HasValue ? $"/{id.Value:D}" : "") + (stop ? "/stop" : "");
+            if (resource == "conversations") path += id.HasValue ? "?execution=true" : "?includeIncomplete=true";
+            using var request = new HttpRequestMessage(stop ? HttpMethod.Post : HttpMethod.Get, new Uri(options.BaseAddress, path));
+            request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
+            request.Headers.Accept.ParseAdd("application/json");
+            if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+            using var client = factory.CreateClient(AiTutorClient.HttpClientName);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)) return Upstream();
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            var bytes = await AiTutorJson.ReadAsync(stream, response.Content.Headers.ContentLength, ct, MaximumStateBytes);
+            if (bytes is null) return Upstream();
+            using var json = AiTutorJson.Parse(bytes);
+            var root = json.RootElement;
+            if ((int)response.StatusCode != 200)
+            {
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
+                {
+                    var code = AiTutorJson.String(error, "code");
+                    var message = AiTutorJson.String(error, "message");
+                    if (message is not null && code is not null && ((int)response.StatusCode == 404 && code is "CONVERSATION_NOT_FOUND" or "EXECUTION_NOT_FOUND"
+                        || (int)response.StatusCode == 409 && code == "EXECUTION_BUSY"
+                        || (int)response.StatusCode == 503 && code == "CONVERSATIONS_UNAVAILABLE"))
+                        return Error((int)response.StatusCode, code, message);
+                }
+                return Upstream();
+            }
+            var content = resource == "executions" ? Execution(root)
+                : id.HasValue ? Conversation(root) : Array(root, Summary);
+            if (id.HasValue && AiTutorJson.String(root, "id") != id.Value.ToString("D")) return Upstream();
+            if (Encoding.UTF8.GetByteCount(content) > MaximumStateBytes) return Upstream();
+            ct.ThrowIfCancellationRequested();
+            return Json(200, content);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return Error(504, "AI_TUTOR_TIMEOUT", "AI Tutor timed out."); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or DecoderFallbackException)
+        { context.RequestAborted.ThrowIfCancellationRequested(); return Upstream(); }
+    }
+
+    private static string Fields(JsonElement root, params string[] names)
+    {
+        if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
+        var fields = new Dictionary<string, string>();
+        foreach (var name in names) fields[name] = AiTutorJson.String(root, name) ?? throw new JsonException();
+        return Encoding.UTF8.GetString(AiTutorJson.Serialize(fields, limit: MaximumStateBytes, escapeUnicode: false) ?? throw new JsonException());
+    }
+
+    private static void Id(JsonElement root, string name)
+    {
+        if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
+        if (!Guid.TryParseExact(AiTutorJson.String(root, name), "D", out var id) || id == Guid.Empty) throw new JsonException();
+    }
+
+    private static string Summary(JsonElement root)
+    {
+        Id(root, "id");
+        return Fields(root, "id", "title", "createdAt", "updatedAt");
+    }
+
+    private static string Array(JsonElement value, Func<JsonElement, string> project)
+        => value.ValueKind == JsonValueKind.Array ? "[" + string.Join(",", value.EnumerateArray().Select(project)) + "]" : throw new JsonException();
+
+    private static string Conversation(JsonElement root)
+    {
+        var summary = Summary(root);
+        if (!root.TryGetProperty("messages", out var messages)) throw new JsonException();
+        var projected = Array(messages, Message);
+        var execution = root.TryGetProperty("execution", out var current) && current.ValueKind != JsonValueKind.Null ? ",\"execution\":" + Execution(current) : "";
+        return summary[..^1] + ",\"messages\":" + projected + execution + "}";
+    }
+
+    private static string Execution(JsonElement root)
+    {
+        Id(root, "id"); Id(root, "conversationId");
+        if (AiTutorJson.String(root, "status") is not ("running" or "completed" or "interrupted" or "cancelled" or "failed")) throw new JsonException();
+        var fields = Fields(root, "id", "conversationId", "status", "answer", "updatedAt");
+        var code = AiTutorJson.String(root, "errorCode");
+        var input = root.TryGetProperty("input", out var message) && message.ValueKind != JsonValueKind.Null ? ",\"input\":" + Message(message) : "";
+        return fields[..^1] + ",\"errorCode\":" + JsonSerializer.Serialize(code) + input + "}";
+    }
+
+    private static string Message(JsonElement message)
+    {
+        if (message.ValueKind != JsonValueKind.Object || AiTutorJson.String(message, "role") is not ("user" or "assistant")) throw new JsonException();
+        if (message.TryGetProperty("image", out _))
+        {
+            var image = AiTutorJson.String(message, "image");
+            if (image is null || AiTutorJson.CodePoints(image) > 6_000_000 || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
+                || image.StartsWith("data:image/png;base64,", StringComparison.Ordinal) || image.StartsWith("data:image/webp;base64,", StringComparison.Ordinal))) throw new JsonException();
+            return Fields(message, "role", "content", "image");
+        }
+        return Fields(message, "role", "content");
+    }
+
+    private static ContentResult Json(int status, string content) => new() { StatusCode = status, ContentType = "application/json; charset=utf-8", Content = content };
+    private static IActionResult Error(int status, string code, string message)
+        => Json(status, "{\"error\":" + Encoding.UTF8.GetString(AiTutorJson.Serialize(new Dictionary<string, string> { ["code"] = code, ["message"] = message })!) + "}");
+    private static IActionResult Upstream() => Error(502, "AI_TUTOR_UPSTREAM_ERROR", "AI Tutor returned an unavailable or invalid response.");
+}
