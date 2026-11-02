@@ -1,8 +1,8 @@
-# 文档治理检查
+# Documentation Governance Checks
 
-本目录保存仓库级文档治理检查、测试与历史基线。
+This directory holds the repository-level documentation governance checks, their tests and the historical baseline.
 
-## 使用
+## Usage
 
 ```bash
 # 运行仓库检查
@@ -15,24 +15,24 @@ python3 tests/documentation/test_check_docs.py
 ./tests/integration/scripts/pre-commit.sh --docs-only
 ```
 
-检查覆盖：
+The checks cover:
 
-- Markdown 相对文件、目录和图片目标；
-- `PROJECT.md` 微服务/BFF 数量、项目路径和文档入口；
-- `CONTEXT-MAP.md` 引用；
-- ADR 编号重复；
-- `docs/pending-decisions.md` 与 `HumanReview.md` 生命周期；
-- 新增或恢复历史六件套。
+- Markdown relative file, directory and image targets;
+- `PROJECT.md` microservice/BFF counts, project paths and documentation entries;
+- `CONTEXT-MAP.md` references;
+- duplicate ADR numbers;
+- the lifecycle of `docs/pending-decisions.md` and `HumanReview.md`;
+- new or restored historical six-file suites.
 
-## 历史基线
+## Historical Baseline
 
-[`baseline.json`](./baseline.json) 只允许当前已知的失效链接和历史六件套。实际扫描结果必须与基线精确一致，因此历史问题修复或六件套迁移后也必须同步收紧基线。
+[`baseline.json`](./baseline.json) allows only the currently known broken links and historical six-file suites. The actual scan result must match the baseline exactly, so the baseline must also be tightened whenever a historical problem is fixed or a six-file suite is migrated.
 
 ```bash
 python3 tests/documentation/check_docs.py --refresh-baseline
 ```
 
-刷新基线前必须审查失败和 Git 差异。不得用基线接受本次新引入的失效链接或六件套。
+Review the failures and the Git diff before refreshing the baseline. Do not use the baseline to accept broken links or six-file suites introduced by the current change.
 
-设计与边界见
-[`2026-07-30-documentation-checks.md`](../../.agent/designs/2026-07-30-documentation-checks.md)。
+For design and boundaries, see
+[`2026-07-30-documentation-checks.md`](../../.agent/designs/2026-07-30-documentation-checks.md).
