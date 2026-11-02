@@ -21,7 +21,8 @@ docs/
 │   ├── 0010-extract-ruoyu-admin.md
 │   ├── 0019-vocabulary-learning-context.md
 │   ├── 0021-textbook-audio-from-doctheca.md
-│   └── 0022-textbook-listening-records.md
+│   ├── 0022-textbook-listening-records.md
+│   └── 0028-student-scoped-ai-tutor-state.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 上下文术语（跨部署单元或按平台级 ADR 划定的上下文）
 │   ├── teaching-staff/
@@ -62,6 +63,7 @@ docs/
 | [`CONTEXT-MAP.md`](../CONTEXT-MAP.md) | bounded context、语义关系、Shared Kernel 与适配层索引 |
 | [`docs/contexts/`](./contexts/) | 跨部署单元或按平台级 ADR 划定的上下文术语；当前为 Teaching Staff 与 Vocabulary Learning |
 | [`docs/adr/`](./adr/) | 跨上下文边界、数据主责和集成模式决策 |
+| [ADR-0028：以学生为归属的 AI Tutor 状态](./adr/0028-student-scoped-ai-tutor-state.md) | 已确认目标方案：学生身份、会话与记忆主责；具体接入与验收见其集成设计链接 |
 | [`pending-decisions.md`](./pending-decisions.md) | 当前仍需用户或架构取舍的决定；只阻塞声明范围 |
 | `<context>/CONTEXT.md` | 单个上下文的领域术语 |
 | `<context>/docs/adr/` | 单个上下文内部的架构决策 |
