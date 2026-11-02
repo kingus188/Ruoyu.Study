@@ -4,7 +4,7 @@ Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../doc
 
 ## Continuous daily vocabulary (current)
 
-[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings need at least one book ([ADR-0026](../../../../docs/adr/0026-vocabulary-plan-requires-book.md)) plus a per-group word count; there is no review-only option, and an empty catalog shows that no plan can be set yet. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (row “开启”, batch settings or the student overview), never the homework type selector.
+[ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings need at least one book ([ADR-0026](../../../../docs/adr/0026-vocabulary-plan-requires-book.md)) plus a per-group word count; there is no review-only option, and an empty catalog shows that no plan can be set yet. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (the row's “管理” button), never the homework type selector.
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
@@ -80,7 +80,7 @@ PortalShell（共享布局）
    ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
    ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
-   ├─ 日常：DailyBoard 全班看板（背单词 / 听课文名单；背单词行内展开打卡月历，学生抽屉 CreateTaskModal 分生词本、学习设置，听课文详情抽屉）
+   ├─ 日常：DailyBoard 全班看板（背单词 / 听课文名单；背单词卡片内展开打卡月历，“管理”打开学生抽屉 CreateTaskModal 的学习设置，抽屉分生词本、学习设置，听课文详情抽屉）
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
@@ -129,7 +129,7 @@ PortalShell（共享布局）
 | 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
 | 错题 | 保留“错题归档 MISTAKES”眉题；当前学生的已确认错题与 AI 重新分析 |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
-| 日常 | 全部管辖学生的背单词 / 听课文名单与提醒（按需关注优先排列，可筛选，不提供排序和批量设置）；背单词点名单上的近 7 天打卡点在该行下展开打卡月历（再点收起），点行其他位置打开学生抽屉的生词本，行内只有一个“调整 / 开启”按钮，打开同一抽屉的学习设置，抽屉不翻到其他学生；听课文点学生打开听课日历；该页顶栏不显示学生切换 |
+| 日常 | 全部管辖学生的背单词 / 听课文名单与提醒（按需关注优先排列，可筛选，不提供排序和批量设置）；背单词点卡片上的近 7 天打卡点在该卡片内展开打卡月历（再点收起），卡片其他位置不响应点击，卡片上只有一个“管理”按钮（有无设置都同一文字），打开学生抽屉的学习设置，生词本在同一抽屉切换，抽屉不翻到其他学生；听课文点学生打开听课日历；该页顶栏不显示学生切换 |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
 **导航角标**：“审核”显示待审核总数（`pending-items?page=1&pageSize=1` 的 `total`，跨学生、跨授权学科）；“作业”显示当前学生待批阅的作业数（`/api/homework?studentId=&status=2&page=1&size=1` 的 `totalCount`）。登录、切换学生以及完成错题审核或作业批阅后刷新；切换一级页不重复读取角标，新一轮刷新取消旧请求；读取失败或为 0 时不显示角标。
@@ -249,7 +249,7 @@ PortalShell（共享布局）
 
 ### 4.4 学生背单词概览
 
-已移除：日常学生抽屉不再提供学习概览，概览组件、`useVocabularyOverview`/`useVocabularyPlanStats`/`useVocabularyPlanCatalog` 与 BFF 的概览、单学生计划统计接口均已删除。已掌握、待复习、易错词数与范围进度显示在[全班看板](../../docs/modules/DailyRoster.md)的名单上，打卡月历在名单行内展开。
+已移除：日常学生抽屉不再提供学习概览，概览组件、`useVocabularyOverview`/`useVocabularyPlanStats`/`useVocabularyPlanCatalog` 与 BFF 的概览、单学生计划统计接口均已删除。已掌握、待复习、易错词数与范围进度显示在[全班看板](../../docs/modules/DailyRoster.md)的名单上，打卡月历在名单卡片内展开。
 
 ### 4.5 学生易错词
 
@@ -257,7 +257,7 @@ PortalShell（共享布局）
 
 易错词组件（目前不在任何页面挂载）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 
-学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，点学生行直接打开；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
+学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，从“管理”打开抽屉后切换；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
 
 ### 4.6 计划进度与打卡统计
 

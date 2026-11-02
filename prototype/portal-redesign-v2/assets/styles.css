@@ -7605,8 +7605,16 @@ button.mc:hover { border-color: var(--line-strong); }
 .nb-add-new { align-self: flex-start; }
 .nb-actions { display: flex; gap: 8px; }
 
-/* The roster's week dots expand the month calendar under the row. */
+/* A vocabulary card's week dots expand the month calendar inside the card; only a listening card is clickable. */
+.rr:not([data-act]) { cursor: default; }
+.roster { align-items: start; }
+.rr.is-expanded { border-color: var(--line-strong); }
 .rr-week--toggle { cursor: pointer; border-radius: 8px; }
 .rr-week--toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.rr-month { grid-column: 1 / -1; padding: 4px 16px 14px; }
-@media (min-width: 1280px) { .rr.is-expanded { border-bottom: 0; } .rr-month { padding: 4px 20px 16px; border-bottom: 1px solid var(--line); } }
+.rr-month { grid-column: 1 / -1; padding-top: 12px; border-top: 1px dashed var(--line); }
+.rr-month .sd-sec { margin-top: 0; }
+@media (min-width: 1280px) {
+  .rr.is-expanded { border-color: color-mix(in srgb, var(--line) 65%, transparent); }
+  .rr > .rr-month { grid-column: 1 / -1; margin-top: 2px; padding-bottom: 4px; }
+  .rr:not([data-act]):not(.rr--head):hover { background: none; }
+}

@@ -105,15 +105,16 @@
           </div>
 
           <template v-for="entry in visible" :key="entry.id">
+            <!-- A vocabulary card opens nothing itself: its week dots expand the month calendar inside it, 管理 opens the drawer. -->
             <div
               class="rr"
-              :class="{ 'is-expanded': expandedId === entry.id }"
-              role="button"
-              tabindex="0"
-              :aria-label="`查看 ${entry.name}`"
-              @click="activate(entry.id)"
-              @keydown.enter.prevent="activate(entry.id)"
-              @keydown.space.prevent="activate(entry.id)"
+              :class="{ 'is-expanded': expandedId === entry.id, 'rr--link': !!entry.listening }"
+              :role="entry.listening ? 'button' : undefined"
+              :tabindex="entry.listening ? 0 : undefined"
+              :aria-label="entry.listening ? `查看 ${entry.name}` : undefined"
+              @click="activate(entry)"
+              @keydown.enter.self.prevent="activate(entry)"
+              @keydown.space.self.prevent="activate(entry)"
             >
               <div class="rr-who">
                 <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
@@ -181,14 +182,14 @@
                   v-if="entry.vocabulary?.available"
                   type="button"
                   class="rr-edit"
-                  @click.stop="openStudent(entry.id, 'settings')"
-                  @keydown.stop
-                >{{ entry.vocabulary.plan ? '调整' : '开启' }}</button>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                  @click.stop="openStudent(entry.id)"
+                >管理</button>
+                <svg v-if="entry.listening" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
               </div>
-            </div>
-            <div v-if="expandedId === entry.id && entry.vocabulary" class="rr-month">
-              <VocabularyCheckInMonth :student-id="entry.id" :today="entry.vocabulary.checkIns?.today ?? entry.vocabulary.localDate ?? today" />
+              <!-- Last in the card so the desktop table row keeps 管理 in its column. -->
+              <div v-if="expandedId === entry.id && entry.vocabulary" class="rr-month">
+                <VocabularyCheckInMonth :student-id="entry.id" :today="entry.vocabulary.checkIns?.today ?? entry.vocabulary.localDate ?? today" />
+              </div>
             </div>
           </template>
 
@@ -288,7 +289,7 @@ const filter = ref<string>('all')
 const drawerId = ref<string | null>(null)
 type StudentView = 'notebook' | 'settings'
 const studentPanel = ref<{ id: string; view: StudentView; sub?: string } | null>(null)
-// The row's mini calendar expands into the month calendar under the row.
+// The card's week dots expand the month calendar inside the card.
 const expandedId = ref<string | null>(null)
 const toggleMonth = (id: string) => { expandedId.value = expandedId.value === id ? null : id }
 
@@ -388,7 +389,7 @@ const hero = computed(() => {
     const stats: Stat[] = [
       { label: '今天已完成', value: todayDone, of: todayDue, unit: '人', sub: todayDue - todayDone > 0 ? `还有 ${todayDue - todayDone} 人没完成` : '今天的都完成了', filter: 'today' },
       { label: '复习积压', value: backlog, unit: '人', sub: `到期复习 ≥ 每组 ${BACKLOG_GROUPS} 倍`, filter: 'backlog', tone: backlog ? 'warn' : undefined },
-      { label: '未设置', value: unset, unit: '人', sub: unset ? '点开后可直接开启' : '每人都有学习设置', filter: 'unset', tone: unset ? 'bad' : undefined },
+      { label: '未设置', value: unset, unit: '人', sub: unset ? '点「管理」为学生开启' : '每人都有学习设置', filter: 'unset', tone: unset ? 'bad' : undefined },
     ]
     return {
       kicker: '昨天完成背单词', faces, trend, stats, trendLabel: '近 7 天完成人数',
@@ -450,14 +451,15 @@ const setModule = (id: Module) => {
   filter.value = 'all'
 }
 const setFilter = (id: string) => { filter.value = id }
-const activate = (id: string) => module.value === 'vocabulary' ? openStudent(id, 'notebook') : openDrawer(id)
+// Only a listening card opens its drawer; a vocabulary card is reached through 管理.
+const activate = (entry: Entry) => { if (entry.listening) openDrawer(entry.id) }
 
-// 背单词：生词本和学习设置在同一个抽屉；打开时先选中该学生。
-const openStudent = (id: string, view: StudentView) => {
+// 背单词：管理打开学生抽屉的学习设置，生词本是同一抽屉的另一个标签；打开时先选中该学生。
+const openStudent = (id: string) => {
   const student = studentOf(id)
   if (student) selectStudent(student)
   const entry = entries.value.find(item => item.id === id)
-  studentPanel.value = { id, view, sub: entry?.sub }
+  studentPanel.value = { id, view: 'settings', sub: entry?.sub }
 }
 // Closing re-reads the roster: settings, hand-back or notebook changes may alter the row.
 const closeStudent = () => {
@@ -556,9 +558,10 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .dz-filter.on span { color: var(--paper-high); opacity: .75; }
 
 /* roster: cards below 1280px, a table above */
-.roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.rr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); cursor: pointer; transition: border-color .2s var(--ease-out-quart), background .2s var(--ease-out-quart); }
-.rr:hover { border-color: var(--color-border-hover); }
+.roster { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; }
+.rr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); transition: border-color .2s var(--ease-out-quart), background .2s var(--ease-out-quart); }
+.rr--link { cursor: pointer; }
+.rr--link:hover, .rr.is-expanded { border-color: var(--color-border-hover); }
 .rr:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .rr > * { grid-column: 1 / -1; min-width: 0; }
 .rr > .rr-who { grid-column: 1; grid-row: 1; }
@@ -597,7 +600,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .wk-row--toggle { cursor: pointer; border-radius: var(--radius-sm); }
 .wk-row--toggle:hover .wk-dot { filter: brightness(0.96); }
 .wk-row--toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 4px; }
-.rr-month { grid-column: 1 / -1; padding: 4px 0 8px; }
+.rr-month { grid-column: 1 / -1; padding-top: 12px; border-top: 1px dashed var(--color-border); }
 .wk-row { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 270px; gap: 4px; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .wk em { font-style: normal; font-size: 10px; line-height: 1; color: var(--color-text-muted); }
@@ -658,10 +661,10 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
   .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
   .rr:last-of-type { border-bottom: 0; }
-  .rr.is-expanded { border-bottom: 0; }
-  .rr-month { padding: 4px 20px 16px; border-bottom: 1px solid var(--color-border-subtle); }
+  .rr.is-expanded { border-color: var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
-  .rr:not(.rr--head):hover { background: var(--color-surface); }
+  .rr > .rr-month { grid-column: 1 / -1; margin-top: 2px; padding-bottom: 4px; }
+  .rr--link:hover { background: var(--color-surface); }
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }
   .rr:not(.rr--head) .wk em { display: none; }
   .wk-dot { width: 17px; height: 17px; }
