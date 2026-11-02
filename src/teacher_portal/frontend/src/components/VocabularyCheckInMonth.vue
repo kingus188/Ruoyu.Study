@@ -103,7 +103,7 @@ onUnmounted(() => { generation++; controller?.abort() })
 </script>
 
 <style scoped>
-.checkin-month { padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); }
+.checkin-month { min-width: 0; }
 .month-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .month-head h3 { margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 600; }
 .month-nav { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--color-text-secondary); }

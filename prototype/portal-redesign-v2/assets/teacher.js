@@ -1350,7 +1350,8 @@
       : !plan.segments.length ? '<span class="rr-prog-none">未设置词书</span>'
       : '<div class="rr-bar"><i data-meter="' + Math.min(100, Math.round(v.stats.learningProgress * 100)) + '"></i></div><span class="rr-prog-text">' + Math.round(v.stats.learningProgress * 100) + '%</span>';
     var expanded = T.dailyExpanded === s.id;
-    return '<article class="rr' + (expanded ? ' is-expanded' : '') + '" data-act="daily-open" data-id="' + s.id + '" role="button" tabindex="0" aria-label="' + esc(s.name) + '，打开生词本">' +
+    // The card opens nothing itself: its week dots expand the month calendar inside it, 管理 opens the drawer.
+    return '<article class="rr' + (expanded ? ' is-expanded' : '') + '">' +
       '<div class="rr-who">' + avatar(s.name) +
         '<div class="rr-name"><b>' + esc(s.name) + '</b><small>' + esc(planLine(plan)) + '</small></div></div>' +
       '<div class="rr-flagcol">' + (flags.length ? flagPills(topFlags(flags)) : '<span class="rr-ok">' + icon('check', 11) + '正常</span>') + '</div>' +
@@ -1362,8 +1363,9 @@
         num('易错词', v.epTotal, '个', v.epTotal >= 6 ? 'warn' : '') +
         '<div class="rr-prog"><span class="rr-prog-label">范围进度</span>' + prog + '</div>' +
       '</div>' +
-      '<div class="rr-go"><button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">' + (plan ? '调整' : '开启') + '</button>' + icon('chevronRight', 15) + '</div>' +
-    '</article>' + (expanded ? '<div class="rr-month">' + vocabMonth(s) + '</div>' : '');
+      '<div class="rr-go"><button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">管理</button></div>' +
+      (expanded ? '<div class="rr-month">' + vocabMonth(s) + '</div>' : '') +
+    '</article>';
   }
   function vocabHead(n) {
     return '<div class="rr rr--head" aria-hidden="true"><div class="rr-who">学生 · ' + n + '</div><div class="rr-flagcol">提醒</div><div class="rr-week">' + weekLabels() + '</div>' +

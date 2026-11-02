@@ -150,7 +150,7 @@ const baseTabs = [
   { id: 'review', label: '审核', icon: 'review' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
-  { id: 'vocabulary', label: '日常', icon: 'vocabulary' },
+  { id: 'vocabulary', label: '日常', icon: 'daily' },
   { id: 'me', label: '我的', icon: 'me' },
 ]
 
