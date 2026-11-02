@@ -145,6 +145,10 @@
                     <em>{{ day.date === today ? '今' : weekdayLabel(day.date) }}</em>
                   </span>
                 </div>
+                <!-- Right under the week dots on a card; the desktop table row moves it below the whole row. -->
+                <div v-if="expandedId === entry.id" class="rr-month">
+                  <VocabularyCheckInMonth :student-id="entry.id" :today="entry.vocabulary.checkIns?.today ?? entry.vocabulary.localDate ?? today" />
+                </div>
                 <div class="rr-nums">
                   <span class="rr-num" :class="{ 'rr-num--ok': (entry.vocabulary.checkIns?.currentStreak ?? 0) >= 7 }"><b>{{ num(entry.vocabulary.checkIns?.currentStreak) }}<small>天</small></b><span>连续打卡</span></span>
                   <span class="rr-num"><b>{{ num(entry.vocabulary.vocabularySize) }}<small>词</small></b><span>已掌握</span></span>
@@ -185,10 +189,6 @@
                   @click.stop="openStudent(entry.id)"
                 >管理</button>
                 <svg v-if="entry.listening" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-              </div>
-              <!-- Last in the card so the desktop table row keeps 管理 in its column. -->
-              <div v-if="expandedId === entry.id && entry.vocabulary" class="rr-month">
-                <VocabularyCheckInMonth :student-id="entry.id" :today="entry.vocabulary.checkIns?.today ?? entry.vocabulary.localDate ?? today" />
               </div>
             </div>
           </template>
@@ -600,7 +600,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .wk-row--toggle { cursor: pointer; border-radius: var(--radius-sm); }
 .wk-row--toggle:hover .wk-dot { filter: brightness(0.96); }
 .wk-row--toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 4px; }
-.rr-month { grid-column: 1 / -1; padding-top: 12px; border-top: 1px dashed var(--color-border); }
+.rr-month { grid-column: 1 / -1; margin-top: -4px; }
 .wk-row { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 270px; gap: 4px; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .wk em { font-style: normal; font-size: 10px; line-height: 1; color: var(--color-text-muted); }
@@ -663,7 +663,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
   .rr:last-of-type { border-bottom: 0; }
   .rr.is-expanded { border-color: var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
-  .rr > .rr-month { grid-column: 1 / -1; margin-top: 2px; padding-bottom: 4px; }
+  .rr > .rr-month { order: 1; grid-column: 1 / -1; margin-top: 6px; padding: 12px 0 4px; border-top: 1px dashed var(--color-border); }
   .rr--link:hover { background: var(--color-surface); }
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }
   .rr:not(.rr--head) .wk em { display: none; }
