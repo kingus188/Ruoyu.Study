@@ -5,7 +5,10 @@ using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
-/// <summary>ADR-0027 vocab_notebook_item：真实 PostgreSQL 上的迁移结构、CHECK 约束、键唯一与学生级联删除。</summary>
+/// <summary>
+/// ADR-0027 vocab_notebook_item：真实 PostgreSQL 上的迁移结构、CHECK 约束、键唯一与学生级联删除。
+/// A rejected item (status 3) keeps its submission ID without a location; only it may carry a review comment.
+/// </summary>
 public sealed class VocabularyNotebookPostgresTests
 {
     [Fact]
@@ -17,15 +20,27 @@ public sealed class VocabularyNotebookPostgresTests
             var repository = new VocabNotebookRepository(context);
             await repository.AddAsync(Item(f.StudentId, VocabNotebookItemStatus.Ready));
             await repository.AddAsync(Item(f.StudentId, VocabNotebookItemStatus.Pending, "other"));
+            var rejected = Item(f.StudentId, VocabNotebookItemStatus.Rejected, "qwzx");
+            rejected.ReviewComment = "不是英文单词";
+            await repository.AddAsync(rejected);
             await context.SaveChangesAsync();
             var listed = await repository.ListAsync(f.StudentId);
-            Assert.Equal(2, listed.Count);
+            Assert.Equal(3, listed.Count);
+            var stored = Assert.Single(listed, item => item.Status == VocabNotebookItemStatus.Rejected);
+            Assert.Equal(("submission", "不是英文单词", (string?)null), (stored.SubmissionId, stored.ReviewComment, stored.BookId));
         }
 
         var student = f.StudentId;
         await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w','m','w',NULL,'m',1,NULL,NULL,NULL,'s',1,NULL,now(),now())", "23514");
         await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w2','m','w',NULL,'m',2,NULL,NULL,NULL,'s',2,NULL,now(),now())", "23514");
         await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','apple','苹果','w',NULL,'m',2,NULL,NULL,NULL,'s',1,NULL,now(),now())", "23505");
+        // Rejected: a submission ID is required and a location is not; a review comment only on rejected items.
+        await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w3','m','w',NULL,'m',3,NULL,NULL,NULL,NULL,1,NULL,now(),now(),NULL)", "23514");
+        await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w4','m','w',NULL,'m',3,'b','w','m','s',1,NULL,now(),now(),NULL)", "23514");
+        await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w5','m','w',NULL,'m',2,NULL,NULL,NULL,'s',1,NULL,now(),now(),'reason')", "23514");
+        await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w6','m','w',NULL,'m',1,'b','w','m',NULL,1,NULL,now(),now(),'reason')", "23514");
+        await AssertViolationAsync(f, $"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w7','m','w',NULL,'m',4,NULL,NULL,NULL,'s',1,NULL,now(),now(),NULL)", "23514");
+        await f.ExecuteAsync($"INSERT INTO vocab_notebook_item VALUES ('{Guid.NewGuid()}','{student}','w8','m','w',NULL,'m',3,NULL,NULL,NULL,'s',2,'{Guid.NewGuid()}',now(),now(),NULL)");
 
         await f.ExecuteAsync($"DELETE FROM student_profile WHERE id='{student}'");
         Assert.Equal("0", await f.ScalarAsync("SELECT count(*) FROM vocab_notebook_item"));
@@ -43,7 +58,7 @@ public sealed class VocabularyNotebookPostgresTests
         BookId = status == VocabNotebookItemStatus.Ready ? "book" : null,
         WordId = status == VocabNotebookItemStatus.Ready ? "word" : null,
         MeaningId = status == VocabNotebookItemStatus.Ready ? "meaning" : null,
-        SubmissionId = status == VocabNotebookItemStatus.Pending ? "submission" : null,
+        SubmissionId = status == VocabNotebookItemStatus.Ready ? null : "submission",
         AddedBy = VocabNotebookActorType.Student,
         AddedAt = DateTimeOffset.UtcNow,
         UpdatedAt = DateTimeOffset.UtcNow,

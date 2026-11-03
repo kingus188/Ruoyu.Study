@@ -42,6 +42,9 @@ public class VocabNotebookItemEntity
     [Column("submission_id")]
     public string? SubmissionId { get; set; }
 
+    [Column("review_comment")]
+    public string? ReviewComment { get; set; }
+
     [Column("added_by")]
     public short AddedBy { get; set; }
 

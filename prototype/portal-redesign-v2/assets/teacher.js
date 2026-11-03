@@ -1202,11 +1202,12 @@
     });
   }
 
-  /* ----- 生词本 (synthetic): teacher may remove any item; pending items wait for Lexarbor review ----- */
+  /* ----- 生词本 (synthetic): teacher may remove any item; pending items wait for Lexarbor review; rejected items stay with the reason ----- */
   var NOTEBOOK = {
     'stu-zh': [
       { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'teacher', learned: false },
-      { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'student', learned: true }
+      { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'student', learned: true },
+      { word: 'qwzx', pos: 'n.', meaning: '乱码', status: 'rejected', by: 'teacher', learned: false, comment: null }
     ],
     'stu-cy': [{ word: 'library', pos: 'n.', meaning: '图书馆', status: 'ready', by: 'student', learned: false }]
   };
@@ -1512,8 +1513,8 @@
       '<form class="nb-search" data-nb-search><input class="input" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词"><button type="submit" class="btn btn--primary">搜索</button></form>' +
       '<p class="hint">先在词库里搜索；词库里没有的词，可以自己填写释义提交审核。</p>' +
       (items.length ? '<ul class="nb-items">' + items.map(function (it, i) {
-        return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos) + '</i> ' + esc(it.meaning) + '</span><span class="nb-badges">' +
-          (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
+        return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos) + '</i> ' + esc(it.meaning) + (it.status === 'rejected' ? '<small class="nb-review">' + esc(it.comment ? '未通过原因：' + it.comment : '审核未通过，未说明原因') + '</small>' : '') + '</span><span class="nb-badges">' +
+          (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.status === 'rejected' ? '<span class="pill pill--bad">未通过</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
           '</span><button type="button" class="text-link text-link--muted" data-nb-remove="' + i + '">移除</button></li>';
       }).join('') + '</ul>' : '<p class="hint">生词本还是空的，搜索单词加入吧。</p>');
   }

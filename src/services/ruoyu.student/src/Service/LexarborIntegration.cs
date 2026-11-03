@@ -226,10 +226,12 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
 
     private sealed record ItemList<T>(List<T> Items);
 
+    // ReviewComment is absent from Lexarbor versions before its review outcome metadata; it then reads as null.
     private sealed record SubmissionDto(
         string Id, string Status, string Word, string? PartOfSpeech, string Meaning, string WordKey, string MeaningKey,
         bool DefinitionKept, string? ResultBookId, string? ResultWordId, string? ResultMeaningId, string? ResultWord,
-        string? ResultPartOfSpeech, string? ResultMeaning, string? ResultWordKey, string? ResultMeaningKey)
+        string? ResultPartOfSpeech, string? ResultMeaning, string? ResultWordKey, string? ResultMeaningKey,
+        string? ReviewComment = null)
     {
         public VocabMeaningSubmission ToModel() => new(Id,
             Status switch
@@ -239,6 +241,6 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
                 _ => VocabSubmissionStatus.Pending,
             },
             Word, PartOfSpeech, Meaning, WordKey, MeaningKey, DefinitionKept, ResultBookId, ResultWordId, ResultMeaningId,
-            ResultWord, ResultPartOfSpeech, ResultMeaning, ResultWordKey, ResultMeaningKey);
+            ResultWord, ResultPartOfSpeech, ResultMeaning, ResultWordKey, ResultMeaningKey, ReviewComment);
     }
 }

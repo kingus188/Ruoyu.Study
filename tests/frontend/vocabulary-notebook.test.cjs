@@ -46,11 +46,34 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} routes co
  p.dispose()
 })
 
+for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view keeps rejected words with the reason and lets the catalog meaning replace them`,async()=>{
+ let items=[item('r1',{status:'rejected',reviewComment:'不是常用释义'}),item('r2',{word:'qwzx',wordKey:'qwzx',meaning:'乱码',meaningKey:'乱码',status:'rejected',reviewComment:null,addedBy:'teacher'})]
+ const p=page(teacher,(url,options)=>{
+  if(url.includes('/search'))return Promise.resolve(reply({items:[match('m1','apple','苹果')]}))
+  if(options.method==='POST'){items=[item('r1'),items[1]];return Promise.resolve(reply(items[0]))}
+  return Promise.resolve(reply({items}))
+ })
+ await flush()
+ let html=await p.html()
+ assert.equal((html.match(/未通过<\/span>/g)||[]).length,2)
+ assert.match(html,/未通过原因：不是常用释义/);assert.match(html,/审核未通过，未说明原因/);assert.doesNotMatch(html,/审核中/)
+ assert.equal(/移除 qwzx/.test(html),teacher,'the removal rule is unchanged for rejected words')
+ assert.match(html,/移除 apple/)
+ // A rejected item does not mark the catalog meaning as already in the notebook.
+ p.ui.keyword.value='apple';await p.ui.search();await flush()
+ html=await p.html();assert.doesNotMatch(html,/已在生词本/)
+ await p.ui.addExisting(p.ui.groups.value[0].meanings[0]);await flush()
+ assert.deepEqual(p.calls.find(call=>call.method==='POST').body,{word:'apple',meaningId:'m1'})
+ html=await p.html();assert.match(html,/已在生词本/);assert.doesNotMatch(html,/不是常用释义/)
+ p.dispose()
+})
+
 test('an unknown word opens the submission form and posts the definition for review',async()=>{
  const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?reply(item('i3')):reply({items:[]})))
  await flush();p.ui.keyword.value=' serendipity ';await p.ui.search();await flush()
  assert.equal(p.ui.showSubmit.value,true);assert.equal(p.ui.draft.word,'serendipity')
- assert.match(await p.html(),/经管理员审核/)
+ const form=await p.html()
+ assert.match(form,/经管理员审核/);assert.match(form,/没通过的词会留在生词本里并显示原因，不再安排学习/);assert.doesNotMatch(form,/从生词本移除/)
  p.ui.draft.meaning=' 意外发现 ';p.ui.draft.partOfSpeech='n.';await p.ui.submit();await flush()
  assert.deepEqual(p.calls.find(call=>call.method==='POST').body,{word:'serendipity',meaning:'意外发现',partOfSpeech:'n.'})
  assert.equal(p.ui.showSubmit.value,false);assert.match(p.ui.notice.value,/审核前就可以先学/)

@@ -35,7 +35,7 @@
         <label>单词或短语<input v-model="draft.word" maxlength="100" required /></label>
         <label>词性<input v-model="draft.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
         <label>中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
-        <p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见，没通过会从生词本移除。全新单词审核通过前没有音标和发音。</p>
+        <p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
           <button type="submit" class="primary" :disabled="saving || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
           <button type="button" :disabled="saving" @click="showSubmit = false">取消</button>
@@ -46,9 +46,10 @@
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
       <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
         <li v-for="item in items" :key="item.id">
-          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}</span>
+          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small></span>
           <span class="badges">
             <span v-if="item.status === 'pending'" class="badge pending">审核中</span>
+            <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
             <span v-if="item.learned" class="badge learned">已学</span>
             <span v-if="item.addedBy === 'teacher'" class="badge teacher">老师加入</span>
           </span>
@@ -63,7 +64,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 
-interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending'; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+// A rejected item stays listed with Lexarbor's reason (reviewComment, null when none was given) and is not learned.
+interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
 interface Match { wordId: string; word: string; wordKey: string; phoneticUk: string | null; phoneticUs: string | null; bookId: string; bookName: string; meaningId: string; partOfSpeech: string | null; meaning: string; meaningKey: string }
 
 // teacher: the Teacher Portal's routes for the selected student; otherwise the student's own User Portal routes.
@@ -95,8 +97,9 @@ const groups = computed(() => {
 const catalogKey = (text: string) => text.trim().replace(/[A-Z]/g, letter => letter.toLowerCase())
 const exactFound = computed(() => groups.value.some(group => group.wordKey === catalogKey(searchedKeyword.value)))
 // Notebook items and catalog meanings share Lexarbor's comparison keys (the memory-card key).
+// A rejected item does not count: adding the catalog meaning replaces it.
 const inNotebook = (wordKey: string, meaningKey: string) => items.value.some(item =>
-  item.wordKey === wordKey && item.meaningKey === meaningKey)
+  item.status !== 'rejected' && item.wordKey === wordKey && item.meaningKey === meaningKey)
 
 async function call<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await props.fetcher(path, { cache: 'no-store', ...options })
@@ -206,12 +209,14 @@ input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--col
 .meaning, .item-text { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .meaning small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
 .item-text i { font-style: normal; color: var(--color-text-tertiary); }
+.item-text .review { display: block; margin-top: 2px; font-size: 12px; color: var(--color-accent-red); }
 .submit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-tertiary); }
 .hint, .status { margin: 0; font-size: 13px; color: var(--color-text-tertiary); }
 .status.error { color: var(--color-accent-red); }
 .badges { display: flex; flex-shrink: 0; gap: 4px; }
 .badge { padding: 1px 8px; font-size: 11px; border-radius: var(--radius-full); color: var(--color-text-secondary); background: var(--color-surface-subtle); }
 .badge.pending { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
+.badge.rejected { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
 .badge.learned { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .badge.teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 .actions { display: flex; gap: 8px; }

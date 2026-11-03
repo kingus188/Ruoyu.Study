@@ -224,3 +224,7 @@ shared `VocabularyNotebook.vue` with controlled HTTP and covers the student
 and teacher routes, search, adding an existing meaning, submitting a new one,
 removal rights, server error messages and late responses after switching
 students ([ADR-0027](../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)).
+In both modes it also covers rejected words: the 未通过 badge, the reason or
+the generic line when there is none, the submission hint saying a rejected word
+stays with the reason, and that a rejected word does not block adding the
+catalog meaning.

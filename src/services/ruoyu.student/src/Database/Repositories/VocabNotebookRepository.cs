@@ -68,6 +68,7 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         WordId = entity.WordId,
         MeaningId = entity.MeaningId,
         SubmissionId = entity.SubmissionId,
+        ReviewComment = entity.ReviewComment,
         AddedBy = (VocabNotebookActorType)entity.AddedBy,
         AddedByTeacherId = entity.AddedByTeacherId,
         AddedAt = entity.AddedAt,
@@ -88,6 +89,7 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         entity.WordId = item.WordId;
         entity.MeaningId = item.MeaningId;
         entity.SubmissionId = item.SubmissionId;
+        entity.ReviewComment = item.ReviewComment;
         entity.AddedBy = (short)item.AddedBy;
         entity.AddedByTeacherId = item.AddedByTeacherId;
         entity.AddedAt = item.AddedAt;
