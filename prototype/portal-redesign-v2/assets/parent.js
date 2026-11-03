@@ -1339,12 +1339,22 @@
     var id = currentStudent().id;
     return NOTEBOOKS[id] || (NOTEBOOKS[id] = [
       { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'teacher', learned: true },
-      { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'student', learned: false }
+      { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'student', learned: false },
+      { word: 'gonna', pos: 'v.', meaning: '将要', status: 'rejected', by: 'student', learned: false, comment: '口语缩写，请填写 going to 的释义' },
+      { word: 'zeal', pos: 'n.', meaning: '热情', status: 'ready', by: 'student', learned: false, comment: '“热情心”不是常用说法，改为“热情”', original: { word: 'zeal', pos: 'n.', meaning: '热情心' } }
     ]);
   }
   // Lexarbor's key: trimmed, ASCII letters lowered. The search also lists longer words with the same prefix.
   function catalogKey(text) { return String(text || '').trim().replace(/[A-Z]/g, function (c) { return c.toLowerCase(); }); }
-  function nbState() { return UI.nb || (UI.nb = { keyword: '', searched: '', matches: [], showSubmit: false, draft: { word: '', pos: '', meaning: '' } }); }
+  // A word review approved with changed text: what was entered (原来填写) and the note, or a generic line without one.
+  function nbRevision(it) {
+    if (!it.original) return '';
+    var o = it.original;
+    return '<small class="nb-revision">原来填写：' + esc([o.word, o.pos, o.meaning].filter(Boolean).join(' ')) + '</small>' +
+      '<small class="nb-revision">' + esc(it.comment || '审核时修正了内容') + '</small>';
+  }
+  // editing: index of the rejected word whose edit form is open, -1 when none.
+  function nbState() { return UI.nb || (UI.nb = { keyword: '', searched: '', matches: [], showSubmit: false, draft: { word: '', pos: '', meaning: '' }, editing: -1, edit: { word: '', pos: '', meaning: '' } }); }
   function nbSearch(keyword) {
     var nb = nbState(), key = catalogKey(keyword);
     nb.keyword = keyword; nb.searched = keyword.trim();
@@ -1358,7 +1368,8 @@
   }
   function renderVocabNotebook() {
     var nb = nbState(), items = notebook(), key = catalogKey(nb.searched);
-    var inNotebook = function (m) { return items.some(function (it) { return catalogKey(it.word) === m.word && it.meaning === m.meaning; }); };
+    // A rejected word does not count: adding the catalog meaning replaces it.
+    var inNotebook = function (m) { return items.some(function (it) { return it.status !== 'rejected' && catalogKey(it.word) === m.word && it.meaning === m.meaning; }); };
     var exact = nb.matches.some(function (m) { return m.word === key; });
     var groups = [];
     nb.matches.forEach(function (m, i) {
@@ -1376,18 +1387,29 @@
         '<label class="field"><span class="field-label">单词或短语</span><input class="input" data-nb-draft="word" maxlength="100" value="' + esc(nb.draft.word) + '"></label>' +
         '<label class="field"><span class="field-label">词性</span><input class="input" data-nb-draft="pos" maxlength="32" placeholder="可选，如 n. / v." value="' + esc(nb.draft.pos) + '"></label>' +
         '<label class="field"><span class="field-label">中文释义</span><input class="input" data-nb-draft="meaning" maxlength="500" value="' + esc(nb.draft.meaning) + '"></label>' +
-        '<p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见，没通过会从生词本移除。全新单词审核通过前没有音标和发音。</p>' +
+        '<p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>' +
         '<div class="nb-actions"><button type="submit" class="btn btn--primary">提交并加入</button><button type="button" class="btn btn--secondary" data-act="nb-cancel-submit">取消</button></div></form>' : '';
     var list = items.length ? '<ul class="nb-items" aria-label="生词本里的词">' + items.map(function (it, i) {
-      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + '</span><span class="nb-badges">' +
-        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
-        '</span>' + (it.by === 'student' ? '<button type="button" class="text-link text-link--muted" data-act="nb-remove" data-index="' + i + '" aria-label="移除 ' + esc(it.word) + '">移除</button>' : '') + '</li>';
+      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + (it.status === 'rejected' ? '<small class="nb-review">' + esc(it.comment ? '未通过原因：' + it.comment : '审核未通过，未说明原因') + '</small>' : nbRevision(it)) + '</span><span class="nb-badges">' +
+        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.status === 'rejected' ? '<span class="pill pill--bad">未通过</span>' : '') + (it.status !== 'rejected' && it.original ? '<span class="pill">审核时已修改</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
+        '</span>' + (it.status === 'rejected' && nb.editing !== i ? '<button type="button" class="text-link" data-act="nb-edit" data-index="' + i + '" aria-label="修改并重新提交 ' + esc(it.word) + '">修改并重新提交</button>' : '') +
+        (it.by === 'student' ? '<button type="button" class="text-link text-link--muted" data-act="nb-remove" data-index="' + i + '" aria-label="移除 ' + esc(it.word) + '">移除</button>' : '') +
+        (nb.editing === i ? nbEditForm(nb.edit, it.word) : '') + '</li>';
     }).join('') + '</ul>' : '<p class="hint">生词本还是空的，搜索单词加入吧。</p>';
     return '<div class="nb-page">' +
       '<div class="nb-head"><div><h3>生词本<small> · ' + items.length + ' 个</small></h3><p class="hint">加入的词会优先作为每天的新词；已经学过的词只记在清单里。</p></div></div>' +
       '<form class="nb-search" role="search" data-nb-search><input class="input" data-nb-keyword maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" value="' + esc(nb.keyword) + '"><button type="submit" class="btn btn--primary">搜索</button></form>' +
       results + submit + list +
     '</div>';
+  }
+  // Inline form for a rejected word: prefilled with its text, resubmitted for review (either the student or a teacher may do it).
+  function nbEditForm(edit, word) {
+    return '<form class="card nb-submit nb-edit" data-nb-edit aria-label="修改 ' + esc(word) + '">' +
+      '<label class="field"><span class="field-label">单词或短语</span><input class="input" data-nb-edit-field="word" maxlength="100" value="' + esc(edit.word) + '"></label>' +
+      '<label class="field"><span class="field-label">词性</span><input class="input" data-nb-edit-field="pos" maxlength="32" placeholder="可选，如 n. / v." value="' + esc(edit.pos) + '"></label>' +
+      '<label class="field"><span class="field-label">中文释义</span><input class="input" data-nb-edit-field="meaning" maxlength="500" value="' + esc(edit.meaning) + '"></label>' +
+      '<p class="hint">修改后重新提交给管理员审核，审核前就可以先学。</p>' +
+      '<div class="nb-actions"><button type="submit" class="btn btn--primary">重新提交</button><button type="button" class="btn btn--secondary" data-act="nb-cancel-edit">取消</button></div></form>';
   }
   function withInDays(iso, days) {
     if (!iso) return false;
@@ -2359,7 +2381,13 @@ function createTutorDemo(options) {
     },
     'nb-open-submit': function () { var nb = nbState(); nb.showSubmit = true; nb.draft = { word: nb.searched, pos: '', meaning: '' }; RY.refresh(); },
     'nb-cancel-submit': function () { nbState().showSubmit = false; RY.refresh(); },
-    'nb-remove': function (el) { notebook().splice(+el.dataset.index, 1); RY.refresh(); },
+    'nb-remove': function (el) { notebook().splice(+el.dataset.index, 1); nbState().editing = -1; RY.refresh(); },
+    'nb-edit': function (el) {
+      var nb = nbState(), it = notebook()[+el.dataset.index];
+      if (!it) return;
+      nb.editing = +el.dataset.index; nb.edit = { word: it.word, pos: it.pos || '', meaning: it.meaning }; RY.refresh();
+    },
+    'nb-cancel-edit': function () { nbState().editing = -1; RY.refresh(); },
     'start-quiz': function (el) { startQuiz(el.dataset.mode); },
     'answer-option': function (el) {
       if (!UI.quiz || UI.quiz.result) return;
@@ -2437,6 +2465,22 @@ function createTutorDemo(options) {
         notebook().unshift({ word: word, pos: d.pos.trim(), meaning: meaning, status: 'pending', by: 'student', learned: false });
         nbState().showSubmit = false;
         RY.refresh(); RY.toast('已提交「' + word + '」，审核前就可以先学', 'ok');
+      });
+    }
+    var nbEditForm = view.querySelector('[data-nb-edit]');
+    if (nbEditForm) {
+      nbEditForm.querySelectorAll('[data-nb-edit-field]').forEach(function (input) {
+        input.addEventListener('input', function () { nbState().edit[input.dataset.nbEditField] = input.value; });
+      });
+      nbEditForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nb = nbState(), it = notebook()[nb.editing], word = nb.edit.word.trim(), meaning = nb.edit.meaning.trim();
+        if (!it) return;
+        if (!word || !meaning) { RY.toast('请填写单词和中文释义', 'bad'); return; }
+        // Same adder and time; the item becomes pending with a new submission and the reason is cleared.
+        it.word = word; it.pos = nb.edit.pos.trim(); it.meaning = meaning; it.status = 'pending'; it.comment = '';
+        nb.editing = -1;
+        RY.refresh(); RY.toast('已重新提交「' + word + '」，审核前就可以先学', 'ok');
       });
     }
     var rangeControl = view.querySelector('.hw-range-control');

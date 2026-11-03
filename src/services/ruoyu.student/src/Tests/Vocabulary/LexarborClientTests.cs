@@ -370,7 +370,7 @@ public sealed class LexarborClientTests
             return Task.FromResult(pages[Math.Min(page - 1, pages.Count - 1)]);
         }
 
-        public Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default) =>
+        public Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("The scope reader does not generate questions.");
     }
 }

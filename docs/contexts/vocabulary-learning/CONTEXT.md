@@ -21,7 +21,7 @@ One meaning in the Vocabulary Notebook, identified by word and definition like a
 _Avoid_: Memory Card, Vocabulary Entry
 
 **Meaning Submission**:
-A meaning that is missing from the entire Lexarbor library, for which the adding student or teacher fills in the part of speech and Chinese definition and submits it for review by a Lexarbor administrator. Before review, only the student who owns that notebook can learn it; once approved it enters the Supplementary Book, and if rejected it is silently removed from the notebook.
+A meaning that is missing from the entire Lexarbor library, for which the adding student or teacher fills in the part of speech and Chinese definition and submits it for review by a Lexarbor administrator. Before review, only the student who owns that notebook can learn it; once approved it enters the Supplementary Book. If the reviewer approves it with changed text, its Notebook Item is marked as revised during review and keeps what was entered and the reviewer's note. If rejected, its Notebook Item stays in the notebook as rejected, with the reviewer's reason when one was given, and is no longer learned. The student or their English teacher can edit a rejected item and resubmit it for review.
 _Avoid_: custom word book, Mistake Item
 
 **Supplementary Book**:
@@ -73,11 +73,11 @@ Check-in days ÷ days elapsed from the plan's start to today (or its end date), 
 _Avoid_: Learning Progress, Completion Rate
 
 **Question Type**:
-How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall). A new word's first question is always English-to-Chinese; reviews choose a type at random.
+How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall). A new word's first question is always English-to-Chinese; for a review, Lexarbor picks at random among the types that the meaning supports, so a meaning without enough options can still be reviewed by fill-in-letters.
 _Avoid_: Question Kind, Mode
 
 **Fill-in-Letters Question**:
-A question type that shows the Chinese definition and the word with some letters hidden, and the student fills in the hidden letters; it tests spelling recall rather than recognition from options.
+A question type that shows the Chinese definition and the word with some letters hidden, and the student fills in the hidden letters; it tests spelling recall rather than recognition from options. Lexarbor chooses which letters are hidden; the question keeps that pattern until it is answered or expires.
 _Avoid_: Spelling Test, Dictation
 
 **Error-prone Meaning**:

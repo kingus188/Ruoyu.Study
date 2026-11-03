@@ -5,6 +5,9 @@ namespace Ruoyu.Study.Student.Database;
 /// DatabaseInitializer 双轨共用。条目与记忆卡同键 (student_id, word_key, meaning_key)，
 /// Ready 必须有 Lexarbor 定位、Pending 必须有投稿 ID（CHECK 兜底）。
 /// Down 只删除本表（丢失全部生词本条目，不影响记忆卡与学习记录）。
+/// This is the table as AddVocabularyNotebook created it; VocabularyNotebookRejectionSchema then adds review_comment
+/// and the rejected status, and VocabularyNotebookRevisionSchema adds the revised mark, both in the later migrations and
+/// in startup convergence after this table is created.
 /// </summary>
 internal static class VocabularyNotebookSchema
 {

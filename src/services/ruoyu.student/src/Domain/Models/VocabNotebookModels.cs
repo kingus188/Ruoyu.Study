@@ -1,10 +1,14 @@
 namespace Ruoyu.Study.Student.Domain.Models;
 
-/// <summary>Whether a notebook item points at a catalog meaning or at a meaning submission still under review.</summary>
+/// <summary>
+/// Whether a notebook item points at a catalog meaning, at a meaning submission still under review,
+/// or at a submission Lexarbor rejected. A rejected item stays in the notebook with the reason and is not learned.
+/// </summary>
 public enum VocabNotebookItemStatus : short
 {
     Ready = 1,
     Pending = 2,
+    Rejected = 3,
 }
 
 /// <summary>Who added a notebook item; only a teacher can remove an item a teacher added (ADR-0027).</summary>
@@ -22,9 +26,12 @@ public sealed record VocabNotebookActor(VocabNotebookActorType Type, Guid? Teach
 }
 
 /// <summary>
-/// 生词本条目（ADR-0027）：一个 Student 的一个词义，与 Memory Card 同键 (word_key, meaning_key)。
-/// Ready 指向 Lexarbor 释义（book/word/meaning ID）；Pending 指向审核中的释义投稿（SubmissionId）。
-/// Word / PartOfSpeech / Meaning 是显示快照，词库不可用时仍可读。
+/// A notebook item (ADR-0027): one meaning of one Student, keyed like a Memory Card by (word_key, meaning_key).
+/// Ready points at a Lexarbor meaning (book/word/meaning ID); Pending points at a meaning submission under review
+/// (SubmissionId); Rejected keeps the rejected submission's ID and Lexarbor's reason (ReviewComment).
+/// Word / PartOfSpeech / Meaning are a display snapshot that stays readable while the catalog is unavailable.
+/// A ready item whose submission was approved with changed text is marked revised: Original keeps what the student or
+/// teacher entered and ReviewComment keeps the review note.
 /// </summary>
 public sealed class VocabNotebookItemModel
 {
@@ -40,6 +47,16 @@ public sealed class VocabNotebookItemModel
     public string? WordId { get; set; }
     public string? MeaningId { get; set; }
     public string? SubmissionId { get; set; }
+
+    /// <summary>
+    /// Lexarbor's reason for a rejected submission, or its note on a revised item; null on other items or when no
+    /// reason or note was given.
+    /// </summary>
+    public string? ReviewComment { get; set; }
+
+    /// <summary>The text entered before review changed it (the revised mark); null on items that were not revised.</summary>
+    public VocabNotebookOriginal? Original { get; set; }
+
     public VocabNotebookActorType AddedBy { get; set; }
     public Guid? AddedByTeacherId { get; set; }
     public DateTimeOffset AddedAt { get; set; }
@@ -47,6 +64,9 @@ public sealed class VocabNotebookItemModel
 
     public CardKey Key => new(WordKey, MeaningKey);
 }
+
+/// <summary>What the student or teacher entered for a submission that review approved with changed text.</summary>
+public sealed record VocabNotebookOriginal(string Word, string? PartOfSpeech, string Meaning);
 
 /// <summary>An item as a reader sees it: Learned means the student already holds a memory card for it.</summary>
 public sealed record VocabNotebookEntry(VocabNotebookItemModel Item, bool Learned);
@@ -62,4 +82,7 @@ public static class VocabNotebook
     public const int MaxWordLength = 100;
     public const int MaxMeaningLength = 500;
     public const int MaxPartOfSpeechLength = 32;
+
+    /// <summary>Lexarbor's documented maximum for a review comment or note; a longer value is cut to this length.</summary>
+    public const int MaxReviewCommentLength = 500;
 }

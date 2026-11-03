@@ -1,7 +1,10 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
 using Xunit;
@@ -10,132 +13,399 @@ using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
 namespace Ruoyu.Study.Student.Domain.Tests;
 
 /// <summary>
-/// IKKT4V Lexarbor 单题接口客户端与适配器测试（伪造 HTTP）：请求形状（POST、
-/// sameEntryKind、unitId、chineseToEnglish）、成功解析、404/422/5xx/超时/未配置映射为
-/// 固定错误码且不泄露响应体；范围词条读取器的 IKKT3Y 排序（单元顺序、Section、
-/// Lexarbor 返回顺序、整书未分配单元排最后、单元范围过滤）。
+/// Lexarbor learning-question clients and adapter over fake HTTP (IKS4TY): the exact outgoing target and
+/// mode for the catalog and submission routes, decoding of every current union shape, strict business-code
+/// handling shared by both routes, contract validation of new responses, and failure/cancellation mapping
+/// without leaking response bodies. Also the IKKT3Y ordering of the scope entry reader.
 /// </summary>
 public sealed class LexarborQuestionClientTests
 {
     private const string BaseUrl = "http://lexarbor-test";
+    private const string Secret = "secret-diagnostic-payload";
+
+    public enum Route { Catalog, Submission }
 
     private static string Envelope(object data) => JsonSerializer.Serialize(new { success = true, data });
 
-    private static LexarborClient CreateClient(StubHandler handler, string baseUrl = BaseUrl)
-    {
-        var httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
-        return new LexarborClient(httpClient, Options.Create(new LexarborOptions { BaseUrl = baseUrl }));
-    }
+    private static string Failure(string code) => JsonSerializer.Serialize(new { success = false, code, message = Secret });
 
-    private static LexarborQuestionRequest Request(string? unitId = null, bool? chineseToEnglish = false) =>
-        new("word-1", "book-1", chineseToEnglish, "meaning-1", unitId, SameEntryKind: true);
-
-    [Fact]
-    public async Task QuestionIsParsedAndRequestCarriesScopeFields()
+    private static object Choice(string type = "EnglishToChinese", string prompt = "Explode") => new
     {
-        var handler = new StubHandler(HttpStatusCode.OK, Envelope(new
+        type,
+        prompt,
+        options = new object[]
         {
-            word = "apple",
-            wordId = "word-1",
-            meaningId = "meaning-1",
-            chineseToEnglish = false,
-            options = new object[]
-            {
-                new { meaning = "苹果", isCorrect = true, wordId = "word-1", meaningId = "meaning-1" },
-                new { meaning = "香蕉", isCorrect = false, wordId = "word-2", meaningId = (string?)null },
-                new { meaning = "梨", isCorrect = false, wordId = "word-3", meaningId = (string?)null },
-                new { meaning = "橙", isCorrect = false, wordId = "word-4", meaningId = (string?)null },
-            },
-        }));
-        var client = CreateClient(handler);
+            new { text = "河流", isCorrect = false },
+            new { text = "爆炸", isCorrect = true },
+            new { text = "云", isCorrect = false },
+            new { text = "石头", isCorrect = false },
+        },
+    };
 
-        var question = await client.GetQuestionAsync(Request(unitId: "unit-1"));
-
-        Assert.Equal("apple", question.Word);
-        Assert.Equal("word-1", question.WordId);
-        Assert.False(question.ChineseToEnglish);
-        Assert.Equal(4, question.Options.Count);
-        Assert.Equal("苹果", question.Options[0].Meaning);
-        Assert.True(question.Options[0].IsCorrect);
-
-        Assert.Equal($"{BaseUrl}/api/vocabulary/question", handler.LastRequestUri!.ToString());
-        Assert.Equal("POST", handler.LastMethod);
-        using var body = JsonDocument.Parse(handler.LastRequestBody!);
-        var root = body.RootElement;
-        Assert.Equal("word-1", root.GetProperty("wordId").GetString());
-        Assert.Equal("book-1", root.GetProperty("bookId").GetString());
-        Assert.Equal("meaning-1", root.GetProperty("meaningId").GetString());
-        Assert.Equal("unit-1", root.GetProperty("unitId").GetString());
-        Assert.False(root.GetProperty("chineseToEnglish").GetBoolean());
-        Assert.True(root.GetProperty("sameEntryKind").GetBoolean());
-    }
-
-    [Fact]
-    public async Task QuestionTargetNotFoundMapsToFixedCodeWithoutLeakingTheBody()
+    private static object Fill() => new
     {
-        var handler = new StubHandler(HttpStatusCode.NotFound,
-            JsonSerializer.Serialize(new { success = false, message = "meaning deleted", errorCode = "vocabulary.not_found" }));
-        var client = CreateClient(handler);
+        type = "FillLetters",
+        prompt = "爆炸",
+        pattern = new[] { "E", null, "p", null, "o", null, "e" },
+        answerWord = "Explode",
+    };
 
-        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => client.GetQuestionAsync(Request()));
+    private static VocabQuestionSpec Spec(Route route, VocabGenerationMode mode, string? unitId = null) => route == Route.Catalog
+        ? new VocabQuestionSpec("word-1", "book-1", "meaning-1", unitId, mode)
+        : new VocabQuestionSpec("submission-1", VocabNotebook.SubmissionBookId, "submission-1", null, mode);
 
-        Assert.Equal(QuestionTargetNotFound, error.ErrorCode);
-        Assert.False(error.Retryable);
-        Assert.DoesNotContain("meaning deleted", error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task InsufficientUnitCandidatesMapTo422Code()
+    private static async Task<VocabGeneratedQuestion?> RunAsync(Route route, VocabGenerationMode mode, Lexarbor handler,
+        string? unitId = null, CancellationToken cancellationToken = default)
     {
-        var handler = new StubHandler(HttpStatusCode.UnprocessableEntity,
-            JsonSerializer.Serialize(new { success = false, message = "too few candidates" }));
-        var client = CreateClient(handler);
-
-        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => client.GetQuestionAsync(Request(unitId: "unit-1")));
-
-        Assert.Equal(QuestionCandidatesInsufficient, error.ErrorCode);
-        Assert.False(error.Retryable);
+        await using var keys = await IntegrationKeys.CreateAsync();
+        var generator = new LexarborQuestionGenerator(
+            new LexarborClient(new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(500) },
+                Options.Create(new LexarborOptions { BaseUrl = BaseUrl })),
+            new LexarborIntegrationClient(handler, keys.Options));
+        return await generator.CreateAsync(Spec(route, mode, unitId), cancellationToken);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    public async Task ServerErrorsMapToRetryableUnavailableWithoutLeakingTheBody(HttpStatusCode status)
+    [InlineData(VocabGenerationMode.New, null)]
+    [InlineData(VocabGenerationMode.New, "unit-1")]
+    [InlineData(VocabGenerationMode.Review, null)]
+    public async Task CatalogRequestCarriesOnlyTheExactTargetAndMode(VocabGenerationMode mode, string? unitId)
     {
-        var handler = new StubHandler(status, "{\"secret-diagnostic-payload\":\"x\"}");
-        var client = CreateClient(handler);
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
 
-        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => client.GetQuestionAsync(Request()));
+        await RunAsync(Route.Catalog, mode, handler, unitId);
 
-        Assert.Equal(CatalogUnavailable, error.ErrorCode);
-        Assert.True(error.Retryable);
-        Assert.DoesNotContain("secret-diagnostic-payload", error.Message, StringComparison.Ordinal);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal($"{BaseUrl}/api/vocabulary/learning-question", request.Uri);
+        Assert.Equal("POST", request.Method);
+        Assert.Null(request.Authorization);
+        using var body = JsonDocument.Parse(request.Body!);
+        var root = body.RootElement;
+        Assert.Equal(["bookId", "meaningId", "mode", "sameEntryKind", "unitId", "wordId"], root.EnumerateObject().Select(x => x.Name).Order());
+        Assert.Equal(mode == VocabGenerationMode.New ? "new" : "review", root.GetProperty("mode").GetString());
+        Assert.Equal("word-1", root.GetProperty("wordId").GetString());
+        Assert.Equal("book-1", root.GetProperty("bookId").GetString());
+        Assert.Equal("meaning-1", root.GetProperty("meaningId").GetString());
+        Assert.Equal(unitId, root.GetProperty("unitId").GetString());
+        Assert.True(root.GetProperty("sameEntryKind").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData(VocabGenerationMode.New)]
+    [InlineData(VocabGenerationMode.Review)]
+    public async Task SubmissionRequestCarriesOnlyTheMode(VocabGenerationMode mode)
+    {
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
+
+        await RunAsync(Route.Submission, mode, handler);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("https://lexarbor.test/integration/meaning-submissions/submission-1/learning-question", request.Uri);
+        Assert.Equal("POST", request.Method);
+        using var body = JsonDocument.Parse(request.Body!);
+        Assert.Equal(["mode"], body.RootElement.EnumerateObject().Select(x => x.Name));
+        Assert.Equal(mode == VocabGenerationMode.New ? "new" : "review", body.RootElement.GetProperty("mode").GetString());
+    }
+
+    [Theory]
+    [InlineData(Route.Catalog, VocabGenerationMode.New, "EnglishToChinese")]
+    [InlineData(Route.Catalog, VocabGenerationMode.Review, "EnglishToChinese")]
+    [InlineData(Route.Catalog, VocabGenerationMode.Review, "ChineseToEnglish")]
+    [InlineData(Route.Catalog, VocabGenerationMode.Review, "FillLetters")]
+    [InlineData(Route.Submission, VocabGenerationMode.New, "EnglishToChinese")]
+    [InlineData(Route.Submission, VocabGenerationMode.Review, "EnglishToChinese")]
+    [InlineData(Route.Submission, VocabGenerationMode.Review, "ChineseToEnglish")]
+    [InlineData(Route.Submission, VocabGenerationMode.Review, "FillLetters")]
+    public async Task EverySupportedTypeIsDecodedAsReceived(Route route, VocabGenerationMode mode, string type)
+    {
+        var data = type == "FillLetters" ? Fill() : Choice(type, type == "EnglishToChinese" ? "Explode" : "爆炸");
+        var question = await RunAsync(route, mode, new Lexarbor(HttpStatusCode.OK, Envelope(data)));
+
+        Assert.NotNull(question);
+        Assert.Equal(Enum.Parse<VocabQuestionDirection>(type), question.Direction);
+        if (type == "FillLetters")
+        {
+            Assert.Equal("爆炸", question.Prompt);
+            Assert.Empty(question.Options);
+            Assert.Equal(["E", null, "p", null, "o", null, "e"], question.Pattern!);
+            Assert.Equal("Explode", question.AnswerWord);
+            return;
+        }
+        Assert.Null(question.Pattern);
+        Assert.Null(question.AnswerWord);
+        Assert.Equal(["河流", "爆炸", "云", "石头"], question.Options.Select(option => option.Text));
+        Assert.Equal([false, true, false, false], question.Options.Select(option => option.IsCorrect));
+    }
+
+    [Theory]
+    [InlineData(Route.Catalog)]
+    [InlineData(Route.Submission)]
+    public async Task UnicodeScalarPatternIsKeptExactly(Route route)
+    {
+        var data = new { type = "FillLetters", prompt = "测试", pattern = new[] { "𐐀", null, "-", "É", null }, answerWord = "𐐀𐐁-Éa" };
+
+        var question = await RunAsync(route, VocabGenerationMode.Review, new Lexarbor(HttpStatusCode.OK, Envelope(data)));
+
+        Assert.Equal(["𐐀", null, "-", "É", null], question!.Pattern!);
+        Assert.Equal("𐐀𐐁-Éa", question.AnswerWord);
+    }
+
+    [Theory]
+    [InlineData(Route.Catalog, 404, "QUESTION_TARGET_NOT_FOUND")]
+    [InlineData(Route.Catalog, 422, "QUESTION_SOURCE_UNAVAILABLE")]
+    [InlineData(Route.Catalog, 422, "QUESTION_UNAVAILABLE")]
+    [InlineData(Route.Submission, 404, "QUESTION_TARGET_NOT_FOUND")]
+    [InlineData(Route.Submission, 422, "QUESTION_SOURCE_UNAVAILABLE")]
+    [InlineData(Route.Submission, 422, "QUESTION_UNAVAILABLE")]
+    public async Task OnlyExplicitBusinessUnavailabilityReturnsNull(Route route, int status, string code)
+    {
+        var handler = new Lexarbor((HttpStatusCode)status, Failure(code));
+
+        Assert.Null(await RunAsync(route, VocabGenerationMode.Review, handler));
+        Assert.Single(handler.Requests);
+    }
+
+    public static TheoryData<Route, int, string> NonBusinessFailures()
+    {
+        var data = new TheoryData<Route, int, string>();
+        string[] failures =
+        [
+            "404|{}",
+            "404|not json " + Secret,
+            "404|{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"Not Found\",\"status\":404}",
+            "404|{\"success\":false}",
+            "404|{\"success\":false,\"code\":\"QUESTION_UNAVAILABLE\"}",
+            "404|{\"success\":false,\"code\":\"QUESTION_SOURCE_UNAVAILABLE\"}",
+            "404|{\"success\":false,\"code\":\"SOMETHING_ELSE\"}",
+            "404|{\"success\":true,\"code\":\"QUESTION_TARGET_NOT_FOUND\"}",
+            "404|{\"code\":\"QUESTION_TARGET_NOT_FOUND\"}",
+            "404|{\"success\":false,\"code\":null}",
+            "422|{}",
+            "422|{\"success\":false,\"code\":\"QUESTION_TARGET_NOT_FOUND\"}",
+            "422|{\"success\":false,\"code\":\"QUESTION_CANDIDATES_INSUFFICIENT\"}",
+            "422|{\"success\":false,\"message\":\"too few candidates\"}",
+            "400|{\"success\":false,\"code\":\"QUESTION_INVALID_REQUEST\"}",
+            "401|{}",
+            "403|{}",
+            "429|{\"title\":\"Too Many Requests\"}",
+            "500|{\"" + Secret + "\":1}",
+            "502|{}",
+            "503|{\"success\":false,\"code\":\"QUESTION_SERVICE_UNAVAILABLE\"}",
+            "200|{\"success\":false,\"code\":\"QUESTION_TARGET_NOT_FOUND\"}",
+            "200|{\"success\":true}",
+            "200|{\"success\":true,\"data\":null}",
+            "200|{\"success\":\"true\",\"data\":{}}",
+            "200|not json " + Secret,
+            "204|",
+        ];
+        foreach (var route in new[] { Route.Catalog, Route.Submission })
+            foreach (var failure in failures)
+            {
+                var parts = failure.Split('|', 2);
+                data.Add(route, int.Parse(parts[0]), parts[1]);
+            }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(NonBusinessFailures))]
+    public async Task EveryOtherStatusOrCodeIsCatalogUnavailableWithoutLeakingTheBody(Route route, int status, string body)
+    {
+        var handler = new Lexarbor((HttpStatusCode)status, body);
+
+        var error = await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(route, VocabGenerationMode.Review, handler));
+
+        Assert.DoesNotContain(Secret, error.Message, StringComparison.Ordinal);
+        Assert.Single(handler.Requests);
+    }
+
+    public static TheoryData<Route, VocabGenerationMode, string> InvalidData()
+    {
+        var data = new TheoryData<Route, VocabGenerationMode, string>();
+        const string options = "[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]";
+        (VocabGenerationMode Mode, string Data)[] cases =
+        [
+            // Unknown or missing type, and the legacy single-question shape.
+            (VocabGenerationMode.Review, "{\"type\":\"Spelling\",\"prompt\":\"p\",\"options\":" + options + "}"),
+            (VocabGenerationMode.Review, "{\"prompt\":\"p\",\"options\":" + options + "}"),
+            (VocabGenerationMode.Review, "{\"type\":1,\"prompt\":\"p\",\"options\":" + options + "}"),
+            (VocabGenerationMode.New, "{\"word\":\"apple\",\"wordId\":\"w\",\"meaningId\":\"m\",\"chineseToEnglish\":false,\"options\":[{\"meaning\":\"a\",\"isCorrect\":true,\"wordId\":\"w\"},{\"meaning\":\"b\",\"isCorrect\":false,\"wordId\":\"x\"},{\"meaning\":\"c\",\"isCorrect\":false,\"wordId\":\"y\"},{\"meaning\":\"d\",\"isCorrect\":false,\"wordId\":\"z\"}]}"),
+            // New mode accepts only EnglishToChinese.
+            (VocabGenerationMode.New, "{\"type\":\"ChineseToEnglish\",\"prompt\":\"p\",\"options\":" + options + "}"),
+            (VocabGenerationMode.New, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,\"c\"],\"answerWord\":\"abc\"}"),
+            // Prompt.
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\" \",\"options\":" + options + "}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"options\":" + options + "}"),
+            // Choice options.
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false},{\"text\":\"e\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"a\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\" \",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\"},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":\"true\"},{\"text\":\"b\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\",\"isCorrect\":null},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"ChineseToEnglish\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":false},{\"text\":\"b\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"ChineseToEnglish\",\"prompt\":\"p\",\"options\":[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\",\"isCorrect\":true},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]}"),
+            // Exactly one union shape.
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":" + options + ",\"pattern\":[null]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"EnglishToChinese\",\"prompt\":\"p\",\"options\":" + options + ",\"answerWord\":\"a\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,\"c\"],\"answerWord\":\"abc\",\"options\":[]}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,\"c\"]}"),
+            // FillLetters pattern and answer.
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",\"b\",\"c\"],\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[],\"answerWord\":\"\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null],\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,\"c\",null],\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"𐐀\",null,null,\"c\"],\"answerWord\":\"𐐀bc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"x\",null,\"c\"],\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"A\",null,\"c\"],\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"ab\",null,\"c\"],\"answerWord\":\"abc\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,1],\"answerWord\":\"ab1\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,\"-\",null],\"answerWord\":\"ab--\"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":[\"a\",null,null],\"answerWord\":\"ab \"}"),
+            (VocabGenerationMode.Review, "{\"type\":\"FillLetters\",\"prompt\":\"p\",\"pattern\":\"a_c\",\"answerWord\":\"abc\"}"),
+            // Data must be one object.
+            (VocabGenerationMode.Review, "[]"),
+        ];
+        foreach (var route in new[] { Route.Catalog, Route.Submission })
+            foreach (var (mode, json) in cases)
+                data.Add(route, mode, json);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidData))]
+    public async Task ResponsesBreakingTheContractAreCatalogUnavailable(Route route, VocabGenerationMode mode, string dataJson)
+    {
+        var handler = new Lexarbor(HttpStatusCode.OK, "{\"success\":true,\"data\":" + dataJson + "}");
+
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(route, mode, handler));
+        Assert.Single(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData(Route.Catalog, "timeout")]
+    [InlineData(Route.Catalog, "network")]
+    [InlineData(Route.Submission, "timeout")]
+    [InlineData(Route.Submission, "network")]
+    public async Task TransportFailuresAreCatalogUnavailable(Route route, string outcome)
+    {
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()))
+        {
+            Delay = outcome == "timeout" ? TimeSpan.FromSeconds(5) : null,
+            FailWith = outcome == "network" ? new HttpRequestException(Secret) : null,
+        };
+
+        var error = await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(route, VocabGenerationMode.Review, handler));
+        Assert.DoesNotContain(Secret, error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(Route.Catalog)]
+    [InlineData(Route.Submission)]
+    public async Task CancellationPropagates(Route route)
+    {
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice())) { Delay = TimeSpan.FromSeconds(5) };
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => RunAsync(route, VocabGenerationMode.Review, handler, cancellationToken: cancellation.Token));
     }
 
     [Fact]
-    public async Task UnconfiguredBaseUrlMapsToUnavailable()
+    public async Task UnconfiguredCatalogIsUnavailableWithoutACall()
     {
-        var client = CreateClient(new StubHandler(HttpStatusCode.OK, "{}"), baseUrl: string.Empty);
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
+        var generator = new LexarborQuestionGenerator(new LexarborClient(new HttpClient(handler), Options.Create(new LexarborOptions { BaseUrl = "" })));
 
-        var error = await Assert.ThrowsAsync<LexarborCatalogException>(() => client.GetQuestionAsync(Request()));
-
-        Assert.Equal(CatalogUnavailable, error.ErrorCode);
-        Assert.False(error.Retryable);
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => generator.CreateAsync(Spec(Route.Catalog, VocabGenerationMode.New)));
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
-    public async Task GeneratorAdaptsNullForMissingTargetAndThrowsForUnavailable()
+    public async Task SubmissionWithoutEnabledIntegrationIsUnavailableWithoutACall()
     {
-        var missing = new StubHandler(HttpStatusCode.NotFound, "{}");
-        var generator = new LexarborQuestionGenerator(CreateClient(missing));
-        var spec = new VocabQuestionSpec("word-1", "book-1", "meaning-1", null, Ruoyu.Study.Student.Domain.Models.VocabQuestionDirection.EnglishToChinese);
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
+        var catalog = new LexarborClient(new HttpClient(handler), Options.Create(new LexarborOptions { BaseUrl = BaseUrl }));
 
-        Assert.Null(await generator.CreateAsync(spec));
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
+            new LexarborQuestionGenerator(catalog).CreateAsync(Spec(Route.Submission, VocabGenerationMode.Review)));
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
+            new LexarborQuestionGenerator(catalog, new LexarborIntegrationClient(handler, new LexarborIntegrationOptions()))
+                .CreateAsync(Spec(Route.Submission, VocabGenerationMode.Review)));
+        Assert.Empty(handler.Requests);
+    }
 
-        var down = new StubHandler(HttpStatusCode.ServiceUnavailable, "{}");
-        var downGenerator = new LexarborQuestionGenerator(CreateClient(down));
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => downGenerator.CreateAsync(spec));
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task SignedSubmissionRequestRejectedByLexarborIsUnavailable(HttpStatusCode status)
+    {
+        await using var keys = await IntegrationKeys.CreateAsync();
+        var lexarbor = new Lexarbor(status, "{}");
+        var factory = new SigningFactory(new LexarborServiceTokenHandler(keys.Options) { InnerHandler = lexarbor });
+        var generator = new LexarborQuestionGenerator(
+            new LexarborClient(new HttpClient(lexarbor), Options.Create(new LexarborOptions { BaseUrl = BaseUrl })),
+            new LexarborIntegrationClient(factory, keys.Options));
+
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => generator.CreateAsync(Spec(Route.Submission, VocabGenerationMode.Review)));
+        Assert.StartsWith("Bearer ", Assert.Single(lexarbor.Requests).Authorization, StringComparison.Ordinal);
+    }
+
+    internal sealed record RecordedRequest(string Uri, string Method, string? Body, string? Authorization);
+
+    internal sealed class Lexarbor(HttpStatusCode status, string body) : HttpMessageHandler, IHttpClientFactory
+    {
+        public List<RecordedRequest> Requests { get; } = [];
+
+        public TimeSpan? Delay { get; init; }
+
+        public Exception? FailWith { get; init; }
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(500) };
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var content = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            lock (Requests) Requests.Add(new(request.RequestUri!.ToString(), request.Method.Method, content, request.Headers.Authorization?.ToString()));
+            if (Delay is { } delay) await Task.Delay(delay, cancellationToken);
+            if (FailWith is not null) throw FailWith;
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private sealed class SigningFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    /// <summary>Enabled integration options with a synthetic key in a private temporary directory.</summary>
+    internal sealed class IntegrationKeys(string directory, LexarborIntegrationOptions options) : IAsyncDisposable
+    {
+        public LexarborIntegrationOptions Options => options;
+
+        public static Task<IntegrationKeys> CreateAsync()
+        {
+            var directory = Directory.CreateTempSubdirectory("lexarbor-question-").FullName;
+            var path = Path.Combine(directory, "integration.pem");
+            using (var rsa = RSA.Create(2048)) File.WriteAllText(path, rsa.ExportRSAPrivateKeyPem());
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            var options = LexarborIntegrationOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Lexarbor:BaseUrl"] = "https://lexarbor.test",
+                ["Lexarbor:Integration:Enabled"] = "true",
+                ["Lexarbor:Integration:KeyId"] = "test-key",
+                ["Lexarbor:Integration:PrivateKeyPath"] = path,
+            }).Build());
+            return Task.FromResult(new IntegrationKeys(directory, options));
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Directory.Delete(directory, recursive: true);
+            return ValueTask.CompletedTask;
+        }
     }
 
     // ===== 范围词条读取器（IKKT3Y 排序） =====
@@ -162,7 +432,7 @@ public sealed class LexarborQuestionClientTests
             return Task.FromResult(new LexarborEntryPage(items, (int)Math.Ceiling(entries.Count / (double)size), entries.Count, entries.Count));
         }
 
-        public Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -292,26 +562,6 @@ public sealed class LexarborQuestionClientTests
         public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default) =>
             Task.FromException<LexarborEntryPage>(new LexarborCatalogException(CatalogUnavailable, retryable: true, "The vocabulary catalog is temporarily unavailable."));
 
-        public Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    }
-
-    internal sealed class StubHandler(HttpStatusCode status, string responseBody) : HttpMessageHandler
-    {
-        public Uri? LastRequestUri { get; private set; }
-
-        public string? LastMethod { get; private set; }
-
-        public string? LastRequestBody { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            LastRequestUri = request.RequestUri;
-            LastMethod = request.Method.Method;
-            if (request.Content is not null)
-            {
-                LastRequestBody = await request.Content.ReadAsStringAsync(cancellationToken);
-            }
-            return new HttpResponseMessage(status) { Content = new StringContent(responseBody, Encoding.UTF8, "application/json") };
-        }
+        public Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

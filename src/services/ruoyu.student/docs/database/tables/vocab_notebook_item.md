@@ -17,16 +17,20 @@
 | word_key | TEXT | NOT NULL | Lexarbor 单词比较键（与记忆卡相同） |
 | meaning_key | TEXT | NOT NULL | Lexarbor 释义比较键（与记忆卡相同） |
 | word / part_of_speech / meaning | TEXT | word、meaning NOT NULL | 显示快照 |
-| status | SMALLINT | NOT NULL | 1 = Ready（指向 Lexarbor 释义），2 = Pending（指向审核中的投稿） |
+| status | SMALLINT | NOT NULL | 1 = Ready（指向 Lexarbor 释义），2 = Pending（指向审核中的投稿），3 = Rejected (the submission was rejected; kept with the reason and not learned) |
 | book_id / word_id / meaning_id | TEXT | NULL | Ready 时的 Lexarbor 定位 |
-| submission_id | TEXT | NULL | Pending 时的 Lexarbor 投稿 ID |
+| submission_id | TEXT | NULL | Pending 时的 Lexarbor 投稿 ID; Rejected keeps the rejected submission's ID |
 | added_by | SMALLINT | NOT NULL | 1 = 学生，2 = 教师 |
 | added_by_teacher_id | UUID | NULL | 教师加入时的教师 ID |
 | added_at / updated_at | TIMESTAMPTZ | NOT NULL | 加入时间 / 更新时间 |
+| review_comment | TEXT | NULL | Lexarbor's reason for a rejected submission, or its note on a revised item, trimmed and at most 500 characters; null on other items or when none was given. Added by `AddVocabularyNotebookRejection` |
+| original_word / original_part_of_speech / original_meaning | TEXT | NULL | The revised mark: the text entered before review approved the submission with changed text; null on other items. Not backfilled. Added by `AddVocabularyNotebookRevision` |
 
 ## 约束与索引
 
-- `CK_vocab_notebook_item_location`：Ready 必须有三项定位且无投稿 ID；Pending 必须有投稿 ID 且无定位。
+- `CK_vocab_notebook_item_location`：Ready 必须有三项定位且无投稿 ID；Pending and Rejected need a submission ID and no location.
+- `CK_vocab_notebook_item_review_comment`: `review_comment` is null unless the status is Rejected, or the item is Ready with `original_word` set (a revised item).
+- `CK_vocab_notebook_item_original`: the three original columns are all null, or the item is Ready with `original_word` and `original_meaning` set.
 - `CK_vocab_notebook_item_added_by`：学生加入无教师 ID，教师加入必须有教师 ID。
 - 唯一索引 `IX_vocab_notebook_item_student_id_word_key_meaning_key`。
 - 索引 `IX_vocab_notebook_item_student_id_added_at`（按加入先后取新词）。

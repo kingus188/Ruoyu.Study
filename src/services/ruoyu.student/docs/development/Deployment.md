@@ -184,8 +184,9 @@ Student__Integration__Mistake__SourceHandoffsEnabled=false是严格bool启动快
 
 ## 填字母存储升级与回退
 
-Upgrading Student automatically includes FillLetters in eligible review draws. There is no
-post-upgrade activation step or replacement disable switch. The removed
+FillLetters reviews need no activation; since ADR-0028 Lexarbor decides when a review is FillLetters (see
+[On-demand learning questions](#on-demand-learning-questions)). There is no post-upgrade activation step or
+replacement disable switch. The removed
 `VocabularyLearning:FillLettersEnabled` key, including a leftover false environment value, is ignored.
 `VocabularyLearning:FillLettersSlowAnswerMs` remains an independent positive threshold (default 15000 ms).
 
@@ -219,6 +220,26 @@ a verified complete backup may a controlled Down remove this migration's columns
 restore NOT NULL choice fields. Other migration boundaries, including free review, still apply.
 Recovery must retain direction-3-capable readers/judgers or restore a verified complete backup
 during maintenance. See [migrations](../database/migrations.md#填字母存储迁移与回退) for schema and tests.
+
+## On-demand learning questions
+
+Since [ADR-0028](../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md), Student gets every new
+learning question from Lexarbor's `POST /api/vocabulary/learning-question` (anonymous internal API) and, for pending
+notebook submissions, `POST /integration/meaning-submissions/{id}/learning-question` (the integration identity above).
+There is no new Student setting, migration or data conversion.
+
+- **Order.** Deploy a Lexarbor build that contains these routes before the updated Student. The first such build is
+  Lexarbor commit `08610dd4` (pre-release `v0.1.8-rc.1`); record the first final release here when it exists. The test
+  environment script pulls Lexarbor `:latest` by default, so pin `LEXARBOR_IMAGE` to a compatible version until
+  `:latest` contains the routes.
+- **Wrong order.** An updated Student against an older Lexarbor answers 503 `VOCAB_CATALOG_UNAVAILABLE` for new
+  questions (a bare 404 from a missing route is never treated as a missing word) and writes nothing. Saved questions,
+  including pending ones, stay answerable.
+- **Rollback.** An older Student keeps working against the upgraded Lexarbor, because Lexarbor keeps its legacy
+  question routes. Roll Student back only to a version that can read direction 3 (see the fill-in-letters section
+  above); no data changes are needed.
+- **Verification.** Besides the Student suites, the change was checked with a real Lexarbor built from `08610dd4`
+  (SQLite, synthetic integration keys) against an isolated Student host on a disposable PostgreSQL database.
 
 ## 持续计划升级
 

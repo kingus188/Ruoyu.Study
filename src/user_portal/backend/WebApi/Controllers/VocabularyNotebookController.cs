@@ -9,6 +9,7 @@ namespace WebApi.Controllers;
 /// <summary>
 /// 学生生词本（ADR-0027）：校验当前账户可访问 studentId 后转发 Student；actor 固定为 student，
 /// 学生只能移除自己加入的词由 Student 判定。请求体只保留白名单字段。
+/// A rejected word can be edited and resubmitted, including one a teacher added; Student checks that it is rejected.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -42,11 +43,25 @@ public sealed class VocabularyNotebookController(
     {
         var (studentId, error) = await VerifyAsync(ct);
         if (error != null) return error;
-        var body = await BodyAsync(ct);
-        if (body == null) return Invalid();
+        var body = await BodyAsync(AddFields, ct);
+        if (body == null || !body.ContainsKey("word") || (!body.ContainsKey("meaningId") && !body.ContainsKey("meaning"))) return Invalid();
         body["actor"] = new JsonObject { ["type"] = "student" };
         return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
             $"students/{studentId}/notebook/items", body, ct));
+    }
+
+    /// <summary>Edits a rejected word: word and meaning are required, partOfSpeech is optional.</summary>
+    [HttpPost("items/{itemId}/resubmit")]
+    public async Task<IActionResult> ResubmitAsync(string itemId, CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        if (!Guid.TryParse(itemId, out var id) || id == Guid.Empty) return Invalid();
+        var body = await BodyAsync(ResubmitFields, ct);
+        if (body == null || !body.ContainsKey("word") || !body.ContainsKey("meaning")) return Invalid();
+        body["actor"] = new JsonObject { ["type"] = "student" };
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
+            $"students/{studentId}/notebook/items/{id}/resubmit", body, ct));
     }
 
     [HttpPost("items/{itemId}/remove")]
@@ -72,25 +87,30 @@ public sealed class VocabularyNotebookController(
         return (canonical.ToString(), null);
     }
 
-    private async Task<JsonObject?> BodyAsync(CancellationToken ct)
+    private static readonly HomeworkJsonParser.FieldDefinition[] AddFields =
+    [
+        new("word", HomeworkJsonParser.FieldType.String),
+        new("meaningId", HomeworkJsonParser.FieldType.String),
+        new("partOfSpeech", HomeworkJsonParser.FieldType.String),
+        new("meaning", HomeworkJsonParser.FieldType.String),
+    ];
+
+    private static readonly HomeworkJsonParser.FieldDefinition[] ResubmitFields =
+    [
+        new("word", HomeworkJsonParser.FieldType.String),
+        new("partOfSpeech", HomeworkJsonParser.FieldType.String),
+        new("meaning", HomeworkJsonParser.FieldType.String),
+    ];
+
+    /// <summary>Only the listed fields are kept; an invalid body, or fields repeated in another case, give null.</summary>
+    private async Task<JsonObject?> BodyAsync(HomeworkJsonParser.FieldDefinition[] fields, CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);
         var raw = await reader.ReadToEndAsync(ct);
-        var fields = new[]
-        {
-            new HomeworkJsonParser.FieldDefinition("word", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("meaningId", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("partOfSpeech", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("meaning", HomeworkJsonParser.FieldType.String),
-        };
         HomeworkJsonParser.ParseResult parsed;
         try { parsed = HomeworkJsonParser.Parse(raw, fields, false); }
         catch (ArgumentException) { return null; }
-        if (!parsed.IsValid || parsed.Normalized == null) return null;
-        var body = parsed.Normalized;
-        if (!body.ContainsKey("word")) return null;
-        if (!body.ContainsKey("meaningId") && !body.ContainsKey("meaning")) return null;
-        return body;
+        return parsed.IsValid ? parsed.Normalized : null;
     }
 
     private static IActionResult Fail(int status, string code, string message)

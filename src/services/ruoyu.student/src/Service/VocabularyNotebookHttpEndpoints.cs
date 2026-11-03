@@ -20,6 +20,7 @@ public static class VocabularyNotebookHttpEndpoints
         group.MapGet("/students/{studentId:guid}/notebook", List);
         group.MapPost("/students/{studentId:guid}/notebook/items", Add);
         group.MapPost("/students/{studentId:guid}/notebook/items/{itemId:guid}/remove", Remove);
+        group.MapPost("/students/{studentId:guid}/notebook/items/{itemId:guid}/resubmit", Resubmit);
         return app;
     }
 
@@ -82,6 +83,23 @@ public static class VocabularyNotebookHttpEndpoints
         }
     }
 
+    /// <summary>Edits a rejected item and submits it to Lexarbor again; either actor may resubmit any rejected item.</summary>
+    private static async Task<IResult> Resubmit(Guid studentId, Guid itemId, [FromBody] VocabNotebookResubmitRequest request,
+        VocabularyNotebookService service, CancellationToken cancellationToken)
+    {
+        if (!TryParseActor(request.Actor, out _, out var actorError)) return actorError;
+        try
+        {
+            var entry = await service.ResubmitAsync(studentId, itemId, request.Word, request.PartOfSpeech, request.Meaning, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = ToDto(entry) });
+        }
+        catch (Exception error) when (IsMapped(error))
+        {
+            return MapError(error);
+        }
+    }
+
     private static object ToDto(VocabNotebookEntry entry) => new
     {
         entry.Item.Id,
@@ -90,7 +108,17 @@ public static class VocabularyNotebookHttpEndpoints
         entry.Item.Word,
         entry.Item.PartOfSpeech,
         entry.Item.Meaning,
-        status = entry.Item.Status == VocabNotebookItemStatus.Pending ? "pending" : "ready",
+        status = entry.Item.Status switch
+        {
+            VocabNotebookItemStatus.Pending => "pending",
+            VocabNotebookItemStatus.Rejected => "rejected",
+            _ => "ready",
+        },
+        entry.Item.ReviewComment,
+        // The revised mark: what was entered before review changed the text; null on other items.
+        original = entry.Item.Original is { } original
+            ? new { original.Word, original.PartOfSpeech, original.Meaning }
+            : null,
         addedBy = entry.Item.AddedBy == VocabNotebookActorType.Teacher ? "teacher" : "student",
         entry.Item.AddedByTeacherId,
         entry.Item.AddedAt,
@@ -116,7 +144,7 @@ public static class VocabularyNotebookHttpEndpoints
 
     private static bool IsMapped(Exception error) => error is VocabStudentNotFoundException or VocabNotebookInvalidException
         or VocabNotebookItemNotFoundException or VocabNotebookMeaningNotFoundException or VocabNotebookRemovalForbiddenException
-        or VocabCatalogUnavailableException;
+        or VocabNotebookItemNotRejectedException or VocabCatalogUnavailableException;
 
     private static IResult MapError(Exception error) => error switch
     {
@@ -125,6 +153,7 @@ public static class VocabularyNotebookHttpEndpoints
         VocabNotebookItemNotFoundException => Error(404, "VOCAB_NOTEBOOK_ITEM_NOT_FOUND", error.Message),
         VocabNotebookMeaningNotFoundException => Error(404, "VOCAB_NOTEBOOK_MEANING_NOT_FOUND", error.Message),
         VocabNotebookRemovalForbiddenException => Error(403, "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", error.Message),
+        VocabNotebookItemNotRejectedException => Error(409, "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED", error.Message),
         _ => Error(503, "VOCAB_CATALOG_UNAVAILABLE", "The vocabulary catalog is temporarily unavailable."),
     };
 
@@ -153,4 +182,12 @@ public sealed class VocabNotebookAddRequest
 public sealed class VocabNotebookRemoveRequest
 {
     public VocabNotebookActorRequest? Actor { get; set; }
+}
+
+public sealed class VocabNotebookResubmitRequest
+{
+    public VocabNotebookActorRequest? Actor { get; set; }
+    public string? Word { get; set; }
+    public string? PartOfSpeech { get; set; }
+    public string? Meaning { get; set; }
 }

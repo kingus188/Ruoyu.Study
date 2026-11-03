@@ -21,7 +21,10 @@ public enum VocabSubmissionStatus
     Rejected,
 }
 
-/// <summary>A Lexarbor meaning submission (ADR-0027). Result fields are set once approved.</summary>
+/// <summary>
+/// A Lexarbor meaning submission (ADR-0027). Result fields are set once approved. ReviewComment is the reviewer's
+/// reason, which Lexarbor exposes only for a rejection or an approval that changed the definition; null otherwise.
+/// </summary>
 public sealed record VocabMeaningSubmission(
     string Id,
     VocabSubmissionStatus Status,
@@ -38,7 +41,8 @@ public sealed record VocabMeaningSubmission(
     string? ResultPartOfSpeech,
     string? ResultMeaning,
     string? ResultWordKey,
-    string? ResultMeaningKey);
+    string? ResultMeaningKey,
+    string? ReviewComment = null);
 
 /// <summary>
 /// Lexarbor 生词本端口（ADR-0027）：搜索已有释义、提交投稿、批量查询投稿状态。

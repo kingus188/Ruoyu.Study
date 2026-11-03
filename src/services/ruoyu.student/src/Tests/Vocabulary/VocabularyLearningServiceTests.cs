@@ -59,7 +59,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         new UnitOfWork(_dbContext),
         Options.Create(new VocabularyFsrsOptions()));
 
-    private VocabularyLearningService CreateService(VocabularyLearningOptions? options = null, Func<int, int>? pickIndex = null) => new(
+    private VocabularyLearningService CreateService(VocabularyLearningOptions? options = null) => new(
         new StudentProfileRepository(_dbContext),
         new VocabPlanRepository(_dbContext),
         new VocabPlanDayRepository(_dbContext),
@@ -71,8 +71,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         _scopeReader,
         _generator,
         new UnitOfWork(_dbContext),
-        Options.Create(options ?? new VocabularyLearningOptions()),
-        pickIndex: pickIndex ?? (_ => 0));
+        Options.Create(options ?? new VocabularyLearningOptions()));
 
     private async Task<VocabPlanModel> CreatePlanAsync(int dailyNewWords)
     {
@@ -106,18 +105,37 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DefaultConfigurationKeepsNewAndExtraQuestionsEnglishToChinese()
+    public async Task NewAndExtraWordsRequestNewModeAndKeepEnglishToChinese()
     {
         _scopeReader.Entries = [Entry("explode", "burst"), Entry("look after", "care")];
         var plan = await CreatePlanAsync(1);
-        var service = CreateService(new VocabularyLearningOptions(),
-            _ => throw new InvalidOperationException("New and extra words must not draw a review type."));
-        var first = (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
+        var first = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day)).Question!;
         Assert.Equal(VocabQuestionDirection.EnglishToChinese, first.Direction);
-        await service.AnswerAsync(first.Id, plan.StudentId, first.CorrectOptionId, false, 100, Day);
-        var extra = (await service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day)).Question!;
+        await _service.AnswerAsync(first.Id, plan.StudentId, first.CorrectOptionId, false, 100, Day);
+        var extra = (await _service.GetNextAsync(plan.StudentId, VocabQuestionMode.Extra, Day)).Question!;
+        Assert.Equal(VocabQuestionKind.Extra, extra.Kind);
         Assert.Equal(VocabQuestionDirection.EnglishToChinese, extra.Direction);
-        Assert.All(_generator.Requests, request => Assert.False(request.ChineseToEnglish));
+        Assert.Equal(2, _generator.Requests.Count);
+        Assert.All(_generator.Requests, request => Assert.Equal(VocabGenerationMode.New, request.Mode));
+        Assert.Equal(["wid-explode-burst", "wid-look after-care"], _generator.Requests.Select(request => request.WordId));
+        Assert.All(_generator.Requests, request => Assert.Equal("book-1", request.BookId));
+    }
+
+    [Theory]
+    [InlineData(VocabQuestionDirection.ChineseToEnglish)]
+    [InlineData(VocabQuestionDirection.FillLetters)]
+    public async Task NewModeAnswerWithAnotherTypeIsCatalogFailureWithoutWrites(VocabQuestionDirection direction)
+    {
+        _scopeReader.Entries = [Entry("explode", "burst")];
+        var plan = await CreatePlanAsync(1);
+        _generator.NewDirection = direction;
+
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => _service.GetNextAsync(plan.StudentId, VocabQuestionMode.New, Day));
+
+        _dbContext.ChangeTracker.Clear();
+        Assert.Empty(_dbContext.VocabIssuedQuestions);
+        Assert.Empty(_dbContext.VocabPlanDays);
+        Assert.Single(_generator.Requests);
     }
 
     // ===== 场景：学完当日新词 → 无范围内复习时当天完成 =====
@@ -460,7 +478,7 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
         var service = new VocabularyLearningService(
             new StudentProfileRepository(_dbContext), new VocabPlanRepository(_dbContext), new VocabPlanDayRepository(_dbContext),
             _questionRepo, new VocabAttemptRepository(_dbContext), new MemoryCardRepository(_dbContext), _memoryService, _planService,
-            reader, _generator, new UnitOfWork(_dbContext), Options.Create(new VocabularyLearningOptions()), pickIndex: _ => 0);
+            reader, _generator, new UnitOfWork(_dbContext), Options.Create(new VocabularyLearningOptions()));
         var plan = await _planService.CreateAsync(Guid.NewGuid(), VocabPlanActor.AsStudent(),
             [new VocabPlanSegment("book-a", ["ua1"]), new VocabPlanSegment("book-b", null)], 10);
 
@@ -524,6 +542,10 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
                 Assert.True(++count <= limit);
             }
         }
+        // The request mode follows the task kind: learning-group fill reviews requested in UI mode new are reviews.
+        Assert.Equal(seen.Count, _generator.Requests.Count);
+        Assert.All(_generator.Requests, request => Assert.Equal(
+            request.WordId.StartsWith("wid-new-", StringComparison.Ordinal) ? VocabGenerationMode.New : VocabGenerationMode.Review, request.Mode));
         var today = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.Equal(newCount, today.NewWordsLearned);
         Assert.Equal(newCount + fillCount, today.LearningCompleted);
@@ -978,6 +1000,9 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
 
         public bool Unavailable { get; set; }
 
+        /// <summary>Type returned for new-mode requests; a correct provider always returns EnglishToChinese.</summary>
+        public VocabQuestionDirection NewDirection { get; set; } = VocabQuestionDirection.EnglishToChinese;
+
         public Task<VocabGeneratedQuestion?> CreateAsync(VocabQuestionSpec spec, CancellationToken cancellationToken = default)
         {
             Requests.Add(spec);
@@ -995,11 +1020,14 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
             }
 
             var counter = _counter++;
-            var question = new VocabGeneratedQuestion(
-                $"prompt-{spec.WordId}-{spec.MeaningId}-{spec.ChineseToEnglish}",
-                Enumerable.Range(0, 4)
-                    .Select(index => new VocabGeneratedOption($"option-{counter}-{index}", index == 1))
-                    .ToList());
+            var direction = spec.Mode == VocabGenerationMode.New ? NewDirection : VocabQuestionDirection.EnglishToChinese;
+            var question = direction == VocabQuestionDirection.FillLetters
+                ? new VocabGeneratedQuestion(direction, $"prompt-{spec.WordId}", [], ["a", null, "c"], "abc")
+                : new VocabGeneratedQuestion(direction,
+                    $"prompt-{spec.WordId}-{spec.MeaningId}-{spec.Mode}",
+                    Enumerable.Range(0, 4)
+                        .Select(index => new VocabGeneratedOption($"option-{counter}-{index}", index == 1))
+                        .ToList());
             return Task.FromResult<VocabGeneratedQuestion?>(question);
         }
     }

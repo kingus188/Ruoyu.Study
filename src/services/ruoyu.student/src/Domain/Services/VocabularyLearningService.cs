@@ -45,7 +45,6 @@ public sealed partial class VocabularyLearningService
     private readonly IUnitOfWork _unitOfWork;
     private readonly VocabularyLearningOptions _options;
     private readonly ILogger<VocabularyLearningService>? _logger;
-    private readonly Func<int, int> _pickIndex;
     private readonly IVocabularyNotebookSource? _notebookSource;
 
     public VocabularyLearningService(
@@ -62,7 +61,6 @@ public sealed partial class VocabularyLearningService
         IUnitOfWork unitOfWork,
         IOptions<VocabularyLearningOptions> options,
         ILogger<VocabularyLearningService>? logger = null,
-        Func<int, int>? pickIndex = null,
         IVocabularyNotebookSource? notebookSource = null)
     {
         _notebookSource = notebookSource;
@@ -79,7 +77,6 @@ public sealed partial class VocabularyLearningService
         _unitOfWork = unitOfWork;
         _options = options.Value;
         _logger = logger;
-        _pickIndex = pickIndex ?? Random.Shared.Next;
     }
 
     // ===== 今日快照 =====
@@ -547,7 +544,7 @@ public sealed partial class VocabularyLearningService
                 }
 
                 var questions = await CreateQuestionsForMeaningsAsync(
-                    plan, kind, unlearned, VocabQuestionDirection.EnglishToChinese, now, cancellationToken).ConfigureAwait(false);
+                    plan, kind, unlearned, now, cancellationToken).ConfigureAwait(false);
                 if (questions.Count > 0)
                 {
                     return questions;
@@ -565,7 +562,6 @@ public sealed partial class VocabularyLearningService
         VocabPlanModel plan,
         VocabQuestionKind kind,
         IReadOnlyList<VocabularyPlanScopeEntry> meanings,
-        VocabQuestionDirection direction,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -575,7 +571,7 @@ public sealed partial class VocabularyLearningService
             var item = meanings[index];
             var issuedAt = now.AddTicks(10 * (index + 1));
             var unitId = item.UnitScoped ? item.Entry.UnitId : null;
-            var question = await CreateQuestionAsync(plan.StudentId, plan.Id, item.BookId, kind, item.Entry, direction, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
+            var question = await CreateQuestionAsync(plan.StudentId, plan.Id, item.BookId, kind, item.Entry, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
             if (question is not null)
             {
                 questions.Add(question);
@@ -585,18 +581,23 @@ public sealed partial class VocabularyLearningService
         return questions;
     }
 
+    /// <summary>
+    /// Requests one question for the exact target. The mode follows the saved kind: New and Extra
+    /// ask for new mode, Review for review mode. Lexarbor chooses the type; Student keeps its own
+    /// question and option IDs, association and timing.
+    /// </summary>
     private async Task<VocabIssuedQuestionModel?> CreateQuestionAsync(
         Guid studentId,
         Guid? planId,
         string bookId,
         VocabQuestionKind kind,
         VocabularyScopeEntry entry,
-        VocabQuestionDirection direction,
         string? unitId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, direction);
+        var mode = kind == VocabQuestionKind.Review ? VocabGenerationMode.Review : VocabGenerationMode.New;
+        var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, mode);
         var generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
         if (generated is null && unitId is not null)
         {
@@ -614,21 +615,8 @@ public sealed partial class VocabularyLearningService
             return null;
         }
 
-        if (direction == VocabQuestionDirection.FillLetters)
-        {
-            var answer = generated.Options.FirstOrDefault(option => option.IsCorrect)?.Text
-                ?? throw new VocabCatalogUnavailableException();
-            if (!LetterHiding.IsEligible(answer))
-            {
-                // Changed catalog content can disagree with the saved card key.
-                direction = (VocabQuestionDirection)(_pickIndex(2) + 1);
-                if (direction == VocabQuestionDirection.EnglishToChinese)
-                    return await CreateQuestionAsync(studentId, planId, bookId, kind, entry, direction, unitId, now, cancellationToken).ConfigureAwait(false);
-            }
-        }
-
         cancellationToken.ThrowIfCancellationRequested();
-        return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, direction, unitId, generated, now);
+        return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, unitId, mode, generated, now);
     }
 
     private VocabIssuedQuestionModel BuildIssuedQuestion(
@@ -637,13 +625,22 @@ public sealed partial class VocabularyLearningService
         string bookId,
         VocabQuestionKind kind,
         VocabularyScopeEntry entry,
-        VocabQuestionDirection direction,
         string? unitId,
+        VocabGenerationMode mode,
         VocabGeneratedQuestion generated,
         DateTimeOffset now)
     {
+        var direction = generated.Direction;
         var fillLetters = direction == VocabQuestionDirection.FillLetters;
-        // Only choice questions retain options; fill-in-letters keeps the answer and pattern.
+        // The adapter validates the provider contract; these guards keep an impossible shape out of storage.
+        if (direction is not (VocabQuestionDirection.EnglishToChinese or VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters)
+            || (mode == VocabGenerationMode.New && direction != VocabQuestionDirection.EnglishToChinese)
+            || (fillLetters && (generated.Options.Count != 0 || generated.Pattern is not { Count: > 0 } || string.IsNullOrEmpty(generated.AnswerWord))))
+        {
+            throw new VocabCatalogUnavailableException();
+        }
+
+        // Only choice questions retain options; fill-in-letters keeps the received answer and pattern.
         var options = fillLetters ? [] : generated.Options
             .Select(option => new VocabQuestionOption(Guid.NewGuid(), option.Text))
             .ToList();
@@ -656,7 +653,7 @@ public sealed partial class VocabularyLearningService
                 break;
             }
         }
-        if (correctIndex < 0 || (!fillLetters && options.Count < 2))
+        if (!fillLetters && (correctIndex < 0 || options.Count < 2))
         {
             throw new VocabCatalogUnavailableException();
         }
@@ -677,8 +674,8 @@ public sealed partial class VocabularyLearningService
             Prompt = generated.Prompt,
             Options = options,
             CorrectOptionId = fillLetters ? null : options[correctIndex].OptionId,
-            AnswerWord = fillLetters ? generated.Options[correctIndex].Text : null,
-            LetterPattern = fillLetters ? LetterHiding.Create(generated.Options[correctIndex].Text, _pickIndex) : null,
+            AnswerWord = fillLetters ? generated.AnswerWord : null,
+            LetterPattern = fillLetters ? generated.Pattern!.ToList() : null,
             IssuedAt = now,
             ExpiresAt = now.AddMinutes(_options.QuestionExpiryMinutes),
             AnsweredAt = null,
@@ -687,7 +684,7 @@ public sealed partial class VocabularyLearningService
 
     /// <summary>
     /// Free review scans all due cards in order, independently of daily assignments.
-    /// The saved target is reused; eligible reviews use three directions.
+    /// The saved target is reused in review mode; Lexarbor chooses the question type.
     /// </summary>
     private async Task<VocabNextQuestionOutcome> ServeNextReviewAsync(
         Guid studentId, Guid? planId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -707,9 +704,7 @@ public sealed partial class VocabularyLearningService
                 if (latest is null || string.IsNullOrWhiteSpace(latest.BookId)
                     || string.IsNullOrWhiteSpace(latest.WordId) || string.IsNullOrWhiteSpace(latest.MeaningId)) continue;
                 var entry = new VocabularyScopeEntry(latest.WordId, card.WordKey, latest.MeaningId, card.MeaningKey, null);
-                var typeCount = LetterHiding.IsEligible(card.WordKey) ? 3 : 2;
-                var direction = (VocabQuestionDirection)(_pickIndex(typeCount) + 1);
-                var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, direction, null, now, cancellationToken).ConfigureAwait(false);
+                var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, null, now, cancellationToken).ConfigureAwait(false);
                 if (question is null) continue;
                 cancellationToken.ThrowIfCancellationRequested();
                 await _questionRepository.AddRangeAsync([question], cancellationToken).ConfigureAwait(false);

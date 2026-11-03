@@ -1,7 +1,10 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
+using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
@@ -54,6 +57,35 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         if (entity is not null) _dbContext.VocabNotebookItems.Remove(entity);
     }
 
+    public async Task<T> InRepeatableReadAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default)
+    {
+        // The in-memory provider used by the service tests has no transactions; PostgreSQL always opens one.
+        await using var transaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false)
+            : null;
+        T result;
+        try
+        {
+            result = await work().ConfigureAwait(false);
+        }
+        catch (Exception error) when (IsWriteConflict(error))
+        {
+            _dbContext.ChangeTracker.Clear();
+            throw new VocabNotebookWriteConflictException();
+        }
+
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    private static bool IsWriteConflict(Exception error)
+    {
+        // Npgsql's execution strategy wraps a transient failure, such as a serialization failure, in InvalidOperationException.
+        var update = error as DbUpdateException ?? (error as InvalidOperationException)?.InnerException as DbUpdateException;
+        return update is DbUpdateConcurrencyException
+            || update?.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure };
+    }
+
     private static VocabNotebookItemModel ToModel(VocabNotebookItemEntity entity) => new()
     {
         Id = entity.Id,
@@ -68,6 +100,10 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         WordId = entity.WordId,
         MeaningId = entity.MeaningId,
         SubmissionId = entity.SubmissionId,
+        ReviewComment = entity.ReviewComment,
+        Original = entity.OriginalWord is null || entity.OriginalMeaning is null
+            ? null
+            : new VocabNotebookOriginal(entity.OriginalWord, entity.OriginalPartOfSpeech, entity.OriginalMeaning),
         AddedBy = (VocabNotebookActorType)entity.AddedBy,
         AddedByTeacherId = entity.AddedByTeacherId,
         AddedAt = entity.AddedAt,
@@ -88,6 +124,10 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         entity.WordId = item.WordId;
         entity.MeaningId = item.MeaningId;
         entity.SubmissionId = item.SubmissionId;
+        entity.ReviewComment = item.ReviewComment;
+        entity.OriginalWord = item.Original?.Word;
+        entity.OriginalPartOfSpeech = item.Original?.PartOfSpeech;
+        entity.OriginalMeaning = item.Original?.Meaning;
         entity.AddedBy = (short)item.AddedBy;
         entity.AddedByTeacherId = item.AddedByTeacherId;
         entity.AddedAt = item.AddedAt;

@@ -8,12 +8,6 @@ public static class VocabularyCatalogErrorCodes
     public const string UnitNotFound = "VOCAB_UNIT_NOT_FOUND";
     public const string AudioUnavailable = "VOCAB_AUDIO_UNAVAILABLE";
     public const string CatalogUnavailable = "VOCAB_CATALOG_UNAVAILABLE";
-
-    /// <summary>出题接口 404：词/词义不属于该书，或 unitId 缺失/属其他书（Lexarbor 不区分）。</summary>
-    public const string QuestionTargetNotFound = "VOCAB_QUESTION_TARGET_NOT_FOUND";
-
-    /// <summary>出题接口 422：单元内同类候选不足（Lexarbor 不自动回退整书，调用方决定重试）。</summary>
-    public const string QuestionCandidatesInsufficient = "VOCAB_QUESTION_INSUFFICIENT_CANDIDATES";
 }
 
 /// <summary>
