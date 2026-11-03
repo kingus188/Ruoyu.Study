@@ -35,7 +35,7 @@
         <label>单词或短语<input v-model="draft.word" maxlength="100" required /></label>
         <label>词性<input v-model="draft.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
         <label>中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
-        <p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习。全新单词审核通过前没有音标和发音。</p>
+        <p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
           <button type="submit" class="primary" :disabled="saving || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
           <button type="button" :disabled="saving" @click="showSubmit = false">取消</button>
@@ -45,7 +45,7 @@
       <p v-if="error" class="status error" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
       <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
-        <li v-for="item in items" :key="item.id">
+        <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
           <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small></span>
           <span class="badges">
             <span v-if="item.status === 'pending'" class="badge pending">审核中</span>
@@ -53,7 +53,19 @@
             <span v-if="item.learned" class="badge learned">已学</span>
             <span v-if="item.addedBy === 'teacher'" class="badge teacher">老师加入</span>
           </span>
+          <button v-if="item.status === 'rejected' && editing !== item.id" type="button" class="link" :disabled="saving" :aria-label="`修改并重新提交 ${item.word}`" @click="openResubmit(item)">修改并重新提交</button>
           <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
+          <form v-if="editing === item.id" class="submit resubmit" :aria-label="`修改 ${item.word}`" @submit.prevent="resubmit(item)">
+            <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
+            <label>词性<input v-model="edit.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
+            <label>中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
+            <p class="hint">修改后重新提交给管理员审核，审核前就可以先学。</p>
+            <p v-if="editError" class="status error" role="alert">{{ editError }}</p>
+            <div class="actions">
+              <button type="submit" class="primary" :disabled="saving || !edit.word.trim() || !edit.meaning.trim()">重新提交</button>
+              <button type="button" :disabled="saving" @click="editing = ''">取消</button>
+            </div>
+          </form>
         </li>
       </ul>
       <p v-else-if="ready" class="status">生词本还是空的，搜索单词加入吧。</p>
@@ -75,6 +87,9 @@ const items = ref<Item[]>([]), matches = ref<Match[]>([])
 const ready = ref(false), loading = ref(false), saving = ref(false), searching = ref(false), searched = ref(false), showSubmit = ref(false)
 const error = ref(''), searchError = ref(''), notice = ref(''), keyword = ref(''), searchedKeyword = ref('')
 const draft = reactive({ word: '', partOfSpeech: '', meaning: '' })
+// The rejected item being edited for resubmission (its id, or '' when no form is open).
+const editing = ref(''), editError = ref('')
+const edit = reactive({ word: '', partOfSpeech: '', meaning: '' })
 let generation = 0, request: AbortController | null = null, searchRequest: AbortController | null = null
 
 const student = () => encodeURIComponent(props.studentId)
@@ -171,6 +186,28 @@ async function submit() {
   if (!error.value) showSubmit.value = false
 }
 
+function openResubmit(item: Item) {
+  edit.word = item.word; edit.partOfSpeech = item.partOfSpeech ?? ''; edit.meaning = item.meaning
+  editError.value = ''; notice.value = ''; editing.value = item.id
+}
+
+// Either the student or a teacher may resubmit any rejected word; on failure the form stays open with the message.
+async function resubmit(item: Item) {
+  const word = edit.word.trim(), meaning = edit.meaning.trim(), partOfSpeech = edit.partOfSpeech.trim()
+  if (!word || !meaning) return
+  saving.value = true; notice.value = ''; editError.value = ''
+  try {
+    const entry = await call<Item>(url(`items/${encodeURIComponent(item.id)}/resubmit`), { method: 'POST', body: JSON.stringify({ word, meaning, ...(partOfSpeech ? { partOfSpeech } : {}) }), headers: { 'Content-Type': 'application/json' } })
+    editing.value = ''
+    notice.value = entry?.status === 'ready' ? `已重新提交「${word}」，已通过审核` : `已重新提交「${word}」，审核前就可以先学`
+    await load()
+  } catch (failure) {
+    editError.value = failure instanceof Error ? failure.message : '重新提交失败，请重试'
+  } finally {
+    saving.value = false
+  }
+}
+
 async function remove(item: Item) {
   saving.value = true; notice.value = ''; error.value = ''
   try {
@@ -184,7 +221,7 @@ async function remove(item: Item) {
 }
 
 watch(() => props.studentId, () => {
-  items.value = []; matches.value = []; ready.value = false; searched.value = false; showSubmit.value = false
+  items.value = []; matches.value = []; ready.value = false; searched.value = false; showSubmit.value = false; editing.value = ''; editError.value = ''
   keyword.value = ''; notice.value = ''; searchError.value = ''
   void load()
 }, { immediate: true })
@@ -220,6 +257,8 @@ input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--col
 .badge.learned { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .badge.teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 .actions { display: flex; gap: 8px; }
+.items li.editing { flex-wrap: wrap; }
+.resubmit { flex-basis: 100%; }
 button { font: inherit; font-size: 13px; flex-shrink: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); padding: 8px 14px; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface-elevated); font-weight: 600; }

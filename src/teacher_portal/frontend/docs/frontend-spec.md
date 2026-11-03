@@ -257,7 +257,7 @@ PortalShell（共享布局）
 
 易错词组件（目前不在任何页面挂载）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 
-学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，从“管理”打开抽屉后切换；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；rejected words show a 未通过 badge and the reason as plain text；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
+学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，从“管理”打开抽屉后切换；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；rejected words show a 未通过 badge and the reason as plain text and can be edited and resubmitted in an inline form；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
 
 ### 4.6 计划进度与打卡统计
 

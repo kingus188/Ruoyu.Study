@@ -12,13 +12,16 @@
 | `GET /api/admin/vocabulary/notebook/search?keyword=` | 搜索 Lexarbor 全库释义（只校验英语教师身份） |
 | `POST /api/admin/vocabulary/students/{studentId}/notebook/items` | `{word, meaningId}` 引用已有释义，或 `{word, meaning, partOfSpeech?}` 提交新释义审核 |
 | `POST /api/admin/vocabulary/students/{studentId}/notebook/items/{itemId}/remove` | 移除任何条目 |
+| `POST /api/admin/vocabulary/students/{studentId}/notebook/items/{itemId}/resubmit` | `{word, meaning, partOfSpeech?}`: edit any rejected word of the student and submit it for review again |
 
 教师再次加入学生已加入的词，条目改为教师加入，学生之后不能移除。错误码 `VOCAB_NOTEBOOK_INVALID`、`VOCAB_NOTEBOOK_ITEM_NOT_FOUND`、`VOCAB_NOTEBOOK_MEANING_NOT_FOUND`、`VOCAB_STUDENT_NOT_FOUND`、`VOCAB_CATALOG_UNAVAILABLE` 保留并换成固定中文提示，其余失败为 503 `VOCAB_SERVICE_UNAVAILABLE`。
 
+For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpeech` and `meaning`; `word` and `meaning` are required. An invalid request answers 400 without calling Student. 409 `VOCAB_NOTEBOOK_ITEM_NOT_REJECTED` is kept, with the message 这个词已不需要重新提交，请刷新.
+
 ## 页面
 
-入口在「日常」背单词名单：点学生行（或行内“调整 / 开启”）打开该学生的抽屉，切到「生词本」标签（共享组件 `VocabularyNotebook`，`teacher` 模式），只对英语教师显示；教师可以搜索加词、提交新释义和移除任何条目。A rejected word stays in the list with a 未通过 badge and the reviewer's reason, or 审核未通过，未说明原因 when there is none; the teacher can remove it, or add the catalog meaning or submit again to replace it. The list passes Student's `data` through unchanged, including `status: "rejected"` and `reviewComment`.
+入口在「日常」背单词名单：点学生行（或行内“调整 / 开启”）打开该学生的抽屉，切到「生词本」标签（共享组件 `VocabularyNotebook`，`teacher` 模式），只对英语教师显示；教师可以搜索加词、提交新释义和移除任何条目。A rejected word stays in the list with a 未通过 badge and the reviewer's reason, or 审核未通过，未说明原因 when there is none; the teacher can remove it, or add the catalog meaning or submit again to replace it. 修改并重新提交 opens a form under the word, prefilled with its text. On success the list reloads; on failure the form stays open with the message. The word keeps who added it. The list passes Student's `data` through unchanged, including `status: "rejected"` and `reviewComment`.
 
 ## 验证
 
-`src/teacher_portal/backend/Tests/VocabularyNotebookBoundaryTests.cs` 覆盖未登录、非教师、非英语、非管辖学生不调用 Student，非法请求 400，写入的 teacher actor 与错误映射；前端见 `tests/frontend/vocabulary-notebook.test.cjs`。
+`src/teacher_portal/backend/Tests/VocabularyNotebookBoundaryTests.cs` 覆盖未登录、非教师、非英语、非管辖学生不调用 Student，非法请求 400，写入的 teacher actor 与错误映射 (resubmit included)；前端见 `tests/frontend/vocabulary-notebook.test.cjs`。

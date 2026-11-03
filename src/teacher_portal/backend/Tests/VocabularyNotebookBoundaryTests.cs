@@ -24,7 +24,10 @@ using Xunit;
 
 namespace TeacherWebApi.Tests;
 
-/// <summary>ADR-0027 教师管理学生生词本：只有管辖该学生的英语教师可访问，写入以 teacher actor 转发。</summary>
+/// <summary>
+/// ADR-0027 教师管理学生生词本：只有管辖该学生的英语教师可访问，写入以 teacher actor 转发。
+/// The resubmit route needs word and meaning, forwards only word, partOfSpeech and meaning, and maps the new 409 code.
+/// </summary>
 public sealed class VocabularyNotebookBoundaryTests
 {
     private static readonly Guid Teacher = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -49,6 +52,7 @@ public sealed class VocabularyNotebookBoundaryTests
         ((int)(await client.GetAsync($"/api/admin/vocabulary/students/{Student}/notebook")).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode).Should().Be(status);
+        ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
         if (scenario != "unmanaged")
             ((int)(await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=apple")).StatusCode).Should().Be(status);
         factory.Calls.Should().BeEmpty();
@@ -67,6 +71,21 @@ public sealed class VocabularyNotebookBoundaryTests
         (await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await client.GetAsync("/api/admin/vocabulary/students/garbage/notebook")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/garbage/remove", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/garbage/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/admin/vocabulary/students/garbage/notebook/items/{Item}/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Calls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{\"word\":\"a\",\"meaningId\":\"m1\"}")]
+    [InlineData("{\"word\":\"a\",\"meaning\":1}")]
+    [InlineData("{\"word\":\"a\",\"meaning\":\"b\",\"WORD\":\"c\"}")]
+    public async Task InvalidResubmitsNeverReachStudentAsync(string body)
+    {
+        using var factory = new Factory();
+        using var client = factory.Client();
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json(body))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         factory.Calls.Should().BeEmpty();
     }
 
@@ -80,18 +99,23 @@ public sealed class VocabularyNotebookBoundaryTests
         (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items",
             Json("{\"word\":\"apple\",\"meaningId\":\"m1\",\"actor\":{\"type\":\"student\"}}"))).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit",
+            Json("{\"word\":\"qwzx\",\"partOfSpeech\":\"n.\",\"meaning\":\"乱码\",\"meaningId\":\"m1\",\"actor\":{\"type\":\"student\"}}"))).StatusCode.Should().Be(HttpStatusCode.OK);
 
         factory.Calls.Should().Equal(
             $"/api/vocabulary/students/{Student}/notebook",
             "/api/vocabulary/notebook/search?keyword=Seren",
             $"/api/vocabulary/students/{Student}/notebook/items",
-            $"/api/vocabulary/students/{Student}/notebook/items/{Item}/remove");
+            $"/api/vocabulary/students/{Student}/notebook/items/{Item}/remove",
+            $"/api/vocabulary/students/{Student}/notebook/items/{Item}/resubmit");
         foreach (var body in factory.Bodies)
         {
             body!["actor"]!["type"]!.GetValue<string>().Should().Be("teacher");
             body["actor"]!["teacherId"]!.GetValue<string>().Should().Be(Teacher.ToString());
         }
-        factory.Bodies.Should().HaveCount(2);
+        factory.Bodies.Should().HaveCount(3);
+        factory.Bodies[2]!.Select(field => field.Key).Should().BeEquivalentTo("word", "partOfSpeech", "meaning", "actor");
+        factory.Bodies[2]!["meaning"]!.GetValue<string>().Should().Be("乱码");
         factory.CredentialSeen.Should().BeFalse();
     }
 
@@ -109,6 +133,23 @@ public sealed class VocabularyNotebookBoundaryTests
         var response = await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"));
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_NOTEBOOK_ITEM_NOT_FOUND").And.NotContain("secret");
+    }
+
+    [Fact]
+    public async Task AWordThatIsNoLongerRejectedIsMappedWithoutUpstreamTextAsync()
+    {
+        using var factory = new Factory
+        {
+            Reply = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Conflict)
+            {
+                Content = new StringContent("{\"success\":false,\"code\":\"VOCAB_NOTEBOOK_ITEM_NOT_REJECTED\",\"message\":\"secret\"}")
+            })
+        };
+        using var client = factory.Client();
+        var response = await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"));
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_NOTEBOOK_ITEM_NOT_REJECTED")
+            .And.Contain("这个词已不需要重新提交，请刷新").And.NotContain("secret");
     }
 
     private sealed class Factory : WebApplicationFactory<Program>

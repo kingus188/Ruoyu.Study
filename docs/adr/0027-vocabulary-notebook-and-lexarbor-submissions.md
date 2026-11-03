@@ -4,6 +4,7 @@
 - 日期：2026-11-01
 - 上下文：Vocabulary Learning / Teaching Staff / 外部 Lexarbor
 - Amended 2026-11-03 ([#IKSFVY](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSFVY)): a rejected submission keeps the notebook item with Lexarbor's reason instead of removing it silently. The reason comes from Lexarbor's review outcome metadata ([Lexarbor#350](https://github.com/philfanzhou/Lexarbor/issues/350)).
+- Amended 2026-11-03 ([#IKSFVZ](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSFVZ)): the student or a teacher of that student can edit a rejected item's word, part of speech and meaning and resubmit it for review.
 - 修订范围：ADR-0019 第 3 条「Student 对 Lexarbor 只读匿名调用、不新增服务凭据」，仅对本 ADR 的投稿接口放开；其余 Lexarbor 边界、不可用语义与内容可变规则继续适用。ADR-0026 的「必须有新词范围」不变，本 ADR 只在新词来源前增加生词本。
 
 ## 背景
@@ -22,6 +23,7 @@
 - 管理员审核时可以修改释义，并为全新单词补音标、上传发音。拼写已存在的词直接复用已有音标和发音；全新单词在审核前没有音标和发音按钮。
 - 审核通过且释义文字未改：条目改为引用正式释义，学习无缝延续。释义文字被改：按 ADR-0019「释义文字变化视为新词义」，条目改指新词义，原卡保留为历史、不再出题。
 - Rejected: the item stays in the notebook as rejected, with Lexarbor's reason (the administrator may leave it empty; the student and teacher then see a generic "not approved" line). It keeps its submission ID, snapshot, who added it and when, and is never learned again; a card already learned stays as history and gets no new questions. Adding the same meaning from the catalog, or submitting the same text again (Lexarbor answers with a new pending submission), turns the item back into a ready or pending one and clears the reason. Ranking for one key: ready > pending > rejected.
+- Edit and resubmit: the student, or an English teacher who manages the student, can change a rejected item's word, part of speech and meaning and submit it to Lexarbor again, whoever added it. Unchanged text may be resubmitted too. The item keeps who added it and when; it becomes pending with the new submission (or ready if Lexarbor approves it at once), and the reason is cleared. When the edited text has a different key, the rejected item is replaced by the item for the new key, merged by the ranking above. Only rejected items can be edited this way; pending and ready items cannot, and there is no human appeal flow. Another student's item that shared the rejected submission is not affected.
 - 删除权限：学生只能移除自己加入的条目；教师可以移除该学生的任何条目。条目已存在时教师再次加入，加入方改为教师，学生之后不能移除；学生再次加入教师加的条目不改变什么。移除只影响生词本，记忆卡、复习和 Lexarbor 内容都不变。
 - 学习方式：今日学习组的新词名额先给生词本中尚无记忆卡的词义（按加入先后、按单词计数），不足 N 再从 Plan Scope 取新词，再不足用已学词补位；Extra Learning Batch 取新词时用同一顺序。生词本不是 Plan Scope 的一段，不计入计划总词数与 Learning Progress；掌握后照常计入 Vocabulary Size。没有 Active 计划时不能学生词本里的新词（沿用 ADR-0026），只能自由复习到期卡。
 - 已经学过的词义加入生词本只出现在清单里，不会重新当新词学。
@@ -55,6 +57,7 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 
 - User Portal 从 JWT 解析 Account 并校验 studentId 后转发，学生只能操作自己的生词本。
 - Teacher Portal 校验教师身份、英语学科与管辖学生后转发（ADR-0019 第 5 条），教师可查看、加词、移除。
+- Both portals forward the resubmission of a rejected item with the same checks (the student's own notebook, or a managed English student).
 
 ## 方案取舍
 
@@ -91,5 +94,6 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - 选词：今日学习组和继续学习批次中生词先于 Plan Scope；已有卡的词义不当新词；生词不计入 Learning Progress。
 - 审核结果：通过未改、通过改字（新卡、旧卡停止出题）。
 - Rejection: the item stays rejected with the trimmed reason (or none), its submission ID, snapshot and adder; it is not a new word and its card and attempts are unchanged; a shared submission rejects every student's item; the removal rule is unchanged; a catalog add or a new submission for the same key replaces the rejected state. The schema upgrade, stamped repair and refused downgrade run on PostgreSQL.
+- Edit and resubmit: unchanged text creates a new submission and the item becomes pending (or ready when approved at once) and is learned again; changed text merges into an existing key by the ranking; who added the item and when are kept; only a rejected item of that student can be resubmitted; another student's shared rejection is unchanged; a request that loses a race answers 409 without changing the winner's state.
 - Lexarbor 不可用时 503 且无状态变化。
 

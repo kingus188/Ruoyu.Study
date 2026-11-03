@@ -13,6 +13,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// ADR-0027 学生生词本：引用已有释义、投稿、审核结果同步、删除权限，以及生词本条目
 /// 先于 Plan Scope 成为当日新词（InMemory，伪造 Lexarbor 端口）。
 /// Rejected submissions stay as rejected items with the reason, are never learned, and rank below pending and ready.
+/// A rejected item can be edited and resubmitted by either actor; the race paths on PostgreSQL are in VocabularyNotebookResubmitPostgresTests.
 /// </summary>
 public sealed class VocabularyNotebookServiceTests : IDisposable
 {
@@ -222,6 +223,173 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ResubmittingUnchangedText_CreatesANewSubmission_AndTheItemIsLearnedAgain()
+    {
+        var rejected = await RejectedAsync(Teacher, "qwzx", "n.", "乱码", "不是英文单词");
+        _catalog.NextSubmissionSuffix = "-2";
+
+        var entry = await _service.ResubmitAsync(_studentId, rejected.Id, " qwzx ", "n.", " 乱码 ");
+
+        Assert.Equal(["sub-qwzx", "sub-qwzx-2"], _catalog.Submitted);
+        Assert.Equal((rejected.Id, VocabNotebookItemStatus.Pending, "sub-qwzx-2"), (entry.Item.Id, entry.Item.Status, entry.Item.SubmissionId));
+        Assert.Null(entry.Item.ReviewComment);
+        Assert.Equal((VocabNotebookActorType.Teacher, (Guid?)_teacherId, rejected.AddedAt),
+            (entry.Item.AddedBy, entry.Item.AddedByTeacherId, entry.Item.AddedAt));
+        var listed = Assert.Single(await _service.ListAsync(_studentId)).Item;
+        Assert.Equal((rejected.Id, VocabNotebookItemStatus.Pending, "sub-qwzx-2", (string?)null),
+            (listed.Id, listed.Status, listed.SubmissionId, listed.ReviewComment));
+        Assert.Equal("sub-qwzx-2", Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId)).Entry.WordId);
+    }
+
+    [Fact]
+    public async Task AStudentMayResubmitATeacherAddedWord_AndATeacherAStudentAddedOne()
+    {
+        var teachers = await RejectedAsync(Teacher, "qwzx", null, "乱码", null);
+        var own = await RejectedAsync(VocabNotebookActor.AsStudent(), "zxqw", null, "乱码", null);
+
+        await _service.ResubmitAsync(_studentId, teachers.Id, "qwzx", null, "乱码");
+        await _service.ResubmitAsync(_studentId, own.Id, "zxqw", null, "乱码");
+
+        var items = (await _service.ListAsync(_studentId)).ToDictionary(entry => entry.Item.WordKey, entry => entry.Item);
+        Assert.Equal((VocabNotebookItemStatus.Pending, VocabNotebookActorType.Teacher), (items["qwzx"].Status, items["qwzx"].AddedBy));
+        Assert.Equal((VocabNotebookItemStatus.Pending, VocabNotebookActorType.Student), (items["zxqw"].Status, items["zxqw"].AddedBy));
+    }
+
+    [Fact]
+    public async Task AResubmissionApprovedAtOnce_BecomesReadyAtTheApprovedMeaning()
+    {
+        var rejected = await RejectedAsync(VocabNotebookActor.AsStudent(), "zeal", null, "热情", "请写完整释义");
+        _catalog.ApproveOnSubmit = true;
+
+        var entry = await _service.ResubmitAsync(_studentId, rejected.Id, "zeal", "n.", "热情");
+
+        Assert.Equal((rejected.Id, VocabNotebookItemStatus.Ready), (entry.Item.Id, entry.Item.Status));
+        Assert.Equal(("book-s", "wid-zeal", "mid-热情", (string?)null), (entry.Item.BookId, entry.Item.WordId, entry.Item.MeaningId, entry.Item.SubmissionId));
+        Assert.Null(entry.Item.ReviewComment);
+        Assert.Equal("book-s", Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId)).BookId);
+    }
+
+    [Fact]
+    public async Task ChangedTextMovesTheItemToTheNewKey_AndKeepsWhoAddedItAndWhen()
+    {
+        var rejected = await RejectedAsync(Teacher, "gonna", "v.", "将要", "口语缩写");
+
+        var entry = await _service.ResubmitAsync(_studentId, rejected.Id, "going to", "v.", "将要");
+
+        Assert.NotEqual(rejected.Id, entry.Item.Id);
+        Assert.Equal((new CardKey("going to", "将要"), VocabNotebookItemStatus.Pending, "sub-going to"), (entry.Item.Key, entry.Item.Status, entry.Item.SubmissionId));
+        Assert.Equal((VocabNotebookActorType.Teacher, (Guid?)_teacherId, rejected.AddedAt),
+            (entry.Item.AddedBy, entry.Item.AddedByTeacherId, entry.Item.AddedAt));
+        Assert.Equal(entry.Item.Id, Assert.Single(await _service.ListAsync(_studentId)).Item.Id);
+    }
+
+    [Fact]
+    public async Task ChangedTextLandingOnAnExistingKey_MergesByTheExistingRules()
+    {
+        _catalog.Meanings.Add(Meaning("apple", "苹果"));
+        var rejected = await RejectedAsync(Teacher, "aple", "n.", "苹果", "拼写错误");
+        var existing = await _service.AddExistingAsync(_studentId, VocabNotebookActor.AsStudent(), "apple", "mid-apple");
+        Assert.True(existing.Item.AddedAt > rejected.AddedAt);
+
+        var entry = await _service.ResubmitAsync(_studentId, rejected.Id, "apple", "n.", "苹果");
+
+        // ready outranks the new pending submission; the teacher's addition wins and the earliest time stays.
+        Assert.Equal((existing.Item.Id, VocabNotebookItemStatus.Ready, "mid-apple", (string?)null),
+            (entry.Item.Id, entry.Item.Status, entry.Item.MeaningId, entry.Item.SubmissionId));
+        Assert.Equal((VocabNotebookActorType.Teacher, (Guid?)_teacherId, rejected.AddedAt),
+            (entry.Item.AddedBy, entry.Item.AddedByTeacherId, entry.Item.AddedAt));
+        var listed = Assert.Single(await _service.ListAsync(_studentId)).Item;
+        Assert.Equal((existing.Item.Id, VocabNotebookItemStatus.Ready, VocabNotebookActorType.Teacher), (listed.Id, listed.Status, listed.AddedBy));
+    }
+
+    [Fact]
+    public async Task OnlyTheStudentsOwnRejectedItemCanBeResubmitted()
+    {
+        var other = Guid.NewGuid();
+        _dbContext.StudentProfiles.Add(new StudentProfileEntity { Id = other, Name = "t" });
+        await _dbContext.SaveChangesAsync();
+        var rejected = await RejectedAsync(VocabNotebookActor.AsStudent(), "qwzx", null, "乱码", "不是英文单词");
+        var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
+        var submitted = _catalog.Submitted.Count;
+
+        await Assert.ThrowsAsync<VocabNotebookItemNotRejectedException>(
+            () => _service.ResubmitAsync(_studentId, pending.Item.Id, "serendipity", "n.", "意外发现"));
+        await Assert.ThrowsAsync<VocabNotebookItemNotFoundException>(() => _service.ResubmitAsync(other, rejected.Id, "qwzx", null, "乱码"));
+        await Assert.ThrowsAsync<VocabNotebookItemNotFoundException>(() => _service.ResubmitAsync(_studentId, Guid.NewGuid(), "qwzx", null, "乱码"));
+        await Assert.ThrowsAsync<VocabStudentNotFoundException>(() => _service.ResubmitAsync(Guid.NewGuid(), rejected.Id, "qwzx", null, "乱码"));
+        await Assert.ThrowsAsync<VocabNotebookInvalidException>(() => _service.ResubmitAsync(_studentId, rejected.Id, " ", null, "乱码"));
+        await Assert.ThrowsAsync<VocabNotebookInvalidException>(() => _service.ResubmitAsync(_studentId, rejected.Id, "qwzx", null, new string('x', 501)));
+        await Assert.ThrowsAsync<VocabNotebookInvalidException>(() => _service.ResubmitAsync(_studentId, rejected.Id, "qwzx", new string('x', 33), "乱码"));
+
+        Assert.Equal(submitted, _catalog.Submitted.Count);
+        await AssertRejectedAsync(rejected.Id, "sub-qwzx", "不是英文单词");
+    }
+
+    [Fact]
+    public async Task LexarborUnavailableOrAnUnexpectedRejection_ChangesNothing()
+    {
+        var rejected = await RejectedAsync(VocabNotebookActor.AsStudent(), "qwzx", null, "乱码", "不是英文单词");
+        _catalog.Unavailable = true;
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => _service.ResubmitAsync(_studentId, rejected.Id, "qwzx", null, "乱码"));
+        _catalog.Unavailable = false;
+        _catalog.RejectOnSubmit = true;
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => _service.ResubmitAsync(_studentId, rejected.Id, "qwzy", null, "乱码"));
+
+        await AssertRejectedAsync(rejected.Id, "sub-qwzx", "不是英文单词");
+    }
+
+    [Fact]
+    public async Task ResubmittingOneStudentsItem_LeavesAnotherStudentsSharedRejectionUnchanged()
+    {
+        var other = Guid.NewGuid();
+        _dbContext.StudentProfiles.Add(new StudentProfileEntity { Id = other, Name = "t" });
+        await _dbContext.SaveChangesAsync();
+        var mine = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "qwzx", null, "乱码");
+        var theirs = await _service.SubmitAsync(other, Teacher, "qwzx", null, "乱码");
+        _catalog.Reject(mine.Item.SubmissionId!, "不是英文单词");
+        await _service.ListAsync(_studentId);
+        await _service.ListAsync(other);
+        _catalog.NextSubmissionSuffix = "-2";
+
+        await _service.ResubmitAsync(_studentId, mine.Item.Id, "qwzx", null, "乱码");
+
+        var theirItem = Assert.Single(await _service.ListAsync(other)).Item;
+        Assert.Equal((theirs.Item.Id, VocabNotebookItemStatus.Rejected, "sub-qwzx", "不是英文单词"),
+            (theirItem.Id, theirItem.Status, theirItem.SubmissionId, theirItem.ReviewComment));
+        Assert.Equal("sub-qwzx-2", Assert.Single(await _service.ListAsync(_studentId)).Item.SubmissionId);
+    }
+
+    [Fact]
+    public async Task AnItemThatStoppedBeingRejectedDuringTheLexarborCall_IsLeftAsCommitted()
+    {
+        _catalog.Meanings.Add(Meaning("apple", "苹果"));
+        var rejected = await RejectedAsync(VocabNotebookActor.AsStudent(), "apple", "n.", "苹果", "词库里已有");
+        // A teacher adds the catalog meaning while Lexarbor answers the resubmission.
+        _catalog.OnSubmit = () => _service.AddExistingAsync(_studentId, Teacher, "apple", "mid-apple").GetAwaiter().GetResult();
+
+        await Assert.ThrowsAsync<VocabNotebookItemNotRejectedException>(() => _service.ResubmitAsync(_studentId, rejected.Id, "apple", "n.", "苹果"));
+
+        var item = Assert.Single(await _service.ListAsync(_studentId)).Item;
+        Assert.Equal((rejected.Id, VocabNotebookItemStatus.Ready, "mid-apple", VocabNotebookActorType.Teacher),
+            (item.Id, item.Status, item.MeaningId, item.AddedBy));
+    }
+
+    private async Task<VocabNotebookItemModel> RejectedAsync(VocabNotebookActor actor, string word, string? partOfSpeech, string meaning, string? reason)
+    {
+        var pending = await _service.SubmitAsync(_studentId, actor, word, partOfSpeech, meaning);
+        _catalog.Reject(pending.Item.SubmissionId!, reason);
+        var item = (await _service.ListAsync(_studentId)).Single(entry => entry.Item.Id == pending.Item.Id).Item;
+        Assert.Equal(VocabNotebookItemStatus.Rejected, item.Status);
+        return item;
+    }
+
+    private async Task AssertRejectedAsync(Guid itemId, string submissionId, string? reason)
+    {
+        var item = (await _service.ListAsync(_studentId)).Single(entry => entry.Item.Id == itemId).Item;
+        Assert.Equal((VocabNotebookItemStatus.Rejected, submissionId, reason), (item.Status, item.SubmissionId, item.ReviewComment));
+    }
+
+    [Fact]
     public async Task APendingOrReadyItem_IsNotReplacedByALowerRank()
     {
         _catalog.Meanings.Add(Meaning("apple", "苹果"));
@@ -362,13 +530,27 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
                 Meanings.Where(meaning => meaning.WordKey.StartsWith(keyword.ToLowerInvariant(), StringComparison.Ordinal)).ToList());
         }
 
+        /// <summary>Every submission ID answered by SubmitAsync, in order.</summary>
+        public List<string> Submitted { get; } = [];
+
+        public bool ApproveOnSubmit { get; set; }
+
+        public bool RejectOnSubmit { get; set; }
+
+        /// <summary>Runs while Lexarbor answers a submission, before the answer reaches the notebook.</summary>
+        public Action? OnSubmit { get; set; }
+
         public Task<VocabMeaningSubmission> SubmitAsync(string word, string? partOfSpeech, string meaning, CancellationToken cancellationToken = default)
         {
             if (Unavailable) throw new VocabCatalogUnavailableException();
             var submission = new VocabMeaningSubmission($"sub-{word}{NextSubmissionSuffix}", VocabSubmissionStatus.Pending, word, partOfSpeech, meaning,
                 word.ToLowerInvariant(), meaning, false, null, null, null, null, null, null, null, null);
             _submissions[submission.Id] = submission;
-            return Task.FromResult(submission);
+            Submitted.Add(submission.Id);
+            if (ApproveOnSubmit) Approve(submission.Id, meaning);
+            if (RejectOnSubmit) Reject(submission.Id, null);
+            OnSubmit?.Invoke();
+            return Task.FromResult(_submissions[submission.Id]);
         }
 
         public Task<IReadOnlyList<VocabMeaningSubmission>> LookupAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default)

@@ -68,12 +68,57 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view keep
  p.dispose()
 })
 
+for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view edits and resubmits a rejected word`,async()=>{
+ let items=[item('r1',{word:'gonna',wordKey:'gonna',partOfSpeech:'v.',meaning:'将要',meaningKey:'将要',status:'rejected',reviewComment:'口语缩写'}),item('r2',{word:'qwzx',wordKey:'qwzx',partOfSpeech:null,meaning:'乱码',meaningKey:'乱码',status:'rejected',reviewComment:null,addedBy:'teacher'}),item('i1')]
+ let answer=null
+ const p=page(teacher,(url,options)=>{
+  if(options.method==='POST'&&url.includes('/resubmit')){
+   if(answer)return Promise.resolve(answer)
+   const body=JSON.parse(options.body);items=[item('r1',{word:body.word,wordKey:body.word,partOfSpeech:body.partOfSpeech??null,meaning:body.meaning,meaningKey:body.meaning,status:'pending'}),...items.slice(1)]
+   return Promise.resolve(reply(items[0]))
+  }
+  return Promise.resolve(reply({items}))
+ })
+ await flush()
+ let html=await p.html()
+ // Both rejected words offer the edit, including the teacher-added one in the student view; a ready word does not.
+ assert.match(html,/修改并重新提交 gonna/);assert.match(html,/修改并重新提交 qwzx/);assert.doesNotMatch(html,/修改并重新提交 apple/)
+ p.ui.openResubmit(p.ui.items.value[0])
+ assert.deepEqual({...p.ui.edit},{word:'gonna',partOfSpeech:'v.',meaning:'将要'})
+ p.ui.openResubmit(p.ui.items.value[1])
+ assert.deepEqual({...p.ui.edit},{word:'qwzx',partOfSpeech:'',meaning:'乱码'})
+ html=await p.html()
+ assert.match(html,/aria-label="修改 qwzx"/);assert.match(html,/value="qwzx"/);assert.match(html,/修改后重新提交给管理员审核/);assert.doesNotMatch(html,/修改并重新提交 qwzx/)
+ assert.equal((html.match(/<form[^>]*aria-label="修改 /g)||[]).length,1,'only one edit form is open')
+ // A failure keeps the form open with the server message and does not reload.
+ answer=failure(409,'这个词已不需要重新提交，请刷新')
+ const before=p.calls.length
+ p.ui.edit.meaning=' 胡乱写的 ';await p.ui.resubmit(p.ui.items.value[1]);await flush()
+ assert.equal(p.ui.editing.value,'r2');assert.equal(p.ui.editError.value,'这个词已不需要重新提交，请刷新')
+ assert.match(await p.html(),/role="alert">这个词已不需要重新提交，请刷新/)
+ assert.equal(p.calls.length,before+1)
+ const failed=p.calls.at(-1)
+ assert.equal(failed.url,teacher?'api/admin/vocabulary/students/student-a/notebook/items/r2/resubmit':'/api/vocabulary/notebook/items/r2/resubmit?studentId=student-a')
+ assert.deepEqual(failed.body,{word:'qwzx',meaning:'胡乱写的'})
+ // Success closes the form, shows a notice and reloads the list.
+ answer=null
+ p.ui.openResubmit(p.ui.items.value[0]);p.ui.edit.word=' going to ';p.ui.edit.partOfSpeech='';p.ui.edit.meaning='将要'
+ await p.ui.resubmit(p.ui.items.value[0]);await flush()
+ const sent=p.calls.filter(call=>call.method==='POST').at(-1)
+ assert.equal(sent.url,teacher?'api/admin/vocabulary/students/student-a/notebook/items/r1/resubmit':'/api/vocabulary/notebook/items/r1/resubmit?studentId=student-a')
+ assert.deepEqual(sent.body,{word:'going to',meaning:'将要'})
+ assert.equal(p.calls.at(-1).method,'GET','the list is reloaded after a resubmission')
+ assert.equal(p.ui.editing.value,'');assert.match(p.ui.notice.value,/已重新提交「going to」，审核前就可以先学/)
+ html=await p.html();assert.match(html,/going to/);assert.doesNotMatch(html,/口语缩写/);assert.match(html,/审核中/)
+ p.dispose()
+})
+
 test('an unknown word opens the submission form and posts the definition for review',async()=>{
  const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?reply(item('i3')):reply({items:[]})))
  await flush();p.ui.keyword.value=' serendipity ';await p.ui.search();await flush()
  assert.equal(p.ui.showSubmit.value,true);assert.equal(p.ui.draft.word,'serendipity')
  const form=await p.html()
- assert.match(form,/经管理员审核/);assert.match(form,/没通过的词会留在生词本里并显示原因，不再安排学习/);assert.doesNotMatch(form,/从生词本移除/)
+ assert.match(form,/经管理员审核/);assert.match(form,/没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交/);assert.doesNotMatch(form,/从生词本移除/)
  p.ui.draft.meaning=' 意外发现 ';p.ui.draft.partOfSpeech='n.';await p.ui.submit();await flush()
  assert.deepEqual(p.calls.find(call=>call.method==='POST').body,{word:'serendipity',meaning:'意外发现',partOfSpeech:'n.'})
  assert.equal(p.ui.showSubmit.value,false);assert.match(p.ui.notice.value,/审核前就可以先学/)

@@ -7605,6 +7605,9 @@ button.mc:hover { border-color: var(--line-strong); }
 .nb-meaning small { display: block; font-size: 12px; color: var(--ink-3); }
 .nb-add-new { align-self: flex-start; }
 .nb-actions { display: flex; gap: 8px; }
+/* The edit form of a rejected word opens on its own line inside the item. */
+.nb-items li:has(.nb-edit) { flex-wrap: wrap; }
+.nb-edit { flex-basis: 100%; }
 
 /* A vocabulary card's week dots expand the month calendar right under them; only a listening card is clickable. */
 .rr:not([data-act]) { cursor: default; }
