@@ -115,6 +115,10 @@ public static class VocabularyNotebookHttpEndpoints
             _ => "ready",
         },
         entry.Item.ReviewComment,
+        // The revised mark: what was entered before review changed the text; null on other items.
+        original = entry.Item.Original is { } original
+            ? new { original.Word, original.PartOfSpeech, original.Meaning }
+            : null,
         addedBy = entry.Item.AddedBy == VocabNotebookActorType.Teacher ? "teacher" : "student",
         entry.Item.AddedByTeacherId,
         entry.Item.AddedAt,

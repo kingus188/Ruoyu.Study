@@ -45,6 +45,15 @@ public class VocabNotebookItemEntity
     [Column("review_comment")]
     public string? ReviewComment { get; set; }
 
+    [Column("original_word")]
+    public string? OriginalWord { get; set; }
+
+    [Column("original_part_of_speech")]
+    public string? OriginalPartOfSpeech { get; set; }
+
+    [Column("original_meaning")]
+    public string? OriginalMeaning { get; set; }
+
     [Column("added_by")]
     public short AddedBy { get; set; }
 

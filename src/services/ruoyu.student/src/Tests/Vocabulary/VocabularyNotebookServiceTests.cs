@@ -14,6 +14,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// 先于 Plan Scope 成为当日新词（InMemory，伪造 Lexarbor 端口）。
 /// Rejected submissions stay as rejected items with the reason, are never learned, and rank below pending and ready.
 /// A rejected item can be edited and resubmitted by either actor; the race paths on PostgreSQL are in VocabularyNotebookResubmitPostgresTests.
+/// An approval with changed text marks the ready item as revised with the entered text and the note; merges carry the mark.
 /// </summary>
 public sealed class VocabularyNotebookServiceTests : IDisposable
 {
@@ -374,6 +375,129 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
             (item.Id, item.Status, item.MeaningId, item.AddedBy));
     }
 
+    [Fact]
+    public async Task AnApprovalWithChangedText_MarksTheItemWithTheEnteredTextAndTheNote_AndAKeptApprovalDoesNot()
+    {
+        var changed = await _service.SubmitAsync(_studentId, Teacher, "zeal", "n.", "热情心");
+        var kept = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
+        _catalog.Approve(changed.Item.SubmissionId!, "热情", "  “热情心”不是常用说法  ");
+        // Lexarbor gives no note for a kept approval; one that arrived anyway is not stored.
+        _catalog.Approve(kept.Item.SubmissionId!, "意外发现", "unexpected");
+
+        var items = (await _service.ListAsync(_studentId)).ToDictionary(entry => entry.Item.WordKey, entry => entry.Item);
+
+        var revised = items["zeal"];
+        Assert.Equal((changed.Item.Id, VocabNotebookItemStatus.Ready, new CardKey("zeal", "热情"), "热情"),
+            (revised.Id, revised.Status, revised.Key, revised.Meaning));
+        Assert.Equal(new VocabNotebookOriginal("zeal", "n.", "热情心"), revised.Original);
+        Assert.Equal("“热情心”不是常用说法", revised.ReviewComment);
+        Assert.Equal((VocabNotebookActorType.Teacher, changed.Item.AddedAt), (revised.AddedBy, revised.AddedAt));
+        Assert.Equal(VocabNotebookItemStatus.Ready, items["serendipity"].Status);
+        Assert.Null(items["serendipity"].Original);
+        Assert.Null(items["serendipity"].ReviewComment);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("  ", null)]
+    [InlineData(" 词性应为 adj. ", "词性应为 adj.")]
+    public async Task ARevisionThatOnlyChangedThePartOfSpeech_IsStillMarked_AndTheNoteIsTrimmedOrNull(string? note, string? stored)
+    {
+        var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "calm", "n.", "平静的");
+        // Lexarbor sets definitionKept = false for every revision; the key stays the same here.
+        _catalog.Approve(pending.Item.SubmissionId!, "平静的", note, kept: false, partOfSpeech: "adj.");
+
+        var item = Assert.Single(await _service.ListAsync(_studentId)).Item;
+
+        Assert.Equal((pending.Item.Id, VocabNotebookItemStatus.Ready, "adj.", pending.Item.Key), (item.Id, item.Status, item.PartOfSpeech, item.Key));
+        Assert.Equal(new VocabNotebookOriginal("calm", "n.", "平静的"), item.Original);
+        Assert.Equal(stored, item.ReviewComment);
+    }
+
+    [Fact]
+    public async Task ACorrectedKeyLandingOnAnExistingItem_TakesTheMark_AndUnmarkedMergesDoNotClearIt()
+    {
+        _catalog.Meanings.Add(Meaning("apple", "苹果"));
+        var existing = await _service.AddExistingAsync(_studentId, Teacher, "apple", "mid-apple");
+        var typo = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "aple", null, "苹果");
+        _catalog.Approve(typo.Item.SubmissionId!, "苹果", "拼写改为 apple", kept: false, word: "apple");
+
+        var merged = Assert.Single(await _service.ListAsync(_studentId)).Item;
+
+        Assert.Equal((existing.Item.Id, VocabNotebookItemStatus.Ready, "mid-apple", VocabNotebookActorType.Teacher),
+            (merged.Id, merged.Status, merged.MeaningId, merged.AddedBy));
+        Assert.Equal((new VocabNotebookOriginal("aple", null, "苹果"), "拼写改为 apple"), (merged.Original, merged.ReviewComment));
+
+        // Re-adding the catalog meaning, or submitting the same text (a lower rank), carries no mark and clears nothing.
+        await _service.AddExistingAsync(_studentId, VocabNotebookActor.AsStudent(), "apple", "mid-apple");
+        await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "apple", "n.", "苹果");
+        var kept = Assert.Single(await _service.ListAsync(_studentId)).Item;
+        Assert.Equal((new VocabNotebookOriginal("aple", null, "苹果"), "拼写改为 apple", VocabNotebookItemStatus.Ready, "mid-apple"),
+            (kept.Original, kept.ReviewComment, kept.Status, kept.MeaningId));
+
+        // A later revision of the same key is the latest review result and replaces the mark.
+        var again = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "appel", "n.", "苹果");
+        _catalog.Approve(again.Item.SubmissionId!, "苹果", null, kept: false, word: "apple");
+        var latest = Assert.Single(await _service.ListAsync(_studentId)).Item;
+        Assert.Equal((existing.Item.Id, new VocabNotebookOriginal("appel", "n.", "苹果"), (string?)null), (latest.Id, latest.Original, latest.ReviewComment));
+
+        // The mark stays until the item is removed, under the existing removal rule.
+        await Assert.ThrowsAsync<VocabNotebookRemovalForbiddenException>(
+            () => _service.RemoveAsync(_studentId, VocabNotebookActor.AsStudent(), existing.Item.Id));
+        await _service.RemoveAsync(_studentId, Teacher, existing.Item.Id);
+        Assert.Empty(await _service.ListAsync(_studentId));
+    }
+
+    [Fact]
+    public async Task ACorrectedKeyLandingOnAPendingOrRejectedItem_ReplacesItAndTakesTheMark()
+    {
+        var waiting = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "zeal", "n.", "热情");
+        var refused = await RejectedAsync(VocabNotebookActor.AsStudent(), "calm", null, "平静的", "请写词性");
+        var first = await _service.SubmitAsync(_studentId, Teacher, "zeel", "n.", "热情");
+        _catalog.NextSubmissionSuffix = "-2";
+        var second = await _service.SubmitAsync(_studentId, Teacher, "calm", "adj.", "平静");
+        _catalog.Approve(first.Item.SubmissionId!, "热情", "拼写改为 zeal", kept: false, word: "zeal");
+        _catalog.Approve(second.Item.SubmissionId!, "平静的", "释义改为 平静的", kept: false);
+
+        var items = (await _service.ListAsync(_studentId)).ToDictionary(entry => entry.Item.WordKey, entry => entry.Item);
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal((waiting.Item.Id, VocabNotebookItemStatus.Ready, (string?)null, VocabNotebookActorType.Teacher),
+            (items["zeal"].Id, items["zeal"].Status, items["zeal"].SubmissionId, items["zeal"].AddedBy));
+        Assert.Equal((new VocabNotebookOriginal("zeel", "n.", "热情"), "拼写改为 zeal"), (items["zeal"].Original, items["zeal"].ReviewComment));
+        Assert.Equal((refused.Id, VocabNotebookItemStatus.Ready, "book-s"), (items["calm"].Id, items["calm"].Status, items["calm"].BookId));
+        Assert.Equal((new VocabNotebookOriginal("calm", "adj.", "平静"), "释义改为 平静的"), (items["calm"].Original, items["calm"].ReviewComment));
+    }
+
+    [Fact]
+    public async Task ARevisedItem_KeepsTheOldCardAsHistory_AndTheCorrectedMeaningIsANewWord()
+    {
+        var (learning, generator) = await LearningAsync([new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null)]);
+        var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "zeal", "n.", "热情心");
+        var first = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
+        Assert.Equal(("zeal", "热情心", VocabNotebook.SubmissionBookId), (first.WordKey, first.MeaningKey, first.BookId));
+        await learning.AnswerAsync(first.Id, _studentId, first.CorrectOptionId, false, 100, Day);
+        var oldCard = await CardAsync("zeal");
+        var attempts = await _dbContext.VocabAttempts.AsNoTracking().Select(attempt => attempt.IssuedQuestionId).ToListAsync();
+        _catalog.Approve(pending.Item.SubmissionId!, "热情", "改为常用释义");
+
+        var item = Assert.Single(await _service.ListAsync(_studentId));
+
+        Assert.Equal((new CardKey("zeal", "热情"), false), (item.Item.Key, item.Learned));
+        Assert.NotNull(item.Item.Original);
+        Assert.Equal(oldCard, await CardAsync("zeal"));
+        Assert.Equal(attempts, await _dbContext.VocabAttempts.AsNoTracking().Select(attempt => attempt.IssuedQuestionId).ToListAsync());
+        var source = Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId));
+        Assert.Equal(("book-s", "mid-热情", "热情"), (source.BookId, source.Entry.MeaningId, source.Entry.MeaningKey));
+
+        generator.Requests.Clear();
+        var nextDay = Day.AddDays(1);
+        await learning.GetTodayAsync(_studentId, nextDay);
+        var next = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, nextDay)).Question!;
+        Assert.Equal(("zeal", "热情", "book-s"), (next.WordKey, next.MeaningKey, next.BookId));
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+    }
+
     private async Task<VocabNotebookItemModel> RejectedAsync(VocabNotebookActor actor, string word, string? partOfSpeech, string meaning, string? reason)
     {
         var pending = await _service.SubmitAsync(_studentId, actor, word, partOfSpeech, meaning);
@@ -561,15 +685,22 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
                 ids.Where(_submissions.ContainsKey).Select(id => _submissions[id]).ToList());
         }
 
-        public void Approve(string id, string meaning)
+        /// <summary>
+        /// Approves with the given meaning (and optionally word or part of speech); definitionKept defaults to an
+        /// unchanged meaning, and the note is Lexarbor's reviewComment.
+        /// </summary>
+        public void Approve(string id, string meaning, string? comment = null, bool? kept = null, string? word = null, string? partOfSpeech = null)
         {
             var submission = _submissions[id];
+            var resultWord = word ?? submission.Word;
+            var resultKey = word?.ToLowerInvariant() ?? submission.WordKey;
             _submissions[id] = submission with
             {
                 Status = VocabSubmissionStatus.Approved,
-                DefinitionKept = meaning == submission.Meaning,
-                ResultBookId = "book-s", ResultWordId = "wid-" + submission.WordKey, ResultMeaningId = "mid-" + meaning,
-                ResultWord = submission.Word, ResultMeaning = meaning, ResultWordKey = submission.WordKey, ResultMeaningKey = meaning,
+                DefinitionKept = kept ?? (meaning == submission.Meaning && word is null),
+                ResultBookId = "book-s", ResultWordId = "wid-" + resultKey, ResultMeaningId = "mid-" + meaning,
+                ResultWord = resultWord, ResultPartOfSpeech = partOfSpeech, ResultMeaning = meaning, ResultWordKey = resultKey, ResultMeaningKey = meaning,
+                ReviewComment = comment,
             };
         }
 

@@ -113,6 +113,26 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view edit
  p.dispose()
 })
 
+for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view marks words revised during review with the entered text and the note`,async()=>{
+ const items=[
+  item('v1',{word:'zeal',wordKey:'zeal',meaning:'热情',meaningKey:'热情',reviewComment:'<b>改为常用释义</b>',original:{word:'zeal',partOfSpeech:'n.',meaning:'热情心'},addedBy:'teacher'}),
+  item('v2',{word:'calm',wordKey:'calm',partOfSpeech:'adj.',meaning:'平静的',meaningKey:'平静的',reviewComment:null,original:{word:'calm',partOfSpeech:null,meaning:'平静的'},learned:true}),
+  item('i1',{original:null}),item('p1',{word:'serendipity',wordKey:'serendipity',meaning:'意外发现',meaningKey:'意外发现',status:'pending'})]
+ const p=page(teacher,()=>Promise.resolve(reply({items})))
+ await flush()
+ const html=await p.html()
+ assert.equal((html.match(/审核时已修改<\/span>/g)||[]).length,2,'only the two revised words carry the badge')
+ assert.match(html,/原来填写：zeal n\. 热情心/);assert.match(html,/原来填写：calm 平静的/)
+ // The note is plain text; without one a generic line is shown.
+ assert.match(html,/&lt;b&gt;改为常用释义&lt;\/b&gt;/);assert.doesNotMatch(html,/<b>改为常用释义/)
+ assert.match(html,/审核时修正了内容/)
+ assert.equal((html.match(/原来填写：/g)||[]).length,2)
+ assert.doesNotMatch(html,/未通过/);assert.doesNotMatch(html,/修改并重新提交/)
+ // A revised word stays an ordinary ready word: removal follows the existing rule.
+ assert.equal(/移除 zeal/.test(html),teacher);assert.match(html,/移除 calm/)
+ p.dispose()
+})
+
 test('an unknown word opens the submission form and posts the definition for review',async()=>{
  const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?reply(item('i3')):reply({items:[]})))
  await flush();p.ui.keyword.value=' serendipity ';await p.ui.search();await flush()

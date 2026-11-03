@@ -7,7 +7,8 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 
 /// <summary>
 /// ADR-0027 vocab_notebook_item：真实 PostgreSQL 上的迁移结构、CHECK 约束、键唯一与学生级联删除。
-/// A rejected item (status 3) keeps its submission ID without a location; only it may carry a review comment.
+/// A rejected item (status 3) keeps its submission ID without a location; only it, or a revised ready item, may carry a
+/// review comment, and only a revised ready item carries the original text.
 /// </summary>
 public sealed class VocabularyNotebookPostgresTests
 {
@@ -23,11 +24,18 @@ public sealed class VocabularyNotebookPostgresTests
             var rejected = Item(f.StudentId, VocabNotebookItemStatus.Rejected, "qwzx");
             rejected.ReviewComment = "不是英文单词";
             await repository.AddAsync(rejected);
+            var revised = Item(f.StudentId, VocabNotebookItemStatus.Ready, "zeal");
+            revised.Original = new VocabNotebookOriginal("zeal", null, "热情心");
+            revised.ReviewComment = "改为常用释义";
+            await repository.AddAsync(revised);
             await context.SaveChangesAsync();
             var listed = await repository.ListAsync(f.StudentId);
-            Assert.Equal(3, listed.Count);
+            Assert.Equal(4, listed.Count);
             var stored = Assert.Single(listed, item => item.Status == VocabNotebookItemStatus.Rejected);
             Assert.Equal(("submission", "不是英文单词", (string?)null), (stored.SubmissionId, stored.ReviewComment, stored.BookId));
+            Assert.Null(stored.Original);
+            var marked = Assert.Single(listed, item => item.Original is not null);
+            Assert.Equal((revised.Id, new VocabNotebookOriginal("zeal", null, "热情心"), "改为常用释义"), (marked.Id, marked.Original, marked.ReviewComment));
         }
 
         var student = f.StudentId;

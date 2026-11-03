@@ -11,7 +11,8 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// <summary>
 /// ADR-0027 rejected notebook items: AddVocabularyNotebookRejection adds review_comment and status 3 through EF or
 /// startup alone, repairs a stamped table missing the column, keeps existing pending and ready rows, and Down refuses
-/// while rejected rows exist.
+/// while rejected rows exist. Later migrations (AddVocabularyNotebookRevision) are applied too and stepped back before
+/// this migration's Down; their own Down is covered by their own tests.
 /// </summary>
 [Collection(FreeReviewCollection.Name)]
 public sealed class VocabularyNotebookRejectionMigrationPostgresTests
@@ -38,6 +39,9 @@ public sealed class VocabularyNotebookRejectionMigrationPostgresTests
         await InitializeTwiceAsync(legacy);
         Assert.Equal(shape, await NotebookShapeAsync(legacy));
         Assert.Equal(before, await ItemsAsync(legacy));
+        await using (var context = legacy.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Current);
+        var currentShape = await NotebookShapeAsync(legacy);
+        Assert.Contains("review_comment", currentShape);
 
         // A rejected row keeps its submission and reason; Down refuses and changes nothing.
         await legacy.ExecuteAsync(Insert(legacy.StudentId, "qwzx", 3, "NULL,NULL,NULL,'sub-r'", "'不是英文单词'"));
@@ -48,7 +52,7 @@ public sealed class VocabularyNotebookRejectionMigrationPostgresTests
             await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
         });
         Assert.Equal("P0001", refused.SqlState);
-        Assert.Equal(shape, await NotebookShapeAsync(legacy));
+        Assert.Equal(currentShape, await NotebookShapeAsync(legacy));
         Assert.Equal(withRejected, await ItemsAsync(legacy));
         Assert.Equal("1", await legacy.ScalarAsync($"SELECT count(*) FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\"='{Current}'"));
 
@@ -117,9 +121,10 @@ public sealed class VocabularyNotebookRejectionMigrationPostgresTests
           submission_id,added_by,added_by_teacher_id,added_at,updated_at) ORDER BY word_key)::text FROM vocab_notebook_item
         """);
 
+    // Columns are compared by name: a repaired review_comment column is added after the later original-text columns.
     private static Task<string> NotebookShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""
         SELECT jsonb_build_array(
-          (SELECT jsonb_agg(column_name||'|'||data_type||'|'||is_nullable ORDER BY ordinal_position)
+          (SELECT jsonb_agg(column_name||'|'||data_type||'|'||is_nullable ORDER BY column_name)
             FROM information_schema.columns WHERE table_schema='public' AND table_name='vocab_notebook_item'),
           (SELECT jsonb_agg(conname||'|'||pg_get_constraintdef(oid) ORDER BY conname)
             FROM pg_constraint WHERE conrelid=to_regclass('vocab_notebook_item')),

@@ -26,6 +26,8 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// reviewComment of a rejected submission (absent in older Lexarbor versions), and the item answers
 /// status "rejected" with the trimmed reason while existing fields stay unchanged. The resubmit route validates the
 /// actor and text, answers 404/409 without calling Lexarbor, forwards the edited text and returns the updated item.
+/// An approval with changed text answers the item with original {word, partOfSpeech, meaning} and the note; other items
+/// answer original null.
 /// </summary>
 public sealed class VocabularyNotebookHttpEndpointTests
 {
@@ -56,7 +58,7 @@ public sealed class VocabularyNotebookHttpEndpointTests
         var items = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("items")
             .EnumerateArray().ToDictionary(item => item.GetProperty("word").GetString()!);
         Assert.Equal(
-            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "addedBy", "addedByTeacherId", "addedAt", "learned" },
             items["qwzx"].EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal(("rejected", "不是英文单词", "teacher", teacher.ToString()),
             (items["qwzx"].GetProperty("status").GetString(), items["qwzx"].GetProperty("reviewComment").GetString(),
@@ -64,6 +66,53 @@ public sealed class VocabularyNotebookHttpEndpointTests
         Assert.Equal(("rejected", JsonValueKind.Null), (items["zxqw"].GetProperty("status").GetString(), items["zxqw"].GetProperty("reviewComment").ValueKind));
         Assert.Equal(("pending", JsonValueKind.Null), (items["serendipity"].GetProperty("status").GetString(), items["serendipity"].GetProperty("reviewComment").ValueKind));
         Assert.Equal("2026-11-01T01:00:00+00:00", items["qwzx"].GetProperty("addedAt").GetString());
+        Assert.All(items.Values, item => Assert.Equal(JsonValueKind.Null, item.GetProperty("original").ValueKind));
+    }
+
+    [Fact]
+    public async Task RevisedApprovalsAreListedWithTheEnteredTextAndTheNote()
+    {
+        var student = Guid.NewGuid();
+        var lexarbor = new Lexarbor("""
+            {"success":true,"data":{"items":[
+              {"id":"sub-1","status":"approved","word":"zeal","partOfSpeech":"n.","meaning":"热情心","wordKey":"zeal","meaningKey":"热情心","definitionKept":false,
+               "resultBookId":"book-s","resultWordId":"w-zeal","resultMeaningId":"m-zeal","resultWord":"zeal","resultPartOfSpeech":"n.","resultMeaning":"热情",
+               "resultWordKey":"zeal","resultMeaningKey":"热情","reviewComment":" 改为常用释义 "},
+              {"id":"sub-2","status":"approved","word":"calm","partOfSpeech":null,"meaning":"平静的","wordKey":"calm","meaningKey":"平静的","definitionKept":false,
+               "resultBookId":"book-s","resultWordId":"w-calm","resultMeaningId":"m-calm","resultWord":"calm","resultPartOfSpeech":"adj.","resultMeaning":"平静的",
+               "resultWordKey":"calm","resultMeaningKey":"平静的"},
+              {"id":"sub-3","status":"approved","word":"serendipity","partOfSpeech":"n.","meaning":"m-serendipity","wordKey":"serendipity","meaningKey":"m-serendipity","definitionKept":true,
+               "resultBookId":"book-s","resultWordId":"w-s","resultMeaningId":"m-s","resultWord":"serendipity","resultPartOfSpeech":"n.","resultMeaning":"m-serendipity",
+               "resultWordKey":"serendipity","resultMeaningKey":"m-serendipity","reviewComment":null}]}}
+            """);
+        var zeal = Pending(student, "zeal", "sub-1", null, new DateTimeOffset(2026, 11, 1, 1, 0, 0, TimeSpan.Zero));
+        zeal.PartOfSpeech = "n.";
+        zeal.MeaningKey = zeal.Meaning = "热情心";
+        var calm = Pending(student, "calm", "sub-2", null, new DateTimeOffset(2026, 11, 1, 2, 0, 0, TimeSpan.Zero));
+        calm.MeaningKey = calm.Meaning = "平静的";
+        await using var host = await Host.StartAsync(lexarbor, context =>
+        {
+            context.StudentProfiles.Add(new StudentProfileEntity { Id = student, Name = "s" });
+            context.VocabNotebookItems.AddRange(calm, zeal,
+                Pending(student, "serendipity", "sub-3", null, new DateTimeOffset(2026, 11, 1, 3, 0, 0, TimeSpan.Zero)));
+        });
+
+        using var response = await host.Client.GetAsync($"/api/vocabulary/students/{student}/notebook");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("items")
+            .EnumerateArray().ToDictionary(item => item.GetProperty("word").GetString()!);
+        Assert.All(items.Values, item => Assert.Equal("ready", item.GetProperty("status").GetString()));
+        Assert.Equal(("热情", "改为常用释义"), (items["zeal"].GetProperty("meaning").GetString(), items["zeal"].GetProperty("reviewComment").GetString()));
+        var original = items["zeal"].GetProperty("original");
+        Assert.Equal(new[] { "word", "partOfSpeech", "meaning" }, original.EnumerateObject().Select(property => property.Name).ToArray());
+        Assert.Equal(("zeal", "n.", "热情心"), (original.GetProperty("word").GetString(), original.GetProperty("partOfSpeech").GetString(),
+            original.GetProperty("meaning").GetString()));
+        Assert.Equal((JsonValueKind.Null, "adj."), (items["calm"].GetProperty("reviewComment").ValueKind, items["calm"].GetProperty("partOfSpeech").GetString()));
+        Assert.Equal(("calm", JsonValueKind.Null, "平静的"), (items["calm"].GetProperty("original").GetProperty("word").GetString(),
+            items["calm"].GetProperty("original").GetProperty("partOfSpeech").ValueKind, items["calm"].GetProperty("original").GetProperty("meaning").GetString()));
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null),
+            (items["serendipity"].GetProperty("original").ValueKind, items["serendipity"].GetProperty("reviewComment").ValueKind));
     }
 
     [Fact]
@@ -104,7 +153,7 @@ public sealed class VocabularyNotebookHttpEndpointTests
                 sent.RootElement.GetProperty("partOfSpeech").GetString(), sent.RootElement.GetProperty("meaning").GetString()));
         var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
         Assert.Equal(
-            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "addedBy", "addedByTeacherId", "addedAt", "learned" },
             data.EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal((rejected.Id.ToString(), "pending", JsonValueKind.Null, "teacher", "2026-11-01T01:00:00+00:00"),
             (data.GetProperty("id").GetString(), data.GetProperty("status").GetString(), data.GetProperty("reviewComment").ValueKind,

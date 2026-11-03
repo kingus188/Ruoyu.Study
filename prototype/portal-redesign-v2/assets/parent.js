@@ -1340,11 +1340,19 @@
     return NOTEBOOKS[id] || (NOTEBOOKS[id] = [
       { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'teacher', learned: true },
       { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'student', learned: false },
-      { word: 'gonna', pos: 'v.', meaning: '将要', status: 'rejected', by: 'student', learned: false, comment: '口语缩写，请填写 going to 的释义' }
+      { word: 'gonna', pos: 'v.', meaning: '将要', status: 'rejected', by: 'student', learned: false, comment: '口语缩写，请填写 going to 的释义' },
+      { word: 'zeal', pos: 'n.', meaning: '热情', status: 'ready', by: 'student', learned: false, comment: '“热情心”不是常用说法，改为“热情”', original: { word: 'zeal', pos: 'n.', meaning: '热情心' } }
     ]);
   }
   // Lexarbor's key: trimmed, ASCII letters lowered. The search also lists longer words with the same prefix.
   function catalogKey(text) { return String(text || '').trim().replace(/[A-Z]/g, function (c) { return c.toLowerCase(); }); }
+  // A word review approved with changed text: what was entered (原来填写) and the note, or a generic line without one.
+  function nbRevision(it) {
+    if (!it.original) return '';
+    var o = it.original;
+    return '<small class="nb-revision">原来填写：' + esc([o.word, o.pos, o.meaning].filter(Boolean).join(' ')) + '</small>' +
+      '<small class="nb-revision">' + esc(it.comment || '审核时修正了内容') + '</small>';
+  }
   // editing: index of the rejected word whose edit form is open, -1 when none.
   function nbState() { return UI.nb || (UI.nb = { keyword: '', searched: '', matches: [], showSubmit: false, draft: { word: '', pos: '', meaning: '' }, editing: -1, edit: { word: '', pos: '', meaning: '' } }); }
   function nbSearch(keyword) {
@@ -1382,8 +1390,8 @@
         '<p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>' +
         '<div class="nb-actions"><button type="submit" class="btn btn--primary">提交并加入</button><button type="button" class="btn btn--secondary" data-act="nb-cancel-submit">取消</button></div></form>' : '';
     var list = items.length ? '<ul class="nb-items" aria-label="生词本里的词">' + items.map(function (it, i) {
-      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + (it.status === 'rejected' ? '<small class="nb-review">' + esc(it.comment ? '未通过原因：' + it.comment : '审核未通过，未说明原因') + '</small>' : '') + '</span><span class="nb-badges">' +
-        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.status === 'rejected' ? '<span class="pill pill--bad">未通过</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
+      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + (it.status === 'rejected' ? '<small class="nb-review">' + esc(it.comment ? '未通过原因：' + it.comment : '审核未通过，未说明原因') + '</small>' : nbRevision(it)) + '</span><span class="nb-badges">' +
+        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.status === 'rejected' ? '<span class="pill pill--bad">未通过</span>' : '') + (it.status !== 'rejected' && it.original ? '<span class="pill">审核时已修改</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
         '</span>' + (it.status === 'rejected' && nb.editing !== i ? '<button type="button" class="text-link" data-act="nb-edit" data-index="' + i + '" aria-label="修改并重新提交 ' + esc(it.word) + '">修改并重新提交</button>' : '') +
         (it.by === 'student' ? '<button type="button" class="text-link text-link--muted" data-act="nb-remove" data-index="' + i + '" aria-label="移除 ' + esc(it.word) + '">移除</button>' : '') +
         (nb.editing === i ? nbEditForm(nb.edit, it.word) : '') + '</li>';
