@@ -1,7 +1,10 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
+using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
@@ -52,6 +55,35 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
     {
         var entity = await _dbContext.VocabNotebookItems.FindAsync([item.Id], cancellationToken).ConfigureAwait(false);
         if (entity is not null) _dbContext.VocabNotebookItems.Remove(entity);
+    }
+
+    public async Task<T> InRepeatableReadAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default)
+    {
+        // The in-memory provider used by the service tests has no transactions; PostgreSQL always opens one.
+        await using var transaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false)
+            : null;
+        T result;
+        try
+        {
+            result = await work().ConfigureAwait(false);
+        }
+        catch (Exception error) when (IsWriteConflict(error))
+        {
+            _dbContext.ChangeTracker.Clear();
+            throw new VocabNotebookWriteConflictException();
+        }
+
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    private static bool IsWriteConflict(Exception error)
+    {
+        // Npgsql's execution strategy wraps a transient failure, such as a serialization failure, in InvalidOperationException.
+        var update = error as DbUpdateException ?? (error as InvalidOperationException)?.InnerException as DbUpdateException;
+        return update is DbUpdateConcurrencyException
+            || update?.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure };
     }
 
     private static VocabNotebookItemModel ToModel(VocabNotebookItemEntity entity) => new()

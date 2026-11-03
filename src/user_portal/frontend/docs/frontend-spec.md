@@ -12,7 +12,7 @@ Retired plan cards and VocabularyPlan homework rendering/enrichment are removed.
 
 ## Vocabulary notebook
 
-背单词「学习设置」的词书列表使用共享组件 `@shared/components/data/VocabularyScopeBooks.vue`（与教师端学习设置抽屉共用，见[学习设置](../../docs/modules/Vocabulary/Plans.md)）。背单词的「生词本」页签使用共享组件 `@shared/components/data/VocabularyNotebook.vue`（与教师端共用，`teacher` 属性切换路由），行为与 BFF 契约见 [Notebook](../../docs/modules/Vocabulary/Notebook.md)（[ADR-0027](../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）。Rejected words show a 未通过 badge and the reason as plain text (no `v-html`).
+背单词「学习设置」的词书列表使用共享组件 `@shared/components/data/VocabularyScopeBooks.vue`（与教师端学习设置抽屉共用，见[学习设置](../../docs/modules/Vocabulary/Plans.md)）。背单词的「生词本」页签使用共享组件 `@shared/components/data/VocabularyNotebook.vue`（与教师端共用，`teacher` 属性切换路由），行为与 BFF 契约见 [Notebook](../../docs/modules/Vocabulary/Notebook.md)（[ADR-0027](../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）。Rejected words show a 未通过 badge and the reason as plain text (no `v-html`). A rejected word can be edited and resubmitted in an inline form.
 
 ## 技术栈
 

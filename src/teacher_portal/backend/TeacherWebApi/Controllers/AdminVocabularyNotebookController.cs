@@ -10,6 +10,7 @@ namespace TeacherWebApi.Controllers;
 /// <summary>
 /// 教师管理学生生词本（ADR-0027）：校验教师身份、英语学科与管辖学生后，以 teacher actor 转发 Student。
 /// 教师可以查看、加词、移除该学生的任何条目；释义投稿与学生一样进入 Lexarbor 审核。
+/// The teacher can also edit and resubmit any rejected word of the student; Student checks that it is rejected.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -41,10 +42,23 @@ public sealed class AdminVocabularyNotebookController(
     {
         var (student, denied) = await VerifyAsync(studentId, ct);
         if (denied != null) return denied;
-        var body = await BodyAsync(ct);
-        if (body == null) return Invalid();
+        var body = await BodyAsync(AddFields, ct);
+        if (body == null || !body.ContainsKey("word") || (!body.ContainsKey("meaningId") && !body.ContainsKey("meaning"))) return Invalid();
         body["actor"] = Actor();
         return await notebook.SendAsync(HttpMethod.Post, $"students/{student}/notebook/items", body, ct);
+    }
+
+    /// <summary>Edits a rejected word: word and meaning are required, partOfSpeech is optional.</summary>
+    [HttpPost("students/{studentId}/notebook/items/{itemId}/resubmit")]
+    public async Task<IActionResult> ResubmitAsync(string studentId, string itemId, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        if (!Guid.TryParse(itemId, out var item) || item == Guid.Empty) return Invalid();
+        var body = await BodyAsync(ResubmitFields, ct);
+        if (body == null || !body.ContainsKey("word") || !body.ContainsKey("meaning")) return Invalid();
+        body["actor"] = Actor();
+        return await notebook.SendAsync(HttpMethod.Post, $"students/{student}/notebook/items/{item}/resubmit", body, ct);
     }
 
     [HttpPost("students/{studentId}/notebook/items/{itemId}/remove")]
@@ -70,23 +84,30 @@ public sealed class AdminVocabularyNotebookController(
         ["teacherId"] = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value).ToString(),
     };
 
-    private async Task<JsonObject?> BodyAsync(CancellationToken ct)
+    private static readonly HomeworkJsonParser.FieldDefinition[] AddFields =
+    [
+        new("word", HomeworkJsonParser.FieldType.String),
+        new("meaningId", HomeworkJsonParser.FieldType.String),
+        new("partOfSpeech", HomeworkJsonParser.FieldType.String),
+        new("meaning", HomeworkJsonParser.FieldType.String),
+    ];
+
+    private static readonly HomeworkJsonParser.FieldDefinition[] ResubmitFields =
+    [
+        new("word", HomeworkJsonParser.FieldType.String),
+        new("partOfSpeech", HomeworkJsonParser.FieldType.String),
+        new("meaning", HomeworkJsonParser.FieldType.String),
+    ];
+
+    /// <summary>Only the listed fields are kept; an invalid body, or fields repeated in another case, give null.</summary>
+    private async Task<JsonObject?> BodyAsync(HomeworkJsonParser.FieldDefinition[] fields, CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);
         var raw = await reader.ReadToEndAsync(ct);
-        var fields = new[]
-        {
-            new HomeworkJsonParser.FieldDefinition("word", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("meaningId", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("partOfSpeech", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("meaning", HomeworkJsonParser.FieldType.String),
-        };
         HomeworkJsonParser.ParseResult parsed;
         try { parsed = HomeworkJsonParser.Parse(raw, fields, false); }
         catch (ArgumentException) { return null; }
-        if (!parsed.IsValid || parsed.Normalized is not { } body) return null;
-        if (!body.ContainsKey("word") || (!body.ContainsKey("meaningId") && !body.ContainsKey("meaning"))) return null;
-        return body;
+        return parsed.IsValid ? parsed.Normalized : null;
     }
 
     private static IActionResult Invalid() => VocabularyNotebookProxyService.Error(400, "VOCAB_INVALID_REQUEST", "请求参数无效");

@@ -12,6 +12,7 @@ namespace Ruoyu.Study.Student.Domain.Services;
 /// 通过但改了单词或释义 → 改指新词义（原卡保留为历史）。
 /// A rejected submission keeps the item as Rejected with Lexarbor's reason; it is listed but never learned.
 /// 学生只能移除自己加入的条目，教师可以移除任何条目；教师再次加入同一条目时加入方改为教师。
+/// The student or a teacher may edit a rejected item and resubmit it to Lexarbor.
 /// </summary>
 public sealed class VocabularyNotebookService : IVocabularyNotebookSource
 {
@@ -99,6 +100,76 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
             ? ApprovedItem(studentId, actor, submission)
             : PendingItem(studentId, actor, submission);
         return await UpsertAsync(item, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Edits a rejected item's word, part of speech and meaning and submits it to Lexarbor again. Either actor may
+    /// resubmit whoever added the item, and the item keeps who added it and when. Lexarbor answers a new pending
+    /// submission (or an equivalent pending or kept-approved one), so the item becomes pending, or ready when approved
+    /// at once; the review comment is cleared. The same key is updated in place; a changed key removes the rejected
+    /// item and merges into the new key by the usual rules. Lexarbor is called before the write, and the write
+    /// re-reads the item in one transaction: an item that is gone, no longer rejected or changed concurrently answers
+    /// VocabNotebookItemNotRejectedException with the committed state unchanged.
+    /// </summary>
+    public async Task<VocabNotebookEntry> ResubmitAsync(
+        Guid studentId, Guid itemId, string? word, string? partOfSpeech, string? meaning, CancellationToken cancellationToken = default)
+    {
+        var spelling = Required(word, VocabNotebook.MaxWordLength);
+        var definition = Required(meaning, VocabNotebook.MaxMeaningLength);
+        var pos = Optional(partOfSpeech, VocabNotebook.MaxPartOfSpeechLength);
+        await RequireStudentAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var rejected = await _notebookRepository.FindAsync(studentId, itemId, cancellationToken).ConfigureAwait(false)
+            ?? throw new VocabNotebookItemNotFoundException();
+        if (rejected.Status != VocabNotebookItemStatus.Rejected) throw new VocabNotebookItemNotRejectedException();
+
+        var submission = await _catalog.SubmitAsync(spelling, pos, definition, cancellationToken).ConfigureAwait(false);
+        if (submission.Status == VocabSubmissionStatus.Rejected) throw new VocabCatalogUnavailableException();
+        var adder = new VocabNotebookActor(rejected.AddedBy, rejected.AddedByTeacherId);
+        var next = submission.Status == VocabSubmissionStatus.Approved
+            ? ApprovedItem(studentId, adder, submission)
+            : PendingItem(studentId, adder, submission);
+        next.AddedAt = rejected.AddedAt;
+
+        VocabNotebookItemModel stored;
+        try
+        {
+            stored = await _notebookRepository.InRepeatableReadAsync(async () =>
+            {
+                var current = await _notebookRepository.FindAsync(studentId, itemId, cancellationToken).ConfigureAwait(false);
+                if (current is null || current.Status != VocabNotebookItemStatus.Rejected || current.SubmissionId != rejected.SubmissionId)
+                    throw new VocabNotebookItemNotRejectedException();
+                VocabNotebookItemModel result;
+                if (next.Key == current.Key)
+                {
+                    current.Status = next.Status;
+                    current.BookId = next.BookId;
+                    current.WordId = next.WordId;
+                    current.MeaningId = next.MeaningId;
+                    current.SubmissionId = next.SubmissionId;
+                    current.ReviewComment = null;
+                    current.Word = next.Word;
+                    current.PartOfSpeech = next.PartOfSpeech;
+                    current.Meaning = next.Meaning;
+                    current.UpdatedAt = DateTimeOffset.UtcNow;
+                    await _notebookRepository.UpdateAsync(current, cancellationToken).ConfigureAwait(false);
+                    result = current;
+                }
+                else
+                {
+                    await _notebookRepository.RemoveAsync(current, cancellationToken).ConfigureAwait(false);
+                    result = await MergeAsync(next, cancellationToken).ConfigureAwait(false);
+                }
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (VocabNotebookWriteConflictException)
+        {
+            throw new VocabNotebookItemNotRejectedException();
+        }
+
+        return await EntryAsync(stored, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RemoveAsync(Guid studentId, VocabNotebookActor actor, Guid itemId, CancellationToken cancellationToken = default)
@@ -189,7 +260,12 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     {
         var stored = await MergeAsync(item, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        var learned = await _cardRepository.FindExistingKeysAsync(item.StudentId, [stored.Key], cancellationToken).ConfigureAwait(false);
+        return await EntryAsync(stored, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<VocabNotebookEntry> EntryAsync(VocabNotebookItemModel stored, CancellationToken cancellationToken)
+    {
+        var learned = await _cardRepository.FindExistingKeysAsync(stored.StudentId, [stored.Key], cancellationToken).ConfigureAwait(false);
         return new VocabNotebookEntry(stored, learned.Contains(stored.Key));
     }
 
@@ -345,3 +421,8 @@ public sealed class VocabNotebookItemNotFoundException() : Exception("The notebo
 public sealed class VocabNotebookMeaningNotFoundException() : Exception("The catalog meaning was not found.");
 
 public sealed class VocabNotebookRemovalForbiddenException() : Exception("A student cannot remove a word a teacher added.");
+
+public sealed class VocabNotebookItemNotRejectedException() : Exception("Only a rejected notebook item can be resubmitted.");
+
+/// <summary>A notebook write lost a race: the row changed or was removed concurrently, or its key was taken.</summary>
+public sealed class VocabNotebookWriteConflictException() : Exception("The notebook item changed concurrently.");

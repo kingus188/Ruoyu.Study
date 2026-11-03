@@ -226,5 +226,8 @@ removal rights, server error messages and late responses after switching
 students ([ADR-0027](../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)).
 In both modes it also covers rejected words: the 未通过 badge, the reason or
 the generic line when there is none, the submission hint saying a rejected word
-stays with the reason, and that a rejected word does not block adding the
-catalog meaning.
+stays with the reason and can be changed and resubmitted, and that a rejected
+word does not block adding the catalog meaning. Editing a rejected word is also
+covered in both modes: the 修改并重新提交 button on every rejected word, the
+prefilled inline form, the resubmit route and body, a failure that keeps the
+form open with the server message, and a success that closes it and reloads.

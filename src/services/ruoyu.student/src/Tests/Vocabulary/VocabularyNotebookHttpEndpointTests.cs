@@ -24,7 +24,8 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// <summary>
 /// Notebook GET contract on a loopback Kestrel host: the real Lexarbor integration client reads the optional
 /// reviewComment of a rejected submission (absent in older Lexarbor versions), and the item answers
-/// status "rejected" with the trimmed reason while existing fields stay unchanged.
+/// status "rejected" with the trimmed reason while existing fields stay unchanged. The resubmit route validates the
+/// actor and text, answers 404/409 without calling Lexarbor, forwards the edited text and returns the updated item.
 /// </summary>
 public sealed class VocabularyNotebookHttpEndpointTests
 {
@@ -65,6 +66,85 @@ public sealed class VocabularyNotebookHttpEndpointTests
         Assert.Equal("2026-11-01T01:00:00+00:00", items["qwzx"].GetProperty("addedAt").GetString());
     }
 
+    [Fact]
+    public async Task ARejectedItemIsResubmittedThroughTheRoute()
+    {
+        var student = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var teacher = Guid.NewGuid();
+        var rejected = Pending(student, "qwzx", "sub-1", teacher, new DateTimeOffset(2026, 11, 1, 1, 0, 0, TimeSpan.Zero));
+        rejected.Status = (short)VocabNotebookItemStatus.Rejected;
+        rejected.ReviewComment = "不是英文单词";
+        var pending = Pending(student, "serendipity", "sub-3", null, new DateTimeOffset(2026, 11, 1, 3, 0, 0, TimeSpan.Zero));
+        var lexarbor = new Lexarbor("""
+            {"success":true,"data":{"id":"sub-2","status":"pending","word":"qwzx","partOfSpeech":"n.","meaning":"m-qwzx","wordKey":"qwzx","meaningKey":"m-qwzx","definitionKept":false}}
+            """);
+        await using var host = await Host.StartAsync(lexarbor, context =>
+        {
+            context.StudentProfiles.AddRange(new StudentProfileEntity { Id = student, Name = "s" }, new StudentProfileEntity { Id = other, Name = "o" });
+            context.VocabNotebookItems.AddRange(rejected, pending);
+        });
+
+        Task<HttpResponseMessage> ResubmitAsync(Guid owner, Guid item, string body) => host.Client.PostAsync(
+            $"/api/vocabulary/students/{owner}/notebook/items/{item}/resubmit", new StringContent(body, Encoding.UTF8, "application/json"));
+        const string Body = """{"actor":{"type":"student"},"word":" qwzx ","partOfSpeech":"n.","meaning":"m-qwzx"}""";
+
+        await AssertErrorAsync(await ResubmitAsync(student, rejected.Id, """{"word":"qwzx","meaning":"m"}"""), 400, "VOCAB_NOTEBOOK_ACTOR_INVALID");
+        await AssertErrorAsync(await ResubmitAsync(student, rejected.Id, """{"actor":{"type":"student"},"word":" ","meaning":"m"}"""), 400, "VOCAB_NOTEBOOK_INVALID");
+        await AssertErrorAsync(await ResubmitAsync(other, rejected.Id, Body), 404, "VOCAB_NOTEBOOK_ITEM_NOT_FOUND");
+        await AssertErrorAsync(await ResubmitAsync(student, pending.Id, Body), 409, "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED");
+        Assert.Null(lexarbor.LastPath);
+
+        using var response = await ResubmitAsync(student, rejected.Id, Body);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("integration/meaning-submissions", lexarbor.LastPath);
+        using (var sent = JsonDocument.Parse(lexarbor.LastBody!))
+            Assert.Equal(("qwzx", "n.", "m-qwzx"), (sent.RootElement.GetProperty("word").GetString(),
+                sent.RootElement.GetProperty("partOfSpeech").GetString(), sent.RootElement.GetProperty("meaning").GetString()));
+        var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            data.EnumerateObject().Select(property => property.Name).ToArray());
+        Assert.Equal((rejected.Id.ToString(), "pending", JsonValueKind.Null, "teacher", "2026-11-01T01:00:00+00:00"),
+            (data.GetProperty("id").GetString(), data.GetProperty("status").GetString(), data.GetProperty("reviewComment").ValueKind,
+                data.GetProperty("addedBy").GetString(), data.GetProperty("addedAt").GetString()));
+        await AssertErrorAsync(await ResubmitAsync(student, rejected.Id, Body), 409, "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED");
+    }
+
+    [Fact]
+    public async Task ResubmittingWhileLexarborIsUnavailableChangesNothing()
+    {
+        var student = Guid.NewGuid();
+        var rejected = Pending(student, "qwzx", "sub-1", null, new DateTimeOffset(2026, 11, 1, 1, 0, 0, TimeSpan.Zero));
+        rejected.Status = (short)VocabNotebookItemStatus.Rejected;
+        rejected.ReviewComment = "不是英文单词";
+        var lexarbor = new Lexarbor("""{"success":false}""", HttpStatusCode.ServiceUnavailable);
+        await using var host = await Host.StartAsync(lexarbor, context =>
+        {
+            context.StudentProfiles.Add(new StudentProfileEntity { Id = student, Name = "s" });
+            context.VocabNotebookItems.Add(rejected);
+        });
+
+        using var response = await host.Client.PostAsync($"/api/vocabulary/students/{student}/notebook/items/{rejected.Id}/resubmit",
+            new StringContent("""{"actor":{"type":"teacher","teacherId":"6f9619ff-8b86-d011-b42d-00cf4fc964ff"},"word":"qwzx","meaning":"乱码"}""", Encoding.UTF8, "application/json"));
+
+        await AssertErrorAsync(response, 503, "VOCAB_CATALOG_UNAVAILABLE");
+        Assert.Equal("integration/meaning-submissions", lexarbor.LastPath);
+        var stored = await host.ReadAsync(context => context.VocabNotebookItems.AsNoTracking().SingleAsync());
+        Assert.Equal(((short)VocabNotebookItemStatus.Rejected, "sub-1", "不是英文单词", rejected.UpdatedAt),
+            (stored.Status, stored.SubmissionId, stored.ReviewComment, stored.UpdatedAt));
+    }
+
+    private static async Task AssertErrorAsync(HttpResponseMessage response, int status, string code)
+    {
+        using (response)
+        {
+            Assert.Equal(status, (int)response.StatusCode);
+            Assert.Equal(code, JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString());
+        }
+    }
+
     private static VocabNotebookItemEntity Pending(Guid student, string word, string submission, Guid? teacher, DateTimeOffset addedAt) => new()
     {
         Id = Guid.NewGuid(),
@@ -81,16 +161,19 @@ public sealed class VocabularyNotebookHttpEndpointTests
         UpdatedAt = addedAt,
     };
 
-    private sealed class Lexarbor(string body) : HttpMessageHandler, IHttpClientFactory
+    private sealed class Lexarbor(string body, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler, IHttpClientFactory
     {
         public string? LastPath { get; private set; }
 
+        public string? LastBody { get; private set; }
+
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             LastPath = request.RequestUri!.AbsolutePath.TrimStart('/');
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -137,6 +220,12 @@ public sealed class VocabularyNotebookHttpEndpointTests
             await app.StartAsync();
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             return new Host(app, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(10) }, keyDirectory);
+        }
+
+        public async Task<T> ReadAsync<T>(Func<StudentDbContext, Task<T>> read)
+        {
+            using var scope = app.Services.CreateScope();
+            return await read(scope.ServiceProvider.GetRequiredService<StudentDbContext>());
         }
 
         public async ValueTask DisposeAsync()

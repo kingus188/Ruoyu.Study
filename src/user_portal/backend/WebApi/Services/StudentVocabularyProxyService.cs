@@ -21,7 +21,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_AUDIO_LOCKED", "VOCAB_AUDIO_UNAVAILABLE", "VOCAB_AUDIO_LOCALE_INVALID",
         "VOCAB_PLAN_IDS_INVALID", "VOCAB_STATISTICS_UNAVAILABLE", "VOCAB_REVIEW_QUERY_INVALID",
         "VOCAB_NOTEBOOK_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_FOUND", "VOCAB_NOTEBOOK_MEANING_NOT_FOUND",
-        "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", "VOCAB_NOTEBOOK_ACTOR_INVALID"
+        "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", "VOCAB_NOTEBOOK_ACTOR_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED"
     };
 
     public async Task<(int Status, JsonObject Body)> SendAsync(
@@ -53,6 +53,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
                     "VOCAB_NOTEBOOK_ITEM_NOT_FOUND" => "生词本里没有这个词",
                     "VOCAB_NOTEBOOK_MEANING_NOT_FOUND" => "这条释义已不在词库中，请重新搜索",
                     "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN" => "老师加入的词只能由老师移除",
+                    "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED" => "这个词已不需要重新提交，请刷新",
                     _ => status switch
                     {
                         403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",

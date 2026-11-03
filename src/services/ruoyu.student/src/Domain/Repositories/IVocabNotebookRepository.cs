@@ -16,4 +16,11 @@ public interface IVocabNotebookRepository
     Task UpdateAsync(VocabNotebookItemModel item, CancellationToken cancellationToken = default);
 
     Task RemoveAsync(VocabNotebookItemModel item, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs a read-then-write in one REPEATABLE READ transaction. When a row it read is changed or removed
+    /// concurrently before its write, or its insert takes a key that was added concurrently, the save throws
+    /// VocabNotebookWriteConflictException and nothing is committed.
+    /// </summary>
+    Task<T> InRepeatableReadAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default);
 }
