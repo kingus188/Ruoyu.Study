@@ -66,29 +66,30 @@ failure or cancellation. Retry returns the saved answer without inventing missin
 progress. Replay dueAt remains the current card due date, or the saved answer time when no card
 exists; concurrent card updates can change it. Lifecycle authority remains ADR-0019.
 
-Eligible review questions automatically draw uniformly among all three types in this Student
-version; ineligible saved keys still draw between directions 1–2. New and extra-set words always
-use EnglishToChinese. No enable/disable option is required or supported. A legacy
-`VocabularyLearning:FillLettersEnabled=false` configuration value is ignored.
+**Question generation** ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)):
+Student asks Lexarbor for one question at a time and Lexarbor chooses the type. Catalog targets use
+`POST /api/vocabulary/learning-question` with `{wordId,bookId,meaningId,mode,unitId,sameEntryKind:true}`;
+pending notebook submissions use the authenticated submission route (see [Notebook](./Notebook.md)).
+New and extra-set words send `mode:"new"`, and Lexarbor only returns EnglishToChinese for them. Every
+review, including learning-group fill reviews requested in UI mode `new` and free review, sends
+`mode:"review"`; Lexarbor draws uniformly among the types it can generate for that target, so a
+learned word without choice distractors can still get FillLetters. The mode follows the saved
+task kind. Student sends no type, direction or history and has no local type draw, eligibility
+check or letter hiding; the hiding rules are Lexarbor's (`docs/api/LearningQuestions.md`). There
+is no enable/disable option; a legacy `VocabularyLearning:FillLettersEnabled` value is ignored.
 
-FillLetters requests the existing Lexarbor question with `chineseToEnglish=true`, taking its
-prompt and correct option text as the saved answer word and discarding every option. Eligibility
-and hiding use Unicode letter scalars (`Rune.IsLetter`), with one pattern slot per scalar. Words
-need at least three letters and one hideable letter. Each space/hyphen segment's first letter
-and all nonletters (including punctuation and combining marks) remain visible. Hidden count is
-40% of the letters rounded away from zero, at least one and capped at the hideable count;
-positions are sampled uniformly without replacement. `explode` has three blanks; the `l`/`a` in
-`look after` and `w`/`k` plus hyphen in `well-known` stay visible.
-
-If returned content is ineligible despite the saved key, draw uniformly between directions 1–2:
-ChineseToEnglish reuses that response; EnglishToChinese fetches once more with the same target.
-Missing correct options use the existing catalog-unavailable failure. Failures, timeouts and
-cancellation in either fetch write no learning state. The distribution is uniform per issued
-question, with no balancing per card. Pattern and answer remain only in the saved question;
-pending reuse does not draw or regenerate. Existing questions remain reusable and judgeable,
-with the same audio guard and persisted statistics. Follow the
-[deployment conditions](../../development/Deployment.md#填字母存储升级与回退) before restoring
-review traffic to an upgraded Student version.
+Student saves the type and content as received, with its own question and option IDs, kind,
+plan association and times: choices keep their four options and the correct option ID;
+FillLetters keeps the exact pattern and answer word, and no options. Before saving, each new
+response must pass a structural check: a known type, EnglishToChinese for new mode, a non-blank
+prompt, and exactly one shape (four distinct non-blank options with explicit `isCorrect` booleans
+and exactly one true; or a pattern with at least one null, one element per answer scalar, visible
+elements equal to the answer and nulls only on letters). A response that fails, an unknown type or
+the legacy question shape is a catalog failure. The check never applies to saved questions. Pending
+questions are reused without another request; pre-upgrade questions of all three directions stay
+reusable and judgeable with the same audio guard and statistics, including while Lexarbor is down.
+Deploy a Lexarbor version with these routes before this Student version (see
+[Deployment](../../development/Deployment.md#on-demand-learning-questions)).
 
 `done` 的 reason：`daily-learning-completed`（今日学习组已完成）、`daily-reviews-completed`（今日独立复习组已完成）、`extra-batch-completed`（本批继续学习已完成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡；计划保持 Active，当日记“新词已学完”并按当前范围刷新 total_words，学生追加范围后继续学新词）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
@@ -159,7 +160,7 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
   `total_words` 与学习进度仍只按 Plan Scope 计算。待审生词的题目快照以 `bookId = "lexarbor-submission"` 记录，出题改走 Lexarbor 投稿出题，没有发音。
 - **在途新词**：冻结每日或加学名单前先跳过其他计划占用的待答新词，再顺延选择后续可学词以补足目标；本计划的待答新词可直接恢复。暂被占用的词不代表范围已学完，不据此永久标记耗尽。
 - **固定任务存储**：`vocab_plan_day.daily_tasks` 保存所选新词卡键与词库定位快照、实际新词要求、补位卡键及已完成键、已计数新词和已签发题目 ID。`due_in_scope` / `reviewed_in_scope` 改为独立复习组，展示计数按不同 wordKey，全部所选词义作答后该词才完成。跨组按 wordKey 去重；全量到期查询使用游标分页，先过滤范围再选词，没有全学生前500张卡的截断。
-- **当日打卡**：按 ADR-0019「持续计划」的两组规则执行。补位题仍为 kind=Review，按复习题型随机并更新原记忆卡；只推进补位进度，不增加 new_words_learned 或新词统计。常规 review 只从当天独立复习名单出题，完成后不继续清空积压；mode=new 自动先新词后补位。已有已打卡日不升级名单，未打卡旧日首次访问时保留真实进度后按新规则建立名单，已复习卡同时承接独立组及补位组进度。词库故障的旧题作答路径延迟转换并保留旧进度，不永久保存不完整的新名单。
+- **Daily check-in**: follows the two groups in ADR-0019 "持续计划". Fill reviews remain kind=Review, are requested in review mode (Lexarbor picks the type) and update the existing memory card; they only advance fill progress, never new_words_learned or new-word statistics. Regular review only serves the day's independent review group and does not keep clearing the backlog after it; mode=new serves new words first, then fill reviews. Days already checked in keep their lists; an unchecked older day keeps its real progress on first access and then builds lists by the new rules, and a reviewed card counts for both the independent and the fill group. When the catalog fails on the answer path of an old question, conversion is deferred and old progress kept; an incomplete new list is never saved.
 - **today additive contract**：新增 `learning:{required,completed,fillReviewRequired,fillReviewCompleted}`，全部为按词计数的非负整数；required 为第一组实际任务量，不足时可小于计划数量。`newWords.learned` 仍只计真正新词（含自愿再学），`review.inScopeRequired/inScopeCompleted` 为独立复习组的词数，`review.allDue` 保留全部到期卡数量。`learning.completed` 包含补位，不能用于学习进度或词汇量统计。
 - **新词已学完标记 `new_words_exhausted`**：生成 PlanDay 时若范围内每个卡键都已有卡即为 true；当天选词器返回
   `scope-exhausted` 时也会写入（计划版本在读取后已变化则放弃，留给下一次取题重新判断）。标记后 `extra` 直接返回 `scope-exhausted`；`new` 仍须完成已保存的补位名单，不能因新词耗尽跳过补位。计划范围被修改时，同一事务清除该计划所有日（含已打卡的日，`completed_at` 不变）的标记并递增其版本，
@@ -172,11 +173,18 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 - **判分与并发**：错/不认识 → Again；对且实际用时（客户端上报与服务端 issuedAt→answeredAt
   取较大值）超过选择题 `SlowAnswerMs`（填字母用 `FillLettersSlowAnswerMs`）→ Hard；否则 Good。attempt 与 issued_question 一对一
   （主键兜底）：并发重复提交第二次整体失败后重读首次结果，卡只更新一次；过期（410）不判分。
-- **出题容错**：单元 404/422 → 去掉 `unitId` 用整书重试一次；仍失败或词/词义 404 → 该词义本次
-  跳过并记录告警（不计入打卡要求，不卡死当天）。复习题不带 `unitId`（目标卡可能跨书，
-  定位信息复用该学生同卡最近一次已发题目的完整bookId/wordId/meaningId，不使用当前计划书ID）。所有请求固定 `sameEntryKind=true`，
-  未分类词条由词库侧按单词处理。
-- **方向**：新词/再学一组固定英译中；复习按上面的资格规则自动随机选择题型。
+- **Unavailable targets**: only 404 `QUESTION_TARGET_NOT_FOUND` and 422 `QUESTION_SOURCE_UNAVAILABLE` or
+  `QUESTION_UNAVAILABLE` (with `success:false`) mean the target is unavailable. A unit-scoped request then
+  retries once without `unitId` (same target and mode); if it is still unavailable, the meaning is skipped
+  this time with a warning (not counted in check-in requirements, so the day does not get stuck). Every
+  other answer (a bare 404 from a Lexarbor without the route, a status/code mismatch, an unknown code, 400,
+  401/403, 429, 5xx, an invalid envelope or response, a timeout or network failure) is 503
+  `VOCAB_CATALOG_UNAVAILABLE` with no learning change and no skip; cancellation propagates. Reviews send no
+  `unitId` (the card may span books) and reuse the complete bookId/wordId/meaningId of the student's latest
+  issued question for that card, not the current plan's book. Catalog requests always send
+  `sameEntryKind=true`; Lexarbor treats unclassified entries as words.
+- **Question type**: new and extra-set words are always EnglishToChinese; reviews get the type Lexarbor chose
+  (see "Question generation" above).
 - **PlanDay 归属**：作答按请求 `localDate` 归属（跨时区/跨零点）；`completedAt` 一旦写入不撤销，
   后续进度仍可计入同日但完成时刻不变。作答路径生成当日行时若词库不可用，退化为空复习快照
   （已发出的题仍可判分；该日范围内复习要求因此缺失，属已知边界）；`today`/`next` 首次生成
@@ -219,11 +227,13 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
   新词学完只复习即打卡、多书段顺序与出题书、判分映射、重复提交、过期、单元重试、
   跳过、词库故障不改状态、本地日期归属）。
 - FillLetters: `Tests/VocabularyFillLettersAnswerPostgresTests.cs` covers real PostgreSQL/HTTP projection, scalar judging, invalid-input no-write fingerprints, concurrency and both save boundaries; `Tests/Vocabulary/VocabularyLearningOptionsTests.cs` covers startup validation.
-- Issuance: `Tests/Vocabulary/VocabularyFillLettersIssuanceTests.cs` uses real PostgreSQL and controlled Lexarbor HTTP for default/legacy-configuration type selection, saved safe projection, both fallback directions, pending pattern reuse and no-write failures/cancellation in either fetch. `Tests/Vocabulary/LetterHidingTests.cs` checks scalar/segment/count properties across seeds and uniform subset selection.
+- Issuance: `Tests/Vocabulary/VocabularyQuestionIssuanceTests.cs` uses real PostgreSQL and controlled Lexarbor HTTP for the exact review-mode request, saving each provider type as received, pending reuse and judging without another request, no-write provider failures, invalid responses and cancellation, and pre-upgrade questions that survive repeated startup and are judged while Lexarbor is down. Request modes for new, extra, daily review and fill reviews are covered in `VocabularyLearningServiceTests`.
 - HTTP 契约（Kestrel）：`Tests/Vocabulary/VocabularyLearningHttpEndpointTests.cs`
   （出题响应不含对错字段的序列化断言、参数校验、404/409/410/503 信封）。
-- Lexarbor 客户端与适配器（伪造 HTTP）：`Tests/Vocabulary/LexarborQuestionClientTests.cs`
-  （请求形状含 sameEntryKind、404/422/5xx 映射、不泄露响应体、IKKT3Y 排序）。
+- Lexarbor clients and adapter (fake HTTP): `Tests/Vocabulary/LexarborQuestionClientTests.cs` covers the
+  exact catalog and submission requests, every current response shape, the business codes that may skip a
+  target, every other status or code, contract violations, timeouts, cancellation and integration
+  configuration through both clients, without leaking response bodies; it also covers the IKKT3Y scope order.
 - PostgreSQL：`Tests/VocabularyDailyPostgresTests.cs`（并发作答只评分一次、并发生成单行、
   级联删除）、`Tests/VocabularyDailyMigrationPostgresTests.cs`（迁移三形态 + Down 只删新表）。
 - 需要环境变量 `STUDENT_SCAN_TEST_CONNECTION`（与其他 Student PostgreSQL 套件相同的专用

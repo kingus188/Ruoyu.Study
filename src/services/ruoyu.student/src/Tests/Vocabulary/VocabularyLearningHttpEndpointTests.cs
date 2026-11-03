@@ -323,6 +323,7 @@ public sealed class VocabularyLearningHttpEndpointTests
         {
             var counter = _counter++;
             return Task.FromResult<VocabGeneratedQuestion?>(new VocabGeneratedQuestion(
+                VocabQuestionDirection.EnglishToChinese,
                 $"prompt-{spec.WordId}",
                 Enumerable.Range(0, 4).Select(index => new VocabGeneratedOption($"option-{counter}-{index}", index == 1)).ToList()));
         }

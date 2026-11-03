@@ -2,6 +2,8 @@
 
 Daily date authority is superseded by [ADR-0025](./0025-server-learning-calendar.md): server Beijing dates replace client localDate for current learning and statistics; historical saved dates are preserved.
 
+Question type selection and fill-in-letters generation are superseded by [ADR-0028](./0028-lexarbor-selects-learning-question-types.md): Lexarbor chooses the type for each question (new words only English-to-Chinese, reviews uniformly among the types it can generate) and hides the letters; Student sends the target and a new or review mode, validates and saves the result, and keeps judging, scoring and the rest of the fill-in-letters rules below.
+
 - 状态：Accepted；作业引用、范围必填、日常选词与结束生命周期由 [ADR-0024](./0024-vocabulary-continuous-daily-routine.md) 取代。相关旧内容保留为历史设计背景。
 - 日期：2026-10-11
 - 上下文：Vocabulary Learning / Learner / Homework / 外部 Lexarbor
@@ -141,6 +143,8 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 统计单词与释义可从最近已保存题目快照展示（签发时刻、题目 ID 稳定选取），没有或损坏时以键回退并明确标记；无需词库在线。学习统计明确允许显示释义文本，仍不返回正确选项 ID、选项数组、选择 ID 或对错标记，也不放宽未作答题目响应的答案保护。所有统计数据库事实在同一只读快照，Portal 先校验学生归属后调用。
 
 ### 填字母题型
+
+> Superseded in part by [ADR-0028](./0028-lexarbor-selects-learning-question-types.md): the timing ("出现时机") and generation ("生成") paragraphs and the first rejected option below. Lexarbor now chooses the type and hides the letters; the remaining rules of this section still apply.
 
 维护者 2026-10-16 确认。填字母题考查拼写回忆：题干为所问中文释义，展示单词并隐藏部分字母，学生逐个填入隐藏字母或选择“不认识”。它是 IssuedQuestion 的第三种 direction，与英译中、中译英并列，沿用同一套签发、过期、判分一次、FSRS 记分和计划日规则。
 

@@ -24,27 +24,49 @@ public interface IVocabularyScopeEntryReader
         string bookId, IReadOnlyList<string>? unitIds, CancellationToken cancellationToken = default);
 }
 
-/// <summary>出题请求（词库侧字段）。SameEntryKind=true 时未分类词条按单词处理（词库侧行为）。</summary>
+/// <summary>
+/// Learning mode sent to Lexarbor's on-demand question routes. New words and extra words
+/// use <see cref="New"/>; every review (daily, learning-group fill and free review) uses
+/// <see cref="Review"/>. The mode follows the saved question kind, not the UI mode.
+/// </summary>
+public enum VocabGenerationMode
+{
+    New,
+    Review,
+}
+
+/// <summary>
+/// Question request for one exact meaning target. Lexarbor chooses the question type:
+/// new mode only produces EnglishToChinese; review mode draws among the types it can generate.
+/// UnitId limits choice candidates to that unit (the caller retries once without it).
+/// </summary>
 public sealed record VocabQuestionSpec(
     string WordId,
     string BookId,
     string MeaningId,
     string? UnitId,
-    VocabQuestionDirection Direction)
-{
-    public bool ChineseToEnglish => Direction is VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters;
-}
+    VocabGenerationMode Mode);
 
-/// <summary>Catalog prompt and options; correctness stays server-side to save the choice ID or answer word.</summary>
-public sealed record VocabGeneratedQuestion(string Prompt, IReadOnlyList<VocabGeneratedOption> Options);
+/// <summary>
+/// A validated provider question. Choice directions carry four options with exactly one
+/// correct; FillLetters carries the exact received pattern (null = blank) and answer word and
+/// no options. Correctness and answers stay server-side in the saved snapshot.
+/// </summary>
+public sealed record VocabGeneratedQuestion(
+    VocabQuestionDirection Direction,
+    string Prompt,
+    IReadOnlyList<VocabGeneratedOption> Options,
+    IReadOnlyList<string?>? Pattern = null,
+    string? AnswerWord = null);
 
 public sealed record VocabGeneratedOption(string Text, bool IsCorrect);
 
 /// <summary>
-/// 出题端口（IKKT4V）：实现调用 Lexarbor 单题接口。返回 null 表示目标不可用
-/// （词/词义/单元 404 或单元内候选不足 422）——调用方按“带 unitId 重试一次→跳过”处理；
-/// 词库不可用抛 VocabCatalogUnavailableException（503，不改状态）。
-/// Lexarbor 响应中的 isCorrect 只经由本端口进入服务端落库，不出领域层。
+/// Question generation port: the implementation calls Lexarbor's on-demand learning-question
+/// routes. Null means the provider explicitly reported the target or every allowed type as
+/// unavailable; the caller retries once without unitId when one was sent, then skips the meaning.
+/// Every other failure, including an invalid response, throws VocabCatalogUnavailableException
+/// (503, no state change). Cancellation propagates. Correct answers never leave the domain layer.
 /// </summary>
 public interface IVocabularyQuestionGenerator
 {

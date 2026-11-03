@@ -65,7 +65,7 @@
 
 [DailyLearning](./DailyLearning.md) 的今日学习组与继续学习批次先取生词本中尚无记忆卡的词义（按加入先后），再取 Plan Scope；计划总词数与学习进度只按 Plan Scope 计算。Only ready and pending items are new-word sources; rejected items are skipped.
 
-待审条目以 `bookId = "lexarbor-submission"`、`wordId = meaningId = 投稿 ID` 进入当日名单与已发题目快照。出题端口据此改调 Lexarbor `POST /integration/meaning-submissions/{id}/question`（干扰项取自全部启用词书）；投稿驳回或通过时改了字返回 404，按「跳过」处理。这类题目没有发音（`VOCAB_AUDIO_UNAVAILABLE`），不调用 Lexarbor。补充词书本身出题时由 Lexarbor 从其他启用词书补足干扰项。
+待审条目以 `bookId = "lexarbor-submission"`、`wordId = meaningId = 投稿 ID` 进入当日名单与已发题目快照。 For these questions the generator calls Lexarbor `POST /integration/meaning-submissions/{id}/learning-question` with only `{mode}` (`new` for a first question, `review` for reviews; choice distractors come from all enabled books, and review can also produce FillLetters without distractors), using the same decoding and validation as catalog questions ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)). A rejected or changed submission answers 404 `QUESTION_TARGET_NOT_FOUND` and is skipped; an undeployed route, an invalid request, 401/403 or a missing integration configuration is 503 and never skips the word.这类题目没有发音（`VOCAB_AUDIO_UNAVAILABLE`），不调用 Lexarbor。补充词书本身出题时由 Lexarbor 从其他启用词书补足干扰项。
 
 ## Lexarbor 集成身份
 

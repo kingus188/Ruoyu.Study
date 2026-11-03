@@ -16,7 +16,7 @@
 
 GET只计全部到期卡，不读词库、不写数据库。next优先复用该学生未答未过期的NULL-plan Review题。无到期为 `done/no-due-reviews`，到期但缺定位或全部词义404/422为 `done/no-reviewable-due-cards`。固定503 `VOCAB_CATALOG_UNAVAILABLE` 不含上游内容；调用取消传播。旧题过期410、归属404、非法选项400继续沿用answer契约。
 
-Free review automatically shares the three-way eligible type selection, scalar hiding and two-way fallback described in [DailyLearning](./DailyLearning.md). New FillLetters questions retain NULL plan and write no PlanDay. Saved pending questions reuse the same six-field projection and persisted pattern without exposing the answer. Typed letters/unknown and first-result replay use the same contract.
+Free review requests every new question in review mode, so Lexarbor chooses the type and hides the letters, with the same validation and failure rules as [DailyLearning](./DailyLearning.md) ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)). Only 404 `QUESTION_TARGET_NOT_FOUND` and 422 `QUESTION_SOURCE_UNAVAILABLE`/`QUESTION_UNAVAILABLE` skip a due card; any other Lexarbor answer is 503 with no write. New FillLetters questions retain NULL plan and write no PlanDay. Saved pending questions reuse the same six-field projection and persisted pattern without exposing the answer. Typed letters/unknown and first-result replay use the same contract.
 
 题目发音同样适用 [DailyLearning 的发音契约](./DailyLearning.md#题目发音)，NULL plan 不改变归属和答后解锁规则。
 

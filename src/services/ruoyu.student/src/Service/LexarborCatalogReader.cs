@@ -21,11 +21,12 @@ public interface ILexarborClient
     Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 单题生成（IKKT4V）。404 → VOCAB_QUESTION_TARGET_NOT_FOUND（词/词义/单元目标不存在）；
-    /// 422 → VOCAB_QUESTION_INSUFFICIENT_CANDIDATES（单元内同类候选不足）；
-    /// 429/5xx/超时/网络故障 → VOCAB_CATALOG_UNAVAILABLE（可重试）。
+    /// On-demand question (Lexarbor POST /api/vocabulary/learning-question). Returns a validated question,
+    /// or null only for 404 QUESTION_TARGET_NOT_FOUND or 422 QUESTION_SOURCE_UNAVAILABLE/QUESTION_UNAVAILABLE.
+    /// Unlike the list calls, every other outcome (missing configuration, other statuses or codes, invalid
+    /// responses, timeouts and network failures) throws VocabCatalogUnavailableException. Cancellation propagates.
     /// </summary>
-    Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default);
+    Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

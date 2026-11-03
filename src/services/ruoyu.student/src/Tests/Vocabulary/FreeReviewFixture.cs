@@ -37,15 +37,20 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal ConcurrentQueue<JsonElement> Targets { get; } = new();
     internal int CatalogStatus { get; set; } = 200;
     internal TimeSpan CatalogDelay { get; set; }
+    /// <summary>Review responses default to ChineseToEnglish instead of EnglishToChinese.</summary>
     internal bool Flip { get; set; }
     internal List<VocabularyScopeEntry> ScopeEntries { get; } = [];
     internal VocabularyLearningOptions LearningOptions { get; } = new();
-    internal Func<int, int>? PickIndex { get; set; }
+    /// <summary>The type the fake Lexarbor returns for review requests; new requests always get EnglishToChinese.</summary>
+    internal string? CatalogType { get; set; }
     internal string? CatalogCorrectWord { get; set; }
     internal string? CatalogPrompt { get; set; }
-    internal bool MissingCorrectOption { get; set; }
-    internal int CatalogStatusAfterFirst { get; set; } = 200;
-    internal TimeSpan CatalogDelayAfterFirst { get; set; }
+    /// <summary>FillLetters pattern; by default every letter after the first scalar is blank.</summary>
+    internal string?[]? CatalogPattern { get; set; }
+    /// <summary>Raw success response data that replaces the generated question (contract violations).</summary>
+    internal string? CatalogData { get; set; }
+    /// <summary>Business code for a non-200 CatalogStatus; defaults to the documented code for 404/422.</summary>
+    internal string? CatalogCode { get; set; }
     internal Dictionary<string, (string Book, string Meaning)> CatalogEntries { get; } = new();
 
     private FreeReviewFixture(string admin, string name)
@@ -79,31 +84,44 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     {
         var catalogBuilder = Builder();
         _catalog = catalogBuilder.Build();
-        _catalog.MapPost("/api/vocabulary/question", async (HttpRequest request, CancellationToken token) =>
+        _catalog.MapPost("/api/vocabulary/learning-question", async (HttpRequest request, CancellationToken token) =>
         {
             using var body = await JsonDocument.ParseAsync(request.Body, cancellationToken: token);
             var target = body.RootElement.Clone();
             Targets.Enqueue(target);
-            if (Targets.Count > 1 && CatalogDelayAfterFirst > TimeSpan.Zero) await Task.Delay(CatalogDelayAfterFirst, token);
-            if (Targets.Count > 1 && CatalogStatusAfterFirst != 200) return Results.Json(new { success = false }, statusCode: CatalogStatusAfterFirst);
             if (CatalogDelay > TimeSpan.Zero) await Task.Delay(CatalogDelay, token);
-            if (CatalogStatus != 200) return Results.Json(new { success = false }, statusCode: CatalogStatus);
+            if (CatalogStatus != 200)
+            {
+                var code = CatalogCode ?? CatalogStatus switch { 404 => "QUESTION_TARGET_NOT_FOUND", 422 => "QUESTION_UNAVAILABLE", _ => null };
+                return string.IsNullOrEmpty(code) ? Results.Json(new { success = false }, statusCode: CatalogStatus)
+                    : Results.Json(new { success = false, code, message = "fixed" }, statusCode: CatalogStatus);
+            }
             var word = target.GetProperty("wordId").GetString()!;
             if (!CatalogEntries.TryGetValue(word, out var entry)
                 || entry.Book != target.GetProperty("bookId").GetString()
                 || entry.Meaning != target.GetProperty("meaningId").GetString())
-                return Results.Json(new { success = false }, statusCode: 404);
+                return Results.Json(new { success = false, code = "QUESTION_TARGET_NOT_FOUND", message = "fixed" }, statusCode: 404);
+            if (CatalogData is not null) return Results.Text("{\"success\":true,\"data\":" + CatalogData + "}", "application/json");
+            var type = target.GetProperty("mode").GetString() == "new" ? "EnglishToChinese"
+                : CatalogType ?? (Flip ? "ChineseToEnglish" : "EnglishToChinese");
+            if (type == "FillLetters")
+            {
+                var answer = CatalogCorrectWord ?? word;
+                return Results.Ok(new
+                {
+                    success = true,
+                    data = new { type, prompt = CatalogPrompt ?? "中文释义", pattern = CatalogPattern ?? DefaultPattern(answer), answerWord = answer },
+                });
+            }
             return Results.Ok(new
             {
                 success = true,
                 data = new
                 {
-                    word = target.GetProperty("chineseToEnglish").GetBoolean() ? CatalogPrompt ?? word : word,
-                    wordId = word,
-                    meaningId = entry.Meaning,
-                    chineseToEnglish = target.GetProperty("chineseToEnglish").GetBoolean(),
-                    options = Enumerable.Range(0, 4).Select(i => new { meaning = i == 0 && CatalogCorrectWord is not null ? CatalogCorrectWord : "option-" + i, isCorrect = i == 0 && !MissingCorrectOption, wordId = "word-" + i, meaningId = entry.Meaning }).ToArray()
-                }
+                    type,
+                    prompt = type == "ChineseToEnglish" ? CatalogPrompt ?? word : word,
+                    options = Enumerable.Range(0, 4).Select(i => new { text = i == 0 && CatalogCorrectWord is not null ? CatalogCorrectWord : "option-" + i, isCorrect = i == 0 }).ToArray(),
+                },
             });
         });
         await _catalog.StartAsync();
@@ -138,6 +156,9 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
 
     internal Task StopCatalogAsync() => _catalog!.StopAsync();
 
+    private static string?[] DefaultPattern(string answer) => answer.EnumerateRunes()
+        .Select((rune, index) => index > 0 && System.Text.Rune.IsLetter(rune) ? null : rune.ToString()).ToArray();
+
     private static WebApplicationBuilder Builder()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production", ContentRootPath = Path.GetTempPath() });
@@ -154,7 +175,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         return new(new StudentProfileRepository(context), new VocabPlanRepository(context), new VocabPlanDayRepository(context),
             new VocabIssuedQuestionRepository(context), new VocabAttemptRepository(context), new MemoryCardRepository(context), Memory(context, unit),
             new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new VocabPlanDayRepository(context), new EmptyScope(ScopeEntries), unit),
-            new EmptyScope(ScopeEntries), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions), pickIndex: PickIndex ?? (_ => Flip ? 1 : 0));
+            new EmptyScope(ScopeEntries), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions));
     }
 
     internal async Task SeedStudentAsync(Guid id)

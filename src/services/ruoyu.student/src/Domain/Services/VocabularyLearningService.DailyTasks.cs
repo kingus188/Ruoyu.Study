@@ -160,9 +160,8 @@ public sealed partial class VocabularyLearningService
                 VocabIssuedQuestionModel? question = null;
                 if (latest is not null && !string.IsNullOrWhiteSpace(latest.BookId) && !string.IsNullOrWhiteSpace(latest.WordId) && !string.IsNullOrWhiteSpace(latest.MeaningId))
                 {
-                    var direction = (VocabQuestionDirection)(_pickIndex(LetterHiding.IsEligible(key.WordKey) ? 3 : 2) + 1);
                     question = await CreateQuestionAsync(plan.StudentId, plan.Id, latest.BookId, VocabQuestionKind.Review,
-                        new(latest.WordId, key.WordKey, latest.MeaningId, key.MeaningKey, null), direction, null, now, cancellationToken).ConfigureAwait(false);
+                        new(latest.WordId, key.WordKey, latest.MeaningId, key.MeaningKey, null), null, now, cancellationToken).ConfigureAwait(false);
                 }
                 if (question is null) unavailable.Add(key);
                 else batch.Add(question);

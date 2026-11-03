@@ -562,7 +562,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
             new StudentProfileRepository(_dbContext), new VocabPlanRepository(_dbContext), new VocabPlanDayRepository(_dbContext),
             new VocabIssuedQuestionRepository(_dbContext), new VocabAttemptRepository(_dbContext), new MemoryCardRepository(_dbContext),
             memory, planService, scopeReader, generator, new UnitOfWork(_dbContext),
-            Options.Create(new VocabularyLearningOptions()), pickIndex: _ => 0, notebookSource: _service);
+            Options.Create(new VocabularyLearningOptions()), notebookSource: _service);
         await planService.CreateAsync(_studentId, VocabPlanActor.AsStudent(), "book-1", null, 2);
         await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
         await _service.AddExistingAsync(_studentId, Teacher, "apple", "mid-apple");
@@ -573,6 +573,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         Assert.Equal(2, today.NewWordsTarget);
         Assert.Equal(("serendipity", VocabNotebook.SubmissionBookId), (first.WordKey, first.BookId));
         Assert.Equal(VocabNotebook.SubmissionBookId, generator.Requests[0].BookId);
+        Assert.Equal(VocabGenerationMode.New, generator.Requests[0].Mode);
         await learning.AnswerAsync(first.Id, _studentId, first.CorrectOptionId, false, 100, Day);
         var second = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
         Assert.Equal(("apple", "book-1"), (second.WordKey, second.BookId));
@@ -626,7 +627,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
             new StudentProfileRepository(_dbContext), new VocabPlanRepository(_dbContext), new VocabPlanDayRepository(_dbContext),
             new VocabIssuedQuestionRepository(_dbContext), new VocabAttemptRepository(_dbContext), new MemoryCardRepository(_dbContext),
             memory, planService, new ScopeReader(scope), generator, new UnitOfWork(_dbContext),
-            Options.Create(new VocabularyLearningOptions()), pickIndex: _ => 0, notebookSource: _service);
+            Options.Create(new VocabularyLearningOptions()), notebookSource: _service);
         await planService.CreateAsync(_studentId, VocabPlanActor.AsStudent(), "book-1", null, 2);
         return (learning, generator);
     }
@@ -729,6 +730,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         {
             Requests.Add(spec);
             return Task.FromResult<VocabGeneratedQuestion?>(new VocabGeneratedQuestion(
+                VocabQuestionDirection.EnglishToChinese,
                 "prompt-" + spec.MeaningId,
                 [new("right", true), new("a", false), new("b", false), new("c", false)]));
         }

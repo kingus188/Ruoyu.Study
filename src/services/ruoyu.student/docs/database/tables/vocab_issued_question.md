@@ -65,4 +65,4 @@
 
 - 可空计划关联与CHECK：`20261011040000_AddVocabularyFreeReviews`；受控Down拒绝任何NULL题，见 [迁移与回退](../migrations.md#自由复习迁移与回退)。
 
-- 填字母存储：`20261016000000_AddVocabularyFillLetters`；NULL选项读为空列表，正确选项ID可空。升级后的 Student 自动为符合条件的复习参与方向3抽取，支持已保存模式复用、判分和发音门禁；真实作答统计与 Portal 消费已支持三题型。易错展示使用已保存的完整单词/释义，损坏快照按键回退并标记 snapshotIncomplete。升级与受控Down见[迁移](../migrations.md#填字母存储迁移与回退)。
+- 填字母存储：`20261016000000_AddVocabularyFillLetters`；NULL选项读为空列表，正确选项ID可空。Direction 3 is issued when Lexarbor chooses it for a review ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)); the received pattern and answer word are stored unchanged. 支持已保存模式复用、判分和发音门禁；真实作答统计与 Portal 消费已支持三题型。易错展示使用已保存的完整单词/释义，损坏快照按键回退并标记 snapshotIncomplete。升级与受控Down见[迁移](../migrations.md#填字母存储迁移与回退)。

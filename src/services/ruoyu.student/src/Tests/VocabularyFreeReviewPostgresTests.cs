@@ -104,6 +104,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
         var target = Assert.Single(fixture.Targets);
         Assert.Equal("book-A", target.GetProperty("bookId").GetString()); Assert.Equal("word-A", target.GetProperty("wordId").GetString()); Assert.Equal("meaning-A", target.GetProperty("meaningId").GetString());
         Assert.True(target.GetProperty("sameEntryKind").GetBoolean()); Assert.False(target.TryGetProperty("unitId", out var unit) && unit.ValueKind != JsonValueKind.Null);
+        Assert.Equal("review", target.GetProperty("mode").GetString()); Assert.False(target.TryGetProperty("chineseToEnglish", out _));
         await using var context = fixture.Context(); var entity = await context.VocabIssuedQuestions.SingleAsync(x => x.Id == id);
         Assert.Equal(activePlan, entity.PlanId); Assert.Equal("book-A", entity.BookId); Assert.Equal("take\na", entity.WordKey); Assert.Equal("a\nmeaning", entity.MeaningKey);
         using var retry = await fixture.Client.PostAsJsonAsync(active

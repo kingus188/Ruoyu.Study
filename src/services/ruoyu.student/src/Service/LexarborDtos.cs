@@ -41,35 +41,17 @@ public sealed record LexarborEntryPage(
     int WordCount);
 
 /// <summary>
-/// 出题请求（Lexarbor POST /api/vocabulary/question，#240）。MeaningId 命中所问词义；
-/// UnitId 限定干扰项来源单元（须属该书）；SameEntryKind=true 时干扰项与所问词义同类
-/// （未分类词条由词库侧按单词处理）。
+/// On-demand question request (Lexarbor POST /api/vocabulary/learning-question). Mode is exactly
+/// "new" or "review"; MeaningId selects the meaning; UnitId limits choice candidates to that unit;
+/// SameEntryKind=true keeps choice candidates of the same entry kind as the target.
 /// </summary>
-public sealed record LexarborQuestionRequest(
+public sealed record LexarborLearningQuestionRequest(
     string WordId,
     string BookId,
-    bool? ChineseToEnglish,
-    string? MeaningId,
+    string MeaningId,
+    string Mode,
     string? UnitId,
     bool? SameEntryKind);
-
-/// <summary>出题响应的一个选项。IsCorrect 由 Lexarbor 明文返回，仅用于服务端落库，绝不外发。</summary>
-public sealed record LexarborQuestionOption(
-    string Meaning,
-    bool IsCorrect,
-    string WordId,
-    string? MeaningId);
-
-/// <summary>
-/// 出题响应。Word 为题干文本（英译中 = 单词原文，中译英 = 所问中文释义）；
-/// 选项 Meaning 为选项文本（英译中选项为释义、中译英选项为单词）。
-/// </summary>
-public sealed record LexarborQuestion(
-    string Word,
-    string WordId,
-    string MeaningId,
-    bool ChineseToEnglish,
-    IReadOnlyList<LexarborQuestionOption> Options);
 
 /// <summary>Lexarbor 信封的内层数据容器（books / units 列表）。</summary>
 internal sealed record LexarborBookList(List<LexarborBook> Books);
