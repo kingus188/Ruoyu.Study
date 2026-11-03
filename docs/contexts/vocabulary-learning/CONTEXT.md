@@ -73,11 +73,11 @@ Check-in days ÷ days elapsed from the plan's start to today (or its end date), 
 _Avoid_: Learning Progress, Completion Rate
 
 **Question Type**:
-How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall). A new word's first question is always English-to-Chinese; reviews choose a type at random.
+How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall). A new word's first question is always English-to-Chinese; for a review, Lexarbor picks at random among the types that the meaning supports, so a meaning without enough options can still be reviewed by fill-in-letters.
 _Avoid_: Question Kind, Mode
 
 **Fill-in-Letters Question**:
-A question type that shows the Chinese definition and the word with some letters hidden, and the student fills in the hidden letters; it tests spelling recall rather than recognition from options.
+A question type that shows the Chinese definition and the word with some letters hidden, and the student fills in the hidden letters; it tests spelling recall rather than recognition from options. Lexarbor chooses which letters are hidden; the question keeps that pattern until it is answered or expires.
 _Avoid_: Spelling Test, Dictation
 
 **Error-prone Meaning**:

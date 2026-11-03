@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
 using Xunit;
 using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
@@ -161,7 +162,7 @@ public sealed class VocabularyCatalogHttpEndpointTests
         public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("Catalog browse endpoints do not read entries.");
 
-        public Task<LexarborQuestion> GetQuestionAsync(LexarborQuestionRequest request, CancellationToken cancellationToken = default) =>
+        public Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("Catalog browse endpoints do not generate questions.");
     }
 

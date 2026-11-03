@@ -121,8 +121,9 @@ public sealed class LexarborServiceTokenHandler(LexarborIntegrationOptions optio
 /// <summary>
 /// Lexarbor 集成接口客户端（ADR-0027）：`/integration/vocabulary/search`、`/integration/meaning-submissions`
 /// （提交、批量查询、投稿出题）。401/403/429/5xx/超时/网络故障/未启用 → VocabCatalogUnavailableException；
-/// 400 → VocabNotebookInvalidException；投稿出题 404/422 → null（出题端口按“跳过”处理）。
-/// 响应正文不进入异常消息或日志。
+/// 400 → VocabNotebookInvalidException。The submission learning question uses the strict decoding shared with
+/// the catalog route: only its documented unavailable business codes return null, and everything else,
+/// including 400, is VocabCatalogUnavailableException. 响应正文不进入异常消息或日志。
 /// </summary>
 public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
 {
@@ -162,31 +163,58 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
         return data?.Items.Select(item => item.ToModel()).ToList() ?? throw new VocabCatalogUnavailableException();
     }
 
-    /// <summary>投稿出题；投稿被驳回或通过时改了字（404）、候选不足（422）返回 null。</summary>
-    public async Task<LexarborQuestion?> CreateSubmissionQuestionAsync(string submissionId, bool chineseToEnglish, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Submission learning question (POST /integration/meaning-submissions/{id}/learning-question, mode "new" or
+    /// "review"). Null only for 404 QUESTION_TARGET_NOT_FOUND (for example a rejected or changed submission) or
+    /// 422 QUESTION_SOURCE_UNAVAILABLE/QUESTION_UNAVAILABLE; an undeployed route, an invalid request, 401/403 and
+    /// every other failure are VocabCatalogUnavailableException and never skip the word.
+    /// </summary>
+    public async Task<VocabGeneratedQuestion?> CreateSubmissionQuestionAsync(string submissionId, string mode, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            return await SendAsync<LexarborQuestion>(HttpMethod.Post,
-                $"integration/meaning-submissions/{Uri.EscapeDataString(submissionId)}/question",
-                new { chineseToEnglish }, cancellationToken, nullOnMissing: true).ConfigureAwait(false);
-        }
-        catch (VocabNotebookInvalidException)
-        {
-            return null;
-        }
+        if (!_options.Enabled) throw new VocabCatalogUnavailableException();
+        using var request = Request(HttpMethod.Post,
+            $"integration/meaning-submissions/{Uri.EscapeDataString(submissionId)}/learning-question", new { mode });
+        using var response = await SendRawAsync(request, cancellationToken).ConfigureAwait(false);
+        return await LexarborLearningQuestionReader.ReadAsync(response, mode, _logger, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<T?> SendAsync<T>(HttpMethod method, string relativeUrl, object? body, CancellationToken cancellationToken, bool nullOnMissing = false)
+    private async Task<T?> SendAsync<T>(HttpMethod method, string relativeUrl, object? body, CancellationToken cancellationToken)
         where T : class
     {
         if (!_options.Enabled) throw new VocabCatalogUnavailableException();
-        using var request = new HttpRequestMessage(method, _options.BaseUrl + "/" + relativeUrl);
+        using var request = Request(method, relativeUrl, body);
+        using var response = await SendRawAsync(request, cancellationToken).ConfigureAwait(false);
+        var status = (int)response.StatusCode;
+        if (status == 200)
+        {
+            try
+            {
+                var envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, cancellationToken).ConfigureAwait(false);
+                if (envelope is { Success: true, Data: not null }) return envelope.Data;
+            }
+            catch (JsonException)
+            {
+            }
+            throw new VocabCatalogUnavailableException();
+        }
+
+        if (status == 400) throw new VocabNotebookInvalidException();
+        _logger?.LogWarning("Lexarbor integration endpoint answered {Status}.", status);
+        throw new VocabCatalogUnavailableException();
+    }
+
+    private HttpRequestMessage Request(HttpMethod method, string relativeUrl, object? body)
+    {
+        var request = new HttpRequestMessage(method, _options.BaseUrl + "/" + relativeUrl);
         if (body is not null) request.Content = JsonContent.Create(body, options: Json);
-        HttpResponseMessage response;
+        return request;
+    }
+
+    private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
         try
         {
-            response = await _clients.CreateClient(HttpClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
+            return await _clients.CreateClient(HttpClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -196,28 +224,6 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
         catch (HttpRequestException)
         {
             _logger?.LogWarning("Lexarbor integration request failed.");
-            throw new VocabCatalogUnavailableException();
-        }
-
-        using (response)
-        {
-            var status = (int)response.StatusCode;
-            if (status == 200)
-            {
-                try
-                {
-                    var envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, cancellationToken).ConfigureAwait(false);
-                    if (envelope is { Success: true, Data: not null }) return envelope.Data;
-                }
-                catch (JsonException)
-                {
-                }
-                throw new VocabCatalogUnavailableException();
-            }
-
-            if (nullOnMissing && status is 404 or 422) return null;
-            if (status == 400) throw new VocabNotebookInvalidException();
-            _logger?.LogWarning("Lexarbor integration endpoint answered {Status}.", status);
             throw new VocabCatalogUnavailableException();
         }
     }
