@@ -231,3 +231,7 @@ word does not block adding the catalog meaning. Editing a rejected word is also
 covered in both modes: the 修改并重新提交 button on every rejected word, the
 prefilled inline form, the resubmit route and body, a failure that keeps the
 form open with the server message, and a success that closes it and reloads.
+Words revised during review are covered in both modes: the 审核时已修改 badge
+only on items with `original`, the 原来填写 line with the entered word, part of
+speech and meaning, the review note rendered as plain text, the generic
+审核时修正了内容 line when there is no note, and the unchanged removal rule.

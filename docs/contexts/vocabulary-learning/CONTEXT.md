@@ -21,7 +21,7 @@ One meaning in the Vocabulary Notebook, identified by word and definition like a
 _Avoid_: Memory Card, Vocabulary Entry
 
 **Meaning Submission**:
-A meaning that is missing from the entire Lexarbor library, for which the adding student or teacher fills in the part of speech and Chinese definition and submits it for review by a Lexarbor administrator. Before review, only the student who owns that notebook can learn it; once approved it enters the Supplementary Book. If rejected, its Notebook Item stays in the notebook as rejected, with the reviewer's reason when one was given, and is no longer learned. The student or their English teacher can edit a rejected item and resubmit it for review.
+A meaning that is missing from the entire Lexarbor library, for which the adding student or teacher fills in the part of speech and Chinese definition and submits it for review by a Lexarbor administrator. Before review, only the student who owns that notebook can learn it; once approved it enters the Supplementary Book. If the reviewer approves it with changed text, its Notebook Item is marked as revised during review and keeps what was entered and the reviewer's note. If rejected, its Notebook Item stays in the notebook as rejected, with the reviewer's reason when one was given, and is no longer learned. The student or their English teacher can edit a rejected item and resubmit it for review.
 _Avoid_: custom word book, Mistake Item
 
 **Supplementary Book**:

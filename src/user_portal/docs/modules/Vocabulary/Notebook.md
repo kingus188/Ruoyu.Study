@@ -28,9 +28,10 @@ For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpe
 - 清单显示「审核中」「已学」「老师加入」标记；老师加入的词不显示移除按钮。
 - A rejected word shows a 未通过 badge and the reviewer's reason as text (未通过原因：…), or 审核未通过，未说明原因 when `reviewComment` is null. A rejected word does not make a search result show 已在生词本, so the student can add the catalog meaning or submit again, which replaces the rejected state.
 - A rejected word offers 修改并重新提交, including one a teacher added. It opens a form under that word, prefilled with its word, part of speech and meaning, with only one form open at a time. On success the form closes, a notice shows and the list reloads. On failure the form stays open with the server message.
-- The list (`GET`) passes Student's `data` through unchanged, including `status: "rejected"` and `reviewComment`.
+- A word that review approved with changed text shows a 审核时已修改 badge, then 原来填写： followed by the entered word, part of speech and meaning, and the review note as text, or 审核时修正了内容 when there is no note. The label does not say whether AI or an administrator reviewed it. It is otherwise an ordinary ready word.
+- The list (`GET`) passes Student's `data` through unchanged, including `status: "rejected"`, `reviewComment` and `original`.
 - 切换学生会丢弃迟到响应并清空搜索。
 
 ## 验证
 
-`tests/frontend/vocabulary-notebook.test.cjs` 编译共享组件，覆盖学生与教师两套路由、加入/投稿/移除、错误提示与切换学生；It also covers editing and resubmitting a rejected word: prefill, the route, success with reload and failure. BFF 边界见 `src/user_portal/backend/Tests/VocabularyNotebookBoundaryTests.cs`, including the resubmit route.
+`tests/frontend/vocabulary-notebook.test.cjs` 编译共享组件，覆盖学生与教师两套路由、加入/投稿/移除、错误提示与切换学生；It also covers editing and resubmitting a rejected word: prefill, the route, success with reload and failure, and the 审核时已修改 badge with the entered text and the note or generic line. BFF 边界见 `src/user_portal/backend/Tests/VocabularyNotebookBoundaryTests.cs`, including the resubmit route.

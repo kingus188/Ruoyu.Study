@@ -20,7 +20,7 @@ For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpe
 
 ## 页面
 
-入口在「日常」背单词名单：点学生行（或行内“调整 / 开启”）打开该学生的抽屉，切到「生词本」标签（共享组件 `VocabularyNotebook`，`teacher` 模式），只对英语教师显示；教师可以搜索加词、提交新释义和移除任何条目。A rejected word stays in the list with a 未通过 badge and the reviewer's reason, or 审核未通过，未说明原因 when there is none; the teacher can remove it, or add the catalog meaning or submit again to replace it. 修改并重新提交 opens a form under the word, prefilled with its text. On success the list reloads; on failure the form stays open with the message. The word keeps who added it. The list passes Student's `data` through unchanged, including `status: "rejected"` and `reviewComment`.
+入口在「日常」背单词名单：点学生行（或行内“调整 / 开启”）打开该学生的抽屉，切到「生词本」标签（共享组件 `VocabularyNotebook`，`teacher` 模式），只对英语教师显示；教师可以搜索加词、提交新释义和移除任何条目。A rejected word stays in the list with a 未通过 badge and the reviewer's reason, or 审核未通过，未说明原因 when there is none; the teacher can remove it, or add the catalog meaning or submit again to replace it. 修改并重新提交 opens a form under the word, prefilled with its text. On success the list reloads; on failure the form stays open with the message. The word keeps who added it. A word that review approved with changed text shows a 审核时已修改 badge, 原来填写： with the entered word, part of speech and meaning, and the review note, or 审核时修正了内容 when there is no note. The list passes Student's `data` through unchanged, including `status: "rejected"`, `reviewComment` and `original`.
 
 ## 验证
 

@@ -46,10 +46,11 @@
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
       <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
         <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
-          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small></span>
+          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template></span>
           <span class="badges">
             <span v-if="item.status === 'pending'" class="badge pending">审核中</span>
             <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
+            <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
             <span v-if="item.learned" class="badge learned">已学</span>
             <span v-if="item.addedBy === 'teacher'" class="badge teacher">老师加入</span>
           </span>
@@ -77,7 +78,9 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 
 // A rejected item stays listed with Lexarbor's reason (reviewComment, null when none was given) and is not learned.
-interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+// A revised item (review approved it with changed text) carries original, what was entered, and the note in reviewComment.
+interface Original { word: string; partOfSpeech: string | null; meaning: string }
+interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
 interface Match { wordId: string; word: string; wordKey: string; phoneticUk: string | null; phoneticUs: string | null; bookId: string; bookName: string; meaningId: string; partOfSpeech: string | null; meaning: string; meaningKey: string }
 
 // teacher: the Teacher Portal's routes for the selected student; otherwise the student's own User Portal routes.
@@ -97,6 +100,7 @@ const url = (path: '' | 'search' | 'items' | string) => props.teacher
   ? path === 'search' ? 'api/admin/vocabulary/notebook/search' : `api/admin/vocabulary/students/${student()}/notebook${path ? '/' + path : ''}`
   : `/api/vocabulary/notebook${path ? '/' + path : ''}?studentId=${student()}`
 const append = (path: string, query: string) => path + (path.includes('?') ? '&' : '?') + query
+const originalText = (original: Original) => [original.word, original.partOfSpeech, original.meaning].filter(Boolean).join(' ')
 
 const groups = computed(() => {
   const byWord = new Map<string, { wordId: string; word: string; wordKey: string; phonetic: string; meanings: Match[] }>()
@@ -247,6 +251,7 @@ input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--col
 .meaning small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
 .item-text i { font-style: normal; color: var(--color-text-tertiary); }
 .item-text .review { display: block; margin-top: 2px; font-size: 12px; color: var(--color-accent-red); }
+.item-text .revision { display: block; margin-top: 2px; font-size: 12px; color: var(--color-text-tertiary); }
 .submit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-tertiary); }
 .hint, .status { margin: 0; font-size: 13px; color: var(--color-text-tertiary); }
 .status.error { color: var(--color-accent-red); }

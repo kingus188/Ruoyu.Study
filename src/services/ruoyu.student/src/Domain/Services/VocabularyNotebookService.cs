@@ -10,6 +10,8 @@ namespace Ruoyu.Study.Student.Domain.Services;
 /// 条目与 Memory Card 同键：已学过的词义加入后只出现在清单里，不会重新当新词。
 /// 审核结果在读取生词本与安排当日新词时同步：通过且未改字 → 指向正式释义；
 /// 通过但改了单词或释义 → 改指新词义（原卡保留为历史）。
+/// An approval that changed the text (definitionKept = false) marks the ready item as revised: it keeps the text that
+/// was entered and the review note.
 /// A rejected submission keeps the item as Rejected with Lexarbor's reason; it is listed but never learned.
 /// 学生只能移除自己加入的条目，教师可以移除任何条目；教师再次加入同一条目时加入方改为教师。
 /// The student or a teacher may edit a rejected item and resubmit it to Lexarbor.
@@ -248,6 +250,14 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
             var approved = ApprovedItem(studentId, new VocabNotebookActor(item.AddedBy, item.AddedByTeacherId), submission);
             approved.Id = item.Id;
             approved.AddedAt = item.AddedAt;
+            if (!submission.DefinitionKept)
+            {
+                // Lexarbor sets definitionKept = false for every revision, even one that only changed the part of speech
+                // or phonetics, so the mark follows the flag rather than a comparison of the text.
+                approved.Original = new VocabNotebookOriginal(item.Word, item.PartOfSpeech, item.Meaning);
+                approved.ReviewComment = ReviewComment(submission.ReviewComment);
+            }
+
             // Flush the removal first: an unchanged definition keeps the same key.
             await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await MergeAsync(approved, cancellationToken).ConfigureAwait(false);
@@ -273,6 +283,8 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     /// 同键条目已存在时合并：教师加入覆盖学生加入；保留最早加入时间。
     /// Status ranks ready > pending > rejected: a higher-ranked incoming item replaces the existing status,
     /// location or submission ID and snapshot, and clears the review comment.
+    /// An incoming revised mark (only a ready item carries one) replaces the existing mark and note, because it is the
+    /// latest review result about that key; an incoming item without a mark never clears an existing mark.
     /// </summary>
     private async Task<VocabNotebookItemModel> MergeAsync(VocabNotebookItemModel item, CancellationToken cancellationToken)
     {
@@ -295,6 +307,13 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
             existing.Word = item.Word;
             existing.PartOfSpeech = item.PartOfSpeech;
             existing.Meaning = item.Meaning;
+            changed = true;
+        }
+
+        if (item.Original is not null)
+        {
+            existing.Original = item.Original;
+            existing.ReviewComment = item.ReviewComment;
             changed = true;
         }
 
@@ -327,7 +346,7 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         _ => 1,
     };
 
-    /// <summary>Trimmed; empty becomes null; longer than Lexarbor's documented maximum is cut to it.</summary>
+    /// <summary>A reason or note: trimmed; empty becomes null; longer than Lexarbor's documented maximum is cut to it.</summary>
     private static string? ReviewComment(string? value)
     {
         var trimmed = value?.Trim();

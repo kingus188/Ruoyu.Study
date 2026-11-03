@@ -101,6 +101,9 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         MeaningId = entity.MeaningId,
         SubmissionId = entity.SubmissionId,
         ReviewComment = entity.ReviewComment,
+        Original = entity.OriginalWord is null || entity.OriginalMeaning is null
+            ? null
+            : new VocabNotebookOriginal(entity.OriginalWord, entity.OriginalPartOfSpeech, entity.OriginalMeaning),
         AddedBy = (VocabNotebookActorType)entity.AddedBy,
         AddedByTeacherId = entity.AddedByTeacherId,
         AddedAt = entity.AddedAt,
@@ -122,6 +125,9 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         entity.MeaningId = item.MeaningId;
         entity.SubmissionId = item.SubmissionId;
         entity.ReviewComment = item.ReviewComment;
+        entity.OriginalWord = item.Original?.Word;
+        entity.OriginalPartOfSpeech = item.Original?.PartOfSpeech;
+        entity.OriginalMeaning = item.Original?.Meaning;
         entity.AddedBy = (short)item.AddedBy;
         entity.AddedByTeacherId = item.AddedByTeacherId;
         entity.AddedAt = item.AddedAt;
