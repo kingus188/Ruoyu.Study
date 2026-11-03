@@ -8,7 +8,7 @@
 
 以学生为 Agent 状态的归属主体，接通基础学习背景、持久会话、历史读取、执行控制与长期记忆。User Portal 继续验证登录与学生访问权限，AI Tutor 管理自身会话、执行和辅导记忆。
 
-本方案不建设新的账号体系，不迁移学生档案及既有学习业务，不因协议改造增加自主调用业务工具的能力。模型选择、供应商切换和调用限额继续复用 AI Tutor 的现有实现。
+This integration retains the existing identity system and business data ownership. It now includes student-authorized, read-only mistake tools for guided review; it grants no business-write capabilities. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md).
 
 ## 2. 实施前基线
 
@@ -200,7 +200,11 @@ BFF 的记忆请求上限 16 KiB、响应上限 512 KiB，只转发允许字段�
 
 生成输入及合并历史预算仍为 8 MiB。执行部分回答和完成答案各自序列化后最多 8 MiB，超限明确失败，保留最近合法部分，不提交完整回合。状态 JSON 的独立读取和投影上限为 16 MiB + 64 KiB，覆盖输入、回答及元数据，不因答案追加或重复 Unicode 转义而让合法图片历史无法读取。字节超限不静默截断原图或历史。
 
-现代页面与新 AI Tutor 必须作为兼容组合部署，地址使用可信私有后端或来源受限入口；旧客户端仍可按原格式调用。当前没有自主业务工具调用接口。
+现代页面与新 AI Tutor 必须作为兼容组合部署，地址使用可信私有后端或来源受限入口；旧客户端仍可按原格式调用。
+
+### Read-only mistake tools
+
+Student-scoped chat and explicit resume now provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. Each read rechecks the current student association; business records stay read-only. The model chooses records by subject/date and guides review. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, transient tool context, failure semantics and verification are maintained in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
 
 当前回归入口：
 

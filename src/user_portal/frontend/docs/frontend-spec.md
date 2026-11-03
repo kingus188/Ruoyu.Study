@@ -14,6 +14,10 @@ Retired plan cards and VocabularyPlan homework rendering/enrichment are removed.
 
 背单词「学习设置」的词书列表使用共享组件 `@shared/components/data/VocabularyScopeBooks.vue`（与教师端学习设置抽屉共用，见[学习设置](../../docs/modules/Vocabulary/Plans.md)）。背单词的「生词本」页签使用共享组件 `@shared/components/data/VocabularyNotebook.vue`（与教师端共用，`teacher` 属性切换路由），行为与 BFF 契约见 [Notebook](../../docs/modules/Vocabulary/Notebook.md)（[ADR-0027](../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）。
 
+## AI Tutor mistake sources
+
+The [mistake tutoring contract](../../docs/modules/AiTutor/LearningTools.md) adds typed `mistake:<UUID>` source buttons to assistant answers. Opening a source rechecks the currently selected student and uses the existing read-only mistake drawer. Other model links remain plain text; source reads and late responses are cleared on student/account change, logout, close and unmount.
+
 ## 技术栈
 
 | 项目 | 技术 |

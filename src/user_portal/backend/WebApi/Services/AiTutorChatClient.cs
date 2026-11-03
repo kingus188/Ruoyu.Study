@@ -8,7 +8,7 @@ namespace WebApi.Services;
 
 /// <summary>One transient operation owns upload, deadlines, streaming and cleanup.</summary>
 public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger,
-    StudentAuthorizationService students)
+    StudentAuthorizationService students, AiTutorLearningLeases learning)
 {
     public async Task<IActionResult> ExecuteAsync(HttpContext context, Guid? resumeExecution = null)
     {
@@ -61,6 +61,8 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             }
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+            using var lease = student is null ? null : learning.Open(context, student.Id, ct);
+            if (lease is not null) outbound.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
             var identity = new Dictionary<string, string>();

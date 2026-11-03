@@ -13,6 +13,8 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using WebApi.Services;
+using Moq;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 
@@ -26,6 +28,8 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     private readonly Dictionary<string, string?> previous = new();
     internal AiTutorHandler Handler { get; } = new();
     internal AiTutorLogs Logs { get; } = new();
+    internal Mock<IMistakeHttpClient> Mistakes { get; } = new();
+    internal AiTutorHandler Images { get; } = new();
     internal string? Url { get; set; } = "https://provider.example.test/prefix/";
     internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(110);
     internal TimeSpan ChatFirst { get; set; } = TimeSpan.FromSeconds(110);
@@ -59,6 +63,9 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+            services.RemoveAll<IMistakeHttpClient>();
+            services.AddSingleton(Mistakes.Object);
+            services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.RemoveAll<IStudentInfoFetcher>();
             services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));
             services.RemoveAll<AiTutorOptions>();

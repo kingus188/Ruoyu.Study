@@ -78,11 +78,12 @@
                   </div>
                   <p v-if="elapsedSeconds >= 15" class="tutor-wait-hint">等待时间较长，可以继续等待或停止生成。</p>
                 </div>
-                <AiTutorAnswer v-else-if="message.content" :content="message.content" :streaming="message.state === 'pending'" />
+                <AiTutorAnswer v-else-if="message.content" :content="message.content" :streaming="message.state === 'pending'" @source="openMistakeSource" />
               </template>
               <small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small>
             </article>
-            <div v-if="error || memoryNotice || historyProblem || canRetry || execution?.status === 'running'" class="tutor-feedback">
+            <div v-if="error || sourceError || memoryNotice || historyProblem || canRetry || execution?.status === 'running'" class="tutor-feedback">
+              <p v-if="sourceError" class="tutor-error" role="alert">{{ sourceError }}</p>
               <p v-if="memoryNotice" class="tutor-error" role="status">{{ memoryNotice }}</p>
               <p v-if="error" class="tutor-error" role="alert">{{ error }}</p>
               <p v-if="historyProblem && historyProblem !== error" class="tutor-error" role="status">{{ historyProblem }}</p>
@@ -139,7 +140,8 @@
       <p class="tutor-sr" aria-live="polite">{{ announcement }}</p>
     </section>
   </Teleport>
-  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" />
+  <RecordDetail v-if="sourceVisible" drawer-class="tutor-source-drawer" :visible="sourceVisible" :record="sourceRecord" :detail-data="sourceRecord" :loading="sourceLoading" :show-delete="false" @close="closeMistakeSource" @open-preview="viewSourceImages" />
+  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" :initial-index="viewedImageIndex" />
 </template>
 
 <script setup lang="ts">
@@ -150,6 +152,8 @@ import { useModalManager } from '@/composables/useModalManager'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import AiTutorMemories from './AiTutorMemories.vue'
+import RecordDetail from './RecordDetail.vue'
+import { useTutorMistakeSource } from '../composables/useTutorMistakeSource'
 
 const PlainAnswer = defineComponent({
   props: { content: { type: String, required: true }, streaming: Boolean },
@@ -176,6 +180,8 @@ function lockScroll(lock: boolean) {
 }
 const { phase, elapsedSeconds, busy, draft, messages, preview, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
   status, reset, stop, send, retry, selectImage, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
+  = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const showHistory = ref(false)
 const showMemories = ref(false)
 async function openHistory() { showMemories.value = false; showHistory.value = !showHistory.value; if (showHistory.value) await refreshHistory() }
@@ -185,7 +191,8 @@ watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.va
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
-const viewingImage = ref(false), viewedImages = ref<string[]>([])
+const viewingImage = ref(false), viewedImages = ref<string[]>([]), viewedImageIndex = ref(0)
+watch(() => props.sessionKey, () => { viewingImage.value = false; viewedImages.value = [] })
 const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
 const frameHeight = computed(() => viewport.value?.height ?? windowHeight.value)
 // Follow the visual viewport so the composer stays above the on-screen keyboard.
@@ -216,7 +223,7 @@ function submit() {
   return sending
 }
 function newQuestion() {
-  reset(); dragOver.value = false; awayFromLatest.value = false
+  closeMistakeSource(); reset(); dragOver.value = false; awayFromLatest.value = false
   nextTick(() => { fitInput(); input.value?.focus({ preventScroll: true }) })
 }
 function requestExit() {
@@ -234,15 +241,25 @@ function imageFailed(event: Event) {
   const image = event.currentTarget
   if (image instanceof HTMLImageElement) previewFailed(image.getAttribute('src') || '')
 }
-function viewImage(image: string) { viewedImages.value = [image]; viewingImage.value = true }
+function viewSourceImages(images: string[], index: number) { viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true }
+function viewImage(image: string) { viewSourceImages([image], 0) }
 function dropImage(event: DragEvent) { dragOver.value = false; selectImage(event.dataTransfer?.files[0]) }
 function inputKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); submit() }
+}
+// The source drawer also listens on document. Handle its Escape during capture so
+// one key cannot close the drawer and then trigger the tutor's exit confirmation.
+function sourceKeydown(event: KeyboardEvent) {
+  if (!sourceVisible.value || event.isComposing || event.key !== 'Escape') return
+  event.preventDefault(); event.stopPropagation()
+  if (viewingImage.value) viewingImage.value = false
+  else closeMistakeSource()
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
   // An enlarged photo closes first, before Escape reaches the tutor itself.
   if (viewingImage.value) { event.preventDefault(); viewingImage.value = false; return }
+  if (sourceVisible.value) { event.preventDefault(); closeMistakeSource(); return }
   // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
   if (desktop.value && !confirmingExit.value) return
   event.preventDefault()
@@ -269,6 +286,7 @@ watch(desktop, value => {
 onMounted(() => {
   lockScroll(!desktop.value)
   syncViewport()
+  window.addEventListener('keydown', sourceKeydown, true)
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', syncViewport)
   window.visualViewport?.addEventListener('resize', syncViewport)
@@ -277,6 +295,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   lockScroll(false)
+  window.removeEventListener('keydown', sourceKeydown, true)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', syncViewport)
   window.visualViewport?.removeEventListener('resize', syncViewport)
@@ -285,6 +304,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+:global(.drawer-overlay:has(> .tutor-source-drawer)) { z-index: 70; }
 .ai-tutor { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart); }
 .tutor-column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 16px; }
 .tutor-bar { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 792px; margin: 0 auto; padding: 8px 8px 4px; }
