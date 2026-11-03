@@ -9,7 +9,8 @@ namespace Ruoyu.Study.Student.Domain.Services;
 /// 选中已有释义直接引用，全库都没有时填写词性与中文释义提交 Lexarbor 审核。
 /// 条目与 Memory Card 同键：已学过的词义加入后只出现在清单里，不会重新当新词。
 /// 审核结果在读取生词本与安排当日新词时同步：通过且未改字 → 指向正式释义；
-/// 通过但改了单词或释义 → 改指新词义（原卡保留为历史）；驳回 → 静默移除。
+/// 通过但改了单词或释义 → 改指新词义（原卡保留为历史）。
+/// A rejected submission keeps the item as Rejected with Lexarbor's reason; it is listed but never learned.
 /// 学生只能移除自己加入的条目，教师可以移除任何条目；教师再次加入同一条目时加入方改为教师。
 /// </summary>
 public sealed class VocabularyNotebookService : IVocabularyNotebookSource
@@ -117,7 +118,9 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     {
         await TrySyncPendingAsync(studentId, cancellationToken).ConfigureAwait(false);
         var items = await _notebookRepository.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
+        // A rejected item has no catalog location and must not be learned.
         return items
+            .Where(item => item.Status is VocabNotebookItemStatus.Ready or VocabNotebookItemStatus.Pending)
             .OrderBy(item => item.AddedAt)
             .ThenBy(item => item.Id)
             .Select(ToSource)
@@ -160,8 +163,17 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
             if (!results.TryGetValue(item.SubmissionId!, out var submission) || submission.Status == VocabSubmissionStatus.Pending)
                 continue;
             changed = true;
+            if (submission.Status == VocabSubmissionStatus.Rejected)
+            {
+                // Keep the submission ID, snapshot and who added it; memory cards and attempts stay as history.
+                item.Status = VocabNotebookItemStatus.Rejected;
+                item.ReviewComment = ReviewComment(submission.ReviewComment);
+                item.UpdatedAt = DateTimeOffset.UtcNow;
+                await _notebookRepository.UpdateAsync(item, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
             await _notebookRepository.RemoveAsync(item, cancellationToken).ConfigureAwait(false);
-            if (submission.Status == VocabSubmissionStatus.Rejected) continue;
             var approved = ApprovedItem(studentId, new VocabNotebookActor(item.AddedBy, item.AddedByTeacherId), submission);
             approved.Id = item.Id;
             approved.AddedAt = item.AddedAt;
@@ -182,7 +194,9 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     }
 
     /// <summary>
-    /// 同键条目已存在时合并：已审核的定位优先于待审投稿；教师加入覆盖学生加入；保留最早加入时间。
+    /// 同键条目已存在时合并：教师加入覆盖学生加入；保留最早加入时间。
+    /// Status ranks ready > pending > rejected: a higher-ranked incoming item replaces the existing status,
+    /// location or submission ID and snapshot, and clears the review comment.
     /// </summary>
     private async Task<VocabNotebookItemModel> MergeAsync(VocabNotebookItemModel item, CancellationToken cancellationToken)
     {
@@ -194,11 +208,14 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         }
 
         var changed = false;
-        if (item.Status == VocabNotebookItemStatus.Ready && existing.Status == VocabNotebookItemStatus.Pending)
+        if (Rank(item.Status) > Rank(existing.Status))
         {
-            existing.Status = VocabNotebookItemStatus.Ready;
-            existing.SubmissionId = null;
-            Locate(existing, item.BookId!, item.WordId!, item.MeaningId!);
+            existing.Status = item.Status;
+            existing.BookId = item.BookId;
+            existing.WordId = item.WordId;
+            existing.MeaningId = item.MeaningId;
+            existing.SubmissionId = item.SubmissionId;
+            existing.ReviewComment = null;
             existing.Word = item.Word;
             existing.PartOfSpeech = item.PartOfSpeech;
             existing.Meaning = item.Meaning;
@@ -225,6 +242,26 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         }
 
         return existing;
+    }
+
+    private static int Rank(VocabNotebookItemStatus status) => status switch
+    {
+        VocabNotebookItemStatus.Ready => 3,
+        VocabNotebookItemStatus.Pending => 2,
+        _ => 1,
+    };
+
+    /// <summary>Trimmed; empty becomes null; longer than Lexarbor's documented maximum is cut to it.</summary>
+    private static string? ReviewComment(string? value)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length <= VocabNotebook.MaxReviewCommentLength) return trimmed;
+        // Never split a surrogate pair: PostgreSQL text only accepts valid UTF-8.
+        var length = char.IsHighSurrogate(trimmed[VocabNotebook.MaxReviewCommentLength - 1])
+            ? VocabNotebook.MaxReviewCommentLength - 1
+            : VocabNotebook.MaxReviewCommentLength;
+        return trimmed[..length];
     }
 
     private static VocabNotebookItemModel ApprovedItem(Guid studentId, VocabNotebookActor actor, VocabMeaningSubmission submission)

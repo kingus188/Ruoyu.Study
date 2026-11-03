@@ -881,6 +881,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("part_of_speech");
 
+                    b.Property<string>("ReviewComment")
+                        .HasColumnType("text")
+                        .HasColumnName("review_comment");
+
                     b.Property<short>("Status")
                         .HasColumnType("smallint")
                         .HasColumnName("status");
@@ -922,7 +926,9 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         {
                             t.HasCheckConstraint("CK_vocab_notebook_item_added_by", "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status = 2 AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
+                            t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status IN (2, 3) AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
+
+                            t.HasCheckConstraint("CK_vocab_notebook_item_review_comment", "review_comment IS NULL OR status = 3");
                         });
                 });
 

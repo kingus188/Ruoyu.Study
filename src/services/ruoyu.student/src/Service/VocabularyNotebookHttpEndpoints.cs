@@ -90,7 +90,13 @@ public static class VocabularyNotebookHttpEndpoints
         entry.Item.Word,
         entry.Item.PartOfSpeech,
         entry.Item.Meaning,
-        status = entry.Item.Status == VocabNotebookItemStatus.Pending ? "pending" : "ready",
+        status = entry.Item.Status switch
+        {
+            VocabNotebookItemStatus.Pending => "pending",
+            VocabNotebookItemStatus.Rejected => "rejected",
+            _ => "ready",
+        },
+        entry.Item.ReviewComment,
         addedBy = entry.Item.AddedBy == VocabNotebookActorType.Teacher ? "teacher" : "student",
         entry.Item.AddedByTeacherId,
         entry.Item.AddedAt,

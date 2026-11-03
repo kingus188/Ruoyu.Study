@@ -11,7 +11,7 @@
 | 方法与路由 | 说明 |
 |---|---|
 | `GET /api/vocabulary/notebook/search?keyword=` | 转发 Lexarbor `GET /integration/vocabulary/search`；`keyword` 1–100 字符。返回 `items`：`wordId, word, wordKey, phoneticUk, phoneticUs, bookId, bookName, meaningId, partOfSpeech, meaning, meaningKey` |
-| `GET /api/vocabulary/students/{studentId}/notebook` | 先尽力同步审核结果，再返回全部条目（最近加入在前）：`id, wordKey, meaningKey, word, partOfSpeech, meaning, status(ready/pending), addedBy(student/teacher), addedByTeacherId, addedAt, learned` |
+| `GET /api/vocabulary/students/{studentId}/notebook` | 先尽力同步审核结果，再返回全部条目（最近加入在前）：`id, wordKey, meaningKey, word, partOfSpeech, meaning, status, reviewComment, addedBy(student/teacher), addedByTeacherId, addedAt, learned`. `status` is `ready`, `pending` or `rejected`; `reviewComment` is Lexarbor's reason on a rejected item and `null` otherwise, or when no reason was given |
 | `POST /api/vocabulary/students/{studentId}/notebook/items` | `{actor, word, meaningId}` 引用已有释义（`word` 为搜索用拼写，服务端用它重新搜索并核对 `meaningId`）；`{actor, word, partOfSpeech?, meaning}` 提交投稿。返回条目 |
 | `POST /api/vocabulary/students/{studentId}/notebook/items/{itemId}/remove` | `{actor}`；学生不能移除教师加入的条目 |
 
@@ -19,7 +19,7 @@
 
 ## 条目与合并
 
-条目按 `(student_id, word_key, meaning_key)` 唯一，与记忆卡同键：引用已有释义时键取 Lexarbor 的 `wordKey`/`meaningKey`，投稿取投稿返回的同名键。同键再次加入不新增条目：已审核定位覆盖待审投稿；教师加入覆盖学生加入（之后学生不能移除）；保留最早加入时间。移除只删条目，不动记忆卡、复习和 Lexarbor 内容。
+条目按 `(student_id, word_key, meaning_key)` 唯一，与记忆卡同键：引用已有释义时键取 Lexarbor 的 `wordKey`/`meaningKey`，投稿取投稿返回的同名键。同键再次加入不新增条目：教师加入覆盖学生加入（之后学生不能移除）；保留最早加入时间。Status ranks ready > pending > rejected: an incoming item of a higher rank replaces the existing status, location or submission ID and snapshot, and clears the review comment. So adding the catalog meaning, or submitting the same text again (Lexarbor answers with a new pending submission), replaces a rejected item. A lower or equal rank keeps the existing location. 移除只删条目，不动记忆卡、复习和 Lexarbor 内容；the removal rule is the same for rejected items.
 
 ## 审核结果同步
 
@@ -30,13 +30,13 @@
 | 仍待审 / 查不到 | 不变 |
 | 通过且未改字（`definitionKept`） | 改为 Ready，指向补充词书里的释义，键不变，学习无缝延续 |
 | 通过但改了单词或释义 | 改指新键并合并到同键条目；旧卡保留为历史，不再出题 |
-| 驳回 | 静默删除条目；已学的卡保留 |
+| Rejected | The item becomes `rejected` and keeps its submission ID, snapshot, adder and `addedAt`; `updatedAt` changes. `reviewComment` (Lexarbor's optional reason) is stored trimmed: empty becomes null, and anything longer than 500 characters is cut to 500. A Lexarbor version without the field gives null. A rejected item is not looked up again, and its memory card and attempts stay as history |
 
-查询失败只记录告警并沿用现有快照，不影响读取和背单词。
+查询失败只记录告警并沿用现有快照，不影响读取和背单词。When several students' items share one submission, each item is synchronized on its own student's reads, so all of them become rejected.
 
 ## 新词来源与出题
 
-[DailyLearning](./DailyLearning.md) 的今日学习组与继续学习批次先取生词本中尚无记忆卡的词义（按加入先后），再取 Plan Scope；计划总词数与学习进度只按 Plan Scope 计算。
+[DailyLearning](./DailyLearning.md) 的今日学习组与继续学习批次先取生词本中尚无记忆卡的词义（按加入先后），再取 Plan Scope；计划总词数与学习进度只按 Plan Scope 计算。Only ready and pending items are new-word sources; rejected items are skipped.
 
 待审条目以 `bookId = "lexarbor-submission"`、`wordId = meaningId = 投稿 ID` 进入当日名单与已发题目快照。出题端口据此改调 Lexarbor `POST /integration/meaning-submissions/{id}/question`（干扰项取自全部启用词书）；投稿驳回或通过时改了字返回 404，按「跳过」处理。这类题目没有发音（`VOCAB_AUDIO_UNAVAILABLE`），不调用 Lexarbor。补充词书本身出题时由 Lexarbor 从其他启用词书补足干扰项。
 
@@ -48,9 +48,11 @@
 
 ## 数据
 
-表 [`vocab_notebook_item`](../../database/tables/vocab_notebook_item.md)（迁移 `20261101000000_AddVocabularyNotebook`，`DatabaseInitializer` 双轨幂等建表）。
+表 [`vocab_notebook_item`](../../database/tables/vocab_notebook_item.md)（迁移 `20261101000000_AddVocabularyNotebook`，`DatabaseInitializer` 双轨幂等建表）。`20261103000000_AddVocabularyNotebookRejection` adds `review_comment` and the rejected status; startup convergence runs the same idempotent SQL. See [migrations](../../database/migrations.md) for rollback.
 
 ## 验证
 
-- `VocabularyNotebookServiceTests`：引用、合并与教师接管、删除权限、审核结果三种同步、查询失败、校验，以及生词先于 Plan Scope 出新词、待审词走投稿出题。
-- `VocabularyNotebookPostgresTests`：真实 PostgreSQL 上的 CHECK、唯一键与学生级联删除；`MigrationDiscoveryPostgresTests` 覆盖迁移链，模型快照由 `TextbookListeningPostgresTests` 校验。
+- `VocabularyNotebookServiceTests`：引用、合并与教师接管、删除权限、审核结果三种同步、查询失败、校验，以及生词先于 Plan Scope 出新词、待审词走投稿出题。Rejection: the kept item and its reason (trimmed, empty, cut to 500), no further lookups, a submission shared by two students, removal rights, the merge rank, and that a rejected item is never a new word while its card and attempts stay.
+- `VocabularyNotebookHttpEndpointTests`: the GET contract through the real Lexarbor integration client, with and without `reviewComment`.
+- `VocabularyNotebookPostgresTests`：真实 PostgreSQL 上的 CHECK、唯一键与学生级联删除；`MigrationDiscoveryPostgresTests` 覆盖迁移链，模型快照由 `TextbookListeningPostgresTests` 校验。`VocabularyNotebookRejectionMigrationPostgresTests` covers the upgrade through EF and through startup alone, a stamped table missing the column, repeated startup, unchanged pending and ready rows, and Down (refused with rejected rows, succeeds without).
+- PostgreSQL suites need `STUDENT_SCAN_TEST_CONNECTION` pointing at a dedicated test instance; a skip is not a pass.

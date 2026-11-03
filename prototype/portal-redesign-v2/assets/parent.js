@@ -1339,7 +1339,8 @@
     var id = currentStudent().id;
     return NOTEBOOKS[id] || (NOTEBOOKS[id] = [
       { word: 'curious', pos: 'adj.', meaning: '好奇的', status: 'ready', by: 'teacher', learned: true },
-      { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'student', learned: false }
+      { word: 'serendipity', pos: 'n.', meaning: '意外发现珍宝的运气', status: 'pending', by: 'student', learned: false },
+      { word: 'gonna', pos: 'v.', meaning: '将要', status: 'rejected', by: 'student', learned: false, comment: '口语缩写，请填写 going to 的释义' }
     ]);
   }
   // Lexarbor's key: trimmed, ASCII letters lowered. The search also lists longer words with the same prefix.
@@ -1358,7 +1359,8 @@
   }
   function renderVocabNotebook() {
     var nb = nbState(), items = notebook(), key = catalogKey(nb.searched);
-    var inNotebook = function (m) { return items.some(function (it) { return catalogKey(it.word) === m.word && it.meaning === m.meaning; }); };
+    // A rejected word does not count: adding the catalog meaning replaces it.
+    var inNotebook = function (m) { return items.some(function (it) { return it.status !== 'rejected' && catalogKey(it.word) === m.word && it.meaning === m.meaning; }); };
     var exact = nb.matches.some(function (m) { return m.word === key; });
     var groups = [];
     nb.matches.forEach(function (m, i) {
@@ -1376,11 +1378,11 @@
         '<label class="field"><span class="field-label">单词或短语</span><input class="input" data-nb-draft="word" maxlength="100" value="' + esc(nb.draft.word) + '"></label>' +
         '<label class="field"><span class="field-label">词性</span><input class="input" data-nb-draft="pos" maxlength="32" placeholder="可选，如 n. / v." value="' + esc(nb.draft.pos) + '"></label>' +
         '<label class="field"><span class="field-label">中文释义</span><input class="input" data-nb-draft="meaning" maxlength="500" value="' + esc(nb.draft.meaning) + '"></label>' +
-        '<p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见，没通过会从生词本移除。全新单词审核通过前没有音标和发音。</p>' +
+        '<p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习。全新单词审核通过前没有音标和发音。</p>' +
         '<div class="nb-actions"><button type="submit" class="btn btn--primary">提交并加入</button><button type="button" class="btn btn--secondary" data-act="nb-cancel-submit">取消</button></div></form>' : '';
     var list = items.length ? '<ul class="nb-items" aria-label="生词本里的词">' + items.map(function (it, i) {
-      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + '</span><span class="nb-badges">' +
-        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
+      return '<li><span class="nb-text"><b>' + esc(it.word) + '</b> <i>' + esc(it.pos || '') + '</i> ' + esc(it.meaning) + (it.status === 'rejected' ? '<small class="nb-review">' + esc(it.comment ? '未通过原因：' + it.comment : '审核未通过，未说明原因') + '</small>' : '') + '</span><span class="nb-badges">' +
+        (it.status === 'pending' ? '<span class="pill pill--warn">审核中</span>' : '') + (it.status === 'rejected' ? '<span class="pill pill--bad">未通过</span>' : '') + (it.learned ? '<span class="pill pill--ok">已学</span>' : '') + (it.by === 'teacher' ? '<span class="pill pill--accent">老师加入</span>' : '') +
         '</span>' + (it.by === 'student' ? '<button type="button" class="text-link text-link--muted" data-act="nb-remove" data-index="' + i + '" aria-label="移除 ' + esc(it.word) + '">移除</button>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="hint">生词本还是空的，搜索单词加入吧。</p>';
     return '<div class="nb-page">' +

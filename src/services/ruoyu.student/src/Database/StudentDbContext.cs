@@ -225,8 +225,8 @@ public class StudentDbContext : DbContext
         {
             entity.ToTable("vocab_notebook_item", table =>
             {
-                table.HasCheckConstraint("CK_vocab_notebook_item_location",
-                    "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status = 2 AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
+                table.HasCheckConstraint("CK_vocab_notebook_item_location", VocabularyNotebookRejectionSchema.Location);
+                table.HasCheckConstraint("CK_vocab_notebook_item_review_comment", VocabularyNotebookRejectionSchema.ReviewComment);
                 table.HasCheckConstraint("CK_vocab_notebook_item_added_by",
                     "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
             });

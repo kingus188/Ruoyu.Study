@@ -20,9 +20,11 @@
 日常 → 背单词新增「生词本」页签，使用共享组件 `@shared/components/data/VocabularyNotebook.vue`：
 
 - 搜索框按拼写搜索，结果按单词分组列出各词书的释义；已在生词本的显示「已在生词本」，否则可「加入」。
-- 搜索前提示词库里没有的词可以自己填写。Lexarbor 按前缀匹配，结果里没有与输入相同的单词（大小写和首尾空格不计）时，显示「词库里没有『输入』」（有前缀相近的词时注明「下面是拼写相近的词」），并自动展开「填写新释义」（单词、可选词性、中文释义），说明需要管理员审核、审核前可以先学、驳回会移除。
+- 搜索前提示词库里没有的词可以自己填写。Lexarbor 按前缀匹配，结果里没有与输入相同的单词（大小写和首尾空格不计）时，显示「词库里没有『输入』」（有前缀相近的词时注明「下面是拼写相近的词」），并自动展开「填写新释义」（单词、可选词性、中文释义），说明需要管理员审核、审核前可以先学. The note also says that a rejected word stays in the notebook with the reason and is no longer scheduled for learning.
 - 词库里有该单词时表单默认收起，结果下方的「没有我要的释义，自己填写」按钮可展开表单，为已有单词提交新释义。
 - 清单显示「审核中」「已学」「老师加入」标记；老师加入的词不显示移除按钮。
+- A rejected word shows a 未通过 badge and the reviewer's reason as text (未通过原因：…), or 审核未通过，未说明原因 when `reviewComment` is null. A rejected word does not make a search result show 已在生词本, so the student can add the catalog meaning or submit again, which replaces the rejected state.
+- The list (`GET`) passes Student's `data` through unchanged, including `status: "rejected"` and `reviewComment`.
 - 切换学生会丢弃迟到响应并清空搜索。
 
 ## 验证
