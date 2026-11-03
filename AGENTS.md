@@ -115,6 +115,6 @@
 - 项目专用 Agent 定义位于 `.claude/agents/`。
 - 使用 `/memory` 验证本文件和 `AGENTS.md` 已加载。
 
-## Hosting-platform collaboration language
+## English working environment
 
-Write Issue and Change Request titles and bodies, Comments, Discussions, and Review Feedback replies in English unless a maintainer explicitly requests another language. Quoted code, logs, and external source text may retain their original language.
+Write in English: project-maintained documentation (README and docs), Issue and Change Request titles and bodies, Comments, Discussions, Review Threads, and future commit messages, unless a maintainer explicitly requests another language. Preserve historical Issues, Change Requests, and comments. Do not translate code, commands, paths, identifiers, logs, technical data, or quoted external text. Preserve other project conventions.

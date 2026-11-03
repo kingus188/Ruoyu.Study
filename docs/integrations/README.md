@@ -1,3 +1,3 @@
-# 跨服务集成合同
+# Cross-Service Integration Contracts
 
-- [StorageReferences](./StorageReferences.md)：三引用提供方与 Ruoyu.Admin 的持久引用观察合同。
+- [StorageReferences](./StorageReferences.md): the durable reference observation contract between the three reference providers and Ruoyu.Admin.

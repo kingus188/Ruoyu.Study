@@ -1356,6 +1356,8 @@
         '<div class="rr-name"><b>' + esc(s.name) + '</b><small>' + esc(planLine(plan)) + '</small></div></div>' +
       '<div class="rr-flagcol">' + (flags.length ? flagPills(topFlags(flags)) : '<span class="rr-ok">' + icon('check', 11) + '正常</span>') + '</div>' +
       '<div class="rr-week rr-week--toggle" data-act="daily-expand" data-id="' + s.id + '" role="button" tabindex="0" aria-expanded="' + (T.dailyExpanded === s.id) + '" aria-label="' + (T.dailyExpanded === s.id ? '收起' : '展开') + '打卡月历">' + weekDots(s.id) + '</div>' +
+      // Right under the week dots on a card; the desktop table row moves it below the whole row.
+      (expanded ? '<div class="rr-month">' + vocabMonth(s) + '</div>' : '') +
       '<div class="rr-nums">' +
         num('连续打卡', sum.streak, '天', sum.streak >= 7 ? 'ok' : '') +
         num('已掌握', v.overview.vocabularySize, '词') +
@@ -1364,7 +1366,6 @@
         '<div class="rr-prog"><span class="rr-prog-label">范围进度</span>' + prog + '</div>' +
       '</div>' +
       '<div class="rr-go"><button type="button" class="rr-edit" data-act="daily-adjust" data-id="' + s.id + '">管理</button></div>' +
-      (expanded ? '<div class="rr-month">' + vocabMonth(s) + '</div>' : '') +
     '</article>';
   }
   function vocabHead(n) {
