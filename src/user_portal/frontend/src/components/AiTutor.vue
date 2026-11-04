@@ -27,6 +27,12 @@
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
         </div>
+        <button v-if="studentId" type="button" class="tutor-icon" aria-label="对话历史" title="对话历史" :aria-expanded="showHistory" :disabled="busy" @click="openHistory">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
+        </button>
+        <button v-if="studentId" type="button" class="tutor-icon" aria-label="辅导记忆" title="辅导记忆" :aria-expanded="showMemories" :disabled="busy" @click="showMemories = !showMemories; showHistory = false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4z"/></svg>
+        </button>
         <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" data-tutor-new @click="newQuestion">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -39,6 +45,15 @@
       </div>
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
+        <AiTutorMemories v-if="showMemories && studentId" :key="sessionKey || ''" :session-key="sessionKey" :student-id="studentId" @close="showMemories = false" @source="openMemorySource" />
+        <section v-if="showHistory" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="busy">
+          <div class="tutor-history-heading"><strong>对话历史</strong><button type="button" class="tutor-retry" @click="showHistory = false">关闭</button></div>
+          <p v-if="busy" role="status">正在读取…</p>
+          <p v-else-if="!conversations.length">还没有保存的对话。</p>
+          <button v-for="item in conversations" :key="item.id" type="button" class="tutor-history-item" :disabled="busy" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
+            <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleDateString() }}</time>
+          </button>
+        </section>
         <div ref="thread" class="tutor-thread" role="log" aria-label="答疑对话" aria-live="off" tabindex="0" @scroll="trackScroll">
           <div class="tutor-column">
             <div v-if="!messages.length" class="tutor-intro"><h2>有什么想问的？</h2></div>
@@ -63,16 +78,22 @@
                   </div>
                   <p v-if="elapsedSeconds >= 15" class="tutor-wait-hint">等待时间较长，可以继续等待或停止生成。</p>
                 </div>
-                <AiTutorAnswer v-else-if="message.content" :content="message.content" :streaming="message.state === 'pending'" />
+                <AiTutorAnswer v-else-if="message.content" :content="message.content" :streaming="message.state === 'pending'" @source="openMistakeSource" />
               </template>
               <small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small>
             </article>
-            <div v-if="error || historyProblem || canRetry" class="tutor-feedback">
+            <div v-if="error || sourceError || memoryNotice || historyProblem || canRetry || execution?.status === 'running'" class="tutor-feedback">
+              <p v-if="sourceError" class="tutor-error" role="alert">{{ sourceError }}</p>
+              <p v-if="memoryNotice" class="tutor-error" role="status">{{ memoryNotice }}</p>
               <p v-if="error" class="tutor-error" role="alert">{{ error }}</p>
               <p v-if="historyProblem && historyProblem !== error" class="tutor-error" role="status">{{ historyProblem }}</p>
               <button v-if="canRetry" type="button" class="tutor-retry" data-tutor-retry @click="retry">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>重试
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>{{ execution?.status === 'completed' ? '同步历史' : execution ? '恢复回答' : '重试' }}
               </button>
+              <template v-if="execution && !busy">
+                <button type="button" class="tutor-retry" @click="refreshExecution">更新执行状态</button>
+                <button v-if="execution.status === 'running'" type="button" class="tutor-retry" @click="stop">停止生成</button>
+              </template>
             </div>
           </div>
         </div>
@@ -91,7 +112,7 @@
               </button>
             </div>
             <div class="tutor-field">
-              <button type="button" class="tutor-attach" :disabled="busy" aria-label="添加图片：拍照或从相册选择" title="拍照或选择图片" data-tutor-image @click="fileInput?.click()">
+              <button type="button" class="tutor-attach" :disabled="busy || execution?.status === 'running'" aria-label="添加图片：拍照或从相册选择" title="拍照或选择图片" data-tutor-image @click="fileInput?.click()">
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
               </button>
               <label class="tutor-sr" for="ai-tutor-input">写下题目或继续追问</label>
@@ -103,7 +124,7 @@
               <button v-else type="button" class="tutor-send tutor-stop" :aria-label="phase === 'image' ? '取消读取图片' : '停止生成'" data-tutor-stop @click="stop"><span aria-hidden="true"></span></button>
             </div>
           </div>
-          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy" hidden data-tutor-file @change="imageChanged">
+          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy || execution?.status === 'running'" hidden data-tutor-file @change="imageChanged">
         </form>
 
       <div v-if="confirmingExit" class="tutor-confirm" @click.self="confirmingExit = false">
@@ -119,7 +140,8 @@
       <p class="tutor-sr" aria-live="polite">{{ announcement }}</p>
     </section>
   </Teleport>
-  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" />
+  <RecordDetail v-if="sourceVisible" drawer-class="tutor-source-drawer" :visible="sourceVisible" :record="sourceRecord" :detail-data="sourceRecord" :loading="sourceLoading" :show-delete="false" @close="closeMistakeSource" @open-preview="viewSourceImages" />
+  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" :initial-index="viewedImageIndex" />
 </template>
 
 <script setup lang="ts">
@@ -129,6 +151,9 @@ import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
+import AiTutorMemories from './AiTutorMemories.vue'
+import RecordDetail from './RecordDetail.vue'
+import { useTutorMistakeSource } from '../composables/useTutorMistakeSource'
 
 const PlainAnswer = defineComponent({
   props: { content: { type: String, required: true }, streaming: Boolean },
@@ -141,7 +166,7 @@ const AiTutorAnswer = defineAsyncComponent({
   delay: 0,
 })
 
-const props = defineProps<{ sessionKey: string | null; studentName: string }>()
+const props = defineProps<{ sessionKey: string | null; studentName: string; studentId?: string | null }>()
 const emit = defineEmits<{ students: []; exit: [] }>()
 const { apiFetch } = useAuth()
 const { openModal, closeModal } = useModalManager()
@@ -153,12 +178,21 @@ function lockScroll(lock: boolean) {
   scrollLocked = lock
   if (lock) openModal(); else closeModal()
 }
-const { phase, elapsedSeconds, busy, draft, messages, preview, error, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImage, previewFailed, removeImage } = useAiTutor(toRef(props, 'sessionKey'), apiFetch)
+const { phase, elapsedSeconds, busy, draft, messages, preview, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
+  status, reset, stop, send, retry, selectImage, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
+  = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
+const showHistory = ref(false)
+const showMemories = ref(false)
+async function openHistory() { showMemories.value = false; showHistory.value = !showHistory.value; if (showHistory.value) await refreshHistory() }
+async function openConversation(id: string) { await loadConversation(id); if (!error.value) showHistory.value = false }
+async function openMemorySource(id: string) { await loadConversation(id); if (!error.value) showMemories.value = false }
+watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.value = false })
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
-const viewingImage = ref(false), viewedImages = ref<string[]>([])
+const viewingImage = ref(false), viewedImages = ref<string[]>([]), viewedImageIndex = ref(0)
+watch(() => props.sessionKey, () => { viewingImage.value = false; viewedImages.value = [] })
 const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
 const frameHeight = computed(() => viewport.value?.height ?? windowHeight.value)
 // Follow the visual viewport so the composer stays above the on-screen keyboard.
@@ -189,7 +223,7 @@ function submit() {
   return sending
 }
 function newQuestion() {
-  reset(); dragOver.value = false; awayFromLatest.value = false
+  closeMistakeSource(); reset(); dragOver.value = false; awayFromLatest.value = false
   nextTick(() => { fitInput(); input.value?.focus({ preventScroll: true }) })
 }
 function requestExit() {
@@ -207,15 +241,25 @@ function imageFailed(event: Event) {
   const image = event.currentTarget
   if (image instanceof HTMLImageElement) previewFailed(image.getAttribute('src') || '')
 }
-function viewImage(image: string) { viewedImages.value = [image]; viewingImage.value = true }
+function viewSourceImages(images: string[], index: number) { viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true }
+function viewImage(image: string) { viewSourceImages([image], 0) }
 function dropImage(event: DragEvent) { dragOver.value = false; selectImage(event.dataTransfer?.files[0]) }
 function inputKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); submit() }
+}
+// The source drawer also listens on document. Handle its Escape during capture so
+// one key cannot close the drawer and then trigger the tutor's exit confirmation.
+function sourceKeydown(event: KeyboardEvent) {
+  if (!sourceVisible.value || event.isComposing || event.key !== 'Escape') return
+  event.preventDefault(); event.stopPropagation()
+  if (viewingImage.value) viewingImage.value = false
+  else closeMistakeSource()
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
   // An enlarged photo closes first, before Escape reaches the tutor itself.
   if (viewingImage.value) { event.preventDefault(); viewingImage.value = false; return }
+  if (sourceVisible.value) { event.preventDefault(); closeMistakeSource(); return }
   // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
   if (desktop.value && !confirmingExit.value) return
   event.preventDefault()
@@ -242,6 +286,7 @@ watch(desktop, value => {
 onMounted(() => {
   lockScroll(!desktop.value)
   syncViewport()
+  window.addEventListener('keydown', sourceKeydown, true)
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', syncViewport)
   window.visualViewport?.addEventListener('resize', syncViewport)
@@ -250,6 +295,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   lockScroll(false)
+  window.removeEventListener('keydown', sourceKeydown, true)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', syncViewport)
   window.visualViewport?.removeEventListener('resize', syncViewport)
@@ -258,6 +304,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+:global(.drawer-overlay:has(> .tutor-source-drawer)) { z-index: 70; }
 .ai-tutor { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart); }
 .tutor-column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 16px; }
 .tutor-bar { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 792px; margin: 0 auto; padding: 8px 8px 4px; }
@@ -268,6 +315,12 @@ onUnmounted(() => {
 .tutor-student { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
 .tutor-student:hover { color: var(--color-text-primary); }
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.tutor-history { flex: none; max-height: 45%; overflow: auto; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.tutor-history-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.tutor-history-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
+.tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tutor-history-item time { flex: none; color: var(--color-text-tertiary); }
+.tutor-history-item[aria-current="true"] { font-weight: 600; }
 .tutor-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none; }
 .tutor-thread .tutor-column { display: flex; flex-direction: column; min-height: 100%; padding-block: 12px 24px; }
 .tutor-intro { margin: auto 0; padding-bottom: 6vh; text-align: center; }

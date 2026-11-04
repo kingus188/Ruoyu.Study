@@ -85,6 +85,13 @@ builder.Services.AddScoped<StudentTextbookAudioProxyService>();
 builder.Services.AddSingleton(new AiTutorOptions(builder.Configuration["AiTutorService:Url"], builder.Configuration.GetSection("AiTutorService")));
 builder.Services.AddScoped<AiTutorClient>();
 builder.Services.AddScoped<AiTutorChatClient>();
+builder.Services.AddScoped<AiTutorStateClient>();
+builder.Services.AddScoped<AiTutorMemoryClient>();
+builder.Services.AddSingleton<AiTutorLearningLeases>();
+builder.Services.AddScoped<AiTutorMistakeReader>();
+builder.Services.AddHttpClient(AiTutorMistakeReader.ImageClient, client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+    .RemoveAllLoggers();
 builder.Services.AddHttpClient("AiTutor", client => client.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(AiTutorClient.CreateHandler)
     .RemoveAllLoggers();

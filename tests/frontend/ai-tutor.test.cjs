@@ -25,7 +25,7 @@ function compressionStubs(bitmap = { width: 4096, height: 3072 }, encoded = { na
   return { globals: { document, createImageBitmap }, evidence, pendingDecodes,
     resolveDecode: (override = bitmap) => pendingDecodes.shift().resolve({ ...override, close() { evidence.closed++ } }) }
 }
-function harness(key = 'account-a:student-a', globals = {}) {
+function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
   const owner = vue.ref(key), created = [], revoked = [], effects = [], requests = [], files = [], responses = []
   const timers = new Map(); let now = 0, timerId = 0
   class FileReader {
@@ -43,14 +43,168 @@ function harness(key = 'account-a:student-a', globals = {}) {
     ...globals })
   const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useAiTutor.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInContext(`(function(require,exports){${code}\n})`, context)(() => vue, context.exports)
-  const apiFetch = (url, init) => { requests.push({ url, init, body: JSON.parse(init.body) }); const value = deferred(); responses.push(value); return value.promise }
-  const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch))
-  return { state, owner, created, revoked, effects, files, requests, responses, timers,
+  const sse = {}, sseSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorSse.ts'), 'utf8')
+  const sseCode = ts.transpileModule(sseSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  vm.runInContext(`(function(exports){${sseCode}\n})`, context)(sse)
+  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === 'vue' ? vue : sse, context.exports)
+  const apiFetch = (url, init) => { requests.push({ url, init, body: init.body ? JSON.parse(init.body) : undefined }); const value = deferred(); responses.push(value); return value.promise }
+  const student = selectedStudent === undefined ? undefined : vue.ref(selectedStudent)
+  const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch, student))
+  return { state, owner, student, created, revoked, effects, files, requests, responses, timers,
     advance: milliseconds => { now += milliseconds; for (const callback of timers.values()) callback() },
     stop: () => { scope.stop(); assert.equal(timers.size, 0, 'disposing the conversation releases its waiting clock') },
     serialize: context.exports.serializeTutorRequest, suffix: context.exports.interruptedEnding }
 }
+
+const savedConversation = '22222222-2222-2222-2222-222222222222', savedExecution = '33333333-3333-3333-3333-333333333333'
+const sseEvent = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+const doneEvent = () => sseEvent('done', { conversationId: savedConversation, executionId: savedExecution })
+test('memory update failure does not discard a completed answer and clears on session change', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '问题'; const pending = s.send(), output = savedStream(h)
+  output.write(sseEvent('text', { text: '完整回答' }) + sseEvent('done', { conversationId: savedConversation, executionId: savedExecution, memoryStatus: 'unavailable' })); output.end(); await pending
+  assert.equal(s.phase.value, 'complete'); assert.equal(s.history.value.length, 2)
+  assert.match(s.memoryNotice.value, /回答已保存/)
+  h.owner.value = null; assert.equal(s.memoryNotice.value, ''); h.stop()
+})
+function savedStream(h) { return stream(h, h.responses.length - 1, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': savedConversation, 'X-Execution-Id': savedExecution }) }
+
+test('student-scoped SSE handles split UTF-8 and requires done before committing history', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '第一题'; let pending = s.send()
+  assert.equal(h.requests[0].url, '/api/ai-tutor/tutoring/chat?studentId=student-a')
+  assert.equal(h.requests[0].init.headers.Accept, 'text/event-stream')
+  let output = savedStream(h)
+  const bytes = new TextEncoder().encode(sseEvent('reasoning', { text: '摘要' }) + sseEvent('text', { text: '解答😀' }))
+  for (const byte of bytes) output.write(Uint8Array.of(byte))
+  await tick(); assert.equal(s.history.value.length, 0)
+  output.write(doneEvent()); output.end(); await pending
+  assert.equal(s.phase.value, 'complete'); assert.equal(s.history.value.length, 2)
+  assert.equal(s.messages.value[1].reasoning, '摘要'); assert.equal(s.history.value[1].content, '解答😀')
+  s.draft.value = '追问'; pending = s.send(); output = savedStream(h)
+  assert.equal(h.requests[1].body.conversationId, savedConversation)
+  assert.equal(h.requests[1].body.messages.length, 1, 'saved history is loaded by AI Tutor')
+  output.write(sseEvent('text', { text: '续答' }) + doneEvent()); output.end(); await pending
+  assert.equal(s.history.value.length, 4); h.stop()
+})
+
+test('SSE EOF without done stays incomplete and explicit retry targets the same execution', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '问题'; let pending = s.send(), output = savedStream(h)
+  output.write(sseEvent('text', { text: '未完成' })); output.end(); await pending
+  assert.equal(s.phase.value, 'incomplete'); assert.equal(s.history.value.length, 0)
+  assert.equal(s.execution.value.status, 'interrupted')
+  pending = s.retry(); assert.match(h.requests[1].url, /executions\/33333333-3333-3333-3333-333333333333\/resume\?studentId=student-a$/)
+  assert.deepEqual(h.requests[1].body, {})
+  output = savedStream(h); output.write(sseEvent('text', { text: '完整回答' }) + doneEvent()); output.end(); await pending
+  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value.length, 2)
+  assert.equal(s.history.value[1].content, '完整回答'); h.stop()
+})
+
+test('a new question failing before response headers cannot resume the previous completed answer', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '第一题'; let pending = s.send(), output = savedStream(h)
+  output.write(sseEvent('text', { text: '第一题答案' }) + doneEvent()); output.end(); await pending
+  s.draft.value = '第二题'; pending = s.send()
+  assert.equal(s.execution.value, null)
+  h.responses[1].resolve(new Response('{}', { status: 502 })); await pending
+  const retry = s.retry()
+  assert.equal(h.requests[2].url, '/api/ai-tutor/tutoring/chat?studentId=student-a')
+  assert.equal(h.requests[2].body.messages[0].content, '第二题')
+  h.owner.value = null; h.responses[2].resolve(new Response('{}', { status: 401 })); await retry; h.stop()
+})
+
+test('a failed admitted question retains its own execution id for explicit recovery', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '问题'; let pending = s.send()
+  h.responses[0].resolve(new Response('{}', { status: 502, headers: { 'X-Conversation-Id': savedConversation, 'X-Execution-Id': savedExecution } }))
+  await pending; assert.equal(s.execution.value.status, 'failed')
+  pending = s.retry(); assert.match(h.requests[1].url, /executions\/.+\/resume\?studentId=student-a$/)
+  const output = savedStream(h); output.write(sseEvent('text', { text: '恢复后的答案' }) + doneEvent()); output.end(); await pending
+  assert.equal(s.history.value.length, 2); h.stop()
+})
+
+test('saved history restores completed messages and partial execution separately without replay', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  const pending = s.loadConversation(savedConversation)
+  assert.equal(h.requests[0].init.method, 'GET')
+  h.responses[0].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [{ role: 'user', content: '旧题' }, { role: 'assistant', content: '旧答案' }],
+    execution: { id: savedExecution, conversationId: savedConversation, status: 'interrupted', answer: '部分', input: { role: 'user', content: '新题' } } }), { headers: { 'Content-Type': 'application/json' } }))
+  await pending
+  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value.length, 4)
+  assert.equal(s.messages.value[3].state, 'incomplete'); assert.equal(s.canRetry.value, true)
+  assert.equal(h.requests.length, 1, 'reading history must not automatically replay generation')
+  h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'; await tick()
+  assert.equal(s.messages.value.length, 0); assert.equal(s.execution.value, null); assert.equal(s.conversationId.value, null); h.stop()
+})
+
+test('a delayed history response cannot enter a replacement student session', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), pending = h.state.refreshHistory()
+  h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'
+  h.responses[0].resolve(new Response(JSON.stringify([{ id: savedConversation, title: '旧学生', createdAt: '2026-11-02', updatedAt: '2026-11-02' }]), { headers: { 'Content-Type': 'application/json' } }))
+  await pending; assert.equal(h.state.conversations.value.length, 0); h.stop()
+})
+
+test('loaded running execution blocks the shared send entry, including Enter submission', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  const pending = s.loadConversation(savedConversation)
+  h.responses[0].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [], execution: { id: savedExecution, conversationId: savedConversation, status: 'running', answer: '部分', input: { role: 'user', content: '执行中的题目' } } }), { headers: { 'Content-Type': 'application/json' } }))
+  await pending; s.draft.value = '不能抢占的新题目'
+  assert.equal(s.canSend.value, false); await s.send()
+  assert.equal(h.requests.length, 1); assert.equal(s.execution.value.id, savedExecution)
+  assert.equal(s.messages.value[1].content, '部分'); h.stop()
+})
+
+test('stop racing with a committed answer reloads server history before allowing the next question', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '第一题'; const sending = s.send(), output = savedStream(h)
+  output.write(sseEvent('text', { text: '已保存的答案' })); await tick()
+  s.stop(); await sending
+  s.draft.value = '下一题草稿'
+  h.responses[1].resolve(new Response(JSON.stringify({ id: savedExecution, conversationId: savedConversation, status: 'completed', answer: '' }), { headers: { 'Content-Type': 'application/json' } }))
+  await tick(); assert.match(h.requests[2].url, /conversations\/22222222-2222-2222-2222-222222222222/)
+  h.responses[2].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [{ role: 'user', content: '第一题' }, { role: 'assistant', content: '已保存的答案' }] }), { headers: { 'Content-Type': 'application/json' } }))
+  await tick()
+  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value[1].state, 'complete')
+  assert.equal(s.phase.value, 'complete'); assert.equal(s.error.value, '')
+  assert.equal(s.draft.value, '下一题草稿', 'stop acknowledgement must not discard newly typed input')
+  h.stop()
+})
+
+test('a failed execution refresh preserves the visible conversation, recovery id and new draft', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  let pending = s.loadConversation(savedConversation)
+  h.responses[0].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [], execution: { id: savedExecution, conversationId: savedConversation, status: 'interrupted', answer: '部分', input: { role: 'user', content: '问题' } } }), { headers: { 'Content-Type': 'application/json' } }))
+  await pending; s.draft.value = '新草稿'; pending = s.refreshExecution()
+  h.responses[1].resolve(new Response('{}', { status: 502 })); await pending
+  assert.equal(s.conversationId.value, savedConversation); assert.equal(s.execution.value.id, savedExecution)
+  assert.equal(s.messages.value[1].content, '部分'); assert.equal(s.draft.value, '新草稿')
+  assert.equal(s.canRetry.value, true); h.stop()
+})
+
+test('confirmed save with a failed history reload blocks new questions until synchronization succeeds', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.draft.value = '已保存的第一题'; const sending = s.send(), output = savedStream(h)
+  output.write(sseEvent('text', { text: '第一题答案' })); await tick(); s.stop(); await sending
+  s.draft.value = '下一题草稿'
+  h.responses[1].resolve(new Response(JSON.stringify({ id: savedExecution, conversationId: savedConversation, status: 'completed', answer: '' }), { headers: { 'Content-Type': 'application/json' } }))
+  await tick(); h.responses[2].resolve(new Response('{}', { status: 502 })); await tick()
+  assert.equal(s.execution.value.status, 'completed'); assert.equal(s.history.value.length, 0)
+  assert.equal(s.canSend.value, false); await s.send(); assert.equal(h.requests.length, 3)
+  const synchronizing = s.retry(); assert.equal(h.requests[3].init.method, 'GET')
+  h.responses[3].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [{ role: 'user', content: '已保存的第一题' }, { role: 'assistant', content: '第一题答案' }] }), { headers: { 'Content-Type': 'application/json' } }))
+  await synchronizing; assert.equal(s.history.value.length, 2); assert.equal(s.draft.value, '下一题草稿')
+  assert.equal(s.canSend.value, true); h.stop()
+})
+
+test('SSE decoder handles CRLF boundaries, comments, multiline data and an unterminated event', () => {
+  const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorSse.ts'), 'utf8')
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const exports = {}; vm.runInThisContext(`(function(exports){${code}\n})`)(exports)
+  const events = [], parser = exports.createTutorSseDecoder((event, data) => events.push([event, data]))
+  for (const character of '\uFEFF:comment\r\nevent: text\r\ndata: {\r\ndata: "text":"hello"}\r\n\r\nevent: done\ndata: {}') parser.push(character)
+  assert.deepEqual(events, [['text', '{\n"text":"hello"}']])
+})
 function stream(h, index = h.responses.length - 1, headers = { 'Content-Type': 'text/plain; charset=utf-8' }) {
   let controller, cancels = 0
   const body = new ReadableStream({ start(value) { controller = value }, cancel() { cancels++ } })

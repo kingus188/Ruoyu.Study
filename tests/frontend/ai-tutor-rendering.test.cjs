@@ -71,6 +71,15 @@ $\htmlId{malicious-id}{x}$`)
   assert.match(html, /source diagram/)
 })
 
+test('only exact mistake references render keyboard-accessible local source controls', () => {
+  const id = '22222222-2222-4222-8222-222222222222'
+  const html = render(`[查看错题来源](mistake:${id}) [remote](https://remote.invalid/) [bad](mistake:other) [query](mistake:${id}?secret=x)`)
+  assert.match(html, new RegExp(`<button type="button" class="tutor-mistake-source" data-tutor-mistake="${id}">查看错题来源</button>`))
+  assert.equal((html.match(/<button /g) || []).length, 1)
+  assert.doesNotMatch(html, /<a |href=|onclick=/)
+  assert.match(html, /remote bad query/)
+})
+
 test('math macros do not leak to other messages or subsequent streamed renders', () => {
   assert.equal(mathCount(render(String.raw`$\gdef\privateMacro{x}\privateMacro$`)), 1)
   assert.match(render(String.raw`$\privateMacro$`), /\\privateMacro/)

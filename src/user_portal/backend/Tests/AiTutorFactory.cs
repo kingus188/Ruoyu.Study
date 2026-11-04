@@ -13,6 +13,10 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using WebApi.Services;
+using Moq;
+using Ruoyu.Study.MistakeBff.HttpClients;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 namespace WebApi.Tests;
 
@@ -24,12 +28,15 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     private readonly Dictionary<string, string?> previous = new();
     internal AiTutorHandler Handler { get; } = new();
     internal AiTutorLogs Logs { get; } = new();
+    internal Mock<IMistakeHttpClient> Mistakes { get; } = new();
+    internal AiTutorHandler Images { get; } = new();
     internal string? Url { get; set; } = "https://provider.example.test/prefix/";
     internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(110);
     internal TimeSpan ChatFirst { get; set; } = TimeSpan.FromSeconds(110);
     internal TimeSpan ChatIdle { get; set; } = TimeSpan.FromSeconds(30);
     internal TimeSpan ChatTotal { get; set; } = TimeSpan.FromSeconds(165);
     internal bool RealTransport { get; set; }
+    internal List<StudentInfo> Students { get; } = [];
 
     internal AiTutorFactory()
     {
@@ -56,6 +63,11 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+            services.RemoveAll<IMistakeHttpClient>();
+            services.AddSingleton(Mistakes.Object);
+            services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
+            services.RemoveAll<IStudentInfoFetcher>();
+            services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));
             services.RemoveAll<AiTutorOptions>();
             services.AddSingleton(new AiTutorOptions(Url) { OperationTimeout = Timeout, ChatFirstOutputTimeout = ChatFirst, ChatInactivityTimeout = ChatIdle, ChatTotalTimeout = ChatTotal });
             if (!RealTransport) services.AddHttpClient("AiTutor").ConfigurePrimaryHttpMessageHandler(() => Handler);
@@ -88,6 +100,15 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             Calls.Enqueue((request.RequestUri!, request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct),
                 request.Headers.ToDictionary(x => x.Key, x => string.Join(",", x.Value)), request));
             return Respond is null ? Response("{\"subject\":\"\",\"question\":\"recognized\",\"answer\":\"x=2\",\"steps\":\"Subtract 1 from both sides: x=2.\",\"points\":\"Linear equations\"}") : await Respond(request, ct);
+        }
+    }
+
+    private sealed class StudentFetcher(List<StudentInfo> students) : IStudentInfoFetcher
+    {
+        public Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(students.ToList());
         }
     }
 

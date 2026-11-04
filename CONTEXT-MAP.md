@@ -43,7 +43,7 @@ The Shared Kernel does not own any context's state machines, entity lifecycles o
 
 ## Adapters and Infrastructure
 
-- User Portal is the student-facing BFF and owns no business data. Its optional [AI Tutor adapter](./src/user_portal/docs/modules/AiTutor/JsonAdapter.md) adapts submitted questions, transient solution text and the [student-side temporary conversation](./src/user_portal/docs/modules/AiTutor/Conversation.md); it adds no learning-record ownership or domain context.
+- User Portal is the student-facing BFF and owns no business data. Its optional [AI Tutor adapter](./src/user_portal/docs/modules/AiTutor/JsonAdapter.md) handles questions and [student-side tutoring](./src/user_portal/docs/modules/AiTutor/Conversation.md), verifying Account Mapping before supplying student ownership and necessary background. External AI Tutor owns its conversations, execution records and source-backed tutoring memories; it does not own student profiles or business learning records ([ADR-0029](./docs/adr/0029-student-scoped-ai-tutor-state.md)) and adds no domain context to this repository.
 - Apart from Teaching Staff, the capabilities of Teacher Portal and Assistant Portal are BFF adapters.
 - Apart from Storage Audit, the capabilities of Ruoyu.Admin (separate repository) are administrative adapters; its calls to services in this repository are those of an external consumer and do not form a context relationship.
 - `ruoyu.common`, object storage, search, caching, service discovery and AI Providers are not domain contexts.

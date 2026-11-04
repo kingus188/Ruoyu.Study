@@ -45,7 +45,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|-----------|--------|
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。Mistake 另以可选能力直接消费其专用非归档版面检测端点（`POST /api/v1/layout/detect`，scoped key + `Mistake:Layout:Enabled` 默认关闭，ADR-0023），该路由 StructaDoc 不归档任何内容；版面作业的受管 start/status 操作以已认证 Admin 身份 additive 发布于 Mistake 版本化机器合同（[LayoutJobs](./src/services/ruoyu.mistake/docs/modules/LayoutJobs.md)） | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
-| AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | Recognize/solve/chat provider; User Portal uses its trusted public web URL and owns no solution persistence ([adapter contract](src/user_portal/docs/modules/AiTutor/JsonAdapter.md)) | HTTP public web (operator configured, e.g. host :3010) | Transient plaintext solutions/chat; no Portal database |
+| AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | 识题、解题与按学生归属的答疑会话、执行恢复和辅导记忆；[接入合同](src/user_portal/docs/Integration/AiTutorAgent.md#9-当前实现合同) | HTTP(S) 私有后端或来源受限入口；地址由部署配置 | AI Tutor 保存自身会话、原图、执行检查点及有来源的辅导记忆；Portal 无数据库；部署须两端配套 |
 | Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题与单词发音内容主责：公共只读 API（匿名，仅限内网开放）与 SignaCore 托管管理端。教材录音已在 Lexarbor#323 删除，现由 Doctheca 提供（ADR-0021） | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
 | Doctheca | [Doctheca](https://github.com/philfanzhou/Doctheca) | 文档库、结构标注与教材录音主责（ADR-0012）；本仓库 Student 消费其始终开启的匿名内部只读 API（`/internal/v1`，公网入口必须屏蔽，仅限内网）读取有录音的文档（含无正文、仅有结构的书籍）、结构树、节点录音与限时代理播放链接（ADR-0021）；需 Doctheca ≥ v0.1.2 且内部 S3 配置完整，见[Student 教材录音](src/services/ruoyu.student/docs/modules/TextbookAudio.md) | HTTP :5012 | 自持（PostgreSQL `doctheca`、OpenSearch、S3） |
 
@@ -175,10 +175,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 调用方 | 被调用方 | 协议 | 端口 | 主要方法/用途 |
 |--------|----------|------|------|--------------|
-| User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured public web | Fixed recognize/solve JSON and incremental chat paths; no caller credentials forwarded; student UI uses direct detailed chat |
+| User Portal API | AI Tutor (optional) | HTTP(S) | Operator configured private/restricted API | JSON 识题/解题、学生归属与可信背景、持久会话读取及续聊、SSE 答疑和执行查询/停止/恢复；不转发登录凭据 |
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、自助改密（POST /api/profile/password） |
 | User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理；学生词汇计划与词库 /api/vocabulary/*（必选新词范围/持续日常设置、每日学习/复习/判分/题目发音）；教材录音目录/播放链接/字节转发 `/api/textbook-audio/*`（无计划要求；字节路由匿名，以 Doctheca token 为能力）；逐遍收听上报与日历/每日明细（[ADR-0025](docs/adr/0025-server-learning-calendar.md)）；旧 `PUT /api/textbook-audio/listening/{sessionId}` 保留；学生生词本 `/api/vocabulary/notebook*` 与 `.../students/{id}/notebook*`（actor=student，[ADR-0027](docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)） |
-| User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
+| User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, DeleteMistakeItem; authorized read-only AI Tutor mistake tools ([contract](src/user_portal/docs/modules/AiTutor/LearningTools.md)) |
+| AI Tutor (optional) | User Portal API | HTTP(S) | Operator configured private callback | Operation-bound, student-authorized mistake list/detail/image reads; AI Tutor configures `RUOYU_LEARNING_URL`; no business writes |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；日常全班名单在 BFF 内逐人编排上述只读接口（最多 4 名学生并发）；学生生词本查看/加词/移除（actor=teacher，ADR-0027） |

@@ -18,17 +18,17 @@ internal static class AiTutorJson
             && (p.Value?.Trim('"').Equals("utf-8", StringComparison.OrdinalIgnoreCase) ?? false));
     }
 
-    internal static async Task<byte[]?> ReadAsync(Stream stream, long? length, CancellationToken ct)
+    internal static async Task<byte[]?> ReadAsync(Stream stream, long? length, CancellationToken ct, int maximumBytes = MaxBytes)
     {
-        if (length > MaxBytes) return null;
+        if (length > maximumBytes) return null;
         using var output = new MemoryStream();
         var buffer = new byte[16 * 1024];
         while (true)
         {
-            var read = await stream.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, MaxBytes + 1 - (int)output.Length)), ct);
+            var read = await stream.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, maximumBytes + 1 - (int)output.Length)), ct);
             if (read == 0) return output.ToArray();
             output.Write(buffer, 0, read);
-            if (output.Length > MaxBytes) return null;
+            if (output.Length > maximumBytes) return null;
         }
     }
 
@@ -128,6 +128,12 @@ internal static class AiTutorJson
     {
         invalid = true; reasoning = false;
         if (root.ValueKind != JsonValueKind.Object) return null;
+        string? conversationId = null;
+        if (root.TryGetProperty("conversationId", out _))
+        {
+            if (!Guid.TryParseExact(String(root, "conversationId"), "D", out var id) || id == Guid.Empty) return null;
+            conversationId = id.ToString("D");
+        }
         // Optional provider flag: true asks for NDJSON reasoning/text events instead of plain text.
         if (root.TryGetProperty("reasoning", out var flag))
         {
@@ -160,6 +166,7 @@ internal static class AiTutorJson
         output.Write("{\"messages\":["u8);
         // Only forward set options; a model id is ASCII-only and needs no escaping.
         var suffix = Encoding.ASCII.GetBytes("]" + (reasoning ? ",\"reasoning\":true" : "")
+            + (conversationId is null ? "" : ",\"conversationId\":\"" + conversationId + "\"")
             + (model is null ? "" : ",\"model\":\"" + model + "\"") + "}");
         var firstMessage = true;
         foreach (var fields in projected)

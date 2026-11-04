@@ -1,5 +1,5 @@
 <template>
-  <div class="tutor-answer" :class="{ 'is-streaming': streaming }">
+  <div class="tutor-answer" :class="{ 'is-streaming': streaming }" @click="openSource">
     <div v-for="block in blocks" :key="block.id" class="tutor-answer-block" v-html="block.html"></div>
   </div>
 </template>
@@ -10,6 +10,12 @@ import 'katex/dist/katex.min.css'
 import { createTutorAnswerRenderer, type TutorAnswerBlock } from '../utils/tutorMarkdown'
 
 const props = defineProps<{ content: string; streaming?: boolean }>()
+const emit = defineEmits<{ source: [id: string] }>()
+function openSource(event: MouseEvent) {
+  const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-tutor-mistake]') : null
+  const id = target?.dataset.tutorMistake
+  if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) emit('source', id)
+}
 const render = createTutorAnswerRenderer()
 const blocks = shallowRef<TutorAnswerBlock[]>([])
 let frame = 0
@@ -25,6 +31,8 @@ onUnmounted(() => cancelAnimationFrame(frame))
 <style scoped>
 .tutor-answer { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .tutor-answer-block { display: contents; }
+.tutor-answer :deep(.tutor-mistake-source) { display: inline; color: var(--color-brand); font: inherit; text-decoration: underline; text-underline-offset: .2em; background: transparent; border: 0; padding: 0; cursor: pointer; }
+.tutor-answer :deep(.tutor-mistake-source:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .tutor-answer :deep(p), .tutor-answer :deep(ul), .tutor-answer :deep(ol), .tutor-answer :deep(blockquote), .tutor-answer :deep(pre), .tutor-answer :deep(table) { margin: .75em 0; }
 .tutor-answer :deep(h1), .tutor-answer :deep(h2), .tutor-answer :deep(h3), .tutor-answer :deep(h4), .tutor-answer :deep(h5), .tutor-answer :deep(h6) { font-family: var(--font-sans); font-size: 1.1em; font-weight: 600; line-height: 1.6; margin: 1em 0 .4em; }
 .tutor-answer :deep(.tutor-answer-block:first-child > :first-child) { margin-top: 0; }

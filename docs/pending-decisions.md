@@ -75,3 +75,14 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 - **B**：把短期映射放入 Redis，以支持多实例 Portal。
 - **C**：保留当前单实例无容量上限缓存。
 - **阻塞范围**：只阻塞上传哈希缓存的资源限制和多实例部署。
+
+## PD-017 Caller authentication from User Portal to AI Tutor
+
+- **状态**：待决定
+- **Interim decision**: on 2026-11-04 the maintainer accepted network placement as the interim protection so that PR !254 can merge (tracker [IKSU9H](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSU9H)).
+- **影响范围**：User Portal BFF calls to the external AI Tutor (chat and resume, conversations, executions and memories), and AI Tutor's handling of `X-Agent-Owner`.
+- **当前证据**：`AiTutorChatClient`, `AiTutorStateClient` and `AiTutorMemoryClient` send `X-Agent-Owner` with no service credential. The value comes from `AiTutorStudentContext.Owner`: `ruoyu:student:` plus an unsalted SHA-256 of the lowercase student ID. AI Tutor trusts that header, so any caller that can reach AI Tutor can read or change any student's conversations and memories. Isolation between students relies only on AI Tutor being reachable from the trusted backend network alone ([ADR-0029](./adr/0029-student-scoped-ai-tutor-state.md) states that the owner does not replace caller authentication or network access control).
+- **A（推荐）**：User Portal signs each request with a service identity (for example HMAC over timestamp, nonce and request digest, or a secret read from an external secret file as in [ADR-0014](./adr/0014-mistake-student-local-service-identity.md)), and AI Tutor rejects unauthenticated callers. Needs a paired AI Tutor change.
+- **B**：mTLS between User Portal and AI Tutor.
+- **C**：Keep network placement as the only protection, and document the deployment requirement as permanent.
+- **阻塞范围**：Only changes to the User Portal → AI Tutor authentication protocol and any deployment where AI Tutor is reachable outside the trusted backend network. It does not block AI Tutor features that keep the current calls.

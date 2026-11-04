@@ -26,7 +26,7 @@
 
 ## Optional AI Tutor integration
 
-The authenticated recognize/solve/chat routes call only fixed paths on the configured trusted public provider URL. The [adapter contract](../modules/AiTutor/JsonAdapter.md) owns projection, byte/time bounds, cancellation and safe failure details. Structured solve projects plaintext answer/steps/points. Recognition and solve are optional; direct chat needs neither. The [student conversation](../modules/AiTutor/Conversation.md) uses direct chat with transient text/photo history and adds no persistence.
+The authenticated routes call only fixed paths on the configured trusted provider. The student page uses [student-scoped Agent integration](../Integration/AiTutorAgent.md#9-当前实现合同): BFF-verified background and ownership, AI Tutor saved conversations, SSE, execution query/stop/resume and versioned tutoring-memory maintenance. Models extract and select text memories; the BFF checks student authorization on every read/write. The provider is a private backend or source-restricted listener; the BFF has no database. Recognition/solve and retained stateless chat follow the [legacy adapter contract](../modules/AiTutor/JsonAdapter.md).
 
 ## 失败语义总结
 

@@ -8,7 +8,11 @@ namespace Ruoyu.Study.MistakeBff.HttpClients;
 /// request to Mistake (IKJEIC caller token pass-through). Only a Bearer header
 /// present on the live upstream request is forwarded verbatim; calls without
 /// an HTTP context or without a Bearer header send no Authorization header at
-/// all. The token is never cached, rewritten or logged.
+/// all. This handler never caches, rewrites or logs the token.
+/// User Portal's AI Tutor learning callbacks are the one caller that sets the
+/// inbound Authorization header from a short-lived in-memory capability lease
+/// (at most five minutes, never past the login token's expiry) before a read;
+/// see src/user_portal/docs/modules/AiTutor/LearningTools.md.
 /// </summary>
 public sealed class MistakeBearerPassThroughHandler : DelegatingHandler
 {

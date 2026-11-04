@@ -1,5 +1,5 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer" @close="handleClose">
+  <BaseDrawer :visible="visible" max-width="520px" :drawer-class="['detail-drawer', drawerClass].filter(Boolean).join(' ')" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
     </template>
@@ -208,6 +208,7 @@ const props = defineProps<{
   detailData: RecordItem | null
   loading: boolean
   showDelete: boolean
+  drawerClass?: string
 }>()
 
 const emit = defineEmits<{

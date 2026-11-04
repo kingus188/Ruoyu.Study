@@ -94,9 +94,16 @@ const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true }).u
 markdown.inline.ruler.before('math_inline_bracket', 'math_inline_display_bracket', inlineDisplay('\\[', '\\]'))
 markdown.inline.ruler.before('math_inline_dollar', 'math_inline_display_dollar', inlineDisplay('$$', '$$'))
 markdown.renderer.rules.math_inline_display = (tokens, index) => renderMath(tokens[index].content, true)
-// Keep model-provided links readable without navigation or remote image requests.
-markdown.renderer.rules.link_open = () => ''
-markdown.renderer.rules.link_close = () => ''
+// Only typed local mistake references become controls; other links stay plain text.
+const mistakeReference = (href: string | null) => /^mistake:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(href || '')?.[1]?.toLowerCase()
+markdown.renderer.rules.link_open = (tokens, index) => {
+  const id = mistakeReference(tokens[index].attrGet('href'))
+  return id ? `<button type="button" class="tutor-mistake-source" data-tutor-mistake="${id}">` : ''
+}
+markdown.renderer.rules.link_close = (tokens, index) => {
+  for (let i = index - 1; i >= 0; i--) if (tokens[i].type === 'link_open') return mistakeReference(tokens[i].attrGet('href')) ? '</button>' : ''
+  return ''
+}
 markdown.renderer.rules.image = (tokens, index) => markdown.utils.escapeHtml(tokens[index].content)
 
 export function renderTutorAnswer(source: string, options: { streaming?: boolean } = {}): string {
