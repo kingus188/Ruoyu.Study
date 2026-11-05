@@ -59,6 +59,62 @@ function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
 const savedConversation = '22222222-2222-2222-2222-222222222222', savedExecution = '33333333-3333-3333-3333-333333333333'
 const sseEvent = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 const doneEvent = () => sseEvent('done', { conversationId: savedConversation, executionId: savedExecution })
+test('clearing saved history uses the student boundary, prevents duplicate writes and keeps unsent input', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.conversations.value = [{ id: savedConversation, title: 'old', createdAt: '', updatedAt: '' }]
+  s.conversationId.value = savedConversation
+  s.messages.value = [{ id: 1, role: 'user', content: 'old', state: 'complete' }]
+  s.history.value = [{ role: 'user', content: 'old' }]
+  s.draft.value = 'unsent'
+  const preview = s.selectImage(image); h.files[0].finish(); await preview
+  const pending = s.clearHistory()
+  assert.equal(s.clearingHistory.value, true); assert.equal(s.busy.value, true)
+  assert.equal(await s.clearHistory(), false)
+  assert.equal(h.requests.length, 1)
+  assert.equal(h.requests[0].url, '/api/ai-tutor/tutoring/conversations?studentId=student-a')
+  assert.equal(h.requests[0].init.method, 'DELETE')
+  h.responses[0].resolve(new Response('{"deletedCount":1}', { headers: { 'Content-Type': 'application/json' } }))
+  assert.equal(await pending, true)
+  assert.equal(s.conversations.value.length, 0); assert.equal(s.messages.value.length, 0); assert.equal(s.history.value.length, 0)
+  assert.equal(s.conversationId.value, null); assert.equal(s.execution.value, null)
+  assert.equal(s.draft.value, 'unsent'); assert.equal(s.preview.value.image, png)
+  assert.equal(s.clearingHistory.value, false); assert.equal(s.busy.value, false)
+  assert.match(s.announcement.value, /已清除/); assert.equal(h.revoked.length, 0)
+  h.stop(); assert.equal(h.revoked.length, 1)
+})
+
+test('clear failures keep local history and distinguish busy from an unknown write result', async () => {
+  for (const status of [409, 502, 200, 'network']) {
+    const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+    s.conversations.value = [{ id: savedConversation }]; s.conversationId.value = savedConversation
+    s.messages.value = [{ id: 1, role: 'user', content: 'old', state: 'complete' }]
+    const pending = s.clearHistory()
+    if (status === 'network') h.responses[0].reject(new TypeError('offline'))
+    else h.responses[0].resolve(new Response('{"deletedCount":-1}', { status, headers: { 'Content-Type': 'application/json' } }))
+    assert.equal(await pending, false)
+    assert.equal(s.conversations.value.length, 1); assert.equal(s.messages.value.length, 1)
+    assert.equal(s.conversationId.value, savedConversation)
+    assert.match(s.error.value, status === 409 ? /先停止/ : /结果未确认/)
+    assert.equal(s.clearingHistory.value, false); assert.equal(s.busy.value, false)
+    h.stop()
+  }
+})
+
+test('clear cannot erase a replacement student session or run during generation', async () => {
+  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
+  s.execution.value = { id: savedExecution, conversationId: savedConversation, status: 'running', answer: '' }
+  assert.equal(await s.clearHistory(), false); assert.equal(h.requests.length, 0)
+  s.execution.value = null
+  const pending = s.clearHistory()
+  h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'
+  assert.equal(h.requests[0].init.signal.aborted, true)
+  s.conversations.value = [{ id: 'new-student-conversation' }]; s.draft.value = 'new student draft'
+  h.responses[0].resolve(new Response('{"deletedCount":1}', { headers: { 'Content-Type': 'application/json' } }))
+  assert.equal(await pending, false)
+  assert.equal(s.conversations.value.length, 1); assert.equal(s.draft.value, 'new student draft')
+  assert.equal(s.announcement.value, ''); h.stop()
+})
+
 test('memory update failure does not discard a completed answer and clears on session change', async () => {
   const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
   s.draft.value = '问题'; const pending = s.send(), output = savedStream(h)

@@ -494,6 +494,8 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## 答疑
 
+The history panel includes “清除历史” with a selected-student confirmation and a visible clearing state. It soft-deletes all conversations for that student, resets the displayed conversation after confirmed success, and preserves unsent text/photos. Active answers must be stopped first. Unknown results remain visible as unconfirmed and require a history refresh. Source-derived memories become invalid; user-corrected memories remain. See [AI Tutor conversation](../../docs/modules/AiTutor/Conversation.md#completion-and-cancellation) for the full behavior and deployment boundary.
+
 主导航首位“答疑”使用 `AiTutor` / `useAiTutor`。手机与平板（< 1024px）进入全屏层，门户外壳 inert；桌面保留左侧导航，对话在页面内展示。沿用共享 `useMediaQuery(DESKTOP_QUERY)` 断点。顶部提供当前学生、对话历史与新对话；手机另有退出操作。退出或 Esc 保留原有确认与返回行为。
 
 对话历史面板使用现有色彩、字体和按钮样式，列出当前学生的会话，支持打开历史及查看未完成内容。运行中执行提供更新状态和停止，未完成执行可以明确恢复；Enter 与发送按钮遵守同一运行状态约束。SSE 以 `done` 确认本轮完成，停止恰逢服务端已保存时同步历史并保留新草稿。页面离开会清理本地上下文，已保存的服务端历史仍可重新打开。

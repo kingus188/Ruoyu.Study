@@ -8,7 +8,13 @@ namespace WebApi.Services;
 public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students)
 {
     private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
-    public async Task<IActionResult> ExecuteAsync(HttpContext context, string resource, Guid? id = null, bool stop = false)
+    public Task<IActionResult> ClearConversationsAsync(HttpContext context)
+        => ExecuteCoreAsync(context, "conversations", null, HttpMethod.Delete, false);
+
+    public Task<IActionResult> ExecuteAsync(HttpContext context, string resource, Guid? id = null, bool stop = false)
+        => ExecuteCoreAsync(context, resource, id, stop ? HttpMethod.Post : HttpMethod.Get, stop);
+
+    private async Task<IActionResult> ExecuteCoreAsync(HttpContext context, string resource, Guid? id, HttpMethod method, bool stop)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
@@ -19,8 +25,8 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
             var student = await students.ResolveAsync(context.User, AiTutorStudentContext.RequestedId(context), ct);
             if (student is null) return StudentAuthorizationService.StudentForbidden();
             var path = "api/v1/tutoring/" + resource + (id.HasValue ? $"/{id.Value:D}" : "") + (stop ? "/stop" : "");
-            if (resource == "conversations") path += id.HasValue ? "?execution=true" : "?includeIncomplete=true";
-            using var request = new HttpRequestMessage(stop ? HttpMethod.Post : HttpMethod.Get, new Uri(options.BaseAddress, path));
+            if (resource == "conversations" && method == HttpMethod.Get) path += id.HasValue ? "?execution=true" : "?includeIncomplete=true";
+            using var request = new HttpRequestMessage(method, new Uri(options.BaseAddress, path));
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
             request.Headers.Accept.ParseAdd("application/json");
             if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
@@ -39,13 +45,13 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
                     var code = AiTutorJson.String(error, "code");
                     var message = AiTutorJson.String(error, "message");
                     if (message is not null && code is not null && ((int)response.StatusCode == 404 && code is "CONVERSATION_NOT_FOUND" or "EXECUTION_NOT_FOUND"
-                        || (int)response.StatusCode == 409 && code == "EXECUTION_BUSY"
+                        || (int)response.StatusCode == 409 && code is "EXECUTION_BUSY" or "CONVERSATION_BUSY"
                         || (int)response.StatusCode == 503 && code == "CONVERSATIONS_UNAVAILABLE"))
                         return Error((int)response.StatusCode, code, message);
                 }
                 return Upstream();
             }
-            var content = resource == "executions" ? Execution(root)
+            var content = method == HttpMethod.Delete ? Cleared(root) : resource == "executions" ? Execution(root)
                 : id.HasValue ? Conversation(root) : Array(root, Summary);
             if (id.HasValue && AiTutorJson.String(root, "id") != id.Value.ToString("D")) return Upstream();
             if (Encoding.UTF8.GetByteCount(content) > MaximumStateBytes) return Upstream();
@@ -56,6 +62,13 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         catch (OperationCanceledException) { return Error(504, "AI_TUTOR_TIMEOUT", "AI Tutor timed out."); }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or DecoderFallbackException)
         { context.RequestAborted.ThrowIfCancellationRequested(); return Upstream(); }
+    }
+
+    private static string Cleared(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("deletedCount", out var count)
+            || count.ValueKind != JsonValueKind.Number || !count.TryGetInt64(out var value) || value < 0) throw new JsonException();
+        return JsonSerializer.Serialize(new { deletedCount = value });
     }
 
     private static string Fields(JsonElement root, params string[] names)

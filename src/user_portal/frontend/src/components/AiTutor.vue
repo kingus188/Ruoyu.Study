@@ -33,7 +33,7 @@
         <button v-if="studentId" type="button" class="tutor-icon" aria-label="辅导记忆" title="辅导记忆" :aria-expanded="showMemories" :disabled="busy" @click="showMemories = !showMemories; showHistory = false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4z"/></svg>
         </button>
-        <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" data-tutor-new @click="newQuestion">
+        <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" :disabled="clearingHistory" data-tutor-new @click="newQuestion">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <span v-else class="tutor-icon" aria-hidden="true"></span>
@@ -47,8 +47,12 @@
       <div v-else class="tutor-stage" :inert="confirmingExit">
         <AiTutorMemories v-if="showMemories && studentId" :key="sessionKey || ''" :session-key="sessionKey" :student-id="studentId" @close="showMemories = false" @source="openMemorySource" />
         <section v-if="showHistory" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="busy">
-          <div class="tutor-history-heading"><strong>对话历史</strong><button type="button" class="tutor-retry" @click="showHistory = false">关闭</button></div>
-          <p v-if="busy" role="status">正在读取…</p>
+          <div class="tutor-history-heading"><strong>对话历史</strong><div class="tutor-history-actions"><button v-if="conversations.length" type="button" class="tutor-retry" :disabled="busy || execution?.status === 'running'" @click="confirmingClear = true">清除历史</button><button type="button" class="tutor-retry" :disabled="clearingHistory" @click="showHistory = false; confirmingClear = false">关闭</button></div></div>
+          <div v-if="confirmingClear" class="tutor-history-confirm" role="group" aria-label="确认清除对话历史">
+            <p>清除{{ studentName ? `「${studentName}」的` : '当前学生的' }}全部对话历史？记录会隐藏并保留在服务端，相关自动辅导记忆会失效。</p>
+            <button type="button" class="tutor-retry" :disabled="busy" @click="confirmClearHistory">{{ clearingHistory ? '正在清除…' : '确认清除' }}</button><button type="button" class="tutor-retry" :disabled="busy" @click="confirmingClear = false">取消</button>
+          </div>
+          <p v-if="busy" role="status">{{ clearingHistory ? '正在清除…' : '正在读取…' }}</p>
           <p v-else-if="!conversations.length">还没有保存的对话。</p>
           <button v-for="item in conversations" :key="item.id" type="button" class="tutor-history-item" :disabled="busy" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
             <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleDateString() }}</time>
@@ -121,7 +125,7 @@
               <button v-if="!busy" type="submit" class="tutor-send" :disabled="!canSend" aria-label="发送" data-tutor-send>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
               </button>
-              <button v-else type="button" class="tutor-send tutor-stop" :aria-label="phase === 'image' ? '取消读取图片' : '停止生成'" data-tutor-stop @click="stop"><span aria-hidden="true"></span></button>
+              <button v-else type="button" class="tutor-send tutor-stop" :disabled="clearingHistory" :aria-label="clearingHistory ? '正在清除历史' : phase === 'image' ? '取消读取图片' : '停止生成'" data-tutor-stop @click="stop"><span aria-hidden="true"></span></button>
             </div>
           </div>
           <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy || execution?.status === 'running'" hidden data-tutor-file @change="imageChanged">
@@ -179,15 +183,17 @@ function lockScroll(lock: boolean) {
   if (lock) openModal(); else closeModal()
 }
 const { phase, elapsedSeconds, busy, draft, messages, preview, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImage, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+  status, reset, stop, send, retry, selectImage, previewFailed, removeImage, conversations, conversationId, execution, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const showHistory = ref(false)
 const showMemories = ref(false)
-async function openHistory() { showMemories.value = false; showHistory.value = !showHistory.value; if (showHistory.value) await refreshHistory() }
-async function openConversation(id: string) { await loadConversation(id); if (!error.value) showHistory.value = false }
+const confirmingClear = ref(false)
+async function confirmClearHistory() { if (await clearHistory()) { confirmingClear.value = false; closeMistakeSource() } }
+async function openHistory() { confirmingClear.value = false; showMemories.value = false; showHistory.value = !showHistory.value; if (showHistory.value) await refreshHistory() }
+async function openConversation(id: string) { confirmingClear.value = false; await loadConversation(id); if (!error.value) showHistory.value = false }
 async function openMemorySource(id: string) { await loadConversation(id); if (!error.value) showMemories.value = false }
-watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.value = false })
+watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.value = false; confirmingClear.value = false })
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
@@ -317,6 +323,9 @@ onUnmounted(() => {
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .tutor-history { flex: none; max-height: 45%; overflow: auto; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
 .tutor-history-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.tutor-history-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tutor-history-confirm { padding-block: 8px; }
+.tutor-history-confirm p { line-height: 1.6; overflow-wrap: anywhere; }
 .tutor-history-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
 .tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tutor-history-item time { flex: none; color: var(--color-text-tertiary); }
