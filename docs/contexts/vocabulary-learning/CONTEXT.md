@@ -73,7 +73,7 @@ Check-in days ÷ days elapsed from the plan's start to today (or its end date), 
 _Avoid_: Learning Progress, Completion Rate
 
 **Question Type**:
-How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall). A new word's first question is always English-to-Chinese; for a review, Lexarbor picks at random among the types that the meaning supports, so a meaning without enough options can still be reviewed by fill-in-letters.
+How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall). A new word's first question is always English-to-Chinese. A review of a card that is still being learned (not yet in the FSRS Review state) is also English-to-Chinese when a choice question can be made; once the card has graduated, Lexarbor picks at random among the types that the meaning supports, so a meaning without enough options can still be reviewed by fill-in-letters.
 _Avoid_: Question Kind, Mode
 
 **Fill-in-Letters Question**:

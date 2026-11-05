@@ -212,7 +212,8 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
             """);
         return id;
     }
-    internal async Task CardAsync(string word = "take\na", string meaning = "a\nmeaning", Guid? firstPlan = null, Guid? student = null, DateTimeOffset? due = null)
+    internal async Task CardAsync(string word = "take\na", string meaning = "a\nmeaning", Guid? firstPlan = null, Guid? student = null, DateTimeOffset? due = null,
+        MemoryCardState state = MemoryCardState.Review)
     {
         ScopeEntries.Add(new VocabularyScopeEntry("missing-word", word, "missing-meaning", meaning, null));
         await using var context = Context();
@@ -222,7 +223,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
             StudentId = student ?? StudentId,
             WordKey = word,
             MeaningKey = meaning,
-            State = MemoryCardState.Review,
+            State = state,
             Stability = 3,
             Difficulty = 5,
             DueAt = due ?? now.AddDays(-1),

@@ -16,7 +16,7 @@ public enum VocabQuestionMode
 
 /// <summary>
 /// 每日新词与复习编排、出题与判分（IKKT4V）。状态规则以 ADR-0019 统一语义模型为唯一权威：
-/// 新词 = 范围内尚无任何对应卡的单词（一个单词的未学词义同一天一起出，计数按单词）；
+/// A new word is an in-scope word with at least one meaning that has no card; its unlearned meanings are issued together and count as one word.
 /// Active plans use two fixed, bounded daily word groups; free review scans all due cards.
 /// 再学一组在打卡完成后继续取新词。范围按书段顺序展开（「持续计划」节）；范围内已无可学新词时
 /// 计划保持 Active（只刷新 total_words），当日记“新词已学完”；当日至少有一项任务且全部完成才打卡。
@@ -508,7 +508,7 @@ public sealed partial class VocabularyLearningService
     }
 
     /// <summary>
-    /// 范围内按书段顺序取下一个可学单词（无任何对应卡、无在途新词题），为其全部未学词义发题。
+    /// Takes the next learnable word in section order (some meaning without a card, no open new-word question) and issues all its unlearned meanings.
     /// 一个单词的未学词义同一天一起出；计数按单词（作答时结算）。
     /// 返回空列表 = 范围内无可学新词。
     /// </summary>
@@ -539,7 +539,7 @@ public sealed partial class VocabularyLearningService
                     .ToList();
                 if (unlearned.Count == 0)
                 {
-                    // 该单词已有任一对应卡（含跨书同键）→ 不是新词。
+                    // Every meaning already has a card (including the same key from another book): not a new word.
                     continue;
                 }
 
@@ -582,9 +582,11 @@ public sealed partial class VocabularyLearningService
     }
 
     /// <summary>
-    /// Requests one question for the exact target. The mode follows the saved kind: New and Extra
-    /// ask for new mode, Review for review mode. Lexarbor chooses the type; Student keeps its own
-    /// question and option IDs, association and timing.
+    /// Requests one question for the exact target. New and Extra ask for new mode. A review asks
+    /// for new mode (EnglishToChinese only) while its card has not graduated to the FSRS Review
+    /// state, and for review mode afterwards; when a choice question cannot be generated for a
+    /// card still being learned, it asks once more in review mode. Lexarbor chooses the type;
+    /// Student keeps its own question and option IDs, association and timing.
     /// </summary>
     private async Task<VocabIssuedQuestionModel?> CreateQuestionAsync(
         Guid studentId,
@@ -594,15 +596,24 @@ public sealed partial class VocabularyLearningService
         VocabularyScopeEntry entry,
         string? unitId,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        MemoryCardState? cardState = null)
     {
-        var mode = kind == VocabQuestionKind.Review ? VocabGenerationMode.Review : VocabGenerationMode.New;
+        var mode = kind == VocabQuestionKind.Review && cardState == MemoryCardState.Review
+            ? VocabGenerationMode.Review : VocabGenerationMode.New;
         var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, mode);
         var generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
         if (generated is null && unitId is not null)
         {
             // 单元 404/422 → 去掉 unitId 用整书重试一次。
             spec = spec with { UnitId = null };
+            generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
+        }
+        if (generated is null && kind == VocabQuestionKind.Review && mode == VocabGenerationMode.New)
+        {
+            // No choice question (for example no distractors): keep the card reviewable in review mode.
+            mode = VocabGenerationMode.Review;
+            spec = spec with { Mode = mode };
             generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
         }
 
@@ -704,7 +715,7 @@ public sealed partial class VocabularyLearningService
                 if (latest is null || string.IsNullOrWhiteSpace(latest.BookId)
                     || string.IsNullOrWhiteSpace(latest.WordId) || string.IsNullOrWhiteSpace(latest.MeaningId)) continue;
                 var entry = new VocabularyScopeEntry(latest.WordId, card.WordKey, latest.MeaningId, card.MeaningKey, null);
-                var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, null, now, cancellationToken).ConfigureAwait(false);
+                var question = await CreateQuestionAsync(studentId, planId, latest.BookId, VocabQuestionKind.Review, entry, null, now, cancellationToken, card.State).ConfigureAwait(false);
                 if (question is null) continue;
                 cancellationToken.ThrowIfCancellationRequested();
                 await _questionRepository.AddRangeAsync([question], cancellationToken).ConfigureAwait(false);

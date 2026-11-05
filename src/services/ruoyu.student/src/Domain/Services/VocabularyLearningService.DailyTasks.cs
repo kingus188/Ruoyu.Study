@@ -44,17 +44,23 @@ public sealed partial class VocabularyLearningService
             // Reserve the independent review group first; never repeat a word across groups.
             var newWordKeys = tasks.NewKeys.Select(key => key.WordKey).ToHashSet(StringComparer.Ordinal);
             var due = day.ReviewedInScope.Concat(day.DueInScope).Where(key => !newWordKeys.Contains(key.WordKey)).ToList();
+            var scanned = new List<CardKey>();
             MemoryCardCursor? cursor = null;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var page = await _cardRepository.GetDuePageAsync(plan.StudentId, DateTimeOffset.MaxValue, cursor, ReviewScanLimit, cancellationToken).ConfigureAwait(false);
                 if (page.Count == 0) break;
-                due.AddRange(page.Select(card => new CardKey(card.WordKey, card.MeaningKey))
+                scanned.AddRange(page.Select(card => new CardKey(card.WordKey, card.MeaningKey))
                     .Where(key => !newWordKeys.Contains(key.WordKey)));
                 var last = page[^1];
                 cursor = new(last.DueAt, last.WordKey, last.MeaningKey);
             }
+            // A word still being learned as new anywhere (an open new or extra question for another
+            // meaning) is not reviewed the same day, so it never asks for spelling mid-learning.
+            var learning = await _questionRepository.FindPendingNewWordKeysAsync(plan.StudentId,
+                scanned.Select(key => key.WordKey).Distinct(StringComparer.Ordinal).ToList(), now, cancellationToken: cancellationToken).ConfigureAwait(false);
+            due.AddRange(scanned.Where(key => !learning.Contains(key.WordKey)));
             var words = due.Distinct().GroupBy(key => key.WordKey, StringComparer.Ordinal).ToList();
             day.DueInScope = words.Take(day.NewWordsTarget).SelectMany(word => word).ToList();
             tasks.FillReviews = words.Skip(day.NewWordsTarget).Take(day.NewWordsTarget - tasks.NewRequired).SelectMany(word => word).ToList();
@@ -160,8 +166,9 @@ public sealed partial class VocabularyLearningService
                 VocabIssuedQuestionModel? question = null;
                 if (latest is not null && !string.IsNullOrWhiteSpace(latest.BookId) && !string.IsNullOrWhiteSpace(latest.WordId) && !string.IsNullOrWhiteSpace(latest.MeaningId))
                 {
+                    var card = await _cardRepository.FindAsync(plan.StudentId, key.WordKey, key.MeaningKey, cancellationToken).ConfigureAwait(false);
                     question = await CreateQuestionAsync(plan.StudentId, plan.Id, latest.BookId, VocabQuestionKind.Review,
-                        new(latest.WordId, key.WordKey, latest.MeaningId, key.MeaningKey, null), null, now, cancellationToken).ConfigureAwait(false);
+                        new(latest.WordId, key.WordKey, latest.MeaningId, key.MeaningKey, null), null, now, cancellationToken, card?.State).ConfigureAwait(false);
                 }
                 if (question is null) unavailable.Add(key);
                 else batch.Add(question);
