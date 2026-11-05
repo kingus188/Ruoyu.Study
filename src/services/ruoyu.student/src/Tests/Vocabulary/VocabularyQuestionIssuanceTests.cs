@@ -81,6 +81,28 @@ public sealed class VocabularyQuestionIssuanceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task ReviewOfACardStillLearningAsksForAChoiceQuestion(bool free)
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var plan = free ? (Guid?)null : await fixture.PlanAsync(VocabPlanStatus.Active);
+        await fixture.CardAsync("explode", "meaning", plan, state: MemoryCardState.Learning);
+        await fixture.QuestionAsync(plan, word: "explode", meaning: "meaning");
+        fixture.CatalogCorrectWord = "explode";
+        fixture.CatalogPrompt = "中文释义";
+        fixture.CatalogType = "EnglishToChinese";
+        await fixture.StartHttpAsync();
+
+        var data = await NextAsync(fixture, free);
+
+        Assert.Equal("new", Assert.Single(fixture.Targets).GetProperty("mode").GetString());
+        await using var context = fixture.Context();
+        var saved = (await new VocabIssuedQuestionRepository(context).FindByIdAsync(data.GetProperty("id").GetGuid()))!;
+        Assert.Equal((VocabQuestionKind.Review, VocabQuestionDirection.EnglishToChinese), (saved.Kind, saved.Direction));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task NewFillLettersQuestionIsReusedWithoutAnotherRequestAndJudgedFromTheSavedAnswer(bool free)
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();

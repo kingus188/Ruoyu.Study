@@ -542,10 +542,10 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
                 Assert.True(++count <= limit);
             }
         }
-        // The request mode follows the task kind: learning-group fill reviews requested in UI mode new are reviews.
+        // Every card here is still learning (rated Again), so its reviews, including learning-group fill reviews,
+        // ask for choice-only new mode like the new words; graduated cards are covered by ReviewsAskForChoiceOnlyUntilTheCardGraduates.
         Assert.Equal(seen.Count, _generator.Requests.Count);
-        Assert.All(_generator.Requests, request => Assert.Equal(
-            request.WordId.StartsWith("wid-new-", StringComparison.Ordinal) ? VocabGenerationMode.New : VocabGenerationMode.Review, request.Mode));
+        Assert.All(_generator.Requests, request => Assert.Equal(VocabGenerationMode.New, request.Mode));
         var today = await _service.GetTodayAsync(plan.StudentId, Day);
         Assert.Equal(newCount, today.NewWordsLearned);
         Assert.Equal(newCount + fillCount, today.LearningCompleted);
@@ -998,10 +998,16 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
 
         public HashSet<string> FailForWordIds { get; } = [];
 
+        /// <summary>Word IDs with no choice question in new mode (for example no distractors).</summary>
+        public HashSet<string> FailNewModeForWordIds { get; } = [];
+
         public bool Unavailable { get; set; }
 
         /// <summary>Type returned for new-mode requests; a correct provider always returns EnglishToChinese.</summary>
         public VocabQuestionDirection NewDirection { get; set; } = VocabQuestionDirection.EnglishToChinese;
+
+        /// <summary>Type returned for review-mode requests.</summary>
+        public VocabQuestionDirection ReviewDirection { get; set; } = VocabQuestionDirection.EnglishToChinese;
 
         public Task<VocabGeneratedQuestion?> CreateAsync(VocabQuestionSpec spec, CancellationToken cancellationToken = default)
         {
@@ -1014,13 +1020,13 @@ public sealed partial class VocabularyLearningServiceTests : IDisposable
             {
                 return Task.FromResult<VocabGeneratedQuestion?>(null);
             }
-            if (FailForWordIds.Contains(spec.WordId))
+            if (FailForWordIds.Contains(spec.WordId) || (spec.Mode == VocabGenerationMode.New && FailNewModeForWordIds.Contains(spec.WordId)))
             {
                 return Task.FromResult<VocabGeneratedQuestion?>(null);
             }
 
             var counter = _counter++;
-            var direction = spec.Mode == VocabGenerationMode.New ? NewDirection : VocabQuestionDirection.EnglishToChinese;
+            var direction = spec.Mode == VocabGenerationMode.New ? NewDirection : ReviewDirection;
             var question = direction == VocabQuestionDirection.FillLetters
                 ? new VocabGeneratedQuestion(direction, $"prompt-{spec.WordId}", [], ["a", null, "c"], "abc")
                 : new VocabGeneratedQuestion(direction,
