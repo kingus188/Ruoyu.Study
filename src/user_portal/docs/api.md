@@ -68,6 +68,10 @@ Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/probl
 
 ### 获取当前用户信息
 
+**接口**: `GET /api/auth/login-quote`（匿名）
+
+学生登录页的激励语：从 Student 轮换池随机取一句启用的激励语，`{ success: true, data: { text } }`；池为空或 Student 不可用时 `text` 为 null，页面保留默认文案。`Cache-Control: no-store`。详见 [Login Quotes](../../services/ruoyu.student/docs/modules/LoginQuotes.md)。
+
 **接口**: `GET /api/auth/me`
 
 **认证**: 需要 Bearer Token

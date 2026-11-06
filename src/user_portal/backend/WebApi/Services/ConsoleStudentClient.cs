@@ -32,6 +32,12 @@ public sealed record ConsoleUploadRecord(
 
 public sealed record ConsoleUploadPage(IReadOnlyList<ConsoleUploadRecord> Items, int TotalCount, int Page, int PageSize);
 
+public sealed record ConsoleLoginQuote(Guid Id, string Text, bool Enabled, string Source, DateTimeOffset CreatedAt);
+
+public sealed record ConsoleLoginQuotePool(IReadOnlyList<ConsoleLoginQuote> Items, bool AiConfigured);
+
+public sealed record ConsoleLoginQuoteAdded(IReadOnlyList<ConsoleLoginQuote> Added, int Skipped);
+
 public sealed record ConsoleRemoveImageResult(bool Success, string? Message, bool RecordDeleted, int RemainingImageCount);
 
 /// <summary>
@@ -114,6 +120,33 @@ public sealed class ConsoleStudentClient(HttpClient http)
     public Task<ConsoleRemoveImageResult> RemoveUploadImageAsync(Guid studentId, Guid recordId, int imageIndex, CancellationToken ct)
         => SendAsync<ConsoleRemoveImageResult>(HttpMethod.Delete, $"/api/students/{studentId}/uploads/{recordId}/images/{imageIndex}", null, ct);
 
+    // ===== Sign-in page lines (Student owns the pool) =====
+
+    public async Task<string?> RandomLoginQuoteAsync(CancellationToken ct)
+        => (await SendAsync<JsonElement>(HttpMethod.Get, "/api/login-quotes/random", null, ct)) is { ValueKind: JsonValueKind.Object } data
+            && data.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
+
+    public Task<ConsoleLoginQuotePool> ListLoginQuotesAsync(CancellationToken ct)
+        => SendAsync<ConsoleLoginQuotePool>(HttpMethod.Get, "/api/login-quotes", null, ct);
+
+    public Task<ConsoleLoginQuoteAdded> AddLoginQuotesAsync(IReadOnlyList<string> texts, string source, CancellationToken ct)
+        => SendAsync<ConsoleLoginQuoteAdded>(HttpMethod.Post, "/api/login-quotes", new { texts, source }, ct);
+
+    public Task SetLoginQuoteEnabledAsync(Guid id, bool enabled, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Put, $"/api/login-quotes/{id}", new { enabled }, ct);
+
+    public Task DeleteLoginQuoteAsync(Guid id, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Delete, $"/api/login-quotes/{id}", null, ct);
+
+    /// <summary>AI candidates; Student answers 503 when no AI provider is configured and 502 when it fails.</summary>
+    public async Task<IReadOnlyList<string>> GenerateLoginQuotesAsync(int count, string? theme, CancellationToken ct)
+    {
+        var data = await SendAsync<JsonElement>(HttpMethod.Post, "/api/login-quotes/generate", new { count, theme }, ct);
+        return data.TryGetProperty("candidates", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()!).ToList()
+            : [];
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, path);
@@ -147,7 +180,7 @@ public sealed class ConsoleStudentClient(HttpClient http)
 
             if (!response.IsSuccessStatusCode || envelope is not { Success: true })
             {
-                var status = (int)response.StatusCode is >= 400 and < 500 ? response.StatusCode : (HttpStatusCode?)null;
+                var status = (int)response.StatusCode is >= 400 and < 500 or 503 ? response.StatusCode : (HttpStatusCode?)null;
                 throw new ConsoleUpstreamException(status, envelope?.Message);
             }
 

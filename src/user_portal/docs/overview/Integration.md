@@ -27,6 +27,7 @@
 | INT-21 | Identity gateway | `GET /api/gateway/users/search`、`POST /api/gateway/users/batch`（`X-Admin-AppId` / `X-Admin-AppSecret`，PD-004） | 出 | HTTP | 管理端搜索与读取 SignaCore 账户 |
 | INT-22 | Student Service (Learning) | `GET /api/uploads`、`GET /api/students/{id}/uploads/{recordId}`、`POST …/reset-status`、`POST …/rotate`、`DELETE …/images/{index}` | 出 | HTTP | 管理端上传记录处理（ADR-0030） |
 | INT-23 | Mistake Service | `POST /api/mistakes/upload`（托管形式，Bearer 为管理员自己的 SignaCore 访问令牌） | 出 | HTTP | 管理端把上传图片分配为错题；Mistake 的 `AdminAudience` 须列出管理端应用 |
+| INT-24 | Student Service (Learner) | `GET /api/login-quotes/random`；管理端 `GET/POST /api/login-quotes`、`PUT/DELETE /api/login-quotes/{id}`、`POST /api/login-quotes/generate` | 出 | HTTP | 学生登录页激励语与管理端轮换池（[Login Quotes](../../../services/ruoyu.student/docs/modules/LoginQuotes.md)） |
 
 ## Optional AI Tutor integration
 
