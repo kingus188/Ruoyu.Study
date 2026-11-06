@@ -1,15 +1,19 @@
+using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
-namespace WebApi.Services;
+namespace Ruoyu.Study.AdminConsole;
 
+/// <summary>A SignaCore account as the console shows it.</summary>
 public sealed record ConsoleIdentityAccount(string UserId, string? Username, string? DisplayName, string? Phone, bool? IsActive = null);
 
 /// <summary>
-/// SignaCore account lookups for the console: search for linking and details for linked
-/// accounts. It calls the Identity gateway with the Portal's own AppId and AppSecret, as
-/// Teacher Portal's account search does (PD-004 covers that header protocol).
+/// SignaCore account lookups for a console: search and details for given accounts. It calls the
+/// Identity gateway through the Portal's <c>IdentityService</c> HTTP client with the Portal's own
+/// <c>IdentityService:AppId</c> / <c>AppSecret</c> (PD-004 covers that header protocol).
 /// </summary>
-public sealed class ConsoleIdentityDirectory(IHttpClientFactory clients, IConfiguration configuration, ILogger<ConsoleIdentityDirectory> logger)
+public sealed class AdminConsoleIdentityDirectory(IHttpClientFactory clients, IConfiguration configuration, ILogger<AdminConsoleIdentityDirectory> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

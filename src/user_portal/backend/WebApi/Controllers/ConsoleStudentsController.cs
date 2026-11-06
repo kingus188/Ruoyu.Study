@@ -16,7 +16,7 @@ namespace WebApi.Controllers;
 [Route("api/console")]
 [Authorize(Policy = AdminConsoleDefaults.PolicyName)]
 public sealed class ConsoleStudentsController(
-    ConsoleStudentClient students, ConsoleIdentityDirectory identity, ILogger<ConsoleStudentsController> logger) : ControllerBase
+    ConsoleStudentClient students, AdminConsoleIdentityDirectory identity, ILogger<ConsoleStudentsController> logger) : ControllerBase
 {
     internal static readonly IReadOnlyList<(int Value, string Label)> Grades =
     [

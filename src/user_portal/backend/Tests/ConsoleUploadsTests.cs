@@ -23,8 +23,8 @@ public sealed class ConsoleUploadsTests : IDisposable
     private const string StudentId = "11111111-1111-1111-1111-111111111111";
     private const string RecordId = "22222222-2222-2222-2222-222222222222";
     private const string Revision = "33333333-3333-3333-3333-333333333333";
-    private const string SessionKey = "test-session";
-    private const string AdminAccessToken = "admin-access-token-canary";
+    private const string SessionKey = OneSessionTicketStore.Key;
+    private const string AdminAccessToken = OneSessionTicketStore.AccessToken;
 
     private readonly UploadsFactory _factory = new();
 
@@ -384,24 +384,8 @@ public sealed class ConsoleUploadsTests : IDisposable
                 services.AddHttpClient<ConsoleStudentClient>().ConfigurePrimaryHttpMessageHandler(() => Student);
                 services.AddHttpClient<ConsoleMistakeClient>().ConfigurePrimaryHttpMessageHandler(() => Mistake);
                 services.RemoveAll<ITicketStore>();
-                services.AddSingleton<ITicketStore>(new OneSession());
+                services.AddSingleton<ITicketStore>(new OneSessionTicketStore());
             });
         }
-    }
-
-    /// <summary>A ticket store holding one live administrator session.</summary>
-    private sealed class OneSession : ITicketStore
-    {
-        public Task<string?> StoreAsync(SignaCoreSessionTicket ticket, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-        public Task<SignaCoreSessionTicket?> RetrieveAsync(string key, CancellationToken cancellationToken)
-            => Task.FromResult(key == SessionKey
-                ? new SignaCoreSessionTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "admin-1")], "test")),
-                    DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(10), AdminAccessToken, "id-token")
-                : null);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public int RemoveExpired(CancellationToken cancellationToken) => 0;
     }
 }

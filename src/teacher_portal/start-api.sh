@@ -37,6 +37,24 @@ if [ -n "$IDENTITY_ADMIN_API_STRICT" ]; then
     ADMIN_STRICT_ENV_ARGS+=(-e "IdentityService__AdminApiStrictAudience=${IDENTITY_ADMIN_API_STRICT}")
 fi
 
+# Administration console (ADR-0030): its own SignaCore application, with its callback under
+# /teacher/api/console/auth/callback. All values are optional; without a client the Portal
+# starts and the console says sign-in is unavailable.
+console_args=()
+if [ -n "${TEACHER_CONSOLE_CLIENT_ID:-}" ]; then
+    : "${TEACHER_CONSOLE_CLIENT_SECRET:?TEACHER_CONSOLE_CLIENT_SECRET is required with TEACHER_CONSOLE_CLIENT_ID}"
+    : "${TEACHER_CONSOLE_REDIRECT_URI:?TEACHER_CONSOLE_REDIRECT_URI is required with TEACHER_CONSOLE_CLIENT_ID}"
+    console_args+=(-e "AdminConsole__ClientId=${TEACHER_CONSOLE_CLIENT_ID}")
+    console_args+=(-e "AdminConsole__ClientSecret=${TEACHER_CONSOLE_CLIENT_SECRET}")
+    console_args+=(-e "AdminConsole__RedirectUri=${TEACHER_CONSOLE_REDIRECT_URI}")
+    if [ -n "${TEACHER_CONSOLE_POST_LOGOUT_URI:-}" ]; then
+        console_args+=(-e "AdminConsole__PostLogoutRedirectUri=${TEACHER_CONSOLE_POST_LOGOUT_URI}")
+    fi
+    if [ -n "${TEACHER_CONSOLE_AUTHORITY:-}" ]; then
+        console_args+=(-e "AdminConsole__Authority=${TEACHER_CONSOLE_AUTHORITY}")
+    fi
+fi
+
 DB_NAME="ruoyu_teacher"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -60,4 +78,5 @@ docker run -d \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   ${ADMIN_AUDIENCE_ENV_ARGS[@]+"${ADMIN_AUDIENCE_ENV_ARGS[@]}"} \
   ${ADMIN_STRICT_ENV_ARGS[@]+"${ADMIN_STRICT_ENV_ARGS[@]}"} \
+  ${console_args[@]+"${console_args[@]}"} \
   "$IMAGE_NAME"

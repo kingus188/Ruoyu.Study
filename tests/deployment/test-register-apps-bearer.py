@@ -335,6 +335,16 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertFalse(any("synthetic-console-client" in path for _, path in self.requests))
         self.assert_credentials_unchanged()
 
+    def test_skipped_teacher_console_never_hands_off_unverified_credentials(self):
+        result = self.run_script(overrides={"IDENTITY_APP_ID_TEACHER_CONSOLE": "synthetic-teacher-console",
+                                            "IDENTITY_APP_SECRET_TEACHER_CONSOLE": SECRET})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("skipped Teacher Portal Console", result.stdout)
+        handoff = (self.directory / "handoff.sh").read_text()
+        self.assertIn("export IDENTITY_APP_ID_TEACHER_CONSOLE=''\n", handoff)
+        self.assertIn("export IDENTITY_APP_SECRET_TEACHER_CONSOLE=''\n", handoff)
+        self.assertNotIn("synthetic-teacher-console", handoff)
+
     def test_each_portal_independently_accepts_all_three_modes(self):
         for key in KEYS[:3]:
             for mode in ("Disabled", "ManualApproval", "AutoProvision"):

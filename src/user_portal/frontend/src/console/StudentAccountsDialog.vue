@@ -32,7 +32,7 @@
 import { ref, watch } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
-import AccountSearch from './AccountSearch.vue'
+import AccountSearch from '@shared/components/console/AccountSearch.vue'
 import { accountLabel, type ConsoleAccount, type ConsoleStudentRow } from './students'
 
 const props = defineProps<{ api: ConsoleApi, student: ConsoleStudentRow | null }>()

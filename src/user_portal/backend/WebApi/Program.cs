@@ -63,7 +63,6 @@ builder.Services.AddHttpClient<ConsoleStudentClient>(client =>
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
-builder.Services.AddScoped<ConsoleIdentityDirectory>();
 builder.Services.AddHttpClient<ConsoleMistakeClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");

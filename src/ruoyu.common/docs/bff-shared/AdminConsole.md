@@ -1,6 +1,6 @@
 # AdminConsole.Shared — Portal administration console
 
-`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)).
+`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)) and Teacher Portal ([its console](../../../teacher_portal/docs/modules/AdminConsole.md)).
 
 ## Sign-in
 
@@ -36,8 +36,10 @@ The callback and logout return carry a one-time code and state in their query st
 Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` under `/api/console/*` and answer through `AdminConsoleResults`: `Ok(data)` → `{ success: true, data }`, and `Fail` / `Invalid` (400 `invalid_request`) / `NotFound` (404 `not_found`) / `Unavailable` (502 `upstream_unavailable`) → `{ success: false, errorCode, message }` with a message an administrator can act on. `app.UseAdminConsole()` (before `UseAuthentication`) adds:
 
 - `Cache-Control: no-store` on every `/api/console/*` response, failures included;
-- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET /api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule;
+- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET {PathBase}/api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule;
 - a request whose last `X-Forwarded-Proto` value is `https` is treated as HTTPS. The Portal API runs behind its Web nginx over plain HTTP; with a Secure profile the antiforgery system otherwise refuses to issue or check tokens. Only the scheme is taken, never addresses or the host.
+
+`AdminConsoleIdentityDirectory` searches SignaCore accounts (by phone when all digits, otherwise by username; 20 results) and reads given accounts, through the Portal's `IdentityService` HTTP client with its own `IdentityService:AppId` / `AppSecret` in `X-Admin-AppId` / `X-Admin-AppSecret` (PD-004). It answers null when Identity is unavailable.
 
 `AdminConsoleAccessToken.GetAsync(HttpContext)` returns the signed-in administrator's SignaCore access token from the server-side session (null without a live session). A console forwards it as a Bearer when a domain service must see the administrator themself, as User Portal does for Mistake's administrator-only upload assignment. The token never reaches the browser, and its audience is the console's own application, so the receiving service lists that application id in `IdentityService:AdminAudience`.
 
@@ -47,7 +49,7 @@ Failures use the Portals' envelope: `401 errorCode=unauthorized`, `403 errorCode
 
 ## Configuration
 
-Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery cookie name, landing path). Portals can share a browser origin, so the names are per Portal. Only the names are the Portal's; the cookie attributes are the package's profile (Secure and, for antiforgery, SameSite=Strict with an https redirect URI; no Secure with a plain-http one). The `AdminConsole` section holds the console's own SignaCore application:
+Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery cookie name, landing path, and an optional `PathBase`). A Portal published under a prefix, as Teacher Portal under `/teacher`, sets `PathBase`: its console API, hosted-login endpoints included, then lives at `{PathBase}/api/console` on the Portal API itself, because the package requires the mapped callback path to equal the registered redirect URI's path. Its reverse proxy forwards those routes without stripping the prefix, and the page passes the same prefix as `ConsoleShell`'s `apiBase`. `AddAdminConsole` refuses a `PathBase` that does not start with `/` or ends with `/`. Portals can share a browser origin, so the names are per Portal. Only the names are the Portal's; the cookie attributes are the package's profile (Secure and, for antiforgery, SameSite=Strict with an https redirect URI; no Secure with a plain-http one). The `AdminConsole` section holds the console's own SignaCore application:
 
 | Key | Meaning |
 |---|---|
@@ -65,6 +67,7 @@ Sessions are held in the package's in-memory ticket store: a Portal restart sign
 - `composables/useConsoleSession.ts`: page state (`loading`, `anonymous`, `expired`, `authenticated`, `error`) over that client.
 - `components/layout/ConsoleShell.vue`: the console frame — brand bar, administrator name and 退出登录, the sign-in card and the error notice. Signed-in content goes in its default slot, which receives `fetch` and `expire`.
 - `utils/consoleApi.ts`: `createConsoleApi(fetch, expire)` for the signed-in pages' JSON calls. It returns the envelope's `data`, throws `ConsoleApiError` with the server's `message` and `errorCode`, and calls `expire` on 401.
+- `components/console/AccountSearch.vue` and `utils/consoleAccounts.ts`: the SignaCore account search box (2+ characters, debounced, disabled accounts not offered) over the console's `/api/console/identity-accounts` route.
 - `components/layout/ConsoleDialog.vue` and `styles/console.css`: the dialog (a backdrop click closes it only with `closeOnOverlay`; Esc closes it unless `locked`; Tab stays inside and focus returns to the opener) and the `cx-` building blocks (tabs, toolbar, table, buttons, alerts, pager) the console pages share.
 
 ## Verification
@@ -74,6 +77,6 @@ Sessions are held in the package's in-memory ticket store: a Portal restart sign
 
 - `node --test tests/frontend/admin-console-api.test.cjs`: the JSON call helper.
 
-A Portal's console controller tests sign in through `src/ruoyu.common/test/AdminConsoleTesting/ConsoleTestSession.cs` (compiled into the Portal's test project): a request with the `X-Test-Console-Admin` header is authenticated by a test scheme, and every other request keeps the real console scheme.
+A Portal's console controller tests compile `src/ruoyu.common/test/AdminConsoleTesting/*.cs`: `ConsoleTestSession` authenticates a request carrying the `X-Test-Console-Admin` header through a test scheme while every other request keeps the real console scheme; `OneSessionTicketStore` holds one session with a known access token; `RecordingHandler` fakes an upstream service at the HTTP boundary.
 
 They do not cover a real SignaCore deployment, its role assignment or a real browser's cookie handling.

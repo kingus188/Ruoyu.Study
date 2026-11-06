@@ -72,8 +72,9 @@ class UserConsoleInput(unittest.TestCase):
             for portal in ["teacher_portal", "user_portal", "assistant_portal"]:
                 script = directory / "src" / portal / "start-api.sh"
                 script.parent.mkdir(parents=True)
-                script.write_text('printf "%s|%s|%s\\n" "${USER_CONSOLE_CLIENT_ID-unset}" "${USER_CONSOLE_REDIRECT_URI-unset}" '
-                                  '"${USER_CONSOLE_POST_LOGOUT_URI-unset}" >> "$CALL_LOG"\n')
+                key = portal.split("_")[0].upper() + "_CONSOLE"
+                script.write_text(f'printf "{portal}|%s|%s|%s|%s\\n" "${{USER_CONSOLE_CLIENT_ID-unset}}" "${{{key}_CLIENT_ID-unset}}" '
+                                  f'"${{{key}_REDIRECT_URI-unset}}" "${{{key}_POST_LOGOUT_URI-unset}}" >> "$CALL_LOG"\n')
             env = {"PATH": os.environ["PATH"], "REPO_ROOT": str(directory), "CALL_LOG": str(directory / "calls"),
                    "IDENTITY_APP_ID_USER": "user", "IDENTITY_APP_SECRET_USER": "synthetic-secret",
                    "IDENTITY_APP_ID_TEACHER": "teacher", "IDENTITY_APP_SECRET_TEACHER": "synthetic-secret",
@@ -85,10 +86,13 @@ class UserConsoleInput(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             self.assertNotIn(SECRET, result.stdout + result.stderr)
             lines = (directory / "calls").read_text().splitlines()
-            # Every Portal start script receives the same values; only User Portal reads them.
+            # Each Portal start script receives only its own console's values.
             self.assertEqual(3, len(lines))
-            self.assertEqual(1, len(set(lines)))
-            return lines[0]
+            calls = {line.split("|")[0]: line.split("|")[1:] for line in lines}
+            for portal in ["teacher_portal", "assistant_portal"]:
+                self.assertEqual("unset", calls[portal][0], "USER_CONSOLE_* must not reach " + portal)
+            self.portal_calls = calls
+            return "|".join(calls["user_portal"][1:])
 
     def test_deployment_caller_passes_the_first_registered_uri(self):
         self.assertEqual("console-client|http://a/cb|http://a/return", self.run_caller({
@@ -105,6 +109,13 @@ class UserConsoleInput(unittest.TestCase):
         for registered in [None, "", "   "]:
             variables = {} if registered is None else {"USER_CONSOLE_REDIRECT_URIS": registered}
             self.assertEqual("||", self.run_caller(variables))
+
+    def test_teacher_console_values_reach_only_teacher_portal(self):
+        self.run_caller({"TEACHER_CONSOLE_REDIRECT_URIS": "https://h/teacher/api/console/auth/callback",
+                         "IDENTITY_APP_ID_TEACHER_CONSOLE": "teacher-console", "IDENTITY_APP_SECRET_TEACHER_CONSOLE": SECRET})
+        self.assertEqual(["unset", "teacher-console", "https://h/teacher/api/console/auth/callback", ""],
+                         self.portal_calls["teacher_portal"])
+        self.assertEqual(["unset", "", "", ""], self.portal_calls["assistant_portal"])
 
 if __name__ == "__main__":
     unittest.main()

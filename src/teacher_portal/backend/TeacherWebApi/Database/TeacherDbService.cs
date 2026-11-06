@@ -28,6 +28,15 @@ public class TeacherDbService
         return db.TeacherAccounts.Any(t => t.UserId == userId);
     }
 
+    /// <summary>Which of the given account ids already are teachers, in one query.</summary>
+    public virtual HashSet<string> GetTeacherUserIds(IReadOnlyCollection<string> userIds)
+    {
+        if (userIds.Count == 0) return [];
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        return db.TeacherAccounts.Where(t => t.UserId != null && userIds.Contains(t.UserId)).Select(t => t.UserId!).ToHashSet();
+    }
+
     public virtual void UpdateUserId(string phone, string userId)
     {
         using var scope = _serviceProvider.CreateScope();
