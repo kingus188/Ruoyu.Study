@@ -13,6 +13,8 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// <summary>
     /// The console API's request boundary. Call it before <c>UseAuthentication</c>.
     /// <list type="bullet">
+    /// <item>A request under <see cref="AdminConsoleDefaults.ApiPrefix"/> whose last <c>X-Forwarded-Proto</c>
+    /// value is <c>https</c> is treated as HTTPS (only the scheme; addresses and host are untouched).</item>
     /// <item>Every response under <see cref="AdminConsoleDefaults.ApiPrefix"/> is <c>no-store</c>, failures included.</item>
     /// <item>A write (anything but GET, HEAD, OPTIONS, TRACE) to a console API route that carries the
     /// console session cookie must present the token from <c>GET /api/console/auth/csrf</c>;
@@ -27,6 +29,14 @@ public static class AdminConsoleApplicationBuilderExtensions
         {
             await next(context);
             return;
+        }
+        // The Portal API runs behind its Web nginx over plain HTTP. The package's cookies are
+        // Secure for an https console, and antiforgery refuses to run on a request it believes
+        // is plain HTTP, so console routes take the scheme from the proxy's X-Forwarded-Proto.
+        // Only the scheme is taken; client addresses and the host are left alone.
+        if (string.Equals(LastValue(context.Request.Headers["X-Forwarded-Proto"]), "https", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Request.Scheme = "https";
         }
         context.Response.OnStarting(() =>
         {
@@ -62,6 +72,12 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// </summary>
     public static IEndpointConventionBuilder MapAdminConsoleAuth(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGroup(string.Empty).AllowAnonymous().MapSignaCoreHostedLogin(AdminConsoleDefaults.AuthPrefix);
+
+    private static string? LastValue(Microsoft.Extensions.Primitives.StringValues values)
+    {
+        var last = values.Count == 0 ? null : values[values.Count - 1];
+        return last?.Split(',').Last().Trim();
+    }
 
     private static bool IsUnsafe(string method) =>
         !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method));

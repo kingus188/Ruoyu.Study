@@ -1,0 +1,151 @@
+<template>
+  <Teleport to="body">
+    <div v-if="open" class="cx-overlay" @mousedown.self="closeOnOverlay && close()">
+      <section
+        ref="panel"
+        class="cx-dialog"
+        :style="{ maxWidth: width }"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="title"
+        tabindex="-1"
+        @keydown.esc="close"
+        @keydown.tab="trapTab"
+      >
+        <header class="cx-dialog-head">
+          <h2>{{ title }}</h2>
+          <button type="button" class="cx-dialog-close" aria-label="关闭" @click="close">×</button>
+        </header>
+        <div class="cx-dialog-body">
+          <slot />
+        </div>
+        <footer v-if="$slots.footer" class="cx-dialog-foot">
+          <slot name="footer" />
+        </footer>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
+
+const props = withDefaults(defineProps<{
+  open: boolean
+  title: string
+  width?: string
+  /** While true, the dialog stays open (a save is in flight). */
+  locked?: boolean
+  /** A click on the backdrop closes the dialog. Off by default so a form is never lost by a stray click. */
+  closeOnOverlay?: boolean
+}>(), { width: '520px', locked: false, closeOnOverlay: false })
+
+const emit = defineEmits<{ close: [] }>()
+const panel = ref<HTMLElement | null>(null)
+let opener: HTMLElement | null = null
+
+// Focus moves into the dialog on open and back to what opened it on close.
+watch(() => props.open, async (open) => {
+  if (!open) {
+    opener?.focus()
+    opener = null
+    return
+  }
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  await nextTick()
+  panel.value?.focus()
+})
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Keeps Tab and Shift+Tab inside the dialog. */
+function trapTab(event: KeyboardEvent) {
+  const items = [...(panel.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
+  if (items.length === 0) {
+    event.preventDefault()
+    return
+  }
+  const first = items[0]
+  const last = items[items.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || active === panel.value)) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+function close() {
+  if (!props.locked) emit('close')
+}
+</script>
+
+<style scoped>
+.cx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--color-overlay);
+}
+
+.cx-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevated);
+  outline: none;
+}
+
+.cx-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.cx-dialog-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.cx-dialog-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cx-dialog-close:hover {
+  background: var(--color-surface-subtle);
+}
+
+.cx-dialog-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.cx-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+</style>

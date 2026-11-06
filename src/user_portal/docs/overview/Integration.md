@@ -23,6 +23,8 @@
 | INT-17 | Mistake Service | `MistakeGrpcService.GetPresignedUrl` | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
 | INT-18 | Vue 3 Frontend | 所有 REST API | 入 | HTTP | 前端请求入口 |
 | INT-19 | Homework Service | `GET/POST /api/homework`、`/api/student/homework/*` | 出 | HTTP | 学生作业清单/详情/提交/打卡签到（经 BFF 同源访问，BFF 承担鉴权不透传 JWT → homework:5009）|
+| INT-20 | Student Service (Management) | `GET/POST /api/students`、`GET/PUT/DELETE /api/students/{id}`、`GET /api/students/{id}/accounts`、`POST/DELETE /api/students/{id}/accounts/{accountId}`、`GET/PUT /api/students/{id}/subjects`、`GET /api/subjects/available` | 出 | HTTP | 管理端学生档案、Account Mapping 与 Open Subjects（[管理端](../modules/AdminConsole.md)，ADR-0030） |
+| INT-21 | Identity gateway | `GET /api/gateway/users/search`、`POST /api/gateway/users/batch`（`X-Admin-AppId` / `X-Admin-AppSecret`，PD-004） | 出 | HTTP | 管理端搜索与读取 SignaCore 账户 |
 
 ## Optional AI Tutor integration
 

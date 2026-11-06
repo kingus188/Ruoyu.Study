@@ -57,6 +57,14 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
 
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
+// Administration console (ADR-0030): Student's administrative contract and SignaCore account lookups.
+builder.Services.AddHttpClient<ConsoleStudentClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<ConsoleIdentityDirectory>();
+
 builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
 
 builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>

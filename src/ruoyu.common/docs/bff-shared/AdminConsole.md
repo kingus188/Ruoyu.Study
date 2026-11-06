@@ -33,10 +33,13 @@ The callback and logout return carry a one-time code and state in their query st
 
 ## Console API boundary
 
-Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` under `/api/console/*`. `app.UseAdminConsole()` (before `UseAuthentication`) adds:
+Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` under `/api/console/*` and answer through `AdminConsoleResults`: `Ok(data)` → `{ success: true, data }`, and `Fail` / `Invalid` (400 `invalid_request`) / `NotFound` (404 `not_found`) / `Unavailable` (502 `upstream_unavailable`) → `{ success: false, errorCode, message }` with a message an administrator can act on. `app.UseAdminConsole()` (before `UseAuthentication`) adds:
 
 - `Cache-Control: no-store` on every `/api/console/*` response, failures included;
-- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET /api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule.
+- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET /api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule;
+- a request whose last `X-Forwarded-Proto` value is `https` is treated as HTTPS. The Portal API runs behind its Web nginx over plain HTTP; with a Secure profile the antiforgery system otherwise refuses to issue or check tokens. Only the scheme is taken, never addresses or the host.
+
+A console request body that cannot be bound answers `400 invalid_request` in the envelope instead of the framework's ProblemDetails.
 
 Failures use the Portals' envelope: `401 errorCode=unauthorized`, `403 errorCode=forbidden` or `csrf_invalid`.
 
@@ -59,10 +62,16 @@ Sessions are held in the package's in-memory ticket store: a Portal restart sign
 - `utils/consoleSession.ts`: framework-free client — session status, the sign-in URL, the one-time `authError` read, a same-origin `fetch` that attaches the CSRF token to writes (refetched once when stale) and the logout.
 - `composables/useConsoleSession.ts`: page state (`loading`, `anonymous`, `expired`, `authenticated`, `error`) over that client.
 - `components/layout/ConsoleShell.vue`: the console frame — brand bar, administrator name and 退出登录, the sign-in card and the error notice. Signed-in content goes in its default slot, which receives `fetch` and `expire`.
+- `utils/consoleApi.ts`: `createConsoleApi(fetch, expire)` for the signed-in pages' JSON calls. It returns the envelope's `data`, throws `ConsoleApiError` with the server's `message` and `errorCode`, and calls `expire` on 401.
+- `components/layout/ConsoleDialog.vue` and `styles/console.css`: the dialog (a backdrop click closes it only with `closeOnOverlay`; Esc closes it unless `locked`; Tab stays inside and focus returns to the opener) and the `cx-` building blocks (tabs, toolbar, table, buttons, alerts, pager) the console pages share.
 
 ## Verification
 
 - `dotnet test src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests`: the whole flow against an in-process fake SignaCore authority — administrator sign-in, non-administrator and wrong-case roles denied without a session, the landing-path rule, 401 JSON, Bearer isolation in both directions, CSRF on writes, logout, and unconfigured startup.
 - `node --test tests/frontend/admin-console-session.test.cjs`: the frontend client.
+
+- `node --test tests/frontend/admin-console-api.test.cjs`: the JSON call helper.
+
+A Portal's console controller tests sign in through `src/ruoyu.common/test/AdminConsoleTesting/ConsoleTestSession.cs` (compiled into the Portal's test project): a request with the `X-Test-Console-Admin` header is authenticated by a test scheme, and every other request keeps the real console scheme.
 
 They do not cover a real SignaCore deployment, its role assignment or a real browser's cookie handling.
