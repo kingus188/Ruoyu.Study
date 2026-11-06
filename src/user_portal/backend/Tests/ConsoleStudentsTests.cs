@@ -104,23 +104,23 @@ public sealed class ConsoleStudentsTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_OpensSubjectsFromTodayInBeijing()
+    public async Task Create_OpensSubjectsFromStudentsUtcToday()
     {
         _factory.Student.Respond = r => r.Method == HttpMethod.Post
             ? Ok(Student(StudentId, "小明"))
             : Ok(null);
 
         using var response = await Admin(HttpMethod.Post, "/api/console/students",
-            new { name = "  小明 ", grade = 7, identityAccountIds = new[] { AccountA, AccountA.ToUpperInvariant() }, openSubjects = new[] { 2, 3 } });
+            new { name = "  小明 ", grade = 7, identityAccountIds = new[] { AccountA.ToUpperInvariant(), "{" + AccountA + "}", null, " " }, openSubjects = new[] { 2, 3 } });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True((await Body(response)).GetProperty("data").GetProperty("subjectsSaved").GetBoolean());
         var create = JsonDocument.Parse(_factory.Student.Requests[0].Body!).RootElement;
         Assert.Equal("小明", create.GetProperty("name").GetString());
-        Assert.Equal(1, create.GetProperty("identityAccountIds").GetArrayLength());
+        Assert.Equal(AccountA, Assert.Single(create.GetProperty("identityAccountIds").EnumerateArray()).GetString());
         var subjects = _factory.Student.Requests[1];
         Assert.Equal($"/api/students/{StudentId}/subjects", subjects.Path);
-        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).DateTime).ToString("yyyy-MM-dd");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
         var sent = JsonDocument.Parse(subjects.Body!).RootElement.GetProperty("subjects");
         Assert.Equal(2, sent.GetArrayLength());
         Assert.All(sent.EnumerateArray(), s => Assert.Equal(today, s.GetProperty("openStartDate").GetString()));
@@ -168,6 +168,55 @@ public sealed class ConsoleStudentsTests : IDisposable
     }
 
     [Fact]
+    public async Task SetSubjects_WithoutList_ClearsNothing()
+    {
+        using var response = await Admin(HttpMethod.Put, $"/api/console/students/{StudentId}/subjects", new { subject = new[] { 2 } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_factory.Student.Requests);
+    }
+
+    [Fact]
+    public async Task MalformedBody_AnswersInConsoleEnvelope()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/console/students").AsAdmin();
+        request.Content = new StringContent("{\"name\": [", Encoding.UTF8, "application/json");
+
+        using var response = await _factory.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", (await Body(response)).GetProperty("errorCode").GetString());
+        Assert.Empty(_factory.Student.Requests);
+    }
+
+    [Fact]
+    public async Task Write_WithSessionCookieButNoCsrfToken_IsRejectedBeforeStudent()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/console/students/{StudentId}").AsAdmin();
+        request.Headers.Add("Cookie", "UserPortal.ConsoleSession=stolen");
+        // As User Web's nginx sends it: the console is served over HTTPS behind the proxy.
+        request.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await _factory.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("csrf_invalid", (await Body(response)).GetProperty("errorCode").GetString());
+        Assert.Empty(_factory.Student.Requests);
+    }
+
+    [Fact]
+    public async Task Unlink_PassesTheStoredIdUnchanged()
+    {
+        _factory.Student.Respond = _ => Ok(null);
+        var stored = AccountA.ToUpperInvariant();
+
+        using var response = await Admin(HttpMethod.Delete, $"/api/console/students/{StudentId}/accounts/{stored}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"/api/students/{StudentId}/accounts/{stored}", _factory.Student.Requests.Single().Path);
+    }
+
+    [Fact]
     public async Task Unlink_LastAccount_ExplainsTheRule()
     {
         _factory.Student.Respond = _ => Status(HttpStatusCode.BadRequest, "student must have at least one linked account");
@@ -175,7 +224,7 @@ public sealed class ConsoleStudentsTests : IDisposable
         using var response = await Admin(HttpMethod.Delete, $"/api/console/students/{StudentId}/accounts/{AccountA}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("无法解除：学生至少要保留一个关联账户", (await Body(response)).GetProperty("message").GetString());
+        Assert.Equal("无法解除：这个账户可能已经解除，或学生至少要保留一个关联账户", (await Body(response)).GetProperty("message").GetString());
     }
 
     [Fact]
@@ -296,7 +345,7 @@ public sealed class ConsoleStudentsTests : IDisposable
 
     private static object Student(string id, string name) => new
     {
-        id, name, grade = 7, identityAccountIds = new[] { AccountA }, createdAt = 1_700_000_000_000, updatedAt = 1_700_000_000_000,
+        id, name, grade = 7, identityAccountIds = new[] { AccountA }, createdAt = 1_700_000_000, updatedAt = 1_700_000_000,
     };
 
     private static HttpResponseMessage Ok(object? data) => Json(new { success = true, data });

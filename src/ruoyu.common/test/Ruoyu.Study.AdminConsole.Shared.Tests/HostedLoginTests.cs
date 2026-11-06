@@ -171,6 +171,24 @@ public sealed class HostedLoginTests
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("https")]
+    [InlineData("http,https")]
+    public async Task BehindProxy_ForwardedHttpsLetsAntiforgeryRun(string forwardedProto)
+    {
+        await using var host = await ConsoleHost.StartAsync();
+        using var browser = host.Browser();
+        // The Portal API receives plain HTTP from its Web nginx.
+        browser.BaseAddress = new Uri("http://portal.example.test");
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/console/auth/csrf");
+        request.Headers.Add("X-Forwarded-Proto", forwardedProto);
+        using var response = await browser.SendAsync(request);
+
+        // Without the header the package's antiforgery refuses its Secure profile over plain HTTP.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     private static async Task<(string Token, string Cookies)> CsrfAsync(HttpClient browser, string cookies)
     {
         using var response = await SendAsync(browser, HttpMethod.Get, "/api/console/auth/csrf", cookies);

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -82,6 +83,17 @@ public static class AdminConsoleServiceCollectionExtensions
         services.AddAuthorization(options => options.AddPolicy(AdminConsoleDefaults.PolicyName, policy => policy
             .AddAuthenticationSchemes(AdminConsoleDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()));
+
+        // A console request whose body cannot be bound answers in the console envelope, not
+        // with the framework's ProblemDetails; other routes keep the Portal's own behavior.
+        services.PostConfigure<ApiBehaviorOptions>(options =>
+        {
+            var portalFactory = options.InvalidModelStateResponseFactory;
+            options.InvalidModelStateResponseFactory = context =>
+                context.HttpContext.Request.Path.StartsWithSegments(AdminConsoleDefaults.ApiPrefix, StringComparison.OrdinalIgnoreCase)
+                    ? AdminConsoleResults.Invalid("提交的内容格式不正确，请刷新后重试")
+                    : portalFactory(context);
+        });
 
         // Hosting diagnostics would log the callback's raw query string (code and state). This
         // filter covers Microsoft.Extensions.Logging hosts; a Serilog host needs its own

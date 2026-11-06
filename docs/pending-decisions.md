@@ -23,7 +23,7 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 ## PD-004 Identity gateway 服务间认证协议
 
 - **状态**：待决定
-- **影响范围**：Teaching Staff、Admin Portal 与 Identity gateway
+- **影响范围**：Teaching Staff、Admin Portal、User Portal 管理端与 Identity gateway
 - **当前证据**：Teacher Portal 调用 Identity gateway 时仍通过请求头发送 AppId/AppSecret；传输安全依赖网络和 TLS。
 - **A（推荐）**：使用带时间戳、nonce 和请求摘要的 HMAC 签名，并在 Identity 防重放。
 - **B**：使用 mTLS 服务身份。

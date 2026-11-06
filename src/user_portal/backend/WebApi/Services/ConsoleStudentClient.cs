@@ -60,11 +60,11 @@ public sealed class ConsoleStudentClient(HttpClient http)
     public async Task<IReadOnlyList<string>> GetAccountIdsAsync(Guid id, CancellationToken ct)
         => (await SendAsync<AccountList>(HttpMethod.Get, $"/api/students/{id}/accounts", null, ct)).AccountIds ?? [];
 
-    public Task LinkAccountAsync(Guid id, Guid accountId, CancellationToken ct)
-        => SendAsync<JsonElement>(HttpMethod.Post, $"/api/students/{id}/accounts/{accountId}", null, ct);
+    public Task LinkAccountAsync(Guid id, string accountId, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Post, $"/api/students/{id}/accounts/{Uri.EscapeDataString(accountId)}", null, ct);
 
-    public Task UnlinkAccountAsync(Guid id, Guid accountId, CancellationToken ct)
-        => SendAsync<JsonElement>(HttpMethod.Delete, $"/api/students/{id}/accounts/{accountId}", null, ct);
+    public Task UnlinkAccountAsync(Guid id, string accountId, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Delete, $"/api/students/{id}/accounts/{Uri.EscapeDataString(accountId)}", null, ct);
 
     public async Task<IReadOnlyList<ConsoleOpenSubject>> GetOpenSubjectsAsync(Guid id, bool activeOnly, CancellationToken ct)
     {

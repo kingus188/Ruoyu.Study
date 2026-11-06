@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="open" class="cx-overlay" @mousedown.self="close">
+    <div v-if="open" class="cx-overlay" @mousedown.self="closeOnOverlay && close()">
       <section
         ref="panel"
         class="cx-dialog"
@@ -10,6 +10,7 @@
         :aria-label="title"
         tabindex="-1"
         @keydown.esc="close"
+        @keydown.tab="trapTab"
       >
         <header class="cx-dialog-head">
           <h2>{{ title }}</h2>
@@ -35,16 +36,46 @@ const props = withDefaults(defineProps<{
   width?: string
   /** While true, the dialog stays open (a save is in flight). */
   locked?: boolean
-}>(), { width: '520px', locked: false })
+  /** A click on the backdrop closes the dialog. Off by default so a form is never lost by a stray click. */
+  closeOnOverlay?: boolean
+}>(), { width: '520px', locked: false, closeOnOverlay: false })
 
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement | null>(null)
+let opener: HTMLElement | null = null
 
+// Focus moves into the dialog on open and back to what opened it on close.
 watch(() => props.open, async (open) => {
-  if (!open) return
+  if (!open) {
+    opener?.focus()
+    opener = null
+    return
+  }
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
   await nextTick()
   panel.value?.focus()
 })
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Keeps Tab and Shift+Tab inside the dialog. */
+function trapTab(event: KeyboardEvent) {
+  const items = [...(panel.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
+  if (items.length === 0) {
+    event.preventDefault()
+    return
+  }
+  const first = items[0]
+  const last = items[items.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || active === panel.value)) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
 
 function close() {
   if (!props.locked) emit('close')

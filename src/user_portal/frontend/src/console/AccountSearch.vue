@@ -12,11 +12,15 @@
     <div v-for="account in visible" :key="account.userId" class="cx-list-row">
       <div>
         <strong>{{ accountLabel(account) }}</strong>
-        <span class="cx-muted">{{ account.phone || '无手机号' }}</span>
+        <span class="cx-muted">{{ account.phone || '无手机号' }}<template v-if="account.isActive === false"> · 已停用</template></span>
       </div>
-      <button type="button" class="cx-link" :disabled="busyId === account.userId" @click="$emit('pick', account)">
-        {{ busyId === account.userId ? '正在添加…' : '添加' }}
-      </button>
+      <button
+        type="button"
+        class="cx-link"
+        :disabled="busyId === account.userId || account.isActive === false"
+        :aria-label="`添加 ${accountLabel(account)}`"
+        @click="$emit('pick', account)"
+      >{{ busyId === account.userId ? '正在添加…' : '添加' }}</button>
     </div>
   </div>
 </template>

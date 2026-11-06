@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace WebApi.Services;
 
-public sealed record ConsoleIdentityAccount(string UserId, string? Username, string? DisplayName, string? Phone);
+public sealed record ConsoleIdentityAccount(string UserId, string? Username, string? DisplayName, string? Phone, bool? IsActive = null);
 
 /// <summary>
 /// SignaCore account lookups for the console: search for linking and details for linked
@@ -34,12 +34,13 @@ public sealed class ConsoleIdentityDirectory(IHttpClientFactory clients, IConfig
         var authority = configuration["IdentityService:Authority"];
         var appId = configuration["IdentityService:AppId"];
         var appSecret = configuration["IdentityService:AppSecret"];
-        if (string.IsNullOrWhiteSpace(authority) || string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
+        if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret)
+            || !Uri.TryCreate(authority?.TrimEnd('/') + "/", UriKind.Absolute, out var baseAddress))
             return null;
 
         try
         {
-            using var request = new HttpRequestMessage(method, new Uri(new Uri(authority.TrimEnd('/') + "/"), path));
+            using var request = new HttpRequestMessage(method, new Uri(baseAddress, path));
             request.Headers.Add("X-Admin-AppId", appId);
             request.Headers.Add("X-Admin-AppSecret", appSecret);
             if (body is not null) request.Content = JsonContent.Create(body, options: Json);

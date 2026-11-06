@@ -1,13 +1,12 @@
 <template>
   <div>
-    <nav class="cx-tabs" role="tablist" aria-label="管理功能">
+    <nav class="cx-tabs" aria-label="管理功能">
       <button
         v-for="tab in tabs"
         :key="tab.id"
         type="button"
-        role="tab"
         class="cx-tab"
-        :aria-selected="active === tab.id"
+        :aria-current="active === tab.id ? 'page' : undefined"
         @click="active = tab.id"
       >{{ tab.label }}</button>
     </nav>

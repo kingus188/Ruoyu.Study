@@ -4,7 +4,7 @@
       <p class="cx-muted lead">「{{ student.name }}」的家长或学生用这些账户登录学生门户。至少保留一个。</p>
       <p v-if="message" class="cx-alert" :class="tone === 'ok' ? 'cx-alert-ok' : tone === 'warn' ? 'cx-alert-warn' : ''" role="status">{{ message }}</p>
 
-      <div v-if="loading" class="cx-state" aria-busy="true">正在加载…</div>
+      <div v-if="loading && accounts.length === 0" class="cx-state" aria-busy="true">正在加载…</div>
       <template v-else>
         <div v-for="a in accounts" :key="a.userId" class="cx-list-row">
           <div>
@@ -43,24 +43,28 @@ const loading = ref(false)
 const busyId = ref<string | null>(null)
 const message = ref('')
 const tone = ref<'ok' | 'warn' | 'error'>('ok')
+let sequence = 0
 
 watch(() => props.student, (student) => {
+  sequence++
   accounts.value = []
   message.value = ''
+  loading.value = false
   if (student) void load(student.id)
 })
 
 async function load(studentId: string) {
+  const current = ++sequence
   loading.value = true
   try {
     const data = await props.api.get<{ accounts: ConsoleAccount[], identityUnavailable: boolean }>(`/api/console/students/${studentId}/accounts`)
-    if (props.student?.id !== studentId) return
+    if (current !== sequence) return
     accounts.value = data.accounts
     if (data.identityUnavailable) show('账户服务暂时不可用，只能显示账户编号', 'warn')
   } catch (e) {
-    show(consoleErrorMessage(e), 'error')
+    if (current === sequence) show(consoleErrorMessage(e), 'error')
   } finally {
-    loading.value = false
+    if (current === sequence) loading.value = false
   }
 }
 

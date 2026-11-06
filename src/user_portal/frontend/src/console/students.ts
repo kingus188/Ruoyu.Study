@@ -7,7 +7,6 @@ export interface ConsoleStudentRow {
   id: string
   name: string
   grade: number
-  identityAccountIds: string[]
   createdAt: number
   /** Open subjects today; null when Student could not report them for this row. */
   openSubjects: number[] | null
@@ -25,6 +24,8 @@ export interface ConsoleAccount {
   username: string | null
   displayName: string | null
   phone: string | null
+  /** From account search; false for an account disabled in SignaCore. */
+  isActive?: boolean | null
 }
 
 export function accountLabel(account: ConsoleAccount): string {

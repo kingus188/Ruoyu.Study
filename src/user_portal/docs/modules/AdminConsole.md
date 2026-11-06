@@ -12,24 +12,24 @@ The Student service owns the data and every rule (Learner context). The console 
 
 | Console route | What it does |
 |---|---|
-| `GET /api/console/students?name&grade&page&pageSize` | One page (size 1–100, default 20), filtered by name and grade. Each row carries the subjects open today; a row whose subjects Student cannot report shows `openSubjects: null` (读取失败) instead of failing the page. |
+| `GET /api/console/students?name&grade&page&pageSize` | One page (size 1–100, default 20), filtered by name and grade. Each row carries the subjects open today, read from Student at most 6 rows at a time; a row whose subjects Student cannot report shows `openSubjects: null` (读取失败) instead of failing the page. |
 | `GET /api/console/students/options` | The 12 grades (小学一年级 … 高中三年级) and Student's subject list. |
-| `POST /api/console/students` | Name (1–100 characters), grade and at least one linked account; optional open subjects. Student creates the profile and the subjects in two calls: when only the second fails the answer is still a success with `subjectsSaved: false`, and the page says so. |
+| `POST /api/console/students` | Name (1–100 characters), grade and at least one linked account, sent to Student in SignaCore's canonical lowercase id form; optional open subjects starting today (UTC, as above). Student creates the profile and the subjects in two calls: when only the second fails the answer is still a success with `subjectsSaved: false`, and the page says so. |
 | `PUT /api/console/students/{id}` | Name and grade. |
 | `DELETE /api/console/students/{id}` | Deletes the profile after a confirmation in the page. |
 | `GET /api/console/students/{id}/accounts` | Linked accounts with their SignaCore username and phone. When Identity is unavailable the ids are still listed and `identityUnavailable` is true. |
-| `POST /api/console/students/{id}/accounts` / `DELETE …/accounts/{accountId}` | Link or unlink an account. Student keeps at least one linked account; the page disables unlinking the last one and explains a refusal. |
-| `PUT /api/console/students/{id}/subjects` | The subjects open from now on. Subjects that stay open keep their start and end dates; newly opened ones start today in Beijing time with no end date; subjects left out are removed. |
-| `GET /api/console/identity-accounts?keyword=` | SignaCore account search for linking: at least 2 characters, by phone when all digits, otherwise by username; 20 results. |
+| `POST /api/console/students/{id}/accounts` / `DELETE …/accounts/{accountId}` | Link (canonical lowercase id) or unlink an account. Unlinking passes the id exactly as Student listed it, because Student matches the stored form. Student keeps at least one linked account; the page disables unlinking the last one and explains a refusal. |
+| `PUT /api/console/students/{id}/subjects` | The full list of subjects to keep open; an omitted list is rejected, and an explicit `[]` clears them. Subjects open today keep their start and end dates. Every other ticked subject, including one scheduled to start later, starts today with no end date; today is the UTC date, because Student decides whether a subject is open by the UTC date (as Ruoyu.Admin did). Records not in the list, including ended or future ones, are removed. |
+| `GET /api/console/identity-accounts?keyword=` | SignaCore account search for linking: 2–64 characters, by phone when all digits, otherwise by username; 20 results. Disabled accounts are shown as 已停用 and cannot be added. |
 
-Failures use the console envelope: `400 invalid_request` (the console's own check, or Student refused the change), `404 not_found`, `502 upstream_unavailable` (Student unreachable or failing) and `502 identity_unavailable` (account search). Student's own messages and exception text are not shown.
+Failures use the console envelope: `400 invalid_request` (the console's own check, a body that cannot be read, or Student refused the change), `404 not_found`, `502 upstream_unavailable` (Student unreachable or failing; logged as a warning with the status only) and `502 identity_unavailable` (account search). Student's own messages and exception text are not shown. A student id that is not a GUID matches no route and answers an empty 404.
 
-The account lookups call the Identity gateway (`/api/gateway/users/search`, `/api/gateway/users/batch`) with User Portal's own `IdentityService` AppId and AppSecret in `X-Admin-AppId` / `X-Admin-AppSecret`, as Teacher Portal's account search does ([PD-004](../../../../docs/pending-decisions.md) covers that protocol).
+The account lookups call the Identity gateway (`/api/gateway/users/search`, `/api/gateway/users/batch`) with User Portal's own `IdentityService` AppId and AppSecret in `X-Admin-AppId` / `X-Admin-AppSecret`, as Teacher Portal's account search does ([PD-004](../../../../docs/pending-decisions.md) covers that protocol). SignaCore's gateway admits any registered application with a valid AppId and AppSecret, so no extra grant is needed; it also means a leak of User Portal's AppSecret now exposes account search, as it already did for Teacher Portal's.
 
 ## Where it lives
 
 - Page: `/console/` on User Web, a separate Vite entry (`frontend/console/index.html` → `src/console/`), so student bundles never load console code. User Web's nginx serves it with `no-store`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
-- API: `/api/console/*` on User Portal API, through User Web's `/api/` proxy. `/api/console/auth/*` has its own nginx location that logs the path without the query string, because the callback carries a one-time code and state.
+- API: `/api/console/*` on User Portal API, through User Web's `/api/` proxy. nginx forwards `X-Forwarded-Proto` as `https` when the request reached it over HTTPS or an outer TLS terminator said so, and console routes take only that scheme from it: the console's cookies are Secure, and antiforgery does not run on what it believes is plain HTTP. `/api/console/auth/*` has its own nginx location that logs the path without the query string, because the callback carries a one-time code and state.
 - Cookies: `UserPortal.ConsoleSession` (session) and `UserPortal.ConsoleCsrf` (antiforgery). The student sign-in keeps its own Bearer tokens in browser storage; the two never authenticate each other's routes.
 
 ## Deployment

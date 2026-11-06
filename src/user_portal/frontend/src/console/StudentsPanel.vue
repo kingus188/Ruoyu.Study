@@ -155,6 +155,8 @@ const loading = ref(false)
 const error = ref('')
 const notice = ref('')
 const filters = reactive({ name: '', grade: 0 })
+// The filters of the last search; paging and reloads use these, not text typed since.
+let applied = { name: '', grade: 0 }
 
 interface StudentForm { id: string | null, name: string, grade: number, accounts: ConsoleAccount[], subjects: number[] }
 const form = ref<StudentForm | null>(null)
@@ -183,11 +185,16 @@ async function load(target = 1) {
   const current = ++loadSequence
   loading.value = true
   const query = new URLSearchParams({ page: String(target), pageSize: String(PAGE_SIZE) })
-  if (filters.name.trim()) query.set('name', filters.name.trim())
-  if (filters.grade) query.set('grade', String(filters.grade))
+  if (applied.name) query.set('name', applied.name)
+  if (applied.grade) query.set('grade', String(applied.grade))
   try {
     const result = await props.api.get<ConsoleStudentPage>(`/api/console/students?${query}`)
     if (current !== loadSequence) return
+    // Deleting the last row of the last page leaves an empty page behind; show the one before.
+    if (result.items.length === 0 && result.total > 0 && target > 1) {
+      void load(Math.min(target - 1, Math.ceil(result.total / PAGE_SIZE)))
+      return
+    }
     page.value = result
     error.value = ''
   } catch (e) {
@@ -200,6 +207,7 @@ async function load(target = 1) {
 
 function search() {
   notice.value = ''
+  applied = { name: filters.name.trim(), grade: filters.grade }
   void load(1)
 }
 

@@ -15,7 +15,8 @@ namespace WebApi.Controllers;
 [ApiController]
 [Route("api/console")]
 [Authorize(Policy = AdminConsoleDefaults.PolicyName)]
-public sealed class ConsoleStudentsController(ConsoleStudentClient students, ConsoleIdentityDirectory identity) : ControllerBase
+public sealed class ConsoleStudentsController(
+    ConsoleStudentClient students, ConsoleIdentityDirectory identity, ILogger<ConsoleStudentsController> logger) : ControllerBase
 {
     internal static readonly IReadOnlyList<(int Value, string Label)> Grades =
     [
@@ -24,7 +25,8 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
         (10, "高中一年级"), (11, "高中二年级"), (12, "高中三年级"),
     ];
 
-    private static readonly TimeSpan BeijingOffset = TimeSpan.FromHours(8);
+    // Row subject reads per list page; Student answers each from its database.
+    private const int SubjectReadConcurrency = 6;
 
     [HttpGet("students/options")]
     public Task<ObjectResult> Options(CancellationToken ct) => Run(async () =>
@@ -41,27 +43,31 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
     public Task<ObjectResult> List(
         [FromQuery] string? name, [FromQuery] int? grade, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct) => Run(async () =>
     {
-        var result = await students.ListAsync(name, grade, Math.Max(page ?? 1, 1), Math.Clamp(pageSize ?? 20, 1, 100), ct);
+        var size = pageSize is > 0 ? Math.Min(pageSize.Value, 100) : 20;
+        var result = await students.ListAsync(name, grade, Math.Max(page ?? 1, 1), size, ct);
 
         // A row whose subjects cannot be read shows them as unknown instead of failing the page.
-        var subjects = await Task.WhenAll(result.Items.Select(async s =>
-        {
-            try
+        var subjects = new List<int>?[result.Items.Count];
+        await Parallel.ForEachAsync(Enumerable.Range(0, result.Items.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = SubjectReadConcurrency, CancellationToken = ct },
+            async (i, token) =>
             {
-                var open = await students.GetOpenSubjectsAsync(Guid.Parse(s.Id), activeOnly: true, ct);
-                return open.Select(o => o.Subject).ToList();
-            }
-            catch (ConsoleUpstreamException)
-            {
-                return null;
-            }
-        }));
+                try
+                {
+                    var open = await students.GetOpenSubjectsAsync(Guid.Parse(result.Items[i].Id), activeOnly: true, token);
+                    subjects[i] = open.Select(o => o.Subject).ToList();
+                }
+                catch (ConsoleUpstreamException ex)
+                {
+                    logger.LogWarning("Console could not read open subjects: {Status}", ex.StatusCode?.ToString() ?? "unreachable");
+                }
+            });
 
         return AdminConsoleResults.Ok(new
         {
             items = result.Items.Select((s, i) => new
             {
-                s.Id, s.Name, s.Grade, s.IdentityAccountIds, s.CreatedAt, openSubjects = subjects[i],
+                s.Id, s.Name, s.Grade, s.CreatedAt, openSubjects = subjects[i],
             }),
             total = result.TotalCount,
             page = result.Page,
@@ -74,9 +80,11 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
     {
         var name = request.Name?.Trim() ?? string.Empty;
         if (CheckProfile(name, request.Grade) is { } invalid) return invalid;
-        var accountIds = (request.IdentityAccountIds ?? []).Select(id => id.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (accountIds.Count == 0) return AdminConsoleResults.Invalid("请至少关联一个登录账户");
-        if (accountIds.Any(id => !Guid.TryParse(id, out _))) return AdminConsoleResults.Invalid("账户编号格式不正确");
+        var rawIds = (request.IdentityAccountIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
+        if (rawIds.Count == 0) return AdminConsoleResults.Invalid("请至少关联一个登录账户");
+        if (rawIds.Any(id => !Guid.TryParse(id, out _))) return AdminConsoleResults.Invalid("账户编号格式不正确");
+        // Student matches account ids exactly; store SignaCore's canonical lowercase form.
+        var accountIds = rawIds.Select(id => Guid.Parse(id).ToString("D")).Distinct().ToList();
         if (CheckSubjects(request.OpenSubjects) is { } invalidSubjects) return invalidSubjects;
 
         var created = await students.CreateAsync(name, request.Grade, accountIds, ct);
@@ -87,7 +95,7 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
         {
             try
             {
-                var today = BeijingToday();
+                var today = StudentToday();
                 await students.SetOpenSubjectsAsync(Guid.Parse(created.Id),
                     open.Distinct().Select(s => new ConsoleOpenSubject(s, today, null, true)).ToList(), ct);
             }
@@ -136,27 +144,33 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
     public Task<ObjectResult> Link(Guid id, [FromBody] LinkConsoleAccountRequest request, CancellationToken ct) => Run(async () =>
     {
         if (!Guid.TryParse(request.IdentityAccountId, out var accountId)) return AdminConsoleResults.Invalid("账户编号格式不正确");
-        await students.LinkAccountAsync(id, accountId, ct);
+        await students.LinkAccountAsync(id, accountId.ToString("D"), ct);
         return AdminConsoleResults.Ok();
-    }, notFound: "学生不存在，或这个账户已经关联");
+    });
 
-    [HttpDelete("students/{id:guid}/accounts/{accountId:guid}")]
-    public Task<ObjectResult> Unlink(Guid id, Guid accountId, CancellationToken ct) => Run(async () =>
+    // The account id is passed on exactly as given: Student matches the stored form, which
+    // older mappings may not have in canonical lowercase.
+    [HttpDelete("students/{id:guid}/accounts/{accountId}")]
+    public Task<ObjectResult> Unlink(Guid id, string accountId, CancellationToken ct) => Run(async () =>
     {
+        if (!Guid.TryParse(accountId, out _)) return AdminConsoleResults.Invalid("账户编号格式不正确");
         await students.UnlinkAccountAsync(id, accountId, ct);
         return AdminConsoleResults.Ok();
-    }, invalid: "无法解除：学生至少要保留一个关联账户");
+    }, invalid: "无法解除：这个账户可能已经解除，或学生至少要保留一个关联账户");
 
     [HttpPut("students/{id:guid}/subjects")]
     public Task<ObjectResult> SetSubjects(Guid id, [FromBody] SetConsoleSubjectsRequest request, CancellationToken ct) => Run(async () =>
     {
+        // An omitted list must not clear every subject; clearing takes an explicit [].
+        if (request.Subjects is null) return AdminConsoleResults.Invalid("缺少学科列表");
         if (CheckSubjects(request.Subjects) is { } invalid) return invalid;
 
-        // Subjects that stay open keep their start and end dates; newly opened ones start today (Beijing).
+        // Subjects open today keep their start and end dates; newly opened ones start today by
+        // Student's own (UTC) date, so they are open as soon as the save succeeds.
         var current = (await students.GetOpenSubjectsAsync(id, activeOnly: true, ct))
             .GroupBy(s => s.Subject).ToDictionary(g => g.Key, g => g.First());
-        var today = BeijingToday();
-        var next = (request.Subjects ?? []).Distinct()
+        var today = StudentToday();
+        var next = request.Subjects.Distinct()
             .Select(s => current.TryGetValue(s, out var kept) ? kept : new ConsoleOpenSubject(s, today, null, true))
             .ToList();
 
@@ -188,10 +202,11 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
     private static ObjectResult? CheckSubjects(IReadOnlyList<int>? subjects)
         => subjects?.Any(s => s is < 1 or > 9) == true ? AdminConsoleResults.Invalid("学科不正确") : null;
 
-    private static string BeijingToday()
-        => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(BeijingOffset).DateTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    /// <summary>Student decides whether a subject is open by the UTC date, as Ruoyu.Admin did.</summary>
+    private static string StudentToday()
+        => DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static async Task<ObjectResult> Run(Func<Task<ObjectResult>> action, string? notFound = null, string? invalid = null)
+    private async Task<ObjectResult> Run(Func<Task<ObjectResult>> action, string? notFound = null, string? invalid = null)
     {
         try
         {
@@ -199,6 +214,7 @@ public sealed class ConsoleStudentsController(ConsoleStudentClient students, Con
         }
         catch (ConsoleUpstreamException ex)
         {
+            logger.LogWarning("Console Student call failed: {Status}", ex.StatusCode?.ToString() ?? "unreachable");
             return ex.StatusCode switch
             {
                 HttpStatusCode.NotFound => AdminConsoleResults.NotFound(notFound ?? "学生不存在，可能已被删除"),

@@ -42,7 +42,7 @@
   cursor: pointer;
 }
 
-.cx-tab[aria-selected='true'] {
+.cx-tab[aria-current='page'] {
   border-bottom-color: var(--color-brand);
   color: var(--color-text-primary);
 }
