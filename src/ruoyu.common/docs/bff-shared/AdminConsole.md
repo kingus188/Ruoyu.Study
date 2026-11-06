@@ -1,0 +1,68 @@
+# AdminConsole.Shared — Portal administration console
+
+`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)).
+
+## Sign-in
+
+The official package `SignaCore.Client.AspNetCore` 0.1.21 owns the protocol, as it does for Lexarbor and Ruoyu.Admin: authorization code + PKCE S256, a hardened callback, server-side code redemption, a server-side ticket store, pending state, prepared logout and antiforgery. The library adds only Ruoyu's rules:
+
+- **Administrators only.** A pre-sign-in gate admits a subject only when its validated SignaCore access token carries `role=admin` (exact match; the `role` claim or the mapped role URI; `AdminConsole:RequiredRole` can rename it). Anyone else returns to the console page with `authError=denied` and gets no session or cookie. A session cannot outlive the access token, so a role removed in SignaCore takes effect at the next sign-in at the latest. There is no allowlist.
+- **Lands on the console page.** A `returnUrl` other than the Portal's landing path answers `authError=sign_in_failed`. A start without any `returnUrl` lands on the package's fixed default `/`; the console page always sends its own path.
+- **Separate from end-user sign-in.** The Portal's default scheme (its end-user Bearer JWT) is unchanged. Console routes authenticate only from the console session, and a console request that carries an `Authorization` header is anonymous. End-user routes never read the console session.
+- **Optional until configured.** With the `AdminConsole` section blank the Portal starts; sign-in lands on `authError=unavailable`.
+
+## Endpoints
+
+Mapped by `app.MapAdminConsoleAuth()` under `/api/console/auth` in an anonymous group (each endpoint keeps the package's own gate):
+
+| Endpoint | Answer |
+|---|---|
+| `GET start?returnUrl=<landing path>` | 302 to the SignaCore hosted login page; failures 302 to `<landing>?authError=…` |
+| `GET callback` | 302 to the landing path with the session cookie, or to `<landing>?authError=…` |
+| `GET session` | `{ success: true, data: { authenticated, displayName, requiresReauthentication } }`; `requiresReauthentication` only while an expired session's cookie is still present; 401 when an `Authorization` header is present |
+| `GET csrf` | `{ token }` and the antiforgery cookie |
+| `POST logout` (CSRF) | Revokes the local session first, then `{ success: true, data: { logoutUrl } }`: the SignaCore sign-out page to navigate to, or `null` when only the local session ended. A missing or stale token answers the package's fixed `400 { outcome: "csrf_rejected" }` and changes nothing; the client fetches a new token and retries once |
+| `GET logout/return` | 302 to the landing path; an unconfirmed return lands on `authError=logout_failed` |
+
+`authError` values: `denied`, `canceled`, `identity_unavailable`, `unavailable`, `logout_failed`, `sign_in_failed`. No answer carries a token, code, state or query string.
+
+The callback and logout return carry a one-time code and state in their query string, so keep them out of logs:
+
+- The library filters `Microsoft.AspNetCore.Hosting.Diagnostics` for `Microsoft.Extensions.Logging`. A Serilog host does not read that filter and must override the category itself; User Portal sets it to `Warning` in `appsettings.json`.
+- A reverse proxy in front must not log the query string of `/api/console/auth/*`. User Web's nginx logs these routes by path only.
+
+## Console API boundary
+
+Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` under `/api/console/*`. `app.UseAdminConsole()` (before `UseAuthentication`) adds:
+
+- `Cache-Control: no-store` on every `/api/console/*` response, failures included;
+- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET /api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule.
+
+Failures use the Portals' envelope: `401 errorCode=unauthorized`, `403 errorCode=forbidden` or `csrf_invalid`.
+
+## Configuration
+
+Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery cookie name, landing path). Portals can share a browser origin, so the names are per Portal. Only the names are the Portal's; the cookie attributes are the package's profile (Secure and, for antiforgery, SameSite=Strict with an https redirect URI; no Secure with a plain-http one). The `AdminConsole` section holds the console's own SignaCore application:
+
+| Key | Meaning |
+|---|---|
+| `Authority` | SignaCore base address; blank falls back to `IdentityService:Authority` |
+| `ClientId` / `ClientSecret` | The console's Confidential code-flow application (per-application audience) |
+| `RedirectUri` | Exact registered callback, path `/api/console/auth/callback` |
+| `PostLogoutRedirectUri` | Optional registered post-logout URI, path `/api/console/auth/logout/return` |
+| `RequiredRole` | Defaults to `admin` |
+
+Sessions are held in the package's in-memory ticket store: a Portal restart signs administrators out, and a multi-instance Portal would need a shared store.
+
+## Frontend
+
+- `utils/consoleSession.ts`: framework-free client — session status, the sign-in URL, the one-time `authError` read, a same-origin `fetch` that attaches the CSRF token to writes (refetched once when stale) and the logout.
+- `composables/useConsoleSession.ts`: page state (`loading`, `anonymous`, `expired`, `authenticated`, `error`) over that client.
+- `components/layout/ConsoleShell.vue`: the console frame — brand bar, administrator name and 退出登录, the sign-in card and the error notice. Signed-in content goes in its default slot, which receives `fetch` and `expire`.
+
+## Verification
+
+- `dotnet test src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests`: the whole flow against an in-process fake SignaCore authority — administrator sign-in, non-administrator and wrong-case roles denied without a session, the landing-path rule, 401 JSON, Bearer isolation in both directions, CSRF on writes, logout, and unconfigured startup.
+- `node --test tests/frontend/admin-console-session.test.cjs`: the frontend client.
+
+They do not cover a real SignaCore deployment, its role assignment or a real browser's cookie handling.

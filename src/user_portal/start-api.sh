@@ -20,6 +20,23 @@ if [ -n "${AI_TUTOR_URL:-}" ]; then
     ai_tutor_args+=(-e "AiTutorService__Url=${AI_TUTOR_URL}")
 fi
 
+# Administration console (ADR-0030): its own SignaCore application. All four values are
+# optional; without a client the Portal starts and the console says sign-in is unavailable.
+console_args=()
+if [ -n "${USER_CONSOLE_CLIENT_ID:-}" ]; then
+    : "${USER_CONSOLE_CLIENT_SECRET:?USER_CONSOLE_CLIENT_SECRET is required with USER_CONSOLE_CLIENT_ID}"
+    : "${USER_CONSOLE_REDIRECT_URI:?USER_CONSOLE_REDIRECT_URI is required with USER_CONSOLE_CLIENT_ID}"
+    console_args+=(-e "AdminConsole__ClientId=${USER_CONSOLE_CLIENT_ID}")
+    console_args+=(-e "AdminConsole__ClientSecret=${USER_CONSOLE_CLIENT_SECRET}")
+    console_args+=(-e "AdminConsole__RedirectUri=${USER_CONSOLE_REDIRECT_URI}")
+    if [ -n "${USER_CONSOLE_POST_LOGOUT_URI:-}" ]; then
+        console_args+=(-e "AdminConsole__PostLogoutRedirectUri=${USER_CONSOLE_POST_LOGOUT_URI}")
+    fi
+    if [ -n "${USER_CONSOLE_AUTHORITY:-}" ]; then
+        console_args+=(-e "AdminConsole__Authority=${USER_CONSOLE_AUTHORITY}")
+    fi
+fi
+
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
@@ -39,4 +56,5 @@ docker run -d \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   ${ai_tutor_args[@]+"${ai_tutor_args[@]}"} \
+  ${console_args[@]+"${console_args[@]}"} \
   "$IMAGE_NAME"

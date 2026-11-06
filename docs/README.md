@@ -22,7 +22,8 @@ docs/
 │   ├── 0019-vocabulary-learning-context.md
 │   ├── 0021-textbook-audio-from-doctheca.md
 │   ├── 0022-textbook-listening-records.md
-│   └── 0029-student-scoped-ai-tutor-state.md
+│   ├── 0029-student-scoped-ai-tutor-state.md
+│   └── 0030-portal-hosted-administration.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 上下文术语（跨部署单元或按平台级 ADR 划定的上下文）
 │   ├── teaching-staff/
@@ -64,6 +65,7 @@ docs/
 | [`docs/contexts/`](./contexts/) | Terminology for contexts that span deployment units or are defined by a platform-level ADR; currently Teaching Staff and Vocabulary Learning |
 | [`docs/adr/`](./adr/) | Decisions on cross-context boundaries, data ownership and integration patterns |
 | [ADR-0029: Student-scoped AI Tutor state](./adr/0029-student-scoped-ai-tutor-state.md) | Approved student identity, conversation and memory ownership; integration and acceptance details are linked from the ADR |
+| [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |
 | [`pending-decisions.md`](./pending-decisions.md) | Decisions that still need a user or architecture trade-off; they block only their declared scope |
 | `<context>/CONTEXT.md` | Domain terminology for a single context |
 | `<context>/docs/adr/` | Architecture decisions internal to a single context |

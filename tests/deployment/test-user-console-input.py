@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Exercise the User Portal console inputs (ADR-0030) of the actual start and deployment scripts."""
+import json
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SECRET = "synthetic-console-secret-canary"
+
+
+class UserConsoleInput(unittest.TestCase):
+    def run_start(self, values):
+        with tempfile.TemporaryDirectory(prefix="ruoyu-user-console-") as temp:
+            directory = pathlib.Path(temp)
+            docker = directory / "docker"
+            docker.write_text('#!/usr/bin/env python3\nimport os,sys,json\nif sys.argv[1] == "run": json.dump(sys.argv[1:],open(os.environ["CALL_LOG"],"w"))\n')
+            docker.chmod(0o700)
+            env = {"PATH": str(directory) + os.pathsep + os.environ["PATH"], "CALL_LOG": str(directory / "args.json"),
+                   "IDENTITY_APP_ID": "synthetic-client", "IDENTITY_APP_SECRET": "synthetic-secret", **values}
+            result = subprocess.run(["bash", str(ROOT / "src/user_portal/start-api.sh")], env=env, capture_output=True, text=True)
+            log = directory / "args.json"
+            args = json.loads(log.read_text()) if log.exists() else None
+            self.assertNotIn(SECRET, result.stdout + result.stderr)
+            return result, args
+
+    @staticmethod
+    def console(args):
+        return [value for value in args if value.startswith("AdminConsole__")]
+
+    def test_absent_console_adds_nothing(self):
+        result, args = self.run_start({})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([], self.console(args))
+
+    def test_configured_console_passes_each_value_as_one_argument(self):
+        result, args = self.run_start({
+            "USER_CONSOLE_CLIENT_ID": "console-client",
+            "USER_CONSOLE_CLIENT_SECRET": SECRET,
+            "USER_CONSOLE_REDIRECT_URI": "http://test-host/api/console/auth/callback",
+            "USER_CONSOLE_POST_LOGOUT_URI": "http://test-host/api/console/auth/logout/return",
+        })
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([
+            "AdminConsole__ClientId=console-client",
+            "AdminConsole__ClientSecret=" + SECRET,
+            "AdminConsole__RedirectUri=http://test-host/api/console/auth/callback",
+            "AdminConsole__PostLogoutRedirectUri=http://test-host/api/console/auth/logout/return",
+        ], self.console(args))
+        for value in self.console(args):
+            self.assertEqual("-e", args[args.index(value) - 1])
+
+    def test_half_configured_console_fails_before_docker_run(self):
+        for missing in ["USER_CONSOLE_CLIENT_SECRET", "USER_CONSOLE_REDIRECT_URI"]:
+            values = {"USER_CONSOLE_CLIENT_ID": "console-client", "USER_CONSOLE_CLIENT_SECRET": SECRET,
+                      "USER_CONSOLE_REDIRECT_URI": "http://test-host/api/console/auth/callback"}
+            del values[missing]
+            result, args = self.run_start(values)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn(missing, result.stderr)
+            self.assertIsNone(args)
+
+    def run_caller(self, variables):
+        source = (ROOT / "docs/deploy-test/scripts/rebuild-and-test.sh").read_text(encoding="utf-8-sig")
+        start = source.index('BFF_APIS=(')
+        end = source.index('\n', source.index('done', start))
+        section = source[start:end]
+        with tempfile.TemporaryDirectory(prefix="ruoyu-user-console-deploy-") as temp:
+            directory = pathlib.Path(temp)
+            for portal in ["teacher_portal", "user_portal", "assistant_portal"]:
+                script = directory / "src" / portal / "start-api.sh"
+                script.parent.mkdir(parents=True)
+                script.write_text('printf "%s|%s|%s\\n" "${USER_CONSOLE_CLIENT_ID-unset}" "${USER_CONSOLE_REDIRECT_URI-unset}" '
+                                  '"${USER_CONSOLE_POST_LOGOUT_URI-unset}" >> "$CALL_LOG"\n')
+            env = {"PATH": os.environ["PATH"], "REPO_ROOT": str(directory), "CALL_LOG": str(directory / "calls"),
+                   "IDENTITY_APP_ID_USER": "user", "IDENTITY_APP_SECRET_USER": "synthetic-secret",
+                   "IDENTITY_APP_ID_TEACHER": "teacher", "IDENTITY_APP_SECRET_TEACHER": "synthetic-secret",
+                   "IDENTITY_APP_ID_ASSISTANT": "assistant", "IDENTITY_APP_SECRET_ASSISTANT": "synthetic-secret",
+                   "IDENTITY_APP_ID_USER_CONSOLE": "console-client", "IDENTITY_APP_SECRET_USER_CONSOLE": SECRET,
+                   **variables}
+            result = subprocess.run(["bash"], input='set -euo pipefail\nsleep() { wait "$SCRIPT_PID"; }\nkill() { :; }\n' + section,
+                                    cwd=directory, env=env, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertNotIn(SECRET, result.stdout + result.stderr)
+            lines = (directory / "calls").read_text().splitlines()
+            # Every Portal start script receives the same values; only User Portal reads them.
+            self.assertEqual(3, len(lines))
+            self.assertEqual(1, len(set(lines)))
+            return lines[0]
+
+    def test_deployment_caller_passes_the_first_registered_uri(self):
+        self.assertEqual("console-client|http://a/cb|http://a/return", self.run_caller({
+            "USER_CONSOLE_REDIRECT_URIS": "\n  http://a/cb\thttp://b/cb",
+            "USER_CONSOLE_POST_LOGOUT_URIS": "http://a/return http://b/return"}))
+
+    def test_deployment_caller_prefers_an_explicit_uri(self):
+        self.assertEqual("console-client|http://x/cb|", self.run_caller({
+            "USER_CONSOLE_REDIRECT_URI": "http://x/cb", "USER_CONSOLE_REDIRECT_URIS": "http://a/cb"}))
+
+    def test_credentials_without_a_callback_pass_no_console_client(self):
+        # Exported credentials without a registered callback must never reach the start script,
+        # which would refuse to start the User Portal API.
+        for registered in [None, "", "   "]:
+            variables = {} if registered is None else {"USER_CONSOLE_REDIRECT_URIS": registered}
+            self.assertEqual("||", self.run_caller(variables))
+
+if __name__ == "__main__":
+    unittest.main()

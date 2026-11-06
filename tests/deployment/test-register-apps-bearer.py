@@ -321,6 +321,20 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assert_only_portal_sms_writes(runs=2)
         self.assert_credentials_unchanged()
 
+    def test_skipped_user_console_never_hands_off_unverified_credentials(self):
+        # ADR-0030: without USER_CONSOLE_REDIRECT_URIS the console app is neither verified nor
+        # created, so exported console credentials must not reach the hand-off file.
+        result = self.run_script(overrides={"IDENTITY_APP_ID_USER_CONSOLE": "synthetic-console-client",
+                                            "IDENTITY_APP_SECRET_USER_CONSOLE": SECRET})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("skipped User Portal Console", result.stdout)
+        handoff = (self.directory / "handoff.sh").read_text()
+        self.assertIn("export IDENTITY_APP_ID_USER_CONSOLE=''\n", handoff)
+        self.assertIn("export IDENTITY_APP_SECRET_USER_CONSOLE=''\n", handoff)
+        self.assertNotIn("synthetic-console-client", handoff)
+        self.assertFalse(any("synthetic-console-client" in path for _, path in self.requests))
+        self.assert_credentials_unchanged()
+
     def test_each_portal_independently_accepts_all_three_modes(self):
         for key in KEYS[:3]:
             for mode in ("Disabled", "ManualApproval", "AutoProvision"):

@@ -24,6 +24,7 @@
 | `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side`、`actions` slot | 统一的页面标题/英文小标/说明和右侧注记。`side` 与 `note` 只在 ≥1024px 显示；`actions` 放页面级操作按钮，所有宽度都显示（手机上与标题对齐）。 |
 | `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
+| `ConsoleShell.vue` | `portalName`、`landingPath`、`apiBase?`；默认 slot 收到 `fetch`、`expire` | Portal 管理端页面外壳（ADR-0030）：品牌栏、管理员名与退出、登录卡片和错误提示；状态与请求见 [AdminConsole.Shared](./AdminConsole.md#frontend)。 |
 
 ### 导航与断点
 

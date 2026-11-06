@@ -31,6 +31,7 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 - **阻塞范围**：只阻塞 Identity gateway 客户端认证协议变更。
 
 - **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin，它作为本决策的消费方之一继续以 `X-Admin-AppId` / `X-Admin-AppSecret` 调用 Identity gateway；协议变更后需同步该仓库的 `IdentityProxyMiddleware` 与 `IdentityAccountsController`。
+- **Change of consumers**: [ADR-0030](./adr/0030-portal-hosted-administration.md) retires Ruoyu.Admin. Its Identity account search moves to the Portal consoles, so the consoles become the consumers of this protocol in its place.
 
 ## PD-005 短信发送的手机号维度限流
 
@@ -53,6 +54,7 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 - **阻塞范围**：只阻塞相关列表的性能重构和新批量 API。
 
 - **关联**：Admin Portal 已于 [ADR-0010](./adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 Ruoyu.Admin。批量契约仍由本仓库的 Student / Mistake 主责，落地后需同步 Ruoyu.Admin 的 `Ruoyu.Admin.ServiceClients`——该库是手写镜像副本，没有编译期同步。
+- **Change of consumers**: under [ADR-0030](./adr/0030-portal-hosted-administration.md) the Admin Mistake list moves to the Teacher Portal console, where it compiles against this repository's contracts.
 
 上传记录新来源模式的幂等与并发选择（原 PD-012 A）已采用 [ADR-0016](./adr/0016-mistake-retained-source-intake.md) 和能力模型。旧重复关系审计、保留合并及外部 Admin 调用方升级是已知实施范围，追踪于 [IKIZY2](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKIZY2)，不继续作为未决设计。
 

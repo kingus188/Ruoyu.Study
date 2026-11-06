@@ -19,4 +19,5 @@
 | Homework | [查看与提交](./Homework/ViewAndSubmit.md), [一次性作业提交](./Homework/NormalHomeworkSubmission.md), [每日打卡提交](./Homework/DailyCheckInSubmission.md) | 学生按布置时间、状态查询作业，查看与提交普通作业及每日打卡 |
 | Vocabulary | [词汇计划管理](./Vocabulary/Plans.md)、[每日学习](./Vocabulary/DailyLearning.md)、[无计划复习](./Vocabulary/FreeReview.md)、[词汇统计](./Vocabulary/Statistics.md)、[打卡日历](./Vocabulary/CheckIns.md)、[生词本](./Vocabulary/Notebook.md) | 学生设置新词范围、调整持续日常设置与权限边界 |
 | AI Tutor | [Conversation](./AiTutor/Conversation.md), [Mistake reading and tutoring](./AiTutor/LearningTools.md), [JSON and chat adapter](./AiTutor/JsonAdapter.md), [Agent 接入方案与当前合同](../Integration/AiTutorAgent.md) | Student-scoped conversations, SSE, execution controls, tutoring memory and read-only mistake review |
+| AdminConsole | [Administration console](./AdminConsole.md) | SignaCore-administrator console at `/console/` (ADR-0030); a sign-in shell for now |
 | TextbookAudio | [Textbook audio](./TextbookAudio.md) | Authenticated Doctheca catalog and playback links, anonymous capability byte relay; 听课文 daily-module player; no vocabulary plan required |

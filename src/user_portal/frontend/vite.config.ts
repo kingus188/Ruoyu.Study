@@ -29,6 +29,11 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     rollupOptions: {
+      // The administration console (ADR-0030) is its own page, so student bundles never load it.
+      input: {
+        index: resolve(__dirname, 'index.html'),
+        console: resolve(__dirname, 'console/index.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/vue')) return 'vue'

@@ -18,6 +18,10 @@ Retired plan cards and VocabularyPlan homework rendering/enrichment are removed.
 
 The [mistake tutoring contract](../../docs/modules/AiTutor/LearningTools.md) adds typed `mistake:<UUID>` source buttons to assistant answers. Opening a source rechecks the currently selected student and uses the existing read-only mistake drawer. Other model links remain plain text; source reads and late responses are cleared on student/account change, logout, close and unmount.
 
+## Administration console
+
+The console is a second Vite entry: `console/index.html` → `src/console/main.ts` → `src/console/ConsoleApp.vue`, built to `dist/console/` and served at `/console/`. It renders the shared `ConsoleShell` and shares no state, storage or code path with the student app. Behavior and deployment: [Administration console](../../docs/modules/AdminConsole.md).
+
 ## 技术栈
 
 | 项目 | 技术 |

@@ -122,6 +122,7 @@ python3 -m unittest tests.integration.test_pre_commit
 | 7 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试（含 Mistake provider 测试） |
 | 8 | `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj` | Common 测试；不在任何解决方案中，单独编译 |
 | 9 | `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj` | HttpClients 测试；不在任何解决方案中，单独编译 |
+| 10 | `src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj` | Portal 管理端登录共享库测试（ADR-0030）；不在任何解决方案中，单独编译 |
 
 阶段 2 以 `--no-build` 运行测试，因此每个测试项目都必须由本次阶段 1 编译；全新检出（无 bin/obj）也能直接运行，不会用到残留的旧产物。DocLibrary 已于 ADR-0012 迁出为外部仓库 Doctheca，不再纳入编译。
 
@@ -143,7 +144,8 @@ python3 -m unittest tests.integration.test_pre_commit
 for target in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln src/assistant_portal/backend/*.sln \
     tests/integration/Ruoyu.Study.IntegrationTests.sln \
     src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj \
-    src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj; do
+    src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj \
+    src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj; do
     dotnet build "$target" --configuration Release
 done
 
