@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Case 04: account without a student -> Admin binds -> User Portal sees it."""
+"""Case 04: account without a student -> the User Portal console binds it -> User Portal sees it (ADR-0030)."""
 
 import sys
 import uuid
@@ -24,7 +24,7 @@ def main() -> int:
         created = client.call(
             "POST",
             client.admin_url,
-            "/api/admin/students",
+            "/api/console/students",
             payload={
                 "name": f"E2E-bound-student-{uuid.uuid4().hex[:8]}",
                 "grade": 3,
@@ -34,16 +34,17 @@ def main() -> int:
         student = _unwrap(created) or {}
         student_id = str(student.get("id", ""))
         if not student_id:
-            raise AdminError("POST", "/api/admin/students", 200, "unexpected_business_response")
+            raise AdminError("POST", "/api/console/students", 200, "unexpected_business_response")
         client.created_student_id = student_id
 
         accounts = client.call(
             "GET",
             client.admin_url,
-            f"/api/admin/students/{student_id}/accounts",
+            f"/api/console/students/{student_id}/accounts",
         )
-        account_ids = _unwrap(accounts) or []
-        assert user_id in account_ids, "Admin-created student is not linked to the account"
+        linked = (_unwrap(accounts) or {}).get("accounts") or []
+        account_ids = {str(item.get("userId", "")).lower() for item in linked}
+        assert user_id.lower() in account_ids, "Console-created student is not linked to the account"
 
         after = client.portal_login_response(
             client.user_url, client.student_phone, "student"
@@ -51,7 +52,7 @@ def main() -> int:
         students = after.get("students") or []
         assert after.get("hasStudent") is True, "User Portal still reports no student"
         assert any(str(item.get("id")) == student_id for item in students), (
-            "User Portal does not return the Admin-bound student"
+            "User Portal does not return the console-bound student"
         )
 
         print("PASS: 04-admin-bind-student")

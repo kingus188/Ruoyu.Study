@@ -290,16 +290,16 @@ done
 | 1 | Worker 产出并审核通过 | `tests/e2e/cases/01-upload-worker-approve.py` | 核心跨服务流程 |
 | 2 | Worker 产出后教师退回 | `tests/e2e/cases/02-upload-worker-reject.py` | OSS 回迁与退回记录 |
 | 3 | 多图错题审核 | `tests/e2e/cases/03-multi-image-review.py` | 多图 sourceRegions 与迁移 |
-| 4 | Admin 绑定学生账号 | `tests/e2e/cases/04-admin-bind-student.py` | 账号绑定持久化与 User Portal 关系返回 |
+| 4 | 管理端绑定学生账号 | `tests/e2e/cases/04-admin-bind-student.py` | User Portal 管理端（ADR-0030）绑定持久化与 User Portal 关系返回 |
 
 ### 命令
 
 ```bash
 # 生产同构环境 E2E（不会启动/停止容器）
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_ADMIN_URL=https://192.168.55.10:15444
-export E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json
-export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，Admin 入口为私有测试 CA 时
+export E2E_CONSOLE_URL=https://192.168.55.10      # 可选，仅 case04：User Web 对外 origin（管理端 /console/）
+export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
+export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
 export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
