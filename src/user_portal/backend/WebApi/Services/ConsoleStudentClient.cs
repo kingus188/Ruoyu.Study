@@ -6,8 +6,8 @@ namespace WebApi.Services;
 
 /// <summary>
 /// A Student service call from the administration console failed. <see cref="StatusCode"/> is
-/// the Student answer's status, or null when Student could not be reached or answered with
-/// something unreadable.
+/// Student's 4xx or 503 status, or null when Student could not be reached, timed out or answered
+/// with another failure; the message is Student's own <c>message</c> when it sent one.
 /// </summary>
 public sealed class ConsoleUpstreamException(HttpStatusCode? statusCode, string? upstreamMessage)
     : Exception(upstreamMessage ?? "Student service call failed")
@@ -123,7 +123,7 @@ public sealed class ConsoleStudentClient(HttpClient http)
     // ===== Sign-in page lines (Student owns the pool) =====
 
     public async Task<string?> RandomLoginQuoteAsync(CancellationToken ct)
-        => (await SendAsync<JsonElement>(HttpMethod.Get, "/api/login-quotes/random", null, ct)) is { ValueKind: JsonValueKind.Object } data
+        => (await SendAsync<JsonElement>(HttpMethod.Get, "/api/login-quotes/random", null, ct, PublicTimeout)) is { ValueKind: JsonValueKind.Object } data
             && data.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
 
     public Task<ConsoleLoginQuotePool> ListLoginQuotesAsync(CancellationToken ct)
@@ -141,37 +141,35 @@ public sealed class ConsoleStudentClient(HttpClient http)
     /// <summary>AI candidates; Student answers 503 when no AI provider is configured and 502 when it fails.</summary>
     public async Task<IReadOnlyList<string>> GenerateLoginQuotesAsync(int count, string? theme, CancellationToken ct)
     {
-        var data = await SendAsync<JsonElement>(HttpMethod.Post, "/api/login-quotes/generate", new { count, theme }, ct);
+        var data = await SendAsync<JsonElement>(HttpMethod.Post, "/api/login-quotes/generate", new { count, theme }, ct, GenerateTimeout);
         return data.TryGetProperty("candidates", out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()!).ToList()
             : [];
     }
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
+    /// <summary>Budget of one ordinary call; generation and the public sign-in read use their own.</summary>
+    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Longer than Student's whole AI budget (one 25 s attempt), inside User Web's 120 s proxy timeout.</summary>
+    internal static readonly TimeSpan GenerateTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>The anonymous sign-in page read gives up quickly; the page keeps its default line.</summary>
+    internal static readonly TimeSpan PublicTimeout = TimeSpan.FromSeconds(2);
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct, TimeSpan? timeout = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null) request.Content = JsonContent.Create(body, options: Json);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(timeout ?? DefaultTimeout);
 
-        HttpResponseMessage response;
         try
         {
-            response = await http.SendAsync(request, ct);
-        }
-        catch (HttpRequestException)
-        {
-            throw new ConsoleUpstreamException(null, null);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new ConsoleUpstreamException(null, "Student service timed out");
-        }
-
-        using (response)
-        {
+            using var response = await http.SendAsync(request, budget.Token);
             Envelope<T>? envelope;
             try
             {
-                envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, ct);
+                envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, budget.Token);
             }
             catch (JsonException)
             {
@@ -185,6 +183,14 @@ public sealed class ConsoleStudentClient(HttpClient http)
             }
 
             return envelope.Data!;
+        }
+        catch (HttpRequestException)
+        {
+            throw new ConsoleUpstreamException(null, null);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ConsoleUpstreamException(null, "Student service timed out");
         }
     }
 

@@ -8,7 +8,7 @@ const file = path.join(root, 'src/ruoyu.common/frontend/shared/utils/loginQuote.
 
 function load() {
   const exports = {}
-  const ctx = vm.createContext({ JSON, Response })
+  const ctx = vm.createContext({ JSON, Response, AbortController, setTimeout, clearTimeout })
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${code}\n})`, ctx)(exports)
   return exports
@@ -31,6 +31,16 @@ test('any failure keeps the default line', async () => {
   for (const answer of [() => json(200, { success: true, data: { text: null } }), () => json(500, {}), () => new Response('<html>'), () => { throw new TypeError('offline') }, () => json(200, { success: false, data: { text: 'x' } })]) {
     assert.equal(await fetchLoginQuote('/q', async () => answer()), null)
   }
+})
+
+test('a slow answer is abandoned and the default stays', async () => {
+  const { fetchLoginQuote } = load()
+  let aborted = false
+  const slow = (url, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')) })
+  })
+  assert.equal(await fetchLoginQuote('/q', slow, 20), null)
+  assert.equal(aborted, true)
 })
 
 test('a one-line quote breaks after its first full-width comma', () => {

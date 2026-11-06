@@ -175,3 +175,7 @@ Down 删除视图和表，全部听课记录随之丢失；执行前先停写并
 ## Consolidated vocabulary history
 
 `20261028010000_AddVocabularyLegacyHistory` adds the SQL-managed [calendar/origin facts table](./tables/vocab_plan_legacy_history.md). Migration/startup create an empty structure only; cleanup requires the separately approved [maintenance operation](../modules/VocabularyLearning/Consolidation.md). Nonempty history blocks Down. Preserve new code/schema after consolidation; older binaries would hide historical intervals and change statistics.
+
+## Login quotes
+
+`20261107000000_AddLoginQuotes` adds the `login_quote` table (unique `text`) for the student sign-in page's rotation pool. Startup converges the same schema (`LoginQuoteSchema`), so a database stamped with the migration but missing the table is repaired. Down drops only `login_quote` and loses the pool; older binaries ignore the table, so rolling back the service without Down is safe. See [Login Quotes](../modules/LoginQuotes.md); `LoginQuoteMigrationPostgresTests` covers migration, startup convergence and Down.

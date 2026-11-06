@@ -31,7 +31,8 @@ public sealed class ConsoleLoginQuotesController(ConsoleStudentClient students, 
     {
         var source = request.Source ?? "manual";
         if (source is not ("manual" or "ai")) return AdminConsoleResults.Invalid("来源不正确");
-        var texts = (request.Texts ?? []).Select(t => t?.Trim() ?? string.Empty).ToList();
+        // Whitespace is collapsed as Student stores lines; Student keeps the final rules.
+        var texts = (request.Texts ?? []).Select(t => string.Join(' ', (t ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).ToList();
         if (texts.Count is 0 or > MaxBatch) return AdminConsoleResults.Invalid($"一次添加 1 到 {MaxBatch} 句");
         if (texts.Any(t => t.Length is < 2 or > MaxLength)) return AdminConsoleResults.Invalid($"每句 2 到 {MaxLength} 个字");
         var result = await students.AddLoginQuotesAsync(texts, source, ct);
@@ -61,7 +62,14 @@ public sealed class ConsoleLoginQuotesController(ConsoleStudentClient students, 
         if (count is < 1 or > 20) return AdminConsoleResults.Invalid("一次生成 1 到 20 句");
         var theme = string.IsNullOrWhiteSpace(request.Theme) ? null : request.Theme.Trim();
         if (theme?.Length > 60) return AdminConsoleResults.Invalid("主题不能超过 60 个字");
-        return AdminConsoleResults.Ok(new { candidates = await students.GenerateLoginQuotesAsync(count, theme, ct) });
+        try
+        {
+            return AdminConsoleResults.Ok(new { candidates = await students.GenerateLoginQuotesAsync(count, theme, ct) });
+        }
+        catch (ConsoleUpstreamException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable && ex.Message == "ai_not_configured")
+        {
+            return AdminConsoleResults.Fail(503, "ai_not_configured", "还没有配置 AI 服务，暂时只能手动添加");
+        }
     });
 
     private async Task<ObjectResult> Run(Func<Task<ObjectResult>> action)
@@ -77,7 +85,6 @@ public sealed class ConsoleLoginQuotesController(ConsoleStudentClient students, 
             {
                 HttpStatusCode.NotFound => AdminConsoleResults.NotFound("这句激励语不存在，可能已被删除"),
                 HttpStatusCode.BadRequest => AdminConsoleResults.Invalid("学生服务没有接受这次修改，请检查后重试"),
-                HttpStatusCode.ServiceUnavailable => AdminConsoleResults.Fail(503, "ai_not_configured", "还没有配置 AI 服务，暂时只能手动添加"),
                 _ => AdminConsoleResults.Unavailable("学生服务或 AI 服务暂时不可用，请稍后重试"),
             };
         }

@@ -10,11 +10,16 @@ public sealed class LoginQuoteAiOptions : AiClientOptions
 {
     public const string SectionName = "LoginQuoteAi";
 
+    /// <summary>One attempt of at most 25 s keeps a console request well inside User Portal's 60 s budget.</summary>
     public LoginQuoteAiOptions()
     {
-        TimeoutSeconds = 30;
-        MaxRetries = 1;
+        TimeoutSeconds = 25;
+        MaxRetries = 0;
     }
+
+    /// <summary>Usable only with a key, an absolute http(s) base address and a model.</summary>
+    public bool IsUsable => IsConfigured && !string.IsNullOrWhiteSpace(Model)
+        && Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 }
 
 public sealed class LoginQuoteGenerationException(string kind) : Exception(kind)
@@ -31,7 +36,7 @@ public sealed class LoginQuoteGenerator(OpenAiCompatibleClient? client, LoginQuo
     public const int MaxCount = 20;
     public const int MaxThemeLength = 60;
 
-    public bool IsConfigured => client is not null && options.IsConfigured;
+    public bool IsConfigured => client is not null && options.IsUsable;
 
     public async Task<IReadOnlyList<string>> GenerateAsync(int count, string? theme, IReadOnlyCollection<string> existing, CancellationToken ct)
     {
@@ -48,6 +53,7 @@ public sealed class LoginQuoteGenerator(OpenAiCompatibleClient? client, LoginQuo
         {
             model = options.Model,
             temperature = 0.9,
+            max_tokens = 1500,
             messages = new object[]
             {
                 new { role = "system", content = "你是一位擅长写简短中文激励语的教育产品文案。" },
@@ -81,23 +87,38 @@ public sealed class LoginQuoteGenerator(OpenAiCompatibleClient? client, LoginQuo
         return lines.Select(LoginQuote.Normalize).OfType<string>().Where(known.Add).Take(count).ToList();
     }
 
-    /// <summary>The strings of the first JSON array in the model's answer, or null when there is none.</summary>
+    /// <summary>
+    /// The strings of the first JSON array in the model's answer that holds strings, or null when
+    /// there is none. Brackets in a preamble or code fences around the array are tolerated.
+    /// </summary>
     internal static IReadOnlyList<string>? Parse(string raw)
     {
+        string? content;
         try
         {
-            var content = JsonSerializer.Deserialize<OpenAiApiResponse>(raw)?.Choices?.FirstOrDefault()?.Message?.Content;
-            if (string.IsNullOrWhiteSpace(content)) return null;
-            var start = content.IndexOf('[');
-            var end = content.LastIndexOf(']');
-            if (start < 0 || end <= start) return null;
-            using var array = JsonDocument.Parse(content[start..(end + 1)]);
-            if (array.RootElement.ValueKind != JsonValueKind.Array) return null;
-            return array.RootElement.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
+            content = JsonSerializer.Deserialize<OpenAiApiResponse>(raw)?.Choices?.FirstOrDefault()?.Message?.Content;
         }
         catch (JsonException)
         {
             return null;
         }
+        if (string.IsNullOrWhiteSpace(content)) return null;
+
+        for (var start = content.IndexOf('['); start >= 0; start = content.IndexOf('[', start + 1))
+        {
+            try
+            {
+                var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(content[start..]));
+                using var array = JsonDocument.ParseValue(ref reader);
+                if (array.RootElement.ValueKind != JsonValueKind.Array) continue;
+                var lines = array.RootElement.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
+                if (lines.Count > 0) return lines;
+            }
+            catch (JsonException)
+            {
+                // Not an array of strings from here; try the next bracket.
+            }
+        }
+        return null;
     }
 }

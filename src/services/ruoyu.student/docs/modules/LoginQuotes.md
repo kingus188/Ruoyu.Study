@@ -4,8 +4,8 @@ The student sign-in page shows one motivational line under its overline. Lines c
 
 ## Behavior
 
-- **Display.** Each time the sign-in page opens, User Portal asks for one enabled line chosen at random (`ORDER BY random()`), and the page shows it. When the pool has no enabled line, or Student cannot be reached, the page keeps its default line (把每一次订正，都变成下一次的底气。). A one-line quote is broken after its first full-width comma, as the default is.
-- **A line** is 2–40 characters after trimming and collapsing inner whitespace, unique by exact text, enabled or not, and records whether it came from the AI or was added by hand.
+- **Display.** Each time the sign-in page opens for a signed-out visitor, User Portal asks for one enabled line chosen at random (`ORDER BY random()`), and the page shows it. When the pool has no enabled line, or Student does not answer within 2 seconds, the page shows its default line (把每一次订正，都变成下一次的底气。); the title stays empty until one of the two is known, so the default never flashes before a pooled line. A one-line quote is broken after its first full-width comma, as the default is.
+- **A line** is 2–40 characters after removing invisible format and control characters, trimming and collapsing inner whitespace, unique by exact text, enabled or not, and records whether it came from the AI or was added by hand.
 - **AI candidates are not stored.** `generate` returns up to 20 new lines; only the ones an administrator adds join the pool. Lines already in the pool, duplicates and lines outside 2–40 characters are dropped. The prompt asks for warm, concrete lines about correcting mistakes, vocabulary and listening, without ranking, exam anxiety or parental pressure, and may carry an optional theme of up to 60 characters.
 
 ## HTTP contract (internal)
@@ -14,12 +14,12 @@ The student sign-in page shows one motivational line under its overline. Lines c
 |---|---|
 | `GET /api/login-quotes/random` | `{ success, data: { text } }`; `text` is null without an enabled line |
 | `GET /api/login-quotes` | `{ success, data: { items: [{ id, text, enabled, source, createdAt }], aiConfigured } }`, newest first |
-| `POST /api/login-quotes` `{ texts, source }` | Adds 1–50 lines (`source` `manual` by default, or `ai`); answers `{ added, skipped }`, where `skipped` counts lines already in the pool or repeated in the request. Any invalid line is `400`. |
+| `POST /api/login-quotes` `{ texts, source }` | Adds 1–50 lines in one statement (`source` `manual` by default, or `ai`); answers `{ added, skipped }`, where `skipped` counts lines already in the pool or repeated in the request. Any invalid line is `400`. |
 | `PUT /api/login-quotes/{id}` `{ enabled }` | Switches a line on or off; `404` when unknown |
 | `DELETE /api/login-quotes/{id}` | Deletes a line; `404` when unknown |
-| `POST /api/login-quotes/generate` `{ count, theme }` | `{ success, data: { candidates } }`; `count` 1–20 (default 10). `503 { errorKind: "ai_not_configured" }` without a provider, `502 { errorKind: "ai_unavailable" \| "ai_invalid_response" }` when the provider fails or answers without a JSON string array. |
+| `POST /api/login-quotes/generate` `{ count, theme }` | `{ success, data: { candidates } }`; `count` 1–20 (default 10). `503 { errorKind: "ai_not_configured", message: "ai_not_configured" }` without a usable provider, `502 { errorKind: "ai_unavailable" \| "ai_invalid_response" }` when the provider fails or answers without a JSON string array. |
 
-User Portal calls these routes: the anonymous `GET /api/auth/login-quote` for the sign-in page, and its [administration console](../../../../user_portal/docs/modules/AdminConsole.md) for the pool.
+User Portal calls these routes: the anonymous `GET /api/auth/login-quote` for the sign-in page (2 s budget), and its [administration console](../../../../user_portal/docs/modules/AdminConsole.md) for the pool (60 s budget for `generate`). Like Student's other administrative routes they are anonymous on the internal network; `generate` spends AI provider tokens, so it must stay unreachable from outside.
 
 ## Storage
 
@@ -27,7 +27,7 @@ Table `login_quote` (`id`, `text` varchar(40) with a unique index, `enabled`, `s
 
 ## Configuration
 
-`LoginQuoteAi` (OpenAI-compatible, through `Ruoyu.Study.Ai.Shared`): `ApiKey`, `BaseUrl`, `Model`, and optionally `TimeoutSeconds` (default 30) and `MaxRetries` (default 1). Without `ApiKey` the service starts normally, `aiConfigured` is false and administrators add lines by hand. `start.sh` passes `LOGIN_QUOTE_AI_API_KEY` / `_BASE_URL` / `_MODEL`, defaulting to the provider Mistake's analysis uses (`VL_API_KEY`, `VL_API_BASE_URL`, `VL_MODEL`).
+`LoginQuoteAi` (OpenAI-compatible, through `Ruoyu.Study.Ai.Shared`): `ApiKey`, `BaseUrl` (absolute http or https), `Model`, and optionally `TimeoutSeconds` (default 25) and `MaxRetries` (default 0); requests ask for at most 1500 tokens. Without all three of key, base address and model the service starts normally, `aiConfigured` is false and administrators add lines by hand. One generate call therefore takes at most about 25 seconds, inside User Portal's 60 s budget. `start.sh` passes `LOGIN_QUOTE_AI_API_KEY` / `_BASE_URL` / `_MODEL`, defaulting to the provider Mistake's analysis uses (`VL_API_KEY`, `VL_API_BASE_URL`, `VL_MODEL`).
 
 ## Verification
 

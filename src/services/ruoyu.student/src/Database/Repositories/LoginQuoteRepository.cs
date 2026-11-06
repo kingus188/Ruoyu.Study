@@ -37,24 +37,23 @@ public sealed class LoginQuoteRepository(StudentDbContext db) : ILoginQuoteRepos
 
     public async Task<IReadOnlyList<LoginQuote>> AddAsync(IReadOnlyList<string> texts, string source, DateTimeOffset now, CancellationToken ct)
     {
+        // One statement: the whole batch is added or nothing is, and concurrent adds of a line skip it.
         var added = new List<LoginQuote>();
         await db.Database.OpenConnectionAsync(ct);
         try
         {
-            foreach (var text in texts)
-            {
-                await using var command = db.Database.GetDbConnection().CreateCommand();
-                command.CommandText = """
-                    INSERT INTO login_quote(id, text, enabled, source, created_at) VALUES(@id, @text, true, @source, @now)
-                    ON CONFLICT (text) DO NOTHING
-                    """;
-                var id = Guid.NewGuid();
-                command.Parameters.Add(new NpgsqlParameter("id", id));
-                command.Parameters.Add(new NpgsqlParameter("text", text));
-                command.Parameters.Add(new NpgsqlParameter("source", source));
-                command.Parameters.Add(new NpgsqlParameter("now", now));
-                if (await command.ExecuteNonQueryAsync(ct) == 1) added.Add(new(id, text, true, source, now));
-            }
+            await using var command = db.Database.GetDbConnection().CreateCommand();
+            command.CommandText = """
+                INSERT INTO login_quote(id, text, enabled, source, created_at)
+                SELECT gen_random_uuid(), t.text, true, @source, @now FROM unnest(@texts) AS t(text)
+                ON CONFLICT (text) DO NOTHING
+                RETURNING id, text
+                """;
+            command.Parameters.Add(new NpgsqlParameter("texts", texts.ToArray()));
+            command.Parameters.Add(new NpgsqlParameter("source", source));
+            command.Parameters.Add(new NpgsqlParameter("now", now));
+            await using var row = await command.ExecuteReaderAsync(ct);
+            while (await row.ReadAsync(ct)) added.Add(new(row.GetGuid(0), row.GetString(1), true, source, now));
             return added;
         }
         finally { await db.Database.CloseConnectionAsync(); }

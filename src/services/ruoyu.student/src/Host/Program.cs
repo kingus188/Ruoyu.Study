@@ -134,8 +134,10 @@ builder.Services.AddScoped<ILoginQuoteRepository, LoginQuoteRepository>();
 var loginQuoteAi = builder.Configuration.GetSection(LoginQuoteAiOptions.SectionName).Get<LoginQuoteAiOptions>() ?? new LoginQuoteAiOptions();
 builder.Services.AddSingleton(loginQuoteAi);
 builder.Services.AddHttpClient("LoginQuoteAi");
+if (loginQuoteAi.IsConfigured && !loginQuoteAi.IsUsable)
+    Console.WriteLine("LoginQuoteAi has a key but no usable BaseUrl or Model; AI candidates are off.");
 builder.Services.AddSingleton(sp => new LoginQuoteGenerator(
-    loginQuoteAi.IsConfigured
+    loginQuoteAi.IsUsable
         ? new Ruoyu.Study.Common.Ai.OpenAiCompatibleClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("LoginQuoteAi"), loginQuoteAi,
             sp.GetRequiredService<ILogger<Ruoyu.Study.Common.Ai.OpenAiCompatibleClient>>())
         : null,

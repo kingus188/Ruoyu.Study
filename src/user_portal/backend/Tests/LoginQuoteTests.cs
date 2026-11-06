@@ -104,7 +104,7 @@ public sealed class LoginQuoteTests : IDisposable
 
         _factory.Student.Respond = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
         {
-            Content = new StringContent("{\"success\":false,\"errorKind\":\"ai_not_configured\"}", Encoding.UTF8, "application/json"),
+            Content = new StringContent("{\"success\":false,\"errorKind\":\"ai_not_configured\",\"message\":\"ai_not_configured\"}", Encoding.UTF8, "application/json"),
         };
         using var missing = await Admin(HttpMethod.Post, "/api/console/login-quotes/generate", new { count = 5 });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, missing.StatusCode);
@@ -112,6 +112,12 @@ public sealed class LoginQuoteTests : IDisposable
 
         using var tooMany = await Admin(HttpMethod.Post, "/api/console/login-quotes/generate", new { count = 30 });
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+
+        // A 503 from anything else (here: listing the pool) is an outage, not missing AI.
+        _factory.Student.Respond = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        using var list = await Admin(HttpMethod.Get, "/api/console/login-quotes");
+        Assert.Equal(HttpStatusCode.BadGateway, list.StatusCode);
+        Assert.Equal("upstream_unavailable", (await Body(list)).GetProperty("errorCode").GetString());
     }
 
     [Fact]

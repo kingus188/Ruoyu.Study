@@ -16,7 +16,9 @@ public sealed record LoginQuote(Guid Id, string Text, bool Enabled, string Sourc
     public static string? Normalize(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var collapsed = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        // Invisible format and control characters would let look-alike lines pass the unique index.
+        var visible = new string(text.Where(c => char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.Control) || char.IsWhiteSpace(c)).ToArray());
+        var collapsed = string.Join(' ', visible.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return collapsed.Length is >= 2 and <= MaxLength ? collapsed : null;
     }
 }

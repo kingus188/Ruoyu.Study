@@ -203,10 +203,9 @@ type DailyModule = 'vocabulary' | 'listening'
 
 // The sign-in line comes from the rotation pool (ADR-0030); the default stays when the pool is empty or unreachable.
 const DEFAULT_LANDING_TITLE = '把每一次订正，\n都变成下一次的底气。'
-const landingTitle = ref(DEFAULT_LANDING_TITLE)
-void fetchLoginQuote('/api/auth/login-quote').then((text) => {
-  if (text) landingTitle.value = landingTitleLines(text)
-})
+// Empty until the pool answers (at most ~2 s), so the default never flashes before a pooled line.
+const landingTitle = ref('')
+let landingQuoteRequested = false
 
 // 答疑 leads the navigation; sign-in still lands on 错题.
 const tabs = [
@@ -284,6 +283,15 @@ const handleViewProcessing = () => {
   processingListRef.value?.refresh()
   processingSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
+
+// Only a signed-out visitor sees the sign-in page, so only then is a line requested.
+watch(isLoggedIn, (signedIn) => {
+  if (signedIn || landingQuoteRequested) return
+  landingQuoteRequested = true
+  void fetchLoginQuote('/api/auth/login-quote').then((text) => {
+    landingTitle.value = text ? landingTitleLines(text) : DEFAULT_LANDING_TITLE
+  })
+}, { immediate: true })
 
 watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
   if (loggedIn && !hasStu && !tipDismissed.value) {

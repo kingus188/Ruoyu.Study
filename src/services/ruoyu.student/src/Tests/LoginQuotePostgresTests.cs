@@ -33,6 +33,18 @@ public sealed class LoginQuoteRulesTests
         => Assert.Equal(expected, LoginQuote.Normalize(input));
 
     [Fact]
+    public void Normalize_DropsInvisibleCharacters()
+        => Assert.Equal("一个单词，一点进步", LoginQuote.Normalize("一个\u200b单词，一点\u0007进步"));
+
+    [Fact]
+    public void Options_NeedAnAbsoluteBaseUrlAndAModel()
+    {
+        Assert.True(new LoginQuoteAiOptions { ApiKey = "k", BaseUrl = "https://ai.example/v1", Model = "m" }.IsUsable);
+        Assert.False(new LoginQuoteAiOptions { ApiKey = "k", BaseUrl = "ai.example/v1", Model = "m" }.IsUsable);
+        Assert.False(new LoginQuoteAiOptions { ApiKey = "k", BaseUrl = "https://ai.example/v1", Model = "" }.IsUsable);
+    }
+
+    [Fact]
     public void Normalize_RejectsLinesLongerThanTheLandingTitle()
         => Assert.Null(LoginQuote.Normalize(new string('学', LoginQuote.MaxLength + 1)));
 
@@ -42,6 +54,8 @@ public sealed class LoginQuoteRulesTests
         var raw = Answer("好的：\n```json\n[\"今天的订正，是明天的底气\", 3, \"一个单词，一点进步\"]\n```");
 
         Assert.Equal(["今天的订正，是明天的底气", "一个单词，一点进步"], LoginQuoteGenerator.Parse(raw));
+        Assert.Equal(["一个单词，一点进步"], LoginQuoteGenerator.Parse(Answer("以下是[1 句]：[\"一个单词，一点进步\"]")));
+        Assert.Null(LoginQuoteGenerator.Parse(Answer("[1, 2] 没有字符串")));
         Assert.Null(LoginQuoteGenerator.Parse(Answer("没有列表")));
         Assert.Null(LoginQuoteGenerator.Parse("not json"));
     }

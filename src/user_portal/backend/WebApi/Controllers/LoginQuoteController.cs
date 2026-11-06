@@ -24,7 +24,8 @@ public sealed class LoginQuoteController(ConsoleStudentClient students, ILogger<
         }
         catch (ConsoleUpstreamException ex)
         {
-            logger.LogWarning("Login quote unavailable: {Status}", ex.StatusCode?.ToString() ?? "unreachable");
+            // Debug only: this anonymous route runs on every sign-in page view.
+            logger.LogDebug("Login quote unavailable: {Status}", ex.StatusCode?.ToString() ?? "unreachable");
             return Ok(new { success = true, data = new { text = (string?)null } });
         }
     }

@@ -22,7 +22,7 @@
       </form>
       <template v-if="candidates.length">
         <label v-for="(text, i) in candidates" :key="text" class="cx-list-row candidate">
-          <span><input v-model="picked" type="checkbox" :value="i"> {{ text }}</span>
+          <span><input v-model="picked" type="checkbox" :value="i" :disabled="busy"> {{ text }}</span>
         </label>
         <div class="cx-toolbar actions">
           <button type="button" class="cx-btn" :disabled="busy" @click="picked = candidates.map((_, i) => i)">全选</button>
@@ -42,7 +42,11 @@
     </div>
 
     <div class="cx-card">
-      <div v-if="!pool" class="cx-state" aria-busy="true">正在加载…</div>
+      <div v-if="!pool && loadFailed" class="cx-state">
+        没有加载到轮换池。
+        <button type="button" class="cx-btn" @click="load">重试</button>
+      </div>
+      <div v-else-if="!pool" class="cx-state" aria-busy="true">正在加载…</div>
       <div v-else-if="pool.items.length === 0" class="cx-state">轮换池还是空的，登录页显示默认的那句。</div>
       <div v-else class="cx-table-wrap">
         <table class="cx-table">
@@ -87,12 +91,15 @@ const theme = ref('')
 const candidates = ref<string[]>([])
 const picked = ref<number[]>([])
 const manual = ref('')
+const loadFailed = ref(false)
 
 async function load() {
+  loadFailed.value = false
   try {
     pool.value = await props.api.get<Pool>('/api/console/login-quotes')
     maxLength.value = pool.value.maxLength || 40
   } catch (e) {
+    loadFailed.value = true
     error.value = consoleErrorMessage(e)
   }
 }
@@ -128,10 +135,12 @@ async function add(texts: string[], source: 'ai' | 'manual') {
 }
 
 function addPicked() {
-  const texts = picked.value.map(i => candidates.value[i])
+  // The selection is frozen while the request runs; the copy decides what leaves the candidate list.
+  const chosen = [...picked.value]
+  const texts = chosen.map(i => candidates.value[i])
   void run(async () => {
     const message = await add(texts, 'ai')
-    candidates.value = candidates.value.filter((_, i) => !picked.value.includes(i))
+    candidates.value = candidates.value.filter((_, i) => !chosen.includes(i))
     picked.value = []
     return message
   })
