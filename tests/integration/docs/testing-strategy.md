@@ -38,7 +38,7 @@ dotnet test --configuration Release
 
 # 生产同构环境 E2E（case04 的管理端会话夹具按 tests/e2e/README.md 的导出说明准备）
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_CONSOLE_URL=https://192.168.55.10      # 可选，仅 case04：User Web 对外 origin（管理端 /console/）
+export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04：User Web 前的 HTTPS 入口（管理端 /console/）
 export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
 export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'

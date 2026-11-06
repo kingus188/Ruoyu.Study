@@ -374,7 +374,8 @@ class E2EClient:
                     self.delete_upload(self.scoped_student_id, record_id)
                 except (ApiError, RuntimeError) as exc:
                     self.cleanup_errors.append(str(exc))
-        if self.created_student_id:
+        # Only case 04 creates a student, through the console; without a console there is none to remove.
+        if self.created_student_id and self._admin is not None:
             try:
                 self.call("DELETE", self.admin_url, f"/api/console/students/{self.created_student_id}")
             except (ApiError, RuntimeError) as exc:

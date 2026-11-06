@@ -158,7 +158,7 @@ class AdminSessionTransport:
     def _send(self, method, path, *, payload=None, raw_body=None, headers=None, capture_csrf=False):
         try:
             p = parse.urlsplit(path)
-            if method not in _METHODS or not path.startswith("/") or path.startswith("//") or p.scheme or p.netloc or p.fragment or any(ord(c) <= 32 or ord(c) >= 127 for c in path) or "\\" in path or "%" in p.path or any(part in {".", ".."} for part in p.path.split("/")) or not (p.path in _AUTH_PATHS or p.path in {x.rstrip('/') for x in _PREFIXES} or p.path.startswith(_PREFIXES)) or ((p.path == "/api/console/auth" or p.path.startswith("/api/console/auth/")) and p.path not in _AUTH_PATHS):
+            if method not in _METHODS or not path.startswith("/") or path.startswith("//") or p.scheme or p.netloc or p.fragment or any(ord(c) <= 32 or ord(c) >= 127 for c in path) or "\\" in path or "%" in p.path or any(part in {".", ".."} for part in p.path.split("/")) or not (p.path in _AUTH_PATHS or p.path in {x.rstrip('/') for x in _PREFIXES} or p.path.startswith(_PREFIXES)) or ((p.path == "/api/console/auth" or p.path.startswith("/api/console/auth/")) and p.path not in _AUTH_PATHS) or p.path != p.path.lower() or "" in p.path.split("/")[1:] or (p.path in _AUTH_PATHS and method != "GET"):
                 raise AdminError(kind="invalid_request_path_or_method")
             if headers and any(key.lower() not in {"accept", "content-type"} or not isinstance(value, str) or any(ord(c) < 32 or ord(c) >= 127 for c in value) for key, value in headers.items()):
                 raise AdminError(kind="forbidden_header_override")

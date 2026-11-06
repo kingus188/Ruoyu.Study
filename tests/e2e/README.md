@@ -71,19 +71,21 @@ case04 通过 User Portal 管理端（[ADR-0030](../../docs/adr/0030-portal-host
 
 ```bash
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_CONSOLE_URL=https://192.168.55.10
+export E2E_CONSOLE_URL=https://<user-web-tls-origin>
 export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
 export E2E_STUDENT_PHONE='专用未绑定账号手机号'
 export E2E_TEACHER_PHONE='测试教师手机号'
 bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
+管理端 transport 只接受 HTTPS origin（数字 loopback 除外），因此 case04 需要 User Web 前的 HTTPS 入口：该入口转发 `X-Forwarded-Proto: https`，管理端回调也注册在这个 HTTPS origin 下。`E2E_CONSOLE_URL` 与 User Portal API 共用 User Web 的公网 origin，所以 `E2E_USER_URL` 必须是另一个 origin（默认 `:5003` 即可）：与管理端同 origin 的请求都走管理端 transport。
+
 在 `E2E_CONSOLE_URL` 的 `/console/` 以 SignaCore 管理员登录后，从该精确 origin 的浏览器 Cookies 读取 `UserPortal.ConsoleSession`，只在仓库外 0600 普通文件保存以下材料；无需导出访问令牌、密码或 appsecret：
 
 ```json
 {
   "version": 2,
-  "consoleOrigin": "https://192.168.55.10",
+  "consoleOrigin": "https://<user-web-tls-origin>",
   "cookies": { "consoleSession": "replace-with-current-session-cookie" }
 }
 ```

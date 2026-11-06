@@ -42,7 +42,7 @@ class WireServer:
                 elif self.path == "/api/console/auth/csrf":
                     # Each session's pair is independent, even across concurrent clients.
                     ticket = self.headers["Cookie"].split("UserPortal.ConsoleSession=", 1)[1].split(";", 1)[0]
-                    status, value, headers = 200, {"token": "request-" + ticket}, {"Set-Cookie": "UserPortal.ConsoleCsrf=cookie-" + ticket + "; Path=/; HttpOnly"}
+                    status, value, headers = 200, {"token": "request-" + ticket}, {"Set-Cookie": "UserPortal.ConsoleCsrf=cookie-" + ticket + "; path=/; secure; samesite=strict; httponly"}
                 else:
                     status, value, headers = 200, {"ok": True}, {}
                 raw = value if isinstance(value, bytes) else json.dumps(value).encode()
@@ -161,12 +161,14 @@ class AdminTransportTests(unittest.TestCase):
     def test_paths_and_sensitive_header_overrides_send_zero_business(self):
         c = self.client()
         c.connect()
-        for path in ["https://evil/api/console", "//evil/api/console", "/api/console/../auth/login", "/api/console/%2e%2e/auth/login", "/api/auth/login", "/api/unknown", "/api/admin/students", "/api/console/auth/logout", "/api/console/auth/start", "/api/console/auth", "/api/console/students\r\nCookie:secret", "/api/console\\evil", "/api/console/students#secret"]:
+        for path in ["/api/console/AUTH/logout", "/api/console/Auth/start", "/api/console//auth/logout", "/api/Console/students", "/api/console/students/", "https://evil/api/console", "//evil/api/console", "/api/console/../auth/login", "/api/console/%2e%2e/auth/login", "/api/auth/login", "/api/unknown", "/api/admin/students", "/api/console/auth/logout", "/api/console/auth/start", "/api/console/auth", "/api/console/students\r\nCookie:secret", "/api/console\\evil", "/api/console/students#secret"]:
             with self.assertRaises(AdminError):
                 c.call("POST", path)
         for headers in [{"Cookie": "secret"}, {"cookie": "secret"}, {"Authorization": "secret"}, {"X-SignaCore-CSRF": "secret"}, {"Host": "evil"}, {"Content-Type": "x\r\nCookie:secret"}]:
             with self.assertRaises(AdminError):
                 c.call("POST", "/api/console/students", headers=headers)
+        with self.assertRaises(AdminError):
+            c.call("POST", "/api/console/auth/csrf")
         self.assertEqual(len(self.wire.requests), 2)
 
     def test_redirect_same_and_cross_origin_never_follow_or_leak(self):
@@ -272,7 +274,7 @@ class AdminTransportTests(unittest.TestCase):
         deletes = [r for r in self.wire.requests if r[0] == "DELETE"]
         self.assertEqual([r[1] for r in deletes], ["/api/console/students/owned-student"])
 
-    def test_client_without_console_runs_other_cases(self):
+    def test_client_without_console_refuses_console_use(self):
         env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_STUDENT_PHONE": "synthetic", "E2E_TEACHER_PHONE": "synthetic"}
         with patch.dict(os.environ, env, clear=False):
             os.environ.pop("E2E_CONSOLE_URL", None)
