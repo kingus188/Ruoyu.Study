@@ -22,7 +22,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排、独立日常背单词设置与学生听课文日历 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户与开放学科） | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户、开放学科与上传记录） | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
 

@@ -95,12 +95,19 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
                 options.Authority = identityOptions.Authority.Trim().TrimEnd('/');
                 options.RequireHttpsMetadata = identityOptions.RequireHttpsMetadata;
                 options.MapInboundClaims = consumerOptions.MapInboundClaims;
+                var adminAudiences = identityOptions.GetAdminAudiences();
                 options.TokenValidationParameters = IdentityTokenValidationParametersFactory.Create(
                     identityOptions,
                     nameClaimType: consumerOptions.NameClaimType,
                     roleClaimType: consumerOptions.RoleClaimType,
                     // Null AdminAudience means unconfigured: reject every token.
-                    audienceOverride: adminAudience ?? string.Empty);
+                    audienceOverride: adminAudiences.Count == 0 ? string.Empty : adminAudiences[0]);
+                if (adminAudiences.Count > 1)
+                {
+                    // Several exact application ids (ADMIN and the Portal consoles, ADR-0030).
+                    options.TokenValidationParameters.ValidAudience = null;
+                    options.TokenValidationParameters.ValidAudiences = adminAudiences;
+                }
             });
 
         services.AddAuthorization(options => options.AddPolicy(

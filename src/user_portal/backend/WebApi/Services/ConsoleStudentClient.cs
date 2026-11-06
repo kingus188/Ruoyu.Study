@@ -24,6 +24,16 @@ public sealed record ConsoleOpenSubject(int Subject, string OpenStartDate, strin
 
 public sealed record ConsoleSubjectOption(int Value, string Name, string DisplayName);
 
+public sealed record ConsoleImageEntry(string Path, string Type);
+
+public sealed record ConsoleUploadRecord(
+    string Id, string StudentId, int Status, string? ContentRevision, IReadOnlyList<ConsoleImageEntry>? ImageEntries,
+    IReadOnlyList<int>? ImageRotations, string? Comments, string? ReturnReason, string? CreatedAt, string? UpdatedAt);
+
+public sealed record ConsoleUploadPage(IReadOnlyList<ConsoleUploadRecord> Items, int TotalCount, int Page, int PageSize);
+
+public sealed record ConsoleRemoveImageResult(bool Success, string? Message, bool RecordDeleted, int RemainingImageCount);
+
 /// <summary>
 /// The console's calls to the Student service's administrative HTTP contract (ADR-0030):
 /// student profiles, Account Mapping and Open Subjects. Student keeps every rule; this client
@@ -81,6 +91,28 @@ public sealed class ConsoleStudentClient(HttpClient http)
 
     public async Task<IReadOnlyList<ConsoleSubjectOption>> GetSubjectOptionsAsync(CancellationToken ct)
         => (await SendAsync<SubjectOptionList>(HttpMethod.Get, "/api/subjects/available", null, ct)).Subjects ?? [];
+
+    // ===== Upload Records (ADR-0030) =====
+
+    public Task<ConsoleUploadPage> ListUploadsAsync(string? studentId, int? status, int page, int pageSize, CancellationToken ct)
+    {
+        var query = $"page={page}&pageSize={pageSize}";
+        if (!string.IsNullOrWhiteSpace(studentId)) query += "&studentId=" + Uri.EscapeDataString(studentId);
+        if (status is > 0) query += "&status=" + status.Value;
+        return SendAsync<ConsoleUploadPage>(HttpMethod.Get, "/api/uploads?" + query, null, ct);
+    }
+
+    public Task<ConsoleUploadRecord> GetUploadAsync(Guid studentId, Guid recordId, CancellationToken ct)
+        => SendAsync<ConsoleUploadRecord>(HttpMethod.Get, $"/api/students/{studentId}/uploads/{recordId}", null, ct);
+
+    public Task ResetUploadStatusAsync(Guid studentId, Guid recordId, int targetStatus, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Post, $"/api/students/{studentId}/uploads/{recordId}/reset-status", new { targetStatus }, ct);
+
+    public Task RotateUploadImageAsync(Guid studentId, Guid recordId, int imageIndex, int rotation, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Post, $"/api/students/{studentId}/uploads/{recordId}/rotate", new { imageIndex, rotation }, ct);
+
+    public Task<ConsoleRemoveImageResult> RemoveUploadImageAsync(Guid studentId, Guid recordId, int imageIndex, CancellationToken ct)
+        => SendAsync<ConsoleRemoveImageResult>(HttpMethod.Delete, $"/api/students/{studentId}/uploads/{recordId}/images/{imageIndex}", null, ct);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {

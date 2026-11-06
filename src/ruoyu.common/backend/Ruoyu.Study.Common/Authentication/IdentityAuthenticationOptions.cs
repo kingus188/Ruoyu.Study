@@ -68,4 +68,20 @@ public sealed class IdentityAuthenticationOptions
     {
         return string.IsNullOrWhiteSpace(AdminAudience) ? null : AdminAudience.Trim();
     }
+
+    /// <summary>
+    /// Every accepted administrator audience. <see cref="AdminAudience"/> may list several
+    /// application ids separated by commas, semicolons or whitespace: Ruoyu.Admin's ADMIN
+    /// application and the Portal administration consoles (ADR-0030). Each still has to
+    /// match exactly. Empty when not configured, so the admin-audience path fails closed.
+    /// </summary>
+    public IReadOnlyList<string> GetAdminAudiences()
+    {
+        return string.IsNullOrWhiteSpace(AdminAudience)
+            ? Array.Empty<string>()
+            : AdminAudience
+                .Split([',', ';', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+    }
 }

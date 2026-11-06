@@ -50,7 +50,7 @@ Domain services keep their data ownership. A console reaches Student, Mistake an
 | Ruoyu.Admin capability | New home | Data owner (unchanged) |
 |---|---|---|
 | Student profiles, grades, Account Mapping, Open Subjects, Identity account search for linking | User Portal console | Learner (Student service); accounts in SignaCore |
-| Upload Record handling: list, preview, reset status, assign, rotate, remove image, analyze | User Portal console | Learner (Student service); assignment and analysis by Mistake Learning |
+| Upload Record handling: list, preview, reset status, assign, rotate, remove image | User Portal console | Learner (Student service); assignment by Mistake Learning |
 | Mistake Item query, edit, submit | Teacher Portal console | Mistake Learning |
 | Teacher administration and Identity account search | Teacher Portal console | Teaching Staff |
 | Assistant administration and Identity account search | Assistant Portal console | Teaching Staff |
@@ -63,6 +63,7 @@ All three consoles admit the same administrators, so this placement decides only
 - **"待办与概况" dashboard**: no per-Portal replacement.
 - **Legacy upload cleanup** (`legacy-check` / `legacy-clean`).
 - **`migrate-images`**: already a no-op, because the Mistake polling worker moves images itself.
+- **Manual upload analysis** (Ruoyu.Admin's `analyze`): already answered 501, because analysis moved to Mistake's polling worker. Setting a record back to 待处理 in the console hands it to that worker again.
 - **Ruoyu.Admin's own database-hosted settings** (`AppSettings`), which configure only Ruoyu.Admin.
 
 ### 5. StorageReferences v1 is retired in two steps

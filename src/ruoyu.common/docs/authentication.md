@@ -12,7 +12,7 @@
 | `Issuer` | 是 | 当前规范 Issuer；不从 Authority 推导 |
 | `AdditionalValidIssuers` | 否 | 迁移期额外接受的 Issuer；去空、去重 |
 | `Audience` | 是 | 当前共享 audience，迁移期保持 `QuantumZhou.microservices` |
-| `AdminAudience` | 否 | Admin AppId 受众兼容窗口（仅 Teacher/Assistant 管理端，见下）；空白视为未配置 |
+| `AdminAudience` | 否 | Admin AppId 受众（Teacher/Assistant 管理端与 Mistake，见下）；可列出多个应用 id（逗号、分号或空白分隔，例如 Ruoyu.Admin 的 `ADMIN` 应用与各 Portal 管理端应用，ADR-0030），每个都须精确匹配；空白视为未配置 |
 | `AdminApiStrictAudience` | 否 | 收紧开关（默认 `false`，见下）：`true` 时 `RuoyuAdminApi` 策略只保留 Admin AppId 受众 scheme，共享受众令牌不再通过管理端；布尔语义由配置绑定判定，非法值启动失败 |
 | `MistakeApiStrictAuth` | 否 | Mistake 入站认证收紧开关（默认 `false`，见下）：`true` 时 Mistake 的 `/api/*` 端点组要求已认证主体；非法值启动失败 |
 | `MistakeApiResourceAuth` | 否 | Mistake 逐资源授权开关（默认 `false`，见下，ADR-0013）：`true` 时在已认证主体之上实施学生归属 + 教职代办的端点 × 主体矩阵；要求 `MistakeApiStrictAuth=true`，否则启动失败；非法值启动失败 |
@@ -88,7 +88,7 @@ SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。�
 
 Teacher Portal 与 Assistant Portal 的管理控制器（`api/admin/*`，实际 Admin 消费方为外部仓库 Ruoyu.Admin 的代理转发）通过 `AddRuoyuAdminAudienceJwtBearer` 额外注册 `RuoyuAdminAudience` JWT Bearer scheme 和 `RuoyuAdminApi` 授权策略。策略按顺序尝试默认共享受众 scheme 与 Admin AppId 受众 scheme，仍统一要求 `role=admin`；两条路径都完整执行既有 Authority/Issuer/JWKS 签名、有效期与 ClockSkew 校验。
 
-- 新受众值来自 `IdentityService:AdminAudience`（部署上取 `register-apps.sh` 签发的 `IDENTITY_APP_ID_ADMIN`；裸键 `IDENTITY_APP_ID_ADMIN` 也可作为配置来源，`AdminAudience` 优先）。只接受精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过。
+- 新受众值来自 `IdentityService:AdminAudience`（部署上取 `register-apps.sh` 签发的 `IDENTITY_APP_ID_ADMIN`；裸键 `IDENTITY_APP_ID_ADMIN` 也可作为配置来源，`AdminAudience` 优先）。它可以列出多个应用 id：Portal 管理端（ADR-0030）以管理员自己的 SignaCore 访问令牌调用 Mistake，令牌受众是该管理端应用，因此 Mistake 须同时列出 `ADMIN` 与管理端应用。只接受逐个精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过。
 - 未配置或空白值时新受众路径失败关闭（该受众令牌一律 401），现有共享受众路径保持可用；不会从 `AppId`/`AppSecret` 或其他键回退。
 - 范围严格限于两个 Portal 的 `[Roles=admin]` 管理端：Admin AppId 不进入默认 JWT 受众，普通 `[Authorize]` 教师/助教业务、身份与回调端点对 Admin AppId 受众令牌仍返回 401。
 - 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。ADR-0008 第 6 条的 Shared 决定由 2026-09-30 修订限定为：仅 ADMIN 应用规划改用独立受众。

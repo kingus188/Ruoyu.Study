@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SignaCore.Client.AspNetCore;
@@ -39,6 +40,8 @@ public static class AdminConsoleServiceCollectionExtensions
         var authority = Blank(settings.Authority) ?? Blank(configuration["IdentityService:Authority"]);
 
         services.AddSingleton(portal);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<AdminConsoleAccessToken>();
         services.AddSignaCoreHostedLogin(options =>
         {
             // Without a console application the Portal still starts; start answers unavailable.

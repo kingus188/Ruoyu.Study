@@ -75,6 +75,31 @@ public sealed class AdminAudienceWindowTests
     }
 
     [Fact]
+    public void AdminScheme_AcceptsEachListedAudienceExactly()
+    {
+        // ADR-0030: Ruoyu.Admin's ADMIN app and the Portal console apps are listed together.
+        using var provider = BuildProvider(new Dictionary<string, string?>
+        {
+            ["IdentityService:AdminAudience"] = $" {AdminAppId}, user-console-app ;teacher-console-app "
+        });
+
+        var parameters = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(RuoyuAdminApiAuthorization.SchemeName).TokenValidationParameters.Clone();
+        parameters.IssuerSigningKeys = [SigningKey];
+
+        parameters.ValidAudiences.Should().Equal(AdminAppId, "user-console-app", "teacher-console-app");
+        foreach (var audience in new[] { AdminAppId, "user-console-app", "teacher-console-app" })
+        {
+            new JwtSecurityTokenHandler().ValidateToken(CreateToken(audience), parameters, out _);
+        }
+        foreach (var audience in new[] { SharedAudience, "user-console", "USER-CONSOLE-APP", $"{AdminAppId},user-console-app" })
+        {
+            var act = () => new JwtSecurityTokenHandler().ValidateToken(CreateToken(audience), parameters, out _);
+            act.Should().Throw<SecurityTokenValidationException>();
+        }
+    }
+
+    [Fact]
     public void AdminScheme_UnconfiguredOrWhitespaceFailsClosed()
     {
         foreach (var value in new string?[] { null, "", " " })

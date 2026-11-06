@@ -39,6 +39,8 @@ Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` 
 - for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET /api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule;
 - a request whose last `X-Forwarded-Proto` value is `https` is treated as HTTPS. The Portal API runs behind its Web nginx over plain HTTP; with a Secure profile the antiforgery system otherwise refuses to issue or check tokens. Only the scheme is taken, never addresses or the host.
 
+`AdminConsoleAccessToken.GetAsync(HttpContext)` returns the signed-in administrator's SignaCore access token from the server-side session (null without a live session). A console forwards it as a Bearer when a domain service must see the administrator themself, as User Portal does for Mistake's administrator-only upload assignment. The token never reaches the browser, and its audience is the console's own application, so the receiving service lists that application id in `IdentityService:AdminAudience`.
+
 A console request body that cannot be bound answers `400 invalid_request` in the envelope instead of the framework's ProblemDetails.
 
 Failures use the Portals' envelope: `401 errorCode=unauthorized`, `403 errorCode=forbidden` or `csrf_invalid`.
