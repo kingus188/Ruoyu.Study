@@ -151,7 +151,7 @@ Mistake 的 `/api` 认证由两个启动快照开关控制（详见 [Mistake Dep
 | `Authority` | 非空绝对 HTTP(S) URI；JWKS 经该 Authority 的 OIDC 发现获取 |
 | `Issuer` | 非空绝对 HTTP(S) URI，与签发方 `jwt.issuer` 一致；可用 `AdditionalValidIssuers` 声明兼容窗口 |
 | `Audience` | 非空；共享受众（如 `QuantumZhou.microservices`） |
-| `AdminAudience` | 可选；精确等于 SignaCore `ADMIN` 应用 AppId，供 Admin AppId 受众 scheme 验证 Ruoyu.Admin 的服务端会话 Bearer；未配置时代码回退读取环境变量 `IDENTITY_APP_ID_ADMIN`。缺省时该 scheme 拒绝一切令牌（fail closed），strict 本身仍可经共享受众 scheme 工作 |
+| `AdminAudience` | 可选；精确等于 SignaCore `ADMIN` 应用 AppId（Mistake 另列各 Portal 管理端应用，空白或逗号分隔，见 ADR-0030），供 Admin AppId 受众 scheme 验证 Ruoyu.Admin 的服务端会话 Bearer；未配置时代码回退读取环境变量 `IDENTITY_APP_ID_ADMIN`。缺省时该 scheme 拒绝一切令牌（fail closed），strict 本身仍可经共享受众 scheme 工作 |
 | `RequireHttpsMetadata` | Authority/Issuer 为 HTTP 时必须显式 false |
 | `ClockSkewSeconds` | 0–300 |
 

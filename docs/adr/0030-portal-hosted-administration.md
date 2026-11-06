@@ -33,7 +33,7 @@ Lexarbor (external) already shows a self-contained alternative: its own host ser
 
 User Portal, Teacher Portal and Assistant Portal each provide an administration console in their existing deployment unit. No new service is added.
 
-Domain services keep their data ownership. A console reaches Student, Mistake and Homework the same way its Portal does today, over the existing service HTTP contracts. Student is **not** merged into User Portal: Teacher Portal, Mistake and other callers depend on Student, and a domain service must not become a dependency of, or be folded into, a browser-facing BFF.
+Domain services keep their data ownership. A console reaches Student, Mistake and Homework over the existing service HTTP contracts. Where a domain service must see the administrator themself (Mistake's administrator-only writes), the console forwards the administrator's own SignaCore access token from its server-side session. That token's audience is the console's own application, so the service lists the console application ids in its administrator audiences (`IdentityService:AdminAudience`, which accepts several ids), next to Ruoyu.Admin's `ADMIN` application while that still runs. Student is **not** merged into User Portal: Teacher Portal, Mistake and other callers depend on Student, and a domain service must not become a dependency of, or be folded into, a browser-facing BFF.
 
 ### 2. Administrators sign in with SignaCore hosted login, as Lexarbor does
 
@@ -50,7 +50,7 @@ Domain services keep their data ownership. A console reaches Student, Mistake an
 | Ruoyu.Admin capability | New home | Data owner (unchanged) |
 |---|---|---|
 | Student profiles, grades, Account Mapping, Open Subjects, Identity account search for linking | User Portal console | Learner (Student service); accounts in SignaCore |
-| Upload Record handling: list, preview, reset status, assign, rotate, remove image, analyze | User Portal console | Learner (Student service); assignment and analysis by Mistake Learning |
+| Upload Record handling: list, preview, reset status, assign, rotate, remove image | User Portal console | Learner (Student service); assignment by Mistake Learning |
 | Mistake Item query, edit, submit | Teacher Portal console | Mistake Learning |
 | Teacher administration and Identity account search | Teacher Portal console | Teaching Staff |
 | Assistant administration and Identity account search | Assistant Portal console | Teaching Staff |
@@ -63,6 +63,9 @@ All three consoles admit the same administrators, so this placement decides only
 - **"待办与概况" dashboard**: no per-Portal replacement.
 - **Legacy upload cleanup** (`legacy-check` / `legacy-clean`).
 - **`migrate-images`**: already a no-op, because the Mistake polling worker moves images itself.
+- **Manual upload analysis** (Ruoyu.Admin's `analyze`): already answered 501, because analysis moved to Mistake's polling worker. Setting a record back to 待处理 in the console hands it to that worker again.
+
+Upload assignment uses Mistake's managed (source-intake) form when Mistake's intake is on, and otherwise the legacy form, as Ruoyu.Admin did without its managed mode; only the managed form makes a resubmission idempotent.
 - **Ruoyu.Admin's own database-hosted settings** (`AppSettings`), which configure only Ruoyu.Admin.
 
 ### 5. StorageReferences v1 is retired in two steps
@@ -76,7 +79,7 @@ The only consumer of [StorageReferences v1](../integrations/StorageReferences.md
 
 1. Build the shared console authentication and layout, then the three consoles with the capabilities in section 3. Ruoyu.Admin keeps running meanwhile, and the Teacher and Assistant Portal `/api/admin/*` endpoints keep accepting its administrator token.
 2. Move end-to-end coverage to the consoles: `tests/e2e/cases/04-admin-bind-student.py` binds a student through the User Portal console, and the administrator session helper `tests/e2e/lib/admin_session.py` (covered by `tests/e2e/test_admin_session.py`) signs in to a console instead of Ruoyu.Admin.
-3. Stop Ruoyu.Admin. Remove it from deployment scripts, the deployment order and the `ruoyu_admin` database provisioning. Remove the `ADMIN` SignaCore application, and remove the `RuoyuAdminApiAuthorization` policy together with the Portal endpoints that only Ruoyu.Admin called. Turn StorageReferences off (section 5, step 1).
+3. Stop Ruoyu.Admin. Remove it from deployment scripts, the deployment order and the `ruoyu_admin` database provisioning. Remove the `ADMIN` SignaCore application and its id from every `AdminAudience` list, and remove the Teacher and Assistant Portal endpoints that only Ruoyu.Admin called together with their use of the `RuoyuAdminApiAuthorization` policy. The admin-audience JWT scheme itself stays wherever a console forwards its administrator token (Mistake). Turn StorageReferences off (section 5, step 1).
 4. Remove StorageReferences (section 5, step 2) and archive the Ruoyu.Admin repository.
 
 `PROJECT.md`, `CONTEXT-MAP.md` and the deployment documentation describe current facts. Each step updates them when it lands, not before.

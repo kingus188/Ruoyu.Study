@@ -71,14 +71,14 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
 
         // Exact match only: wildcards, self-reported headers and role-only
         // bypasses are not accepted anywhere on this path.
-        var adminAudience = identityOptions.GetAdminAudience();
+        var adminAudiences = identityOptions.GetAdminAudiences();
 
         // Strict mode without a usable admin audience leaves no viable
         // management path at all (the shared scheme is dropped and the admin
         // scheme rejects everything), which can only be a configuration
         // error: fail startup instead of serving a silent all-401 surface.
         // The message deliberately references configuration keys only.
-        if (identityOptions.AdminApiStrictAudience && adminAudience is null)
+        if (identityOptions.AdminApiStrictAudience && adminAudiences.Count == 0)
         {
             throw new OptionsValidationException(
                 IdentityAuthenticationOptions.SectionName,
@@ -100,7 +100,13 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
                     nameClaimType: consumerOptions.NameClaimType,
                     roleClaimType: consumerOptions.RoleClaimType,
                     // Null AdminAudience means unconfigured: reject every token.
-                    audienceOverride: adminAudience ?? string.Empty);
+                    audienceOverride: adminAudiences.Count == 0 ? string.Empty : adminAudiences[0]);
+                if (adminAudiences.Count > 1)
+                {
+                    // Several exact application ids (ADMIN and the Portal consoles, ADR-0030).
+                    options.TokenValidationParameters.ValidAudience = null;
+                    options.TokenValidationParameters.ValidAudiences = adminAudiences;
+                }
             });
 
         services.AddAuthorization(options => options.AddPolicy(

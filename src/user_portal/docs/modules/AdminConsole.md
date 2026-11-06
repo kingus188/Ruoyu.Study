@@ -4,7 +4,7 @@ User Portal hosts the administration console for the student side of the platfor
 
 ## Current scope
 
-The console has one area so far, **学生** (students). Upload Record handling moves here from Ruoyu.Admin in a later change.
+The console has two areas: **学生** (students) and **上传记录** (Upload Records). Both replace Ruoyu.Admin screens.
 
 ### Students
 
@@ -26,6 +26,32 @@ Failures use the console envelope: `400 invalid_request` (the console's own chec
 
 The account lookups call the Identity gateway (`/api/gateway/users/search`, `/api/gateway/users/batch`) with User Portal's own `IdentityService` AppId and AppSecret in `X-Admin-AppId` / `X-Admin-AppSecret`, as Teacher Portal's account search does ([PD-004](../../../../docs/pending-decisions.md) covers that protocol). SignaCore's gateway admits any registered application with a valid AppId and AppSecret, so no extra grant is needed; it also means a leak of User Portal's AppSecret now exposes account search, as it already did for Teacher Portal's.
 
+### Upload Records
+
+Student owns the records (Learner context); Mistake Learning owns the mistake items created from them.
+
+| Console route | What it does |
+|---|---|
+| `GET /api/console/uploads?status&studentId&page&pageSize` | One page from Student's `/api/uploads`, newest first, with each student's name (read at most 6 at a time; an unreadable name shows the id). |
+| `GET /api/console/uploads/{studentId}/{recordId}` | The record with its images (path, type, rotation), comments, return reason and content revision. Images load through the Portal's existing `/api/image?path=` redirect: Student's `size=medium` thumbnail in the grid, `size=full` for the original. Only images of type `mistake` can be selected for assignment. |
+| `POST …/reset-status` | Sets Student's status to 待处理 (1), 处理中 (2) or 已退回 (5). 待处理 and 处理中 both hand the record to Mistake's automatic processing again. |
+| `POST …/rotate` | Rotates one image by 90, 180 or 270 degrees; the body carries the image path the page showed (`expectedPath`). Student writes a rotated copy, so the record's content changes. |
+| `DELETE …/images/{index}?path=` | Removes one image, named by position and the path the page showed; removing the last one deletes the record. |
+| `POST …/assign` | Creates mistake items from groups of images (1–10 groups, up to 100 positions each; each has a request key, subject, grade, image positions and optional comments). |
+
+Rotate and remove read the record first and answer `409 record_changed` when the image at that position is no longer the one the page showed.
+
+**Assignment.** The page sends the content revision its groups were built against; whenever a reload shows a different revision, it drops every unsent group and selection. The console reads the record again, refuses with `409 record_changed` if the revision differs or a position is out of range, and with `400` if a position is not a `mistake` image, all before the first group is sent. It then calls Mistake's administrator-only `POST /api/mistakes/upload` once per group. The Bearer is the administrator's own SignaCore access token from the console session (`AdminConsoleAccessToken`), so Mistake records who created the items.
+
+- **Managed form** (`expectedContentRevision`, `requestKey`, `imagePaths`), used while Mistake's source intake is on (`Mistake:SourceIntake:Enabled=true` with its prerequisites, see Mistake's deployment page). A resubmission with the same request keys cannot create a group twice.
+- **Legacy form** (paths only), used for the rest of the request after Mistake answers `503 intake_disabled`, as Ruoyu.Admin did without managed mode. It is not idempotent: if an answer is lost, resubmitting can create a group twice. The answer's `mode` says which form was used.
+
+Groups after a failed one are not attempted. Each group answers `created`, `not_authorized`, `rejected` (with Mistake's `errorKind`, shown as a specific message), `unavailable` or `not_attempted`; the page keeps the request keys for a resubmission.
+
+Mistake must accept the token: its audience is the console's own SignaCore application, so Mistake's `IdentityService:AdminAudience` has to list the console application id (see [Deployment](#deployment)). Otherwise every group answers `not_authorized`; `errorKind=authentication_required` means Mistake has no identity trust configured at all.
+
+A record Student has frozen for Mistake's processing answers `409 source_frozen`; rotating an image while the record is 处理中 is refused.
+
 ## Where it lives
 
 - Page: `/console/` on User Web, a separate Vite entry (`frontend/console/index.html` → `src/console/`), so student bundles never load console code. User Web's nginx serves it with `no-store`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
@@ -40,11 +66,13 @@ The console needs its own SignaCore application, separate from the User Portal a
 2. `rebuild-and-test.sh` passes those credentials to `src/user_portal/start-api.sh` with the first registered URIs (or `USER_CONSOLE_REDIRECT_URI` / `USER_CONSOLE_POST_LOGOUT_URI` when set). Without a callback it passes no console client at all, so exported credentials alone can never stop the API from starting; `register-apps.sh` likewise hands off empty console credentials when it skipped the app.
 3. `start-api.sh` sets `AdminConsole__ClientId`, `AdminConsole__ClientSecret`, `AdminConsole__RedirectUri` and `AdminConsole__PostLogoutRedirectUri`, and `AdminConsole__Authority` from `USER_CONSOLE_AUTHORITY` when SignaCore's browser-facing issuer differs from `IdentityService:Authority`. Run on its own, a client id without its secret or redirect URI stops the script before the container changes.
 4. Give the administrators the `admin` role in SignaCore.
+5. For upload assignment, start Mistake with the console application in its administrator audiences: `rebuild-and-test.sh` exports `MISTAKE_ADMIN_AUDIENCES` from `IDENTITY_APP_ID_ADMIN` and `IDENTITY_APP_ID_USER_CONSOLE`, and `src/services/ruoyu.mistake/start.sh` passes it as `IdentityService__AdminAudience`.
 
 Without the application the Portal runs normally and the console says sign-in is not configured.
 
 ## Verification
 
-- `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj --filter "AdminConsoleWiringTests|ConsoleStudentsTests"`: the Portal's wiring (anonymous session, unconfigured sign-in, end-user Bearer rejected on console routes) and the student routes against a faked Student service and Identity gateway.
+- `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj --filter "AdminConsoleWiringTests|ConsoleStudentsTests|ConsoleUploadsTests"`: the Portal's wiring (anonymous session, unconfigured sign-in, end-user Bearer rejected on console routes), the student routes against a faked Student service and Identity gateway, and the upload routes against faked Student and Mistake services, including assignment with the session's access token.
 - `python3 tests/deployment/test-user-console-input.py`: the start script and the deployment caller.
+- `python3 tests/deployment/test-mistake-admin-audience.py`: Mistake's start script passes the administrator audiences.
 - The shared library's own tests are listed on its page.
