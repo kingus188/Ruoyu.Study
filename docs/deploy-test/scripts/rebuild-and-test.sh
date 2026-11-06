@@ -345,7 +345,7 @@ echo "--- 3.3 启动微服务 ---"
 # Portal console applications (ADR-0030). A console skipped by register-apps.sh hands off an
 # empty id, so only registered applications are listed.
 if [ -z "${MISTAKE_ADMIN_AUDIENCES:-}" ]; then
-    MISTAKE_ADMIN_AUDIENCES="$(echo ${IDENTITY_APP_ID_ADMIN:-} ${IDENTITY_APP_ID_USER_CONSOLE:-})"
+    MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_ADMIN:-} ${IDENTITY_APP_ID_USER_CONSOLE:-}"
 fi
 export MISTAKE_ADMIN_AUDIENCES
 MICROSERVICES=(

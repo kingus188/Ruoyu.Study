@@ -100,6 +100,18 @@ public sealed class AdminAudienceWindowTests
     }
 
     [Fact]
+    public void StrictMode_WithOnlySeparators_FailsAtStartup()
+    {
+        var act = () => BuildProvider(new Dictionary<string, string?>
+        {
+            ["IdentityService:AdminAudience"] = " , ;",
+            ["IdentityService:AdminApiStrictAudience"] = "true",
+        });
+
+        act.Should().Throw<OptionsValidationException>();
+    }
+
+    [Fact]
     public void AdminScheme_UnconfiguredOrWhitespaceFailsClosed()
     {
         foreach (var value in new string?[] { null, "", " " })

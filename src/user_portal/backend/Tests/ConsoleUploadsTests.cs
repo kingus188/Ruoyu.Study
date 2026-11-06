@@ -68,7 +68,7 @@ public sealed class ConsoleUploadsTests : IDisposable
         var data = (await Body(response)).GetProperty("data");
         Assert.Equal(Revision, data.GetProperty("contentRevision").GetString());
         Assert.Equal("uploads/a.jpg", data.GetProperty("images")[0].GetProperty("path").GetString());
-        Assert.Equal(90, data.GetProperty("images")[1].GetProperty("rotation").GetInt32());
+        Assert.Equal("mistake", data.GetProperty("images")[1].GetProperty("type").GetString());
     }
 
     [Theory]
@@ -98,28 +98,44 @@ public sealed class ConsoleUploadsTests : IDisposable
     [Fact]
     public async Task Rotate_AcceptsOnlyQuarterTurns_AndExplainsAFrozenRecord()
     {
-        using (var bad = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 45 }))
+        using (var bad = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 45, expectedPath = "uploads/a.jpg" }))
             Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Empty(_factory.Student.Requests);
 
-        _factory.Student.Respond = _ => Status(HttpStatusCode.Conflict);
-        using var frozen = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 270 });
+        _factory.Student.Respond = r => r.Method == HttpMethod.Get ? Ok(Record(StudentId)) : Status(HttpStatusCode.Conflict);
+        using var frozen = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 270, expectedPath = "uploads/a.jpg" });
 
         Assert.Equal(HttpStatusCode.Conflict, frozen.StatusCode);
         Assert.Equal("source_frozen", (await Body(frozen)).GetProperty("errorCode").GetString());
-        Assert.Equal(270, JsonDocument.Parse(_factory.Student.Requests.Single().Body!).RootElement.GetProperty("rotation").GetInt32());
+        Assert.Equal(270, JsonDocument.Parse(_factory.Student.Requests.Single(r => r.Method == HttpMethod.Post).Body!).RootElement.GetProperty("rotation").GetInt32());
+    }
+
+    [Fact]
+    public async Task RotateAndRemove_RefuseAnImageThatIsNoLongerThere()
+    {
+        _factory.Student.Respond = _ => Ok(Record(StudentId));
+
+        using var rotate = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 90, expectedPath = "uploads/b.jpg" });
+        using var remove = await Admin(HttpMethod.Delete, $"/api/console/uploads/{StudentId}/{RecordId}/images/5?path=uploads%2Fa.jpg");
+
+        Assert.Equal(HttpStatusCode.Conflict, rotate.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, remove.StatusCode);
+        Assert.Equal("record_changed", (await Body(remove)).GetProperty("errorCode").GetString());
+        Assert.All(_factory.Student.Requests, r => Assert.Equal(HttpMethod.Get, r.Method));
     }
 
     [Fact]
     public async Task RemoveImage_ReportsWhetherTheRecordIsGone()
     {
-        _factory.Student.Respond = _ => Ok(new { success = true, message = "", recordDeleted = true, remainingImageCount = 0 });
+        _factory.Student.Respond = r => r.Method == HttpMethod.Get
+            ? Ok(Record(StudentId))
+            : Ok(new { success = true, message = "", recordDeleted = true, remainingImageCount = 0 });
 
-        using var response = await Admin(HttpMethod.Delete, $"/api/console/uploads/{StudentId}/{RecordId}/images/1");
+        using var response = await Admin(HttpMethod.Delete, $"/api/console/uploads/{StudentId}/{RecordId}/images/1?path=uploads%2Fb.jpg");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True((await Body(response)).GetProperty("data").GetProperty("recordDeleted").GetBoolean());
-        Assert.Equal($"/api/students/{StudentId}/uploads/{RecordId}/images/1", _factory.Student.Requests.Single().Path);
+        Assert.Equal($"/api/students/{StudentId}/uploads/{RecordId}/images/1", _factory.Student.Requests.Single(r => r.Method == HttpMethod.Delete).Path);
     }
 
     [Fact]
@@ -155,6 +171,81 @@ public sealed class ConsoleUploadsTests : IDisposable
         Assert.Equal(RecordId, body.GetProperty("sourceUploadId").GetString());
         Assert.Equal(["uploads/b.jpg", "uploads/a.jpg"], body.GetProperty("imagePaths").EnumerateArray().Select(p => p.GetString()));
         Assert.Equal(JsonValueKind.Null, body.GetProperty("rootCause").ValueKind);
+    }
+
+    [Fact]
+    public async Task Assign_FallsBackToTheLegacyForm_WhileMistakeIntakeIsOff()
+    {
+        _factory.Student.Respond = _ => Ok(Record(StudentId));
+        _factory.Mistake.Respond = r => r.Content!.ReadAsStringAsync().Result.Contains("requestKey")
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"success\":false,\"errorKind\":\"intake_disabled\"}", Encoding.UTF8, "application/json") }
+            : Json(new { success = true, data = new { success = true, createdItemIds = new[] { "legacy-item" } } });
+
+        using var response = await SignedInWrite(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/assign", new
+        {
+            contentRevision = Revision,
+            groups = new object[]
+            {
+                new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 0 } },
+                new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 1 } },
+            },
+        });
+
+        var data = (await Body(response)).GetProperty("data");
+        Assert.True(data.GetProperty("completed").GetBoolean());
+        Assert.Equal("legacy", data.GetProperty("mode").GetString());
+        // One managed attempt, then the legacy form for that group and the next.
+        var bodies = _factory.Mistake.Requests.Select(r => JsonDocument.Parse(r.Body!).RootElement).ToList();
+        Assert.Equal(3, bodies.Count);
+        Assert.True(bodies[0].TryGetProperty("requestKey", out _));
+        Assert.False(bodies[1].TryGetProperty("requestKey", out _));
+        Assert.False(bodies[2].TryGetProperty("expectedContentRevision", out _));
+        Assert.Equal("uploads/b.jpg", bodies[2].GetProperty("imagePaths")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Assign_ReportsAStudentConflictAsARejection()
+    {
+        _factory.Student.Respond = _ => Ok(Record(StudentId));
+        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            Content = new StringContent("{\"success\":false,\"errorKind\":\"student_conflict\"}", Encoding.UTF8, "application/json"),
+        };
+
+        using var response = await SignedInWrite(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/assign", new
+        {
+            contentRevision = Revision,
+            groups = new object[] { new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 0 } } },
+        });
+
+        var group = (await Body(response)).GetProperty("data").GetProperty("groups")[0];
+        Assert.Equal("rejected", group.GetProperty("state").GetString());
+        Assert.Equal("student_conflict", group.GetProperty("errorKind").GetString());
+    }
+
+    [Fact]
+    public async Task Assign_ChecksEveryGroupBeforeSendingAny()
+    {
+        _factory.Student.Respond = _ => Ok(Record(StudentId, answerImage: true));
+
+        using var outOfRange = await SignedInWrite(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/assign", new
+        {
+            contentRevision = Revision,
+            groups = new object[]
+            {
+                new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 0 } },
+                new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 9 } },
+            },
+        });
+        using var notMistake = await SignedInWrite(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/assign", new
+        {
+            contentRevision = Revision,
+            groups = new object[] { new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 1 } } },
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, outOfRange.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, notMistake.StatusCode);
+        Assert.Empty(_factory.Mistake.Requests);
     }
 
     [Fact]
@@ -264,10 +355,10 @@ public sealed class ConsoleUploadsTests : IDisposable
     private static async Task<JsonElement> Body(HttpResponseMessage response)
         => await response.Content.ReadFromJsonAsync<JsonElement>();
 
-    private static object Record(string studentId, string revision = Revision) => new
+    private static object Record(string studentId, string revision = Revision, bool answerImage = false) => new
     {
         id = RecordId, studentId, status = 1, contentRevision = revision,
-        imageEntries = new[] { new { path = "uploads/a.jpg", type = "mistake" }, new { path = "uploads/b.jpg", type = "mistake" } },
+        imageEntries = new[] { new { path = "uploads/a.jpg", type = "mistake" }, new { path = "uploads/b.jpg", type = answerImage ? "answer" : "mistake" } },
         imageRotations = new[] { 0, 90 }, comments = "第 3 题", returnReason = "", createdAt = "2026-11-06T01:02:03Z", updatedAt = "",
     };
 

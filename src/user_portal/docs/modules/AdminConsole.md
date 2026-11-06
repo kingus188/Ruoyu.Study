@@ -33,15 +33,22 @@ Student owns the records (Learner context); Mistake Learning owns the mistake it
 | Console route | What it does |
 |---|---|
 | `GET /api/console/uploads?status&studentId&page&pageSize` | One page from Student's `/api/uploads`, newest first, with each student's name (read at most 6 at a time; an unreadable name shows the id). |
-| `GET /api/console/uploads/{studentId}/{recordId}` | The record with its images (path, type, rotation), comments, return reason and content revision. Images load through the Portal's existing `/api/image?path=` redirect: a thumbnail, or `size=full` for the original. |
-| `POST …/reset-status` | Sets Student's status to 待处理 (1), 处理中 (2) or 已退回 (5). 待处理 hands the record to Mistake's automatic processing again. |
-| `POST …/rotate` | Rotates one image by 90, 180 or 270 degrees. Student writes a rotated copy, so the record's content changes. |
-| `DELETE …/images/{index}` | Removes one image; removing the last one deletes the record. |
-| `POST …/assign` | Creates mistake items from groups of images (1–20 groups; each has a request key, subject, grade, image positions and optional comments). |
+| `GET /api/console/uploads/{studentId}/{recordId}` | The record with its images (path, type, rotation), comments, return reason and content revision. Images load through the Portal's existing `/api/image?path=` redirect: Student's `size=medium` thumbnail in the grid, `size=full` for the original. Only images of type `mistake` can be selected for assignment. |
+| `POST …/reset-status` | Sets Student's status to 待处理 (1), 处理中 (2) or 已退回 (5). 待处理 and 处理中 both hand the record to Mistake's automatic processing again. |
+| `POST …/rotate` | Rotates one image by 90, 180 or 270 degrees; the body carries the image path the page showed (`expectedPath`). Student writes a rotated copy, so the record's content changes. |
+| `DELETE …/images/{index}?path=` | Removes one image, named by position and the path the page showed; removing the last one deletes the record. |
+| `POST …/assign` | Creates mistake items from groups of images (1–10 groups, up to 100 positions each; each has a request key, subject, grade, image positions and optional comments). |
 
-**Assignment.** The page sends the content revision it showed. The console reads the record again, refuses with `409 record_changed` if the revision differs, maps positions to the current image paths, and calls Mistake's administrator-only `POST /api/mistakes/upload` once per group in its managed form (`expectedContentRevision`, `requestKey`, `imagePaths`). The Bearer is the administrator's own SignaCore access token from the console session (`AdminConsoleAccessToken`), so Mistake records who created the items. Groups after a failed one are not attempted; each group answers `created`, `not_authorized`, `rejected`, `unavailable` or `not_attempted`, and the page keeps the request keys, so resubmitting the remaining groups cannot create a group twice.
+Rotate and remove read the record first and answer `409 record_changed` when the image at that position is no longer the one the page showed.
 
-Mistake must accept the token: its audience is the console's own SignaCore application, so Mistake's `IdentityService:AdminAudience` has to list the console application id (see [Deployment](#deployment)). Otherwise every group answers `not_authorized`.
+**Assignment.** The page sends the content revision its groups were built against; whenever a reload shows a different revision, it drops every unsent group and selection. The console reads the record again, refuses with `409 record_changed` if the revision differs or a position is out of range, and with `400` if a position is not a `mistake` image, all before the first group is sent. It then calls Mistake's administrator-only `POST /api/mistakes/upload` once per group. The Bearer is the administrator's own SignaCore access token from the console session (`AdminConsoleAccessToken`), so Mistake records who created the items.
+
+- **Managed form** (`expectedContentRevision`, `requestKey`, `imagePaths`), used while Mistake's source intake is on (`Mistake:SourceIntake:Enabled=true` with its prerequisites, see Mistake's deployment page). A resubmission with the same request keys cannot create a group twice.
+- **Legacy form** (paths only), used for the rest of the request after Mistake answers `503 intake_disabled`, as Ruoyu.Admin did without managed mode. It is not idempotent: if an answer is lost, resubmitting can create a group twice. The answer's `mode` says which form was used.
+
+Groups after a failed one are not attempted. Each group answers `created`, `not_authorized`, `rejected` (with Mistake's `errorKind`, shown as a specific message), `unavailable` or `not_attempted`; the page keeps the request keys for a resubmission.
+
+Mistake must accept the token: its audience is the console's own SignaCore application, so Mistake's `IdentityService:AdminAudience` has to list the console application id (see [Deployment](#deployment)). Otherwise every group answers `not_authorized`; `errorKind=authentication_required` means Mistake has no identity trust configured at all.
 
 A record Student has frozen for Mistake's processing answers `409 source_frozen`; rotating an image while the record is 处理中 is refused.
 

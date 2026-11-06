@@ -21,7 +21,7 @@
             </select>
           </label>
           <button type="button" class="cx-btn" :disabled="busy || targetStatus === detail.status" @click="resetStatus">设为此状态</button>
-          <span class="cx-muted">设为“待处理”会让错题服务重新自动处理这条记录。</span>
+          <span class="cx-muted">设为“待处理”或“处理中”都会交给错题服务自动处理。</span>
         </div>
 
         <h3 class="section">图片（{{ detail.images.length }} 张）</h3>
@@ -31,11 +31,13 @@
               <img :src="imageUrl(image.path)" :alt="`第 ${image.index + 1} 张`" loading="lazy">
             </a>
             <figcaption>
-              <label class="pick"><input v-model="picked" type="checkbox" :value="image.index">第 {{ image.index + 1 }} 张</label>
+              <label class="pick" :title="isMistakeImage(image) ? undefined : '不是错题图片，不能分配'">
+                <input v-model="picked" type="checkbox" :value="image.index" :disabled="!isMistakeImage(image)">第 {{ image.index + 1 }} 张
+              </label>
               <span class="image-actions">
-                <button type="button" class="cx-link" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向左转`" @click="rotate(image.index, 270)">左转</button>
-                <button type="button" class="cx-link" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向右转`" @click="rotate(image.index, 90)">右转</button>
-                <button type="button" class="cx-link cx-link-danger" :disabled="busy" :aria-label="`删除第 ${image.index + 1} 张`" @click="removing = image.index">删除</button>
+                <button type="button" class="cx-link" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向左转`" @click="rotate(image, 270)">左转</button>
+                <button type="button" class="cx-link" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向右转`" @click="rotate(image, 90)">右转</button>
+                <button type="button" class="cx-link cx-link-danger" :disabled="busy" :aria-label="`删除第 ${image.index + 1} 张`" @click="removing = image">删除</button>
               </span>
             </figcaption>
           </figure>
@@ -60,7 +62,7 @@
           <div>
             <strong>第 {{ i + 1 }} 组 · {{ optionLabel(options?.subjects ?? [], group.subject) }} · {{ optionLabel(options?.grades ?? [], group.grade) }}</strong>
             <span class="cx-muted">图片 {{ group.imageIndices.map(n => n + 1).join('、') }}<template v-if="group.comments"> · {{ group.comments }}</template></span>
-            <span v-if="group.state" class="group-state" :class="group.state === 'created' ? 'ok' : 'bad'">{{ assignStateMessage(group.state) }}</span>
+            <span v-if="group.state" class="group-state" :class="group.state === 'created' ? 'ok' : 'bad'">{{ assignStateMessage(group.state, group.errorKind) }}</span>
           </div>
           <button v-if="group.state !== 'created'" type="button" class="cx-link cx-link-danger" :disabled="busy" @click="groups.splice(i, 1)">移除</button>
         </div>
@@ -79,7 +81,7 @@
   </ConsoleDialog>
 
   <ConsoleDialog :open="removing !== null" title="删除图片" width="420px" :locked="busy" @close="removing = null">
-    <p>确定从这条记录里删除第 {{ (removing ?? 0) + 1 }} 张图片吗？删除后无法恢复；如果这是最后一张，整条记录也会被删除。</p>
+    <p>确定从这条记录里删除第 {{ (removing?.index ?? 0) + 1 }} 张图片吗？删除后无法恢复；如果这是最后一张，整条记录也会被删除。</p>
     <template #footer>
       <button type="button" class="cx-btn" :disabled="busy" @click="removing = null">取消</button>
       <button type="button" class="cx-btn cx-btn-danger" :disabled="busy" @click="removeImage">{{ busy ? '正在删除…' : '删除' }}</button>
@@ -93,8 +95,8 @@ import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import { optionLabel, type ConsoleOption } from './students'
 import {
-  RESETTABLE_STATUSES, assignStateMessage, formatDateTime, imageUrl, uploadStatusLabel,
-  type AssignGroup, type ConsoleUploadDetail, type ConsoleUploadRow,
+  RESETTABLE_STATUSES, assignStateMessage, formatDateTime, imageUrl, isMistakeImage, uploadStatusLabel,
+  type AssignGroup, type ConsoleUploadDetail, type ConsoleUploadImage, type ConsoleUploadRow,
 } from './uploads'
 
 const props = defineProps<{ api: ConsoleApi, record: ConsoleUploadRow | null }>()
@@ -110,7 +112,9 @@ const targetStatus = ref(1)
 const picked = ref<number[]>([])
 const groups = ref<AssignGroup[]>([])
 const draft = reactive({ subject: 0, grade: 0, comments: '' })
-const removing = ref<number | null>(null)
+const removing = ref<ConsoleUploadImage | null>(null)
+// The content revision the pending groups were built against; they mean nothing on another revision.
+let groupsRevision: string | null = null
 let sequence = 0
 
 const pending = computed(() => groups.value.filter(g => g.state !== 'created'))
@@ -123,13 +127,14 @@ watch(() => props.record, (record) => {
   message.value = ''
   picked.value = []
   groups.value = []
+  groupsRevision = null
   removing.value = null
   if (!record) return
   void load()
   if (!options.value) {
     props.api.get<{ grades: ConsoleOption[], subjects: ConsoleOption[] }>('/api/console/students/options')
       .then(o => { options.value = o })
-      .catch(() => { /* subject and grade lists stay empty; the load message covers outages */ })
+      .catch(e => { show(`学科和年级列表没有加载：${consoleErrorMessage(e)}`, 'error') })
   }
 })
 
@@ -143,10 +148,18 @@ async function load() {
   try {
     const data = await props.api.get<ConsoleUploadDetail>(base())
     if (current !== sequence) return
+    const changed = detail.value !== null && detail.value.contentRevision !== data.contentRevision
     detail.value = data
+    loadFailed.value = false
     targetStatus.value = RESETTABLE_STATUSES.includes(data.status) ? data.status : 1
-    // Image positions may have shifted; a stale selection must not survive a reload.
-    picked.value = picked.value.filter(i => i < data.images.length)
+    if (changed) {
+      // Positions may now mean other images: selections and unsent groups are dropped.
+      picked.value = []
+      const dropped = groups.value.filter(g => g.state !== 'created').length
+      groups.value = groups.value.filter(g => g.state === 'created')
+      groupsRevision = null
+      if (dropped > 0) show(`记录内容已经变化，${dropped} 个未提交的分组已清空，请重新选择图片`, 'warn')
+    }
   } catch (e) {
     if (current !== sequence) return
     loadFailed.value = true
@@ -157,8 +170,10 @@ async function load() {
 async function run(action: () => Promise<string | null>) {
   busy.value = true
   try {
+    message.value = ''
     const done = await action()
-    if (done) show(done, 'ok')
+    // A warning from the reload (dropped groups, failed load) stays visible.
+    if (done && !message.value) show(done, 'ok')
   } catch (e) {
     show(consoleErrorMessage(e), 'error')
   } finally {
@@ -175,35 +190,34 @@ function resetStatus() {
   })
 }
 
-function rotate(index: number, rotation: number) {
+function rotate(image: ConsoleUploadImage, rotation: number) {
   void run(async () => {
-    await props.api.post(`${base()}/rotate`, { imageIndex: index, rotation })
+    await props.api.post(`${base()}/rotate`, { imageIndex: image.index, rotation, expectedPath: image.path })
     await load()
-    return `第 ${index + 1} 张已旋转`
+    return `第 ${image.index + 1} 张已旋转`
   })
 }
 
 function removeImage() {
-  const index = removing.value
-  if (index === null) return
+  const image = removing.value
+  if (image === null) return
   void run(async () => {
-    const result = await props.api.del<{ recordDeleted: boolean }>(`${base()}/images/${index}`)
+    const result = await props.api.del<{ recordDeleted: boolean }>(`${base()}/images/${image.index}?path=${encodeURIComponent(image.path)}`)
     removing.value = null
     if (result.recordDeleted) {
       emit('changed', '最后一张图片已删除，整条记录也已删除', true)
       return null
     }
-    picked.value = []
-    groups.value = groups.value.filter(g => g.state === 'created')
     await load()
-    emit('changed', `已删除第 ${index + 1} 张图片`, false)
-    return `已删除第 ${index + 1} 张图片，未提交的分组已清空`
+    emit('changed', `已删除第 ${image.index + 1} 张图片`, false)
+    return `已删除第 ${image.index + 1} 张图片`
   })
 }
 
 function addGroup() {
   if (picked.value.length === 0) { show('请先勾选图片', 'error'); return }
   if (!draft.subject || !draft.grade) { show('请选择学科和年级', 'error'); return }
+  if (groups.value.every(g => g.state === 'created')) groupsRevision = detail.value?.contentRevision ?? null
   groups.value.push({
     requestKey: crypto.randomUUID(),
     subject: draft.subject,
@@ -221,16 +235,19 @@ function assign() {
   if (!current) return
   const sending = pending.value
   void run(async () => {
-    const result = await props.api.post<{ completed: boolean, groups: Array<{ requestKey: string, state: AssignGroup['state'] }> }>(
+    const result = await props.api.post<{ completed: boolean, groups: Array<{ requestKey: string, state: AssignGroup['state'], errorKind: string | null }> }>(
       `${base()}/assign`,
       {
-        contentRevision: current.contentRevision,
+        contentRevision: groupsRevision ?? current.contentRevision,
         // The same request keys on a retry let Mistake recognise groups it already created.
         groups: sending.map(g => ({ requestKey: g.requestKey, subject: g.subject, grade: g.grade, imageIndices: g.imageIndices, comments: g.comments || null })),
       })
     for (const outcome of result.groups) {
       const group = groups.value.find(g => g.requestKey === outcome.requestKey)
-      if (group) group.state = outcome.state
+      if (group) {
+        group.state = outcome.state
+        group.errorKind = outcome.errorKind
+      }
     }
     emit('changed', result.completed ? '错题已创建' : '部分分组没有创建成功', false)
     if (result.completed) return `已创建 ${sending.length} 组错题`

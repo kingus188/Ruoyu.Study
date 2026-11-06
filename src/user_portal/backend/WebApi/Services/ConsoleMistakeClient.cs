@@ -7,10 +7,12 @@ namespace WebApi.Services;
 public enum ConsoleAssignOutcome
 {
     Created,
-    /// <summary>Mistake did not accept the administrator (401/403): its AdminAudience lacks this console.</summary>
+    /// <summary>Mistake did not accept the administrator (401/403).</summary>
     NotAuthorized,
-    /// <summary>The record changed since it was read (409), or the request was refused (400).</summary>
+    /// <summary>Mistake refused this group (400/403 student_conflict/404/409); <c>ErrorKind</c> says why.</summary>
     Rejected,
+    /// <summary>Mistake's source intake is switched off (503 intake_disabled): only the legacy form works.</summary>
+    IntakeDisabled,
     Unavailable,
 }
 
@@ -18,10 +20,11 @@ public sealed record ConsoleAssignResult(ConsoleAssignOutcome Outcome, IReadOnly
 
 /// <summary>
 /// Creates mistake items from an Upload Record for the console (ADR-0030), through Mistake's
-/// administrator-only <c>POST /api/mistakes/upload</c> in its managed form: the record's content
-/// revision and a request key make a retry idempotent and a stale page fail instead of creating
-/// items from images that changed. The administrator's own SignaCore access token is the Bearer,
-/// so Mistake records who created the items.
+/// administrator-only <c>POST /api/mistakes/upload</c>. The managed form (Mistake's source intake)
+/// carries the record's content revision and a request key, so a retry is idempotent and a
+/// stale page fails instead of creating items from images that changed. While Mistake's intake
+/// is switched off only the legacy form (paths only, not idempotent) is accepted, as in
+/// Ruoyu.Admin. The administrator's own SignaCore access token is the Bearer.
 /// </summary>
 public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistakeClient> logger)
 {
@@ -29,11 +32,10 @@ public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistake
 
     public async Task<ConsoleAssignResult> SubmitAsync(
         string accessToken, Guid studentId, Guid recordId, Guid contentRevision, Guid requestKey,
-        int subject, int grade, IReadOnlyList<string> imagePaths, string? comments, CancellationToken ct)
+        int subject, int grade, IReadOnlyList<string> imagePaths, string? comments, bool managed, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/mistakes/upload")
-        {
-            Content = JsonContent.Create(new
+        object payload = managed
+            ? new
             {
                 expectedContentRevision = contentRevision,
                 requestKey,
@@ -43,7 +45,19 @@ public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistake
                 imagePaths,
                 rootCause = comments,
                 sourceUploadId = recordId.ToString(),
-            }, options: Json),
+            }
+            : new
+            {
+                studentId = studentId.ToString(),
+                subject,
+                grade,
+                imagePaths,
+                rootCause = comments,
+                sourceUploadId = recordId.ToString(),
+            };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/mistakes/upload")
+        {
+            Content = JsonContent.Create(payload, options: Json),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
@@ -55,8 +69,9 @@ public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistake
             {
                 body = await response.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
             {
+                // An unreadable body is judged by its status alone.
             }
 
             var errorKind = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("errorKind", out var kind) && kind.ValueKind == JsonValueKind.String
@@ -71,10 +86,12 @@ public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistake
             }
 
             logger.LogWarning("Console mistake assignment failed: {Status} {ErrorKind}", (int)response.StatusCode, errorKind ?? "-");
-            var outcome = response.StatusCode switch
+            var outcome = (response.StatusCode, errorKind) switch
             {
-                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => ConsoleAssignOutcome.NotAuthorized,
-                HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound => ConsoleAssignOutcome.Rejected,
+                (_, "intake_disabled") => ConsoleAssignOutcome.IntakeDisabled,
+                (HttpStatusCode.Forbidden, "student_conflict") => ConsoleAssignOutcome.Rejected,
+                (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, _) => ConsoleAssignOutcome.NotAuthorized,
+                (HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound, _) => ConsoleAssignOutcome.Rejected,
                 _ => ConsoleAssignOutcome.Unavailable,
             };
             return new(outcome, [], errorKind);

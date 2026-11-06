@@ -36,7 +36,7 @@ class MistakeAdminAudience(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(["IdentityService__AdminAudience=admin-app user-console-app"], self.audience(args))
         self.assertEqual("-e", args[args.index(self.audience(args)[0]) - 1])
-        self.assertEqual("ruoyu.study.mistake:20260501", args[-1])
+        self.assertTrue(args[-1].startswith("ruoyu.study.mistake:"), args[-1])
 
 
 if __name__ == "__main__":

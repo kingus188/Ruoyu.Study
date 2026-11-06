@@ -154,7 +154,7 @@ app.Logger.LogInformation(
     string.Join(",", identityTrust.GetValidIssuers()),
     identityTrust.Audience,
     identityTrust.RequireHttpsMetadata,
-    identityTrust.GetAdminAudience() is not null,
+    identityTrust.GetAdminAudiences().Count > 0,
     identityTrust.AdminApiStrictAudience);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",

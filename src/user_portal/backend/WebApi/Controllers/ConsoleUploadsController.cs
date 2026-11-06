@@ -24,7 +24,9 @@ public sealed class ConsoleUploadsController(
     internal static readonly int[] ResettableStatuses = [1, 2, 5];
 
     private const int StudentNameConcurrency = 6;
-    private const int MaxAssignments = 20;
+    // Each group is one synchronous Mistake call; keep a whole request well inside proxy timeouts.
+    private const int MaxAssignments = 10;
+    private const int MaxImagesPerGroup = 100;
     private const int MaxCommentLength = 2000;
 
     [HttpGet]
@@ -76,14 +78,17 @@ public sealed class ConsoleUploadsController(
     {
         if (request.ImageIndex < 0) return AdminConsoleResults.Invalid("图片序号不正确");
         if (request.Rotation is not (90 or 180 or 270)) return AdminConsoleResults.Invalid("只能旋转 90、180 或 270 度");
+        if (await StaleImageAsync(studentId, recordId, request.ImageIndex, request.ExpectedPath, ct) is { } stale) return stale;
         await students.RotateUploadImageAsync(studentId, recordId, request.ImageIndex, request.Rotation, ct);
         return AdminConsoleResults.Ok();
-    }, invalid: "无法旋转这张图片，请刷新后重试");
+    }, invalid: "无法旋转这张图片：处理中的记录不能旋转，或记录已经变化，请刷新后重试");
 
+    /// <summary>Removes one image. <paramref name="path"/> is the image the page showed at that position.</summary>
     [HttpDelete("{studentId:guid}/{recordId:guid}/images/{imageIndex:int}")]
-    public Task<ObjectResult> RemoveImage(Guid studentId, Guid recordId, int imageIndex, CancellationToken ct) => Run(async () =>
+    public Task<ObjectResult> RemoveImage(Guid studentId, Guid recordId, int imageIndex, [FromQuery] string? path, CancellationToken ct) => Run(async () =>
     {
         if (imageIndex < 0) return AdminConsoleResults.Invalid("图片序号不正确");
+        if (await StaleImageAsync(studentId, recordId, imageIndex, path, ct) is { } stale) return stale;
         var result = await students.RemoveUploadImageAsync(studentId, recordId, imageIndex, ct);
         if (!result.Success) return AdminConsoleResults.Invalid("无法删除这张图片，请刷新后重试");
         return AdminConsoleResults.Ok(new { result.RecordDeleted, result.RemainingImageCount });
@@ -107,6 +112,7 @@ public sealed class ConsoleUploadsController(
             if (group.Subject is < 1 or > 9) return AdminConsoleResults.Invalid("请选择学科");
             if (group.Grade is < 1 or > 12) return AdminConsoleResults.Invalid("请选择年级");
             if (group.ImageIndices is not { Count: > 0 }) return AdminConsoleResults.Invalid("每组至少选择一张图片");
+            if (group.ImageIndices.Count > MaxImagesPerGroup) return AdminConsoleResults.Invalid($"每组最多 {MaxImagesPerGroup} 张图片");
             if (group.Comments?.Length > MaxCommentLength) return AdminConsoleResults.Invalid($"备注不能超过 {MaxCommentLength} 个字");
         }
         if (request.Groups.Select(g => g.RequestKey).Distinct().Count() != request.Groups.Count)
@@ -122,21 +128,34 @@ public sealed class ConsoleUploadsController(
             return AdminConsoleResults.Fail(409, "record_changed", "上传记录已经变化，请刷新后重新选择图片");
         var entries = record.ImageEntries ?? [];
 
+        // Every group is checked before the first one is sent, so a refusal never follows created items.
+        if (request.Groups.Any(g => g.ImageIndices!.Any(i => i < 0 || i >= entries.Count)))
+            return AdminConsoleResults.Fail(409, "record_changed", "上传记录已经变化，请刷新后重新选择图片");
+        if (request.Groups.Any(g => g.ImageIndices!.Any(i => !string.Equals(entries[i].Type, "mistake", StringComparison.OrdinalIgnoreCase))))
+            return AdminConsoleResults.Invalid("只有错题图片可以分配为错题");
+
         var results = new List<object>();
         var stopped = false;
+        // Managed first; Mistake answers intake_disabled while its source intake is off, and then
+        // the rest of this request uses the legacy form, as Ruoyu.Admin did without managed mode.
+        var managed = true;
         foreach (var group in request.Groups)
         {
             if (stopped)
             {
-                results.Add(new { group.RequestKey, state = "not_attempted", createdItemIds = Array.Empty<string>() });
+                results.Add(new { group.RequestKey, state = "not_attempted", createdItemIds = Array.Empty<string>(), errorKind = (string?)null });
                 continue;
             }
-            var indices = group.ImageIndices!.Distinct().ToList();
-            if (indices.Any(i => i < 0 || i >= entries.Count))
-                return AdminConsoleResults.Fail(409, "record_changed", "上传记录已经变化，请刷新后重新选择图片");
+            var paths = group.ImageIndices!.Distinct().Select(i => entries[i].Path).ToList();
 
             var outcome = await mistakes.SubmitAsync(token, studentId, recordId, revision, group.RequestKey,
-                group.Subject, group.Grade, indices.Select(i => entries[i].Path).ToList(), Blank(group.Comments), ct);
+                group.Subject, group.Grade, paths, Blank(group.Comments), managed, ct);
+            if (outcome.Outcome == ConsoleAssignOutcome.IntakeDisabled && managed)
+            {
+                managed = false;
+                outcome = await mistakes.SubmitAsync(token, studentId, recordId, revision, group.RequestKey,
+                    group.Subject, group.Grade, paths, Blank(group.Comments), managed, ct);
+            }
             results.Add(new
             {
                 group.RequestKey,
@@ -145,6 +164,7 @@ public sealed class ConsoleUploadsController(
                     ConsoleAssignOutcome.Created => "created",
                     ConsoleAssignOutcome.NotAuthorized => "not_authorized",
                     ConsoleAssignOutcome.Rejected => "rejected",
+                    ConsoleAssignOutcome.IntakeDisabled => "rejected",
                     _ => "unavailable",
                 },
                 createdItemIds = outcome.CreatedItemIds,
@@ -153,7 +173,7 @@ public sealed class ConsoleUploadsController(
             stopped = outcome.Outcome != ConsoleAssignOutcome.Created;
         }
 
-        return AdminConsoleResults.Ok(new { completed = !stopped, groups = results });
+        return AdminConsoleResults.Ok(new { completed = !stopped, mode = managed ? "managed" : "legacy", groups = results });
     });
 
     private object Present(ConsoleUploadRecord record, string? studentName) => new
@@ -168,13 +188,22 @@ public sealed class ConsoleUploadsController(
             index = i,
             e.Path,
             e.Type,
-            rotation = record.ImageRotations is { } rotations && i < rotations.Count ? rotations[i] : 0,
         }),
         comments = Blank(record.Comments),
         returnReason = Blank(record.ReturnReason),
         createdAt = Blank(record.CreatedAt),
         updatedAt = Blank(record.UpdatedAt),
     };
+
+    /// <summary>A 409 when the image at <paramref name="index"/> is no longer the one the page showed.</summary>
+    private async Task<ObjectResult?> StaleImageAsync(Guid studentId, Guid recordId, int index, string? expectedPath, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(expectedPath)) return AdminConsoleResults.Invalid("缺少图片路径，请刷新后重试");
+        var entries = (await students.GetUploadAsync(studentId, recordId, ct)).ImageEntries ?? [];
+        return index < entries.Count && string.Equals(entries[index].Path, expectedPath, StringComparison.Ordinal)
+            ? null
+            : AdminConsoleResults.Fail(409, "record_changed", "上传记录已经变化，请刷新后重试");
+    }
 
     private async Task<Dictionary<string, string>> StudentNamesAsync(IEnumerable<string> ids, CancellationToken ct)
     {
@@ -220,7 +249,7 @@ public sealed class ConsoleUploadsController(
 
 public sealed record ResetConsoleUploadRequest(int TargetStatus);
 
-public sealed record RotateConsoleUploadRequest(int ImageIndex, int Rotation);
+public sealed record RotateConsoleUploadRequest(int ImageIndex, int Rotation, string? ExpectedPath);
 
 public sealed record AssignConsoleUploadGroup(Guid RequestKey, int Subject, int Grade, IReadOnlyList<int>? ImageIndices, string? Comments);
 
