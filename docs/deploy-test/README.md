@@ -61,6 +61,9 @@ export LEXARBOR_POST_LOGOUT_URIS='http://192.168.55.10:5008/admin/auth/logout/re
 # Teacher Portal 管理端（ADR-0030，可选）：同上，回调在 /teacher 前缀下。
 # export TEACHER_CONSOLE_REDIRECT_URIS='http://192.168.55.10/teacher/api/console/auth/callback'
 # export TEACHER_CONSOLE_POST_LOGOUT_URIS='http://192.168.55.10/teacher/api/console/auth/logout/return'
+# Assistant Portal 管理端（ADR-0030，可选）：同上，回调在 /assistant 前缀下。
+# export ASSISTANT_CONSOLE_REDIRECT_URIS='http://192.168.55.10/assistant/api/console/auth/callback'
+# export ASSISTANT_CONSOLE_POST_LOGOUT_URIS='http://192.168.55.10/assistant/api/console/auth/logout/return'
 # 已有应用还必须分别从部署 secret 注入：
 export IDENTITY_APP_ID_USER='...'
 export IDENTITY_APP_SECRET_USER='...'

@@ -42,21 +42,25 @@ CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
 | `/` | 根路径访问（局域网直连） |
 | `/assistant/` | 子路径访问（反向代理/同主机多站点场景） |
 | `/assistant/api/` | API 反向代理（剥离 `/assistant` 前缀） |
+| `/assistant/api/console/` | 管理端 API（ADR-0030，**不剥离**前缀：SignaCore 回调路径须与注册的 redirect URI 一致；`/assistant/api/console/auth/` 只记录路径） |
+| `/assistant/console/` | 管理端页面（`no-store`、`X-Frame-Options: DENY`） |
 | `/assistant/assets/` | 静态资源 |
 | `/assistant/health` | 健康检查代理 |
+
+镜像内 `frontend/nginx.conf` 与外挂 `conf/nginx.conf` 只允许 `upstream api_backend` 地址不同；User Web 的外挂配置为 `/assistant/api/console/auth/` 只记录路径，并以 `$console_forwarded_proto` 传递 `X-Forwarded-Proto`。`python3 tests/deployment/test-console-nginx.py` 检查这些要求，详见[管理端](../modules/AdminConsole.md)。
 
 前端 `vite.config.ts` 使用 `base: './'`（相对路径），`apiUrl()` 基于 `import.meta.env.BASE_URL` 拼接，因此子路径和根路径访问均可正常工作。
 
 补充说明：
 
 - 当前 `/assistant` 子路径访问由前端 Nginx 代理实现，不依赖后端 `Deployment:BasePath` 配置。
-- Nginx 会将 `/assistant/api/` 反代到后端裸 `/api/`，因此后端当前无需感知 `/assistant` 前缀。
+- Nginx 会将 `/assistant/api/` 反代到后端裸 `/api/`，因此除管理端 `/assistant/api/console/*`（不剥离前缀）外，后端无需感知 `/assistant` 前缀。
 
 ### 通过 User Web 暴露公网路径
 
 Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口侧的 User Web 统一代理。User Web 的 `conf/nginx.conf` 通过 LAN 地址访问 Assistant Web 的 host 映射端口，公网 Nginx 只需访问 User Web，不需要直连 Assistant Web 所在宿主机。
 
-两层代理都必须保留原始 `/assistant/` 前缀：`proxy_pass` 只写 upstream，不附加结尾 `/`。完整的 User Web 和公网 Nginx 配置见 [User Portal 部署文档](../../../user_portal/docs/development/Deployment.md#assistant-web-统一边缘代理)。
+两层代理都必须保留原始 `/assistant/` 前缀：`proxy_pass` 只写 upstream，不附加结尾 `/`。完整的 User Web 和公网 Nginx 配置见 [User Portal 部署文档](../../../user_portal/docs/development/Deployment.md#portal-web-统一边缘代理)。
 
 跨主机迁移顺序：
 

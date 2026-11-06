@@ -118,7 +118,7 @@ location ^~ /oss/ {
 
 ### Portal Web 统一边缘代理
 
-User Web 同时承担公网 `/teacher/` 和 `/assistant/` 的统一边缘代理。Teacher Web、Assistant Web 可以部署在另一台局域网宿主机，公网 Nginx 仍只访问 User Web 的 8001 端口：
+User Web 同时承担公网 `/teacher/` 和 `/assistant/` 的统一边缘代理。Teacher Web、Assistant Web 可以部署在另一台局域网宿主机，公网 Nginx 仍只访问 User Web 的 8001 端口。下方为节选，完整且权威的配置是 `src/user_portal/conf/nginx.conf`：它还定义 `map $http_x_forwarded_proto $console_forwarded_proto`、`log_format console_auth`，以及管理端（ADR-0030）的 `/api/console/auth/`、`/teacher/api/console/auth/`、`/assistant/api/console/auth/`（只记录路径）和 `/console/` location，由 `tests/deployment/test-console-nginx.py` 检查：
 
 ```text
 公网 Nginx -> User Web :8001 -> Teacher Web :8002 -> Teacher API :5004
@@ -145,7 +145,7 @@ location /teacher/ {
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_set_header X-Forwarded-Proto $console_forwarded_proto;
     proxy_request_buffering off;
     proxy_read_timeout 120s;
     proxy_send_timeout 120s;
@@ -158,7 +158,7 @@ location /assistant/ {
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_set_header X-Forwarded-Proto $console_forwarded_proto;
     proxy_request_buffering off;
 }
 ```

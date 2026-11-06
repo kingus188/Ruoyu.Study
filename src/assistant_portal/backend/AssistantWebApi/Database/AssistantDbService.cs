@@ -28,6 +28,15 @@ public class AssistantDbService
         return db.AssistantAccounts.Any(t => t.UserId == userId);
     }
 
+    /// <summary>Which of the given account ids already are assistants, in one query.</summary>
+    public virtual HashSet<string> GetAssistantUserIds(IReadOnlyCollection<string> userIds)
+    {
+        if (userIds.Count == 0) return [];
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
+        return db.AssistantAccounts.Where(t => t.UserId != null && userIds.Contains(t.UserId)).Select(t => t.UserId!).ToHashSet();
+    }
+
     public virtual void UpdateUserId(string phone, string userId)
     {
         using var scope = _serviceProvider.CreateScope();

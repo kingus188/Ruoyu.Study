@@ -1,3 +1,4 @@
+using Ruoyu.Study.AdminConsole;
 using Ruoyu.Study.PortalAuthBff.Shared;
 using System.Data.Common;
 using Microsoft.AspNetCore.Http.Features;
@@ -37,6 +38,8 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 
 // ========== Authentication (JWT Bearer via Identity OIDC) ==========
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
+// Administration console (ADR-0030): SignaCore administrators, under the Portal's /assistant prefix.
+builder.Services.AddAdminConsole(builder.Configuration, AssistantPortalConsole.Portal);
 // Controlled compatibility window: the admin management endpoints also accept
 // tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
 // endpoints keep authenticating through the default shared-audience scheme.
@@ -217,10 +220,12 @@ if (app.Environment.IsDevelopment())
 
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
+app.UseAdminConsole();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapAdminConsoleAuth();
 
 app.MapGet("/", () => "Assistant Portal WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTimeOffset.UtcNow })).AllowAnonymous();

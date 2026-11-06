@@ -117,5 +117,12 @@ class UserConsoleInput(unittest.TestCase):
                          self.portal_calls["teacher_portal"])
         self.assertEqual(["unset", "", "", ""], self.portal_calls["assistant_portal"])
 
+    def test_assistant_console_values_reach_only_assistant_portal(self):
+        self.run_caller({"ASSISTANT_CONSOLE_REDIRECT_URIS": "https://h/assistant/api/console/auth/callback https://g/x",
+                         "IDENTITY_APP_ID_ASSISTANT_CONSOLE": "assistant-console", "IDENTITY_APP_SECRET_ASSISTANT_CONSOLE": SECRET})
+        self.assertEqual(["unset", "assistant-console", "https://h/assistant/api/console/auth/callback", ""],
+                         self.portal_calls["assistant_portal"])
+        self.assertEqual(["unset", "", "", ""], self.portal_calls["teacher_portal"])
+
 if __name__ == "__main__":
     unittest.main()

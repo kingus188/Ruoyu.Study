@@ -13,6 +13,11 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // The administration console keeps its /assistant prefix on the API (ADR-0030).
+      '/assistant/api/console': {
+        target: 'http://localhost:5021',
+        changeOrigin: true,
+      },
       '/api': {
         target: 'http://localhost:5021',
         changeOrigin: true,
@@ -24,6 +29,11 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     rollupOptions: {
+      // The administration console (ADR-0030) is its own page, so assistant bundles never load it.
+      input: {
+        index: resolve(__dirname, 'index.html'),
+        console: resolve(__dirname, 'console/index.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/vue')) return 'vue'

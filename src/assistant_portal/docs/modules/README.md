@@ -8,6 +8,7 @@
 |------|------|------|
 | Auth | [助教认证](./Auth/Authentication.md) | 账号密码/短信登录及共用身份资料流程 |
 | Admin | `Admin/`（待补充能力文档） | 已实现（AdminController 13 端点） |
+| AdminConsole | [Administration console](./AdminConsole.md) | SignaCore-administrator console at `/assistant/console/` (ADR-0030): assistants |
 | Mistake | [Mistake/](./Mistake/README.md) | 已实现（含本轮 P0/P1 修复） |
 | Document | `Document/` | 待实现（下游原 DocLibrary，已迁出为外部仓库 Doctheca，ADR-0012） |
 | Quaestura | `Quaestura/` | 待实现（原 QuestionBank，已迁出为外部仓库 Quaestura，ADR-0011） |
