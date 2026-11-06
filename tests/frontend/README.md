@@ -235,3 +235,7 @@ Words revised during review are covered in both modes: the 审核时已修改 ba
 only on items with `original`, the 原来填写 line with the entered word, part of
 speech and meaning, the review note rendered as plain text, the generic
 审核时修正了内容 line when there is no note, and the unchanged removal rule.
+
+## Administration console client
+
+From the repository root run `node --test tests/frontend/admin-console-session.test.cjs`. It executes the actual shared `utils/consoleSession.ts` with a controlled `fetch`: the session envelope, the sign-in URL, the one-time `authError` read, CSRF tokens on writes (refetched once when stale, never for other 403s) and both logout outcomes. It does not cover a real browser, cookies or SignaCore; see [AdminConsole.Shared](../../src/ruoyu.common/docs/bff-shared/AdminConsole.md#verification).

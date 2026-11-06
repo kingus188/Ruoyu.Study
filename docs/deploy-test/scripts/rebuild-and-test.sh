@@ -380,11 +380,28 @@ for script in "${BFF_APIS[@]}"; do
     # portal fail-closed. IDENTITY_ADMIN_API_STRICT (IKJE0J) optionally maps to
     # IdentityService__AdminApiStrictAudience to tighten the window to the Admin AppId
     # audience only; empty keeps the dual-audience window. Both variables are inert for
-    # the User Portal start script.
+    # the User Portal start script, as are the USER_CONSOLE_* values computed above.
+    # User Portal console (ADR-0030): the first registered URI (any whitespace separates them)
+    # is the one the console uses. Without a callback no console client is passed at all, so a
+    # half-configured console can never stop the User Portal API from starting.
+    console_redirect="${USER_CONSOLE_REDIRECT_URI:-}"
+    console_post_logout="${USER_CONSOLE_POST_LOGOUT_URI:-}"
+    [ -n "$console_redirect" ] || read -r -d "" console_redirect _ <<<"${USER_CONSOLE_REDIRECT_URIS:-}" || true
+    [ -n "$console_post_logout" ] || read -r -d "" console_post_logout _ <<<"${USER_CONSOLE_POST_LOGOUT_URIS:-}" || true
+    console_client=""
+    console_secret=""
+    if [ -n "$console_redirect" ]; then
+        console_client="${IDENTITY_APP_ID_USER_CONSOLE:-}"
+        console_secret="${IDENTITY_APP_SECRET_USER_CONSOLE:-}"
+    fi
     IDENTITY_APP_ID="${!app_id_var}" \
     IDENTITY_APP_SECRET="${!app_secret_var}" \
     IDENTITY_ADMIN_APP_ID="${IDENTITY_APP_ID_ADMIN:-}" \
     IDENTITY_ADMIN_API_STRICT="${IDENTITY_ADMIN_API_STRICT:-}" \
+    USER_CONSOLE_CLIENT_ID="$console_client" \
+    USER_CONSOLE_CLIENT_SECRET="$console_secret" \
+    USER_CONSOLE_REDIRECT_URI="$console_redirect" \
+    USER_CONSOLE_POST_LOGOUT_URI="$console_post_logout" \
     bash "$REPO_ROOT/$script" &
     SCRIPT_PID=$!
     sleep 8

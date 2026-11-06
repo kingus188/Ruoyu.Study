@@ -1,4 +1,5 @@
 using Ruoyu.Study.PortalAuthBff.Shared;
+using Ruoyu.Study.AdminConsole;
 using Microsoft.AspNetCore.Http.Features;
 using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.Consul.Shared;
@@ -28,6 +29,9 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 }
 
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
+// Administration console (ADR-0030): SignaCore administrators sign in at /console/ with their own
+// session; the end-user Bearer scheme above stays the default for every other route.
+builder.Services.AddAdminConsole(builder.Configuration, UserPortalConsole.Portal);
 
 builder.Services.AddCors(options =>
 {
@@ -244,10 +248,12 @@ app.Use(async (context, next) =>
 
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
+app.UseAdminConsole();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapAdminConsoleAuth();
 
 app.MapGet("/", () => "User WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();

@@ -5,6 +5,8 @@ date: 2026-09-24
 
 # 将 Admin Portal 迁出为 Ruoyu.Admin
 
+> Partially superseded by [ADR-0030](./0030-portal-hosted-administration.md): each Portal now hosts the administration of its own business, and Ruoyu.Admin and Storage Audit are being retired. The migration record below stays valid history.
+
 ## Context
 
 Admin Portal 是平台的管理适配层：它代理 Identity、Teacher Portal 和 Assistant Portal，调用 Student、Mistake 和 Homework，并主责 Storage Audit 一个 bounded context。它独占 `ruoyu_admin` 数据库（只有 `OssAuditRuns` 和 `OssAuditRecords` 两张表），仓库内没有任何项目反向调用它，前端也不引用 `ruoyu.common/frontend/shared`。这些特征使它与已迁出的 SignaCore、StructaDoc、Lexarbor 同构。

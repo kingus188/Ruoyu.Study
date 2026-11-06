@@ -52,6 +52,12 @@ export ADMIN_CALLBACK_URL=https://admin.test.ruoyu.study/api/auth/callback
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
 export LEXARBOR_REDIRECT_URIS='http://192.168.55.10:5008/admin/auth/callback'
 export LEXARBOR_POST_LOGOUT_URIS='http://192.168.55.10:5008/admin/auth/logout/return'
+# User Portal 管理端（ADR-0030，可选）：独立的 Confidential Code 客户端；不设置则跳过注册，
+# 管理端登录显示“尚未配置”。回调必须是 User Web 对外地址下的 /api/console/auth/callback。
+# export USER_CONSOLE_REDIRECT_URIS='http://192.168.55.10/api/console/auth/callback'
+# export USER_CONSOLE_POST_LOGOUT_URIS='http://192.168.55.10/api/console/auth/logout/return'
+# export IDENTITY_APP_ID_USER_CONSOLE='...'
+# export IDENTITY_APP_SECRET_USER_CONSOLE='...'
 # 已有应用还必须分别从部署 secret 注入：
 export IDENTITY_APP_ID_USER='...'
 export IDENTITY_APP_SECRET_USER='...'
