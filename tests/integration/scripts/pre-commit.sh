@@ -142,8 +142,8 @@ fi
 
 # Local transport safety is mandatory even when remote E2E is skipped.
 if ! python3 -m unittest tests.e2e.test_admin_session; then
-    FAILED_STAGE="阶段 0: Admin E2E transport"
-    FAILED_ERROR="本地 Admin session/CSRF transport 安全回归失败"
+    FAILED_STAGE="阶段 0: 管理端 E2E transport"
+    FAILED_ERROR="本地管理端 session/CSRF transport 安全回归失败"
     FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.e2e.test_admin_session")
     exit 1
 fi
@@ -500,7 +500,7 @@ else
             FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
             FAILED_SUGGESTIONS+=("查看 E2E case 输出，并确认测试环境服务和测试账户可用")
-            FAILED_SUGGESTIONS+=("Worker 01–03 使用仓外 E2E_WORKER_IDENTITY_FILE；可选 case04 才需要 Admin 会话和手机")
+            FAILED_SUGGESTIONS+=("Worker 01–03 使用仓外 E2E_WORKER_IDENTITY_FILE；可选 case04 才需要管理端会话和手机")
             exit 1
         fi
     else

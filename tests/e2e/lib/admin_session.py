@@ -1,4 +1,9 @@
-"""Exact-origin, single-send Admin session transport for E2E consumers."""
+"""Exact-origin, single-send administration-console session transport for E2E consumers.
+
+It signs in to the User Portal administration console (ADR-0030), which replaced Ruoyu.Admin:
+the console's SignaCore hosted-login session cookie, its antiforgery pair, and only the
+console's own /api/console routes.
+"""
 from __future__ import annotations
 
 import http.client
@@ -15,8 +20,12 @@ from urllib import error, parse, request
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 _METHODS = _SAFE_METHODS | {"POST", "PUT", "PATCH", "DELETE"}
-_PREFIXES = ("/api/admin/", "/api/teacher-portal/", "/api/assistant-portal/", "/api/identity/")
-_AUTH_PATHS = {"/api/auth/session", "/api/auth/csrf"}
+_PREFIXES = ("/api/console/",)
+_AUTH_PATHS = {"/api/console/auth/session", "/api/console/auth/csrf"}
+# The console's own cookie and header names (User Portal, AdminConsole.Shared).
+SESSION_COOKIE = "UserPortal.ConsoleSession"
+CSRF_COOKIE = "UserPortal.ConsoleCsrf"
+CSRF_HEADER = "X-SignaCore-CSRF"
 _COOKIE_VALUE = re.compile(r"[!#$%&'()*+\-./0-9:<=>?@A-Z\[\]^_`a-z{|}~]+\Z")
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -27,8 +36,8 @@ class AdminError(RuntimeError):
         self.status = status
         self.kind = kind
         # Only report a fixed route family, never caller-controlled identifiers.
-        family = next((p.rstrip("/") for p in _PREFIXES if path.startswith(p)), "/api/auth" if path in _AUTH_PATHS else "/api")
-        super().__init__(f"Admin {method if method in _METHODS else 'INPUT'} {family} status={status} errorKind={kind}")
+        family = "/api/console/auth" if path in _AUTH_PATHS else next((p.rstrip("/") for p in _PREFIXES if path.startswith(p)), "/api")
+        super().__init__(f"Console {method if method in _METHODS else 'INPUT'} {family} status={status} errorKind={kind}")
 
 
 def _object(pairs):
@@ -76,14 +85,14 @@ def _fixture(filename, origin):
             if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_size > 16384:
                 raise AdminError(kind="unsafe_fixture_file")
             data = json.load(stream, object_pairs_hook=_object)
-        if not isinstance(data, dict) or set(data) != {"version", "adminOrigin", "cookies"} or type(data["version"]) is not int or data["version"] != 1:
+        if not isinstance(data, dict) or set(data) != {"version", "consoleOrigin", "cookies"} or type(data["version"]) is not int or data["version"] != 2:
             raise AdminError(kind="invalid_fixture_schema")
-        if _origin(data["adminOrigin"]) != origin:
+        if _origin(data["consoleOrigin"]) != origin:
             raise AdminError(kind="fixture_origin_mismatch")
         cookies = data["cookies"]
-        if not isinstance(cookies, dict) or "adminSession" not in cookies or set(cookies) - {"adminSession", "adminCsrf"}:
+        if not isinstance(cookies, dict) or set(cookies) != {"consoleSession"}:
             raise AdminError(kind="invalid_fixture_cookies")
-        return {key: _cookie(value) for key, value in cookies.items()}
+        return {SESSION_COOKIE: _cookie(cookies["consoleSession"])}
     except AdminError:
         raise
     except (OSError, ValueError, UnicodeError, TypeError):
@@ -127,13 +136,14 @@ class AdminSessionTransport:
             if self._ready:
                 return
             try:
-                session = self._send("GET", "/api/auth/session")
+                envelope = self._send("GET", "/api/console/auth/session")
+                session = envelope.get("data") if isinstance(envelope, dict) and envelope.get("success") is True else None
                 if not isinstance(session, dict) or session.get("authenticated") is not True or session.get("requiresReauthentication") is not False:
                     raise AdminError(kind="session_unavailable")
-                csrf = self._send("GET", "/api/auth/csrf", capture_csrf=True)
-                if not isinstance(csrf, dict) or not isinstance(csrf.get("requestToken"), str) or not csrf["requestToken"] or any(ord(c) <= 32 or ord(c) >= 127 for c in csrf["requestToken"]) or not self._cookies.get("adminCsrf"):
+                csrf = self._send("GET", "/api/console/auth/csrf", capture_csrf=True)
+                if not isinstance(csrf, dict) or not isinstance(csrf.get("token"), str) or not csrf["token"] or any(ord(c) <= 32 or ord(c) >= 127 for c in csrf["token"]) or not self._cookies.get(CSRF_COOKIE):
                     raise AdminError(kind="invalid_csrf_response")
-                self._csrf = csrf["requestToken"]
+                self._csrf = csrf["token"]
                 self._ready = True
             except BaseException:
                 self._invalidate()
@@ -148,7 +158,7 @@ class AdminSessionTransport:
     def _send(self, method, path, *, payload=None, raw_body=None, headers=None, capture_csrf=False):
         try:
             p = parse.urlsplit(path)
-            if method not in _METHODS or not path.startswith("/") or path.startswith("//") or p.scheme or p.netloc or p.fragment or any(ord(c) <= 32 or ord(c) >= 127 for c in path) or "\\" in path or "%" in p.path or any(part in {".", ".."} for part in p.path.split("/")) or not (p.path in _AUTH_PATHS or p.path in {x.rstrip('/') for x in _PREFIXES} or p.path.startswith(_PREFIXES)):
+            if method not in _METHODS or not path.startswith("/") or path.startswith("//") or p.scheme or p.netloc or p.fragment or any(ord(c) <= 32 or ord(c) >= 127 for c in path) or "\\" in path or "%" in p.path or any(part in {".", ".."} for part in p.path.split("/")) or not (p.path in _AUTH_PATHS or p.path in {x.rstrip('/') for x in _PREFIXES} or p.path.startswith(_PREFIXES)) or ((p.path == "/api/console/auth" or p.path.startswith("/api/console/auth/")) and p.path not in _AUTH_PATHS) or p.path != p.path.lower() or "" in p.path.split("/")[1:] or (p.path in _AUTH_PATHS and method != "GET"):
                 raise AdminError(kind="invalid_request_path_or_method")
             if headers and any(key.lower() not in {"accept", "content-type"} or not isinstance(value, str) or any(ord(c) < 32 or ord(c) >= 127 for c in value) for key, value in headers.items()):
                 raise AdminError(kind="forbidden_header_override")
@@ -163,7 +173,7 @@ class AdminSessionTransport:
             if method not in _SAFE_METHODS:
                 if not self._csrf:
                     raise AdminError(kind="session_unavailable")
-                outgoing["X-CSRF-TOKEN"] = self._csrf
+                outgoing[CSRF_HEADER] = self._csrf
             req = request.Request(self.origin + path, data=body, headers=outgoing, method=method)
             with self._opener.open(req, timeout=self._timeout) as response:
                 if capture_csrf:
@@ -171,12 +181,12 @@ class AdminSessionTransport:
                     for line in response.headers.get_all("Set-Cookie", []):
                         cookie = SimpleCookie()
                         cookie.load(line)
-                        if "adminCsrf" in cookie:
-                            values.append(_cookie(cookie["adminCsrf"].value))
+                        if CSRF_COOKIE in cookie:
+                            values.append(_cookie(cookie[CSRF_COOKIE].value))
                     if len(values) > 1:
                         raise AdminError(method, path, response.status, "invalid_csrf_response")
                     if values:
-                        self._cookies["adminCsrf"] = values[0]
+                        self._cookies[CSRF_COOKIE] = values[0]
                 raw = response.read()
                 if not raw and method in {"HEAD", "DELETE", "OPTIONS", "TRACE"}:
                     return None

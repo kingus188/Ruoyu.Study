@@ -89,15 +89,15 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 
 ```bash
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_ADMIN_URL=https://192.168.55.10:15444
-export E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json
-export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，Admin 入口为私有测试 CA 时
+export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04：User Web 前的 HTTPS 入口
+export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
+export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
 export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
 ```
 
-Admin 侧凭据不再使用密码环境变量：先在 `E2E_ADMIN_URL` 完成 Hosted 登录并按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 导出受限会话夹具（前置：已部署的 Ruoyu.Admin 官方版本需包含服务端会话面，即 `0.1.2` 及以后）。
+管理端凭据不使用密码环境变量：仅 case04 需要，先在 `E2E_CONSOLE_URL` 的 `/console/` 以 SignaCore 管理员登录并按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 导出受限会话夹具（ADR-0030，User Portal 管理端；该 HTTPS 入口须转发 `X-Forwarded-Proto: https`，管理端回调注册在该 origin 下）。
 
 ## Optional AI Tutor JSON adapter
 

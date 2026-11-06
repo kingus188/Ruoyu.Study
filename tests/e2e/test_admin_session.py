@@ -37,12 +37,12 @@ class WireServer:
                         self.connection.shutdown(socket.SHUT_RDWR)
                         self.connection.close()
                         return
-                elif self.path == "/api/auth/session":
-                    status, value, headers = 200, {"authenticated": True, "requiresReauthentication": False}, {}
-                elif self.path == "/api/auth/csrf":
+                elif self.path == "/api/console/auth/session":
+                    status, value, headers = 200, {"success": True, "data": {"authenticated": True, "displayName": "admin", "requiresReauthentication": False}}, {}
+                elif self.path == "/api/console/auth/csrf":
                     # Each session's pair is independent, even across concurrent clients.
-                    ticket = self.headers["Cookie"].split("adminSession=", 1)[1].split(";", 1)[0]
-                    status, value, headers = 200, {"requestToken": "request-" + ticket}, {"Set-Cookie": "adminCsrf=cookie-" + ticket + "; Path=/; HttpOnly"}
+                    ticket = self.headers["Cookie"].split("UserPortal.ConsoleSession=", 1)[1].split(";", 1)[0]
+                    status, value, headers = 200, {"token": "request-" + ticket}, {"Set-Cookie": "UserPortal.ConsoleCsrf=cookie-" + ticket + "; path=/; secure; samesite=strict; httponly"}
                 else:
                     status, value, headers = 200, {"ok": True}, {}
                 raw = value if isinstance(value, bytes) else json.dumps(value).encode()
@@ -77,7 +77,7 @@ class AdminTransportTests(unittest.TestCase):
 
     def fixture(self, ticket="ticket-private", name="session.json", data=None):
         path = Path(self.tmp.name) / name
-        path.write_text(json.dumps(data or {"version": 1, "adminOrigin": self.wire.origin, "cookies": {"adminSession": ticket}}))
+        path.write_text(json.dumps(data or {"version": 2, "consoleOrigin": self.wire.origin, "cookies": {"consoleSession": ticket}}))
         path.chmod(0o600)
         return path
 
@@ -103,21 +103,21 @@ class AdminTransportTests(unittest.TestCase):
         c = self.client()
         c.connect()
         for method in ["GET", "HEAD", "OPTIONS", "TRACE", "POST", "PUT", "PATCH", "DELETE"]:
-            c.call(method, "/api/admin/students")
+            c.call(method, "/api/console/students")
         for method, path, headers, body in self.wire.requests:
             self.assertNotIn("Authorization", headers)
-            self.assertIn("adminSession=ticket-private", headers["Cookie"])
+            self.assertIn("UserPortal.ConsoleSession=ticket-private", headers["Cookie"])
             if method in {"GET", "HEAD", "OPTIONS", "TRACE"}:
-                self.assertNotIn("X-Csrf-Token", headers)
+                self.assertNotIn("X-Signacore-Csrf", headers)
             else:
-                self.assertEqual(headers["X-Csrf-Token"], "request-ticket-private")
-                self.assertIn("adminCsrf=cookie-ticket-private", headers["Cookie"])
+                self.assertEqual(headers["X-Signacore-Csrf"], "request-ticket-private")
+                self.assertIn("UserPortal.ConsoleCsrf=cookie-ticket-private", headers["Cookie"])
         self.assertEqual(len(self.wire.requests), 10)
         self.assertEqual(self.file.read_text().count("cookie-ticket"), 0)
 
     def test_fixture_failures_send_zero_requests_and_hide_values(self):
         original = self.file.read_text()
-        invalid = ["bad-json-secret", '{"version":1,"version":1}', original.replace('"version": 1', '"version": true'), original.replace('"adminSession"', '"Authorization"'), original.replace('ticket-private', ''), original.replace('ticket-private', 'secret\\r\\nAuthorization: bearer'), original.replace('"cookies":', '"password":"secret-password","cookies":'), original.replace(self.wire.origin, self.wire.origin + "/")]
+        invalid = ["bad-json-secret", '{"version":1,"version":1}', original.replace('"version": 2', '"version": true'), original.replace('"version": 2', '"version": 1'), original.replace('"consoleSession"', '"Authorization"'), original.replace('ticket-private', ''), original.replace('ticket-private', 'secret\\r\\nAuthorization: bearer'), original.replace('"cookies":', '"password":"secret-password","cookies":'), original.replace(self.wire.origin, self.wire.origin + "/")]
         for raw in invalid:
             with self.subTest(raw=raw[:10]):
                 self.file.write_text(raw)
@@ -127,7 +127,7 @@ class AdminTransportTests(unittest.TestCase):
         self.assertEqual(self.wire.requests, [])
 
     def test_wrong_origin_and_unknown_nested_keys_rejected(self):
-        for data in [{"version": 1, "adminOrigin": "http://127.0.0.1:1", "cookies": {"adminSession": "ticket"}}, {"version": 1, "adminOrigin": self.wire.origin, "cookies": {"adminSession": "ticket", "accessToken": "secret"}}]:
+        for data in [{"version": 2, "consoleOrigin": "http://127.0.0.1:1", "cookies": {"consoleSession": "ticket"}}, {"version": 2, "consoleOrigin": self.wire.origin, "cookies": {"consoleSession": "ticket", "accessToken": "secret"}}, {"version": 1, "adminOrigin": self.wire.origin, "cookies": {"adminSession": "ticket"}}]:
             with self.assertRaises(AdminError):
                 self.client(self.fixture(data=data))
         self.assertEqual(self.wire.requests, [])
@@ -161,24 +161,26 @@ class AdminTransportTests(unittest.TestCase):
     def test_paths_and_sensitive_header_overrides_send_zero_business(self):
         c = self.client()
         c.connect()
-        for path in ["https://evil/api/admin", "//evil/api/admin", "/api/admin/../auth/login", "/api/admin/%2e%2e/auth/login", "/api/auth/login", "/api/unknown", "/api/admin/students\r\nCookie:secret", "/api/admin\\evil", "/api/admin/students#secret"]:
+        for path in ["/api/console/AUTH/logout", "/api/console/Auth/start", "/api/console//auth/logout", "/api/Console/students", "/api/console/students/", "https://evil/api/console", "//evil/api/console", "/api/console/../auth/login", "/api/console/%2e%2e/auth/login", "/api/auth/login", "/api/unknown", "/api/admin/students", "/api/console/auth/logout", "/api/console/auth/start", "/api/console/auth", "/api/console/students\r\nCookie:secret", "/api/console\\evil", "/api/console/students#secret"]:
             with self.assertRaises(AdminError):
                 c.call("POST", path)
-        for headers in [{"Cookie": "secret"}, {"cookie": "secret"}, {"Authorization": "secret"}, {"X-CSRF-TOKEN": "secret"}, {"Host": "evil"}, {"Content-Type": "x\r\nCookie:secret"}]:
+        for headers in [{"Cookie": "secret"}, {"cookie": "secret"}, {"Authorization": "secret"}, {"X-SignaCore-CSRF": "secret"}, {"Host": "evil"}, {"Content-Type": "x\r\nCookie:secret"}]:
             with self.assertRaises(AdminError):
-                c.call("POST", "/api/admin/students", headers=headers)
+                c.call("POST", "/api/console/students", headers=headers)
+        with self.assertRaises(AdminError):
+            c.call("POST", "/api/console/auth/csrf")
         self.assertEqual(len(self.wire.requests), 2)
 
     def test_redirect_same_and_cross_origin_never_follow_or_leak(self):
         target = WireServer()
         self.addCleanup(target.close)
-        for destination in [self.wire.origin + "/api/admin/target", target.origin + "/target?secret"]:
+        for destination in [self.wire.origin + "/api/console/target", target.origin + "/target?secret"]:
             c = self.client()
             c.connect()
             before = len(self.wire.requests)
             self.wire.response = lambda m, p: (302, {"secret": "ticket-private"}, {"Location": destination})
             with self.assertRaises(AdminError) as raised:
-                c.call("POST", "/api/admin/students")
+                c.call("POST", "/api/console/students")
             self.assertEqual(raised.exception.kind, "redirect_rejected")
             self.assertNotIn("ticket-private", str(raised.exception))
             self.assertEqual(len(self.wire.requests), before + 1)
@@ -192,7 +194,7 @@ class AdminTransportTests(unittest.TestCase):
             before = len(self.wire.requests)
             self.wire.response = lambda m, p: (status, body, {})
             with self.assertRaises(AdminError) as raised:
-                c.call("PUT", "/api/admin/students?secret=signed-value", payload={"name": "sample"})
+                c.call("PUT", "/api/console/students?secret=signed-value", payload={"name": "sample"})
             self.assertNotIn("secret", str(raised.exception))
             self.assertNotIn("signed-value", str(raised.exception))
             self.assertEqual(len(self.wire.requests), before + 1)
@@ -201,24 +203,24 @@ class AdminTransportTests(unittest.TestCase):
                 with self.assertRaises(AdminError):
                     c.connect()
                 with self.assertRaises(AdminError):
-                    c.call("DELETE", "/api/admin/students")
+                    c.call("DELETE", "/api/console/students")
                 self.assertEqual(len(self.wire.requests), before + 1)
             self.wire.response = None
 
     def test_anonymous_expired_and_bad_csrf_cannot_start_business(self):
-        for result in [{"authenticated": False, "requiresReauthentication": False}, {"authenticated": False, "requiresReauthentication": True}, {"authenticated": True}, {"authenticated": "true", "requiresReauthentication": False}]:
+        for result in [{"success": True, "data": {"authenticated": False, "requiresReauthentication": False}}, {"success": True, "data": {"authenticated": False, "requiresReauthentication": True}}, {"success": True, "data": {"authenticated": True}}, {"success": True, "data": {"authenticated": "true", "requiresReauthentication": False}}, {"authenticated": True, "requiresReauthentication": False}, {"success": False, "data": {"authenticated": True, "requiresReauthentication": False}}]:
             c = self.client()
             self.wire.response = lambda m, p: (200, result, {})
             with self.assertRaises(AdminError):
                 c.connect()
             with self.assertRaises(AdminError):
-                c.call("POST", "/api/admin/students")
+                c.call("POST", "/api/console/students")
         self.wire.response = None
         c = self.client()
         def bad(m, p):
             if p.endswith("session"):
-                return 200, {"authenticated": True, "requiresReauthentication": False}, {}
-            return 200, {"requestToken": "secret"}, {}
+                return 200, {"success": True, "data": {"authenticated": True, "requiresReauthentication": False}}, {}
+            return 200, {"token": "secret"}, {}
         self.wire.response = bad
         with self.assertRaises(AdminError):
             c.connect()
@@ -227,30 +229,30 @@ class AdminTransportTests(unittest.TestCase):
         def work(ticket):
             c = self.client(self.fixture(ticket, name=ticket + ".json"))
             c.connect()
-            c.call("POST", "/api/teacher-portal/admin/teachers/owned/subjects/1")
+            c.call("POST", "/api/console/students/owned/accounts", payload={"identityAccountId": "owned"})
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             list(pool.map(work, ["first", "second"]))
         writes = [r for r in self.wire.requests if r[0] == "POST"]
         self.assertEqual(len(writes), 2)
         for method, path, headers, body in writes:
-            ticket = headers["Cookie"].split("adminSession=", 1)[1].split(";", 1)[0]
-            self.assertEqual(headers["X-Csrf-Token"], "request-" + ticket)
-            self.assertIn("adminCsrf=cookie-" + ticket, headers["Cookie"])
+            ticket = headers["Cookie"].split("UserPortal.ConsoleSession=", 1)[1].split(";", 1)[0]
+            self.assertEqual(headers["X-Signacore-Csrf"], "request-" + ticket)
+            self.assertIn("UserPortal.ConsoleCsrf=cookie-" + ticket, headers["Cookie"])
 
     def test_cancel_invalidates_without_sending(self):
         c = self.client()
         c.connect()
         with patch.object(c._opener, "open", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
-                c.call("POST", "/api/admin/students")
+                c.call("POST", "/api/console/students")
         with self.assertRaises(AdminError):
-            c.call("DELETE", "/api/admin/students")
+            c.call("DELETE", "/api/console/students")
         self.assertEqual(len(self.wire.requests), 2)
 
     def test_client_portal_bearer_and_cleanup_failure_preserve_case_error(self):
         portal = WireServer()
         self.addCleanup(portal.close)
-        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_ADMIN_URL": self.wire.origin, "E2E_ADMIN_SESSION_FILE": str(self.file), "E2E_USER_URL": portal.origin, "E2E_STUDENT_PHONE": "synthetic", "E2E_TEACHER_PHONE": "synthetic"}
+        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_CONSOLE_URL": self.wire.origin, "E2E_CONSOLE_SESSION_FILE": str(self.file), "E2E_USER_URL": portal.origin, "E2E_STUDENT_PHONE": "synthetic", "E2E_TEACHER_PHONE": "synthetic"}
         with patch.dict(os.environ, env):
             c = E2EClient()
         c.admin_connect()
@@ -258,10 +260,9 @@ class AdminTransportTests(unittest.TestCase):
         self.assertEqual(portal.requests[-1][2]["Authorization"], "Bearer portal-token")
         self.assertNotIn("Cookie", portal.requests[-1][2])
         with self.assertRaises(AdminError):
-            c.call("GET", c.admin_url, "/api/admin/students", token="forbidden")
+            c.call("GET", c.admin_url, "/api/console/students", token="forbidden")
         with self.assertRaises(AdminError):
-            c.call("GET", c.admin_url + "/", "/api/admin/students", token="forbidden")
-        c.added_teacher_subject = ("owned", 1)
+            c.call("GET", c.admin_url + "/", "/api/console/students", token="forbidden")
         c.created_student_id = "owned-student"
         self.wire.response = lambda m, p: (401, {"secret": "body"}, {})
         with self.assertRaisesRegex(ValueError, "original failure"):
@@ -269,8 +270,19 @@ class AdminTransportTests(unittest.TestCase):
                 raise ValueError("original failure")
             finally:
                 c.cleanup()
-        self.assertEqual(len(c.cleanup_errors), 2)
-        self.assertEqual(len([r for r in self.wire.requests if r[0] == "DELETE"]), 1)
+        self.assertEqual(len(c.cleanup_errors), 1)
+        deletes = [r for r in self.wire.requests if r[0] == "DELETE"]
+        self.assertEqual([r[1] for r in deletes], ["/api/console/students/owned-student"])
+
+    def test_client_without_console_refuses_console_use(self):
+        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_STUDENT_PHONE": "synthetic", "E2E_TEACHER_PHONE": "synthetic"}
+        with patch.dict(os.environ, env, clear=False):
+            os.environ.pop("E2E_CONSOLE_URL", None)
+            c = E2EClient()
+        with self.assertRaises(AdminError) as raised:
+            c.admin_connect()
+        self.assertEqual(raised.exception.kind, "console_not_configured")
+        self.assertEqual(self.wire.requests, [])
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@
 1. 单图上传、管理员分配、教师审核通过，以及 OSS/上传记录收敛。
 2. 审核退回，以及 OSS 回迁、错题删除和退回记录。
 3. 三图合并为一个错题、`sourceRegions` 和审核后的 OSS 迁移。
-4. 无学生账号经 Admin 创建并绑定学生后，User Portal 登录返回学生关系。
+4. 无学生账号经 User Portal 管理端（ADR-0030）创建并绑定学生后，User Portal 登录返回学生关系。
 
 删除的旧 case：
 
@@ -36,16 +36,16 @@
 # 单元测试与集成测试
 dotnet test --configuration Release
 
-# 生产同构环境 E2E（Admin 会话夹具按 tests/e2e/README.md 的导出说明准备）
+# 生产同构环境 E2E（case04 的管理端会话夹具按 tests/e2e/README.md 的导出说明准备）
 export E2E_BASE_URL=http://192.168.55.10
-export E2E_ADMIN_URL=https://192.168.55.10:15444
-export E2E_ADMIN_SESSION_FILE=/outside-repository/admin-session.json
-export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，Admin 入口为私有测试 CA 时
+export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04：User Web 前的 HTTPS 入口（管理端 /console/）
+export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
+export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
 export E2E_TEACHER_PHONE='...'
 bash tests/e2e/run.sh
 ```
 
-Admin 侧凭据不再使用密码环境变量：先在 `E2E_ADMIN_URL` 完成 Hosted 登录并按 [`tests/e2e/README.md`](../../../tests/e2e/README.md) 导出受限会话夹具。
+管理端凭据不使用密码环境变量：先在 `E2E_CONSOLE_URL` 的 `/console/` 完成 SignaCore 管理员登录并按 [`tests/e2e/README.md`](../../../tests/e2e/README.md) 导出受限会话夹具。
 
 E2E case 运行前应确认测试环境容器已经由部署脚本启动，运行后只清理本 case 创建的数据。不要把密码、Token、AppSecret 或数据库凭据提交到仓库。
