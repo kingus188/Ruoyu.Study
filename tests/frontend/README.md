@@ -239,3 +239,5 @@ speech and meaning, the review note rendered as plain text, the generic
 ## Administration console client
 
 From the repository root run `node --test tests/frontend/admin-console-session.test.cjs`. It executes the actual shared `utils/consoleSession.ts` with a controlled `fetch`: the session envelope, the sign-in URL, the one-time `authError` read, CSRF tokens on writes (refetched once when stale, never for other 403s) and both logout outcomes. It does not cover a real browser, cookies or SignaCore; see [AdminConsole.Shared](../../src/ruoyu.common/docs/bff-shared/AdminConsole.md#verification).
+
+`node --test tests/frontend/admin-console-api.test.cjs` executes the shared `utils/consoleApi.ts` the console pages use for their JSON calls: the success envelope, server messages and error codes, a 401 marking the session expired, and the fixed messages for unreadable answers and network failures.

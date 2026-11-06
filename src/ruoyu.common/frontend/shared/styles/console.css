@@ -1,0 +1,316 @@
+/*
+ * Building blocks for Portal administration consoles (ADR-0030), on the ink-paper tokens.
+ * Console pages import this file next to ink-paper.css; end-user pages never load it.
+ */
+
+.cx-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.cx-page-head h1 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.cx-page-head p {
+  margin-top: 6px;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
+
+.cx-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.cx-tab {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cx-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-brand);
+  color: var(--color-text-primary);
+}
+
+.cx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cx-input,
+.cx-select {
+  height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+
+.cx-input:focus,
+.cx-select:focus {
+  border-color: var(--color-brand);
+  outline: none;
+}
+
+.cx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cx-btn:hover:not(:disabled) {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-subtle);
+}
+
+.cx-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.cx-btn-primary {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--paper-high);
+}
+
+.cx-btn-primary:hover:not(:disabled) {
+  border-color: var(--color-brand-light);
+  background: var(--color-brand-light);
+}
+
+.cx-btn-danger {
+  border-color: var(--color-accent-red-border);
+  color: var(--color-accent-red);
+}
+
+.cx-btn-danger:hover:not(:disabled) {
+  background: var(--color-accent-red-bg);
+}
+
+.cx-link {
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--color-brand);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cx-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.cx-link-danger {
+  color: var(--color-accent-red);
+}
+
+.cx-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  overflow: hidden;
+}
+
+.cx-table-wrap {
+  overflow-x: auto;
+}
+
+.cx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.cx-table th,
+.cx-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.cx-table th {
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cx-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.cx-table .cx-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cx-muted {
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
+
+.cx-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.cx-tag {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 1px 8px;
+  border: 1px solid var(--color-accent-blue-border);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-blue-bg);
+  color: var(--color-accent-blue);
+  font-size: 12px;
+}
+
+.cx-state {
+  padding: 36px 16px;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+  text-align: center;
+}
+
+.cx-alert {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-accent-red-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+  font-size: 13px;
+}
+
+.cx-alert-warn {
+  border-color: var(--color-accent-yellow-border);
+  background: var(--color-accent-yellow-bg);
+  color: var(--color-accent-yellow);
+}
+
+.cx-alert-ok {
+  border-color: var(--color-accent-green-border);
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.cx-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
+
+.cx-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.cx-field > span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.cx-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cx-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cx-check:has(input:checked) {
+  border-color: var(--color-brand);
+  background: var(--color-surface-subtle);
+}
+
+.cx-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.cx-list-row:last-child {
+  border-bottom: 0;
+}
+
+.cx-list-row strong {
+  display: block;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .cx-page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cx-toolbar > * {
+    flex: 1 1 140px;
+  }
+
+  /* Tables keep readable columns and scroll sideways inside .cx-table-wrap. */
+  .cx-table {
+    min-width: 640px;
+  }
+
+  .cx-table th,
+  .cx-table td {
+    padding: 10px;
+  }
+}

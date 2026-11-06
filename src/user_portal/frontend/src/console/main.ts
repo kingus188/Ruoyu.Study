@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import '@shared/styles/ink-paper.css'
+import '@shared/styles/console.css'
 import '../styles/global.css'
 import ConsoleApp from './ConsoleApp.vue'
 

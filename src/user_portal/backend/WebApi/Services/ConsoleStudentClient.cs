@@ -1,0 +1,130 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace WebApi.Services;
+
+/// <summary>
+/// A Student service call from the administration console failed. <see cref="StatusCode"/> is
+/// the Student answer's status, or null when Student could not be reached or answered with
+/// something unreadable.
+/// </summary>
+public sealed class ConsoleUpstreamException(HttpStatusCode? statusCode, string? upstreamMessage)
+    : Exception(upstreamMessage ?? "Student service call failed")
+{
+    public HttpStatusCode? StatusCode { get; } = statusCode;
+}
+
+public sealed record ConsoleStudent(
+    string Id, string Name, int Grade, IReadOnlyList<string> IdentityAccountIds, long CreatedAt, long UpdatedAt);
+
+public sealed record ConsoleStudentPage(IReadOnlyList<ConsoleStudent> Items, int TotalCount, int Page, int PageSize);
+
+public sealed record ConsoleOpenSubject(int Subject, string OpenStartDate, string? OpenEndDate, bool IsActive);
+
+public sealed record ConsoleSubjectOption(int Value, string Name, string DisplayName);
+
+/// <summary>
+/// The console's calls to the Student service's administrative HTTP contract (ADR-0030):
+/// student profiles, Account Mapping and Open Subjects. Student keeps every rule; this client
+/// only relays, and turns any failure into <see cref="ConsoleUpstreamException"/>.
+/// </summary>
+public sealed class ConsoleStudentClient(HttpClient http)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public Task<ConsoleStudentPage> ListAsync(string? name, int? grade, int page, int pageSize, CancellationToken ct)
+    {
+        var query = $"page={page}&pageSize={pageSize}";
+        if (!string.IsNullOrWhiteSpace(name)) query += "&name=" + Uri.EscapeDataString(name.Trim());
+        if (grade is > 0) query += "&grade=" + grade.Value;
+        return SendAsync<ConsoleStudentPage>(HttpMethod.Get, "/api/students?" + query, null, ct);
+    }
+
+    public Task<ConsoleStudent> GetAsync(Guid id, CancellationToken ct)
+        => SendAsync<ConsoleStudent>(HttpMethod.Get, $"/api/students/{id}", null, ct);
+
+    public Task<ConsoleStudent> CreateAsync(string name, int grade, IReadOnlyList<string> accountIds, CancellationToken ct)
+        => SendAsync<ConsoleStudent>(HttpMethod.Post, "/api/students",
+            new { name, grade, identityAccountIds = accountIds }, ct);
+
+    public Task UpdateAsync(Guid id, string name, int grade, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Put, $"/api/students/{id}", new { name, grade }, ct);
+
+    public Task DeleteAsync(Guid id, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Delete, $"/api/students/{id}", null, ct);
+
+    public async Task<IReadOnlyList<string>> GetAccountIdsAsync(Guid id, CancellationToken ct)
+        => (await SendAsync<AccountList>(HttpMethod.Get, $"/api/students/{id}/accounts", null, ct)).AccountIds ?? [];
+
+    public Task LinkAccountAsync(Guid id, Guid accountId, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Post, $"/api/students/{id}/accounts/{accountId}", null, ct);
+
+    public Task UnlinkAccountAsync(Guid id, Guid accountId, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Delete, $"/api/students/{id}/accounts/{accountId}", null, ct);
+
+    public async Task<IReadOnlyList<ConsoleOpenSubject>> GetOpenSubjectsAsync(Guid id, bool activeOnly, CancellationToken ct)
+    {
+        var result = await SendAsync<OpenSubjectList>(HttpMethod.Get,
+            $"/api/students/{id}/subjects?activeOnly={(activeOnly ? "true" : "false")}", null, ct);
+        return (result.Subjects ?? []).Select(s => s with { OpenEndDate = string.IsNullOrEmpty(s.OpenEndDate) ? null : s.OpenEndDate }).ToList();
+    }
+
+    public Task SetOpenSubjectsAsync(Guid id, IReadOnlyList<ConsoleOpenSubject> subjects, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Put, $"/api/students/{id}/subjects", new
+        {
+            subjects = subjects.Select(s => new { subject = s.Subject, openStartDate = s.OpenStartDate, openEndDate = s.OpenEndDate }),
+        }, ct);
+
+    public async Task<IReadOnlyList<ConsoleSubjectOption>> GetSubjectOptionsAsync(CancellationToken ct)
+        => (await SendAsync<SubjectOptionList>(HttpMethod.Get, "/api/subjects/available", null, ct)).Subjects ?? [];
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null) request.Content = JsonContent.Create(body, options: Json);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, ct);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ConsoleUpstreamException(null, null);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ConsoleUpstreamException(null, "Student service timed out");
+        }
+
+        using (response)
+        {
+            Envelope<T>? envelope;
+            try
+            {
+                envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, ct);
+            }
+            catch (JsonException)
+            {
+                envelope = null;
+            }
+
+            if (!response.IsSuccessStatusCode || envelope is not { Success: true })
+            {
+                var status = (int)response.StatusCode is >= 400 and < 500 ? response.StatusCode : (HttpStatusCode?)null;
+                throw new ConsoleUpstreamException(status, envelope?.Message);
+            }
+
+            return envelope.Data!;
+        }
+    }
+
+    private sealed record Envelope<T>(bool Success, T? Data, string? Message);
+    private sealed record AccountList(IReadOnlyList<string>? AccountIds);
+    private sealed record OpenSubjectList(IReadOnlyList<ConsoleOpenSubject>? Subjects);
+    private sealed record SubjectOptionList(IReadOnlyList<ConsoleSubjectOption>? Subjects);
+}

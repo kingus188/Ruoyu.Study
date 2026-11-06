@@ -4,7 +4,27 @@ User Portal hosts the administration console for the student side of the platfor
 
 ## Current scope
 
-The console is a sign-in shell. A SignaCore administrator can sign in, see their name and sign out; there are no management features yet. ADR-0030 moves student profiles, Account Mapping, Open Subjects and Upload Record handling here from Ruoyu.Admin in later changes.
+The console has one area so far, **学生** (students). Upload Record handling moves here from Ruoyu.Admin in a later change.
+
+### Students
+
+The Student service owns the data and every rule (Learner context). The console checks input first so an administrator gets a clear message, then relays over Student's existing HTTP contract (`/api/students*`, `/api/subjects/available`).
+
+| Console route | What it does |
+|---|---|
+| `GET /api/console/students?name&grade&page&pageSize` | One page (size 1–100, default 20), filtered by name and grade. Each row carries the subjects open today; a row whose subjects Student cannot report shows `openSubjects: null` (读取失败) instead of failing the page. |
+| `GET /api/console/students/options` | The 12 grades (小学一年级 … 高中三年级) and Student's subject list. |
+| `POST /api/console/students` | Name (1–100 characters), grade and at least one linked account; optional open subjects. Student creates the profile and the subjects in two calls: when only the second fails the answer is still a success with `subjectsSaved: false`, and the page says so. |
+| `PUT /api/console/students/{id}` | Name and grade. |
+| `DELETE /api/console/students/{id}` | Deletes the profile after a confirmation in the page. |
+| `GET /api/console/students/{id}/accounts` | Linked accounts with their SignaCore username and phone. When Identity is unavailable the ids are still listed and `identityUnavailable` is true. |
+| `POST /api/console/students/{id}/accounts` / `DELETE …/accounts/{accountId}` | Link or unlink an account. Student keeps at least one linked account; the page disables unlinking the last one and explains a refusal. |
+| `PUT /api/console/students/{id}/subjects` | The subjects open from now on. Subjects that stay open keep their start and end dates; newly opened ones start today in Beijing time with no end date; subjects left out are removed. |
+| `GET /api/console/identity-accounts?keyword=` | SignaCore account search for linking: at least 2 characters, by phone when all digits, otherwise by username; 20 results. |
+
+Failures use the console envelope: `400 invalid_request` (the console's own check, or Student refused the change), `404 not_found`, `502 upstream_unavailable` (Student unreachable or failing) and `502 identity_unavailable` (account search). Student's own messages and exception text are not shown.
+
+The account lookups call the Identity gateway (`/api/gateway/users/search`, `/api/gateway/users/batch`) with User Portal's own `IdentityService` AppId and AppSecret in `X-Admin-AppId` / `X-Admin-AppSecret`, as Teacher Portal's account search does ([PD-004](../../../../docs/pending-decisions.md) covers that protocol).
 
 ## Where it lives
 
@@ -25,6 +45,6 @@ Without the application the Portal runs normally and the console says sign-in is
 
 ## Verification
 
-- `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj --filter AdminConsoleWiringTests`: the Portal's wiring (anonymous session, unconfigured sign-in, end-user Bearer rejected on console routes).
+- `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj --filter "AdminConsoleWiringTests|ConsoleStudentsTests"`: the Portal's wiring (anonymous session, unconfigured sign-in, end-user Bearer rejected on console routes) and the student routes against a faked Student service and Identity gateway.
 - `python3 tests/deployment/test-user-console-input.py`: the start script and the deployment caller.
 - The shared library's own tests are listed on its page.
