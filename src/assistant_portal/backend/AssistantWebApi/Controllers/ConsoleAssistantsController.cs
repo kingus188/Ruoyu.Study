@@ -74,7 +74,15 @@ public sealed class ConsoleAssistantsController(
         {
             if (!string.IsNullOrWhiteSpace(byPhone.UserId))
                 return AdminConsoleResults.Fail(409, "phone_in_use", "这个手机号已经属于另一名助教");
-            assistants.UpdateUserId(account.Phone, userId);
+            try
+            {
+                assistants.UpdateUserId(account.Phone, userId);
+            }
+            catch (DbUpdateException)
+            {
+                // Another administrator linked the same account at the same moment.
+                return AdminConsoleResults.Fail(409, "already_assistant", "这个账户刚刚已被设为助教，请刷新后查看");
+            }
             var linked = assistants.SetSubjectsByUserId(userId, subjects);
             logger.LogInformation("Console linked assistant: UserId={UserId}, Admin={Admin}", userId, Admin());
             return AdminConsoleResults.Ok(Present(linked ?? byPhone, account));
@@ -149,6 +157,8 @@ public sealed class ConsoleAssistantsController(
         phone = string.IsNullOrWhiteSpace(t.Phone) ? account?.Phone : t.Phone,
         username = string.IsNullOrWhiteSpace(t.Username) ? account?.DisplayName ?? account?.Username : t.Username,
         subjects = t.Subjects.Select(s => s.Subject).OrderBy(s => s).ToList(),
+        // Shown as recorded; sign-in does not read it (see the module page).
+        t.IsActive,
         createdAt = t.CreatedAt.ToUnixTimeSeconds(),
     };
 

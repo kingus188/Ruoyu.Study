@@ -54,13 +54,13 @@ CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
 补充说明：
 
 - 当前 `/assistant` 子路径访问由前端 Nginx 代理实现，不依赖后端 `Deployment:BasePath` 配置。
-- Nginx 会将 `/assistant/api/` 反代到后端裸 `/api/`，因此后端当前无需感知 `/assistant` 前缀。
+- Nginx 会将 `/assistant/api/` 反代到后端裸 `/api/`，因此除管理端 `/assistant/api/console/*`（不剥离前缀）外，后端无需感知 `/assistant` 前缀。
 
 ### 通过 User Web 暴露公网路径
 
 Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口侧的 User Web 统一代理。User Web 的 `conf/nginx.conf` 通过 LAN 地址访问 Assistant Web 的 host 映射端口，公网 Nginx 只需访问 User Web，不需要直连 Assistant Web 所在宿主机。
 
-两层代理都必须保留原始 `/assistant/` 前缀：`proxy_pass` 只写 upstream，不附加结尾 `/`。完整的 User Web 和公网 Nginx 配置见 [User Portal 部署文档](../../../user_portal/docs/development/Deployment.md#assistant-web-统一边缘代理)。
+两层代理都必须保留原始 `/assistant/` 前缀：`proxy_pass` 只写 upstream，不附加结尾 `/`。完整的 User Web 和公网 Nginx 配置见 [User Portal 部署文档](../../../user_portal/docs/development/Deployment.md#portal-web-统一边缘代理)。
 
 跨主机迁移顺序：
 

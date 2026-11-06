@@ -74,7 +74,15 @@ public sealed class ConsoleTeachersController(
         {
             if (!string.IsNullOrWhiteSpace(byPhone.UserId))
                 return AdminConsoleResults.Fail(409, "phone_in_use", "这个手机号已经属于另一名教师");
-            teachers.UpdateUserId(account.Phone, userId);
+            try
+            {
+                teachers.UpdateUserId(account.Phone, userId);
+            }
+            catch (DbUpdateException)
+            {
+                // Another administrator linked the same account at the same moment.
+                return AdminConsoleResults.Fail(409, "already_teacher", "这个账户刚刚已被设为教师，请刷新后查看");
+            }
             var linked = teachers.SetSubjectsByUserId(userId, subjects);
             logger.LogInformation("Console linked teacher: UserId={UserId}, Admin={Admin}", userId, Admin());
             return AdminConsoleResults.Ok(Present(linked ?? byPhone, account));

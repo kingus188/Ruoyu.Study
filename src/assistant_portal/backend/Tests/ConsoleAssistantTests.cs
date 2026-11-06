@@ -58,7 +58,7 @@ public sealed class ConsoleAssistantTests : IDisposable
     [Fact]
     public async Task Grant_ListSetSubjects_AndRevoke()
     {
-        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang.laoshi", displayName = "王老师", phone = "13800000009", isActive = true } });
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "li.zhujiao", displayName = "李助教", phone = "13800000009", isActive = true } });
 
         using (var grant = await Admin(HttpMethod.Post, "/assistant/api/console/assistants", new { userId = Account.ToUpperInvariant(), subjects = new[] { 2, 2, 4 } }))
         {
@@ -89,8 +89,8 @@ public sealed class ConsoleAssistantTests : IDisposable
     public async Task Grant_LinksALegacyPhoneAssistant_AndRefusesAPhoneTakenByAnother()
     {
         var store = _factory.Services.GetRequiredService<AssistantDbService>();
-        store.AddAssistant("13800000009", [1], "老王");
-        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang", displayName = "王老师", phone = "13800000009", isActive = true } });
+        store.AddAssistant("13800000009", [1], "老李");
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang", displayName = "李助教", phone = "13800000009", isActive = true } });
 
         using (var linked = await Admin(HttpMethod.Post, "/assistant/api/console/assistants", new { userId = Account, subjects = new[] { 2 } }))
         {
@@ -98,6 +98,7 @@ public sealed class ConsoleAssistantTests : IDisposable
             Assert.Equal([2], (await Body(linked)).GetProperty("data").GetProperty("subjects").EnumerateArray().Select(s => s.GetInt32()));
         }
         Assert.Equal(Account, store.GetByPhone("13800000009")!.UserId);
+        Assert.True(store.GetByPhone("13800000009")!.IsActive);
 
         const string other = "cccccccc-cccc-cccc-cccc-cccccccccccc";
         _factory.Identity.Respond = _ => Json(new[] { new { userId = other, username = "x", phone = "13800000009", isActive = true } });
@@ -160,12 +161,12 @@ public sealed class ConsoleAssistantTests : IDisposable
     public async Task List_FillsMissingNamesFromSignaCore_AndRejectsAnUnknownSubject()
     {
         _factory.Services.GetRequiredService<AssistantDbService>().AddAssistantByUserId(Account, [2], "13800000004");
-        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang", displayName = "王老师", phone = "13800000004" } });
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang", displayName = "李助教", phone = "13800000004" } });
 
         using var list = await Admin(HttpMethod.Get, "/assistant/api/console/assistants");
         using var bad = await Admin(HttpMethod.Get, "/assistant/api/console/assistants?subject=12");
 
-        Assert.Equal("王老师", (await Body(list)).GetProperty("data").GetProperty("items")[0].GetProperty("username").GetString());
+        Assert.Equal("李助教", (await Body(list)).GetProperty("data").GetProperty("items")[0].GetProperty("username").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 

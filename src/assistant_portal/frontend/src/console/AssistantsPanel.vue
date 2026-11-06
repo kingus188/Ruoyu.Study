@@ -30,7 +30,7 @@
           </thead>
           <tbody>
             <tr v-for="row in page.items" :key="row.id">
-              <td><strong>{{ row.username || '未命名' }}</strong></td>
+              <td><strong>{{ row.username || '未命名' }}</strong><span v-if="row.isActive === false" class="cx-tag inactive">已停用</span></td>
               <td class="cx-muted">{{ row.phone || '—' }}</td>
               <td><span v-for="s in row.subjects" :key="s" class="cx-tag">{{ label(SUBJECTS, s) }}</span></td>
               <td class="cx-muted">{{ formatTime(row.createdAt) }}</td>
@@ -106,7 +106,7 @@ import { accountLabel, type ConsoleAccount } from '@shared/utils/consoleAccounts
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import { SUBJECTS, formatTime, label } from './options'
 
-interface AssistantRow { id: number, userId: string | null, phone: string, username: string | null, subjects: number[], createdAt: number }
+interface AssistantRow { id: number, userId: string | null, phone: string, username: string | null, subjects: number[], createdAt: number, isActive: boolean }
 interface AssistantPage { items: AssistantRow[], total: number, page: number, pageSize: number }
 type SearchAccount = ConsoleAccount & { isAssistant?: boolean }
 
@@ -217,6 +217,10 @@ onMounted(() => { void load(1) })
 <style scoped>
 .cx-toolbar .cx-input {
   width: 240px;
+}
+
+.inactive {
+  margin-left: 6px;
 }
 
 .picked {

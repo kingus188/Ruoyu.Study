@@ -17,7 +17,7 @@ Teaching Staff owns the assistant records in `ruoyu_assistant`.
 
 | Console route | What it does |
 |---|---|
-| `GET /assistant/api/console/assistants?keyword&subject&page&pageSize` | One page of assistants (username or phone keyword, subject 1–9). A name or phone the record lacks is filled from SignaCore. |
+| `GET /assistant/api/console/assistants?keyword&subject&page&pageSize` | One page of assistants (username, phone or account id keyword, subject 1–9). A name or phone the record lacks is filled from SignaCore. Each row carries the record's `isActive`, shown as 已停用 when false; sign-in does not read that column today (the [table page](../database/tables/assistant_accounts.md) describes it as a disable switch, which the code does not implement). |
 | `GET /assistant/api/console/identity-accounts?keyword=` | SignaCore account search (2–64 characters; phone when all digits), each marked `isAssistant`. |
 | `POST /assistant/api/console/assistants` | Makes an account an assistant with at least one subject. SignaCore must know the account (`502 identity_unavailable` when it cannot answer), the account must be active and have a phone, because assistant records are unique by phone. The stored id, phone and name are SignaCore's. A legacy assistant added by that phone without an account is linked and gets the chosen subjects; a phone already bound to another account answers `409 phone_in_use`, an existing assistant `409 already_assistant`. |
 | `PUT /assistant/api/console/assistants/{userId}/subjects` | Replaces the subjects (at least one). The id is used as the record stores it. |
