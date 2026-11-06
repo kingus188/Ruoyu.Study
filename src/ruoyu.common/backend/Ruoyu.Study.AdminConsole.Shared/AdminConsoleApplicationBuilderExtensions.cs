@@ -13,9 +13,10 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// <summary>
     /// The console API's request boundary. Call it before <c>UseAuthentication</c>.
     /// <list type="bullet">
-    /// <item>A request under <see cref="AdminConsoleDefaults.ApiPrefix"/> whose last <c>X-Forwarded-Proto</c>
+    /// <item>Console routes are those under <see cref="AdminConsolePortal.ApiPrefix"/> (<c>/api/console</c>, after the Portal's <c>PathBase</c>).</item>
+    /// <item>A console request whose last <c>X-Forwarded-Proto</c>
     /// value is <c>https</c> is treated as HTTPS (only the scheme; addresses and host are untouched).</item>
-    /// <item>Every response under <see cref="AdminConsoleDefaults.ApiPrefix"/> is <c>no-store</c>, failures included.</item>
+    /// <item>Every console response is <c>no-store</c>, failures included.</item>
     /// <item>A write (anything but GET, HEAD, OPTIONS, TRACE) to a console API route that carries the
     /// console session cookie must present the token from <c>GET /api/console/auth/csrf</c>;
     /// otherwise it answers one fixed 403 <c>csrf_invalid</c> and the controller never runs. The
@@ -25,7 +26,8 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// </summary>
     public static IApplicationBuilder UseAdminConsole(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
-        if (!context.Request.Path.StartsWithSegments(AdminConsoleDefaults.ApiPrefix))
+        var portal = context.RequestServices.GetRequiredService<AdminConsolePortal>();
+        if (!context.Request.Path.StartsWithSegments(portal.ApiPrefix))
         {
             await next(context);
             return;
@@ -43,10 +45,10 @@ public static class AdminConsoleApplicationBuilderExtensions
             context.Response.Headers.CacheControl = "no-store";
             return Task.CompletedTask;
         });
-        if (!context.Request.Path.StartsWithSegments(AdminConsoleDefaults.AuthPrefix)
+        if (!context.Request.Path.StartsWithSegments(portal.AuthPrefix)
             && IsUnsafe(context.Request.Method)
             && !context.Request.Headers.ContainsKey("Authorization")
-            && context.Request.Cookies.ContainsKey(context.RequestServices.GetRequiredService<AdminConsolePortal>().SessionCookieName))
+            && context.Request.Cookies.ContainsKey(portal.SessionCookieName))
         {
             var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
             try
@@ -65,13 +67,14 @@ public static class AdminConsoleApplicationBuilderExtensions
     });
 
     /// <summary>
-    /// Maps the console's hosted-login endpoints under <see cref="AdminConsoleDefaults.AuthPrefix"/>.
+    /// Maps the console's hosted-login endpoints under the Portal's <see cref="AdminConsolePortal.AuthPrefix"/>.
     /// They sit in an anonymous group, as in Ruoyu.Admin: the Portals' fallback policy would
     /// otherwise reject them, and the package owns each endpoint's own gate (one-time state,
     /// session cookie, antiforgery).
     /// </summary>
     public static IEndpointConventionBuilder MapAdminConsoleAuth(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGroup(string.Empty).AllowAnonymous().MapSignaCoreHostedLogin(AdminConsoleDefaults.AuthPrefix);
+        endpoints.MapGroup(string.Empty).AllowAnonymous().MapSignaCoreHostedLogin(
+            endpoints.ServiceProvider.GetRequiredService<AdminConsolePortal>().AuthPrefix);
 
     private static string? LastValue(Microsoft.Extensions.Primitives.StringValues values)
     {

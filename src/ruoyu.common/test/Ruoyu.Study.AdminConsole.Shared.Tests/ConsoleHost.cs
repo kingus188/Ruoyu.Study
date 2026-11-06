@@ -24,12 +24,16 @@ internal sealed class ConsoleHost : IAsyncDisposable
     internal static readonly AdminConsolePortal Portal = new("Test.ConsoleSession", "Test.ConsoleCsrf", "/console/");
     private readonly WebApplication _app;
 
-    private ConsoleHost(WebApplication app) => _app = app;
+    private readonly string _pathBase;
+
+    private ConsoleHost(WebApplication app, string pathBase) => (_app, _pathBase) = (app, pathBase);
 
     internal FakeAuthority Authority { get; } = new();
 
-    internal static async Task<ConsoleHost> StartAsync(bool configured = true)
+    /// <param name="pathBase">The public prefix the Portal is served under, as Teacher Portal's <c>/teacher</c>.</param>
+    internal static async Task<ConsoleHost> StartAsync(bool configured = true, string pathBase = "")
     {
+        var portal = pathBase.Length == 0 ? Portal : Portal with { LandingPath = pathBase + "/console/", PathBase = pathBase };
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
@@ -38,7 +42,7 @@ internal sealed class ConsoleHost : IAsyncDisposable
         {
             settings["AdminConsole:ClientId"] = FakeAuthority.ClientId;
             settings["AdminConsole:ClientSecret"] = FakeAuthority.Secret;
-            settings["AdminConsole:RedirectUri"] = FakeAuthority.RedirectUri;
+            settings["AdminConsole:RedirectUri"] = FakeAuthority.Origin + pathBase + "/api/console/auth/callback";
         }
         builder.Configuration.AddInMemoryCollection(settings);
 
@@ -47,22 +51,22 @@ internal sealed class ConsoleHost : IAsyncDisposable
         // Every Portal requires an authenticated user by default (RuoyuJwtBearerExtensions).
         builder.Services.AddAuthorization(options => options.FallbackPolicy =
             new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-        builder.Services.AddAdminConsole(builder.Configuration, Portal);
+        builder.Services.AddAdminConsole(builder.Configuration, portal);
         ConsoleHost? host = null;
         builder.Services.AddHttpClient(SignaCoreHostedLoginDefaults.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => host!.Authority);
 
         var app = builder.Build();
-        host = new ConsoleHost(app);
+        host = new ConsoleHost(app, pathBase);
         app.UseAdminConsole();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapAdminConsoleAuth();
-        app.MapGet("/api/console/whoami", (ClaimsPrincipal user) => Results.Ok(new { name = user.FindFirst("nickname")?.Value }))
+        app.MapGet(pathBase + "/api/console/whoami", (ClaimsPrincipal user) => Results.Ok(new { name = user.FindFirst("nickname")?.Value }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
         app.MapGet("/api/console/token", async (HttpContext context, AdminConsoleAccessToken token) => Results.Ok(new { token = await token.GetAsync(context) }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
-        app.MapPost("/api/console/echo", () => Results.Ok(new { ok = true }))
+        app.MapPost(pathBase + "/api/console/echo", () => Results.Ok(new { ok = true }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
         app.MapGet("/api/me", (ClaimsPrincipal user) => Results.Ok(new { name = user.Identity!.Name }))
             .RequireAuthorization();
@@ -78,14 +82,15 @@ internal sealed class ConsoleHost : IAsyncDisposable
     }
 
     /// <summary>Runs start and callback; returns the callback response and the browser's cookies.</summary>
-    internal async Task<(HttpResponseMessage Callback, string Cookies)> SignInAsync(HttpClient browser, string? role, string returnUrl = "/console/")
+    internal async Task<(HttpResponseMessage Callback, string Cookies)> SignInAsync(HttpClient browser, string? role, string? returnUrl = null)
     {
-        var start = await browser.GetAsync("/api/console/auth/start?returnUrl=" + Uri.EscapeDataString(returnUrl));
+        returnUrl ??= _pathBase + "/console/";
+        var start = await browser.GetAsync(_pathBase + "/api/console/auth/start?returnUrl=" + Uri.EscapeDataString(returnUrl));
         if (start.Headers.Location is not { } location || !location.IsAbsoluteUri || !location.AbsoluteUri.StartsWith(FakeAuthority.Issuer, StringComparison.Ordinal))
             return (start, string.Empty);
         var query = QueryHelpers.ParseQuery(location.Query).ToDictionary(pair => pair.Key, pair => pair.Value.ToString());
         var binding = Cookies(start);
-        var callback = QueryHelpers.AddQueryString("/api/console/auth/callback", new Dictionary<string, string?>
+        var callback = QueryHelpers.AddQueryString(_pathBase + "/api/console/auth/callback", new Dictionary<string, string?>
         {
             ["code"] = Authority.Code(query, role), ["state"] = query["state"], ["iss"] = FakeAuthority.Issuer
         });

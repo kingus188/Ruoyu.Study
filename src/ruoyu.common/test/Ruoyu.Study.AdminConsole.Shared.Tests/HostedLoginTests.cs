@@ -56,6 +56,25 @@ public sealed class HostedLoginTests
         return Convert.FromBase64String(padded.PadRight(padded.Length + (4 - padded.Length % 4) % 4, '='));
     }
 
+    [Fact]
+    public async Task PortalUnderAPathBase_KeepsTheWholeConsoleUnderIt()
+    {
+        // Teacher Portal is served under /teacher; its proxy forwards console routes unstripped.
+        await using var host = await ConsoleHost.StartAsync(pathBase: "/teacher");
+        using var browser = host.Browser();
+
+        var (callback, cookies) = await host.SignInAsync(browser, "admin");
+        using var whoami = await SendAsync(browser, HttpMethod.Get, "/teacher/api/console/whoami", cookies);
+        using var write = await SendAsync(browser, HttpMethod.Post, "/teacher/api/console/echo", cookies);
+        using var foreign = await browser.GetAsync("/teacher/api/console/auth/start?returnUrl=%2Fconsole%2F");
+
+        Assert.Equal("/teacher/console/", callback.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.OK, whoami.StatusCode);
+        Assert.Equal("no-store", whoami.Headers.CacheControl!.ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, write.StatusCode);
+        Assert.Equal("/teacher/console/?authError=sign_in_failed", foreign.Headers.Location!.OriginalString);
+    }
+
     [Theory]
     [InlineData("teacher")]
     [InlineData("Admin")]

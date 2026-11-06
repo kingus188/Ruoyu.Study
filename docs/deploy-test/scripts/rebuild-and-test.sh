@@ -345,7 +345,7 @@ echo "--- 3.3 启动微服务 ---"
 # Portal console applications (ADR-0030). A console skipped by register-apps.sh hands off an
 # empty id, so only registered applications are listed.
 if [ -z "${MISTAKE_ADMIN_AUDIENCES:-}" ]; then
-    MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_ADMIN:-} ${IDENTITY_APP_ID_USER_CONSOLE:-}"
+    MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_ADMIN:-} ${IDENTITY_APP_ID_USER_CONSOLE:-} ${IDENTITY_APP_ID_TEACHER_CONSOLE:-}"
 fi
 export MISTAKE_ADMIN_AUDIENCES
 MICROSERVICES=(
@@ -387,29 +387,37 @@ for script in "${BFF_APIS[@]}"; do
     # portal fail-closed. IDENTITY_ADMIN_API_STRICT (IKJE0J) optionally maps to
     # IdentityService__AdminApiStrictAudience to tighten the window to the Admin AppId
     # audience only; empty keeps the dual-audience window. Both variables are inert for
-    # the User Portal start script, as are the USER_CONSOLE_* values computed above.
-    # User Portal console (ADR-0030): the first registered URI (any whitespace separates them)
-    # is the one the console uses. Without a callback no console client is passed at all, so a
-    # half-configured console can never stop the User Portal API from starting.
-    console_redirect="${USER_CONSOLE_REDIRECT_URI:-}"
-    console_post_logout="${USER_CONSOLE_POST_LOGOUT_URI:-}"
-    [ -n "$console_redirect" ] || read -r -d "" console_redirect _ <<<"${USER_CONSOLE_REDIRECT_URIS:-}" || true
-    [ -n "$console_post_logout" ] || read -r -d "" console_post_logout _ <<<"${USER_CONSOLE_POST_LOGOUT_URIS:-}" || true
+    # the User Portal start script.
+    # Portal administration consoles (ADR-0030): <PORTAL>_CONSOLE_* reach only that Portal's start
+    # script. The first registered URI (any whitespace separates them) is the one the console
+    # uses. Without a callback no console client is passed at all, so a half-configured console
+    # can never stop the Portal API from starting.
+    console_key="${portal_key}_CONSOLE"
+    console_redirect_var="${console_key}_REDIRECT_URI"
+    console_redirects_var="${console_key}_REDIRECT_URIS"
+    console_logout_var="${console_key}_POST_LOGOUT_URI"
+    console_logouts_var="${console_key}_POST_LOGOUT_URIS"
+    console_redirect="${!console_redirect_var:-}"
+    console_post_logout="${!console_logout_var:-}"
+    [ -n "$console_redirect" ] || read -r -d "" console_redirect _ <<<"${!console_redirects_var:-}" || true
+    [ -n "$console_post_logout" ] || read -r -d "" console_post_logout _ <<<"${!console_logouts_var:-}" || true
     console_client=""
     console_secret=""
     if [ -n "$console_redirect" ]; then
-        console_client="${IDENTITY_APP_ID_USER_CONSOLE:-}"
-        console_secret="${IDENTITY_APP_SECRET_USER_CONSOLE:-}"
+        console_id_var="IDENTITY_APP_ID_${console_key}"
+        console_secret_var="IDENTITY_APP_SECRET_${console_key}"
+        console_client="${!console_id_var:-}"
+        console_secret="${!console_secret_var:-}"
     fi
     IDENTITY_APP_ID="${!app_id_var}" \
     IDENTITY_APP_SECRET="${!app_secret_var}" \
     IDENTITY_ADMIN_APP_ID="${IDENTITY_APP_ID_ADMIN:-}" \
     IDENTITY_ADMIN_API_STRICT="${IDENTITY_ADMIN_API_STRICT:-}" \
-    USER_CONSOLE_CLIENT_ID="$console_client" \
-    USER_CONSOLE_CLIENT_SECRET="$console_secret" \
-    USER_CONSOLE_REDIRECT_URI="$console_redirect" \
-    USER_CONSOLE_POST_LOGOUT_URI="$console_post_logout" \
-    bash "$REPO_ROOT/$script" &
+    env "${console_key}_CLIENT_ID=$console_client" \
+        "${console_key}_CLIENT_SECRET=$console_secret" \
+        "${console_key}_REDIRECT_URI=$console_redirect" \
+        "${console_key}_POST_LOGOUT_URI=$console_post_logout" \
+        bash "$REPO_ROOT/$script" &
     SCRIPT_PID=$!
     sleep 8
     kill $SCRIPT_PID 2>/dev/null || true

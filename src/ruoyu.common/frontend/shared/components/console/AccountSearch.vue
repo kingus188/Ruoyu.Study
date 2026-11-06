@@ -28,14 +28,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
-import { accountLabel, type ConsoleAccount } from './students'
+import { accountLabel, type ConsoleAccount } from '@shared/utils/consoleAccounts'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   api: ConsoleApi
+  /** The console's account search route; it answers `{ items: ConsoleAccount[] }`. */
+  searchPath?: string
   /** Accounts already chosen or linked; they are not offered again. */
   excludeIds: string[]
   busyId?: string | null
-}>()
+}>(), { searchPath: '/api/console/identity-accounts', busyId: null })
 
 defineEmits<{ pick: [account: ConsoleAccount] }>()
 
@@ -65,7 +67,7 @@ async function search() {
   }
   message.value = '正在搜索…'
   try {
-    const data = await props.api.get<{ items: ConsoleAccount[] }>(`/api/console/identity-accounts?keyword=${encodeURIComponent(value)}`)
+    const data = await props.api.get<{ items: ConsoleAccount[] }>(`${props.searchPath}?keyword=${encodeURIComponent(value)}`)
     if (current !== sequence) return
     results.value = data.items
     message.value = visible.value.length === 0 ? '没有可添加的账户' : ''

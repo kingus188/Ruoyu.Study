@@ -1,3 +1,4 @@
+using Ruoyu.Study.AdminConsole;
 using Ruoyu.Study.PortalAuthBff.Shared;
 using System.Data.Common;
 using Microsoft.AspNetCore.Http.Features;
@@ -36,6 +37,18 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 }
 
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
+// Administration console (ADR-0030): SignaCore administrators, under the Portal's /teacher prefix.
+builder.Services.AddAdminConsole(builder.Configuration, TeacherPortalConsole.Portal);
+builder.Services.AddHttpClient<ConsoleMistakeAdminClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddHttpClient<ConsoleStudentDirectory>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 // Controlled compatibility window: the admin management endpoints also accept
 // tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
 // endpoints keep authenticating through the default shared-audience scheme.
@@ -245,10 +258,12 @@ app.Use(async (context, next) =>
         context.Response.Headers.CacheControl = "no-store";
     await next();
 });
+app.UseAdminConsole();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapAdminConsoleAuth();
 
 app.MapGet("/", () => "Teacher Portal WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();

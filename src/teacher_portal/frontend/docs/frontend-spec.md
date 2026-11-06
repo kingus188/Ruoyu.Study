@@ -8,6 +8,10 @@ Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../doc
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
+## Administration console
+
+The console is a second Vite entry: `console/index.html` → `src/console/main.ts` → `src/console/ConsoleApp.vue`, built to `dist/console/` and served at `/teacher/console/`. It renders the shared `ConsoleShell` with `api-base="/teacher"` and shares no state, storage or code path with the teacher app. Behavior and deployment: [Administration console](../../docs/modules/AdminConsole.md).
+
 ## 技术栈
 
 | 项目 | 技术 |

@@ -19,18 +19,7 @@ export interface ConsoleStudentPage {
   pageSize: number
 }
 
-export interface ConsoleAccount {
-  userId: string
-  username: string | null
-  displayName: string | null
-  phone: string | null
-  /** From account search; false for an account disabled in SignaCore. */
-  isActive?: boolean | null
-}
-
-export function accountLabel(account: ConsoleAccount): string {
-  return account.username || account.displayName || account.phone || account.userId.slice(0, 8)
-}
+export { accountLabel, type ConsoleAccount } from '@shared/utils/consoleAccounts'
 
 export function optionLabel(options: ConsoleOption[], value: number): string {
   return options.find(o => o.value === value)?.label ?? `#${value}`

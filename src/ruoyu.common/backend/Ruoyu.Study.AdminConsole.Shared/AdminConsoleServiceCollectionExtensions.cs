@@ -42,6 +42,7 @@ public static class AdminConsoleServiceCollectionExtensions
         services.AddSingleton(portal);
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AdminConsoleAccessToken>();
+        services.AddScoped<AdminConsoleIdentityDirectory>();
         services.AddSignaCoreHostedLogin(options =>
         {
             // Without a console application the Portal still starts; start answers unavailable.
@@ -93,7 +94,7 @@ public static class AdminConsoleServiceCollectionExtensions
         {
             var portalFactory = options.InvalidModelStateResponseFactory;
             options.InvalidModelStateResponseFactory = context =>
-                context.HttpContext.Request.Path.StartsWithSegments(AdminConsoleDefaults.ApiPrefix, StringComparison.OrdinalIgnoreCase)
+                context.HttpContext.Request.Path.StartsWithSegments(portal.ApiPrefix, StringComparison.OrdinalIgnoreCase)
                     ? AdminConsoleResults.Invalid("提交的内容格式不正确，请刷新后重试")
                     : portalFactory(context);
         });

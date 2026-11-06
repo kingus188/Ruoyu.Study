@@ -29,6 +29,8 @@
 | INT-23 | Homework Service | GET /api/admin/homework/{id}/student-calendar | 出 | HTTP | 查看单个学生的打卡日历与每日图片路径；BFF 注入 teacherId 并先校验学生归属 |
 | INT-24 | Student Service | GET/POST/PUT /api/vocabulary/*（计划生命周期与词库转发）| 出 | HTTP | 词汇学习计划的建/改/结束/释放、计划查询与词书单元浏览（IKKT4Z；IKLY0R 起不再调用 adopt）|
 | INT-25 | Homework Service | POST /api/admin/homework/vocabulary-plan（含 by-plan-ids、DELETE /api/homework/{id}）| 出 | HTTP | 背单词作业行的创建（operationId 幂等）、按计划查询与删除（撤销指派）|
+| INT-26 | Mistake Service | `GET /api/mistakes`、`GET /api/mistakes/{id}`、`PUT /api/mistakes/{id}`（Bearer 为管理员自己的 SignaCore 访问令牌） | 出 | HTTP | 管理端错题查询与修正（[管理端](../modules/AdminConsole.md)，ADR-0030）；Mistake 的 `AdminAudience` 须列出教师门户管理端应用 |
+| INT-27 | Student Service | `GET /api/students?name=`、`GET /api/students/{id}` | 出 | HTTP | 管理端学生筛选与姓名 |
 
 > 注：INT-20~23 现经教师 BFF（5004）同源访问，BFF 承担鉴权不透传 JWT，body/query 原样转发 → homework:5009。详见下方 BFF 配置。
 >
