@@ -61,7 +61,8 @@ builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"
 builder.Services.AddHttpClient<ConsoleStudentClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
-    client.Timeout = TimeSpan.FromSeconds(15);
+    // Each call sets its own budget (ConsoleStudentClient): 15 s, 60 s for AI generation, 2 s for the sign-in page.
+    client.Timeout = Timeout.InfiniteTimeSpan;
 });
 builder.Services.AddHttpClient<ConsoleMistakeClient>(client =>
 {

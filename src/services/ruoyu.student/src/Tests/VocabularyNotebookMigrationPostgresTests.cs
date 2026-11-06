@@ -85,13 +85,15 @@ public sealed class VocabularyNotebookMigrationPostgresTests
         await fixture.FingerprintAsync() + await fixture.ScalarAsync("SELECT jsonb_agg(to_jsonb(x) ORDER BY id)::text FROM student_profile x");
 
     // Every table except the notebook: columns, constraints and indexes.
+    // Everything but the notebook. Tables that later migrations add (login_quote) come and go with
+    // the migration target and are outside this test.
     private static Task<string> ShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""
         SELECT jsonb_build_array(
           (SELECT jsonb_agg(table_name||'|'||column_name||'|'||data_type||'|'||is_nullable||'|'||coalesce(column_default,'') ORDER BY table_name,ordinal_position)
-            FROM information_schema.columns WHERE table_schema='public' AND table_name<>'vocab_notebook_item'),
+            FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('vocab_notebook_item','login_quote')),
           (SELECT jsonb_agg(conrelid::regclass::text||'|'||conname||'|'||pg_get_constraintdef(oid) ORDER BY conrelid::regclass::text,conname)
-            FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid<>0 AND conrelid::regclass::text<>'vocab_notebook_item'),
-          (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename<>'vocab_notebook_item'))::text
+            FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid<>0 AND conrelid::regclass::text NOT IN ('vocab_notebook_item','login_quote')),
+          (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename NOT IN ('vocab_notebook_item','login_quote')))::text
         """);
 
     private static Task<string> NotebookShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""

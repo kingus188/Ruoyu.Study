@@ -16,6 +16,10 @@ _Avoid_: Credential、Staff Membership
 Student 当前可参与学习活动的 Subject。
 _Avoid_: Subject Assignment、Question Tag
 
+**Login Quote**:
+学生登录页轮换池中的一句激励语；启用的激励语中每次随机显示一句。它是展示内容，不属于 Student 的学习档案。
+_Avoid_: Slogan、Banner、Notification
+
 **Upload Record**:
 Student 提交的一批学习图片及其采集生命周期，是向其他学习上下文分发内容的来源。
 _Avoid_: Mistake Item、Homework、Document File

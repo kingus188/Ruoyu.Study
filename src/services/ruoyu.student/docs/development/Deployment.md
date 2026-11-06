@@ -63,6 +63,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 | `Lexarbor:BaseUrl` | Lexarbor 词库基地址（内网匿名调用，超时 5 秒，不带凭据；空 = 未配置，词库接口返回 503 `VOCAB_CATALOG_UNAVAILABLE`） | Consul / 环境变量 / appsettings.json（空默认值） |
 | `Lexarbor:SupplementaryBookId` | Lexarbor 补充词书 ID，必须与 Lexarbor 的 `MeaningSubmissions:BookId` 相同；不出现在计划书单中，也不能作为计划范围（ADR-0027）。空 = 不过滤 | Consul / 环境变量（`Lexarbor__SupplementaryBookId`）/ appsettings.json（空默认值） |
 | `Lexarbor:Integration:*` | 学生生词本调用 Lexarbor 集成接口的服务身份，见下文[学生生词本 Lexarbor 集成](#学生生词本lexarbor-集成) | Consul / 环境变量 / appsettings.json（默认关闭） |
+| `LoginQuoteAi:ApiKey` / `BaseUrl` / `Model` | 登录页激励语的可选 AI 候选生成（OpenAI 兼容；未配置时只能手动添加），见 [Login Quotes](../modules/LoginQuotes.md#configuration)；`start.sh` 默认沿用 `VL_*` | 环境变量（`LoginQuoteAi__*`，由 `LOGIN_QUOTE_AI_*` / `VL_*` 传入） |
 | `Doctheca:BaseUrl` | Doctheca 内部 API 基地址（含 PathBase；教材录音，ADR-0021；内网匿名调用，JSON 5 秒、字节等待响应头 40 秒，不带凭据；空/非法 = 未配置，`/api/textbook-audio/*` 返回 503 `TEXTBOOK_AUDIO_UNAVAILABLE`）。需 Doctheca ≥ v0.1.2、内部 S3 配置完整，且公网入口屏蔽 `/internal/*`（内部 API 始终开启，无需开关），见[教材录音](../modules/TextbookAudio.md#deployment-requirements) | Consul / 环境变量（`Doctheca__BaseUrl`）/ appsettings.json（空默认值） |
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。

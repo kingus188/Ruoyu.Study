@@ -23,6 +23,16 @@ if [ -n "${STUDENT_SERVICE_AUTH_ENV_FILE:-}" ] || [ -n "${STUDENT_SERVICE_AUTH_P
     SERVICE_AUTH_ARGS+=(--env-file "${STUDENT_SERVICE_AUTH_ENV_FILE}" --mount "type=bind,source=${STUDENT_SERVICE_AUTH_PUBLIC_KEYS_DIR},target=/run/ruoyu/mistake-public-keys,readonly")
 fi
 
+# Optional AI provider for candidate sign-in lines (LoginQuoteAi). By default the same
+# OpenAI-compatible provider as Mistake's analysis (VL_*); without a key the console adds lines by hand.
+LOGIN_QUOTE_AI_API_KEY="${LOGIN_QUOTE_AI_API_KEY:-${VL_API_KEY:-}}"
+LOGIN_QUOTE_AI_ARGS=()
+if [ -n "$LOGIN_QUOTE_AI_API_KEY" ]; then
+    LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__ApiKey=${LOGIN_QUOTE_AI_API_KEY}")
+    LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__BaseUrl=${LOGIN_QUOTE_AI_BASE_URL:-${VL_API_BASE_URL:-https://api.stepfun.com/v1}}")
+    LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__Model=${LOGIN_QUOTE_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
+fi
+
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
@@ -33,7 +43,7 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
 fi
 
 docker run -d \
-  "${SERVICE_AUTH_ARGS[@]}" \
+  ${SERVICE_AUTH_ARGS[@]+"${SERVICE_AUTH_ARGS[@]}"} \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   -p "${Port}:5005" \
@@ -41,4 +51,5 @@ docker run -d \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e Database__Name="${DB_NAME}" \
+  ${LOGIN_QUOTE_AI_ARGS[@]+"${LOGIN_QUOTE_AI_ARGS[@]}"} \
   "$IMAGE_NAME"

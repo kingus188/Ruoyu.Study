@@ -129,6 +129,20 @@ builder.Services.AddTextbookAudio(builder.Configuration);
 builder.Services.AddScoped<ITextbookListeningRepository, TextbookListeningRepository>();
 builder.Services.AddScoped<TextbookListeningService>();
 builder.Services.AddScoped<IListeningCalendarRepository, ListeningCalendarRepository>();
+builder.Services.AddScoped<ILoginQuoteRepository, LoginQuoteRepository>();
+// Sign-in page lines: optional AI provider for candidates (LoginQuoteAi); without it the pool is managed by hand.
+var loginQuoteAi = builder.Configuration.GetSection(LoginQuoteAiOptions.SectionName).Get<LoginQuoteAiOptions>() ?? new LoginQuoteAiOptions();
+builder.Services.AddSingleton(loginQuoteAi);
+builder.Services.AddHttpClient("LoginQuoteAi");
+if (loginQuoteAi.IsConfigured && !loginQuoteAi.IsUsable)
+    Console.WriteLine("LoginQuoteAi has a key but no usable BaseUrl or Model; AI candidates are off.");
+builder.Services.AddSingleton(sp => new LoginQuoteGenerator(
+    loginQuoteAi.IsUsable
+        ? new Ruoyu.Study.Common.Ai.OpenAiCompatibleClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("LoginQuoteAi"), loginQuoteAi,
+            sp.GetRequiredService<ILogger<Ruoyu.Study.Common.Ai.OpenAiCompatibleClient>>())
+        : null,
+    loginQuoteAi,
+    sp.GetRequiredService<ILogger<LoginQuoteGenerator>>()));
 builder.Services.AddScoped<ListeningCalendarService>();
 
 // VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
@@ -213,6 +227,7 @@ app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();
 app.MapTextbookAudioHttpEndpoints();
 app.MapListeningCalendar();
+app.MapLoginQuoteHttpEndpoints();
 app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyNotebookHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();

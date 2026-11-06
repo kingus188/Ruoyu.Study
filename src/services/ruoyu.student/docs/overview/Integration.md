@@ -31,6 +31,8 @@
 | `ruoyu.homework` | student -> 下游 | gRPC | 分发上传分组结果创建作业条目 | 作业条目主数据归 homework；分发失败不阻断错题链路 |
 | OSS / SeaweedFS | student -> 下游 | `IOssService` | 存取、删除、迁移学生上传图片 | 对象存储是基础设施，不是业务主数据 |
 | VL Provider | student -> 下游 | HTTP | 对上传图片做分析分组 | 分析失败应可回退到人工分配或失败态 |
+| `user_portal` | 上游 -> student | HTTP | 登录页激励语：匿名随机读取一句启用的激励语，管理端增删、启停与 AI 候选（[Login Quotes](../modules/LoginQuotes.md)） | 这些内部路由与 Student 其他管理路由一样在内网匿名；`generate` 会消耗 AI 额度 |
+| OpenAI 兼容 AI 服务 | student -> 下游 | HTTP | 生成登录页激励语候选（可选 `LoginQuoteAi`） | 未配置时只能手动添加；单次最长约 25 秒 |
 | PostgreSQL | student -> 下游 | EF Core / SQL | 保存本服务主数据 | 不应把 mistake 主数据混入 student 库 |
 
 ## 主要 gRPC 边界

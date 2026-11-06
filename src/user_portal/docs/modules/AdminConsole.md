@@ -4,7 +4,7 @@ User Portal hosts the administration console for the student side of the platfor
 
 ## Current scope
 
-The console has two areas: **学生** (students) and **上传记录** (Upload Records). Both replace Ruoyu.Admin screens.
+The console has three areas: **学生** (students) and **上传记录** (Upload Records), which replace Ruoyu.Admin screens, and **激励语** (the sign-in page's rotation pool).
 
 ### Students
 
@@ -51,6 +51,17 @@ Groups after a failed one are not attempted. Each group answers `created`, `not_
 Mistake must accept the token: its audience is the console's own SignaCore application, so Mistake's `IdentityService:AdminAudience` has to list the console application id (see [Deployment](#deployment)). Otherwise every group answers `not_authorized`; `errorKind=authentication_required` means Mistake has no identity trust configured at all.
 
 A record Student has frozen for Mistake's processing answers `409 source_frozen`; rotating an image while the record is 处理中 is refused.
+
+### Login quotes
+
+The student sign-in page shows one random enabled line from Student's pool ([Login Quotes](../../../services/ruoyu.student/docs/modules/LoginQuotes.md)); the anonymous `GET /api/auth/login-quote` answers `{ text }`, null (the page shows its default line) when the pool is empty or Student does not answer within 2 seconds, with `no-store`. The page asks only while signed out.
+
+| Console route | What it does |
+|---|---|
+| `GET /api/console/login-quotes` | The pool, newest first, whether an AI provider is configured, and the 40-character limit. |
+| `POST /api/console/login-quotes/generate` | 1–20 AI candidates with an optional theme (up to 60 characters); nothing is stored. Waits up to 60 s (Student's AI attempt is at most about 25 s). `503 ai_not_configured` without a provider; any other Student 503 is `502 upstream_unavailable`. |
+| `POST /api/console/login-quotes` | Adds picked candidates (`source: "ai"`) or a line typed by hand (`manual`); 1–50 lines of 2–40 characters; lines already in the pool are skipped and counted. |
+| `PUT /api/console/login-quotes/{id}` / `DELETE …` | Switches a line on or off, or deletes it. |
 
 ## Where it lives
 

@@ -28,6 +28,7 @@
 | vocab_notebook_item | 学生生词本条目（ADR-0027） | [tables/vocab_notebook_item.md](./tables/vocab_notebook_item.md) |
 | textbook_listening_pass / listening_calendar_epoch | Native content-time passes, source-marked legacy elapsed-time compatibility sessions and durable activation; SQL-managed | [ListeningCalendar](../modules/ListeningCalendar.md#storage-and-migration) |
 | textbook_listening_session | 听课记录（实际收听时长，视图 textbook_listening_effective_session 判断有效性） | [tables/textbook_listening_session.md](./tables/textbook_listening_session.md) |
+| login_quote | 学生登录页激励语轮换池（展示内容，非学习数据） | [Login Quotes](../modules/LoginQuotes.md#storage) |
 
 ## 实体关系
 

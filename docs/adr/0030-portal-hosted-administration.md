@@ -92,7 +92,7 @@ The only consumer of [StorageReferences v1](../integrations/StorageReferences.md
 - Each Portal takes on a public-facing administrator surface: hosted login, session, CSRF and the role check. Implementing it once in `ruoyu.common` keeps this from being written three times, but each Portal's deployment must configure its own HTTPS callback and secret.
 - The platform no longer observes unreferenced objects in object storage. Orphaned objects can accumulate unnoticed until a new decision restores some form of audit.
 - [PD-004](../pending-decisions.md) loses Ruoyu.Admin as a consumer of the Identity gateway headers, and User Portal becomes one if its console searches Identity accounts the same way. [PD-007](../pending-decisions.md) loses the Ruoyu.Admin Mistake list as an affected caller.
-- The rotating login-page lines are the first feature built on these consoles. Each Portal's pool is owned by that Portal's side (User Portal's by Student, Teacher Portal's and Assistant Portal's by their own databases). Its behavior is specified in a separate capability document, not in this ADR.
+- The rotating login-page lines are the first feature built on these consoles. Each Portal's pool is owned by that Portal's side (User Portal's by Student, Teacher Portal's and Assistant Portal's by their own databases). Its behavior is specified in a separate capability document, not in this ADR: [Login Quotes](../../src/services/ruoyu.student/docs/modules/LoginQuotes.md) for the student side.
 
 ## Alternatives considered
 

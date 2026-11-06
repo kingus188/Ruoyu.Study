@@ -6,8 +6,8 @@ namespace WebApi.Services;
 
 /// <summary>
 /// A Student service call from the administration console failed. <see cref="StatusCode"/> is
-/// the Student answer's status, or null when Student could not be reached or answered with
-/// something unreadable.
+/// Student's 4xx or 503 status, or null when Student could not be reached, timed out or answered
+/// with another failure; the message is Student's own <c>message</c> when it sent one.
 /// </summary>
 public sealed class ConsoleUpstreamException(HttpStatusCode? statusCode, string? upstreamMessage)
     : Exception(upstreamMessage ?? "Student service call failed")
@@ -31,6 +31,12 @@ public sealed record ConsoleUploadRecord(
     IReadOnlyList<int>? ImageRotations, string? Comments, string? ReturnReason, string? CreatedAt, string? UpdatedAt);
 
 public sealed record ConsoleUploadPage(IReadOnlyList<ConsoleUploadRecord> Items, int TotalCount, int Page, int PageSize);
+
+public sealed record ConsoleLoginQuote(Guid Id, string Text, bool Enabled, string Source, DateTimeOffset CreatedAt);
+
+public sealed record ConsoleLoginQuotePool(IReadOnlyList<ConsoleLoginQuote> Items, bool AiConfigured);
+
+public sealed record ConsoleLoginQuoteAdded(IReadOnlyList<ConsoleLoginQuote> Added, int Skipped);
 
 public sealed record ConsoleRemoveImageResult(bool Success, string? Message, bool RecordDeleted, int RemainingImageCount);
 
@@ -114,31 +120,56 @@ public sealed class ConsoleStudentClient(HttpClient http)
     public Task<ConsoleRemoveImageResult> RemoveUploadImageAsync(Guid studentId, Guid recordId, int imageIndex, CancellationToken ct)
         => SendAsync<ConsoleRemoveImageResult>(HttpMethod.Delete, $"/api/students/{studentId}/uploads/{recordId}/images/{imageIndex}", null, ct);
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
+    // ===== Sign-in page lines (Student owns the pool) =====
+
+    public async Task<string?> RandomLoginQuoteAsync(CancellationToken ct)
+        => (await SendAsync<JsonElement>(HttpMethod.Get, "/api/login-quotes/random", null, ct, PublicTimeout)) is { ValueKind: JsonValueKind.Object } data
+            && data.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
+
+    public Task<ConsoleLoginQuotePool> ListLoginQuotesAsync(CancellationToken ct)
+        => SendAsync<ConsoleLoginQuotePool>(HttpMethod.Get, "/api/login-quotes", null, ct);
+
+    public Task<ConsoleLoginQuoteAdded> AddLoginQuotesAsync(IReadOnlyList<string> texts, string source, CancellationToken ct)
+        => SendAsync<ConsoleLoginQuoteAdded>(HttpMethod.Post, "/api/login-quotes", new { texts, source }, ct);
+
+    public Task SetLoginQuoteEnabledAsync(Guid id, bool enabled, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Put, $"/api/login-quotes/{id}", new { enabled }, ct);
+
+    public Task DeleteLoginQuoteAsync(Guid id, CancellationToken ct)
+        => SendAsync<JsonElement>(HttpMethod.Delete, $"/api/login-quotes/{id}", null, ct);
+
+    /// <summary>AI candidates; Student answers 503 when no AI provider is configured and 502 when it fails.</summary>
+    public async Task<IReadOnlyList<string>> GenerateLoginQuotesAsync(int count, string? theme, CancellationToken ct)
+    {
+        var data = await SendAsync<JsonElement>(HttpMethod.Post, "/api/login-quotes/generate", new { count, theme }, ct, GenerateTimeout);
+        return data.TryGetProperty("candidates", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.String).Select(c => c.GetString()!).ToList()
+            : [];
+    }
+
+    /// <summary>Budget of one ordinary call; generation and the public sign-in read use their own.</summary>
+    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Longer than Student's whole AI budget (one 25 s attempt), inside User Web's 120 s proxy timeout.</summary>
+    internal static readonly TimeSpan GenerateTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>The anonymous sign-in page read gives up quickly; the page keeps its default line.</summary>
+    internal static readonly TimeSpan PublicTimeout = TimeSpan.FromSeconds(2);
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct, TimeSpan? timeout = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null) request.Content = JsonContent.Create(body, options: Json);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(timeout ?? DefaultTimeout);
 
-        HttpResponseMessage response;
         try
         {
-            response = await http.SendAsync(request, ct);
-        }
-        catch (HttpRequestException)
-        {
-            throw new ConsoleUpstreamException(null, null);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new ConsoleUpstreamException(null, "Student service timed out");
-        }
-
-        using (response)
-        {
+            using var response = await http.SendAsync(request, budget.Token);
             Envelope<T>? envelope;
             try
             {
-                envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, ct);
+                envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(Json, budget.Token);
             }
             catch (JsonException)
             {
@@ -147,11 +178,19 @@ public sealed class ConsoleStudentClient(HttpClient http)
 
             if (!response.IsSuccessStatusCode || envelope is not { Success: true })
             {
-                var status = (int)response.StatusCode is >= 400 and < 500 ? response.StatusCode : (HttpStatusCode?)null;
+                var status = (int)response.StatusCode is >= 400 and < 500 or 503 ? response.StatusCode : (HttpStatusCode?)null;
                 throw new ConsoleUpstreamException(status, envelope?.Message);
             }
 
             return envelope.Data!;
+        }
+        catch (HttpRequestException)
+        {
+            throw new ConsoleUpstreamException(null, null);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ConsoleUpstreamException(null, "Student service timed out");
         }
     }
 

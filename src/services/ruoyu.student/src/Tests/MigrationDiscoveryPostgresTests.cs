@@ -61,6 +61,7 @@ public sealed class MigrationDiscoveryPostgresTests
         "20261101000000_AddVocabularyNotebook",
         "20261103000000_AddVocabularyNotebookRejection",
         "20261103010000_AddVocabularyNotebookRevision",
+        "20261107000000_AddLoginQuotes",
     };
 
     [Fact]
