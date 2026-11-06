@@ -1,4 +1,5 @@
 using Ruoyu.Study.AdminConsole;
+using Ruoyu.Study.LoginQuotes;
 using Ruoyu.Study.PortalAuthBff.Shared;
 using System.Data.Common;
 using Microsoft.AspNetCore.Http.Features;
@@ -39,6 +40,8 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
 // Administration console (ADR-0030): SignaCore administrators, under the Portal's /teacher prefix.
 builder.Services.AddAdminConsole(builder.Configuration, TeacherPortalConsole.Portal);
+// Sign-in page lines: this Portal's own pool and the optional AI provider (LoginQuoteAi).
+builder.Services.AddLoginQuotes<TeacherDbContext>(builder.Configuration, LoginQuoteAudience.Teachers);
 builder.Services.AddHttpClient<ConsoleMistakeAdminClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
@@ -264,6 +267,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapAdminConsoleAuth();
+app.MapLoginQuotes("/api/auth/login-quote", TeacherPortalConsole.Portal.ApiPrefix, AdminConsoleDefaults.PolicyName);
 
 app.MapGet("/", () => "Teacher Portal WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();

@@ -105,6 +105,41 @@ namespace AssistantWebApi.Database.Migrations
                     b.ToTable("assistant_subjects", (string)null);
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.LoginQuotes.LoginQuoteEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Text")
+                        .IsUnique()
+                        .HasDatabaseName("ux_login_quote_text");
+
+                    b.ToTable("login_quote", (string)null);
+                });
+
             modelBuilder.Entity("AssistantWebApi.Database.Entity.AssistantSubject", b =>
                 {
                     b.HasOne("AssistantWebApi.Database.Entity.AssistantAccount", "Assistant")

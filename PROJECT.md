@@ -20,8 +20,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 后端协议/端口 | 前端端口 | 数据库 | 后端入口 |
 |--------|------|------|---------------|----------|--------|----------|
-| Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排、独立日常背单词设置与学生听课文日历；SignaCore 管理员管理端 `/teacher/console/`（ADR-0030：教师与错题管理） | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
-| Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中）；SignaCore 管理员管理端 `/assistant/console/`（ADR-0030：助教管理） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
+| Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排、独立日常背单词设置与学生听课文日历；SignaCore 管理员管理端 `/teacher/console/`（ADR-0030：教师、错题与登录页激励语管理） | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
+| Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中）；SignaCore 管理员管理端 `/assistant/console/`（ADR-0030：助教与登录页激励语管理） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
 | User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户、开放学科、上传记录与登录页激励语） | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
@@ -36,8 +36,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
 | Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点）；在教职 Portal 上只对登记的教职人员开放 | user_portal、teacher_portal、assistant_portal |
 | Ruoyu.Study.PortalAuthBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared` | Portal 认证 / 学生 / 枚举 / SSO 公共 BFF 端点共享库 | user_portal、teacher_portal、assistant_portal |
-| Ruoyu.Study.AdminConsole.Shared | `src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared` | Portal 管理端的 SignaCore 托管登录（`SignaCore.Client.AspNetCore`：授权码 + PKCE、服务端会话、CSRF、prepared logout）、`role=admin` 登录前校验与 `AdminConsole` 授权策略（[ADR-0030](docs/adr/0030-portal-hosted-administration.md)） | user_portal |
-| Ruoyu.Study.Ai.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | mistake、student（登录页激励语候选）（原 doclibrary 已迁出为 Doctheca 并携带 vendored 副本 `Doctheca.Ai`，ADR-0012；SSE 流式读取器现无仓内消费方） |
+| Ruoyu.Study.AdminConsole.Shared | `src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared` | Portal 管理端的 SignaCore 托管登录（`SignaCore.Client.AspNetCore`：授权码 + PKCE、服务端会话、CSRF、prepared logout）、`role=admin` 登录前校验与 `AdminConsole` 授权策略（[ADR-0030](docs/adr/0030-portal-hosted-administration.md)） | user_portal、teacher_portal、assistant_portal |
+| Ruoyu.Study.LoginQuotes.Shared | `src/ruoyu.common/backend/Ruoyu.Study.LoginQuotes.Shared` | 登录页激励语轮换池：规则、可选 AI 候选生成、EF 存储与路由（ADR-0030） | student（规则与生成器）、teacher_portal、assistant_portal |
+| Ruoyu.Study.Ai.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | mistake、LoginQuotes.Shared（登录页激励语候选：student、teacher_portal、assistant_portal）（原 doclibrary 已迁出为 Doctheca 并携带 vendored 副本 `Doctheca.Ai`，ADR-0012；SSE 流式读取器现无仓内消费方） |
 | 前端共享组件 | `src/ruoyu.common/frontend/shared/` | 跨 Portal 重复 Vue 3 组件抽取（common/、data/、composables/、utils/），三端通过 `@shared` alias 引用 | user_portal、teacher_portal、assistant_portal |
 
 ### 外部依赖服务
@@ -124,7 +125,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Mistake → VL Provider (HTTP)：视觉语言图片分析
 - Mistake → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
 - Student → SeaweedFS (S3)：图片上传/读取
-- Student → OpenAI 兼容 AI 服务（可选，`LoginQuoteAi`）：为学生登录页激励语生成候选
+- Student、Teacher Portal、Assistant Portal → OpenAI 兼容 AI 服务（可选，`LoginQuoteAi`）：为各自登录页激励语生成候选
 - 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`）
 - User Portal → Student HTTP：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理；管理端调用学生档案、Account Mapping 与 Open Subjects 接口；匿名读取登录页激励语，管理端管理激励语轮换池
 - User Portal 管理端 → Identity gateway：`GET /api/gateway/users/search` 与 `POST /api/gateway/users/batch`（`X-Admin-AppId` / `X-Admin-AppSecret`，PD-004）

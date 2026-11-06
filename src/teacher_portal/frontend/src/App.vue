@@ -127,6 +127,8 @@
 
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue'
+import { apiUrl } from '@shared/utils/url'
+import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
@@ -144,7 +146,11 @@ import { useHomework } from './composables/useHomework'
 
 type TabId = 'review' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
-const landingTitle = '把每一次审核，\n都变成学生的底气。'
+// The sign-in line comes from this Portal's rotation pool (ADR-0030); the default stays when it is empty or unreachable.
+const DEFAULT_LANDING_TITLE = '把每一次审核，\n都变成学生的底气。'
+// Empty until the pool answers (at most ~2 s), so the default never flashes before a pooled line.
+const landingTitle = ref('')
+let landingQuoteRequested = false
 
 const baseTabs = [
   { id: 'review', label: '审核', icon: 'review' },
@@ -253,6 +259,15 @@ const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)
   if (target) selectStudent(target)
 }
+
+// Only a signed-out visitor sees the sign-in page, so only then is a line requested.
+watch(isLoggedIn, (signedIn) => {
+  if (signedIn || landingQuoteRequested) return
+  landingQuoteRequested = true
+  void fetchLoginQuote(apiUrl('api/auth/login-quote')).then((text) => {
+    landingTitle.value = text ? landingTitleLines(text) : DEFAULT_LANDING_TITLE
+  })
+}, { immediate: true })
 
 watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
   if (loggedIn && !hasStu && !tipDismissed.value) {

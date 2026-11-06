@@ -21,7 +21,7 @@ import { ref } from 'vue'
 import { createConsoleApi, type ConsoleFetch } from '@shared/utils/consoleApi'
 import StudentsPanel from './StudentsPanel.vue'
 import UploadsPanel from './UploadsPanel.vue'
-import QuotesPanel from './QuotesPanel.vue'
+import QuotesPanel from '@shared/components/console/LoginQuotesPanel.vue'
 
 const props = defineProps<{ fetch: ConsoleFetch, expire: () => void }>()
 

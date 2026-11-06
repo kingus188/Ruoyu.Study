@@ -7,12 +7,15 @@
 | InitialCreate | 20260505102310 | 初始数据库结构，创建 teacher_accounts 表 |
 | AddTeacherSubjectField | 20260509110000 | 在 teacher_accounts 表添加 subject 整数字段（过渡迁移） |
 | AddTeacherSubjectsTable | 20260511000000 | 删除 teacher_accounts.subject 列，创建 teacher_subjects 表 |
+| AddLoginQuotes | 20261106203827 | 创建 login_quote 表（教师登录页激励语轮换池，text 唯一）；Down 删除该表并丢失轮换池，旧版本程序忽略该表 |
 
 ## 迁移文件路径
 
 - backend/Database/Migrations/20260505102310_InitialCreate.cs
 - backend/Database/Migrations/20260509110000_AddTeacherSubjectField.cs
 - backend/Database/Migrations/20260511000000_AddTeacherSubjectsTable.cs
+- backend/Database/Migrations/20261106203827_AddLoginQuotes.cs
+- backend/Database/Migrations/20261106203827_AddLoginQuotes.cs
 
 ## 应用迁移
 

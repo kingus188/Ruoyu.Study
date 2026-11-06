@@ -1,3 +1,4 @@
+using Ruoyu.Study.LoginQuotes;
 using Ruoyu.Study.Common.StorageReferences;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
@@ -142,6 +143,7 @@ builder.Services.AddSingleton(sp => new LoginQuoteGenerator(
             sp.GetRequiredService<ILogger<Ruoyu.Study.Common.Ai.OpenAiCompatibleClient>>())
         : null,
     loginQuoteAi,
+    LoginQuoteAudience.Students,
     sp.GetRequiredService<ILogger<LoginQuoteGenerator>>()));
 builder.Services.AddScoped<ListeningCalendarService>();
 

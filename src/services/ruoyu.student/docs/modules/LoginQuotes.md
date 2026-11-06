@@ -2,6 +2,8 @@
 
 The student sign-in page shows one motivational line under its overline. Lines come from a rotation pool that Student owns (ADR-0030 consequences; maintainer decision of 2026-11-06): an administrator asks the AI for candidates in the User Portal console, picks the ones to keep, and can add, switch off or delete lines by hand.
 
+The line rules and the AI generator are the shared [LoginQuotes.Shared](../../../../ruoyu.common/docs/bff-shared/LoginQuotes.md) library; Teacher Portal and Assistant Portal keep their own pools with it.
+
 ## Behavior
 
 - **Display.** Each time the sign-in page opens for a signed-out visitor, User Portal asks for one enabled line chosen at random (`ORDER BY random()`), and the page shows it. When the pool has no enabled line, or Student does not answer within 2 seconds, the page shows its default line (把每一次订正，都变成下一次的底气。); the title stays empty until one of the two is known, so the default never flashes before a pooled line. A one-line quote is broken after its first full-width comma, as the default is.
@@ -32,4 +34,4 @@ Table `login_quote` (`id`, `text` varchar(40) with a unique index, `enabled`, `s
 ## Verification
 
 - `dotnet test src/services/ruoyu.student/src/Tests --filter LoginQuote`: line rules and the answer parser without a database; with `STUDENT_SCAN_TEST_CONNECTION`, the routes against real PostgreSQL and a fake AI provider (add and skip, toggle, delete, random enabled line, candidates that skip known lines and store nothing, missing and failing provider).
-- `python3 tests/deployment/test-student-login-quote-ai.py`: the start script's provider defaults.
+- `python3 tests/deployment/test-login-quote-ai.py`: the start script's provider defaults.

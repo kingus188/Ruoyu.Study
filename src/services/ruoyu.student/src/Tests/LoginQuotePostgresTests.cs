@@ -14,7 +14,7 @@ using Npgsql;
 using Ruoyu.Study.Common.Ai;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
-using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.LoginQuotes;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Service;
 using Xunit;
@@ -30,11 +30,11 @@ public sealed class LoginQuoteRulesTests
     [InlineData("   ", null)]
     [InlineData(null, null)]
     public void Normalize_TrimsAndCollapses_AndRejectsTooShort(string? input, string? expected)
-        => Assert.Equal(expected, LoginQuote.Normalize(input));
+        => Assert.Equal(expected, LoginQuoteText.Normalize(input));
 
     [Fact]
     public void Normalize_DropsInvisibleCharacters()
-        => Assert.Equal("一个单词，一点进步", LoginQuote.Normalize("一个\u200b单词，一点\u0007进步"));
+        => Assert.Equal("一个单词，一点进步", LoginQuoteText.Normalize("一个\u200b单词，一点\u0007进步"));
 
     [Fact]
     public void Options_NeedAnAbsoluteBaseUrlAndAModel()
@@ -46,7 +46,7 @@ public sealed class LoginQuoteRulesTests
 
     [Fact]
     public void Normalize_RejectsLinesLongerThanTheLandingTitle()
-        => Assert.Null(LoginQuote.Normalize(new string('学', LoginQuote.MaxLength + 1)));
+        => Assert.Null(LoginQuoteText.Normalize(new string('学', LoginQuoteText.MaxLength + 1)));
 
     [Fact]
     public void Parse_ReadsTheArrayInsideTheModelsAnswer()
@@ -216,7 +216,7 @@ public sealed class LoginQuotePostgresTests
             var options = new LoginQuoteAiOptions { ApiKey = aiConfigured ? "test-key" : "", BaseUrl = "https://ai.example.test/v1", Model = "test-model", MaxRetries = 0 };
             builder.Services.AddSingleton(new LoginQuoteGenerator(
                 aiConfigured ? new OpenAiCompatibleClient(new HttpClient(f.Ai), options, NullLogger.Instance) : null,
-                options, NullLogger<LoginQuoteGenerator>.Instance));
+                options, LoginQuoteAudience.Students, NullLogger<LoginQuoteGenerator>.Instance));
             f._app = builder.Build();
             f._app.MapLoginQuoteHttpEndpoints();
             await f._app.StartAsync();

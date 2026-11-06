@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.LoginQuotes;
 using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Service;
@@ -30,11 +30,11 @@ public static class LoginQuoteHttpEndpoints
 
         group.MapPost("", async (AddRequest request, ILoginQuoteRepository quotes, TimeProvider clock, CancellationToken ct) =>
         {
-            var source = request.Source ?? LoginQuote.SourceManual;
-            if (source is not (LoginQuote.SourceAi or LoginQuote.SourceManual)) return StudentHttpResponse.BadRequest("Unknown source");
+            var source = request.Source ?? LoginQuoteText.SourceManual;
+            if (source is not (LoginQuoteText.SourceAi or LoginQuoteText.SourceManual)) return StudentHttpResponse.BadRequest("Unknown source");
             if (request.Texts is not { Count: > 0 and <= MaxBatch }) return StudentHttpResponse.BadRequest($"Between 1 and {MaxBatch} lines are required");
-            var texts = request.Texts.Select(LoginQuote.Normalize).ToList();
-            if (texts.Any(t => t is null)) return StudentHttpResponse.BadRequest($"Each line must be 2 to {LoginQuote.MaxLength} characters");
+            var texts = request.Texts.Select(LoginQuoteText.Normalize).ToList();
+            if (texts.Any(t => t is null)) return StudentHttpResponse.BadRequest($"Each line must be 2 to {LoginQuoteText.MaxLength} characters");
             var added = await quotes.AddAsync(texts.Distinct().ToList()!, source, clock.GetUtcNow(), ct);
             return StudentHttpResponse.Ok(new { added, skipped = texts.Count - added.Count });
         });

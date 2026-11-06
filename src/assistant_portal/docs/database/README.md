@@ -21,6 +21,7 @@
 |------|------|------|
 | `assistant_accounts` | 助教账户事实表 | [tables/assistant_accounts.md](./tables/assistant_accounts.md) |
 | `assistant_subjects` | 助教分配科目表（与教师 teacher_subjects 一致） | [tables/assistant_subjects.md](./tables/assistant_subjects.md) |
+| `login_quote` | 助教登录页激励语轮换池（展示内容；ADR-0030） | [LoginQuotes.Shared](../../../ruoyu.common/docs/bff-shared/LoginQuotes.md) |
 
 ## 数据主责
 

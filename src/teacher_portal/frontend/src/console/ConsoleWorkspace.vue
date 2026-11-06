@@ -12,6 +12,7 @@
     </nav>
     <TeachersPanel v-if="active === 'teachers'" :api="api" />
     <MistakesPanel v-else-if="active === 'mistakes'" :api="api" />
+    <QuotesPanel v-else-if="active === 'quotes'" :api="api" readers="教师" />
   </div>
 </template>
 
@@ -20,10 +21,11 @@ import { ref } from 'vue'
 import { createConsoleApi, type ConsoleFetch } from '@shared/utils/consoleApi'
 import TeachersPanel from './TeachersPanel.vue'
 import MistakesPanel from './MistakesPanel.vue'
+import QuotesPanel from '@shared/components/console/LoginQuotesPanel.vue'
 
 const props = defineProps<{ fetch: ConsoleFetch, expire: () => void }>()
 
 const api = createConsoleApi(props.fetch, props.expire)
-const tabs = [{ id: 'teachers', label: '教师' }, { id: 'mistakes', label: '错题' }] as const
+const tabs = [{ id: 'teachers', label: '教师' }, { id: 'mistakes', label: '错题' }, { id: 'quotes', label: '激励语' }] as const
 const active = ref<(typeof tabs)[number]['id']>('teachers')
 </script>
