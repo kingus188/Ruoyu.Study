@@ -33,6 +33,8 @@ public static class AdminConsoleServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(portal);
+        if (portal.PathBase.Length > 0 && (!portal.PathBase.StartsWith('/') || portal.PathBase.EndsWith('/')))
+            throw new ArgumentException("AdminConsolePortal.PathBase must be empty or start with '/' and not end with '/', for example /teacher.", nameof(portal));
 
         var section = configuration.GetSection(AdminConsoleDefaults.SectionName);
         services.AddOptions<AdminConsoleOptions>().Bind(section);

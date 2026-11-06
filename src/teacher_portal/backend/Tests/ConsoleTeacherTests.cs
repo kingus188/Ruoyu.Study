@@ -63,7 +63,7 @@ public sealed class ConsoleTeacherTests : IDisposable
     [Fact]
     public async Task Grant_ListSetSubjects_AndRevoke()
     {
-        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang.laoshi", displayName = "王老师", phone = "13800000009" } });
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang.laoshi", displayName = "王老师", phone = "13800000009", isActive = true } });
 
         using (var grant = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account.ToUpperInvariant(), subjects = new[] { 2, 2, 4 } }))
         {
@@ -78,7 +78,7 @@ public sealed class ConsoleTeacherTests : IDisposable
         using (var again = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account, subjects = new[] { 1 } }))
             Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
 
-        using (var list = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?keyword=wang"))
+        using (var list = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?keyword=13800000009"))
             Assert.Equal(1, (await Body(list)).GetProperty("data").GetProperty("total").GetInt32());
 
         using (var subjects = await Admin(HttpMethod.Put, $"/teacher/api/console/teachers/{Account}/subjects", new { subjects = new[] { 9 } }))
@@ -88,6 +88,151 @@ public sealed class ConsoleTeacherTests : IDisposable
             Assert.Equal(HttpStatusCode.OK, revoke.StatusCode);
         using (var gone = await Admin(HttpMethod.Delete, $"/teacher/api/console/teachers/{Account}"))
             Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+    }
+
+    [Fact]
+    public async Task Grant_LinksALegacyPhoneTeacher_AndRefusesAPhoneTakenByAnother()
+    {
+        var store = _factory.Services.GetRequiredService<TeacherDbService>();
+        store.AddTeacher("13800000009", [1], "老王");
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang", displayName = "王老师", phone = "13800000009", isActive = true } });
+
+        using (var linked = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account, subjects = new[] { 2 } }))
+        {
+            Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
+            Assert.Equal([2], (await Body(linked)).GetProperty("data").GetProperty("subjects").EnumerateArray().Select(s => s.GetInt32()));
+        }
+        Assert.Equal(Account, store.GetByPhone("13800000009")!.UserId);
+
+        const string other = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = other, username = "x", phone = "13800000009", isActive = true } });
+        using var taken = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = other, subjects = new[] { 2 } });
+        Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+        Assert.Equal("phone_in_use", (await Body(taken)).GetProperty("errorCode").GetString());
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("inactive")]
+    [InlineData("no-phone")]
+    [InlineData("identity-down")]
+    public async Task Grant_NeedsAnActiveAccountWithAPhone(string case_)
+    {
+        _factory.Identity.Respond = _ => case_ switch
+        {
+            "missing" => Json(Array.Empty<object>()),
+            "inactive" => Json(new[] { new { userId = Account, phone = "13800000009", isActive = false } }),
+            "no-phone" => Json(new[] { new { userId = Account, phone = "", isActive = true } }),
+            _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+        };
+
+        using var response = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account, subjects = new[] { 2 } });
+
+        Assert.Equal(case_ == "identity-down" ? HttpStatusCode.BadGateway : HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(_factory.Services.GetRequiredService<TeacherDbService>().GetByUserId(Account));
+    }
+
+    [Fact]
+    public async Task RevokeByPhone_OnlyRemovesTeachersWithoutAnAccount()
+    {
+        var store = _factory.Services.GetRequiredService<TeacherDbService>();
+        store.AddTeacher("13800000001", [1]);
+        store.AddTeacherByUserId(Account, [2], "13800000002");
+
+        using var linked = await Admin(HttpMethod.Delete, "/teacher/api/console/teachers/by-phone/13800000002");
+        using var legacy = await Admin(HttpMethod.Delete, "/teacher/api/console/teachers/by-phone/13800000001");
+
+        Assert.Equal(HttpStatusCode.Conflict, linked.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, legacy.StatusCode);
+        Assert.Null(store.GetByPhone("13800000001"));
+        Assert.NotNull(store.GetByUserId(Account));
+    }
+
+    [Fact]
+    public async Task SubjectsAndRevoke_UseTheStoredSpellingOfTheAccountId()
+    {
+        var stored = Account.ToUpperInvariant();
+        _factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId(stored, [2], "13800000003");
+
+        using var subjects = await Admin(HttpMethod.Put, $"/teacher/api/console/teachers/{stored}/subjects", new { subjects = new[] { 5 } });
+        using var revoke = await Admin(HttpMethod.Delete, $"/teacher/api/console/teachers/{stored}");
+
+        Assert.Equal(HttpStatusCode.OK, subjects.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, revoke.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_FillsMissingNamesFromSignaCore_AndRejectsAnUnknownSubject()
+    {
+        _factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId(Account, [2], "13800000004");
+        _factory.Identity.Respond = _ => Json(new[] { new { userId = Account, username = "wang", displayName = "王老师", phone = "13800000004" } });
+
+        using var list = await Admin(HttpMethod.Get, "/teacher/api/console/teachers");
+        using var bad = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?subject=12");
+
+        Assert.Equal("王老师", (await Body(list)).GetProperty("data").GetProperty("items")[0].GetProperty("username").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
+    public async Task AccountSearch_ReportsIdentityOutage()
+    {
+        _factory.Identity.Respond = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+        using var response = await Admin(HttpMethod.Get, "/teacher/api/console/identity-accounts?keyword=wang");
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal("identity_unavailable", (await Body(response)).GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
+    public async Task StudentSearch_RelaysTheName()
+    {
+        _factory.Student.Respond = _ => Json(new { success = true, data = new { items = new[] { new { id = StudentId, name = "小明", grade = 7 } }, totalCount = 1 } });
+
+        using var response = await Admin(HttpMethod.Get, "/teacher/api/console/students?name=%E5%B0%8F");
+
+        Assert.Equal("小明", (await Body(response)).GetProperty("data").GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal("?name=%E5%B0%8F&page=1&pageSize=20", _factory.Student.Requests.Single().Query);
+    }
+
+    [Fact]
+    public async Task Mistakes_Detail_UnknownItemIsNotFound_AndBadFiltersAreRejected()
+    {
+        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent("{\"success\":false,\"message\":\"错题条目不存在\"}", Encoding.UTF8, "application/json"),
+        };
+
+        using var detail = await SignedIn(HttpMethod.Get, $"/teacher/api/console/mistakes/{ItemId}");
+        using var filter = await SignedIn(HttpMethod.Get, "/teacher/api/console/mistakes?reviewStatus=7");
+
+        Assert.Equal(HttpStatusCode.NotFound, detail.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, filter.StatusCode);
+    }
+
+    [Fact]
+    public async Task Mistakes_Update_CanMoveTheItemToAnotherStudent()
+    {
+        const string other = "44444444-4444-4444-4444-444444444444";
+        _factory.Mistake.Respond = _ => Json(new { success = true, data = Item() });
+        _factory.Student.Respond = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
+
+        using var response = await SignedIn(HttpMethod.Put, $"/teacher/api/console/mistakes/{ItemId}", new { subject = 2, grade = 7, studentId = other });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(other, JsonDocument.Parse(_factory.Mistake.Requests.Single().Body!).RootElement.GetProperty("studentId").GetString());
+    }
+
+    [Fact]
+    public async Task Mistakes_ExpiredAdministratorToken_AsksToSignInAgain()
+    {
+        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
+        using var response = await SignedIn(HttpMethod.Get, "/teacher/api/console/mistakes");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("unauthorized", (await Body(response)).GetProperty("errorCode").GetString());
     }
 
     [Theory]
@@ -107,7 +252,7 @@ public sealed class ConsoleTeacherTests : IDisposable
     public async Task AccountSearch_MarksExistingTeachers()
     {
         _factory.Identity.Respond = r => r.RequestUri!.AbsolutePath.EndsWith("/batch")
-            ? Json(Array.Empty<object>())
+            ? Json(new[] { new { userId = Account, username = "wang", phone = "13800000005", isActive = true } })
             : Json(new { items = new[] { new { userId = Account, username = "wang", phone = "138" } }, total = 1 });
         using (await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account, subjects = new[] { 2 } })) { }
 
@@ -158,7 +303,7 @@ public sealed class ConsoleTeacherTests : IDisposable
     [Fact]
     public async Task Mistakes_RefusedByMistake_NameTheAdminAudience()
     {
-        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Forbidden);
 
         using var response = await SignedIn(HttpMethod.Get, "/teacher/api/console/mistakes");
 

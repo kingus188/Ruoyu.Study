@@ -28,6 +28,7 @@
       <button type="submit" class="cx-btn">查询</button>
     </form>
 
+    <p v-if="studentMessage" class="cx-muted student-message" role="status">{{ studentMessage }}</p>
     <p v-if="notice" class="cx-alert cx-alert-ok" role="status">{{ notice }}</p>
     <p v-if="error" class="cx-alert" role="alert">{{ error }}</p>
 
@@ -82,6 +83,19 @@
             <select v-model.number="draft.grade" class="cx-select"><option v-for="g in GRADES" :key="g.value" :value="g.value">{{ g.label }}</option></select>
           </label>
         </div>
+        <div class="edit-row">
+          <label class="cx-field">
+            <span>改到另一名学生（可选）</span>
+            <input v-model="moveQuery" class="cx-input" type="search" placeholder="输入学生姓名" @input="findMoveTargets">
+          </label>
+          <label v-if="moveOptions.length" class="cx-field">
+            <span>目标学生</span>
+            <select v-model="draft.studentId" class="cx-select">
+              <option value="">不更改</option>
+              <option v-for="s in moveOptions" :key="s.id" :value="s.id" :disabled="s.id === opened.studentId">{{ s.name }} · {{ label(GRADES, s.grade) }}</option>
+            </select>
+          </label>
+        </div>
         <p v-if="formError" class="cx-alert" role="alert">{{ formError }}</p>
       </template>
       <template #footer>
@@ -89,7 +103,7 @@
         <button
           type="button"
           class="cx-btn cx-btn-primary"
-          :disabled="saving || !opened || (draft.subject === opened.subject && draft.grade === opened.grade)"
+          :disabled="saving || !opened || (draft.subject === opened.subject && draft.grade === opened.grade && !draft.studentId)"
           @click="save"
         >{{ saving ? '正在保存…' : '保存修改' }}</button>
       </template>
@@ -128,12 +142,17 @@ let applied = { ...filters }
 const studentQuery = ref('')
 const studentOptions = ref<Array<{ id: string, name: string, grade: number }>>([])
 const opened = ref<MistakeRow | null>(null)
-const draft = reactive({ subject: 0, grade: 0 })
+const draft = reactive({ subject: 0, grade: 0, studentId: '' })
+const studentMessage = ref('')
+const moveQuery = ref('')
+const moveOptions = ref<Array<{ id: string, name: string, grade: number }>>([])
 const saving = ref(false)
 const formError = ref('')
 let sequence = 0
 let studentSequence = 0
 let studentTimer: ReturnType<typeof setTimeout> | undefined
+let moveTimer: ReturnType<typeof setTimeout> | undefined
+let moveSequence = 0
 
 const pageCount = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE_SIZE)))
 
@@ -146,6 +165,11 @@ async function load(target = 1) {
   try {
     const result = await props.api.get<MistakePage>(`/api/console/mistakes?${query}`)
     if (current !== sequence) return
+    // A save that moved the last row of the last page out of the filter leaves an empty page.
+    if (result.items.length === 0 && result.total > 0 && target > 1) {
+      void load(Math.min(target - 1, Math.ceil(result.total / PAGE_SIZE)))
+      return
+    }
     page.value = result
     error.value = ''
   } catch (e) {
@@ -156,6 +180,11 @@ async function load(target = 1) {
 }
 
 function search() {
+  // A typed name must pick a student; otherwise the query would silently cover everyone.
+  if (studentQuery.value.trim() && !filters.studentId) {
+    studentMessage.value = studentOptions.value.length ? '请在右侧选择一名学生，或清空姓名' : '没有找到这个学生，请修改姓名或清空'
+    return
+  }
   notice.value = ''
   applied = { ...filters }
   void load(1)
@@ -166,9 +195,10 @@ function findStudents() {
   studentTimer = setTimeout(async () => {
     const name = studentQuery.value.trim()
     const current = ++studentSequence
+    studentMessage.value = ''
+    filters.studentId = ''
     if (!name) {
       studentOptions.value = []
-      filters.studentId = ''
       return
     }
     try {
@@ -176,9 +206,9 @@ function findStudents() {
       if (current !== studentSequence) return
       studentOptions.value = result.items
       filters.studentId = result.items.length === 1 ? result.items[0].id : ''
-      if (result.items.length === 0) error.value = '没有找到这个学生'
+      if (result.items.length === 0) studentMessage.value = '没有找到这个学生'
     } catch (e) {
-      if (current === studentSequence) error.value = consoleErrorMessage(e)
+      if (current === studentSequence) studentMessage.value = consoleErrorMessage(e)
     }
   }, 300)
 }
@@ -187,7 +217,26 @@ function open(row: MistakeRow) {
   opened.value = row
   draft.subject = row.subject
   draft.grade = row.grade
+  draft.studentId = ''
+  moveQuery.value = ''
+  moveOptions.value = []
   formError.value = ''
+}
+
+function findMoveTargets() {
+  clearTimeout(moveTimer)
+  moveTimer = setTimeout(async () => {
+    const name = moveQuery.value.trim()
+    const current = ++moveSequence
+    draft.studentId = ''
+    if (!name) { moveOptions.value = []; return }
+    try {
+      const result = await props.api.get<{ items: Array<{ id: string, name: string, grade: number }> }>(`/api/console/students?name=${encodeURIComponent(name)}`)
+      if (current === moveSequence) moveOptions.value = result.items
+    } catch (e) {
+      if (current === moveSequence) formError.value = consoleErrorMessage(e)
+    }
+  }, 300)
 }
 
 async function save() {
@@ -196,9 +245,13 @@ async function save() {
   saving.value = true
   formError.value = ''
   try {
-    const updated = await props.api.put<MistakeRow>(`/api/console/mistakes/${row.id}`, { subject: draft.subject, grade: draft.grade })
+    const updated = await props.api.put<MistakeRow>(`/api/console/mistakes/${row.id}`, {
+      subject: draft.subject,
+      grade: draft.grade,
+      ...(draft.studentId ? { studentId: draft.studentId } : {}),
+    })
     opened.value = null
-    notice.value = `已把错题改为${label(SUBJECTS, updated.subject)} · ${label(GRADES, updated.grade)}`
+    notice.value = `已把错题改为${updated.studentName ? `${updated.studentName}的` : ''}${label(SUBJECTS, updated.subject)} · ${label(GRADES, updated.grade)}`
     await load(page.value?.page ?? 1)
   } catch (e) {
     formError.value = consoleErrorMessage(e)
@@ -208,10 +261,17 @@ async function save() {
 }
 
 onMounted(() => { void load(1) })
-onBeforeUnmount(() => clearTimeout(studentTimer))
+onBeforeUnmount(() => {
+  clearTimeout(studentTimer)
+  clearTimeout(moveTimer)
+})
 </script>
 
 <style scoped>
+.student-message {
+  margin: -6px 0 12px;
+}
+
 .row-id {
   display: block;
 }

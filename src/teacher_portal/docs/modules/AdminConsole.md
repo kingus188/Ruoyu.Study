@@ -7,9 +7,9 @@ Teacher Portal hosts the administration console for teaching staff and mistake i
 Teacher Web is published under `/teacher/` (through User Web and the public entry), so the whole console lives under that prefix:
 
 - Page: `/teacher/console/`, a separate Vite entry (`frontend/console/index.html` → `src/console/`), so teacher bundles never load console code. nginx serves it with `no-store`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
-- API: `/teacher/api/console/*` on Teacher Portal API itself (`AdminConsolePortal.PathBase = "/teacher"`). The package requires the mapped callback path to equal the registered redirect URI's path, so Teacher Web's nginx forwards `/teacher/api/console/` **without** stripping the prefix, unlike the rest of `/teacher/api/`. `/teacher/api/console/auth/*` is logged by path only.
+- API: `/teacher/api/console/*` on Teacher Portal API itself (`AdminConsolePortal.PathBase = "/teacher"`). The package requires the mapped callback path to equal the registered redirect URI's path, so Teacher Web's nginx forwards `/teacher/api/console/` **without** stripping the prefix, unlike the rest of `/teacher/api/`. Both Teacher Web configs carry these locations: the image's `frontend/nginx.conf` and the deployed `conf/nginx.conf` that `start-web.sh` mounts over it. `/teacher/api/console/auth/*` is logged by path only at both hops: Teacher Web, and User Web's `conf/nginx.conf`, which has its own `/teacher/api/console/auth/` location.
 - Cookies: `TeacherPortal.ConsoleSession` and `TeacherPortal.ConsoleCsrf`, separate from the teacher sign-in and from the other consoles on the same origin.
-- HTTPS: nginx passes `X-Forwarded-Proto: https` on when the request reached it over HTTPS or a proxy in front said so. User Web's `/teacher/` location and the public entry must therefore forward `X-Forwarded-Proto` as well.
+- HTTPS: each nginx hop passes `X-Forwarded-Proto: https` on when the request reached it over HTTPS or the hop in front said so (`$console_forwarded_proto`). The public entry must set `X-Forwarded-Proto`.
 
 ## Teachers
 
@@ -17,23 +17,23 @@ Teaching Staff owns the teacher records in `ruoyu_teacher`.
 
 | Console route | What it does |
 |---|---|
-| `GET /teacher/api/console/teachers?keyword&subject&page&pageSize` | One page of teachers (username or phone keyword, subject filter). |
+| `GET /teacher/api/console/teachers?keyword&subject&page&pageSize` | One page of teachers (username or phone keyword, subject 1–9). A name or phone the record lacks is filled from SignaCore. |
 | `GET /teacher/api/console/identity-accounts?keyword=` | SignaCore account search (2–64 characters; phone when all digits), each marked `isTeacher`. |
-| `POST /teacher/api/console/teachers` | Makes an account a teacher with at least one subject; phone and name come from SignaCore when it answers. An existing teacher answers `409 already_teacher`. |
-| `PUT /teacher/api/console/teachers/{userId}/subjects` | Replaces the subjects (at least one). |
-| `DELETE /teacher/api/console/teachers/{userId}` | Revokes the teacher role. `DELETE …/teachers/by-phone/{phone}` removes an old teacher added by phone with no account id. |
+| `POST /teacher/api/console/teachers` | Makes an account a teacher with at least one subject. SignaCore must know the account (`502 identity_unavailable` when it cannot answer), the account must be active and have a phone, because teacher records are unique by phone. The stored id, phone and name are SignaCore's. A legacy teacher added by that phone without an account is linked and gets the chosen subjects; a phone already bound to another account answers `409 phone_in_use`, an existing teacher `409 already_teacher`. |
+| `PUT /teacher/api/console/teachers/{userId}/subjects` | Replaces the subjects (at least one). The id is used as the record stores it. |
+| `DELETE /teacher/api/console/teachers/{userId}` | Revokes the teacher role. `DELETE …/teachers/by-phone/{phone}` removes only a legacy teacher with no account linked (`409 linked_teacher` otherwise). |
 | `GET /teacher/api/console/subjects` | The nine subjects. |
 
 ## Mistake items
 
-Mistake Learning owns the items. Every call carries the administrator's own SignaCore access token from the console session, so Mistake's `IdentityService:AdminAudience` must list the Teacher Portal Console application (see Deployment); otherwise the console answers `502 mistake_not_authorized`.
+Mistake Learning owns the items. Every call carries the administrator's own SignaCore access token from the console session, so Mistake's `IdentityService:AdminAudience` must list the Teacher Portal Console application (see Deployment); otherwise Mistake answers 403 and the console `502 mistake_not_authorized`. A 401 from Mistake (the token is no longer accepted) answers `401 unauthorized`, and the page asks the administrator to sign in again.
 
 | Console route | What it does |
 |---|---|
 | `GET /teacher/api/console/students?name=` | Student name search for the filter (Student `/api/students`). |
 | `GET /teacher/api/console/mistakes?studentId&subject&grade&reviewStatus&page&pageSize` | One page from Mistake `GET /api/mistakes`, with student names (read at most 6 at a time) and source image paths. |
 | `GET /teacher/api/console/mistakes/{id}` | One item. |
-| `PUT /teacher/api/console/mistakes/{id}` | Corrects the subject and grade only, through Mistake's administrator-only `PUT /api/mistakes/{id}`; the student and source regions are left as they are. |
+| `PUT /teacher/api/console/mistakes/{id}` | Corrects the subject and grade, and moves the item to another student when `studentId` is given, as Ruoyu.Admin's edit did, through Mistake's administrator-only `PUT /api/mistakes/{id}`; source regions are left as they are. |
 
 Images load through Teacher Portal's existing `/teacher/api/image?path=` redirect (`size=medium` in the grid, `size=full` for the original).
 

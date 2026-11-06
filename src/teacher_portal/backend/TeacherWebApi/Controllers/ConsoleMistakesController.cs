@@ -58,13 +58,13 @@ public sealed class ConsoleMistakesController(
         return AdminConsoleResults.Ok(Present(item, names.GetValueOrDefault(item.StudentId)));
     });
 
-    /// <summary>Corrects the subject and grade. Mistake's edit is administrator-only.</summary>
+    /// <summary>Corrects the subject and grade, and moves the item to another student when asked. Mistake's edit is administrator-only.</summary>
     [HttpPut("mistakes/{id:guid}")]
     public Task<ObjectResult> Update(Guid id, [FromBody] UpdateConsoleMistakeRequest request, CancellationToken ct) => Run(async token =>
     {
         if (request.Subject is < 1 or > 9) return AdminConsoleResults.Invalid("请选择学科");
         if (request.Grade is < 1 or > 12) return AdminConsoleResults.Invalid("请选择年级");
-        var item = await mistakes.UpdateAsync(token, id, request.Subject, request.Grade, ct);
+        var item = await mistakes.UpdateAsync(token, id, request.Subject, request.Grade, request.StudentId, ct);
         var names = await NamesAsync([item.StudentId], ct);
         return AdminConsoleResults.Ok(Present(item, names.GetValueOrDefault(item.StudentId)));
     });
@@ -109,7 +109,9 @@ public sealed class ConsoleMistakesController(
             return ex.StatusCode switch
             {
                 HttpStatusCode.NotFound => AdminConsoleResults.NotFound("错题不存在，可能已被删除"),
-                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => AdminConsoleResults.Fail(502, "mistake_not_authorized",
+                // The session outlived its access token's acceptance: sign in again.
+                HttpStatusCode.Unauthorized => AdminConsoleResults.Fail(401, "unauthorized", "登录已过期，请重新登录"),
+                HttpStatusCode.Forbidden => AdminConsoleResults.Fail(502, "mistake_not_authorized",
                     "错题服务没有接受管理员身份：请检查 Mistake 的 AdminAudience 是否包含教师门户管理端应用"),
                 HttpStatusCode.BadRequest or HttpStatusCode.Conflict => AdminConsoleResults.Invalid("错题服务没有接受这次修改，请刷新后重试"),
                 _ => AdminConsoleResults.Unavailable("错题服务暂时不可用，请稍后重试"),
@@ -118,4 +120,4 @@ public sealed class ConsoleMistakesController(
     }
 }
 
-public sealed record UpdateConsoleMistakeRequest(int Subject, int Grade);
+public sealed record UpdateConsoleMistakeRequest(int Subject, int Grade, Guid? StudentId = null);

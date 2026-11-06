@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""The administration consoles' nginx routes (ADR-0030) in both the image and the deployed configs.
+
+Deployment mounts src/<portal>/conf/nginx.conf over the image's frontend/nginx.conf, so both must
+carry the console locations.
+"""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def block(text, header):
+    start = text.index(header)
+    depth, index = 0, text.index("{", start)
+    for position in range(index, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[position], 0)
+        if depth == 0:
+            return text[start:position + 1]
+    raise AssertionError("unterminated " + header)
+
+
+class ConsoleNginx(unittest.TestCase):
+    def read(self, relative):
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_teacher_configs_forward_console_routes_unstripped(self):
+        for relative in ["src/teacher_portal/frontend/nginx.conf", "src/teacher_portal/conf/nginx.conf"]:
+            text = self.read(relative)
+            api = block(text, "location ^~ /teacher/api/console/ {")
+            auth = block(text, "location ^~ /teacher/api/console/auth/ {")
+            for location in (api, auth):
+                # No URI part: the API sees /teacher/api/console/..., matching the redirect URI path.
+                self.assertRegex(location, r"proxy_pass http://api_backend;", relative)
+                self.assertIn("X-Forwarded-Proto $console_forwarded_proto", location, relative)
+            self.assertIn("console_auth", auth, relative)
+            self.assertLess(text.index("location ^~ /teacher/api/console/"), text.index("location /teacher/api/ {"), relative)
+            page = block(text, "location = /teacher/console/ {")
+            self.assertIn('X-Frame-Options "DENY"', page, relative)
+            self.assertIn("no-store", page, relative)
+
+    def test_deployed_teacher_config_differs_from_the_image_only_in_its_upstream(self):
+        image = self.read("src/teacher_portal/frontend/nginx.conf").splitlines()
+        deployed = self.read("src/teacher_portal/conf/nginx.conf").splitlines()
+        differences = [(a, b) for a, b in zip(image, deployed) if a != b]
+        self.assertEqual(len(image), len(deployed))
+        self.assertEqual(1, len(differences), differences)
+        self.assertIn("server ", differences[0][0])
+
+    def test_user_web_configs_carry_the_console(self):
+        for relative in ["src/user_portal/frontend/nginx.conf", "src/user_portal/conf/nginx.conf"]:
+            text = self.read(relative)
+            self.assertIn("console_auth", block(text, "location ^~ /api/console/auth/ {"), relative)
+            self.assertIn('X-Frame-Options "DENY"', block(text, "location /console/ {"), relative)
+            self.assertIn("X-Forwarded-Proto $console_forwarded_proto", block(text, "location /api/ {"), relative)
+        deployed = self.read("src/user_portal/conf/nginx.conf")
+        teacher_auth = block(deployed, "location ^~ /teacher/api/console/auth/ {")
+        self.assertIn("console_auth", teacher_auth)
+        self.assertIn("X-Forwarded-Proto $console_forwarded_proto", block(deployed, "location /teacher/ {"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -32,9 +32,14 @@ public sealed class ConsoleMistakeAdminClient(HttpClient http)
     public Task<MistakeItemDto> GetAsync(string token, Guid id, CancellationToken ct)
         => SendAsync<MistakeItemDto>(token, HttpMethod.Get, $"/api/mistakes/{id}", null, ct);
 
-    /// <summary>Changes subject and grade only; Mistake leaves the student and source regions as they are.</summary>
-    public Task<MistakeItemDto> UpdateAsync(string token, Guid id, int subject, int grade, CancellationToken ct)
-        => SendAsync<MistakeItemDto>(token, HttpMethod.Put, $"/api/mistakes/{id}", new { id = id.ToString(), subject, grade }, ct);
+    /// <summary>
+    /// Changes subject and grade, and the student when <paramref name="studentId"/> is given; Mistake
+    /// leaves everything not sent (source regions included) as it is.
+    /// </summary>
+    public Task<MistakeItemDto> UpdateAsync(string token, Guid id, int subject, int grade, Guid? studentId, CancellationToken ct)
+        => SendAsync<MistakeItemDto>(token, HttpMethod.Put, $"/api/mistakes/{id}", studentId is { } student
+            ? new { id = id.ToString(), studentId = student.ToString(), subject, grade }
+            : new { id = id.ToString(), subject, grade }, ct);
 
     private async Task<T> SendAsync<T>(string token, HttpMethod method, string path, object? body, CancellationToken ct)
     {
@@ -73,7 +78,14 @@ public sealed class ConsoleMistakeAdminClient(HttpClient http)
                 throw new ConsoleMistakeException(status, kind);
             }
 
-            return payload.GetProperty("data").Deserialize<T>(Json)!;
+            try
+            {
+                return payload.GetProperty("data").Deserialize<T>(Json)!;
+            }
+            catch (JsonException)
+            {
+                throw new ConsoleMistakeException(null, "invalid_response");
+            }
         }
     }
 }

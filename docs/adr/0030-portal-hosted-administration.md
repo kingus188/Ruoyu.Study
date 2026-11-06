@@ -51,7 +51,7 @@ Domain services keep their data ownership. A console reaches Student, Mistake an
 |---|---|---|
 | Student profiles, grades, Account Mapping, Open Subjects, Identity account search for linking | User Portal console | Learner (Student service); accounts in SignaCore |
 | Upload Record handling: list, preview, reset status, assign, rotate, remove image | User Portal console | Learner (Student service); assignment by Mistake Learning |
-| Mistake Item query, edit, submit | Teacher Portal console | Mistake Learning |
+| Mistake Item query and edit (subject, grade, student); creating items from an Upload Record is the User Portal console's assignment above | Teacher Portal console | Mistake Learning |
 | Teacher administration and Identity account search | Teacher Portal console | Teaching Staff |
 | Assistant administration and Identity account search | Assistant Portal console | Teaching Staff |
 

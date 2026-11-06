@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.AdminConsole;
 using TeacherWebApi.Database;
 using TeacherWebApi.Database.Entity;
@@ -24,51 +25,105 @@ public sealed class ConsoleTeachersController(
     public ObjectResult SubjectOptions() => AdminConsoleResults.Ok(Subjects.Select(s => new { value = s.Value, label = s.Label }));
 
     [HttpGet("teachers")]
-    public ObjectResult List([FromQuery] string? keyword, [FromQuery] int? subject, [FromQuery] int? page, [FromQuery] int? pageSize)
+    public async Task<ObjectResult> List([FromQuery] string? keyword, [FromQuery] int? subject, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
     {
+        if (subject is not null and not (>= 1 and <= 9)) return AdminConsoleResults.Invalid("学科不正确");
         var current = Math.Max(page ?? 1, 1);
         var size = pageSize is > 0 ? Math.Min(pageSize.Value, 100) : 20;
-        var (items, total) = teachers.GetTeachersPage(Blank(keyword), subject is >= 1 and <= 9 ? subject : null, current, size);
-        return AdminConsoleResults.Ok(new { items = items.Select(Present), total, page = current, pageSize = size });
+        var (items, total) = teachers.GetTeachersPage(Blank(keyword), subject, current, size);
+
+        // Names and phones the teacher record lacks come from SignaCore, as Ruoyu.Admin showed them.
+        var ids = items.Where(t => !string.IsNullOrEmpty(t.UserId)).Select(t => t.UserId!).Distinct().ToList();
+        var accounts = (await identity.GetManyAsync(ids, ct) ?? [])
+            .GroupBy(a => a.UserId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        return AdminConsoleResults.Ok(new
+        {
+            items = items.Select(t => Present(t, t.UserId is { } id ? accounts.GetValueOrDefault(id) : null)),
+            total,
+            page = current,
+            pageSize = size,
+        });
     }
 
-    /// <summary>Makes a SignaCore account a teacher. Phone and name come from SignaCore when it answers.</summary>
+    /// <summary>
+    /// Makes a SignaCore account a teacher. The account must exist, be active and have a phone
+    /// (teacher records are unique by phone). A legacy teacher added by that phone without an
+    /// account is linked instead, as Teacher Portal's own by-user endpoint does.
+    /// </summary>
     [HttpPost("teachers")]
     public async Task<ObjectResult> Grant([FromBody] GrantConsoleTeacherRequest request, CancellationToken ct)
     {
-        if (!Guid.TryParse(request.UserId, out var userGuid)) return AdminConsoleResults.Invalid("请选择一个账户");
+        if (!Guid.TryParse(request.UserId, out _)) return AdminConsoleResults.Invalid("请选择一个账户");
         if (CheckSubjects(request.Subjects) is { } invalid) return invalid;
-        var userId = userGuid.ToString("D");
+        var subjects = request.Subjects!.Distinct().ToList();
+
+        var accounts = await identity.GetManyAsync([request.UserId!], ct);
+        if (accounts is null) return AdminConsoleResults.Fail(502, "identity_unavailable", "账户服务暂时不可用，请稍后重试");
+        var account = accounts.FirstOrDefault(a => string.Equals(a.UserId, request.UserId, StringComparison.OrdinalIgnoreCase));
+        if (account is null) return AdminConsoleResults.Invalid("账户不存在");
+        if (account.IsActive == false) return AdminConsoleResults.Invalid("这个账户已停用");
+        if (string.IsNullOrWhiteSpace(account.Phone)) return AdminConsoleResults.Invalid("这个账户没有绑定手机号，不能设为教师");
+
+        // SignaCore's own spelling of the id, which sign-in later compares against.
+        var userId = account.UserId;
         if (teachers.GetByUserId(userId) is not null) return AdminConsoleResults.Fail(409, "already_teacher", "这个账户已经是教师");
 
-        var account = (await identity.GetManyAsync([userId], ct))?.FirstOrDefault(a => string.Equals(a.UserId, userId, StringComparison.OrdinalIgnoreCase));
-        var teacher = teachers.AddTeacherByUserId(userId, request.Subjects!.Distinct().ToList(), account?.Phone, account?.Username ?? account?.DisplayName);
-        logger.LogInformation("Console granted teacher: UserId={UserId}", userId);
-        return AdminConsoleResults.Ok(Present(teacher));
+        var byPhone = teachers.GetByPhone(account.Phone);
+        if (byPhone is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(byPhone.UserId))
+                return AdminConsoleResults.Fail(409, "phone_in_use", "这个手机号已经属于另一名教师");
+            teachers.UpdateUserId(account.Phone, userId);
+            var linked = teachers.SetSubjectsByUserId(userId, subjects);
+            logger.LogInformation("Console linked teacher: UserId={UserId}, Admin={Admin}", userId, Admin());
+            return AdminConsoleResults.Ok(Present(linked ?? byPhone, account));
+        }
+
+        try
+        {
+            var teacher = teachers.AddTeacherByUserId(userId, subjects, account.Phone, account.DisplayName ?? account.Username);
+            logger.LogInformation("Console granted teacher: UserId={UserId}, Admin={Admin}", userId, Admin());
+            return AdminConsoleResults.Ok(Present(teacher, account));
+        }
+        catch (DbUpdateException)
+        {
+            // Another administrator granted the same account or phone at the same moment.
+            return AdminConsoleResults.Fail(409, "already_teacher", "这个账户或手机号刚刚已被设为教师，请刷新后查看");
+        }
     }
 
-    [HttpPut("teachers/{userId:guid}/subjects")]
-    public ObjectResult SetSubjects(Guid userId, [FromBody] SetConsoleTeacherSubjectsRequest request)
+    // The account id is passed on as the teacher record stores it (SignaCore's spelling).
+    [HttpPut("teachers/{userId}/subjects")]
+    public ObjectResult SetSubjects(string userId, [FromBody] SetConsoleTeacherSubjectsRequest request)
     {
+        if (!Guid.TryParse(userId, out _)) return AdminConsoleResults.Invalid("账户编号格式不正确");
         if (CheckSubjects(request.Subjects) is { } invalid) return invalid;
-        var teacher = teachers.SetSubjectsByUserId(userId.ToString("D"), request.Subjects!.Distinct().ToList());
-        return teacher is null ? AdminConsoleResults.NotFound("教师不存在，可能已被移除") : AdminConsoleResults.Ok(Present(teacher));
+        var teacher = teachers.SetSubjectsByUserId(userId, request.Subjects!.Distinct().ToList());
+        return teacher is null ? AdminConsoleResults.NotFound("教师不存在，可能已被移除") : AdminConsoleResults.Ok(Present(teacher, null));
     }
 
-    [HttpDelete("teachers/{userId:guid}")]
-    public ObjectResult Revoke(Guid userId)
+    [HttpDelete("teachers/{userId}")]
+    public ObjectResult Revoke(string userId)
     {
-        if (!teachers.RemoveTeacherByUserId(userId.ToString("D"))) return AdminConsoleResults.NotFound("教师不存在，可能已被移除");
-        logger.LogInformation("Console revoked teacher: UserId={UserId}", userId);
+        if (!Guid.TryParse(userId, out _)) return AdminConsoleResults.Invalid("账户编号格式不正确");
+        if (!teachers.RemoveTeacherByUserId(userId)) return AdminConsoleResults.NotFound("教师不存在，可能已被移除");
+        logger.LogInformation("Console revoked teacher: UserId={UserId}, Admin={Admin}", userId, Admin());
         return AdminConsoleResults.Ok();
     }
 
-    /// <summary>Removes a teacher added by phone before SignaCore accounts were linked (no user id yet).</summary>
+    /// <summary>Removes a legacy teacher added by phone that has no SignaCore account linked yet.</summary>
     [HttpDelete("teachers/by-phone/{phone}")]
     public ObjectResult RevokeByPhone(string phone)
     {
         if (phone.Length != 11 || !phone.All(char.IsAsciiDigit)) return AdminConsoleResults.Invalid("手机号格式不正确");
-        return teachers.RemoveTeacher(phone) ? AdminConsoleResults.Ok() : AdminConsoleResults.NotFound("教师不存在，可能已被移除");
+        var teacher = teachers.GetByPhone(phone);
+        if (teacher is null) return AdminConsoleResults.NotFound("教师不存在，可能已被移除");
+        if (!string.IsNullOrWhiteSpace(teacher.UserId))
+            return AdminConsoleResults.Fail(409, "linked_teacher", "这名教师已关联账户，请按账户移除");
+        teachers.RemoveTeacher(phone);
+        logger.LogInformation("Console revoked phone-only teacher, Admin={Admin}", Admin());
+        return AdminConsoleResults.Ok();
     }
 
     /// <summary>SignaCore account search, marking accounts that already are teachers.</summary>
@@ -80,17 +135,19 @@ public sealed class ConsoleTeachersController(
         if (trimmed.Length > 64) return AdminConsoleResults.Invalid("搜索内容过长");
 
         var found = await identity.SearchAsync(trimmed, ct);
-        return found is null
-            ? AdminConsoleResults.Fail(502, "identity_unavailable", "账户服务暂时不可用，请稍后重试")
-            : AdminConsoleResults.Ok(new { items = found.Select(a => new { a.UserId, a.Username, a.DisplayName, a.Phone, a.IsActive, isTeacher = teachers.IsTeacherByUserId(a.UserId) }) });
+        if (found is null) return AdminConsoleResults.Fail(502, "identity_unavailable", "账户服务暂时不可用，请稍后重试");
+        var existing = teachers.GetTeacherUserIds(found.Select(a => a.UserId).ToList());
+        return AdminConsoleResults.Ok(new { items = found.Select(a => new { a.UserId, a.Username, a.DisplayName, a.Phone, a.IsActive, isTeacher = existing.Contains(a.UserId) }) });
     }
 
-    private static object Present(TeacherAccount t) => new
+    private string Admin() => User.FindFirst("sub")?.Value ?? "-";
+
+    private static object Present(TeacherAccount t, ConsoleIdentityAccount? account) => new
     {
         t.Id,
         t.UserId,
-        t.Phone,
-        t.Username,
+        phone = string.IsNullOrWhiteSpace(t.Phone) ? account?.Phone : t.Phone,
+        username = string.IsNullOrWhiteSpace(t.Username) ? account?.DisplayName ?? account?.Username : t.Username,
         subjects = t.Subjects.Select(s => s.Subject).OrderBy(s => s).ToList(),
         createdAt = t.CreatedAt.ToUnixTimeSeconds(),
     };
