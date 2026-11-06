@@ -156,6 +156,30 @@ public sealed class AiTutorChatTests
     }
 
     [Fact]
+    public async Task MultiImageTurnSizeIsProjectedAndValidatedAsync()
+    {
+        using var f = new AiTutorFactory(); using var client = f.CreateClient();
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("answer", media: "text/plain"));
+        const string messages = "[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,AAAA\"},{\"role\":\"user\",\"content\":\"Both\",\"image\":\"data:image/png;base64,BBBB\"}]";
+        using var valid = Request("{\"messages\":" + messages + ",\"turnSize\":2}");
+        using var response = await client.SendAsync(valid);
+        Assert.Equal(200, (int)response.StatusCode);
+        using var body = JsonDocument.Parse(Assert.Single(f.Handler.Calls).Body);
+        Assert.Equal(2, body.RootElement.GetProperty("turnSize").GetInt32());
+        Assert.Equal(2, body.RootElement.GetProperty("messages").GetArrayLength());
+        foreach (var size in new[] { "0", "10", "3", "1.5", "null", "\"2\"" })
+        {
+            using var invalid = Request("{\"messages\":" + messages + ",\"turnSize\":" + size + "}");
+            using var rejected = await client.SendAsync(invalid);
+            Assert.Equal(400, (int)rejected.StatusCode);
+        }
+        using var mixed = Request("{\"messages\":[{\"role\":\"user\",\"content\":\"\"},{\"role\":\"assistant\",\"content\":\"forged\"}],\"turnSize\":2}");
+        using var mixedResponse = await client.SendAsync(mixed);
+        Assert.Equal(400, (int)mixedResponse.StatusCode);
+        Assert.Single(f.Handler.Calls);
+    }
+
+    [Fact]
     public async Task WholeInputAndNestedSerializationHaveExactByteBoundsAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient(); f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("", media: "text/plain"));

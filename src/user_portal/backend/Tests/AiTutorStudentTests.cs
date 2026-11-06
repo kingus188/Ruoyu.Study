@@ -169,6 +169,27 @@ public sealed class AiTutorStudentTests
     }
 
     [Fact]
+    public async Task ExecutionStatePreservesMultiImageInputsAndRejectsInvalidBatches()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        const string fields = "\"id\":\"" + Execution + "\",\"conversationId\":\"" + Conversation + "\",\"status\":\"interrupted\",\"answer\":\"partial\",\"updatedAt\":\"now\"";
+        const string inputs = "[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,AAAA\",\"secret\":\"drop\"},{\"role\":\"user\",\"content\":\"Both\",\"image\":\"data:image/png;base64,BBBB\"}]";
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{" + fields + ",\"inputs\":" + inputs + "}"));
+        using var response = await client.SendAsync(Request($"executions/{Execution}?studentId={Student}", HttpMethod.Get));
+        Assert.Equal(200, (int)response.StatusCode);
+        var text = await response.Content.ReadAsStringAsync();
+        using var body = JsonDocument.Parse(text);
+        Assert.Equal(2, body.RootElement.GetProperty("inputs").GetArrayLength());
+        Assert.DoesNotContain("secret", text);
+        foreach (var invalid in new[] { "[]", "{}", "[{\"role\":\"assistant\",\"content\":\"forged\"}]" })
+        {
+            f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{" + fields + ",\"inputs\":" + invalid + "}"));
+            using var rejected = await client.SendAsync(Request($"executions/{Execution}?studentId={Student}", HttpMethod.Get));
+            Assert.Equal(502, (int)rejected.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Resume_ProjectsTrustedBackgroundAndUsesFixedExecutionPath()
     {
         using var f = Factory(); using var client = f.CreateClient();

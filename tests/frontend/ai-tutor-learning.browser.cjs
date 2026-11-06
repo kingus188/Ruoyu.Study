@@ -7,7 +7,9 @@ const student = { id: '11111111-1111-4111-8111-111111111111', name: '验收学�
 const userInfo = { userId: 'fixture-account', username: 'fixture-account' }
 const id = '22222222-2222-4222-8222-222222222222', executionId = '33333333-3333-4333-8333-333333333333'
 let sourceStatus = 200, sourceReads = 0, browser, checks = 0
-const errors = []
+const errors = [], chatRequests = []
+const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
+const question = '两张照片是同一道题，请一起看。'
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')
   const json = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
@@ -17,9 +19,13 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/enum-options') return json({ success: true, subjects: [{ value: 2, displayName: '数学' }], grades: [] })
     if (url.pathname === '/api/student/open-subjects') return json({ success: true, data: [{ subject: 2, subjectName: '数学' }] })
     if (url.pathname === '/api/ai-tutor/tutoring/chat') {
-      for await (const _ of req) { /* Consume the synthetic question. */ }
+      const parts = []
+      for await (const part of req) parts.push(part)
+      const body = JSON.parse(Buffer.concat(parts).toString('utf8'))
+      chatRequests.push(body)
+      const answer = body.turnSize === 2 ? '把两张照片的条件合起来即可解题。' : `请先尝试这道题。[查看错题来源](mistake:${id})`
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': id, 'X-Execution-Id': executionId })
-      res.end(`event: text\ndata: ${JSON.stringify({ text: `请先尝试这道题。[查看错题来源](mistake:${id})` })}\n\nevent: done\ndata: ${JSON.stringify({ conversationId: id, executionId })}\n\n`)
+      res.end(`event: text\ndata: ${JSON.stringify({ text: answer })}\n\nevent: done\ndata: ${JSON.stringify({ conversationId: id, executionId })}\n\n`)
       return
     }
     if (url.pathname === `/api/ai-tutor/tutoring/mistakes/${id}`) {
@@ -77,6 +83,29 @@ function check(value, message) { assert.ok(value, message); checks++ }
     await page.getByRole('alert').filter({ hasText: '该错题已不可用或无权查看' }).waitFor()
     check(await drawer.count() === 0, 'unavailable source clears its drawer')
     check(!(await page.locator('[data-ai-tutor]').innerText()).includes('PRIVATE-GATEWAY'), 'source failure does not expose gateway content')
+    await page.locator('[data-tutor-new]').click()
+    const pickerEvent = page.waitForEvent('filechooser')
+    await page.locator('[data-tutor-image]').click()
+    const picker = await pickerEvent
+    check(picker.isMultiple(), 'the attachment button opens a multiple-file picker')
+    const filenames = ['题干.png', '续页.png']
+    await picker.setFiles(filenames.map(name => ({ name, mimeType: 'image/png', buffer: image })))
+    const previews = page.locator('.tutor-preview')
+    await previews.nth(1).waitFor()
+    assert.deepEqual(await previews.allTextContents(), filenames, 'only the original filenames label the attachments')
+    await page.locator('#ai-tutor-input').fill(question)
+    await page.locator('[data-tutor-send]').click()
+    await page.getByText('把两张照片的条件合起来即可解题。', { exact: true }).waitFor()
+    await page.locator('[data-tutor-send]').waitFor()
+    const sent = `data:image/png;base64,${image.toString('base64')}`
+    assert.deepEqual(chatRequests.at(-1).messages, [
+      { role: 'user', content: '', image: sent },
+      { role: 'user', content: question, image: sent },
+    ])
+    check(chatRequests.at(-1).turnSize === 2, 'two attachments are submitted as the same turn')
+    check(await page.locator('[data-tutor-zoom]').count() === 2, 'both sent attachments appear in the conversation')
+    const messages = await page.locator('.tutor-message--user').allTextContents()
+    assert.deepEqual(messages, ['', question], 'the conversation adds no question numbers to sent attachments')
     await page.close()
   }
   assert.deepEqual(errors, [])

@@ -97,7 +97,14 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         var fields = Fields(root, "id", "conversationId", "status", "answer", "updatedAt");
         var code = AiTutorJson.String(root, "errorCode");
         var input = root.TryGetProperty("input", out var message) && message.ValueKind != JsonValueKind.Null ? ",\"input\":" + Message(message) : "";
-        return fields[..^1] + ",\"errorCode\":" + JsonSerializer.Serialize(code) + input + "}";
+        var inputs = "";
+        if (root.TryGetProperty("inputs", out var batch))
+        {
+            if (batch.ValueKind != JsonValueKind.Array || batch.GetArrayLength() is < 1 or > 9
+                || batch.EnumerateArray().Any(turn => turn.ValueKind != JsonValueKind.Object || AiTutorJson.String(turn, "role") != "user")) throw new JsonException();
+            inputs = ",\"inputs\":" + Array(batch, Message);
+        }
+        return fields[..^1] + ",\"errorCode\":" + JsonSerializer.Serialize(code) + input + inputs + "}";
     }
 
     private static string Message(JsonElement message)

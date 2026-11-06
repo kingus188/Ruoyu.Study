@@ -80,6 +80,26 @@ AI Tutor 当前已演进为私有后端服务。旧版适配文档中的公共�
 
 ## 5. SSE 契约
 
+### Multi-image turns
+
+A batch uses consecutive `user` messages, one original image per message, with
+the question text on the last message. For multiple images the request includes
+`turnSize` (integer 1–9), declaring how many trailing user messages belong to
+this turn. The BFF validates and forwards this field; single-image and text-only
+requests retain their existing shape. Saved chat sends only the current batch
+with the conversation ID. AI Tutor appends the entire batch atomically and
+continues to reject altered history prefixes. Every image remains an ordinary
+source message for model input and saved history.
+
+An unfinished batch execution returns `inputs` containing all current user
+messages instead of duplicating its last image in `input`. Single-message
+executions retain `input`. The BFF projects only validated user messages; the
+frontend restores all pending images and resumes the same execution explicitly.
+Deploy AI Tutor with [its multi-image and recovery change](https://github.com/kingus188/ai-tutor/pull/26)
+before the BFF and frontend. This requires no database migration. Verify the
+provider's conversation tests, Portal chat/state tests and
+`tests/frontend/ai-tutor.test.cjs` together.
+
 ### 5.1 请求和转发
 
 沿用聊天入口与 `POST + application/json`，浏览器使用既有 `apiFetch`、JWT 和 `AbortSignal`，通过 `fetch` 读取响应。Ruoyu 向 AI Tutor 请求 `text/event-stream`；AI Tutor 将模型和 Pi 事件转换成业务 SSE，Ruoyu 验证响应类型后流式转发。
@@ -148,7 +168,10 @@ AI Tutor 先兼容原文本 / NDJSON 和新 SSE，再更新 Ruoyu 的后端与�
 
 BFF 设置 `X-Agent-Owner: ruoyu:student:<SHA-256>`，摘要输入是服务端返回的规范学生 ID 转小写后的 UTF-8；同一学生的授权账号得到同一归属。该映射不是匿名性或服务认证承诺，部署间不得随意改变规则。
 
-聊天 JSON 仅投影 `messages`、`reasoning`、可选 `model` 与 UUID `conversationId`，再由 BFF 追加 `studentContext`。背景仅含有效 `grade`、完整 `gradeName` 和最多 100 码点的可选 `displayName`，不携带账号关联列表、JWT、Cookie 或服务凭据。AI Tutor 接收可选背景并作为数据加入辅导提示词，不从年级推断能力。
+Chat JSON projects only `messages`, `reasoning`, optional `model`, UUID
+`conversationId` and optional `turnSize` before the BFF appends `studentContext`.
+
+背景仅含有效 `grade`、完整 `gradeName` 和最多 100 码点的可选 `displayName`，不携带账号关联列表、JWT、Cookie 或服务凭据。AI Tutor 接收可选背景并作为数据加入辅导提示词，不从年级推断能力。
 
 没有 `studentId` 的旧聊天继续按原合同无状态运行，不允许携带 `conversationId`。识题、结构化解题、模型列表保持原有认证和 JSON 合同。学生页面固定使用学生归属模式，不自动降级到旧格式。
 

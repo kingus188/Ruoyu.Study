@@ -105,26 +105,28 @@
 
       <form v-if="available" class="tutor-composer" :inert="confirmingExit" :class="{ 'is-over': dragOver }" @submit.prevent="submit" @dragover.prevent="dragOver = !busy" @dragleave="dragOver = false" @drop.prevent="dropImage">
           <div class="tutor-column">
-            <div v-if="preview" class="tutor-preview">
-              <img :key="preview.url" :src="preview.url" alt="待发送的题目图片" @error="imageFailed"><span>{{ preview.name }}</span>
-              <button type="button" class="tutor-remove" :disabled="busy" aria-label="移除图片" data-tutor-remove @click="removeImage">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-              </button>
+            <div v-if="previews.length" class="tutor-previews">
+              <div v-for="preview in previews" :key="preview.url" class="tutor-preview">
+                <img :src="preview.url" alt="待发送的题目图片" @error="imageFailed"><span>{{ preview.name }}</span>
+                <button type="button" class="tutor-remove" :disabled="busy" :aria-label="`移除图片 ${preview.name}`" data-tutor-remove @click="removeImage(preview.url)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
             </div>
             <div class="tutor-field">
               <button type="button" class="tutor-attach" :disabled="busy || execution?.status === 'running'" aria-label="添加图片：拍照或从相册选择" title="拍照或选择图片" data-tutor-image @click="fileInput?.click()">
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
               </button>
               <label class="tutor-sr" for="ai-tutor-input">写下题目或继续追问</label>
-              <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="1" :placeholder="messages.length ? '继续追问…' : '写下题目，或拍一张照片'" aria-describedby="ai-tutor-input-help" @input="fitInput" @keydown="inputKeydown" @focus="syncViewport" />
-              <p id="ai-tutor-input-help" class="tutor-sr">每次提问最多 2,000 个字符。Enter 发送，Shift + Enter 换行。图片支持 JPEG、PNG、WebP，编码后最多 6,000,000 字符，约 4.5 MB；超出的照片会自动压缩后再发送。</p>
+              <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="1" :placeholder="messages.length ? '继续追问…' : '写下题目，或添加图片'" aria-describedby="ai-tutor-input-help" @input="fitInput" @keydown="inputKeydown" @focus="syncViewport" />
+              <p id="ai-tutor-input-help" class="tutor-sr">每次提问最多 2,000 个字符。Enter 发送，Shift + Enter 换行。每次最多 9 张图片，支持 JPEG、PNG、WebP；单张编码后最多 6,000,000 字符，约 4.5 MB，超出的照片会自动压缩。完整对话和图片合计最多 8 MiB。</p>
               <button v-if="!busy" type="submit" class="tutor-send" :disabled="!canSend" aria-label="发送" data-tutor-send>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
               </button>
               <button v-else type="button" class="tutor-send tutor-stop" :aria-label="phase === 'image' ? '取消读取图片' : '停止生成'" data-tutor-stop @click="stop"><span aria-hidden="true"></span></button>
             </div>
           </div>
-          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy || execution?.status === 'running'" hidden data-tutor-file @change="imageChanged">
+          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="busy || execution?.status === 'running'" hidden data-tutor-file @change="imageChanged">
         </form>
 
       <div v-if="confirmingExit" class="tutor-confirm" @click.self="confirmingExit = false">
@@ -178,8 +180,8 @@ function lockScroll(lock: boolean) {
   scrollLocked = lock
   if (lock) openModal(); else closeModal()
 }
-const { phase, elapsedSeconds, busy, draft, messages, preview, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImage, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
+  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const showHistory = ref(false)
@@ -227,7 +229,7 @@ function newQuestion() {
   nextTick(() => { fitInput(); input.value?.focus({ preventScroll: true }) })
 }
 function requestExit() {
-  if (messages.value.length || busy.value || preview.value || draft.value.trim()) {
+  if (messages.value.length || busy.value || previews.value.length || draft.value.trim()) {
     confirmingExit.value = true
     nextTick(() => stayButton.value?.focus())
   } else emit('exit')
@@ -235,7 +237,7 @@ function requestExit() {
 function leave() { confirmingExit.value = false; reset(); emit('exit') }
 function imageChanged(event: Event) {
   const control = event.target as HTMLInputElement
-  const file = control.files?.[0]; control.value = ''; selectImage(file)
+  const files = Array.from(control.files || []); control.value = ''; selectImages(files)
 }
 function imageFailed(event: Event) {
   const image = event.currentTarget
@@ -243,7 +245,7 @@ function imageFailed(event: Event) {
 }
 function viewSourceImages(images: string[], index: number) { viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true }
 function viewImage(image: string) { viewSourceImages([image], 0) }
-function dropImage(event: DragEvent) { dragOver.value = false; selectImage(event.dataTransfer?.files[0]) }
+function dropImage(event: DragEvent) { dragOver.value = false; selectImages(Array.from(event.dataTransfer?.files || [])) }
 function inputKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); submit() }
 }
@@ -361,7 +363,8 @@ onUnmounted(() => {
 .tutor-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-brand); color: var(--paper-high); cursor: pointer; }
 .tutor-send:disabled { background: var(--color-surface-subtle); color: var(--color-text-muted); cursor: default; }
 .tutor-stop span { width: 12px; height: 12px; border-radius: 2px; background: currentColor; }
-.tutor-preview { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin-bottom: 8px; padding: 4px 4px 4px 4px; border-radius: 14px; background: var(--color-surface-subtle); font-size: 12px; }
+.tutor-previews { display: flex; gap: 8px; overflow-x: auto; max-height: 64px; margin-bottom: 8px; }
+.tutor-preview { display: flex; flex: none; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 4px; border-radius: 14px; background: var(--color-surface-subtle); font-size: 12px; }
 .tutor-preview img { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 10px; }
 .tutor-preview > span { min-width: 0; max-width: 200px; overflow: hidden; color: var(--color-text-secondary); text-overflow: ellipsis; white-space: nowrap; }
 .tutor-remove { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-tertiary); cursor: pointer; }

@@ -143,6 +143,13 @@ internal static class AiTutorJson
         if (!Model(root, out var model)) return null;
         if (!root.TryGetProperty("messages", out var messages)
             || messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() is < 1 or > 80) return null;
+        int? turnSize = null;
+        if (root.TryGetProperty("turnSize", out var size))
+        {
+            if (size.ValueKind != JsonValueKind.Number || !size.TryGetInt32(out var count) || count is < 1 or > 9 || count > messages.GetArrayLength()) return null;
+            if (messages.EnumerateArray().TakeLast(count).Any(message => message.ValueKind != JsonValueKind.Object || String(message, "role") != "user")) return null;
+            turnSize = count;
+        }
         var projected = new List<Dictionary<string, string>>();
         foreach (var message in messages.EnumerateArray())
         {
@@ -166,6 +173,7 @@ internal static class AiTutorJson
         output.Write("{\"messages\":["u8);
         // Only forward set options; a model id is ASCII-only and needs no escaping.
         var suffix = Encoding.ASCII.GetBytes("]" + (reasoning ? ",\"reasoning\":true" : "")
+            + (turnSize.HasValue ? ",\"turnSize\":" + turnSize.Value.ToString(CultureInfo.InvariantCulture) : "")
             + (conversationId is null ? "" : ",\"conversationId\":\"" + conversationId + "\"")
             + (model is null ? "" : ",\"model\":\"" + model + "\"") + "}");
         var firstMessage = true;

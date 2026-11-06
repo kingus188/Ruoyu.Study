@@ -6,7 +6,7 @@ export interface TutorTurn { role: 'user' | 'assistant'; content: string; image?
 // reasoning is display-only model thinking; it never enters wire history.
 export interface TutorMessage extends TutorTurn { id: number; state: 'pending' | 'complete' | 'incomplete'; reasoning?: string }
 export interface TutorConversation { id: string; title: string; createdAt: string; updatedAt: string }
-export interface TutorExecution { id: string; conversationId: string; status: 'running' | 'completed' | 'interrupted' | 'cancelled' | 'failed'; answer: string; input?: TutorTurn; errorCode?: string | null }
+export interface TutorExecution { id: string; conversationId: string; status: 'running' | 'completed' | 'interrupted' | 'cancelled' | 'failed'; answer: string; input?: TutorTurn; inputs?: TutorTurn[]; errorCode?: string | null }
 export interface TutorPreview { url: string; name: string; image: string }
 type ApiFetch = (url: string, options?: RequestInit) => Promise<Response>
 interface Operation {
@@ -19,7 +19,7 @@ const formats = ['image/jpeg', 'image/png', 'image/webp']
 const points = (text: string) => { let count = 0; for (const _point of text) count++; return count }
 
 // Validate the complete wire body; never trim, shorten or discard history.
-export function serializeTutorRequest(messages: TutorTurn[], conversationId?: string): string {
+export function serializeTutorRequest(messages: TutorTurn[], conversationId?: string, turnSize = 1): string {
   if (!messages.length || messages.length > 80) throw new Error('对话最多提交 80 条消息，请开始新题。')
   for (const message of messages) {
     const limit = message.role === 'user' ? 2000 : 20000
@@ -29,7 +29,7 @@ export function serializeTutorRequest(messages: TutorTurn[], conversationId?: st
     if (message.image !== undefined && (!prefixes.some(prefix => message.image!.startsWith(prefix)) || points(message.image) > 6000000))
       throw new Error('图片须为 JPEG、PNG 或 WebP，编码后最多 6,000,000 个字符，请选择较小的图片。')
   }
-  const body = JSON.stringify({ messages: messages.map(({ role, content, image }) => ({ role, content, ...(image === undefined ? {} : { image }) })), reasoning: true, ...(conversationId ? { conversationId } : {}) })
+  const body = JSON.stringify({ messages: messages.map(({ role, content, image }) => ({ role, content, ...(image === undefined ? {} : { image }) })), reasoning: true, ...(conversationId ? { conversationId } : {}), ...(turnSize > 1 ? { turnSize } : {}) })
   if (new TextEncoder().encode(body).byteLength > 8388608) throw new Error('完整对话和图片超过 8 MiB，请开始新题或选择较小的图片。')
   return body
 }
@@ -84,20 +84,20 @@ function tutorEvent(line: string): TutorEvent | undefined {
 
 export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, studentId?: Ref<string | null>) {
   const busy = ref(false), draft = ref(''), messages = ref<TutorMessage[]>([]), history = ref<TutorTurn[]>([])
-  const preview = ref<TutorPreview | null>(null), error = ref(''), announcement = ref('')
+  const previews = ref<TutorPreview[]>([]), error = ref(''), announcement = ref('')
   const memoryNotice = ref('')
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
   const elapsedSeconds = ref(0)
   const conversationId = ref<string | null>(null), execution = ref<TutorExecution | null>(null), conversations = ref<TutorConversation[]>([])
   const historyReady = ref(true)
-  const disposed = ref(false), retryInput = ref<TutorTurn | null>(null)
+  const disposed = ref(false), retryInput = ref<TutorTurn[] | null>(null)
   let active: Operation | undefined, generation = 0, messageId = 0
   const available = computed(() => !disposed.value && !!sessionKey.value && (!studentId || !!studentId.value))
   const historyProblem = computed(() => {
     if (!history.value.length) return ''
     try { serializeTutorRequest([...history.value, { role: 'user', content: '' }]); return '' } catch (failure) { return (failure as Error).message }
   })
-  const canSend = computed(() => available.value && !busy.value && historyReady.value && execution.value?.status !== 'running' && !historyProblem.value && (!!draft.value.trim() || !!preview.value))
+  const canSend = computed(() => available.value && !busy.value && historyReady.value && execution.value?.status !== 'running' && !historyProblem.value && (!!draft.value.trim() || previews.value.length > 0))
   const canRetry = computed(() => available.value && !busy.value && execution.value?.status !== 'running' && !historyProblem.value && !!retryInput.value)
   const status = computed(() => !historyReady.value ? '回答已保存，需先同步历史' : phase.value === 'image' ? '正在准备图片…' : phase.value === 'waiting' ? '正在等待解答…'
     : phase.value === 'thinking' ? '正在接收思路摘要…' : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
@@ -114,7 +114,10 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   function readExecution(value: unknown): TutorExecution {
     const item = value as Partial<TutorExecution> | null
     if (!item || !uuid(item.id) || !uuid(item.conversationId) || !['running', 'completed', 'interrupted', 'cancelled', 'failed'].includes(item.status || '') || typeof item.answer !== 'string') throw new Error(unreadable)
-    return { id: item.id, conversationId: item.conversationId, status: item.status!, answer: item.answer, ...(item.input ? { input: readTurn(item.input) } : {}) }
+    if (item.inputs !== undefined && (!Array.isArray(item.inputs) || item.inputs.length < 1 || item.inputs.length > 9)) throw new Error(unreadable)
+    const inputs = item.inputs?.map(readTurn)
+    if (inputs?.some(turn => turn.role !== 'user')) throw new Error(unreadable)
+    return { id: item.id, conversationId: item.conversationId, status: item.status!, answer: item.answer, ...(item.input ? { input: readTurn(item.input) } : {}), ...(inputs ? { inputs } : {}) }
   }
   function clearWaitTimer(operation: Operation | undefined) {
     if (operation?.waitTimer === undefined) return
@@ -128,8 +131,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     }, 1000)
   }
   function releasePreview() {
-    if (preview.value) URL.revokeObjectURL(preview.value.url)
-    preview.value = null
+    previews.value.forEach(preview => URL.revokeObjectURL(preview.url))
+    previews.value = []
   }
   function cancel(operation: Operation | undefined) {
     if (!operation) return
@@ -171,60 +174,73 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     active = value; busy.value = true; error.value = ''; announcement.value = ''
     return value
   }
-  async function selectImage(file: File | undefined) {
-    if (!available.value || busy.value || execution.value?.status === 'running' || !file) return
-    if (!formats.includes(file.type)) { error.value = wrongFormat; return }
-    // Same encoded-size estimate as the wire rule; within budget the file is staged untouched.
-    const oversized = Math.ceil(file.size / 3) * 4 + `data:${file.type};base64,`.length > 6000000
+  function imageTurns(images: TutorPreview[], text: string): TutorTurn[] {
+    return images.length ? images.map((preview, index) => ({ role: 'user', content: index === images.length - 1 ? text : '', image: preview.image })) : [{ role: 'user', content: text }]
+  }
+  async function selectImages(files: File[]) {
+    if (!available.value || busy.value || execution.value?.status === 'running' || !files.length) return
+    if (files.length + previews.value.length > 9) { error.value = '每次最多添加 9 张图片，请减少后重试。'; return }
+    if (files.some(file => !formats.includes(file.type))) { error.value = wrongFormat; return }
     const own = operation(); phase.value = 'image'
+    const stagedPreviews: TutorPreview[] = []
     try {
-      const staged = oversized ? await compressImage(file) : file
-      if (!current(own)) return
-      const image = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader(); own.file = reader
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error())
-        reader.onerror = () => reject(new Error()); reader.onabort = () => reject(new Error())
-        reader.readAsDataURL(staged)
-      })
-      if (!current(own)) return
-      // The compressed value passes the same budget rule and the full request validation before staging.
-      if (oversized && points(image) > 6000000) throw new Error(stillTooLarge)
-      serializeTutorRequest([...history.value, { role: 'user', content: draft.value, image }])
-      const url = URL.createObjectURL(staged)
-      releasePreview(); preview.value = { url, name: file.name, image }; phase.value = 'idle'
+      for (const file of files) {
+        const oversized = Math.ceil(file.size / 3) * 4 + `data:${file.type};base64,`.length > 6000000
+        const staged = oversized ? await compressImage(file) : file
+        if (!current(own)) return
+        const image = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader(); own.file = reader
+          reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error())
+          reader.onerror = () => reject(new Error()); reader.onabort = () => reject(new Error())
+          reader.readAsDataURL(staged)
+        })
+        if (!current(own)) return
+        if (oversized && points(image) > 6000000) throw new Error(stillTooLarge)
+        const candidate = { url: '', name: file.name, image }
+        const images = [...previews.value, ...stagedPreviews, candidate]
+        serializeTutorRequest([...history.value, ...imageTurns(images, draft.value)], undefined, images.length)
+        candidate.url = URL.createObjectURL(staged); stagedPreviews.push(candidate)
+      }
+      previews.value.push(...stagedPreviews); stagedPreviews.length = 0; phase.value = 'idle'
     } catch (failure) {
       if (current(own)) { error.value = (failure as Error).message || '图片暂时无法读取，请重新选择。'; phase.value = 'idle' }
     } finally {
+      stagedPreviews.forEach(preview => URL.revokeObjectURL(preview.url))
       if (own.file) own.file.onload = own.file.onerror = own.file.onabort = null
       if (current(own)) { active = undefined; busy.value = false }
     }
   }
   function previewFailed(url: string) {
-    if (preview.value?.url !== url) return
-    releasePreview(); error.value = '图片暂时无法预览，请重新选择。'
+    const index = previews.value.findIndex(preview => preview.url === url)
+    if (index < 0) return
+    URL.revokeObjectURL(url); previews.value.splice(index, 1); error.value = '图片暂时无法预览，请重新选择。'
   }
-  function removeImage() {
+  function removeImage(url: string) {
     if (!available.value || busy.value) return
-    releasePreview(); error.value = ''
+    const index = previews.value.findIndex(preview => preview.url === url)
+    if (index < 0) return
+    URL.revokeObjectURL(url); previews.value.splice(index, 1); error.value = ''
   }
-  async function send(text = draft.value, supplied?: TutorTurn, resumeId?: string) {
+  async function send(text = draft.value, supplied?: TutorTurn[], resumeId?: string) {
     if (!available.value || busy.value || !historyReady.value || execution.value?.status === 'running') return
-    const input: TutorTurn = supplied ?? { role: 'user', content: text, ...(preview.value ? { image: preview.value.image } : {}) }
-    if (!input.content.trim() && !input.image) return
+    const inputs = supplied ?? imageTurns(previews.value, text)
+    if (!inputs.some(input => input.content.trim() || input.image)) return
     memoryNotice.value = ''
     let body: string
     try {
-      body = serializeTutorRequest([...history.value, input])
-      if (studentId) body = resumeId ? '{}' : serializeTutorRequest([input], conversationId.value || undefined)
+      body = serializeTutorRequest([...history.value, ...inputs], undefined, inputs.length)
+      if (studentId) body = resumeId ? '{}' : serializeTutorRequest(inputs, conversationId.value || undefined, inputs.length)
     } catch (failure) { error.value = (failure as Error).message; return }
     // A new question must never retain the previous answer's recovery target.
     if (studentId && !resumeId) execution.value = null
     if (studentId) messages.value = history.value.map(turn => ({ ...turn, id: ++messageId, state: 'complete' as const }))
-    const own = operation(); phase.value = 'waiting'; retryInput.value = { ...input }
+    const own = operation(); phase.value = 'waiting'; retryInput.value = inputs.map(input => ({ ...input }))
     startWaitTimer(own)
-    const user: TutorMessage = { ...input, id: ++messageId, state: 'pending' }
+    const users: TutorMessage[] = inputs.map(input => ({ ...input, id: ++messageId, state: 'pending' }))
     const answer: TutorMessage = { role: 'assistant', content: '', reasoning: '', id: ++messageId, state: 'pending' }
-    messages.value.push(user, answer)
+    const firstUser = messages.value.length
+    messages.value.push(...users, answer)
+    const markUsers = (state: TutorMessage['state']) => { for (let index = firstUser; index < firstUser + users.length; index++) messages.value[index]!.state = state }
     // Use the reactive entry for subsequent streamed writes.
     const displayed = messages.value[messages.value.length - 1]!
     draft.value = ''; releasePreview()
@@ -234,7 +250,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       if (studentId) {
         const id = response.headers.get('X-Conversation-Id'), run = response.headers.get('X-Execution-Id')
         if (uuid(id) && uuid(run)) {
-          conversationId.value = id; execution.value = { id: run, conversationId: id, status: response.ok ? 'running' : 'failed', answer: '', input }
+          conversationId.value = id; execution.value = { id: run, conversationId: id, status: response.ok ? 'running' : 'failed', answer: '', input: inputs[inputs.length - 1], inputs }
         } else if (response.ok) throw new Error(unreadable)
       }
       if (response.status !== 200) { void response.body?.cancel().catch(() => {}); throw new Error(responseError(response.status)) }
@@ -284,13 +300,13 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       if (sse && !completed) throw new Error(interrupted)
       if (!displayed.content.trim()) throw new Error('AI 未返回解答，请明确重试。')
       if (!events && displayed.content.trimEnd().endsWith(interruptedEnding)) throw new Error(interrupted)
-      history.value.push({ ...input }, { role: 'assistant', content: displayed.content })
-      messages.value[messages.value.length - 2]!.state = 'complete'; displayed.state = 'complete'
+      history.value.push(...inputs.map(input => ({ ...input })), { role: 'assistant', content: displayed.content })
+      markUsers('complete'); displayed.state = 'complete'
       phase.value = 'complete'; retryInput.value = null; announcement.value = 'AI 回复已接收，可以阅读详细解答或继续追问。'
       if (execution.value) execution.value.status = 'completed'
     } catch (failure) {
       if (current(own)) {
-        displayed.state = 'incomplete'; messages.value[messages.value.length - 2]!.state = 'incomplete'; phase.value = 'incomplete'
+        displayed.state = 'incomplete'; markUsers('incomplete'); phase.value = 'incomplete'
         if (execution.value?.status === 'running') execution.value.status = 'interrupted'
         error.value = failure instanceof TypeError ? '网络或回复编码异常，本次内容未完成，请重试。' : (failure as Error).message || '本次回复未完成，请重试。'
         announcement.value = error.value
@@ -337,7 +353,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       messages.value = turns.map(turn => ({ ...turn, id: ++messageId, state: 'complete' as const }))
       execution.value = run
       if (run && run.status !== 'completed') {
-        if (run.input) { retryInput.value = run.input; messages.value.push({ ...run.input, id: ++messageId, state: 'incomplete' }) }
+        const inputs = run.inputs ?? (run.input ? [run.input] : [])
+        if (inputs.length) { retryInput.value = inputs; messages.value.push(...inputs.map(input => ({ ...input, id: ++messageId, state: 'incomplete' as const }))) }
         messages.value.push({ role: 'assistant', content: run.answer, id: ++messageId, state: 'incomplete' })
         phase.value = 'incomplete'; error.value = run.status === 'running' ? '这段对话仍在执行，请更新状态或停止生成。' : '上次回答未完成，可明确恢复。'
       } else phase.value = turns.length ? 'complete' : 'idle'
@@ -346,11 +363,11 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   }
   function retry() {
     if (!historyReady.value) return refreshExecution()
-    if (canRetry.value && retryInput.value) return send('', { ...retryInput.value }, studentId ? execution.value?.id : undefined)
+    if (canRetry.value && retryInput.value) return send('', retryInput.value, studentId ? execution.value?.id : undefined)
   }
   function refreshExecution() { if (conversationId.value) return loadConversation(conversationId.value, true) }
   watch(sessionKey, () => { reset(); conversations.value = [] }, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
-  return { busy, draft, messages, history, preview, error, memoryNotice, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
-    reset, stop, send, retry, selectImage, previewFailed, removeImage, conversationId, execution, conversations, refreshHistory, loadConversation, refreshExecution }
+  return { busy, draft, messages, history, previews, error, memoryNotice, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
+    reset, stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, refreshHistory, loadConversation, refreshExecution }
 }
