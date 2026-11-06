@@ -1,5 +1,9 @@
 # Assistant Portal Frontend Spec
 
+## Administration console
+
+The console is a second Vite entry: `console/index.html` → `src/console/main.ts` → `src/console/ConsoleApp.vue`, built to `dist/console/` and served at `/assistant/console/`. It renders the shared `ConsoleShell` with `api-base="/assistant"` and shares no state, storage or code path with the assistant app. Behavior and deployment: [Administration console](../../docs/modules/AdminConsole.md).
+
 ## 技术栈
 
 | 技术 | 版本 | 用途 |

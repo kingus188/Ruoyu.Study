@@ -42,8 +42,12 @@ CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
 | `/` | 根路径访问（局域网直连） |
 | `/assistant/` | 子路径访问（反向代理/同主机多站点场景） |
 | `/assistant/api/` | API 反向代理（剥离 `/assistant` 前缀） |
+| `/assistant/api/console/` | 管理端 API（ADR-0030，**不剥离**前缀：SignaCore 回调路径须与注册的 redirect URI 一致；`/assistant/api/console/auth/` 只记录路径） |
+| `/assistant/console/` | 管理端页面（`no-store`、`X-Frame-Options: DENY`） |
 | `/assistant/assets/` | 静态资源 |
 | `/assistant/health` | 健康检查代理 |
+
+镜像内 `frontend/nginx.conf` 与外挂 `conf/nginx.conf` 只允许 `upstream api_backend` 地址不同；User Web 的外挂配置为 `/assistant/api/console/auth/` 只记录路径，并以 `$console_forwarded_proto` 传递 `X-Forwarded-Proto`。`python3 tests/deployment/test-console-nginx.py` 检查这些要求，详见[管理端](../modules/AdminConsole.md)。
 
 前端 `vite.config.ts` 使用 `base: './'`（相对路径），`apiUrl()` 基于 `import.meta.env.BASE_URL` 拼接，因此子路径和根路径访问均可正常工作。
 

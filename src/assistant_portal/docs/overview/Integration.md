@@ -6,7 +6,7 @@
 |------|------|------|------|---------|
 | **Assistant UI** | HTTP | 入 | 助教前端调用 | 无降级 |
 | **PostgreSQL** | TCP | 出 | `assistant_accounts` / `assistant_subjects` 表读写 | 无可降级，返回 500 |
-| **SignaCore** | HTTP | 出 | JWT 签发（`POST /api/auth/token`）+ JWKS 公钥验证（OIDC discovery）+ 回调接收 + 网关用户搜索/授予/撤销角色 | 登录/刷新失败返回 401/502 |
+| **SignaCore** | HTTP | 出 | JWT 签发（`POST /api/auth/token`）+ JWKS 公钥验证（OIDC discovery）+ 回调接收 + 网关用户搜索/授予/撤销角色；管理端托管登录（独立应用）与账户搜索/批量读取（[管理端](../modules/AdminConsole.md)，ADR-0030） | 登录/刷新失败返回 401/502；管理端账户服务不可用时返回 502 |
 | **Teacher Portal** | HTTP | 出 | 助教-教师身份互斥校验（`GET /api/auth/check-teacher`） | 调用失败时拒绝登记 |
 | **Mistake 服务** | gRPC | 出 | 错题上传、审核、查询 | 调用方重试或前端报错 |
 | **Doctheca** | HTTP | 出 | 文档上传、解析结果查询 | 调用方重试或前端报错 |

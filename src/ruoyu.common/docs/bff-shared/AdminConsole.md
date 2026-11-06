@@ -1,6 +1,6 @@
 # AdminConsole.Shared — Portal administration console
 
-`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)) and Teacher Portal ([its console](../../../teacher_portal/docs/modules/AdminConsole.md)).
+`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)) Teacher Portal ([its console](../../../teacher_portal/docs/modules/AdminConsole.md)) and Assistant Portal ([its console](../../../assistant_portal/docs/modules/AdminConsole.md)).
 
 ## Sign-in
 
