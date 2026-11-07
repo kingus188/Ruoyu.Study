@@ -4,26 +4,55 @@
     <button v-if="homework.canDelete" type="button" class="delete" @click="confirmDelete = true">删除作业</button>
     <span v-else class="hint">已有提交或打卡记录，不可删除</span>
   </div>
-  <BaseDrawer :visible="editing" max-width="560px" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
-    <template #header><CloseButton variant="floating" @click="closeEdit" /></template>
-    <h2>编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
-    <p class="hint">保存后，布置时间将更新为今天。</p>
-    <label class="field">标题<input v-model="title" maxlength="200" :disabled="saving" /></label>
+  <BaseDrawer :visible="editing" max-width="620px" drawer-class="homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
+    <template #header>
+      <div class="hw-form-header">
+        <h2>编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
+        <p>保存后，布置时间将更新为今天。</p>
+      </div>
+      <CloseButton variant="default" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
+    </template>
+    <div class="hw-field">
+      <label for="edit-homework-title" class="hw-label">作业标题</label>
+      <input id="edit-homework-title" v-model="title" class="hw-input" maxlength="200" placeholder="请输入作业标题" :disabled="saving" />
+    </div>
     <template v-if="homework.homeworkType === 'Normal'">
-      <label class="field">截止日期<input v-model="deadline" name="deadline" type="date" :disabled="saving" aria-describedby="assignment-deadline-hint" /></label>
-      <p id="assignment-deadline-hint" class="hint">新设或修改日期后，当天 23:59 截止。</p>
-      <button v-if="deadline" type="button" :disabled="saving" @click="deadline = ''">清除截止日期</button>
-      <p v-else class="hint">不限截止日期，可在上方设置。</p>
+      <div class="hw-field">
+        <div class="hw-label">
+          <label for="edit-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
+          <button v-if="deadline" type="button" class="hw-clear" :disabled="saving" @click="deadline = ''">清除截止日期</button>
+        </div>
+        <input id="edit-homework-deadline" v-model="deadline" class="hw-input" name="deadline" type="date" :disabled="saving" aria-describedby="assignment-deadline-hint" />
+        <p id="assignment-deadline-hint" class="hw-help">{{ deadline ? '新设或修改日期后，当天 23:59 截止。' : '不限截止日期，选择日期后当天 23:59 截止。' }}</p>
+      </div>
     </template>
     <template v-else>
-      <label class="field">开始日期<input v-model="startDate" type="date" :disabled="saving || homework.hasSubmissions" /></label>
-      <label class="field">打卡天数<input v-model.number="periodDays" type="number" min="1" :disabled="saving || homework.hasSubmissions" /></label>
-      <p v-if="homework.hasSubmissions" class="hint">已有打卡记录，日期和天数保持不变。</p>
+      <div class="hw-row">
+        <div class="hw-field">
+          <label for="edit-homework-start" class="hw-label">开始日期</label>
+          <input id="edit-homework-start" v-model="startDate" class="hw-input" type="date" :disabled="saving || homework.hasSubmissions" />
+        </div>
+        <div class="hw-field">
+          <label for="edit-homework-days" class="hw-label">打卡天数</label>
+          <input id="edit-homework-days" v-model.number="periodDays" class="hw-input" type="number" min="1" :disabled="saving || homework.hasSubmissions" />
+        </div>
+      </div>
+      <p v-if="homework.hasSubmissions" class="hw-form-note">已有打卡记录，日期和天数保持不变；仍可修改作业内容。</p>
     </template>
-    <label class="field">详情及要求<textarea v-model="instructions" maxlength="2000" rows="4" :disabled="saving" /></label>
+    <div class="hw-field">
+      <label for="edit-homework-instructions" class="hw-label"><span>详情及要求<span class="hw-optional">可选</span></span></label>
+      <textarea id="edit-homework-instructions" v-model="instructions" class="hw-input" maxlength="2000" rows="3" placeholder="写下练习范围、完成要求，或打卡时需要提交的内容" :disabled="saving" />
+      <div class="hw-counter">{{ instructions.length }} / 2000</div>
+    </div>
     <AssignmentAttachmentEditor v-if="editing" v-model="attachments" :disabled="saving" />
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <template #footer><button type="button" :disabled="saving || attachments.busy" @click="closeEdit">取消</button><button type="button" :disabled="!canSave" @click="save">{{ saving ? '保存中…' : '保存修改' }}</button></template>
+    <p v-if="error" role="alert" class="hw-alert">{{ error }}</p>
+    <template #footer>
+      <button type="button" class="footer-btn secondary" :disabled="saving || attachments.busy" @click="closeEdit">取消</button>
+      <button type="button" class="footer-btn submit-btn" :disabled="!canSave" @click="save">
+        <svg v-if="!saving" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+        {{ saving ? '保存中…' : '保存修改' }}
+      </button>
+    </template>
   </BaseDrawer>
   <ConfirmDialog :visible="confirmDelete" title="删除作业？" description="作业及附带的图片将被删除。学生已提交或已有打卡记录的作业不能删除。" confirm-text="删除" confirm-loading-text="删除中…" :confirm-disabled="deleting" icon="warning" @cancel="cancelDelete" @confirm="remove" />
 </template>
@@ -116,10 +145,10 @@ watch(() => props.homework.id, () => { editing.value = false; confirmDelete.valu
 </script>
 <style scoped>
 .assignment-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
-button { padding: 9px 14px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text-primary); cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
-.delete,.error { color: var(--color-danger, #b42318); }
+.assignment-actions > button { padding: 9px 14px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text-primary); cursor: pointer; }
+.assignment-actions > button:disabled { opacity: .5; cursor: default; }
+.assignment-actions > .delete { color: var(--color-danger, #b42318); }
 .hint { color: var(--color-text-muted); font-size: 12px; }
-.field { display: grid; gap: 8px; margin: 16px 0; font-size: 14px; }
-.field input,.field textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 8px; padding: 10px; background: var(--color-surface); color: var(--color-text-primary); font: inherit; }
 </style>
+
+<style src="../styles/homework-form.css"></style>
