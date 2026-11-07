@@ -125,6 +125,22 @@ test('multi-image upload keeps completed images on partial failure, then allows 
   c.stop()
 })
 
+test('disposing an upload for the previous student cannot write its attachments back into the parent', async () => {
+  let finish, signal
+  const props = vue.reactive({ modelValue: { images: [], links: ['https://example.org/previous-student'] } })
+  const c = component(teacher('AssignmentAttachmentEditor'), props, {
+    apiFetch: async (_url, options) => { signal = options.signal; return new Promise(resolve => { finish = resolve }) },
+  })
+  const pending = c.ui.upload({ target: { files: [new Blob(['image'], { type: 'image/png' })], value: '' } })
+  const emitted = c.events.length
+  c.stop()
+  assert.equal(signal.aborted, true)
+  assert.equal(c.events.length, emitted, 'unmount must not restore the old draft')
+  finish({ ok: true, json: async () => ({ partId: 'late-upload', ossPath: 'staging/late' }) })
+  await pending
+  assert.equal(c.events.length, emitted, 'a late upload must not restore the old draft')
+})
+
 test('attachment display supports old empty rows and filters unsafe links', () => {
   const filename = path.resolve(frontend, '../../ruoyu.common/frontend/shared/components/data/HomeworkAttachments.vue')
   const props = vue.reactive({ attachments: undefined })

@@ -1,5 +1,5 @@
 <template>
-  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '560px'" :drawer-class="taskType === 'vocabulary' ? 'create-task-drawer vocab-settings-drawer' : 'create-task-drawer'" @close="handleClose">
+  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '560px'" :drawer-class="taskType === 'vocabulary' ? 'create-task-drawer vocab-settings-drawer' : 'create-task-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
     </template>
@@ -7,7 +7,7 @@
     <!-- Title -->
     <div class="modal-title-section">
       <h2 class="modal-title">{{ studentTabs ? studentName(vocabSingle!) : taskType === 'vocabulary' ? vocabTitle : '新建任务' }}</h2>
-      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : '选择一名学生，布置作业或打卡任务' }}</p>
+      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : homeworkStudentId ? `为 ${studentName(homeworkStudentId)} 布置作业或打卡任务` : '请先在页面顶部选择学生' }}</p>
     </div>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
@@ -108,33 +108,6 @@
       </p>
     </div>
 
-    <!-- Homework assignments always target one student. -->
-    <div v-else class="form-section divided">
-      <div class="section-label">
-        <span>选择学生</span>
-        <span class="section-count">每次一名学生</span>
-      </div>
-      <div v-if="students.length === 0" class="empty-hint">暂无可指派的学生</div>
-      <div v-else class="student-radio-list">
-        <label
-          v-for="student in students"
-          :key="student.id"
-          class="student-radio-item"
-          :class="{ checked: homeworkStudentId === student.id }"
-        >
-          <input
-            v-model="homeworkStudentId"
-            type="radio"
-            name="homework-student"
-            :value="student.id"
-            :disabled="isSubmitting"
-          />
-          <span class="student-name-text">{{ student.name }}</span>
-          <span v-if="student.isDefault" class="default-badge">默认</span>
-        </label>
-      </div>
-    </div>
-
     <!-- Subject selector (homework only, when multiple subjects; vocabulary is always English) -->
     <div v-if="taskType !== 'vocabulary' && teacherSubjects.length > 1" class="form-section">
       <div class="section-label">
@@ -180,7 +153,7 @@
       <div class="input-counter">{{ assignmentInstructions.length }}/2000</div>
     </div>
 
-    <AssignmentAttachmentEditor v-model="attachmentDraft" :disabled="isSubmitting" />
+    <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
     </template>
     <template v-if="taskType === 'normal'">
       <div class="form-section task-specific-section">
@@ -334,7 +307,7 @@ const props = defineProps<{
   visible: boolean
   /** 打开时切到的任务类型（背单词概览“去新建任务”入口传 vocabulary）。 */
   initialTaskType?: TaskType
-  /** 打开时选中的学生（日常名单的学生抽屉传入）；不传时预选当前学生。 */
+  /** Daily vocabulary targets; homework always uses the current page student. */
   initialStudentIds?: string[]
   /** 背单词：已有设置的学生也可选，保存时改为同一设置（教师调整后转为教师控制）。 */
   updateExisting?: boolean
@@ -375,7 +348,8 @@ const showHandBack = ref(false)
 const handingBack = ref(false)
 
 const taskType = ref<TaskType>('normal')
-const homeworkStudentId = ref('')
+const homeworkStudentId = computed(() => students.value.find(student => student.id === selectedStudent.value?.id)?.id ?? '')
+let homeworkGeneration = 0
 const attachmentDraft = ref<AssignmentDraft>({ images: [], links: [] })
 // Daily vocabulary settings keep their own target selection.
 const selectedStudentIds = ref<string[]>([])
@@ -482,6 +456,7 @@ const getSubjectName = (subj: number): string => {
 }
 
 const canSubmit = computed(() => {
+  if (!props.visible) return false
   if (taskType.value === 'vocabulary') {
     if (selectedStudentIds.value.length === 0) return false
     // 背单词固定为英语学科，教师须有英语授权；学科选择器不适用。
@@ -506,6 +481,7 @@ const canSubmit = computed(() => {
 })
 
 const switchTaskType = (type: TaskType) => {
+  if (isSubmitting.value || attachmentDraft.value.busy) return
   taskType.value = type
   resultPanel.value = null
 }
@@ -635,7 +611,6 @@ const handleClose = () => {
 
 // Clear the draft so the next open starts empty instead of repeating what was just created.
 const resetForm = () => {
-  homeworkStudentId.value = ''
   attachmentDraft.value = { images: [], links: [] }
   selectedStudentIds.value = []
   vocabTargets.value = []
@@ -650,6 +625,15 @@ const resetForm = () => {
   vocabAttemptFailed.value = false
   resultPanel.value = null
 }
+
+// A draft and its uploads belong to the student being viewed, never the next one.
+watch(homeworkStudentId, () => {
+  homeworkGeneration++
+  if (taskType.value !== 'vocabulary') {
+    resetForm()
+    isSubmitting.value = false
+  }
+}, { flush: 'sync' })
 
 // Fully successful creation closes the drawer, so a second click can no longer
 // resubmit the same draft and produce duplicate tasks.
@@ -682,13 +666,14 @@ const executeHandBack = async () => {
 
 // Reset form when modal opens
 watch(() => props.visible, (newVal) => {
+  homeworkGeneration++
   if (newVal) {
     studentView.value = props.initialView ?? 'settings'
     showHandBack.value = false
     // Vocabulary is only opened for given students; a homework open never resumes it.
     if (props.initialTaskType) taskType.value = props.initialTaskType
     else if (taskType.value === 'vocabulary') taskType.value = 'normal'
-    // Start from the student the teacher is looking at; a kept draft selection wins.
+    // Preset targets belong only to Daily vocabulary settings.
     const current = selectedStudent.value?.id
     const known = (id: string) => students.value.some(student => student.id === id)
     if (taskType.value === 'vocabulary') {
@@ -698,12 +683,6 @@ watch(() => props.visible, (newVal) => {
         : current && known(current) ? [current] : []
       vocabTargets.value = selectedStudentIds.value.slice()
       vocabEditorEpoch.value++
-    } else if (props.initialStudentIds?.length) {
-      // Old callers supplying multiple targets must choose one explicitly.
-      const initial = props.initialStudentIds.length === 1 ? props.initialStudentIds[0] : undefined
-      homeworkStudentId.value = initial && known(initial) ? initial : ''
-    } else if (!known(homeworkStudentId.value)) {
-      homeworkStudentId.value = current && known(current) ? current : ''
     }
     resultPanel.value = null
     isSubmitting.value = false
@@ -712,8 +691,11 @@ watch(() => props.visible, (newVal) => {
     if (!startDate.value) {
       startDate.value = todayDateString()
     }
+  } else if (taskType.value !== 'vocabulary') {
+    attachmentDraft.value = { ...attachmentDraft.value, busy: false }
+    isSubmitting.value = false
   }
-})
+}, { flush: 'sync' })
 
 // 日常名单：没有设置的学生新开启，已有设置的学生改为同一设置；逐人返回结果，失败的保留选择以便重试。
 const submitVocabularySettings = async () => {
@@ -795,9 +777,12 @@ const handleSubmit = async () => {
   resultPanel.value = null
 
   const subject = selectedSubjectValue.value ?? teacherSubjects.value[0] ?? 0
+  const isHomework = taskType.value !== 'vocabulary'
+  const generation = homeworkGeneration
+  const currentHomework = () => !disposed && props.visible && generation === homeworkGeneration
 
   try {
-    if (taskType.value !== 'vocabulary') {
+    if (isHomework) {
       const studentId = homeworkStudentId.value
       const taskLabel = taskType.value === 'normal' ? '作业' : '打卡任务'
       const common = {
@@ -821,6 +806,7 @@ const handleSubmit = async () => {
           startDate: startDate.value,
         })
 
+      if (!currentHomework()) return
       if (result.success) {
         finishWithSuccess(`已给 ${studentName(studentId)} 创建${taskLabel}`)
       } else {
@@ -916,6 +902,7 @@ const handleSubmit = async () => {
       }
     }
   } catch {
+    if (isHomework && !currentHomework()) return
     resultPanel.value = {
       success: false,
       createdCount: 0,
@@ -924,7 +911,7 @@ const handleSubmit = async () => {
     }
     showToast('创建失败，请稍后重试', 'warning')
   } finally {
-    isSubmitting.value = false
+    if (!isHomework || currentHomework()) isSubmitting.value = false
   }
 }
 </script>
@@ -1137,14 +1124,6 @@ const handleSubmit = async () => {
   border: 1px dashed var(--color-border);
 }
 
-.student-radio-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
 .vocab-target-list {
   display: flex;
   flex-wrap: wrap;
@@ -1164,53 +1143,10 @@ const handleSubmit = async () => {
   border-radius: var(--radius-sm);
 }
 
-.student-radio-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.student-radio-item:hover {
-  border-color: var(--color-border-hover);
-  background: var(--color-surface-subtle);
-}
-
-.student-radio-item.checked {
-  border-color: var(--color-brand);
-  background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface-elevated));
-}
-
-.student-radio-item:focus-within {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-}
-
-.student-radio-item input[type="radio"] {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  flex-shrink: 0;
-  accent-color: var(--color-brand);
-}
-
 .student-name-text {
   font-size: 14px;
   color: var(--color-text-primary);
   flex: 1;
-}
-
-.default-badge {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
 }
 
 .plan-state-badge {

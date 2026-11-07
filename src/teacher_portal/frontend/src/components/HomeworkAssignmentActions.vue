@@ -25,7 +25,7 @@
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <template #footer><button type="button" :disabled="saving || attachments.busy" @click="closeEdit">取消</button><button type="button" :disabled="!canSave" @click="save">{{ saving ? '保存中…' : '保存修改' }}</button></template>
   </BaseDrawer>
-  <ConfirmDialog :visible="confirmDelete" title="删除作业？" description="作业及布置图片将被删除。学生已提交或已有打卡记录的作业不能删除。" confirm-text="删除" confirm-loading-text="删除中…" :confirm-disabled="deleting" icon="warning" @cancel="cancelDelete" @confirm="remove" />
+  <ConfirmDialog :visible="confirmDelete" title="删除作业？" description="作业及附带的图片将被删除。学生已提交或已有打卡记录的作业不能删除。" confirm-text="删除" confirm-loading-text="删除中…" :confirm-disabled="deleting" icon="warning" @cancel="cancelDelete" @confirm="remove" />
 </template>
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
@@ -106,7 +106,7 @@ const remove = async () => {
     if (disposed || id !== props.homework.id) return
     if (result.success) {
       confirmDelete.value = false
-      showToast(result.cleanupPending ? '作业已删除，图片清理将自动重试' : '作业及布置图片已删除', result.cleanupPending ? 'warning' : 'success')
+      showToast(result.cleanupPending ? '作业已删除，图片清理将自动重试' : '作业及附带的图片已删除', result.cleanupPending ? 'warning' : 'success')
       emit('deleted')
     } else { confirmDelete.value = false; showToast(result.message, 'warning'); emit('saved') }
   } catch { if (!disposed && id === props.homework.id) showToast('删除结果未确认，请刷新后查看', 'warning') }

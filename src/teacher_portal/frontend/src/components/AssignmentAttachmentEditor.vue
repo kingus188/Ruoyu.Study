@@ -1,10 +1,10 @@
 <template>
   <section class="attachment-editor">
-    <label class="field-title">布置图片（最多 9 张）</label>
+    <label class="field-title">图片（最多 9 张）</label>
     <div class="images">
       <div v-for="(item, index) in modelValue.images" :key="item.partId || item.path" class="image">
-        <img :src="imageUrl(item)" :alt="`布置图片 ${index + 1}`" />
-        <button type="button" :disabled="disabled || uploading" :aria-label="`移除布置图片 ${index + 1}`" @click="removeImage(index)">移除</button>
+        <img :src="imageUrl(item)" :alt="`图片 ${index + 1}`" />
+        <button type="button" :disabled="disabled || uploading" :aria-label="`移除图片 ${index + 1}`" @click="removeImage(index)">移除</button>
       </div>
     </div>
     <input type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="disabled || uploading || modelValue.images.length >= 9" @change="upload" />
@@ -41,7 +41,7 @@ const upload = async (event: Event) => {
   input.value = ''
   if (uploading.value || props.disabled || files.length === 0) return
   error.value = ''
-  if (props.modelValue.images.length + files.length > 9) { error.value = '布置图片最多 9 张'; return }
+  if (props.modelValue.images.length + files.length > 9) { error.value = '图片最多 9 张'; return }
   if (files.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 15 * 1024 * 1024)) {
     error.value = '请选择 JPEG、PNG 或 WebP 图片，单张不超过 15MB'; return
   }
@@ -61,7 +61,7 @@ const upload = async (event: Event) => {
   } catch (failure) { if (!disposed) error.value = failure instanceof Error ? failure.message : '图片上传失败' }
   finally { if (!disposed) { uploading.value = false; change({ images, busy: false }) } }
 }
-onBeforeUnmount(() => { disposed = true; controller.abort(); change({ busy: false }) })
+onBeforeUnmount(() => { disposed = true; controller.abort() })
 </script>
 <style scoped>
 .attachment-editor { margin: 20px 0; }
