@@ -11,11 +11,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SECRET = "synthetic-quote-ai-key-canary"
 
 
-class StudentLoginQuoteAi(unittest.TestCase):
+class LoginQuoteAi(unittest.TestCase):
     SCRIPTS = ["src/services/ruoyu.student/start.sh", "src/teacher_portal/start-api.sh", "src/assistant_portal/start-api.sh"]
 
     def run_start(self, values, script="src/services/ruoyu.student/start.sh"):
-        with tempfile.TemporaryDirectory(prefix="ruoyu-student-quote-") as temp:
+        with tempfile.TemporaryDirectory(prefix="ruoyu-login-quote-") as temp:
             directory = pathlib.Path(temp)
             docker = directory / "docker"
             docker.write_text('#!/usr/bin/env python3\nimport os,sys,json\nif sys.argv[1] == "run": json.dump(sys.argv[1:],open(os.environ["CALL_LOG"],"w"))\n')

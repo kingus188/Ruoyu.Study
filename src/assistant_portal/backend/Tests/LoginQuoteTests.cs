@@ -26,23 +26,9 @@ public sealed class LoginQuoteTests : IDisposable
 {
     private QuoteFactory? _factory;
 
-    public void Dispose()
-    {
-        _factory?.Dispose();
-        foreach (var key in new[] { "LoginQuoteAi__ApiKey", "LoginQuoteAi__BaseUrl", "LoginQuoteAi__Model" })
-            Environment.SetEnvironmentVariable(key, null);
-    }
+    public void Dispose() => _factory?.Dispose();
 
-    private QuoteFactory Factory(bool ai = false)
-    {
-        if (ai)
-        {
-            Environment.SetEnvironmentVariable("LoginQuoteAi__ApiKey", "test-key");
-            Environment.SetEnvironmentVariable("LoginQuoteAi__BaseUrl", "https://ai.example.test/v1");
-            Environment.SetEnvironmentVariable("LoginQuoteAi__Model", "test-model");
-        }
-        return _factory = new QuoteFactory();
-    }
+    private QuoteFactory Factory(bool ai = false) => _factory = new QuoteFactory(ai);
 
     [Fact]
     public async Task SignInPage_ReadsOneEnabledLine_OrNull()
@@ -102,6 +88,23 @@ public sealed class LoginQuoteTests : IDisposable
         var f = Factory();
         var request = new HttpRequestMessage(HttpMethod.Post, "/assistant/api/console/login-quotes").AsAdmin();
         request.Content = new StringContent($"{{\"texts\":{texts},\"source\":\"{source}\"}}", Encoding.UTF8, "application/json");
+
+        using var response = await f.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", (await Body(response)).GetProperty("errorCode").GetString());
+    }
+
+    [Theory]
+    [InlineData("POST", "", "{\"texts\":\"x\"}")]
+    [InlineData("POST", "", "not json")]
+    [InlineData("PUT", "/00000000-0000-0000-0000-000000000001", "{\"enabled\":\"yes\"}")]
+    [InlineData("POST", "/generate", "{\"count\":\"many\"}")]
+    public async Task Console_AnswersMalformedBodiesInItsEnvelope(string method, string path, string body)
+    {
+        var f = Factory();
+        var request = new HttpRequestMessage(new HttpMethod(method), "/assistant/api/console/login-quotes" + path).AsAdmin();
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
 
         using var response = await f.CreateClient().SendAsync(request);
 
@@ -177,8 +180,11 @@ public sealed class LoginQuoteTests : IDisposable
     {
         public FakeAi Ai { get; } = new();
 
-        public QuoteFactory()
+        private readonly bool _ai;
+
+        public QuoteFactory(bool ai)
         {
+            _ai = ai;
             Environment.SetEnvironmentVariable("IdentityService__AppId", "test-app-id");
             Environment.SetEnvironmentVariable("IdentityService__AppSecret", "test-app-secret");
         }
@@ -186,6 +192,13 @@ public sealed class LoginQuoteTests : IDisposable
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            if (_ai)
+            {
+                // Per factory, not process-wide environment variables: test classes run in parallel.
+                builder.UseSetting("LoginQuoteAi:ApiKey", "test-key");
+                builder.UseSetting("LoginQuoteAi:BaseUrl", "https://ai.example.test/v1");
+                builder.UseSetting("LoginQuoteAi:Model", "test-model");
+            }
             var databaseName = $"assistant_quotes_{Guid.NewGuid():N}";
             builder.ConfigureTestServices(services =>
             {

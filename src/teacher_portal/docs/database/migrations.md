@@ -15,7 +15,6 @@
 - backend/Database/Migrations/20260509110000_AddTeacherSubjectField.cs
 - backend/Database/Migrations/20260511000000_AddTeacherSubjectsTable.cs
 - backend/Database/Migrations/20261106203827_AddLoginQuotes.cs
-- backend/Database/Migrations/20261106203827_AddLoginQuotes.cs
 
 ## 应用迁移
 

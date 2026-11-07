@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -68,10 +69,16 @@ public static class LoginQuoteEndpointExtensions
             {
                 return Ok(new { text = await quotes.RandomEnabledAsync(budget.Token) });
             }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // Over the 2 s budget: the sign-in page keeps its default line.
+                logs.CreateLogger("LoginQuotes").LogDebug("Login quote read exceeded its budget");
+                return Ok(new { text = (string?)null });
+            }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OutOfMemoryException)
             {
-                // The sign-in page keeps its default line; this route runs on every page view, so log quietly.
-                logs.CreateLogger("LoginQuotes").LogDebug("Login quote unavailable: {Error}", ex.GetType().Name);
+                // A broken pool (missing table, bad connection) must be visible, but the page still renders.
+                logs.CreateLogger("LoginQuotes").LogWarning(ex, "Login quote unavailable; the sign-in page shows its default line");
                 return Ok(new { text = (string?)null });
             }
         }).AllowAnonymous();
@@ -81,8 +88,9 @@ public static class LoginQuoteEndpointExtensions
         console.MapGet("", async (ILoginQuoteStore quotes, LoginQuoteGenerator generator, CancellationToken ct)
             => Ok(new { items = await quotes.ListAsync(ct), aiConfigured = generator.IsConfigured, maxLength = LoginQuoteText.MaxLength }));
 
-        console.MapPost("", async (AddRequest request, ILoginQuoteStore quotes, TimeProvider clock, CancellationToken ct) =>
+        console.MapPost("", async (HttpContext context, ILoginQuoteStore quotes, TimeProvider clock, CancellationToken ct) =>
         {
+            if (await ReadBodyAsync<AddRequest>(context, ct) is not { } request) return Malformed();
             var source = request.Source ?? LoginQuoteText.SourceManual;
             if (source is not (LoginQuoteText.SourceAi or LoginQuoteText.SourceManual)) return Invalid("来源不正确");
             if (request.Texts is not { Count: > 0 and <= MaxBatch }) return Invalid($"一次添加 1 到 {MaxBatch} 句");
@@ -99,8 +107,9 @@ public static class LoginQuoteEndpointExtensions
             }
         });
 
-        console.MapPut("/{id:guid}", async (Guid id, SetRequest request, ILoginQuoteStore quotes, CancellationToken ct) =>
+        console.MapPut("/{id:guid}", async (Guid id, HttpContext context, ILoginQuoteStore quotes, CancellationToken ct) =>
         {
+            if (await ReadBodyAsync<SetRequest>(context, ct) is not { } request) return Malformed();
             if (request.Enabled is not { } enabled) return Invalid("缺少启用状态");
             return await quotes.SetEnabledAsync(id, enabled, ct) ? Ok(null) : NotFound();
         });
@@ -109,8 +118,9 @@ public static class LoginQuoteEndpointExtensions
             => await quotes.DeleteAsync(id, ct) ? Ok(null) : NotFound());
 
         // Candidates only: nothing is stored until an administrator adds the ones they pick.
-        console.MapPost("/generate", async (GenerateRequest request, LoginQuoteGenerator generator, ILoginQuoteStore quotes, CancellationToken ct) =>
+        console.MapPost("/generate", async (HttpContext context, LoginQuoteGenerator generator, ILoginQuoteStore quotes, CancellationToken ct) =>
         {
+            if (await ReadBodyAsync<GenerateRequest>(context, ct) is not { } request) return Malformed();
             var count = request.Count ?? 10;
             if (count is < 1 or > LoginQuoteGenerator.MaxCount) return Invalid($"一次生成 1 到 {LoginQuoteGenerator.MaxCount} 句");
             var theme = string.IsNullOrWhiteSpace(request.Theme) ? null : request.Theme.Trim();
@@ -133,6 +143,20 @@ public static class LoginQuoteEndpointExtensions
         return app;
     }
 
+    // Bodies are read by hand so a malformed one gets the console envelope, not minimal APIs' bare 400.
+    private static async Task<T?> ReadBodyAsync<T>(HttpContext context, CancellationToken ct) where T : class
+    {
+        try
+        {
+            return await context.Request.ReadFromJsonAsync<T>(ct);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static IResult Malformed() => Invalid("提交的内容格式不正确，请刷新后重试");
     private static IResult Ok(object? data) => Results.Json(new { success = true, data });
     private static IResult Invalid(string message) => Fail(400, "invalid_request", message);
     private static IResult NotFound() => Fail(404, "not_found", "这句激励语不存在，可能已被删除");

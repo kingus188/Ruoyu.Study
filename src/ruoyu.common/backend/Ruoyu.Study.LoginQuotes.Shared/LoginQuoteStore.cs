@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ruoyu.Study.LoginQuotes;
@@ -16,12 +17,33 @@ public sealed record LoginQuoteItem(Guid Id, string Text, bool Enabled, string S
 
 public static class LoginQuoteModel
 {
+    public const string TableName = "login_quote";
+
+    /// <summary>
+    /// The table as the Portals' <c>AddLoginQuotes</c> migrations create it, for
+    /// <c>DatabaseInitializer</c>'s repair of a legacy database whose migrations were stamped
+    /// as applied without running.
+    /// </summary>
+    public const string CreateTableSql = """
+        CREATE TABLE IF NOT EXISTS login_quote (
+            id uuid NOT NULL CONSTRAINT "PK_login_quote" PRIMARY KEY,
+            text character varying(40) NOT NULL,
+            enabled boolean NOT NULL,
+            source character varying(16) NOT NULL,
+            created_at timestamp with time zone NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_login_quote_text ON login_quote (text);
+        """;
+
+    /// <summary>Pass as <c>DatabaseInitializer.InitializeAsync</c>'s <c>getTableCreationSql</c>.</summary>
+    public static string? TableCreationSql(string tableName) => tableName == TableName ? CreateTableSql : null;
+
     /// <summary>Maps the <c>login_quote</c> table (unique text) into a Portal's DbContext.</summary>
     public static ModelBuilder AddLoginQuotes(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LoginQuoteEntity>(entity =>
         {
-            entity.ToTable("login_quote");
+            entity.ToTable(TableName);
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(e => e.Text).HasColumnName("text").HasMaxLength(LoginQuoteText.MaxLength).IsRequired();
@@ -52,24 +74,32 @@ public sealed class LoginQuoteStore<TContext>(TContext db) : ILoginQuoteStore wh
     public async Task<IReadOnlyList<LoginQuoteItem>> AddAsync(IReadOnlyList<string> texts, string source, DateTimeOffset now, CancellationToken ct)
     {
         var wanted = texts.Distinct(StringComparer.Ordinal).ToList();
-        var present = await db.Set<LoginQuoteEntity>().Where(q => wanted.Contains(q.Text)).Select(q => q.Text).ToListAsync(ct);
-        var added = wanted.Except(present, StringComparer.Ordinal)
-            .Select(text => new LoginQuoteEntity { Id = Guid.NewGuid(), Text = text, Enabled = true, Source = source, CreatedAt = now })
-            .ToList();
-        if (added.Count == 0) return [];
-        db.Set<LoginQuoteEntity>().AddRange(added);
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            await db.SaveChangesAsync(ct);
+            var present = await db.Set<LoginQuoteEntity>().Where(q => wanted.Contains(q.Text)).Select(q => q.Text).ToListAsync(ct);
+            var added = wanted.Except(present, StringComparer.Ordinal)
+                .Select(text => new LoginQuoteEntity { Id = Guid.NewGuid(), Text = text, Enabled = true, Source = source, CreatedAt = now })
+                .ToList();
+            if (added.Count == 0) return [];
+            db.Set<LoginQuoteEntity>().AddRange(added);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return added.Select(q => new LoginQuoteItem(q.Id, q.Text, q.Enabled, q.Source, q.CreatedAt)).ToList();
+            }
+            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                // Another administrator added one of these lines at the same moment. Nothing was
+                // saved: look again, so that line counts as skipped (as Student's ON CONFLICT does).
+                db.ChangeTracker.Clear();
+                if (attempt == MaxAddAttempts) throw new LoginQuoteConflictException();
+            }
         }
-        catch (DbUpdateException)
-        {
-            // Another administrator added one of these lines at the same moment: nothing is added.
-            db.ChangeTracker.Clear();
-            throw new LoginQuoteConflictException();
-        }
-        return added.Select(q => new LoginQuoteItem(q.Id, q.Text, q.Enabled, q.Source, q.CreatedAt)).ToList();
     }
+
+    private const int MaxAddAttempts = 2;
+
+    private static bool IsUniqueViolation(DbUpdateException ex) => ex.InnerException is DbException { SqlState: "23505" };
 
     public async Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken ct)
     {

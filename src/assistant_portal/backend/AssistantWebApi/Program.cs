@@ -194,7 +194,8 @@ using (var scope = app.Services.CreateScope())
     if (db.Database.IsRelational())
     {
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
-        await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+        // A legacy database gets its migrations stamped without running; this recreates login_quote there.
+        await DatabaseInitializer.InitializeAsync(db, loggerFactory, LoginQuoteModel.TableCreationSql);
     }
     else
     {
