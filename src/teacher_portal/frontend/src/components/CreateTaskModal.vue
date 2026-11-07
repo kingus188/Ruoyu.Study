@@ -156,17 +156,21 @@
       <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
       <div v-if="taskType === 'normal'" class="hw-field hw-grading">
         <div class="hw-label"><span>批阅方式</span><span class="hw-optional">学生提交前可见</span></div>
-        <div class="grading-options" role="group" aria-label="批阅方式">
+        <div class="grading-options" role="radiogroup" aria-label="批阅方式">
           <label v-for="option in gradingOptions" :key="option.value" class="grading-option" :class="{ active: gradingType === option.value }">
-            <input v-model="gradingType" type="radio" :value="option.value" :disabled="isSubmitting" />
+            <input v-model="gradingType" type="radio" name="homework-grading" :value="option.value" :disabled="isSubmitting" />
             <span>{{ option.label }}</span>
           </label>
         </div>
-        <label v-if="gradingType === 'Points'" class="max-score-field">
-          <span>满分</span>
-          <input v-model.number="maxScore" type="number" min="0.01" max="10000" step="0.01" class="hw-input" :disabled="isSubmitting" />
-          <span>分</span>
-        </label>
+        <div class="grading-details">
+          <label class="grading-detail max-score-field" :class="{ active: gradingType === 'Points' }" :aria-hidden="gradingType !== 'Points'">
+            <span>满分</span>
+            <input v-model.number="maxScore" type="number" min="0.01" max="10000" step="0.01" class="hw-input" :disabled="isSubmitting || gradingType !== 'Points'" />
+            <span>分</span>
+          </label>
+          <p class="grading-detail grading-hint" :class="{ active: gradingType === 'Percentage' }" :aria-hidden="gradingType !== 'Percentage'">按答对比例批阅，范围为 0–100%。</p>
+          <p class="grading-detail grading-hint" :class="{ active: gradingType === 'CommentOnly' }" :aria-hidden="gradingType !== 'CommentOnly'">仅填写评语，不记录分数。</p>
+        </div>
       </div>
     </template>
 
@@ -979,6 +983,7 @@ const handleSubmit = async () => {
 }
 
 .grading-option {
+  position: relative;
   padding: 9px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -987,7 +992,7 @@ const handleSubmit = async () => {
   font-size: 13px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
+  transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
 }
 
 .grading-option:hover {
@@ -1003,8 +1008,35 @@ const handleSubmit = async () => {
 
 .grading-option input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
-  pointer-events: none;
+  cursor: inherit;
+}
+
+.grading-details {
+  display: grid;
+  margin-top: 12px;
+}
+
+/* Retain every panel's intrinsic height so switching cannot move the scroll boundary. */
+.grading-detail {
+  grid-area: 1 / 1;
+  align-self: center;
+  margin: 0;
+  visibility: hidden;
+}
+
+.grading-detail.active {
+  visibility: visible;
+}
+
+.grading-hint {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .max-score-field {
@@ -1012,7 +1044,6 @@ const handleSubmit = async () => {
   grid-template-columns: auto minmax(0, 150px) auto;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
   color: var(--color-text-secondary);
   font-size: 13px;
 }

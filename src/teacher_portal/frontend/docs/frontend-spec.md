@@ -262,6 +262,14 @@ associated labels, visible keyboard focus and 16px mobile input text. Check-in
 dates stack on very narrow screens; controls must not overflow at 320px width.
 Daily vocabulary drawers keep their own layout.
 
+The creation grading selector is a native radio group with arrow-key navigation.
+Its focusable inputs stay inside the visible options. Switching among Points,
+Percentage and CommentOnly preserves the form height, scroll position and other
+draft fields. The shared detail area shows the maximum score or a mode explanation;
+inactive details retain layout space but are hidden and cannot receive focus.
+Returning to Points retains and validates its maximum; other modes omit that
+maximum from submission.
+
 ### Assignment attachments and actions
 
 The homework form supports up to 9 images and 10 HTTP(S) links. Both creation and
