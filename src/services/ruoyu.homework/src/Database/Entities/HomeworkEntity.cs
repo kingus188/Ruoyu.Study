@@ -52,6 +52,9 @@ public class HomeworkEntity
     [ConcurrencyCheck]
     public DateTimeOffset? UpdatedAt { get; set; }
 
+    [Column("assigned_at")]
+    public DateTimeOffset? AssignedAt { get; set; }
+
     [Column("homework_type")]
     [MaxLength(30)]
     public string HomeworkType { get; set; } = "Normal";

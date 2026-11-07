@@ -105,6 +105,30 @@ public sealed class HomeworkListRangeTests
         status.TotalCount.Should().Be(1);
         status.StatusCounts.Should().BeEquivalentTo(first.StatusCounts);
         (await repository.GetListAsync("student", 0, 0, 1, 20, range)).TotalCount.Should().Be(5);
+
+        // A recent submission/review alone does not reassign old homework.
+        var edited = Row(11, 2, 1, range.From.AddDays(-40));
+        edited.UpdatedAt = range.From.AddDays(1).ToUniversalTime();
+        db.Homeworks.Add(edited);
+        await db.SaveChangesAsync();
+        (await repository.GetListAsync("student", 2, 0, 1, 20, range)).TotalCount.Should().Be(4);
+        // Assignment timestamps use the same inclusive/exclusive bounds and stable ID tie-break.
+        edited.AssignedAt = range.From.ToUniversalTime();
+        await db.SaveChangesAsync();
+        (await repository.GetListAsync("student", 2, 0, 1, 20, range)).TotalCount.Should().Be(5);
+        edited.AssignedAt = range.Before.ToUniversalTime();
+        await db.SaveChangesAsync();
+        (await repository.GetListAsync("student", 2, 0, 1, 20, range)).TotalCount.Should().Be(4);
+        edited.AssignedAt = range.Before.AddSeconds(-1).ToUniversalTime();
+        var tied = Row(12, 2, 1, range.From.AddDays(-39));
+        tied.AssignedAt = edited.AssignedAt;
+        db.Homeworks.Add(tied);
+        await db.SaveChangesAsync();
+        var reassigned = await repository.GetListAsync("student", 2, 1, 1, 1, range);
+        reassigned.Items.Single().Id.Should().Be(tied.Id);
+        reassigned.TotalCount.Should().Be(4);
+        reassigned.StatusCounts[0].Should().Be(6);
+        (await repository.GetListAsync("student", 2, 1, 2, 1, range)).Items.Single().Id.Should().Be(edited.Id);
     }
 
     [Fact]

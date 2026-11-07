@@ -11,6 +11,7 @@
 
     <!-- 打卡任务 -->
     <template v-if="kind === 'checkin'">
+      <span v-if="item.startDate" class="hw-sub">{{ item.startDate }} 开始</span>
       <span class="hw-sub">
         <span v-if="item.studentCount">{{ item.studentCount }} 名学生 · 每人每天一次</span>
         <span v-else>每人每天一次</span>
@@ -95,17 +96,9 @@ const dayLabel = (d: Date) => {
   if (days === -1) return '昨天'
   return `${d.getMonth() + 1}月${d.getDate()}日`
 }
-const parseDay = (iso: string) => {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
-  return new Date(y, m - 1, d)
-}
-
 const headTime = computed(() => {
-  if (kind.value === 'checkin' && typeof props.item.startDate === 'string' && props.item.startDate) {
-    const start = parseDay(props.item.startDate)
-    return `${start.getMonth() + 1}月${start.getDate()}日 起`
-  }
-  return props.item.createdAt ? dayLabel(new Date(props.item.createdAt)) : ''
+  const assignedAt = props.item.assignedAt || props.item.createdAt
+  return assignedAt ? `${dayLabel(new Date(assignedAt))} 布置` : ''
 })
 
 const deadline = computed(() => typeof props.item.deadline === 'string' && props.item.deadline ? new Date(props.item.deadline) : null)

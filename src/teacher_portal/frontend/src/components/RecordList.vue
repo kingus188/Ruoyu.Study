@@ -669,6 +669,7 @@ const loadHomeworkRecords = async (context: ListRequest) => {
       imageUrls: [],
       comments: undefined,
       createdAt: item.createdAt,
+      assignedAt: item.assignedAt,
       deadline: item.deadline,
       startDate: item.startDate,
       periodDays: item.periodDays,

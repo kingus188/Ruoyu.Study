@@ -63,6 +63,7 @@ export interface RecordItem {
   imageUrls?: string[]
   thumbnailUrls?: string[]
   createdAt: string
+  assignedAt?: string | null
   [key: string]: unknown
 }
 

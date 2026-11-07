@@ -84,6 +84,7 @@ export interface HomeworkListItem {
   studentCount?: number
   deadline?: string | null
   createdAt: string
+  assignedAt?: string | null
   updatedAt?: string | null
   homeworkType: string
   assignmentInstructions?: string | null
@@ -320,6 +321,7 @@ export function useHomework() {
         periodDays: (b.periodDays as number) || 0,
         studentCount: (b.studentCount as number) ?? 0,
         createdAt: (b.createdAt as string) ?? '',
+        assignedAt: (b.assignedAt as string) || undefined,
         homeworkType: (b.homeworkType as string) || 'PeriodicCheckIn',
         detail: null,
       }))

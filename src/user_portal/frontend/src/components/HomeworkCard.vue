@@ -11,6 +11,7 @@
 
     <!-- 打卡任务 -->
     <template v-if="item.homeworkType === 'PeriodicCheckIn'">
+      <span v-if="windowText" class="hw-sub">{{ windowText }}</span>
       <span class="hw-sub">
         <span>每天上传一张学习照片</span>
         <span v-if="checkedToday" class="hw-pill ok small">今天已打卡</span>
@@ -105,12 +106,16 @@ const parseDay = (iso: string) => {
   return new Date(y, m - 1, d)
 }
 
-const headTime = computed(() => {
+const windowText = computed(() => {
   if (props.item.homeworkType === 'PeriodicCheckIn' && props.calendar?.windowStart && props.calendar.windowEnd) {
     const start = parseDay(props.calendar.windowStart), end = parseDay(props.calendar.windowEnd)
     return `${start.getMonth() + 1}月${start.getDate()}日 — ${end.getMonth() + 1}月${end.getDate()}日`
   }
-  return props.item.createdAt ? dayLabel(new Date(props.item.createdAt)) : ''
+  return ''
+})
+const headTime = computed(() => {
+  const assignedAt = props.item.assignedAt || props.item.createdAt
+  return assignedAt ? `${dayLabel(new Date(assignedAt))} 布置` : ''
 })
 
 const deadlineText = computed(() => {

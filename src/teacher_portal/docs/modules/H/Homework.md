@@ -88,8 +88,12 @@ The server rechecks this even if a student submits after the teacher opens the
 confirmation dialog. Legacy rows with no known creator remain readable.
 
 `HomeworkAssignmentActions` appears in both Normal detail and check-in progress.
-Editing loads existing title, instructions, attachments and deadline/date window;
-saving sends `expectedVersion` and explicit attachment collections. The check-in
+Editing loads existing title, instructions, attachments and deadline/date window.
+Normal displays a date/time input directly after the title and provides an explicit
+clear action. Successful edits refresh server `assignedAt`; both Portal cards and
+task ordering use it, falling back to `createdAt` for historical data. Original
+creation timestamps remain intact. The editor explains the time refresh before save.
+Saving sends `expectedVersion` and explicit attachment collections. The check-in
 window is locked after any submission, including legacy rows without a complete
 window. Editing another field preserves the original deadline timestamp unless
 the teacher explicitly changes or clears the date. Submission images, grading and annotations

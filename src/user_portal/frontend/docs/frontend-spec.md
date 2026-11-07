@@ -1,5 +1,9 @@
 # User Portal 前端 Spec
 
+Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
+windows on a separate line. Teacher edits refresh that timestamp without changing
+original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).
+
 Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 日常 → 听课文 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
 
 The student listening calendar starts folded above textbook selection, showing a monthly check-in count and today's effective listening feedback. Click to expand month navigation and daily details. See [TextbookAudio](../../docs/modules/TextbookAudio.md#check-in-summary). The vocabulary strip prioritizes a positive streak, falling back to cumulative check-ins; see [CheckIns](../../docs/modules/Vocabulary/CheckIns.md#页面行为).
@@ -249,7 +253,9 @@ PortalShell（共享布局）
 列表上方只保留布置时间范围和“最近 2 周 / 最近一月”快捷按钮，默认包含今天的 14 个自然日，选定有效日期后自动更新，最多 90 天。没有学科筛选、错题页学科联动、独立查询按钮或重复日期/总数汇总行；状态按钮数量来自整个日期范围，分组数量来自当前页。筛选、授权、分页和过期请求隔离的完整契约见[查看与提交](../../docs/modules/Homework/ViewAndSubmit.md)。
 
 - 普通作业：“截止 今天/明天/M月D日 HH:mm（无截止为“不限截止”）· 评分方式”（分数制 · 满分 N 分 / 正确率（0–100%）/ 仅评语，不打分），未批阅且已过截止加“已过截止”；已批阅显示分数（正确率为 N%，分数制为 N / 满分 分，仅评语不显示数值）和批阅日期；底部为“尚未提交 / 已提交 N 张图片”与“去提交 / 查看详情”。
-- 打卡任务：头部显示任务周期，提示“今天待打卡 / 今天已打卡”，显示截至今天的 7 天打卡格（已打卡、未打卡、今天、周期外），底部“已打卡 N / 总天数 天”与“查看日历”。
+- Check-in tasks show assignment time in the header and the task window on a separate
+  line. They retain the “今天待打卡 / 今天已打卡” hint, the seven-day calendar ending
+  today, completion counts and the “查看日历” action.
 
 列表接口不含提交图片、评分和打卡日历，`useHomeworkList` 在列表返回后于后台读取：打卡任务读 `GET /api/student/homework/{id}/calendar`，已提交和已批阅的普通作业读 `GET /api/homework/{id}`。这些请求互不阻塞列表，失败只让该卡片少显示对应内容；切换学生、退出、刷新或卸载时取消并拒绝迟到响应。
 

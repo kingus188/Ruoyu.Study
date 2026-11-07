@@ -47,6 +47,7 @@ public class HomeworkRepository : IHomeworkRepository
         entity.Status = model.Status;
         entity.Deadline = model.Deadline;
         entity.UpdatedAt = model.UpdatedAt;
+        entity.AssignedAt = model.AssignedAt;
         entity.HomeworkType = model.HomeworkType;
         entity.PeriodDays = model.PeriodDays;
         entity.StartDate = model.StartDate;
@@ -79,7 +80,8 @@ public class HomeworkRepository : IHomeworkRepository
         var from = range.From.ToUniversalTime();
         var before = range.Before.ToUniversalTime();
         var query = _dbContext.Homeworks.AsNoTracking().Where(h => h.StudentId == studentId &&
-            h.CreatedAt >= from && h.CreatedAt < before && h.HomeworkType != HomeworkTypeConstants.VocabularyPlan);
+            (h.AssignedAt ?? h.CreatedAt) >= from && (h.AssignedAt ?? h.CreatedAt) < before
+            && h.HomeworkType != HomeworkTypeConstants.VocabularyPlan);
 
         if (subject > 0) query = query.Where(h => h.Subject == subject);
         var statusCounts = await query.GroupBy(h => h.Status)
@@ -91,7 +93,7 @@ public class HomeworkRepository : IHomeworkRepository
 
         var totalCount = status > 0 ? statusCounts.GetValueOrDefault(status) : allCount;
         var items = await query
-            .OrderByDescending(h => h.CreatedAt)
+            .OrderByDescending(h => h.AssignedAt ?? h.CreatedAt)
             .ThenByDescending(h => h.Id)
             .Skip((page - 1) * size)
             .Take(size)
@@ -167,7 +169,7 @@ public class HomeworkRepository : IHomeworkRepository
         // query provider portable.
         var rows = await query
             .OrderByDescending(h => h.StartDate)
-            .ThenByDescending(h => h.CreatedAt)
+            .ThenByDescending(h => h.AssignedAt ?? h.CreatedAt)
             .ThenBy(h => h.Id)
             .ToListAsync();
 
@@ -183,6 +185,7 @@ public class HomeworkRepository : IHomeworkRepository
                 h.StartDate,
                 h.PeriodDays,
                 h.CreatedAt,
+                h.AssignedAt,
                 h.StudentId,
                 Key = h.BatchId.HasValue
                     ? ((Guid?)h.BatchId.Value, (string?)null, (int?)null, (DateOnly?)null, (int?)null)
@@ -201,6 +204,7 @@ public class HomeworkRepository : IHomeworkRepository
                     StartDate = first.StartDate ?? DateOnly.MinValue,
                     PeriodDays = first.PeriodDays ?? 0,
                     CreatedAt = g.Max(h => h.CreatedAt),
+                    AssignedAt = g.Max(h => h.AssignedAt ?? h.CreatedAt),
                     StudentCount = g
                         .Select(h => h.StudentId)
                         .Where(studentId => !string.IsNullOrWhiteSpace(studentId))
@@ -210,7 +214,7 @@ public class HomeworkRepository : IHomeworkRepository
                 };
             })
             .OrderByDescending(b => b.StartDate)
-            .ThenByDescending(b => b.CreatedAt)
+            .ThenByDescending(b => b.AssignedAt ?? b.CreatedAt)
             .ThenBy(b => b.RepresentativeHomeworkId)
             .ToList();
 
@@ -286,6 +290,7 @@ public class HomeworkRepository : IHomeworkRepository
                 StudentCount = 1,
                 Deadline = h.Deadline,
                 CreatedAt = h.CreatedAt,
+                AssignedAt = h.AssignedAt ?? h.CreatedAt,
                 HomeworkType = HomeworkTypeConstants.Normal,
                 ThumbnailImagePath = normalThumbnailByHomework.GetValueOrDefault(h.Id),
             }));
@@ -312,6 +317,7 @@ public class HomeworkRepository : IHomeworkRepository
                 PeriodDays = first.PeriodDays,
                 StudentCount = group.Select(h => h.StudentId).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 CreatedAt = group.Max(h => h.CreatedAt),
+                AssignedAt = group.Max(h => h.AssignedAt ?? h.CreatedAt),
                 HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
                 ThumbnailImagePath = group
                     .Select(h => periodicThumbnailByHomework.GetValueOrDefault(h.Id))
@@ -320,7 +326,7 @@ public class HomeworkRepository : IHomeworkRepository
         }
 
         var ordered = summaries
-            .OrderByDescending(item => item.CreatedAt)
+            .OrderByDescending(item => item.AssignedAt ?? item.CreatedAt)
             .ThenBy(item => item.Id)
             .ToList();
         var totalCount = ordered.Count;

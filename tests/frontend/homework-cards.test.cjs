@@ -50,6 +50,14 @@ const text = html => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').re
 
 const base = { studentId: 'student-a', createdAt: new Date().toISOString() }
 
+test('both homework types show the refreshed assignment date with a fallback for legacy data', async () => {
+  for (const homeworkType of ['Normal', 'PeriodicCheckIn']) {
+    const item = { ...base, id: 'reassigned', subject: 1, homeworkType, status: 1, createdAt: '2001-01-01T00:00:00Z', assignedAt: new Date().toISOString(), detail: null }
+    assert.match(text(await renderCard({ item })), /今天 布置/)
+    assert.match(text(await renderCard({ item: { ...item, assignedAt: null, createdAt: base.createdAt } })), /今天 布置/)
+  }
+})
+
 test('normal pending card shows deadline, grading, 尚未提交 and 去提交', async () => {
   const deadline = new Date(); deadline.setDate(deadline.getDate() + 1); deadline.setHours(22, 0, 0, 0)
   const html = text(await renderCard({ item: { ...base, id: 'n', subject: 2, title: '课后练习', homeworkType: 'Normal', status: 1, deadline: deadline.toISOString(), gradingType: 'Points', maxScore: 120, detail: null } }))

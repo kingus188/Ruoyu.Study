@@ -119,6 +119,7 @@ public static partial class NormalHttpEndpoints
             Status = homework.Status,
             Deadline = homework.Deadline,
             CreatedAt = homework.CreatedAt,
+            AssignedAt = homework.AssignedAt ?? homework.CreatedAt,
             UpdatedAt = homework.UpdatedAt,
             HomeworkType = homework.HomeworkType,
             PlanId = homework.PlanId,
@@ -480,6 +481,7 @@ public class HomeworkViewResponse
     public int Status { get; set; }
     public DateTimeOffset? Deadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
     public string HomeworkType { get; set; } = "Normal";
 

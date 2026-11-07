@@ -4,17 +4,22 @@
     <button v-if="homework.canDelete" type="button" class="delete" @click="confirmDelete = true">删除作业</button>
     <span v-else class="hint">已有提交或打卡记录，不可删除</span>
   </div>
-  <BaseDrawer :visible="editing" max-width="560px" @close="closeEdit">
+  <BaseDrawer :visible="editing" max-width="560px" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
     <template #header><CloseButton variant="floating" @click="closeEdit" /></template>
     <h2>编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
+    <p class="hint">保存后，布置时间将更新为今天。</p>
     <label class="field">标题<input v-model="title" maxlength="200" :disabled="saving" /></label>
-    <label class="field">详情及要求<textarea v-model="instructions" maxlength="2000" rows="4" :disabled="saving" /></label>
-    <label v-if="homework.homeworkType === 'Normal'" class="field">截止日期<input v-model="deadline" type="date" :disabled="saving" /></label>
+    <template v-if="homework.homeworkType === 'Normal'">
+      <label class="field">截止时间<input v-model="deadline" name="deadline" type="datetime-local" :disabled="saving" /></label>
+      <button v-if="deadline" type="button" :disabled="saving" @click="deadline = ''">清除截止时间</button>
+      <p v-else class="hint">不限截止时间，可在上方设置。</p>
+    </template>
     <template v-else>
       <label class="field">开始日期<input v-model="startDate" type="date" :disabled="saving || homework.hasSubmissions" /></label>
       <label class="field">打卡天数<input v-model.number="periodDays" type="number" min="1" :disabled="saving || homework.hasSubmissions" /></label>
       <p v-if="homework.hasSubmissions" class="hint">已有打卡记录，日期和天数保持不变。</p>
     </template>
+    <label class="field">详情及要求<textarea v-model="instructions" maxlength="2000" rows="4" :disabled="saving" /></label>
     <AssignmentAttachmentEditor v-if="editing" v-model="attachments" :disabled="saving" />
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <template #footer><button type="button" :disabled="saving || attachments.busy" @click="closeEdit">取消</button><button type="button" :disabled="!canSave" @click="save">{{ saving ? '保存中…' : '保存修改' }}</button></template>
@@ -41,17 +46,19 @@ const version = ref<number | undefined>()
 const attachments = ref<AssignmentDraft>({ images: [], links: [] })
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
-const localDate = (value?: string | null) => {
+const localDateTime = (value?: string | null) => {
   if (!value) return ''
   const date = new Date(value)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  if (!Number.isFinite(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 const openEdit = () => {
   if (!props.homework.canEdit || saving.value || deleting.value) return
   const task = props.homework
   title.value = task.title || ''
   instructions.value = task.assignmentInstructions ?? task.detail?.assignmentInstructions ?? ''
-  deadline.value = localDate(task.deadline)
+  deadline.value = localDateTime(task.deadline)
   originalDeadlineDate.value = deadline.value
   startDate.value = task.startDate || ''
   periodDays.value = task.periodDays || 1
@@ -64,6 +71,7 @@ const openEdit = () => {
 }
 const canSave = computed(() => props.homework.canEdit && !saving.value && !attachments.value.busy && !!title.value.trim()
   && attachments.value.links.every(link => /^https?:\/\/\S+$/i.test(link.trim()))
+  && (props.homework.homeworkType !== 'Normal' || !deadline.value || Number.isFinite(new Date(deadline.value).getTime()))
   && (props.homework.homeworkType !== 'PeriodicCheckIn' || props.homework.hasSubmissions || (!!startDate.value && periodDays.value >= 1)))
 const closeEdit = () => { if (!saving.value && !attachments.value.busy) editing.value = false }
 const cancelDelete = () => { if (!deleting.value) confirmDelete.value = false }
@@ -72,7 +80,7 @@ const save = async () => {
   const id = props.homework.id
   saving.value = true; error.value = ''
   try {
-    const date = deadline.value ? new Date(`${deadline.value}T23:59:59.999`).toISOString() : ''
+    const date = deadline.value ? new Date(deadline.value).toISOString() : ''
     const result = await updateAssignment(id, {
       title: title.value.trim(), assignmentInstructions: instructions.value.trim(), expectedVersion: version.value,
       ...(props.homework.homeworkType === 'Normal'

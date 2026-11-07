@@ -23,7 +23,12 @@ Homework list APIs exclude VocabularyPlan before counts and pagination, includin
 
 `GET /api/homework` 的参数和服务端过滤规则以 Homework 的[作业清单查询](../../../../services/ruoyu.homework/docs/modules/Homework/ListQuery.md)为准。前端发送 `studentId`、`createdFrom`、`createdBefore`、`page`、`size`，选中特定状态时增加 `status`，不发送 `subject`。
 
-日期开始转换为本地当日零点；结束转换为本地次日零点，保留两个边界各自的 UTC offset，正确覆盖跨夏令时的自然日。分页前先按学生和 `createdAt` 区间过滤，再按状态过滤；每页 20 条，按创建时间和 ID 倒序稳定排序。普通作业、周期打卡和背单词作业引用统一遵守日期范围，没有长期任务豁免。
+Date boundaries use local midnight and the midnight after the inclusive end,
+retaining each UTC offset across daylight saving changes. Filter by student and
+`assignedAt ?? createdAt`, then status; pages contain 20 items ordered by assignment
+time and ID descending. Normal and check-in tasks follow the same range. Teacher
+edits refresh assignment time; submissions/reviews do not. Old rows and service
+responses fall back to `createdAt`. Cards keep check-in windows on a separate line.
 
 响应为 `success/data` 信封，`data` 含 `items`、`pageMeta` 与 `statusCounts`。新前端兼容旧服务暂未返回 `statusCounts` 的情况：隐藏状态数量，不用当前页数量冒充总计。先部署 Homework 后端，再部署学生前端。
 
