@@ -15,6 +15,15 @@ that payloads retain the current student and locked check-in windows. Set
 responses/uploads are synthetic; this is separate from real-service, storage and
 physical-device acceptance.
 
+Run `node tests/frontend/homework-grading.browser.cjs` with the same external
+Playwright runtime to check grading changes in Chromium and WebKit at 320, 390 and
+1280px widths. It uses coordinate-based mouse/touch input (without locator
+auto-scrolling), repeated mode changes and arrow/Tab navigation on short and long
+forms. Frame samples verify fixed header/footer, scroll position and option
+geometry; assertions also cover focus, preserved drafts, score validation and all
+three create payloads. Set `HOMEWORK_GRADING_SCREENSHOT_DIR` to keep screenshots.
+The same synthetic-backend and physical-device limits apply.
+
 ## 学生作业筛选
 
 学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`。日期按本地自然日转换边界，专项覆盖跨夏令时、90 天上限、筛选与分页、状态总计、无学科参数、刷新保留范围和过期响应隔离。
