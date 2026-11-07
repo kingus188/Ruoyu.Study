@@ -75,7 +75,7 @@ The repository uses a multi-context model and does not create a root `CONTEXT.md
 
 ## Cross-Service Reference Contract
 
-[StorageReferences](./integrations/StorageReferences.md) defines the v1 observation contract between the three reference providers and the external Admin, its machine validation, and its enable/disable/recovery boundaries.
+StorageReferences v1, the reference observation contract for the retired Storage Audit, was removed by ADR-0030 step 4.
 
 ## Subproject Documentation Entry Quick Reference
 

@@ -116,7 +116,7 @@ public sealed class LayoutJobPostgresTests
     public async Task MigrationThirteenRegistersInTheExactCatalogAsync()
     {
         await using var fixture = await SourceIntakeFixture.CreateAsync();
-        Assert.Equal(13, await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
+        Assert.Equal(14, await fixture.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
         Assert.Equal(5, await fixture.ScalarAsync<long>(
             "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'layout%'"));
         // Re-running the upgrade on the exact target stays zero-write and passes the

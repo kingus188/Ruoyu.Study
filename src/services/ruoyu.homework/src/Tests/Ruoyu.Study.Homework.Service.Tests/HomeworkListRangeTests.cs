@@ -57,7 +57,7 @@ public sealed class HomeworkListRangeTests
         await VerifyRepositoryAsync(db);
     }
 
-    [HomeworkReferencePostgresFact]
+    [HomeworkPostgresFact]
     public async Task Repository_PostgresFiltersCountsAndPagesAsync()
     {
         var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("HOMEWORK_REFERENCE_TEST_CONNECTION"))

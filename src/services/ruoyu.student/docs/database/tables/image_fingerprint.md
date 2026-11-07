@@ -40,4 +40,4 @@
 
 ## 旋转的指纹边界
 
-旋转只按当前 `upload_record_id` 与独立保存的 `oldPath` 删除旧指纹，和新指纹、record 路径在一次 SaveChanges 中提交；其他记录/学生共享旧路径的指纹保留。旧对象不会因指纹替换而删除，完整在途引用未交付前不触发 Storage Audit 强清。对象路径是大小写敏感的 opaque 键，不是内容 revision；详见[图片旋转](../../modules/ImageUpload/ImageRotation.md)。
+旋转只按当前 `upload_record_id` 与独立保存的 `oldPath` 删除旧指纹，和新指纹、record 路径在一次 SaveChanges 中提交；其他记录/学生共享旧路径的指纹保留。旧对象不会因指纹替换而删除，也不触发任何对象清理。对象路径是大小写敏感的 opaque 键，不是内容 revision；详见[图片旋转](../../modules/ImageUpload/ImageRotation.md)。

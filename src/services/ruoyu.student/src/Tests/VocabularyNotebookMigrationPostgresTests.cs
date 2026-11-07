@@ -90,10 +90,10 @@ public sealed class VocabularyNotebookMigrationPostgresTests
     private static Task<string> ShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""
         SELECT jsonb_build_array(
           (SELECT jsonb_agg(table_name||'|'||column_name||'|'||data_type||'|'||is_nullable||'|'||coalesce(column_default,'') ORDER BY table_name,ordinal_position)
-            FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('vocab_notebook_item','login_quote')),
+            FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')),
           (SELECT jsonb_agg(conrelid::regclass::text||'|'||conname||'|'||pg_get_constraintdef(oid) ORDER BY conrelid::regclass::text,conname)
-            FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid<>0 AND conrelid::regclass::text NOT IN ('vocab_notebook_item','login_quote')),
-          (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename NOT IN ('vocab_notebook_item','login_quote')))::text
+            FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid<>0 AND conrelid::regclass::text NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')),
+          (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')))::text
         """);
 
     private static Task<string> NotebookShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""

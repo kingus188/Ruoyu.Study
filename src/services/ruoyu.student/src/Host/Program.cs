@@ -1,5 +1,4 @@
 using Ruoyu.Study.LoginQuotes;
-using Ruoyu.Study.Common.StorageReferences;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Common.Oss;
@@ -170,7 +169,6 @@ builder.Services.Configure<FingerprintCleanupOptions>(
     builder.Configuration.GetSection("FingerprintCleanup"));
 builder.Services.AddHostedService<FingerprintCleanupWorker>();
 
-builder.Services.AddStorageReferences(builder.Configuration, connectionString ?? "", "student");
 
 var app = builder.Build();
 
@@ -276,6 +274,5 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-app.MapStorageReferences();
 
 app.Run();

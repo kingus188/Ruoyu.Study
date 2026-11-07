@@ -188,8 +188,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
 | Mistake | StructaDoc（外部仓库） | HTTP | 8080 | 可选非归档版面检测：`POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，scoped `ruoyu-study-layout` key，ADR-0023） |
 
-> Student、Mistake 与 Homework 的 StorageReferences v1 快照端点（[合同](./docs/integrations/StorageReferences.md)）仍在代码中，但默认关闭，且随 Ruoyu.Admin 停用已无消费方；按 ADR-0030 第 4 步删除。
->
 > DocLibrary 已迁出为外部仓库 Doctheca（ADR-0012），其对 Identity / SeaweedFS / OpenSearch / StructaDoc 的调用不再属于本仓库的服务间通信，详见 Doctheca 仓库文档。
 
 SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake 和 Doctheca（外部仓库）通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。

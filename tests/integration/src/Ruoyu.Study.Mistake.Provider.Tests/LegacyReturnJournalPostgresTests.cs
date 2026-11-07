@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
-using Ruoyu.Study.Common.StorageReferences;
 using Ruoyu.Study.Mistake.Database;
 using Ruoyu.Study.Mistake.Database.Entities;
 using Ruoyu.Study.Mistake.Database.Repositories;
@@ -20,7 +19,7 @@ public sealed class LegacyReturnJournalPostgresTests
 
     [Theory]
     [InlineData(0)][InlineData(1)][InlineData(2)][InlineData(3)][InlineData(4)][InlineData(5)][InlineData(6)]
-    [InlineData(7)][InlineData(8)][InlineData(9)][InlineData(10)][InlineData(11)]
+    [InlineData(7)][InlineData(8)][InlineData(9)][InlineData(10)][InlineData(11)][InlineData(13)]
     public async Task EveryKnownPrefixAndEmptyUpgradeOnceConcurrentlyAsync(int version)
     {
         await using var f = await DatabaseAsync.CreateAsync(initialize: false);
@@ -30,9 +29,9 @@ public sealed class LegacyReturnJournalPostgresTests
         }
         var results = await Task.WhenAll(UpgradeAsync(), UpgradeAsync());
         Assert.Single(results.Where(r => r.Upgraded));
-        Assert.All(results, r => Assert.Equal(13, r.ToVersion));
+        Assert.All(results, r => Assert.Equal(14, r.ToVersion));
         await using var after = f.Context();
-        Assert.Equal(13, (await after.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(14,(await after.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await after.LegacyReturns.ToListAsync());
         Assert.False((await DatabaseInitializer.UpgradeToTargetAsync(after)).Upgraded);
         async Task<DatabaseUpgradeResult> UpgradeAsync() { await using var db = f.Context(); return await DatabaseInitializer.UpgradeToTargetAsync(db); }
@@ -207,28 +206,6 @@ public sealed class LegacyReturnJournalPostgresTests
     }
 
     [Fact]
-    public async Task FullReferencesIncludeOriginalUnknownSelectedPayloadAndCompletedAndFailClosedAsync()
-    {
-        await using var f = await DatabaseAsync.CreateAsync(); var paths = new[] { "uploads/A.jpg", "uploads/a.jpg", "mistakes/中.jpg", "mistakes/😀.jpg" };
-        var id = await f.SeedAsync(paths); var op = await f.Journal.CreateAsync(id, Actor, null, null, 0, 0);
-        await f.Journal.CaptureAsync(id, op.OwnerId, op.Fence, 0, 4, Hash);
-        for (var p = 1; p < paths.Length; p++) await f.Journal.CaptureAsync(id, op.OwnerId, op.Fence, p, 4, Hash);
-        await f.Journal.PrepareAsync(id, op.OwnerId, op.Fence);
-        var unknown = await f.Journal.ReserveAsync(id, op.OwnerId, op.Fence, 0); await f.Journal.UnknownAsync(id, op.OwnerId, op.Fence, unknown.AttemptId);
-        for (var p = 0; p < paths.Length; p++) { var a = await f.Journal.ReserveAsync(id, op.OwnerId, op.Fence, p); await f.Journal.SettleAsync(id, op.OwnerId, op.Fence, a.AttemptId); await f.Journal.SelectAsync(id, op.OwnerId, op.Fence, a.AttemptId, 4, Hash); }
-        await f.SendAsync(op); await f.CompleteAsync(op);
-        var store = new StorageReferenceStore(f.Connection, new("mistake")); var meta = await store.CaptureAsync("owner", CancellationToken.None);
-        var page = await store.GetPageAsync(meta.SnapshotId, 0, "owner", CancellationToken.None);
-        await using var db = f.Context(); var all = paths.Concat((await db.LegacyReturnAttempts.ToListAsync()).Select(a => a.ObjectKey)).Concat(["mistakes/practice.jpg"]).ToArray();
-        Assert.Equal(StorageReferenceContract.CanonicalKeys(all), page.Keys); Assert.False(meta.DeletionAuthorized);
-        Assert.Equal(StorageReferenceContract.Coverage("mistake"), meta.Coverage);
-        Assert.Equal(StorageReferenceContract.Digest("mistake", page.Keys), meta.Sha256);
-        await f.SqlAsync("ALTER TABLE legacy_return_attempt RENAME TO hidden_attempt");
-        await Assert.ThrowsAsync<PostgresException>(() => store.CaptureAsync("owner", CancellationToken.None));
-        Assert.Equal(1, await db.Set<StorageReferenceSnapshot>().CountAsync());
-    }
-
-    [Fact]
     public async Task WholeDatabaseBackupRestoresJournalAllPinsOldHistoryAndGuardsAsync()
     {
         await using var f = await DatabaseAsync.CreateAsync(); var id = await f.SeedAsync(["uploads/A.jpg"]);
@@ -291,7 +268,7 @@ public sealed class LegacyReturnJournalPostgresTests
     }
 
     [Fact]
-    public async Task MissingCapturedImageConflictsAndDamagedReferenceRowFailClosedAsync()
+    public async Task MissingCapturedImageConflictsAsync()
     {
         await using var f = await DatabaseAsync.CreateAsync(); var id = await f.SeedAsync(["uploads/A.jpg", "uploads/B.jpg"]);
         var op = await f.Journal.CreateAsync(id, Actor, null, null, 0, 0);
@@ -300,10 +277,6 @@ public sealed class LegacyReturnJournalPostgresTests
         Assert.Equal("Capturing", (await f.Journal.GetAsync(id))!.Phase);
         await f.Journal.ErrorAsync(id, op.OwnerId, op.Fence, "return_source_changed", conflict: true);
         Assert.Null(await f.Journal.AcquireAsync(id));
-        await f.SqlAsync("ALTER TABLE legacy_return DISABLE TRIGGER USER; UPDATE legacy_return SET original_item='{}'");
-        var store = new StorageReferenceStore(f.Connection, new("mistake"));
-        await Assert.ThrowsAsync<JsonException>(() => store.CaptureAsync("owner", CancellationToken.None));
-        await using var db = f.Context(); Assert.Equal(0, await db.Set<StorageReferenceSnapshot>().CountAsync());
     }
 
     private static async Task<byte[]> DockerAsync(string[] arguments, byte[]? input = null)

@@ -14,7 +14,7 @@
 
 畸形 BigTIFF 在解码和新对象上传前拒绝，沿既有错误分支返回 false；不写新指纹、路径或内容版本，原图与原记录保持。合法 JPEG、PNG、普通 TIFF 及大小端单帧/多帧 BigTIFF 仍走原旋转与 JPEG 编码。
 
-原图始终保留。成功提交仅证明当前记录发布了新路径，不能证明其他记录或在途引用已结束，因此旋转不调用旧图 Delete，也不触发 Storage Audit 强清。结构化 Warning 包含 RecordId、ImageIndex、原因 `OldObjectMayHaveInflightReferences` 与路径派生的短 ObjectId；不记录图片字节、完整内容 hash 或签名 URL。
+原图始终保留。成功提交仅证明当前记录发布了新路径，不能证明其他记录或在途引用已结束，因此旋转不调用旧图 Delete，也不触发任何对象清理。结构化 Warning 包含 RecordId、ImageIndex、原因 `OldObjectMayHaveInflightReferences` 与路径派生的短 ObjectId；不记录图片字节、完整内容 hash 或签名 URL。
 
 下载、图像处理、上传、仓储或 Save 异常沿用记录 Error 并返回 false。未尝试 Save 的独占候选可以尽力清理；Save 一旦尝试，提交响应丢失也可能代表已经提交，因此所有候选保留并记录 `CommitOutcomeNotConfirmed`。失败时丢弃 EF tracked 状态，避免同 scope 后续 Save 误发布失败操作；调用方必须从 fresh scope/权威记录确认结果，不能把 false 推定为 rollback。
 
