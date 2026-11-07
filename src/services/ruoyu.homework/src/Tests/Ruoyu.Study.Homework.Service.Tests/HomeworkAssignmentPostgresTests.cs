@@ -100,6 +100,86 @@ public sealed class HomeworkAssignmentPostgresTests
         });
     }
 
+    [HomeworkPostgresFact]
+    public async Task ConcurrentCleaners_DeleteOnce_AndDoNotFailAfterTheOtherWorkerCommits()
+    {
+        await WithDatabase(async options =>
+        {
+            await using var first = new HomeworkDbContext(options);
+            var homework = await SeedAsync(first);
+            first.HomeworkImageCleanup.Add(new() { HomeworkId = homework.Id, StudentId = homework.StudentId,
+                ImagePath = $"uploads/homework_assignments/{homework.Id:D}/{homework.StudentId}/{Guid.NewGuid():N}.jpg" });
+            await first.SaveChangesAsync();
+            await using var second = new HomeworkDbContext(options);
+            var handler = new CleanupGate();
+            HomeworkImageCleaner Cleaner(HomeworkDbContext db) => new(db,
+                new HttpClient(handler) { BaseAddress = new Uri("http://student/") }, NullLogger<HomeworkImageCleaner>.Instance);
+            var firstClean = Cleaner(first).CleanAsync();
+            await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var secondClean = Cleaner(second).CleanAsync();
+            try
+            {
+                await AssertWaitingForLockAsync(options);
+                handler.Calls.Should().Be(1);
+            }
+            finally { handler.Release.TrySetResult(); }
+            (await Task.WhenAll(firstClean, secondClean).WaitAsync(TimeSpan.FromSeconds(5))).Should().OnlyContain(done => done);
+            handler.Calls.Should().Be(1);
+        });
+    }
+
+    [HomeworkPostgresFact]
+    public async Task CleanupAndLateAttachmentSave_SerializeAndRejectAlreadyCleanedImage()
+    {
+        await WithDatabase(async options =>
+        {
+            await using var cleaning = new HomeworkDbContext(options);
+            var homework = await SeedAsync(cleaning);
+            var path = $"uploads/homework_assignments/{homework.Id:D}/{homework.StudentId}/{Guid.NewGuid():N}.jpg";
+            cleaning.HomeworkImageCleanup.Add(new() { HomeworkId = homework.Id, StudentId = homework.StudentId, ImagePath = path });
+            await cleaning.SaveChangesAsync();
+            var handler = new CleanupGate();
+            var clean = new HomeworkImageCleaner(cleaning,
+                new HttpClient(handler) { BaseAddress = new Uri("http://student/") }, NullLogger<HomeworkImageCleaner>.Instance).CleanAsync();
+            await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await using var writing = new HomeworkDbContext(options);
+            var edit = Service(writing).UpdateAssignmentAsync(homework.Id, new() { ActorId = homework.TeacherId!.Value,
+                Attachments = new() { new() { Kind = "image", ImagePath = path } } });
+            try { await AssertWaitingForLockAsync(options); }
+            finally { handler.Release.TrySetResult(); }
+            (await clean).Should().BeTrue();
+            Func<Task> lateSave = async () => await edit;
+            await lateSave.Should().ThrowAsync<HomeworkValidationException>().Where(e => e.ErrorCode == "HOMEWORK_UPLOAD_EXPIRED");
+            (await cleaning.HomeworkAttachments.CountAsync()).Should().Be(0);
+        });
+    }
+
+    private static async Task AssertWaitingForLockAsync(DbContextOptions<HomeworkDbContext> options)
+    {
+        await using var observer = new HomeworkDbContext(options);
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var waiting = await observer.Database.SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").SingleAsync();
+            if (waiting > 0) return;
+            await Task.Delay(20);
+        }
+        throw new InvalidOperationException("The competing write did not wait for assignment cleanup");
+    }
+
+    private sealed class CleanupGate : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Calls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Calls);
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(ct);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+        }
+    }
+
     private static HomeworkDomainService Service(HomeworkDbContext db, IUnitOfWork? unitOfWork = null) =>
         new(new HomeworkRepository(db), new HomeworkDetailRepository(db), new HomeworkProcessLogRepository(db),
             new HomeworkDailySubmissionRepository(db), unitOfWork ?? new UnitOfWork(db),

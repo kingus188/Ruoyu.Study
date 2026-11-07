@@ -68,11 +68,11 @@ public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 
 ### DeleteAsync 自动清理缩略图
 
-`S3OssService.DeleteAsync` 在删除原图时自动删除所有关联缩略图，确保不存在遗漏缩略图的情况。
+`S3OssService.DeleteAsync` attempts best-effort thumbnail cleanup before deleting the original. Its boolean result does not report ignored thumbnail failures.
 
 - 删除原图（非缩略图路径）时，内部调用 `ThumbnailHelper.GetAllThumbnailPaths` 获取所有缩略图路径，逐一删除后再删除原图
 - 删除缩略图本身（路径匹配 `_{size}.jpg` 模式）时，只删除该文件，不触发递归清理
-- 各服务无需手动调用 `ThumbnailHelper.DeleteWithThumbnailsAsync`，只需调用 `IOssService.DeleteAsync` 即可
+- Durable assignment cleanup explicitly checks every thumbnail with `DeleteIfExistsAsync` before deleting the original; failures remain retryable.
 
 ## ThumbnailHelper
 
@@ -176,3 +176,14 @@ timeout --kill-after=5s 120s dotnet test src/ruoyu.common/test/Ruoyu.Study.Commo
 - 兼容遗留数据库（由 EnsureCreated 创建）迁移到 Migrations 模式
 - 支持缺失表自动修复（需提供建表 SQL 回调）
 - 支持 PostgreSQL
+
+## Idempotent object cleanup
+
+`IOssService.DeleteIfExistsAsync(path)` treats an already missing object as a
+successful cleanup while preserving storage errors. Its default implementation
+uses S3's idempotent `DeleteAsync`; `LocalFileOssService` implements the same
+contract with filesystem deletion, including missing parent directories. The
+existing `DeleteAsync`/`DeleteManyAsync` behavior is unchanged for other callers.
+Teacher assignment cleanup uses this operation for original files, thumbnails
+and retained staging copies; a failed S3 deletion is never converted to success
+using `ObjectExistsAsync`, which cannot distinguish absence from a storage error.

@@ -136,6 +136,7 @@ const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_INVALID_LINK: '请输入完整的 http:// 或 https:// 链接',
   HOMEWORK_INVALID_ATTACHMENT_COUNT: '最多添加 9 张图片和 10 个链接',
   HOMEWORK_IMAGE_PROMOTION_FAILED: '图片保存失败，请重试',
+  HOMEWORK_UPLOAD_EXPIRED: '图片上传已过期，请移除后重新上传',
   HOMEWORK_INVALID_IMAGE_PATH: '图片已失效，请重新上传',
   HOMEWORK_INVALID_TITLE: '请填写不超过 200 字的作业标题',
   HOMEWORK_INVALID_SUBJECT: '学科值无效',

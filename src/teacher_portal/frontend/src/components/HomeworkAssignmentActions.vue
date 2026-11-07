@@ -36,6 +36,7 @@ const { showToast } = useToast()
 const editing = ref(false), saving = ref(false), confirmDelete = ref(false), deleting = ref(false)
 const title = ref(''), instructions = ref(''), deadline = ref(''), startDate = ref(''), error = ref('')
 const periodDays = ref(1)
+const originalDeadlineDate = ref('')
 const version = ref<number | undefined>()
 const attachments = ref<AssignmentDraft>({ images: [], links: [] })
 let disposed = false
@@ -51,6 +52,7 @@ const openEdit = () => {
   title.value = task.title || ''
   instructions.value = task.assignmentInstructions ?? task.detail?.assignmentInstructions ?? ''
   deadline.value = localDate(task.deadline)
+  originalDeadlineDate.value = deadline.value
   startDate.value = task.startDate || ''
   periodDays.value = task.periodDays || 1
   version.value = task.assignmentVersion
@@ -62,7 +64,7 @@ const openEdit = () => {
 }
 const canSave = computed(() => props.homework.canEdit && !saving.value && !attachments.value.busy && !!title.value.trim()
   && attachments.value.links.every(link => /^https?:\/\/\S+$/i.test(link.trim()))
-  && (props.homework.homeworkType !== 'PeriodicCheckIn' || (!!startDate.value && periodDays.value >= 1)))
+  && (props.homework.homeworkType !== 'PeriodicCheckIn' || props.homework.hasSubmissions || (!!startDate.value && periodDays.value >= 1)))
 const closeEdit = () => { if (!saving.value && !attachments.value.busy) editing.value = false }
 const cancelDelete = () => { if (!deleting.value) confirmDelete.value = false }
 const save = async () => {
@@ -73,7 +75,9 @@ const save = async () => {
     const date = deadline.value ? new Date(`${deadline.value}T23:59:59.999`).toISOString() : ''
     const result = await updateAssignment(id, {
       title: title.value.trim(), assignmentInstructions: instructions.value.trim(), expectedVersion: version.value,
-      ...(props.homework.homeworkType === 'Normal' ? { deadline: date } : { startDate: startDate.value, periodDays: periodDays.value }),
+      ...(props.homework.homeworkType === 'Normal'
+        ? (deadline.value !== originalDeadlineDate.value ? { deadline: date } : {})
+        : (props.homework.hasSubmissions ? {} : { startDate: startDate.value, periodDays: periodDays.value })),
       assignmentImagePaths: attachments.value.images.flatMap(item => item.path ? [item.path] : []),
       assignmentImagePartIds: attachments.value.images.flatMap(item => item.partId ? [item.partId] : []),
       assignmentLinks: attachments.value.links.map(link => link.trim()),

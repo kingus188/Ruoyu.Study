@@ -48,6 +48,19 @@ public class NormalHttpEndpointsTests
             _mockLogger.Object);
     }
 
+    [Fact]
+    public async Task EndpointMetadata_BindsAllRoutesIncludingOptionalDeleteActor()
+    {
+        var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(
+            new Microsoft.AspNetCore.Builder.WebApplicationOptions { EnvironmentName = "Production" });
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(builder.Services, _domainService);
+        await using var app = builder.Build();
+        app.MapNormalHttpEndpoints();
+        var endpoints = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints).ToList();
+        endpoints.Should().NotBeEmpty();
+    }
+
     // 反射调用 NormalHttpEndpoints.CreateAsync
     private static async Task<IResult> InvokeCreateAsync(CreateHomeworkHttpRequest req, HomeworkDomainService svc)
     {

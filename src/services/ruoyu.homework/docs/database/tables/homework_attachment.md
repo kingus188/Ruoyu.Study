@@ -32,7 +32,13 @@ Successful attachment saves remove those reservations atomically; failed saves
 leave them for eventual cleanup. This also covers a promotion that finishes after
 the assignment was deleted. Removing an image reference inserts its path
 in this table in the same transaction; only successful physical cleanup removes
-the queue entry. The cleaner checks current attachment references before removal.
+the queue entry. The cleaner checks current attachment references before removal. PostgreSQL
+transaction advisory locks serialize upload registration, attachment replacement
+and cleanup for one homework across processes. A retry renews its reservation
+before promotion; replacement requires an unexpired reservation for each new
+image and returns `HOMEWORK_UPLOAD_EXPIRED` otherwise. Workers reload candidates
+after acquiring the lock, so a second worker cannot act on already consumed rows.
+The lock is held through storage deletion and the cleanup transaction commit.
 
 `homework.deleted_at` defaults to NULL; `assignment_version` defaults to zero.
 The former hides deleted tasks while retaining their historical row and logs.

@@ -259,11 +259,11 @@ public static partial class NormalHttpEndpoints
 
     // DELETE /api/homework/{id}: delete homework.
     private static async Task<IResult> DeleteAsync(
-        Guid id, HomeworkDomainService service, [FromQuery] Guid actorId = default)
+        Guid id, HomeworkDomainService service, [FromQuery] Guid? actorId = null)
     {
         try
         {
-            var pending = await service.DeleteAssignmentAsync(id, actorId);
+            var pending = await service.DeleteAssignmentAsync(id, actorId ?? Guid.Empty);
             return pending == null
                 ? HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "Homework not found")
                 : HomeworkHttpResponse.Ok(new { cleanupPending = pending.Value });

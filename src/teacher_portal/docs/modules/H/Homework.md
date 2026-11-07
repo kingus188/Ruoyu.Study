@@ -90,7 +90,9 @@ confirmation dialog. Legacy rows with no known creator remain readable.
 `HomeworkAssignmentActions` appears in both Normal detail and check-in progress.
 Editing loads existing title, instructions, attachments and deadline/date window;
 saving sends `expectedVersion` and explicit attachment collections. The check-in
-window is locked after any submission. Submission images, grading and annotations
+window is locked after any submission, including legacy rows without a complete
+window. Editing another field preserves the original deadline timestamp unless
+the teacher explicitly changes or clears the date. Submission images, grading and annotations
 are preserved. Failed saves retain the draft. Success refreshes the detail/list;
 delete requires confirmation and refreshes the list. A pending image-cleanup retry
 is shown separately from successful physical cleanup. Switching tasks or closing

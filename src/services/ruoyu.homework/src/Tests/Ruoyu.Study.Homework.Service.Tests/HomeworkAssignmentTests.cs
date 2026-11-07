@@ -39,9 +39,12 @@ public class HomeworkAssignmentTests : IDisposable
     private async Task<HomeworkModel> Create(string type = "Normal")
     {
         var homework = NewHomework(type);
-        if (type == "Normal") await Service.CreateHomeworkAsync(homework, null, "Original instructions", Attachments(homework));
+        var attachments = Attachments(homework);
+        await Service.RegisterAssignmentUploadsAsync(homework.Id, _student, _teacher,
+            attachments.Where(a => a.Kind == "image").Select(a => a.ImagePath!).ToList());
+        if (type == "Normal") await Service.CreateHomeworkAsync(homework, null, "Original instructions", attachments);
         else await Service.CreatePeriodicTaskAsync(new() { _student }, _teacher, 1, "Practice", 7,
-            new DateOnly(2026, 11, 7), "Original instructions", homework.Id, Attachments(homework));
+            new DateOnly(2026, 11, 7), "Original instructions", homework.Id, attachments);
         return (await new HomeworkRepository(_db).GetByIdAsync(homework.Id))!;
     }
 
@@ -217,6 +220,33 @@ public class HomeworkAssignmentTests : IDisposable
         _handler.Paths.Should().BeEmpty();
         (await Service.DeleteAssignmentAsync(homework.Id, _teacher)).Should().BeFalse();
         _handler.Paths.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task RetryingAnExpiredUpload_ReplacesOldCleanupReservationBeforePromotion()
+    {
+        var homework = NewHomework();
+        var paths = Attachments(homework).Where(a => a.Kind == "image").Select(a => a.ImagePath!).ToList();
+        await Service.RegisterAssignmentUploadsAsync(homework.Id, _student, _teacher, paths);
+        foreach (var item in await _db.HomeworkImageCleanup.ToListAsync()) item.NextAttemptAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await _db.SaveChangesAsync();
+        await Service.RegisterAssignmentUploadsAsync(homework.Id, _student, _teacher, paths);
+        (await _db.HomeworkImageCleanup.CountAsync()).Should().Be(2);
+        (await _db.HomeworkImageCleanup.ToListAsync()).Should().OnlyContain(item => item.NextAttemptAt > DateTimeOffset.UtcNow);
+        var cleaner = new HomeworkImageCleaner(_db, new HttpClient(_handler) { BaseAddress = new Uri("http://student/") }, NullLogger<HomeworkImageCleaner>.Instance);
+        (await cleaner.CleanAsync()).Should().BeFalse();
+        _handler.Paths.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExpiredUpload_CannotBecomeAnAttachmentAfterCleanup()
+    {
+        var homework = NewHomework();
+        var attachments = Attachments(homework);
+        var create = () => Service.CreateHomeworkAsync(homework, null, "Instructions", attachments);
+        await create.Should().ThrowAsync<HomeworkValidationException>().Where(e => e.ErrorCode == "HOMEWORK_UPLOAD_EXPIRED");
+        (await _db.Homeworks.CountAsync()).Should().Be(0);
+        (await _db.HomeworkAttachments.CountAsync()).Should().Be(0);
     }
 
     [Fact]

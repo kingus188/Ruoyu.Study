@@ -23,34 +23,59 @@ public class HomeworkAssignmentImageTests
     public async Task Delete_CleansAllImagesAndThumbnails_ReportsStorageFailures(bool fail)
     {
         var paths = new List<string> { PathFor(Guid.NewGuid()), PathFor(Guid.NewGuid()) };
-        _storage.Setup(s => s.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
-        if (fail) _storage.Setup(s => s.DeleteAsync(paths[1])).ReturnsAsync(false);
+        _storage.Setup(s => s.DeleteIfExistsAsync(It.IsAny<string>())).ReturnsAsync(true);
+        if (fail) _storage.Setup(s => s.DeleteIfExistsAsync(paths[1])).ReturnsAsync(false);
         var result = await Invoke("DeleteAssignmentImages", new HomeworkImagesRequest
             { HomeworkId = _homework.ToString(), StudentId = _student.ToString(), ImagePaths = paths }, _storage.Object);
         Assert.Equal(fail ? 500 : 200, ((IStatusCodeHttpResult)result).StatusCode);
         foreach (var path in paths)
         {
-            _storage.Verify(s => s.DeleteAsync(path), Times.Once);
+            _storage.Verify(s => s.DeleteIfExistsAsync(path), Times.Once);
             foreach (var thumbnail in ThumbnailHelper.GetAllThumbnailPaths(path))
-                _storage.Verify(s => s.DeleteAsync(thumbnail), Times.Once);
+                _storage.Verify(s => s.DeleteIfExistsAsync(thumbnail), Times.Once);
         }
         if (!fail) foreach (var path in paths)
-            _storage.Verify(s => s.DeleteAsync($"uploads/staging/{System.IO.Path.GetFileNameWithoutExtension(path)}/upload.jpg"), Times.Once);
+            _storage.Verify(s => s.DeleteIfExistsAsync($"uploads/staging/{System.IO.Path.GetFileNameWithoutExtension(path)}/upload.jpg"), Times.Once);
     }
 
     [Theory]
     [InlineData("submission")]
     [InlineData("another-homework")]
     [InlineData("traversal")]
+    [InlineData("newline")]
     public async Task Delete_RejectsPathsOutsideAssignmentScopeBeforeTouchingStorage(string kind)
     {
         var path = PathFor(Guid.NewGuid());
-        path = kind switch { "submission" => path.Replace("homework_assignments", "homework"),
+        path = kind switch { "newline" => path + "\n", "submission" => path.Replace("homework_assignments", "homework"),
             "another-homework" => path.Replace(_homework.ToString(), Guid.NewGuid().ToString()), _ => path + "/../other.jpg" };
         var result = await Invoke("DeleteAssignmentImages", new HomeworkImagesRequest
             { HomeworkId = _homework.ToString(), StudentId = _student.ToString(), ImagePaths = new() { path } }, _storage.Object);
         Assert.Equal(400, ((IStatusCodeHttpResult)result).StatusCode);
         _storage.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task LocalStorage_DeletesActualFilesAndAllowsRetryWhenThumbnailsAreAbsent()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "homework-attachment-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            IOssService storage = new LocalFileOssService(root);
+            var part = Guid.NewGuid();
+            var path = PathFor(part);
+            var staging = $"uploads/staging/{part:N}/upload.jpg";
+            foreach (var file in new[] { path, staging, ThumbnailHelper.GetAllThumbnailPaths(path).First() })
+            {
+                var full = Path.Combine(root, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                await File.WriteAllBytesAsync(full, new byte[] { 1, 2, 3 });
+            }
+            var request = new HomeworkImagesRequest { HomeworkId = _homework.ToString(), StudentId = _student.ToString(), ImagePaths = new() { path } };
+            for (var attempt = 0; attempt < 2; attempt++)
+                Assert.Equal(200, ((IStatusCodeHttpResult)await Invoke("DeleteAssignmentImages", request, storage)).StatusCode);
+            Assert.Empty(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
     [Fact]

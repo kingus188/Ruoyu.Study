@@ -112,14 +112,14 @@ public partial class HomeworkDomainService
         EnsureAssignmentOwner(homework, actorId);
         if (await HasSubmissionsAsync(homework))
             throw new HomeworkValidationException("HOMEWORK_ALREADY_SUBMITTED", "Submitted homework cannot be deleted");
-        if (_attachmentRepository != null) await _attachmentRepository.ReplaceAsync(homework, new());
+        await AttachmentRepository.ReplaceAsync(homework, new());
         homework.DeletedAt = DateTimeOffset.UtcNow;
         homework.UpdatedAt = homework.DeletedAt;
         homework.AssignmentVersion++;
         await _homeworkRepository.UpdateAsync(homework);
         // Deletion and the durable image cleanup queue commit together. No submission or log is deleted.
         await _unitOfWork.SaveChangesAsync();
-        return _imageCleaner != null && !await _imageCleaner.CleanAsync(id);
+        return _imageCleaner == null || !await _imageCleaner.CleanAsync(id);
     }
 
     private static List<HomeworkAttachmentModel> ValidateAssignmentAttachments(
@@ -143,7 +143,7 @@ public partial class HomeworkDomainService
             {
                 var prefix = $"uploads/homework_assignments/{homework.Id:D}/{homework.StudentId.ToLowerInvariant()}/";
                 if (input.ImagePath == null || !Regex.IsMatch(input.ImagePath,
-                    "^" + Regex.Escape(prefix) + "[a-f0-9]{32}\\.jpg$", RegexOptions.CultureInvariant)
+                    "^" + Regex.Escape(prefix) + "[a-f0-9]{32}\\.jpg\\z", RegexOptions.CultureInvariant)
                     || input.Url != null || !paths.Add(input.ImagePath))
                     throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "Assignment image path is invalid");
                 attachment.ImagePath = input.ImagePath;

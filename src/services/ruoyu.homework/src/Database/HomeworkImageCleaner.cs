@@ -13,10 +13,15 @@ public class HomeworkImageCleaner(HomeworkDbContext db, HttpClient client, ILogg
         var query = db.HomeworkImageCleanup.AsQueryable();
         if (homeworkId.HasValue) query = query.Where(item => item.HomeworkId == homeworkId);
         var now = DateTimeOffset.UtcNow;
-        var pending = await query.Where(item => item.NextAttemptAt == null || item.NextAttemptAt <= now)
+        var pending = await query.AsNoTracking().Where(item => item.NextAttemptAt == null || item.NextAttemptAt <= now)
             .OrderBy(item => item.CreatedAt).Take(100).ToListAsync(cancellationToken);
-        foreach (var group in pending.GroupBy(item => new { item.HomeworkId, item.StudentId }))
+        foreach (var candidate in pending.GroupBy(item => new { item.HomeworkId, item.StudentId }))
         {
+            await db.LockAssignmentAsync(candidate.Key.HomeworkId, cancellationToken);
+            // Another worker or an upload retry may have replaced these rows while we waited.
+            var ids = candidate.Select(item => item.Id).ToList();
+            var group = await query.Where(item => ids.Contains(item.Id)
+                && (item.NextAttemptAt == null || item.NextAttemptAt <= now)).ToListAsync(cancellationToken);
             try
             {
                 var paths = group.Select(item => item.ImagePath).Distinct().ToList();
@@ -28,7 +33,7 @@ public class HomeworkImageCleaner(HomeworkDbContext db, HttpClient client, ILogg
                 if (removable.Count == 0) { await db.SaveChangesAsync(cancellationToken); continue; }
                 using var response = await client.PostAsJsonAsync("api/oss/homework-assignment-images/delete", new
                 {
-                    homeworkId = group.Key.HomeworkId, studentId = group.Key.StudentId,
+                    homeworkId = candidate.Key.HomeworkId, studentId = candidate.Key.StudentId,
                     imagePaths = removable.Select(item => item.ImagePath).Distinct().ToList()
                 }, cancellationToken);
                 response.EnsureSuccessStatusCode();
@@ -38,7 +43,7 @@ public class HomeworkImageCleaner(HomeworkDbContext db, HttpClient client, ILogg
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 // Keep the durable records; a later worker pass retries all paths idempotently.
-                logger.LogWarning(ex, "Assignment image cleanup deferred for homework {HomeworkId}", group.Key.HomeworkId);
+                logger.LogWarning(ex, "Assignment image cleanup deferred for homework {HomeworkId}", candidate.Key.HomeworkId);
                 // A persistently failing group must not starve later work in the queue.
                 foreach (var item in group)
                 {

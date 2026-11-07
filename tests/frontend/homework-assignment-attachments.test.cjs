@@ -137,3 +137,27 @@ test('attachment display supports old empty rows and filters unsafe links', () =
   assert.equal(c.ui.links.value.length, 1)
   c.stop()
 })
+
+
+test('title-only edits preserve the exact deadline instead of rounding it to the end of the day', async () => {
+  const props = vue.reactive({ homework: homework({ deadline: '2026-11-12T12:15:00+08:00' }) })
+  const c = component(teacher('HomeworkAssignmentActions'), props)
+  c.ui.openEdit(); c.ui.title.value = 'Only the title changed'
+  await c.ui.save()
+  assert.equal(Object.hasOwn(c.calls[0][2], 'deadline'), false)
+  c.ui.openEdit(); c.ui.deadline.value = ''
+  await c.ui.save()
+  assert.equal(c.calls[1][2].deadline, '')
+  c.stop()
+})
+
+test('submitted legacy check-in without a date window can still edit its title without rewriting the window', async () => {
+  const props = vue.reactive({ homework: homework({ homeworkType: 'PeriodicCheckIn', startDate: null, periodDays: null, hasSubmissions: true, canDelete: false }) })
+  const c = component(teacher('HomeworkAssignmentActions'), props)
+  c.ui.openEdit(); c.ui.title.value = 'Corrected title'
+  assert.equal(c.ui.canSave.value, true)
+  await c.ui.save()
+  assert.equal(Object.hasOwn(c.calls[0][2], 'startDate'), false)
+  assert.equal(Object.hasOwn(c.calls[0][2], 'periodDays'), false)
+  c.stop()
+})

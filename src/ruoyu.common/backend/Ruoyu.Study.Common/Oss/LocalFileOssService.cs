@@ -113,6 +113,13 @@ public class LocalFileOssService : IOssService
         return Task.FromResult(count);
     }
 
+    public Task<bool> DeleteIfExistsAsync(string objectPath)
+    {
+        try { File.Delete(GetFullPath(objectPath)); }
+        catch (DirectoryNotFoundException) { }
+        return Task.FromResult(true);
+    }
+
     public Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600)
     {
         var fullPath = GetFullPath(objectPath);

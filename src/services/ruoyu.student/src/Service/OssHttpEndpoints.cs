@@ -119,22 +119,22 @@ public static partial class OssHttpEndpoints
         var paths = request.ImagePaths?.Distinct(StringComparer.Ordinal).ToList();
         if (paths == null || paths.Count > 100 || paths.Any(path => path == null ||
             !System.Text.RegularExpressions.Regex.IsMatch(path,
-                "^" + System.Text.RegularExpressions.Regex.Escape(prefix) + "[a-f0-9]{32}\\.jpg$")))
+                "^" + System.Text.RegularExpressions.Regex.Escape(prefix) + "[a-f0-9]{32}\\.jpg\\z")))
             return StudentHttpResponse.BadRequest("Invalid assignment image path");
         foreach (var path in paths)
         {
             // Delete every derived size explicitly: storage errors must not be mistaken for success.
             foreach (var thumbnail in ThumbnailHelper.GetAllThumbnailPaths(path))
-                if (!await ossService.DeleteAsync(thumbnail))
+                if (!await ossService.DeleteIfExistsAsync(thumbnail))
                     return StudentHttpResponse.Internal("Assignment thumbnail cleanup failed");
-            if (!await ossService.DeleteAsync(path))
+            if (!await ossService.DeleteIfExistsAsync(path))
                 return StudentHttpResponse.Internal("Assignment image cleanup failed");
             // Assignment staging is retained for save retries; release it with its permanent copy.
             var stagingPath = $"uploads/staging/{Path.GetFileNameWithoutExtension(path)}/upload.jpg";
             foreach (var thumbnail in ThumbnailHelper.GetAllThumbnailPaths(stagingPath))
-                if (!await ossService.DeleteAsync(thumbnail))
+                if (!await ossService.DeleteIfExistsAsync(thumbnail))
                     return StudentHttpResponse.Internal("Assignment staging thumbnail cleanup failed");
-            if (!await ossService.DeleteAsync(stagingPath))
+            if (!await ossService.DeleteIfExistsAsync(stagingPath))
                 return StudentHttpResponse.Internal("Assignment staging cleanup failed");
         }
         return StudentHttpResponse.Ok();

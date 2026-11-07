@@ -6,7 +6,7 @@ using Ruoyu.Study.Homework.Database.Entities;
 
 namespace Ruoyu.Study.Homework.Database;
 
-public class HomeworkDbContext : DbContext
+public partial class HomeworkDbContext : DbContext
 {
     public HomeworkDbContext(DbContextOptions<HomeworkDbContext> options) : base(options)
     {

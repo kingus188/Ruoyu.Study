@@ -26,6 +26,8 @@ public interface IOssService
     Task CopyObjectAsync(string sourcePath, string destPath);
     Task<bool> ObjectExistsAsync(string objectPath);
     Task<bool> DeleteAsync(string objectPath);
+    // Idempotent cleanup: missing objects are successful; storage failures remain failures.
+    Task<bool> DeleteIfExistsAsync(string objectPath) => DeleteAsync(objectPath);
     Task<int> DeleteManyAsync(IEnumerable<string> objectPaths);
     Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600);
     Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600);
