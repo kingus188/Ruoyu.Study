@@ -1,0 +1,139 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const frontend = path.resolve(__dirname, '../../src/teacher_portal/frontend')
+const vue = require(path.join(frontend, 'node_modules/vue'))
+const ts = require(path.join(frontend, 'node_modules/typescript'))
+const { parse, compileScript, compileTemplate } = require(path.join(frontend, 'node_modules/@vue/compiler-sfc'))
+const settle = async () => { await Promise.resolve(); await vue.nextTick(); await Promise.resolve() }
+
+function component(filename, props, overrides = {}) {
+  const calls = [], events = [], toasts = []
+  const methods = {
+    updateAssignment: async (...args) => { calls.push(['update', ...args]); return { success: true } },
+    deleteAssignment: async (...args) => { calls.push(['delete', ...args]); return { success: true } },
+    ...overrides,
+  }
+  const modules = name => {
+    if (name === 'vue') return { ...vue, onBeforeUnmount: vue.onScopeDispose }
+    if (name === '@/composables/useHomework') return { useHomework: () => methods }
+    if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
+    if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
+    if (name.endsWith('/utils/url')) return { resolveImageUrl: value => value }
+    if (name.endsWith('.vue')) return { default: { name, render: () => null } }
+    throw new Error(`Unexpected import ${name}`)
+  }
+  const context = vm.createContext({ URL, AbortController, FormData, console, Date })
+  function load(source) {
+    const exports = {}
+    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    vm.runInContext(`(function(require,exports){${code}\n})`, context)(modules, exports)
+    return exports
+  }
+  const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const script = compileScript(descriptor, { id: 'assignment' })
+  const compiled = compileTemplate({ source: descriptor.template.content, filename, id: 'assignment', compilerOptions: { bindingMetadata: script.bindings } })
+  assert.deepEqual(compiled.errors, [])
+  const scope = vue.effectScope()
+  const emit = (...args) => { events.push(args); if (args[0] === 'update:modelValue') props.modelValue = args[1] }
+  const ui = scope.run(() => load(script.content).default.setup(props, { expose: () => {}, emit }))
+  const render = load(compiled.code).render
+  const ctx = vue.proxyRefs({ ...ui, $emit: emit })
+  return { ui, calls, events, toasts, stop: () => scope.stop(), render: () => render(ctx, [], props, ctx, {}, {}) }
+}
+const teacher = name => path.join(frontend, 'src/components', name + '.vue')
+const homework = (extra = {}) => ({ id: 'assignment-1', title: 'Practice', homeworkType: 'Normal', canEdit: true,
+  canDelete: true, assignmentVersion: 3, attachments: [{ kind: 'image', imagePath: 'old.jpg' }, { kind: 'link', url: 'https://example.org' }], ...extra })
+
+for (const type of ['Normal', 'PeriodicCheckIn']) {
+  test(`${type}: editing preserves images and links, and a failure retains the draft for retry`, async () => {
+    const requests = []
+    let fail = true
+    const props = vue.reactive({ homework: homework({ homeworkType: type, startDate: '2026-11-07', periodDays: 10 }) })
+    const c = component(teacher('HomeworkAssignmentActions'), props, {
+      updateAssignment: async (...args) => { requests.push(args); return fail ? { success: false, message: 'Please retry' } : { success: true } },
+    })
+    c.ui.openEdit(); c.ui.title.value = 'Changed title'
+    await c.ui.save()
+    assert.equal(c.ui.editing.value, true)
+    assert.equal(c.ui.error.value, 'Please retry')
+    assert.equal(c.ui.attachments.value.images[0].path, 'old.jpg')
+    fail = false; await c.ui.save()
+    assert.equal(c.ui.editing.value, false)
+    assert.equal(requests[1][1].expectedVersion, 3)
+    assert.deepEqual(Array.from(requests[1][1].assignmentImagePaths), ['old.jpg'])
+    assert.deepEqual(Array.from(requests[1][1].assignmentLinks), ['https://example.org'])
+    assert.equal(c.events.filter(e => e[0] === 'saved').length, 1)
+    c.stop()
+  })
+}
+
+test('submitted homework and another creator cannot invoke deletion', async () => {
+  const props = vue.reactive({ homework: homework({ canDelete: false, hasSubmissions: true }) })
+  const c = component(teacher('HomeworkAssignmentActions'), props)
+  await c.ui.remove()
+  assert.equal(c.calls.length, 0)
+  props.homework = homework({ canEdit: false, canDelete: false })
+  c.ui.openEdit()
+  assert.equal(c.ui.editing.value, false)
+  c.stop()
+})
+
+test('server rejects a newly submitted homework; keep it in the list and refresh permissions', async () => {
+  const c = component(teacher('HomeworkAssignmentActions'), vue.reactive({ homework: homework() }), {
+    deleteAssignment: async () => ({ success: false, message: '学生已提交作业，不能删除' }),
+  })
+  c.ui.confirmDelete.value = true
+  await c.ui.remove()
+  assert.equal(c.events.some(e => e[0] === 'deleted'), false)
+  assert.equal(c.events.some(e => e[0] === 'saved'), true)
+  assert.match(c.toasts[0][0], /不能删除/)
+  c.stop()
+})
+
+test('switching homework while a delete is in flight does not close the new detail', async () => {
+  let complete
+  const props = vue.reactive({ homework: homework() })
+  const c = component(teacher('HomeworkAssignmentActions'), props, {
+    deleteAssignment: () => new Promise(resolve => { complete = resolve }),
+  })
+  const pending = c.ui.remove()
+  props.homework = homework({ id: 'assignment-2' }); await settle()
+  complete({ success: true }); await pending
+  assert.equal(c.events.length, 0)
+  assert.equal(c.toasts.length, 0)
+  c.stop()
+})
+
+test('multi-image upload keeps completed images on partial failure, then allows retry', async () => {
+  let count = 0
+  const props = vue.reactive({ modelValue: { images: [], links: ['https://example.org'] } })
+  const c = component(teacher('AssignmentAttachmentEditor'), props, {
+    apiFetch: async () => { count++; return { ok: count !== 2, json: async () => ({ partId: `part-${count}`, ossPath: `staging/${count}` }) } },
+  })
+  const file = new Blob(['image'], { type: 'image/png' })
+  const event = () => ({ target: { files: [file, file], value: 'selected' } })
+  await c.ui.upload(event())
+  assert.equal(props.modelValue.images.length, 1)
+  assert.equal(props.modelValue.busy, false)
+  assert.match(c.ui.error.value, /失败/)
+  await c.ui.upload({ target: { files: [file], value: 'selected' } })
+  assert.equal(props.modelValue.images.length, 2)
+  assert.equal(props.modelValue.links[0], 'https://example.org')
+  c.stop()
+})
+
+test('attachment display supports old empty rows and filters unsafe links', () => {
+  const filename = path.resolve(frontend, '../../ruoyu.common/frontend/shared/components/data/HomeworkAttachments.vue')
+  const props = vue.reactive({ attachments: undefined })
+  const c = component(filename, props)
+  assert.equal(c.ui.images.value.length, 0)
+  assert.equal(c.ui.links.value.length, 0)
+  props.attachments = [{ kind: 'image', imagePath: 'a.jpg' }, { kind: 'image', imagePath: 'b.jpg' },
+    { kind: 'link', url: 'https://example.org' }, { kind: 'link', url: 'javascript:alert(1)' }]
+  assert.equal(c.ui.images.value.length, 2)
+  assert.equal(c.ui.links.value.length, 1)
+  c.stop()
+})

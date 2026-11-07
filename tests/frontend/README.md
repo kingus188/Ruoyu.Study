@@ -245,3 +245,5 @@ From the repository root run `node --test tests/frontend/admin-console-session.t
 `node --test tests/frontend/admin-console-uploads.test.cjs` executes the User Portal console's `console/uploads.ts`: thumbnail and original image links, which images can be assigned, the per-group outcome messages and Beijing-time display.
 
 `node --test tests/frontend/login-quote.test.cjs` executes the shared `utils/loginQuote.ts`: the anonymous no-store read of one random line, the default kept on any failure, and the line break after the first full-width comma.
+
+Homework assignment attachment/edit/delete checks: `node --test tests/frontend/homework-assignment-attachments.test.cjs`. Covers draft retention, multiple uploads, permissions, submission/delete conflicts and stale responses.

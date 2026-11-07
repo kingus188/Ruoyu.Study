@@ -1,0 +1,45 @@
+using Mapster;
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Homework.Database.Entities;
+using Ruoyu.Study.Homework.Domain.Models;
+using Ruoyu.Study.Homework.Domain.Repositories;
+
+namespace Ruoyu.Study.Homework.Database.Repositories;
+
+public class HomeworkAttachmentRepository(HomeworkDbContext db) : IHomeworkAttachmentRepository
+{
+    public Task RegisterUploadsAsync(Guid homeworkId, string studentId, List<string> paths)
+    {
+        foreach (var path in paths.Distinct(StringComparer.Ordinal))
+            db.HomeworkImageCleanup.Add(new() { HomeworkId = homeworkId, StudentId = studentId,
+                ImagePath = path, NextAttemptAt = DateTimeOffset.UtcNow.AddHours(1) });
+        return Task.CompletedTask;
+    }
+
+    public async Task<List<HomeworkAttachmentModel>> GetAsync(Guid homeworkId) =>
+        (await db.HomeworkAttachments.AsNoTracking().Where(a => a.HomeworkId == homeworkId)
+            .OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync()).Adapt<List<HomeworkAttachmentModel>>();
+
+    public async Task ReplaceAsync(HomeworkModel homework, List<HomeworkAttachmentModel> attachments)
+    {
+        var previous = await db.HomeworkAttachments.Where(a => a.HomeworkId == homework.Id).ToListAsync();
+        var retainedPaths = attachments.Where(a => a.Kind == "image").Select(a => a.ImagePath).ToHashSet(StringComparer.Ordinal);
+        var acceptedUploads = await db.HomeworkImageCleanup.Where(item => item.HomeworkId == homework.Id
+            && retainedPaths.Contains(item.ImagePath)).ToListAsync();
+        db.HomeworkImageCleanup.RemoveRange(acceptedUploads);
+        foreach (var removed in previous.Where(a => a.Kind == "image" && !retainedPaths.Contains(a.ImagePath)))
+            db.HomeworkImageCleanup.Add(new HomeworkImageCleanupEntity
+            {
+                HomeworkId = homework.Id, StudentId = homework.StudentId, ImagePath = removed.ImagePath!
+            });
+        db.HomeworkAttachments.RemoveRange(previous);
+        // New IDs avoid tracking conflicts when replacing the ordered collection.
+        foreach (var attachment in attachments)
+        {
+            var entity = attachment.Adapt<HomeworkAttachmentEntity>();
+            entity.Id = Guid.NewGuid();
+            entity.HomeworkId = homework.Id;
+            db.HomeworkAttachments.Add(entity);
+        }
+    }
+}

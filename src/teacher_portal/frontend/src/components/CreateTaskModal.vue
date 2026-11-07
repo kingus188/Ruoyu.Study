@@ -7,7 +7,7 @@
     <!-- Title -->
     <div class="modal-title-section">
       <h2 class="modal-title">{{ studentTabs ? studentName(vocabSingle!) : taskType === 'vocabulary' ? vocabTitle : '新建任务' }}</h2>
-      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : '选择学生与任务类型，逐人返回创建结果' }}</p>
+      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : '选择一名学生，布置作业或打卡任务' }}</p>
     </div>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
@@ -108,27 +108,27 @@
       </p>
     </div>
 
-    <!-- Student multi-select -->
+    <!-- Homework assignments always target one student. -->
     <div v-else class="form-section divided">
       <div class="section-label">
         <span>选择学生</span>
-        <span v-if="selectedStudentIds.length > 0" class="section-count">已选 {{ selectedStudentIds.length }} 人</span>
+        <span class="section-count">每次一名学生</span>
       </div>
       <div v-if="students.length === 0" class="empty-hint">暂无可指派的学生</div>
-      <div v-else class="student-checkbox-list">
+      <div v-else class="student-radio-list">
         <label
           v-for="student in students"
           :key="student.id"
-          class="student-checkbox-item"
-          :class="{ checked: selectedStudentIds.includes(student.id) }"
+          class="student-radio-item"
+          :class="{ checked: homeworkStudentId === student.id }"
         >
           <input
-            type="checkbox"
+            v-model="homeworkStudentId"
+            type="radio"
+            name="homework-student"
             :value="student.id"
-            :checked="selectedStudentIds.includes(student.id)"
-            @change="toggleStudent(student.id)"
+            :disabled="isSubmitting"
           />
-          <span class="checkbox-mark"></span>
           <span class="student-name-text">{{ student.name }}</span>
           <span v-if="student.isDefault" class="default-badge">默认</span>
         </label>
@@ -180,6 +180,7 @@
       <div class="input-counter">{{ assignmentInstructions.length }}/2000</div>
     </div>
 
+    <AssignmentAttachmentEditor v-model="attachmentDraft" :disabled="isSubmitting" />
     </template>
     <template v-if="taskType === 'normal'">
       <div class="form-section task-specific-section">
@@ -307,6 +308,8 @@
 </template>
 
 <script setup lang="ts">
+import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
+
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
@@ -372,6 +375,9 @@ const showHandBack = ref(false)
 const handingBack = ref(false)
 
 const taskType = ref<TaskType>('normal')
+const homeworkStudentId = ref('')
+const attachmentDraft = ref<AssignmentDraft>({ images: [], links: [] })
+// Daily vocabulary settings keep their own target selection.
 const selectedStudentIds = ref<string[]>([])
 const selectedSubjectValue = ref<number | null>(null)
 const title = ref('')
@@ -476,14 +482,16 @@ const getSubjectName = (subj: number): string => {
 }
 
 const canSubmit = computed(() => {
-  if (selectedStudentIds.value.length === 0) return false
-  if (taskType.value !== 'vocabulary' && !title.value.trim()) return false
   if (taskType.value === 'vocabulary') {
+    if (selectedStudentIds.value.length === 0) return false
     // 背单词固定为英语学科，教师须有英语授权；学科选择器不适用。
     if (!hasEnglishSubject.value) return false
     if (!vocabScope.value?.ready || !vocabScope.value.segments.length) return false
     return true
   }
+  if (!students.value.some(student => student.id === homeworkStudentId.value)) return false
+  if (!title.value.trim() || attachmentDraft.value.busy) return false
+  if (attachmentDraft.value.links.some(link => !/^https?:\/\/\S+$/i.test(link.trim()))) return false
   if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
   if (taskType.value === 'normal' && gradingType.value === 'Points') {
     if (!Number.isFinite(maxScore.value) || maxScore.value < 0.01 || maxScore.value > 10000) return false
@@ -512,16 +520,6 @@ const selectedWithPlan = computed(() =>
 const vocabStudentsWithPlan = computed(() =>
   vocabTargets.value.filter(id => vocabPlanStates.value[id] === 'hasPlan').map(studentName)
 )
-
-const toggleStudent = (studentId: string) => {
-  if (taskType.value === 'vocabulary') return
-  const idx = selectedStudentIds.value.indexOf(studentId)
-  if (idx >= 0) {
-    selectedStudentIds.value = selectedStudentIds.value.filter(id => id !== studentId)
-  } else {
-    selectedStudentIds.value = [...selectedStudentIds.value, studentId]
-  }
-}
 
 // 背单词：懒加载词书列表（首次切到该类型时）；失败后可在表单中重试。
 const loadVocabBooks = () => {
@@ -631,11 +629,14 @@ watch(
 )
 
 const handleClose = () => {
+  if (isSubmitting.value || attachmentDraft.value.busy) return
   emit('close')
 }
 
 // Clear the draft so the next open starts empty instead of repeating what was just created.
 const resetForm = () => {
+  homeworkStudentId.value = ''
+  attachmentDraft.value = { images: [], links: [] }
   selectedStudentIds.value = []
   vocabTargets.value = []
   title.value = ''
@@ -698,9 +699,11 @@ watch(() => props.visible, (newVal) => {
       vocabTargets.value = selectedStudentIds.value.slice()
       vocabEditorEpoch.value++
     } else if (props.initialStudentIds?.length) {
-      selectedStudentIds.value = props.initialStudentIds.filter(known)
-    } else if (selectedStudentIds.value.length === 0 && current && known(current)) {
-      selectedStudentIds.value = [current]
+      // Old callers supplying multiple targets must choose one explicitly.
+      const initial = props.initialStudentIds.length === 1 ? props.initialStudentIds[0] : undefined
+      homeworkStudentId.value = initial && known(initial) ? initial : ''
+    } else if (!known(homeworkStudentId.value)) {
+      homeworkStudentId.value = current && known(current) ? current : ''
     }
     resultPanel.value = null
     isSubmitting.value = false
@@ -794,96 +797,41 @@ const handleSubmit = async () => {
   const subject = selectedSubjectValue.value ?? teacherSubjects.value[0] ?? 0
 
   try {
-    if (taskType.value === 'normal') {
-      // Normal: POST /api/homework for each student (one student per call)
-      const results: { studentName: string; success: boolean; homeworkId?: string; errorMessage?: string }[] = []
-      const createdStudentIds: string[] = []
-
-      for (const studentId of selectedStudentIds.value) {
-        const student = students.value.find(s => s.id === studentId)
-        try {
-          const result = await createNormalHomework({
-            studentId,
-            subject,
-            title: title.value.trim(),
-            assignmentInstructions: assignmentInstructions.value.trim() || undefined,
-            gradingType: gradingType.value,
-            maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
-            deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
-          })
-
-          if (result.success) {
-            createdStudentIds.push(studentId)
-            results.push({ studentName: student?.name || studentId, success: true, homeworkId: result.homeworkId })
-          } else {
-            results.push({ studentName: student?.name || studentId, success: false, errorMessage: result.message })
-          }
-        } catch {
-          // One student failing must not abort the loop, otherwise the already
-          // created students are lost from the result and get duplicated on retry.
-          results.push({ studentName: student?.name || studentId, success: false, errorMessage: '创建失败，请稍后重试' })
-        }
-      }
-
-      const successCount = createdStudentIds.length
-
-      if (successCount === results.length) {
-        // All students created: close the drawer instead of leaving the result panel open.
-        finishWithSuccess(`已给 ${successCount} 名学生创建作业`)
-      } else {
-        // Keep the panel open so the teacher can see which students failed, but drop the
-        // students already created so retrying only covers the ones that failed.
-        selectedStudentIds.value = selectedStudentIds.value.filter(id => !createdStudentIds.includes(id))
-
-        resultPanel.value = {
-          success: successCount > 0,
-          createdCount: successCount,
-          results,
-        }
-
-        if (successCount > 0) {
-          showToast(`已给 ${successCount} 名学生创建作业，${results.length - successCount} 名失败`, 'warning')
-          emit('created')
-        } else {
-          showToast(results[0]?.errorMessage || '创建作业失败', 'warning')
-        }
-      }
-    } else if (taskType.value === 'periodic') {
-      // Periodic: POST /api/admin/homework/periodic (batch)
-      const result = await createPeriodicTask({
-        studentIds: selectedStudentIds.value,
+    if (taskType.value !== 'vocabulary') {
+      const studentId = homeworkStudentId.value
+      const taskLabel = taskType.value === 'normal' ? '作业' : '打卡任务'
+      const common = {
+        studentId,
         subject,
         title: title.value.trim(),
         assignmentInstructions: assignmentInstructions.value.trim() || undefined,
-        periodDays: periodDays.value,
-        startDate: startDate.value,
-      })
-
-      if (result.success) {
-        // The periodic endpoint creates the whole batch in one transaction, so a
-        // successful response means every selected student got a task: close the
-        // drawer instead of leaving it open for an accidental second submit.
-        // 打卡任务进度仍可从"作业本"列表点开对应批次卡片查看。
-        const createdCount = result.homeworkIds?.length || selectedStudentIds.value.length
-        finishWithSuccess(`已给 ${createdCount} 名学生创建打卡任务`)
-      } else {
-        const results = selectedStudentIds.value.map(studentId => {
-          const student = students.value.find(s => s.id === studentId)
-          return {
-            studentName: student?.name || studentId,
-            success: false,
-            errorMessage: result.message,
-          }
+        assignmentImagePartIds: attachmentDraft.value.images.flatMap(image => image.partId ? [image.partId] : []),
+        assignmentLinks: attachmentDraft.value.links.map(link => link.trim()),
+      }
+      const result = taskType.value === 'normal'
+        ? await createNormalHomework({
+          ...common,
+          gradingType: gradingType.value,
+          maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
+          deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
+        })
+        : await createPeriodicTask({
+          ...common,
+          periodDays: periodDays.value,
+          startDate: startDate.value,
         })
 
+      if (result.success) {
+        finishWithSuccess(`已给 ${studentName(studentId)} 创建${taskLabel}`)
+      } else {
+        const message = result.message || `创建${taskLabel}失败`
         resultPanel.value = {
           success: false,
           createdCount: 0,
-          results,
-          errorMessage: result.message,
+          results: [{ studentName: studentName(studentId), success: false, errorMessage: message }],
+          errorMessage: message,
         }
-
-        showToast(result.message || '创建打卡任务失败', 'warning')
+        showToast(message, 'warning')
       }
     } else {
       // Create daily settings through Student; vocabulary never creates homework.
@@ -1189,7 +1137,7 @@ const handleSubmit = async () => {
   border: 1px dashed var(--color-border);
 }
 
-.student-checkbox-list {
+.student-radio-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -1216,7 +1164,7 @@ const handleSubmit = async () => {
   border-radius: var(--radius-sm);
 }
 
-.student-checkbox-item {
+.student-radio-item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1228,46 +1176,27 @@ const handleSubmit = async () => {
   transition: all 0.2s var(--ease-out-quart);
 }
 
-.student-checkbox-item:hover {
+.student-radio-item:hover {
   border-color: var(--color-border-hover);
   background: var(--color-surface-subtle);
 }
 
-.student-checkbox-item.checked {
+.student-radio-item.checked {
   border-color: var(--color-brand);
   background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface-elevated));
 }
 
-.student-checkbox-item input[type="checkbox"] {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
+.student-radio-item:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
-.checkbox-mark {
+.student-radio-item input[type="radio"] {
   width: 18px;
   height: 18px;
-  border: 2px solid var(--color-border-hover);
-  border-radius: 4px;
+  margin: 0;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.student-checkbox-item.checked .checkbox-mark {
-  background: var(--color-brand);
-  border-color: var(--color-brand);
-}
-
-.student-checkbox-item.checked .checkbox-mark::after {
-  content: '';
-  width: 5px;
-  height: 9px;
-  border: solid var(--color-surface-elevated);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+  accent-color: var(--color-brand);
 }
 
 .student-name-text {
@@ -1282,20 +1211,6 @@ const handleSubmit = async () => {
   background: var(--color-surface-subtle);
   padding: 2px 8px;
   border-radius: var(--radius-full);
-}
-
-.student-checkbox-item.disabled {
-  cursor: not-allowed;
-  background: var(--color-surface-subtle);
-}
-
-.student-checkbox-item.disabled:hover {
-  border-color: var(--color-border);
-}
-
-.student-checkbox-item.disabled .student-name-text,
-.student-checkbox-item.disabled .checkbox-mark {
-  opacity: 0.55;
 }
 
 .plan-state-badge {

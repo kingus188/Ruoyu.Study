@@ -69,9 +69,9 @@ public class PeriodicCheckInDomainServiceTests
     #region CreatePeriodicTaskAsync
 
     [Fact]
-    public async Task CreatePeriodicTaskAsync_WithValidData_CreatesHomeworkPerStudent()
+    public async Task CreatePeriodicTaskAsync_WithValidData_CreatesOneHomework()
     {
-        var studentIds = new List<string> { "student-1", "student-2" };
+        var studentIds = new List<string> { "student-1" };
         var teacherId = Guid.NewGuid();
         var created = new List<HomeworkModel>();
         _mockHomeworkRepo
@@ -83,10 +83,11 @@ public class PeriodicCheckInDomainServiceTests
             studentIds, teacherId, 1, "Daily English", 10, new DateOnly(2026, 7, 1),
             "  Upload one practice photo every day.  ");
 
-        result.Should().HaveCount(2);
+        result.Should().ContainSingle();
+        created.Should().ContainSingle().Which.StudentId.Should().Be("student-1");
         created.Should().OnlyContain(homework =>
             homework.AssignmentInstructions == "Upload one practice photo every day.");
-        _mockHomeworkRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkModel>()), Times.Exactly(2));
+        _mockHomeworkRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkModel>()), Times.Once);
         _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
     }
 
@@ -134,26 +135,21 @@ public class PeriodicCheckInDomainServiceTests
         created[0].StudentId.Should().Be(canonicalStudentId);
     }
 
-    [Fact]
-    public async Task CreatePeriodicTaskAsync_DuplicatesPreserveFirstOccurrenceOrder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreatePeriodicTaskAsync_MultipleStudents_RejectsBeforeWriting(bool includeDuplicates)
     {
-        var created = new List<HomeworkModel>();
-        _mockHomeworkRepo
-            .Setup(repository => repository.AddAsync(It.IsAny<HomeworkModel>()))
-            .Callback<HomeworkModel>(created.Add)
-            .Returns(Task.CompletedTask);
+        var studentIds = includeDuplicates
+            ? new List<string> { " A ", "B", "a" }
+            : new List<string> { "A", "B" };
+        var action = () => _service.CreatePeriodicTaskAsync(
+            studentIds, Guid.NewGuid(), 1, "Daily English", 10, new DateOnly(2026, 7, 1));
 
-        await _service.CreatePeriodicTaskAsync(
-            new List<string> { "A", "B", "A" },
-            Guid.NewGuid(),
-            1,
-            "Daily English",
-            10,
-            new DateOnly(2026, 7, 1));
-
-        created.Select(homework => homework.StudentId)
-            .Should().ContainInOrder("A", "B");
-        created.Should().HaveCount(2);
+        await action.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_SINGLE_STUDENT_REQUIRED");
+        _mockHomeworkRepo.Verify(repository => repository.AddAsync(It.IsAny<HomeworkModel>()), Times.Never);
+        _mockUow.Verify(unitOfWork => unitOfWork.SaveChangesAsync(), Times.Never);
     }
 
     [Fact]
@@ -1280,28 +1276,23 @@ public class PeriodicCheckInDomainServiceTests
     #region CreatePeriodicTaskAsync — batch id assignment
 
     [Fact]
-    public async Task CreatePeriodicTaskAsync_AssignsSameBatchId_ToAllStudentRows()
+    public async Task CreatePeriodicTaskAsync_SeparateAssignmentsKeepDistinctBatchIds()
     {
-        var studentIds = new List<string> { "s1", "s2", "s3" };
         var teacherId = Guid.NewGuid();
-
-        // Capture the batch ids from the AddAsync calls.
         var capturedBatchIds = new List<Guid?>();
         _mockHomeworkRepo.Setup(x => x.AddAsync(It.IsAny<HomeworkModel>()))
             .Callback<HomeworkModel>(m => capturedBatchIds.Add(m.BatchId))
             .Returns(Task.CompletedTask);
 
-        var result = await _service.CreatePeriodicTaskAsync(
-            studentIds, teacherId, 1, "Daily", 10, new DateOnly(2026, 7, 1));
+        var first = await _service.CreatePeriodicTaskAsync(
+            new List<string> { "s1" }, teacherId, 1, "Daily", 10, new DateOnly(2026, 7, 1));
+        var second = await _service.CreatePeriodicTaskAsync(
+            new List<string> { "s2" }, teacherId, 1, "Daily", 10, new DateOnly(2026, 7, 1));
 
-        result.Should().HaveCount(3);
-        capturedBatchIds.Should().HaveCount(3);
-
-        // All three rows share the same non-empty BatchId.
-        var distinctBatchIds = capturedBatchIds.Distinct().ToList();
-        distinctBatchIds.Should().HaveCount(1, "all student rows from one request share a single batch id");
-        distinctBatchIds[0].Should().NotBe(Guid.Empty);
-        distinctBatchIds[0].Should().HaveValue();
+        first.Should().ContainSingle();
+        second.Should().ContainSingle();
+        capturedBatchIds.Should().HaveCount(2).And.OnlyHaveUniqueItems();
+        capturedBatchIds.Should().OnlyContain(id => id.HasValue && id.Value != Guid.Empty);
     }
 
     #endregion

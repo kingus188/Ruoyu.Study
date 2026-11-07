@@ -18,12 +18,16 @@ public class HomeworkDbContext : DbContext
     public DbSet<HomeworkDailySubmissionEntity> HomeworkDailySubmissions { get; set; } = null!;
     public DbSet<HomeworkAnnotationEntity> HomeworkAnnotations { get; set; } = null!;
 
+    public DbSet<HomeworkAttachmentEntity> HomeworkAttachments { get; set; } = null!;
+    public DbSet<HomeworkImageCleanupEntity> HomeworkImageCleanup { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<HomeworkEntity>(entity =>
         {
+            entity.HasQueryFilter(e => e.DeletedAt == null);
             entity.HasIndex(e => e.StudentId);
             entity.HasIndex(e => new { e.StudentId, e.Subject, e.Status });
             entity.HasIndex(e => e.Status);
@@ -37,6 +41,12 @@ public class HomeworkDbContext : DbContext
                   .WithOne(d => d.Homework)
                   .HasForeignKey<HomeworkDetailEntity>(d => d.HomeworkId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HomeworkAttachmentEntity>(entity =>
+        {
+            entity.HasIndex(e => new { e.HomeworkId, e.SortOrder });
+            entity.HasOne<HomeworkEntity>().WithMany().HasForeignKey(e => e.HomeworkId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<HomeworkDetailEntity>(entity =>

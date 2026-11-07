@@ -14,6 +14,11 @@ public class UnitOfWork : IUnitOfWork
 
     public async Task<int> SaveChangesAsync()
     {
-        return await _dbContext.SaveChangesAsync();
+        try { return await _dbContext.SaveChangesAsync(); }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            throw new Ruoyu.Study.Homework.Domain.Services.HomeworkValidationException(
+                "HOMEWORK_CONFLICT", "Homework changed; reload before trying again");
+        }
     }
 }

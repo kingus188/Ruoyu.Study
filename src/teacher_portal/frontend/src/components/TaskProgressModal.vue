@@ -6,10 +6,15 @@
 
     <div class="progress-title-section">
       <span class="task-pill">打卡任务</span>
-      <h2 class="progress-title">{{ taskTitle || '打卡任务' }}</h2>
+      <h2 class="progress-title">{{ homework?.title || taskTitle || '打卡任务' }}</h2>
       <p class="progress-subtitle">{{ subtitleText }}</p>
     </div>
 
+    <template v-if="homework">
+      <HomeworkAssignmentActions :homework="homework" @saved="refreshAssignment" @deleted="assignmentDeleted" />
+      <p v-if="homework.assignmentInstructions" class="assignment-instructions">{{ homework.assignmentInstructions }}</p>
+      <HomeworkAttachments :attachments="homework.attachments" />
+    </template>
     <!-- Loading -->
     <div v-if="loading" class="progress-loading">
       <div class="global-spinner"></div>
@@ -83,9 +88,11 @@
 </template>
 
 <script setup lang="ts">
+import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
+import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import { useHomework, type StudentProgress } from '@/composables/useHomework'
+import { useHomework, type StudentProgress, type HomeworkListItem } from '@/composables/useHomework'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import StudentCheckInCalendar from './StudentCheckInCalendar.vue'
@@ -99,10 +106,25 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
+  changed: []
 }>()
 
 const { students } = useAuth()
-const { getStudentsProgress } = useHomework()
+const { getStudentsProgress, fetchHomeworkDetail } = useHomework()
+const homework = ref<HomeworkListItem | null>(null)
+let detailGeneration = 0
+const loadAssignment = async () => {
+  const generation = ++detailGeneration
+  homework.value = null
+  if (!props.visible || !props.homeworkId) return
+  try {
+    const result = await fetchHomeworkDetail(props.homeworkId)
+    if (generation === detailGeneration && props.visible) homework.value = result.success ? result.data ?? null : null
+  } catch { /* Progress remains independently available. */ }
+}
+const refreshAssignment = async () => { await loadAssignment(); await loadProgress(); emit('changed') }
+const assignmentDeleted = () => { emit('changed'); emit('close') }
+watch(() => [props.visible, props.homeworkId], loadAssignment)
 
 const loading = ref(false)
 const errorMessage = ref('')
@@ -178,6 +200,7 @@ const getRateClass = (rate: number): string => {
 </script>
 
 <style scoped>
+.assignment-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
 .progress-title-section {
   margin-bottom: 16px;
 }

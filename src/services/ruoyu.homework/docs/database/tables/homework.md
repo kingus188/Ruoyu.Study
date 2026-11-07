@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS homework (
     deadline        TIMESTAMPTZ NULL,
     created_at      TIMESTAMPTZ NOT NULL,
     updated_at      TIMESTAMPTZ NULL,
+    deleted_at      TIMESTAMPTZ NULL,
+    assignment_version INT NOT NULL DEFAULT 0,
     homework_type   VARCHAR(30) NOT NULL DEFAULT 'Normal',
     period_days     INT NULL,
     start_date      DATE NULL,
@@ -69,11 +71,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
 | `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用）|
 | `created_at` | TIMESTAMPTZ | NOT NULL | 创建时间 |
 | `updated_at` | TIMESTAMPTZ | NULL | 更新时间 |
+| `deleted_at` | TIMESTAMPTZ | NULL | Soft deletion; normal repository queries exclude non-null rows |
+| `assignment_version` | INT | NOT NULL DEFAULT 0 | Assignment edit version and concurrency token, alongside updated_at |
 | `homework_type` | VARCHAR(30) | NOT NULL DEFAULT 'Normal' | 作业类型：Normal / PeriodicCheckIn / VocabularyPlan / PrintThenSubmit(reserved) |
 | `period_days` | INT | NULL | 连续打卡天数（仅 PeriodicCheckIn）|
 | `start_date` | DATE | NULL | 打卡开始日期（仅 PeriodicCheckIn）|
-| `teacher_id` | UUID | NULL | 指派教师 ID（PeriodicCheckIn 与 VocabularyPlan 记录创建者，仅审计）|
-| `batch_id` | UUID | NULL | 稳定批次标识（PeriodicCheckIn 与 VocabularyPlan）。同一创建请求的所有学生 homework 行共享同一 batch_id；Normal 类型与旧数据为 NULL |
+| `teacher_id` | UUID | NULL | Original creator; required for new Normal/check-in assignments and checked for editing/deletion|
+| `batch_id` | UUID | NULL | Stable grouping ID for periodic and historical vocabulary assignments. New periodic assignments contain one student; historical multi-student groups and null legacy IDs remain intact. Normal uses NULL. See [assignment compatibility](../../modules/Homework/Homework.md#historical-data-and-task-batches). |
 | `plan_id` | UUID | NULL | 引用的词汇学习计划 ID（仅 VocabularyPlan）。Homework 只存引用，不拥有计划参数与进度（ADR-0019）；已有库补列后历史行为 NULL |
 | `operation_id` | UUID | NULL | VocabularyPlan 创建请求的幂等键，同一请求的所有行共享；已有库补列后历史行为 NULL |
 
@@ -106,3 +110,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
 | `IX_homework_batch_id` | `batch_id` | 按批次聚合（教师列表/学生进度查询）|
 | `UX_homework_plan_id` | `plan_id`（partial: `plan_id IS NOT NULL`）| 唯一：一个计划同一时间只能有一条 homework 行；删除行即释放 |
 | `UX_homework_operation_student` | `operation_id, student_id`（partial: `operation_id IS NOT NULL`）| 唯一：同一操作对每名学生只创建一行（幂等并发兜底）|
+
+Teacher attachment storage, durable cleanup, additive upgrade and rollback rules: [homework_attachment](./homework_attachment.md).

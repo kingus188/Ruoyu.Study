@@ -50,7 +50,7 @@ public static class PeriodicCheckInEndpoints
                 request.Title,
                 request.PeriodDays,
                 request.StartDate,
-                request.AssignmentInstructions);
+                request.AssignmentInstructions, request.Id, request.Attachments);
 
             return Results.Ok(new { homework_ids = homeworkIds.ConvertAll(id => id.ToString()) });
         }
@@ -218,6 +218,8 @@ public static class PeriodicCheckInEndpoints
 // Request DTOs
 public class CreatePeriodicTaskRequest
 {
+    public Guid? Id { get; set; }
+    public List<HomeworkAttachmentModel>? Attachments { get; set; }
     public List<string> StudentIds { get; set; } = new();
     /// <summary>
     /// Internal teacher identifier injected by the trusted Teacher Portal BFF.

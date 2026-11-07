@@ -241,6 +241,27 @@ PortalShell（共享布局）
 - 学科标签必须显示枚举名称，不直接显示 `subject` 数字值。
 - 点击卡片：通用作业进入批阅详情，打卡任务进入进度详情。
 
+### 4.1.1 Homework assignment form
+
+Normal homework and check-in tasks use the same single-student radio group.
+Selecting a student replaces the previous selection; each submit sends one
+request for that student. A valid saved draft keeps its student on reopening;
+otherwise the current header student is selected. Multiple preset students leave
+the form unselected until the teacher chooses one. The picker is disabled while
+submitting. Success clears and closes the form; failure keeps the draft for retry.
+Daily vocabulary settings keep separate targets. Historical multi-student batches
+remain readable. Form and API rules are maintained in
+[Teacher homework](../../docs/modules/H/Homework.md).
+
+### Assignment attachments and actions
+
+The homework form supports up to 9 images and 10 HTTP(S) links. Normal and check-in
+details show a separate attachment section using the shared `HomeworkAttachments`
+component. Only `canEdit` exposes assignment editing; only `canDelete` exposes the
+confirmed delete action. Submitted tasks show a non-deletable explanation.
+The edit drawer retains its draft on failure, blocks saving during upload, and
+locks submitted check-in date windows. See [Teacher homework](../../docs/modules/H/Homework.md#attachments-and-assignment-management).
+
 ### 4.2 通用作业详情
 
 - 详情是居中弹窗（桌面最宽 760px，手机从底部弹出），单列从上到下：学科与状态标签、标题、截止与批阅方式；摘要行“学生 / 提交时间 / 批阅方式 / 图片张数”；作业要求；学生备注（蓝色提示条）；“学生提交 N 张”缩略图网格（中等压缩图，每行 3 张，带序号和已有批注叠加）；批阅区（数值输入带范围说明、评语最多 1000 字、说明“在线批改的批注单独保存，完成批阅会覆盖当前结果”）。

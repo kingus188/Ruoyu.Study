@@ -17,8 +17,7 @@ using Xunit;
 namespace Ruoyu.Study.Homework.Service.Tests;
 
 /// <summary>
-/// NormalHttpEndpoints 错误码映射 UT（M1 修复验证）。
-/// 通过反射调用 private static endpoint 方法，验证各校验场景返回 02-SPEC §3 定义的正确错误码。
+/// Checks the HTTP status and stable error codes of Normal homework endpoints.
 /// </summary>
 public class NormalHttpEndpointsTests
 {
@@ -75,7 +74,7 @@ public class NormalHttpEndpointsTests
     {
         var method = typeof(NormalHttpEndpoints).GetMethod("DeleteAsync",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, svc })!)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, svc, Guid.Empty })!)!;
     }
 
     private static async Task<IResult> InvokeUpdateAsync(Guid id, UpdateHomeworkHttpRequest req, HomeworkDomainService svc)

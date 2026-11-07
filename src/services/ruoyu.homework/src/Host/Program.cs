@@ -43,6 +43,13 @@ builder.Services.AddScoped<IHomeworkDetailRepository, HomeworkDetailRepository>(
 builder.Services.AddScoped<IHomeworkProcessLogRepository, HomeworkProcessLogRepository>();
 builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubmissionRepository>();
 builder.Services.AddScoped<IHomeworkAnnotationRepository, HomeworkAnnotationRepository>();
+builder.Services.AddScoped<IHomeworkAttachmentRepository, HomeworkAttachmentRepository>();
+builder.Services.AddHttpClient<IHomeworkImageCleaner, HomeworkImageCleaner>(client =>
+{
+    client.BaseAddress = new Uri((builder.Configuration["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddHostedService<Ruoyu.Study.Homework.Host.HomeworkImageCleanupWorker>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 

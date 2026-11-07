@@ -262,8 +262,10 @@ public class AdminHomeworkAuthorizationTests
             .Should().ContainSingle().Which.Should().Be(canonicalStudentId);
     }
 
-    [Fact]
-    public async Task CreatePeriodic_DuplicatesPreserveFirstOccurrenceOrder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreatePeriodic_MultipleStudents_ReturnsBadRequestWithoutForwarding(bool includeDuplicates)
     {
         SetTeacherUser(TeacherUserId);
         SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
@@ -273,19 +275,19 @@ public class AdminHomeworkAuthorizationTests
         });
         SetRequestBody(JsonSerializer.Serialize(new
         {
-            studentIds = new[] { "A", "B", "A" },
+            studentIds = includeDuplicates ? new[] { " A ", "B", "a" } : new[] { "A", "B" },
             subject = 1,
             title = "T",
             periodDays = 10,
             startDate = "2026-07-01",
         }));
 
-        await _controller.CreatePeriodic(CancellationToken.None);
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
 
-        using var document = JsonDocument.Parse(_fakeProxy.ForwardBodies.Single().Body!);
-        document.RootElement.GetProperty("studentIds").EnumerateArray()
-            .Select(element => element.GetString())
-            .Should().ContainInOrder("A", "B");
+        var response = result.Should().BeOfType<ObjectResult>().Subject;
+        response.StatusCode.Should().Be(400);
+        JsonResponse(response.Value).Should().Contain("HOMEWORK_SINGLE_STUDENT_REQUIRED");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
     }
 
     [Fact]
