@@ -87,6 +87,16 @@ Student 地址来自 Consul `StudentService:Url`。跨主机迁移时需要同�
 
 ## 健康检查
 
+For the console page, update both `frontend/nginx.conf` and the deployed
+`conf/nginx.conf`. A rebuilt image cannot override the latter's bind mount.
+Preserve the deployment's real API upstream address, replace the deployed config,
+and recreate Teacher Web to rebind the file. The console index uses `root` with
+`try_files /console/index.html =404`; a file `alias` at `/teacher/console/` returns
+500 on nginx 1.30 even when `nginx -t` passes. Run the
+[staff console HTTP regression](../../../../tests/integration/docs/pre-commit-check.md#staff-console-http-regression)
+before rollout, then check `/teacher/console/` through the deployed public entry
+for HTTP 200, the console document and its `no-store`/`DENY` headers.
+
 - 端点：`/health`（端口 5004）
 
 ## 联调验证

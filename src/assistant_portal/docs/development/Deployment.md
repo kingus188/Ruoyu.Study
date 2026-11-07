@@ -102,6 +102,16 @@ Assistant Portal 必须在 Identity 之后启动（依赖 Identity 签发 Token�
 
 ## 联调验证
 
+For the console page, update both `frontend/nginx.conf` and the deployed
+`conf/nginx.conf`. A rebuilt image cannot override the latter's bind mount.
+Preserve the deployment's real API upstream address, replace the deployed config,
+and recreate Assistant Web to rebind the file. The console index uses `root` with
+`try_files /console/index.html =404`; a file `alias` at `/assistant/console/` returns
+500 on nginx 1.30 even when `nginx -t` passes. Run the
+[staff console HTTP regression](../../../../tests/integration/docs/pre-commit-check.md#staff-console-http-regression)
+before rollout, then check `/assistant/console/` through the deployed public entry
+for HTTP 200, the console document and its `no-store`/`DENY` headers.
+
 部署完成后的服务存活、认证和跨服务业务验证统一见 [`docs/deploy-test/`](../../../../docs/deploy-test/README.md)。生产同构 E2E case 见 [`tests/e2e/`](../../../../tests/e2e/README.md)。
 
 ## Identity AppId/AppSecret 注册
