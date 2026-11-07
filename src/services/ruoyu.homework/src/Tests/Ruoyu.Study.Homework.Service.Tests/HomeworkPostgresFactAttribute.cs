@@ -5,6 +5,7 @@ namespace Ruoyu.Study.Homework.Service.Tests;
 /// <summary>Runs only when <see cref="Variable"/> points at an owned PostgreSQL admin connection.</summary>
 public sealed class HomeworkPostgresFactAttribute : FactAttribute
 {
+    // Historical name from the retired StorageReferences suite, kept so existing setups still work.
     public const string Variable = "HOMEWORK_REFERENCE_TEST_CONNECTION";
 
     public HomeworkPostgresFactAttribute()

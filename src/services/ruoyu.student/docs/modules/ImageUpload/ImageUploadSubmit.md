@@ -23,4 +23,4 @@
 
 现有 `src/Tests/Services/ImageUploadDomainServiceTests.cs` 与仓储测试覆盖创建、SHA-256 去重、按学生查询、分页、删除及 clientHashes 回退。`src/Tests/ImageObjectWritesPostgresTests.cs` 以专属随机 PostgreSQL 15 数据库验证四写入口独立对象键、失败原子性、Save 响应未知、staging 与 postcommit queue/cleanup 保全。命令及专属连接要求见[修订文档验证入口](./UploadRecordRevision.md#消费兼容与验证)。
 
-路径作为大小写敏感的 opaque 对象键交给 Portal、Mistake 与外部 Ruoyu.Admin；旧键保持可读，不要求 DTO 或 storage audit 解析文件名。无 schema/secret/路由迁移。新键提供局部防覆盖，不保证 snapshot/freeze、跨服务 Saga/幂等、全局引用 GC 或零孤儿；不得把保留旧图当作已证明可清理对象。回滚旧二进制重新引入覆盖风险，须关闭编辑/受控维护并保留已有对象与数据库引用。
+路径作为大小写敏感的 opaque 对象键交给 Portal（含管理端）与 Mistake；旧键保持可读，不要求 DTO 解析文件名。无 schema/secret/路由迁移。新键提供局部防覆盖，不保证 snapshot/freeze、跨服务 Saga/幂等、全局引用 GC 或零孤儿；不得把保留旧图当作已证明可清理对象。回滚旧二进制重新引入覆盖风险，须关闭编辑/受控维护并保留已有对象与数据库引用。
