@@ -199,7 +199,6 @@ public sealed class LoginOptionsBoundaryTests
                 ["IdentityService__AppId"] = "teacher-app", ["IdentityService__AppSecret"] = "teacher-secret",
                 ["IdentityService__Authority"] = "http://identity-options.invalid", ["IdentityService__Issuer"] = "http://identity-options.invalid",
                 ["IdentityService__Audience"] = "options-audience", ["IdentityService__RequireHttpsMetadata"] = "false",
-                ["IdentityService__AdminAudience"] = "admin-test", ["IdentityService__AdminApiStrictAudience"] = null,
                 ["PostgreSql__Host"] = "localhost", ["PostgreSql__Port"] = "5432", ["PostgreSql__Username"] = "postgres",
                 ["PostgreSql__Password"] = "synthetic-test-only", ["Database__Name"] = "options_test"
             })

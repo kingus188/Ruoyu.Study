@@ -15,15 +15,6 @@ public sealed class IdentityAuthenticationOptions
     public string? AdminAudience { get; set; }
 
     /// <summary>
-    /// When true the RuoyuAdminApi policy registers only the Admin AppId
-    /// audience scheme, tightening the Teacher/Assistant management window so
-    /// shared-audience tokens are rejected there. Startup snapshot like every
-    /// identity trust setting; the default false keeps the dual-audience
-    /// compatibility window.
-    /// </summary>
-    public bool AdminApiStrictAudience { get; set; }
-
-    /// <summary>
     /// When true the Mistake host requires an authenticated caller (shared
     /// audience scheme or Admin AppId audience scheme) on its /api endpoint
     /// group instead of the default anonymous compatibility window. Startup
@@ -60,19 +51,9 @@ public sealed class IdentityAuthenticationOptions
     }
 
     /// <summary>
-    /// The exact Admin AppId audience accepted by the controlled compatibility
-    /// window, or null when it is not configured. Whitespace-only values count
-    /// as not configured so the admin-audience path fails closed.
-    /// </summary>
-    public string? GetAdminAudience()
-    {
-        return string.IsNullOrWhiteSpace(AdminAudience) ? null : AdminAudience.Trim();
-    }
-
-    /// <summary>
     /// Every accepted administrator audience. <see cref="AdminAudience"/> may list several
-    /// application ids separated by commas, semicolons or whitespace: Ruoyu.Admin's ADMIN
-    /// application and the Portal administration consoles (ADR-0030). Each still has to
+    /// application ids separated by commas, semicolons or whitespace: the Portal
+    /// administration consoles that forward their administrator's token (ADR-0030). Each still has to
     /// match exactly. Empty when not configured, so the admin-audience path fails closed.
     /// </summary>
     public IReadOnlyList<string> GetAdminAudiences()

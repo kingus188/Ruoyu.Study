@@ -88,7 +88,7 @@ The repository uses a multi-context model and does not create a root `CONTEXT.md
 | Quaestura (moved out) | [github.com/philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura/blob/main/docs/README.md) |
 | Lexarbor (moved out) | [github.com/philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) |
 | Doctheca (moved out) | [github.com/philfanzhou/Doctheca](https://github.com/philfanzhou/Doctheca/blob/main/docs/README.md) |
-| Ruoyu.Admin (moved out) | [github.com/philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin/blob/main/docs/README.md) |
+| Ruoyu.Admin (moved out, retired by ADR-0030) | [github.com/philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin/blob/main/docs/README.md) |
 | Teacher Portal | `src/teacher_portal/docs/README.md` |
 | User Portal | `src/user_portal/docs/README.md` |
 | Assistant Portal | `src/assistant_portal/docs/README.md` |

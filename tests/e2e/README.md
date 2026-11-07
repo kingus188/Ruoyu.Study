@@ -67,7 +67,7 @@ Worker case 保留精确自有上传 ID、原历史和返回记录，输出 `RET
 
 ## 可选管理端 case04
 
-case04 通过 User Portal 管理端（[ADR-0030](../../docs/adr/0030-portal-hosted-administration.md)，替代将要停用的 Ruoyu.Admin）创建学生并绑定账号。仅主动选择 case04 时才需要管理端的服务端会话，并准备当前无绑定学生的测试账号；case 不代删既有绑定。其他 case 不需要 `E2E_CONSOLE_*`。
+case04 通过 User Portal 管理端（[ADR-0030](../../docs/adr/0030-portal-hosted-administration.md)，替代已停用的 Ruoyu.Admin）创建学生并绑定账号。仅主动选择 case04 时才需要管理端的服务端会话，并准备当前无绑定学生的测试账号；case 不代删既有绑定。其他 case 不需要 `E2E_CONSOLE_*`。
 
 ```bash
 export E2E_BASE_URL=http://192.168.55.10

@@ -32,9 +32,9 @@ class MistakeAdminAudience(unittest.TestCase):
         self.assertEqual([], self.audience(args))
 
     def test_listed_audiences_pass_as_one_argument(self):
-        result, args = self.run_start({"MISTAKE_ADMIN_AUDIENCES": "admin-app user-console-app"})
+        result, args = self.run_start({"MISTAKE_ADMIN_AUDIENCES": "user-console-app teacher-console-app"})
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(["IdentityService__AdminAudience=admin-app user-console-app"], self.audience(args))
+        self.assertEqual(["IdentityService__AdminAudience=user-console-app teacher-console-app"], self.audience(args))
         self.assertEqual("-e", args[args.index(self.audience(args)[0]) - 1])
         self.assertTrue(args[-1].startswith("ruoyu.study.mistake:"), args[-1])
 

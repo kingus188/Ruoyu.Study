@@ -104,7 +104,6 @@ CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_study_homework;
 CREATE DATABASE ruoyu_teacher;
 CREATE DATABASE ruoyu_assistant;
-CREATE DATABASE ruoyu_admin;
 SQL
 ```
 
@@ -179,13 +178,13 @@ bash src/user_portal/start-api.sh &
 bash src/assistant_portal/start-api.sh &
 ```
 
-Admin Portal 已于 ADR-0010 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，不在本仓库构建。测试环境直接拉取其 CI 的 GHCR 官方镜像：`docs/deploy-test/scripts/rebuild-and-test.sh` 默认解析 `ghcr.io/philfanzhou/ruoyu.admin:latest` 并启动（`RUOYU_ADMIN_IMAGE` 可固定版本）；镜像不可用时脚本降级为警告并跳过，此时 **E2E 整套用例都会失败**——所有 case 都以 Admin API 为准备与断言通道。
+Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用，测试环境不再部署它：`rebuild-and-test.sh` 不再启动 `ruoyu-admin`（若旧部署留有该容器，Phase 1 会将其删除），也不再创建 `ruoyu_admin` 数据库（既有库不删除，去留由运维决定）。管理功能改由各 Portal 的管理端提供（`/console/`、`/teacher/console/`、`/assistant/console/`），E2E 的管理员通道是 User Portal 管理端（见 `tests/e2e/README.md`）。
 
 Lexarbor（原 Vocabulary，外部依赖，IKKT4R）同样不在本仓库构建：`rebuild-and-test.sh` 的 3.2b 节默认拉取 `ghcr.io/philfanzhou/lexarbor:latest` 并启动（`LEXARBOR_IMAGE` 可固定版本；容器名 `lexarbor`，5008 → 5008，数据目录 `data/lexarbor` owner-only 挂载）。镜像不可用或 `/health/ready` 失败只告警不阻断其他服务。其 `LEXARBOR` SignaCore 应用由 `register-apps.sh` 注册/校验（Confidential Code 客户端、PerApplication 受众、精确私网 HTTP 回调）；首次部署后经 SignaCore 托管登录其管理端导入词书，生产部署必须改用 HTTPS 回调——详见 [`README.md`](./README.md) 的「Lexarbor 部署」。
 
-> ✅ **N2 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`。
+> ✅ **N2 已修复**（历史记录，Ruoyu.Admin 已停用）：原 `admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`。
 
-> ✅ **N3 已修复**（历史记录，修复现位于 Ruoyu.Admin 仓库）：原 `Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
+> ✅ **N3 已修复**（历史记录，Ruoyu.Admin 已停用）：原 `Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
 
 ### 3.4 注册并校验 Portal 与 DocLibrary App
 
@@ -233,7 +232,7 @@ bash src/assistant_portal/start-web.sh &
 ### 4.1 宿主机直达端口
 
 ```bash
-for port in 5002 8500 9200 8333 5020 8001 8002 8003; do
+for port in 5002 8500 9200 8333 8001 8002 8003; do
   code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:$port/ 2>/dev/null || echo "000")
   echo "localhost:$port/ -> HTTP $code"
 done
@@ -321,7 +320,6 @@ bash tests/e2e/run.sh
 
 | 服务 | 宿主机端口 | 容器内端口 |
 |------|-----------|-----------|
-| Admin Portal（外部部署，GHCR 镜像） | 5020 | 5020 |
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
 **局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、Lexarbor 5008（外部依赖）、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
@@ -386,8 +384,8 @@ curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 
 | # | 问题 | 修复状态 |
 |---|------|---------|
-| N2 | Admin Portal start.sh 用错配置键名 | ✅ 已代码修复（`StudentGrpcService__Address`→`StudentService__Url`） |
-| N3 | Admin Portal OssAuditRecords 表缺失 | ✅ 已代码修复（Program.cs 补全 switch case） |
+| N2 | Admin Portal start.sh 用错配置键名 | ✅ 已代码修复（`StudentGrpcService__Address`→`StudentService__Url`）；Ruoyu.Admin 已停用 |
+| N3 | Admin Portal OssAuditRecords 表缺失 | ✅ 已代码修复（Program.cs 补全 switch case）；Ruoyu.Admin 已停用 |
 | N4 | Docker Root Dir 不在 /mnt/data1 | 未修复（运维项） |
 | N5 | Identity 需 AutoMigrate=true | ✅ 已代码修复（start.sh 默认 true） |
 | N6 | Homework/DocLibrary 表未自动创建 | ✅ 已代码修复（DatabaseInitializer 拓扑排序） |

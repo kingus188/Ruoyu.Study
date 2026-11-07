@@ -21,8 +21,8 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | 脚本 | 作用 |
 |------|------|
 | [start-oidc-tls-proxy.sh](./start-oidc-tls-proxy.sh) | 独立Identity/Admin TLS入口；owner/证书校验、幂等、取消恢复、rollback/stop，见[运行合同](../OIDC-TLS.md) |
-| [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务（含外部依赖 StructaDoc、Lexarbor 与外部消费方 Ruoyu.Admin 的单容器部署） |
-| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/Admin/DocLibrary/Lexarbor 六个 SignaCore App、回调、短信策略和 audience 策略；PerApplication 应用按固定顺序收敛 OIDC 客户端。创建必须显式授权。其中 DocLibrary App 供已迁出的外部仓库 Doctheca（ADR-0012）在测试环境登录使用；Lexarbor App（IKKT4R，Confidential Code 客户端、PerApplication 受众、精确回调）供外部依赖 Lexarbor 的管理端托管登录使用，见 [../README.md](../README.md) |
+| [rebuild-and-test.sh](./rebuild-and-test.sh) | 重建镜像并按依赖顺序启动业务服务（含外部依赖 StructaDoc、Lexarbor 的单容器部署；已停用的 Ruoyu.Admin 不再部署，遗留的 `ruoyu-admin` 容器会被删除） |
+| [register-apps.sh](./register-apps.sh) | 幂等校验 User/Teacher/Assistant/DocLibrary/Lexarbor 五个 SignaCore App 与已配置回调的 Portal 管理端 App、回调、短信策略和 audience 策略（已停用的 Ruoyu.Admin `ADMIN` 应用不再校验或交接，ADR-0030）；PerApplication 应用按固定顺序收敛 OIDC 客户端。创建必须显式授权。其中 DocLibrary App 供已迁出的外部仓库 Doctheca（ADR-0012）在测试环境登录使用；Lexarbor App（IKKT4R，Confidential Code 客户端、PerApplication 受众、精确回调）供外部依赖 Lexarbor 的管理端托管登录使用，见 [../README.md](../README.md) |
 
 部署完成后，配置测试账号并运行 E2E：
 

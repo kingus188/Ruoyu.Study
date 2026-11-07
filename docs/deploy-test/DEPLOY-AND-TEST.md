@@ -37,7 +37,6 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 
 | 服务 | 地址 |
 |------|------|
-| Admin Portal（外部部署，GHCR 镜像） | `http://192.168.55.10:5020` |
 | User Portal API | `http://192.168.55.10:5003` |
 | Teacher Portal API | `http://192.168.55.10:5004` |
 | Identity | `http://192.168.55.10:5002` |
@@ -51,7 +50,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 先做只读健康检查：
 
 ```bash
-for port in 5002 5003 5004 5005 5007 5008 5020 8333 8500; do
+for port in 5002 5003 5004 5005 5007 5008 8333 8500; do
   curl -sS -o /dev/null -w "192.168.55.10:$port -> %{http_code}\n" \
     --max-time 5 "http://192.168.55.10:$port/" || true
 done

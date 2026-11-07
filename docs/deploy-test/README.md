@@ -47,7 +47,6 @@ export TEACHER_SMS_PROFILE_KEY='...'
 export ASSISTANT_SMS_PROFILE_KEY='...'
 export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
 export ASSISTANT_CALLBACK_URL=https://assistant.test.ruoyu.study/api/auth/callback
-export ADMIN_CALLBACK_URL=https://admin.test.ruoyu.study/api/auth/callback
 # Lexarbor（外部依赖，IKKT4R）：SignaCore Confidential Code 客户端的精确回调，
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
 export LEXARBOR_REDIRECT_URIS='http://192.168.55.10:5008/admin/auth/callback'
@@ -71,8 +70,6 @@ export IDENTITY_APP_ID_TEACHER='...'
 export IDENTITY_APP_SECRET_TEACHER='...'
 export IDENTITY_APP_ID_ASSISTANT='...'
 export IDENTITY_APP_SECRET_ASSISTANT='...'
-export IDENTITY_APP_ID_ADMIN='...'
-export IDENTITY_APP_SECRET_ADMIN='...'
 export IDENTITY_APP_ID_DOCLIBRARY='...'
 export IDENTITY_APP_SECRET_DOCLIBRARY='...'
 export IDENTITY_APP_ID_LEXARBOR='...'
@@ -107,15 +104,15 @@ User Portal can call a separately deployed AI Tutor public web endpoint. Export 
 
 SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可访问的宿主机目录。首次没有 `signacore.bootstrap.json` 时，脚本保留 live-but-not-ready 容器并停止启动下游；运维通过 SignaCore 页面使用日志中一次性 bootstrap code 创建数据库连接与内联 `MasterKey`，再完成应用设置。bootstrap 文件不得进入仓库，必须与业务数据库一起备份。
 
-测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。应用注册脚本使用 SignaCore 0.1.16 的管理 Bearer 会话：带固定 `X-ServiceMantle-Request: 1` 请求 `/api/admin/session/bearer/login`，后续管理请求带 Bearer，读取 `/management/v1/settings` 的 `values` 中规范化键 `jwt.issuer` / `jwt.audience` 校验信任配置。会话凭据仅保存在进程内存，通过匿名管道交给 curl；成功、失败或信号退出时尝试撤销会话并删除权限受控的临时目录，撤销失败会告警并丢弃本地凭据。四个 Portal 与 DocLibrary 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
+测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。应用注册脚本使用 SignaCore 0.1.16 的管理 Bearer 会话：带固定 `X-ServiceMantle-Request: 1` 请求 `/api/admin/session/bearer/login`，后续管理请求带 Bearer，读取 `/management/v1/settings` 的 `values` 中规范化键 `jwt.issuer` / `jwt.audience` 校验信任配置。会话凭据仅保存在进程内存，通过匿名管道交给 curl；成功、失败或信号退出时尝试撤销会话并删除权限受控的临时目录，撤销失败会告警并丢弃本地凭据。各 Portal、DocLibrary 与 Lexarbor 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
 
-四个 Portal 与 DocLibrary 使用五个独立应用。其中 `ADMIN` 应用的消费方已于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**两者的应用注册仍由本仓库的 `register-apps.sh` 负责**：它们是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN` 与 `IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给对应外部仓库的 `start.sh`（或 `rebuild-and-test.sh` 的 `docker run`）。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher、Assistant、Admin 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 按[下方命令契约](#portal-sms-policy-command)逐应用显式指定，AudienceMode 保持 `Shared`。
+User、Teacher、Assistant 三个 Portal 与 DocLibrary 各使用一个独立应用。Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：`register-apps.sh` 不再校验、创建或交接 `ADMIN` 应用，也不改动 SignaCore 中已有的 `ADMIN` 注册，是否在 SignaCore 中停用或删除它由运维决定。`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**它的应用注册仍由本仓库的 `register-apps.sh` 负责**：它是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给外部仓库的 `start.sh`。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher、Assistant 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 按[下方命令契约](#portal-sms-policy-command)逐应用显式指定，AudienceMode 保持 `Shared`。
 
 ## Portal SMS policy command
 
 `register-apps.sh` requires an explicit `USER_SMS_LOGIN_MODE`, `TEACHER_SMS_LOGIN_MODE` and `ASSISTANT_SMS_LOGIN_MODE`. Each accepts exactly `Disabled`, `ManualApproval` or `AutoProvision`. Each enabled mode still requires its corresponding non-whitespace `*_SMS_PROFILE_KEY`; `Disabled` permits an unset/empty profile. Supplied profile keys are trimmed with SignaCore's whitespace rules, preserving case; an empty normalized profile is sent as JSON null. Unknown keys fail when SignaCore rejects the write. This helper retains its stricter enabled-profile requirement even though SignaCore can support separate bypass-phone deployments without a profile.
 
-For each of these three applications, the command writes the requested policy, including `Disabled`, and immediately reads the fresh application list to verify the actual `smsLoginMode` and `smsProfileKey`. A failed write/read, malformed response, missing/duplicate application or mismatched mode/profile stops the command. Its existing Admin/DocLibrary/Lexarbor callback, audience and OIDC operations remain in place; this path adds no SMS-policy writes for those applications. Existing AppIds/AppSecrets must be reused from the deployment secret store, with app creation opt-in left unset. Use the protected credential handoff path described above, copy any new credentials into the secret store and securely remove that file after use.
+For each of these three applications, the command writes the requested policy, including `Disabled`, and immediately reads the fresh application list to verify the actual `smsLoginMode` and `smsProfileKey`. A failed write/read, malformed response, missing/duplicate application or mismatched mode/profile stops the command. Its existing DocLibrary, Lexarbor and console callback, audience and OIDC operations remain in place; this path adds no SMS-policy writes for those applications. Existing AppIds/AppSecrets must be reused from the deployment secret store, with app creation opt-in left unset. Use the protected credential handoff path described above, copy any new credentials into the secret store and securely remove that file after use.
 
 Before disabling SMS, an operator must verify that affected accounts already have working passwords. For Teacher and Assistant, also verify the existing staff membership is linked to the same SignaCore `userId` used by password login. The command neither provisions passwords nor maps usernames to identities. Deploy a compatible SignaCore provider first, then the Portal backends that expose login options and the disabled-SMS reason, then the corresponding frontends. Verify password login on those deployed versions before deliberately switching policy; merging this helper alone does not deploy those runtime changes or authorize a live switch.
 
@@ -144,7 +141,7 @@ SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidenti
 
 数据与备份：Lexarbor 自持 SQLite（`/app/data` 内 `vocabulary.db`）与 Data Protection 根密钥文件（`/app/data/data-protection-root-key`，owner-only）。两者必须按 [Lexarbor Deployment.md](https://github.com/philfanzhou/Lexarbor/blob/main/docs/development/Deployment.md) 的 "Database" 与 "Data Protection key storage" 一致性要求一起备份、分开存放（停写后复制或使用 SQLite 在线备份；丢失根密钥只使管理员会话失效，词书数据不受影响）。回滚 = 删除 `lexarbor` 容器与脚本 3.2b 节，`data/lexarbor` 目录可保留。
 
-**Admin 受众迁移顺序（IKJ8MO，兼容窗口 IKJ8PJ + 切换 IKJCMI）**：迁移由同一脚本 `register-apps.sh` 的参数表达为两步运行，先窗口后切换。第一步（兼容窗口）：Teacher Portal 与 Assistant Portal 以 `IDENTITY_ADMIN_APP_ID=<IDENTITY_APP_ID_ADMIN>` 启动——`rebuild-and-test.sh` 在 source 凭据文件后自动传递，两个 `start-api.sh` 将其映射为容器环境 `IdentityService__AdminAudience`（为空则不传，Portal 失败关闭行为不变）——它们的管理端（Ruoyu.Admin 代理的 `api/admin/*`）进入同时接受共享受众与 Admin AppId 受众的兼容窗口，普通业务端点不受影响。第二步（切换）：`ADMIN_AUDIENCE_MODE=PerApplication ADMIN_REDIRECT_URIS='<空格分隔的 HTTPS Redirect URI>' [ADMIN_POST_LOGOUT_URIS='<可选 PostLogout URI>']` 运行 `register-apps.sh`，脚本按固定顺序收敛：先注册缺失 URI（code flow 关闭期间），再翻转受众为 PerApplication，再启用 Confidential 授权码策略（openid+profile、无 refresh token），最后按注册 id 删除多余 URI；重复运行幂等（读现状做差集，不重放已注册 URI），URI 被 SignaCore 拒绝（非 HTTPS、localhost、超长等）时脚本在受众翻转前显式失败，不产生半切换。回滚：改回 `ADMIN_AUDIENCE_MODE=Shared` 重跑（只翻转受众，URI 与策略保留为惰性注册）；回退 Shared 且授权码仍启用期间，SignaCore 以 400 冻结 URI 增删，逃生门是恢复 `PerApplication` 或先经 oidc-policy 关闭授权码（`allowAuthorizationCode=false`）。Redirect URI 必须精确且 HTTPS（Production 拒绝 http 与 localhost），生产同构测试环境对应 Ruoyu.Admin 的实际回调地址。第三步（收紧，IKJE0J 已实现、启用时点属父项）：跨服务 E2E 通过且旧共享 admin 令牌过期后，以 `IDENTITY_ADMIN_API_STRICT=true`（或任何非空值）重启两个 Portal——`rebuild-and-test.sh` 按条件透传 `IDENTITY_ADMIN_API_STRICT`（默认不传），两个 `start-api.sh` 将其映射为容器环境 `IdentityService__AdminApiStrictAudience`——管理端进入只接受 Admin AppId 受众的收紧模式，共享受众令牌一律 401，普通业务端点不受影响；`true` 且 `IDENTITY_ADMIN_APP_ID` 为空时 Portal 启动显式失败（`OptionsValidationException`，消息只含配置键）。收紧回滚：去掉 `IDENTITY_ADMIN_API_STRICT`（或置 `false`）重启即恢复双受众窗口；收紧与回滚都是启动快照。两个 Portal 的启动日志只记录 `AdminAudienceConfigured` 与 `AdminApiStrictAudience` 两个布尔值，受众值不进入日志。
+**Admin 受众迁移（IKJ8MO / IKJ8PJ / IKJCMI / IKJE0J）已结束**：Ruoyu.Admin 按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 第 3 步停用，Teacher Portal 与 Assistant Portal 只供 Ruoyu.Admin 调用的 `api/admin/*` 管理端点、`IDENTITY_ADMIN_APP_ID` / `IDENTITY_ADMIN_API_STRICT` 部署输入与 `IdentityService:AdminApiStrictAudience` 收紧开关均已删除，`register-apps.sh` 不再收敛 `ADMIN` 应用。教师与助教的管理改由各 Portal 管理端完成（见下文与各 Portal 的 `docs/modules/AdminConsole.md`）；迁移过程见 git 历史。
 
 ## Mistake strict 启用前置（IKIZY0 切片③）
 
@@ -157,17 +154,16 @@ Mistake 的 `/api` 认证由两个启动快照开关控制（详见 [Mistake Dep
 | `Authority` | 非空绝对 HTTP(S) URI；JWKS 经该 Authority 的 OIDC 发现获取 |
 | `Issuer` | 非空绝对 HTTP(S) URI，与签发方 `jwt.issuer` 一致；可用 `AdditionalValidIssuers` 声明兼容窗口 |
 | `Audience` | 非空；共享受众（如 `QuantumZhou.microservices`） |
-| `AdminAudience` | 可选；精确等于 SignaCore `ADMIN` 应用 AppId（Mistake 另列各 Portal 管理端应用，空白或逗号分隔，见 ADR-0030），供 Admin AppId 受众 scheme 验证 Ruoyu.Admin 的服务端会话 Bearer；未配置时代码回退读取环境变量 `IDENTITY_APP_ID_ADMIN`。缺省时该 scheme 拒绝一切令牌（fail closed），strict 本身仍可经共享受众 scheme 工作 |
+| `AdminAudience` | 可选；调用 Mistake 的 Portal 管理端应用 AppId（User Portal 与 Teacher Portal 管理端，逗号、分号或空白分隔，见 ADR-0030），供管理员受众 scheme 验证管理端转发的管理员访问令牌；部署上由 `rebuild-and-test.sh` 的 `MISTAKE_ADMIN_AUDIENCES` 组成。缺省时该 scheme 拒绝一切令牌（fail closed），strict 本身仍可经共享受众 scheme 工作 |
 | `RequireHttpsMetadata` | Authority/Issuer 为 HTTP 时必须显式 false |
 | `ClockSkewSeconds` | 0–300 |
 
 演练前置核对清单（2026-10-08 在 55.10 核验，均属部署动作，不由代码切片解除）：
 
 1. **Mistake 镜像**：已满足。55.10 当前 Ruoyu.Study 服务镜像 `20261008` 构建自 master `90e6334c`，包含 IKJEIC/IKJEPZ 开关代码。Ruoyu.Study 自有镜像不受 55.10「GitHub 项目只用官方版本」规则约束，由本仓库自行构建部署。
-2. **SignaCore `ADMIN` 应用受众**：55.10 当前 `audience_mode=Shared`（app_registrations 表实测），需按上文 IKJ8MO 第二步以 `ADMIN_AUDIENCE_MODE=PerApplication` 收敛，使 Admin 会话访问令牌 `aud` 变为 Admin AppId。
-3. **Ruoyu.Admin 官方版本**：会话令牌 Bearer 转发（`MistakeSessionHandler`）已包含在 2026-10-08 发布的官方 `0.1.2`；55.10 当前仍是 `0.1.2-rc.2`，它对 Mistake 不携带任何 Authorization（代码核实：其 `AddMistakeHttpClient` 仅设置 BaseAddress），需升级到 `0.1.2`。
-4. **跨服务联测与真实环境演练**：由父项切片③在上述前置满足后执行；启用顺序=先补齐信任配置、再置 strict=true 重启、观察启动快照日志后按矩阵验证。
-5. **回滚**：把两开关置 false（或移除键）后重启即可，无数据库或 schema 迁移；回滚不影响 `Mistake:Source*` 之外的持久数据。
+2. **管理员受众**：Ruoyu.Admin 已按 ADR-0030 停用，原「`ADMIN` 应用 PerApplication 收敛」与「Ruoyu.Admin 升级到 `0.1.2`」两项前置随之作废。Mistake 的 `AdminAudience` 改为列出 User Portal 与 Teacher Portal 管理端应用（见上表）。
+3. **跨服务联测与真实环境演练**：由父项切片③在上述前置满足后执行；启用顺序=先补齐信任配置、再置 strict=true 重启、观察启动快照日志后按矩阵验证。
+4. **回滚**：把两开关置 false（或移除键）后重启即可，无数据库或 schema 迁移；回滚不影响 `Mistake:Source*` 之外的持久数据。
 
 ## 测试环境作业图片存储
 

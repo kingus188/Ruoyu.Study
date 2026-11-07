@@ -61,19 +61,16 @@ Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模
 
 ### 管理端助教列表分页
 
-`GET /api/admin/assistants` 接受 `keyword?`、`subject?`、`page=1`、`pageSize=20`。`pageSize` 限制在 1-100；`AssistantDbService.GetAssistantsPage` 在数据库 `IQueryable` 上按 userId、phone、username 和 subject 过滤，计算过滤后的 `total`，再按创建顺序稳定倒序执行 `Skip/Take`。响应固定为：
+管理端 `GET /assistant/api/console/assistants` 接受 `keyword?`、`subject?`、`page=1`、`pageSize=20`。`pageSize` 限制在 1-100；`AssistantDbService.GetAssistantsPage` 在数据库 `IQueryable` 上按 userId、phone、username 和 subject 过滤，计算过滤后的 `total`，再按创建顺序稳定倒序执行 `Skip/Take`。响应固定为：
 
 ```json
 {
   "success": true,
-  "data": [],
-  "total": 0,
-  "page": 1,
-  "pageSize": 20
+  "data": { "items": [], "total": 0, "page": 1, "pageSize": 20 }
 }
 ```
 
-Admin Portal 前端只渲染服务端返回的当前页，不允许先加载全表再做前端切片或仅对当前页筛选。
+管理端前端只渲染服务端返回的当前页，不允许先加载全表再做前端切片或仅对当前页筛选。
 
 ## 端口与数据库
 

@@ -67,12 +67,12 @@
   - `OpenSearch:Url`
   - `Loki:Uri`
 - `config/ruoyu/service-endpoints.json`
-  - `IdentityService:Authority` / `IdentityService:Audience` / `IdentityService:RequireHttpsMetadata`（JWT 验证 + admin portal HTTP 代理共用 Authority；AppId/AppSecret 为敏感凭据,保留在各 portal 的 start.sh）
+  - `IdentityService:Authority` / `IdentityService:Audience` / `IdentityService:RequireHttpsMetadata`（JWT 验证；AppId/AppSecret 为敏感凭据,保留在各 portal 的 start.sh）
   - `StudentService:Url`
   - `MistakeService:Url`
   - `HomeworkService:Url`
-  - `TeacherPortal:Url`（user_portal check-teacher + Ruoyu.Admin HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
-  - `AssistantPortal:Url`（Ruoyu.Admin HTTP 代理；AdminApiKey 为敏感凭据,保留在 Ruoyu.Admin start.sh）
+  - `TeacherPortal:Url`（user_portal check-teacher；AdminApiKey 为敏感凭据,保留在消费者 start.sh）
+  - `AssistantPortal:Url`（原 Ruoyu.Admin HTTP 代理使用；Ruoyu.Admin 已按 ADR-0030 停用，当前无消费方）
   - `DocLibraryService:Url`（assistant_portal 消费的规划占位；原 DocLibrary 已迁出为外部仓库 Doctheca，ADR-0012，模块未实现）
   - `QuestionBankService:Url`（assistant_portal 消费的规划占位；原 QuestionBank 已迁出为外部仓库 Quaestura，模块未实现，该键当前指向不存在的服务）
   - `StructaDoc:BaseUrl`（原 doclibrary 调用外部 StructaDoc 解析服务；doclibrary 已迁出为 Doctheca，ADR-0012，该键现由外部 Doctheca 消费。`StructaDoc:ApiKey` 为敏感凭据，保留在 Doctheca start.sh 环境变量注入）

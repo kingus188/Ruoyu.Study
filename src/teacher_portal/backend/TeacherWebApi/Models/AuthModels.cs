@@ -45,52 +45,6 @@ public class TeacherUserInfo
     public bool HasSubjects => Subjects.Count > 0;
 }
 
-public class AddTeacherRequest
-{
-    public string Phone { get; set; } = string.Empty;
-    public string? Username { get; set; }
-    public List<int> Subjects { get; set; } = [];
-}
-
-public class AddTeacherByUserIdRequest
-{
-    public string UserId { get; set; } = string.Empty;
-    public string? Phone { get; set; }
-    public string? Username { get; set; }
-    public List<int> Subjects { get; set; } = [];
-}
-
-public class GrantTeacherRequest
-{
-    public List<int> Subjects { get; set; } = [];
-}
-
-public class SetSubjectsRequest
-{
-    public List<int> Subjects { get; set; } = [];
-}
-
-public record IdentityUserItem(
-    string UserId,
-    string Username,
-    string Phone,
-    string DisplayName,
-    bool IsActive,
-    bool IsTeacher);
-
-public record GatewaySearchResponse(
-    List<GatewayUserItem>? Items,
-    int Total,
-    int Page,
-    int PageSize);
-
-public record GatewayUserItem(
-    string UserId,
-    string Username,
-    string Phone,
-    string DisplayName,
-    bool IsActive);
-
 public class PendingRecordItem
 {
     public string Id { get; set; } = string.Empty;

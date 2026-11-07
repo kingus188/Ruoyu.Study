@@ -10,32 +10,9 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
-IDENTITY_ADMIN_APP_ID="${IDENTITY_ADMIN_APP_ID:-}"
-IDENTITY_ADMIN_API_STRICT="${IDENTITY_ADMIN_API_STRICT:-}"
 : "${IDENTITY_APP_ID:?IDENTITY_APP_ID must come from the Teacher Portal deployment secret}"
 : "${IDENTITY_APP_SECRET:?IDENTITY_APP_SECRET must come from the Teacher Portal deployment secret}"
 echo "Using Teacher Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_APP_ID: -4}"
-
-# Optional compatibility-window input (IKJ8MO/IKJCMI): the ADMIN application's AppId
-# becomes the additional accepted management audience (IdentityService:AdminAudience) for
-# the Ruoyu.Admin-proxied admin endpoints. Empty keeps the portal fail-closed, matching a
-# pre-window deployment; the value itself never reaches the logs.
-ADMIN_AUDIENCE_ENV_ARGS=()
-if [ -n "$IDENTITY_ADMIN_APP_ID" ]; then
-    echo "Admin audience compatibility window enabled for admin endpoints"
-    ADMIN_AUDIENCE_ENV_ARGS+=(-e "IdentityService__AdminAudience=${IDENTITY_ADMIN_APP_ID}")
-fi
-
-# Optional tightening switch (IKJE0J): a non-empty IDENTITY_ADMIN_API_STRICT maps to
-# IdentityService__AdminApiStrictAudience so the admin endpoints accept only the Admin
-# AppId audience. Empty keeps the dual-audience window; boolean semantics (and startup
-# failure on invalid values) are decided by .NET configuration binding, the raw value
-# is forwarded untouched and never reaches the logs.
-ADMIN_STRICT_ENV_ARGS=()
-if [ -n "$IDENTITY_ADMIN_API_STRICT" ]; then
-    echo "Admin audience strict mode requested for admin endpoints"
-    ADMIN_STRICT_ENV_ARGS+=(-e "IdentityService__AdminApiStrictAudience=${IDENTITY_ADMIN_API_STRICT}")
-fi
 
 # Administration console (ADR-0030): its own SignaCore application, with its callback under
 # /teacher/api/console/auth/callback. All values are optional; without a client the Portal
@@ -86,8 +63,6 @@ docker run -d \
   -e Database__Name="${DB_NAME}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  ${ADMIN_AUDIENCE_ENV_ARGS[@]+"${ADMIN_AUDIENCE_ENV_ARGS[@]}"} \
-  ${ADMIN_STRICT_ENV_ARGS[@]+"${ADMIN_STRICT_ENV_ARGS[@]}"} \
   ${console_args[@]+"${console_args[@]}"} \
   ${LOGIN_QUOTE_AI_ARGS[@]+"${LOGIN_QUOTE_AI_ARGS[@]}"} \
   "$IMAGE_NAME"

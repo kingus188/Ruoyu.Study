@@ -27,23 +27,9 @@
 | GET | `/api/auth/me` | JWT | 当前用户信息（含 subjects + students） |
 | GET | `/api/auth/check-assistant` | X-Admin-Key | 远程查询是否助教（query: userId/phone） |
 
-### 管理端点（AdminController，全部 X-Admin-Key 鉴权）
+### 管理端点
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/admin/assistants` | 列出所有助教（含 subjects） |
-| POST | `/api/admin/assistants` | 按手机号添加助教（含初始 subjects） |
-| POST | `/api/admin/assistants/by-user` | 按 UserId 添加助教（支持绑定已有手机号记录） |
-| DELETE | `/api/admin/assistants/by-user/{userId}` | 按 UserId 删除助教 |
-| DELETE | `/api/admin/assistants/{phone}` | 按手机号删除助教 |
-| GET | `/api/admin/identity-users` | 调 Identity 网关搜索用户，附带 `isAssistant` 标记 |
-| POST | `/api/admin/identity-users/{userId}/grant-assistant` | 给 Identity 用户授予 assistant 角色 |
-| POST | `/api/admin/identity-users/{userId}/revoke-assistant` | 撤销 assistant 角色 |
-| GET | `/api/admin/assistants/{userId}/subjects` | 获取助教学科列表 |
-| PUT | `/api/admin/assistants/{userId}/subjects` | 全量替换助教学科 |
-| POST | `/api/admin/assistants/{userId}/subjects/{subject}` | 增加单个学科 |
-| DELETE | `/api/admin/assistants/{userId}/subjects/{subject}` | 删除单个学科 |
-| GET | `/api/admin/available-subjects` | 返回 1-9 学科静态枚举 |
+管理员通过本 Portal 的管理端（`/assistant/console/`，SignaCore 托管登录，ADR-0030）管理助教与登录页激励语，路由在 `/assistant/api/console/*`，见 [AdminConsole](../modules/AdminConsole.md)。原先只供 Ruoyu.Admin 调用的 `/api/admin/*` 助教管理端点已随 Ruoyu.Admin 停用删除。
 
 ### 业务端点
 

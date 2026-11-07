@@ -205,7 +205,7 @@ public class EnumOptionsSettings
 历史上 `PortalAdminAuthControllerBase` 提供 `ValidateAdminRequest()`（读取 `Admin:ApiKey` + 比较 `X-Admin-Key` 请求头），作为 teacher/assistant `AdminController` 和 `PortalSsoControllerBase.CheckRoleCore` 的认证方式。
 
 该机制已随 JWT 集成而废弃：
-- teacher/assistant 的 `/api/admin/*` 端点改为 `[Authorize(Roles="admin")]`，依赖 Identity 签发的 JWT（通过 Ruoyu.Admin 的 callback 注入 `role:admin`）
+- teacher/assistant 的 `/api/admin/*` 管理端点曾改为 `[Authorize(Roles="admin")]`、只供 Ruoyu.Admin 调用；它们已随 Ruoyu.Admin 停用删除（ADR-0030），教师与助教管理改由各 Portal 管理端完成
 - `check-teacher` / `check-assistant` 改为 `[Authorize]`（任意已认证用户），由调用方（user_portal / assistant_portal）透传 JWT
 - `PortalAdminAuthControllerBase` 已删除；`PortalSsoControllerBase` 不再继承它，直接继承 `ControllerBase`
 
