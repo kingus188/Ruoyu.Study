@@ -217,7 +217,7 @@
       <div class="form-section task-specific-section">
         <div class="section-label">
           <span>截止日期（可选）</span>
-          <span class="section-hint">截止至当日 24:00</span>
+          <span class="section-hint">当天 23:59 截止</span>
         </div>
         <input
           v-model="deadline"

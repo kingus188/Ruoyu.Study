@@ -158,22 +158,39 @@ function formNodes(node) {
   return [node, ...formNodes(children)]
 }
 
-test('normal editor visibly exposes date and time, saves changes and can remove a deadline', async () => {
-  const c = component(teacher('HomeworkAssignmentActions'), vue.reactive({ homework: homework({ deadline: '2026-11-12T12:15:32.123+08:00' }) }))
+test('submitted normal homework keeps an editable date-only deadline, saves the local day end and can clear it', async () => {
+  const originalDeadline = '2026-11-12T12:15:32.123+08:00'
+  const c = component(teacher('HomeworkAssignmentActions'), vue.reactive({ homework: homework({
+    deadline: originalDeadline, hasSubmissions: true, canDelete: false, status: 2,
+  }) }))
   c.ui.openEdit()
   const input = formNodes(c.render()).find(node => node.type === 'input' && node.props.name === 'deadline')
-  assert.equal(input.props.type, 'datetime-local')
+  assert.equal(input.props.type, 'date')
   assert.equal(input.props.disabled, false)
-  assert.equal(new Date(c.ui.deadline.value).getTime(), new Date('2026-11-12T12:15:00+08:00').getTime())
+  const localDeadline = new Date(originalDeadline)
+  assert.equal(c.ui.deadline.value, `${localDeadline.getFullYear()}-${String(localDeadline.getMonth() + 1).padStart(2, '0')}-${String(localDeadline.getDate()).padStart(2, '0')}`)
+  assert.equal(c.ui.canSave.value, true)
   c.ui.title.value = 'Keep exact seconds'
   await c.ui.save()
   assert.equal(Object.hasOwn(c.calls[0][2], 'deadline'), false)
-  c.ui.openEdit(); c.ui.deadline.value = '2026-11-20T18:45'
+  c.ui.openEdit(); c.ui.deadline.value = '2026-11-20'
   await c.ui.save()
-  assert.equal(c.calls[1][2].deadline, new Date('2026-11-20T18:45').toISOString())
+  assert.equal(c.calls[1][2].deadline, new Date(2026, 10, 20, 23, 59, 59, 999).toISOString())
   c.ui.openEdit(); c.ui.deadline.value = ''
   await c.ui.save()
   assert.equal(c.calls[2][2].deadline, '')
+  c.stop()
+})
+
+test('deadline dates stay on the selected local day across daylight saving transitions', async () => {
+  const c = component(teacher('HomeworkAssignmentActions'), vue.reactive({ homework: homework() }))
+  for (const date of ['2027-03-14', '2027-11-07']) {
+    c.ui.openEdit(); c.ui.deadline.value = date
+    await c.ui.save()
+    const saved = new Date(c.calls.at(-1)[2].deadline)
+    assert.equal(`${saved.getFullYear()}-${String(saved.getMonth() + 1).padStart(2, '0')}-${String(saved.getDate()).padStart(2, '0')}`, date)
+    assert.deepEqual([saved.getHours(), saved.getMinutes(), saved.getSeconds(), saved.getMilliseconds()], [23, 59, 59, 999])
+  }
   c.stop()
 })
 

@@ -164,8 +164,10 @@ updates do not refresh assignment time. Detail and summary responses expose the
 additive `assignedAt` field. Editing assignment time does not move a check-in window.
 
 The Normal editor places its deadline immediately after the title, with a local
-date/time input and an explicit clear action. Changing it saves the chosen instant;
-editing other fields preserves the exact original timestamp, including seconds.
+date-only input and an explicit clear action. New or changed dates save the end of
+the selected local calendar day (23:59:59.999), serialized as UTC, matching the
+creation form. Editing other fields preserves the exact original timestamp,
+including seconds; historical deadlines are not rewritten in bulk.
 
 Deletion is prohibited if status is not Pending, any daily submission exists,
 Normal detail contains submission/review timestamps, review results or reviewer,
