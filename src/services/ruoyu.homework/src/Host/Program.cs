@@ -55,6 +55,13 @@ builder.Services.AddScoped<HomeworkDomainService>();
 
 // The BFF is the user authentication and authorization boundary. This internal service trusts
 // canonical identifiers injected into request bodies and queries and does not parse user JWTs.
+// The pipeline still calls UseAuthentication/UseAuthorization. AddStorageReferences used to
+// register the authentication and authorization services that make those calls valid; ADR-0030
+// step 4 removed it without a replacement, so the host crashed at startup (issue IKTMXN).
+// Register the (empty) services the same way the other Study hosts do; no scheme or policy is
+// added because this service parses no user JWTs.
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
 
 
 var app = builder.Build();
