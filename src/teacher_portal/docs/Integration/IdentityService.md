@@ -22,4 +22,4 @@ Authority、AppId、AppSecret 沿用 `IdentityService` 配置。共享 `IIdentit
 
 角色回调保持匿名入口和既有 `user_id` 请求、roles/permissions/custom_claims 响应，按教师数据库返回 teacher 角色；不接受密码输入，也不创建账户。
 
-网关搜索接受 keyword/page/pageSize，批量读取接受 userIds；两者携带既有应用头。搜索故障降级为空列表，批量查询故障使用已有信息。对应行为仍由 AdminController 与共享 SSO 基类实现，本次没有改变其契约。
+网关搜索接受 keyword/page/pageSize，批量读取接受 userIds；两者携带既有应用头。搜索故障降级为空列表，批量查询故障使用已有信息。管理员的账户搜索与批量读取现由本 Portal 管理端（`/teacher/api/console/*`）经共享 `AdminConsoleIdentityDirectory` 完成，见 [AdminConsole](../modules/AdminConsole.md)；原 `AdminController` 已随 Ruoyu.Admin 停用删除（ADR-0030）。

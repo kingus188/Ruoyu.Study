@@ -61,19 +61,16 @@ Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模
 
 ### 管理端助教列表分页
 
-`GET /api/admin/assistants` 接受 `keyword?`、`subject?`、`page=1`、`pageSize=20`。`pageSize` 限制在 1-100；`AssistantDbService.GetAssistantsPage` 在数据库 `IQueryable` 上按 userId、phone、username 和 subject 过滤，计算过滤后的 `total`，再按创建顺序稳定倒序执行 `Skip/Take`。响应固定为：
+管理端 `GET /assistant/api/console/assistants` 接受 `keyword?`、`subject?`、`page=1`、`pageSize=20`。`page` 非正数取 1，`pageSize` 非正数取 20、上限 100；`AssistantDbService.GetAssistantsPage` 在数据库 `IQueryable` 上按 userId、phone、username 和 subject 过滤，计算过滤后的 `total`，再按创建顺序稳定倒序执行 `Skip/Take`。响应固定为：
 
 ```json
 {
   "success": true,
-  "data": [],
-  "total": 0,
-  "page": 1,
-  "pageSize": 20
+  "data": { "items": [], "total": 0, "page": 1, "pageSize": 20 }
 }
 ```
 
-Admin Portal 前端只渲染服务端返回的当前页，不允许先加载全表再做前端切片或仅对当前页筛选。
+管理端前端只渲染服务端返回的当前页，不允许先加载全表再做前端切片或仅对当前页筛选。
 
 ## 端口与数据库
 
@@ -96,7 +93,7 @@ Admin Portal 前端只渲染服务端返回的当前页，不允许先加载全�
 | `backend/AssistantWebApi/Database/Entity/AssistantSubject.cs` | 助教科目实体 |
 | `backend/AssistantWebApi/Database/AssistantDbService.cs` | 账号 + 学科 CRUD 服务（Singleton，与 TeacherDbService 模式一致） |
 | `backend/AssistantWebApi/Controllers/AuthController.cs` | 认证端点：sms-login / callback / me / sso / check-assistant / send-sms-code |
-| `backend/AssistantWebApi/Controllers/AdminController.cs` | 管理端点：助教 CRUD + 学科 CRUD + available-subjects + Identity 用户搜索 |
+| `backend/AssistantWebApi/Controllers/ConsoleAssistantsController.cs` | 管理端点（`/assistant/api/console/*`，ADR-0030）：助教授予/撤销、学科、SignaCore 账户搜索 |
 
 ## BFF 共享库引用
 

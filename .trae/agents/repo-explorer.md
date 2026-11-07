@@ -27,7 +27,7 @@ src/
 └── user_portal/     # 用户端
 ```
 
-> 管理后台已于 ADR-0010 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再有 `admin_portal/` 目录。
+> 管理后台已于 ADR-0010 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再有 `admin_portal/` 目录；Ruoyu.Admin 现已按 ADR-0030 停用，管理端由各 Portal 自带（`/api/console/*`）。
 
 ## 探索时注意事项
 

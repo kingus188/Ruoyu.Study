@@ -12,8 +12,7 @@
 | `Issuer` | 是 | 当前规范 Issuer；不从 Authority 推导 |
 | `AdditionalValidIssuers` | 否 | 迁移期额外接受的 Issuer；去空、去重 |
 | `Audience` | 是 | 当前共享 audience，迁移期保持 `QuantumZhou.microservices` |
-| `AdminAudience` | 否 | Admin AppId 受众（Teacher/Assistant 管理端与 Mistake，见下）；可列出多个应用 id（逗号、分号或空白分隔，例如 Ruoyu.Admin 的 `ADMIN` 应用与各 Portal 管理端应用，ADR-0030），每个都须精确匹配；空白视为未配置 |
-| `AdminApiStrictAudience` | 否 | 收紧开关（默认 `false`，见下）：`true` 时 `RuoyuAdminApi` 策略只保留 Admin AppId 受众 scheme，共享受众令牌不再通过管理端；布尔语义由配置绑定判定，非法值启动失败 |
+| `AdminAudience` | 否 | 管理员受众（当前只有 Mistake 使用，见下）：调用该服务的 Portal 管理端应用 id，可列出多个（逗号、分号或空白分隔，ADR-0030），每个都须精确匹配；空白视为未配置 |
 | `MistakeApiStrictAuth` | 否 | Mistake 入站认证收紧开关（默认 `false`，见下）：`true` 时 Mistake 的 `/api/*` 端点组要求已认证主体；非法值启动失败 |
 | `MistakeApiResourceAuth` | 否 | Mistake 逐资源授权开关（默认 `false`，见下，ADR-0013）：`true` 时在已认证主体之上实施学生归属 + 教职代办的端点 × 主体矩阵；要求 `MistakeApiStrictAuth=true`，否则启动失败；非法值启动失败 |
 | `RequireHttpsMetadata` | 是 | 默认 `true`；仅在 SignaCore 也显式允许 HTTP 的部署中设为 `false` |
@@ -84,30 +83,17 @@ SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。�
 
 `AddRuoyuJwtBearer` 建立 `RequireAuthenticatedUser` fallback policy。健康检查、登录、回调、静态 SPA fallback 等匿名入口必须显式 `.AllowAnonymous()`；Doctheca（原 DocLibrary，已迁出，ADR-0012）额外保留要求 `role=admin` 的 Admin policy。
 
-## Admin AppId 受众兼容窗口（IKJ8PJ）
+## 管理员受众 scheme（ADR-0030）
 
-Teacher Portal 与 Assistant Portal 的管理控制器（`api/admin/*`，实际 Admin 消费方为外部仓库 Ruoyu.Admin 的代理转发）以及 Mistake 的 `/api`（Portal 管理端转发管理员令牌，ADR-0030）通过 `AddRuoyuAdminAudienceJwtBearer` 额外注册 `RuoyuAdminAudience` JWT Bearer scheme 和 `RuoyuAdminApi` 授权策略。策略按顺序尝试默认共享受众 scheme 与 Admin AppId 受众 scheme，仍统一要求 `role=admin`；两条路径都完整执行既有 Authority/Issuer/JWKS 签名、有效期与 ClockSkew 校验。
+`AddRuoyuAdminAudienceJwtBearer` 额外注册 `RuoyuAdminAudience` JWT Bearer scheme，只接受 `IdentityService:AdminAudience` 列出的应用 id 作为受众。Portal 管理端以管理员自己的 SignaCore 访问令牌调用下游服务，该令牌的受众是管理端自己的应用（PerApplication），所以接受这类调用的服务必须列出这些管理端应用。当前只有 Mistake 注册该 scheme（User Portal 管理端的上传分配、Teacher Portal 管理端的错题查看与修改），由它自己的 `MistakeApiAuthenticatedUser` 策略与端点授权决定放行范围；scheme 本身只做认证。
 
-- 新受众值来自 `IdentityService:AdminAudience`（部署上取 `register-apps.sh` 签发的 `IDENTITY_APP_ID_ADMIN`；裸键 `IDENTITY_APP_ID_ADMIN` 也可作为配置来源，`AdminAudience` 优先）。它可以列出多个应用 id：Portal 管理端（ADR-0030）以管理员自己的 SignaCore 访问令牌调用 Mistake，令牌受众是该管理端应用，因此 Mistake 须同时列出 `ADMIN` 与管理端应用。只接受逐个精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过。
-- 未配置或空白值时新受众路径失败关闭（该受众令牌一律 401），现有共享受众路径保持可用；不会从 `AppId`/`AppSecret` 或其他键回退。
-- 范围严格限于两个 Portal 的 `[Roles=admin]` 管理端：Admin AppId 不进入默认 JWT 受众，普通 `[Authorize]` 教师/助教业务、身份与回调端点对 Admin AppId 受众令牌仍返回 401。
-- 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。ADR-0008 第 6 条的 Shared 决定由 2026-09-30 修订限定为：仅 ADMIN 应用规划改用独立受众。
+- 受众逐个精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过；签名、Issuer、有效期与 ClockSkew 校验与共享受众 scheme 完全相同。
+- 未配置或空白值时该 scheme 失败关闭（该受众令牌一律 401），共享受众路径不受影响；不会从 `AppId`/`AppSecret` 或其他键回退。部署上由 `rebuild-and-test.sh` 的 `MISTAKE_ADMIN_AUDIENCES` 组成，`src/services/ruoyu.mistake/start.sh` 以 `IdentityService__AdminAudience` 传入。
+- 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。
 
-### 收紧开关（IKJE0J）
+历史：该 scheme 最初为 Ruoyu.Admin 的 `ADMIN` 应用而设（IKJ8PJ 兼容窗口、IKJE0J 收紧开关 `AdminApiStrictAudience`、`RuoyuAdminApi` 策略与 `IDENTITY_APP_ID_ADMIN` 回退键）。Ruoyu.Admin 已按 ADR-0030 第 3 步停用，Teacher Portal 与 Assistant Portal 只供它调用的 `api/admin/*` 端点、该策略、收紧开关与回退键随之删除。
 
-`IdentityService:AdminApiStrictAudience`（环境键 `IdentityService__AdminApiStrictAudience`，部署接线 `IDENTITY_ADMIN_API_STRICT`）默认 `false`，即上表双受众兼容窗口。置 `true` 后 `RuoyuAdminApi` 策略只注册 `RuoyuAdminAudience` scheme，两个受众路径的既有校验（Authority/Issuer/JWKS 签名、有效期、ClockSkew、`role=admin`）完全不变。收紧是启动快照：修改后须重启，不产生运行中切换的中间状态；回滚只需去掉开关（或置 `false`）重启，即恢复双受众窗口。
-
-| 配置 | 端点 | 令牌 | 结果 |
-|---|---|---|---|
-| strict=false（默认） | 管理端 `api/admin/*` | 共享受众或 Admin AppId（均需 role=admin） | 通过（与现状一致） |
-| strict=true | 管理端 `api/admin/*` | 共享受众（任意角色） | 401 |
-| strict=true | 管理端 `api/admin/*` | Admin AppId + role=admin | 通过 |
-| strict=true | 管理端 `api/admin/*` | 无 admin 角色 / 错 issuer / 坏签名 / 过期 / 其他受众 | 401/403 |
-| 任意 strict | 普通 `[Authorize]` 端点 | 共享受众师生令牌 | 通过（不受收紧影响） |
-| 任意 strict | 普通 `[Authorize]` 端点 | Admin AppId 令牌 | 401（现状不变） |
-| strict=true 且 `AdminAudience` 未配置/空白 | 启动 | — | `OptionsValidationException` 显式失败（消息只含配置键），不产生全部 401 的静默管理面 |
-
-真实管线的兼容窗口验收测试（测试签名密钥签发 JWT，经真实 JwtBearer 中间件验证正负向矩阵，含 strict=true 矩阵）位于 `src/teacher_portal/backend/Tests/AdminAudienceAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/AdminAudienceAuthorizationTests.cs`；scheme/策略/启动校验与配置绑定单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`。
+单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`；Mistake 的真实管线矩阵见下节。
 
 ## Mistake 入站认证兼容窗口（IKJEIC）
 

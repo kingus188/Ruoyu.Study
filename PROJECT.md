@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 3 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、3 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由独立仓库 `Ruoyu.Admin` 提供（ADR-0010），题库与知识点管理由独立仓库 `Quaestura` 提供（ADR-0011），文档库与检索由独立仓库 `Doctheca` 提供（ADR-0012）。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 3 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、3 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由三个 Portal 自带的管理端提供（ADR-0030，原独立仓库 `Ruoyu.Admin` 已停用），题库与知识点管理由独立仓库 `Quaestura` 提供（ADR-0011），文档库与检索由独立仓库 `Doctheca` 提供（ADR-0012）。
 
 ## 子项目清单
 
@@ -53,14 +53,14 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 > 原基础服务 doc-converter（LibreOffice 文档转 PDF）已随 ADR-0009 废弃删除，其能力由 StructaDoc 内置转换回退覆盖。
 >
-> `Ruoyu.Admin` 不是本仓库的依赖，方向相反：它作为外部消费方调用本仓库的 Identity 代理、Student、Mistake、Homework、Teacher Portal、Assistant Portal 与 SeaweedFS。清单见「服务间依赖」中的外部仓库消费方表。
+> 外部仓库 `Ruoyu.Admin` 曾作为管理后台调用本仓库服务，已按 [ADR-0030](docs/adr/0030-portal-hosted-administration.md) 停用：管理功能由三个 Portal 自带的管理端提供，本仓库不再部署它、不再为它注册 SignaCore 应用，也不再保留只供它调用的 Teacher Portal / Assistant Portal `/api/admin/*` 端点。
 
 ### 已迁出的独立产品
 
 | 项目 | 仓库 | 说明 |
 |------|------|------|
 | Lexarbor | [philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) | 原 Vocabulary 服务；已迁为通用开源产品并作为外部依赖重新部署（见「外部依赖服务」）。本仓库不再构建或拥有其数据；测试环境部署其 GHCR 官方镜像并由本仓库脚本注册 SignaCore 应用 |
-| Ruoyu.Admin | [philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin) | 原 Admin Portal（`src/admin_portal`）；MIT 开源，主责 Storage Audit 上下文与 `ruoyu_admin` 数据。本仓库不再构建或部署它，但继续为它提供 Student / Mistake / Homework / Portal HTTP 契约（ADR-0010） |
+| Ruoyu.Admin | [philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin) | 原 Admin Portal（`src/admin_portal`，ADR-0010 迁出）；已按 ADR-0030 停用，Storage Audit 上下文随之退役。本仓库不再构建、部署或为它保留专用端点 |
 | Quaestura | [philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura) | 原 QuestionBank 服务（`src/services/ruoyu.questionBank`）；MIT 开源，主责 Question Catalog 上下文与题库数据。迁出前未在任何环境部署、无本仓库消费方；本仓库不再构建或部署它（ADR-0011） |
 | Doctheca | [philfanzhou/Doctheca](https://github.com/philfanzhou/Doctheca) | 原 DocLibrary 服务（`src/services/ruoyu.doclibrary`，更早名 `ruoyu.docretrieval`）；MIT 开源，主责 Document Library 上下文、文档检索数据与 OpenSearch 索引；解析委托外部 StructaDoc。迁出前无本仓库入站消费方，但已在测试环境部署运行——本仓库不再构建或部署它，其数据主责、StructaDoc/OpenSearch 消费与 SignaCore 管理员 OIDC 应用随之转移（ADR-0012）；此后 Student 作为教材录音消费方接入其内部 API（ADR-0021，见「外部依赖服务」） |
 
@@ -108,17 +108,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                             └──────────────┘
 ```
 
-**外部仓库消费方（代码不在本仓库，但调用本仓库服务）：**
-
-| 消费方 | 调用目标 | 用途 |
-|--------|----------|------|
-| Ruoyu.Admin HTTP :5020 | Identity :5002 | 认证代理、网关批量账户查询（`X-Admin-AppId` / `X-Admin-AppSecret`） |
-| Ruoyu.Admin | Student :5005 | 学生管理、上传记录管理、图片预签名 URL |
-| Ruoyu.Admin | Mistake :5007 | 错题管理、VL 分析手动触发、图片预签名 URL |
-| Ruoyu.Admin | Homework :5009 | 完整持久引用快照（StorageReferences v1） |
-| Ruoyu.Admin | Teacher Portal :5004 / Assistant Portal :5021 | 代理转发，透传调用方 Bearer，下游校验 `role=admin` |
-| Ruoyu.Admin | SeaweedFS :8333 | 审计浏览（ListObjects）、僵尸清理（Delete）、迁移辅助（CopyObject），只读+有限写 |
-
 **关键调用链：**
 - Mistake → Student HTTP（轮询）：获取已分类上传记录（GetProcessingUploadRecords）、移除已处理图片（RemoveProcessedImages）、创建退回记录（CreateReturnedUploadRecord）
 - Mistake → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
@@ -132,7 +121,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - User Portal → Mistake HTTP：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student HTTP：获取预签名 URL（GetPresignedUrl）
 - Teacher Portal → Mistake HTTP：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
-- Ruoyu.Admin（外部仓库）→ Student / Mistake / Homework / Teacher Portal / Assistant Portal / Identity / SeaweedFS：见「服务间依赖」中的外部仓库消费方表。这些端点仍由本仓库各服务主责，变更时必须把 Ruoyu.Admin 视为受影响方——它持有手写镜像 DTO，没有编译期同步
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
 - Assistant Portal → Mistake HTTP：业务 BFF 代理（规划）；文档上传/解析如需接入，目标为外部仓库 Doctheca（原 DocLibrary，ADR-0012）；题库管理如需接入，目标为外部仓库 Quaestura（原 QuestionBank，ADR-0011）
@@ -160,7 +148,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5008 | Lexarbor（外部仓库） | HTTP | 内部（/api 匿名，仅限内网开放） |
 | 5009 | Homework | HTTP | 内部 |
 | 5012 | Doctheca API / Admin（外部仓库） | HTTP | 内部 |
-| 5020 | Ruoyu.Admin API（外部仓库） | HTTP | 对外 |
 | 5021 | Assistant Portal API | HTTP | 对外 |
 | 5173 | 用户门户前端 | HTTP | 对外 |
 | 5174 | 教师门户前端 | HTTP | 对外 |
@@ -173,7 +160,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 3000 | Grafana | HTTP | 对外（admin/admin） |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
 | 15443 | 独立测试Identity TLS入口（可选） | HTTPS | 固定反代5002；[配置与边界](docs/deploy-test/OIDC-TLS.md) |
-| 15444 | 独立测试Admin TLS入口（可选） | HTTPS | 固定反代5020；同上 |
+| 15444 | 独立测试Admin TLS入口（可选，Ruoyu.Admin 停用后无上游） | HTTPS | 固定反代5020；同上 |
 
 ## 服务间通信矩阵
 
@@ -190,15 +177,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
 | Teacher Portal API | Homework | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
-| Ruoyu.Admin（外部） | Identity | HTTP | 5002 | 认证代理、批量查询账户 |
-| Ruoyu.Admin（外部） | Student (Learning) | HTTP | 5005 | GetPresignedUrl, GetAllUploadRecords, GetUploadRecord, RotateUploadImage, RemoveImageFromRecord, DeleteUploadRecordAfterReview, ResetUploadRecordStatus |
-| Ruoyu.Admin（外部） | Student (Learning) | HTTP | 5005 | 学生管理: ListStudents, GetStudent, CreateStudent, UpdateStudent, DeleteStudent, GetIdentityAccountsByStudentId, LinkIdentityAccountToStudent, UnlinkIdentityAccountFromStudent, GetStudentOpenSubjects, SetStudentOpenSubjects, GetAvailableSubjects |
-| Ruoyu.Admin（外部） | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, AnalyzeUploadRecord |
-| Ruoyu.Admin（外部） | Homework | HTTP | 5009 | POST/GET /api/integrations/storage-audit/references/snapshots（完整不可变引用快照/页；旧detail offset不作全集） |
-| Ruoyu.Admin（外部） | Student / Mistake | HTTP | 5005 / 5007 | StorageReferences v1完整持久引用快照与不可变页；[统一合同](./docs/integrations/StorageReferences.md) |
-| Ruoyu.Admin（外部） | Assistant Portal | HTTP | 5021 | 助教端代理 |
-| Ruoyu.Admin（外部） | Teacher Portal | HTTP | 5004 | 教师端代理 |
-| Ruoyu.Admin（外部） | SeaweedFS | S3 API (IOssService) | 8333 | 引用观察列举(ListObjects)；StorageReferences v1的审计Delete/Copy恒拒绝 |
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback）、自助改密（POST /api/profile/password） |
 | Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
@@ -210,9 +188,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
 | Mistake | StructaDoc（外部仓库） | HTTP | 8080 | 可选非归档版面检测：`POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，scoped `ruoyu-study-layout` key，ADR-0023） |
 
+> Student、Mistake 与 Homework 的 StorageReferences v1 快照端点（[合同](./docs/integrations/StorageReferences.md)）仍在代码中，但默认关闭，且随 Ruoyu.Admin 停用已无消费方；按 ADR-0030 第 4 步删除。
+>
 > DocLibrary 已迁出为外部仓库 Doctheca（ADR-0012），其对 Identity / SeaweedFS / OpenSearch / StructaDoc 的调用不再属于本仓库的服务间通信，详见 Doctheca 仓库文档。
 
-SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake 和 Ruoyu.Admin、Doctheca（外部仓库）通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。
+SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake 和 Doctheca（外部仓库）通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。
 
 ## 数据库清单
 
@@ -225,7 +205,6 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `doctheca`（原 `ruoyu_study_doclibrary`） | PostgreSQL | 文档检索数据 | Doctheca（外部仓库；ADR-0012 迁出，数据库随产品更名 `doctheca`，数据主责归该仓库） |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |
-| `ruoyu_admin` | PostgreSQL | 存储审计运行与审计记录（`OssAuditRuns` / `OssAuditRecords`） | Ruoyu.Admin（外部仓库；库由本仓库测试环境脚本供给，表结构由该服务自建） |
 
 ## 部署概览
 
@@ -237,11 +216,11 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 
 StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为外部仓库 Doctheca（原 DocLibrary，ADR-0012）签发 scoped API key；Doctheca 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。Mistake 的可选版面检测能力直接消费同一部署的专用非归档 layout 端点（ADR-0023）：`Mistake:Layout:Enabled` 默认关闭，启用需配置 `Mistake:Layout:BaseUrl` 与部署密钥中的 scoped `Mistake:Layout:ApiKey`（专用 `ruoyu-study-layout` 客户端，仅 `layout:detect`）；关闭时零请求、既有处理不变。
 
-Ruoyu.Admin 作为外部消费方以单容器部署（镜像由该仓库 CI 发布到 GHCR：`ghcr.io/philfanzhou/ruoyu.admin`，tag `X.Y.Z-rc.N` 为测试版、`X.Y.Z` 为正式版并同时移动 `X.Y` 与 `latest`；容器名 `ruoyu-admin`，宿主机端口 5020 → 容器 5020）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`RUOYU_ADMIN_IMAGE` 可固定版本），镜像不可用时降级为警告并跳过；`docs/deploy-test/scripts/register-apps.sh` 仍负责在 Identity 注册其 `ADMIN` 应用并签发 `IDENTITY_APP_ID_ADMIN` / `IDENTITY_APP_SECRET_ADMIN`。
+Ruoyu.Admin 已按 ADR-0030 停用：`docs/deploy-test/scripts/rebuild-and-test.sh` 不再启动它，只删除旧部署遗留的 `ruoyu-admin` 容器，也不再供给 `ruoyu_admin` 数据库（既有库不删除）；`register-apps.sh` 不再校验或交接其 `ADMIN` 应用。
 
 Lexarbor 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/lexarbor`；容器名 `lexarbor`，宿主机端口 5008 → 容器 5008，`/app/data` 绑定挂载自持 SQLite 与 Data Protection 根密钥）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`LEXARBOR_IMAGE` 可固定版本），镜像不可用或健康检查失败时降级为警告，不阻断其他服务；`docs/deploy-test/scripts/register-apps.sh` 负责在 Identity 注册其 `LEXARBOR` 应用（Confidential Code 客户端、PerApplication 受众）并签发 `IDENTITY_APP_ID_LEXARBOR` / `IDENTITY_APP_SECRET_LEXARBOR`。首次部署后由 SignaCore 引导管理员登录其管理端导入词书；生产部署必须使用 HTTPS 回调（见 `docs/deploy-test/README.md`）。
 
-部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc、Lexarbor）→ 微服务 → Portal → 外部消费方/共部署（Ruoyu.Admin、Doctheca）。Doctheca 不可用只影响教材录音（Student 返回 503），不阻断其他服务启动。
+部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc、Lexarbor）→ 微服务 → Portal → 共部署（Doctheca）。Doctheca 不可用只影响教材录音（Student 返回 503），不阻断其他服务启动。
 
 各服务配置详见对应项目的 `docs/development/` 目录。
 

@@ -37,17 +37,9 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 
 > **HTTP 监听端口固定为 5004**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过 `ASPNETCORE_URLS` 环境变量控制，Dockerfile 也不再设置 `ENV ASPNETCORE_URLS`。host 端口映射通过 `start-api.sh` 的 `Port` 变量控制。
 
-### Admin AppId 受众兼容窗口（IKJ8PJ）
+### 管理员令牌
 
-Teacher Portal 的管理控制器（`api/admin/*`，即 Ruoyu.Admin 代理消费的 `[Roles=admin]` 端点）在既有共享受众之外，额外接受 `aud` 精确等于 `IdentityService:AdminAudience`（环境键 `IdentityService__AdminAudience`，值取 `register-apps.sh` 签发的 `IDENTITY_APP_ID_ADMIN`）且 `role=admin` 的令牌。两个受众路径都完整执行既有 Authority/Issuer/JWKS 签名与有效期校验；仅接受配置中的精确值，不接受通配、任意 AppId 或仅凭角色绕过。
-
-- 未配置或值为空白时，新受众路径失败关闭（该受众令牌一律 401），共享受众 admin 令牌不受影响；普通 `[Authorize]` 教师/业务端点始终只认共享受众，Admin AppId 令牌访问仍被拒绝。
-- 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置不变；SignaCore 的 AudienceMode 与 `register-apps.sh` 注册不因本切片改变，`ADMIN` 切换为 `PerApplication` 属父项 [IKJ8MO](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKJ8MO) 的后续步骤。
-- 信任配置为启动快照：修改后必须重启 Teacher Portal。启动日志的 Identity trust 行只记录 `AdminAudienceConfigured` 布尔值，不输出 AppSecret 或受众值。共享规则见 [`authentication.md`](../../../../src/ruoyu.common/docs/authentication.md)。
-
-#### 收紧开关（IKJE0J）
-
-旧共享 admin 令牌过期后，可将管理端收紧为仅接受 Admin AppId 受众：`start-api.sh` 以非空 `IDENTITY_ADMIN_API_STRICT` 启动（映射为容器环境 `IdentityService__AdminApiStrictAudience`，为空不传、行为不变；布尔语义由 .NET 配置绑定判定，非法值启动显式失败）。收紧后 `api/admin/teachers` 只接受 Admin AppId 受众且 `role=admin` 的令牌，共享受众令牌一律 401；普通 `[Authorize]` 业务端点不受影响。`IdentityService:AdminApiStrictAudience=true` 且 `AdminAudience` 未配置/空白时启动抛 `OptionsValidationException`（消息只含配置键）。收紧与回滚（去掉 `IDENTITY_ADMIN_API_STRICT` 或置 `false` 重启）都是启动快照，不产生运行中切换的中间状态；启动日志的 Identity trust 行只追加 `AdminApiStrictAudience` 布尔值。完整语义矩阵见 [`authentication.md`](../../../../src/ruoyu.common/docs/authentication.md)。
+Teacher Portal 不再接受 Ruoyu.Admin 的管理员令牌：只供 Ruoyu.Admin 调用的 `api/admin/*`（教师管理）端点、`IdentityService__AdminAudience` / `IdentityService__AdminApiStrictAudience` 部署输入（`IDENTITY_ADMIN_APP_ID` / `IDENTITY_ADMIN_API_STRICT`）已按 [ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md) 第 3 步删除。教师管理在本 Portal 的管理端完成（[AdminConsole](../modules/AdminConsole.md)），它用自己的会话 Cookie，不经 Bearer。教师侧 `/api/admin/vocabulary/*` 等路由是教师业务端点，不属于管理员接口。
 
 ## 跨主机部署
 

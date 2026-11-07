@@ -43,10 +43,6 @@ builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
 builder.Services.AddAdminConsole(builder.Configuration, AssistantPortalConsole.Portal);
 // Sign-in page lines: this Portal's own pool and the optional AI provider (LoginQuoteAi).
 builder.Services.AddLoginQuotes<AssistantDbContext>(builder.Configuration, LoginQuoteAudience.Assistants);
-// Controlled compatibility window: the admin management endpoints also accept
-// tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
-// endpoints keep authenticating through the default shared-audience scheme.
-builder.Services.AddRuoyuAdminAudienceJwtBearer(builder.Configuration);
 
 // ========== CORS ==========
 builder.Services.AddCors(options =>
@@ -155,13 +151,11 @@ var identityTrust = app.Services
 
 app.Logger.LogInformation("Assistant Portal starting");
 app.Logger.LogInformation(
-    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}, AdminAudienceConfigured={AdminAudienceConfigured}, AdminApiStrictAudience={AdminApiStrictAudience}",
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}",
     identityTrust.Authority,
     string.Join(",", identityTrust.GetValidIssuers()),
     identityTrust.Audience,
-    identityTrust.RequireHttpsMetadata,
-    identityTrust.GetAdminAudiences().Count > 0,
-    identityTrust.AdminApiStrictAudience);
+    identityTrust.RequireHttpsMetadata);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",

@@ -1,5 +1,7 @@
 # StorageReferences
 
+> **Retired consumer**: Ruoyu.Admin, the only consumer, was stopped by [ADR-0030](../adr/0030-portal-hosted-administration.md) step 3. The endpoints stay off by default (`StorageReferences:Enabled=false`) until step 4 removes them with this contract.
+
 `storage-references-v1` 提供 Student、Mistake、Homework 各自捕获时刻的完整引用集。Ruoyu.Admin 收齐并验证三个不可变快照后才列举对象，结果为“未观察到引用”的只读观察。`deletionAuthorized=false` 是协议常量，任何开关、请求、旧审计状态或快照都不能授予物理删除。三次数据库捕获不是跨数据库原子快照，也不能证明捕获后没有新增引用。
 
 ## HTTP 合同

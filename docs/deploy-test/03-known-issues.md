@@ -1,6 +1,6 @@
 ﻿# 已知问题清单
 
-> **迁出说明（2026-09-24）**：本文中的 `src/admin_portal` / `admin_portal` 路径已随 Admin Portal 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)（[ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md)），在本仓库已不存在。本文保留原始描述作为历史记录，其中标注为已修复的 Admin Portal 项现由该仓库承载。
+> **迁出说明（2026-09-24）**：本文中的 `src/admin_portal` / `admin_portal` 路径已随 Admin Portal 迁出为外部仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)（[ADR-0010](../../docs/adr/0010-extract-ruoyu-admin.md)），在本仓库已不存在；Ruoyu.Admin 本身也已按 [ADR-0030](../../docs/adr/0030-portal-hosted-administration.md) 停用。本文保留原始描述作为历史记录，其中标注为已修复的 Admin Portal 项现由该仓库承载。
 
 
 > 本档分两部分：**文档已知陷阱**（来自 `DEPLOY-AND-TEST.md` 1.4 节，属设计现状）和**本次执行新发现问题**（含运行时修复和代码层修复建议）。

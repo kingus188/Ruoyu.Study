@@ -13,9 +13,7 @@
 #   3. 按依赖顺序调用各 start.sh 启动服务（服务自身负责建表/迁移）
 #   4. 部署完成；生产同构 E2E 另行运行 tests/e2e/run.sh
 #
-# 注：N3/N6 已通过代码修复解决
-#   - N3：Admin Portal Program.cs 已补全 OssAuditRecords 建表 case
-#     （Admin Portal 已于 ADR-0010 迁出为外部仓库 Ruoyu.Admin，该修复现位于该仓库）
+# 注：N6 已通过代码修复解决
 #   - N6：DatabaseInitializer.cs 已按 FK 依赖关系拓扑排序建表
 # 不再需要 init-db-tables.sh 兜底脚本。
 #
@@ -31,15 +29,8 @@ SIGNACORE_CONTAINER_NAME="${SIGNACORE_CONTAINER_NAME:-signacore}"
 SIGNACORE_PORT="${SIGNACORE_PORT:-5002}"
 SIGNACORE_READY_ATTEMPTS="${SIGNACORE_READY_ATTEMPTS:-60}"
 
-# Admin Portal 已迁出为外部仓库 Ruoyu.Admin（ADR-0010）。本仓库不再构建其镜像，
-# 直接拉取其 CI 发布到 GHCR 的官方镜像（与 StructaDoc 同一模式）；
-# RUOYU_ADMIN_IMAGE 可固定具体版本或指向任意等价可拉取镜像。
-RUOYU_ADMIN_IMAGE="${RUOYU_ADMIN_IMAGE:-ghcr.io/philfanzhou/ruoyu.admin:latest}"
-RUOYU_ADMIN_CONTAINER_NAME="${RUOYU_ADMIN_CONTAINER_NAME:-ruoyu-admin}"
-RUOYU_ADMIN_PORT="${RUOYU_ADMIN_PORT:-5020}"
-
 # Lexarbor（IKKT4R）：原 Vocabulary 已迁出为外部仓库通用开源产品，测试环境将其作为
-# 外部依赖重新部署（与 StructaDoc / Ruoyu.Admin 同一模式：拉 GHCR 官方镜像，不构建）。
+# 外部依赖重新部署（与 StructaDoc 同一模式：拉 GHCR 官方镜像，不构建）。
 # LEXARBOR_IMAGE 可固定具体版本（Lexarbor #239/#240 发布后应固定；latest 不保证包含
 # Student 后续所需新接口）。/api 匿名，仅限内网开放；管理端经 SignaCore 托管登录。
 LEXARBOR_IMAGE="${LEXARBOR_IMAGE:-ghcr.io/philfanzhou/lexarbor:latest}"
@@ -94,13 +85,13 @@ done
 echo ""
 
 # 0.5 确认业务数据库存在
-# ruoyu_admin 的数据主责随 ADR-0010 转移到外部仓库 Ruoyu.Admin，但测试环境的
-# PostgreSQL 由本脚本统一供给，建库仍在此处；表结构由 Admin 自身启动时创建。
+# Ruoyu.Admin 已按 ADR-0030 停用，本脚本不再供给 ruoyu_admin；既有库不会被删除，
+# 是否保留或删除由运维决定。
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca（数据库更名 doctheca），本脚本
 # 不再供给其库或部署其容器；待 Doctheca 自身 CI 发布镜像后按外部服务方式部署。
 echo "  确认业务数据库..."
 for db in ruoyu_identity ruoyu_study_student ruoyu_study_mistake ruoyu_study_homework \
-          ruoyu_teacher ruoyu_assistant ruoyu_admin; do
+          ruoyu_teacher ruoyu_assistant; do
     exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
     if [ "$exists" = "1" ]; then
         echo "  [OK] $db"
@@ -114,6 +105,8 @@ echo ""
 # ---------- Phase 1: 停止并清理所有业务容器 ----------
 echo "### Phase 1: 停止并清理业务容器（保留基础设施）"
 echo ""
+# ruoyu-admin: Ruoyu.Admin is retired (ADR-0030) and no longer started; listing it here removes
+# a container left over from an earlier deployment.
 BUSINESS_CONTAINERS=(
     ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
@@ -316,7 +309,7 @@ if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
       "${LEXARBOR_ENV[@]}" \
       "$LEXARBOR_IMAGE" >/dev/null
     # 首次启动含 SQLite 建库与迁移（容器 HEALTHCHECK 亦延迟 30 秒），做有界重试；
-    # 失败只告警并打印日志尾部，不阻断其他服务（与 StructaDoc、Admin 一致）。
+    # 失败只告警并打印日志尾部，不阻断其他服务（与 StructaDoc 一致）。
     LEXARBOR_READY=false
     for attempt in $(seq 1 30); do
         if curl -fsS --max-time 3 "http://localhost:${LEXARBOR_PORT}/health/ready" >/dev/null 2>&1; then
@@ -341,11 +334,13 @@ echo ""
 
 # 3.3 Student/Mistake/Homework
 echo "--- 3.3 启动微服务 ---"
-# Mistake accepts administrator tokens issued to Ruoyu.Admin's ADMIN application and to the
-# Portal console applications (ADR-0030). A console skipped by register-apps.sh hands off an
-# empty id, so only registered applications are listed.
+# Mistake accepts administrator tokens issued to the Portal console applications that call it
+# (ADR-0030). A console skipped by register-apps.sh hands off an empty id, so only registered
+# applications are listed.
 if [ -z "${MISTAKE_ADMIN_AUDIENCES:-}" ]; then
-    MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_ADMIN:-} ${IDENTITY_APP_ID_USER_CONSOLE:-} ${IDENTITY_APP_ID_TEACHER_CONSOLE:-}"
+    MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_USER_CONSOLE:-} ${IDENTITY_APP_ID_TEACHER_CONSOLE:-}"
+    # Both consoles skipped: pass nothing rather than a blank audience list.
+    [ -n "${MISTAKE_ADMIN_AUDIENCES// /}" ] || MISTAKE_ADMIN_AUDIENCES=""
 fi
 export MISTAKE_ADMIN_AUDIENCES
 MICROSERVICES=(
@@ -382,12 +377,6 @@ for script in "${BFF_APIS[@]}"; do
     esac
     app_id_var="IDENTITY_APP_ID_${portal_key}"
     app_secret_var="IDENTITY_APP_SECRET_${portal_key}"
-    # Teacher/Assistant APIs take the ADMIN AppId as the compatibility-window management
-    # audience (IdentityService__AdminAudience, IKJ8MO/IKJCMI); an empty value keeps the
-    # portal fail-closed. IDENTITY_ADMIN_API_STRICT (IKJE0J) optionally maps to
-    # IdentityService__AdminApiStrictAudience to tighten the window to the Admin AppId
-    # audience only; empty keeps the dual-audience window. Both variables are inert for
-    # the User Portal start script.
     # Portal administration consoles (ADR-0030): <PORTAL>_CONSOLE_* reach only that Portal's start
     # script. The first registered URI (any whitespace separates them) is the one the console
     # uses. Without a callback no console client is passed at all, so a half-configured console
@@ -411,8 +400,6 @@ for script in "${BFF_APIS[@]}"; do
     fi
     IDENTITY_APP_ID="${!app_id_var}" \
     IDENTITY_APP_SECRET="${!app_secret_var}" \
-    IDENTITY_ADMIN_APP_ID="${IDENTITY_APP_ID_ADMIN:-}" \
-    IDENTITY_ADMIN_API_STRICT="${IDENTITY_ADMIN_API_STRICT:-}" \
     env "${console_key}_CLIENT_ID=$console_client" \
         "${console_key}_CLIENT_SECRET=$console_secret" \
         "${console_key}_REDIRECT_URI=$console_redirect" \
@@ -422,42 +409,6 @@ for script in "${BFF_APIS[@]}"; do
     sleep 8
     kill $SCRIPT_PID 2>/dev/null || true
 done
-echo ""
-
-# 3.4b Admin Portal（外部仓库 Ruoyu.Admin，ADR-0010）
-# 与 StructaDoc 同为外部依赖：本仓库不构建、不拥有其代码，只解析镜像并启动。
-echo "--- 3.4b 启动 Admin Portal（外部镜像）---"
-if ! docker image inspect "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1; then
-    echo "  解析 Admin 镜像: $RUOYU_ADMIN_IMAGE"
-    docker pull "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1 || true
-fi
-if docker image inspect "$RUOYU_ADMIN_IMAGE" >/dev/null 2>&1; then
-    docker rm -f "$RUOYU_ADMIN_CONTAINER_NAME" 2>/dev/null || true
-    docker run -d \
-      --name "$RUOYU_ADMIN_CONTAINER_NAME" \
-      --restart unless-stopped \
-      -p "${RUOYU_ADMIN_PORT}:5020" \
-      -e TZ=Asia/Shanghai \
-      -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-192.168.100.10:8500}" \
-      -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
-      -e Database__Name=ruoyu_admin \
-      -e APP_TITLE="$RUOYU_ADMIN_CONTAINER_NAME" \
-      -e IdentityService__AppId="${IDENTITY_APP_ID_ADMIN}" \
-      -e IdentityService__AppSecret="${IDENTITY_APP_SECRET_ADMIN}" \
-      "$RUOYU_ADMIN_IMAGE" >/dev/null
-    sleep 8
-    if curl -sf --max-time 5 "http://localhost:${RUOYU_ADMIN_PORT}/" >/dev/null 2>&1; then
-        echo "  [OK] Admin Portal ready on :${RUOYU_ADMIN_PORT}"
-    else
-        echo "  [WARN] Admin Portal 未在 :${RUOYU_ADMIN_PORT} 响应"
-        docker logs --tail 20 "$RUOYU_ADMIN_CONTAINER_NAME" 2>&1
-    fi
-else
-    echo "  [WARN] Admin 镜像 $RUOYU_ADMIN_IMAGE 不可用，跳过部署。"
-    echo "         镜像来自外部仓库 Ruoyu.Admin 的 GHCR 官方发布；检查网络与 GHCR 可达性，"
-    echo "         或用 RUOYU_ADMIN_IMAGE 指定替代镜像。"
-    echo "         影响：E2E 整套用例都会失败——所有 case 都以 Admin API 为准备与断言通道。"
-fi
 echo ""
 
 # 3.5 BFF 门户前端

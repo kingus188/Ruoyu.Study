@@ -43,7 +43,6 @@
 │  └─ ruoyu-doclibrary    (ruoyu.doclibrary)                 │
 │                                                         │
 │  前端 / BFF 代理 (HTTP)                                   │
-│  ├─ ruoyu-admin         (外部仓库 Ruoyu.Admin，见下方说明) │
 │  ├─ teacher-portal      (Vue 3 SPA + API proxy)            │
 │  └─ user-portal         (Vue 3 SPA + API proxy)            │
 └─────────────────────────────────────────────────────────┘
@@ -115,7 +114,7 @@ sudo bash 00-all.build.sh
 ```
 
 > 查看构建脚本全览：`ls script/build-script/[0-9]*-*.build.sh`
-> Admin Portal 已于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再构建它（原 `10-admin-portal.build.sh` 已删除）。镜像来自该仓库 CI 的 GHCR 官方发布（`ghcr.io/philfanzhou/ruoyu.admin`，`X.Y.Z-rc.N` 为测试版、`X.Y.Z` 为正式版并移动 `latest`），`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并以容器名 `ruoyu-admin`（宿主端口 5020）启动；镜像不可用时降级为警告并跳过，此时 E2E 整套用例都会失败（所有 case 都依赖 Admin API 通道）。
+> Admin Portal 曾于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 Ruoyu.Admin，现已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：测试环境不再部署 `ruoyu-admin`（宿主端口 5020 不再使用），管理功能由各 Portal 的管理端提供。
 > SignaCore 由独立仓库维护；Ruoyu 部署流程使用 `SIGNACORE_IMAGE` 指定满足可编辑 bootstrap 契约的镜像并解析实际 image ID。生产应固定版本或 digest；本地联调可先在 SignaCore 仓库构建 `signacore:latest`。
 
 ### 3.4 验证服务健康

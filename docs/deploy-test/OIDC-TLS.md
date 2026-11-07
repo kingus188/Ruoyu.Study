@@ -1,5 +1,7 @@
 # Identity / Admin 独立可信 TLS 入口
 
+> Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用，`15444 → Admin:5020` 一路不再有上游；本文保留为历史运行合同。
+
 此入口为55.10提供独立HTTPS测试origin：`15443 → Identity:5002`、`15444 → Admin:5020`。现有HTTP服务、80/443、issuer、App注册及认证开关保持原部署。TLS可用后仍须由 [IKJ8MO](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKJ8MO) 完成真实issuer/consumer迁移与Admin OIDC启用；外部 [Ruoyu.Admin #41](https://github.com/philfanzhou/Ruoyu.Admin/issues/41) 的UI/登录验收不由此入口替代。
 
 ## 部署输入

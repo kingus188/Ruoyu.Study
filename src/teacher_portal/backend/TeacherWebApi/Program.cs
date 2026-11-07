@@ -52,11 +52,6 @@ builder.Services.AddHttpClient<ConsoleStudentDirectory>(client =>
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
-// Controlled compatibility window: the admin management endpoints also accept
-// tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
-// endpoints keep authenticating through the default shared-audience scheme.
-builder.Services.AddRuoyuAdminAudienceJwtBearer(builder.Configuration);
-
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -199,13 +194,11 @@ var identityTrust = app.Services
 
 app.Logger.LogInformation("Teacher Portal starting");
 app.Logger.LogInformation(
-    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}, AdminAudienceConfigured={AdminAudienceConfigured}, AdminApiStrictAudience={AdminApiStrictAudience}",
+    "Identity trust: Authority={Authority}, Issuers={Issuers}, Audience={Audience}, RequireHttpsMetadata={RequireHttpsMetadata}",
     identityTrust.Authority,
     string.Join(",", identityTrust.GetValidIssuers()),
     identityTrust.Audience,
-    identityTrust.RequireHttpsMetadata,
-    identityTrust.GetAdminAudiences().Count > 0,
-    identityTrust.AdminApiStrictAudience);
+    identityTrust.RequireHttpsMetadata);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",

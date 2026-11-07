@@ -4,7 +4,7 @@ User Portal hosts the administration console for the student side of the platfor
 
 ## Current scope
 
-The console has three areas: **学生** (students) and **上传记录** (Upload Records), which replace Ruoyu.Admin screens, and **激励语** (the sign-in page's rotation pool).
+The console has three areas: **学生** (students) and **上传记录** (Upload Records), which replace the retired Ruoyu.Admin screens, and **激励语** (the sign-in page's rotation pool).
 
 ### Students
 
@@ -77,7 +77,7 @@ The console needs its own SignaCore application, separate from the User Portal a
 2. `rebuild-and-test.sh` passes those credentials to `src/user_portal/start-api.sh` with the first registered URIs (or `USER_CONSOLE_REDIRECT_URI` / `USER_CONSOLE_POST_LOGOUT_URI` when set). Without a callback it passes no console client at all, so exported credentials alone can never stop the API from starting; `register-apps.sh` likewise hands off empty console credentials when it skipped the app.
 3. `start-api.sh` sets `AdminConsole__ClientId`, `AdminConsole__ClientSecret`, `AdminConsole__RedirectUri` and `AdminConsole__PostLogoutRedirectUri`, and `AdminConsole__Authority` from `USER_CONSOLE_AUTHORITY` when SignaCore's browser-facing issuer differs from `IdentityService:Authority`. Run on its own, a client id without its secret or redirect URI stops the script before the container changes.
 4. Give the administrators the `admin` role in SignaCore.
-5. For upload assignment, start Mistake with the console application in its administrator audiences: `rebuild-and-test.sh` exports `MISTAKE_ADMIN_AUDIENCES` from `IDENTITY_APP_ID_ADMIN` and `IDENTITY_APP_ID_USER_CONSOLE`, and `src/services/ruoyu.mistake/start.sh` passes it as `IdentityService__AdminAudience`.
+5. For upload assignment, start Mistake with the console application in its administrator audiences: `rebuild-and-test.sh` exports `MISTAKE_ADMIN_AUDIENCES` from `IDENTITY_APP_ID_USER_CONSOLE` and `IDENTITY_APP_ID_TEACHER_CONSOLE`, and `src/services/ruoyu.mistake/start.sh` passes it as `IdentityService__AdminAudience`.
 
 Without the application the Portal runs normally and the console says sign-in is not configured.
 

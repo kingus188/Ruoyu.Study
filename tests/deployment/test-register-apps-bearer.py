@@ -21,8 +21,10 @@ SCRIPT = ROOT / "docs/deploy-test/scripts/register-apps.sh"
 TOKEN = "scm1." + "A" * 43
 PASSWORD = "synthetic-password-canary"
 SECRET = "synthetic-app-secret-canary"
-NAMES = ["User Portal", "Teacher Portal", "Assistant Portal", "Admin Portal", "DocLibrary", "Lexarbor"]
-KEYS = ["USER", "TEACHER", "ASSISTANT", "ADMIN", "DOCLIBRARY", "LEXARBOR"]
+NAMES = ["User Portal", "Teacher Portal", "Assistant Portal", "DocLibrary", "Lexarbor"]
+KEYS = ["USER", "TEACHER", "ASSISTANT", "DOCLIBRARY", "LEXARBOR"]
+# Ruoyu.Admin's application is retired (ADR-0030) but may still be registered in SignaCore.
+RETIRED_ADMIN = "synthetic-client-ADMIN"
 REDIRECT = "http://test-host:5008/admin/auth/callback"
 LOGOUT = "http://test-host:5008/admin/auth/logout/return"
 
@@ -31,15 +33,15 @@ class RegisterAppsBearer(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="register-bearer-")
         self.directory = Path(self.temporary.name)
-        self.apps = [{"appName": name, "appId": "synthetic-client-" + key} for key, name in zip(KEYS, NAMES)]
+        self.apps = [{"appName": name, "appId": "synthetic-client-" + key} for key, name in zip(KEYS, NAMES)] + [
+            {"appName": "Admin Portal", "appId": RETIRED_ADMIN}]
         self.policies = {app["appId"]: {
             "audienceMode": "Shared", "clientType": "Confidential",
             "allowAuthorizationCode": False, "allowRefreshToken": False,
             "redirectUris": [], "postLogoutRedirectUris": [],
             "sms-policy": {"mode": "Disabled", "profileKey": None},
         } for app in self.apps}
-        # Match the unchanged ADMIN inputs so before/after comparison is meaningful.
-        self.policies["synthetic-client-ADMIN"]["callback"] = {
+        self.policies[RETIRED_ADMIN]["callback"] = {
             "callbackUrl": "http://admin/api/auth/callback", "ttlSeconds": -1, "isActive": True}
         self.settings_failure = False
         self.write_failure = False
@@ -251,7 +253,6 @@ class RegisterAppsBearer(unittest.TestCase):
                "IDENTITY_AUTHORITY": self.authority, "SIGNACORE_ADMIN_PASSWORD": PASSWORD,
                "TEACHER_CALLBACK_URL": "http://teacher/api/auth/callback",
                "ASSISTANT_CALLBACK_URL": "http://assistant/api/auth/callback",
-               "ADMIN_CALLBACK_URL": "http://admin/api/auth/callback",
                "LEXARBOR_REDIRECT_URIS": REDIRECT, "LEXARBOR_POST_LOGOUT_URIS": LOGOUT,
                "PORTAL_CREDS_FILE": str(self.directory / "handoff.sh")}
         for key in KEYS:
@@ -286,12 +287,13 @@ class RegisterAppsBearer(unittest.TestCase):
         return result
 
     def assert_credentials_unchanged(self):
-        self.assertEqual(["synthetic-client-" + key for key in KEYS],
+        self.assertEqual(["synthetic-client-" + key for key in KEYS] + [RETIRED_ADMIN],
                          [app["appId"] for app in self.apps])
         handoff = (self.directory / "handoff.sh").read_text()
         for key in KEYS:
             self.assertIn("export IDENTITY_APP_ID_" + key + "=synthetic-client-" + key + "\n", handoff)
             self.assertIn("export IDENTITY_APP_SECRET_" + key + "=" + SECRET + "\n", handoff)
+        self.assertNotIn("_ADMIN=", handoff)
         self.assertFalse(any(method == "POST" and path == "/api/admin/apps"
                              or "rotate" in path for method, path in self.requests))
 
@@ -302,9 +304,10 @@ class RegisterAppsBearer(unittest.TestCase):
                                  ["mode", "profileKey"]) for key in KEYS[:3]], writes)
 
     def test_existing_apps_converge_then_repeat_without_registration_changes(self):
-        admin = copy.deepcopy(self.policies["synthetic-client-ADMIN"])
+        admin = copy.deepcopy(self.policies[RETIRED_ADMIN])
         self.assertEqual(0, self.run_script().returncode)
-        self.assertEqual(admin, self.policies["synthetic-client-ADMIN"])
+        self.assertEqual(admin, self.policies[RETIRED_ADMIN])
+        self.assertFalse(any(RETIRED_ADMIN in path for _, path in self.requests))
         lexarbor = copy.deepcopy(self.policies["synthetic-client-LEXARBOR"])
         self.assertEqual("PerApplication", lexarbor["audienceMode"])
         self.assertEqual("Confidential", lexarbor["clientType"])
@@ -313,7 +316,7 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertEqual([LOGOUT], [x["uri"] for x in lexarbor["postLogoutRedirectUris"]])
         self.requests.clear()
         self.assertEqual(0, self.run_script().returncode)
-        self.assertEqual(admin, self.policies["synthetic-client-ADMIN"])
+        self.assertEqual(admin, self.policies[RETIRED_ADMIN])
         self.assertEqual(lexarbor, self.policies["synthetic-client-LEXARBOR"])
         self.assertFalse(any("redirect-uris" in path for _, path in self.requests))
         self.assertEqual((2, 2), (self.sessions, self.revocations))
@@ -486,7 +489,7 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertEqual([REDIRECT], [x["uri"] for x in policy["redirectUris"]])
 
     def test_new_app_uses_bearer_and_protected_handoff(self):
-        self.apps.pop()
+        self.apps = [app for app in self.apps if app["appId"] != "synthetic-client-LEXARBOR"]
         self.assertEqual(0, self.run_script(creation=True).returncode)
         self.assertIn(("POST", "/api/admin/apps"), self.requests)
         self.assertEqual(0o600, (self.directory / "handoff.sh").stat().st_mode & 0o777)

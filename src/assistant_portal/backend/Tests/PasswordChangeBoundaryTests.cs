@@ -145,7 +145,6 @@ public sealed class PasswordChangeBoundaryTests
                 ["IdentityService__AppId"] = "test-app-id", ["IdentityService__AppSecret"] = "test-app-secret",
                 ["IdentityService__Authority"] = Issuer, ["IdentityService__Issuer"] = Issuer,
                 ["IdentityService__Audience"] = Audience, ["IdentityService__RequireHttpsMetadata"] = "false",
-                ["IdentityService__AdminAudience"] = "test-admin-app", ["IdentityService__AdminApiStrictAudience"] = null,
                 ["PostgreSql__Host"] = "localhost", ["PostgreSql__Port"] = "5432", ["PostgreSql__Username"] = "postgres",
                 ["PostgreSql__Password"] = "test-only", ["Database__Name"] = "inmemory-password"
             })
