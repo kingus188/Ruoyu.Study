@@ -10,9 +10,10 @@
     <p class="hint">保存后，布置时间将更新为今天。</p>
     <label class="field">标题<input v-model="title" maxlength="200" :disabled="saving" /></label>
     <template v-if="homework.homeworkType === 'Normal'">
-      <label class="field">截止时间<input v-model="deadline" name="deadline" type="datetime-local" :disabled="saving" /></label>
-      <button v-if="deadline" type="button" :disabled="saving" @click="deadline = ''">清除截止时间</button>
-      <p v-else class="hint">不限截止时间，可在上方设置。</p>
+      <label class="field">截止日期<input v-model="deadline" name="deadline" type="date" :disabled="saving" aria-describedby="assignment-deadline-hint" /></label>
+      <p id="assignment-deadline-hint" class="hint">新设或修改日期后，当天 23:59 截止。</p>
+      <button v-if="deadline" type="button" :disabled="saving" @click="deadline = ''">清除截止日期</button>
+      <p v-else class="hint">不限截止日期，可在上方设置。</p>
     </template>
     <template v-else>
       <label class="field">开始日期<input v-model="startDate" type="date" :disabled="saving || homework.hasSubmissions" /></label>
@@ -46,19 +47,19 @@ const version = ref<number | undefined>()
 const attachments = ref<AssignmentDraft>({ images: [], links: [] })
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
-const localDateTime = (value?: string | null) => {
+const localDate = (value?: string | null) => {
   if (!value) return ''
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return ''
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 const openEdit = () => {
   if (!props.homework.canEdit || saving.value || deleting.value) return
   const task = props.homework
   title.value = task.title || ''
   instructions.value = task.assignmentInstructions ?? task.detail?.assignmentInstructions ?? ''
-  deadline.value = localDateTime(task.deadline)
+  deadline.value = localDate(task.deadline)
   originalDeadlineDate.value = deadline.value
   startDate.value = task.startDate || ''
   periodDays.value = task.periodDays || 1
@@ -80,7 +81,7 @@ const save = async () => {
   const id = props.homework.id
   saving.value = true; error.value = ''
   try {
-    const date = deadline.value ? new Date(deadline.value).toISOString() : ''
+    const date = deadline.value ? new Date(`${deadline.value}T23:59:59.999`).toISOString() : ''
     const result = await updateAssignment(id, {
       title: title.value.trim(), assignmentInstructions: instructions.value.trim(), expectedVersion: version.value,
       ...(props.homework.homeworkType === 'Normal'

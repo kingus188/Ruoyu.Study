@@ -89,8 +89,11 @@ confirmation dialog. Legacy rows with no known creator remain readable.
 
 `HomeworkAssignmentActions` appears in both Normal detail and check-in progress.
 Editing loads existing title, instructions, attachments and deadline/date window.
-Normal displays a date/time input directly after the title and provides an explicit
-clear action. Successful edits refresh server `assignedAt`; both Portal cards and
+Normal displays a date-only input directly after the title and provides an explicit
+clear action. New or changed dates use the end of that local calendar day
+(23:59:59.999), matching creation; the UI explains the 23:59 cutoff and never asks
+for hours or minutes. An untouched historical deadline keeps its exact timestamp.
+Successful edits refresh server `assignedAt`; both Portal cards and
 task ordering use it, falling back to `createdAt` for historical data. Original
 creation timestamps remain intact. The editor explains the time refresh before save.
 Saving sends `expectedVersion` and explicit attachment collections. The check-in

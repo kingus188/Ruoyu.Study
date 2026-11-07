@@ -262,8 +262,10 @@ confirmed delete action. Submitted tasks show a non-deletable explanation.
 The edit drawer retains its draft on failure, blocks saving during upload, and
 locks submitted check-in date windows. See [Teacher homework](../../docs/modules/H/Homework.md#attachments-and-assignment-management).
 
-Normal editing shows a date/time deadline input and clear action directly after
-the title. Saved edits refresh the server's `assignedAt`; cards show
+Normal editing shows a date-only deadline input and clear action directly after
+the title. Like creation, a newly selected date ends at 23:59:59.999 in the browser's
+local timezone, serialized as UTC. The form explains the 23:59 cutoff; leaving the
+date untouched preserves historical deadline precision. Saved edits refresh the server's `assignedAt`; cards show
 `assignedAt ?? createdAt`, keeping the check-in start date on a separate line.
 
 ### 4.2 通用作业详情
