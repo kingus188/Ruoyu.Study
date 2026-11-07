@@ -23,7 +23,7 @@ Teacher Portal 采用单体 Web API 架构，作为微服务系统中的 BFF（B
 ```
 TeacherPortal.sln
 ├── backend/TeacherWebApi          # 主项目
-│   ├── Controllers/               # HTTP API 入口层（AuthController / ImageController / AdminController / StudentController / EnumOptionsController）
+│   ├── Controllers/               # HTTP API 入口层（AuthController / ImageController / Console*Controller / StudentController / EnumOptionsController）
 │   ├── Database/                  # 数据访问层
 │   │   ├── Entity/                # EF Core 实体
 │   │   ├── Migrations/            # 数据库迁移

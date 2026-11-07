@@ -62,5 +62,5 @@
 |--------|---------|---------|
 | 助教前端 | JWT Bearer | 所有 `/api/*` 端点 |
 | Identity 回调 | AppId/AppSecret 头 | `POST /api/auth/callback` |
-| 管理员（Admin Portal） | `X-Admin-Key` | `/api/admin/*` + `/api/auth/check-assistant` |
+| 管理员（本 Portal 管理端 `/assistant/console/`） | 管理端会话 Cookie + CSRF | `/assistant/api/console/*` |
 | 其他 Portal 远程查询 | `X-Admin-Key` | `GET /api/auth/check-assistant` |

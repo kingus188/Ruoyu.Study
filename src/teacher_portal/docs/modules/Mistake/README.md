@@ -36,7 +36,7 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 | Controller | 职责 | 状态 |
 |-----------|------|------|
 | AuthController | 短信登录 / SSO 回调 / 获取当前用户 / 校验教师 | 保留 |
-| AdminController | 教师账号与 Identity 用户管理（admin role） | 保留 |
+| ConsoleTeachersController / ConsoleMistakesController | 管理端（`/teacher/api/console/*`，ADR-0030）：教师与错题管理；原 AdminController 已删除 | 保留 |
 | HomeworkController | 教师作业查询与评审代理 | 保留 |
 | AdminHomeworkController | 管理侧作业代理 | 保留 |
 
@@ -78,9 +78,9 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 
 | Portal | 引用共享库 | 自有 Controller |
 |--------|-----------|----------------|
-| teacher_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController, AdminController, HomeworkController, AdminHomeworkController |
+| teacher_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController, Console*Controller, HomeworkController, AdminHomeworkController |
 | user_portal | MistakeUploadBff.Shared | MistakeController（学生端 list/get/delete）, AuthController |
-| assistant_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController（6 端点）, AdminController（13 端点）, EnumOptionsController |
+| assistant_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController（6 端点）, ConsoleAssistantsController, EnumOptionsController |
 
 ## UT 策略
 
@@ -91,7 +91,7 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 | 对象 | 范围 |
 |------|------|
 | AuthController | SMS 登录 / SSO 回调 / GetCurrentUser / CheckTeacher |
-| AdminController | Admin API |
+| Console*Controller | 管理端 API（`ConsoleTeacherTests`） |
 | HomeworkController / AdminHomeworkController | Homework HTTP 代理与身份注入 |
 | TeacherSubjectResolver | `ISubjectResolver` 实现 |
 | TeacherDbService | teacher_subjects 等数据访问 |

@@ -339,6 +339,8 @@ echo "--- 3.3 启动微服务 ---"
 # applications are listed.
 if [ -z "${MISTAKE_ADMIN_AUDIENCES:-}" ]; then
     MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_USER_CONSOLE:-} ${IDENTITY_APP_ID_TEACHER_CONSOLE:-}"
+    # Both consoles skipped: pass nothing rather than a blank audience list.
+    [ -n "${MISTAKE_ADMIN_AUDIENCES// /}" ] || MISTAKE_ADMIN_AUDIENCES=""
 fi
 export MISTAKE_ADMIN_AUDIENCES
 MICROSERVICES=(
