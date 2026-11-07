@@ -146,6 +146,51 @@ public class PeriodicCheckInEndpointsTests
             Times.Never);
     }
 
+    [Fact]
+    public async Task CreatePeriodic_MultipleStudents_Returns400WithoutWriting()
+    {
+        var request = new CreatePeriodicTaskRequest
+        {
+            StudentIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() },
+            TeacherId = Guid.NewGuid(),
+            Subject = 1,
+            PeriodDays = 10,
+            StartDate = new DateOnly(2026, 7, 1),
+        };
+
+        var result = await InvokeCreatePeriodic(request, _domainService);
+
+        result.Should().BeAssignableTo<IStatusCodeHttpResult>()
+            .Which.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        ExtractEnvelope(result).ErrorCode.Should().Be("HOMEWORK_SINGLE_STUDENT_REQUIRED");
+        _mockHomeworkRepo.Verify(repository => repository.AddAsync(It.IsAny<HomeworkModel>()), Times.Never);
+        _mockUow.Verify(unitOfWork => unitOfWork.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_OneStudent_KeepsExistingResponseShape()
+    {
+        var request = new CreatePeriodicTaskRequest
+        {
+            StudentIds = new List<string> { Guid.NewGuid().ToString() },
+            TeacherId = Guid.NewGuid(),
+            Subject = 1,
+            PeriodDays = 10,
+            StartDate = new DateOnly(2026, 7, 1),
+        };
+
+        var result = await InvokeCreatePeriodic(request, _domainService);
+
+        result.Should().BeAssignableTo<IStatusCodeHttpResult>()
+            .Which.StatusCode.Should().Be(StatusCodes.Status200OK);
+        var value = result.Should().BeAssignableTo<IValueHttpResult>().Which.Value!;
+        var ids = (List<string>)value.GetType().GetProperty("homework_ids")!.GetValue(value)!;
+        ids.Should().ContainSingle();
+        _mockHomeworkRepo.Verify(repository => repository.AddAsync(
+            It.Is<HomeworkModel>(homework => homework.StudentId == request.StudentIds[0])), Times.Once);
+        _mockUow.Verify(unitOfWork => unitOfWork.SaveChangesAsync(), Times.Once);
+    }
+
     // GetStudentCalendarForTeacher trusts the BFF's managed-student authorization and rejects
     // a missing student identifier before any repository is touched.
 

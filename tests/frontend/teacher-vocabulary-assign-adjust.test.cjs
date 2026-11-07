@@ -1,6 +1,6 @@
 // IKLY0R: students with an active plan cannot be assigned again; teachers adjust that plan
 // in the student's vocabulary drawer. Compiles and runs the real CreateTaskModal script/template
-// with useVocabulary; only auth, toast, neighboring components and BFF responses are fake.
+// with useVocabulary and useHomework; only auth, toast, neighboring components and BFF responses are fake.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -21,7 +21,7 @@ const activePlan = (studentId, controller = 'Student') => ({ id: `plan-${student
 const books = [{ id: 'book-1', bookName: 'fixture-book' }]
 const units = [{ id: 'unit-1', number: 1, title: 'unit one' }, { id: 'unit-2', number: 2, title: 'unit two' }]
 
-function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, catalogBooks = books, planController = 'Student' } = {}) {
+function harness({ withPlan = ['student-b'], failing = [], hold = false, assignResults = null, detailPlan = null, catalogBooks = books, planController = 'Student', homeworkReply = null } = {}) {
   const requests = [], toasts = [], events = [], held = []
   let inFlight = 0, maxInFlight = 0
   const context = vm.createContext({ console, Response, AbortController, crypto: require('node:crypto').webcrypto })
@@ -34,6 +34,12 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
       const body = init.body ? JSON.parse(init.body) : undefined
       const request = { url, method: init.method || 'GET', body, signal: init.signal }
       requests.push(request)
+      if (url === '/api/homework' || url === '/api/admin/homework/periodic') {
+        if (homeworkReply) return homeworkReply(request)
+        return url === '/api/homework'
+          ? json({ homework_id: 'homework-1' })
+          : new Response(JSON.stringify({ homework_ids: ['homework-1'] }))
+      }
       const planRead = url.match(/\/students\/([^/]+)\/plan$/)
       if (planRead) {
         const studentId = decodeURIComponent(planRead[1])
@@ -61,12 +67,11 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
-      if (name === '@/composables/useVocabulary') {
+      if (name === '@/composables/useVocabulary' || name === '@/composables/useHomework') {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src', name.slice(2) + '.ts')))
         return cache.get(name)
       }
       if (name === '@/composables/useEnumOptions') return { useEnumOptions: () => ({ enumOptions: vue.ref({ subjects: [] }) }) }
-      if (name === '@/composables/useHomework') return { useHomework: () => ({}) }
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name.endsWith('.vue')) return { default: { name, render: () => null } }
       throw new Error(`Unexpected import: ${name}`)
@@ -120,6 +125,95 @@ function rendered(render) {
   }
 }
 
+// Homework and check-in creation share a single-student picker and send one request.
+for (const taskType of ['normal', 'periodic']) {
+  test(`${taskType} replaces the selected student and submits exactly one assignment`, async () => {
+    const h = harness()
+    const props = vue.reactive({ visible: false, initialTaskType: taskType })
+    const c = h.component('CreateTaskModal', props)
+    try {
+      props.visible = true; await settle()
+      assert.equal(c.ui.homeworkStudentId.value, 'student-b')
+      const radios = c.render().nodes.filter(node => node?.type === 'input' && node.props?.name === 'homework-student')
+      assert.equal(radios.length, studentList.length)
+      assert.ok(radios.every(node => node.props.type === 'radio'))
+      radios.find(node => node.props.value === 'student-a').props['onUpdate:modelValue']('student-a')
+      assert.equal(c.ui.homeworkStudentId.value, 'student-a', 'selection replaces the previous student')
+      c.ui.title.value = 'Practice'
+      c.ui.assignmentInstructions.value = '  Upload a practice photo  '
+      c.ui.attachmentDraft.value = { images: [{ partId: 'a'.repeat(32) }, { partId: 'b'.repeat(32) }], links: ['https://example.org/a', 'https://example.org/b'] }
+      // A vocabulary draft must never become homework targets.
+      c.ui.selectedStudentIds.value = ['student-b', 'student-c']
+      await c.ui.handleSubmit()
+      assert.equal(h.requests.length, 1)
+      const request = h.requests[0]
+      assert.equal(request.url, taskType === 'normal' ? '/api/homework' : '/api/admin/homework/periodic')
+      if (taskType === 'normal') assert.equal(request.body.studentId, 'student-a')
+      else assert.deepEqual(request.body.studentIds, ['student-a'], 'legacy wire array contains exactly one student')
+      assert.equal(request.body.assignmentInstructions, 'Upload a practice photo')
+      assert.deepEqual(request.body.assignmentImagePartIds, ['a'.repeat(32), 'b'.repeat(32)])
+      assert.deepEqual(request.body.assignmentLinks, ['https://example.org/a', 'https://example.org/b'])
+      assert.equal(h.events.filter(([name]) => name === 'created').length, 1)
+      assert.equal(h.events.filter(([name]) => name === 'close').length, 1)
+      assert.equal(c.ui.title.value, '')
+      assert.equal(c.ui.homeworkStudentId.value, '')
+      await c.ui.handleSubmit()
+      assert.equal(h.requests.length, 1, 'cleared draft cannot be resubmitted')
+    } finally { c.stop() }
+  })
+
+  test(`${taskType} keeps the single-student draft on failure and prevents duplicate pending submissions`, async () => {
+    let release
+    let fail = true
+    const h = harness({ homeworkReply: () => new Promise(resolve => {
+      release = () => resolve(fail
+        ? new Response(JSON.stringify({ success: false, errorCode: 'HOMEWORK_SINGLE_STUDENT_REQUIRED' }), { status: 400 })
+        : taskType === 'normal' ? json({ homework_id: 'homework-1' }) : new Response(JSON.stringify({ homework_ids: ['homework-1'] })))
+    }) })
+    const props = vue.reactive({ visible: false, initialTaskType: taskType })
+    const c = h.component('CreateTaskModal', props)
+    try {
+      props.visible = true; await settle()
+      c.ui.title.value = 'Practice'
+      const pending = c.ui.handleSubmit()
+      await c.ui.handleSubmit()
+      assert.equal(h.requests.length, 1)
+      assert.ok(c.render().nodes.filter(node => node?.props?.name === 'homework-student').every(node => node.props.disabled))
+      release(); await pending
+      assert.equal(c.ui.homeworkStudentId.value, 'student-b')
+      assert.equal(c.ui.title.value, 'Practice')
+      assert.match(c.render().text, /每次只能为一名学生布置作业/)
+      assert.equal(h.events.length, 0)
+      fail = false
+      const retry = c.ui.handleSubmit()
+      release(); await retry
+      assert.equal(h.requests.length, 2)
+      assert.deepEqual(h.requests[0].body, h.requests[1].body)
+      assert.ok(h.events.some(([name]) => name === 'created'))
+    } finally { c.stop() }
+  })
+}
+
+test('homework rejects multiple preset targets and a student removed from the managed roster', async () => {
+  const h = harness()
+  const props = vue.reactive({ visible: false, initialStudentIds: ['student-a', 'student-b'] })
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    c.ui.title.value = 'Practice'
+    assert.equal(c.ui.homeworkStudentId.value, '')
+    assert.equal(c.ui.canSubmit.value, false)
+    await c.ui.handleSubmit()
+    assert.equal(h.requests.length, 0)
+    c.ui.homeworkStudentId.value = 'student-a'
+    assert.equal(c.ui.canSubmit.value, true)
+    h.auth.students.value = []
+    assert.equal(c.ui.canSubmit.value, false)
+    await c.ui.handleSubmit()
+    assert.equal(h.requests.length, 0)
+  } finally { c.stop() }
+})
+
 // ===== 背单词：只针对打开时给定的学生，已有计划的学生不再指派 =====
 
 const ids = studentList.map(s => s.id)
@@ -141,7 +235,7 @@ test('vocabulary reads only the given students with at most 4 concurrent request
     assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a', 'student-c', 'student-d', 'student-e'])
     const view = c.render()
     assert.match(view.text, /Student B、Student F 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整/)
-    c.ui.toggleStudent('student-b')
+    assert.equal(view.nodes.some(node => node?.props?.name === 'homework-student'), false)
     assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-a', 'student-c', 'student-d', 'student-e'], 'the drawer cannot change who is set')
   } finally { c.stop() }
 })
@@ -171,10 +265,10 @@ test('the overview entry targets the current student and ignores a kept homework
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
-    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b'], 'the student in the top bar is ticked')
-    c.ui.toggleStudent('student-a')
+    assert.equal(c.ui.homeworkStudentId.value, 'student-b', 'the student in the top bar is selected')
+    c.ui.homeworkStudentId.value = 'student-a'
     props.visible = false; await settle(); props.visible = true; await settle()
-    assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b', 'student-a'], 'a kept homework draft is not replaced')
+    assert.equal(c.ui.homeworkStudentId.value, 'student-a', 'a kept homework draft is not replaced')
     props.visible = false; await settle()
     props.initialTaskType = 'vocabulary'; props.visible = true; await settle()
     assert.deepEqual([...c.ui.selectedStudentIds.value], ['student-b'], 'vocabulary only sets the student being viewed')

@@ -212,7 +212,7 @@ public class HomeworkStudentVisibilityTests
     }
 
     [Fact]
-    public async Task ManagedStudent_TaskCreatedByAnotherTeacher_AllTaskOperationsAreForwarded()
+    public async Task ManagedStudent_OtherCreatorCannotEditOrDeleteButHistoryRemainsReadable()
     {
         var homeworkId = Guid.NewGuid();
         var otherTeacherId = Guid.NewGuid();
@@ -221,18 +221,17 @@ public class HomeworkStudentVisibilityTests
 
         _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
         (await _controller.Update(homeworkId, CancellationToken.None))
-            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+            .Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
 
         _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
         (await _controller.Delete(homeworkId, CancellationToken.None))
-            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+            .Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
 
         _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
         (await _controller.GetHistory(homeworkId, CancellationToken.None))
             .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
 
         _proxy.Paths.Should().Equal(
-            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}",
             $"api/homework/{homeworkId}", $"api/homework/{homeworkId}",
             $"api/homework/{homeworkId}", $"api/homework/{homeworkId}/process-history");
         _proxy.Paths.Should().OnlyContain(path => !path.Contains("teacherId=", StringComparison.Ordinal));

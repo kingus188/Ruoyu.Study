@@ -9,6 +9,8 @@ public class HomeworkModel
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }
     public string? Title { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public int AssignmentVersion { get; set; }
     public string? AssignmentInstructions { get; set; }
     public string? GradingType { get; set; }
     public decimal? MaxScore { get; set; }

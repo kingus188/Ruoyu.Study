@@ -27,6 +27,8 @@ public static partial class OssHttpEndpoints
         group.MapPost("/presigned-url", GetPresignedUrl);
         group.MapPost("/homework-images/promote", PromoteHomeworkImages);
         group.MapPost("/homework-images/delete", DeleteHomeworkImages);
+        group.MapPost("/homework-assignment-images/promote", PromoteAssignmentImages);
+        group.MapPost("/homework-assignment-images/delete", DeleteAssignmentImages);
         group.MapGet("/homework-image-content", GetHomeworkImageContent);
 
         return app;
@@ -35,14 +37,20 @@ public static partial class OssHttpEndpoints
     private static async Task<IResult> PromoteHomeworkImages(
         [FromBody] PromoteHomeworkImagesRequest request,
         IOssService ossService,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory) => await PromoteImages(request, ossService, loggerFactory, false);
+
+    private static Task<IResult> PromoteAssignmentImages(PromoteHomeworkImagesRequest request,
+        IOssService ossService, ILoggerFactory loggerFactory) => PromoteImages(request, ossService, loggerFactory, true);
+
+    private static async Task<IResult> PromoteImages(PromoteHomeworkImagesRequest request,
+        IOssService ossService, ILoggerFactory loggerFactory, bool assignment)
     {
         var logger = loggerFactory.CreateLogger("OssHttpEndpoints");
         if (!Guid.TryParse(request.StudentId, out var studentId) || studentId == Guid.Empty
             || !Guid.TryParse(request.HomeworkId, out var homeworkId) || homeworkId == Guid.Empty)
             return StudentHttpResponse.BadRequest("studentId and homeworkId must be valid IDs");
 
-        var partIds = request.PartIds
+        var partIds = (request.PartIds ?? new List<string>())
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -59,7 +67,8 @@ public static partial class OssHttpEndpoints
             {
                 var normalizedPartId = Guid.ParseExact(partId, "N").ToString("N");
                 var sourcePath = $"uploads/staging/{normalizedPartId}/upload.jpg";
-                var finalPath = $"uploads/homework/{homeworkId:D}/{studentId:D}/{normalizedPartId}.jpg";
+                var folder = assignment ? "homework_assignments" : "homework";
+                var finalPath = $"uploads/{folder}/{homeworkId:D}/{studentId:D}/{normalizedPartId}.jpg";
                 if (!await ossService.ObjectExistsAsync(finalPath).ConfigureAwait(false))
                 {
                     if (!await ossService.ObjectExistsAsync(sourcePath).ConfigureAwait(false))
@@ -70,7 +79,7 @@ public static partial class OssHttpEndpoints
                 finalPaths.Add(finalPath);
             }
 
-            foreach (var partId in partIds)
+            foreach (var partId in assignment ? new List<string>() : partIds)
                 await ossService.DeleteAsync($"uploads/staging/{Guid.ParseExact(partId, "N"):N}/upload.jpg").ConfigureAwait(false);
 
             return StudentHttpResponse.Ok(new HomeworkImagesResponse { Success = true, ImagePaths = finalPaths });
@@ -97,6 +106,37 @@ public static partial class OssHttpEndpoints
             return StudentHttpResponse.BadRequest("imagePaths contain an invalid homework path");
 
         await ossService.DeleteManyAsync(paths).ConfigureAwait(false);
+        return StudentHttpResponse.Ok();
+    }
+
+    private static async Task<IResult> DeleteAssignmentImages(
+        HomeworkImagesRequest request, IOssService ossService)
+    {
+        if (!Guid.TryParse(request.StudentId, out var studentId) || studentId == Guid.Empty
+            || !Guid.TryParse(request.HomeworkId, out var homeworkId) || homeworkId == Guid.Empty)
+            return StudentHttpResponse.BadRequest("Invalid homework or student ID");
+        var prefix = $"uploads/homework_assignments/{homeworkId:D}/{studentId:D}/";
+        var paths = request.ImagePaths?.Distinct(StringComparer.Ordinal).ToList();
+        if (paths == null || paths.Count > 100 || paths.Any(path => path == null ||
+            !System.Text.RegularExpressions.Regex.IsMatch(path,
+                "^" + System.Text.RegularExpressions.Regex.Escape(prefix) + "[a-f0-9]{32}\\.jpg\\z")))
+            return StudentHttpResponse.BadRequest("Invalid assignment image path");
+        foreach (var path in paths)
+        {
+            // Delete every derived size explicitly: storage errors must not be mistaken for success.
+            foreach (var thumbnail in ThumbnailHelper.GetAllThumbnailPaths(path))
+                if (!await ossService.DeleteIfExistsAsync(thumbnail))
+                    return StudentHttpResponse.Internal("Assignment thumbnail cleanup failed");
+            if (!await ossService.DeleteIfExistsAsync(path))
+                return StudentHttpResponse.Internal("Assignment image cleanup failed");
+            // Assignment staging is retained for save retries; release it with its permanent copy.
+            var stagingPath = $"uploads/staging/{Path.GetFileNameWithoutExtension(path)}/upload.jpg";
+            foreach (var thumbnail in ThumbnailHelper.GetAllThumbnailPaths(stagingPath))
+                if (!await ossService.DeleteIfExistsAsync(thumbnail))
+                    return StudentHttpResponse.Internal("Assignment staging thumbnail cleanup failed");
+            if (!await ossService.DeleteIfExistsAsync(stagingPath))
+                return StudentHttpResponse.Internal("Assignment staging cleanup failed");
+        }
         return StudentHttpResponse.Ok();
     }
 

@@ -24,6 +24,7 @@ public static partial class NormalHttpEndpoints
         group.MapGet("/", ListAsync);
         group.MapPut("/{id:guid}", UpdateAsync);
         group.MapDelete("/{id:guid}", DeleteAsync);
+        group.MapPost("/assignment-uploads", RegisterAssignmentUploadsAsync);
         group.MapPost("/{id:guid}/submit", SubmitAsync);
         group.MapPost("/{id:guid}/review", ReviewAsync);
         group.MapPost("/{id:guid}/process-log", LogProcessAsync);
@@ -31,6 +32,19 @@ public static partial class NormalHttpEndpoints
         group.MapPost("/{id:guid}/annotations", SaveAnnotationAsync);
         app.MapGet("/api/admin/homework/teacher/tasks", GetTeacherTasksAsync);
         app.MapGet("/api/admin/storage/image-references", GetImageReferencesAsync);
+    }
+
+    // Internal reservation: unclaimed promoted images remain eligible for durable cleanup.
+    private static async Task<IResult> RegisterAssignmentUploadsAsync(
+        [FromBody] AssignmentUploadRequest request, HomeworkDomainService service)
+    {
+        try
+        {
+            await service.RegisterAssignmentUploadsAsync(request.HomeworkId, request.StudentId,
+                request.ActorId, request.ImagePaths ?? new());
+            return HomeworkHttpResponse.Ok();
+        }
+        catch (HomeworkValidationException ex) { return AssignmentError(ex); }
     }
 
     // POST /api/homework: create homework.
@@ -51,6 +65,7 @@ public static partial class NormalHttpEndpoints
 
         var homework = new HomeworkModel
         {
+            Id = request.Id ?? Guid.NewGuid(),
             StudentId = request.StudentId,
             Subject = request.Subject,
             Title = request.Title,
@@ -66,13 +81,13 @@ public static partial class NormalHttpEndpoints
             var (created, _) = await service.CreateHomeworkAsync(
                 homework,
                 request.ImagePaths,
-                request.AssignmentInstructions ?? request.Comments);
+                request.AssignmentInstructions ?? request.Comments, request.Attachments);
 
             return HomeworkHttpResponse.Ok(new { homework_id = created.Id.ToString() });
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+            return AssignmentError(ex);
         }
     }
 
@@ -108,6 +123,11 @@ public static partial class NormalHttpEndpoints
             HomeworkType = homework.HomeworkType,
             PlanId = homework.PlanId,
             AssignmentInstructions = homework.AssignmentInstructions ?? detail?.AssignmentInstructions,
+            Attachments = await service.GetAssignmentAttachmentsAsync(id),
+            AssignmentVersion = homework.AssignmentVersion,
+            HasSubmissions = await service.HasSubmissionsAsync(homework),
+            PeriodDays = homework.PeriodDays,
+            StartDate = homework.StartDate,
             GradingType = homework.HomeworkType == HomeworkTypeConstants.Normal
                 ? homework.GradingType ?? GradingTypeConstants.Points
                 : null,
@@ -146,7 +166,7 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+            return AssignmentError(ex);
         }
     }
 
@@ -201,7 +221,7 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+            return AssignmentError(ex);
         }
     }
 
@@ -213,19 +233,18 @@ public static partial class NormalHttpEndpoints
         var assignmentInstructions = request.AssignmentInstructions ?? request.Comments;
         try
         {
-            var success = await service.UpdateHomeworkAsync(
-                id,
-                h =>
-                {
-                    if (request.Title != null) h.Title = request.Title;
-                    if (request.Subject.HasValue) h.Subject = request.Subject.Value;
-                    if (request.Deadline.HasValue) h.Deadline = request.Deadline;
-                    if (assignmentInstructions != null) h.AssignmentInstructions = assignmentInstructions;
-                },
-                d =>
-                {
-                    if (assignmentInstructions != null) d.AssignmentInstructions = assignmentInstructions;
-                });
+            var success = await service.UpdateAssignmentAsync(id, new HomeworkAssignmentUpdate
+            {
+                ActorId = request.ActorId,
+                ExpectedVersion = request.ExpectedVersion,
+                Title = request.Title,
+                AssignmentInstructions = assignmentInstructions,
+                Deadline = request.Deadline,
+                ClearDeadline = request.ClearDeadline,
+                StartDate = request.StartDate,
+                PeriodDays = request.PeriodDays,
+                Attachments = request.Attachments,
+            });
 
             if (!success)
                 return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
@@ -234,20 +253,30 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+            return AssignmentError(ex);
         }
     }
 
     // DELETE /api/homework/{id}: delete homework.
     private static async Task<IResult> DeleteAsync(
-        Guid id, HomeworkDomainService service)
+        Guid id, HomeworkDomainService service, [FromQuery] Guid? actorId = null)
     {
-        var success = await service.DeleteHomeworkAsync(id);
-        if (!success)
-            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在或状态不允许删除");
-
-        return HomeworkHttpResponse.Ok();
+        try
+        {
+            var pending = await service.DeleteAssignmentAsync(id, actorId ?? Guid.Empty);
+            return pending == null
+                ? HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "Homework not found")
+                : HomeworkHttpResponse.Ok(new { cleanupPending = pending.Value });
+        }
+        catch (HomeworkValidationException ex) { return AssignmentError(ex); }
     }
+
+    private static IResult AssignmentError(HomeworkValidationException ex) => ex.ErrorCode switch
+    {
+        "HOMEWORK_NOT_CREATOR" => HomeworkHttpResponse.Forbidden(ex.ErrorCode, ex.Message),
+        "HOMEWORK_ALREADY_SUBMITTED" or "HOMEWORK_CONFLICT" or "HOMEWORK_WINDOW_LOCKED" => HomeworkHttpResponse.Conflict(ex.ErrorCode, ex.Message),
+        _ => HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message),
+    };
 
     // POST /api/homework/{id}/submit: submit homework.
     private static async Task<IResult> SubmitAsync(
@@ -274,7 +303,7 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+            return AssignmentError(ex);
         }
     }
 
@@ -298,7 +327,7 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+            return AssignmentError(ex);
         }
     }
 
@@ -372,6 +401,8 @@ public static partial class NormalHttpEndpoints
 
 public class CreateHomeworkHttpRequest
 {
+    public Guid? Id { get; set; }
+    public List<HomeworkAttachmentModel>? Attachments { get; set; }
     public string StudentId { get; set; } = string.Empty;
     public string TeacherId { get; set; } = string.Empty;
     public int Subject { get; set; }
@@ -387,6 +418,12 @@ public class CreateHomeworkHttpRequest
 
 public class UpdateHomeworkHttpRequest
 {
+    public Guid ActorId { get; set; }
+    public int? ExpectedVersion { get; set; }
+    public bool ClearDeadline { get; set; }
+    public int? PeriodDays { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public List<HomeworkAttachmentModel>? Attachments { get; set; }
     public string? Title { get; set; }
     public int? Subject { get; set; }
     public string? AssignmentInstructions { get; set; }
@@ -430,6 +467,11 @@ public class LogHomeworkProcessHttpRequest
 
 public class HomeworkViewResponse
 {
+    public List<HomeworkAttachmentModel> Attachments { get; set; } = new();
+    public int AssignmentVersion { get; set; }
+    public bool HasSubmissions { get; set; }
+    public int? PeriodDays { get; set; }
+    public DateOnly? StartDate { get; set; }
     public Guid Id { get; set; }
     public string StudentId { get; set; } = string.Empty;
     public Guid? TeacherId { get; set; }

@@ -166,68 +166,6 @@ public class HomeworkDomainServiceAdditionalTests
 
 
     [Fact]
-    public async Task UpdateHomeworkAsync_WithDetailUpdate_UpdatesBoth()
-    {
-        var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 1 };
-        var detail = new HomeworkDetailModel { HomeworkId = homeworkId, ImagePaths = new List<string>(), Comments = "original" };
-
-        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
-
-        var result = await _service.UpdateHomeworkAsync(
-            homeworkId,
-            h => { h.Title = "New Title"; h.Subject = 2; },
-            d => d.Comments = "Updated comments");
-
-        result.Should().BeTrue();
-        homework.Title.Should().Be("New Title");
-        homework.Subject.Should().Be(2);
-        homework.UpdatedAt.Should().NotBeNull();
-        detail.Comments.Should().Be("Updated comments");
-        _mockHomeworkRepo.Verify(x => x.UpdateAsync(homework), Times.Once);
-        _mockDetailRepo.Verify(x => x.UpdateAsync(detail), Times.Once);
-        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
-    }
-
-    [Fact]
-    public async Task UpdateHomeworkAsync_WithoutDetailAction_SkipsDetailUpdate()
-    {
-        var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1" };
-        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
-
-        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
-
-        var result = await _service.UpdateHomeworkAsync(
-            homeworkId,
-            h => h.Title = "Only homework update");
-
-        result.Should().BeTrue();
-        _mockDetailRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDetailModel>()), Times.Never);
-        _mockHomeworkRepo.Verify(x => x.UpdateAsync(homework), Times.Once);
-    }
-
-    [Fact]
-    public async Task UpdateHomeworkAsync_DetailNullButActionProvided_SkipsDetailUpdate()
-    {
-        var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1" };
-
-        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync((HomeworkDetailModel?)null);
-
-        var result = await _service.UpdateHomeworkAsync(
-            homeworkId,
-            h => h.Title = "Updated",
-            d => d.Comments = "Should not apply");
-
-        result.Should().BeTrue();
-        _mockDetailRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDetailModel>()), Times.Never);
-    }
-
-    [Fact]
     public async Task GetHomeworkAsync_WithDetail_ReturnsBoth()
     {
         var homeworkId = Guid.NewGuid();
@@ -291,38 +229,6 @@ public class HomeworkDomainServiceAdditionalTests
         await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 200);
 
         _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 100, It.IsAny<HomeworkDateRange>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeleteHomeworkAsync_ReviewedStatus_ReturnsFalse()
-    {
-        var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, Status = (int)HomeworkStatus.Reviewed };
-
-        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-
-        var result = await _service.DeleteHomeworkAsync(homeworkId);
-
-        result.Should().BeFalse();
-        _mockLogRepo.Verify(x => x.RemoveByHomeworkIdAsync(It.IsAny<Guid>()), Times.Never);
-        _mockDetailRepo.Verify(x => x.DeleteByHomeworkIdAsync(It.IsAny<Guid>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task DeleteHomeworkAsync_PendingStatus_DeletesRelatedData()
-    {
-        var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, Status = (int)HomeworkStatus.Pending };
-
-        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-
-        var result = await _service.DeleteHomeworkAsync(homeworkId);
-
-        result.Should().BeTrue();
-        _mockLogRepo.Verify(x => x.RemoveByHomeworkIdAsync(homeworkId), Times.Once);
-        _mockDetailRepo.Verify(x => x.DeleteByHomeworkIdAsync(homeworkId), Times.Once);
-        _mockHomeworkRepo.Verify(x => x.Remove(homework), Times.Once);
-        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
     }
 
     [Fact]

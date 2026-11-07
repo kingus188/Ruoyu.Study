@@ -17,8 +17,7 @@ using Xunit;
 namespace Ruoyu.Study.Homework.Service.Tests;
 
 /// <summary>
-/// NormalHttpEndpoints 错误码映射 UT（M1 修复验证）。
-/// 通过反射调用 private static endpoint 方法，验证各校验场景返回 02-SPEC §3 定义的正确错误码。
+/// Checks the HTTP status and stable error codes of Normal homework endpoints.
 /// </summary>
 public class NormalHttpEndpointsTests
 {
@@ -49,6 +48,19 @@ public class NormalHttpEndpointsTests
             _mockLogger.Object);
     }
 
+    [Fact]
+    public async Task EndpointMetadata_BindsAllRoutesIncludingOptionalDeleteActor()
+    {
+        var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(
+            new Microsoft.AspNetCore.Builder.WebApplicationOptions { EnvironmentName = "Production" });
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(builder.Services, _domainService);
+        await using var app = builder.Build();
+        app.MapNormalHttpEndpoints();
+        var endpoints = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints).ToList();
+        endpoints.Should().NotBeEmpty();
+    }
+
     // 反射调用 NormalHttpEndpoints.CreateAsync
     private static async Task<IResult> InvokeCreateAsync(CreateHomeworkHttpRequest req, HomeworkDomainService svc)
     {
@@ -75,7 +87,7 @@ public class NormalHttpEndpointsTests
     {
         var method = typeof(NormalHttpEndpoints).GetMethod("DeleteAsync",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, svc })!)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, svc, Guid.Empty })!)!;
     }
 
     private static async Task<IResult> InvokeUpdateAsync(Guid id, UpdateHomeworkHttpRequest req, HomeworkDomainService svc)

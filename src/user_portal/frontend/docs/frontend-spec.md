@@ -553,3 +553,10 @@ acceptance; see the [testing entry](../../../../tests/frontend/README.md#textboo
 当天打卡后的加学入口显示“再学 N 个”；存在未完成批次时显示“继续本组（已学/要求）”。专注层使用服务端按词计数的进度条，达到本批目标后显示“本组完成”操作和“本组学习已完成”页；再次点击才开始下一批。批次ID贯穿取题和重试，刷新、退出、设备切换后恢复，多个词义的题数不替代词数；具体接口、跨日恢复与旧版本兼容见[每日学习](../../docs/modules/Vocabulary/DailyLearning.md#有限继续学习批次)。
 
 批次请求ID与听课记录复用 UUID 工具，兼容没有 crypto.randomUUID 的普通 HTTP 环境；该ID仅用于幂等，不是身份凭证。
+
+## Homework assignment attachments
+
+`HomeworkDetail` renders teacher images and links for both Normal homework and
+check-in tasks using shared `HomeworkAttachments`. They appear separately from
+student submissions, with image preview and safe HTTP(S) links. Old responses
+without attachments remain valid. See [Homework details](../../docs/modules/Homework/ViewAndSubmit.md#teacher-assignment-attachments).

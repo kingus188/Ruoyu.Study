@@ -1,3 +1,4 @@
+import type { HomeworkAttachment } from '@shared/components/data/HomeworkAttachments.vue'
 import { useAuth } from '@/composables/useAuth'
 
 // ===== Types =====
@@ -35,6 +36,7 @@ export interface HomeworkAnnotation {
 }
 
 export interface HomeworkView {
+  attachments?: HomeworkAttachment[]
   id: string
   studentId: string
   teacherId?: string | null

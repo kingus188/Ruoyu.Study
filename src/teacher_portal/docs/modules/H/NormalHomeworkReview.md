@@ -6,7 +6,7 @@
 - Normal 详情在桌面使用最宽 760px 的单列弹窗，显示任务标签与标题、截止和批阅方式、学生/提交时间/图片数摘要、要求与学生备注、每行三张的 `size=medium` 提交缩略图及已有批注。底部固定“在线批改”和“完成批阅 / 更新批阅”，按管理与批阅权限显示。
 - 有管理权时，点击缩略图进入该图片的在线批改编辑器并加载原图；无管理权时使用 `ImagePreview` 只读查看原图。详情页当前图片索引与编辑器索引保持同步：从非第一张图片进入时，编辑器必须定位到同一张；编辑器内切换图片后也保留该位置。
 - `GET /api/homework/{id}` 和 `POST /api/homework/{id}/review` 均由 BFF 校验任务所属学生是否在当前教师管辖范围内；批阅时由 BFF 注入当前教师身份，客户端 teacherId/reviewerId 不具备授权效力。
-- 共同管辖同一学生的教师权限完全一致，不因是否为指派教师而变化。详情返回 `canManage=true` 和 `canReview=true`，允许查看、批阅、点击图片进入在线批改、保存勾画批注、编辑、删除和读取流程记录。批阅写入实际教师 `reviewedBy`，批注写入实际教师 `updatedBy`。
+- Managed-student teachers share read, review, annotation and history rights (`canManage`/`canReview`). Only the assignment creator receives `canEdit`; `canDelete` additionally requires no student submission. See [assignment management](./Homework.md#attachments-and-assignment-management). Review and annotation still record the actual acting teacher.
 - 教师布置 Normal 时选择正确率、分数制或仅评语，默认分数制满分 100。正确率和得分最多两位小数，分数制满分范围 0.01–10000。批阅表单按方案显示，学生提交前可以看到方案。
 - `Submitted` 和 `Reviewed` 都允许提交批阅；再次批阅覆盖当前结果、评语、批阅教师和时间，保持 `Reviewed` 状态，并追加记录修改教师和数值变化的流程日志。
 - PeriodicCheckIn 进度和日历同样按当前选中学生授权和返回，不因任务由另一位教师指派而拒绝，也不返回同一批次中当前教师未管辖的其他学生数据。

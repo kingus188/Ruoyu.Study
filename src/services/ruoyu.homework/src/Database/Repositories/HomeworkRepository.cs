@@ -28,7 +28,7 @@ public class HomeworkRepository : IHomeworkRepository
     public async Task<HomeworkModel?> GetByIdAsync(Guid id)
     {
         var entity = await _dbContext.Homeworks.FindAsync(id);
-        return entity?.Adapt<HomeworkModel>();
+        return entity?.DeletedAt == null ? entity?.Adapt<HomeworkModel>() : null;
     }
 
     public async Task<bool> UpdateAsync(HomeworkModel model)
@@ -36,6 +36,8 @@ public class HomeworkRepository : IHomeworkRepository
         var entity = await _dbContext.Homeworks.FindAsync(model.Id);
         if (entity == null) return false;
 
+        entity.DeletedAt = model.DeletedAt;
+        entity.AssignmentVersion = model.AssignmentVersion;
         entity.StudentId = model.StudentId;
         entity.Subject = model.Subject;
         entity.Title = model.Title;

@@ -32,7 +32,7 @@ public class HomeworkValidationException : Exception
     }
 }
 
-public class HomeworkDomainService
+public partial class HomeworkDomainService
 {
     private const int MaxSubmissionImageCount = 9;
     private const int MaxHomeworkImageCount = 30;
@@ -67,7 +67,9 @@ public class HomeworkDomainService
         IHomeworkDailySubmissionRepository dailySubmissionRepository,
         IUnitOfWork unitOfWork,
         ILogger<HomeworkDomainService> logger,
-        IHomeworkAnnotationRepository? annotationRepository)
+        IHomeworkAnnotationRepository? annotationRepository,
+        IHomeworkAttachmentRepository? attachmentRepository = null,
+        IHomeworkImageCleaner? imageCleaner = null)
     {
         _homeworkRepository = homeworkRepository;
         _homeworkDetailRepository = homeworkDetailRepository;
@@ -76,6 +78,8 @@ public class HomeworkDomainService
         _unitOfWork = unitOfWork;
         _logger = logger;
         _annotationRepository = annotationRepository;
+        _attachmentRepository = attachmentRepository;
+        _imageCleaner = imageCleaner;
     }
 
     public async Task<List<HomeworkAnnotationModel>> GetAnnotationsAsync(Guid homeworkId)
@@ -166,7 +170,8 @@ public class HomeworkDomainService
     }
 
     public async Task<(HomeworkModel homework, HomeworkDetailModel detail)> CreateHomeworkAsync(
-        HomeworkModel homework, List<string>? imagePaths, string? assignmentInstructions)
+        HomeworkModel homework, List<string>? imagePaths, string? assignmentInstructions,
+        List<HomeworkAttachmentModel>? attachments = null)
     {
         if (homework.HomeworkType == HomeworkTypeConstants.VocabularyPlan)
             throw new HomeworkValidationException("HOMEWORK_VOCABULARY_RETIRED", "Vocabulary is a daily routine, not homework.");
@@ -175,7 +180,8 @@ public class HomeworkDomainService
         homework.AssignmentInstructions = normalizedInstructions;
         NormalizeGradingConfiguration(homework);
 
-        homework.Id = Guid.NewGuid();
+        if (homework.Id == Guid.Empty) homework.Id = Guid.NewGuid();
+        var normalizedAttachments = ValidateAssignmentAttachments(homework, attachments);
         homework.CreatedAt = DateTimeOffset.UtcNow;
         homework.Status = (int)HomeworkStatus.Pending;
 
@@ -189,6 +195,8 @@ public class HomeworkDomainService
             ImagePaths = imagePaths ?? new List<string>()
         };
         await _homeworkDetailRepository.AddAsync(detail);
+        if (normalizedAttachments.Count > 0)
+            await AttachmentRepository.ReplaceAsync(homework, normalizedAttachments);
 
         var processLog = new HomeworkProcessLogModel
         {
@@ -212,43 +220,6 @@ public class HomeworkDomainService
 
         var detail = await _homeworkDetailRepository.GetByHomeworkIdAsync(id);
         return (homework, detail);
-    }
-
-    public async Task<bool> DeleteHomeworkAsync(Guid id)
-    {
-        var homework = await _homeworkRepository.GetByIdAsync(id);
-        if (homework == null) return false;
-
-        if (homework.Status != (int)HomeworkStatus.Pending) return false;
-
-        await _processLogRepository.RemoveByHomeworkIdAsync(id);
-        await _homeworkDetailRepository.DeleteByHomeworkIdAsync(id);
-        _homeworkRepository.Remove(homework);
-        await _unitOfWork.SaveChangesAsync();
-
-        return true;
-    }
-
-    public async Task<bool> UpdateHomeworkAsync(
-        Guid id, Action<HomeworkModel> updateHomeworkAction,
-        Action<HomeworkDetailModel>? updateDetailAction = null)
-    {
-        var homework = await _homeworkRepository.GetByIdAsync(id);
-        if (homework == null) return false;
-
-        var detail = await _homeworkDetailRepository.GetByHomeworkIdAsync(id);
-
-        if (detail != null && updateDetailAction != null)
-        {
-            updateDetailAction(detail);
-            await _homeworkDetailRepository.UpdateAsync(detail);
-        }
-
-        updateHomeworkAction(homework);
-        homework.UpdatedAt = DateTimeOffset.UtcNow;
-        await _homeworkRepository.UpdateAsync(homework);
-        await _unitOfWork.SaveChangesAsync();
-        return true;
     }
 
     public async Task<bool> SubmitHomeworkAsync(Guid homeworkId, string studentId,
@@ -424,11 +395,15 @@ public class HomeworkDomainService
 
     public async Task<List<Guid>> CreatePeriodicTaskAsync(
         List<string> studentIds, Guid teacherId, int subject,
-        string? title, int periodDays, DateOnly startDate, string? assignmentInstructions = null)
+        string? title, int periodDays, DateOnly startDate, string? assignmentInstructions = null,
+        Guid? homeworkId = null, List<HomeworkAttachmentModel>? attachments = null)
     {
         var distinctStudentIds = NormalizeDistinctStudentIds(studentIds);
         if (distinctStudentIds.Count == 0)
             throw new HomeworkValidationException("HOMEWORK_STUDENT_IDS_REQUIRED", "Student IDs cannot be empty");
+
+        if (distinctStudentIds.Count > 1)
+            throw new HomeworkValidationException("HOMEWORK_SINGLE_STUDENT_REQUIRED", "Homework must be assigned to exactly one student");
 
         if (periodDays <= 0)
             throw new HomeworkValidationException("HOMEWORK_INVALID_PERIOD_DAYS", "Period days must be positive");
@@ -441,38 +416,35 @@ public class HomeworkDomainService
 
         var normalizedInstructions = NormalizeAssignmentInstructions(assignmentInstructions);
 
-        // One stable batch id for the whole request: every student homework row shares it.
-        var batchId = Guid.NewGuid();
-        var homeworkIds = new List<Guid>();
-
-        foreach (var studentId in distinctStudentIds)
+        // Retain batch metadata for the existing task and historical progress queries.
+        var studentId = distinctStudentIds[0];
+        var homework = new HomeworkModel
         {
-            var homework = new HomeworkModel
-            {
-                Id = Guid.NewGuid(),
-                StudentId = studentId,
-                Subject = subject,
-                Title = title,
-                AssignmentInstructions = normalizedInstructions,
-                Status = (int)HomeworkStatus.Pending,
-                HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
-                PeriodDays = periodDays,
-                StartDate = startDate,
-                TeacherId = teacherId,
-                BatchId = batchId,
-                CreatedAt = DateTimeOffset.UtcNow
-            };
+            Id = homeworkId ?? Guid.NewGuid(),
+            StudentId = studentId,
+            Subject = subject,
+            Title = title,
+            AssignmentInstructions = normalizedInstructions,
+            Status = (int)HomeworkStatus.Pending,
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = periodDays,
+            StartDate = startDate,
+            TeacherId = teacherId,
+            BatchId = Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow
+        };
 
-            await _homeworkRepository.AddAsync(homework);
-            homeworkIds.Add(homework.Id);
+        var normalizedAttachments = ValidateAssignmentAttachments(homework, attachments);
+        await _homeworkRepository.AddAsync(homework);
+        if (normalizedAttachments.Count > 0)
+            await AttachmentRepository.ReplaceAsync(homework, normalizedAttachments);
 
-            _logger.LogInformation(
-                "PeriodicCheckIn homework created: Id={HomeworkId}, Student={StudentId}, Teacher={TeacherId}, Batch={BatchId}, Days={PeriodDays}",
-                homework.Id, studentId, teacherId, batchId, periodDays);
-        }
+        _logger.LogInformation(
+            "PeriodicCheckIn homework created: Id={HomeworkId}, Student={StudentId}, Teacher={TeacherId}, Batch={BatchId}, Days={PeriodDays}",
+            homework.Id, studentId, teacherId, homework.BatchId, periodDays);
 
         await _unitOfWork.SaveChangesAsync();
-        return homeworkIds;
+        return new List<Guid> { homework.Id };
     }
 
     public async Task<CalendarViewModel> GetCalendarAsync(Guid homeworkId, Guid studentId)

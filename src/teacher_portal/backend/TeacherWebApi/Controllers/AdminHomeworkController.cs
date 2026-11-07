@@ -10,6 +10,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Database;
 using TeacherWebApi.Services;
 using TeacherWebApi.Subjects;
+using Ruoyu.Study.MistakeBff.HttpClients;
 
 namespace TeacherWebApi.Controllers;
 
@@ -28,6 +29,7 @@ namespace TeacherWebApi.Controllers;
 [Route("api/admin/homework")]
 public class AdminHomeworkController : ControllerBase
 {
+    private readonly IStudentHttpClient? _studentClient;
     private readonly HomeworkProxyService _proxy;
     private readonly TeacherDbService _teacherDb;
     private readonly IStudentInfoFetcher _studentInfoFetcher;
@@ -39,9 +41,11 @@ public class AdminHomeworkController : ControllerBase
         TeacherDbService teacherDb,
         IStudentInfoFetcher studentInfoFetcher,
         ISubjectResolver subjectResolver,
-        ILogger<AdminHomeworkController> logger)
+        ILogger<AdminHomeworkController> logger,
+        IStudentHttpClient? studentClient = null)
     {
         _proxy = proxy;
+        _studentClient = studentClient;
         _teacherDb = teacherDb;
         _studentInfoFetcher = studentInfoFetcher;
         _subjectResolver = subjectResolver;
@@ -121,6 +125,13 @@ public class AdminHomeworkController : ControllerBase
             return ForbidResult("无权给未管辖的学生创建任务");
         }
 
+        if (canonicalStudentIds.Count > 1)
+        {
+            return BadRequestResult(
+                "HOMEWORK_SINGLE_STUDENT_REQUIRED",
+                "Homework must be assigned to exactly one student");
+        }
+
         // Build a new outbound body from verified values and the claims-derived teacher ID.
         var studentIdsArray = new JsonArray(canonicalStudentIds.Select(id => JsonValue.Create(id)!).ToArray());
         var outbound = new JsonObject
@@ -134,6 +145,16 @@ public class AdminHomeworkController : ControllerBase
             ["teacherId"] = JsonValue.Create(teacherId.Value.ToString())!,
         };
 
+        var homeworkId = Guid.NewGuid();
+        outbound["id"] = homeworkId.ToString();
+        try
+        {
+            var attachments = await HomeworkAssignmentAttachments.BuildAsync(parsed.AttachmentInput, null,
+                homeworkId, canonicalStudentIds[0], _studentClient, ct,
+                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, homeworkId, canonicalStudentIds[0], teacherId.Value, paths, ct));
+            if (attachments != null) outbound["attachments"] = attachments;
+        }
+        catch (ArgumentException ex) { return BadRequestResult(ex.Message, "Assignment attachments are invalid"); }
         var content = HomeworkJsonParser.ToJsonContent(outbound);
         var response = await _proxy.ForwardAsync("POST", "api/admin/homework/periodic", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
@@ -281,7 +302,7 @@ public class AdminHomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("startDate", HomeworkJsonParser.FieldType.String),
             // Ignore the client teacherId value but still reject conflicting variants.
             new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
-        }, extractStudentId: false);
+        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray(), extractStudentId: false);
 
         if (!result.IsValid || result.Normalized == null)
         {
@@ -347,6 +368,7 @@ public class AdminHomeworkController : ControllerBase
 
         return new ParsedPeriodicRequest
         {
+            AttachmentInput = normalized,
             StudentIds = studentIds,
             Subject = subject,
             Title = title,
@@ -367,6 +389,7 @@ public class AdminHomeworkController : ControllerBase
     /// </summary>
     private sealed class ParsedPeriodicRequest
     {
+        public JsonObject AttachmentInput { get; set; } = new();
         public string? ErrorCode { get; set; }
         public List<string> StudentIds { get; set; } = new();
         public int Subject { get; set; }

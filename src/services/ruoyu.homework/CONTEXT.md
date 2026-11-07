@@ -5,8 +5,16 @@ Homework 定义教师布置的学习任务，以及学生提交和教师评审�
 ## Language
 
 **Homework**:
-由 Teacher 布置给一个或多个 Student 的学习任务。
+A learning task assigned by a Teacher to one Student. Historical assignments may group tasks for multiple students.
 _Avoid_: Submission、Mistake Item
+
+**Assignment Attachment**:
+An image or reference link supplied by the Teacher as part of a Normal Homework or Periodic Check-In assignment. It is independent of the Student's Submission and may contain multiple ordered items.
+_Avoid_: Submission Image、Annotation Document
+
+**Assignment Creator**:
+The Teacher who assigned the Homework and may edit it while managing its Student. Only this Teacher may delete it, and only before any Student Submission exists.
+_Avoid_: Reviewer、Any Managing Teacher
 
 **Submission**:
 Student 为完成 Homework 提交的学习成果或证明。

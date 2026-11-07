@@ -17,6 +17,9 @@
         <p class="heading-sub">{{ deadlineText }} · {{ gradingDescription }}</p>
       </header>
 
+      <HomeworkAssignmentActions :homework="homework" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
+      <HomeworkAttachments :attachments="homework.attachments" />
+
       <dl class="summary-row">
         <div><dt>学生</dt><dd>{{ studentName || '—' }}</dd></div>
         <div><dt>提交时间</dt><dd class="mono">{{ submittedText }}</dd></div>
@@ -123,6 +126,8 @@
 </template>
 
 <script setup lang="ts">
+import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
+import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { computed, ref, watch } from 'vue'
 import {
   useHomework,
@@ -258,6 +263,12 @@ const loadDetail = async (id: string) => {
   annotationSourcePath.value = null
   loading.value = false
 }
+
+const handleAssignmentSaved = async () => {
+  if (props.homeworkId) await loadDetail(props.homeworkId)
+  emit('reviewed')
+}
+const handleAssignmentDeleted = () => { emit('reviewed'); emit('close') }
 
 const handleAnnotationSaved = (saved: HomeworkAnnotation) => {
   const detail = homework.value?.detail

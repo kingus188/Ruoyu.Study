@@ -1,3 +1,4 @@
+import type { HomeworkAttachment } from '@shared/components/data/HomeworkAttachments.vue'
 import { useAuth } from '@/composables/useAuth'
 
 // ===== Types =====
@@ -10,6 +11,9 @@ export interface NormalHomeworkPayload {
   subject: number
   title: string
   assignmentInstructions?: string
+  assignmentImagePartIds?: string[]
+  assignmentImagePaths?: string[]
+  assignmentLinks?: string[]
   gradingType: GradingType
   maxScore?: number
   deadline?: string
@@ -18,10 +22,13 @@ export interface NormalHomeworkPayload {
 }
 
 export interface PeriodicTaskPayload {
-  studentIds: string[]
+  studentId: string
   subject: number
   title: string
   assignmentInstructions?: string
+  assignmentImagePartIds?: string[]
+  assignmentImagePaths?: string[]
+  assignmentLinks?: string[]
   periodDays: number
   startDate: string
 }
@@ -58,10 +65,15 @@ export interface HomeworkListItem {
   batchId?: string
   studentId: string
   teacherId?: string | null
-  /** 当前教师是否管辖任务所属学生并可编辑任务、保存图片批注。 */
+  /** Managed-student access for review and annotations; assignment editing uses canEdit. */
   canManage?: boolean
   /** 当前教师是否管辖任务所属学生并可完成批阅。 */
   canReview?: boolean
+  canEdit?: boolean
+  canDelete?: boolean
+  hasSubmissions?: boolean
+  assignmentVersion?: number
+  attachments?: HomeworkAttachment[]
   subject: number
   title?: string | null
   // status 仅 Normal 作业由后端可靠返回；PeriodicCheckIn 批次无稳定批次状态，禁止伪造（如 status: 0）。
@@ -116,6 +128,17 @@ export interface HomeworkErrorCodeMap {
 // Map HOMEWORK_* errors to UI messages; see docs/modules/H/Homework.md.
 const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_STUDENT_IDS_REQUIRED: '请选择学生',
+  HOMEWORK_SINGLE_STUDENT_REQUIRED: '每次只能为一名学生布置作业',
+  HOMEWORK_NOT_CREATOR: '只有布置者可以编辑或删除这份作业',
+  HOMEWORK_ALREADY_SUBMITTED: '学生已提交或已有打卡记录，不能删除',
+  HOMEWORK_WINDOW_LOCKED: '已有打卡记录，不能修改打卡日期和天数',
+  HOMEWORK_CONFLICT: '作业已发生变化，请重新打开后再操作',
+  HOMEWORK_INVALID_LINK: '请输入完整的 http:// 或 https:// 链接',
+  HOMEWORK_INVALID_ATTACHMENT_COUNT: '最多添加 9 张图片和 10 个链接',
+  HOMEWORK_IMAGE_PROMOTION_FAILED: '图片保存失败，请重试',
+  HOMEWORK_UPLOAD_EXPIRED: '图片上传已过期，请移除后重新上传',
+  HOMEWORK_INVALID_IMAGE_PATH: '图片已失效，请重新上传',
+  HOMEWORK_INVALID_TITLE: '请填写不超过 200 字的作业标题',
   HOMEWORK_INVALID_SUBJECT: '学科值无效',
   HOMEWORK_IMAGE_OR_COMMENT_REQUIRED: '图片和备注不能同时为空',
   HOMEWORK_INVALID_PERIOD_DAYS: '天数必须 >= 1',
@@ -158,6 +181,9 @@ export function useHomework() {
         subject: payload.subject,
         title: payload.title,
         assignmentInstructions: payload.assignmentInstructions,
+        assignmentImagePartIds: payload.assignmentImagePartIds,
+        assignmentImagePaths: payload.assignmentImagePaths,
+        assignmentLinks: payload.assignmentLinks,
         gradingType: payload.gradingType,
         maxScore: payload.maxScore,
         deadline: payload.deadline,
@@ -190,10 +216,14 @@ export function useHomework() {
     const response = await apiFetch('/api/admin/homework/periodic', {
       method: 'POST',
       body: JSON.stringify({
-        studentIds: payload.studentIds,
+        // Keep the existing wire format for older single-student clients.
+        studentIds: [payload.studentId],
         subject: payload.subject,
         title: payload.title,
         assignmentInstructions: payload.assignmentInstructions,
+        assignmentImagePartIds: payload.assignmentImagePartIds,
+        assignmentImagePaths: payload.assignmentImagePaths,
+        assignmentLinks: payload.assignmentLinks,
         periodDays: payload.periodDays,
         startDate: payload.startDate,
       }),
@@ -341,6 +371,23 @@ export function useHomework() {
       : { success: false, errorCode: result.errorCode, message: result.message || '获取作业详情失败' }
   }
 
+  const updateAssignment = async (id: string, payload: {
+    title: string; assignmentInstructions: string; expectedVersion?: number; deadline?: string;
+    startDate?: string; periodDays?: number; assignmentImagePartIds: string[];
+    assignmentImagePaths: string[]; assignmentLinks: string[];
+  }) => {
+    const response = await apiFetch(`/api/homework/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
+    const result = await response.json()
+    return { success: response.ok && result.success, message: getHomeworkErrorMessage(result.errorCode, '保存作业失败') }
+  }
+
+  const deleteAssignment = async (id: string) => {
+    const response = await apiFetch(`/api/homework/${id}`, { method: 'DELETE' })
+    const result = await response.json()
+    return { success: response.ok && result.success, cleanupPending: !!result.data?.cleanupPending,
+      message: getHomeworkErrorMessage(result.errorCode, '删除作业失败') }
+  }
+
   const reviewHomework = async (id: string, gradeValue: number | undefined, reviewComments?: string) => {
     const response = await apiFetch(`/api/homework/${id}/review`, {
       method: 'POST',
@@ -425,6 +472,8 @@ export function useHomework() {
     fetchTeacherPeriodicTasks,
     fetchTeacherTasks,
     fetchHomeworkDetail,
+    updateAssignment,
+    deleteAssignment,
     reviewHomework,
     saveHomeworkAnnotation,
     fetchStudentCalendar,

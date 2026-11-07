@@ -1,65 +1,142 @@
-# 教师作业任务
+# Teacher homework
 
-教师为管辖学生创建通用作业、周期性打卡与背单词计划，并从“作业”一级页查看、批阅任务。Homework 拥有作业与提交；词汇计划的参数、进度与控制权由 Student 中的 Vocabulary Learning 拥有。词汇编排合同见[教师背单词计划](../Vocabulary/TeacherVocabularyPlans.md)，通用作业权限、批阅与图片批注见[一次性作业查询与批阅](./NormalHomeworkReview.md)。
+Teachers create Normal homework and check-in tasks for their managed students
+from the Homework page. Each new assignment targets exactly one student.
+Homework owns assignments and submissions; vocabulary settings belong to Daily
+and are documented in [Teacher vocabulary plans](../Vocabulary/TeacherVocabularyPlans.md).
+Normal access, review and annotation rules are maintained in
+[Normal homework review](./NormalHomeworkReview.md).
 
-## 列表与创建入口
+## List and creation form
 
-`RecordList.vue` 通过 `useHomework.fetchTeacherTasks` 读取当前学生的 `GET /api/homework?studentId=...&page=...&size=...`。BFF 校验教师管辖关系，不按任务创建教师隔离；页面请求不带学科过滤。状态分组及数量针对当前已加载的一页：已提交的 Normal 为“待批阅”，待提交的 Normal、打卡任务和进行中或未知状态的词汇计划为“进行中”，已批阅的 Normal 和完成/结束的词汇计划为“已批阅”。换学生或退出后重置为“全部”。
+`RecordList.vue` uses `useHomework.fetchTeacherTasks` to request
+`GET /api/homework?studentId=...&page=...&size=...`. The BFF verifies managed-student
+access regardless of the creator. The page does not send a subject filter.
+The loaded page groups submitted Normal homework as awaiting review, pending
+Normal and check-in tasks as in progress, and reviewed Normal as reviewed.
+Changing students or signing out resets the status filter. Vocabulary homework
+is excluded before list counting and pagination.
 
-列表返回可空的 `thumbnailImagePath` 字段；当前 `HomeworkCard` 使用文本、进度与分数布局。列表缺少的 Normal 提交图片数、分数及当前学生打卡进度由独立详情请求补充；其取消信号与代次随列表失效，迟到结果不得回写。词汇计划按当前页 planId 批量读取参数和统计，不捏造缺失统计。
+Cards use text, progress and scores. Normal details and the current student's
+check-in progress supplement the list response. These requests share list
+cancellation and generation guards; stale results cannot update a new list.
 
-“新建任务”位于页头，在手机上同样可见。`CreateTaskModal` 使用 `BaseDrawer`，桌面宽 560px、高度不超过 760px 或 90vh；切换类型保持外框稳定，正文内部滚动，底部固定“取消 / 创建任务”。完整视觉规则由[前端规格](../../../frontend/docs/frontend-spec.md)维护。
+The page header opens `CreateTaskModal` (`BaseDrawer`) on desktop and mobile.
+The form has Normal and check-in tabs, a scrollable body and fixed footer actions;
+visual rules are in the [frontend specification](../../../frontend/docs/frontend-spec.md).
 
-## 创建规则
+- The student picker is a radio group backed by one scalar student ID. Selecting
+  another student replaces the previous selection. On opening, a valid kept draft
+  selection wins; otherwise the current header student is selected. Old callers
+  providing several preset targets must select one explicitly.
+- Students come from `useAuth.students`. A missing student or one no longer in the
+  managed roster disables submission. The subject comes from `teacherSubjects`;
+  one subject is selected automatically, multiple subjects require a choice.
+- Normal requires a title, supports optional instructions and deadline, and lets
+  the teacher choose the grading scheme. Check-in requires a title, duration and
+  start date, with optional instructions. Field contracts are defined in
+  [Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md).
+- Each submit sends exactly one API request. There is no multi-student loop or
+  partial-success retry for homework. Pending requests disable student changes
+  and the submit action, and the handler rejects repeat submits.
+- Success names the student, emits `created` to refresh the list, clears the draft
+  and closes the drawer. Failure leaves the student and draft available for retry
+  and displays the error under the title. Identical titles are allowed in separate
+  assignments.
 
-- 学生来自 `useAuth.students`，以两列方形复选框选择，可多选。打开时若没有保留的选择，默认勾选顶栏当前学生；关闭再打开保留选择，全部创建成功后清空。背单词类型排除已有进行中计划的学生并提示。
-- 学科来自 `teacherSubjects`；仅一科时自动选择，多科时要求显式选择。未选学生、学科或必填参数时不可提交。
-- 通用作业填写标题、可选“详情及要求”、批阅方式及可选截止日期。详情要求去除首尾空白后最多 2000 字符。截止日期只选择日，提交时转换为浏览器本地当天 `23:59:59.999` 对应的 ISO 时间。
-- 批阅方式为 `Percentage`、`Points` 或 `CommentOnly`。默认分数制满分 100；分数制满分 0.01–10000，最多两位小数。学生提交前可见批阅方案。
-- 打卡任务填写标题、可选详情要求、`periodDays >= 1` 与严格 `yyyy-MM-dd` 的 `startDate`。当前创建界面不提供旧设计中的窗口宽限或评分模式字段。
-- 提交中通过按钮禁用和入口检查阻止重复提交。Normal 多学生逐人创建，单个失败不中断其他学生；部分失败保留结果面板并移除已成功学生，重试只创建失败学生。打卡任务一次批量创建。
-- 全部成功后提示创建人数，发出 `created` 刷新列表，清空表单并关闭；部分或全部失败保持弹窗，标题下方展示逐人结果与错误。相同学生和标题允许再次布置，前端不将其作为去重键。
+The shared drawer keeps Daily vocabulary targets separate from the homework
+student ID. Opening or saving Daily settings does not create homework.
 
-背单词类型的预检、operationId 幂等续做和逐人结果见[教师背单词计划](../Vocabulary/TeacherVocabularyPlans.md)。
+## HTTP boundary
 
-## HTTP 边界
+The frontend uses `useAuth.apiFetch` against Teacher Portal BFF. The BFF verifies
+JWT identity, teacher role, subject authorization and managed-student access.
+It injects `teacherId`/`reviewerId` and canonical student IDs; client fields do not
+grant permissions.
 
-前端统一使用 `useAuth.apiFetch` 请求 Teacher Portal BFF；浏览器不直接请求 Homework。教师身份由 JWT 确认，teacherId/reviewerId 由 BFF 注入，客户端字段不能授予权限；学生输入经 Student 校验并规范为 canonical ID。共同管辖同一学生的教师权限相同，创建教师仅为审计事实。
+Normal creation sends `studentId` to `POST /api/homework` and receives
+`{ success: true, data: { homework_id } }`. The frontend periodic payload also
+uses a scalar `studentId`, serialized as `studentIds: [studentId]` for the existing
+`POST /api/admin/homework/periodic` contract. Success remains
+`{ homework_ids: [id] }` without an envelope.
 
-| 方法 | BFF 路径 | 用途 |
-|---|---|---|
-| POST | `/api/homework` | 为单个学生创建 Normal |
-| GET | `/api/homework?studentId=` | 当前学生统一任务列表 |
-| GET | `/api/homework/{id}` | Normal 详情与管理/批阅权限 |
-| POST | `/api/homework/{id}/review` | 创建或覆盖当前批阅 |
-| POST | `/api/homework/{id}/annotations` | 保存原图当前批注 |
-| GET | `/api/homework/{id}/annotation-source` | 读取批改原图 |
-| PUT / DELETE | `/api/homework/{id}` | 修改/删除 Normal |
-| POST | `/api/admin/homework/periodic` | 批量创建 PeriodicCheckIn |
-| GET | `/api/admin/homework/{id}/students-progress?studentId=` | 当前管辖学生的进度 |
-| GET | `/api/admin/homework/{id}/student-calendar?studentId=` | 当前学生每日提交与图片路径 |
-| GET | `/api/admin/homework/teacher/periodic-tasks` | 保留的教师批次查询；非当前作业页数据入口 |
+Both the periodic BFF and Homework domain reject more than one distinct student
+with HTTP 400 `HOMEWORK_SINGLE_STUDENT_REQUIRED`, before forwarding or writing
+respectively. The form displays “每次只能为一名学生布置作业”. Blank IDs are removed
+and case-insensitive duplicates of the same student normalize to one target;
+empty selection and unauthorized students retain their existing errors. Other
+errors use `{ success: false, errorCode, message }` and `getHomeworkErrorMessage`.
 
-Normal 创建载荷为 `studentId`、`subject`、`title`、可选 `assignmentInstructions`、`gradingType`、分数制 `maxScore` 与可选 `deadline`；成功返回 `{ success: true, data: { homework_id } }`。打卡载荷为 `studentIds`、`subject`、`title`、可选 `assignmentInstructions`、`periodDays`、`startDate`，成功直接返回 `{ homework_ids: [...] }`。进度成功响应直接为数组，日历成功响应直接为对象；不能一律按统一信封解析。
+Old periodic clients cannot create a multi-student batch after the backend
+upgrade. Normal was already a single-student API; deploy the new frontend to
+remove its former repeated-request behavior. Deploy Homework and Teacher BFF
+before the frontend so all periodic callers are protected by server validation.
 
-日历对象包含 `requiredDays`、`windowStart`、`windowEnd`、`submissions`；每日项包含 `date`、`status`（`submitted` / `absent`）、`imageCount` 和 `imagePaths`。批次使用 `representativeHomeworkId`，服务在批次内定位该学生的作业；BFF 不返回未管辖学生的数据。
+## Attachments and assignment management
 
-错误使用 `{ success: false, errorCode, message }`；前端通过 `getHomeworkErrorMessage` 将 `HOMEWORK_*` 映射为提示，未知错误保留安全的回退文案。无学生、学科越界、无效天数/日期、非法 JSON 或冲突重复字段由对应校验拒绝；BFF 不因前端已校验而省略鉴权与最终校验。下游业务规则见 [Homework 服务规格](../../../../services/ruoyu.homework/docs/modules/Homework/02-SPEC.md)。
+Normal and check-in creation share an attachment editor: up to 9 teacher images
+and 10 HTTP(S) links. Images upload to staging, retain successful uploads if a
+later image fails, and block save/close while uploading. Images and links can be
+removed before saving. Teacher and student detail views display the same ordered
+attachment collection with image preview and safe external links.
 
-## 打卡进度与照片
+The detail response supplies separate `canEdit` and `canDelete` capabilities.
+Only the original creator who still manages the student may edit or delete.
+Other managing teachers retain review, annotation and read access. Submitted
+homework cannot be deleted, including check-in tasks with any daily submission.
+The server rechecks this even if a student submits after the teacher opens the
+confirmation dialog. Legacy rows with no known creator remain readable.
 
-点击打卡卡片打开 `TaskProgressModal`，先读取学生进度并默认选择返回的第一名，再由 `StudentCheckInCalendar` 查询其日历。姓名缺失时从已加载学生列表反查，仍缺失时显示编号。进度与日历在同一个弹窗内展示，无需中转页面。
+`HomeworkAssignmentActions` appears in both Normal detail and check-in progress.
+Editing loads existing title, instructions, attachments and deadline/date window;
+saving sends `expectedVersion` and explicit attachment collections. The check-in
+window is locked after any submission, including legacy rows without a complete
+window. Editing another field preserves the original deadline timestamp unless
+the teacher explicitly changes or clears the date. Submission images, grading and annotations
+are preserved. Failed saves retain the draft. Success refreshes the detail/list;
+delete requires confirmation and refreshes the list. A pending image-cleanup retry
+is shown separately from successful physical cleanup. Switching tasks or closing
+the view prevents a late response from closing another detail.
 
-“学生进度”逐行显示姓名、已打卡/要求天数、进度条与完成率，单学生也保留一行；点击切换当前日历。日历按窗口覆盖的完整月份逐月展示、周一起始并前置占位；窗口外淡化，窗口内未来日期虚线显示，今天描边。仅已提交且有照片的日期可点击；教师只读查看，没有“今日签到”操作。最后提交日不在进度行展示。
+API, ownership, migration and cleanup contracts are authoritative in
+[Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
+The Assistant Portal currently has no homework creation UI or BFF; these controls
+are exposed in Teacher Portal and consumed read-only in the student portal.
 
-图片路径转为 `/api/image?path=...&size=full`，中等缩略图用于渐进占位，复用 `ImagePreview`。批注与完成批阅是独立写操作，见[一次性作业查询与批阅](./NormalHomeworkReview.md)。
+## Historical assignments and progress
 
-## 验证
+Removing multi-student creation does not rewrite historical assignments. Keep
+all existing homework IDs, submissions, reviews, photos and batch metadata.
+New periodic tasks retain independent batch IDs; old multi-student batches and
+rows without a batch ID remain readable using the existing compatibility rules.
 
-沿用[前端验证入口](../../../../../tests/frontend/README.md)中的 Node/Vue 工具，在仓库根运行：
+`GET /api/admin/homework/teacher/periodic-tasks` remains a batch query for existing
+callers, separate from the current Homework page's student list. Progress and
+calendar routes require a managed `studentId`. A representative homework ID is
+resolved to that student's row inside the batch, preserving historical photos.
+
+Clicking a check-in card opens `TaskProgressModal` with progress and
+`StudentCheckInCalendar` in the same dialog. Progress shows completed/required
+days and completion rate. The calendar covers full months, starts on Monday,
+dims dates outside the task window and marks future days and today. Submitted
+days with photos open `ImagePreview`; teachers cannot submit a daily check-in.
+Images use `/api/image?path=...&size=full` with medium thumbnails as placeholders.
+Normal image annotations and review completion are separate operations.
+
+## Verification
+
+From the repository root, run the existing [Node/Vue checks](../../../../../tests/frontend/README.md):
 
 ```bash
-node --test tests/frontend/teacher-list-pages.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs
+node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs tests/frontend/teacher-daily-roster.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs
 ```
 
-后端教师管辖授权及请求归一化由 `backend/Tests` 中 Homework 测试覆盖；前端替身不代表部署验收。教师前端目录执行 `npm run build`；仓库检查使用 `./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e`，其中真实数据库/S3 测试需要任务自有实例。验证时检查手机与桌面列表分组、创建默认学生、部分失败重试、固定底部操作、逐人进度和跨月日历；测试结果保留在测试输出与 PR，不写入本能力文档。
+The form tests cover single selection, one request per assignment type, failed
+retry, duplicate-submit prevention and separation from Daily vocabulary settings.
+Run `npm run build` in the teacher frontend. In `backend`, run
+`dotnet build TeacherPortal.sln --configuration Release` and
+`dotnet test TeacherPortal.sln --configuration Release`.
+`AdminHomeworkAuthorizationTests` covers rejection without forwarding, canonical
+single-student IDs and authorization. Homework's domain, endpoint and repository
+checks cover persistence and historical batch compatibility. Controlled tests do
+not replace deployment validation of the desktop and mobile form.

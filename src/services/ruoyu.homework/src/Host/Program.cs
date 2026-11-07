@@ -43,11 +43,25 @@ builder.Services.AddScoped<IHomeworkDetailRepository, HomeworkDetailRepository>(
 builder.Services.AddScoped<IHomeworkProcessLogRepository, HomeworkProcessLogRepository>();
 builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubmissionRepository>();
 builder.Services.AddScoped<IHomeworkAnnotationRepository, HomeworkAnnotationRepository>();
+builder.Services.AddScoped<IHomeworkAttachmentRepository, HomeworkAttachmentRepository>();
+builder.Services.AddHttpClient<IHomeworkImageCleaner, HomeworkImageCleaner>(client =>
+{
+    client.BaseAddress = new Uri((builder.Configuration["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddHostedService<Ruoyu.Study.Homework.Host.HomeworkImageCleanupWorker>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 
 // The BFF is the user authentication and authorization boundary. This internal service trusts
 // canonical identifiers injected into request bodies and queries and does not parse user JWTs.
+// The pipeline still calls UseAuthentication/UseAuthorization. AddStorageReferences used to
+// register the authentication and authorization services that make those calls valid; ADR-0030
+// step 4 removed it without a replacement, so the host crashed at startup (issue IKTMXN).
+// Register the (empty) services the same way the other Study hosts do; no scheme or policy is
+// added because this service parses no user JWTs.
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
 
 
 var app = builder.Build();

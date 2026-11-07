@@ -7,6 +7,12 @@ namespace Ruoyu.Study.Homework.Database.Entities;
 [Table("homework")]
 public class HomeworkEntity
 {
+    [Column("deleted_at")]
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    [Column("assignment_version"), ConcurrencyCheck]
+    public int AssignmentVersion { get; set; }
+
     [Key]
     [Column("id")]
     public Guid Id { get; set; } = Guid.NewGuid();

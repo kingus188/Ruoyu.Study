@@ -30,6 +30,8 @@ public static class DatabaseInitializer
         // Step 1: ensure columns exist. Must run BEFORE index creation so the indexed column exists.
         var columns = new (string Name, string Definition)[]
         {
+            ("deleted_at", "TIMESTAMPTZ NULL"),
+            ("assignment_version", "INT NOT NULL DEFAULT 0"),
             ("homework_type", "VARCHAR(30) NOT NULL DEFAULT 'Normal'"),
             ("period_days", "INT NULL"),
             ("start_date", "DATE NULL"),
@@ -64,6 +66,8 @@ public static class DatabaseInitializer
             await EnsureColumnAsync(context, logger, "homework_detail", name, definition);
         }
 
+        await context.Database.ExecuteSqlRawAsync(HomeworkAttachmentSchema.AttachmentsSql);
+        await context.Database.ExecuteSqlRawAsync(HomeworkAttachmentSchema.CleanupSql);
         await BackfillNormalGradingAsync(context, logger);
 
         // Step 2: ensure indexes exist — only after columns are guaranteed to exist.
@@ -303,8 +307,12 @@ public static class DatabaseInitializer
     {
         return tableName switch
         {
+            "homework_attachment" => HomeworkAttachmentSchema.AttachmentsSql,
+            "homework_image_cleanup" => HomeworkAttachmentSchema.CleanupSql,
             "homework" => @"
                 CREATE TABLE IF NOT EXISTS homework (
+                    deleted_at TIMESTAMPTZ NULL,
+                    assignment_version INT NOT NULL DEFAULT 0,
                     id uuid NOT NULL,
                     student_id character varying(36) NOT NULL,
                     subject integer NOT NULL,

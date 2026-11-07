@@ -23,7 +23,7 @@
 
 ### NormalHttpEndpointsTests
 
-通过反射调用 `NormalHttpEndpoints` 的 private static 端点方法，验证 02-SPEC §3 定义的细粒度错误码映射：
+通过反射调用 `NormalHttpEndpoints` 的 private static 端点方法，验证 [Homework](../modules/Homework/Homework.md) 定义的细粒度错误码映射：
 
 | 测试场景 | 期望 errorCode |
 |---------|---------------|
@@ -81,3 +81,5 @@ dotnet test Ruoyu.Study.Homework.sln --configuration Release
 - Mock 仓储在构造函数中统一创建，复用真实 `HomeworkDomainService` 实例。
 - 断言使用 FluentAssertions。
 - 不修改被测代码以适配测试；如需可测试性改进，先更新本文档再改代码。
+
+Assignment migration and submit/delete concurrency verification: [attachment storage](../database/tables/homework_attachment.md#verification). `HomeworkAssignmentTests` also checks actual historical submissions, creator restrictions, collection replacement and cleanup retries.

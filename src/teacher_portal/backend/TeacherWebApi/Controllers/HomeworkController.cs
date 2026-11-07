@@ -59,7 +59,7 @@ public class HomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("maxScore", HomeworkJsonParser.FieldType.Decimal),
             new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
-        });
+        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray());
         if (!parsed.IsValid || parsed.Normalized == null)
             return BadRequestResult("HOMEWORK_INVALID_REQUEST", "请求体格式无效或存在冲突字段");
 
@@ -94,6 +94,17 @@ public class HomeworkController : ControllerBase
             outbound["deadline"] = value.ToString("O", CultureInfo.InvariantCulture);
         }
 
+        var homeworkId = Guid.NewGuid();
+        outbound["id"] = homeworkId.ToString();
+        try
+        {
+            var attachments = await HomeworkAssignmentAttachments.BuildAsync(parsed.Normalized, null,
+                homeworkId, canonicalStudentId, _studentClient, ct,
+                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, homeworkId, canonicalStudentId, teacherId.Value, paths, ct));
+            if (attachments != null) outbound["attachments"] = attachments;
+        }
+        catch (ArgumentException ex) { return BadRequestResult(ex.Message, "Assignment attachments are invalid"); }
+
         var response = await _proxy.ForwardAsync(
             "POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
@@ -120,6 +131,10 @@ public class HomeworkController : ControllerBase
 
         homework!["canManage"] = true;
         homework["canReview"] = true;
+        var isCreator = Guid.TryParse(homework["teacherId"]?.GetValue<string>(), out var creator) && creator == teacherId;
+        var editable = homework["homeworkType"]?.GetValue<string>() is "Normal" or "PeriodicCheckIn";
+        homework["canEdit"] = isCreator && editable;
+        homework["canDelete"] = isCreator && editable && homework["hasSubmissions"]?.GetValue<bool>() == false;
         return Content(root!.ToJsonString(), "application/json");
     }
 
@@ -158,10 +173,45 @@ public class HomeworkController : ControllerBase
         var teacherId = ResolveAuthorizedTeacherId();
         if (teacherId == null)
             return Forbidden("当前账号不具备教师权限");
-        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
-            return Forbidden("无权修改未管辖学生的作业");
-        var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardWithPathAsync("PUT", $"api/homework/{id}", content, ct);
+        var homework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
+        if (homework == null) return Forbidden("Cannot access this student's homework");
+        if (!IsCreator(homework, teacherId.Value)) return CreatorOnly();
+        var parsed = await ParseBodyAsync(ct, new[]
+        {
+            new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("assignmentInstructions", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("startDate", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("periodDays", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("expectedVersion", HomeworkJsonParser.FieldType.Int),
+        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray());
+        if (!parsed.IsValid || parsed.Normalized == null)
+            return BadRequestResult("HOMEWORK_INVALID_REQUEST", "Invalid assignment update");
+        if (parsed.Normalized["expectedVersion"] is JsonValue expected
+            && homework["assignmentVersion"] is JsonValue current
+            && expected.GetValue<int>() != current.GetValue<int>())
+            return new ObjectResult(new { success = false, errorCode = "HOMEWORK_CONFLICT", message = "Homework changed; reload before editing" }) { StatusCode = 409 };
+        var outbound = new JsonObject { ["actorId"] = teacherId.Value.ToString() };
+        foreach (var field in new[] { "title", "assignmentInstructions", "comments", "startDate", "periodDays", "expectedVersion" })
+            if (parsed.Normalized.ContainsKey(field)) outbound[field] = parsed.Normalized[field]?.DeepClone();
+        if (parsed.Normalized.ContainsKey("deadline"))
+        {
+            var deadline = GetString(parsed.Normalized, "deadline");
+            if (string.IsNullOrWhiteSpace(deadline)) outbound["clearDeadline"] = true;
+            else if (DateTimeOffset.TryParse(deadline, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date))
+                outbound["deadline"] = date.ToString("O", CultureInfo.InvariantCulture);
+            else return BadRequestResult("HOMEWORK_INVALID_DATE", "Invalid deadline");
+        }
+        try
+        {
+            var attachments = await HomeworkAssignmentAttachments.BuildAsync(parsed.Normalized, homework,
+                id, homework["studentId"]!.GetValue<string>(), _studentClient, ct,
+                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, id, homework["studentId"]!.GetValue<string>(), teacherId.Value, paths, ct));
+            if (attachments != null) outbound["attachments"] = attachments;
+        }
+        catch (ArgumentException ex) { return BadRequestResult(ex.Message, "Assignment attachments are invalid"); }
+        var response = await _proxy.ForwardWithPathAsync("PUT", $"api/homework/{id}", HomeworkJsonParser.ToJsonContent(outbound), ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -169,13 +219,21 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null)
-            return Forbidden("当前账号不具备教师权限");
-        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
-            return Forbidden("无权删除未管辖学生的作业");
-        var response = await _proxy.ForwardWithPathAsync("DELETE", $"api/homework/{id}", null, ct);
+        if (teacherId == null) return Forbidden("Teacher membership is required");
+        var homework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
+        if (homework == null) return Forbidden("Cannot access this student's homework");
+        if (!IsCreator(homework, teacherId.Value)) return CreatorOnly();
+        var response = await _proxy.ForwardWithPathAsync("DELETE", $"api/homework/{id}?actorId={teacherId:D}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
+
+    private static bool IsCreator(JsonObject homework, Guid teacherId) =>
+        Guid.TryParse(homework["teacherId"]?.GetValue<string>(), out var creator) && creator == teacherId;
+
+    private static IActionResult CreatorOnly() => new ObjectResult(new
+    {
+        success = false, errorCode = "HOMEWORK_NOT_CREATOR", message = "Only the assignment creator can change or delete it"
+    }) { StatusCode = 403 };
 
     [HttpPost("{id:guid}/review")]
     public async Task<IActionResult> Review(Guid id, CancellationToken ct)

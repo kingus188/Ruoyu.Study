@@ -38,6 +38,8 @@
         <p class="submitted-comments">{{ gradingDescription }}</p>
       </div>
 
+      <HomeworkAttachments :attachments="homework.attachments" />
+
       <!-- Submitted content -->
       <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="section-heading">已提交内容<span v-if="homework.detail.imagePaths?.length">（{{ normalImageCount }}/{{ MAX_TOTAL_IMAGE_COUNT }} 张）</span></h3>
@@ -157,6 +159,7 @@
 </template>
 
 <script setup lang="ts">
+import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { ref, computed, watch } from 'vue'
 import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'

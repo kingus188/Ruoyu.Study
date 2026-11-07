@@ -5,7 +5,7 @@
 ## HTTP 错误处理
 
 HTTP 端点（NormalHttpEndpoints / PeriodicCheckInEndpoints / 所有未来功能）遵循
-02-SPEC §3 定义的细粒度错误码表：
+[Homework](../modules/Homework/Homework.md) 定义的细粒度错误码表：
 
 | HTTP | errorCode | 触发场景 |
 |------|-----------|---------|

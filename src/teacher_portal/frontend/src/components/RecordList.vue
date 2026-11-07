@@ -240,6 +240,7 @@
       :homework-id="progressHomeworkId"
       :student-id="selectedStudent?.id ?? null"
       :task-title="progressTaskTitle"
+      @changed="loadRecords"
       @close="showTaskProgress = false"
     />
     <NormalHomeworkReviewModal

@@ -188,19 +188,6 @@ public class VocabularyPlanDomainServiceTests
         _mockHomeworkRepo.Verify(repository => repository.GetSiblingsByBatchAsync(It.IsAny<HomeworkModel>()), Times.Never);
     }
 
-    [Fact]
-    public async Task Delete_PendingVocabularyPlan_SucceedsLikeOtherTypes()
-    {
-        var homework = VocabularyHomework();
-        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homework.Id)).ReturnsAsync(homework);
-
-        var result = await _service.DeleteHomeworkAsync(homework.Id);
-
-        result.Should().BeTrue("deletion keeps reusing the shared Pending-only rule");
-        _mockHomeworkRepo.Verify(repository => repository.Remove(homework), Times.Once);
-        _mockUow.Verify(unit => unit.SaveChangesAsync(), Times.Once);
-    }
-
     #endregion
 
 
