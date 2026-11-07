@@ -20,6 +20,7 @@
 - [PortalAuthBff.Shared — Portal 认证与公共 BFF 共享库](./PortalAuthBff.md) — SetDefault/EnumOptions/SSO/Identity 调用抽取
 - [MistakeBff.HttpClients — HTTP Client 共享库](./MistakeBff.HttpClients.md) — Student / Mistake 客户端、消费方与依赖
 - [AdminConsole.Shared — Portal administration console](./AdminConsole.md) — SignaCore administrator sign-in, console API boundary, frontend shell
+- [LoginQuotes](./LoginQuotes.md) — 各 Portal 登录页激励语轮换池（ADR-0030）
 - [Ai.Shared — AI 调用共享库](./AiShared.md) — OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker
 - [UT 策略](./UT-Strategy.md) — 共享库 UT 集中在 common/test，各 Portal 不重复写共享逻辑 UT
 - [前端共享组件](./FrontendShared.md) — 跨 Portal 重复前端组件抽取到 `src/ruoyu.common/frontend/shared/`，按级别分批收敛

@@ -1,3 +1,4 @@
+using Ruoyu.Study.LoginQuotes;
 using Microsoft.EntityFrameworkCore;
 using TeacherWebApi.Database.Entity;
 
@@ -15,6 +16,8 @@ public class TeacherDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        // The sign-in page's rotation pool of motivational lines (ADR-0030 consequences).
+        modelBuilder.AddLoginQuotes();
 
         modelBuilder.Entity<TeacherAccount>(entity =>
         {

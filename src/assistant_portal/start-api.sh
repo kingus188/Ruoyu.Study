@@ -55,6 +55,16 @@ if [ -n "${ASSISTANT_CONSOLE_CLIENT_ID:-}" ]; then
     fi
 fi
 
+# Optional AI provider for candidate sign-in lines (LoginQuoteAi). By default the same
+# OpenAI-compatible provider as Mistake's analysis (VL_*); without a key the console adds lines by hand.
+LOGIN_QUOTE_AI_API_KEY="${LOGIN_QUOTE_AI_API_KEY:-${VL_API_KEY:-}}"
+LOGIN_QUOTE_AI_ARGS=()
+if [ -n "$LOGIN_QUOTE_AI_API_KEY" ]; then
+    LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__ApiKey=${LOGIN_QUOTE_AI_API_KEY}")
+    LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__BaseUrl=${LOGIN_QUOTE_AI_BASE_URL:-${VL_API_BASE_URL:-https://api.stepfun.com/v1}}")
+    LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__Model=${LOGIN_QUOTE_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
+fi
+
 DB_NAME="ruoyu_assistant"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -79,4 +89,5 @@ docker run -d \
   ${ADMIN_AUDIENCE_ENV_ARGS[@]+"${ADMIN_AUDIENCE_ENV_ARGS[@]}"} \
   ${ADMIN_STRICT_ENV_ARGS[@]+"${ADMIN_STRICT_ENV_ARGS[@]}"} \
   ${console_args[@]+"${console_args[@]}"} \
+  ${LOGIN_QUOTE_AI_ARGS[@]+"${LOGIN_QUOTE_AI_ARGS[@]}"} \
   "$IMAGE_NAME"

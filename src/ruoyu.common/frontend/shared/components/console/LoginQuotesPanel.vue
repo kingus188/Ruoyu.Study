@@ -3,7 +3,7 @@
     <div class="cx-page-head">
       <div>
         <h1>登录页激励语</h1>
-        <p>学生登录页每次打开时，从已启用的激励语里随机显示一句；一句都没有时显示默认的那句。</p>
+        <p>{{ readers }}登录页每次打开时，从已启用的激励语里随机显示一句；一句都没有时显示默认的那句。</p>
       </div>
     </div>
 
@@ -78,7 +78,11 @@ import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 interface LoginQuote { id: string, text: string, enabled: boolean, source: string }
 interface Pool { items: LoginQuote[], aiConfigured: boolean, maxLength: number }
 
-const props = defineProps<{ api: ConsoleApi }>()
+const props = withDefaults(defineProps<{
+  api: ConsoleApi
+  /** Whose sign-in page the pool serves, for example 学生. */
+  readers?: string
+}>(), { readers: '学生' })
 
 const pool = ref<Pool | null>(null)
 const maxLength = ref(40)

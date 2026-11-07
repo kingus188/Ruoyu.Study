@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
     <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.Consul.Shared\Ruoyu.Study.Consul.Shared.csproj" />
     <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.AdminConsole.Shared\Ruoyu.Study.AdminConsole.Shared.csproj" />
+    <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.LoginQuotes.Shared\Ruoyu.Study.LoginQuotes.Shared.csproj" />
     <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.MistakeReviewBff.Shared\Ruoyu.Study.MistakeReviewBff.Shared.csproj" />
     <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.MistakeUploadBff.Shared\Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
     <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.PortalAuthBff.Shared\Ruoyu.Study.PortalAuthBff.Shared.csproj" />

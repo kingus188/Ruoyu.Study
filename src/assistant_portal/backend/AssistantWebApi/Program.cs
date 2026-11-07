@@ -1,4 +1,5 @@
 using Ruoyu.Study.AdminConsole;
+using Ruoyu.Study.LoginQuotes;
 using Ruoyu.Study.PortalAuthBff.Shared;
 using System.Data.Common;
 using Microsoft.AspNetCore.Http.Features;
@@ -40,6 +41,8 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
 builder.Services.AddRuoyuJwtBearer(builder.Configuration, builder.Environment);
 // Administration console (ADR-0030): SignaCore administrators, under the Portal's /assistant prefix.
 builder.Services.AddAdminConsole(builder.Configuration, AssistantPortalConsole.Portal);
+// Sign-in page lines: this Portal's own pool and the optional AI provider (LoginQuoteAi).
+builder.Services.AddLoginQuotes<AssistantDbContext>(builder.Configuration, LoginQuoteAudience.Assistants);
 // Controlled compatibility window: the admin management endpoints also accept
 // tokens with the exact configured Admin AppId audience (IKJ8PJ). Other
 // endpoints keep authenticating through the default shared-audience scheme.
@@ -191,7 +194,8 @@ using (var scope = app.Services.CreateScope())
     if (db.Database.IsRelational())
     {
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
-        await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+        // A legacy database gets its migrations stamped without running; this recreates login_quote there.
+        await DatabaseInitializer.InitializeAsync(db, loggerFactory, LoginQuoteModel.TableCreationSql);
     }
     else
     {
@@ -226,6 +230,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapAdminConsoleAuth();
+app.MapLoginQuotes("/api/auth/login-quote", AssistantPortalConsole.Portal.ApiPrefix, AdminConsoleDefaults.PolicyName);
 
 app.MapGet("/", () => "Assistant Portal WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTimeOffset.UtcNow })).AllowAnonymous();

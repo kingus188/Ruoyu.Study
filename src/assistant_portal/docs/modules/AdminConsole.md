@@ -26,6 +26,10 @@ Teaching Staff owns the assistant records in `ruoyu_assistant`.
 
 Teacher and assistant roles are meant to be exclusive ([assistant_accounts](../database/tables/assistant_accounts.md)); that cross-Portal check is not implemented yet, here or in Ruoyu.Admin, so the console does not enforce it either.
 
+## Login quotes
+
+The assistant sign-in page shows one random enabled line from this Portal's own pool (`login_quote` in `ruoyu_assistant`), and its default line when the pool is empty or does not answer within 2 seconds. The console's **激励语** tab lists the pool, asks the optional AI provider for candidates written for assistants, adds the ones the administrator picks or a line typed by hand, and switches lines on or off or deletes them. Routes, rules and limits are the shared [LoginQuotes.Shared](../../../ruoyu.common/docs/bff-shared/LoginQuotes.md): the anonymous `GET /assistant/api/auth/login-quote` (the API sees `/api/auth/login-quote`) and `/assistant/api/console/login-quotes*`. The AI provider is `LoginQuoteAi`; `start-api.sh` passes `LOGIN_QUOTE_AI_*`, defaulting to the analysis provider's `VL_*`.
+
 ## Deployment
 
 1. Register the console with `docs/deploy-test/scripts/register-apps.sh`: set `ASSISTANT_CONSOLE_REDIRECT_URIS` to the exact public callback ending in `/assistant/api/console/auth/callback`, and optionally `ASSISTANT_CONSOLE_POST_LOGOUT_URIS` ending in `/assistant/api/console/auth/logout/return`. The script registers `Assistant Portal Console` as a Confidential, per-application-audience client and hands off `IDENTITY_APP_ID_ASSISTANT_CONSOLE` / `IDENTITY_APP_SECRET_ASSISTANT_CONSOLE`; without the URIs it skips the app.
@@ -38,4 +42,5 @@ Without the application the Portal runs normally and the console says sign-in is
 ## Verification
 
 - `dotnet test src/assistant_portal/backend/Tests/AssistantWebApi.Tests.csproj --filter ConsoleAssistantTests`: sign-in under `/assistant`, anonymous and end-user Bearer rejection, assistant grant, link, phone conflict and account checks, revoke by account and by phone, the stored id spelling, name fill, and account search, against an in-memory database and a faked Identity gateway.
+- `dotnet test src/assistant_portal/backend/Tests/AssistantWebApi.Tests.csproj --filter LoginQuoteTests`: the pool routes over an in-memory database and a fake AI provider.
 - `python3 tests/deployment/test-assistant-console-input.py` and `test-user-console-input.py`: the start script and the deployment caller.

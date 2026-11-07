@@ -37,6 +37,10 @@ Mistake Learning owns the items. Every call carries the administrator's own Sign
 
 Images load through Teacher Portal's existing `/teacher/api/image?path=` redirect (`size=medium` in the grid, `size=full` for the original).
 
+## Login quotes
+
+The teacher sign-in page shows one random enabled line from this Portal's own pool (`login_quote` in `ruoyu_teacher`), and its default line when the pool is empty or does not answer within 2 seconds. The console's **激励语** tab lists the pool, asks the optional AI provider for candidates written for teachers, adds the ones the administrator picks or a line typed by hand, and switches lines on or off or deletes them. Routes, rules and limits are the shared [LoginQuotes.Shared](../../../ruoyu.common/docs/bff-shared/LoginQuotes.md): the anonymous `GET /teacher/api/auth/login-quote` (the API sees `/api/auth/login-quote`) and `/teacher/api/console/login-quotes*`. The AI provider is `LoginQuoteAi`; `start-api.sh` passes `LOGIN_QUOTE_AI_*`, defaulting to the analysis provider's `VL_*`.
+
 ## Deployment
 
 1. Register the console with `docs/deploy-test/scripts/register-apps.sh`: set `TEACHER_CONSOLE_REDIRECT_URIS` to the exact public callback ending in `/teacher/api/console/auth/callback`, and optionally `TEACHER_CONSOLE_POST_LOGOUT_URIS` ending in `/teacher/api/console/auth/logout/return`. The script registers `Teacher Portal Console` as a Confidential, per-application-audience client and hands off `IDENTITY_APP_ID_TEACHER_CONSOLE` / `IDENTITY_APP_SECRET_TEACHER_CONSOLE`; without the URIs it skips the app.
@@ -49,4 +53,5 @@ Without the application the Portal runs normally and the console says sign-in is
 ## Verification
 
 - `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter ConsoleTeacherTests`: sign-in under `/teacher`, anonymous and end-user Bearer rejection, teacher grant/list/subjects/revoke against an in-memory database, account search, and mistake list/update against faked Mistake, Student and Identity services with the session's token.
+- `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter LoginQuoteTests`: the pool routes over an in-memory database and a fake AI provider.
 - `python3 tests/deployment/test-teacher-console-input.py` and `test-user-console-input.py`: the start script and the deployment caller.

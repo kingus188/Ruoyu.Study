@@ -8,6 +8,7 @@
 |------|------|----------|
 | teacher_accounts | 教师账号表 | [teacher_accounts.md](./tables/teacher_accounts.md) |
 | teacher_subjects | 教师科目表 | [teacher_subjects.md](./tables/teacher_subjects.md) |
+| login_quote | 教师登录页激励语轮换池（展示内容；ADR-0030） | [LoginQuotes.Shared](../../../ruoyu.common/docs/bff-shared/LoginQuotes.md) |
 
 ## 实体关系概述
 
