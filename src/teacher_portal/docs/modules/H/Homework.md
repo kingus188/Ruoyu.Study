@@ -25,10 +25,9 @@ The page header opens `CreateTaskModal` (`BaseDrawer`) on desktop and mobile.
 The form has Normal and check-in tabs, a scrollable body and fixed footer actions;
 visual rules are in the [frontend specification](../../../frontend/docs/frontend-spec.md).
 
-- The student picker is a radio group backed by one scalar student ID. Selecting
-  another student replaces the previous selection. On opening, a valid kept draft
-  selection wins; otherwise the current header student is selected. Old callers
-  providing several preset targets must select one explicitly.
+- Homework always targets the current page student. The drawer names that student
+  in its subtitle and has no student picker. Preset targets and Daily vocabulary
+  selections cannot override the page selection.
 - Students come from `useAuth.students`. A missing student or one no longer in the
   managed roster disables submission. The subject comes from `teacherSubjects`;
   one subject is selected automatically, multiple subjects require a choice.
@@ -37,10 +36,13 @@ visual rules are in the [frontend specification](../../../frontend/docs/frontend
   start date, with optional instructions. Field contracts are defined in
   [Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md).
 - Each submit sends exactly one API request. There is no multi-student loop or
-  partial-success retry for homework. Pending requests disable student changes
-  and the submit action, and the handler rejects repeat submits.
+  partial-success retry for homework. Pending requests disable dismissal and the
+  submit action, and the handler rejects repeat submits. Changing the page student
+  clears the previous homework draft and cancels its image uploads. Late create
+  responses cannot clear or close the next student's form. Already dispatched
+  requests still target the student captured on submit.
 - Success names the student, emits `created` to refresh the list, clears the draft
-  and closes the drawer. Failure leaves the student and draft available for retry
+  and closes the drawer. Failure leaves the same student's draft available for retry
   and displays the error under the title. Identical titles are allowed in separate
   assignments.
 
@@ -77,7 +79,8 @@ before the frontend so all periodic callers are protected by server validation.
 Normal and check-in creation share an attachment editor: up to 9 teacher images
 and 10 HTTP(S) links. Images upload to staging, retain successful uploads if a
 later image fails, and block save/close while uploading. Images and links can be
-removed before saving. Teacher and student detail views display the same ordered
+removed before saving. Both creation and editing label the image section
+“图片（最多 9 张）”. Teacher and student detail views display the same ordered
 attachment collection with image preview and safe external links.
 
 The detail response supplies separate `canEdit` and `canDelete` capabilities.

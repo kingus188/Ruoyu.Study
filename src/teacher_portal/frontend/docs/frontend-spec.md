@@ -243,19 +243,20 @@ PortalShell（共享布局）
 
 ### 4.1.1 Homework assignment form
 
-Normal homework and check-in tasks use the same single-student radio group.
-Selecting a student replaces the previous selection; each submit sends one
-request for that student. A valid saved draft keeps its student on reopening;
-otherwise the current header student is selected. Multiple preset students leave
-the form unselected until the teacher chooses one. The picker is disabled while
-submitting. Success clears and closes the form; failure keeps the draft for retry.
+Normal homework and check-in tasks use the current page student automatically.
+The subtitle names that student; the drawer has no student selection control.
+Without a current managed student, submission is disabled. Switching students
+clears the old draft, cancels its uploads and isolates late create responses.
+Each submit sends one request for the student captured at that moment. Success
+clears and closes the form; failure keeps the same student's draft for retry.
 Daily vocabulary settings keep separate targets. Historical multi-student batches
 remain readable. Form and API rules are maintained in
 [Teacher homework](../../docs/modules/H/Homework.md).
 
 ### Assignment attachments and actions
 
-The homework form supports up to 9 images and 10 HTTP(S) links. Normal and check-in
+The homework form supports up to 9 images and 10 HTTP(S) links. Both creation and
+editing label the image section “图片（最多 9 张）”. Normal and check-in
 details show a separate attachment section using the shared `HomeworkAttachments`
 component. Only `canEdit` exposes assignment editing; only `canDelete` exposes the
 confirmed delete action. Submitted tasks show a non-deletable explanation.
