@@ -234,6 +234,25 @@ python3 tests/integration/scripts/run_student_tests.py Release
 
 ## 阶段3：Docker 镜像构建
 
+### Staff console HTTP regression
+
+Before image builds, this stage runs `python3 tests/deployment/test-console-nginx.py`
+and `python3 tests/deployment/test-console-nginx-runtime.py`. The latter starts the
+nginx runtime image declared by each staff Portal Dockerfile with the actual image
+and deployed configs, temporary HTML fixtures and random loopback-only ports.
+Docker fetches the image if it is not cached; no Portal API or SignaCore is needed.
+
+The HTTP checks cover the console document (GET, HEAD and query strings), redirects,
+cache/security headers, the staff app and static assets, and a missing console file
+returning 404 instead of the staff app. A file `alias` in the exact slash-ending
+console location passes `nginx -t` but returns 500 on nginx 1.30; runtime requests
+must therefore pass too. Only test-owned containers and files are removed.
+
+Run these commands directly for a focused check. The full runner omits runtime
+checks with `--skip-docker`, `--docker-check-only`, or unavailable Docker; those runs
+do not establish that the console pages work. This fixture does not cover real
+frontend bundles, administrator sign-in or a deployed proxy chain.
+
 ### 目标
 确保所有 Docker 镜像能够成功构建。
 
