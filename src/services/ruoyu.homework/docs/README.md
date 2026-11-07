@@ -17,5 +17,3 @@ ruoyu.homework 负责作业布置、学生提交、教师评审和周期性打�
 | [homework_annotation](./database/tables/homework_annotation.md) | 原图当前批注文档 |
 | [homework_daily_submission](./database/tables/homework_daily_submission.md) | 周期性打卡每日提交 |
 | [development/](./development/README.md) | 部署、错误处理和测试入口 |
-
-[StorageReferences v1](../../../../docs/integrations/StorageReferences.md)：本域完整持久引用快照、专属服务身份与升级/恢复。

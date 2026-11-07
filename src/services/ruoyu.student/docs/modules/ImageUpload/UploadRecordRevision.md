@@ -40,7 +40,7 @@ COW 本身不定义来源冻结。显式取得后的内容/删除冲突与所有
 
 ## 消费兼容与验证
 
-Portal、Mistake、外部 Ruoyu.Admin 的路径/引用按区分大小写的 opaque 对象键使用，不解析 upload_index 或 GUID 取得业务身份。编辑后重读记录；storage audit 不得因当前 record 换了路径就强清保留旧图。在完整活跃/在途引用协议交付前不以本能力开启旧图 GC。
+Portal（含管理端）与 Mistake 的路径/引用按区分大小写的 opaque 对象键使用，不解析 upload_index 或 GUID 取得业务身份。编辑后重读记录；任何清理都不得因当前 record 换了路径就删除保留的旧图。在完整活跃/在途引用协议交付前不以本能力开启旧图 GC。
 
 `ImageObjectWritesPostgresTests` 验证四入口、删除中间图后追加、连续旋转、故障/取消/未知 commit、postcommit queue/cleanup 失败和真实 PG Version 竞争。`Services/ImageUploadDomainServiceTests` 与仓储测试保留既有修订回归。真实事务验证必须配置自有 PostgreSQL 15 的 STUDENT_SCAN_TEST_CONNECTION，fixture 创建随机独立数据库，严禁共享业务库试写。
 

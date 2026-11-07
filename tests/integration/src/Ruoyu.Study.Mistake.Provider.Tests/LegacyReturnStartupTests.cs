@@ -53,7 +53,7 @@ public sealed class LegacyReturnStartupTests
             ["UploadPollingWorker__Enabled"]="false"
         };
         var result=await LocalBootstrapPostgresTests.RunHostAsync([],settings,waitForStartup:true);
-        Assert.Contains("Mistake database schema verified at target version 13",result.Output);
+        Assert.Contains("Mistake database schema verified at target version 14",result.Output);
         Assert.Contains($"Endpoint: HTTP={port}",result.Output);
         Assert.DoesNotContain("LegacyReturnWorker",result.Output);
         Assert.NotNull(typeof(DisabledLegacyReturnService).Assembly.GetType("Ruoyu.Study.Mistake.Host.Services.Intake.LegacyReturnService"));

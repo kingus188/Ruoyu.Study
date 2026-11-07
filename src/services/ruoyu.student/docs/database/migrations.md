@@ -179,3 +179,7 @@ Down 删除视图和表，全部听课记录随之丢失；执行前先停写并
 ## Login quotes
 
 `20261107000000_AddLoginQuotes` adds the `login_quote` table (unique `text`) for the student sign-in page's rotation pool. Startup converges the same schema (`LoginQuoteSchema`), so a database stamped with the migration but missing the table is repaired. Down drops only `login_quote` and loses the pool; older binaries ignore the table, so rolling back the service without Down is safe. See [Login Quotes](../modules/LoginQuotes.md); `LoginQuoteMigrationPostgresTests` covers migration, startup convergence and Down.
+
+## StorageReferences removal
+
+`20261107010000_DropStorageReferenceSnapshots` drops the `storage_reference_snapshot` table and its `guard_storage_reference_snapshot` function ([ADR-0030](../../../../../docs/adr/0030-portal-hosted-administration.md) step 4). Snapshots expire and are not business data, so a non-empty table is dropped too. Startup also drops the table, so a database stamped with the migration but still holding it converges. Down recreates the empty table; older binaries recreate it themselves at startup, so rolling back the service without Down is safe. `StorageReferenceRemovalPostgresTests` covers migration, startup and Down.

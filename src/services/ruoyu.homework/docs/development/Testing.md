@@ -65,7 +65,7 @@
 
 设置 `HOMEWORK_REFERENCE_TEST_CONNECTION`（指向可自由建库的管理连接串，PostgreSQL 15）后运行，未设置时自动跳过：
 
-- `StorageReferencePostgresTests`：StorageReferences 快照初始化、字节上限与不兼容 schema 拒绝；含 VocabularyPlan 行不产生引用的验证。
+- `RetiredStorageReferencePostgresTests`：启动删除早期版本遗留的 StorageReferences 快照表（ADR-0030 第 4 步），重复启动幂等。
 - `VocabularyPlanPostgresTests`：全新库补列与部分唯一索引（UX_homework_plan_id / UX_homework_operation_student）幂等创建、唯一约束生效与 NULL 豁免、旧库升级后结构与全新库一致且历史行 plan_id 为 NULL、同 planId 并发只成功一个（409）、同 operationId 并发只创建一组行、删除 homework 行后 planId 可重新布置。
 
 ## 运行方式

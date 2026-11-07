@@ -5,7 +5,7 @@ date: 2026-11-06
 
 # ADR-0030: Portals host their own administration; retire Ruoyu.Admin and Storage Audit
 
-- Status: Accepted (maintainer decision of 2026-11-06; the target design, implemented step by step as described in "Migration order"). Steps 1–3 are implemented in this repository (2026-11-07). Two step-3 operator actions remain on deployed hosts: disabling or deleting the existing SignaCore `ADMIN` registration, and confirming `StorageReferences:Enabled` is not set to true in the host's Consul KV. Step 4 is pending.
+- Status: Accepted (maintainer decision of 2026-11-06; the target design, implemented step by step as described in "Migration order"). Steps 1–4 are implemented in this repository (2026-11-07). Still open outside it: disabling or deleting the existing SignaCore `ADMIN` registration on deployed hosts, and archiving the Ruoyu.Admin repository.
 - Scope: User Portal, Teacher Portal, Assistant Portal, Learner, Mistake Learning, Homework, Storage Audit, the external Ruoyu.Admin and SignaCore
 - Partially supersedes: [ADR-0010](./0010-extract-ruoyu-admin.md) — the decision that the platform's administration console is Ruoyu.Admin. ADR-0010's record of how the code was moved out stays valid history.
 
@@ -17,7 +17,7 @@ date: 2026-11-06
 - Mistake Item query, edit, submit and re-analysis, through calls to Mistake;
 - teacher and assistant administration, by proxying the Teacher Portal and Assistant Portal `/api/admin/*` endpoints with an administrator token issued for its own AppId (the `RuoyuAdminApiAuthorization` policy);
 - Identity account search, by proxying the Identity gateway with `X-Admin-AppId` / `X-Admin-AppSecret`;
-- Storage Audit, the only context it owns, which reads [StorageReferences v1](../integrations/StorageReferences.md) snapshots from Student, Mistake and Homework and lists objects it did not see referenced. It never deletes anything.
+- Storage Audit, the only context it owns, which reads StorageReferences v1 snapshots (the contract document was removed in step 4; see git history) from Student, Mistake and Homework and lists objects it did not see referenced. It never deletes anything.
 
 This has three costs:
 
@@ -70,7 +70,7 @@ Upload assignment uses Mistake's managed (source-intake) form when Mistake's int
 
 ### 5. StorageReferences v1 is retired in two steps
 
-The only consumer of [StorageReferences v1](../integrations/StorageReferences.md) is Storage Audit.
+The only consumer of StorageReferences v1 is Storage Audit.
 
 1. When Ruoyu.Admin is stopped, Student, Mistake and Homework turn the references endpoints off with the existing switch (`503 references_disabled`).
 2. A later change removes the endpoints, the `StorageReferences` code in `ruoyu.common`, the dedicated RS256 trust configuration and the contract documents. A migration drops the snapshot tables. Snapshots already expire and are not business data, so nothing is lost; git history keeps the implementation if a future decision needs it.

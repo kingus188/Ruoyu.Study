@@ -38,7 +38,9 @@ public sealed class LoginQuoteMigrationPostgresTests
         await InitializeTwiceAsync(legacy);
         Assert.Equal(shape, await ShapeAsync(legacy));
 
-        // Down drops only the pool.
+        // Down drops only the pool. Step back to this migration first: later ones (the retired
+        // StorageReferences table drop) change other tables on the way down.
+        await using (var context = legacy.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Current);
         var others = await legacy.ScalarAsync("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name<>'login_quote'");
         await using (var context = legacy.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
         Assert.Equal("null", await ShapeAsync(legacy));

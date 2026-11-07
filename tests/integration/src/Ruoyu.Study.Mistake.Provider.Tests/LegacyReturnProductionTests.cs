@@ -14,7 +14,6 @@ using Minio;
 using Minio.DataModel.Args;
 using Moq;
 using Ruoyu.Study.Common.Oss;
-using Ruoyu.Study.Common.StorageReferences;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using MistakeHttpClient = consumer::Ruoyu.Study.MistakeBff.HttpClients.MistakeHttpClient;
 using IStudentHttpClient = consumer::Ruoyu.Study.MistakeBff.HttpClients.IStudentHttpClient;
@@ -141,12 +140,6 @@ public sealed class LegacyReturnProductionTests
             { using var stream = await oss.DownloadAsync(path); using var bytes = new MemoryStream(); await stream.CopyToAsync(bytes); Assert.Equal(expected, bytes.ToArray()); }
             await using var db = f.Context();
             foreach (var attempt in await db.LegacyReturnAttempts.ToListAsync()) Assert.True(await oss.ObjectExistsAsync(attempt.ObjectKey) || attempt.Phase == "Reserved");
-            var references = new StorageReferenceStore(f.Connection, new("mistake"));
-            var snapshot = await references.CaptureAsync("fixture", CancellationToken.None);
-            var page = await references.GetPageAsync(snapshot.SnapshotId, 0, "fixture", CancellationToken.None);
-            Assert.False(snapshot.DeletionAuthorized);
-            Assert.All(original.Keys, path => Assert.Contains(path, page.Keys));
-            Assert.All(await db.LegacyReturnAttempts.ToListAsync(), a => Assert.Contains(a.ObjectKey, page.Keys));
             await second.CrashAsync(); await third.CrashAsync();
             settings["Mistake__LegacyReturns__Enabled"] = "false";
             var completedDisabledProcess = 0;

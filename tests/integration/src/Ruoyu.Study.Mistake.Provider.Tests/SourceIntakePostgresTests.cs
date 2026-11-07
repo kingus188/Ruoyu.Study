@@ -407,7 +407,7 @@ public sealed class SourceIntakePostgresTests
         await using(var db=f.Context())await DatabaseInitializer.InitializeAsync(db,NullLoggerFactory.Instance);
         var exception=await Assert.ThrowsAsync<SourceIntakeException>(()=>f.ManualAsync(source));Assert.Equal("legacy_source_conflict",exception.ErrorKind);
         Assert.Equal(legacy.Order(),exception.ConflictingItemIds!.Order());
-        await using var check=f.Context();Assert.Equal(13,(await check.Database.GetAppliedMigrationsAsync()).Count());
+        await using var check=f.Context();Assert.Equal(14,(await check.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(legacy.Order(),(await check.MistakeItems.Select(i=>i.Id).ToListAsync()).Order());
         Assert.Equal(2,await check.MistakePractices.CountAsync());Assert.Equal(2,await check.ProcessLogs.CountAsync());Assert.Empty(await check.SourceIntakes.ToListAsync());
     }

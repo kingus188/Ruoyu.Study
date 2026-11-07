@@ -1,4 +1,3 @@
-using Ruoyu.Study.Common.StorageReferences;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Homework.Database;
@@ -50,7 +49,6 @@ builder.Services.AddScoped<HomeworkDomainService>();
 // The BFF is the user authentication and authorization boundary. This internal service trusts
 // canonical identifiers injected into request bodies and queries and does not parse user JWTs.
 
-builder.Services.AddStorageReferences(builder.Configuration, connectionString ?? "", "homework");
 
 var app = builder.Build();
 
@@ -95,6 +93,5 @@ app.MapPeriodicCheckInEndpoints();
 app.MapVocabularyPlanEndpoints();
 app.MapGet("/", () => "Homework WebAPI host is running.").AllowAnonymous();
 
-app.MapStorageReferences();
 
 app.Run();

@@ -25,7 +25,7 @@ User Portal calls these routes: the anonymous `GET /api/auth/login-quote` for th
 
 ## Storage
 
-Table `login_quote` (`id`, `text` varchar(40) with a unique index, `enabled`, `source` `ai` or `manual`, `created_at`), created by migration `20261107000000_AddLoginQuotes` and converged at startup by `LoginQuoteSchema`. The lines are presentation content, not learning data, and are not part of StorageReferences or any other context's contract.
+Table `login_quote` (`id`, `text` varchar(40) with a unique index, `enabled`, `source` `ai` or `manual`, `created_at`), created by migration `20261107000000_AddLoginQuotes` and converged at startup by `LoginQuoteSchema`. The lines are presentation content, not learning data, and are not part of any other context's contract.
 
 ## Configuration
 

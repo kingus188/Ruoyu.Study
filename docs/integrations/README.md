@@ -1,3 +1,3 @@
 # Cross-Service Integration Contracts
 
-- [StorageReferences](./StorageReferences.md): the durable reference observation contract between the three reference providers and the retired Ruoyu.Admin. Its endpoints are off by default and have no consumer since ADR-0030 step 3; step 4 removes them.
+No cross-service contract documents live here at the moment. StorageReferences v1, the reference observation contract between Student, Mistake, Homework and the retired Ruoyu.Admin Storage Audit, was removed by [ADR-0030](../adr/0030-portal-hosted-administration.md) step 4; git history keeps it.

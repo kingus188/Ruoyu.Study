@@ -8,7 +8,6 @@ public static class DatabaseInitializer
 {
     public static async Task InitializeAsync(StudentDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory, CancellationToken cancellationToken = default)
     {
-        await Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.VerifyExistingAsync(context.Database.GetDbConnection(), CancellationToken.None);
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
         // Serialize startup migration discovery, history stamping and convergence across instances.
         // The session lock spans EF migration commits; transaction locks alone would not protect discovery.
@@ -24,7 +23,8 @@ public static class DatabaseInitializer
             await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
             await context.Database.ExecuteSqlRawAsync(UploadSourceSnapshotSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
             await context.Database.ExecuteSqlRawAsync(SourceHandoffSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql, cancellationToken);
+            // StorageReferences is retired (ADR-0030); also covers a legacy database whose history was stamped.
+            await context.Database.ExecuteSqlRawAsync(RetiredStorageReferenceSchema.DropSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyLearningSchema.ReviewStateSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyFillLettersSchema.Sql, cancellationToken);
@@ -153,7 +153,6 @@ public static class DatabaseInitializer
             "upload_source_snapshot" => ("BEGIN; ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]'; " +
                 UploadContentRevisionSchema.Sql + UploadSourceSnapshotSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             "source_handoff_receipt" => ("BEGIN;" + SourceHandoffSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
-            "storage_reference_snapshot" => Ruoyu.Study.Common.StorageReferences.StorageReferenceSchema.Sql,
             // Vocabulary learning (IKKT4S): dual-track idempotent creation of the
             // memory card and review log tables for stamped/legacy databases.
             "vocab_memory_card" => VocabularyLearningSchema.CardSql,
