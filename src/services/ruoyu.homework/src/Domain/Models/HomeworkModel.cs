@@ -17,6 +17,7 @@ public class HomeworkModel
     public int Status { get; set; }
     public DateTimeOffset? Deadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? AssignedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 
     // PeriodicCheckIn fields
@@ -92,6 +93,7 @@ public class PeriodicBatchSummaryModel
     public DateOnly StartDate { get; set; }
     public int PeriodDays { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
     public int StudentCount { get; set; }
     public string HomeworkType { get; set; } = HomeworkTypeConstants.PeriodicCheckIn;
 }
@@ -110,6 +112,7 @@ public class TeacherTaskSummaryModel
     public int StudentCount { get; set; }
     public DateTimeOffset? Deadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
     public string HomeworkType { get; set; } = HomeworkTypeConstants.Normal;
     public string? ThumbnailImagePath { get; set; }
 

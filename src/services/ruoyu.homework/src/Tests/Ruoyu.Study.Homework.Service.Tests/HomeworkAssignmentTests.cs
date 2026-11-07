@@ -51,6 +51,64 @@ public class HomeworkAssignmentTests : IDisposable
     [Theory]
     [InlineData("Normal")]
     [InlineData("PeriodicCheckIn")]
+    public async Task Edit_RefreshesAssignmentTimeAndTodayListsWithoutChangingCreationOrOtherHomework(string type)
+    {
+        var homework = await Create(type);
+        var other = await Create(type);
+        var original = DateTimeOffset.UtcNow.AddDays(-40);
+        foreach (var row in await _db.Homeworks.ToListAsync()) row.CreatedAt = original;
+        await _db.SaveChangesAsync();
+        var repository = new HomeworkRepository(_db);
+        var range = HomeworkDateRange.Create(null, null);
+        (await repository.GetListAsync(_student, 0, 0, 1, 20, range)).TotalCount.Should().Be(0);
+
+        var before = DateTimeOffset.UtcNow;
+        await Service.UpdateAssignmentAsync(homework.Id, new() { ActorId = _teacher, Title = "Updated today" });
+        _db.ChangeTracker.Clear();
+        var saved = (await repository.GetByIdAsync(homework.Id))!;
+        saved.CreatedAt.Should().Be(original);
+        saved.AssignedAt.Should().BeOnOrAfter(before).And.BeOnOrBefore(DateTimeOffset.UtcNow);
+        saved.AssignedAt.Should().Be(saved.UpdatedAt);
+        (await repository.GetByIdAsync(other.Id))!.AssignedAt.Should().BeNull();
+        var list = await repository.GetListAsync(_student, 0, 0, 1, 20, range);
+        list.Items.Should().ContainSingle().Which.Id.Should().Be(homework.Id);
+        list.StatusCounts[0].Should().Be(1);
+        var teacherList = await repository.GetStudentTasksAsync(_student, 0, 0, null, 1, 20);
+        teacherList.Items.First().Id.Should().Be(homework.Id);
+        teacherList.Items.First().AssignedAt.Should().Be(saved.AssignedAt);
+        if (type == "PeriodicCheckIn")
+        {
+            var batches = await repository.GetPeriodicBatchesByTeacherAsync(_teacher, 0, 1, 20);
+            batches.Items.First().AssignedAt.Should().Be(saved.AssignedAt);
+        }
+    }
+
+    [Fact]
+    public async Task SubmitAndReview_DoNotRefreshAssignmentTime_AndDeadlineRemainsEditableAfterSubmission()
+    {
+        var homework = await Create();
+        var assigned = DateTimeOffset.UtcNow.AddDays(-30);
+        (await _db.Homeworks.SingleAsync()).AssignedAt = assigned;
+        await _db.SaveChangesAsync();
+        await Service.SubmitHomeworkAsync(homework.Id, _student, null, "My answer");
+        await Service.ReviewHomeworkAsync(homework.Id, _teacher.ToString(), "Good", 95);
+        (await _db.Homeworks.SingleAsync()).AssignedAt.Should().Be(assigned);
+        var detail = await _db.HomeworkDetails.SingleAsync();
+        var submittedAt = detail.SubmittedAt;
+        var reviewedAt = detail.ReviewedAt;
+        var deadline = DateTimeOffset.UtcNow.AddDays(5);
+        await Service.UpdateAssignmentAsync(homework.Id, new() { ActorId = _teacher, Deadline = deadline });
+        (await _db.Homeworks.SingleAsync()).Deadline.Should().Be(deadline);
+        detail.SubmittedAt.Should().Be(submittedAt);
+        detail.ReviewedAt.Should().Be(reviewedAt);
+        detail.GradeValue.Should().Be(95);
+        await Service.UpdateAssignmentAsync(homework.Id, new() { ActorId = _teacher, ClearDeadline = true });
+        (await _db.Homeworks.SingleAsync()).Deadline.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Normal")]
+    [InlineData("PeriodicCheckIn")]
     public async Task Create_StoresManyAttachmentsSeparatelyFromStudentSubmissions(string type)
     {
         var homework = await Create(type);

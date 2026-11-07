@@ -151,6 +151,32 @@ test('title-only edits preserve the exact deadline instead of rounding it to the
   c.stop()
 })
 
+function formNodes(node) {
+  if (Array.isArray(node)) return node.flatMap(formNodes)
+  if (!node || typeof node !== 'object') return []
+  const children = typeof node.children?.default === 'function' ? node.children.default() : node.children
+  return [node, ...formNodes(children)]
+}
+
+test('normal editor visibly exposes date and time, saves changes and can remove a deadline', async () => {
+  const c = component(teacher('HomeworkAssignmentActions'), vue.reactive({ homework: homework({ deadline: '2026-11-12T12:15:32.123+08:00' }) }))
+  c.ui.openEdit()
+  const input = formNodes(c.render()).find(node => node.type === 'input' && node.props.name === 'deadline')
+  assert.equal(input.props.type, 'datetime-local')
+  assert.equal(input.props.disabled, false)
+  assert.equal(new Date(c.ui.deadline.value).getTime(), new Date('2026-11-12T12:15:00+08:00').getTime())
+  c.ui.title.value = 'Keep exact seconds'
+  await c.ui.save()
+  assert.equal(Object.hasOwn(c.calls[0][2], 'deadline'), false)
+  c.ui.openEdit(); c.ui.deadline.value = '2026-11-20T18:45'
+  await c.ui.save()
+  assert.equal(c.calls[1][2].deadline, new Date('2026-11-20T18:45').toISOString())
+  c.ui.openEdit(); c.ui.deadline.value = ''
+  await c.ui.save()
+  assert.equal(c.calls[2][2].deadline, '')
+  c.stop()
+})
+
 test('submitted legacy check-in without a date window can still edit its title without rewriting the window', async () => {
   const props = vue.reactive({ homework: homework({ homeworkType: 'PeriodicCheckIn', startDate: null, periodDays: null, hasSubmissions: true, canDelete: false }) })
   const c = component(teacher('HomeworkAssignmentActions'), props)

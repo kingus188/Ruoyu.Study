@@ -80,13 +80,14 @@ public partial class HomeworkDomainService
         if (homework.HomeworkType == HomeworkTypeConstants.Normal)
         {
             if (update.ClearDeadline) homework.Deadline = null;
-            else if (update.Deadline.HasValue) homework.Deadline = update.Deadline;
+            else if (update.Deadline.HasValue) homework.Deadline = update.Deadline.Value.ToUniversalTime();
         }
         if (update.PeriodDays.HasValue) homework.PeriodDays = update.PeriodDays;
         if (update.StartDate.HasValue) homework.StartDate = update.StartDate;
         // Editing an old batch affects only this student's row, including legacy signature groups.
         if (homework.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn) homework.BatchId = Guid.NewGuid();
         homework.UpdatedAt = DateTimeOffset.UtcNow;
+        homework.AssignedAt = homework.UpdatedAt;
         homework.AssignmentVersion++;
         if (update.AssignmentInstructions != null)
         {

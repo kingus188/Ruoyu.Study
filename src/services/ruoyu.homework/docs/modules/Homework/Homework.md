@@ -101,8 +101,8 @@ different batch IDs. Existing queries continue to support historical batches:
 - Batch pagination counts batches. `studentCount` counts distinct student IDs;
   historical duplicates do not inflate the number of students.
 - A batch response includes `batchId` (nullable for legacy rows),
-  `representativeHomeworkId`, title, subject, start date, duration, creation time,
-  student count and homework type. Ordering is start date descending, creation
+  `representativeHomeworkId`, title, subject, start date, duration, original creation
+  and latest assignment times, student count and homework type. Ordering is start date descending, assignment
   time descending, then representative ID.
 - Progress groups historical duplicate rows by student GUID, counts distinct
   submitted dates and caps completion at 1.
@@ -155,6 +155,17 @@ correct title, instructions, attachments and Normal deadline; submissions,
 review results and annotations remain intact. Omitted/null `attachments` preserves
 the collection; an explicit empty array removes it. Old clients omitting the
 new fields therefore do not erase attachments.
+
+Every successful teacher assignment edit records server UTC time in `assignedAt`,
+including edits to submitted homework. The original `createdAt` remains immutable.
+Date filters, counts, list and teacher-summary ordering use `assignedAt ?? createdAt`;
+legacy rows need no timestamp backfill. Submission, check-in, annotation and review
+updates do not refresh assignment time. Detail and summary responses expose the
+additive `assignedAt` field. Editing assignment time does not move a check-in window.
+
+The Normal editor places its deadline immediately after the title, with a local
+date/time input and an explicit clear action. Changing it saves the chosen instant;
+editing other fields preserves the exact original timestamp, including seconds.
 
 Deletion is prohibited if status is not Pending, any daily submission exists,
 Normal detail contains submission/review timestamps, review results or reviewer,

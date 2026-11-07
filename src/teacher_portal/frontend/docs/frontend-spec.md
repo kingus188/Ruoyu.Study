@@ -232,9 +232,9 @@ PortalShell（共享布局）
 |------|------|
 | 状态筛选 | “全部 / 待批阅 / 进行中 / 已批阅”，数量按当前已加载的一页统计；切换学生或退出后回到“全部” |
 | 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。组标题带细分隔线和条数，桌面两列、手机一列 |
-| 卡片 | `HomeworkCard`，与学生端作业卡片同款：左侧状态色条（待学生提交黄、待批阅蓝、其余为品牌色）、学科与状态标签、创建日期 |
+| Card | `HomeworkCard` matches the student cards: a status color strip, subject/status labels and the latest assignment date (`assignedAt ?? createdAt`). |
 | 通用作业 | 截止时间（“今天 / 明天 / 昨天 / M月D日 HH:mm”，无截止为“不限截止”）与批阅方式；待学生提交且已过截止时显示“已过截止”；已批阅显示分数（正确率为“N%”，分数制为“N / 满分”，仅评语不显示分数）与批阅日期；底部“已提交 N 张图片 · 有学生备注 / 尚未提交”与“去批阅 / 查看批阅 / 查看详情” |
-| 打卡任务 | 开始日期“M月D日 起”、“N 名学生 · 每人每天一次”、当前学生“X / Y 天”与进度条；底部“连续 N 天 · 查看逐人日历”与“查看进度” |
+| Check-in task | Latest assignment date in the header, start date on a separate line, student count and daily frequency, the current student's completion ratio and progress bar, duration and calendar/progress actions. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
 | 说明 | 列表下方提示两类作业各自的操作入口 |
 
@@ -261,6 +261,10 @@ component. Only `canEdit` exposes assignment editing; only `canDelete` exposes t
 confirmed delete action. Submitted tasks show a non-deletable explanation.
 The edit drawer retains its draft on failure, blocks saving during upload, and
 locks submitted check-in date windows. See [Teacher homework](../../docs/modules/H/Homework.md#attachments-and-assignment-management).
+
+Normal editing shows a date/time deadline input and clear action directly after
+the title. Saved edits refresh the server's `assignedAt`; cards show
+`assignedAt ?? createdAt`, keeping the check-in start date on a separate line.
 
 ### 4.2 通用作业详情
 

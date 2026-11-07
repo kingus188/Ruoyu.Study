@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS homework (
     status          INT NOT NULL,
     deadline        TIMESTAMPTZ NULL,
     created_at      TIMESTAMPTZ NOT NULL,
+    assigned_at     TIMESTAMPTZ NULL,
     updated_at      TIMESTAMPTZ NULL,
     deleted_at      TIMESTAMPTZ NULL,
     assignment_version INT NOT NULL DEFAULT 0,
@@ -47,6 +48,8 @@ CREATE INDEX IF NOT EXISTS IX_homework_student_id ON homework (student_id);
 CREATE INDEX IF NOT EXISTS IX_homework_student_id_subject_status ON homework (student_id, subject, status);
 CREATE INDEX IF NOT EXISTS IX_homework_status ON homework (status);
 CREATE INDEX IF NOT EXISTS IX_homework_created_at ON homework (created_at);
+CREATE INDEX IF NOT EXISTS IX_homework_student_assigned
+    ON homework (student_id, (COALESCE(assigned_at, created_at)) DESC, id DESC);
 CREATE INDEX IF NOT EXISTS IX_homework_homework_type ON homework (homework_type);
 CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
@@ -70,6 +73,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
 | `status` | INT | NOT NULL | 状态：0=Unspecified, 1=Pending, 2=Submitted, 3=Reviewed |
 | `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用）|
 | `created_at` | TIMESTAMPTZ | NOT NULL | 创建时间 |
+| `assigned_at` | TIMESTAMPTZ | NULL | Latest successful teacher assignment edit, using server UTC time; null falls back to created_at. Submissions and reviews never change it. |
 | `updated_at` | TIMESTAMPTZ | NULL | 更新时间 |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft deletion; normal repository queries exclude non-null rows |
 | `assignment_version` | INT | NOT NULL DEFAULT 0 | Assignment edit version and concurrency token, alongside updated_at |
@@ -92,6 +96,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
 
 ## 兼容性
 
+Startup adds nullable `assigned_at` before its expression index. It never backfills
+from `updated_at`, which also includes submission/review activity. Old records,
+creation timestamps and submissions remain intact. Deploy Homework first, then
+teacher/student frontends; clients missing `assignedAt` fall back to `createdAt`.
+Keep the column/index on rollback; older binaries ignore them and restore the old
+creation-time ordering until upgraded again.
+
 - 历史 Normal 行：`homework_type` 默认 `'Normal'`，打卡相关列均为 NULL，不影响现有查询。
 - 服务启动时把历史 Normal 的空批阅方式幂等回填为 `Points`、满分 100；新建 Normal 默认同样为 100 分制。
 - 新建任务把详情及要求写入 `homework.assignment_instructions`；为兼容旧 Normal 数据，详情读取会回退到 `homework_detail.assignment_instructions`，新建 Normal 同时保留该明细镜像。
@@ -105,6 +116,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_operation_student
 | `IX_homework_student_id_subject_status` | `student_id, subject, status` | 复合查询 |
 | `IX_homework_status` | `status` | 按状态查询 |
 | `IX_homework_created_at` | `created_at` | 按时间排序 |
+| `IX_homework_student_assigned` | `student_id, COALESCE(assigned_at, created_at) DESC, id DESC` | Assignment-date filtering and stable pagination, including legacy rows |
 | `IX_homework_homework_type` | `homework_type` | 按类型过滤 |
 | `IX_homework_teacher_id` | `teacher_id` | 按教师查询 |
 | `IX_homework_batch_id` | `batch_id` | 按批次聚合（教师列表/学生进度查询）|

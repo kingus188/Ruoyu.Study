@@ -20,17 +20,27 @@ Both student lists and teacher task summaries exclude legacy VocabularyPlan rows
 | `page` | 默认 1，小于等于 0 按 1 处理 |
 | `size` | 服务端默认 10，小于等于 0 按 10，最大 100；学生页面显式传 20 |
 
-两个日期边界必须同时提供，各自为零点，本地日期跨度 1–90 天；上界不能超过其 offset 所在日期的明天零点。两个边界保留各自 offset，允许夏令时变化使自然日不等于 24 小时。比较持久化的 `created_at` 时转换为 UTC，使用 `>= createdFrom AND < createdBefore`。
+Both boundaries are required together at local midnight, spanning 1–90 calendar
+days. The upper bound cannot exceed tomorrow's midnight in its offset. Offsets may
+differ across daylight saving changes. Compare `COALESCE(assigned_at, created_at)`
+in UTC using `>= createdFrom AND < createdBefore`; parameter names remain compatible.
 
 兼容未升级的调用方：两个边界都省略时，服务端使用最近 14 个 UTC 自然日（含当天），仍有界。只提供一个边界、非零点、反向、未来或超长范围返回 400 `HOMEWORK_INVALID_DATE_RANGE`；无法绑定的日期字符串由 HTTP 层返回 400。分页偏移超过 Int32 返回 400 `HOMEWORK_INVALID_PAGINATION`。
 
 ## 过滤、计数与分页
 
-仓储首先按学生、时间和已有可选学科条件过滤，在数据库内按状态汇总，再应用选择的状态与分页。按 `created_at DESC, id DESC` 稳定排序。Normal 与 PeriodicCheckIn 使用同一时间规则，不按任务周期或更新时间扩展窗口；VocabularyPlan 在计数和分页前排除。
+Filter by student, assignment time and optional subject before counting statuses
+and paginating. Stable order is `COALESCE(assigned_at, created_at) DESC, id DESC`.
+Teacher edits bring Normal and PeriodicCheckIn into the current assignment-date
+range. Submission/review `updated_at` changes do not. Legacy rows retain their
+original range; VocabularyPlan is excluded before counts and paging.
 
 响应维持 `success/data` 信封；`data.items`、`data.pageMeta` 保持既有结构，增加 `data.statusCounts`：键 `0` 表示时间范围内全部状态的总数，键 `1/2/3` 对应待提交/已提交/已批阅，缺失键视为 0。状态计数不受选择的状态或当前页影响，`pageMeta.totalCount/totalPages` 则按当前状态过滤后的结果计算。
 
-本变更不增加数据库列或迁移，不改详情授权、提交生命周期及教师任务聚合端点。User Portal 继续重建已验证学生参数并编码透传日期，不把客户端选择当作授权事实。
+The additive assignment timestamp and index are documented in
+[homework storage](../../database/tables/homework.md). Detail authorization and
+submission lifecycle stay unchanged. User Portal still rebuilds verified student
+parameters and forwards encoded dates; client selection grants no access.
 
 ## 验证与部署
 

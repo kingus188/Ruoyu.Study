@@ -16,6 +16,11 @@ _Avoid_: Submission Image、Annotation Document
 The Teacher who assigned the Homework and may edit it while managing its Student. Only this Teacher may delete it, and only before any Student Submission exists.
 _Avoid_: Reviewer、Any Managing Teacher
 
+**Assignment Time**:
+The latest successful Teacher assignment edit time, falling back to creation time
+for an unedited task. Student submissions, check-ins and reviews do not reassign
+the homework. The original creation time remains available for audit.
+
 **Submission**:
 Student 为完成 Homework 提交的学习成果或证明。
 _Avoid_: Homework、Upload Record

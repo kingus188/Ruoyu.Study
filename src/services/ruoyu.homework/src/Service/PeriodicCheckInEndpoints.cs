@@ -98,6 +98,7 @@ public static class PeriodicCheckInEndpoints
                         startDate = b.StartDate.ToString("yyyy-MM-dd"),
                         periodDays = b.PeriodDays,
                         createdAt = b.CreatedAt.ToString("O"),
+                        assignedAt = (b.AssignedAt ?? b.CreatedAt).ToString("O"),
                         studentCount = b.StudentCount,
                         homeworkType = b.HomeworkType,
                     }),

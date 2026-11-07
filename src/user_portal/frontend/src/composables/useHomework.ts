@@ -48,6 +48,7 @@ export interface HomeworkView {
   status: number
   deadline?: string | null
   createdAt: string
+  assignedAt?: string | null
   updatedAt?: string | null
   homeworkType: HomeworkType
   detail: HomeworkDetailView | null

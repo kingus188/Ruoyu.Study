@@ -32,6 +32,7 @@ public static class DatabaseInitializer
         {
             ("deleted_at", "TIMESTAMPTZ NULL"),
             ("assignment_version", "INT NOT NULL DEFAULT 0"),
+            ("assigned_at", "TIMESTAMPTZ NULL"),
             ("homework_type", "VARCHAR(30) NOT NULL DEFAULT 'Normal'"),
             ("period_days", "INT NULL"),
             ("start_date", "DATE NULL"),
@@ -73,6 +74,8 @@ public static class DatabaseInitializer
         // Step 2: ensure indexes exist — only after columns are guaranteed to exist.
         // Idempotent: safe to run on every startup (CREATE INDEX IF NOT EXISTS).
         await EnsureIndexAsync(context, logger, "IX_homework_batch_id", "homework", "batch_id");
+        await EnsureCompositeIndexAsync(context, logger, "IX_homework_student_assigned", "homework",
+            "student_id, (COALESCE(assigned_at, created_at)) DESC, id DESC");
         await EnsureCompositeIndexAsync(
             context,
             logger,
@@ -313,6 +316,7 @@ public static class DatabaseInitializer
                 CREATE TABLE IF NOT EXISTS homework (
                     deleted_at TIMESTAMPTZ NULL,
                     assignment_version INT NOT NULL DEFAULT 0,
+                    assigned_at TIMESTAMPTZ NULL,
                     id uuid NOT NULL,
                     student_id character varying(36) NOT NULL,
                     subject integer NOT NULL,

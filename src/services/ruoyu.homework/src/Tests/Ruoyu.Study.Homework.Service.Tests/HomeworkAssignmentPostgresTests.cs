@@ -24,7 +24,9 @@ public sealed class HomeworkAssignmentPostgresTests
             detail.ImagePaths = new() { "old/submission.jpg" };
             detail.SubmittedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync();
-            await db.Database.ExecuteSqlRawAsync("DROP TABLE homework_attachment; DROP TABLE homework_image_cleanup; ALTER TABLE homework DROP COLUMN deleted_at, DROP COLUMN assignment_version");
+            db.ChangeTracker.Clear();
+            var createdAt = (await db.Homeworks.SingleAsync()).CreatedAt;
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE homework_attachment; DROP TABLE homework_image_cleanup; ALTER TABLE homework DROP COLUMN deleted_at, DROP COLUMN assignment_version, DROP COLUMN assigned_at");
             db.ChangeTracker.Clear();
             await DatabaseInitializer.InitializeAsync(db, NullLoggerFactory.Instance);
             await DatabaseInitializer.InitializeAsync(db, NullLoggerFactory.Instance);
@@ -32,6 +34,16 @@ public sealed class HomeworkAssignmentPostgresTests
             original.Id.Should().Be(homework.Id);
             original.AssignmentVersion.Should().Be(0);
             original.DeletedAt.Should().BeNull();
+            original.CreatedAt.Should().Be(createdAt);
+            original.AssignedAt.Should().BeNull();
+            var deadline = new DateTimeOffset(2027, 1, 2, 18, 30, 0, TimeSpan.FromHours(8));
+            await Service(db).UpdateAssignmentAsync(homework.Id, new()
+                { ActorId = homework.TeacherId!.Value, Title = "Updated after upgrade", Deadline = deadline });
+            db.ChangeTracker.Clear();
+            var edited = await db.Homeworks.SingleAsync();
+            edited.CreatedAt.Should().Be(createdAt);
+            edited.AssignedAt.Should().NotBeNull();
+            edited.Deadline.Should().Be(deadline.ToUniversalTime());
             (await db.HomeworkDetails.SingleAsync()).ImagePaths.Should().Equal("old/submission.jpg");
             (await db.HomeworkAttachments.CountAsync()).Should().Be(0);
             var delete = () => Service(db).DeleteAssignmentAsync(homework.Id, homework.TeacherId!.Value);
