@@ -2,6 +2,19 @@
 
 只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。三个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
 
+## Homework creation and editing
+
+After building the Teacher frontend, run `node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs` and `node tests/frontend/homework-forms.browser.cjs`.
+The browser check uses the existing external Playwright runtime (`NODE_PATH` when
+needed), an owned loopback fixture and the production build; no dependency is added.
+It covers 320, 390, 768 and 1280px widths, fixed header/footer visibility, field
+overflow, keyboard access to uploads, multiple images, upload locks, link editing,
+date-only deadlines and both creation and submitted-work editing. It also verifies
+that payloads retain the current student and locked check-in windows. Set
+`HOMEWORK_FORM_SCREENSHOT_DIR` to retain screenshots for visual review. All backend
+responses/uploads are synthetic; this is separate from real-service, storage and
+physical-device acceptance.
+
 ## 学生作业筛选
 
 学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`。日期按本地自然日转换边界，专项覆盖跨夏令时、90 天上限、筛选与分页、状态总计、无学科参数、刷新保留范围和过期响应隔离。

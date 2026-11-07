@@ -253,6 +253,15 @@ Daily vocabulary settings keep separate targets. Historical multi-student batche
 remain readable. Form and API rules are maintained in
 [Teacher homework](../../docs/modules/H/Homework.md).
 
+Creation and editing share `styles/homework-form.css`, scoped to
+`homework-form-drawer`. Both use a 620px desktop drawer, a full-width mobile sheet,
+fixed title/context and footer actions, and a separately scrolling form body.
+The title is followed by the deadline or check-in window, then instructions,
+images and links. Creation keeps grading options below the content. Fields use
+associated labels, visible keyboard focus and 16px mobile input text. Check-in
+dates stack on very narrow screens; controls must not overflow at 320px width.
+Daily vocabulary drawers keep their own layout.
+
 ### Assignment attachments and actions
 
 The homework form supports up to 9 images and 10 HTTP(S) links. Both creation and
@@ -262,6 +271,15 @@ component. Only `canEdit` exposes assignment editing; only `canDelete` exposes t
 confirmed delete action. Submitted tasks show a non-deletable explanation.
 The edit drawer retains its draft on failure, blocks saving during upload, and
 locks submitted check-in date windows. See [Teacher homework](../../docs/modules/H/Homework.md#attachments-and-assignment-management).
+
+The image editor uses a labelled, keyboard-accessible upload tile instead of the
+browser's default file button. Selected images appear in a three-column thumbnail
+grid with numbered previews and labelled remove controls. It shows upload progress,
+selection counts and inline errors. Link rows keep the URL input and remove action
+together. Upload limits, partial-success retention and submission payloads are unchanged.
+Creation/edit submission and dismissal controls stay visibly disabled while busy.
+Responsive and interaction verification is documented in
+[frontend browser checks](../../../../tests/frontend/README.md#homework-creation-and-editing).
 
 Normal editing shows a date-only deadline input and clear action directly after
 the title. Like creation, a newly selected date ends at 23:59:59.999 in the browser's

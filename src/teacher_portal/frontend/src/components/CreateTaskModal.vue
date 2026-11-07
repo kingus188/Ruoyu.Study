@@ -1,13 +1,17 @@
 <template>
-  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '560px'" :drawer-class="taskType === 'vocabulary' ? 'create-task-drawer vocab-settings-drawer' : 'create-task-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy" @close="handleClose">
+  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '620px'" :drawer-class="taskType === 'vocabulary' ? 'create-task-drawer vocab-settings-drawer' : 'create-task-drawer homework-form-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy" @close="handleClose">
     <template #header>
-      <CloseButton variant="floating" @click="handleClose" />
+      <div v-if="taskType !== 'vocabulary'" class="hw-form-header">
+        <h2>新建任务</h2>
+        <p>{{ homeworkStudentId ? `为 ${studentName(homeworkStudentId)} 布置作业或打卡任务` : '请先在页面顶部选择学生' }}</p>
+      </div>
+      <CloseButton :variant="taskType === 'vocabulary' ? 'floating' : 'default'" aria-label="关闭新建任务" :disabled="isSubmitting || attachmentDraft.busy" @click="handleClose" />
     </template>
 
     <!-- Title -->
-    <div class="modal-title-section">
-      <h2 class="modal-title">{{ studentTabs ? studentName(vocabSingle!) : taskType === 'vocabulary' ? vocabTitle : '新建任务' }}</h2>
-      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : taskType === 'vocabulary' ? '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' : homeworkStudentId ? `为 ${studentName(homeworkStudentId)} 布置作业或打卡任务` : '请先在页面顶部选择学生' }}</p>
+    <div v-if="taskType === 'vocabulary'" class="modal-title-section">
+      <h2 class="modal-title">{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
+      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' }}</p>
     </div>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
@@ -63,10 +67,13 @@
     </div>
 
     <!-- Segmented: 通用作业 / 打卡任务 / 背单词 -->
-    <div v-if="initialTaskType !== 'vocabulary'" class="segmented-bar">
+    <div v-if="initialTaskType !== 'vocabulary'" class="segmented-bar hw-type-tabs" role="group" aria-label="作业类型">
       <button
         class="segmented-btn"
         :class="{ active: taskType === 'normal' }"
+        :aria-pressed="taskType === 'normal'"
+        :disabled="isSubmitting || attachmentDraft.busy"
+        type="button"
         @click="switchTaskType('normal')"
       >
         通用作业
@@ -74,6 +81,9 @@
       <button
         class="segmented-btn"
         :class="{ active: taskType === 'periodic' }"
+        :aria-pressed="taskType === 'periodic'"
+        :disabled="isSubmitting || attachmentDraft.busy"
+        type="button"
         @click="switchTaskType('periodic')"
       >
         打卡任务
@@ -108,123 +118,55 @@
       </p>
     </div>
 
-    <!-- Subject selector (homework only, when multiple subjects; vocabulary is always English) -->
-    <div v-if="taskType !== 'vocabulary' && teacherSubjects.length > 1" class="form-section">
-      <div class="section-label">
-        <span>学科 <span class="required-mark">*</span></span>
-      </div>
-      <div class="subject-select-wrapper">
-        <select v-model="selectedSubjectValue" class="subject-select">
+    <template v-if="taskType !== 'vocabulary'">
+      <div v-if="teacherSubjects.length > 1" class="hw-field">
+        <label for="new-homework-subject" class="hw-label"><span>学科 <span class="required-mark">*</span></span></label>
+        <select id="new-homework-subject" v-model="selectedSubjectValue" class="hw-input" :disabled="isSubmitting">
           <option :value="null" disabled>请选择学科</option>
-          <option v-for="subj in teacherSubjects" :key="subj" :value="subj">
-            {{ getSubjectName(subj) }}
-          </option>
+          <option v-for="subj in teacherSubjects" :key="subj" :value="subj">{{ getSubjectName(subj) }}</option>
         </select>
       </div>
-    </div>
-
-    <!-- Title input -->
-    <template v-if="taskType !== 'vocabulary'">
-    <div class="form-section">
-      <div class="section-label">
-        <span>作业标题 <span class="required-mark">*</span></span>
+      <div class="hw-field">
+        <label for="new-homework-title" class="hw-label"><span>作业标题 <span class="required-mark">*</span></span></label>
+        <input id="new-homework-title" v-model="title" type="text" class="hw-input" placeholder="请输入作业标题" maxlength="100" :disabled="isSubmitting" />
       </div>
-      <input
-        v-model="title"
-        type="text"
-        class="text-input"
-        placeholder="请输入作业标题"
-        maxlength="100"
-      />
-    </div>
-
-    <div class="form-section">
-      <div class="section-label">
-        <span>详情及要求（可选）</span>
-        <span class="section-hint">学生可在作业详情中查看</span>
-      </div>
-      <textarea
-        v-model="assignmentInstructions"
-        class="text-input textarea-input"
-        placeholder="例如：完成第 1—5 题，书写过程清晰；打卡时上传当天练习照片"
-        maxlength="2000"
-        rows="4"
-      ></textarea>
-      <div class="input-counter">{{ assignmentInstructions.length }}/2000</div>
-    </div>
-
-    <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
-    </template>
-    <template v-if="taskType === 'normal'">
-      <div class="form-section task-specific-section">
-        <div class="section-label">
-          <span>批阅方式 <span class="required-mark">*</span></span>
-          <span class="section-hint">学生提交前可见</span>
+      <div v-if="taskType === 'normal'" class="hw-field">
+        <div class="hw-label">
+          <label for="new-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
+          <button v-if="deadline" type="button" class="hw-clear" :disabled="isSubmitting" @click="deadline = ''">清除截止日期</button>
         </div>
-        <div class="grading-options">
-          <label
-            v-for="option in gradingOptions"
-            :key="option.value"
-            class="grading-option"
-            :class="{ active: gradingType === option.value }"
-          >
-            <input v-model="gradingType" type="radio" :value="option.value" />
+        <input id="new-homework-deadline" v-model="deadline" type="date" class="hw-input" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
+        <p id="new-homework-deadline-hint" class="hw-help">当天 23:59 截止，留空则不限日期。</p>
+      </div>
+      <div v-else class="hw-row">
+        <div class="hw-field">
+          <label for="new-homework-start" class="hw-label">开始日期</label>
+          <input id="new-homework-start" v-model="startDate" type="date" class="hw-input" :disabled="isSubmitting" />
+        </div>
+        <div class="hw-field">
+          <label for="new-homework-days" class="hw-label">打卡天数</label>
+          <input id="new-homework-days" v-model.number="periodDays" type="number" min="1" class="hw-input" placeholder="如 10" :disabled="isSubmitting" />
+        </div>
+      </div>
+      <div class="hw-field">
+        <label for="new-homework-instructions" class="hw-label"><span>详情及要求<span class="hw-optional">可选</span></span></label>
+        <textarea id="new-homework-instructions" v-model="assignmentInstructions" class="hw-input" placeholder="写下练习范围、完成要求，或打卡时需要提交的内容" maxlength="2000" rows="3" :disabled="isSubmitting"></textarea>
+        <div class="hw-counter">{{ assignmentInstructions.length }} / 2000</div>
+      </div>
+      <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
+      <div v-if="taskType === 'normal'" class="hw-field hw-grading">
+        <div class="hw-label"><span>批阅方式</span><span class="hw-optional">学生提交前可见</span></div>
+        <div class="grading-options" role="group" aria-label="批阅方式">
+          <label v-for="option in gradingOptions" :key="option.value" class="grading-option" :class="{ active: gradingType === option.value }">
+            <input v-model="gradingType" type="radio" :value="option.value" :disabled="isSubmitting" />
             <span>{{ option.label }}</span>
           </label>
         </div>
         <label v-if="gradingType === 'Points'" class="max-score-field">
           <span>满分</span>
-          <input
-            v-model.number="maxScore"
-            type="number"
-            min="0.01"
-            max="10000"
-            step="0.01"
-            class="text-input"
-          />
+          <input v-model.number="maxScore" type="number" min="0.01" max="10000" step="0.01" class="hw-input" :disabled="isSubmitting" />
           <span>分</span>
         </label>
-      </div>
-
-      <!-- Normal: deadline date; submitted as the end of the selected local day. -->
-      <div class="form-section task-specific-section">
-        <div class="section-label">
-          <span>截止日期（可选）</span>
-          <span class="section-hint">当天 23:59 截止</span>
-        </div>
-        <input
-          v-model="deadline"
-          type="date"
-          class="text-input"
-        />
-      </div>
-    </template>
-
-    <!-- Periodic: task parameters -->
-    <template v-else-if="taskType === 'periodic'">
-      <div class="form-row task-specific-section">
-        <div class="form-section form-col">
-          <div class="section-label">
-            <span>连续天数 <span class="required-mark">*</span></span>
-          </div>
-          <input
-            v-model.number="periodDays"
-            type="number"
-            min="1"
-            class="text-input"
-            placeholder="如 10"
-          />
-        </div>
-        <div class="form-section form-col">
-          <div class="section-label">
-            <span>开始日期 <span class="required-mark">*</span></span>
-          </div>
-          <input
-            v-model="startDate"
-            type="date"
-            class="text-input"
-          />
-        </div>
       </div>
     </template>
 
@@ -270,7 +212,7 @@
     />
 
     <template v-if="!studentTabs || studentView === 'settings'" #footer>
-      <button type="button" class="footer-btn secondary" @click="handleClose">取消</button>
+      <button type="button" class="footer-btn secondary" :disabled="isSubmitting || attachmentDraft.busy" @click="handleClose">取消</button>
       <button type="button" class="footer-btn submit-btn" :disabled="!canSubmit || isSubmitting" @click="handleSubmit">
         <span v-if="isSubmitting" class="btn-spinner"></span>
         <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
@@ -1030,19 +972,6 @@ const handleSubmit = async () => {
   margin-bottom: 16px;
 }
 
-.form-row {
-  display: flex;
-  gap: 12px;
-}
-
-.form-col {
-  flex: 1;
-}
-
-.task-specific-section {
-  min-height: 67px;
-}
-
 .grading-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1198,72 +1127,6 @@ const handleSubmit = async () => {
 
 
 
-.subject-select-wrapper {
-  position: relative;
-}
-
-.subject-select {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font-size: 14px;
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 36px;
-}
-
-.subject-select:focus {
-  outline: none;
-  border-color: var(--color-brand);
-}
-
-.text-input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font-size: 14px;
-  transition: border-color 0.2s var(--ease-out-quart);
-}
-
-.text-input:focus {
-  outline: none;
-  border-color: var(--color-brand);
-}
-
-.text-input::placeholder {
-  color: var(--color-text-muted);
-}
-
-.textarea-input {
-  min-height: 96px;
-  resize: vertical;
-  line-height: 1.6;
-  font-family: inherit;
-}
-
-.input-counter {
-  margin-top: 5px;
-  text-align: right;
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.field-error {
-  font-size: 12px;
-  color: var(--color-accent-red);
-  margin-top: -8px;
-  margin-bottom: 16px;
-}
-
 .submit-btn {
   border: 1px solid var(--color-brand);
   background: var(--color-brand);
@@ -1412,3 +1275,5 @@ const handleSubmit = async () => {
   padding: 8px 0;
 }
 </style>
+
+<style src="../styles/homework-form.css"></style>

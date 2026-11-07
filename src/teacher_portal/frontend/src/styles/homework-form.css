@@ -1,0 +1,180 @@
+/* Shared by homework creation and editing; Daily settings keep their own layout. */
+.drawer-overlay > .drawer-container.homework-form-drawer {
+  width: min(620px, 100%);
+  min-width: 0;
+  max-width: 620px;
+  height: min(860px, 92vh);
+  height: min(860px, 92dvh);
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+
+.homework-form-drawer > .drawer-header {
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.homework-form-drawer .hw-form-header { flex: 1; min-width: 0; }
+.homework-form-drawer .hw-form-header h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .02em;
+}
+.homework-form-drawer .hw-form-header p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.homework-form-drawer > .drawer-header .close-btn {
+  position: static;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  transition: background .15s, color .15s;
+}
+.homework-form-drawer > .drawer-header .close-btn:hover { transform: none; }
+.homework-form-drawer > .drawer-body { padding: 22px 28px 28px; }
+.homework-form-drawer > .drawer-footer {
+  gap: 12px;
+  padding: 16px 28px max(16px, env(safe-area-inset-bottom));
+  box-shadow: 0 -5px 18px color-mix(in srgb, var(--color-text-primary) 3%, transparent);
+}
+.homework-form-drawer .hw-field { margin: 0 0 22px; min-width: 0; }
+.homework-form-drawer .hw-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 0 9px;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.homework-form-drawer .hw-optional {
+  margin-left: 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.homework-form-drawer .hw-field .hw-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  transition: border-color .15s, box-shadow .15s;
+}
+.homework-form-drawer .hw-field .hw-input::placeholder { color: var(--color-text-muted); }
+.homework-form-drawer .hw-field .hw-input:focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent);
+}
+.homework-form-drawer .hw-field .hw-input:disabled { opacity: .65; cursor: not-allowed; }
+.homework-form-drawer .hw-field textarea.hw-input { resize: vertical; min-height: 108px; }
+.homework-form-drawer .hw-field input[type="date"] { -webkit-appearance: none; appearance: none; }
+.homework-form-drawer .hw-field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.homework-form-drawer .hw-help {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.homework-form-drawer .hw-counter { margin: 6px 0 0; text-align: right; font-size: 11px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.homework-form-drawer .hw-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; }
+.homework-form-drawer .hw-clear {
+  border: 0;
+  padding: 4px 0 4px 10px;
+  min-height: 32px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-brand);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.homework-form-drawer .hw-clear:hover { text-decoration: underline; }
+.homework-form-drawer .hw-form-note {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated));
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+  margin: -8px 0 22px;
+}
+.homework-form-drawer .hw-alert {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-red) 25%, transparent);
+  border-radius: 10px;
+  color: var(--color-accent-red);
+  background: color-mix(in srgb, var(--color-accent-red) 5%, var(--color-surface-elevated));
+  font-size: 13px;
+  line-height: 1.6;
+}
+.homework-form-drawer .hw-grading { padding-top: 20px; border-top: 1px solid var(--color-border-subtle); margin-bottom: 0; }
+.homework-form-drawer .grading-option { min-height: 44px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.homework-form-drawer .grading-option:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.homework-form-drawer .max-score-field { grid-template-columns: auto 100px auto; justify-content: start; }
+.homework-form-drawer .hw-type-tabs { margin-bottom: 24px; }
+.homework-form-drawer .hw-type-tabs .segmented-btn { min-height: 42px; }
+.homework-form-drawer > .drawer-footer .footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.homework-form-drawer > .drawer-footer .secondary { flex: 0 0 100px; background: var(--color-surface-elevated); color: var(--color-text-secondary); }
+.homework-form-drawer > .drawer-footer .submit-btn { flex: 1; background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
+.homework-form-drawer > .drawer-footer .submit-btn:hover:not(:disabled) { background: var(--color-brand-light); }
+.homework-form-drawer > .drawer-footer .footer-btn:disabled { opacity: .48; cursor: not-allowed; }
+.homework-form-drawer button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.homework-form-drawer button:disabled { cursor: not-allowed; }
+
+@media (min-width: 768px) {
+  .drawer-overlay > .drawer-container.homework-form-drawer { width: min(620px, calc(100vw - 48px)); }
+}
+@media (max-width: 767px) {
+  .homework-form-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
+  .homework-form-drawer > .drawer-header { padding: 16px 20px; }
+  .homework-form-drawer > .drawer-body { padding: 18px 20px 24px; }
+  .homework-form-drawer > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
+  .homework-form-drawer .hw-form-header h2 { font-size: 21px; }
+  .homework-form-drawer .hw-field .hw-input { font-size: 16px; }
+  .homework-form-drawer > .drawer-footer .secondary { flex-basis: 82px; }
+}
+@media (max-width: 359px) {
+  .homework-form-drawer .hw-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .homework-form-drawer .hw-input { transition: none; }
+}
