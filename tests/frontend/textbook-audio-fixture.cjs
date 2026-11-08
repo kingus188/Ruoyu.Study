@@ -59,7 +59,9 @@ function createFixture() {
         const scenario = control.scenario, parts = url.pathname.split('/')
         if (url.pathname.endsWith('/content')) {
           // Same-origin relay as served by the BFF: token capability, single Range, no Portal identity.
-          media.push({ authorization: !!req.headers.authorization, cookie: !!req.headers.cookie, range: !!req.headers.range, token: url.searchParams.get('token') === 'fixture-token' })
+          // `dest` separates the native media request (audio) from a page fetch buffering the next recording.
+          media.push({ at: Date.now(), path: url.pathname, nodeId: parts[4], audioId: parts[6], dest: req.headers['sec-fetch-dest'] ?? '',
+            authorization: !!req.headers.authorization, cookie: !!req.headers.cookie, range: !!req.headers.range, token: url.searchParams.get('token') === 'fixture-token' })
           if (url.searchParams.get('token') !== 'fixture-token') { json({ success: false }, 404); return }
           res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('Cache-Control', 'no-store')
           const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')

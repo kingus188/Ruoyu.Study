@@ -537,12 +537,26 @@ marks the node of the currently playing recording. The last choice is
 remembered per student in `localStorage` (IDs only); re-entry opens that
 book/node, and with continuous playback on resumes at that node's first
 recording and loops the Unit; `unlockTextbookAudio()` runs inside the tap that
-opens 听课文. The next link (including the wrap target) is prefetched so the
-ended event can switch and play at once on a locked phone, and while the page
-keeps running a prefetched link within 60 s of expiry is refreshed (a
-suspended page relies on the deployment link lifetime instead); Media Session
-drives the lock-screen controls, whose previous/next also wrap inside the
-Unit. The composable
+opens 听课文. With continuous playback on, while a recording plays the browser
+prepares the next Unit recording: it fetches the next link (including the wrap
+target) and, for recordings up to 12 MiB when data saver is off and the
+Blob/object-URL APIs exist, downloads the audio into page memory and switches
+the same element to a local `blob:` object URL, so the switch needs no network
+and keeps a locked Android phone's media notification alive. Downloads use the
+anonymous same-origin content capability with `credentials: 'omit'` and
+`cache: 'no-store'` and persist nothing; their object URLs are revoked after
+the next recording replaces them or when playback is stopped, left or
+unmounted. Without buffered bytes the
+switch uses the prepared link; if no usable link is ready, the element is not
+paused or cleared while link fetches retry with backoff. While the page keeps
+running a prepared link within 60 s of expiry is refreshed and a missing
+buffer retried (at most every 30 s); a suspended page relies on the deployment
+link lifetime for streamed or fallback playback, not for buffered switches.
+Automatic switches keep the Media Session playback state on the playing
+intent (no paused flicker) and update position state; unexpected background
+pauses retry and re-align on `pageshow`, visibility or Page Lifecycle
+`resume`. Media Session drives the lock-screen controls, whose previous/next
+also wrap inside the Unit. The composable
 measures played content independently per playback pass and reports to
 `PUT /api/textbook-audio/listening-passes/{id}`, with the top-level Unit as
 each pass's scope node. Each pass registers zero progress on play; progress,
@@ -557,13 +571,15 @@ Native media controls provide play/pause/stop, seek, five speeds, single-track
 loop (off by default) and explicit previous/next that walk the Unit queue and
 wrap at both ends, disabled only when the queue has at most one recording and
 never crossing into another Unit. One shared media element is unlocked with generated
-silence inside each choosing tap, so phones allow delayed and continued playback. The playback `url` must be the
-same-origin relative content path for that node and recording with one
-base64url token; it is set directly as the media source without CORS mode.
-One renewal per attempt preserves the latest seek and paused/playing intent;
-refusal and directory/authorization/dependency failures (401/403/404/503)
-stay visible and retryable. Document/node/student/logout/unmount invalidate
-callbacks before media release. Links stay in memory.
+silence inside each choosing tap, so phones allow delayed and continued playback. The playback `url` for a streamed
+recording must be the same-origin relative content path for that node and
+recording with one base64url token; it is set directly as the media source
+without CORS mode. A buffered recording is set as a local `blob:` object URL
+instead. One renewal per attempt preserves the latest seek and paused/playing
+intent; refusal and directory/authorization/dependency failures
+(401/403/404/503) stay visible and retryable.
+Document/node/student/logout/unmount invalidate callbacks before media
+release. Links and buffered audio stay in page memory.
 The [capability](../../docs/modules/TextbookAudio.md) owns the full event and
 privacy contract and the deployment/device boundaries.
 

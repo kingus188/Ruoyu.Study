@@ -77,8 +77,12 @@ pruned-tree and node-audio directories, the Unit playback queue started from a
 Unit card, a Section chip or a single recording and continuing from each,
 continuous Unit playback and its wrap loop with one pass per recording per
 iteration, manual mode and the single-track loop override, the remembered
-choice and resume, link prefetch of the wrap target and its best-effort expiry
-refresh, the gapless ended switch, Media Session controls, listening measurement and
+choice and resume, next-recording preparation (link prefetch of the wrap
+target, its best-effort expiry refresh, and page-memory audio buffering with
+its size and save-data gates), the network-free `blob:` switch with its
+fallback, link fetches retried with backoff without pausing the element, Media
+Session intent across automatic switches, background-interruption resume
+attempts and pageshow/visibility/Page Lifecycle recovery, listening measurement and
 reporting with the Unit as pass scope, the shared media element and its tap
 unlock, previous/next wrapping inside the Unit, strict same-origin playback
 links, selection and lifecycle races, one renewal, latest pause/seek/stop
@@ -90,7 +94,8 @@ dynamic numeric-loopback fixture and isolated Chromium pages; no product
 dependency is added. The actual production build and native HTMLAudioElement
 decode/play a generated MP3 through the fixture's same-origin content route at
 360×800, 390×844 and 1440×900. The check covers the 听课文 module entry,
-continuous Unit playback with its wrap loop and listening reports, book and
+continuous Unit playback with its wrap loop and listening reports, the prepared
+next-recording switch and buffered audio, book and
 Unit cards, resuming the remembered Unit on return, the folded picker with a
 docked player, manual pause/seek/speed/single-track loop, keyboard activation,
 previous/next wrapping inside the Unit, empty and failed directories, expiry

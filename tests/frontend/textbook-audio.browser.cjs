@@ -9,6 +9,18 @@ async function control(values) { await fetch(base + '/__control', { method: 'POS
 const firstRecording = '第一段 · 问候与介绍', secondRecording = '第二段 · 课堂对话', lastRecording = '录音 3'
 const links = () => fixture.requests.filter(row => row.path.endsWith('/playback')).length
 const recordingIds = () => fixture.requests.filter(row => row.path.endsWith('/playback')).map(row => row.path.split('/')[6])
+// Content-relay requests for the fixture's own recordings (the AudioContext decode probe uses /audio/a/).
+const contentRequests = () => fixture.media.filter(row => row.path.endsWith('/content') && row.token && row.audioId !== 'a')
+async function waitForContent(predicate) {
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline) {
+    const rows = contentRequests()
+    if (predicate(rows)) return rows
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+  throw new Error('timed out waiting for content requests ' + JSON.stringify(fixture.media))
+}
+const sourceLog = page => page.evaluate(() => window.__audioSrcLog ?? [])
 const finishedText = '这篇课文的录音已全部播完'
 async function open(width, height) {
   const page = await browser.newPage({ viewport: { width, height } })
@@ -21,6 +33,17 @@ async function open(width, height) {
     window.__nativeAudio = []
     window.Audio = function () { const audio = new NativeAudio(); window.__nativeAudio.push(audio); return audio }
     window.Audio.prototype = NativeAudio.prototype
+    // Remember every source handed to the shared element so the buffered blob: switches can be proven afterwards.
+    window.__audioSrcLog = []
+    const recordSource = () => {
+      const audio = window.__nativeAudio.at(-1)
+      if (audio && audio.src && !audio.src.startsWith('data:')) {
+        const last = window.__audioSrcLog.at(-1)
+        if (!last || last.src !== audio.src) window.__audioSrcLog.push({ src: audio.src, at: Date.now(), blob: audio.src.startsWith('blob:') })
+      }
+      requestAnimationFrame(recordSource)
+    }
+    requestAnimationFrame(recordSource)
   }, { students: fixture.students, userInfo: fixture.userInfo })
   await page.goto(base)
   await page.getByRole('button', { name: '日常', exact: true }).click()
@@ -115,6 +138,21 @@ async function screenshot(page, name) {
     check(await page.evaluate(() => window.__nativeAudio.length === 1 && new URL(window.__nativeAudio[0].src).origin === location.origin && window.__nativeAudio[0].crossOrigin === null), 'one shared native element plays every recording through the same-origin relay')
     const sectionIds = recordingIds().slice(0, 3)
     check(new Set(sectionIds).size === 3 && recordingIds().every(id => sectionIds.includes(id)), 'continuous playback requests only the three recordings of the Unit')
+    // Buffered playback: the next recording's bytes are downloaded while the previous one plays, and every
+    // automatic switch hands the shared element a local blob: URL instead of a fresh network URL.
+    await page.waitForFunction(() => (window.__audioSrcLog ?? []).filter(entry => entry.blob).length >= 3)
+    const content = await waitForContent(rows => rows.some(row => row.dest === 'audio') && new Set(rows.map(row => row.audioId)).size === 3)
+    const streamed = content.filter(row => row.dest === 'audio'), buffered = content.filter(row => row.dest !== 'audio')
+    const srcLog = await sourceLog(page), firstBlobAt = srcLog.find(entry => entry.blob)?.at ?? Infinity
+    check(streamed.length === 1 && streamed[0].audioId === sectionIds[0], `only the first recording is streamed by the native element ${JSON.stringify(content)}`)
+    check(streamed.every(row => row.token && !row.authorization && !row.cookie), 'the native media request keeps the anonymous token contract')
+    check(buffered.some(row => row.audioId === sectionIds[1] && row.token && !row.authorization && !row.cookie),
+      `the next recording is fetched into page memory without Portal identity ${JSON.stringify(buffered)}`)
+    check(srcLog.length > 0 && !srcLog[0].blob && srcLog[0].src.includes(`/audio/${sectionIds[0]}/content`), 'the first recording starts from its same-origin content link')
+    check(buffered.some(row => row.audioId === sectionIds[1] && row.at <= firstBlobAt), 'the second recording was downloaded while the first one was still playing')
+    check(srcLog.slice(1).every(entry => entry.blob) && srcLog.filter(entry => entry.blob).length >= 3, `every automatic switch played a blob: object URL ${JSON.stringify(srcLog)}`)
+    check(await page.evaluate(() => (window.__nativeAudio[0]?.src ?? '').startsWith('blob:')), 'the wrapped recording plays from page memory')
+    check(new Set(content.map(row => row.audioId)).size === 3, 'each recording of the Unit is downloaded during one loop')
     check(await page.locator('.outline-summary').isVisible() && !(await page.locator('.audio-picker').isVisible())
       && (await page.locator('.summary-copy').innerText()).includes('Unit 1 问候 > Section A'), 'the picker folds into the current-lesson line')
     if (phone) {
@@ -188,7 +226,7 @@ async function screenshot(page, name) {
         }
       })
     }
-    const beforeUnit = links()
+    const beforeUnit = links(), unitMediaAt = Date.now()
     await choose(page, 'Unit 1 问候')
     await waitHeading(page, firstRecording)
     await page.locator('.audio-track').first().waitFor()
@@ -200,6 +238,11 @@ async function screenshot(page, name) {
     check(await page.locator('.audio-track.selected strong').innerText() === firstRecording, 'a Unit run wraps instead of stopping')
     check(links() >= beforeUnit + 3, 'a Unit run requests each of its recordings and prefetches the wrap target')
     check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a continuous Unit run never reports that the recordings are finished')
+    await page.waitForFunction(since => (window.__audioSrcLog ?? []).filter(entry => entry.at >= since && entry.blob).length >= 3, unitMediaAt)
+    const unitContent = contentRequests().filter(row => row.at >= unitMediaAt)
+    check(new Set(unitContent.filter(row => row.dest !== 'audio').map(row => row.audioId)).size === 3,
+      `every later recording of the Unit is downloaded as a prefetch, not streamed by the native element ${JSON.stringify(unitContent)}`)
+    check(await page.evaluate(() => (window.__nativeAudio.at(-1)?.src ?? '').startsWith('blob:')), 'a Unit run switches through page memory instead of the network')
     if (phone)
       check(await page.evaluate(() => (window.__scrollRequests ?? []).some(name => name.includes('outline-summary'))),
         'a phone Unit choice scrolls the folded Unit summary into view')
@@ -210,7 +253,7 @@ async function screenshot(page, name) {
     await waitHeading(page, lastRecording)
     check(await page.locator('.audio-picker').isVisible(), 'a playback advance across Sections does not fold a reopened picker')
     // Leaving and coming back reopens the remembered Unit and keeps it looping without another choice.
-    const beforeResume = links()
+    const beforeResume = links(), resumeMediaAt = Date.now()
     await page.getByRole('button', { name: '我的', exact: true }).click()
     await page.getByRole('button', { name: '日常', exact: true }).click()
     await page.locator('.outline-summary').waitFor()
@@ -219,6 +262,10 @@ async function screenshot(page, name) {
     await page.getByRole('button', { name: '暂停', exact: true }).click()
     await page.waitForFunction(() => window.__nativeAudio.at(-1).paused)
     check(links() >= beforeResume + 3, 'returning resumes and keeps playing the remembered Unit')
+    await page.waitForFunction(since => (window.__audioSrcLog ?? []).filter(entry => entry.at >= since && entry.blob).length >= 3, resumeMediaAt)
+    const resumedContent = contentRequests().filter(row => row.at >= resumeMediaAt)
+    check(new Set(resumedContent.filter(row => row.dest !== 'audio').map(row => row.audioId)).size === 3, 'a resumed Unit run downloads its later recordings as well')
+    check(await page.evaluate(() => (window.__nativeAudio.at(-1)?.src ?? '').startsWith('blob:')), 'a resumed Unit run continues through page memory')
     check((await page.locator('.summary-copy').innerText()).includes('Unit 1 问候'), 'the remembered Unit reopens in the current-lesson line')
     check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a resumed Unit run keeps looping')
     check(await page.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith('textbookAudio:lastChoice:') && !value.includes('token'))), 'only the choice, never a link, is stored')
@@ -251,5 +298,5 @@ async function screenshot(page, name) {
     await page.close()
   }
   check(errors.length === 0, errors.join('\n'))
-  console.log(`Textbook audio: 3 real Chromium viewport flows, ${assertions} assertions; native MP3 decode, continuous Unit loop from a Section and a Unit, wrap and listening reports, phone layout, manual play/pause/seek/speed/loop, next/previous wrap, no unhandled browser errors.`)
+  console.log(`Textbook audio: 3 real Chromium viewport flows, ${assertions} assertions; native MP3 decode, buffered blob: switches with no network at the boundary, continuous Unit loop from a Section and a Unit, wrap and listening reports, phone layout, manual play/pause/seek/speed/loop, next/previous wrap, no unhandled browser errors.`)
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => { if (browser) await browser.close(); fixture.server.closeAllConnections(); fixture.server.close() })

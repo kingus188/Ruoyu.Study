@@ -7,6 +7,29 @@ const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/co
 const flush = async () => { for (let i = 0; i < 8; i++) { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() } }
 const response = (data, status = 200) => new Response(JSON.stringify({ success: status === 200, data }), { status })
 const deferred = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j }); return { promise, resolve, reject } }
+// Deterministic scheduler for recovery/retry tests: engine timers run against a manually advanced clock.
+function fakeClock(start = Date.parse('2034-01-01T00:00:00Z')) {
+  let now = start, nextId = 1
+  const pending = new Map()
+  class Clock extends Date { static now() { return now } }
+  return {
+    Date: Clock,
+    setTimeout(fn, delay = 0) { const id = nextId++; pending.set(id, { fn, at: now + Math.max(0, Number(delay) || 0) }); return id },
+    clearTimeout(id) { pending.delete(id) },
+    advance(ms) {
+      now += ms
+      for (;;) {
+        const due = [...pending.entries()].filter(([, timer]) => timer.at <= now).sort((a, b) => a[1].at - b[1].at)
+        if (!due.length) break
+        for (const [id, timer] of due) { if (pending.has(id)) { pending.delete(id); timer.fn() } }
+      }
+    },
+    get now() { return now }, get pending() { return pending.size },
+    get delays() { return [...pending.values()].map(timer => timer.at - now) }
+  }
+}
+// Every buffered next recording is fetched through the same-origin content route; tests supply these bytes.
+const audioBlob = () => new Blob([new Uint8Array(1024)], { type: 'audio/mpeg' })
 const node = (id, audioCount, children = [], name = id) => ({ id, levelName: 'Section', name, path: 'Unit 1 > ' + name, audioCount, children })
 const tree = () => [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 0, children: [node('node-a', 2), node('node-b', 1)] }]
 const audio = id => ({ id, fileName: id + '.mp3', contentType: 'audio/mpeg', sizeBytes: 1024 })
@@ -25,7 +48,15 @@ const basic = url => {
 }
 
 function harness(fetcher = basic, media = {}) {
-  const lifecycle = [], requests = [], players = [], writes = [], logs = []
+  const lifecycle = [], requests = [], players = [], writes = [], logs = [], fetches = [], objectUrls = [], revoked = [], blobs = []
+  let blobCount = 0
+  // The engine only downloads the next recording when fetch and object URLs exist; these record that work.
+  const urlApi = media.urlApi ?? (media.fetch ? {
+    createObjectURL(blob) { blobs.push(blob); const url = `blob:test-${++blobCount}`; objectUrls.push(url); return url },
+    revokeObjectURL(url) { revoked.push(url) }
+  } : URL)
+  const fetchAudio = media.fetch ? (url, options = {}) => { fetches.push({ url, options }); return media.fetch(url, options) } : undefined
+  const clock = media.clock ?? null
   const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: (url, options) => { requests.push({ url, options }); return fetcher(url, options) } }
   class AudioStub {
     constructor() { this.src = ''; this.currentTime = 0; this.duration = 60; this.readyState = 0; this.playbackRate = 1; this.loop = false; this.error = null; this.paused = true; this.playCount = 0; this.pauseCount = 0; this.loadCount = 0; players.push(this) }
@@ -40,8 +71,12 @@ function harness(fetcher = basic, media = {}) {
   const saved = new Map(Object.entries(media.storage ?? {}))
   const storage = { setItem: (...values) => { writes.push(values); saved.set(values[0], values[1]) }, getItem: key => saved.get(key) ?? null,
     removeItem: key => { writes.push([key, null]); saved.delete(key) } }
-  const context = vm.createContext({ exports: {}, Error, Date: media.Date ?? Date, URL, AbortController, Audio: AudioStub, btoa,
-    ...(media.navigator ? { navigator: media.navigator, MediaMetadata: class { constructor(value) { Object.assign(this, value) } } } : {}),
+  const navigatorStub = media.navigator ?? (fetchAudio ? { connection: { saveData: false } } : null)
+  const context = vm.createContext({ exports: {}, Error, Date: media.Date ?? clock?.Date ?? Date,
+    setTimeout: clock?.setTimeout ?? setTimeout, clearTimeout: clock?.clearTimeout ?? clearTimeout,
+    URL: urlApi, AbortController, Audio: AudioStub, btoa,
+    ...(fetchAudio ? { fetch: fetchAudio } : {}),
+    ...(navigatorStub ? { navigator: navigatorStub, MediaMetadata: class { constructor(value) { Object.assign(this, value) } } } : {}),
     ...(media.document ? { document: media.document, window: media.window, Event } : {}),
     localStorage: storage, sessionStorage: storage, console: Object.fromEntries(['log', 'error', 'warn'].map(key => [key, (...values) => logs.push(values)])) })
   const ids = {}, idsCode = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/uuid.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -49,7 +84,7 @@ function harness(fetcher = basic, media = {}) {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/composables/useTextbookAudio.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(require,exports){${code}\n})`, context)(name => name === 'vue' ? { ...vue, onUnmounted: fn => lifecycle.push(fn) } : name.endsWith('/utils/uuid') ? ids : { useAuth: () => auth }, context.exports)
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useTextbookAudio())
-  return { state, auth, requests, audio: players, writes, saved, logs, module: context.exports,
+  return { state, auth, requests, audio: players, writes, saved, logs, module: context.exports, fetches, objectUrls, revoked, blobs, clock,
     // Without autoplay the tests exercise one recording at a time, so continuous playback (and its prefetch) is off.
     async select(id = 'node-a', autoplay = false) { await flush(); if (!autoplay) state.setContinuous(false); await state.selectDocument('doc-a'); await state.selectNode(id, autoplay) },
     dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
@@ -556,14 +591,18 @@ test('without a usable prefetched link the ended event falls back to fetching th
   await flush(); await failing.state.selectDocument('doc-a'); await failing.state.selectNode('node-a'); failing.audio[0].metadata(); await flush()
   failing.audio[0].onended(); await flush()
   assert.equal(failing.state.selectedTrack.value.id, 'audio-2')
-  assert.deepEqual(playbacks(failing).map(r => parts(r.url)[6]), ['audio-1', 'audio-2', 'audio-2'], 'the failed prefetch falls back to a real link request')
+  // The failed prefetch never stored a link, so the boundary fetches audio-2 in place and then prepares audio-3.
+  assert.deepEqual(playbacks(failing).map(r => parts(r.url)[6]), ['audio-1', 'audio-2', 'audio-2', 'audio-3'], 'the failed prefetch falls back to a real link request')
+  assert.equal(failing.state.playing.value, true); assert.equal(failing.state.mediaMessage.value, '')
   failing.dispose()
   let now = Date.parse('2034-01-01T00:00:00Z')
   class Clock extends Date { static now() { return now } }
   const stale = harness(url => url.includes('/playback?') ? response(playback(parts(url)[4], parts(url)[6], '2034-01-01T00:00:05Z')) : basic(url), { Date: Clock })
   await flush(); await stale.state.selectDocument('doc-a'); await stale.state.selectNode('node-a'); stale.audio[0].metadata(); await flush()
   assert.equal(playbacks(stale).length, 2); stale.audio[0].onended(); await flush()
-  assert.equal(stale.state.selectedTrack.value.id, 'audio-2'); assert.equal(playbacks(stale).length, 3, 'a link expiring within 10 s is not used'); stale.dispose()
+  assert.equal(stale.state.selectedTrack.value.id, 'audio-2')
+  assert.deepEqual(playbacks(stale).map(r => parts(r.url)[6]), ['audio-1', 'audio-2', 'audio-2', 'audio-3'], 'a link expiring within 10 s is not used and audio-3 is prepared next')
+  stale.dispose()
 })
 test('a prefetched next link is refreshed before it expires and a failed refresh backs off', async () => {
   let now = Date.parse('2034-01-01T00:00:00Z'), fail = false
@@ -610,6 +649,258 @@ test('a failed prefetch refresh keeps the still-usable prefetched link', async (
   const before = playbacks(h).length; a.onended()
   assert.equal(playbacks(h).length, before, 'a failed refresh does not discard the still-usable link')
   assert.equal(h.state.selectedTrack.value.id, 'audio-2'); h.dispose()
+})
+// Buffering: the next recording's bytes are downloaded while the current one plays, so the switch itself needs no network.
+test('the next recording is downloaded while the current one plays and the ended switch uses its blob URL without network', async () => {
+  const h = harness(basic, { fetch: () => new Response(audioBlob(), { status: 200 }) })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  // The next link, then its bytes, are fetched while audio-1 still plays.
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1', 'audio-2'])
+  assert.equal(h.fetches.length, 1); assert.equal(h.fetches[0].url, content('node-a', 'audio-2'))
+  assert.deepEqual([h.fetches[0].options.credentials, h.fetches[0].options.cache, h.fetches[0].options.redirect], ['omit', 'no-store', 'error'])
+  assert.equal(h.fetches[0].options.signal.aborted, false)
+  assert.deepEqual(h.objectUrls, ['blob:test-1']); assert.equal(h.blobs[0].size, 1024)
+  const beforeLinks = playbacks(h).length, beforeFetches = h.fetches.length, beforeLoads = a.loadCount
+  a.onended()
+  // The switch is synchronous, hands the element the downloaded object URL and never tears it down.
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, 'blob:test-1')
+  assert.equal(playbacks(h).length, beforeLinks, 'the switch requests no playback link')
+  assert.equal(h.fetches.length, beforeFetches, 'the switch requests no audio bytes')
+  assert.equal(a.loadCount, beforeLoads, 'the element is not torn down and loaded again')
+  assert.equal(a.pauseCount, 0, 'the element is never paused at the recording boundary')
+  assert.equal(h.state.playing.value, true); assert.deepEqual(h.revoked, [], 'the blob now playing is not revoked')
+  await flush()
+  // audio-3 is prepared while audio-2 plays; audio-2's blob only becomes garbage after the next switch.
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1', 'audio-2', 'audio-3'])
+  assert.deepEqual(h.fetches.map(row => parts(row.url)[6]), ['audio-2', 'audio-3'])
+  assert.deepEqual(h.objectUrls, ['blob:test-1', 'blob:test-2'])
+  a.onended(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-3'); assert.equal(a.src, 'blob:test-2')
+  assert.deepEqual(h.revoked, ['blob:test-1'], 'the previous recording blob is revoked after the switch')
+  h.dispose()
+})
+test('a recording is streamed instead of buffered when it is too large or save data is requested', async () => {
+  const oversized = { 'node-a': [audio('audio-1'), { ...audio('audio-2'), sizeBytes: 12 * 1024 * 1024 + 1 }], 'node-b': [audio('audio-3')] }
+  const big = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: tree() })
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, oversized) : basic(url), { fetch: () => new Response(audioBlob(), { status: 200 }) })
+  await flush(); await big.state.selectDocument('doc-a'); await big.state.selectNode('node-a')
+  const bigAudio = big.audio[0]; bigAudio.metadata(); await flush()
+  assert.equal(big.fetches.length, 0, 'oversized recordings are not downloaded into page memory')
+  bigAudio.onended()
+  assert.equal(big.state.selectedTrack.value.id, 'audio-2'); assert.equal(bigAudio.src, content('node-a', 'audio-2'))
+  big.dispose()
+  const saveData = harness(basic, { fetch: () => new Response(audioBlob(), { status: 200 }), navigator: { connection: { saveData: true } } })
+  await flush(); await saveData.state.selectDocument('doc-a'); await saveData.state.selectNode('node-a')
+  const slimAudio = saveData.audio[0]; slimAudio.metadata(); await flush()
+  assert.equal(saveData.fetches.length, 0, 'save-data connections skip the download')
+  slimAudio.onended()
+  assert.equal(saveData.state.selectedTrack.value.id, 'audio-2'); assert.equal(slimAudio.src, content('node-a', 'audio-2'))
+  saveData.dispose()
+})
+test('a failed buffer download still advances to the streamed link without tearing the element down', async () => {
+  const h = harness(basic, { fetch: () => Promise.reject(new Error('offline')) })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(h.fetches.length, 1); assert.deepEqual(h.objectUrls, [])
+  const beforeLinks = playbacks(h).length, beforeFetches = h.fetches.length, beforeLoads = a.loadCount
+  a.onended()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, content('node-a', 'audio-2'))
+  assert.equal(playbacks(h).length, beforeLinks, 'the prefetched link is used instead of refetching it')
+  assert.equal(h.fetches.length, beforeFetches, 'no byte request happens at the switch')
+  assert.equal(a.loadCount, beforeLoads); assert.equal(a.pauseCount, 0)
+  assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, '')
+  h.dispose()
+})
+test('an automatic switch waits for an in-flight next link before falling back', async () => {
+  const clock = fakeClock(), link = deferred(); let audio2Links = 0
+  const h = harness(url => {
+    if (url.includes('/playback?') && parts(url)[6] === 'audio-2' && ++audio2Links === 1) return link.promise
+    return basic(url)
+  }, { clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  // The prefetch for audio-2 is still waiting for its playback link when audio-1 ends.
+  assert.equal(audio2Links, 1); assert.equal(clock.pending, 1)
+  a.onended(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1', 'the boundary waits for the in-flight prefetch instead of tearing the element down')
+  assert.equal(a.src, content('node-a', 'audio-1'))
+  assert.equal(clock.pending, 2, 'the wait polls until the prefetch settles')
+  link.resolve(response(playback('node-a', 'audio-2'))); await flush()
+  clock.advance(100); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, content('node-a', 'audio-2'))
+  assert.equal(playbacks(h).filter(row => parts(row.url)[6] === 'audio-2').length, 1, 'the boundary did not fetch the link a second time')
+  assert.equal(a.loadCount, 1); assert.equal(a.pauseCount, 0); assert.equal(h.state.playing.value, true)
+  h.dispose()
+})
+test('an automatic switch waits for an in-flight byte download and uses the buffered recording', async () => {
+  const clock = fakeClock(), body = deferred(); let fetches = 0
+  const h = harness(basic, { clock, fetch: () => ++fetches === 1 ? body.promise : new Response(audioBlob(), { status: 200 }) })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  // The audio-2 link is prepared while its bytes are still downloading.
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1', 'audio-2'])
+  assert.equal(h.fetches.length, 1); assert.equal(h.fetches[0].url, content('node-a', 'audio-2'))
+  a.onended(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1', 'a link alone does not end the wait when its audio is still downloading')
+  assert.equal(a.src, content('node-a', 'audio-1'))
+  body.resolve(new Response(audioBlob(), { status: 200 })); await flush()
+  clock.advance(100); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, 'blob:test-1')
+  assert.equal(h.fetches.filter(row => parts(row.url)[6] === 'audio-2').length, 1, 'the buffered switch needs no second byte request')
+  assert.equal(playbacks(h).filter(row => parts(row.url)[6] === 'audio-2').length, 1, 'the buffered switch needs no playback link')
+  assert.equal(a.loadCount, 1); assert.equal(a.pauseCount, 0); assert.equal(h.state.playing.value, true)
+  h.dispose()
+})
+test('an automatic switch keeps Media Session playing and publishes the next metadata before it', async () => {
+  const states = []
+  const mediaSession = { metadata: null, _state: 'none', setActionHandler() {},
+    get playbackState() { return this._state }, set playbackState(value) { this._state = value; states.push(value) } }
+  const h = harness(basic, { navigator: { mediaSession } })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a'); const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(mediaSession.playbackState, 'playing'); assert.equal(mediaSession.metadata.title, 'audio-1')
+  const before = states.length
+  a.onended()
+  assert.equal(mediaSession.metadata.title, 'audio-2', 'the next metadata is set before the switch')
+  assert.equal(mediaSession.playbackState, 'playing', 'the notification never pauses at the recording boundary')
+  await flush()
+  assert.ok(!states.slice(before).includes('paused'), `no paused state between tracks: ${states.slice(before)}`)
+  assert.equal(mediaSession.playbackState, 'playing')
+  // An explicit pause is the student's intent, so the notification does pause.
+  h.state.pause(); await flush()
+  assert.equal(mediaSession.playbackState, 'paused'); assert.equal(states.at(-1), 'paused')
+  h.dispose()
+})
+test('Media Session position state follows playback, throttled to about a second', async () => {
+  const clock = fakeClock(), states = []
+  const mediaSession = { metadata: null, playbackState: 'none', setActionHandler() {}, setPositionState(state) { states.push(state) } }
+  const h = harness(basic, { navigator: { mediaSession }, clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a'); const a = h.audio[0]; a.metadata(); await flush()
+  assert.deepEqual({ ...states.at(-1) }, { duration: 60, playbackRate: 1, position: 0 })
+  const sent = states.length
+  a.tick(0.5); await flush()
+  assert.equal(states.length, sent, 'position updates are throttled')
+  clock.advance(1_000); a.tick(0.5); await flush()
+  assert.deepEqual({ ...states.at(-1) }, { duration: 60, playbackRate: 1, position: 1 })
+  h.dispose()
+})
+test('a failed boundary link fetch is retried in place until the next recording starts', async () => {
+  const clock = fakeClock(); let audio2Links = 0
+  const h = harness(url => {
+    if (url.includes('/playback?')) {
+      const id = parts(url)[6]
+      if (id === 'audio-2' && ++audio2Links <= 3) return Promise.reject(new Error('offline'))
+    }
+    return basic(url)
+  }, { clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(audio2Links, 1, 'the prefetch already failed once')
+  a.onended(); await flush()
+  assert.equal(a.src, content('node-a', 'audio-1'), 'the first retry does not clear the playing source')
+  assert.equal(a.loadCount, 1, 'the element is not released while the boundary link is retried')
+  clock.advance(1_000); await flush()
+  assert.equal(a.src, content('node-a', 'audio-1'), 'the second retry still keeps the element alive')
+  assert.equal(audio2Links, 3)
+  clock.advance(3_000); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(audio2Links, 4, 'the third attempt succeeds')
+  assert.equal(a.src, content('node-a', 'audio-2'))
+  assert.equal(a.loadCount, 1); assert.equal(a.pauseCount, 0)
+  assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, '')
+  h.dispose()
+})
+test('an unreachable boundary link gives up honestly without tearing the element down', async () => {
+  const clock = fakeClock(); let audio2Links = 0
+  const h = harness(url => {
+    if (url.includes('/playback?')) { const id = parts(url)[6]; if (id === 'audio-2') { audio2Links++; return Promise.reject(new Error('offline')) } }
+    return basic(url)
+  }, { clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  a.onended(); await flush()
+  for (const delay of [1_000, 3_000, 8_000, 15_000]) { clock.advance(delay); await flush() }
+  assert.equal(audio2Links, 6, 'the prefetch plus five boundary attempts are all tried')
+  assert.equal(a.src, content('node-a', 'audio-1'), 'the old recording is never torn down while retrying')
+  assert.equal(a.loadCount, 1); assert.equal(a.pauseCount, 0)
+  assert.equal(h.state.playing.value, false); assert.match(h.state.mediaMessage.value, /网络中断/)
+  h.dispose()
+})
+test('an unexpected pause is retried while the playing intent holds, and an explicit pause cancels it', async () => {
+  const clock = fakeClock()
+  const h = harness(basic, { clock }); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(a.playCount, 1); assert.equal(h.state.playing.value, true)
+  // An interruption (not the student) pauses the element: the intent survives and a resume is scheduled.
+  a.pause(); await flush()
+  assert.equal(h.state.playing.value, false); assert.equal(clock.pending, 1)
+  assert.equal(clock.delays[0], 1_000, 'the first recovery attempt is scheduled quickly')
+  clock.advance(clock.delays[0]); await flush()
+  assert.equal(a.playCount, 2, 'the scheduled resume plays the recording again'); assert.equal(a.paused, false)
+  // A later interruption is recovered too; the back-off grows with the retry count.
+  a.pause(); await flush()
+  assert.equal(clock.pending, 1); assert.ok(clock.delays[0] >= 1_000)
+  clock.advance(clock.delays[0]); await flush()
+  assert.equal(a.playCount, 3, 'a later interruption is retried as well')
+  // A student pause is intent, not an interruption: recovery stops.
+  a.pause(); await flush(); h.state.pause()
+  const plays = a.playCount; clock.advance(30_000); await flush()
+  assert.equal(a.playCount, plays, 'an explicit pause cancels the recovery attempts')
+  h.dispose()
+})
+test('pageshow, visibility-visible and Page Lifecycle resume re-play an interrupted recording', async () => {
+  const clock = fakeClock(), handlers = new Map()
+  const document = { visibilityState: 'hidden', addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event) }
+  const window = { addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event), dispatchEvent() {} }
+  const h = harness(basic, { clock, document, window }); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(a.playCount, 1)
+  // A frozen page can leave the element paused without a user pause; each foreground signal re-aligns it.
+  a.paused = true; handlers.get('pageshow')(); await flush()
+  assert.equal(a.playCount, 2); assert.equal(a.paused, false)
+  a.paused = true; document.visibilityState = 'visible'; handlers.get('visibilitychange')(); await flush()
+  assert.equal(a.playCount, 3)
+  a.paused = true; handlers.get('resume')(); await flush()
+  assert.equal(a.playCount, 4)
+  h.dispose()
+})
+test('buffered object URLs are revoked on stop, node change, student switch and unmount', async () => {
+  const fetch = () => new Response(audioBlob(), { status: 200 })
+  const opened = async () => {
+    const h = harness(basic, { fetch }); await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+    h.audio[0].metadata(); await flush()
+    assert.deepEqual(h.objectUrls, ['blob:test-1']); return h
+  }
+  const stopped = await opened(); stopped.state.stop(); assert.deepEqual(stopped.revoked, ['blob:test-1']); stopped.dispose()
+  const changed = await opened(); await changed.state.selectNode('node-b', false); assert.deepEqual(changed.revoked, ['blob:test-1']); changed.dispose()
+  const switched = await opened(); switched.auth.selectedStudent.value = { id: 'student-b' }; await flush()
+  assert.deepEqual(switched.revoked, ['blob:test-1']); switched.dispose()
+  const unmounted = await opened(); unmounted.dispose(); assert.deepEqual(unmounted.revoked, ['blob:test-1'])
+  // Stop releases both the blob being played and the one prepared for the next recording.
+  const playing = await opened(); playing.audio[0].onended(); await flush()
+  assert.equal(playing.audio[0].src, 'blob:test-1'); assert.deepEqual(playing.objectUrls, ['blob:test-1', 'blob:test-2'])
+  playing.state.stop(); assert.deepEqual([...playing.revoked].sort(), ['blob:test-1', 'blob:test-2'])
+  playing.dispose()
+})
+test('a single-recording Unit loops itself through buffered audio', async () => {
+  const solo = [{ id: 'unit-solo', levelName: 'Unit', name: 'Unit Solo', path: 'Unit Solo', audioCount: 0, children: [node('node-solo', 1)] }]
+  const own = { 'node-solo': [audio('audio-solo')] }
+  const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: solo })
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, own) : basic(url), { fetch: () => new Response(audioBlob(), { status: 200 }) })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-solo')
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-solo', 'audio-solo'], 'the recording prefetches itself for the endless replay')
+  assert.deepEqual(h.objectUrls, ['blob:test-1'])
+  const beforeLinks = playbacks(h).length, beforeFetches = h.fetches.length
+  a.onended()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-solo'); assert.equal(a.src, 'blob:test-1')
+  assert.equal(playbacks(h).length, beforeLinks); assert.equal(h.fetches.length, beforeFetches)
+  assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, '')
+  await flush()
+  assert.equal(playbacks(h).length, beforeLinks + 1, 'the replay is prepared again while it plays')
+  assert.deepEqual(h.objectUrls, ['blob:test-1', 'blob:test-2'])
+  a.onended(); await flush()
+  assert.equal(a.src, 'blob:test-2'); assert.deepEqual(h.revoked, ['blob:test-1'])
+  h.dispose()
 })
 test('lock-screen controls show the recording and drive the player; leaving clears them', async () => {
   const handlers = new Map(), mediaSession = { metadata: null, playbackState: 'none', setActionHandler: (action, handler) => { if (action === 'seekto' && handler === undefined) throw new Error('unsupported'); handlers.set(action, handler) } }
