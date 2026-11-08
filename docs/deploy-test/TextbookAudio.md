@@ -60,7 +60,13 @@ Portal → Student → Doctheca → internal S3, each hop a same-network HTTP re
 playback link is the User Portal's own relative path
 `/api/textbook-audio/nodes/{nodeId}/audio/{audioId}/content?token=...`. No media
 origin, public S3 address or CORS rule is needed for students. Doctheca's
-`Oss:PublicBaseUrl` remains only an administrator-preview requirement.
+`Oss:PublicBaseUrl` remains only an administrator-preview requirement. For
+continuous playback the browser may also pre-download the next Unit recording in
+full while the current one plays: an anonymous same-origin `GET` of the content
+route that need not use `Range`, so proxies and evidence collection must accept
+full responses alongside ranged media requests. That download carries no cookie,
+Portal bearer or storage location; only the content capability token appears, in
+the query string that must stay out of access logs.
 
 Reverse proxies in front of the User Portal must not log query strings of
 `/api/textbook-audio/*/content` (they carry the playback token), must pass `Range`,
@@ -75,12 +81,14 @@ Check upload layers. Doctheca's defaults are 20 MiB per file and 200 MiB per req
 response reports the effective limits. Configure Doctheca's ingress body limit to at
 least the selected request cap plus 1 MiB. For production, set
 `DocumentAudio__PlaybackLinkSeconds` above the longest single recording plus the
-browser's 10-second prefetch margin: continuous playback loops over the whole
-Unit, and the prefetched link that switches to the next recording (including the wrap
-back to the Unit's first) must still be valid when the recording ends. This lifetime
-also covers a suspended or locked page, whose timers do not run the browser's
-best-effort 60-second prefetch refresh. 1800 is recommended; the default 300 only
-covers recordings up to about 4.8 minutes. Set
+browser's 10-second prefetch margin. Continuous playback loops over the whole
+Unit, and a prepared next recording is normally downloaded into page memory and
+switches without needing a link at all; the lifetime rule remains a backstop for
+recordings that stream from the network (the first or a manually chosen one, and
+any fallback when buffering is unavailable, oversized or refused) and for a
+suspended or locked page whose timers do not run the browser's best-effort
+60-second preparation refresh. 1800 is recommended; the default 300 only covers
+recordings up to about 4.8 minutes. Set
 `DocumentAudio__PlaybackLinkSeconds=60` for this case so expiry is observed in real
 time; the owned recordings are short enough that the prefetched wrap link remains
 valid. No fake clock or forged token substitutes for waiting.
@@ -169,6 +177,13 @@ new and already-issued links, relink restoring; an unlinked student refused; del
 responses after rapid change, student change and logout; mobile viewport overflow;
 no links in browser storage and no Portal bearer on native media requests.
 
+The prepared buffered advance download is covered by the controlled Chromium case;
+this real-service case does not assert it. When collecting real evidence, also observe
+separately from the automated pass that a later recording is fetched in full as an
+anonymous same-origin `GET` with no cookie or Portal bearer while the previous
+recording plays, and that the recording switch needs no network request at the
+boundary where buffering is available.
+
 The expiry and lifecycle checks deliberately delay four **unchanged responses from the
 real BFF** to make pending pause/seek, recording change, student change and logout
 response ordering repeatable. No identity, directory, playback response, token or MP3
@@ -234,7 +249,10 @@ The standard-library suite proves fixture/output and exact-resource safety only.
 Report real Chromium, mobile **viewport** emulation, physical phones, shared-host
 deployment and Internet reachability separately. No attached physical device means no
 physical-phone, locked-screen or screen-off pass; those remain separate physical-device
-verification. Disable the entry by rolling back the User UI, clearing Student's
+verification. The buffered next-recording switch exists to keep a backgrounded Android
+phone playing, so its real acceptance also needs a physical device locked across
+several automatic recording changes; the controlled browser case cannot establish it.
+Disable the entry by rolling back the User UI, clearing Student's
 `Doctheca:BaseUrl` (routes return 503) or blocking Student's access to Doctheca's
 `/internal/*`; new
 requests are refused, while already issued links stop at the next byte request once

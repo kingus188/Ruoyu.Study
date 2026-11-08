@@ -43,6 +43,16 @@ const PREFETCH_MARGIN_MS = 10_000
 const PREFETCH_REFRESH_MS = 60_000
 /** Backs off refetching a next link that keeps being unavailable. */
 const PREFETCH_RETRY_MS = 30_000
+/** A recording at most this large is downloaded ahead into page memory, so a backgrounded phone needs no network at the switch. */
+const MAX_BUFFERED_AUDIO_BYTES = 12 * 1024 * 1024
+/** How long an automatic transition waits for an in-flight next-recording prefetch before it fetches the link itself. */
+const PREFETCH_WAIT_MS = 2_500
+/** Delays between attempts to fetch a next link while a page is mid-transition (first try runs immediately). */
+const CONTINUE_RETRY_MS = [0, 1_000, 3_000, 8_000, 15_000]
+/** Delays between attempts to resume after an unexpected background pause; nothing is retried once the intent is paused. */
+const RESUME_RETRY_MS = [1_000, 3_000, 8_000]
+/** A buffered-audio fetch is abandoned after this long so a stalled request cannot block the prefetch chain. */
+const BUFFER_TIMEOUT_MS = 45_000
 
 /**
  * One media element for the page: iOS only lets an element that was started by a tap play later tracks by itself.
@@ -77,8 +87,15 @@ export function useTextbookAudio() {
   const speeds = [0.75, 1, 1.25, 1.5, 2]
   let generation = 0, attempt = 0, playIntent = 0, disposed = false, wantsPlay = false, renewals = 0, mediaToken = 0, lastPrefetchAt = 0
   let player: HTMLAudioElement | null = null, linkRequest: AbortController | null = null, expiry = 0
-  // The next recording's link, fetched while the current one plays, so a locked phone can switch without waiting on the network.
-  let prefetched: { track: TextbookTrack, url: string, expiry: number } | null = null, prefetching: TextbookTrack | null = null
+  // The next recording's link and, when it fits in memory, its downloaded audio. Handing the same element a local
+  // object URL makes the recording switch network-free, which is what keeps a backgrounded Android phone playing:
+  // a fresh network fetch at the recording boundary is what lets Android Chrome drop the media session there.
+  let prefetched: { track: TextbookTrack, url: string, expiry: number, audioUrl: string | null } | null = null
+  let prefetching: TextbookTrack | null = null, prefetchController: AbortController | null = null
+  let currentAudioUrl: string | null = null, resumeTimer: ReturnType<typeof setTimeout> | null = null, resumeAttempts = 0
+  let positionStateAt = 0, advancing = false, resumeSuspended = false
+  // Transition timers resolve early when playback is invalidated, so a stale retry never outlives its intent.
+  const pendingTimers = new Set<ReturnType<typeof setTimeout>>(), pendingSleeps = new Set<() => void>()
   let failedStage: Stage = 'documents'
   const requests = new Set<AbortController>()
   // One visit is one stay in 听课文 for one student; a student switch starts another.
@@ -202,9 +219,83 @@ export function useTextbookAudio() {
     const target = session
     if (target) void report(target, true)
   }
-  const onHidden = () => { if (typeof document === 'undefined' || document.visibilityState === 'hidden') onPageHide() }
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHidden)
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide)
+  // Buffered audio for the next recording lives only in page memory; revoke it once nothing references it.
+  function revokeAudio(url: string | null) {
+    if (!url || typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return
+    try { URL.revokeObjectURL(url) } catch { /* Already revoked. */ }
+  }
+  function releasePrefetched() { revokeAudio(prefetched?.audioUrl ?? null); prefetched = null }
+  function releaseCurrentAudio() { revokeAudio(currentAudioUrl); currentAudioUrl = null }
+  function cancelResume() {
+    if (resumeTimer) clearTimeout(resumeTimer)
+    resumeTimer = null
+  }
+  // A cancellable sleep: invalidating playback resolves it immediately so stale transitions stop at once.
+  function sleep(ms: number) {
+    return new Promise<void>(resolve => {
+      const done = () => { pendingTimers.delete(timer); pendingSleeps.delete(done); resolve() }
+      const timer = setTimeout(() => { pendingTimers.delete(timer); pendingSleeps.delete(done); resolve() }, ms)
+      pendingTimers.add(timer); pendingSleeps.add(done)
+    })
+  }
+  function cancelSleeps() {
+    pendingTimers.forEach(timer => clearTimeout(timer))
+    pendingTimers.clear()
+    const sleeps = [...pendingSleeps]; pendingSleeps.clear(); sleeps.forEach(done => done())
+  }
+  // Resumes the current element, renewing the link first when it has expired; bounded retries live in scheduleResume.
+  function resumePlayback() {
+    if (!player) return
+    if (expiry <= Date.now()) { void play(); return }
+    const audio = player
+    Promise.resolve(audio.play()).then(() => {
+      if (audio !== player || !wantsPlay) return
+      resumeAttempts = 0; resumeSuspended = false; playing.value = true; syncMediaSession()
+    }, () => scheduleResume())
+  }
+  // A background interaction can pause the element without the student asking; retry while the playing intent holds.
+  function scheduleResume() {
+    cancelResume()
+    if (!wantsPlay || disposed) return
+    if (resumeAttempts >= RESUME_RETRY_MS.length) {
+      // Retries are exhausted: report an honest paused state while keeping the intent for the next foreground event.
+      resumeSuspended = true; syncMediaSession(); return
+    }
+    resumeTimer = setTimeout(() => {
+      resumeTimer = null
+      if (!wantsPlay || disposed || !player) return
+      const audio = player
+      if (!audio.paused && !audio.ended) { resumeAttempts = 0; return }
+      resumeAttempts++
+      if (audio.ended) { if (continuous.value && selectedTrack.value) void advance(selectedTrack.value); return }
+      resumePlayback()
+    }, RESUME_RETRY_MS[Math.min(resumeAttempts, RESUME_RETRY_MS.length - 1)])
+  }
+  // Returning to the foreground is the safest moment to re-align a player that an interruption or a freeze paused.
+  function recoverOnResume() {
+    if (!wantsPlay || disposed) return
+    cancelResume()
+    if (!player) return
+    if (player.ended) { if (continuous.value && selectedTrack.value) void advance(selectedTrack.value); return }
+    if (!player.paused) return
+    resumePlayback()
+  }
+  const onVisibility = () => {
+    if (typeof document === 'undefined') return
+    if (document.visibilityState === 'hidden') onPageHide()
+    else recoverOnResume()
+  }
+  const onPageShow = () => recoverOnResume()
+  const onLifecycleResume = () => recoverOnResume()
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibility)
+    // Page Lifecycle `resume` after a frozen background page; not part of the standard DocumentEventMap.
+    ;(document.addEventListener as (type: string, listener: EventListener) => void)('resume', onLifecycleResume)
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+  }
 
   // Invalidate callbacks before pause/load can dispatch more media events; the element itself is kept.
   function detach(audio: HTMLAudioElement) {
@@ -213,20 +304,25 @@ export function useTextbookAudio() {
   function releaseMedia() {
     const old = player
     player = null; shared.inUse = false; mediaToken++; expiry = 0; mediaLoading.value = false; playing.value = false
-    if (!old) return
-    detach(old); old.pause(); old.removeAttribute('src'); old.load()
+    cancelResume()
+    if (old) { detach(old); old.pause(); old.removeAttribute('src'); old.load() }
+    releaseCurrentAudio()
   }
   function clearPlayback() {
-    attempt++; playIntent++; wantsPlay = false
+    attempt++; playIntent++; wantsPlay = false; resumeAttempts = 0; resumeSuspended = false; advancing = false
+    cancelSleeps()
     linkRequest?.abort(); linkRequest = null
+    prefetchController?.abort(); prefetchController = null; prefetching = null; releasePrefetched()
     releaseMedia(); linkLoading.value = false; mediaMessage.value = ''
+    syncMediaSession()
   }
   function invalidate() {
-    endSession(); prefetched = null; prefetching = null; lastPrefetchAt = 0
+    endSession(); lastPrefetchAt = 0
     generation++
     requests.forEach(controller => controller.abort()); requests.clear()
     clearPlayback(); selectedTrack.value = null; position.value = 0; duration.value = 0
     queueNodeId.value = ''; loading.value = null; ready.value = false; error.value = ''
+    syncMediaSession()
   }
   async function catalog<T>(stage: Stage, paths: string[], apply: (data: T[]) => void) {
     const epoch = generation, student = studentId.value, controller = new AbortController()
@@ -348,11 +444,13 @@ export function useTextbookAudio() {
     }
   }
   function pause() {
-    playIntent++; wantsPlay = false; playing.value = false
+    playIntent++; wantsPlay = false; playing.value = false; resumeSuspended = false
+    cancelResume(); resumeAttempts = 0; cancelSleeps()
     if (player?.readyState && Number.isFinite(player.currentTime)) position.value = player.currentTime
     if (player) measure(player)
     player?.pause()
     if (session) void report(session)
+    syncMediaSession()
   }
   function stop() {
     endSession(); clearPlayback(); position.value = 0
@@ -387,8 +485,13 @@ export function useTextbookAudio() {
   }
   async function beginLink(epoch: number, student: string, playbackAttempt: number, track: TextbookTrack) {
     const valid = () => current(epoch, student) && attempt === playbackAttempt && selectedTrack.value?.id === track.id
-    const ready = prefetched?.track === track && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS ? prefetched : null
-    if (ready) { prefetched = null; attach(epoch, student, playbackAttempt, track, ready, false); return }
+    const ready = readySource(track)
+    if (ready) {
+      prefetched = null
+      if (ready.buffered) { releaseCurrentAudio(); currentAudioUrl = ready.url }
+      attach(epoch, student, playbackAttempt, track, { url: ready.url, expiry: ready.expiry }, false)
+      return
+    }
     const controller = new AbortController()
     linkRequest = controller; requests.add(controller); linkLoading.value = true
     try {
@@ -401,7 +504,7 @@ export function useTextbookAudio() {
       }
       attach(epoch, student, playbackAttempt, track, link, false)
     } catch (failure) {
-      if (valid() && !controller.signal.aborted) { wantsPlay = false; releaseMedia(); mediaMessage.value = message(failure) }
+      if (valid() && !controller.signal.aborted) { wantsPlay = false; releaseMedia(); mediaMessage.value = message(failure); syncMediaSession() }
     } finally {
       requests.delete(controller)
       if (valid() && linkRequest === controller) { linkRequest = null; linkLoading.value = false }
@@ -413,19 +516,61 @@ export function useTextbookAudio() {
     const index = tracks.value.indexOf(track)
     return index < 0 ? undefined : tracks.value[(index + 1) % tracks.value.length]
   }
-  // Fetches the following recording's link while this one plays; failures leave the normal path in place.
-  // `replace` refreshes a prefetched link that is about to expire; a failed refresh keeps the old one.
+  // The prepared next recording: a downloaded local object URL wins, because playing it needs no network at all.
+  function readySource(track: TextbookTrack) {
+    const entry = prefetched
+    if (!entry || entry.track !== track) return null
+    if (entry.audioUrl) return { url: entry.audioUrl, expiry: Number.POSITIVE_INFINITY, buffered: true }
+    return entry.expiry - Date.now() > PREFETCH_MARGIN_MS ? { url: entry.url, expiry: entry.expiry, buffered: false } : null
+  }
+  const canBufferAudio = () => typeof fetch === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+  /** Downloads the next recording into page memory so the ended event can hand the element a local object URL. */
+  async function bufferAudio(link: { url: string }, track: TextbookTrack, controller: AbortController) {
+    if (!canBufferAudio() || track.sizeBytes > MAX_BUFFERED_AUDIO_BYTES) return null
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (connection?.saveData) return null
+    try {
+      // The content route is an anonymous same-origin capability; no cookie or Portal bearer may accompany the bytes.
+      const response = await fetch(link.url, { signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error' })
+      if (!response.ok) return null
+      const blob = await response.blob()
+      return blob.size > 0 ? URL.createObjectURL(blob) : null
+    } catch { return null }
+  }
+  // Fetches the following recording's link (and, when it fits in memory, its audio) while the current one plays.
+  // `replace` refreshes a prefetched entry; a failed refresh keeps the old, still-usable one.
   async function prefetchNext(track: TextbookTrack, replace = false) {
     const following = followingOf(track)
     if (!following || prefetching === following) return
-    if (!replace && prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS) return
-    const epoch = generation, student = studentId.value, controller = new AbortController()
-    prefetching = following; lastPrefetchAt = Date.now(); requests.add(controller)
+    const existing = prefetched?.track === following ? prefetched : null
+    if (!replace && existing) {
+      if (existing.audioUrl) return
+      // A valid link but no audio yet: retry the download at most once per back-off window.
+      if (existing.expiry - Date.now() > PREFETCH_MARGIN_MS && Date.now() - lastPrefetchAt < PREFETCH_RETRY_MS) return
+    }
+    const epoch = generation, student = studentId.value, playbackAttempt = attempt, intent = playIntent
+    const live = () => current(epoch, student) && attempt === playbackAttempt && playIntent === intent
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), BUFFER_TIMEOUT_MS)
+    prefetching = following; prefetchController = controller; lastPrefetchAt = Date.now(); requests.add(controller)
     try {
       const link = await fetchLink(following, student, controller)
-      if (current(epoch, student) && !controller.signal.aborted && tracks.value.includes(following)) prefetched = { track: following, ...link }
-    } catch { /* A still-usable prefetched link is kept; otherwise the next recording fetches its own when it starts. */ }
+      if (!live() || controller.signal.aborted || !tracks.value.includes(following)) return
+      const entry = prefetched?.track === following ? prefetched : null
+      if (entry) { entry.url = link.url; entry.expiry = link.expiry }
+      else { releasePrefetched(); prefetched = { track: following, url: link.url, expiry: link.expiry, audioUrl: null } }
+      const target = prefetched!
+      if (!target.audioUrl) {
+        const audioUrl = await bufferAudio(link, following, controller)
+        if (!audioUrl) return
+        if (live() && !controller.signal.aborted && prefetched === target) {
+          target.audioUrl = audioUrl; target.expiry = Number.POSITIVE_INFINITY
+        } else revokeAudio(audioUrl)
+      }
+    } catch { /* A still-usable entry is kept; the boundary fallback fetches its own link when needed. */ }
     finally {
+      clearTimeout(timer)
+      if (prefetchController === controller) prefetchController = null
       requests.delete(controller)
       if (prefetching === following) prefetching = null
     }
@@ -435,21 +580,49 @@ export function useTextbookAudio() {
     if (!continuous.value || loop.value || prefetching) return
     const following = followingOf(track)
     if (!following) return
-    const remaining = prefetched?.track === following ? prefetched.expiry - Date.now() : -Infinity
+    const entry = prefetched?.track === following ? prefetched : null
+    // A link without downloaded audio retries the download while the current recording plays.
+    if (entry && !entry.audioUrl && Date.now() - lastPrefetchAt >= PREFETCH_RETRY_MS) { void prefetchNext(track, true); return }
+    if (entry?.audioUrl) return
+    const remaining = entry ? entry.expiry - Date.now() : -Infinity
     if (remaining > PREFETCH_REFRESH_MS) return
     if (Date.now() - lastPrefetchAt < PREFETCH_RETRY_MS) return
     void prefetchNext(track, true)
   }
-  // Inside the ended event: switch the same element to the prefetched recording and play at once, with nothing awaited first.
-  function continueWith(following: TextbookTrack, link: { url: string, expiry: number }) {
+  // Waits briefly for an in-flight preparation of this recording while the transition is still wanted. A link alone
+  // is not enough: while its audio is still downloading the boundary keeps waiting, so the switch can use the
+  // network-free object URL when it arrives.
+  function waitForPrefetch(track: TextbookTrack, timeout: number, stable: () => boolean) {
+    return new Promise<void>(resolve => {
+      const startedAt = Date.now()
+      const settled = () => {
+        const entry = prefetched?.track === track ? prefetched : null
+        return !!entry?.audioUrl || prefetching !== track
+      }
+      const poll = async () => {
+        if (!stable() || settled() || Date.now() - startedAt >= timeout) { resolve(); return }
+        await sleep(100)
+        poll()
+      }
+      void poll()
+    })
+  }
+  // Inside the ended event: switch the same element to the prepared recording and play at once. The element is
+  // never paused or cleared here, because a paused/cleared media element is what ends background playback on Android.
+  function continueWith(following: TextbookTrack, source: { url: string, expiry: number, buffered: boolean }) {
     const audio = player
     if (!audio) return false
+    const previousAudioUrl = currentAudioUrl
     prefetched = null; endSession()
-    attempt++; playIntent++; linkRequest?.abort(); linkRequest = null; linkLoading.value = false; mediaMessage.value = ''
+    attempt++; playIntent++; linkRequest?.abort(); linkRequest = null; linkLoading.value = false; mediaMessage.value = ''; resumeAttempts = 0; resumeSuspended = false
     detach(audio); mediaToken++
+    currentAudioUrl = source.buffered ? source.url : null
     selectedTrack.value = following; nodeId.value = following.nodeId; position.value = 0; duration.value = 0; wantsPlay = true; renewals = 0
+    showMediaSession(following)
     session = newSession(following)
-    attach(generation, studentId.value, attempt, following, link, true)
+    attach(generation, studentId.value, attempt, following, { url: source.url, expiry: source.expiry }, true)
+    revokeAudio(previousAudioUrl)
+    syncMediaSession()
     return true
   }
   function attach(epoch: number, student: string, playbackAttempt: number, track: TextbookTrack, link: { url: string, expiry: number }, immediate: boolean) {
@@ -458,11 +631,12 @@ export function useTextbookAudio() {
     player = audio; shared.inUse = true; const token = ++mediaToken; expiry = link.expiry; mediaLoading.value = true
     let metadataReady = false
     const active = () => valid() && player === audio && mediaToken === token
-    const started = () => { if (session && session.durationMs === null && duration.value > 0) { session.durationMs = Math.round(duration.value * 1000); void report(session) }; playing.value = true; mediaMessage.value = ''; showMediaSession(track); void prefetchNext(track) }
+    const started = () => { if (session && session.durationMs === null && duration.value > 0) { session.durationMs = Math.round(duration.value * 1000); void report(session) }; playing.value = true; mediaMessage.value = ''; showMediaSession(track); syncMediaSession(); updatePositionState(); void prefetchNext(track) }
     const refused = (failure: unknown) => {
       wantsPlay = false; playing.value = false; mediaLoading.value = false
       mediaMessage.value = failure instanceof Error && failure.name === 'NotAllowedError'
         ? '点击「播放」开始收听' : '无法播放录音，请点击播放或重新选择录音'
+      syncMediaSession()
     }
     const playCurrent = async () => {
       if (!active() || !wantsPlay || !metadataReady || (playing.value && !audio.paused)) return
@@ -482,9 +656,9 @@ export function useTextbookAudio() {
       if (!active()) return
       if (metadataReady && Number.isFinite(audio.currentTime)) position.value = audio.currentTime
       if (renewals++ >= 1) {
-        wantsPlay = false; releaseMedia(); mediaMessage.value = '播放链接无法使用，请重新点击录音重试'; return
+        wantsPlay = false; releaseMedia(); mediaMessage.value = '播放链接无法使用，请重新点击录音重试'; syncMediaSession(); return
       }
-      releaseMedia(); mediaMessage.value = '正在重新获取播放链接…'
+      releaseMedia(); mediaMessage.value = '正在重新获取播放链接…'; syncMediaSession()
       await beginLink(epoch, student, playbackAttempt, track)
     }
     audio.onloadedmetadata = () => {
@@ -493,15 +667,17 @@ export function useTextbookAudio() {
       if (Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration
       seek(position.value); audio.playbackRate = speed.value; audio.loop = loop.value
       if (session?.track === track) { session.lastPosition = audio.currentTime; if (session.durationMs === null && duration.value > 0) session.durationMs = Math.round(duration.value * 1000) }
+      updatePositionState()
       void playCurrent()
     }
     audio.ontimeupdate = () => {
       if (!active() || !metadataReady || !Number.isFinite(audio.currentTime)) return
-      position.value = audio.currentTime; measure(audio); keepPrefetchFresh(track)
+      position.value = audio.currentTime; measure(audio); keepPrefetchFresh(track); updatePositionState()
     }
     audio.ondurationchange = () => { if (active() && Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration }
     audio.onplay = () => {
       if (!active()) return
+      resumeAttempts = 0; resumeSuspended = false
       if (session?.track === track && Number.isFinite(audio.currentTime)) {
         // Pressing play after an ended recording begins a new independent pass.
         if (session.completed) session = newSession(track)
@@ -509,9 +685,15 @@ export function useTextbookAudio() {
         if (session.durationMs === null && Number.isFinite(audio.duration) && audio.duration > 0) session.durationMs = Math.round(audio.duration * 1000)
         void report(session)
       }
-      if (wantsPlay) playing.value = true; else audio.pause()
+      if (wantsPlay) { playing.value = true; syncMediaSession() } else audio.pause()
     }
-    audio.onpause = () => { if (active()) { measure(audio, true); playing.value = false; if (session) void report(session) } }
+    audio.onpause = () => {
+      if (!active()) return
+      measure(audio, true); playing.value = false; if (session) void report(session)
+      // An interruption or system pause is not the student's pause: keep the intent and try to recover.
+      if (wantsPlay && !audio.ended) scheduleResume()
+      syncMediaSession()
+    }
     audio.onseeking = () => {
       if (!active() || !session) return
       if (loop.value && audio.currentTime < session.lastPosition) measure(audio)
@@ -519,17 +701,19 @@ export function useTextbookAudio() {
     }
     audio.onended = () => {
       if (!active()) return
-      wantsPlay = false; playing.value = false; position.value = duration.value
       if (session?.track === track) { measure(audio, true); session.completed = true; void report(session) }
-      if (!continuous.value || loop.value) return
-      const following = followingOf(track)
-      const ready = following && prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS ? prefetched : null
-      if (!(following && ready && continueWith(following, ready))) void advance(track)
+      position.value = duration.value
+      // Keep the playing intent and the media session through the automatic switch. Pausing or clearing the element
+      // here is what lets a backgrounded Android browser drop the notification and stop playback.
+      if (!continuous.value || loop.value || !wantsPlay) { wantsPlay = false; playing.value = false; syncMediaSession(); return }
+      playing.value = true
+      syncMediaSession()
+      void advance(track)
     }
     audio.onerror = () => {
       if (!active()) return
       if (audio.error?.code === 2) void renew()
-      else { wantsPlay = false; releaseMedia(); mediaMessage.value = '录音格式或媒体暂不可用，请重新点击录音重试' }
+      else { wantsPlay = false; releaseMedia(); mediaMessage.value = '录音格式或媒体暂不可用，请重新点击录音重试'; syncMediaSession() }
     }
     // Same-origin relay: the media request carries no Portal bearer and needs no CORS mode.
     audio.preload = 'metadata'; audio.playbackRate = speed.value; audio.loop = loop.value
@@ -554,16 +738,60 @@ export function useTextbookAudio() {
     wantsPlay = true; renewals = 0
     await beginLink(generation, studentId.value, attempt, track)
   }
-  // Continuous playback walks the whole Unit queue and wraps from its last recording to its first.
-  // A covering queue always yields a following recording; this runs from the ended fallback.
+  // Continuous playback walks the whole Unit queue and wraps from its last recording to its first. The element is
+  // never torn down here: the next recording is prepared while the current one plays, and a backgrounded phone
+  // gets a network-free switch whenever possible.
   async function advance(finished: TextbookTrack) {
+    if (advancing) return
     const following = followingOf(finished)
-    if (following) await startTrack(following)
+    if (!following) { wantsPlay = false; playing.value = false; syncMediaSession(); return }
+    const epoch = generation, student = studentId.value, playbackAttempt = attempt, intent = playIntent
+    // Only this transition may switch. An explicit stop/play or a different recording bumps attempt/playIntent,
+    // and the finished recording must still be the current one.
+    const stable = () => current(epoch, student) && attempt === playbackAttempt && playIntent === intent
+      && wantsPlay && !disposed && selectedTrack.value?.id === finished.id
+    advancing = true
+    try {
+      if (prefetching === following) await waitForPrefetch(following, PREFETCH_WAIT_MS, stable)
+      if (!stable()) return
+      const ready = readySource(following)
+      if (ready && continueWith(following, ready)) return
+      await continueFetched(following, student, stable)
+    } finally {
+      advancing = false
+    }
+  }
+  // Last-resort automatic switch: fetch the link in place, retrying with backoff only while this transition is wanted.
+  async function continueFetched(following: TextbookTrack, student: string, stable: () => boolean) {
+    mediaMessage.value = '正在续播…'
+    for (const delay of CONTINUE_RETRY_MS) {
+      if (!stable()) return
+      if (delay) await sleep(delay)
+      if (!stable()) return
+      const ready = readySource(following)
+      if (ready && continueWith(following, ready)) return
+      const controller = new AbortController()
+      linkRequest = controller; requests.add(controller); linkLoading.value = true; mediaMessage.value = '正在获取播放链接…'
+      let switched = false
+      try {
+        const link = await fetchLink(following, student, controller)
+        if (!stable() || controller.signal.aborted) return
+        if (link.expiry > Date.now()) switched = continueWith(following, { url: link.url, expiry: link.expiry, buffered: false })
+      } catch { /* Retry with backoff. */ }
+      finally {
+        requests.delete(controller)
+        if (linkRequest === controller) { linkRequest = null; linkLoading.value = false }
+      }
+      if (switched) return
+    }
+    if (!stable()) return
+    wantsPlay = false; playing.value = false; linkLoading.value = false; mediaMessage.value = '网络中断，播放已暂停；点击播放继续'
+    syncMediaSession()
   }
   async function play() {
     const track = selectedTrack.value
     if (!track) return
-    playIntent++; wantsPlay = true; mediaMessage.value = ''
+    playIntent++; wantsPlay = true; mediaMessage.value = ''; resumeAttempts = 0; resumeSuspended = false; cancelResume()
     if (linkLoading.value || mediaLoading.value) return
     if (!player) { await startTrack(track); return }
     if (expiry <= Date.now()) {
@@ -576,7 +804,7 @@ export function useTextbookAudio() {
       await active.play()
       if (player !== active || mediaToken !== token || attempt !== playbackAttempt || intent !== playIntent || disposed) return
       if (!wantsPlay) active.pause()
-      else { playing.value = true; showMediaSession(track); void prefetchNext(track) }
+      else { playing.value = true; showMediaSession(track); syncMediaSession(); void prefetchNext(track) }
     } catch (failure) {
       if (player !== active || mediaToken !== token || attempt !== playbackAttempt || intent !== playIntent || !wantsPlay) return
       pause(); mediaMessage.value = failure instanceof Error && failure.name === 'NotAllowedError'
@@ -590,6 +818,24 @@ export function useTextbookAudio() {
     mediaSession.metadata = new MediaMetadata({ title: audioTitle(track.fileName), artist: track.nodePath,
       album: documents.value.find(item => item.id === documentId.value)?.title ?? '' })
   }
+  // Media Session state follows the playing intent, not the transient element state. A paused notification at a
+  // recording boundary is exactly what lets a backgrounded Android browser drop the media session while the next
+  // recording is being prepared.
+  function syncMediaSession() {
+    if (!mediaSession) return
+    mediaSession.playbackState = !selectedTrack.value ? 'none' : playing.value || (wantsPlay && !resumeSuspended) ? 'playing' : 'paused'
+  }
+  function updatePositionState() {
+    if (!mediaSession?.setPositionState || !player) return
+    const now = Date.now()
+    if (now - positionStateAt < 1_000) return
+    positionStateAt = now
+    const total = player.duration
+    if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(player.currentTime)) return
+    try {
+      mediaSession.setPositionState({ duration: total, playbackRate: player.playbackRate, position: Math.min(Math.max(player.currentTime, 0), total) })
+    } catch { /* Unsupported position values are ignored. */ }
+  }
   const mediaActions: [MediaSessionAction, MediaSessionActionHandler | null][] = [
     ['play', () => { void play() }], ['pause', () => pause()],
     ['previoustrack', () => { void adjacent(-1) }], ['nexttrack', () => { void adjacent(1) }],
@@ -600,7 +846,7 @@ export function useTextbookAudio() {
     }
   }
   bindMediaSession(true)
-  watch(playing, value => { if (mediaSession) mediaSession.playbackState = value ? 'playing' : selectedTrack.value ? 'paused' : 'none' })
+  watch(playing, syncMediaSession)
 
   // Previous/next walk the Unit queue in directory order and wrap at its ends; nothing crosses to another Unit.
   const trackIndex = computed(() => selectedTrack.value ? tracks.value.indexOf(selectedTrack.value) : -1)
@@ -612,10 +858,17 @@ export function useTextbookAudio() {
   }
   watch(studentId, () => { endSession(); visitId = newId(); speed.value = 1; loop.value = false; continuous.value = true; void loadDocuments() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => {
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHidden)
-    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide)
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibility)
+      ;(document.removeEventListener as (type: string, listener: EventListener) => void)('resume', onLifecycleResume)
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
+    }
     bindMediaSession(false)
     if (mediaSession) { mediaSession.metadata = null; mediaSession.playbackState = 'none' }
+    cancelResume(); prefetchController?.abort(); prefetchController = null
     endSession(true); disposed = true; invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
     const audio = shared.element
     shared.element = null; shared.unlocked = false; shared.inUse = false

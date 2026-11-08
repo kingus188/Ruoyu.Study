@@ -84,22 +84,54 @@ Safari in particular) allow the later, network-delayed resumed or first
 recording and every continued one. If a browser still refuses, the player
 shows “点击「播放」开始收听”.
 
-While a recording plays, the next recording's link is fetched in advance,
-including the Unit's first recording as the wrap target after the last one.
-When the recording ends, the ended event switches the same element to that
-link and calls `play()` at once, with nothing awaited, so playback continues
-on a locked screen where the page would otherwise be suspended before a new
-network request finished. While the page's own timers still run, a long
-recording refreshes that prefetched link when it is within 60 s of expiry,
-retrying at most every 30 s; a failed refresh keeps the still-usable link. A
-suspended page runs no timers, so locked/suspended playback relies on the
-deployment link lifetime owned by the [Student textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md#transport-link-lifetime-and-privacy)
-and the [real deployment case](../../../../docs/deploy-test/TextbookAudio.md),
-not on the refresh. A missing,
-failed or soon-expiring (under 10 s) prefetched link falls back to fetching it
-as before. The Media Session API shows the recording, lesson path and book on
-the lock screen and maps its play, pause, previous, next (wrapping inside the
-Unit) and seek controls to the player; leaving clears it.
+While continuous playback is on and a recording plays, the browser prepares
+the next recording in the Unit queue, including the Unit's first recording as
+the wrap target after the last one. It fetches that recording's playback link
+and, when the recording is at
+most 12 MiB, `navigator.connection.saveData` is off and the browser has the
+Blob/object-URL APIs, downloads the whole recording into page memory and
+plays it from a local `blob:` object URL. The download is an anonymous
+same-origin `fetch` of the content capability with `credentials: 'omit'`,
+`cache: 'no-store'` and `redirect: 'error'`, and the whole preparation aborts
+after 45 s; it persists nothing, and the object URL is revoked once the next
+recording replaces it, or when playback stops, is left or unmounted. The 12
+MiB cap is per recording, and a playing plus a prepared recording can coexist,
+so page memory can hold up to about 24 MiB of audio; the byte size is a client
+constant, not a server limit. Because the bytes are already local, the ended
+event switches the same element and calls `play()` at once, with nothing
+awaited, so a locked phone keeps its media notification and background
+playback through automatic track changes even where the page would otherwise
+be suspended before a network request finished.
+
+When buffering is unavailable, the recording exceeds 12 MiB, data saver is on
+or the download fails, the switch uses the prepared playback link instead. If
+that link is missing, failed or within 10 s of expiry at the boundary, the
+player keeps the same media element and does not pause or clear it: it
+retries fetching the link in place with backoff (immediately, then roughly 1,
+3, 8 and 15 s later) and switches as soon as one arrives, showing a visible
+failure if all attempts fail. Only explicit user selection still replaces the
+source through a pause/clear. While the page's own timers run, a prepared link
+within 60 s of expiry is refreshed (at most every 30 s), a prepared link
+without buffered audio retries its download, a failed refresh keeps the
+still-usable link, and the switch waits briefly (about 2.5 s) for an
+in-flight preparation before using the fallback.
+
+Media Session metadata is set before each automatic switch, its playback
+state follows the playing intent rather than the transient element state so
+the lock-screen notification does not flicker to paused between recordings,
+and position state is updated while playing. A suspended page runs no timers,
+so a streamed recording or fallback switch depends on the deployment link
+lifetime owned by the [Student textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md#transport-link-lifetime-and-privacy)
+and the [real deployment case](../../../../docs/deploy-test/TextbookAudio.md);
+a buffered recording does not depend on link expiry at the switch. If a
+background interruption pauses the element while the student still intends to
+play, playback retries after about 1, 3 and 8 s and re-aligns when the page
+returns (`pageshow`, visibility → visible and the Page Lifecycle `resume`
+event); if those retries are exhausted the player stays visibly paused rather
+than reporting a false playing state.
+The Media Session API shows the recording, lesson path and book on the lock
+screen and maps its play, pause, previous, next (wrapping inside the Unit) and
+seek controls to the player; leaving clears it.
 
 After a lesson is chosen or resumed, the picker folds into one line with the
 book, the lesson path and “更换”; the playlist follows and, below 768 px, a
@@ -116,7 +148,8 @@ restored after the replacement's metadata arrives. Pause and seek while a
 link is pending remain effective; stop cancels it. Browser play refusal is
 visible and needs another click, without renewal or a false playing state.
 Other media failures remain visible and retryable; a new explicit click
-starts a new attempt. There is no background retry.
+starts a new attempt. Only the bounded automatic-switch link retries and the
+resume attempts after an unexpected background pause run in the background.
 
 Listening is measured per independent pass as played content time, without dividing by speed. Seeks add no skipped content; unique coverage is tracked for short recordings. Each recording start begins a pass; each loop wrap (single-track loop or Unit advance) closes the current pass and starts another, so one Unit loop iteration yields one pass per recording, including the wrap back to the Unit's first. A pass reports the top-level Unit as its scope node, so recordings from later Sections of the loop are accepted. The browser registers zero progress at `PUT /api/textbook-audio/listening-passes/{id}` before cumulative updates. The server owns date, effectiveness and check-in; the shared calendar requests these values after successful progress and periodically while visible. Clicking a day lists only effective passes, each separately. Reports remain best effort and use keepalive on leaving. The Student listening-calendar document owns the complete contract.
 
@@ -125,10 +158,14 @@ logout and unmount invalidate owned requests and callbacks before aborting
 requests and detaching media handlers, pausing, clearing `src` and loading
 the empty player. Late HTTP, JSON, metadata, media-error and play-promise
 completions cannot restore an old player. Only one media element exists.
-Apart from the remembered choice IDs, selection, progress and links stay in
-page memory, with no other storage, console or analytics writes. The native media request is separate from authenticated
-`apiFetch`: it is a same-origin request to the anonymous content route,
-carries no Portal Bearer header and needs no CORS mode. Real Doctheca,
+Apart from the remembered choice IDs, selection, progress, links and any
+buffered audio stay in page memory, with no other storage, console or
+analytics writes; buffered object URLs are revoked after the next recording
+replaces them or when playback is stopped, left or unmounted. The native media request and the advance download
+are separate from authenticated
+`apiFetch`: both are same-origin requests to the anonymous content route,
+carry no Portal Bearer header or cookie (the download sets
+`credentials: 'omit'`) and need no CORS mode. Real Doctheca,
 storage, identity and device acceptance remain deployment checks, including
 the expiry limits above.
 
@@ -157,8 +194,12 @@ actual Vue component with controlled HTTP and Audio substitutes. They cover
 the document/tree/node selection and player event model, the Unit playback
 queue started from a Unit, a Section or one recording, continuous Unit
 playback and its wrap loop, manual mode, the remembered choice and resume,
-link prefetch including the wrap target and its expiry refresh, the gapless
-switch in the ended event, Media Session controls, listening measurement and
+next-recording preparation (playback-link prefetch including the wrap target,
+its best-effort expiry refresh, and page-memory audio buffering with its size
+and data-saver gates), the network-free `blob:` switch with its fallback,
+link and download retries, the no-teardown automatic switch, Media Session
+intent across automatic switches, background-interruption resume attempts and
+`pageshow`/visibility/Page Lifecycle recovery, listening measurement and
 reporting with the Unit as pass scope, the shared element and its tap unlock,
 previous/next wrapping inside the Unit, strict link validation, one renewal,
 latest intent/seek, stale responses/events, failures, labels and media release.
@@ -167,10 +208,14 @@ Keep existing vocabulary-learning and login regressions passing.
 With the existing external Playwright runtime available,
 `node tests/frontend/textbook-audio.browser.cjs` serves the actual production
 build on a dynamic loopback port and runs native Chromium media, continuous
-Unit playback with its wrap loop, the folded phone outline with its docked
-player, and desktop viewport checks. The generated tone's provenance is in
+Unit playback with its wrap loop and prepared next-recording switch, the folded
+phone outline with its docked player, and desktop viewport checks. The generated
+tone's provenance is in
 `tests/frontend/fixtures/textbook-audio/README.md`. Set
 `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to retain rendered screenshots. The standalone
 fixture and controls are described in the [frontend testing entry](../../../../tests/frontend/README.md#textbook-audio).
 These controlled responses and real MP3 decoding/playback do not establish
-real SignaCore/Doctheca/storage, physical phone, Safari or iOS support.
+real SignaCore/Doctheca/storage, physical phone, Safari or iOS support. The
+buffered switch applies to every platform, but automated evidence is desktop
+Chromium only; physical Android and iOS acceptance remains a separate
+deployment check.
