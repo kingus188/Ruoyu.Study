@@ -81,11 +81,7 @@
       </section>
     </div>
 
-    <template v-if="homework && !loading && (showAnnotationAction || showReviewAction)" #footer>
-      <button v-if="showAnnotationAction" type="button" class="task-button task-button--secondary" :disabled="submitting" aria-label="在线批改" @click="openCurrentAnnotation">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-1L19 8.2a2.2 2.2 0 0 0-3.1-3.1L5 16z"/><path d="m14.5 6.5 3 3"/></svg>
-        在线批改
-      </button>
+    <template v-if="homework && !loading && showReviewAction" #footer>
       <button v-if="showReviewAction" type="button" class="task-button task-button--primary" :aria-busy="submitting" :disabled="submitting || !isReviewValid" @click="submitReview">
         <span v-if="submitting" class="task-button-spinner" aria-hidden="true"></span>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
@@ -180,7 +176,6 @@ const reviewResultText = computed(() => {
 const imagePaths = computed(() => homework.value?.detail?.imagePaths ?? [])
 const submissionComments = computed(() => homework.value?.detail?.submissionComments || homework.value?.detail?.comments || '')
 const subjectName = computed(() => homework.value ? getSubjectName(homework.value.subject) : '')
-const showAnnotationAction = computed(() => canManage.value && imagePaths.value.length > 0)
 const showReviewAction = computed(() => (homework.value?.status === 2 || homework.value?.status === 3) && canReview.value)
 const pad = (n: number) => String(n).padStart(2, '0')
 const dayLabel = (date: Date) => {
