@@ -84,6 +84,17 @@ watch(() => props.visible, async visible => {
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   ;(focusable()[0] ?? dialogRef.value).focus()
 }, { immediate: true })
+watch(() => [props.cancelDisabled, props.confirmDisabled], async () => {
+  if (!props.managedFocus || !props.visible) return
+  await nextTick()
+  const dialog = dialogRef.value
+  if (!props.visible || !dialog) return
+  // Disabling the clicked button can move browser focus back to the page.
+  const active = document.activeElement
+  if (!dialog.contains(active) || (active instanceof HTMLButtonElement && active.disabled)) {
+    ;(focusable()[0] ?? dialog).focus({ preventScroll: true })
+  }
+})
 onBeforeUnmount(restoreFocus)
 const handleKeydown = (event: KeyboardEvent) => {
   if (!props.managedFocus) return

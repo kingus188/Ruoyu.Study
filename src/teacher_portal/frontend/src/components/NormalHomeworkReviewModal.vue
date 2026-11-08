@@ -9,46 +9,32 @@
     <template #header>
       <h2 class="task-dialog-title">作业详情</h2>
       <div class="task-dialog-tools">
-        <HomeworkAssignmentActions v-if="homework && !loading" :homework="homework" :disabled="submitting" @active-change="assignmentActive = $event" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
+        <HomeworkAssignmentActions v-if="homework && !loading" :homework="homework" :student-name="studentName" :subject-name="subjectName" :disabled="submitting" @active-change="assignmentActive = $event" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
         <CloseButton variant="default" aria-label="关闭作业详情" :disabled="submitting || assignmentActive" @click="emit('close')" />
       </div>
     </template>
     <div v-if="loading" class="state">加载中...</div>
     <div v-else-if="homework" class="content">
       <header class="detail-heading">
-        <div class="heading-pills">
-          <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
-          <span v-if="statusLabel" class="status-pill" :class="`status-${homework.status}`">{{ statusLabel }}</span>
-        </div>
-        <h2>{{ homework.title || '一次性作业' }}</h2>
-        <p class="heading-sub">{{ deadlineText }} · {{ gradingDescription }}</p>
+        <h2>{{ homework.title || '作业' }}</h2>
+        <HomeworkContextTags :homework="homework" :student-name="studentName" :subject-name="subjectName" />
+        <p v-if="deadlineText" class="heading-sub">{{ deadlineText }}</p>
       </header>
+
+      <section v-if="homework.assignmentInstructions || homework.detail?.assignmentInstructions" class="assignment-section">
+        <h3>作业要求</h3>
+        <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
+      </section>
 
       <HomeworkAttachments :attachments="homework.attachments" />
 
-      <dl class="summary-row">
-        <div><dt>学生</dt><dd>{{ studentName || '—' }}</dd></div>
-        <div><dt>提交时间</dt><dd class="mono">{{ submittedText }}</dd></div>
-        <div><dt>批阅方式</dt><dd>{{ gradingDescription }}</dd></div>
-        <div><dt>图片</dt><dd class="mono">{{ imagePaths.length }} 张</dd></div>
-      </dl>
-
-      <div v-if="homework.assignmentInstructions || homework.detail?.assignmentInstructions" class="info-block">
-        <span class="info-label">作业要求</span>
-        <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
-      </div>
-      <p v-if="homework.detail?.submissionComments || homework.detail?.comments" class="student-note">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-        <span><b>学生备注：</b>{{ homework.detail?.submissionComments || homework.detail?.comments }}</span>
-      </p>
-
-      <section v-if="imagePaths.length" class="submission">
+      <section v-if="imagePaths.length || submissionComments || submittedText" class="submission">
         <div class="section-head">
           <h3>学生提交</h3>
-          <span class="section-count">{{ imagePaths.length }} 张</span>
-          <span class="section-hint">{{ canManage ? '点击图片进入在线批改' : '点击图片查看原图' }}</span>
+          <span v-if="imagePaths.length" class="section-count">{{ imagePaths.length }} 张</span>
+          <time v-if="submittedText" class="submission-time" :datetime="homework.detail?.submittedAt" :aria-label="`提交时间：${submittedText}`">{{ submittedText }}</time>
         </div>
-        <div class="thumb-grid">
+        <div v-if="imagePaths.length" class="thumb-grid">
           <div v-for="(path, index) in imagePaths" :key="path" class="thumb">
             <HomeworkAnnotationThumbnail
               :image-url="buildImageUrl(path, 'medium')"
@@ -59,9 +45,10 @@
             <span class="thumb-index">{{ index + 1 }}</span>
           </div>
         </div>
+        <p v-if="submissionComments" class="student-note">{{ submissionComments }}</p>
       </section>
 
-      <section class="review-section">
+      <section v-if="homework.status === 2 || (homework.status === 3 && (canReview || reviewResultText || homework.detail?.reviewComments))" class="review-section">
         <template v-if="(homework.status === 2 || homework.status === 3) && canReview">
           <div class="section-head">
             <h3>批阅</h3>
@@ -80,21 +67,17 @@
             </label>
             <label class="comment-field">
               <span>评语 <small>（可选，最多 1000 字）</small></span>
-              <textarea v-model="reviewComments" rows="4" maxlength="1000" placeholder="写点鼓励或改进建议。" />
+              <textarea v-model="reviewComments" rows="3" maxlength="1000" placeholder="写点鼓励或改进建议。" />
             </label>
-            <p class="review-note">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-              <span>在线批改的批注单独保存；“{{ homework.status === 3 ? '更新批阅' : '完成批阅' }}”会覆盖当前结果并记录本次批阅教师与时间。</span>
-            </p>
+            <p v-if="imagePaths.length" class="review-note">图片批注单独保存。</p>
           </div>
         </template>
         <p v-else-if="homework.status === 2" class="state">当前教师无权批阅该学生的作业。</p>
-        <div v-else-if="homework.status === 3" class="review-result">
+        <div v-else-if="homework.status === 3 && (reviewResultText || homework.detail?.reviewComments)" class="review-result">
           <span class="info-label">批阅结果</span>
-          <strong>{{ reviewResultText }}</strong>
-          <p>{{ homework.detail?.reviewComments || '无评语' }}</p>
+          <strong v-if="reviewResultText">{{ reviewResultText }}</strong>
+          <p v-if="homework.detail?.reviewComments">{{ homework.detail.reviewComments }}</p>
         </div>
-        <p v-else class="state">学生尚未提交</p>
       </section>
     </div>
 
@@ -135,6 +118,7 @@
 
 <script setup lang="ts">
 import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
+import HomeworkContextTags from './HomeworkContextTags.vue'
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { computed, ref, watch } from 'vue'
 import {
@@ -146,7 +130,6 @@ import { useToast } from '@shared/composables/useToast'
 import { resolveImageUrl } from '@shared/utils/url'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
-import { getSubjectClass } from '@shared/utils/record'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
@@ -177,11 +160,6 @@ const canManage = computed(() => homework.value?.canManage === true)
 const canReview = computed(() => homework.value?.canReview === true)
 const gradingType = computed(() => homework.value?.gradingType ?? 'Points')
 const maxScore = computed(() => homework.value?.maxScore ?? 100)
-const gradingDescription = computed(() => {
-  if (gradingType.value === 'Percentage') return '正确率（0–100%）'
-  if (gradingType.value === 'CommentOnly') return '仅评语'
-  return `分数制（满分 ${maxScore.value} 分）`
-})
 const isReviewValid = computed(() => {
   if (gradingType.value === 'CommentOnly') return true
   if (typeof gradeValue.value !== 'number' || !Number.isFinite(gradeValue.value)) return false
@@ -192,16 +170,16 @@ const isReviewValid = computed(() => {
     && Math.abs(scaledValue - Math.round(scaledValue)) <= 1e-8
 })
 const reviewResultText = computed(() => {
-  if (gradingType.value === 'CommentOnly') return '仅评语'
+  if (gradingType.value === 'CommentOnly') return ''
   const value = homework.value?.detail?.gradeValue ?? homework.value?.detail?.score
-  if (value === undefined) return '尚无数值结果'
+  if (value == null) return ''
   return gradingType.value === 'Percentage'
     ? `正确率：${value}%`
     : `得分：${value} / ${maxScore.value} 分`
 })
 const imagePaths = computed(() => homework.value?.detail?.imagePaths ?? [])
+const submissionComments = computed(() => homework.value?.detail?.submissionComments || homework.value?.detail?.comments || '')
 const subjectName = computed(() => homework.value ? getSubjectName(homework.value.subject) : '')
-const statusLabel = computed(() => ({ 1: '待学生提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[homework.value?.status ?? 0] ?? '')
 const showAnnotationAction = computed(() => canManage.value && imagePaths.value.length > 0)
 const showReviewAction = computed(() => (homework.value?.status === 2 || homework.value?.status === 3) && canReview.value)
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -215,14 +193,16 @@ const dayLabel = (date: Date) => {
 }
 const deadlineText = computed(() => {
   const value = homework.value?.deadline
-  if (!value) return '不限截止'
+  if (!value) return ''
   const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return ''
   return `截止 ${dayLabel(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 })
 const submittedText = computed(() => {
   const value = homework.value?.detail?.submittedAt
-  if (!value) return homework.value?.status === 1 ? '尚未提交' : '—'
+  if (!value || homework.value?.status === 1) return ''
   const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return ''
   return `${dayLabel(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 })
 // Managing teachers annotate the tapped picture; others only view it full size.
@@ -325,7 +305,7 @@ const submitReview = async () => {
 <style>
 /* BaseDrawer teleports to <body>, so scoped :deep() rules never reach its container. */
 .drawer-overlay > .drawer-container.homework-detail-drawer { max-height: 92vh; }
-.drawer-overlay > .drawer-container.homework-detail-drawer .drawer-body { padding-top: 8px; }
+.drawer-overlay > .drawer-container.homework-detail-drawer .drawer-body { padding-top: 18px; }
 @media (min-width: 768px) {
   .drawer-overlay > .drawer-container.homework-detail-drawer { width: min(760px, calc(100vw - 48px)); }
 }
@@ -333,37 +313,21 @@ const submitReview = async () => {
 
 <style scoped>
 .content { display: flex; flex-direction: column; gap: 16px; }
-.detail-heading { padding: 0 2px; }
-.heading-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.detail-heading h2 { margin: 9px 0 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.35; color: var(--color-text-primary); }
-.heading-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--color-text-tertiary); }
-.subject-pill, .status-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--color-surface-subtle); color: var(--color-text-secondary); }
-.status-pill { border-radius: var(--radius-full); font-weight: 500; }
-.subject-pill.math, .subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.english, .subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
-.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
-.status-pill.status-1 { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
-.status-pill.status-2 { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.status-pill.status-3 { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.summary-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; margin: 0; padding: 12px 2px 0; border-top: 1px dashed var(--color-border); }
-.summary-row dt { font-size: 11px; color: var(--color-text-muted); }
-.summary-row dd { margin: 3px 0 0; font-size: 13px; color: var(--color-text-primary); overflow-wrap: anywhere; }
-.mono { font-family: var(--font-mono); }
+.detail-heading { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.detail-heading h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.45; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.heading-sub { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
+.assignment-section h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 .info-label { color: var(--color-text-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
-.info-block, .review-result { padding: 13px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.review-result { padding: 13px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
 .text, .state, .review-result { color: var(--color-text-secondary); white-space: pre-wrap; }
-.text { margin: 6px 0 0; font-size: 13px; line-height: 1.65; }
+.text { overflow-wrap: anywhere; margin: 6px 0 0; font-size: 13px; line-height: 1.65; }
 .state { margin: 0; font-size: 13px; }
-.student-note, .review-note { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12.5px; line-height: 1.6; }
-.student-note { border: 1px solid var(--color-accent-blue-border); background: var(--color-accent-blue-bg); color: var(--color-text-secondary); }
-.student-note b { color: var(--color-text-primary); }
-.review-note { border: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent); color: var(--color-text-tertiary); font-size: 12px; }
-.student-note svg, .review-note svg { flex: none; width: 14px; height: 14px; margin-top: 3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.section-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+.student-note { margin: 10px 0 0; font-size: 13px; line-height: 1.65; color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-note { margin: 0; color: var(--color-text-tertiary); font-size: 11.5px; line-height: 1.6; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 9px; }
 .section-head h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 .section-count { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+.submission-time { margin-left: auto; font-size: 11px; line-height: 1.6; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .section-hint { margin-left: auto; font-size: 11.5px; color: var(--color-text-muted); }
 .thumb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .thumb { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-surface); }
@@ -372,7 +336,7 @@ const submitReview = async () => {
 .review-result { display: flex; flex-direction: column; gap: 8px; }
 .review-result p { margin: 0; }
 .review-form { display: flex; flex-direction: column; gap: 12px; }
-.grade-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.grade-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
 .grade-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .grade-copy b { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
 .grade-copy small { font-size: 11.5px; color: var(--color-text-muted); }
@@ -385,7 +349,6 @@ const submitReview = async () => {
 @media (max-width: 600px) {
   .content { gap: 14px; }
   .detail-heading h2 { font-size: 19px; }
-  .summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .section-hint { display: none; }
 }
 </style>
