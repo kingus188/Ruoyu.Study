@@ -26,6 +26,7 @@ function harness({realEnums=false,realLogin=false}={}){
   if(name==='@/composables/useReanalyzePolling')return {useReanalyzePolling:()=>({onJobDone:()=>()=>{},loadActiveOnMount:async()=>{},getStatusForItem:()=>null})}
   if(name==='./useAuth')return {useAuth:()=>auth}
   if(name==='@/composables/useAuth')return {useAuth:()=>auth}
+  if(name==='./useHomework'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/composables/useHomework.ts','utf8')));return cache.get(name)}
   if(name.startsWith('@/composables/')){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/'+name.slice(2)+'.ts','utf8')));return cache.get(name)}
   if(name.endsWith('.vue'))return {default:{render:()=>null}}
   throw new Error('Unexpected import '+name)

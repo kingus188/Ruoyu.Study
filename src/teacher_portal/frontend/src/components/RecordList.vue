@@ -258,6 +258,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type HomeworkListItem, type StudentProgress, type TaskType } from '@/composables/useHomework'
+import { useNavBadges } from '@/composables/useNavBadges'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -288,12 +289,10 @@ const props = withDefaults(defineProps<{
   embedded: false,
 })
 
-// Tells the page a mistake or homework review finished, so navigation counts can refresh.
-const emit = defineEmits<{ reviewed: [] }>()
-
 const { isLoggedIn, students, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks, fetchHomeworkDetail, getStudentsProgress } = useHomework()
+const { publishReviewTotal, publishHomeworkSubmittedCount } = useNavBadges()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -575,6 +574,11 @@ const loadPendingItems = async (context: ListRequest) => {
       : null
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
+    // The page response already knows the whole queue size, so the review badge rides along
+    // instead of a separate pending-items?page=1&pageSize=1 round trip.
+    publishReviewTotal(typeof result.allSubjectsTotal === 'number'
+      ? result.allSubjectsTotal
+      : context.subject == null ? Number(result.total) || 0 : null)
   } else { throw new Error('List unavailable.') }
 }
 
@@ -681,6 +685,9 @@ const loadHomeworkRecords = async (context: ListRequest) => {
     }))
     totalCount.value = result.totalCount ?? 0
     totalPages.value = result.totalPages ?? 0
+    // The task list response carries status counts, so the submitted-homework badge rides along
+    // instead of a separate status=2&page=1&size=1 round trip.
+    publishHomeworkSubmittedCount(result.statusCounts ? Number(result.statusCounts[2]) || 0 : null)
 
     homeworkDetails.value = {}; homeworkProgress.value = {}
     void loadHomeworkExtras(context)
@@ -758,13 +765,13 @@ const openDetailPreview = (urls: string[], index: number) => {
 const handleReviewed = () => {
   showReviewDetail.value = false
   reviewDetailItemId.value = null
+  // The reloaded pending list publishes the fresh review-queue badge (useNavBadges).
   loadRecords()
-  emit('reviewed')
 }
 
 const handleHomeworkReviewed = () => {
+  // The reloaded task list publishes the fresh submitted-homework badge (useNavBadges).
   loadRecords()
-  emit('reviewed')
 }
 
 const handleViewProgress = (homeworkId: string, taskTitle = '') => {

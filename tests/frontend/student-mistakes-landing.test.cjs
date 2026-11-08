@@ -21,13 +21,18 @@ const settle = async () => { await new Promise(r => setImmediate(r)); await vue.
 const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] }, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
 
 function harness() {
-  const storage = new Map(), cache = new Map(), toasts = []
+  const storage = new Map(), cache = new Map(), toasts = [], requests = []
   const scope = vue.effectScope(), unlocks = []
-  const context = vm.createContext({ Response, AbortController, Error, URLSearchParams, atob, console,
+  const context = vm.createContext({ Response, AbortController, Error, URLSearchParams, URL, atob, FormData, console,
     setTimeout: () => 0, clearTimeout: () => {},
     window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { addEventListener: () => {}, removeEventListener: () => {} },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
-    fetch: async url => url.includes('check-teacher') ? json({ isTeacher: false }) : json(loginData),
+    fetch: async url => {
+      const target = String(url); requests.push(target)
+      if (target.includes('check-teacher')) return json({ isTeacher: false })
+      if (target.includes('/api/homework?')) return json({ success: true, data: { items: [], statusCounts: { 0: 3, 1: 2, 2: 1 }, pageMeta: { page: 1, size: 1, totalCount: 2, totalPages: 1 } } })
+      return json(loginData)
+    },
   })
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
     if (cache.has(filename)) return cache.get(filename)
@@ -35,12 +40,13 @@ function harness() {
     const code = ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', '"/"'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const resolve = name => {
       if (name === 'vue') return { ...vue, provide: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
-      if (name === '@/composables/useAuth' || name === './composables/useAuth') return load(path.join(frontend, 'src/composables/useAuth.ts'))
+      if (name === '@/composables/useAuth' || name === './composables/useAuth' || name.endsWith('/useAuth') || name === './useAuth') return load(path.join(frontend, 'src/composables/useAuth.ts'))
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => { unlocks.push(true) } }
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
+      if (name.startsWith('.')) return load(path.resolve(path.dirname(filename), name) + '.ts')
       throw new Error(`Unexpected import ${name}`)
     }
     vm.runInContext(`(function(require,exports){${code}\n})`, context)(resolve, exports)
@@ -58,7 +64,7 @@ function harness() {
     const render = load(filename + '.render', template.code).render
     return { ui, render: () => rendered(() => render({}, [], props, vue.proxyRefs(ui), {}, {})) }
   }
-  return { auth, toasts, unlocks, stop: () => scope.stop(),
+  return { auth, toasts, unlocks, requests, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
     card: (record, emit) => component(path.join(frontend, 'src/components/UploadRecordCard.vue'), vue.reactive({ record }), emit),
@@ -86,8 +92,8 @@ test('navigation has five destinations without 记录, and login lands on 错题
   const h = harness()
   try {
     const app = h.app()
-    assert.deepEqual(plain(app.ui.tabs.map(tab => tab.id)), ['tutor', 'mistakes', 'homework', 'daily', 'me'])
-    assert.deepEqual(plain(app.ui.tabs.map(tab => tab.label)), ['答疑', '错题', '作业', '日常', '我的'])
+    assert.deepEqual(plain(app.ui.tabs.value.map(tab => tab.id)), ['tutor', 'mistakes', 'homework', 'daily', 'me'])
+    assert.deepEqual(plain(app.ui.tabs.value.map(tab => tab.label)), ['答疑', '错题', '作业', '日常', '我的'])
     const shell = app.render().named('/PortalShell.vue')[0]
     assert.equal(shell.props.tabs.some(tab => tab.id === 'records' || tab.label === '记录'), false)
     assert.equal(app.render().named('/LoginLanding.vue').length, 1)
@@ -96,6 +102,32 @@ test('navigation has five destinations without 记录, and login lands on 错题
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
     assert.equal(app.render().named('/PortalShell.vue')[0].props['active-tab'], 'mistakes')
+  } finally { h.stop() }
+})
+
+test('the homework tab shows the pending-submission count as its badge', async () => {
+  const h = harness()
+  try {
+    await h.login(); await settle()
+    const app = h.app(); await settle()
+    const badge = () => app.ui.tabs.value.find(tab => tab.id === 'homework').badge
+    assert.equal(badge(), 2, 'login away from the homework page reads the pending count')
+    const query = new URL(h.requests.find(url => url.includes('/api/homework?')), 'http://fixture').searchParams
+    assert.equal(query.get('status'), '1'); assert.equal(query.get('size'), '1')
+    assert.equal(query.get('studentId'), 'fixture-student')
+
+    // On the homework page the badge comes from the mounted page's own list response, so a
+    // student change never triggers a second count query.
+    app.ui.activeTab.value = 'homework'
+    const countQueries = () => h.requests.filter(url => url.includes('/api/homework?') && new URL(url, 'http://fixture').searchParams.get('size') === '1').length
+    const before = countQueries()
+    h.auth.selectStudent({ id: 'fixture-student-2', name: 'Second', isDefault: false }); await settle()
+    assert.equal(countQueries(), before,
+      'the mounted homework page does not re-query the badge count on student changes')
+
+    // Sign-out always resets the badge so it never survives into the next session.
+    h.auth.logout(); await settle()
+    assert.equal(badge(), 0)
   } finally { h.stop() }
 })
 

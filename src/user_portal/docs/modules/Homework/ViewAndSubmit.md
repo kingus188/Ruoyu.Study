@@ -19,6 +19,12 @@ Homework list APIs exclude VocabularyPlan before counts and pagination, includin
 - 状态筛选为全部、待提交、已提交、已批阅。按钮数量来自整个日期范围内当前学生的状态计数，不是当前页的卡片数量；分组标题数量表示本页该组卡片数。不重复显示日期范围或总数汇总行。
 - 切换时间或状态回到第一页；翻页和提交后的刷新保留有效筛选。切换学生重置为最近 2 周和全部状态，关闭原学生详情；退出、切学生、重查和卸载取消旧请求并拒绝迟到结果。
 
+## 作业导航角标
+
+“作业”一级导航的数字红标提示需要提交的作业：数量是当前查询窗口内的待提交计数（`statusCounts[1]`），与页内“待提交”筛选按钮同源同义，含尚未首次打卡的周期任务（打卡任务首次提交前状态为待提交）。
+
+角标与列表往返合并，不产生重复查询：挂载的作业页在每次列表响应后发布 `statusCounts[1]`（`useHomeworkBadge` 单例），提交、翻页或筛选刷新后免费更新；旧服务响应缺少 `statusCounts` 时保持原值。登录或切换学生发生在其他一级页时，`GET /api/homework?studentId=&status=1&page=1&size=1`（默认最近两周窗口边界）补一次计数查询并读 `pageMeta.totalCount`；在作业页上发生时由列表重载发布，不再补查。退出登录立即归零；读取失败或为 0 时隐藏角标。
+
 ## 清单接口
 
 `GET /api/homework` 的参数和服务端过滤规则以 Homework 的[作业清单查询](../../../../services/ruoyu.homework/docs/modules/Homework/ListQuery.md)为准。前端发送 `studentId`、`createdFrom`、`createdBefore`、`page`、`size`，选中特定状态时增加 `status`，不发送 `subject`。
