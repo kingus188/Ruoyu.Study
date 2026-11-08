@@ -239,7 +239,7 @@ defineExpose({
 
 .calendar-weekdays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -253,7 +253,7 @@ defineExpose({
 
 .calendar-days {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -271,6 +271,7 @@ defineExpose({
   justify-content: center;
   gap: 2px;
   min-height: 40px;
+  min-width: 0;
 }
 
 .day-cell:hover:not(.disabled) {

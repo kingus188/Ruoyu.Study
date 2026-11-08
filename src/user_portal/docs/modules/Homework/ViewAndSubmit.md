@@ -58,9 +58,12 @@ responses fall back to `createdAt`. Cards keep check-in windows on a separate li
 
 Normal and check-in details display `attachments` independently of student
 submission images. The shared `HomeworkAttachments` component provides thumbnail
-grids, full-image preview and HTTP(S) links opening in a new tab with
+grids under “附件”, a separate “相关链接” group, full-image preview and HTTP(S) links opening in a new tab with
 `noopener noreferrer`. Missing/null collections in old data render no section.
 Teacher attachments are read-only for students and do not count toward submission
 image limits. Submitted tasks cannot be deleted by their teacher; updated
 instructions and attachments are visible on the next detail load. The contract
 is owned by [Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
+
+Presentation details, compact grading badges and fixed detail actions are defined
+in the [frontend spec](../../../frontend/docs/frontend-spec.md#homework-assignment-attachments).

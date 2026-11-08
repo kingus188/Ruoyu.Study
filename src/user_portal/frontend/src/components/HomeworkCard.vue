@@ -4,6 +4,7 @@
       <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
       <span v-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-pill">打卡任务</span>
       <span v-else class="hw-pill" :class="`status-${statusKey}`">{{ statusLabel }}</span>
+      <span v-if="item.homeworkType === 'Normal'" class="hw-pill grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
       <span class="hw-time">{{ headTime }}</span>
     </span>
 
@@ -34,8 +35,6 @@
     <template v-else>
       <span class="hw-sub">
         <span>{{ deadlineText }}</span>
-        <span>·</span>
-        <span>{{ gradingText }}</span>
         <span v-if="overdue" class="hw-pill warn small">已过截止</span>
       </span>
       <span v-if="scoreText" class="hw-score">
@@ -128,9 +127,9 @@ const overdue = computed(() => !!props.item.deadline && props.item.status !== 3 
 
 const gradingType = computed(() => props.item.gradingType ?? 'Points')
 const gradingText = computed(() => {
-  if (gradingType.value === 'Percentage') return '正确率（0–100%）'
-  if (gradingType.value === 'CommentOnly') return '仅评语，不打分'
-  return `分数制 · 满分 ${props.item.maxScore ?? 100} 分`
+  if (gradingType.value === 'Percentage') return '正确率'
+  if (gradingType.value === 'CommentOnly') return '仅评语'
+  return `${props.item.maxScore ?? 100} 分制`
 })
 
 const scoreText = computed(() => {
@@ -224,6 +223,7 @@ const handleClick = () => {
 
 .hw-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-bottom: 7px;

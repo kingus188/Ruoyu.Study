@@ -252,7 +252,7 @@ PortalShell（共享布局）
 
 列表上方只保留布置时间范围和“最近 2 周 / 最近一月”快捷按钮，默认包含今天的 14 个自然日，选定有效日期后自动更新，最多 90 天。没有学科筛选、错题页学科联动、独立查询按钮或重复日期/总数汇总行；状态按钮数量来自整个日期范围，分组数量来自当前页。筛选、授权、分页和过期请求隔离的完整契约见[查看与提交](../../docs/modules/Homework/ViewAndSubmit.md)。
 
-- 普通作业：“截止 今天/明天/M月D日 HH:mm（无截止为“不限截止”）· 评分方式”（分数制 · 满分 N 分 / 正确率（0–100%）/ 仅评语，不打分），未批阅且已过截止加“已过截止”；已批阅显示分数（正确率为 N%，分数制为 N / 满分 分，仅评语不显示数值）和批阅日期；底部为“尚未提交 / 已提交 N 张图片”与“去提交 / 查看详情”。
+- Normal homework shows a compact grading badge beside the subject/status: “N 分制” (including the maximum), “正确率” or “仅评语”. The deadline stays on its own metadata line; overdue unreviewed work keeps its warning. Reviewed cards show the actual numeric result and review date when available; CommentOnly never invents a score. The footer keeps submission counts and the submit/detail action. Missing legacy grading fields default to 100-point grading.
 - Check-in tasks show assignment time in the header and the task window on a separate
   line. They retain the “今天待打卡 / 今天已打卡” hint, the seven-day calendar ending
   today, completion counts and the “查看日历” action.
@@ -562,7 +562,20 @@ acceptance; see the [testing entry](../../../../tests/frontend/README.md#textboo
 
 ## Homework assignment attachments
 
-`HomeworkDetail` renders teacher images and links for both Normal homework and
-check-in tasks using shared `HomeworkAttachments`. They appear separately from
-student submissions, with image preview and safe HTTP(S) links. Old responses
-without attachments remain valid. See [Homework details](../../docs/modules/Homework/ViewAndSubmit.md#teacher-assignment-attachments).
+`HomeworkDetail` uses a 680px desktop drawer and a full-width mobile sheet. The
+title, subject/status and compact grading badge stay in the fixed header; Normal
+grading has no separate content section. The body contains the deadline, “作业要求”,
+teacher material, “我的提交” and the teacher review or check-in calendar. Submission,
+append and today's check-in actions remain in the footer while the body scrolls.
+CommentOnly reviews show the comment directly; missing numeric results stay empty
+and an actual zero is retained. No review panel appears without a comment or
+numeric result. Existing image limits and check-in rules apply; the seven calendar
+columns fit narrow screens without widening the drawer.
+
+Shared `HomeworkAttachments` labels images “附件” and links “相关链接”, with counts,
+contained image thumbnails, keyboard-accessible full-image preview, and labelled
+link rows. Named links show their host; long URLs wrap within two lines and retain
+the full destination in the link/title. Empty groups are hidden, including old
+responses without attachments. Teacher material stays separate from student
+submissions and safe HTTP(S) links open in a new tab. See
+[Homework details](../../docs/modules/Homework/ViewAndSubmit.md#teacher-assignment-attachments).

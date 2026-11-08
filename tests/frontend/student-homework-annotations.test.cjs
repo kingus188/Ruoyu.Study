@@ -86,6 +86,29 @@ function rendered(render) {
 const overlayAt = (preview, index, scale = 1) => collect(preview.children.overlay({ index, scale }))
   .filter(x => x?.type?.name?.endsWith('/HomeworkAnnotationOverlay.vue'))
 
+test('compact grading and review feedback retain legacy values without inventing missing scores', () => {
+  const h = harness()
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    for (const sample of [
+      { gradingType: undefined, maxScore: undefined, score: 0, badge: '100 分制', result: '得分：0 / 100 分' },
+      { gradingType: 'Points', maxScore: 120, gradeValue: 85.5, badge: '120 分制', result: '得分：85.5 / 120 分' },
+      { gradingType: 'Percentage', gradeValue: 0, badge: '正确率', result: '正确率：0%' },
+      { gradingType: 'Points', gradeValue: null, score: null, badge: '100 分制', result: '' },
+      { gradingType: 'CommentOnly', gradeValue: 99, reviewComments: '表达清楚。', badge: '仅评语', result: '' },
+    ]) {
+      detail.ui.homework.value = { ...reviewed, gradingType: sample.gradingType, maxScore: sample.maxScore,
+        detail: { imagePaths: [], gradeValue: sample.gradeValue, score: sample.score, reviewComments: sample.reviewComments } }
+      assert.equal(detail.ui.gradingDescription.value, sample.badge)
+      assert.equal(detail.ui.reviewResultText.value, sample.result)
+      const nodes = detail.render().nodes
+      const panel = nodes.find(node => node?.props?.class === 'detail-section review-section')
+      assert.equal(Boolean(panel), Boolean(sample.result || sample.reviewComments), 'empty feedback renders no panel')
+      assert.equal(nodes.filter(node => node?.props?.class === 'grading-badge').length, 1, 'the grading scheme is a single header badge')
+    }
+  } finally { h.stop() }
+})
+
 test('a reviewed picture shows the teacher annotations in the thumbnail and the full-size preview', async () => {
   const h = harness()
   try {
