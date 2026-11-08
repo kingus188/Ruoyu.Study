@@ -1,6 +1,9 @@
 using System.Security.Claims;
+using System.Net;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,6 +24,7 @@ internal static class ConsoleTestSession
 
     public static IServiceCollection AddConsoleTestSession(this IServiceCollection services)
     {
+        services.AddConsoleTestNetwork();
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, Handler>(SchemeName, null);
         services.PostConfigure<PolicySchemeOptions>(AdminConsoleDefaults.AuthenticationScheme, options =>
         {
@@ -28,6 +32,26 @@ internal static class ConsoleTestSession
             options.ForwardDefaultSelector = context => context.Request.Headers.ContainsKey(Header) ? SchemeName : real(context);
         });
         return services;
+    }
+
+    public static IServiceCollection AddConsoleTestNetwork(this IServiceCollection services)
+    {
+        services.PostConfigure<AdminConsoleOptions>(options => options.AllowedNetworks = ["192.168.0.0/16"]);
+        services.AddSingleton<IStartupFilter, TestNetwork>();
+        return services;
+    }
+
+    private sealed class TestNetwork : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, continuation) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Parse("192.168.50.10");
+                return continuation(context);
+            });
+            next(app);
+        };
     }
 
     public static HttpRequestMessage AsAdmin(this HttpRequestMessage request)

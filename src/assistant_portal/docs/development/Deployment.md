@@ -92,6 +92,15 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 
 Assistant Portal 不再接受 Ruoyu.Admin 的管理员令牌：只供 Ruoyu.Admin 调用的 `api/admin/*`（助教管理）端点、`IdentityService__AdminAudience` / `IdentityService__AdminApiStrictAudience` 部署输入（`IDENTITY_ADMIN_APP_ID` / `IDENTITY_ADMIN_API_STRICT`）已按 [ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md) 第 3 步删除。助教管理在本 Portal 的管理端完成（[AdminConsole](../modules/AdminConsole.md)），它用自己的会话 Cookie，不经 Bearer。教师侧 `/api/admin/vocabulary/*` 等路由是教师业务端点，不属于管理员接口。
 
+## Console client networks (IKTPSM)
+
+The console is closed until both the API and every Web proxy hop explicitly allow the administrator's originating network. Ordinary Portal routes are unaffected. See the shared [network boundary contract](../../../ruoyu.common/docs/bff-shared/AdminConsole.md#network-boundary) for proxy trust and failure semantics.
+
+- API: set `ASSISTANT_CONSOLE_ALLOWED_NETWORKS=192.168.50.0/24,fd12:3456::/48` in the deployment environment, substituting the actual client CIDRs. `assistant_portal/start-api.sh` and the deployment caller pass this as indexed `AdminConsole__AllowedNetworks__0`, `AdminConsole__AllowedNetworks__1`, etc. Direct container configuration uses the indexed keys. An empty or invalid list denies every console API/login request with `503 sign_in_unavailable`; a missing network never stops ordinary Portal startup. Restart the API after changes.
+- Web: add those client CIDRs with value `1` inside the existing `geo $console_client_allowed` block in `conf/nginx.conf` (or `frontend/nginx.conf` when using the image configuration). For example, `192.168.50.0/24 1;`. The repository defaults to no allowed client networks and returns `403` with `no-store`. Keep the API upstream address, run `nginx -t`, and recreate Web to rebind the updated file. Do not mistake the block's trusted `proxy` ranges for client permissions.
+- Edge: configure the same client permissions on User Web when it forwards staff console paths, as well as the relevant staff Web. The outer ingress must set `X-Forwarded-For $remote_addr`; private internal hops append with `$proxy_add_x_forwarded_for`. Direct API ports and internal Web hops remain behind this trusted network boundary.
+- Rollout: existing consoles will be unavailable until both layers are configured. From an allowed network verify the console document and hosted login; from a denied network verify Web `403`, and API `503` where directly reachable for validation. A signed-in administrator must still be denied from a disallowed network.
+
 ## 部署顺序
 
 ```
@@ -110,7 +119,8 @@ and recreate Assistant Web to rebind the file. The console index uses `root` wit
 500 on nginx 1.30 even when `nginx -t` passes. Run the
 [staff console HTTP regression](../../../../tests/integration/docs/pre-commit-check.md#staff-console-http-regression)
 before rollout, then check `/assistant/console/` through the deployed public entry
-for HTTP 200, the console document and its `no-store`/`DENY` headers.
+from an explicitly allowed client network for HTTP 200, the console document and its
+`no-store`/`DENY` headers; a denied client must receive 403.
 
 部署完成后的服务存活、认证和跨服务业务验证统一见 [`docs/deploy-test/`](../../../../docs/deploy-test/README.md)。生产同构 E2E case 见 [`tests/e2e/`](../../../../tests/e2e/README.md)。
 

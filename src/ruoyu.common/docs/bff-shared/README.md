@@ -10,7 +10,7 @@
 | `Ruoyu.Study.MistakeUploadBff.Shared` | `src/Ruoyu.Study.MistakeUploadBff.Shared/` | user_portal, teacher_portal, assistant_portal | 图片上传 / 上传记录管理 / 学生待处理端点 |
 | `Ruoyu.Study.PortalAuthBff.Shared` | `src/Ruoyu.Study.PortalAuthBff.Shared/` | user_portal, teacher_portal, assistant_portal | Portal 认证 / 学生 / 枚举 / SSO 等公共端点 |
 | `Ruoyu.Study.MistakeBff.HttpClients` | `src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/` | 三个 BFF 共享库及 Portal Controller | 共享 Student / Mistake HTTP Client 与 DTO |
-| `Ruoyu.Study.AdminConsole.Shared` | `src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/` | user_portal | Portal 管理端的 SignaCore 管理员托管登录与 `AdminConsole` 授权策略（ADR-0030） |
+| `Ruoyu.Study.AdminConsole.Shared` | `src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/` | user_portal, teacher_portal, assistant_portal | Portal console network boundary, SignaCore administrator hosted login and `AdminConsole` authorization policy (ADR-0030) |
 | `Ruoyu.Study.Ai.Shared` | `src/Ruoyu.Study.Ai.Shared/` | mistake（原 doclibrary 已迁出为 Doctheca，ADR-0012） | OpenAI 兼容 API 客户端、SSE 流式读取器、ApiKey 脱敏 |
 
 ## 文档入口

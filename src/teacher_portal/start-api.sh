@@ -17,7 +17,20 @@ echo "Using Teacher Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_AP
 # Administration console (ADR-0030): its own SignaCore application, with its callback under
 # /teacher/api/console/auth/callback. All values are optional; without a client the Portal
 # starts and the console says sign-in is unavailable.
+# Without an explicit client network allowlist, all console endpoints remain unavailable.
 console_args=()
+# Comma-separated CIDRs become the standard indexed .NET configuration keys.
+# Preserve empty/invalid elements so the backend rejects the entire malformed allowlist.
+if [ -n "${TEACHER_CONSOLE_ALLOWED_NETWORKS:-}" ]; then
+    console_network_input="${TEACHER_CONSOLE_ALLOWED_NETWORKS}"
+    console_network_index=0
+    while [[ "$console_network_input" == *,* ]]; do
+        console_args+=(-e "AdminConsole__AllowedNetworks__${console_network_index}=${console_network_input%%,*}")
+        console_network_input="${console_network_input#*,}"
+        console_network_index=$((console_network_index + 1))
+    done
+    console_args+=(-e "AdminConsole__AllowedNetworks__${console_network_index}=${console_network_input}")
+fi
 if [ -n "${TEACHER_CONSOLE_CLIENT_ID:-}" ]; then
     : "${TEACHER_CONSOLE_CLIENT_SECRET:?TEACHER_CONSOLE_CLIENT_SECRET is required with TEACHER_CONSOLE_CLIENT_ID}"
     : "${TEACHER_CONSOLE_REDIRECT_URI:?TEACHER_CONSOLE_REDIRECT_URI is required with TEACHER_CONSOLE_CLIENT_ID}"

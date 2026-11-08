@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Net;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -31,13 +32,17 @@ internal sealed class ConsoleHost : IAsyncDisposable
     internal FakeAuthority Authority { get; } = new();
 
     /// <param name="pathBase">The public prefix the Portal is served under, as Teacher Portal's <c>/teacher</c>.</param>
-    internal static async Task<ConsoleHost> StartAsync(bool configured = true, string pathBase = "")
+    internal static async Task<ConsoleHost> StartAsync(bool configured = true, string pathBase = "",
+        string[]? allowedNetworks = null, string? remoteAddress = "192.168.50.10", bool useMiddleware = true)
     {
         var portal = pathBase.Length == 0 ? Portal : Portal with { LandingPath = pathBase + "/console/", PathBase = pathBase };
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         var settings = new Dictionary<string, string?> { ["IdentityService:Authority"] = FakeAuthority.Issuer };
+        var networks = allowedNetworks ?? ["192.168.0.0/16"];
+        for (var index = 0; index < networks.Length; index++)
+            settings[$"AdminConsole:AllowedNetworks:{index}"] = networks[index];
         if (configured)
         {
             settings["AdminConsole:ClientId"] = FakeAuthority.ClientId;
@@ -58,7 +63,12 @@ internal sealed class ConsoleHost : IAsyncDisposable
 
         var app = builder.Build();
         host = new ConsoleHost(app, pathBase);
-        app.UseAdminConsole();
+        app.Use((context, next) =>
+        {
+            context.Connection.RemoteIpAddress = remoteAddress is null ? null : IPAddress.Parse(remoteAddress);
+            return next(context);
+        });
+        if (useMiddleware) app.UseAdminConsole();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapAdminConsoleAuth();

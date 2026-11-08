@@ -49,6 +49,18 @@ class AssistantConsoleInput(unittest.TestCase):
         for value in self.console(args):
             self.assertEqual("-e", args[args.index(value) - 1])
 
+    def test_networks_become_indexed_settings_without_implicit_defaults(self):
+        for value, expected in [("192.168.0.0/16,fd12:3456::/48", ["192.168.0.0/16", "fd12:3456::/48"]),
+                                ("192.168.0.0/16,,", ["192.168.0.0/16", "", ""]),
+                                ("invalid", ["invalid"]), ("", [])]:
+            with self.subTest(value=value):
+                result, args = self.run_start({"ASSISTANT_CONSOLE_ALLOWED_NETWORKS": value})
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual([f"AdminConsole__AllowedNetworks__{i}={cidr}" for i, cidr in enumerate(expected)],
+                                 self.console(args))
+                for setting in self.console(args):
+                    self.assertEqual("-e", args[args.index(setting) - 1])
+
     def test_half_configured_console_fails_before_docker_run(self):
         result, args = self.run_start({"ASSISTANT_CONSOLE_CLIENT_ID": "assistant-console", "ASSISTANT_CONSOLE_CLIENT_SECRET": SECRET})
         self.assertNotEqual(0, result.returncode)

@@ -14,6 +14,7 @@ internal static class AdminConsoleResponses
 
     private static string Message(string errorCode) => errorCode switch
     {
+        "sign_in_unavailable" => "管理端暂不可用",
         "unauthorized" => "请先以管理员身份登录",
         "csrf_invalid" => "页面已过期，请刷新后重试",
         _ => "没有管理员权限"
