@@ -35,39 +35,46 @@ routes above directly through `useAuth.apiFetch`, without loading or creating
 a vocabulary plan. Students browse, read-only, every document with audio and
 pick texts themselves. Books are radio cards (server title order) showing
 subject, grade and recording count; a single book opens by itself. Each
-top-level node (Unit) is a card in directory order whose header plays the
-whole Unit and whose chips play one Section (deeper levels are indented
-chips). Every node shows its subtree recording count; “Unit 3 Title” style
-names show the label large and the title underneath. A selected node's playlist
-is its own recordings followed by each descendant's, in directory order (a
-Unit plays its Sections); rows from a descendant name their node. Recordings
-keep server order within a node and show the file name without its extension.
+top-level node (Unit) is a card in directory order whose header starts the
+whole Unit at its first recording and whose chips start at a Section's first
+recording (deeper levels are indented chips). Every node shows its subtree
+recording count; “Unit 3 Title” style names show the label large and the
+title underneath. The playback queue is always the enclosing top-level Unit,
+in directory order: the Unit's own recordings, then each descendant's,
+depth-first. The playlist shows that whole Unit queue whichever node started
+it; rows from a descendant name their node. Recordings keep server order
+within a node and show the file name without its extension.
 Loading, empty content and request failures are separate states. Missing
 content (404), authorization failures and temporary dependency failures
 (503) offer selection or retry, without treating an error as an empty
 directory.
 
-Continuous playback (“自动连播”) is on by default. Choosing a node starts its
-first recording and each ended recording starts the next one in the playlist;
-after the last one playback stops with “这篇课文的录音已全部播完” and never
-moves to another node by itself. Turning it off restores manual playback:
-choosing a node only lists it, and a recording ends without starting another.
-Each recording still requests its own playback link when it starts. The
-native `HTMLAudioElement` provides play, pause, stop, seek, speeds
-0.75/1/1.25/1.5/2 (default 1) and single-track loop (default off; it repeats
-the current recording instead of advancing). Explicit previous/next walk the
-playlist and then the neighbouring nodes in directory order, without
-wrapping; going back lands on the neighbour's own last recording. Duration
-comes from media metadata; before it arrives the player shows `--:--`.
-Controls use native labeled buttons, selects, checkboxes and range input,
-with visible keyboard focus.
+Continuous playback (“自动连播”) is on by default and loops the top-level
+Unit. With it on, choosing a Unit card starts the Unit's first recording, a
+Section chip starts that Section's first recording, and clicking an individual
+recording starts that recording. Each ended recording starts the next one in
+the Unit queue, and after the Unit's last recording playback wraps to its
+first and continues until the student pauses, stops or leaves; it never moves
+to another Unit. Turning it off restores manual playback: choosing a node only
+lists the Unit queue, and a recording ends without starting another.
+“单曲循环” (single-track loop, default off) repeats the current recording
+through the native loop behavior and overrides the Unit advance while it is
+on. Each recording still gets its own playback link. The native
+`HTMLAudioElement` provides play, pause, stop, seek and speeds
+0.75/1/1.25/1.5/2 (default 1). Explicit previous/next walk the Unit queue and
+wrap at both ends; they are disabled only when the queue has at most one
+recording, and no action crosses into another Unit. Duration comes from media
+metadata; before it arrives the player shows `--:--`. Controls use native
+labeled buttons, selects, checkboxes and range input, with visible keyboard
+focus.
 
 The last explicit choice (book, and lesson if any) is remembered per student
 in this browser's `localStorage` under `textbookAudio:lastChoice:{studentId}`
-as document and node IDs only. Opening 听课文 reopens that book and lesson and,
-while continuous playback is on, starts playing it without another choice.
-A remembered book or lesson that no longer exists is forgotten (a missing
-lesson keeps the book). Other devices and cleared site data start fresh.
+as document and node IDs only. Opening 听课文 reopens that book and lesson;
+while continuous playback is on, playback starts at the remembered node's
+first recording without another choice and then loops the Unit. A remembered
+book or lesson that no longer exists is forgotten (a missing lesson keeps the
+book). Other devices and cleared site data start fresh.
 
 One shared, page-level media element plays every recording. The tap that
 opens 听课文 (its module card, or the 日常 tab when 听课文 is the open module),
@@ -77,18 +84,24 @@ Safari in particular) allow the later, network-delayed resumed or first
 recording and every continued one. If a browser still refuses, the player
 shows “点击「播放」开始收听”.
 
-While a recording plays, the next recording's link is fetched in advance.
+While a recording plays, the next recording's link is fetched in advance,
+including the Unit's first recording as the wrap target after the last one.
 When the recording ends, the ended event switches the same element to that
 link and calls `play()` at once, with nothing awaited, so playback continues
 on a locked screen where the page would otherwise be suspended before a new
-network request finished. A missing, failed or soon-expiring (under 10 s)
-prefetched link falls back to fetching it as before. The Media Session API
-shows the recording, lesson path and book on the lock screen and maps its
-play, pause, previous, next and seek controls to the player; leaving clears it.
+network request finished. A long recording refreshes that prefetched link
+when it is within 60 s of expiry, retrying at most every 30 s, so a slow or
+lengthy recording still switches at once. A missing, failed or soon-expiring
+(under 10 s) prefetched link falls back to fetching it as before. The Media
+Session API shows the recording, lesson path and book on the lock screen and
+maps its play, pause, previous, next (wrapping inside the Unit) and seek
+controls to the player; leaving clears it.
 
 After a lesson is chosen or resumed, the picker folds into one line with the
 book, the lesson path and “更换”; the playlist follows and, below 768 px, a
-compact player stays docked above the tab bar.
+compact player stays docked above the tab bar. Reopening the picker keeps it
+open through later playback advances, and the picker marks the node of the
+recording that is currently playing.
 
 The current playback attempt can renew once when a link is already expired
 or the native player reports a network error. A link must identify the
@@ -101,7 +114,7 @@ visible and needs another click, without renewal or a false playing state.
 Other media failures remain visible and retryable; a new explicit click
 starts a new attempt. There is no background retry.
 
-Listening is measured per independent pass as played content time, without dividing by speed. Seeks add no skipped content; unique coverage is tracked for short recordings. Each loop closes a pass and starts another. The browser registers zero progress at `PUT /api/textbook-audio/listening-passes/{id}` before cumulative updates. The server owns date, effectiveness and check-in; the shared calendar requests these values after successful progress and periodically while visible. Clicking a day lists only effective passes, each separately. Reports remain best effort and use keepalive on leaving. The Student listening-calendar document owns the complete contract.
+Listening is measured per independent pass as played content time, without dividing by speed. Seeks add no skipped content; unique coverage is tracked for short recordings. Each recording start begins a pass; each loop wrap (single-track loop or Unit advance) closes the current pass and starts another, so one Unit loop iteration yields one pass per recording, including the wrap back to the Unit's first. A pass reports the top-level Unit as its scope node, so recordings from later Sections of the loop are accepted. The browser registers zero progress at `PUT /api/textbook-audio/listening-passes/{id}` before cumulative updates. The server owns date, effectiveness and check-in; the shared calendar requests these values after successful progress and periodically while visible. Clicking a day lists only effective passes, each separately. Reports remain best effort and use keepalive on leaving. The Student listening-calendar document owns the complete contract.
 
 Document/node/recording changes, student changes, module or page changes,
 logout and unmount invalidate owned requests and callbacks before aborting
@@ -137,18 +150,21 @@ For the frontend, run `npm ci` and `npm run build` in `frontend/`, then
 `node --test tests/frontend/textbook-audio.test.cjs` from the repository root.
 The focused tests execute the production composable and compile/render the
 actual Vue component with controlled HTTP and Audio substitutes. They cover
-the document/tree/node selection and player event model, Unit/Section
-playlists, continuous playback and its stop, manual mode, the remembered choice and resume, link prefetch and the
-gapless switch in the ended event, Media Session controls, listening measurement and reporting, the shared element
-and its tap unlock, cross-node order, strict link validation, one renewal,
+the document/tree/node selection and player event model, the Unit playback
+queue started from a Unit, a Section or one recording, continuous Unit
+playback and its wrap loop, manual mode, the remembered choice and resume,
+link prefetch including the wrap target and its expiry refresh, the gapless
+switch in the ended event, Media Session controls, listening measurement and
+reporting with the Unit as pass scope, the shared element and its tap unlock,
+previous/next wrapping inside the Unit, strict link validation, one renewal,
 latest intent/seek, stale responses/events, failures, labels and media release.
 Keep existing vocabulary-learning and login regressions passing.
 
 With the existing external Playwright runtime available,
 `node tests/frontend/textbook-audio.browser.cjs` serves the actual production
 build on a dynamic loopback port and runs native Chromium media, continuous
-Section/Unit playback, the folded phone outline with its docked player, and
-desktop viewport checks. The generated tone's provenance is in
+Unit playback with its wrap loop, the folded phone outline with its docked
+player, and desktop viewport checks. The generated tone's provenance is in
 `tests/frontend/fixtures/textbook-audio/README.md`. Set
 `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to retain rendered screenshots. The standalone
 fixture and controls are described in the [frontend testing entry](../../../../tests/frontend/README.md#textbook-audio).

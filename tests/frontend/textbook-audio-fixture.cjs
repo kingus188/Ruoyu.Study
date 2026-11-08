@@ -7,6 +7,8 @@ const userInfo = { userId: 'fixture-account', username: 'fixture-account', authM
 const documents = [{ id: 'aaaaaaaa-0000-4000-8000-000000000001', title: '教材甲 · 纯录音', subject: '英语', grade: '七年级', audioCount: 3 },
   { id: 'aaaaaaaa-0000-4000-8000-000000000002', title: '教材乙', subject: null, grade: null, audioCount: 1 }]
 const node = (id, name, path, audioCount, children = []) => ({ id, levelName: children.length ? 'Unit' : 'Section', name, path, audioCount, children })
+// One Unit with two Sections: selecting any of them loads the whole Unit queue in directory order,
+// and continuous playback wraps from 录音 3 back to 第一段 · 问候与介绍.
 const structure = [node('bbbbbbbb-0000-4000-8000-000000000001', 'Unit 1 问候', 'Unit 1 问候', 0, [
   node('bbbbbbbb-0000-4000-8000-000000000002', 'Section A', 'Unit 1 问候 > Section A', 2),
   node('bbbbbbbb-0000-4000-8000-000000000003', 'Section B', 'Unit 1 问候 > Section B', 1)])]
@@ -39,6 +41,7 @@ function createFixture() {
       if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 3, label: '英语' }], grades: [] }); return }
       if ((url.pathname.startsWith('/api/textbook-audio/listening/') || url.pathname.startsWith('/api/textbook-audio/listening-passes/')) && req.method === 'PUT') {
         // Listening reports (ADR-0022): record session, bearer presence and the cumulative body.
+        // A Unit run keeps scopeNodeId = the Unit while nodeId = the Section of each recording.
         let raw = ''; for await (const chunk of req) raw += chunk
         listening.push({ session: url.pathname.split('/').pop(), studentId: url.searchParams.get('studentId'), authorization: !!req.headers.authorization, ...JSON.parse(raw) })
         res.writeHead(204).end(); return

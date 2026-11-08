@@ -5,6 +5,11 @@ const fixture = createFixture(), errors = []
 let browser, base, assertions = 0
 const check = (value, description) => { assert.ok(value, description); assertions++ }
 async function control(values) { await fetch(base + '/__control', { method: 'POST', body: JSON.stringify(values) }) }
+// Continuous playback runs the whole Unit queue, wrapping from its last recording to its first.
+const firstRecording = '第一段 · 问候与介绍', secondRecording = '第二段 · 课堂对话', lastRecording = '录音 3'
+const links = () => fixture.requests.filter(row => row.path.endsWith('/playback')).length
+const recordingIds = () => fixture.requests.filter(row => row.path.endsWith('/playback')).map(row => row.path.split('/')[6])
+const finishedText = '这篇课文的录音已全部播完'
 async function open(width, height) {
   const page = await browser.newPage({ viewport: { width, height } })
   page.on('pageerror', error => errors.push(error.message))
@@ -40,7 +45,15 @@ async function choose(page, name) {
   if (await reopen.isVisible()) await reopen.click()
   await node(page, name).click()
 }
-const links = () => fixture.requests.filter(row => row.path.endsWith('/playback')).length
+// The player heading names the recording that is loading or playing; wait for a specific recording.
+async function waitHeading(page, text) {
+  await page.waitForFunction(value => (document.querySelector('.player-title h3')?.textContent ?? '').includes(value), text)
+}
+// A continuous Unit run is one loop: wait until the last recording played, then until the first plays again.
+async function waitUnitWrap(page) {
+  await waitHeading(page, lastRecording)
+  await waitHeading(page, firstRecording)
+}
 async function noOverflow(page) {
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.portal-view').scrollWidth <= document.querySelector('.portal-view').clientWidth + 1), 'no document/content horizontal overflow')
 }
@@ -52,6 +65,7 @@ async function screenshot(page, name) {
 (async () => {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${fixture.server.address().port}`
   browser = await chromium.launch({ headless: true })
+  const unit = fixture.structure[0], [sectionA, sectionB] = unit.children
   for (const [width, height] of [[360, 800], [390, 844], [1440, 900]]) {
     await control({ reset: true })
     const page = await open(width, height), phone = width < 768
@@ -83,20 +97,21 @@ async function screenshot(page, name) {
     })
     check(decoded.duration >= 0.49 && decoded.duration < 0.6 && decoded.sampleRate >= 44100 && decoded.channels === 1, 'Chromium decodes the synthetic MP3')
 
-    // Selecting a Section plays all of its recordings in order and stops after the last one.
+    // Selecting a Section plays the whole enclosing Unit from that Section's first recording, then loops.
     await choose(page, 'Section A')
-    await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
-    check(await page.locator('.audio-track').count() === 2, 'selected node lists its two recordings')
-    check(JSON.stringify(await page.locator('.audio-track strong').allTextContents()) === JSON.stringify(['第一段 · 问候与介绍', '第二段 · 课堂对话']), 'server order, file names without extension')
-    check(links() === 2, 'continuous playback requests each recording once and stays inside the node')
+    await waitHeading(page, firstRecording)
+    await page.locator('.audio-track').first().waitFor()
+    check(await page.locator('.audio-track').count() === 3, 'a Section lists all three recordings of its Unit')
+    check(JSON.stringify(await page.locator('.audio-track strong').allTextContents()) === JSON.stringify([firstRecording, secondRecording, lastRecording]), 'server order, file names without extension')
+    check(JSON.stringify(await page.locator('.track-copy small').allTextContents()) === JSON.stringify(['Section A', 'Section A', 'Section B']), 'Unit rows name the Section of each recording')
+    await waitUnitWrap(page)
+    check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a continuous Unit loop never reports that the recordings are finished')
+    check(await page.locator('.audio-track.selected strong').innerText() === firstRecording, 'the loop wraps from the last Unit recording to the first')
+    check(await node(page, 'Section A').getAttribute('aria-pressed') === 'true', 'the picker highlights the Section of the playing recording')
+    check(await page.locator('.audio-track').count() === 3, 'the playlist keeps the whole Unit while it loops')
     check(await page.evaluate(() => window.__nativeAudio.length === 1 && new URL(window.__nativeAudio[0].src).origin === location.origin && window.__nativeAudio[0].crossOrigin === null), 'one shared native element plays every recording through the same-origin relay')
-    check(await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).count() === 1, 'the last recording stays selected after the run')
-    // The closing report of the last recording may still be in flight when the text appears.
-    for (let wait = 0; wait < 40 && new Set(fixture.listening.filter(row => row.completed).map(row => row.session)).size < 2; wait++) await page.waitForTimeout(50)
-    const sessions = new Map(fixture.listening.map(row => [row.session, row]))
-    check(sessions.size === 2 && [...sessions.values()].every(row => row.authorization && row.studentId === fixture.students[0].id && row.scopeNodeId === row.nodeId
-      && row.listenedMs > 0 && row.listenedMs <= 1500 && row.completed === true && row.durationMs > 0) && new Set([...sessions.values()].map(row => row.visitId)).size === 1,
-      `each played recording reports actual listening with the student's bearer in one visit ${JSON.stringify([...sessions.values()])}`)
+    const sectionIds = recordingIds().slice(0, 3)
+    check(new Set(sectionIds).size === 3 && recordingIds().every(id => sectionIds.includes(id)), 'continuous playback requests only the three recordings of the Unit')
     check(await page.locator('.outline-summary').isVisible() && !(await page.locator('.audio-picker').isVisible())
       && (await page.locator('.summary-copy').innerText()).includes('Unit 1 问候 > Section A'), 'the picker folds into the current-lesson line')
     if (phone) {
@@ -106,11 +121,21 @@ async function screenshot(page, name) {
       })
       check(layout.firstVisible && layout.playerVisible && layout.sticky, `the playlist and the bottom-docked player are on screen ${JSON.stringify(layout)}`)
     }
+    // Listening reports are per recording and scoped to the Unit, never to the Section that owns it.
+    for (let wait = 0; wait < 100 && new Set(fixture.listening.filter(row => row.completed).map(row => row.audioId)).size < 3; wait++) await page.waitForTimeout(50)
+    const completed = new Map(fixture.listening.filter(row => row.completed).map(row => [row.audioId, row]))
+    check(completed.size === 3 && sectionIds.every(id => completed.has(id)), 'each played recording reports one completed pass')
+    check([...completed.values()].every(row => row.authorization && row.studentId === fixture.students[0].id && row.scopeNodeId === unit.id
+      && row.listenedMs > 0 && row.listenedMs <= 1500 && row.durationMs > 0), `each pass reports actual listening scoped to the Unit ${JSON.stringify([...completed.values()])}`)
+    check(completed.get(sectionIds[0]).nodeId === sectionA.id && completed.get(sectionIds[1]).nodeId === sectionA.id
+      && completed.get(sectionIds[2]).nodeId === sectionB.id, 'the report nodeId names the Section of each recording')
+    check(new Set([...completed.values()].map(row => row.visitId)).size === 1, 'one visit covers the whole Unit run')
     await noOverflow(page); await screenshot(page, `textbook-${width}-continuous`)
 
-    // Manual mode: with continuous playback off, recordings play one at a time.
+    // Manual mode: with continuous playback off, recordings play one at a time; next/previous wrap inside the Unit.
     await page.getByLabel('自动连播', { exact: true }).uncheck()
-    const first = page.getByRole('button', { name: '播放 第一段 · 问候与介绍', exact: true })
+    await page.getByRole('button', { name: '停止', exact: true }).click()
+    const first = page.getByRole('button', { name: '播放 ' + firstRecording, exact: true })
     await first.focus(); await page.keyboard.press('Enter')
     await page.waitForFunction(() => window.__nativeAudio[0]?.readyState >= 1 && /问候与介绍/.test(document.querySelector('.player-title h3')?.textContent ?? ''))
     await page.getByRole('button', { name: '暂停', exact: true }).click()
@@ -130,35 +155,44 @@ async function screenshot(page, name) {
     await page.getByRole('button', { name: '播放', exact: true }).click()
     await page.waitForFunction(() => window.__nativeAudio[0].ended)
     check(links() === manual, 'with continuous playback off, ended does not advance or renew')
-    check(await page.getByRole('button', { name: '上一首', exact: true }).isDisabled(), 'first track has no predecessor')
-    await page.getByRole('button', { name: '下一首', exact: true }).click()
-    await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).waitFor()
-    await page.waitForFunction(() => window.__nativeAudio[0].readyState >= 1 && window.__nativeAudio[0].src.includes('00000000002'))
-    check(await page.evaluate(() => window.__nativeAudio.length === 1), 'the next recording reuses the same native element')
-    await page.getByRole('button', { name: '暂停', exact: true }).click()
-    await page.getByRole('button', { name: '下一首', exact: true }).click()
-    await page.getByRole('heading', { name: '录音 3', exact: true }).waitFor()
-    check(await page.locator('.audio-track').count() === 1 && await node(page, 'Section B').getAttribute('aria-pressed') === 'true', 'next crosses to the next node in directory order')
-    check(await page.getByRole('button', { name: '下一首', exact: true }).isDisabled(), 'last track has no successor')
+    // The manual controls walk the same Unit queue and wrap at both ends.
     await page.getByRole('button', { name: '上一首', exact: true }).click()
-    await page.getByRole('heading', { name: '第二段 · 课堂对话', exact: true }).waitFor()
-    check(await page.locator('.audio-track').count() === 2, 'previous returns to the last track of the previous node')
+    await waitHeading(page, lastRecording)
+    check(await node(page, 'Section B').getAttribute('aria-pressed') === 'true', 'previous wraps from the first Unit recording to its last')
+    await page.getByRole('button', { name: '下一首', exact: true }).click()
+    await waitHeading(page, firstRecording)
+    await page.getByRole('button', { name: '下一首', exact: true }).click()
+    await waitHeading(page, secondRecording)
+    await page.getByRole('button', { name: '下一首', exact: true }).click()
+    await waitHeading(page, lastRecording)
+    check(await node(page, 'Section B').getAttribute('aria-pressed') === 'true', 'next crosses from Section A into Section B inside the Unit')
+    await page.getByRole('button', { name: '下一首', exact: true }).click()
+    await waitHeading(page, firstRecording)
+    check(await page.locator('.audio-track').count() === 3, 'next wraps from the last Unit recording to the first')
     await page.getByRole('button', { name: '停止', exact: true }).click()
     check(await page.evaluate(() => window.__nativeAudio.every(audio => !audio.getAttribute('src') && audio.paused)), 'stop clears the native media source')
 
-    // A Unit plays its Sections as one run.
+    // A Unit selection plays the same queue and loops it too.
     await page.getByLabel('自动连播', { exact: true }).check()
     const beforeUnit = links()
     await choose(page, 'Unit 1 问候')
-    await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
-    check(await page.locator('.audio-track').count() === 3 && links() === beforeUnit + 3, 'a Unit plays all three recordings of its Sections')
+    await waitHeading(page, firstRecording)
+    await page.locator('.audio-track').first().waitFor()
+    check(await page.locator('.audio-track').count() === 3 && links() > beforeUnit, 'a Unit plays all three recordings of its Sections')
     check(JSON.stringify(await page.locator('.track-copy small').allTextContents()) === JSON.stringify(['Section A', 'Section A', 'Section B']), 'Unit rows name the Section of each recording')
-    // Leaving and coming back reopens the remembered Unit and plays it without another choice.
+    await waitUnitWrap(page)
+    check(await page.locator('.audio-track.selected strong').innerText() === firstRecording, 'a Unit run wraps instead of stopping')
+    check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a continuous Unit run never reports that the recordings are finished')
+    // Leaving and coming back reopens the remembered Unit and keeps it looping without another choice.
     const beforeResume = links()
     await page.getByRole('button', { name: '我的', exact: true }).click()
     await page.getByRole('button', { name: '日常', exact: true }).click()
-    await page.getByText('这篇课文的录音已全部播完', { exact: true }).waitFor()
-    check(links() === beforeResume + 3 && (await page.locator('.summary-copy').innerText()).includes('Unit 1 问候'), 'returning resumes and plays the remembered Unit')
+    await page.locator('.outline-summary').waitFor()
+    await waitHeading(page, firstRecording)
+    await waitUnitWrap(page)
+    check(links() > beforeResume, 'returning resumes and keeps playing the remembered Unit')
+    check((await page.locator('.summary-copy').innerText()).includes('Unit 1 问候'), 'the remembered Unit reopens in the current-lesson line')
+    check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a resumed Unit run keeps looping')
     check(await page.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith('textbookAudio:lastChoice:') && !value.includes('token'))), 'only the choice, never a link, is stored')
     await page.getByLabel('自动连播', { exact: true }).uncheck()
 
@@ -189,5 +223,5 @@ async function screenshot(page, name) {
     await page.close()
   }
   check(errors.length === 0, errors.join('\n'))
-  console.log(`Textbook audio: 3 real Chromium viewport flows, ${assertions} assertions; native MP3 decode, continuous Section/Unit playback, phone layout, play/pause/seek/speed/loop, no unhandled browser errors.`)
+  console.log(`Textbook audio: 3 real Chromium viewport flows, ${assertions} assertions; native MP3 decode, continuous Unit loop from a Section and a Unit, wrap and listening reports, phone layout, manual play/pause/seek/speed/loop, next/previous wrap, no unhandled browser errors.`)
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => { if (browser) await browser.close(); fixture.server.closeAllConnections(); fixture.server.close() })

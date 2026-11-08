@@ -14,10 +14,12 @@ const content = (nodeId, audioId) => `/api/textbook-audio/nodes/${nodeId}/audio/
 const playback = (nodeId = 'node-a', audioId = 'audio-1', expiresAt = '2035-01-01T12:00:00Z') => ({ audioId, url: content(nodeId, audioId), expiresAt })
 const lists = { 'node-a': [audio('audio-1'), audio('audio-2')], 'node-b': [audio('audio-3')] }
 const parts = url => url.split('?')[0].split('/')
+// A Unit queue asks every member node for its own recordings; each answer must name the node it was asked for.
+const audioList = (url, own = lists) => response({ nodeId: parts(url)[4], items: own[parts(url)[4]] ?? [] })
 const basic = url => {
   const p = parts(url)
   if (url.includes('/playback?')) return response(playback(p[4], p[6]))
-  if (/\/nodes\/[^/]+\/audio\?/.test(url)) return response({ nodeId: p[4], items: lists[p[4]] ?? [] })
+  if (/\/nodes\/[^/]+\/audio\?/.test(url)) return audioList(url)
   if (url.includes('/structure?')) return response({ documentId: p[4], nodes: tree() })
   return response({ items: [{ id: 'doc-a', title: 'Audio only', subject: '英语', grade: '七年级', audioCount: 3 }, { id: 'doc-b', title: 'Second book', subject: null, grade: null, audioCount: 1 }] })
 }
@@ -65,16 +67,23 @@ const playbacks = h => h.requests.filter(r => r.url.includes('/playback?'))
 
 test('documents, pruned tree and node audio need no plan, keep server order and request links only on click', async () => {
   const h = harness(); await h.select()
-  assert.deepEqual(h.requests.map(r => r.url.split('?')[0]), ['/api/textbook-audio/documents', '/api/textbook-audio/documents/doc-a/structure', '/api/textbook-audio/nodes/node-a/audio'])
+  // Selecting any node loads the whole enclosing top-level Unit queue: every audible member, in directory order.
+  assert.deepEqual(h.requests.map(r => r.url.split('?')[0]), ['/api/textbook-audio/documents', '/api/textbook-audio/documents/doc-a/structure',
+    '/api/textbook-audio/nodes/node-a/audio', '/api/textbook-audio/nodes/node-b/audio'])
   assert.ok(h.requests.every(r => r.url.endsWith('?studentId=student-a') && r.options.cache === 'no-store'))
+  assert.equal(h.state.queueNodeId.value, 'unit-1'); assert.equal(h.state.nodeId.value, 'node-a')
   assert.deepEqual(Array.from(h.state.outline.value, row => [row.node.id, row.depth]), [['unit-1', 0], ['node-a', 1], ['node-b', 1]])
   assert.deepEqual(Array.from(h.state.audioNodes.value, n => n.id), ['node-a', 'node-b'])
-  assert.deepEqual(Array.from(h.state.tracks.value, t => [t.id, t.nodeId, t.nodePath]), [['audio-1', 'node-a', 'Unit 1 > node-a'], ['audio-2', 'node-a', 'Unit 1 > node-a']])
+  assert.deepEqual(Array.from(h.state.tracks.value, t => [t.id, t.nodeId, t.nodePath]), [['audio-1', 'node-a', 'Unit 1 > node-a'],
+    ['audio-2', 'node-a', 'Unit 1 > node-a'], ['audio-3', 'node-b', 'Unit 1 > node-b']])
   assert.equal(h.audio.length, 0)
   const html = await rendered(h)
   assert.match(html, /<strong>Audio only<\/strong><small>英语 · 七年级 · 3 条录音<\/small>/); assert.match(html, /role="radio"[^>]*aria-checked="true"[^>]*data-document-id="doc-a"/)
   assert.match(html, /aria-label="播放 audio-1"/); assert.doesNotMatch(html, />audio-1\.mp3</)
   assert.match(html, /<strong>Unit 1<\/strong>(<!--v-if-->)?<\/span>\s*<span class="lesson-count">3 条/); assert.match(html, /node-a<\/span><span class="lesson-count">2</)
+  // The queue is the Unit, so each row names the Section its recording belongs to.
+  assert.match(html, /<strong>audio-1<\/strong><small>node-a<\/small>/); assert.match(html, /<strong>audio-2<\/strong><small>node-a<\/small>/)
+  assert.match(html, /<strong>audio-3<\/strong><small>node-b<\/small>/)
   await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].playCount, 0)
   assert.equal(h.audio[0].src, content('node-a', 'audio-1')); assert.equal(h.audio[0].crossOrigin, undefined)
   assert.equal(h.state.duration.value, 0); assert.match(await rendered(h), /0:00 \/ --:--/)
@@ -91,6 +100,9 @@ test('real SFC exposes labeled native controls; 听课文 is a live 日常 modul
   const html = await rendered(h)
   for (const label of ['当前录音播放器', '课文目录', '课文录音', '播放进度', '速度', '自动连播', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
   assert.match(html, /type="range"/); assert.match(html, /aria-live="polite"/)
+  // The page copy explains the Unit loop and how a Section or single recording starts it.
+  assert.match(html, /选好教材和单元就会按单元循环连播/)
+  assert.match(html, /播完最后一条回到第一条/); assert.match(html, /点 Section 或单条会从那里开始/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   for (const id of ['tutor', 'mistakes', 'homework', 'daily', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
   assert.equal(app.includes(`{ id: 'records'`), false); assert.equal(app.includes('教材录音'), false); assert.equal(app.includes(`vocabularySection === 'audio'`), false)
@@ -105,50 +117,128 @@ test('with continuous playback off, pause, seek, speed, loop, resume and ended p
   assert.equal(h.state.playing.value, false); assert.equal(a.currentTime, 23); assert.equal(a.playbackRate, 1.5); assert.equal(a.loop, true)
   await h.state.play(); assert.equal(a.playCount, 2); h.state.setLoop(false); a.onended(); await flush()
   assert.equal(h.state.playing.value, false); assert.equal(h.state.position.value, 60); assert.equal(h.audio.length, 1)
-  assert.equal(playbacks(h).length, 1); assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, true)
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1', 'manual mode does not advance when a recording ends')
+  assert.equal(h.state.mediaMessage.value, ''); assert.equal(playbacks(h).length, 1, 'manual mode never prefetches')
+  // The whole Unit queue stays navigable; only a queue with one recording disables the directions.
+  assert.equal(h.state.canPrevious.value, true); assert.equal(h.state.canNext.value, true)
   await h.state.next(); assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, content('node-a', 'audio-2')); assert.equal(h.audio.length, 1)
   assert.equal(h.state.canNext.value, true)
   await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'audio-1'); h.dispose()
 })
-test('previous/next walk the node playlist, then neighbouring nodes in depth-first order, with no wrap', async () => {
-  const nested = [{ ...node('node-a', 1, [node('node-c', 1)]) }, node('node-b', 1)]
-  const own = { 'node-a': [audio('audio-a')], 'node-c': [audio('audio-c')], 'node-b': [audio('audio-b')] }
+test('previous/next walk the whole Unit queue with wrap and never cross into another Unit', async () => {
+  const nested = [{ ...node('unit-a', 1, [node('node-c', 1)]), levelName: 'Unit', path: 'Unit A' }, { ...node('unit-b', 1), levelName: 'Unit', path: 'Unit B' }]
+  const own = { 'unit-a': [audio('audio-a')], 'node-c': [audio('audio-c')], 'unit-b': [audio('audio-b')] }
   const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: nested })
-    : /\/nodes\/[^/]+\/audio\?/.test(url) ? response({ nodeId: parts(url)[4], items: own[parts(url)[4]] }) : basic(url))
-  await h.select(); assert.deepEqual(Array.from(h.state.audioNodes.value, n => n.id), ['node-a', 'node-c', 'node-b'])
-  assert.deepEqual(Array.from(h.state.tracks.value, t => [t.id, t.nodeId, t.nodeName]), [['audio-a', 'node-a', 'node-a'], ['audio-c', 'node-c', 'node-c']])
-  await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.state.canPrevious.value, false)
-  await h.state.next(); assert.equal(h.state.nodeId.value, 'node-a'); assert.equal(h.state.selectedTrack.value.id, 'audio-c'); assert.equal(h.audio[0].src, content('node-c', 'audio-c'))
-  await h.state.next(); assert.equal(h.state.nodeId.value, 'node-b'); assert.equal(h.state.selectedTrack.value.id, 'audio-b'); assert.equal(h.state.canNext.value, false)
-  const before = h.requests.length; await h.state.next(); assert.equal(h.requests.length, before)
-  // Back from node-b lands on node-c, the node just before it, not on node-a's playlist start.
-  await h.state.previous(); assert.equal(h.state.nodeId.value, 'node-c'); assert.equal(h.state.selectedTrack.value.id, 'audio-c')
-  await h.state.previous(); assert.equal(h.state.nodeId.value, 'node-a'); assert.equal(h.state.selectedTrack.value.id, 'audio-a'); assert.equal(h.state.canPrevious.value, false)
-  await h.state.selectNode('node-a', false); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].src, ''); h.dispose()
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, own) : basic(url))
+  await h.select('node-c'); assert.deepEqual(Array.from(h.state.audioNodes.value, n => n.id), ['unit-a', 'node-c', 'unit-b'])
+  assert.equal(h.state.queueNodeId.value, 'unit-a')
+  assert.deepEqual(Array.from(h.state.tracks.value, t => [t.id, t.nodeId]), [['audio-a', 'unit-a'], ['audio-c', 'node-c']])
+  await h.state.startTrack(h.state.tracks.value[1]); assert.equal(h.state.canPrevious.value, true); assert.equal(h.state.canNext.value, true)
+  await h.state.next(); assert.equal(h.state.nodeId.value, 'unit-a'); assert.equal(h.state.selectedTrack.value.id, 'audio-a'); assert.equal(h.audio[0].src, content('unit-a', 'audio-a'))
+  await h.state.next(); assert.equal(h.state.nodeId.value, 'node-c'); assert.equal(h.state.selectedTrack.value.id, 'audio-c')
+  await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'audio-a')
+  await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'audio-c', 'previous wraps from the first recording to the last')
+  assert.ok(h.requests.every(r => !r.url.includes('/nodes/unit-b/')), 'navigation never touches another Unit')
+  await h.state.selectNode('unit-b', false); assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-b'])
+  assert.equal(h.state.selectedTrack.value, null); assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, false)
+  const before = h.requests.length; await h.state.next(); await h.state.previous(); assert.equal(h.requests.length, before)
+  await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.state.selectedTrack.value.id, 'audio-b'); h.dispose()
 })
-test('selecting a node plays its recordings continuously and stops after the last one', async () => {
-  const h = harness(); await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
-  assert.equal(h.state.selectedTrack.value.id, 'audio-1'); const a = h.audio[0]; assert.equal(a.src, content('node-a', 'audio-1'))
+test('a Unit with a single recording disables previous and next and never prefetches', async () => {
+  const solo = [{ id: 'unit-solo', levelName: 'Unit', name: 'Unit Solo', path: 'Unit Solo', audioCount: 0, children: [node('node-solo', 1)] }]
+  const own = { 'node-solo': [audio('audio-solo')] }
+  const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: solo })
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, own) : basic(url))
+  await h.select('node-solo'); assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-solo'])
+  await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); await flush()
+  assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, false)
+  assert.equal(playbacks(h).length, 1, 'a single-recording Unit has nothing to prefetch')
+  const html = await rendered(h)
+  assert.match(html, /<button[^>]*\bdisabled\b[^>]*>上一首<\/button>/); assert.match(html, /<button[^>]*\bdisabled\b[^>]*>下一首<\/button>/)
+  await h.state.next(); await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'audio-solo'); h.dispose()
+})
+test('selecting a Section starts at its own first recording and continuous playback continues across Sections', async () => {
+  const h = harness(); await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-b')
+  // A Section still loads the whole Unit queue but starts at the Section's own first recording.
+  assert.equal(h.state.queueNodeId.value, 'unit-1'); assert.equal(h.state.nodeId.value, 'node-b')
+  assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-1', 'audio-2', 'audio-3'])
+  assert.equal(h.state.selectedTrack.value.id, 'audio-3'); const a = h.audio[0]; assert.equal(a.src, content('node-b', 'audio-3'))
   a.metadata(); await flush(); assert.equal(h.state.playing.value, true)
-  a.onended(); await flush(); assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, content('node-a', 'audio-2')); assert.equal(h.audio.length, 1)
-  a.metadata(); await flush(); assert.equal(h.state.playing.value, true); assert.equal(a.playCount, 2)
-  a.onended(); await flush(); assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(h.state.playing.value, false)
-  assert.match(h.state.mediaMessage.value, /已全部播完/); assert.equal(playbacks(h).length, 2)
-  assert.ok(h.requests.every(r => !r.url.includes('/nodes/node-b/'))); h.dispose()
+  // The wrap target, the Unit's first recording, is fetched while the last Section recording still plays.
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-3', 'audio-1'])
+  const before = playbacks(h).length
+  a.onended()
+  assert.equal(playbacks(h).length, before, 'the wrap switch uses the prefetched link without another request')
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1'); assert.equal(a.src, content('node-a', 'audio-1')); assert.equal(a.playCount, 2)
+  assert.equal(h.state.nodeId.value, 'node-a', 'the selected node follows the recording that is playing')
+  await flush(); assert.equal(h.state.playing.value, true)
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]).slice(2), ['audio-2'], 'the following recording is prefetched for the next switch')
+  assert.equal(h.state.mediaMessage.value, '', 'the Unit loop never shows an end-of-textbook message')
+  const html = await rendered(h)
+  assert.match(html, /class="lesson-node chip selected"[^>]*title="Unit 1 &gt; node-a"/, 'the picker highlights the node of the playing recording')
+  assert.match(html, /Unit 1 &gt; node-a/, 'the current-lesson line follows the playing recording')
+  h.dispose()
 })
-test('selecting a Unit plays its own recordings, then each Section in directory order', async () => {
+test('a recording row continues into the next Unit recording, not just the next row of its Section', async () => {
+  const h = harness(); await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  // The second row of Section A is clicked; the first recording of Section B is the next recording of the Unit.
+  await h.state.startTrack(h.state.tracks.value[1]); a.metadata(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(h.state.nodeId.value, 'node-a')
+  a.onended(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-3'); assert.equal(h.state.nodeId.value, 'node-b'); assert.equal(a.src, content('node-b', 'audio-3'))
+  assert.equal(h.state.mediaMessage.value, ''); h.dispose()
+})
+test('the single-recording loop overrides the Unit advance', async () => {
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+  await flush(); await h.state.selectDocument('doc-a'); h.state.setLoop(true); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(a.loop, true); assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1'], 'loop mode prefetches no next link')
+  a.onended(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1'); assert.equal(h.state.playing.value, false, 'the native loop, not the Unit advance, owns the ended event')
+  assert.equal(h.state.mediaMessage.value, ''); h.dispose()
+})
+test('the last Unit recording wraps to the first with the prefetched link and keeps cycling', async () => {
+  const h = harness(); await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1')
+  const sequence = ['audio-2', 'audio-3', 'audio-1', 'audio-2', 'audio-3', 'audio-1']
+  for (const expected of sequence) {
+    const before = playbacks(h).length
+    a.onended()
+    assert.equal(playbacks(h).length, before, `switching to ${expected} needs no additional link request`)
+    assert.equal(h.state.selectedTrack.value.id, expected)
+    assert.equal(h.state.mediaMessage.value, '')
+    await flush()
+  }
+  // Section B came after Section A, then the wrap returned to the Unit's first recording and started a second cycle.
+  const requested = playbacks(h).map(r => parts(r.url)[6])
+  assert.deepEqual([...new Set(requested)].sort(), ['audio-1', 'audio-2', 'audio-3'])
+  assert.deepEqual(requested.slice(0, 4), ['audio-1', 'audio-2', 'audio-3', 'audio-1'], 'the wrap target was prefetched before the last recording ended')
+  assert.equal(h.state.nodeId.value, 'node-a'); assert.equal(h.state.playing.value, true); h.dispose()
+})
+test('a Unit queue starts with its own recordings, then each Section in directory order, and loops', async () => {
   const unit = [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 1, children: [node('node-a', 2), node('node-b', 1)] }]
   const own = { ...lists, 'unit-1': [audio('words')] }
   const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: unit })
-    : /\/nodes\/[^/]+\/audio\?/.test(url) ? response({ nodeId: parts(url)[4], items: own[parts(url)[4]] }) : basic(url))
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, own) : basic(url))
   await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('unit-1')
   assert.deepEqual(h.requests.filter(r => /\/nodes\/[^/]+\/audio\?/.test(r.url)).map(r => parts(r.url)[4]), ['unit-1', 'node-a', 'node-b'])
   assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['words', 'audio-1', 'audio-2', 'audio-3'])
   assert.deepEqual(Array.from(h.state.outline.value, row => row.total), [4, 2, 1])
-  const a = h.audio[0]
-  for (const expected of ['words', 'audio-1', 'audio-2', 'audio-3']) { assert.equal(h.state.selectedTrack.value.id, expected); a.metadata(); await flush(); a.onended(); await flush() }
-  assert.match(h.state.mediaMessage.value, /已全部播完/); assert.equal(playbacks(h).length, 4)
-  assert.match(await rendered(h), /<small>node-a<\/small>/); h.dispose()
+  assert.equal(h.state.queueNodeId.value, 'unit-1'); assert.equal(h.state.selectedTrack.value.id, 'words')
+  const a = h.audio[0]; a.metadata(); await flush()
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['words', 'audio-1'])
+  for (const expected of ['audio-1', 'audio-2', 'audio-3', 'words']) {
+    const before = playbacks(h).length; a.onended()
+    assert.equal(playbacks(h).length, before); assert.equal(h.state.selectedTrack.value.id, expected); await flush()
+  }
+  assert.equal(h.state.mediaMessage.value, '')
+  const html = await rendered(h)
+  assert.match(html, /<small>node-a<\/small>/)
+  // The Unit's own row belongs to the queue scope itself, so it carries no Section label.
+  assert.doesNotMatch(html, /<strong>words<\/strong><small>/)
+  h.dispose()
 })
 test('a tap unlocks one shared element with silence, later tracks reuse it, and a refused unlock can retry', async () => {
   let refuse = true
@@ -160,11 +250,30 @@ test('a tap unlocks one shared element with silence, later tracks reuse it, and 
   await h.state.selectNode('node-a'); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].src, content('node-a', 'audio-1'))
   h.dispose(); assert.equal(h.audio[0].src, '')
 })
-test('next into a node whose list is now empty stops there without wrapping or playing', async () => {
-  const h = harness(url => url.includes('/nodes/node-b/audio?') ? response({ nodeId: 'node-b', items: [] }) : basic(url)); await h.select()
-  await h.state.startTrack(h.state.tracks.value[1]); await h.state.next()
-  assert.equal(h.state.nodeId.value, 'node-b'); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.length, 1); assert.equal(h.audio[0].src, '')
-  assert.match(await rendered(h), /这篇课文暂无录音/); h.dispose()
+test('a Unit whose recordings disappeared shows the empty hint without a player or autoplay', async () => {
+  const h = harness(url => /\/nodes\/[^/]+\/audio\?/.test(url) ? response({ nodeId: parts(url)[4], items: [] }) : basic(url))
+  await h.select('node-a'); assert.equal(h.state.selectedTrack.value, null); assert.equal(h.audio.length, 0)
+  assert.equal(await h.state.selectNode('node-a'), true)
+  // The queue stays empty and no recording is started; the hint explains it.
+  assert.match(await rendered(h), /这篇课文暂无录音/); assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, false)
+  h.dispose()
+})
+test('selecting a Section in a deeper tree loads the whole Unit in depth-first order and starts at that Section', async () => {
+  const unit = [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 0, children: [
+    node('node-a', 2, [node('node-c', 1)]), node('node-b', 1)] }]
+  const own = { 'node-a': [audio('audio-1'), audio('audio-2')], 'node-c': [audio('audio-c')], 'node-b': [audio('audio-b')] }
+  const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: unit })
+    : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, own) : basic(url))
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-c')
+  assert.deepEqual(h.requests.filter(r => /\/nodes\/[^/]+\/audio\?/.test(r.url)).map(r => parts(r.url)[4]), ['node-a', 'node-c', 'node-b'],
+    'the Unit itself has no audio, so only its audible members are asked')
+  assert.deepEqual(Array.from(h.state.tracks.value, t => [t.id, t.nodeId]), [['audio-1', 'node-a'], ['audio-2', 'node-a'], ['audio-c', 'node-c'], ['audio-b', 'node-b']])
+  assert.equal(h.state.queueNodeId.value, 'unit-1'); assert.equal(h.state.nodeId.value, 'node-c'); assert.equal(h.state.selectedTrack.value.id, 'audio-c')
+  h.audio[0].metadata(); await flush()
+  // The recording after node-c in the Unit queue is node-b's, so the queue continues across Sections.
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-c', 'audio-b'])
+  h.audio[0].onended(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-b'); assert.equal(h.state.nodeId.value, 'node-b'); h.dispose()
 })
 test('expired initial links renew at most once and a future link is required before media creation', async () => {
   let count = 0
@@ -197,11 +306,14 @@ test('NotAllowedError is visible and manual retry does not renew or report false
   denied = false; await h.state.play(); assert.equal(h.state.playing.value, true); assert.equal(h.state.mediaMessage.value, ''); assert.equal(playbacks(h).length, 1); h.dispose()
 })
 const stagePattern = { documents: /\/documents\?/, structure: /\/structure\?/, audio: /\/nodes\/[^/]+\/audio\?/ }
-const emptyData = { documents: { items: [] }, structure: { documentId: 'doc-a', nodes: [] }, audio: { nodeId: 'node-a', items: [] } }
+const emptyData = { documents: { items: [] }, structure: { documentId: 'doc-a', nodes: [] }, audio: { items: [] } }
 const emptyText = { documents: /暂无带录音的教材/, structure: /这本教材暂无录音/, audio: /这篇课文暂无录音/ }
 for (const stage of ['documents', 'structure', 'audio']) for (const status of [401, 403, 404, 503]) test(`${stage} HTTP ${status} is distinct from an empty successful directory and retry works`, async () => {
   let failed = true
-  const h = harness(url => stagePattern[stage].test(url) ? response(emptyData[stage], failed ? status : 200) : basic(url))
+  const reply = (url, fail) => stage === 'audio'
+    ? response({ nodeId: parts(url)[4], items: [] }, fail ? status : 200)
+    : response(emptyData[stage], fail ? status : 200)
+  const h = harness(url => stagePattern[stage].test(url) ? reply(url, failed) : basic(url))
   if (stage === 'documents') await flush(); else await h.select()
   if (stage === 'audio') { assert.equal(h.state.nodeId.value, 'node-a') } else if (stage === 'documents') { assert.equal(h.state.documents.value.length, 0) }
   assert.ok(h.state.error.value); const html = await rendered(h); assert.match(html, /role="alert"/); assert.doesNotMatch(html, emptyText[stage])
@@ -325,6 +437,25 @@ const reports = h => h.requests.filter(r => r.url.includes('/listening-passes/')
   method: r.options.method, keepalive: r.options.keepalive, cache: r.options.cache, ...JSON.parse(r.options.body) }))
 const play = async (h, a) => { a.metadata(); await flush() }
 const ticks = (a, count, step = 0.25) => { for (let i = 0; i < count; i++) a.tick(step) }
+test('listening passes keep the Unit as scope while nodeId names the Section recording that is playing', async () => {
+  const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : basic(url))
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  a.tick(0.25); await flush()
+  let sent = reports(h)
+  assert.equal(sent.at(-1).scopeNodeId, 'unit-1'); assert.equal(sent.at(-1).nodeId, 'node-a'); assert.equal(sent.at(-1).audioId, 'audio-1')
+  // Walk the Unit queue into the other Section; every pass stays scoped to the Unit it belongs to.
+  for (const expected of ['audio-2', 'audio-3', 'audio-1']) {
+    a.currentTime = 60; a.paused = true; a.onended(); await flush()
+    assert.equal(h.state.selectedTrack.value.id, expected)
+    a.currentTime = 0; a.paused = true; a.metadata(); await flush(); a.tick(0.25); await flush()
+  }
+  const byAudio = new Map(reports(h).map(row => [row.audioId, row]))
+  assert.deepEqual(Object.fromEntries([...byAudio].map(([id, row]) => [id, [row.scopeNodeId, row.nodeId]])), {
+    'audio-1': ['unit-1', 'node-a'], 'audio-2': ['unit-1', 'node-a'], 'audio-3': ['unit-1', 'node-b'] })
+  assert.ok(reports(h).every(row => row.scopeNodeId === 'unit-1' && row.documentId === 'doc-a' && row.query === 'studentId=student-a'))
+  assert.equal(new Set(reports(h).map(row => row.visitId)).size, 1); h.dispose()
+})
 test('listening counts played content at any speed and reports cumulative values for one pass', async () => {
   const unit = [{ id: 'unit-1', levelName: 'Unit', name: 'Unit 1', path: 'Unit 1', audioCount: 0, children: [node('node-a', 2), node('node-b', 1)] }]
   const h = harness(url => url.includes('/listening-passes/') ? new Response(null, { status: 204 }) : url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: unit }) : basic(url))
@@ -381,7 +512,10 @@ test('an explicit choice is remembered per student and reopened, playing the rem
   assert.deepEqual(JSON.parse(h.saved.get(choiceKey('student-a'))), { documentId: 'doc-a', nodeId: 'node-b' }); h.dispose()
   const back = harness(basic, { storage: { [choiceKey('student-a')]: JSON.stringify({ documentId: 'doc-a', nodeId: 'node-b' }) } }); await flush()
   assert.equal(back.state.documentId.value, 'doc-a'); assert.equal(back.state.nodeId.value, 'node-b')
+  assert.equal(back.state.queueNodeId.value, 'unit-1'); assert.equal(back.state.continuous.value, true)
   assert.equal(back.state.selectedTrack.value.id, 'audio-3'); assert.equal(back.audio[0].src, content('node-b', 'audio-3'))
+  back.audio[0].metadata(); await flush()
+  assert.deepEqual(playbacks(back).map(r => parts(r.url)[6]), ['audio-3', 'audio-1'], 'a resumed Section keeps playing the Unit and wraps at its end')
   back.auth.selectedStudent.value = { id: 'student-b' }; await flush()
   assert.equal(back.state.documentId.value, ''); assert.equal(back.state.selectedTrack.value, null, 'another student has no remembered lesson'); back.dispose()
 })
@@ -401,7 +535,8 @@ test('the next link is prefetched while playing and the ended event switches and
   assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1', 'audio-2'], 'audio-2 is fetched while audio-1 plays')
   a.onended()
   assert.equal(h.state.selectedTrack.value.id, 'audio-2'); assert.equal(a.src, content('node-a', 'audio-2')); assert.equal(a.playCount, 2, 'play() runs inside the ended event')
-  await flush(); assert.equal(h.state.playing.value, true); assert.equal(playbacks(h).length, 2, 'no link request after the switch')
+  assert.equal(playbacks(h).length, 2, 'no link request for the switch itself')
+  await flush(); assert.equal(h.state.playing.value, true); assert.equal(playbacks(h).length, 3, 'the next recording is prefetched for the following switch')
   a.metadata(); await flush(); assert.equal(a.playCount, 2, 'metadata does not start it twice'); h.dispose()
 })
 test('without a usable prefetched link the ended event falls back to fetching the next link', async () => {
@@ -409,13 +544,41 @@ test('without a usable prefetched link the ended event falls back to fetching th
   const failing = harness(url => url.includes('/playback?') && ++links === 2 ? Promise.reject(new Error('offline')) : basic(url))
   await flush(); await failing.state.selectDocument('doc-a'); await failing.state.selectNode('node-a'); failing.audio[0].metadata(); await flush()
   failing.audio[0].onended(); await flush()
-  assert.equal(failing.state.selectedTrack.value.id, 'audio-2'); assert.equal(playbacks(failing).length, 3); failing.dispose()
+  assert.equal(failing.state.selectedTrack.value.id, 'audio-2')
+  assert.deepEqual(playbacks(failing).map(r => parts(r.url)[6]), ['audio-1', 'audio-2', 'audio-2'], 'the failed prefetch falls back to a real link request')
+  failing.dispose()
   let now = Date.parse('2034-01-01T00:00:00Z')
   class Clock extends Date { static now() { return now } }
   const stale = harness(url => url.includes('/playback?') ? response(playback(parts(url)[4], parts(url)[6], '2034-01-01T00:00:05Z')) : basic(url), { Date: Clock })
   await flush(); await stale.state.selectDocument('doc-a'); await stale.state.selectNode('node-a'); stale.audio[0].metadata(); await flush()
   assert.equal(playbacks(stale).length, 2); stale.audio[0].onended(); await flush()
   assert.equal(stale.state.selectedTrack.value.id, 'audio-2'); assert.equal(playbacks(stale).length, 3, 'a link expiring within 10 s is not used'); stale.dispose()
+})
+test('a prefetched next link is refreshed before it expires and a failed refresh backs off', async () => {
+  let now = Date.parse('2034-01-01T00:00:00Z'), fail = false
+  class Clock extends Date { static now() { return now } }
+  const h = harness(url => {
+    if (!url.includes('/playback?')) return basic(url)
+    if (fail) return Promise.reject(new Error('offline'))
+    const lifetime = parts(url)[6] === 'audio-2' ? 50_000 : 120_000
+    return response(playback(parts(url)[4], parts(url)[6], new Date(now + lifetime).toISOString()))
+  }, { Date: Clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a'); const a = h.audio[0]
+  a.metadata(); await flush()
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1', 'audio-2'])
+  a.tick(0.25); await flush()
+  assert.equal(playbacks(h).length, 2, 'the retry back-off suppresses an immediate refresh')
+  now += 31_000; fail = true
+  a.tick(0.25); await flush()
+  assert.equal(playbacks(h).length, 3, 'a next link that expires within a minute is refreshed while the recording plays')
+  a.tick(0.25); await flush()
+  assert.equal(playbacks(h).length, 3, 'a failed refresh is not retried within the back-off window')
+  now += 31_000; fail = false
+  a.tick(0.25); await flush()
+  assert.equal(playbacks(h).length, 4, 'the earlier failure is retried after the back-off')
+  const before = playbacks(h).length; a.onended()
+  assert.equal(playbacks(h).length, before, 'the switched recording uses the refreshed prefetched link')
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); h.dispose()
 })
 test('lock-screen controls show the recording and drive the player; leaving clears them', async () => {
   const handlers = new Map(), mediaSession = { metadata: null, playbackState: 'none', setActionHandler: (action, handler) => { if (action === 'seekto' && handler === undefined) throw new Error('unsupported'); handlers.set(action, handler) } }
@@ -426,6 +589,9 @@ test('lock-screen controls show the recording and drive the player; leaving clea
   handlers.get('pause')(); await flush(); assert.equal(h.state.playing.value, false); assert.equal(mediaSession.playbackState, 'paused')
   handlers.get('seekto')({ seekTime: 12 }); assert.equal(a.currentTime, 12)
   handlers.get('nexttrack')(); await flush(); assert.equal(h.state.selectedTrack.value.id, 'audio-2')
+  handlers.get('previoustrack')(); await flush(); assert.equal(h.state.selectedTrack.value.id, 'audio-1')
+  handlers.get('previoustrack')(); await flush(); assert.equal(h.state.selectedTrack.value.id, 'audio-3', 'lock-screen previous wraps to the last Unit recording')
+  handlers.get('nexttrack')(); await flush(); assert.equal(h.state.selectedTrack.value.id, 'audio-1', 'lock-screen next wraps to the first Unit recording')
   h.dispose(); assert.ok([...handlers.values()].every(handler => handler === null)); assert.equal(mediaSession.metadata, null)
 })
 test('the exported unlock prepares the shared element before the player mounts', async () => {

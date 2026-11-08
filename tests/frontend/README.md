@@ -68,12 +68,16 @@ repository root run `node --test tests/frontend/textbook-audio.test.cjs` and
 the existing vocabulary-learning/login regressions. The focused Node tests
 execute the actual Vue composable and compile/render the production SFC
 with controlled HTTP and an Audio substitute. They cover no-plan document,
-pruned-tree and node-audio directories, Unit/Section playlists, continuous
-playback and manual mode, the remembered choice and resume, link prefetch with
-the gapless ended switch, Media Session controls, listening measurement and reporting, the shared media element and its tap unlock,
-depth-first previous/next across nodes, strict same-origin playback links,
-selection and lifecycle races, one renewal, latest pause/seek/stop intent,
-stale media events, play refusal and accessible labels.
+pruned-tree and node-audio directories, the Unit playback queue started from a
+Unit card, a Section chip or a single recording and continuing from each,
+continuous Unit playback and its wrap loop with one pass per recording per
+iteration, manual mode and the single-track loop override, the remembered
+choice and resume, link prefetch of the wrap target and its expiry refresh,
+the gapless ended switch, Media Session controls, listening measurement and
+reporting with the Unit as pass scope, the shared media element and its tap
+unlock, previous/next wrapping inside the Unit, strict same-origin playback
+links, selection and lifecycle races, one renewal, latest pause/seek/stop
+intent, stale media events, play refusal and accessible labels.
 
 With the existing external Playwright runtime on `NODE_PATH`, run
 `node tests/frontend/textbook-audio.browser.cjs`. It starts and stops its own
@@ -81,16 +85,18 @@ dynamic numeric-loopback fixture and isolated Chromium pages; no product
 dependency is added. The actual production build and native HTMLAudioElement
 decode/play a generated MP3 through the fixture's same-origin content route at
 360×800, 390×844 and 1440×900. The check covers the 听课文 module entry,
-continuous Section and Unit playback with its listening reports, book and
-Unit cards, resuming the remembered Unit on return, the folded picker with a docked player, manual pause/seek/speed/loop, keyboard activation, cross-node navigation, empty and
-failed directories, expiry limits, student/leaving/logout release, privacy
-and overflow. Set `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to save screenshots for
-pixel inspection.
+continuous Unit playback with its wrap loop and listening reports, book and
+Unit cards, resuming the remembered Unit on return, the folded picker with a
+docked player, manual pause/seek/speed/single-track loop, keyboard activation,
+previous/next wrapping inside the Unit, empty and failed directories, expiry
+limits, student/leaving/logout release, privacy and overflow. Set
+`TEXTBOOK_AUDIO_SCREENSHOT_DIR` to save screenshots for pixel inspection.
 
 For interactive inspection run `node tests/frontend/textbook-audio-fixture.cjs`,
 open its printed loopback URL and log in with a synthetic `fixture-account`
 and any synthetic password. In “日常 → 听课文” choose 教材甲 and Section A
-(two recordings), Section B (one) or Unit 1 (all three, played in a row). `POST /__control` with JSON can set
+(two recordings), Section B (one) or Unit 1 (all three, looping the Unit
+queue and wrapping from the last recording to the first). `POST /__control` with JSON can set
 `scenario` to normal/empty/forbidden/missing/failure/link-failure/expired,
 `delay` for node audio responses and `linkDelay` for playback responses
 (milliseconds). `{ "reset": true }` restores defaults. `GET /__evidence`

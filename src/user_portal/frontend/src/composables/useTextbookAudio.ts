@@ -39,6 +39,10 @@ interface ListeningSession {
 const REPORT_INTERVAL_MS = 30_000
 /** A prefetched next link is used only while it stays valid for at least this long. */
 const PREFETCH_MARGIN_MS = 10_000
+/** A long recording refreshes its next link this long before it expires, so a locked phone can still switch at once. */
+const PREFETCH_REFRESH_MS = 60_000
+/** Backs off refetching a next link that keeps being unavailable. */
+const PREFETCH_RETRY_MS = 30_000
 
 /**
  * One media element for the page: iOS only lets an element that was started by a tap play later tracks by itself.
@@ -68,8 +72,10 @@ export function useTextbookAudio() {
   const error = ref(''), mediaMessage = ref(''), selectedTrack = ref<TextbookTrack | null>(null)
   const linkLoading = ref(false), mediaLoading = ref(false), playing = ref(false)
   const position = ref(0), duration = ref(0), speed = ref(1), loop = ref(false), continuous = ref(true)
+  // Playback is scoped to one top-level Unit: its queue holds every recording of the Unit and its descendants.
+  const queueNodeId = ref('')
   const speeds = [0.75, 1, 1.25, 1.5, 2]
-  let generation = 0, attempt = 0, playIntent = 0, disposed = false, wantsPlay = false, renewals = 0, mediaToken = 0
+  let generation = 0, attempt = 0, playIntent = 0, disposed = false, wantsPlay = false, renewals = 0, mediaToken = 0, lastPrefetchAt = 0
   let player: HTMLAudioElement | null = null, linkRequest: AbortController | null = null, expiry = 0
   // The next recording's link, fetched while the current one plays, so a locked phone can switch without waiting on the network.
   let prefetched: { track: TextbookTrack, url: string, expiry: number } | null = null, prefetching: TextbookTrack | null = null
@@ -104,6 +110,17 @@ export function useTextbookAudio() {
     const visit = (node: TextbookStructureNode) => { if (node.audioCount > 0) result.push(node); node.children.forEach(visit) }
     visit(root)
     return result
+  }
+  // The top-level node (Unit) that contains a node; a top-level node is its own Unit and playback scope.
+  function unitOf(id: string): TextbookStructureNode | null {
+    const holds = (node: TextbookStructureNode): boolean => node.id === id || node.children.some(holds)
+    return structure.value.find(holds) ?? null
+  }
+  // Queue position of the selected node's own first recording, so a Section starts its first recording.
+  function startIndexOf(node: TextbookStructureNode) {
+    const ids = new Set(members(node).map(member => member.id))
+    const index = tracks.value.findIndex(track => ids.has(track.nodeId))
+    return index < 0 ? 0 : index
   }
 
   async function request<T>(path: string, controller: AbortController): Promise<T> {
@@ -205,11 +222,11 @@ export function useTextbookAudio() {
     releaseMedia(); linkLoading.value = false; mediaMessage.value = ''
   }
   function invalidate() {
-    endSession(); prefetched = null; prefetching = null
+    endSession(); prefetched = null; prefetching = null; lastPrefetchAt = 0
     generation++
     requests.forEach(controller => controller.abort()); requests.clear()
     clearPlayback(); selectedTrack.value = null; position.value = 0; duration.value = 0
-    loading.value = null; ready.value = false; error.value = ''
+    queueNodeId.value = ''; loading.value = null; ready.value = false; error.value = ''
   }
   async function catalog<T>(stage: Stage, paths: string[], apply: (data: T[]) => void) {
     const epoch = generation, student = studentId.value, controller = new AbortController()
@@ -281,14 +298,16 @@ export function useTextbookAudio() {
     })
   }
   /**
-   * Selects a Unit, Section or any other node and loads its own audio followed by its descendants' audio.
-   * With `autoplay` (on while continuous playback is on), playback starts at `start`: an index, or a function choosing one.
+   * Selects a Unit, Section or any other node. The playback queue is always the whole top-level Unit that contains
+   * it, in directory order: the Unit's own audio, then each descendant's. With `autoplay` (on while continuous
+   * playback is on), playback starts at the selected node's first recording and wraps around the Unit at its end.
    */
-  async function selectNode(id: string, autoplay = continuous.value, start: number | ((list: TextbookTrack[]) => number) = 0) {
+  async function selectNode(id: string, autoplay = continuous.value) {
     const node = outline.value.find(row => row.node.id === id)?.node
     if (!node || !documentId.value) return false
-    invalidate(); nodeId.value = node.id; tracks.value = []
-    const sources = members(node)
+    const unit = unitOf(node.id) ?? node
+    invalidate(); nodeId.value = node.id; queueNodeId.value = unit.id; tracks.value = []
+    const sources = members(unit)
     const loaded = await catalog<{ nodeId: string, items: TextbookNodeAudio[] }>('audio',
       sources.map(source => `/api/textbook-audio/nodes/${encodeURIComponent(source.id)}/audio${query()}`), lists => {
         if (lists.some((data, index) => data?.nodeId !== sources[index]!.id || !Array.isArray(data.items) || data.items.some(item => !text(item?.id)
@@ -299,8 +318,7 @@ export function useTextbookAudio() {
         ready.value = true
       })
     if (loaded && autoplay && tracks.value.length) {
-      const index = typeof start === 'function' ? start(tracks.value) : start
-      const track = tracks.value[index]
+      const track = tracks.value[startIndexOf(node)]
       if (track) await startTrack(track)
     }
     return loaded
@@ -389,12 +407,18 @@ export function useTextbookAudio() {
       if (valid() && linkRequest === controller) { linkRequest = null; linkLoading.value = false }
     }
   }
+  // The recording that follows this one in the Unit queue, wrapping from the last recording to the first.
+  function followingOf(track: TextbookTrack) {
+    if (!continuous.value || loop.value || !tracks.value.length) return undefined
+    const index = tracks.value.indexOf(track)
+    return index < 0 ? undefined : tracks.value[(index + 1) % tracks.value.length]
+  }
   // Fetches the following recording's link while this one plays; failures leave the normal path in place.
   async function prefetchNext(track: TextbookTrack) {
-    const following = continuous.value && !loop.value ? tracks.value[tracks.value.indexOf(track) + 1] : undefined
+    const following = followingOf(track)
     if (!following || prefetching === following || (prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS)) return
     const epoch = generation, student = studentId.value, controller = new AbortController()
-    prefetching = following; requests.add(controller)
+    prefetching = following; lastPrefetchAt = Date.now(); requests.add(controller)
     try {
       const link = await fetchLink(following, student, controller)
       if (current(epoch, student) && !controller.signal.aborted && tracks.value.includes(following)) prefetched = { track: following, ...link }
@@ -404,6 +428,17 @@ export function useTextbookAudio() {
       if (prefetching === following) prefetching = null
     }
   }
+  // Refreshes a next link that is missing or about to expire, so a long recording still switches at once when locked.
+  function keepPrefetchFresh(track: TextbookTrack) {
+    if (!continuous.value || loop.value || prefetching) return
+    const following = followingOf(track)
+    if (!following) return
+    const remaining = prefetched?.track === following ? prefetched.expiry - Date.now() : -Infinity
+    if (remaining > PREFETCH_REFRESH_MS) return
+    if (Date.now() - lastPrefetchAt < PREFETCH_RETRY_MS) return
+    prefetched = null
+    void prefetchNext(track)
+  }
   // Inside the ended event: switch the same element to the prefetched recording and play at once, with nothing awaited first.
   function continueWith(following: TextbookTrack, link: { url: string, expiry: number }) {
     const audio = player
@@ -411,7 +446,7 @@ export function useTextbookAudio() {
     prefetched = null; endSession()
     attempt++; playIntent++; linkRequest?.abort(); linkRequest = null; linkLoading.value = false; mediaMessage.value = ''
     detach(audio); mediaToken++
-    selectedTrack.value = following; position.value = 0; duration.value = 0; wantsPlay = true; renewals = 0
+    selectedTrack.value = following; nodeId.value = following.nodeId; position.value = 0; duration.value = 0; wantsPlay = true; renewals = 0
     session = newSession(following)
     attach(generation, studentId.value, attempt, following, link, true)
     return true
@@ -461,7 +496,7 @@ export function useTextbookAudio() {
     }
     audio.ontimeupdate = () => {
       if (!active() || !metadataReady || !Number.isFinite(audio.currentTime)) return
-      position.value = audio.currentTime; measure(audio)
+      position.value = audio.currentTime; measure(audio); keepPrefetchFresh(track)
     }
     audio.ondurationchange = () => { if (active() && Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration }
     audio.onplay = () => {
@@ -485,8 +520,8 @@ export function useTextbookAudio() {
       if (!active()) return
       wantsPlay = false; playing.value = false; position.value = duration.value
       if (session?.track === track) { measure(audio, true); session.completed = true; void report(session) }
-      if (!continuous.value) return
-      const following = tracks.value[tracks.value.indexOf(track) + 1]
+      if (!continuous.value || loop.value) return
+      const following = followingOf(track)
       const ready = following && prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS ? prefetched : null
       if (!(following && ready && continueWith(following, ready))) void advance(track)
     }
@@ -508,22 +543,21 @@ export function useTextbookAudio() {
   }
   const newSession = (track: TextbookTrack, previous?: ListeningSession): ListeningSession => ({ id: newId(),
     visitId: previous?.visitId ?? visitId, studentId: previous?.studentId ?? studentId.value, documentId: previous?.documentId ?? documentId.value,
-    scopeNodeId: previous?.scopeNodeId ?? nodeId.value, track, listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0,
+    scopeNodeId: previous?.scopeNodeId ?? (queueNodeId.value || nodeId.value), track, listenedMs: 0, maxPositionMs: 0, durationMs: null, completed: false, lastPosition: 0, reportedMs: 0,
     sending: false, again: false, coveredMs: 0, ranges: [], registered: false })
   async function startTrack(track: TextbookTrack) {
     if (!studentId.value || loading.value || !tracks.value.includes(track)) return
     // Duration is unknown until the media metadata arrives.
-    endSession(); clearPlayback(); selectedTrack.value = track; position.value = 0; duration.value = 0
+    endSession(); clearPlayback(); selectedTrack.value = track; nodeId.value = track.nodeId; position.value = 0; duration.value = 0
     session = newSession(track)
     wantsPlay = true; renewals = 0
     await beginLink(generation, studentId.value, attempt, track)
   }
-  // Continuous playback stays inside the selected node; the last recording ends the run.
+  // Continuous playback walks the whole Unit queue and wraps from its last recording to its first.
   async function advance(finished: TextbookTrack) {
-    const index = tracks.value.indexOf(finished)
-    const following = index >= 0 ? tracks.value[index + 1] : undefined
+    const following = followingOf(finished)
     if (following) await startTrack(following)
-    else if (index >= 0) mediaMessage.value = '这篇课文的录音已全部播完'
+    else if (tracks.value.length) mediaMessage.value = '这篇课文的录音已全部播完'
   }
   async function play() {
     const track = selectedTrack.value
@@ -567,22 +601,13 @@ export function useTextbookAudio() {
   bindMediaSession(true)
   watch(playing, value => { if (mediaSession) mediaSession.playbackState = value ? 'playing' : selectedTrack.value ? 'paused' : 'none' })
 
-  // Previous/next move through the selected node's playlist, then to the neighbouring nodes in directory order.
+  // Previous/next walk the Unit queue in directory order and wrap at its ends; nothing crosses to another Unit.
   const trackIndex = computed(() => selectedTrack.value ? tracks.value.indexOf(selectedTrack.value) : -1)
-  const scopeRange = computed(() => {
-    const node = selectedNode.value, own = node ? members(node) : []
-    return own.length ? [audioNodes.value.indexOf(own[0]!), audioNodes.value.indexOf(own[own.length - 1]!)] as const : [-1, -1] as const
-  })
-  const canPrevious = computed(() => trackIndex.value >= 0 && (trackIndex.value > 0 || scopeRange.value[0] > 0))
-  const canNext = computed(() => trackIndex.value >= 0 && (trackIndex.value < tracks.value.length - 1
-    || (scopeRange.value[1] >= 0 && scopeRange.value[1] < audioNodes.value.length - 1)))
+  const canPrevious = computed(() => trackIndex.value >= 0 && tracks.value.length > 1)
+  const canNext = computed(() => trackIndex.value >= 0 && tracks.value.length > 1)
   async function adjacent(offset: -1 | 1) {
     if (loading.value || (offset === -1 ? !canPrevious.value : !canNext.value)) return
-    const index = trackIndex.value + offset
-    if (index >= 0 && index < tracks.value.length) { await startTrack(tracks.value[index]!); return }
-    const node = audioNodes.value[offset === 1 ? scopeRange.value[1] + 1 : scopeRange.value[0] - 1]
-    // Going back lands on the neighbour's own last recording, the one just before the current node in directory order.
-    if (node) await selectNode(node.id, true, offset === 1 ? 0 : list => list.map(track => track.nodeId).lastIndexOf(node.id))
+    await startTrack(tracks.value[(trackIndex.value + offset + tracks.value.length) % tracks.value.length]!)
   }
   watch(studentId, () => { endSession(); visitId = newId(); speed.value = 1; loop.value = false; continuous.value = true; void loadDocuments() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => {
@@ -595,7 +620,7 @@ export function useTextbookAudio() {
     shared.element = null; shared.unlocked = false; shared.inUse = false
     audio?.pause(); audio?.removeAttribute('src'); audio?.load()
   })
-  return { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, tracks, loading, ready, error,
+  return { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, queueNodeId, tracks, loading, ready, error,
     selectedTrack, linkLoading, mediaLoading, playing, position, duration, speed, speeds, loop, continuous, mediaMessage, canPrevious, canNext,
     loadDocuments, selectDocument, selectNode, retryCatalog, rememberChoice, unlock: unlockTextbookAudio, startTrack, play, pause, stop, seek, setSpeed, setLoop, setContinuous,
     previous: () => adjacent(-1), next: () => adjacent(1) }

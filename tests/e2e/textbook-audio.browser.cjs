@@ -230,18 +230,22 @@ async function main() {
   cases.native_decode_pause_seek_speed_loop = true
   await learner.screenshot({ path: path.join(output, 'student-player-desktop.png') })
 
-  stage('previous_next_across_nodes')
+  stage('previous_next_inside_unit_queue')
+  // One 听课文 run stays inside the top-level Unit queue (directory order); manual controls wrap at its ends.
+  const queueTitles = await learner.locator('.audio-track strong').allTextContents()
+  requireCase(queueTitles.includes(title(audio1.fileName)) && queueTitles.includes(title(audio2.fileName))
+    && queueTitles.indexOf(title(audio2.fileName)) === queueTitles.indexOf(title(audio1.fileName)) + 1, 'unit_queue_owned_first')
   await learner.getByRole('button', { name: '下一首', exact: true }).click()
   await learner.getByRole('heading', { name: title(audio2.fileName), exact: true }).waitFor()
   await learner.waitForFunction(() => window.__textbookNativeAudio.at(-1).readyState >= 2)
+  const afterSecond = queueTitles[(queueTitles.indexOf(title(audio2.fileName)) + 1) % queueTitles.length]
   await learner.getByRole('button', { name: '下一首', exact: true }).click()
-  await learner.getByRole('heading', { name: title(audio3.fileName), exact: true }).waitFor()
-  requireCase(await outlineNode(nodeB).getAttribute('aria-pressed') === 'true', 'next_crosses_to_next_node')
-  await learner.waitForFunction(() => window.__textbookNativeAudio.at(-1).readyState >= 2)
+  await learner.getByRole('heading', { name: afterSecond, exact: true }).waitFor()
   requireCase(await learner.evaluate(() => window.__textbookNativeAudio.slice(0, -1).every(audio => audio.paused && !audio.getAttribute('src'))), 'prior_players_released')
+  await learner.waitForFunction(() => window.__textbookNativeAudio.at(-1).readyState >= 2)
   await learner.getByRole('button', { name: '上一首', exact: true }).click()
   await learner.getByRole('heading', { name: title(audio2.fileName), exact: true }).waitFor()
-  cases.previous_next_two_nodes = true
+  cases.previous_next_inside_unit_queue = true
 
   stage('actual_expiry_and_one_renewal')
   await learner.waitForFunction(() => window.__textbookNativeAudio.at(-1).readyState >= 2)
@@ -281,6 +285,30 @@ async function main() {
   requireCase(await learner.evaluate(() => { const audio = window.__textbookNativeAudio.at(-1); return audio.paused && audio.playbackRate === 2 && audio.loop && Math.abs(audio.currentTime - 0.3) < 0.08 }), 'renewed_latest_intent_position')
   cases.actual_expiry_one_renewal = true
   cases.renewal_latest_seek_pending = true
+
+  stage('unit_wrap_playback')
+  // Continuous playback loops the whole Unit: the last recording ends and the first one starts at once.
+  await learner.getByLabel('单曲循环', { exact: true }).uncheck()
+  await learner.getByLabel('自动连播', { exact: true }).check()
+  const unitTitles = await learner.locator('.audio-track strong').allTextContents()
+  const lastTitle = unitTitles.at(-1), firstTitle = unitTitles[0]
+  requireCase(unitTitles.length >= 2 && lastTitle !== firstTitle, 'unit_queue_multiple_recordings')
+  await learner.getByRole('button', { name: '播放 ' + lastTitle, exact: true }).click()
+  // Seek the real native element near its end; the engine itself must detect the ended event and wrap.
+  await learner.waitForFunction(() => {
+    const audio = window.__textbookNativeAudio.at(-1)
+    return !!audio && audio.readyState >= 2 && Number.isFinite(audio.duration) && audio.duration > 0
+  }, null, { timeout: 30000 })
+  await learner.evaluate(() => {
+    const audio = window.__textbookNativeAudio.at(-1)
+    audio.currentTime = Math.max(0, audio.duration - 0.25)
+  })
+  await learner.getByRole('heading', { name: firstTitle, exact: true }).waitFor({ timeout: 30000 })
+  requireCase(await learner.evaluate(() => { const audio = window.__textbookNativeAudio.at(-1); return !!audio && !audio.paused && audio.readyState >= 1 }), 'unit_wrap_keeps_playing')
+  cases.unit_wrap_last_to_first = true
+  // The remaining stages exercise manual controls one recording at a time.
+  await learner.getByLabel('自动连播', { exact: true }).uncheck()
+  await learner.getByRole('button', { name: '停止', exact: true }).click()
 
   stage('unlink_relink_ownership')
   const beforeUnlink = (await studentGet(playbackRoute(nodeB, audio3))).body.data

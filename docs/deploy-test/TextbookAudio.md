@@ -73,10 +73,15 @@ object to a bounded temporary file before serving ranges; allow temporary disk u
 Check upload layers. Doctheca's defaults are 20 MiB per file and 200 MiB per request
 (`DocumentAudio:MaxFileBytes`, `MaxArchiveBytes`); the administration audio metadata
 response reports the effective limits. Configure Doctheca's ingress body limit to at
-least the selected request cap plus 1 MiB. Set `DocumentAudio__PlaybackLinkSeconds=60`
-for this case so expiry is observed in real time (production should use a longer
-value such as 1800 so long recordings do not expire mid-play). No fake clock or forged
-token substitutes for waiting.
+least the selected request cap plus 1 MiB. For production, set
+`DocumentAudio__PlaybackLinkSeconds` above the longest single recording plus the
+browser's 10-second prefetch margin: continuous playback loops over the whole
+Unit, and the prefetched link that switches to the next recording (including the wrap
+back to the Unit's first) must still be valid when the recording ends. 1800 is
+recommended; the default 300 only covers recordings up to about 4.8 minutes. Set
+`DocumentAudio__PlaybackLinkSeconds=60` for this case so expiry is observed in real
+time; the owned recordings are short enough that the prefetched wrap link remains
+valid. No fake clock or forged token substitutes for waiting.
 
 Use normal certificate validation throughout. An isolated deployment may use a task CA
 and matching SAN leaf, trusted only in its own service processes and fresh browser
@@ -153,8 +158,9 @@ storage without storage locations; import metadata and saved links; the owned do
 in the student's documents list with its pruned tree; no vocabulary plan; the
 same-origin relative playback link and an anonymous `Range: bytes=0-127` 206 relay;
 tampered and node-mismatched tokens refused; Chromium PCM decode; choosing a text
-starting continuous playback on one shared media element; with 自动连播 off, native
-pause/seek/speed/loop; previous/next within and across nodes with media release; real
+starting continuous Unit playback on one shared media element, advancing through the
+Unit queue and wrapping from the last recording to its first; with 自动连播 off, native
+pause/seek/speed/loop; previous/next inside the Unit queue with media release; real
 60-second expiry with exactly one renewal preserving the latest intent; unlink refusing
 new and already-issued links, relink restoring; an unlinked student refused; delayed
 responses after rapid change, student change and logout; mobile viewport overflow;
@@ -224,7 +230,8 @@ python3 tests/documentation/check_docs.py
 The standard-library suite proves fixture/output and exact-resource safety only.
 Report real Chromium, mobile **viewport** emulation, physical phones, shared-host
 deployment and Internet reachability separately. No attached physical device means no
-physical-phone pass. Disable the entry by rolling back the User UI, clearing Student's
+physical-phone, locked-screen or screen-off pass; those remain separate physical-device
+verification. Disable the entry by rolling back the User UI, clearing Student's
 `Doctheca:BaseUrl` (routes return 503) or blocking Student's access to Doctheca's
 `/internal/*`; new
 requests are refused, while already issued links stop at the next byte request once
