@@ -60,6 +60,21 @@ class ConsoleNginx(unittest.TestCase):
             self.assertIn("console_auth", block(deployed, f"location ^~ /{portal}/api/console/auth/ {{"))
             self.assertIn("X-Forwarded-Proto $console_forwarded_proto", block(deployed, f"location /{portal}/ {{"))
 
+    def test_all_shipped_configs_default_to_no_console_client_networks(self):
+        for portal in ("user", "teacher", "assistant"):
+            for source in ("frontend", "conf"):
+                relative = f"src/{portal}_portal/{source}/nginx.conf"
+                text = self.read(relative)
+                with self.subTest(config=relative):
+                    clients = block(text, "geo $console_client_allowed {")
+                    self.assertIn("default 0;", clients)
+                    self.assertIn("proxy_recursive;", clients)
+                    self.assertNotRegex(clients, r"(?m)^\s*\S+/\d+\s+1;")
+                    self.assertIn("if ($console_network_denied) { return 403; }", text)
+                    self.assertIn("~*^/(?:teacher/|assistant/)?(?:api/console|console)(?:/|$)", text)
+                    self.assertIn("Cache-Control $console_denied_cache_control always", text)
+                    self.assertIn("console_auth if=$console_request", text)
+
 
 if __name__ == "__main__":
     unittest.main()

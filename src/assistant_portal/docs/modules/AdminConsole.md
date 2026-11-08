@@ -32,12 +32,14 @@ The assistant sign-in page shows one random enabled line from this Portal's own 
 
 ## Deployment
 
+The console also requires explicit Web and API client networks; configure `ASSISTANT_CONSOLE_ALLOWED_NETWORKS` and the nginx allowlists as described in [Deployment](../development/Deployment.md#console-client-networks-iktpsm). With no allowed networks, the page is denied and every login/API endpoint is unavailable, including existing sessions.
+
 1. Register the console with `docs/deploy-test/scripts/register-apps.sh`: set `ASSISTANT_CONSOLE_REDIRECT_URIS` to the exact public callback ending in `/assistant/api/console/auth/callback`, and optionally `ASSISTANT_CONSOLE_POST_LOGOUT_URIS` ending in `/assistant/api/console/auth/logout/return`. The script registers `Assistant Portal Console` as a Confidential, per-application-audience client and hands off `IDENTITY_APP_ID_ASSISTANT_CONSOLE` / `IDENTITY_APP_SECRET_ASSISTANT_CONSOLE`; without the URIs it skips the app.
 2. `rebuild-and-test.sh` passes `ASSISTANT_CONSOLE_*` only to `src/assistant_portal/start-api.sh`, with the first registered URIs. The Assistant console does not call Mistake, so it is not an administrator audience there.
 3. `start-api.sh` sets `AdminConsole__*`; a client id without its secret or redirect URI stops the script before the container changes.
 4. Give the administrators the `admin` role in SignaCore.
 
-Without the application the Portal runs normally and the console says sign-in is not configured.
+Once a client network is admitted, a missing SignaCore application leaves the Portal running normally and the console reports that sign-in is not configured.
 
 ## Verification
 

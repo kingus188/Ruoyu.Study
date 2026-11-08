@@ -382,6 +382,7 @@ for script in "${BFF_APIS[@]}"; do
     # uses. Without a callback no console client is passed at all, so a half-configured console
     # can never stop the Portal API from starting.
     console_key="${portal_key}_CONSOLE"
+    console_networks_var="${console_key}_ALLOWED_NETWORKS"
     console_redirect_var="${console_key}_REDIRECT_URI"
     console_redirects_var="${console_key}_REDIRECT_URIS"
     console_logout_var="${console_key}_POST_LOGOUT_URI"
@@ -404,6 +405,7 @@ for script in "${BFF_APIS[@]}"; do
         "${console_key}_CLIENT_SECRET=$console_secret" \
         "${console_key}_REDIRECT_URI=$console_redirect" \
         "${console_key}_POST_LOGOUT_URI=$console_post_logout" \
+        "${console_key}_ALLOWED_NETWORKS=${!console_networks_var:-}" \
         bash "$REPO_ROOT/$script" &
     SCRIPT_PID=$!
     sleep 8

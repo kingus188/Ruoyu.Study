@@ -42,6 +42,7 @@ public static class AdminConsoleServiceCollectionExtensions
         var authority = Blank(settings.Authority) ?? Blank(configuration["IdentityService:Authority"]);
 
         services.AddSingleton(portal);
+        services.AddSingleton<AdminConsoleNetworkGate>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AdminConsoleAccessToken>();
         services.AddScoped<AdminConsoleIdentityDirectory>();

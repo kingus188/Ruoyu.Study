@@ -238,13 +238,15 @@ python3 tests/integration/scripts/run_student_tests.py Release
 
 Before image builds, this stage runs `python3 tests/deployment/test-console-nginx.py`
 and `python3 tests/deployment/test-console-nginx-runtime.py`. The latter starts the
-nginx runtime image declared by each staff Portal Dockerfile with the actual image
-and deployed configs, temporary HTML fixtures and random loopback-only ports.
+nginx runtime image declared by each of the three Portal Dockerfiles with the image
+and deployed configs, temporary HTML fixtures, a synthetic local API upstream and random loopback-only ports.
 Docker fetches the image if it is not cached; no Portal API or SignaCore is needed.
 
-The HTTP checks cover the console document (GET, HEAD and query strings), redirects,
-cache/security headers, the staff app and static assets, and a missing console file
-returning 404 instead of the staff app. A file `alias` in the exact slash-ending
+The HTTP checks cover default-closed console page/API paths, aliases, callback query redaction,
+explicit IPv4/IPv6 client networks and spoofed forwarding chains. With test networks explicitly
+allowed they cover the console document (GET, HEAD and query strings), redirects, cache/security
+headers, ordinary pages/APIs and static assets, and a missing staff console file returning 404
+instead of the staff app. A file `alias` in the exact slash-ending
 console location passes `nginx -t` but returns 500 on nginx 1.30; runtime requests
 must therefore pass too. Only test-owned containers and files are removed.
 

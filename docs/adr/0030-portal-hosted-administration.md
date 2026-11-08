@@ -84,12 +84,18 @@ The only consumer of StorageReferences v1 is Storage Audit.
 
 `PROJECT.md`, `CONTEXT-MAP.md` and the deployment documentation describe current facts. Each step updates them when it lands, not before.
 
+### 7. Console networks fail closed (2026-11-08 amendment, IKTPSM)
+
+Portal-hosted administration must not become an unrestricted public surface merely because the Portal is public. [Issue IKTPSM](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKTPSM) adds two independent controls: each Portal Web denies console HTML and API paths by default, and `AdminConsole.Shared` restricts both the API middleware and every hosted-login endpoint to `AdminConsole:AllowedNetworks` CIDRs. The accepted default is **fully closed**: no implicit loopback or RFC1918 client access, and an empty or malformed backend allowlist disables the console without stopping the end-user Portal.
+
+Private/loopback proxy hops may supply the original client address, but their own network is not permission to use the console. The ingress must replace untrusted forwarded-address headers and internal hops must be private; the shared [network boundary contract](../../src/ruoyu.common/docs/bff-shared/AdminConsole.md#network-boundary) defines resolution and failure behavior. Role, session, CSRF and end-user authentication remain unchanged. Existing deployments need both Web and API client networks configured before administrators can sign in. No SignaCore package change or domain migration is required.
+
 ## Consequences
 
 - One fewer container, database and SignaCore application once step 3 lands, and three new console applications in SignaCore.
 - Administrative features are built in the same repository as the services they call, so a contract change fails at compile time instead of drifting at runtime.
 - Administrators sign in to up to three consoles instead of one.
-- Each Portal takes on a public-facing administrator surface: hosted login, session, CSRF and the role check. Implementing it once in `ruoyu.common` keeps this from being written three times, but each Portal's deployment must configure its own HTTPS callback and secret.
+- Each Portal hosts a network-restricted administrator surface: hosted login, session, CSRF and the role check. Implementing the API boundary once in `ruoyu.common` keeps this from being written three times, but each Portal's deployment must configure its own HTTPS callback, secret and client networks in both Web and API.
 - The platform no longer observes unreferenced objects in object storage. Orphaned objects can accumulate unnoticed until a new decision restores some form of audit.
 - [PD-004](../pending-decisions.md) loses Ruoyu.Admin as a consumer of the Identity gateway headers, and User Portal becomes one if its console searches Identity accounts the same way. [PD-007](../pending-decisions.md) loses the Ruoyu.Admin Mistake list as an affected caller.
 - The rotating login-page lines are the first feature built on these consoles. Each Portal's pool is owned by that Portal's side (User Portal's by Student, Teacher Portal's and Assistant Portal's by their own databases). Its behavior is specified in a separate capability document, not in this ADR: [Login Quotes](../../src/services/ruoyu.student/docs/modules/LoginQuotes.md) for the student side.

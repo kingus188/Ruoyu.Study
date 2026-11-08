@@ -66,10 +66,12 @@ The student sign-in page shows one random enabled line from Student's pool ([Log
 ## Where it lives
 
 - Page: `/console/` on User Web, a separate Vite entry (`frontend/console/index.html` → `src/console/`), so student bundles never load console code. User Web's nginx serves it with `no-store`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
-- API: `/api/console/*` on User Portal API, through User Web's `/api/` proxy. nginx forwards `X-Forwarded-Proto` as `https` when the request reached it over HTTPS or an outer TLS terminator said so, and console routes take only that scheme from it: the console's cookies are Secure, and antiforgery does not run on what it believes is plain HTTP. `/api/console/auth/*` has its own nginx location that logs the path without the query string, because the callback carries a one-time code and state. Both the image's `frontend/nginx.conf` and the deployed `conf/nginx.conf` carry the console locations (`python3 tests/deployment/test-console-nginx.py`).
+- API: `/api/console/*` on User Portal API, through User Web's `/api/` proxy. nginx forwards `X-Forwarded-Proto` as `https` when the request reached it over HTTPS or an outer TLS terminator said so, and console routes use that scheme for cookies: the console's cookies are Secure, and antiforgery does not run on what it believes is plain HTTP. `/api/console/auth/*` has its own nginx location that logs the path without the query string, because the callback carries a one-time code and state. Both the image's `frontend/nginx.conf` and the deployed `conf/nginx.conf` carry the console locations (`python3 tests/deployment/test-console-nginx.py`).
 - Cookies: `UserPortal.ConsoleSession` (session) and `UserPortal.ConsoleCsrf` (antiforgery). The student sign-in keeps its own Bearer tokens in browser storage; the two never authenticate each other's routes.
 
 ## Deployment
+
+The console also requires explicit Web and API client networks; configure `USER_CONSOLE_ALLOWED_NETWORKS` and the nginx allowlists as described in [Deployment](../development/Deployment.md#console-client-networks-iktpsm). With no allowed networks, the page is denied and every login/API endpoint is unavailable, including existing sessions.
 
 The console needs its own SignaCore application, separate from the User Portal application students sign in with:
 
@@ -79,7 +81,7 @@ The console needs its own SignaCore application, separate from the User Portal a
 4. Give the administrators the `admin` role in SignaCore.
 5. For upload assignment, start Mistake with the console application in its administrator audiences: `rebuild-and-test.sh` exports `MISTAKE_ADMIN_AUDIENCES` from `IDENTITY_APP_ID_USER_CONSOLE` and `IDENTITY_APP_ID_TEACHER_CONSOLE`, and `src/services/ruoyu.mistake/start.sh` passes it as `IdentityService__AdminAudience`.
 
-Without the application the Portal runs normally and the console says sign-in is not configured.
+Once a client network is admitted, a missing SignaCore application leaves the Portal running normally and the console reports that sign-in is not configured.
 
 ## Verification
 

@@ -17,7 +17,20 @@ echo "Using Assistant Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_
 # Administration console (ADR-0030): its own SignaCore application, with its callback under
 # /assistant/api/console/auth/callback. All values are optional; without a client the Portal
 # starts and the console says sign-in is unavailable.
+# Without an explicit client network allowlist, all console endpoints remain unavailable.
 console_args=()
+# Comma-separated CIDRs become the standard indexed .NET configuration keys.
+# Preserve empty/invalid elements so the backend rejects the entire malformed allowlist.
+if [ -n "${ASSISTANT_CONSOLE_ALLOWED_NETWORKS:-}" ]; then
+    console_network_input="${ASSISTANT_CONSOLE_ALLOWED_NETWORKS}"
+    console_network_index=0
+    while [[ "$console_network_input" == *,* ]]; do
+        console_args+=(-e "AdminConsole__AllowedNetworks__${console_network_index}=${console_network_input%%,*}")
+        console_network_input="${console_network_input#*,}"
+        console_network_index=$((console_network_index + 1))
+    done
+    console_args+=(-e "AdminConsole__AllowedNetworks__${console_network_index}=${console_network_input}")
+fi
 if [ -n "${ASSISTANT_CONSOLE_CLIENT_ID:-}" ]; then
     : "${ASSISTANT_CONSOLE_CLIENT_SECRET:?ASSISTANT_CONSOLE_CLIENT_SECRET is required with ASSISTANT_CONSOLE_CLIENT_ID}"
     : "${ASSISTANT_CONSOLE_REDIRECT_URI:?ASSISTANT_CONSOLE_REDIRECT_URI is required with ASSISTANT_CONSOLE_CLIENT_ID}"

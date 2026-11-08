@@ -17,6 +17,8 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// <item>A console request whose last <c>X-Forwarded-Proto</c>
     /// value is <c>https</c> is treated as HTTPS (only the scheme; addresses and host are untouched).</item>
     /// <item>Every console response is <c>no-store</c>, failures included.</item>
+    /// <item>Only clients in <c>AdminConsole:AllowedNetworks</c> may reach console routes,
+    /// including hosted login. Empty or invalid configuration fails closed.</item>
     /// <item>A write (anything but GET, HEAD, OPTIONS, TRACE) to a console API route that carries the
     /// console session cookie must present the token from <c>GET /api/console/auth/csrf</c>;
     /// otherwise it answers one fixed 403 <c>csrf_invalid</c> and the controller never runs. The
@@ -35,7 +37,8 @@ public static class AdminConsoleApplicationBuilderExtensions
         // The Portal API runs behind its Web nginx over plain HTTP. The package's cookies are
         // Secure for an https console, and antiforgery refuses to run on a request it believes
         // is plain HTTP, so console routes take the scheme from the proxy's X-Forwarded-Proto.
-        // Only the scheme is taken; client addresses and the host are left alone.
+        // This rewrites only the scheme. The network gate reads addresses separately without
+        // changing Connection.RemoteIpAddress or the host.
         if (string.Equals(LastValue(context.Request.Headers["X-Forwarded-Proto"]), "https", StringComparison.OrdinalIgnoreCase))
         {
             context.Request.Scheme = "https";
@@ -45,6 +48,8 @@ public static class AdminConsoleApplicationBuilderExtensions
             context.Response.Headers.CacheControl = "no-store";
             return Task.CompletedTask;
         });
+        if (!await context.RequestServices.GetRequiredService<AdminConsoleNetworkGate>().EnforceAsync(context))
+            return;
         if (!context.Request.Path.StartsWithSegments(portal.AuthPrefix)
             && IsUnsafe(context.Request.Method)
             && !context.Request.Headers.ContainsKey("Authorization")
@@ -72,9 +77,23 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// otherwise reject them, and the package owns each endpoint's own gate (one-time state,
     /// session cookie, antiforgery).
     /// </summary>
-    public static IEndpointConventionBuilder MapAdminConsoleAuth(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGroup(string.Empty).AllowAnonymous().MapSignaCoreHostedLogin(
+    public static IEndpointConventionBuilder MapAdminConsoleAuth(this IEndpointRouteBuilder endpoints)
+    {
+        var mapped = endpoints.MapGroup(string.Empty).AllowAnonymous().MapSignaCoreHostedLogin(
             endpoints.ServiceProvider.GetRequiredService<AdminConsolePortal>().AuthPrefix);
+        // The package maps RequestDelegates, so wrap every endpoint rather than relying on
+        // minimal-API filters. This also protects login when a host omits UseAdminConsole.
+        mapped.Add(builder =>
+        {
+            var next = builder.RequestDelegate ?? throw new InvalidOperationException("Console auth endpoint has no request delegate.");
+            builder.RequestDelegate = async context =>
+            {
+                if (await context.RequestServices.GetRequiredService<AdminConsoleNetworkGate>().EnforceAsync(context))
+                    await next(context);
+            };
+        });
+        return mapped;
+    }
 
     private static string? LastValue(Microsoft.Extensions.Primitives.StringValues values)
     {

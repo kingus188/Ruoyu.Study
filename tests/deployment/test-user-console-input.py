@@ -52,6 +52,18 @@ class UserConsoleInput(unittest.TestCase):
         for value in self.console(args):
             self.assertEqual("-e", args[args.index(value) - 1])
 
+    def test_networks_become_indexed_settings_without_implicit_defaults(self):
+        for value, expected in [("192.168.0.0/16,fd12:3456::/48", ["192.168.0.0/16", "fd12:3456::/48"]),
+                                ("192.168.0.0/16,,", ["192.168.0.0/16", "", ""]),
+                                ("invalid", ["invalid"]), ("", [])]:
+            with self.subTest(value=value):
+                result, args = self.run_start({"USER_CONSOLE_ALLOWED_NETWORKS": value})
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual([f"AdminConsole__AllowedNetworks__{i}={cidr}" for i, cidr in enumerate(expected)],
+                                 self.console(args))
+                for setting in self.console(args):
+                    self.assertEqual("-e", args[args.index(setting) - 1])
+
     def test_half_configured_console_fails_before_docker_run(self):
         for missing in ["USER_CONSOLE_CLIENT_SECRET", "USER_CONSOLE_REDIRECT_URI"]:
             values = {"USER_CONSOLE_CLIENT_ID": "console-client", "USER_CONSOLE_CLIENT_SECRET": SECRET,
@@ -75,13 +87,16 @@ class UserConsoleInput(unittest.TestCase):
                 key = portal.split("_")[0].upper() + "_CONSOLE"
                 script.write_text(f'printf "{portal}|%s|%s|%s|%s\\n" "${{USER_CONSOLE_CLIENT_ID-unset}}" "${{{key}_CLIENT_ID-unset}}" '
                                   f'"${{{key}_REDIRECT_URI-unset}}" "${{{key}_POST_LOGOUT_URI-unset}}" >> "$CALL_LOG"\n')
-            env = {"PATH": os.environ["PATH"], "REPO_ROOT": str(directory), "CALL_LOG": str(directory / "calls"),
+                with script.open("a") as output:
+                    output.write(f'printf "{portal}|%s|%s\\n" "${{{key}_ALLOWED_NETWORKS-unset}}" '
+                                 f'"${{USER_CONSOLE_ALLOWED_NETWORKS-unset}}" >> "$NETWORK_LOG"\n')
+            env = {"PATH": os.environ["PATH"], "REPO_ROOT": str(directory), "CALL_LOG": str(directory / "calls"), "NETWORK_LOG": str(directory / "networks"),
                    "IDENTITY_APP_ID_USER": "user", "IDENTITY_APP_SECRET_USER": "synthetic-secret",
                    "IDENTITY_APP_ID_TEACHER": "teacher", "IDENTITY_APP_SECRET_TEACHER": "synthetic-secret",
                    "IDENTITY_APP_ID_ASSISTANT": "assistant", "IDENTITY_APP_SECRET_ASSISTANT": "synthetic-secret",
                    "IDENTITY_APP_ID_USER_CONSOLE": "console-client", "IDENTITY_APP_SECRET_USER_CONSOLE": SECRET,
                    **variables}
-            result = subprocess.run(["bash"], input='set -euo pipefail\nsleep() { wait "$SCRIPT_PID"; }\nkill() { :; }\n' + section,
+            result = subprocess.run(["bash"], input='set -euo pipefail\nexport -n USER_CONSOLE_ALLOWED_NETWORKS TEACHER_CONSOLE_ALLOWED_NETWORKS ASSISTANT_CONSOLE_ALLOWED_NETWORKS\nsleep() { wait "$SCRIPT_PID"; }\nkill() { :; }\n' + section,
                                     cwd=directory, env=env, capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             self.assertNotIn(SECRET, result.stdout + result.stderr)
@@ -91,8 +106,16 @@ class UserConsoleInput(unittest.TestCase):
             calls = {line.split("|")[0]: line.split("|")[1:] for line in lines}
             for portal in ["teacher_portal", "assistant_portal"]:
                 self.assertEqual("unset", calls[portal][0], "USER_CONSOLE_* must not reach " + portal)
+            self.network_calls = {line.split("|")[0]: line.split("|")[1:] for line in (directory / "networks").read_text().splitlines()}
             self.portal_calls = calls
             return "|".join(calls["user_portal"][1:])
+
+    def test_deployment_caller_isolates_each_portals_networks(self):
+        self.run_caller({"USER_CONSOLE_ALLOWED_NETWORKS": "192.168.1.0/24,fd12::/48",
+                         "TEACHER_CONSOLE_ALLOWED_NETWORKS": "192.168.2.0/24"})
+        self.assertEqual(["192.168.1.0/24,fd12::/48", "192.168.1.0/24,fd12::/48"], self.network_calls["user_portal"])
+        self.assertEqual(["192.168.2.0/24", "unset"], self.network_calls["teacher_portal"])
+        self.assertEqual(["", "unset"], self.network_calls["assistant_portal"])
 
     def test_deployment_caller_passes_the_first_registered_uri(self):
         self.assertEqual("console-client|http://a/cb|http://a/return", self.run_caller({

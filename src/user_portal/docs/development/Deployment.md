@@ -184,7 +184,7 @@ location / {
     proxy_pass http://<user-web-edge-ip>:8001;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_request_buffering off;
 }
@@ -195,6 +195,15 @@ location / {
 ## SSO 跳转
 
 `teacher-portal-config` 端点返回 `url=""`，前端基于当前 host 使用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产环境必须把 `/teacher/` 路由到 User Web 的统一边缘代理，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。公网网关和 User Web 的代理配置都必须保留路径前缀。
+
+## Console client networks (IKTPSM)
+
+The console is closed until both the API and every Web proxy hop explicitly allow the administrator's originating network. Ordinary Portal routes are unaffected. See the shared [network boundary contract](../../../ruoyu.common/docs/bff-shared/AdminConsole.md#network-boundary) for proxy trust and failure semantics.
+
+- API: set `USER_CONSOLE_ALLOWED_NETWORKS=192.168.50.0/24,fd12:3456::/48` in the deployment environment, substituting the actual client CIDRs. `user_portal/start-api.sh` and the deployment caller pass this as indexed `AdminConsole__AllowedNetworks__0`, `AdminConsole__AllowedNetworks__1`, etc. Direct container configuration uses the indexed keys. An empty or invalid list denies every console API/login request with `503 sign_in_unavailable`; a missing network never stops ordinary Portal startup. Restart the API after changes.
+- Web: add those client CIDRs with value `1` inside the existing `geo $console_client_allowed` block in `conf/nginx.conf` (or `frontend/nginx.conf` when using the image configuration). For example, `192.168.50.0/24 1;`. The repository defaults to no allowed client networks and returns `403` with `no-store`. Keep the API upstream address, run `nginx -t`, and recreate Web to rebind the updated file. Do not mistake the block's trusted `proxy` ranges for client permissions.
+- Edge: configure the same client permissions on User Web when it forwards staff console paths, as well as the relevant staff Web. The outer ingress must set `X-Forwarded-For $remote_addr`; private internal hops append with `$proxy_add_x_forwarded_for`. Direct API ports and internal Web hops remain behind this trusted network boundary.
+- Rollout: existing consoles will be unavailable until both layers are configured. From an allowed network verify the console document and hosted login; from a denied network verify Web `403`, and API `503` where directly reachable for validation. A signed-in administrator must still be denied from a disallowed network.
 
 ## 健康检查
 

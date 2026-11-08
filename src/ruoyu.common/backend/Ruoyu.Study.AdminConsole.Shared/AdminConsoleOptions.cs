@@ -1,12 +1,18 @@
 namespace Ruoyu.Study.AdminConsole;
 
 /// <summary>
-/// The console's own SignaCore application (a Confidential code-flow client with a
+/// The console's client networks and own SignaCore application (a Confidential code-flow client with a
 /// per-application audience), bound from the <c>AdminConsole</c> section. Every value may be
 /// left blank: the Portal then starts and the console answers that sign-in is unavailable.
 /// </summary>
 public sealed class AdminConsoleOptions
 {
+    /// <summary>
+    /// Client IPv4/IPv6 CIDR networks allowed to reach the console. Empty or invalid
+    /// configuration disables console access; proxy-hop trust does not grant access.
+    /// </summary>
+    public string[] AllowedNetworks { get; set; } = [];
+
     /// <summary>SignaCore base address; falls back to <c>IdentityService:Authority</c>.</summary>
     public string? Authority { get; set; }
 
