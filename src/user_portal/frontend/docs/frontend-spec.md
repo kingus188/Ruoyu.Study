@@ -516,25 +516,45 @@ The 听课文 daily module hosts `TextbookAudio` and `useTextbookAudio`,
 independently of vocabulary plans. An associated student browses, read-only,
 every document that has recordings: choose a document (server title order),
 then a text in its structure outline. The outline is the server's pruned tree
-in depth-first order; every node is selectable and shows its subtree count. A
-node's playlist is its own recordings, then its descendants' (a Unit plays its
-Sections); recordings keep server order and show the file name without its
-extension; duration comes from media metadata (`--:--` before it arrives).
-With “自动连播” (default on) choosing a node plays its playlist through and stops
-after the last recording; off, a node only lists and each recording plays alone.
-Books are radio cards and Units are cards with Section chips; after a choice the
-picker folds into a “当前课文 / 更换” line and, below 768 px, the compact player
-docks above the tab bar. The last choice is remembered per student in
-`localStorage` (IDs only) and resumes playing on entry; `unlockTextbookAudio()`
-runs inside the tap that opens 听课文. The next link is prefetched so the ended
-event can switch and play at once on a locked phone; Media Session drives the
-lock-screen controls. The composable measures played content independently per playback pass and reports to `PUT /api/textbook-audio/listening-passes/{id}`. Each pass registers zero progress on play; progress, pause/end/switch and keepalive on leaving update the same pass. Loops register independent passes, seeks add no skipped content, and failures never interrupt playback. The server owns Beijing dates, effectiveness and strict ten-minute check-ins. The five main destinations are
+in depth-first order; every node is selectable and shows its subtree count.
+The playback queue is always the enclosing top-level Unit, in directory order:
+the Unit's own recordings, then its descendants', so the playlist shows the
+whole Unit queue whichever node started it and descendant rows label their
+node. With “自动连播” (default on) a Unit card starts the Unit's first
+recording, a Section chip starts that Section's first recording, and a
+recording click starts that recording; playback then walks the Unit queue and
+wraps from the last recording to the first, looping until pause/stop/leave.
+Off, a node only lists the queue and each recording plays alone; the
+single-track loop option repeats the current recording instead of advancing.
+Recordings keep server order and show the file name without its extension;
+duration comes from media metadata (`--:--` before it arrives). Books are
+radio cards and Units are cards with Section chips; after a choice the picker
+folds into a “当前课文 / 更换” line and, below 768 px, the compact player docks
+above the tab bar; reopening it keeps it open through playback advances and it
+marks the node of the currently playing recording. The last choice is
+remembered per student in `localStorage` (IDs only); re-entry opens that
+book/node, and with continuous playback on resumes at that node's first
+recording and loops the Unit; `unlockTextbookAudio()` runs inside the tap that
+opens 听课文. The next link (including the wrap target) is prefetched so the
+ended event can switch and play at once on a locked phone, and while the page
+keeps running a prefetched link within 60 s of expiry is refreshed (a
+suspended page relies on the deployment link lifetime instead); Media Session
+drives the lock-screen controls, whose previous/next also wrap inside the
+Unit. The composable
+measures played content independently per playback pass and reports to
+`PUT /api/textbook-audio/listening-passes/{id}`, with the top-level Unit as
+each pass's scope node. Each pass registers zero progress on play; progress,
+pause/end/switch and keepalive on leaving update the same pass. Loops register
+independent passes, seeks add no skipped content, and failures never interrupt
+playback. The server owns Beijing dates, effectiveness and strict ten-minute
+check-ins. The five main destinations are
 retained; 背单词 keeps 今日 / 计划 / 统计. Switching modules unmounts the
 player and cancels its requests.
 
 Native media controls provide play/pause/stop, seek, five speeds, single-track
-loop (off by default) and explicit previous/next in directory order across
-nodes, without wrapping. One shared media element is unlocked with generated
+loop (off by default) and explicit previous/next that walk the Unit queue and
+wrap at both ends, disabled only when the queue has at most one recording and
+never crossing into another Unit. One shared media element is unlocked with generated
 silence inside each choosing tap, so phones allow delayed and continued playback. The playback `url` must be the
 same-origin relative content path for that node and recording with one
 base64url token; it is set directly as the media source without CORS mode.

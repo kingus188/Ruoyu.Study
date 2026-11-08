@@ -2,7 +2,7 @@
   <section class="textbook-audio" aria-label="听课文">
     <header>
       <h2>听课文</h2>
-      <p>选好教材和单元就会自动连播；下次进来接着播放上次选的单元。</p>
+      <p>选好教材和单元就会按单元循环连播；也可以从任意 Section 或单条开始，播完自动接本单元下一条。下次进来接着播放上次选的单元。</p>
     </header>
     <p v-if="!studentId" class="audio-hint">请先选择关联学生</p>
     <template v-else>
@@ -23,7 +23,7 @@
           </div>
         </div>
         <div v-if="documentId && structure.length" class="picker-step">
-          <h3 class="step-label">选择单元<small>点单元连播整个单元，点 Section 只播这一节</small></h3>
+          <h3 class="step-label">选择单元<small>点单元循环连播整个单元；点 Section 或单条从那里开始，播完继续本单元后面的录音</small></h3>
           <nav class="lesson-picker" aria-label="课文目录">
             <div v-for="unit in structure" :key="unit.id" class="unit-card" :class="{ current: chainIds.has(unit.id) }">
               <button type="button" class="lesson-node unit-head" :class="{ selected: nodeId === unit.id }" :aria-pressed="nodeId === unit.id" :title="unit.path" @click="chooseNode(unit.id)">
@@ -57,7 +57,7 @@
               <li v-for="(track, index) in tracks" :key="track.id">
                 <button type="button" class="audio-track" :class="{ selected: selectedTrack?.id === track.id }" :aria-pressed="selectedTrack?.id === track.id" :aria-label="`播放 ${audioTitle(track.fileName)}`" @click="chooseTrack(track)">
                   <span class="track-number" aria-hidden="true">{{ index + 1 }}</span>
-                  <span class="track-copy"><strong>{{ audioTitle(track.fileName) }}</strong><small v-if="track.nodeId !== nodeId">{{ track.nodeName }}</small></span>
+                  <span class="track-copy"><strong>{{ audioTitle(track.fileName) }}</strong><small v-if="track.nodeId !== queueNodeId">{{ track.nodeName }}</small></span>
                   <span class="track-action" aria-hidden="true">{{ selectedTrack?.id === track.id ? (playing ? '播放中' : '当前') : '播放' }}</span>
                 </button>
               </li>
@@ -88,7 +88,7 @@
           <label class="player-loop"><input type="checkbox" :checked="loop" @change="setLoop(($event.target as HTMLInputElement).checked)" />单曲循环</label>
         </div>
         <p class="player-status" role="status" aria-live="polite">{{ mediaMessage || (linkLoading ? '正在获取播放链接…' : mediaLoading ? '正在加载录音…' : playing ? '播放中' : '已暂停；点击播放可继续') }}</p>
-        <p class="audio-note">选择单元后从第一条开始连播，单元会连同其下各个 Section 一起播放，播完最后一条后停止；锁屏时也会接着播下一条。</p>
+        <p class="audio-note">选择单元后从第一条开始循环连播，单元会连同其下各个 Section 一起播放，播完最后一条回到第一条；点 Section 或单条会从那里开始，播完自动接本单元下一条。锁屏时也会继续播放。</p>
       </section>
     </template>
   </section>
@@ -99,14 +99,15 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { audioTitle, useTextbookAudio } from '../composables/useTextbookAudio'
 import type { TextbookDocument, TextbookStructureNode, TextbookTrack } from '../types/textbookAudio'
 
-const { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, tracks, loading, ready, error,
+const { studentId, documents, structure, outline, audioNodes, selectedNode, documentId, nodeId, queueNodeId, tracks, loading, ready, error,
   selectedTrack, linkLoading, mediaLoading, playing, position, duration, speed, speeds, loop, continuous, mediaMessage, canPrevious, canNext,
   selectDocument, selectNode, retryCatalog, rememberChoice, unlock, startTrack, play, pause, stop, seek, setSpeed, setLoop, setContinuous,
   previous, next } = useTextbookAudio()
 const playerPanel = ref<HTMLElement | null>(null), summaryBar = ref<HTMLElement | null>(null)
-// After a lesson is chosen (or resumed) the picker folds into one line so the recordings and player stay in view.
+// After a lesson is resumed on entry the picker folds into one line; a later playback advance must not fold
+// a picker the student opened again, and an explicit choice folds it in chooseNode.
 const pickerOpen = ref(true)
-watch(nodeId, id => { if (id) pickerOpen.value = false })
+watch(nodeId, (id, previous) => { if (id && !previous) pickerOpen.value = false })
 
 const bookIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M9 7h7M9 10h4"/></svg>'
 const currentDocument = computed(() => documents.value.find(item => item.id === documentId.value) ?? null)
@@ -150,7 +151,12 @@ async function chooseDocument(id: string) {
 
 async function chooseNode(id: string) {
   unlock()
+  // Folding here keeps a running playback advance from closing a picker the student reopened.
+  pickerOpen.value = false
   const operation = selectNode(id)
+  // selectNode assigns the Unit queue synchronously; playback then moves the selected node to the
+  // recording's owner, so the post-load scroll tracks the queue instead of the clicked node.
+  const chosenQueue = queueNodeId.value
   rememberChoice()
   // Scroll once the playlist has rendered; before that the page may be too short to bring it up.
   await new Promise<void>(resolve => {
@@ -158,7 +164,7 @@ async function chooseNode(id: string) {
     if (loading.value !== 'audio') { stopWatching(); resolve() }
   })
   await nextTick()
-  if (nodeId.value === id && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches)
+  if (chosenQueue && queueNodeId.value === chosenQueue && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches)
     summaryBar.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   await operation
 }
