@@ -39,7 +39,7 @@ interface ListeningSession {
 const REPORT_INTERVAL_MS = 30_000
 /** A prefetched next link is used only while it stays valid for at least this long. */
 const PREFETCH_MARGIN_MS = 10_000
-/** A long recording refreshes its next link this long before it expires, so a locked phone can still switch at once. */
+/** While the page's own timers run, a long recording refreshes its next link this long before it expires. */
 const PREFETCH_REFRESH_MS = 60_000
 /** Backs off refetching a next link that keeps being unavailable. */
 const PREFETCH_RETRY_MS = 30_000
@@ -414,21 +414,23 @@ export function useTextbookAudio() {
     return index < 0 ? undefined : tracks.value[(index + 1) % tracks.value.length]
   }
   // Fetches the following recording's link while this one plays; failures leave the normal path in place.
-  async function prefetchNext(track: TextbookTrack) {
+  // `replace` refreshes a prefetched link that is about to expire; a failed refresh keeps the old one.
+  async function prefetchNext(track: TextbookTrack, replace = false) {
     const following = followingOf(track)
-    if (!following || prefetching === following || (prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS)) return
+    if (!following || prefetching === following) return
+    if (!replace && prefetched?.track === following && prefetched.expiry - Date.now() > PREFETCH_MARGIN_MS) return
     const epoch = generation, student = studentId.value, controller = new AbortController()
     prefetching = following; lastPrefetchAt = Date.now(); requests.add(controller)
     try {
       const link = await fetchLink(following, student, controller)
       if (current(epoch, student) && !controller.signal.aborted && tracks.value.includes(following)) prefetched = { track: following, ...link }
-    } catch { /* The next recording fetches its own link when it starts. */ }
+    } catch { /* A still-usable prefetched link is kept; otherwise the next recording fetches its own when it starts. */ }
     finally {
       requests.delete(controller)
       if (prefetching === following) prefetching = null
     }
   }
-  // Refreshes a next link that is missing or about to expire, so a long recording still switches at once when locked.
+  // Best-effort refresh while the page's own timers run; a suspended page relies on the deployment link lifetime.
   function keepPrefetchFresh(track: TextbookTrack) {
     if (!continuous.value || loop.value || prefetching) return
     const following = followingOf(track)
@@ -436,8 +438,7 @@ export function useTextbookAudio() {
     const remaining = prefetched?.track === following ? prefetched.expiry - Date.now() : -Infinity
     if (remaining > PREFETCH_REFRESH_MS) return
     if (Date.now() - lastPrefetchAt < PREFETCH_RETRY_MS) return
-    prefetched = null
-    void prefetchNext(track)
+    void prefetchNext(track, true)
   }
   // Inside the ended event: switch the same element to the prefetched recording and play at once, with nothing awaited first.
   function continueWith(following: TextbookTrack, link: { url: string, expiry: number }) {
@@ -554,10 +555,10 @@ export function useTextbookAudio() {
     await beginLink(generation, studentId.value, attempt, track)
   }
   // Continuous playback walks the whole Unit queue and wraps from its last recording to its first.
+  // A covering queue always yields a following recording; this runs from the ended fallback.
   async function advance(finished: TextbookTrack) {
     const following = followingOf(finished)
     if (following) await startTrack(following)
-    else if (tracks.value.length) mediaMessage.value = '这篇课文的录音已全部播完'
   }
   async function play() {
     const track = selectedTrack.value

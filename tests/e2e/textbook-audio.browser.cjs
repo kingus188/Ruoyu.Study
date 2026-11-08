@@ -304,7 +304,15 @@ async function main() {
     audio.currentTime = Math.max(0, audio.duration - 0.25)
   })
   await learner.getByRole('heading', { name: firstTitle, exact: true }).waitFor({ timeout: 30000 })
-  requireCase(await learner.evaluate(() => { const audio = window.__textbookNativeAudio.at(-1); return !!audio && !audio.paused && audio.readyState >= 1 }), 'unit_wrap_keeps_playing')
+  // The wrapped source reloads asynchronously; wait for real playback instead of sampling readyState once.
+  let keptPlaying = true
+  try {
+    await learner.waitForFunction(() => {
+      const audio = window.__textbookNativeAudio.at(-1)
+      return !!audio && !audio.paused && audio.readyState >= 1
+    }, null, { timeout: 30000 })
+  } catch { keptPlaying = false }
+  requireCase(keptPlaying, 'unit_wrap_keeps_playing')
   cases.unit_wrap_last_to_first = true
   // The remaining stages exercise manual controls one recording at a time.
   await learner.getByLabel('自动连播', { exact: true }).uncheck()

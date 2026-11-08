@@ -144,17 +144,28 @@ test('previous/next walk the whole Unit queue with wrap and never cross into ano
   const before = h.requests.length; await h.state.next(); await h.state.previous(); assert.equal(h.requests.length, before)
   await h.state.startTrack(h.state.tracks.value[0]); assert.equal(h.state.selectedTrack.value.id, 'audio-b'); h.dispose()
 })
-test('a Unit with a single recording disables previous and next and never prefetches', async () => {
+test('a single-recording Unit loops that recording and disables previous and next', async () => {
   const solo = [{ id: 'unit-solo', levelName: 'Unit', name: 'Unit Solo', path: 'Unit Solo', audioCount: 0, children: [node('node-solo', 1)] }]
   const own = { 'node-solo': [audio('audio-solo')] }
   const h = harness(url => url.includes('/structure?') ? response({ documentId: 'doc-a', nodes: solo })
     : /\/nodes\/[^/]+\/audio\?/.test(url) ? audioList(url, own) : basic(url))
-  await h.select('node-solo'); assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-solo'])
-  await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); await flush()
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-solo')
+  // Continuous playback is on by default: the queue's only recording is also its own wrap target.
+  assert.deepEqual(Array.from(h.state.tracks.value, t => t.id), ['audio-solo'])
+  assert.equal(h.state.selectedTrack.value.id, 'audio-solo'); const a = h.audio[0]
+  a.metadata(); await flush()
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-solo', 'audio-solo'], 'the single recording prefetches itself for the endless replay')
   assert.equal(h.state.canPrevious.value, false); assert.equal(h.state.canNext.value, false)
-  assert.equal(playbacks(h).length, 1, 'a single-recording Unit has nothing to prefetch')
   const html = await rendered(h)
   assert.match(html, /<button[^>]*\bdisabled\b[^>]*>上一首<\/button>/); assert.match(html, /<button[^>]*\bdisabled\b[^>]*>下一首<\/button>/)
+  const before = playbacks(h).length; a.onended()
+  assert.equal(playbacks(h).length, before, 'the replay uses the prefetched link without another request')
+  assert.equal(h.state.selectedTrack.value.id, 'audio-solo')
+  await flush(); assert.equal(h.state.playing.value, true); assert.equal(playbacks(h).length, before + 1, 'the following replay is prefetched again')
+  assert.equal(h.state.mediaMessage.value, '')
+  // Turning continuous playback off stops the loop after the current recording.
+  h.state.setContinuous(false); a.onended(); await flush()
+  assert.equal(h.state.playing.value, false); assert.equal(h.state.selectedTrack.value.id, 'audio-solo')
   await h.state.next(); await h.state.previous(); assert.equal(h.state.selectedTrack.value.id, 'audio-solo'); h.dispose()
 })
 test('selecting a Section starts at its own first recording and continuous playback continues across Sections', async () => {
@@ -578,6 +589,26 @@ test('a prefetched next link is refreshed before it expires and a failed refresh
   assert.equal(playbacks(h).length, 4, 'the earlier failure is retried after the back-off')
   const before = playbacks(h).length; a.onended()
   assert.equal(playbacks(h).length, before, 'the switched recording uses the refreshed prefetched link')
+  assert.equal(h.state.selectedTrack.value.id, 'audio-2'); h.dispose()
+})
+test('a failed prefetch refresh keeps the still-usable prefetched link', async () => {
+  let now = Date.parse('2034-01-01T00:00:00Z'), fail = false
+  class Clock extends Date { static now() { return now } }
+  const h = harness(url => {
+    if (!url.includes('/playback?')) return basic(url)
+    if (fail) return Promise.reject(new Error('offline'))
+    const lifetime = parts(url)[6] === 'audio-2' ? 50_000 : 120_000
+    return response(playback(parts(url)[4], parts(url)[6], new Date(now + lifetime).toISOString()))
+  }, { Date: Clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a'); const a = h.audio[0]
+  a.metadata(); await flush()
+  assert.deepEqual(playbacks(h).map(r => parts(r.url)[6]), ['audio-1', 'audio-2'])
+  now += 31_000; fail = true
+  a.tick(0.25); await flush()
+  assert.equal(playbacks(h).length, 3, 'the expiring prefetch triggers one refresh attempt')
+  // The old link still has 19 s, so the ended switch must use it instead of discarding it with the failed refresh.
+  const before = playbacks(h).length; a.onended()
+  assert.equal(playbacks(h).length, before, 'a failed refresh does not discard the still-usable link')
   assert.equal(h.state.selectedTrack.value.id, 'audio-2'); h.dispose()
 })
 test('lock-screen controls show the recording and drive the player; leaving clears them', async () => {

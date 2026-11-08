@@ -536,9 +536,11 @@ remembered per student in `localStorage` (IDs only); re-entry opens that
 book/node, and with continuous playback on resumes at that node's first
 recording and loops the Unit; `unlockTextbookAudio()` runs inside the tap that
 opens 听课文. The next link (including the wrap target) is prefetched so the
-ended event can switch and play at once on a locked phone, and a prefetched
-link within 60 s of expiry is refreshed; Media Session drives the lock-screen
-controls, whose previous/next also wrap inside the Unit. The composable
+ended event can switch and play at once on a locked phone, and while the page
+keeps running a prefetched link within 60 s of expiry is refreshed (a
+suspended page relies on the deployment link lifetime instead); Media Session
+drives the lock-screen controls, whose previous/next also wrap inside the
+Unit. The composable
 measures played content independently per playback pass and reports to
 `PUT /api/textbook-audio/listening-passes/{id}`, with the top-level Unit as
 each pass's scope node. Each pass registers zero progress on play; progress,

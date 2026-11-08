@@ -77,8 +77,10 @@ least the selected request cap plus 1 MiB. For production, set
 `DocumentAudio__PlaybackLinkSeconds` above the longest single recording plus the
 browser's 10-second prefetch margin: continuous playback loops over the whole
 Unit, and the prefetched link that switches to the next recording (including the wrap
-back to the Unit's first) must still be valid when the recording ends. 1800 is
-recommended; the default 300 only covers recordings up to about 4.8 minutes. Set
+back to the Unit's first) must still be valid when the recording ends. This lifetime
+also covers a suspended or locked page, whose timers do not run the browser's
+best-effort 60-second prefetch refresh. 1800 is recommended; the default 300 only
+covers recordings up to about 4.8 minutes. Set
 `DocumentAudio__PlaybackLinkSeconds=60` for this case so expiry is observed in real
 time; the owned recordings are short enough that the prefetched wrap link remains
 valid. No fake clock or forged token substitutes for waiting.
@@ -95,10 +97,10 @@ The operator supplies one owned, synthetic document whose selected current parse
 status `parsed` and a saved structure tree with at least two leaf nodes. The case reads
 that tree through the authenticated Doctheca administrator API, takes the first two
 leaves in tree order, imports three legal MP3 recordings with owned source paths
-`<owner>/recording-{1,2,3}.mp3` (two for the first leaf to test previous/next within
-a node, one for the second to test it across nodes), and saves their links in one
-review save. It then uses the real User login/page/BFF/Student/Doctheca chain with the
-native browser decoder.
+`<owner>/recording-{1,2,3}.mp3` (two for the first leaf so the Unit queue has a
+queue to test, one for the second to cover a second node and the unlink/relink
+checks), and saves their links in one review save. It then uses the real User
+login/page/BFF/Student/Doctheca chain with the native browser decoder.
 
 Create a canonical, regular, owner-readable-only (`0600`) JSON file outside the
 repository. `tests/e2e/lib/textbook_audio.py` is its exact version-2 schema (version 1

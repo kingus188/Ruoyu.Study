@@ -72,8 +72,8 @@ pruned-tree and node-audio directories, the Unit playback queue started from a
 Unit card, a Section chip or a single recording and continuing from each,
 continuous Unit playback and its wrap loop with one pass per recording per
 iteration, manual mode and the single-track loop override, the remembered
-choice and resume, link prefetch of the wrap target and its expiry refresh,
-the gapless ended switch, Media Session controls, listening measurement and
+choice and resume, link prefetch of the wrap target and its best-effort expiry
+refresh, the gapless ended switch, Media Session controls, listening measurement and
 reporting with the Unit as pass scope, the shared media element and its tap
 unlock, previous/next wrapping inside the Unit, strict same-origin playback
 links, selection and lifecycle races, one renewal, latest pause/seek/stop

@@ -154,6 +154,9 @@ async function chooseNode(id: string) {
   // Folding here keeps a running playback advance from closing a picker the student reopened.
   pickerOpen.value = false
   const operation = selectNode(id)
+  // selectNode assigns the Unit queue synchronously; playback then moves the selected node to the
+  // recording's owner, so the post-load scroll tracks the queue instead of the clicked node.
+  const chosenQueue = queueNodeId.value
   rememberChoice()
   // Scroll once the playlist has rendered; before that the page may be too short to bring it up.
   await new Promise<void>(resolve => {
@@ -161,7 +164,7 @@ async function chooseNode(id: string) {
     if (loading.value !== 'audio') { stopWatching(); resolve() }
   })
   await nextTick()
-  if (nodeId.value === id && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches)
+  if (chosenQueue && queueNodeId.value === chosenQueue && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches)
     summaryBar.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   await operation
 }
