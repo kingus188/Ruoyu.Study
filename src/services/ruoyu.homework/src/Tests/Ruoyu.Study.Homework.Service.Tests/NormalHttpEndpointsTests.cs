@@ -111,6 +111,16 @@ public class NormalHttpEndpointsTests
         return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, req, svc })!)!;
     }
 
+    private static async Task<IResult> InvokeGetTeacherTasksAsync(
+        string? studentId, int? subject, int? status, string? homeworkType, int? page, int? size,
+        HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("GetTeacherTasksAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(
+            null, new object?[] { studentId, subject, status, homeworkType, page, size, svc })!)!;
+    }
+
     /// <summary>
     /// 从 IResult 中提取响应信封属性（success / errorCode / message / data）。
     /// </summary>
@@ -250,6 +260,41 @@ public class NormalHttpEndpointsTests
 
         env.Success.Should().BeTrue();
         instructions.Should().Be("每天上传练习照片");
+    }
+
+    [Fact]
+    public async Task GetTeacherTasksAsync_ReturnsStatusCountsBesideItemsAndPageMeta()
+    {
+        var studentId = Guid.NewGuid().ToString();
+        var items = new List<TeacherTaskSummaryModel>
+        {
+            new() { Id = Guid.NewGuid(), StudentId = studentId, HomeworkType = HomeworkTypeConstants.Normal, Status = 2 },
+        };
+        var statusCounts = new Dictionary<int, int> { [2] = 1 };
+        _mockHomeworkRepo.Setup(repository => repository.GetStudentTasksAsync(studentId, 0, 0, null, 1, 20))
+            .ReturnsAsync((items, 1, statusCounts));
+
+        var result = await InvokeGetTeacherTasksAsync(studentId, null, null, null, null, null, _domainService);
+        var env = ExtractEnvelope(result);
+        var data = env.Data!;
+        var dataType = data.GetType();
+
+        env.Success.Should().BeTrue();
+        var counts = dataType.GetProperty("statusCounts")!.GetValue(data) as Dictionary<int, int>;
+        counts.Should().BeEquivalentTo(statusCounts,
+            "the count a status-filtered query would total rides along with the unfiltered page");
+        var pageMeta = dataType.GetProperty("pageMeta")!.GetValue(data)!;
+        pageMeta.GetType().GetProperty("totalCount")!.GetValue(pageMeta).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetTeacherTasksAsync_MissingStudentId_Returns_400_HOMEWORK_STUDENT_IDS_REQUIRED()
+    {
+        var result = await InvokeGetTeacherTasksAsync(" ", null, null, null, null, null, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_STUDENT_IDS_REQUIRED");
     }
 
     [Fact]

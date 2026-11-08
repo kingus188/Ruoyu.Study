@@ -306,7 +306,7 @@ public class HomeworkRepositoryBatchTests : IDisposable
         _dbContext.Homeworks.AddRange(normal, periodic, unrelated);
         await _dbContext.SaveChangesAsync();
 
-        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+        var (items, totalCount, statusCounts) = await _repository.GetStudentTasksAsync(
             studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
 
         totalCount.Should().Be(2);
@@ -314,6 +314,55 @@ public class HomeworkRepositoryBatchTests : IDisposable
         items.Select(item => item.TeacherId).Should().BeEquivalentTo(new Guid?[] { teacherA, teacherB });
         items.Should().OnlyContain(item => item.StudentId == studentId);
         items.Should().OnlyContain(item => item.ThumbnailImagePath == null);
+    }
+
+    [Fact]
+    public async Task GetStudentTasks_StatusCountsCountNormalRowsAndIgnoreTheStatusFilter()
+    {
+        var studentId = Guid.NewGuid().ToString();
+        var teacherId = Guid.NewGuid();
+        HomeworkEntity Normal(int status) => new()
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            TeacherId = teacherId,
+            Subject = 3,
+            Title = "Normal homework",
+            Status = status,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        // Two submitted, one reviewed and one pending Normal row, plus one PeriodicCheckIn batch
+        // whose rows also carry Status = Pending but must never enter the status counts.
+        var submittedA = Normal((int)HomeworkStatus.Submitted);
+        var submittedB = Normal((int)HomeworkStatus.Submitted);
+        var reviewed = Normal((int)HomeworkStatus.Reviewed);
+        var pending = Normal((int)HomeworkStatus.Pending);
+        var periodic = MakeEntity(
+            teacherId, "Periodic homework", subject: 3,
+            new DateOnly(2026, 8, 10), 7, Guid.NewGuid(), studentId);
+        _dbContext.Homeworks.AddRange(submittedA, submittedB, reviewed, pending, periodic);
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount, statusCounts) = await _repository.GetStudentTasksAsync(
+            studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
+
+        totalCount.Should().Be(5);
+        items.Should().HaveCount(5);
+        statusCounts.Should().BeEquivalentTo(new Dictionary<int, int>
+        {
+            [(int)HomeworkStatus.Pending] = 1,
+            [(int)HomeworkStatus.Submitted] = 2,
+            [(int)HomeworkStatus.Reviewed] = 1,
+        }, "PeriodicCheckIn batches carry a status value but never match a status filter");
+
+        var (filtered, filteredTotal, filteredCounts) = await _repository.GetStudentTasksAsync(
+            studentId, subject: 0, status: (int)HomeworkStatus.Submitted, homeworkType: null, page: 1, size: 20);
+
+        filteredTotal.Should().Be(2);
+        filtered.Should().OnlyContain(item => item.Id == submittedA.Id || item.Id == submittedB.Id);
+        filteredCounts.Should().BeEquivalentTo(statusCounts,
+            "counts describe the whole query, not the status-filtered page");
     }
 
     [Fact]
@@ -374,7 +423,7 @@ public class HomeworkRepositoryBatchTests : IDisposable
             });
         await _dbContext.SaveChangesAsync();
 
-        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+        var (items, totalCount, _) = await _repository.GetStudentTasksAsync(
             studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
 
         totalCount.Should().Be(2);
@@ -433,7 +482,7 @@ public class HomeworkRepositoryBatchTests : IDisposable
         _dbContext.Homeworks.AddRange(normal, periodic, vocabulary, vocabularyOtherStudent);
         await _dbContext.SaveChangesAsync();
 
-        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+        var (items, totalCount, _) = await _repository.GetStudentTasksAsync(
             studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
 
         totalCount.Should().Be(2);
@@ -461,12 +510,13 @@ public class HomeworkRepositoryBatchTests : IDisposable
         _dbContext.Homeworks.AddRange(normal, vocabulary);
         await _dbContext.SaveChangesAsync();
 
-        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+        var (items, totalCount, statusCounts) = await _repository.GetStudentTasksAsync(
             studentId, subject: 0, status: 0,
             homeworkType: HomeworkTypeConstants.VocabularyPlan, page: 1, size: 20);
 
         totalCount.Should().Be(0);
         items.Should().BeEmpty();
+        statusCounts.Should().BeEmpty();
     }
 
     [Fact]

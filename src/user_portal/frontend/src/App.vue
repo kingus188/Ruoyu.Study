@@ -193,6 +193,7 @@ import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
+import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -208,7 +209,7 @@ const landingTitle = ref('')
 let landingQuoteRequested = false
 
 // 答疑 leads the navigation; sign-in still lands on 错题.
-const tabs = [
+const baseTabs = [
   { id: 'tutor', label: '答疑', icon: 'tutor' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
@@ -223,7 +224,15 @@ const {
 const { showToast } = useToast()
 const desktop = useMediaQuery(DESKTOP_QUERY)
 
+// 作业 badge: tasks waiting for the student to submit. The mounted homework page publishes it
+// from its list response, so only login/student changes away from that page need a count query.
+const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
+
 const activeTab = ref<TabId>('mistakes')
+const tabs = computed(() => baseTabs.map(tab => ({
+  ...tab,
+  badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
+})))
 const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
 const dailyModule = ref<DailyModule>('vocabulary')
@@ -300,6 +309,13 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
     showNoStudentTip.value = false
   }
 })
+
+// The mounted homework page publishes its badge from the list response it loads anyway, so the
+// count query only serves login/student changes made away from that page. Sign-out always runs
+// so the badge resets instead of surviving into the next session.
+watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => {
+  if (!isLoggedIn.value || activeTab.value !== 'homework') void refreshHomeworkBadge()
+}, { immediate: true })
 
 watch(isLoggedIn, (newVal) => {
   // Any sign-out (explicit or an expired session) starts the next login on 错题.

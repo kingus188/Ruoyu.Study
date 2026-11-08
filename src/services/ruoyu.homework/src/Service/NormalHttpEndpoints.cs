@@ -371,7 +371,7 @@ public static partial class NormalHttpEndpoints
         if (string.IsNullOrWhiteSpace(studentId))
             return HomeworkHttpResponse.BadRequest("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
 
-        var (items, totalCount) = await service.GetStudentTasksAsync(
+        var (items, totalCount, statusCounts) = await service.GetStudentTasksAsync(
             studentId,
             subject ?? 0,
             status ?? 0,
@@ -382,6 +382,10 @@ public static partial class NormalHttpEndpoints
         return HomeworkHttpResponse.Ok(new
         {
             items,
+            // Normal rows grouped by status before the status filter; a PeriodicCheckIn batch has
+            // no status and never appears here. Consumers can read counts[status] instead of
+            // re-querying with status&page=1&size=1 just for pageMeta.totalCount.
+            statusCounts,
             pageMeta = new { page = normalizedPage, size = normalizedSize, totalCount, totalPages },
         });
     }

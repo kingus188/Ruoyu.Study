@@ -35,7 +35,7 @@
           <span class="cn">错题审核</span>
           <span lang="en">REVIEW</span>
         </div>
-        <RecordList category="pending" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
+        <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'mistakes'" class="ip-page">
@@ -43,7 +43,7 @@
           <span class="cn">错题归档</span>
           <span lang="en">MISTAKES</span>
         </div>
-        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
+        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
@@ -60,7 +60,7 @@
             新建任务
           </button>
         </div>
-        <RecordList ref="homeworkList" category="homework" embedded @need-select-student="openStudentSelector" @reviewed="refreshBadges" />
+        <RecordList ref="homeworkList" category="homework" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
@@ -142,7 +142,7 @@ import DailyBoard from './components/DailyBoard.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
-import { useHomework } from './composables/useHomework'
+import { useNavBadges } from './composables/useNavBadges'
 
 type TabId = 'review' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
@@ -162,30 +162,17 @@ const baseTabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects, apiFetch,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects,
 } = useAuth()
-const { fetchTeacherTasks } = useHomework()
 
 // Navigation counts: the whole review queue, and the current student's homework waiting to be graded.
-const reviewBadge = ref(0)
-const homeworkBadge = ref(0)
-let badgeGeneration = 0
-let badgeController: AbortController | null = null
-const refreshBadges = async () => {
-  const generation = ++badgeGeneration
-  badgeController?.abort()
-  const request = new AbortController()
-  badgeController = request
-  const student = selectedStudent.value?.id
-  if (!isLoggedIn.value) { reviewBadge.value = 0; homeworkBadge.value = 0; return }
-  const [review, homework] = await Promise.allSettled([
-    apiFetch('/api/mistake/pending-items?page=1&pageSize=1', { signal: request.signal }).then(response => response.json()),
-    student ? fetchTeacherTasks({ studentId: student, status: 2, page: 1, size: 1 }, request.signal) : Promise.resolve(null),
-  ])
-  if (request.signal.aborted || generation !== badgeGeneration) return
-  // A failed read hides the badge rather than showing a stale or invented number.
-  reviewBadge.value = review.status === 'fulfilled' && review.value?.success ? Number(review.value.total) || 0 : 0
-  homeworkBadge.value = homework.status === 'fulfilled' && homework.value?.success ? homework.value.totalCount ?? 0 : 0
+const { reviewBadge, homeworkBadge, refreshBadges: readBadgeCounts } = useNavBadges()
+
+const activeTab = ref<TabId>('review')
+// Each mounted page publishes its badge from the list response it loads anyway, so only the
+// badges of unmounted pages need their own count query on login or student changes.
+const refreshBadges = (overrides: { review?: boolean; homework?: boolean } = {}) => {
+  void readBadgeCounts({ review: activeTab.value !== 'review', homework: activeTab.value !== 'homework', ...overrides })
 }
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
@@ -194,7 +181,6 @@ const tabs = computed(() => baseTabs.map(tab => ({
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
-const activeTab = ref<TabId>('review')
 const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)

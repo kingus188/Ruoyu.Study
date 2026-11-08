@@ -118,6 +118,8 @@ export interface HomeworkListResult {
   items?: HomeworkListItem[]
   totalCount?: number
   totalPages?: number
+  /** Normal homework grouped by status before the status filter; PeriodicCheckIn batches have no status. */
+  statusCounts?: Record<number, number> | null
   errorCode?: string
   message?: string
 }
@@ -360,6 +362,7 @@ export function useHomework() {
         items: (result.data?.items ?? []) as HomeworkListItem[],
         totalCount: result.data?.pageMeta?.totalCount ?? 0,
         totalPages: result.data?.pageMeta?.totalPages ?? 0,
+        statusCounts: result.data?.statusCounts ?? null,
       }
     }
     return { success: false, errorCode: result.errorCode, message: result.message || '获取作业列表失败' }

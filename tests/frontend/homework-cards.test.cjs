@@ -123,8 +123,9 @@ function listHarness(respond) {
   const auth = { isLoggedIn: vue.ref(true), selectedStudent: vue.ref({ id: 'student-a' }), apiFetch: (url, options = {}) => { requests.push({ url, options }); return respond(url, options) } }
   const load = loader(name => name === 'vue' ? { ...vue, onUnmounted: fn => lifecycle.push(fn) } : name.endsWith('useAuth') ? { useAuth: () => auth } : undefined)
   const module = load(path.join(frontend, 'src/composables/useHomeworkList.ts'))
+  const badge = load(path.join(frontend, 'src/composables/useHomeworkBadge.ts')).useHomeworkBadge()
   const scope = vue.effectScope(), state = scope.run(() => module.useHomeworkList())
-  return { state, auth, requests, dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
+  return { state, auth, requests, badge, dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
 const items = [
   { id: 'pending', homeworkType: 'Normal', status: 1 },
@@ -192,6 +193,26 @@ test('homework queries combine dates, status and paging across all subjects with
     h.auth.selectedStudent.value = { id: 'student-b' }; await flush()
     assert.equal(h.state.selectedStatus.value, 0)
     assert.equal(h.state.appliedRange.value.start, day(-13))
+  } finally { h.dispose() }
+})
+
+test('homework list loads publish the pending badge count from statusCounts', async () => {
+  let counts = { 0: 4, 1: 3, 2: 1 }
+  const h = listHarness(url => {
+    if (!url.startsWith('/api/homework?')) throw new Error(`Unexpected ${url}`)
+    return ok({ items: [{ id: 'n', homeworkType: 'Normal', status: 1 }],
+      ...(counts ? { statusCounts: counts } : {}),
+      pageMeta: { page: 1, size: 20, totalCount: counts ? counts[0] : 4, totalPages: 1 } })
+  })
+  try {
+    await flush()
+    assert.equal(h.badge.pendingCount.value, 3, 'the list response statusCounts feeds the homework tab badge')
+    counts = null
+    h.state.setStatus(2); await flush()
+    assert.equal(h.badge.pendingCount.value, 3, 'a response without statusCounts keeps the last published count')
+    counts = { 0: 2, 1: 0, 2: 2 }
+    h.state.setStatus(0); await flush()
+    assert.equal(h.badge.pendingCount.value, 0, 'a fresh load republishes, so a submitted task clears the badge')
   } finally { h.dispose() }
 })
 

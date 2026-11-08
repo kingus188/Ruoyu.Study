@@ -60,9 +60,13 @@ function harness(counts = { all: 5, 2: 3, 3: 2 }) {
         return json({ success: true, data: items, total: items.length, totalPages: 1, ...(counts === 'failure' ? {} : { allSubjectsTotal: counts.all, subjectCounts: { 2: counts[2], 3: counts[3] } }) })
       }
       if (/\/api\/homework\?/.test(url)) {
-        const status = new URL(url, 'http://fixture').searchParams.get('status')
+        const params = new URL(url, 'http://fixture').searchParams
+        const status = params.get('status')
         const rows = homework.filter(item => !status || String(item.status) === status)
-        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: 'student-a' })), pageMeta: { totalCount: rows.length, totalPages: 1 } } })
+        const statusCounts = homework
+          .filter(item => item.homeworkType === 'Normal')
+          .reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] ?? 0) + 1 }), {})
+        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: 'student-a' })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
       }
       const extra = () => {
         const detail = url.match(/\/api\/homework\/([^/?]+)$/)
@@ -446,21 +450,49 @@ test('the check-in calendar shows whole months, fading days outside the window a
   } finally { h.stop() }
 })
 
-test('navigation shows the review queue total and the current student homework waiting to be graded', async () => {
+test('navigation badges ride along with the page lists instead of duplicate count queries', async () => {
   const h = harness()
   try {
     const app = h.app()
     await h.login(); await settle()
     const badges = () => Object.fromEntries(app.ui.tabs.value.map(tab => [tab.id, tab.badge]))
-    assert.deepEqual(badges(), { review: 5, mistakes: undefined, homework: 1, vocabulary: undefined, me: undefined })
+    // Login lands on 审核: the mounted queue publishes its own total, so only the homework
+    // badge needs a count query and no pageSize=1 pending-items request is made.
+    assert.deepEqual(badges(), { review: 0, mistakes: undefined, homework: 1, vocabulary: undefined, me: undefined })
+    assert.equal(h.requests.some(url => url.includes('pending-items') && url.includes('pageSize=1')), false)
     const homeworkCount = h.requests.filter(url => /\/api\/homework\?/.test(url)).map(url => new URL(url, 'http://fixture').searchParams).at(-1)
     assert.equal(homeworkCount.get('status'), '2'); assert.equal(homeworkCount.get('studentId'), 'student-a')
 
-    // A finished review refreshes the counts; a failed read hides the badge instead of keeping a stale number.
+    const queue = h.queue(); await queue.ui.loadRecords(); await settle()
+    assert.equal(badges().review, 5, 'the queue response allSubjectsTotal publishes the review badge')
+    const board = h.board(); await board.ui.loadRecords(); await settle()
+    assert.equal(badges().homework, 1, 'the task list statusCounts publishes the homework badge')
+
+    // A failed explicit read hides that badge instead of keeping a stale or invented number.
     h.setCounts('failure')
-    await app.ui.refreshBadges(); await settle()
+    await app.ui.refreshBadges({ review: true, homework: false }); await settle()
     assert.equal(badges().review, 0)
     assert.equal(badges().homework, 1)
+  } finally { h.stop() }
+})
+
+test('student changes only query the badges of pages that are not mounted', async () => {
+  const h = harness()
+  try {
+    const app = h.app()
+    await h.login(); await settle()
+    const queue = h.queue(); await queue.ui.loadRecords(); await settle()
+    assert.equal(app.ui.tabs.value.find(tab => tab.id === 'review').badge, 5)
+
+    // On the homework page a student switch re-reads the review total only; the mounted
+    // homework board reloads its list and publishes the homework badge itself.
+    const homeworkQueriesBefore = h.requests.filter(url => /\/api\/homework\?/.test(url) && new URL(url, 'http://fixture').searchParams.get('status') === '2').length
+    app.ui.activeTab.value = 'homework'
+    h.auth.selectStudent(h.auth.students.value[1]); await settle()
+    const badgeQueries = h.requests.filter(url => url.includes('pending-items') && url.includes('pageSize=1'))
+    assert.equal(badgeQueries.length, 1, 'the unmounted review page queries its own count')
+    assert.equal(h.requests.filter(url => /\/api\/homework\?/.test(url) && new URL(url, 'http://fixture').searchParams.get('status') === '2').length, homeworkQueriesBefore,
+      'the mounted homework page does not re-query its badge count')
   } finally { h.stop() }
 })
 

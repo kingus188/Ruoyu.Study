@@ -781,7 +781,7 @@ public partial class HomeworkDomainService
         return await _homeworkRepository.GetPeriodicBatchesByTeacherAsync(teacherId, subject, page, size);
     }
 
-    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetStudentTasksAsync(
+    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount, Dictionary<int, int> StatusCounts)> GetStudentTasksAsync(
         string studentId, int subject, int status, string? homeworkType, int page, int size)
     {
         if (string.IsNullOrWhiteSpace(studentId))

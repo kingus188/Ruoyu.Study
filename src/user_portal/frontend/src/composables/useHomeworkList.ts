@@ -1,11 +1,13 @@
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useAuth } from './useAuth'
 import { useHomework, type CalendarViewModel, type HomeworkDetailView, type HomeworkView } from './useHomework'
+import { useHomeworkBadge } from './useHomeworkBadge'
 import { homeworkDateBounds, homeworkRangeError, recentHomeworkRange } from '../utils/homeworkDates'
 
 export function useHomeworkList() {
   const { isLoggedIn, selectedStudent } = useAuth()
   const { fetchHomeworkList, fetchHomeworkDetail, fetchCalendar } = useHomework()
+  const { publishPendingCount } = useHomeworkBadge()
   const studentId = computed(() => isLoggedIn.value ? selectedStudent.value?.id ?? '' : '')
   const allItems = ref<HomeworkView[]>([])
   // Card extras the list response does not carry: check-in calendars and submitted/reviewed details.
@@ -51,6 +53,9 @@ export function useHomeworkList() {
       allItems.value = result.data.items
       totalCount.value = result.data.pageMeta.totalCount; totalPages.value = result.data.pageMeta.totalPages
       statusCounts.value = result.data.statusCounts ?? null
+      // The list response carries the pending count, so the homework tab badge rides along
+      // instead of a separate status=1&page=1&size=1 round trip.
+      publishPendingCount(statusCounts.value)
       if (currentPage.value > Math.max(1, totalPages.value)) {
         currentPage.value = Math.max(1, totalPages.value)
         await loadList(); return

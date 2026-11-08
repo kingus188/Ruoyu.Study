@@ -227,7 +227,7 @@ public class HomeworkRepository : IHomeworkRepository
         return (items, totalCount);
     }
 
-    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetStudentTasksAsync(
+    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount, Dictionary<int, int> StatusCounts)> GetStudentTasksAsync(
         string studentId, int subject, int status, string? homeworkType, int page, int size)
     {
         var query = _dbContext.Homeworks.Where(h => h.StudentId == studentId && h.HomeworkType != HomeworkTypeConstants.VocabularyPlan);
@@ -235,7 +235,14 @@ public class HomeworkRepository : IHomeworkRepository
         if (!string.IsNullOrWhiteSpace(homeworkType))
             query = query.Where(h => h.HomeworkType == homeworkType);
 
-        var rows = await query.AsNoTracking().ToListAsync();
+        var allRows = await query.AsNoTracking().ToListAsync();
+        // Counts mirror a status-filtered total for the same subject/homeworkType: only Normal
+        // rows carry a status, and the status filter below never matches PeriodicCheckIn batches.
+        var statusCounts = allRows
+            .Where(h => h.HomeworkType == HomeworkTypeConstants.Normal)
+            .GroupBy(h => h.Status)
+            .ToDictionary(group => group.Key, group => group.Count());
+        var rows = allRows;
         if (status > 0)
             rows = rows.Where(h => h.HomeworkType == HomeworkTypeConstants.Normal && h.Status == status).ToList();
 
@@ -330,7 +337,7 @@ public class HomeworkRepository : IHomeworkRepository
             .ThenBy(item => item.Id)
             .ToList();
         var totalCount = ordered.Count;
-        return (ordered.Skip((page - 1) * size).Take(size).ToList(), totalCount);
+        return (ordered.Skip((page - 1) * size).Take(size).ToList(), totalCount, statusCounts);
     }
 
     public async Task<(List<string> Paths, bool HasMore)> GetImageReferencesAsync(int page, int size)
