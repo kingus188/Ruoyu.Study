@@ -12,10 +12,10 @@
             </button>
           </div>
           <span class="toolbar-divider" />
-          <button class="icon-button save" :class="{ saving }" :disabled="saving || loading || !hasUnsavedChanges" :title="saveButtonLabel" :aria-label="saveButtonLabel" @click="save">
+          <span class="save-status" :class="saveStatus" role="status" aria-live="polite">
             <span v-if="saving" class="button-spinner" aria-hidden="true" />
-            <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Zm3 0v6h8V4M8 20v-7h8v7" /></svg>
-          </button>
+            {{ saveStatusLabel }}
+          </span>
         </div>
         <button class="icon-button close" :disabled="saving" title="关闭" aria-label="关闭" @click="requestClose">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -203,7 +203,10 @@ const surfaceStyle = computed(() => ({
   transition: panning.value || pinching.value ? 'none' : 'transform 0.2s var(--ease-out-quart)',
 }))
 const serializeDocument = () => JSON.stringify({ version: 1, marks: marks.value } satisfies AnnotationDocument)
-const saveButtonLabel = computed(() => saving.value ? '保存中' : hasUnsavedChanges.value ? '保存' : '没有未保存的修改')
+// Annotations save automatically after every grading action; the header only reports progress.
+const hasSavedOnce = ref(false)
+const saveStatus = computed(() => saving.value ? 'saving' : hasUnsavedChanges.value ? 'failed' : hasSavedOnce.value ? 'saved' : 'idle')
+const saveStatusLabel = computed(() => saving.value ? '保存中' : hasUnsavedChanges.value ? '未保存' : hasSavedOnce.value ? '已自动保存' : '自动保存')
 
 const activateTool = (value: Tool) => {
   tool.value = value
@@ -236,6 +239,7 @@ const load = async () => {
     marks.value = parseDocument()
     savedDocumentJson.value = serializeDocument()
     hasUnsavedChanges.value = false
+    hasSavedOnce.value = false
     baseEditToken.value = props.annotation?.editToken
     history.value = [cloneMarks(marks.value)]
     historyIndex.value = 0
@@ -462,6 +466,7 @@ const commit = (preserveSelection = false) => {
   history.value.push(cloneMarks(marks.value)); historyIndex.value++
   hasUnsavedChanges.value = true
   if (!preserveSelection) selectedMarkId.value = null
+  void save()
 }
 const undo = () => {
   if (historyIndex.value <= 0) return
@@ -470,6 +475,7 @@ const undo = () => {
   hasUnsavedChanges.value = serializeDocument() !== savedDocumentJson.value
   selectedMarkId.value = null
   redraw()
+  if (hasUnsavedChanges.value) void save()
 }
 const removeSelected = () => revertSelectedMark()
 const revertSelectedMark = () => {
@@ -582,8 +588,10 @@ const resizeMark = (transform: SelectionTransform, point: Point): AnnotationMark
   return resized
 }
 
+let pendingSave = false
 const save = async () => {
-  if (saving.value || !hasUnsavedChanges.value) return
+  if (!hasUnsavedChanges.value) return
+  if (saving.value) { pendingSave = true; return }
   saving.value = true
   try {
     await nextTick()
@@ -595,19 +603,34 @@ const save = async () => {
     if (!result.success || !result.data) throw new Error(result.message)
     baseEditToken.value = result.data.editToken
     savedDocumentJson.value = documentJson
-    hasUnsavedChanges.value = false
-    showToast('批注已保存', 'success')
+    // A mark may have been added while the request was in flight; only report a
+    // clean state when the canvas still matches the acknowledged document.
+    hasUnsavedChanges.value = serializeDocument() !== documentJson
+    hasSavedOnce.value = true
     emit('saved', result.data)
-  } catch (error) { showToast(error instanceof Error ? error.message : '保存批注失败', 'warning') }
-  finally { saving.value = false }
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : '保存批注失败', 'warning')
+  } finally {
+    saving.value = false
+    const retryPending = pendingSave && hasUnsavedChanges.value
+    pendingSave = false
+    if (retryPending) void save()
+  }
 }
-const confirmDiscardChanges = () => !hasUnsavedChanges.value || window.confirm('当前图片有未保存的批注，继续操作将丢失这些修改。')
-const navigateBy = (offset: number) => {
-  if (loading.value || saving.value || props.imageCount <= 1 || !confirmDiscardChanges()) return
+// Leaving (or switching pictures) no longer asks whether to discard edits: if the
+// last automatic save failed, it is retried once here and only proceeds on success.
+const flushUnsavedChanges = async () => {
+  if (!hasUnsavedChanges.value) return true
+  await save()
+  return !hasUnsavedChanges.value
+}
+const navigateBy = async (offset: number) => {
+  if (loading.value || saving.value || props.imageCount <= 1 || !(await flushUnsavedChanges())) return
   emit('navigate', (props.imageIndex + offset + props.imageCount) % props.imageCount)
 }
-const requestClose = () => {
-  if (!saving.value && confirmDiscardChanges()) emit('close')
+const requestClose = async () => {
+  if (saving.value || !(await flushUnsavedChanges())) return
+  emit('close')
 }
 watch(() => [props.visible, props.sourceImagePath], load, { immediate: true })
 window.addEventListener('resize', resizeCanvas)
@@ -633,7 +656,12 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .color-control input { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
 .color-control input::-webkit-color-swatch-wrapper { padding: 0; }.color-control input::-webkit-color-swatch { border: 0; border-radius: 5px; }.color-control input::-moz-color-swatch { border: 0; border-radius: 5px; }
 .width-control { height: 38px; min-width: 80px; max-width: 320px; flex: 1 1 140px; display: flex; align-items: center; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control input { min-width: 0; width: 100%; accent-color: #ef4444; cursor: pointer; }
-.save.saving { opacity: .75; }.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
+.save-status { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 38px; padding: 0 11px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #94a3b8; font-size: 12px; white-space: nowrap; }
+.save-status.saving { color: #e2e8f0; }
+.save-status.saved { color: #86efac; }
+.save-status.failed { border-color: rgba(248,113,113,.55); background: rgba(248,113,113,.12); color: #fca5a5; }
+.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
+.save-status .button-spinner { width: 13px; height: 13px; }
 .editor-main { flex: 1; min-height: 0; display: flex; }
 .editor-load-error { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: radial-gradient(70% 70% at 50% 30%, rgba(255,255,255,.06), transparent 70%); }
 .editor-load-error-mark { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 4px; border: 1px solid rgba(248,113,113,.55); border-radius: 50%; color: #fca5a5; font-family: var(--font-mono); font-size: 20px; }
@@ -662,6 +690,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
   .editor-overlay { --editor-inline-padding: 10px; --viewport-controls-padding: 4px; }
   .editor-header { padding-block: 8px; }.toolbar { padding-block: 8px; gap: 7px; }.tool-group { gap: 4px; }.header-actions { gap: 7px; }.toolbar-divider { height: 24px; }
   .icon-button { width: 36px; height: 36px; }.width-control { height: 36px; min-width: 72px; max-width: none; padding: 0 6px; }.color-control { width: 36px; height: 36px; }
+  .save-status { height: 36px; padding: 0 9px; }
   .viewport-controls { top: 8px; gap: 4px; }.viewport-button { width: 36px; height: 36px; }
 }
 @media (max-width: 380px) {
@@ -670,6 +699,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
   .toolbar .tool-group, .history-tools { gap: 3px; }
   .header-actions { gap: 5px; }
   .toolbar .icon-button, .toolbar .color-control, .editor-header .icon-button { width: 34px; height: 34px; }
+  .save-status { height: 34px; padding: 0 8px; font-size: 11px; }
   .toolbar .width-control { height: 34px; min-width: 64px; padding: 0 5px; }
 }
 </style>

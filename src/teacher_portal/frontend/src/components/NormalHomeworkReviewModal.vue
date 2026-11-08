@@ -69,7 +69,7 @@
               <span>评语 <small>（可选，最多 1000 字）</small></span>
               <textarea v-model="reviewComments" rows="3" maxlength="1000" placeholder="写点鼓励或改进建议。" />
             </label>
-            <p v-if="imagePaths.length" class="review-note">图片批注单独保存。</p>
+            <p v-if="imagePaths.length" class="review-note">图片批注自动保存。</p>
           </div>
         </template>
         <p v-else-if="homework.status === 2" class="state">当前教师无权批阅该学生的作业。</p>

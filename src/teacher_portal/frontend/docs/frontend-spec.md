@@ -142,6 +142,8 @@ PortalShell（共享布局）
 
 作业详情弹窗底部固定「在线批改」与「完成批阅 / 更新批阅」，正文滚动时仍可见；「在线批改」仅在 `canManage` 且存在图片路径时显示，打开最近点选的图片（默认第一张）。进入 `HomeworkAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
 
+编辑器内每个批改动作（新增、移动、缩放、删除、撤销）完成后立即自动保存批注；顶栏以只读状态显示「自动保存 / 保存中 / 已自动保存 / 未保存」，没有保存按钮，切换图片或关闭编辑器也不再弹出未保存确认（仅在自动保存失败后的切换/关闭前重试一次保存，成功才继续）。
+
 批注的批次/图形 ID 统一由 `newAnnotationId()` 生成；非 HTTPS/localhost 等没有 `crypto.randomUUID` 的测试环境会回退到 `crypto.getRandomValues`（再回退到时间随机数），避免进入批改界面时在 setup 阶段抛错。
 
 ### 3. 单条错题审核（核心流程）
@@ -329,7 +331,7 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 - Normal detail uses a single-column drawer (760px maximum on desktop, full-width on mobile). The title leads into compact student/subject/status/grading tags, followed by a deadline only when present, requirements, attachments, student submission and review. It has no separate metadata grid or repeated grading explanation. Labels wrap at narrow widths and long names/titles cannot create horizontal overflow.
 - Submission content preserves both current and legacy comments and image annotations. A valid submission timestamp appears beside the submission heading only after submission; missing/invalid dates and zero-image counts are omitted. Image counts appear once beside the submitted thumbnails. A pending task shows its status tag without an empty submission/review section. Empty review comments/results have no placeholder text; a genuine score of zero remains visible.
 - 有管理权（`canManage`）时点缩略图进入该图片的在线批改；没有管理权时点缩略图用 `ImagePreview` 查看原图。批阅编辑器定位到所点的图片，编辑器内切换图片时同步当前索引。
-- Fixed review actions remain permission-driven. Pending tasks and read-only viewers have no review submit button; missing review permission is still explained. Annotation saving remains independent of submitting the review, with one short inline hint when submission images exist.
+- Fixed review actions remain permission-driven. Pending tasks and read-only viewers have no review submit button; missing review permission is still explained. Annotation saving is automatic after each grading action and remains independent of submitting the review, with one short inline hint when submission images exist.
 
 ### 4.3 日常背单词设置
 
