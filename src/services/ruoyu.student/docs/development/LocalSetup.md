@@ -4,7 +4,7 @@
 
 | 依赖 | 用途 | 版本要求 |
 |------|------|----------|
-| .NET SDK | 编译运行 | 8.0 |
+| .NET SDK | 编译运行 | 10.0 |
 | PostgreSQL | 数据库 | 12+ |
 | SeaweedFS | OSS 存储 | 可选，可用本地文件系统替代 |
 
@@ -52,10 +52,7 @@ Consul 后，上述键由 `config/ruoyu/shared.json` 覆盖。
 
 ## 下游服务地址
 
-| 服务 | 默认地址 | 配置键 |
-|------|----------|--------|
-| ruoyu.mistake | `http://localhost:5006` | `MistakeService:Address` |
-| ruoyu.homework | `http://localhost:5008` | `HomeworkService:Address` |
+Student 不调用 Mistake 或 Homework：Mistake 通过 HTTP 轮询 Student（`GetProcessingUploadRecords` 等），Student 出站下游为 Lexarbor（`:5008`）与 Doctheca（`:5012`）。端口与调用方向见 [PROJECT.md](../../../../../PROJECT.md)。
 
 ## 指纹清理 Worker 配置
 

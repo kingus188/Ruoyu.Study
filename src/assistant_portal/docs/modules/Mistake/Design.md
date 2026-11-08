@@ -79,8 +79,8 @@ public class AssistantSubjectResolver : ISubjectResolver
 #### 依赖变更
 
 - 新增 NuGet 包：`Moq` 4.20.70（mock gRPC client 与 `HttpMessageHandler`）
-- 复用已有：xUnit 2.7.0、Microsoft.AspNetCore.Mvc.Testing 8.0.11、Microsoft.NET.Test.Sdk 17.9.0
-- 不引入 FluentAssertions（使用 xUnit `Assert`）
+- 复用已有：xUnit 2.7.0、Microsoft.AspNetCore.Mvc.Testing 10.0.13、Microsoft.NET.Test.Sdk 17.9.0
+- FluentAssertions 6.12.0（`ConsulIsolationGuardTests` 等测试使用）
 
 #### 共享库 UT 边界
 

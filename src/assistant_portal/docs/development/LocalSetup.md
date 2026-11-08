@@ -1,9 +1,9 @@
-﻿# LocalSetup — 本地开发环境
+# LocalSetup — 本地开发环境
 
 ## 前置依赖
 
 - .NET 10 SDK
-- Node.js 20+
+- Node.js 20.19+
 - PostgreSQL 12+（默认开发数据库，或使用 Docker）
 - Identity 服务运行中（:5002）
 

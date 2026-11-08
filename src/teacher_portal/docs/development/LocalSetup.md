@@ -4,8 +4,8 @@
 
 | 依赖 | 版本 | 用途 |
 |------|------|------|
-| .NET SDK | 8.0 | 编译运行后端 |
-| Node.js | 18+ | 前端开发（如需） |
+| .NET SDK | 10.0 | 编译运行后端 |
+| Node.js | 20.19+ | 前端开发（如需） |
 | PostgreSQL | 12+ | 开发数据库 |
 
 ## 克隆与还原
@@ -74,4 +74,4 @@ Teacher Portal 依赖以下服务运行：
 - Student Service (端口 5005，HTTP)
 - Mistake Service (端口 5007，HTTP)
 
-如需完整启动所有服务，参考项目根目录的 `start-all.sh` 脚本。
+如需完整启动所有服务，测试环境使用 `docs/deploy-test/scripts/rebuild-and-test.sh`；本地开发时基础设施用 `script/env-script/*/start.sh`，微服务用 `src/services/*/start.sh`，Portal 后端/前端分别用 `src/*/start-api.sh` 与 `src/*/start-web.sh`。

@@ -1,4 +1,4 @@
-﻿# Consul 集成方案：服务发现 + 配置中心
+# Consul 集成方案：服务发现 + 配置中心
 
 > 模式：ADR + 实现规格 + 配置清单 三合一文档
 
@@ -57,7 +57,7 @@ SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标
 
 1. **服务发现 + 配置中心 + KV 三位一体**，一个组件解决当前所有痛点，避免引入多个系统
 2. **CP 一致性**保证配置和服务注册数据准确，符合配置中心的语义要求
-3. **Steeltoe 官方支持**：`.NET 8` 的 `Steeltoe.Configuration.Consul` + `Steeltoe.Discovery.Consul` 是成熟集成路径，无需自写客户端
+3. **Steeltoe 官方支持**：`.NET 10` 服务引用 `Steeltoe.Discovery.Consul` 4.3.0 作为官方发现客户端；Consul KV 读取由 `Ruoyu.Study.Consul.Shared` 自行实现，`Steeltoe.Configuration.Consul` 在 Steeltoe 4.x 中不存在（见 §7.1）
 4. **运维极简**：单节点镜像 <150MB，一个容器即可起步，后续可平滑升级到 3 节点 Raft 集群
 5. **环境脚本定位匹配**：Consul 与现有 `script/env-script/` 中的 Postgres/SeaweedFS/Loki 同级，都属于基础设施容器
 
@@ -474,7 +474,7 @@ SignaCore 不使用这棵启动参数。其部署侧只负责镜像、端口、�
 
 | 风险 | 概率 | 影响 | 缓解 |
 |------|------|------|------|
-| Steeltoe 与 .NET 8 兼容性 | 低 | 高 | Steeltoe 4.0 已官方支持 .NET 8；先在试点服务（Identity）验证 |
+| Steeltoe 与 .NET 10 兼容性 | 低 | 低 | `Steeltoe.Discovery.Consul` 4.3.0 随全部后端解决方案在 .NET 10 Release 编译通过；仓库内仅保留发现客户端封装，KV 读取不依赖 Steeltoe |
 | Consul 单节点数据丢失 | 低 | 中 | 启用 Consul 自动快照（每日）+ 宿主机挂载数据目录备份 |
 | 启动时 Consul 不可达 | 中 | 低 | `FailFast=false` + 本地缓存兜底；Consul 容器启动顺序优先于业务服务 |
 | 团队学习成本 | 中 | 低 | 本 Steeltoe 集成模板已固化；新服务直接 copy-paste |
