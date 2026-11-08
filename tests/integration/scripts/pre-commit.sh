@@ -113,7 +113,7 @@ echo ""
 if ! command -v python3 > /dev/null 2>&1; then
     FAILED_STAGE="阶段 0: 文档治理检查"
     FAILED_ERROR="未找到 python3"
-    FAILED_SUGGESTIONS+=("安装 Python 3.8+，然后运行 'python3 tests/documentation/check_docs.py'")
+    FAILED_SUGGESTIONS+=("安装 Python 3.9+，然后运行 'python3 tests/documentation/check_docs.py'")
     exit 1
 fi
 

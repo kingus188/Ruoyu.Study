@@ -22,9 +22,11 @@
 - 提高系统稳定性和代码质量
 
 ### 检查环境要求
-- .NET SDK 8.0+
+- .NET SDK 10.0+
 - Docker (用于 Docker 镜像构建)
-- bash/zsh (Mac/Linux) 或 PowerShell (Windows)
+- bash（macOS/Linux 原生终端；Windows 必须使用 Git Bash 或 WSL，仓库只提供 `pre-commit.sh`，无 PowerShell 版本）
+- `python3`（3.9+）、`dotnet`、`node`/`npm`（Node 20.19+）必须在 PATH 中；Docker 仅阶段 3 需要
+- Windows 中文环境需设置环境变量 `PYTHONUTF8=1`（否则 Python 按 GBK 解码 UTF-8 文件会导致阶段 0 失败）
 
 ## 检查阶段
 
@@ -224,7 +226,7 @@ python3 tests/integration/scripts/run_student_tests.py Release
 
 ### 覆盖率要求（建议）
 - 建议覆盖率 >= 70%
-- 使用 `coverage.sh` (Mac/Linux) 或 `coverage.ps1` (Windows) 生成报告
+- 使用 `dotnet test --collect:"XPlat Code Coverage"` 生成报告（`coverlet.collector` 已随各测试项目引入；仓库未提供独立的覆盖率脚本）
 
 ### 失败标准
 - 任何测试用例失败
@@ -464,10 +466,8 @@ bash tests/e2e/run.sh
 - [平台级文档入口](../../../docs/README.md)
 
 ### 相关脚本
-- `scripts/verify.sh` - 本地代码验证
-- `scripts/verify.ps1` - Windows 本地代码验证
-- `tests/integration/scripts/pre-commit.sh` - 提交前检查（位于本目录同级）
-- `tests/integration/scripts/pre-commit.sh` - 跨平台（Mac/Linux）
+- `tests/integration/scripts/pre-commit.sh` - 提交前检查（唯一入口；Windows 需在 Git Bash 或 WSL 中运行）
+- `tests/integration/scripts/run_student_tests.py` - Student 分组验收（阶段 2 由 pre-commit 调用）
 
 ---
 
