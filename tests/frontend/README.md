@@ -10,7 +10,7 @@ needed), an owned loopback fixture and the production build; no dependency is ad
 It covers 320, 390, 768 and 1280px widths, fixed header/footer visibility, field
 overflow, keyboard access to uploads, multiple images, upload locks, link editing,
 date-only deadlines and both creation and submitted-work editing. It also verifies
-that payloads retain the current student and locked check-in windows. Set
+that payloads retain the current student and locked check-in windows. Detail/edit headers retain student and grading context, including long names/titles and all three grading schemes; text-only submissions show their real timestamp without a zero-image count. Set
 `HOMEWORK_FORM_SCREENSHOT_DIR` to retain screenshots for visual review. All backend
 responses/uploads are synthetic; this is separate from real-service, storage and
 physical-device acceptance.
@@ -32,7 +32,7 @@ Run `node tests/frontend/teacher-task-actions.browser.cjs` after the Teacher bui
 with the external Playwright runtime on `NODE_PATH` when needed. The owned Daily
 fixture also supplies synthetic homework responses. Chromium checks 320, 390 and
 1280px layouts, header action-menu keyboard navigation, nested Escape behavior,
-delete confirmation/focus/cancel, pending action locks, Daily save/revoke and
+delete confirmation/focus/cancel, compact pending details without empty submission/review sections, pending action locks, Daily save/revoke and
 listening student navigation. No live data is changed. Set
 `TEACHER_ACTION_SCREENSHOT_DIR` to retain screenshots. Shared confirmation guards
 are covered by `homework-assignment-attachments.test.cjs`; build all three portals

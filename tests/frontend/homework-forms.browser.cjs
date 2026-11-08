@@ -52,12 +52,18 @@ async function scenario(base, viewport) {
   const context = await browser.newContext({ viewport, timezoneId: 'Asia/Shanghai', locale: 'zh-CN', isMobile: viewport.width < 768, hasTouch: viewport.width < 768 })
   const page = await context.newPage()
   const data = rows(), writes = []
+  const studentDisplayName = viewport.width === 320 ? '验收学生姓名较长时也应完整展示且不影响关闭按钮' : '验收学生'
   let uploads = 0, releaseUpload, uploadStarted, holdUpload = false
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(data:|blob:)/.test(request.url())) external.push(request.url()) })
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), pathname = url.pathname.replace(/^\/teacher/, '')
     const json = value => route.fulfill({ json: value })
+    if (pathname === '/api/auth/password-login') {
+      const response = await route.fetch(), result = await response.json()
+      result.students[0].name = studentDisplayName
+      return json(result)
+    }
     if (pathname === '/api/enum-options') return json({ subjects: [{value:2,name:'Math',displayName:'数学'}], grades:[], uploadStatuses:[], reviewStatuses:[] })
     if (pathname === '/api/image') return route.fulfill({ contentType: 'image/svg+xml', body: sample })
     if (pathname === '/api/image/upload-part') {
@@ -142,11 +148,22 @@ async function scenario(base, viewport) {
 
     for (const [id, title, parent] of [[normalId,'分数加减练习','.homework-detail-drawer'], [periodicId,'每日朗读打卡','.task-progress-drawer']]) {
       await page.locator('.homework-card').filter({hasText:title}).click()
+      if (id === normalId) {
+        await page.locator(parent + ' .homework-context-tags').waitFor()
+        assert.equal(await page.locator(parent + ' .student-tag').innerText(), studentDisplayName)
+        assert.equal(await page.locator(parent + ' .grading-tag').innerText(), '100 分制')
+        assert.equal(await page.locator(parent + ' .submission-time').count(), 1)
+        assert.equal(await page.locator(parent + ' .submission .section-count').count(), 0)
+        await screenshot(page, `submitted-detail-${viewport.width}`)
+      }
       await page.locator(parent).getByRole('button', {name:'作业操作',exact:true}).click()
       assert(await page.locator(parent).getByRole('menuitem', {name:'删除作业',exact:true}).isDisabled(), 'submitted homework cannot be deleted')
       assert(await page.locator(parent).getByText('已有提交或打卡记录，不可删除',{exact:true}).isVisible())
       await page.locator(parent).getByRole('menuitem', {name:'编辑作业',exact:true}).click()
       const edit = page.locator('.edit-homework-drawer')
+      await edit.locator('.student-tag').waitFor()
+      assert.equal(await edit.locator('.student-tag').innerText(), studentDisplayName)
+      assert.equal(await edit.locator('.grading-tag').count(), id === normalId ? 1 : 0)
       await edit.getByLabel('作业标题', {exact:true}).fill(title + '（更新）')
       if (id === normalId) {
         assert.equal(await edit.locator('input[name=deadline]').getAttribute('type'), 'date')
@@ -169,6 +186,29 @@ async function scenario(base, viewport) {
       await edit.getByRole('button', {name:'关闭编辑作业',exact:true}).click()
       await edit.waitFor({state:'hidden'})
       await page.locator(parent + ' > .drawer-header .close-btn').click()
+      await page.locator(parent).waitFor({state:'hidden'})
+      if (id === normalId) {
+        for (const [gradingType, maxScore, badge] of [['Points',75.5,'75.5 分制'],['Percentage',100,'正确率'],['CommentOnly',100,'仅评语']]) {
+          Object.assign(data[0], { gradingType, maxScore, title: 'LongHomeworkTitleWithoutSpaces'.repeat(5) })
+          await page.locator('.homework-card').filter({hasText:title}).click()
+          const detail = page.locator(parent)
+          await detail.getByLabel(`批阅方式：${badge}`,{exact:true}).waitFor()
+          assert.equal(await detail.locator('.grading-tag').count(),1)
+          assert.equal(await detail.locator('.summary-row').count(),0)
+          assert(await detail.evaluate(el => el.scrollWidth <= el.clientWidth), 'long context fits the detail')
+          await screenshot(page, `detail-${gradingType}-${viewport.width}`)
+          await detail.getByRole('button',{name:'作业操作',exact:true}).click()
+          await detail.getByRole('menuitem',{name:'编辑作业',exact:true}).click()
+          await edit.getByLabel(`批阅方式：${badge}`,{exact:true}).waitFor()
+          assert.equal(await edit.locator('.student-tag').innerText(),studentDisplayName)
+          await checkLayout(page,edit,viewport)
+          await screenshot(page, `edit-${gradingType}-${viewport.width}`)
+          await edit.getByRole('button',{name:'关闭编辑作业',exact:true}).click()
+          await edit.waitFor({state:'hidden'})
+          await detail.getByRole('button',{name:'关闭作业详情',exact:true}).click()
+          await detail.waitFor({state:'hidden'})
+        }
+      }
       await page.locator(parent).waitFor({state:'hidden'})
     }
     console.log(`PASS ${viewport.width}x${viewport.height}: layout, upload controls, links, creation and submitted-work editing`)

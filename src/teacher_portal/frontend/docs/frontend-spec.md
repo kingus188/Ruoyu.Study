@@ -236,7 +236,6 @@ PortalShell（共享布局）
 | 通用作业 | 截止时间（“今天 / 明天 / 昨天 / M月D日 HH:mm”，无截止为“不限截止”）与批阅方式；待学生提交且已过截止时显示“已过截止”；已批阅显示分数（正确率为“N%”，分数制为“N / 满分”，仅评语不显示分数）与批阅日期；底部“已提交 N 张图片 · 有学生备注 / 尚未提交”与“去批阅 / 查看批阅 / 查看详情” |
 | Check-in task | Latest assignment date in the header, start date on a separate line, student count and daily frequency, the current student's completion ratio and progress bar, duration and calendar/progress actions. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
-| 说明 | 列表下方提示两类作业各自的操作入口 |
 
 - 学科标签必须显示枚举名称，不直接显示 `subject` 数字值。
 - 点击卡片：通用作业进入批阅详情，打卡任务进入进度详情。
@@ -260,6 +259,11 @@ The title is followed by the deadline or check-in window, then instructions,
 images and links. Creation keeps grading options below the content. Fields use
 associated labels, visible keyboard focus and 16px mobile input text. Check-in
 dates stack on very narrow screens; controls must not overflow at 320px width.
+Editing uses `HomeworkContextTags` beneath its heading to identify the student,
+subject, submission status and grading scheme. Normal badges use compact labels
+such as `100 分制`, `正确率` and `仅评语`; check-in editing shows `打卡任务`
+without a grading badge. Unknown student names are omitted. These tags describe
+the loaded assignment and do not add student or grading selection controls.
 Daily vocabulary drawers keep their own layout.
 
 The creation grading selector is a native radio group with arrow-key navigation.
@@ -322,9 +326,10 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 
 ### 4.2 通用作业详情
 
-- 详情是居中弹窗（桌面最宽 760px，手机从底部弹出），单列从上到下：学科与状态标签、标题、截止与批阅方式；摘要行“学生 / 提交时间 / 批阅方式 / 图片张数”；作业要求；学生备注（蓝色提示条）；“学生提交 N 张”缩略图网格（中等压缩图，每行 3 张，带序号和已有批注叠加）；批阅区（数值输入带范围说明、评语最多 1000 字、说明“在线批改的批注单独保存，完成批阅会覆盖当前结果”）。
+- Normal detail uses a single-column drawer (760px maximum on desktop, full-width on mobile). The title leads into compact student/subject/status/grading tags, followed by a deadline only when present, requirements, attachments, student submission and review. It has no separate metadata grid or repeated grading explanation. Labels wrap at narrow widths and long names/titles cannot create horizontal overflow.
+- Submission content preserves both current and legacy comments and image annotations. A valid submission timestamp appears beside the submission heading only after submission; missing/invalid dates and zero-image counts are omitted. Image counts appear once beside the submitted thumbnails. A pending task shows its status tag without an empty submission/review section. Empty review comments/results have no placeholder text; a genuine score of zero remains visible.
 - 有管理权（`canManage`）时点缩略图进入该图片的在线批改；没有管理权时点缩略图用 `ImagePreview` 查看原图。批阅编辑器定位到所点的图片，编辑器内切换图片时同步当前索引。
-- 底部固定操作见 2.1；学生尚未提交、无权批阅或只读查看批阅结果时，正文显示对应状态，不显示提交按钮。
+- Fixed review actions remain permission-driven. Pending tasks and read-only viewers have no review submit button; missing review permission is still explained. Annotation saving remains independent of submitting the review, with one short inline hint when submission images exist.
 
 ### 4.3 日常背单词设置
 

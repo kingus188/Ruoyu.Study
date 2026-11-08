@@ -22,7 +22,7 @@
     <template #header>
       <div class="hw-form-header">
         <h2 ref="editTitleRef" tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
-        <p>保存后，布置时间将更新为今天。</p>
+        <HomeworkContextTags :homework="homework" :student-name="studentName" :subject-name="subjectName" class="edit-context" />
       </div>
       <CloseButton variant="default" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
     </template>
@@ -79,7 +79,8 @@ import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
-const props = defineProps<{ homework: HomeworkListItem; disabled?: boolean }>()
+import HomeworkContextTags from './HomeworkContextTags.vue'
+const props = defineProps<{ homework: HomeworkListItem; disabled?: boolean; studentName?: string | null; subjectName?: string }>()
 const emit = defineEmits<{ saved: []; deleted: []; 'active-change': [active: boolean] }>()
 const { updateAssignment, deleteAssignment } = useHomework()
 const { showToast } = useToast()
@@ -209,6 +210,7 @@ const remove = async () => {
 watch(() => props.homework.id, () => { closeMenu(); editing.value = false; confirmDelete.value = false; error.value = '' })
 </script>
 <style scoped>
+.edit-context { margin-top: 8px; }
 .assignment-actions { position: relative; flex: none; }
 .menu-chevron { width: 14px; height: 14px; color: var(--color-text-muted); }
 .assignment-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 5; width: 224px; max-width: calc(100vw - 64px); padding: 6px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }

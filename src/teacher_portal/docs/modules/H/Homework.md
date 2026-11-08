@@ -91,14 +91,14 @@ The server rechecks this even if a student submits after the teacher opens the
 confirmation dialog. Legacy rows with no known creator remain readable.
 
 `HomeworkAssignmentActions` appears in the fixed header of both Normal detail and check-in progress as the 作业操作 menu. Editing and deletion are separate menu items; deletion is disabled with a reason when submissions exist. The confirmation names the assignment and requires an explicit delete action. Editing/confirmation locks dismissal of the underlying detail, and in-flight deletion locks both confirmation buttons.
-Editing loads existing title, instructions, attachments and deadline/date window.
+Editing identifies the student, subject, status and grading scheme in compact header tags; check-in editing shows its task type instead of a grading scheme. It loads existing title, instructions, attachments and deadline/date window.
 Normal displays a date-only input directly after the title and provides an explicit
 clear action. New or changed dates use the end of that local calendar day
 (23:59:59.999), matching creation; the UI explains the 23:59 cutoff and never asks
 for hours or minutes. An untouched historical deadline keeps its exact timestamp.
 Successful edits refresh server `assignedAt`; both Portal cards and
 task ordering use it, falling back to `createdAt` for historical data. Original
-creation timestamps remain intact. The editor explains the time refresh before save.
+creation timestamps remain intact.
 Saving sends `expectedVersion` and explicit attachment collections. The check-in
 window is locked after any submission, including legacy rows without a complete
 window. Editing another field preserves the original deadline timestamp unless

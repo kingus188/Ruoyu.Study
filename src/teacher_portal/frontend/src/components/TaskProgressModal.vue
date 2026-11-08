@@ -3,7 +3,7 @@
     <template #header>
       <h2 class="task-dialog-title">打卡详情</h2>
       <div class="task-dialog-tools">
-        <HomeworkAssignmentActions v-if="homework" :homework="homework" @active-change="assignmentActive = $event" @saved="refreshAssignment" @deleted="assignmentDeleted" />
+        <HomeworkAssignmentActions v-if="homework" :homework="homework" :student-name="assignmentStudentName" :subject-name="getSubjectName(homework.subject)" @active-change="assignmentActive = $event" @saved="refreshAssignment" @deleted="assignmentDeleted" />
         <CloseButton variant="default" aria-label="关闭打卡详情" :disabled="assignmentActive" @click="handleClose" />
       </div>
     </template>
@@ -95,6 +95,7 @@ import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type StudentProgress, type HomeworkListItem } from '@/composables/useHomework'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -115,6 +116,7 @@ const emit = defineEmits<{
 }>()
 
 const { students } = useAuth()
+const { getSubjectName } = useEnumOptions()
 const { getStudentsProgress, fetchHomeworkDetail } = useHomework()
 const homework = ref<HomeworkListItem | null>(null)
 let detailGeneration = 0
@@ -134,6 +136,8 @@ watch(() => [props.visible, props.homeworkId], loadAssignment)
 const loading = ref(false)
 const errorMessage = ref('')
 const progressList = ref<StudentProgress[]>([])
+const assignmentStudentName = computed(() => students.value.find(student => student.id === props.studentId)?.name
+  || progressList.value.find(student => student.studentId === props.studentId)?.studentName || '')
 const selectedStudentId = ref<string | null>(null)
 
 // 用 useAuth.students 本地列表反查学生姓名，避免后端 StudentProgressModel 无 name 字段时显示"未知"

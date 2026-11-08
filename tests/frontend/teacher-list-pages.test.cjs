@@ -1,7 +1,7 @@
 // Teacher list pages: 审核 leads with a queue summary, counted subject filters and queue cards
 // that put the student first; the 错题本 keeps compact cards under counted filters and a subject
 // heading; 作业 groups the student's tasks by status under counted status filters; its review dialog
-// leads with a summary row and submission thumbnails, and the check-in dialog shows per-student
+// uses compact context tags and submission thumbnails, and the check-in dialog shows per-student
 // progress rows over whole-month calendars. Executes the actual RecordList.vue, ReviewQueueCard.vue and
 // useAuth with real Vue refs; only network, storage, lifecycle registration and child
 // components are replaced.
@@ -130,6 +130,7 @@ function harness(counts = { all: 5, 2: 3, 3: 2 }) {
     hold: () => { holdExtras = true }, held: () => held.length,
     setManage: value => { manage = value }, setCalendar: value => { calendar = value },
     review: props => component(path.join(frontend, 'src/components/NormalHomeworkReviewModal.vue'), vue.reactive(props)),
+    contextTags: props => component(path.join(frontend, 'src/components/HomeworkContextTags.vue'), vue.reactive(props)),
     calendar: props => component(path.join(frontend, 'src/components/StudentCheckInCalendar.vue'), vue.reactive(props)),
     release: (count = held.length) => held.splice(0, count).forEach(resolve => resolve()),
     // App.vue loads the enum options on mount; the subject filter reads its names from them.
@@ -260,7 +261,7 @@ test('作业 groups tasks by status under counted status filters, without a subj
     const groups = view.classed('homework-group').map(group => collect(group).filter(x => x?.type?.name?.endsWith('/HomeworkCard.vue')).map(card => card.props.item.id))
     assert.deepEqual(groups, [['hw-submitted'], ['hw-pending', 'hw-checkin'], ['hw-reviewed']])
     assert.equal(view.classed('list-stats').length, 0)
-    assert.match(textOf(view.classed('list-note')[0]), /打卡任务查看逐人日历/)
+    assert.equal(view.classed('list-note').length, 0, 'homework does not show retired vocabulary instructions')
 
     const list = h.requests.find(url => /\/api\/homework\?/.test(url))
     assert.equal(new URL(list, 'http://fixture').searchParams.get('subject'), null, 'the review page subject does not filter homework')
@@ -336,16 +337,20 @@ test('teacher cards use the latest assignment time for ordinary and check-in hom
   } finally { h.stop() }
 })
 
-test('the review dialog leads with a summary row, submission thumbnails and fixed review actions', async () => {
+test('the review dialog uses compact context, meaningful submission details and fixed review actions', async () => {
   const h = harness()
   try {
     await h.login(); await h.enums()
     const dialog = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
     let view = dialog.render()
-    const summary = view.classed('summary-row')[0]
-    assert.match(textOf(summary), /^学生 陈若愚 提交时间 .+ 批阅方式 分数制（满分 120 分） 图片 3 张$/)
+    assert.equal(view.classed('summary-row').length, 0)
+    const context = view.named('/HomeworkContextTags.vue')[0].props
+    assert.equal(context['student-name'], '陈若愚')
+    assert.equal(context['subject-name'], '数学')
+    assert.equal(context.homework.maxScore, 120)
+    assert.equal(view.named('/HomeworkAssignmentActions.vue')[0].props['student-name'], '陈若愚')
     assert.equal(view.named('/HomeworkAnnotationThumbnail.vue').length, 3, 'every submitted picture is a thumbnail')
-    assert.match(textOf(view.classed('student-note')[0]), /学生备注：\s*Question 6\?/)
+    assert.equal(textOf(view.classed('student-note')[0]), 'Question 6?')
     assert.deepEqual(view.classed('task-button').map(textOf), ['在线批改', '完成批阅'])
 
     // Without manage rights a thumbnail opens the picture full size instead of the annotation editor.
@@ -359,9 +364,53 @@ test('the review dialog leads with a summary row, submission thumbnails and fixe
     assert.equal(viewer.ui.showAnnotationEditor.value, false)
 
     const pending = h.review({ visible: true, homeworkId: 'hw-pending', studentName: '陈若愚' }); await settle()
+    pending.ui.homework.value.detail = { imagePaths: [], submittedAt: '2026-10-13T09:00:00Z' }
+    pending.ui.homework.value.deadline = null
     view = pending.render()
     assert.equal(view.classed('task-button').length, 0)
-    assert.match(view.text, /学生尚未提交/)
+    assert.equal(view.classed('submission').length, 0, 'a pending task never displays a submission timestamp')
+    assert.equal(view.classed('review-section').length, 0)
+    assert.equal(view.classed('heading-sub').length, 0)
+    assert.doesNotMatch(view.text, /0 张|学生尚未提交|尚无|不限截止/)
+
+    pending.ui.homework.value.status = 2
+    pending.ui.homework.value.detail = { imagePaths: [], comments: 'Legacy text-only submission', submittedAt: '2026-10-13T09:00:00Z' }
+    view = pending.render()
+    assert.equal(textOf(view.classed('student-note')[0]), 'Legacy text-only submission')
+    assert.equal(view.classed('submission-time').length, 1)
+    assert.equal(view.classed('section-count').length, 0, 'text-only submission does not show zero images')
+    pending.ui.homework.value.detail.submittedAt = 'invalid'
+    assert.equal(pending.render().classed('submission-time').length, 0)
+
+    pending.ui.homework.value.status = 3
+    pending.ui.homework.value.canReview = false
+    pending.ui.homework.value.gradingType = 'Points'
+    pending.ui.homework.value.detail.gradeValue = 0
+    assert.match(pending.render().text, /得分：0 \/ 100 分/)
+    assert.doesNotMatch(pending.render().text, /无评语/)
+    pending.ui.homework.value.gradingType = 'CommentOnly'
+    assert.equal(pending.render().classed('review-section').length, 0, 'a read-only empty comment result has no empty section')
+  } finally { h.stop() }
+})
+
+test('homework tags show the student and compact grading scheme without inventing check-in scores', () => {
+  const h = harness()
+  try {
+    const props = vue.reactive({ homework: { homeworkType: 'Normal', status: 1 }, studentName: '陈若愚', subjectName: '数学' })
+    const tags = h.contextTags(props)
+    assert.match(tags.render().text, /陈若愚.*数学.*未提交.*100 分制/)
+    for (const [gradingType, maxScore, label] of [['Points',120,'120 分制'],['Points',75.5,'75.5 分制'],['Percentage',null,'正确率'],['CommentOnly',null,'仅评语']]) {
+      Object.assign(props.homework, { gradingType, maxScore, status: 2 })
+      assert.equal(textOf(tags.render().classed('grading-tag')[0]), label)
+      assert.equal(textOf(tags.render().classed('status-tag')[0]), '待批阅')
+    }
+    props.homework.homeworkType = 'PeriodicCheckIn'
+    assert.equal(tags.render().classed('grading-tag').length, 0)
+    assert.equal(tags.render().classed('status-tag').length, 0)
+    assert.equal(textOf(tags.render().classed('type-tag')[0]), '打卡任务')
+    props.studentName = ''; props.subjectName = ''
+    assert.equal(tags.render().classed('student-tag').length, 0)
+    assert.equal(tags.render().classed('subject-tag').length, 0)
   } finally { h.stop() }
 })
 
