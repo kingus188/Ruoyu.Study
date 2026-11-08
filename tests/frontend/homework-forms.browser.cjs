@@ -142,7 +142,10 @@ async function scenario(base, viewport) {
 
     for (const [id, title, parent] of [[normalId,'分数加减练习','.homework-detail-drawer'], [periodicId,'每日朗读打卡','.task-progress-drawer']]) {
       await page.locator('.homework-card').filter({hasText:title}).click()
-      await page.locator(parent).getByRole('button', {name:'编辑作业',exact:true}).click()
+      await page.locator(parent).getByRole('button', {name:'作业操作',exact:true}).click()
+      assert(await page.locator(parent).getByRole('menuitem', {name:'删除作业',exact:true}).isDisabled(), 'submitted homework cannot be deleted')
+      assert(await page.locator(parent).getByText('已有提交或打卡记录，不可删除',{exact:true}).isVisible())
+      await page.locator(parent).getByRole('menuitem', {name:'编辑作业',exact:true}).click()
       const edit = page.locator('.edit-homework-drawer')
       await edit.getByLabel('作业标题', {exact:true}).fill(title + '（更新）')
       if (id === normalId) {
@@ -161,7 +164,8 @@ async function scenario(base, viewport) {
       assert.equal(saved.pathname, '/api/homework/' + id)
       if (id === normalId) assert.equal(saved.body.deadline, '2027-01-20T15:59:59.999Z')
       else assert(!Object.hasOwn(saved.body, 'startDate') && !Object.hasOwn(saved.body, 'periodDays'))
-      await page.locator(parent).getByRole('button', {name:'编辑作业',exact:true}).click()
+      await page.locator(parent).getByRole('button', {name:'作业操作',exact:true}).click()
+      await page.locator(parent).getByRole('menuitem', {name:'编辑作业',exact:true}).click()
       await edit.getByRole('button', {name:'关闭编辑作业',exact:true}).click()
       await edit.waitFor({state:'hidden'})
       await page.locator(parent + ' > .drawer-header .close-btn').click()

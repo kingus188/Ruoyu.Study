@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { chromium, webkit } = require('playwright')
+const engines = (process.env.HOMEWORK_GRADING_BROWSERS || 'chromium,webkit').split(',')
+assert(engines.length > 0 && engines.every(name => ['chromium', 'webkit'].includes(name)), 'Use chromium and/or webkit in HOMEWORK_GRADING_BROWSERS')
 const { createFixture } = require('./login-fixture.cjs')
 const fixture = createFixture()
 const screenshots = process.env.HOMEWORK_GRADING_SCREENSHOT_DIR
@@ -140,6 +142,7 @@ async function scenario(browser, base, engine, viewport) {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${fixture.server.address().port}`
   for (const [engine, launcher] of [['chromium',chromium],['webkit',webkit]]) {
+    if (!engines.includes(engine)) continue
     const browser = await launcher.launch({headless:true})
     try { for (const viewport of [{width:320,height:568},{width:390,height:844},{width:1280,height:900}]) await scenario(browser, base, engine, viewport) }
     finally { await browser.close() }

@@ -1,13 +1,27 @@
 <template>
-  <div v-if="homework.canEdit" class="assignment-actions">
-    <button type="button" @click="openEdit">编辑作业</button>
-    <button v-if="homework.canDelete" type="button" class="delete" @click="confirmDelete = true">删除作业</button>
-    <span v-else class="hint">已有提交或打卡记录，不可删除</span>
+  <div v-if="homework.canEdit" ref="actionsRef" class="assignment-actions" @keydown="handleMenuKey" @focusout="handleFocusOut">
+    <button ref="triggerRef" type="button" class="task-button task-button--secondary task-button--compact" aria-haspopup="menu" :aria-expanded="menuOpen" :disabled="disabled || saving || deleting" @click="toggleMenu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      作业操作
+      <svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+    </button>
+    <div v-if="menuOpen" ref="menuRef" class="assignment-menu" role="menu" aria-label="作业操作">
+      <button type="button" role="menuitem" class="assignment-menu-item" @click="openEdit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12H4v-5zM14 5l5 5"/></svg>
+        编辑作业
+      </button>
+      <div class="assignment-menu-divider"></div>
+      <button type="button" role="menuitem" class="assignment-menu-item assignment-menu-item--danger" :disabled="!homework.canDelete" @click="openDelete">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>
+        删除作业
+      </button>
+      <p v-if="!homework.canDelete" class="assignment-menu-hint">已有提交或打卡记录，不可删除</p>
+    </div>
   </div>
-  <BaseDrawer :visible="editing" max-width="620px" drawer-class="homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
+  <BaseDrawer :visible="editing" max-width="620px" drawer-class="teacher-task-drawer homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
     <template #header>
       <div class="hw-form-header">
-        <h2>编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
+        <h2 ref="editTitleRef" tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
         <p>保存后，布置时间将更新为今天。</p>
       </div>
       <CloseButton variant="default" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
@@ -47,35 +61,81 @@
     <AssignmentAttachmentEditor v-if="editing" v-model="attachments" :disabled="saving" />
     <p v-if="error" role="alert" class="hw-alert">{{ error }}</p>
     <template #footer>
-      <button type="button" class="footer-btn secondary" :disabled="saving || attachments.busy" @click="closeEdit">取消</button>
-      <button type="button" class="footer-btn submit-btn" :disabled="!canSave" @click="save">
+      <button type="button" class="task-button task-button--secondary" :disabled="saving || attachments.busy" @click="closeEdit">取消</button>
+      <button type="button" class="task-button task-button--primary" :disabled="!canSave" :aria-busy="saving" @click="save">
+        <span v-if="saving" class="task-button-spinner" aria-hidden="true"></span>
         <svg v-if="!saving" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
         {{ saving ? '保存中…' : '保存修改' }}
       </button>
     </template>
   </BaseDrawer>
-  <ConfirmDialog :visible="confirmDelete" title="删除作业？" description="作业及附带的图片将被删除。学生已提交或已有打卡记录的作业不能删除。" confirm-text="删除" confirm-loading-text="删除中…" :confirm-disabled="deleting" icon="warning" @cancel="cancelDelete" @confirm="remove" />
+  <ConfirmDialog :visible="confirmDelete" title="删除这份作业？" :description="`“${homework.title || '未命名作业'}”及附带图片将被删除，此操作无法撤销。`" confirm-text="删除作业" confirm-loading-text="删除中…" :confirm-disabled="deleting" :cancel-disabled="deleting" managed-focus dialog-class="teacher-action-confirm" icon="warning" icon-type="warning" @cancel="cancelDelete" @confirm="remove" />
 </template>
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useHomework, type HomeworkListItem } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
-const props = defineProps<{ homework: HomeworkListItem }>()
-const emit = defineEmits<{ saved: []; deleted: [] }>()
+const props = defineProps<{ homework: HomeworkListItem; disabled?: boolean }>()
+const emit = defineEmits<{ saved: []; deleted: []; 'active-change': [active: boolean] }>()
 const { updateAssignment, deleteAssignment } = useHomework()
 const { showToast } = useToast()
 const editing = ref(false), saving = ref(false), confirmDelete = ref(false), deleting = ref(false)
+const menuOpen = ref(false)
+const actionsRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const menuRef = ref<HTMLElement | null>(null)
+const editTitleRef = ref<HTMLElement | null>(null)
+const menuButtons = () => Array.from(menuRef.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
+const closeMenu = (restoreFocus = false) => { menuOpen.value = false; if (restoreFocus) triggerRef.value?.focus() }
+const toggleMenu = async () => {
+  if (props.disabled || saving.value || deleting.value) return
+  if (menuOpen.value) { closeMenu(true); return }
+  menuOpen.value = true
+  await nextTick()
+  menuButtons()[0]?.focus()
+}
+const handleMenuKey = (event: KeyboardEvent) => {
+  if (!menuOpen.value) {
+    if (event.key === 'ArrowDown') { event.preventDefault(); void toggleMenu() }
+    return
+  }
+  if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(true); return }
+  if (event.key === 'Tab') { closeMenu(); return }
+  const buttons = menuButtons()
+  const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+  const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+  if (direction || event.key === 'Home' || event.key === 'End') {
+    event.preventDefault()
+    buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + direction + buttons.length) % buttons.length]?.focus()
+  }
+}
+const handleFocusOut = (event: FocusEvent) => {
+  if (event.relatedTarget instanceof Node && !actionsRef.value?.contains(event.relatedTarget)) closeMenu()
+}
+watch(menuOpen, (open, _, cleanup) => {
+  if (!open) return
+  const outside = (event: PointerEvent) => { if (event.target instanceof Node && !actionsRef.value?.contains(event.target)) closeMenu() }
+  document.addEventListener('pointerdown', outside)
+  cleanup(() => document.removeEventListener('pointerdown', outside))
+})
+watch(() => props.disabled, disabled => { if (disabled) closeMenu() })
+watch([editing, confirmDelete], ([edit, confirm]) => {
+  emit('active-change', edit || confirm)
+  // Focus the heading without opening a mobile keyboard or scrolling the form.
+  if (edit) void nextTick(() => { if (editing.value) editTitleRef.value?.focus({ preventScroll: true }) })
+  if (!edit && !confirm) void nextTick(() => triggerRef.value?.focus())
+}, { flush: 'sync' })
 const title = ref(''), instructions = ref(''), deadline = ref(''), startDate = ref(''), error = ref('')
 const periodDays = ref(1)
 const originalDeadlineDate = ref('')
 const version = ref<number | undefined>()
 const attachments = ref<AssignmentDraft>({ images: [], links: [] })
 let disposed = false
-onBeforeUnmount(() => { disposed = true })
+onBeforeUnmount(() => { disposed = true; emit('active-change', false) })
 const localDate = (value?: string | null) => {
   if (!value) return ''
   const date = new Date(value)
@@ -84,7 +144,8 @@ const localDate = (value?: string | null) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 const openEdit = () => {
-  if (!props.homework.canEdit || saving.value || deleting.value) return
+  if (!props.homework.canEdit || props.disabled || saving.value || deleting.value) return
+  closeMenu()
   const task = props.homework
   title.value = task.title || ''
   instructions.value = task.assignmentInstructions ?? task.detail?.assignmentInstructions ?? ''
@@ -105,6 +166,10 @@ const canSave = computed(() => props.homework.canEdit && !saving.value && !attac
   && (props.homework.homeworkType !== 'PeriodicCheckIn' || props.homework.hasSubmissions || (!!startDate.value && periodDays.value >= 1)))
 const closeEdit = () => { if (!saving.value && !attachments.value.busy) editing.value = false }
 const cancelDelete = () => { if (!deleting.value) confirmDelete.value = false }
+const openDelete = () => {
+  if (!props.homework.canDelete || props.disabled || saving.value || deleting.value) return
+  closeMenu(); confirmDelete.value = true
+}
 const save = async () => {
   if (!canSave.value) return
   const id = props.homework.id
@@ -141,14 +206,20 @@ const remove = async () => {
   } catch { if (!disposed && id === props.homework.id) showToast('删除结果未确认，请刷新后查看', 'warning') }
   finally { deleting.value = false }
 }
-watch(() => props.homework.id, () => { editing.value = false; confirmDelete.value = false; error.value = '' })
+watch(() => props.homework.id, () => { closeMenu(); editing.value = false; confirmDelete.value = false; error.value = '' })
 </script>
 <style scoped>
-.assignment-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
-.assignment-actions > button { padding: 9px 14px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text-primary); cursor: pointer; }
-.assignment-actions > button:disabled { opacity: .5; cursor: default; }
-.assignment-actions > .delete { color: var(--color-danger, #b42318); }
-.hint { color: var(--color-text-muted); font-size: 12px; }
+.assignment-actions { position: relative; flex: none; }
+.menu-chevron { width: 14px; height: 14px; color: var(--color-text-muted); }
+.assignment-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 5; width: 224px; max-width: calc(100vw - 64px); padding: 6px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
+.assignment-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-primary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.assignment-menu-item svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.assignment-menu-item:hover:not(:disabled), .assignment-menu-item:focus-visible { background: var(--color-surface-subtle); outline: 2px solid var(--color-border-hover); outline-offset: -2px; }
+.assignment-menu-item--danger { color: var(--color-accent-red); }
+.assignment-menu-item--danger:hover:not(:disabled) { background: var(--color-accent-red-bg); }
+.assignment-menu-item:disabled { color: var(--color-text-muted); cursor: not-allowed; }
+.assignment-menu-divider { height: 1px; margin: 5px 8px; background: var(--color-border-subtle); }
+.assignment-menu-hint { margin: 0; padding: 0 12px 9px; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.6; }
 </style>
 
 <style src="../styles/homework-form.css"></style>

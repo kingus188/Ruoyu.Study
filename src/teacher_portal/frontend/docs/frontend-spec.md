@@ -270,13 +270,38 @@ inactive details retain layout space but are hidden and cannot receive focus.
 Returning to Points retains and validates its maximum; other modes omit that
 maximum from submission.
 
+### Teacher task dialog actions
+
+Homework creation/editing, review details, check-in progress and Daily drawers use
+`styles/task-dialog.css` for buttons and fixed action areas. Desktop footers align
+compact actions to the right; mobile footers give the primary action the remaining
+width. Action buttons keep a consistent 44px minimum height, outline secondary buttons,
+solid primary buttons, visible keyboard focus and disabled/loading states. Loading
+never shifts the action area. Close controls remain in the fixed header with 40px
+desktop and 44px mobile targets.
+
+Normal and check-in details place the **作业操作** menu in the header beside close.
+It contains **编辑作业** and a separated destructive **删除作业** action; deletion is
+disabled with a reason after submission. The menu supports arrows, Home/End,
+Escape, outside click and focus restoration. Opening editing or confirmation locks
+the parent drawer's dismissal. Editing starts focus on its heading without opening
+a mobile keyboard or scrolling the form. Review/annotation actions stay in the detail footer.
+
+Daily settings use the same cancel/save footer and header. **撤销指派** is an
+outlined danger button in a separate section below the settings, with its effect
+explained beside it. Save/revoke locks the form, tabs and dismissal until settled.
+Delete/revoke confirmations use the shared dialog's opt-in managed focus and cancel
+lock: initial focus is on cancel, Tab stays inside, Escape closes only the top
+confirmation, and neither cancellation nor repeated confirmation runs while busy.
+Listening details place previous/next student actions and position in the footer.
+
 ### Assignment attachments and actions
 
 The homework form supports up to 9 images and 10 HTTP(S) links. Both creation and
 editing label the image section “图片（最多 9 张）”. Normal and check-in
 details show a separate attachment section using the shared `HomeworkAttachments`
-component. Only `canEdit` exposes assignment editing; only `canDelete` exposes the
-confirmed delete action. Submitted tasks show a non-deletable explanation.
+component. Only `canEdit` exposes assignment editing; `canDelete` enables the
+confirmed delete action. Submitted tasks show a disabled delete item and reason in the menu.
 The edit drawer retains its draft on failure, blocks saving during upload, and
 locks submitted check-in date windows. See [Teacher homework](../../docs/modules/H/Homework.md#attachments-and-assignment-management).
 

@@ -1,18 +1,16 @@
 <template>
-  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '620px'" :drawer-class="taskType === 'vocabulary' ? 'create-task-drawer vocab-settings-drawer' : 'create-task-drawer homework-form-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy" @close="handleClose">
+  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '620px'" :drawer-class="taskType === 'vocabulary' ? 'teacher-task-drawer create-task-drawer vocab-settings-drawer' : 'teacher-task-drawer create-task-drawer homework-form-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @close="handleClose">
     <template #header>
       <div v-if="taskType !== 'vocabulary'" class="hw-form-header">
         <h2>新建任务</h2>
         <p>{{ homeworkStudentId ? `为 ${studentName(homeworkStudentId)} 布置作业或打卡任务` : '请先在页面顶部选择学生' }}</p>
       </div>
-      <CloseButton :variant="taskType === 'vocabulary' ? 'floating' : 'default'" aria-label="关闭新建任务" :disabled="isSubmitting || attachmentDraft.busy" @click="handleClose" />
+      <div v-else class="hw-form-header">
+        <h2>{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
+        <p>{{ studentTabs ? studentSubtitle : '按顺序选择词书与单元，设置每组词数' }}</p>
+      </div>
+      <CloseButton variant="default" :aria-label="taskType === 'vocabulary' ? '关闭日常设置' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
     </template>
-
-    <!-- Title -->
-    <div v-if="taskType === 'vocabulary'" class="modal-title-section">
-      <h2 class="modal-title">{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
-      <p class="modal-subtitle">{{ studentTabs ? studentSubtitle : '按顺序选择词书与单元，设置每组词数；学习和打卡记录保留' }}</p>
-    </div>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
     <nav v-if="studentTabs" ref="studentTabsNav" class="segmented-bar" role="tablist" aria-label="学生背单词">
@@ -24,6 +22,7 @@
         class="segmented-btn"
         :class="{ active: studentView === tab.id }"
         :aria-selected="studentView === tab.id"
+        :disabled="isSubmitting || handingBack"
         @click="studentView = tab.id"
       >{{ tab.label }}</button>
     </nav>
@@ -185,6 +184,7 @@
           <VocabScopeEditor
             v-else
             :key="vocabEditorKey"
+            :disabled="isSubmitting || handingBack"
             :books="vocabBooks"
             :books-loading="vocabBooksLoading"
             :books-error="vocabBooksError"
@@ -194,10 +194,13 @@
             @retry-books="loadVocabBooks"
           />
         </div>
-        <p v-if="studentTabs && vocabPrefill && vocabPrefill.controller === 'Teacher'" class="hand-back-row">
-          由你管理的设置可以交还学生自己管理，学习和打卡记录保留。
-          <button type="button" class="hand-back-link" :disabled="handingBack || isSubmitting" @click="showHandBack = true">撤销指派</button>
-        </p>
+        <section v-if="studentTabs && vocabPrefill && vocabPrefill.controller === 'Teacher'" class="task-secondary-action">
+          <div><h3>交还学生管理</h3><p>撤销指派后，学习和打卡记录会保留。</p></div>
+          <button type="button" class="task-button task-button--danger task-button--compact" :disabled="handingBack || isSubmitting" @click="showHandBack = true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 10-4 4 4 4M5 14h10a5 5 0 0 0 0-10"/></svg>
+            撤销指派
+          </button>
+        </section>
       </template>
     </template>
     </template>
@@ -208,17 +211,22 @@
       description="将学习设置的控制权交还学生，学习和打卡记录保留。是否继续？"
       icon="warning"
       :confirm-disabled="handingBack"
+      :cancel-disabled="handingBack"
+      managed-focus
       :confirm-loading-text="'撤销中...'"
       confirm-text="撤销指派"
       confirm-btn-class="danger"
+      dialog-class="teacher-action-confirm"
+      icon-type="warning"
       @confirm="executeHandBack"
-      @cancel="showHandBack = false"
+      @cancel="cancelHandBack"
     />
 
     <template v-if="!studentTabs || studentView === 'settings'" #footer>
-      <button type="button" class="footer-btn secondary" :disabled="isSubmitting || attachmentDraft.busy" @click="handleClose">取消</button>
-      <button type="button" class="footer-btn submit-btn" :disabled="!canSubmit || isSubmitting" @click="handleSubmit">
-        <span v-if="isSubmitting" class="btn-spinner"></span>
+      <button type="button" class="task-button task-button--secondary" :disabled="isSubmitting || attachmentDraft.busy || handingBack" @click="handleClose">取消</button>
+      <button type="button" class="task-button task-button--primary" :disabled="!canSubmit || isSubmitting || handingBack" :aria-busy="isSubmitting" @click="handleSubmit">
+        <span v-if="isSubmitting" class="task-button-spinner" aria-hidden="true"></span>
+        <svg v-else-if="savesSettings" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
         <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
         <span>{{ savesSettings ? (isSubmitting ? '保存中...' : '保存设置') : isSubmitting ? '创建中...' : '创建任务' }}</span>
       </button>
@@ -427,7 +435,7 @@ const canSubmit = computed(() => {
 })
 
 const switchTaskType = (type: TaskType) => {
-  if (isSubmitting.value || attachmentDraft.value.busy) return
+  if (isSubmitting.value || attachmentDraft.value.busy || showHandBack.value || handingBack.value) return
   taskType.value = type
   resultPanel.value = null
 }
@@ -551,7 +559,7 @@ watch(
 )
 
 const handleClose = () => {
-  if (isSubmitting.value || attachmentDraft.value.busy) return
+  if (isSubmitting.value || attachmentDraft.value.busy || showHandBack.value || handingBack.value) return
   emit('close')
 }
 
@@ -591,9 +599,10 @@ const finishWithSuccess = (message: string) => {
 }
 
 // Hand the settings back to the student (the old plan detail's 撤销指派); the drawer closes like a save.
+const cancelHandBack = () => { if (!handingBack.value) showHandBack.value = false }
 const executeHandBack = async () => {
   const plan = vocabPrefill.value
-  if (!plan || handingBack.value) return
+  if (!plan || handingBack.value || isSubmitting.value) return
   handingBack.value = true
   try {
     const result = await revokeVocabAssignment(plan.id)
@@ -713,7 +722,7 @@ const submitVocabularySettings = async () => {
 }
 
 const handleSubmit = async () => {
-  if (!canSubmit.value || isSubmitting.value) return
+  if (!canSubmit.value || isSubmitting.value || handingBack.value) return
   if (savesSettings.value) {
     await submitVocabularySettings()
     return
@@ -886,47 +895,6 @@ const handleSubmit = async () => {
   padding: 16px 0;
   border-top: 1px dashed var(--color-border);
   border-bottom: 1px dashed var(--color-border);
-}
-
-.footer-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 1;
-  height: 44px;
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.footer-btn.secondary {
-  border: 1px solid var(--color-border-hover);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-}
-
-.footer-btn.secondary:hover {
-  background: var(--color-surface-subtle);
-}
-
-.modal-title-section {
-  margin-bottom: 20px;
-}
-
-.modal-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0 0 4px 0;
-}
-
-.modal-subtitle {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin: 0;
 }
 
 .segmented-bar {
@@ -1129,10 +1097,6 @@ const handleSubmit = async () => {
   background: var(--color-accent-orange-bg);
 }
 
-.hand-back-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; font-size: 12.5px; color: var(--color-text-tertiary); }
-.hand-back-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--color-accent-red); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.hand-back-link:disabled { opacity: 0.5; cursor: default; }
-
 .vocab-plan-notice {
   margin: 8px 0 0;
   padding: 8px 12px;
@@ -1157,39 +1121,6 @@ const handleSubmit = async () => {
 
 
 
-
-.submit-btn {
-  border: 1px solid var(--color-brand);
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.submit-btn:hover:not(:disabled) {
-  background: var(--color-brand-light);
-}
-
-.submit-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.submit-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
-  border-top-color: var(--color-surface-elevated);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
 
 .result-panel {
   margin-bottom: 16px;

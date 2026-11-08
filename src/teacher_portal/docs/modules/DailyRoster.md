@@ -25,6 +25,8 @@
 - 背单词每名学生一个抽屉（学习设置抽屉 `CreateTaskModal`），标题为学生名，分「生词本」「学习设置」两个标签：学生卡片本身不可点击，卡片上唯一的按钮“管理”（有无设置都显示同一文字）打开学习设置标签，生词本在同一抽屉切换；抽屉只针对这名学生，不能翻到其他学生。点卡片上的近 7 天打卡点在该卡片内、紧接打卡点下方展开打卡月历（宽屏表格中在整行下方；可翻到最早计划所在月，再点收起；切换背单词 / 听课文时收起），已掌握、待复习、易错词等数字已在名单上显示，抽屉不再提供学习概览。生词本见[教师管理学生生词本](./Vocabulary/TeacherVocabularyNotebook.md)。学习设置与学生端学习设置同样的结构（学习顺序、① 选择词书、② 选择单元、③ 每组词数），不显示学科选择；已有设置时从该学生当前的词书、单元和每组词数开始修改；没改词书和单元时只保存每组词数，不重读词书范围、保留“新词已学完”标记；学生自控的设置保存后转为教师控制；教师控制的设置可“撤销指派”交还学生管理。打开抽屉会把该学生设为当前学生；关闭抽屉后重新读取全班名单。听课文点行打开听课日历与逐遍明细抽屉，可上一位 / 下一位翻看当前筛选结果。
 - 名单下方不显示班级共性易错词，也不显示口径说明。
 
+Daily settings and listening details follow the [Teacher dialog action rules](../../frontend/docs/frontend-spec.md#teacher-task-dialog-actions). Settings keep cancel/save in the fixed footer and isolate revoke below the form; listening details keep previous/next student navigation and position in the fixed footer.
+
 ## 验证入口
 
 ```bash

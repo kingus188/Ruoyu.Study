@@ -480,7 +480,7 @@ test('teacher-controlled settings hand control back after confirmation and close
     props.visible = true; await settle()
     const view = c.render()
     const revoke = view.button('撤销指派')
-    assert.equal(revoke.props.class, 'hand-back-link', 'revoke is a text link, not a full-width button')
+    assert.match(revoke.props.class, /task-button--danger/, 'revoke stays visually separate from saving')
     revoke.props.onClick(); await settle()
     assert.equal(c.ui.showHandBack.value, true, 'revoking still asks for confirmation')
     assert.equal(h.requests.filter(r => r.url.endsWith('/revoke')).length, 0)

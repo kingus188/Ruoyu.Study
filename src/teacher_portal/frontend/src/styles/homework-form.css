@@ -139,24 +139,6 @@
 .homework-form-drawer .max-score-field { grid-template-columns: auto 100px auto; justify-content: start; }
 .homework-form-drawer .hw-type-tabs { margin-bottom: 24px; }
 .homework-form-drawer .hw-type-tabs .segmented-btn { min-height: 42px; }
-.homework-form-drawer > .drawer-footer .footer-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 46px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 0 20px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.homework-form-drawer > .drawer-footer .secondary { flex: 0 0 100px; background: var(--color-surface-elevated); color: var(--color-text-secondary); }
-.homework-form-drawer > .drawer-footer .submit-btn { flex: 1; background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
-.homework-form-drawer > .drawer-footer .submit-btn:hover:not(:disabled) { background: var(--color-brand-light); }
-.homework-form-drawer > .drawer-footer .footer-btn:disabled { opacity: .48; cursor: not-allowed; }
 .homework-form-drawer button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .homework-form-drawer button:disabled { cursor: not-allowed; }
 
@@ -170,7 +152,6 @@
   .homework-form-drawer > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
   .homework-form-drawer .hw-form-header h2 { font-size: 21px; }
   .homework-form-drawer .hw-field .hw-input { font-size: 16px; }
-  .homework-form-drawer > .drawer-footer .secondary { flex-basis: 82px; }
 }
 @media (max-width: 359px) {
   .homework-form-drawer .hw-row { grid-template-columns: minmax(0, 1fr); gap: 0; }

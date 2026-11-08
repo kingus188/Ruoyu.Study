@@ -1,7 +1,11 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="560px" drawer-class="task-progress-drawer" @close="handleClose">
+  <BaseDrawer :visible="visible" max-width="560px" drawer-class="teacher-task-drawer task-progress-drawer" :dismissal-locked="assignmentActive" @close="handleClose">
     <template #header>
-      <CloseButton variant="floating" @click="handleClose" />
+      <h2 class="task-dialog-title">打卡详情</h2>
+      <div class="task-dialog-tools">
+        <HomeworkAssignmentActions v-if="homework" :homework="homework" @active-change="assignmentActive = $event" @saved="refreshAssignment" @deleted="assignmentDeleted" />
+        <CloseButton variant="default" aria-label="关闭打卡详情" :disabled="assignmentActive" @click="handleClose" />
+      </div>
     </template>
 
     <div class="progress-title-section">
@@ -11,7 +15,6 @@
     </div>
 
     <template v-if="homework">
-      <HomeworkAssignmentActions :homework="homework" @saved="refreshAssignment" @deleted="assignmentDeleted" />
       <p v-if="homework.assignmentInstructions" class="assignment-instructions">{{ homework.assignmentInstructions }}</p>
       <HomeworkAttachments :attachments="homework.attachments" />
     </template>
@@ -29,7 +32,7 @@
         <line x1="12" y1="16" x2="12.01" y2="16"/>
       </svg>
       <span>{{ errorMessage }}</span>
-      <button class="retry-btn" @click="loadProgress">重试</button>
+      <button type="button" class="task-button task-button--secondary" @click="loadProgress">重试</button>
     </div>
 
     <!-- Empty -->
@@ -96,6 +99,8 @@ import { useHomework, type StudentProgress, type HomeworkListItem } from '@/comp
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import StudentCheckInCalendar from './StudentCheckInCalendar.vue'
+
+const assignmentActive = ref(false)
 
 const props = defineProps<{
   visible: boolean
@@ -244,22 +249,6 @@ const getRateClass = (rate: number): string => {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-.retry-btn {
-  padding: 6px 16px;
-  border: 1px solid var(--color-border-hover);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.retry-btn:hover {
-  border-color: var(--color-brand);
-  color: var(--color-brand);
 }
 
 .task-pill {

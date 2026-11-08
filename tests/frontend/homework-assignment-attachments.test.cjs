@@ -220,3 +220,15 @@ test('submitted legacy check-in without a date window can still edit its title w
   assert.equal(Object.hasOwn(c.calls[0][2], 'periodDays'), false)
   c.stop()
 })
+
+test('busy confirmation prevents both dismissal and a duplicate destructive request', () => {
+  const props = vue.reactive({ visible: true, title: 'Delete?', description: 'Fixture', confirmDisabled: true, cancelDisabled: true, managedFocus: true })
+  const c = component(path.resolve(frontend, '../../ruoyu.common/frontend/shared/components/common/ConfirmDialog.vue'), props)
+  try {
+    c.ui.handleConfirm(); c.ui.handleCancel()
+    assert.equal(c.events.length, 0)
+    props.confirmDisabled = false; props.cancelDisabled = false
+    c.ui.handleCancel(); c.ui.handleConfirm()
+    assert.deepEqual(c.events.map(e => e[0]), ['cancel', 'confirm'])
+  } finally { c.stop() }
+})

@@ -201,7 +201,7 @@
       </template>
     </template>
 
-    <BaseDrawer :visible="!!drawerEntry" max-width="760px" drawer-class="daily-student-drawer" @close="closeDrawer">
+    <BaseDrawer :visible="!!drawerEntry" max-width="760px" drawer-class="teacher-task-drawer daily-student-drawer" @close="closeDrawer">
       <template #header>
         <div v-if="drawerEntry" class="sd-head">
           <span class="dz-avatar dz-avatar--lg">{{ drawerEntry.name.slice(0, 1) }}</span>
@@ -209,12 +209,7 @@
             <b>{{ drawerEntry.name }}</b>
             <small>听课文<template v-if="drawerEntry.sub"> · {{ drawerEntry.sub }}</template></small>
           </div>
-          <div class="sd-nav">
-            <button type="button" aria-label="上一位学生" :disabled="drawerIndex <= 0" @click="stepDrawer(-1)">‹</button>
-            <span>{{ drawerIndex + 1 }} / {{ visible.length }}</span>
-            <button type="button" aria-label="下一位学生" :disabled="drawerIndex >= visible.length - 1" @click="stepDrawer(1)">›</button>
-            <CloseButton @click="closeDrawer" />
-          </div>
+          <CloseButton variant="default" aria-label="关闭听课详情" @click="closeDrawer" />
         </div>
       </template>
       <div v-if="drawerEntry" class="sd-body">
@@ -223,6 +218,17 @@
         </span>
         <ListeningCalendar :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
       </div>
+      <template #footer>
+        <nav class="task-dialog-pager" aria-label="切换学生">
+          <button type="button" class="task-button task-button--secondary" aria-label="上一位学生" :disabled="drawerIndex <= 0" @click="stepDrawer(-1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>上一位
+          </button>
+          <span>{{ drawerIndex + 1 }} / {{ visible.length }}</span>
+          <button type="button" class="task-button task-button--secondary" aria-label="下一位学生" :disabled="drawerIndex >= visible.length - 1" @click="stepDrawer(1)">
+            下一位<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+        </nav>
+      </template>
     </BaseDrawer>
 
     <!-- One student's vocabulary: notebook and settings in the settings drawer. -->
@@ -626,9 +632,6 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .sd-title { min-width: 0; flex: 1; }
 .sd-title b { display: block; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
 .sd-title small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
-.sd-nav { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-tertiary); }
-.sd-nav > button { width: 30px; height: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); color: var(--color-text-secondary); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
-.sd-nav > button:disabled { opacity: .35; cursor: default; }
 .sd-body { display: flex; flex-direction: column; gap: 16px; }
 /* The per-student overview keeps its own layout but stacks inside the drawer. */
 

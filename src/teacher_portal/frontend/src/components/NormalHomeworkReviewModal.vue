@@ -2,10 +2,17 @@
   <BaseDrawer
     :visible="visible"
     max-width="760px"
-    drawer-class="homework-detail-drawer"
+    drawer-class="teacher-task-drawer homework-detail-drawer"
+    :dismissal-locked="submitting || assignmentActive"
     @close="emit('close')"
   >
-    <template #header><CloseButton variant="floating" @click="emit('close')" /></template>
+    <template #header>
+      <h2 class="task-dialog-title">作业详情</h2>
+      <div class="task-dialog-tools">
+        <HomeworkAssignmentActions v-if="homework && !loading" :homework="homework" :disabled="submitting" @active-change="assignmentActive = $event" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
+        <CloseButton variant="default" aria-label="关闭作业详情" :disabled="submitting || assignmentActive" @click="emit('close')" />
+      </div>
+    </template>
     <div v-if="loading" class="state">加载中...</div>
     <div v-else-if="homework" class="content">
       <header class="detail-heading">
@@ -17,7 +24,6 @@
         <p class="heading-sub">{{ deadlineText }} · {{ gradingDescription }}</p>
       </header>
 
-      <HomeworkAssignmentActions :homework="homework" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
       <HomeworkAttachments :attachments="homework.attachments" />
 
       <dl class="summary-row">
@@ -93,12 +99,14 @@
     </div>
 
     <template v-if="homework && !loading && (showAnnotationAction || showReviewAction)" #footer>
-      <button v-if="showAnnotationAction" type="button" class="footer-btn secondary" aria-label="在线批改" @click="openCurrentAnnotation">
+      <button v-if="showAnnotationAction" type="button" class="task-button task-button--secondary" :disabled="submitting" aria-label="在线批改" @click="openCurrentAnnotation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-1L19 8.2a2.2 2.2 0 0 0-3.1-3.1L5 16z"/><path d="m14.5 6.5 3 3"/></svg>
         在线批改
       </button>
-      <button v-if="showReviewAction" type="button" class="footer-btn primary" :disabled="submitting || !isReviewValid" @click="submitReview">
-        {{ submitting ? '提交中...' : homework.status === 3 ? '更新批阅' : '完成批阅' }}
+      <button v-if="showReviewAction" type="button" class="task-button task-button--primary" :aria-busy="submitting" :disabled="submitting || !isReviewValid" @click="submitReview">
+        <span v-if="submitting" class="task-button-spinner" aria-hidden="true"></span>
+        <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+        {{ submitting ? '提交中…' : homework.status === 3 ? '更新批阅' : '完成批阅' }}
       </button>
     </template>
 
@@ -143,6 +151,8 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
+
+const assignmentActive = ref(false)
 
 const props = defineProps<{ visible: boolean; homeworkId: string | null; studentName?: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()
@@ -371,12 +381,7 @@ const submitReview = async () => {
 .comment-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--color-text-secondary); }
 .comment-field small { color: var(--color-text-muted); }
 .comment-field textarea { padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 13px; resize: vertical; }
-.footer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 16px; border-radius: var(--radius-sm); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.footer-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.footer-btn.secondary { flex: none; border: 1px solid var(--color-border-hover); background: var(--color-surface-elevated); color: var(--color-text-primary); }
-.footer-btn.primary { flex: 1; border: 1px solid var(--color-brand); background: var(--color-brand); color: var(--paper-high); }
-.footer-btn.primary:hover:not(:disabled) { background: var(--color-brand-light); }
-.footer-btn:disabled { opacity: .5; cursor: not-allowed; }
+
 @media (max-width: 600px) {
   .content { gap: 14px; }
   .detail-heading h2 { font-size: 19px; }

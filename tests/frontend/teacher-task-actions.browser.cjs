@@ -1,0 +1,169 @@
+// Actual Teacher build and synthetic loopback responses; no real homework or learning data.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { chromium } = require('playwright')
+const { server, students } = require('./teacher-daily-roster-fixture.cjs')
+const screenshots = process.env.TEACHER_ACTION_SCREENSHOT_DIR
+if (screenshots) fs.mkdirSync(screenshots, { recursive: true })
+let browser
+const errors = [], external = []
+const shot = async (page, name) => { if (screenshots) await page.screenshot({ path: path.join(screenshots, name + '.png') }) }
+const focused = locator => locator.evaluate(element => document.activeElement === element)
+async function settled(drawer) {
+  await drawer.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))))
+}
+async function layout(page, drawer, viewport) {
+  await settled(drawer)
+  const box = await drawer.boundingBox()
+  assert(box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1)
+  assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth), 'no drawer overflow')
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow')
+  for (const control of await drawer.locator('> .drawer-header button, > .drawer-footer button').all()) {
+    const rect = await control.boundingBox()
+    assert(rect.x >= box.x && rect.x + rect.width <= box.x + box.width + 1, 'buttons fit the drawer')
+    assert(rect.height >= 40 && rect.y >= box.y && rect.y + rect.height <= box.y + box.height + 1, 'buttons remain reachable')
+  }
+}
+async function scenario(base, viewport) {
+  const context = await browser.newContext({viewport, locale:'zh-CN', timezoneId:'Asia/Shanghai', isMobile:viewport.width < 768, hasTouch:viewport.width < 768})
+  const page = await context.newPage()
+  let releaseDelete, releaseSave, releaseRevoke, deleteStarted, saveStarted, revokeStarted
+  const writes = []
+  const row = { id:'33333333-3333-4333-8333-333333333333', studentId:students[0].id, subject:3, title:'英语阅读练习', homeworkType:'Normal', status:1,
+    canEdit:true, canDelete:true, canManage:true, hasSubmissions:false, createdAt:new Date().toISOString(), gradingType:'Points', maxScore:100, assignmentVersion:1, attachments:[], detail:{imagePaths:[]} }
+  let removed = false
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') console.error(message.text()) })
+  page.on('request', request => { if (!request.url().startsWith(base) && !/^(data:|blob:)/.test(request.url())) external.push(request.url()) })
+  await page.route(/\/api\/homework(?:[/?].*)?$/, async route => {
+    const request = route.request(), url = new URL(request.url()), pathname = url.pathname.replace(/^\/teacher/,'')
+    if (pathname === '/api/homework') return route.fulfill({json:{success:true,data:{items:removed ? [] : [row],pageMeta:{page:1,size:20,totalCount:removed ? 0 : 1,totalPages:1}}}})
+    if (request.method() === 'DELETE') {
+      writes.push('delete')
+      await new Promise(resolve => { releaseDelete = resolve; deleteStarted() })
+      removed = true
+      return route.fulfill({json:{success:true}})
+    }
+    return route.fulfill({json:{success:true,data:row}})
+  })
+  await page.route('**/api/admin/vocabulary/plans/*', async route => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    writes.push('save')
+    await new Promise(resolve => { releaseSave = resolve; saveStarted() })
+    return route.continue()
+  })
+  await page.route('**/api/admin/vocabulary/plans/*/revoke', async route => {
+    writes.push('revoke')
+    await new Promise(resolve => { releaseRevoke = resolve; revokeStarted() })
+    return route.fulfill({json:{success:true}})
+  })
+  try {
+    await page.goto(base + '/teacher/')
+    await page.locator('.login-landing-btn').click()
+    await page.getByLabel('账号',{exact:true}).fill('fixture-account')
+    await page.getByLabel('密码',{exact:true}).fill('fixture-password')
+    await page.locator('button[type=submit]').click()
+    await page.getByRole('button',{name:'作业',exact:true}).first().click()
+    await page.locator('.homework-card').filter({hasText:row.title}).click()
+    const detail = page.locator('.homework-detail-drawer')
+    const trigger = detail.getByRole('button',{name:'作业操作',exact:true})
+    await trigger.focus(); await page.keyboard.press('ArrowDown')
+    const edit = detail.getByRole('menuitem',{name:'编辑作业',exact:true}), remove = detail.getByRole('menuitem',{name:'删除作业',exact:true})
+    await edit.waitFor(); assert(await focused(edit))
+    await page.keyboard.press('ArrowDown'); assert(await focused(remove))
+    await page.keyboard.press('Escape'); await detail.getByRole('menu').waitFor({state:'hidden'})
+    assert(await focused(trigger)); assert(await detail.isVisible())
+    await trigger.click(); await page.keyboard.press('Tab')
+    await detail.getByRole('menu').waitFor({state:'hidden'})
+    assert(await focused(detail.getByRole('button',{name:'关闭作业详情',exact:true})), 'Tab leaves the menu for the next header control')
+    await trigger.click(); await layout(page,detail,viewport)
+    await shot(page,`assignment-menu-${viewport.width}`)
+    await edit.click()
+    const editor = page.locator('.edit-homework-drawer')
+    await editor.waitFor()
+    assert(await editor.evaluate(el => el.contains(document.activeElement)), 'opening edit moves focus into the editor')
+    assert(await focused(editor.getByRole('heading',{name:'编辑作业',exact:true})), 'initial edit focus does not open a mobile keyboard')
+    await page.keyboard.press('Tab')
+    assert(await focused(editor.getByRole('button',{name:'关闭编辑作业',exact:true})), 'Tab starts inside the editor')
+    await page.keyboard.press('Escape'); await editor.waitFor({state:'hidden'})
+    assert(await detail.isVisible(), 'Escape closes only the editor')
+    await trigger.click(); await remove.click()
+    const confirmation = page.getByRole('dialog',{name:'删除这份作业？',exact:true})
+    const cancel = confirmation.getByRole('button',{name:'取消',exact:true})
+    await confirmation.waitFor(); assert(await focused(cancel)); assert.equal(writes.length,0)
+    assert.equal(await confirmation.evaluate(el => getComputedStyle(el).textAlign), 'left')
+    await page.keyboard.press('Shift+Tab'); assert(await focused(confirmation.getByRole('button',{name:'删除作业',exact:true})))
+    await page.keyboard.press('Tab'); assert(await focused(cancel))
+    await shot(page,`delete-confirm-${viewport.width}`)
+    await page.keyboard.press('Escape'); await confirmation.waitFor({state:'hidden'}); assert(await detail.isVisible())
+    await trigger.click(); await remove.click()
+    const startedDelete = new Promise(resolve => { deleteStarted = resolve })
+    await confirmation.getByRole('button',{name:'删除作业',exact:true}).click(); await startedDelete
+    assert(await cancel.isDisabled()); assert(await confirmation.getByRole('button',{name:'删除中…',exact:true}).isDisabled())
+    assert(await detail.getByRole('button',{name:'关闭作业详情',exact:true}).isDisabled())
+    await page.keyboard.press('Tab')
+    assert(await confirmation.evaluate(el => el.contains(document.activeElement)), 'busy confirmation keeps keyboard focus inside')
+    await page.keyboard.press('Escape'); assert(await confirmation.isVisible())
+    releaseDelete(); await detail.waitFor({state:'hidden'}); assert.equal(writes.filter(w => w === 'delete').length,1)
+
+    await page.getByRole('button',{name:'日常',exact:true}).first().click()
+    const manage = name => page.locator('.rr').filter({hasText:name}).getByRole('button',{name:'管理',exact:true})
+    await manage('陈语').click()
+    const settings = page.locator('.vocab-settings-drawer')
+    await settings.getByRole('spinbutton',{name:'每组词数',exact:true}).fill('25')
+    await layout(page,settings,viewport)
+    await shot(page,`daily-settings-${viewport.width}`)
+    await settings.getByRole('tab',{name:'生词本',exact:true}).click()
+    assert.equal(await settings.locator('> .drawer-footer').count(),0)
+    await settings.getByRole('tab',{name:'学习设置',exact:true}).click()
+    const startedSave = new Promise(resolve => { saveStarted = resolve })
+    await settings.getByRole('button',{name:'保存设置',exact:true}).click(); await startedSave
+    assert(await settings.getByRole('button',{name:'取消',exact:true}).isDisabled())
+    assert(await settings.getByRole('button',{name:'关闭日常设置',exact:true}).isDisabled())
+    assert(await settings.getByRole('tab',{name:'生词本',exact:true}).isDisabled())
+    assert(await settings.getByRole('spinbutton',{name:'每组词数',exact:true}).isDisabled())
+    releaseSave(); await settings.waitFor({state:'hidden'})
+    await manage('陈语').click()
+    await settings.getByRole('button',{name:'撤销指派',exact:true}).click()
+    const revoke = page.getByRole('dialog',{name:'撤销指派',exact:true})
+    await revoke.waitFor(); await shot(page,`daily-revoke-${viewport.width}`)
+    await page.keyboard.press('Escape'); await revoke.waitFor({state:'hidden'}); assert(await settings.isVisible())
+    await settings.getByRole('button',{name:'撤销指派',exact:true}).click()
+    const startedRevoke = new Promise(resolve => { revokeStarted = resolve })
+    await revoke.getByRole('button',{name:'撤销指派',exact:true}).click(); await startedRevoke
+    assert(await revoke.getByRole('button',{name:'取消',exact:true}).isDisabled())
+    await page.keyboard.press('Escape'); assert(await revoke.isVisible())
+    releaseRevoke(); await settings.waitFor({state:'hidden'})
+    await manage('林悦').click()
+    await settings.getByRole('spinbutton',{name:'每组词数',exact:true}).waitFor()
+    assert.equal(await settings.getByRole('button',{name:'撤销指派',exact:true}).count(),0)
+    await settings.getByRole('button',{name:'取消',exact:true}).click(); await settings.waitFor({state:'hidden'})
+    await page.getByRole('tab',{name:/听课文/}).first().click()
+    await page.locator('.rr:not(.rr--head)').first().click()
+    const listening = page.locator('.daily-student-drawer')
+    await listening.getByRole('button',{name:'下一位学生',exact:true}).waitFor()
+    await layout(page,listening,viewport); await shot(page,`daily-listening-${viewport.width}`)
+    await listening.getByRole('button',{name:'下一位学生',exact:true}).click()
+    await listening.getByRole('button',{name:'上一位学生',exact:true}).click()
+    await listening.getByRole('button',{name:'关闭听课详情',exact:true}).click(); await listening.waitFor({state:'hidden'})
+    console.log(`PASS ${viewport.width}: assignment menu, nested Escape, confirmed deletion, Daily actions and pending locks`)
+  } catch (error) {
+    await shot(page,`failure-${viewport.width}`)
+    console.error('Browser errors:', errors)
+    throw error
+  } finally {
+    releaseDelete?.(); releaseSave?.(); releaseRevoke?.()
+    await context.close()
+  }
+}
+;(async () => {
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  browser = await chromium.launch({headless:true})
+  for (const viewport of [{width:320,height:568},{width:390,height:844},{width:1280,height:900}]) await scenario(base,viewport)
+  assert.deepEqual(errors,[]); assert.deepEqual(external,[])
+})().catch(error => {console.error(error);process.exitCode=1}).finally(async () => {
+  if (browser) await browser.close()
+  await new Promise(resolve => server.close(resolve))
+})

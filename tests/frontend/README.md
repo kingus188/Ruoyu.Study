@@ -22,7 +22,22 @@ auto-scrolling), repeated mode changes and arrow/Tab navigation on short and lon
 forms. Frame samples verify fixed header/footer, scroll position and option
 geometry; assertions also cover focus, preserved drafts, score validation and all
 three create payloads. Set `HOMEWORK_GRADING_SCREENSHOT_DIR` to keep screenshots.
-The same synthetic-backend and physical-device limits apply.
+The same synthetic-backend and physical-device limits apply. If only one engine
+is installed, set `HOMEWORK_GRADING_BROWSERS=chromium` or `webkit` and report the
+unrun engine explicitly; the default runs both.
+
+### Teacher dialog actions
+
+Run `node tests/frontend/teacher-task-actions.browser.cjs` after the Teacher build,
+with the external Playwright runtime on `NODE_PATH` when needed. The owned Daily
+fixture also supplies synthetic homework responses. Chromium checks 320, 390 and
+1280px layouts, header action-menu keyboard navigation, nested Escape behavior,
+delete confirmation/focus/cancel, pending action locks, Daily save/revoke and
+listening student navigation. No live data is changed. Set
+`TEACHER_ACTION_SCREENSHOT_DIR` to retain screenshots. Shared confirmation guards
+are covered by `homework-assignment-attachments.test.cjs`; build all three portals
+when changing the shared component. Physical-device and deployed-service acceptance
+remain separate checks.
 
 ## 学生作业筛选
 
