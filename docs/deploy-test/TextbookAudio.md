@@ -62,7 +62,7 @@ playback link is the User Portal's own relative path
 origin, public S3 address or CORS rule is needed for students. Doctheca's
 `Oss:PublicBaseUrl` remains only an administrator-preview requirement. For
 continuous playback the browser may also pre-download the next Unit recording in
-full while the current one streams: an anonymous same-origin `GET` of the content
+full while the current one plays: an anonymous same-origin `GET` of the content
 route that need not use `Range`, so proxies and evidence collection must accept
 full responses alongside ranged media requests. That download carries no cookie,
 Portal bearer or storage location; only the content capability token appears, in
@@ -168,18 +168,21 @@ The case checks: hosted administrator login and session; available Doctheca audi
 storage without storage locations; import metadata and saved links; the owned document
 in the student's documents list with its pruned tree; no vocabulary plan; the
 same-origin relative playback link and an anonymous `Range: bytes=0-127` 206 relay;
-tampered and node-mismatched tokens refused; Chromium PCM decode; the prepared next
-recording downloaded ahead as an anonymous full `GET` (no `Range`, no cookie or
-Portal bearer) and switched from page memory without a network request at the
-boundary where buffering is available; choosing a text
+tampered and node-mismatched tokens refused; Chromium PCM decode; choosing a text
 starting continuous Unit playback on one shared media element, advancing through the
 Unit queue and wrapping from the last recording to its first; with 自动连播 off, native
 pause/seek/speed/loop; previous/next inside the Unit queue with media release; real
 60-second expiry with exactly one renewal preserving the latest intent; unlink refusing
 new and already-issued links, relink restoring; an unlinked student refused; delayed
 responses after rapid change, student change and logout; mobile viewport overflow;
-no links in browser storage and no Portal bearer or cookie on native media or
-advance-download requests.
+no links in browser storage and no Portal bearer on native media requests.
+
+The prepared buffered advance download is covered by the controlled Chromium case;
+this real-service case does not assert it. When collecting real evidence, also observe
+separately from the automated pass that a later recording is fetched in full as an
+anonymous same-origin `GET` with no cookie or Portal bearer while the previous
+recording plays, and that the recording switch needs no network request at the
+boundary where buffering is available.
 
 The expiry and lifecycle checks deliberately delay four **unchanged responses from the
 real BFF** to make pending pause/seek, recording change, student change and logout

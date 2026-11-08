@@ -539,7 +539,7 @@ book/node, and with continuous playback on resumes at that node's first
 recording and loops the Unit; `unlockTextbookAudio()` runs inside the tap that
 opens 听课文. With continuous playback on, while a recording plays the browser
 prepares the next Unit recording: it fetches the next link (including the wrap
-target) and, for recordings up to 12 MiB when data saver is off and the
+target) and, for recordings up to 12 MiB each when data saver is off and the
 Blob/object-URL APIs exist, downloads the audio into page memory and switches
 the same element to a local `blob:` object URL, so the switch needs no network
 and keeps a locked Android phone's media notification alive. Downloads use the

@@ -61,7 +61,10 @@ function harness(fetcher = basic, media = {}) {
   class AudioStub {
     constructor() { this.src = ''; this.currentTime = 0; this.duration = 60; this.readyState = 0; this.playbackRate = 1; this.loop = false; this.error = null; this.paused = true; this.playCount = 0; this.pauseCount = 0; this.loadCount = 0; players.push(this) }
     metadata() { this.readyState = 1; this.onloadedmetadata?.() }
-    play() { this.playCount++; this.paused = false; return media.play ? media.play(this) : Promise.resolve() }
+    play() {
+      this.playCount++; this.paused = false
+      return Promise.resolve(media.play ? media.play(this) : undefined).then(value => value, failure => { this.paused = true; throw failure })
+    }
     pause() { this.pauseCount++; this.paused = true; this.onpause?.() }
     tick(seconds) { this.currentTime += seconds; this.ontimeupdate?.() }
     removeAttribute(name) { if (name === 'src') this.src = '' }
@@ -845,6 +848,50 @@ test('an unexpected pause is retried while the playing intent holds, and an expl
   a.pause(); await flush(); h.state.pause()
   const plays = a.playCount; clock.advance(30_000); await flush()
   assert.equal(a.playCount, plays, 'an explicit pause cancels the recovery attempts')
+  h.dispose()
+})
+test('an explicit choice during an in-flight boundary retry wins over the automatic switch', async () => {
+  const clock = fakeClock(); let audio2Links = 0
+  const h = harness(url => url.includes('/playback?') && parts(url)[6] === 'audio-2'
+    ? (audio2Links++, Promise.reject(new Error('offline'))) : basic(url), { clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  // Both the prefetch and the first boundary attempt for audio-2 fail; the retry loop is now sleeping.
+  assert.equal(audio2Links, 1)
+  a.onended(); await flush()
+  assert.equal(audio2Links, 2); assert.equal(h.state.selectedTrack.value.id, 'audio-1')
+  // The student explicitly chooses another recording while that automatic retry is still in flight.
+  await h.state.startTrack(h.state.tracks.value[2])
+  h.audio[0].metadata(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-3')
+  assert.equal(h.audio[0].src, content('node-b', 'audio-3'))
+  assert.equal(h.state.playing.value, true)
+  assert.equal(audio2Links, 2, 'the stale automatic transition never issues another request')
+  clock.advance(30_000); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-3', 'the stale automatic transition cannot hijack the explicit choice')
+  assert.equal(h.audio[0].src, content('node-b', 'audio-3'))
+  h.dispose()
+})
+test('resume retries exhausted report a paused Media Session and a later foreground event recovers', async () => {
+  const clock = fakeClock(), states = [], handlers = new Map()
+  const mediaSession = { metadata: null, _state: 'none', setActionHandler() {},
+    get playbackState() { return this._state }, set playbackState(value) { this._state = value; states.push(value) } }
+  const document = { visibilityState: 'visible', addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event) }
+  const window = { addEventListener: (event, fn) => handlers.set(event, fn), removeEventListener: event => handlers.delete(event), dispatchEvent() {} }
+  let failing = false
+  const h = harness(basic, { clock, navigator: { mediaSession }, document, window, play: () => failing ? Promise.reject(new Error('interrupted')) : undefined })
+  await h.select(); await h.state.startTrack(h.state.tracks.value[0]); const a = h.audio[0]; a.metadata(); await flush()
+  assert.equal(mediaSession.playbackState, 'playing')
+  // An interruption pauses the element; all three recovery attempts are refused.
+  failing = true
+  a.pause(); await flush()
+  for (const delay of [1_000, 3_000, 8_000]) { clock.advance(delay); await flush() }
+  assert.equal(h.state.playing.value, false)
+  assert.equal(mediaSession.playbackState, 'paused', 'an exhausted recovery must not claim to be playing')
+  // A later foreground event retries and, once the interruption clears, playback and the media session recover.
+  failing = false
+  handlers.get('pageshow')(); await flush()
+  assert.equal(a.paused, false); assert.equal(mediaSession.playbackState, 'playing')
   h.dispose()
 })
 test('pageshow, visibility-visible and Page Lifecycle resume re-play an interrupted recording', async () => {

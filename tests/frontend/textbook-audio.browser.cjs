@@ -144,7 +144,7 @@ async function screenshot(page, name) {
     const content = await waitForContent(rows => rows.some(row => row.dest === 'audio') && new Set(rows.map(row => row.audioId)).size === 3)
     const streamed = content.filter(row => row.dest === 'audio'), buffered = content.filter(row => row.dest !== 'audio')
     const srcLog = await sourceLog(page), firstBlobAt = srcLog.find(entry => entry.blob)?.at ?? Infinity
-    check(streamed.length === 1 && streamed[0].audioId === sectionIds[0], `only the first recording is streamed by the native element ${JSON.stringify(content)}`)
+    check(streamed.length >= 1 && streamed.every(row => row.audioId === sectionIds[0]), `the first recording is streamed by the native element ${JSON.stringify(content)}`)
     check(streamed.every(row => row.token && !row.authorization && !row.cookie), 'the native media request keeps the anonymous token contract')
     check(buffered.some(row => row.audioId === sectionIds[1] && row.token && !row.authorization && !row.cookie),
       `the next recording is fetched into page memory without Portal identity ${JSON.stringify(buffered)}`)

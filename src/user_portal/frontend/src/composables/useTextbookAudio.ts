@@ -93,7 +93,9 @@ export function useTextbookAudio() {
   let prefetched: { track: TextbookTrack, url: string, expiry: number, audioUrl: string | null } | null = null
   let prefetching: TextbookTrack | null = null, prefetchController: AbortController | null = null
   let currentAudioUrl: string | null = null, resumeTimer: ReturnType<typeof setTimeout> | null = null, resumeAttempts = 0
-  let positionStateAt = 0, advancing = false
+  let positionStateAt = 0, advancing = false, resumeSuspended = false
+  // Transition timers resolve early when playback is invalidated, so a stale retry never outlives its intent.
+  const pendingTimers = new Set<ReturnType<typeof setTimeout>>(), pendingSleeps = new Set<() => void>()
   let failedStage: Stage = 'documents'
   const requests = new Set<AbortController>()
   // One visit is one stay in 听课文 for one student; a student switch starts another.
@@ -228,16 +230,37 @@ export function useTextbookAudio() {
     if (resumeTimer) clearTimeout(resumeTimer)
     resumeTimer = null
   }
+  // A cancellable sleep: invalidating playback resolves it immediately so stale transitions stop at once.
+  function sleep(ms: number) {
+    return new Promise<void>(resolve => {
+      const done = () => { pendingTimers.delete(timer); pendingSleeps.delete(done); resolve() }
+      const timer = setTimeout(() => { pendingTimers.delete(timer); pendingSleeps.delete(done); resolve() }, ms)
+      pendingTimers.add(timer); pendingSleeps.add(done)
+    })
+  }
+  function cancelSleeps() {
+    pendingTimers.forEach(timer => clearTimeout(timer))
+    pendingTimers.clear()
+    const sleeps = [...pendingSleeps]; pendingSleeps.clear(); sleeps.forEach(done => done())
+  }
   // Resumes the current element, renewing the link first when it has expired; bounded retries live in scheduleResume.
   function resumePlayback() {
     if (!player) return
     if (expiry <= Date.now()) { void play(); return }
-    Promise.resolve(player.play()).catch(() => scheduleResume())
+    const audio = player
+    Promise.resolve(audio.play()).then(() => {
+      if (audio !== player) return
+      resumeAttempts = 0; resumeSuspended = false; playing.value = true; syncMediaSession()
+    }, () => scheduleResume())
   }
   // A background interaction can pause the element without the student asking; retry while the playing intent holds.
   function scheduleResume() {
     cancelResume()
-    if (!wantsPlay || disposed || resumeAttempts >= RESUME_RETRY_MS.length) return
+    if (!wantsPlay || disposed) return
+    if (resumeAttempts >= RESUME_RETRY_MS.length) {
+      // Retries are exhausted: report an honest paused state while keeping the intent for the next foreground event.
+      resumeSuspended = true; syncMediaSession(); return
+    }
     resumeTimer = setTimeout(() => {
       resumeTimer = null
       if (!wantsPlay || disposed || !player) return
@@ -286,7 +309,8 @@ export function useTextbookAudio() {
     releaseCurrentAudio()
   }
   function clearPlayback() {
-    attempt++; playIntent++; wantsPlay = false; resumeAttempts = 0; advancing = false
+    attempt++; playIntent++; wantsPlay = false; resumeAttempts = 0; resumeSuspended = false; advancing = false
+    cancelSleeps()
     linkRequest?.abort(); linkRequest = null
     prefetchController?.abort(); prefetchController = null; prefetching = null; releasePrefetched()
     releaseMedia(); linkLoading.value = false; mediaMessage.value = ''
@@ -420,7 +444,7 @@ export function useTextbookAudio() {
     }
   }
   function pause() {
-    playIntent++; wantsPlay = false; playing.value = false
+    playIntent++; wantsPlay = false; playing.value = false; resumeSuspended = false
     cancelResume(); resumeAttempts = 0
     if (player?.readyState && Number.isFinite(player.currentTime)) position.value = player.currentTime
     if (player) measure(player)
@@ -565,20 +589,22 @@ export function useTextbookAudio() {
     if (Date.now() - lastPrefetchAt < PREFETCH_RETRY_MS) return
     void prefetchNext(track, true)
   }
-  // Waits briefly for an in-flight preparation of this recording. A link alone is not enough: while its audio is
-  // still downloading the boundary keeps waiting, so the switch can use the network-free object URL when it arrives.
-  function waitForPrefetch(track: TextbookTrack, timeout: number) {
+  // Waits briefly for an in-flight preparation of this recording while the transition is still wanted. A link alone
+  // is not enough: while its audio is still downloading the boundary keeps waiting, so the switch can use the
+  // network-free object URL when it arrives.
+  function waitForPrefetch(track: TextbookTrack, timeout: number, stable: () => boolean) {
     return new Promise<void>(resolve => {
       const startedAt = Date.now()
       const settled = () => {
         const entry = prefetched?.track === track ? prefetched : null
         return !!entry?.audioUrl || prefetching !== track
       }
-      const poll = () => {
-        if (settled() || Date.now() - startedAt >= timeout) { resolve(); return }
-        setTimeout(poll, 100)
+      const poll = async () => {
+        if (!stable() || settled() || Date.now() - startedAt >= timeout) { resolve(); return }
+        await sleep(100)
+        poll()
       }
-      poll()
+      void poll()
     })
   }
   // Inside the ended event: switch the same element to the prepared recording and play at once. The element is
@@ -588,7 +614,7 @@ export function useTextbookAudio() {
     if (!audio) return false
     const previousAudioUrl = currentAudioUrl
     prefetched = null; endSession()
-    attempt++; playIntent++; linkRequest?.abort(); linkRequest = null; linkLoading.value = false; mediaMessage.value = ''; resumeAttempts = 0
+    attempt++; playIntent++; linkRequest?.abort(); linkRequest = null; linkLoading.value = false; mediaMessage.value = ''; resumeAttempts = 0; resumeSuspended = false
     detach(audio); mediaToken++
     currentAudioUrl = source.buffered ? source.url : null
     selectedTrack.value = following; nodeId.value = following.nodeId; position.value = 0; duration.value = 0; wantsPlay = true; renewals = 0
@@ -651,7 +677,7 @@ export function useTextbookAudio() {
     audio.ondurationchange = () => { if (active() && Number.isFinite(audio.duration) && audio.duration > 0) duration.value = audio.duration }
     audio.onplay = () => {
       if (!active()) return
-      resumeAttempts = 0
+      resumeAttempts = 0; resumeSuspended = false
       if (session?.track === track && Number.isFinite(audio.currentTime)) {
         // Pressing play after an ended recording begins a new independent pass.
         if (session.completed) session = newSession(track)
@@ -719,23 +745,28 @@ export function useTextbookAudio() {
     if (advancing) return
     const following = followingOf(finished)
     if (!following) { wantsPlay = false; playing.value = false; syncMediaSession(); return }
+    const epoch = generation, student = studentId.value, playbackAttempt = attempt, intent = playIntent
+    // Only this transition may switch. An explicit stop/play or a different recording bumps attempt/playIntent,
+    // and the finished recording must still be the current one.
+    const stable = () => current(epoch, student) && attempt === playbackAttempt && playIntent === intent
+      && wantsPlay && !disposed && selectedTrack.value?.id === finished.id
     advancing = true
     try {
-      if (prefetching === following) await waitForPrefetch(following, PREFETCH_WAIT_MS)
+      if (prefetching === following) await waitForPrefetch(following, PREFETCH_WAIT_MS, stable)
+      if (!stable()) return
       const ready = readySource(following)
       if (ready && continueWith(following, ready)) return
-      await continueFetched(following)
+      await continueFetched(following, student, stable)
     } finally {
       advancing = false
     }
   }
-  // Last-resort automatic switch: fetch the link in place, retrying with backoff while the playing intent holds.
-  async function continueFetched(following: TextbookTrack) {
-    const epoch = generation, student = studentId.value
+  // Last-resort automatic switch: fetch the link in place, retrying with backoff only while this transition is wanted.
+  async function continueFetched(following: TextbookTrack, student: string, stable: () => boolean) {
     mediaMessage.value = '正在续播…'
     for (const delay of CONTINUE_RETRY_MS) {
-      if (delay) await new Promise(resolve => setTimeout(resolve, delay))
-      if (!current(epoch, student) || !wantsPlay || disposed) return
+      if (delay) await sleep(delay)
+      if (!stable()) return
       const ready = readySource(following)
       if (ready && continueWith(following, ready)) return
       const controller = new AbortController()
@@ -743,7 +774,7 @@ export function useTextbookAudio() {
       let switched = false
       try {
         const link = await fetchLink(following, student, controller)
-        if (!current(epoch, student) || controller.signal.aborted || !wantsPlay) return
+        if (!stable() || controller.signal.aborted) return
         if (link.expiry > Date.now()) switched = continueWith(following, { url: link.url, expiry: link.expiry, buffered: false })
       } catch { /* Retry with backoff. */ }
       finally {
@@ -752,14 +783,14 @@ export function useTextbookAudio() {
       }
       if (switched) return
     }
-    if (!current(epoch, student)) return
+    if (!stable()) return
     wantsPlay = false; playing.value = false; linkLoading.value = false; mediaMessage.value = '网络中断，播放已暂停；点击播放继续'
     syncMediaSession()
   }
   async function play() {
     const track = selectedTrack.value
     if (!track) return
-    playIntent++; wantsPlay = true; mediaMessage.value = ''; resumeAttempts = 0; cancelResume()
+    playIntent++; wantsPlay = true; mediaMessage.value = ''; resumeAttempts = 0; resumeSuspended = false; cancelResume()
     if (linkLoading.value || mediaLoading.value) return
     if (!player) { await startTrack(track); return }
     if (expiry <= Date.now()) {
@@ -791,7 +822,7 @@ export function useTextbookAudio() {
   // recording is being prepared.
   function syncMediaSession() {
     if (!mediaSession) return
-    mediaSession.playbackState = !selectedTrack.value ? 'none' : wantsPlay || playing.value ? 'playing' : 'paused'
+    mediaSession.playbackState = !selectedTrack.value ? 'none' : playing.value || (wantsPlay && !resumeSuspended) ? 'playing' : 'paused'
   }
   function updatePositionState() {
     if (!mediaSession?.setPositionState || !player) return

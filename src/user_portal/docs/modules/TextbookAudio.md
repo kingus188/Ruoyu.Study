@@ -94,7 +94,9 @@ plays it from a local `blob:` object URL. The download is an anonymous
 same-origin `fetch` of the content capability with `credentials: 'omit'`,
 `cache: 'no-store'` and `redirect: 'error'`, and the whole preparation aborts
 after 45 s; it persists nothing, and the object URL is revoked once the next
-recording replaces it, or when playback stops, is left or unmounted. The byte size is a client
+recording replaces it, or when playback stops, is left or unmounted. The 12
+MiB cap is per recording, and a playing plus a prepared recording can coexist,
+so page memory can hold up to about 24 MiB of audio; the byte size is a client
 constant, not a server limit. Because the bytes are already local, the ended
 event switches the same element and calls `play()` at once, with nothing
 awaited, so a locked phone keeps its media notification and background
@@ -213,4 +215,7 @@ tone's provenance is in
 `TEXTBOOK_AUDIO_SCREENSHOT_DIR` to retain rendered screenshots. The standalone
 fixture and controls are described in the [frontend testing entry](../../../../tests/frontend/README.md#textbook-audio).
 These controlled responses and real MP3 decoding/playback do not establish
-real SignaCore/Doctheca/storage, physical phone, Safari or iOS support.
+real SignaCore/Doctheca/storage, physical phone, Safari or iOS support. The
+buffered switch applies to every platform, but automated evidence is desktop
+Chromium only; physical Android and iOS acceptance remains a separate
+deployment check.
