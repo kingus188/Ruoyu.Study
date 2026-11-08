@@ -872,6 +872,24 @@ test('an explicit choice during an in-flight boundary retry wins over the automa
   assert.equal(h.audio[0].src, content('node-b', 'audio-3'))
   h.dispose()
 })
+test('a stale boundary retry cannot override an explicit stop and replay of the same recording', async () => {
+  const clock = fakeClock(); let audio2Links = 0
+  const h = harness(url => url.includes('/playback?') && parts(url)[6] === 'audio-2'
+    ? (audio2Links++, Promise.reject(new Error('offline'))) : basic(url), { clock })
+  await flush(); await h.state.selectDocument('doc-a'); await h.state.selectNode('node-a')
+  const a = h.audio[0]; a.metadata(); await flush()
+  a.onended(); await flush()
+  assert.equal(audio2Links, 2, 'the prefetch and the first boundary attempt both failed')
+  // The student stops and presses play again on the same recording while the retry is in flight.
+  h.state.stop(); await h.state.play()
+  a.metadata(); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1'); assert.equal(h.state.playing.value, true)
+  const afterRestart = audio2Links
+  clock.advance(30_000); await flush()
+  assert.equal(h.state.selectedTrack.value.id, 'audio-1', 'the stale retry must not switch to the automatic next recording')
+  assert.equal(h.state.playing.value, true); assert.equal(audio2Links, afterRestart)
+  h.dispose()
+})
 test('resume retries exhausted report a paused Media Session and a later foreground event recovers', async () => {
   const clock = fakeClock(), states = [], handlers = new Map()
   const mediaSession = { metadata: null, _state: 'none', setActionHandler() {},

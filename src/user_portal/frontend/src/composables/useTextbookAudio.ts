@@ -249,7 +249,7 @@ export function useTextbookAudio() {
     if (expiry <= Date.now()) { void play(); return }
     const audio = player
     Promise.resolve(audio.play()).then(() => {
-      if (audio !== player) return
+      if (audio !== player || !wantsPlay) return
       resumeAttempts = 0; resumeSuspended = false; playing.value = true; syncMediaSession()
     }, () => scheduleResume())
   }
@@ -445,7 +445,7 @@ export function useTextbookAudio() {
   }
   function pause() {
     playIntent++; wantsPlay = false; playing.value = false; resumeSuspended = false
-    cancelResume(); resumeAttempts = 0
+    cancelResume(); resumeAttempts = 0; cancelSleeps()
     if (player?.readyState && Number.isFinite(player.currentTime)) position.value = player.currentTime
     if (player) measure(player)
     player?.pause()
@@ -765,6 +765,7 @@ export function useTextbookAudio() {
   async function continueFetched(following: TextbookTrack, student: string, stable: () => boolean) {
     mediaMessage.value = '正在续播…'
     for (const delay of CONTINUE_RETRY_MS) {
+      if (!stable()) return
       if (delay) await sleep(delay)
       if (!stable()) return
       const ready = readySource(following)
