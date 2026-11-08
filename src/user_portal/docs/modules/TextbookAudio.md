@@ -93,7 +93,9 @@ network request finished. While the page's own timers still run, a long
 recording refreshes that prefetched link when it is within 60 s of expiry,
 retrying at most every 30 s; a failed refresh keeps the still-usable link. A
 suspended page runs no timers, so locked/suspended playback relies on the
-deployment link lifetime described below, not on the refresh. A missing,
+deployment link lifetime owned by the [Student textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md#transport-link-lifetime-and-privacy)
+and the [real deployment case](../../../../docs/deploy-test/TextbookAudio.md),
+not on the refresh. A missing,
 failed or soon-expiring (under 10 s) prefetched link falls back to fetching it
 as before. The Media Session API shows the recording, lesson path and book on
 the lock screen and maps its play, pause, previous, next (wrapping inside the

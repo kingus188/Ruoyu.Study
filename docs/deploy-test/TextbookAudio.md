@@ -97,10 +97,11 @@ The operator supplies one owned, synthetic document whose selected current parse
 status `parsed` and a saved structure tree with at least two leaf nodes. The case reads
 that tree through the authenticated Doctheca administrator API, takes the first two
 leaves in tree order, imports three legal MP3 recordings with owned source paths
-`<owner>/recording-{1,2,3}.mp3` (two for the first leaf so the Unit queue has a
-queue to test, one for the second to cover a second node and the unlink/relink
-checks), and saves their links in one review save. It then uses the real User
-login/page/BFF/Student/Doctheca chain with the native browser decoder.
+`<owner>/recording-{1,2,3}.mp3` (two for the first leaf so the queue has
+multiple recordings and a wrap target, one for the second to cover a second
+node and the unlink/relink checks), and saves their links in one review save.
+It then uses the real User login/page/BFF/Student/Doctheca chain with the
+native browser decoder.
 
 Create a canonical, regular, owner-readable-only (`0600`) JSON file outside the
 repository. `tests/e2e/lib/textbook_audio.py` is its exact version-2 schema (version 1

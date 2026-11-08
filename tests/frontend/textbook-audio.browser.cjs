@@ -107,7 +107,7 @@ async function screenshot(page, name) {
     await waitUnitWrap(page)
     // Freeze the loop right after the wrap so the row, picker and summary assertions read a stable state.
     await page.getByRole('button', { name: '暂停', exact: true }).click()
-    await page.waitForFunction(() => window.__nativeAudio[0].paused)
+    await page.waitForFunction(() => window.__nativeAudio.at(-1).paused)
     check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a continuous Unit loop never reports that the recordings are finished')
     check(await page.locator('.audio-track.selected strong').innerText() === firstRecording, 'the loop wraps from the last Unit recording to the first')
     check(await node(page, 'Section A').getAttribute('aria-pressed') === 'true', 'the picker highlights the Section of the playing recording')
@@ -177,6 +177,17 @@ async function screenshot(page, name) {
 
     // A Unit selection plays the same queue and loops it too.
     await page.getByLabel('自动连播', { exact: true }).check()
+    if (phone) {
+      // Record scroll requests so a Unit choice (which owns no audio itself) must actively scroll the folded line.
+      await page.evaluate(() => {
+        window.__scrollRequests = []
+        const original = Element.prototype.scrollIntoView
+        Element.prototype.scrollIntoView = function (...args) {
+          window.__scrollRequests.push(String(this.className || this.tagName))
+          return original.apply(this, args)
+        }
+      })
+    }
     const beforeUnit = links()
     await choose(page, 'Unit 1 问候')
     await waitHeading(page, firstRecording)
@@ -185,23 +196,19 @@ async function screenshot(page, name) {
     check(JSON.stringify(await page.locator('.track-copy small').allTextContents()) === JSON.stringify(['Section A', 'Section A', 'Section B']), 'Unit rows name the Section of each recording')
     await waitUnitWrap(page)
     await page.getByRole('button', { name: '暂停', exact: true }).click()
-    await page.waitForFunction(() => window.__nativeAudio[0].paused)
+    await page.waitForFunction(() => window.__nativeAudio.at(-1).paused)
     check(await page.locator('.audio-track.selected strong').innerText() === firstRecording, 'a Unit run wraps instead of stopping')
     check(links() >= beforeUnit + 3, 'a Unit run requests each of its recordings and prefetches the wrap target')
     check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a continuous Unit run never reports that the recordings are finished')
-    if (phone) {
-      // Choosing a Unit (which owns no audio itself) must still scroll the folded Unit line into view on phones.
-      check(await page.evaluate(() => {
-        const bar = document.querySelector('.outline-summary')?.getBoundingClientRect()
-        return !!bar && bar.bottom > 0 && bar.top < innerHeight
-      }), 'the phone scrolls the folded Unit summary into view')
-    }
-    // Reopening the picker keeps it open while playback advances.
+    if (phone)
+      check(await page.evaluate(() => (window.__scrollRequests ?? []).some(name => name.includes('outline-summary'))),
+        'a phone Unit choice scrolls the folded Unit summary into view')
+    // Reopening the picker keeps it open while playback advances across nodes.
     await page.getByRole('button', { name: '更换', exact: true }).click()
     check(await page.locator('.audio-picker').isVisible(), '更换 reopens the picker')
     await page.getByRole('button', { name: '播放', exact: true }).click()
-    await waitHeading(page, secondRecording)
-    check(await page.locator('.audio-picker').isVisible(), 'a playback advance does not fold a reopened picker')
+    await waitHeading(page, lastRecording)
+    check(await page.locator('.audio-picker').isVisible(), 'a playback advance across Sections does not fold a reopened picker')
     // Leaving and coming back reopens the remembered Unit and keeps it looping without another choice.
     const beforeResume = links()
     await page.getByRole('button', { name: '我的', exact: true }).click()
@@ -210,7 +217,7 @@ async function screenshot(page, name) {
     await waitHeading(page, firstRecording)
     await waitUnitWrap(page)
     await page.getByRole('button', { name: '暂停', exact: true }).click()
-    await page.waitForFunction(() => window.__nativeAudio[0].paused)
+    await page.waitForFunction(() => window.__nativeAudio.at(-1).paused)
     check(links() >= beforeResume + 3, 'returning resumes and keeps playing the remembered Unit')
     check((await page.locator('.summary-copy').innerText()).includes('Unit 1 问候'), 'the remembered Unit reopens in the current-lesson line')
     check(await page.getByText(finishedText, { exact: true }).count() === 0, 'a resumed Unit run keeps looping')
