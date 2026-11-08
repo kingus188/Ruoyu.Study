@@ -355,7 +355,13 @@ test('the review dialog uses compact context, meaningful submission details and 
     assert.equal(view.named('/HomeworkAssignmentActions.vue')[0].props['student-name'], '陈若愚')
     assert.equal(view.named('/HomeworkAnnotationThumbnail.vue').length, 3, 'every submitted picture is a thumbnail')
     assert.equal(textOf(view.classed('student-note')[0]), 'Question 6?')
-    assert.deepEqual(view.classed('task-button').map(textOf), ['在线批改', '完成批阅'])
+    assert.deepEqual(view.classed('task-button').map(textOf), ['完成批阅'], 'clicking a picture is the annotation entry; no separate footer button')
+
+    // A managing teacher taps a submitted picture and lands in that picture's annotation editor.
+    view.named('/HomeworkAnnotationThumbnail.vue')[1].props.onClick()
+    assert.equal(dialog.ui.showAnnotationEditor.value, true)
+    assert.equal(dialog.ui.annotationSourcePath.value, 'b.jpg', 'the editor opens the tapped picture')
+    assert.equal(dialog.ui.showImagePreview.value, false)
 
     // Without manage rights a thumbnail opens the picture full size instead of the annotation editor.
     h.setManage(false)
