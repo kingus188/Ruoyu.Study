@@ -100,7 +100,7 @@ const server = http.createServer(async (req, res) => {
     const ok = data => json({ success: true, data })
     if (api === '/api/auth/login-options') { json({ passwordEnabled: true, smsLoginEnabled: false }); return }
     if (api === '/api/auth/me' || api === '/api/auth/password-login') { json({ success: true, accessToken: token, refreshToken: 'synthetic-refresh', userInfo: identity, students, isTeacher: true, hasStudent: true }); return }
-    if (api === '/api/enum-options') { json({ subjects: [{ value: 3, displayName: '英语' }], grades: [] }); return }
+    if (api === '/api/enum-options') { json({ subjects: [{ value: 3, name: 'English', displayName: '英语' }], grades: [], uploadStatuses: [], reviewStatuses: [] }); return }
     if (api === '/api/admin/vocabulary/roster') { ok({ students: vocabularyRoster() }); return }
     if (api === '/api/admin/textbook-audio/roster') { ok({ students: listeningRoster() }); return }
     let m
@@ -134,6 +134,9 @@ const server = http.createServer(async (req, res) => {
   const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff' }[path.extname(file)] || 'application/octet-stream'
   res.writeHead(200, { 'Content-Type': type }); fs.createReadStream(file).pipe(res)
 })
-server.listen(Number(process.env.PORT || 0), '127.0.0.1', () => console.log(`Fixture: http://127.0.0.1:${server.address().port}/teacher/`))
-process.on('SIGINT', () => server.close(() => process.exit(0)))
-process.on('SIGTERM', () => server.close(() => process.exit(0)))
+module.exports = { server, token, students, identity }
+if (require.main === module) {
+  server.listen(Number(process.env.PORT || 0), '127.0.0.1', () => console.log(`Fixture: http://127.0.0.1:${server.address().port}/teacher/`))
+  process.on('SIGINT', () => server.close(() => process.exit(0)))
+  process.on('SIGTERM', () => server.close(() => process.exit(0)))
+}

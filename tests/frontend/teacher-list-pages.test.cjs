@@ -346,13 +346,13 @@ test('the review dialog leads with a summary row, submission thumbnails and fixe
     assert.match(textOf(summary), /^学生 陈若愚 提交时间 .+ 批阅方式 分数制（满分 120 分） 图片 3 张$/)
     assert.equal(view.named('/HomeworkAnnotationThumbnail.vue').length, 3, 'every submitted picture is a thumbnail')
     assert.match(textOf(view.classed('student-note')[0]), /学生备注：\s*Question 6\?/)
-    assert.deepEqual(view.classed('footer-btn').map(textOf), ['在线批改', '完成批阅'])
+    assert.deepEqual(view.classed('task-button').map(textOf), ['在线批改', '完成批阅'])
 
     // Without manage rights a thumbnail opens the picture full size instead of the annotation editor.
     h.setManage(false)
     const viewer = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
     view = viewer.render()
-    assert.deepEqual(view.classed('footer-btn').map(textOf), ['完成批阅'])
+    assert.deepEqual(view.classed('task-button').map(textOf), ['完成批阅'])
     view.named('/HomeworkAnnotationThumbnail.vue')[1].props.onClick()
     assert.equal(viewer.ui.showImagePreview.value, true)
     assert.equal(viewer.ui.currentImageIndex.value, 1)
@@ -360,7 +360,7 @@ test('the review dialog leads with a summary row, submission thumbnails and fixe
 
     const pending = h.review({ visible: true, homeworkId: 'hw-pending', studentName: '陈若愚' }); await settle()
     view = pending.render()
-    assert.equal(view.classed('footer-btn').length, 0)
+    assert.equal(view.classed('task-button').length, 0)
     assert.match(view.text, /学生尚未提交/)
   } finally { h.stop() }
 })

@@ -2,7 +2,7 @@
   <Teleport to="body">
     <Transition name="global-modal">
       <div v-if="visible" class="global-confirm-overlay" @click="handleOverlayClick">
-        <div class="global-confirm-dialog" :class="dialogClass" @click.stop>
+        <div ref="dialogRef" class="global-confirm-dialog" :class="dialogClass" :role="managedFocus ? 'dialog' : undefined" :aria-modal="managedFocus ? true : undefined" :aria-label="managedFocus ? title : undefined" :tabindex="managedFocus ? -1 : undefined" @click.stop @keydown="handleKeydown">
           <div v-if="icon" class="confirm-icon" :class="iconType">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <template v-if="icon === 'warning'">
@@ -21,8 +21,8 @@
           <p class="confirm-desc">{{ description }}</p>
           <slot name="extra" />
           <div class="confirm-actions">
-            <button class="btn-cancel" @click="handleCancel">取消</button>
-            <button class="btn-confirm" :class="confirmBtnClass" :disabled="confirmDisabled" @click="handleConfirm">
+            <button type="button" class="btn-cancel" :disabled="cancelDisabled" @click="handleCancel">取消</button>
+            <button type="button" class="btn-confirm" :class="confirmBtnClass" :disabled="confirmDisabled" :aria-busy="confirmDisabled" @click="handleConfirm">
               {{ confirmDisabled ? confirmLoadingText : confirmText }}
             </button>
           </div>
@@ -33,7 +33,9 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { nextTick, ref, watch, onBeforeUnmount } from 'vue'
+
+const props = defineProps<{
   visible: boolean
   title: string
   description: string
@@ -44,6 +46,8 @@ defineProps<{
   confirmDisabled?: boolean
   confirmBtnClass?: string
   dialogClass?: string
+  cancelDisabled?: boolean
+  managedFocus?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -52,16 +56,45 @@ const emit = defineEmits<{
 }>()
 
 const handleConfirm = () => {
-  emit('confirm')
+  if (!props.confirmDisabled) emit('confirm')
 }
 
 const handleCancel = () => {
-  emit('cancel')
+  if (!props.cancelDisabled) emit('cancel')
 }
 
 const handleOverlayClick = (e: MouseEvent) => {
   if (e.target === e.currentTarget) {
-    emit('cancel')
+    handleCancel()
+  }
+}
+
+const dialogRef = ref<HTMLElement | null>(null)
+let previousFocus: HTMLElement | null = null
+const focusable = () => Array.from(dialogRef.value?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]') ?? [])
+const restoreFocus = () => {
+  if (previousFocus?.isConnected) previousFocus.focus()
+  previousFocus = null
+}
+watch(() => props.visible, async visible => {
+  if (!props.managedFocus) return
+  if (!visible) { restoreFocus(); return }
+  await nextTick()
+  if (!props.visible || !dialogRef.value) return
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  ;(focusable()[0] ?? dialogRef.value).focus()
+}, { immediate: true })
+onBeforeUnmount(restoreFocus)
+const handleKeydown = (event: KeyboardEvent) => {
+  if (!props.managedFocus) return
+  if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); handleCancel() }
+  if (event.key === 'Tab') {
+    const controls = focusable()
+    if (!controls.length) { event.preventDefault(); dialogRef.value?.focus(); return }
+    const index = controls.indexOf(document.activeElement as HTMLElement)
+    if (event.shiftKey ? index <= 0 : index === controls.length - 1 || index < 0) {
+      event.preventDefault(); controls[event.shiftKey ? controls.length - 1 : 0]?.focus()
+    }
   }
 }
 </script>
@@ -166,6 +199,7 @@ const handleOverlayClick = (e: MouseEvent) => {
   opacity: 0.6;
   cursor: not-allowed;
 }
+.btn-cancel:disabled { opacity: .6; cursor: not-allowed; }
 
 .btn-confirm.primary {
   background: var(--color-brand);

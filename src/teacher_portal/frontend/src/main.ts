@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import '@shared/styles/ink-paper.css'
 import './styles/global.css'
+import './styles/task-dialog.css'
 import App from './App.vue'
 
 import '@fontsource/inter/400.css'

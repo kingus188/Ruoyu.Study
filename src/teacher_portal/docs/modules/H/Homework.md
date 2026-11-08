@@ -90,7 +90,7 @@ homework cannot be deleted, including check-in tasks with any daily submission.
 The server rechecks this even if a student submits after the teacher opens the
 confirmation dialog. Legacy rows with no known creator remain readable.
 
-`HomeworkAssignmentActions` appears in both Normal detail and check-in progress.
+`HomeworkAssignmentActions` appears in the fixed header of both Normal detail and check-in progress as the 作业操作 menu. Editing and deletion are separate menu items; deletion is disabled with a reason when submissions exist. The confirmation names the assignment and requires an explicit delete action. Editing/confirmation locks dismissal of the underlying detail, and in-flight deletion locks both confirmation buttons.
 Editing loads existing title, instructions, attachments and deadline/date window.
 Normal displays a date-only input directly after the title and provides an explicit
 clear action. New or changed dates use the end of that local calendar day

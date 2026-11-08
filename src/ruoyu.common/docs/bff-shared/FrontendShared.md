@@ -90,6 +90,17 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 | `BrandHeader.vue` | `common/BrandHeader.vue` | `title?: string`（默认 `"若愚智库"`）、`subtitle?: string` | 顶部品牌头部；user 传 `title="若愚智库"`（或省略），teacher 传 `title="若愚智库 · 教师"`，assistant 传 `title="若愚智库 · 助教"` |
 | `LoginDialog.vue` | `common/LoginDialog.vue` | `role?: 'student' \| 'teacher' \| 'assistant'`（默认 `'student'`） | 登录对话框；内部根据 role 计算文案映射表（标题/副标题/提示/按钮/页脚） |
 
+#### Confirmation focus and pending actions
+
+`ConfirmDialog` accepts optional `managedFocus` and `cancelDisabled` props.
+Teacher assignment deletion and Daily revoke opt into both: focus starts on cancel,
+Tab/Shift+Tab stay inside the dialog, Escape requests cancellation without reaching
+an underlying drawer, and focus returns to the opener after dismissal. While
+`cancelDisabled` is true, the cancel button, backdrop and Escape cannot emit cancel;
+`confirmDisabled` also guards the confirm handler against repeated requests.
+Consumers that do not opt into managed focus keep their existing keyboard behavior.
+Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
+
 #### LoginDialog 设计说明
 
 - **BaseDrawer 依赖**：BaseDrawer 已抽取为 B 级共享组件（`@shared/components/data/BaseDrawer.vue`）。共享 LoginDialog 通过 `@shared/components/data/BaseDrawer.vue` 引用，不再依赖各 Portal 本地副本。
