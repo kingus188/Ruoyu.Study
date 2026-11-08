@@ -15,7 +15,7 @@ def main():
     subprocess.run(['docker','image','inspect',IMAGE],check=True,stdout=subprocess.DEVNULL)
     project=ROOT/'tests/deployment/oidc-tls/DotNetProbe/DotNetProbe.csproj'
     subprocess.run(['dotnet','build',str(project),'--configuration','Release','--nologo'],check=True,stdout=subprocess.DEVNULL)
-    dll=project.parent/'bin/Release/net8.0/DotNetProbe.dll'
+    dll=project.parent/'bin/Release/net10.0/DotNetProbe.dll'
     with tempfile.TemporaryDirectory(prefix='ruoyu-real-oidc-tls-') as temporary:
         directory=pathlib.Path(temporary);keys=certificates(directory/'keys');expired=expired_certificate(keys);unknown=certificates(directory/'unknown')
         deployment=directory/'deployment';log_file=directory/'launcher.log';log_file.touch(mode=0o600)

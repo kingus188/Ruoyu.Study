@@ -156,12 +156,12 @@ def main():
     initial_version = False
     if args.baseline_ref:
         subprocess.run(['git', 'rev-parse', '--verify', args.baseline_ref], cwd=ROOT, check=True, capture_output=True)
-        path = str(args.artifact.relative_to(ROOT))
+        path = args.artifact.relative_to(ROOT).as_posix()
         tree = subprocess.run(['git', 'ls-tree', args.baseline_ref, '--', path], cwd=ROOT, check=True, capture_output=True, text=True)
         if not tree.stdout.strip():
             previous = current.get('x-ruoyu', {}).get('versionChange', {}).get('previousArtifact')
             if previous and Path(previous).name == previous:
-                path = str(args.artifact.with_name(previous).relative_to(ROOT))
+                path = args.artifact.with_name(previous).relative_to(ROOT).as_posix()
                 tree = subprocess.run(['git', 'ls-tree', args.baseline_ref, '--', path], cwd=ROOT, check=True, capture_output=True, text=True)
             if not tree.stdout.strip():
                 initial_version = True

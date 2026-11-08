@@ -4,7 +4,7 @@ import os, pathlib, socket, subprocess, tempfile, time, uuid
 
 root = pathlib.Path(__file__).resolve().parents[2]
 project = root / 'tests/deployment/ServiceIdentitySmoke/ServiceIdentitySmoke.csproj'
-dll = project.parent / 'bin/Release/net8.0/ServiceIdentitySmoke.dll'
+dll = project.parent / 'bin/Release/net10.0/ServiceIdentitySmoke.dll'
 if not os.environ.get('STUDENT_SCAN_TEST_CONNECTION'):
     raise SystemExit('STUDENT_SCAN_TEST_CONNECTION must name a dedicated disposable PostgreSQL admin server.')
 subprocess.run(['dotnet', 'build', str(project), '--configuration', 'Release', '--nologo'], check=True, stdout=subprocess.DEVNULL)
