@@ -1,16 +1,29 @@
 <template>
-  <section v-if="attachments?.length" class="assignment-attachments" aria-label="作业附件">
-    <h3>作业附件</h3>
-    <div v-if="images.length" class="attachment-images">
-      <button v-for="(item, index) in images" :key="item.imagePath!" type="button" @click="previewIndex = index; preview = true">
-        <img :src="imageUrl(item.imagePath!, 'medium')" :alt="item.displayName || `作业图片 ${index + 1}`" loading="lazy" />
-      </button>
-    </div>
-    <ul v-if="links.length" class="attachment-links">
-      <li v-for="(item, index) in links" :key="index"><a :href="safeUrl(item.url)" target="_blank" rel="noopener noreferrer">{{ item.displayName || item.url }}</a></li>
-    </ul>
+  <div v-if="images.length || links.length" class="assignment-attachments">
+    <section v-if="images.length" class="attachment-section" aria-label="附件">
+      <h3>附件<span class="attachment-count">{{ images.length }} 张</span></h3>
+      <div class="attachment-images">
+        <button v-for="(item, index) in images" :key="item.imagePath!" type="button" :aria-label="`查看附件图片 ${index + 1}${item.displayName ? `：${item.displayName}` : ''}`" @click="previewIndex = index; preview = true">
+          <img :src="imageUrl(item.imagePath!, 'medium')" :alt="item.displayName || `附件图片 ${index + 1}`" loading="lazy" />
+          <span class="image-number" aria-hidden="true">{{ index + 1 }}</span>
+          <svg class="image-expand" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" /></svg>
+        </button>
+      </div>
+    </section>
+    <section v-if="links.length" class="attachment-section" aria-label="相关链接">
+      <h3>相关链接<span class="attachment-count">{{ links.length }}</span></h3>
+      <ul class="attachment-links">
+        <li v-for="(item, index) in links" :key="index">
+          <a :href="safeUrl(item.url)" :title="item.url || undefined" target="_blank" rel="noopener noreferrer">
+            <span class="link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" /></svg></span>
+            <span class="link-content"><span class="link-title">{{ item.displayName || item.url }}</span><span v-if="item.displayName" class="link-host">{{ linkHost(item.url) }}</span></span>
+            <svg class="link-external" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5" /></svg>
+          </a>
+        </li>
+      </ul>
+    </section>
     <ImagePreview v-model:visible="preview" :image-urls="images.map(item => imageUrl(item.imagePath!, 'full'))" :initial-index="previewIndex" />
-  </section>
+  </div>
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
@@ -26,16 +39,35 @@ const safeUrl = (value?: string | null) => {
 }
 const images = computed(() => (props.attachments ?? []).filter(a => a.kind === 'image' && a.imagePath))
 const links = computed(() => (props.attachments ?? []).filter(a => a.kind === 'link' && safeUrl(a.url)))
+const linkHost = (value?: string | null) => {
+  const url = safeUrl(value)
+  return url ? new URL(url).host : ''
+}
 const imageUrl = (path: string, size: string) => resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) || ''
 watch(() => props.attachments, () => { preview.value = false; previewIndex.value = 0 })
 </script>
 <style scoped>
-.assignment-attachments { margin: 20px 0; }
-h3 { font-size: 14px; margin: 0 0 12px; }
+.assignment-attachments { display: flex; flex-direction: column; gap: 24px; min-width: 0; margin: 20px 0; }
+h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); margin: 0 0 12px; }
+.attachment-count { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
 .attachment-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.attachment-images button { padding: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); cursor: pointer; }
-.attachment-images img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
-.attachment-links { padding-left: 20px; }
-.attachment-links li { margin: 10px 0; overflow-wrap: anywhere; }
-a { color: var(--color-brand); }
+.attachment-images button { position: relative; aspect-ratio: 4 / 3; min-width: 0; padding: 8px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-subtle); cursor: pointer; }
+.attachment-images img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.image-number, .image-expand { position: absolute; bottom: 6px; padding: 3px 5px; border-radius: 4px; background: var(--color-surface-elevated); color: var(--color-text-secondary); }
+.image-number { left: 6px; font-size: 10px; line-height: 14px; }
+.image-expand { right: 6px; }
+.attachment-links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.attachment-links a { display: flex; align-items: center; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-brand); background: var(--color-surface); text-decoration: none; }
+.link-icon { display: flex; align-items: center; justify-content: center; flex: 0 0 30px; height: 30px; border-radius: 8px; background: var(--color-surface-elevated); }
+.link-content { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.link-title { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.link-host { font-size: 11px; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.link-external { flex-shrink: 0; color: var(--color-text-muted); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+@media (hover: hover) {
+  .attachment-images button:hover, .attachment-links a:hover { border-color: var(--color-border-hover); background: var(--color-surface-elevated); }
+}
+@media (max-width: 399px) {
+  .attachment-images { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
