@@ -16,12 +16,12 @@
           <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
           <div class="meters">
             <div class="meter">
-              <div class="meter-label"><span>今日学习</span><b>{{ today.learning?.completed ?? today.newWords.learned }} / {{ today.learning?.required ?? today.newWords.target }}</b></div>
-              <div class="bar" :data-full="(today.learning?.completed ?? today.newWords.learned) >= (today.learning?.required ?? today.newWords.target) || undefined"><i :style="{ width: percent(today.learning?.completed ?? today.newWords.learned, today.learning?.required ?? today.newWords.target) + '%' }"></i></div>
+              <div class="meter-label"><span>今日学习</span><b>{{ newWordCompleted }} / {{ newWordRequired }}</b></div>
+              <div class="bar" :data-full="newWordCompleted >= newWordRequired || undefined"><i :style="{ width: percent(newWordCompleted, newWordRequired) + '%' }"></i></div>
             </div>
             <div class="meter">
-              <div class="meter-label"><span>今日复习</span><b>{{ today.review.inScopeCompleted }} / {{ today.review.inScopeRequired }}</b></div>
-              <div class="bar" :data-full="today.review.inScopeCompleted >= today.review.inScopeRequired || undefined"><i :style="{ width: percent(today.review.inScopeCompleted, today.review.inScopeRequired) + '%' }"></i></div>
+              <div class="meter-label"><span>今日复习</span><b>{{ reviewCompleted }} / {{ reviewRequired }}</b></div>
+              <div class="bar" :data-full="reviewCompleted >= reviewRequired || undefined"><i :style="{ width: percent(reviewCompleted, reviewRequired) + '%' }"></i></div>
             </div>
           </div>
           <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
@@ -152,6 +152,18 @@ const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorr
 const activeExtraBatch = computed(() => !!today.value?.extraBatch && !today.value.extraBatch.completedAt)
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
   && (today.value.learning ? today.value.learning.required === 0 : !!today.value.newWords.exhausted && today.value.newWords.learned === 0))
+// The today card reports the actual new-word task and every review word separately.
+// The learning group is new words plus fill reviews; move its fill reviews into the review meter.
+const newWordRequired = computed(() => !today.value ? 0 : today.value.learning
+  ? Math.max(0, today.value.learning.required - (today.value.learning.fillReviewRequired ?? 0))
+  : today.value.newWords.target)
+const newWordCompleted = computed(() => !today.value ? 0 : today.value.learning
+  ? Math.min(today.value.newWords.learned, newWordRequired.value)
+  : Math.min(today.value.newWords.learned, today.value.newWords.target))
+const reviewRequired = computed(() => !today.value ? 0
+  : (today.value.learning?.fillReviewRequired ?? 0) + today.value.review.inScopeRequired)
+const reviewCompleted = computed(() => !today.value ? 0
+  : (today.value.learning?.fillReviewCompleted ?? 0) + today.value.review.inScopeCompleted)
 // Refresh the check-in strip whenever today's check-in or the study session may have changed it.
 const checkInRefreshKey = computed(() => `${today.value?.dayCompleted ?? ''}|${studying.value}`)
 function openPlans() {
