@@ -536,6 +536,39 @@ const loadVocabPlanStates = () => {
   })
 }
 
+// Reset form when modal opens. This reads several props, so it runs after the parent has applied all of
+// them in this update (a pre-flush watcher, still before this drawer renders) rather than synchronously
+// on `visible`, which may change before `initialView` or the targets of the same update arrive.
+// Pre-flush watchers run in registration order: this one must stay above the plan-state watcher below,
+// which reads the targets and task type it sets.
+watch(() => props.visible, (newVal) => {
+  if (newVal) {
+    studentView.value = props.initialView ?? 'settings'
+    showHandBack.value = false
+    // Vocabulary is only opened for given students; a homework open never resumes it.
+    if (props.initialTaskType) taskType.value = props.initialTaskType
+    else if (taskType.value === 'vocabulary') taskType.value = 'normal'
+    // Preset targets belong only to Daily vocabulary settings.
+    const current = selectedStudent.value?.id
+    const known = (id: string) => students.value.some(student => student.id === id)
+    if (taskType.value === 'vocabulary') {
+      // Vocabulary settings apply only to the given students, or the student being viewed; no draft carries over.
+      selectedStudentIds.value = props.initialStudentIds?.length
+        ? props.initialStudentIds.filter(known)
+        : current && known(current) ? [current] : []
+      vocabTargets.value = selectedStudentIds.value.slice()
+      vocabEditorEpoch.value++
+    }
+    resultPanel.value = null
+    isSubmitting.value = false
+    vocabAttemptFailed.value = false
+    vocabOperationId.value = newOperationId()
+    if (!startDate.value) {
+      startDate.value = todayDateString()
+    }
+  }
+})
+
 // 只在打开背单词、设置对象或学生列表变化时读取；离开背单词、关闭弹窗或卸载时取消并清空。
 watch(
   () => [props.visible, taskType.value, students.value.map(s => s.id).join('|'), vocabTargets.value.join('|')] as const,
@@ -627,43 +660,15 @@ const executeHandBack = async () => {
   }
 }
 
-// Reset form when modal opens
-watch(() => props.visible, (newVal) => {
+// Opening or closing invalidates in-flight homework work at once, before anything else in the same tick.
+watch(() => props.visible, (open) => {
   homeworkGeneration++
-  if (newVal) {
-    studentView.value = props.initialView ?? 'settings'
-    showHandBack.value = false
-    // Vocabulary is only opened for given students; a homework open never resumes it.
-    if (props.initialTaskType) taskType.value = props.initialTaskType
-    else if (taskType.value === 'vocabulary') taskType.value = 'normal'
-    // Preset targets belong only to Daily vocabulary settings.
-    const current = selectedStudent.value?.id
-    const known = (id: string) => students.value.some(student => student.id === id)
-    if (taskType.value === 'vocabulary') {
-      // Vocabulary settings apply only to the given students, or the student being viewed; no draft carries over.
-      selectedStudentIds.value = props.initialStudentIds?.length
-        ? props.initialStudentIds.filter(known)
-        : current && known(current) ? [current] : []
-      vocabTargets.value = selectedStudentIds.value.slice()
-      vocabEditorEpoch.value++
-    }
-    resultPanel.value = null
-    isSubmitting.value = false
-    vocabAttemptFailed.value = false
-    vocabOperationId.value = newOperationId()
-    if (!startDate.value) {
-      startDate.value = todayDateString()
-    }
-  } else if (taskType.value !== 'vocabulary') {
+  if (!open && taskType.value !== 'vocabulary') {
     attachmentDraft.value = { ...attachmentDraft.value, busy: false }
     isSubmitting.value = false
   }
 }, { flush: 'sync' })
-// The open watcher above runs synchronously as soon as `visible` changes, which may be before `initialView`
-// of the same update arrives; take the requested tab whenever it arrives while the drawer is open.
-watch(() => props.initialView, (view) => {
-  if (props.visible && view) studentView.value = view
-}, { flush: 'sync' })
+
 
 // 日常名单：没有设置的学生新开启，已有设置的学生改为同一设置；逐人返回结果，失败的保留选择以便重试。
 const submitVocabularySettings = async () => {

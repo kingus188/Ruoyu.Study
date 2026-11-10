@@ -15,6 +15,7 @@ TIMING_TESTS = (
     "Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.ColdSinglePlanCompleteHttpUnder500ms",
     "Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.Cold100PlansCompleteHttpUnder500ms",
     "Ruoyu.Study.Student.Domain.Tests.VocabularyErrorPronePostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards20000LogsAnd15000AttemptsStayUnder500ms",
+    "Ruoyu.Study.Student.Domain.Tests.VocabularyWordListPostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards15000QuestionsStayUnder500ms",
 )
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 

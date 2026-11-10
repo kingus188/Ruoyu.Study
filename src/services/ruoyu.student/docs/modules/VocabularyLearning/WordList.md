@@ -56,6 +56,7 @@ One explicit `REPEATABLE READ READ ONLY` transaction covers the student check, o
 - `Tests/Vocabulary/VocabularyWordListServiceTests.cs`: grouping and counts, ordering, search, paging and snapshot reads, display fallback, thresholds, invalid input.
 - `Tests/Vocabulary/VocabularyWordListHttpEndpointTests.cs`: loopback Kestrel, input validation without opening the database, explicit fields, fixed errors and cancellation.
 - `Tests/VocabularyWordListPostgresTests.cs`: dedicated PG15 via `STUDENT_SCAN_TEST_CONNECTION`; cross-student isolation, latest snapshot before the request instant, zero-write fingerprint.
+- Timing: `ColdAndFiveWarmCompleteHttpWith5000Cards15000QuestionsStayUnder500ms` seeds 5000 cards (3000 mastered, 1500 due) and 15000 questions, then sends six complete loopback HTTP requests with no warmup (both views, a later page, a 100-item page and a search). Each must stay under 500ms with exactly 4 SQL commands (3 SELECT) and write nothing. It runs as its own process in the [pre-commit Student timing groups](../../../../../../tests/integration/docs/pre-commit-check.md#student-http-性能进程边界). This is a controlled local measurement, not a production SLO.
 
 ```bash
 cd src/services/ruoyu.student/src
