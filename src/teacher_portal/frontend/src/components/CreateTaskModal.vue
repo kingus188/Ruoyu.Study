@@ -627,9 +627,19 @@ const executeHandBack = async () => {
   }
 }
 
-// Reset form when modal opens
-watch(() => props.visible, (newVal) => {
+// Opening or closing invalidates in-flight homework work at once, before anything else in the same tick.
+watch(() => props.visible, (open) => {
   homeworkGeneration++
+  if (!open && taskType.value !== 'vocabulary') {
+    attachmentDraft.value = { ...attachmentDraft.value, busy: false }
+    isSubmitting.value = false
+  }
+}, { flush: 'sync' })
+
+// Reset form when modal opens. This reads several props, so it runs after the parent has applied all of
+// them in this update (a pre-flush watcher, still before this drawer renders) rather than synchronously
+// on `visible`, which may change before `initialView` or the targets of the same update arrive.
+watch(() => props.visible, (newVal) => {
   if (newVal) {
     studentView.value = props.initialView ?? 'settings'
     showHandBack.value = false
@@ -654,16 +664,8 @@ watch(() => props.visible, (newVal) => {
     if (!startDate.value) {
       startDate.value = todayDateString()
     }
-  } else if (taskType.value !== 'vocabulary') {
-    attachmentDraft.value = { ...attachmentDraft.value, busy: false }
-    isSubmitting.value = false
   }
-}, { flush: 'sync' })
-// The open watcher above runs synchronously as soon as `visible` changes, which may be before `initialView`
-// of the same update arrives; take the requested tab whenever it arrives while the drawer is open.
-watch(() => props.initialView, (view) => {
-  if (props.visible && view) studentView.value = view
-}, { flush: 'sync' })
+})
 
 // 日常名单：没有设置的学生新开启，已有设置的学生改为同一设置；逐人返回结果，失败的保留选择以便重试。
 const submitVocabularySettings = async () => {

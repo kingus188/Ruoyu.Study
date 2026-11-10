@@ -430,13 +430,13 @@ test('the assign status type no longer contains adopted and the forbidden hint n
   assert.doesNotMatch(fs.readFileSync(path.join(frontend, 'src/components/CreateTaskModal.vue'), 'utf8'), /已接管计划|将接管/)
 })
 
-// ===== 日常名单：学生背单词抽屉（学习概览 / 生词本 / 学习设置） =====
+// ===== Daily roster: one student's vocabulary drawer (notebook / settings / learning status) =====
 
 const studentDrawer = (initialView, extra = {}) => vocabProps(['student-b'], { updateExisting: true, initialView, ...extra })
 // Neighboring components are stubs named by their import path (wrapped once by the CommonJS default interop).
 const stub = (view, name) => view.nodes.find(node => [node?.type?.name, node?.type?.default?.name].some(n => n === `./${name}.vue` || n === `@shared/components/data/${name}.vue`))
 
-test('the student drawer has only the notebook and settings tabs, opens on the requested one and saves only from settings', async () => {
+test('the student drawer has the notebook, settings and learning-status tabs, opens on the requested one and saves only from settings', async () => {
   const h = harness()
   const props = studentDrawer('notebook')
   const c = h.component('CreateTaskModal', props)
@@ -444,7 +444,7 @@ test('the student drawer has only the notebook and settings tabs, opens on the r
     props.visible = true; await settle()
     let view = c.render()
     assert.match(view.text, /Student B/)
-    for (const label of ['生词本', '学习设置']) assert.ok(view.button(label), label)
+    for (const label of ['生词本', '学习设置', '学习情况']) assert.ok(view.button(label), label)
     assert.equal(view.button('学习概览'), undefined, 'the overview tab is gone')
     assert.equal(stub(view, 'VocabularyOverview'), undefined)
     const notebook = stub(view, 'VocabularyNotebook')
@@ -457,6 +457,27 @@ test('the student drawer has only the notebook and settings tabs, opens on the r
     assert.doesNotMatch(view.text, /共 \d+ 人/, 'the one student is the title, not a target list')
     props.visible = false; await settle(); props.initialView = 'settings'; props.visible = true; await settle()
     assert.equal(c.ui.studentView.value, 'settings', 'each open starts on the requested tab')
+  } finally { c.stop() }
+})
+
+test('opening reads the requested tab and list even when visible arrives before them in the same update', async () => {
+  const h = harness()
+  const props = studentDrawer(undefined)
+  const c = h.component('CreateTaskModal', props)
+  try {
+    // The roster sets visible, initialView and the status list in one update; visible may be applied first.
+    props.visible = true; props.initialView = 'status'; props.initialStatusView = 'due'
+    props.statusCounts = { mastered: 210, due: 96, errorProne: 7 }
+    await settle()
+    assert.equal(c.ui.studentView.value, 'status')
+    const status = stub(c.render(), 'VocabularyLearningStatus')
+    assert.equal(status.props['student-id'], 'student-b')
+    assert.equal(status.props['initial-view'], 'due')
+    assert.deepEqual({ ...status.props['initial-counts'] }, { mastered: 210, due: 96, errorProne: 7 })
+    assert.equal(c.render().button('保存设置'), undefined, 'no save button on the learning-status tab')
+    props.visible = false; props.initialView = undefined; await settle()
+    props.visible = true; props.initialView = 'notebook'; await settle()
+    assert.equal(c.ui.studentView.value, 'notebook', 'a reopen takes the new tab, not the last one')
   } finally { c.stop() }
 })
 
