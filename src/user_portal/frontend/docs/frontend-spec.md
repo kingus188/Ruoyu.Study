@@ -28,7 +28,8 @@ A teacher reminder ([催一下](../../../teacher_portal/docs/modules/StudentNudg
 `/?go=vocabulary|listening|homework&student=<id>[&id=<homeworkId>]`, parsed by
 `@shared/utils/studentLink`. `App.vue` reads it once at start and removes the parameters from the
 address immediately (`history.replaceState`), so a reload does not land again. After the session is
-restored, or after signing in from the landing page, it switches to that student when the account is
+fully restored (including the `/me` refresh, which would otherwise pick the default student again), or
+after signing in from the landing page, it switches to that student when the account is
 linked to it (an unknown id is ignored and the current student stays), then opens 日常 → 背单词,
 日常 → 听课文, or 作业. A homework id is handed to `HomeworkList` through `useLinkedHomework` and opened
 once the list is mounted, even when it is not on the current page; a check-in link has no id and lands

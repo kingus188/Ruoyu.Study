@@ -257,9 +257,12 @@ if (pendingLink.value) {
 }
 const linkedHomeworkId = useLinkedHomework()
 
+// A restored session signs in from saved data first and re-reads the account with /me, which picks
+// the default student again; the link waits for that so its student choice is not overwritten.
+let restoringForLink = true
 const applyStudentLink = (): boolean => {
   const link = pendingLink.value
-  if (!link || !isLoggedIn.value) return false
+  if (!link || !isLoggedIn.value || restoringForLink) return false
   pendingLink.value = null
   // An account linked to several students switches to the one the reminder is about.
   const target = link.student ? students.value.find(student => student.id === link.student) : undefined
@@ -275,7 +278,10 @@ const applyStudentLink = (): boolean => {
   return true
 }
 
-restoreSession()
+void restoreSession().finally(() => {
+  restoringForLink = false
+  applyStudentLink()
+})
 
 const setTab = (tab: string) => {
   if (!isLoggedIn.value) {

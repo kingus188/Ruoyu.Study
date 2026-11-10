@@ -8,12 +8,13 @@ const row = { id: '11111111-1111-4111-8111-000000000001', studentId: 'fixture-st
   createdAt: new Date().toISOString(), deadline: '2027-02-01T15:59:59.999Z', detail: null, title: '提醒链接作业', attachments: [] }
 const errors = []
 
-async function scenario(browser, base, query, signInFirst) {
+async function scenario(browser, base, query, signInFirst, account) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
   const page = await context.newPage()
   page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/api/**', route => {
+  await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
+    if (account && /^\/api\/auth\/(login|me)$/.test(url.pathname)) return account(route, url.pathname)
     if (url.pathname === '/api/homework') return route.fulfill({ json: { success: true, data: { items: [row], pageMeta: { page: 1, size: 20, totalCount: 1, totalPages: 1 } } } })
     if (url.pathname === '/api/homework/' + row.id) return route.fulfill({ json: { success: true, data: row } })
     return route.continue()
@@ -49,6 +50,26 @@ async function scenario(browser, base, query, signInFirst) {
       await page.locator('.portal-tabbar [aria-current=page]').waitFor()
       await page.waitForTimeout(500)
       assert.equal(await drawer.count(), 0, 'a reload does not open the homework again')
+      await context.close()
+    }
+    {
+      // Two students, the other one is the default, and a slow /me: restoring the session re-reads the
+      // account and picks the default again, which must not undo the link's student or close its homework.
+      const second = { id: 'second-student', name: '第二学生', grade: 8, gradeName: '八年级', isDefault: false }
+      const account = async (route, pathname) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        data.students = [...data.students, second]
+        if (pathname === '/api/auth/me') await new Promise(resolve => setTimeout(resolve, 800))
+        return route.fulfill({ response, json: data })
+      }
+      const { page, context } = await scenario(browser, base, `?go=homework&student=${second.id}&id=${row.id}`, true, account)
+      const drawer = page.locator('.drawer-container').filter({ hasText: row.title })
+      await drawer.getByText('提交作业').waitFor()
+      await page.waitForResponse(response => response.url().endsWith('/api/auth/me')).catch(() => {})
+      await page.waitForTimeout(300)
+      assert.equal(await drawer.getByText('提交作业').count(), 1, 'the homework stays open after /me answers')
+      assert.equal(await page.getByText(second.name).count() > 0, true, 'the linked student stays selected')
       await context.close()
     }
     {
