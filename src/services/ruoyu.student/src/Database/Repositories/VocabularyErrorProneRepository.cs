@@ -1,6 +1,3 @@
-using System.Buffers;
-using System.Text;
-using System.Text.Json;
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -109,37 +106,9 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
                     null, null, null, null, null));
             return result;
         }
-        public async Task<IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay>> ReadSnapshotsAsync(IReadOnlyList<CardKey> keys,
-            DateTimeOffset now, CancellationToken cancellationToken = default)
-        {
-            var buffer = new ArrayBufferWriter<byte>();
-            using (var writer = new Utf8JsonWriter(buffer))
-            {
-                writer.WriteStartArray();
-                foreach (var key in keys)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    writer.WriteStartObject(); writer.WriteString("word_key", key.WordKey);
-                    writer.WriteString("meaning_key", key.MeaningKey); writer.WriteEndObject();
-                }
-                writer.WriteEndArray();
-            }
-            await using var rows = await ExecuteReaderAsync(context, """
-                SELECT DISTINCT ON (q.word_key COLLATE "C", q.meaning_key COLLATE "C")
-                    q.word_key, q.meaning_key, q.direction::integer, q.prompt, q.options_snapshot, q.correct_option_id, q.answer_word
-                FROM jsonb_to_recordset(CAST({2} AS jsonb)) k(word_key text, meaning_key text)
-                JOIN vocab_issued_question q ON q.student_id = {0} AND q.word_key = k.word_key AND q.meaning_key = k.meaning_key
-                WHERE q.issued_at <= {1}
-                ORDER BY q.word_key COLLATE "C", q.meaning_key COLLATE "C", q.issued_at DESC, q.id DESC
-                """, [studentId, now, Encoding.UTF8.GetString(buffer.WrittenSpan)], cancellationToken).ConfigureAwait(false);
-            var result = new Dictionary<CardKey, VocabularyErrorProneDisplay>();
-            var reader = rows.DbDataReader;
-            while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
-                result.Add(new(reader.GetString(0), reader.GetString(1)),
-                    new(reader.GetInt32(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetGuid(5),
-                        reader.IsDBNull(6) ? null : reader.GetString(6)));
-            return result;
-        }
+        public Task<IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay>> ReadSnapshotsAsync(IReadOnlyList<CardKey> keys,
+            DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            VocabularyQuestionSnapshots.ReadAsync(context, studentId, keys, now, cancellationToken);
         private static DateTimeOffset? Date(System.Data.Common.DbDataReader reader, int ordinal) =>
             reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<DateTimeOffset>(ordinal);
         public ValueTask DisposeAsync() => transaction.DisposeAsync();

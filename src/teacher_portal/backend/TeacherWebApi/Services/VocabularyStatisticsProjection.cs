@@ -71,6 +71,39 @@ internal static class VocabularyStatisticsProjection
         result["items"] = projected;
         return result;
     }
+    /// <summary>
+    /// One page of mastered words (any meaning mastered) or due reviews (exactly one meaning per item).
+    /// </summary>
+    public static JsonNode Words(JsonNode? node, Guid student, string view, string? query, int page, int size)
+    {
+        var data = Object(node);
+        RequireOwner(data, student);
+        var result = Fields(data, "studentId:g requestNow:t view:s query:s? page:n size:n total:n");
+        if (data["view"]!.GetValue<string>() != view || data["query"]?.GetValue<string>() != query
+            || data["page"]!.GetValue<int>() != page || data["size"]!.GetValue<int>() != size) throw Invalid();
+        result["counts"] = Fields(Object(data["counts"]), "mastered:n due:n");
+        if (query is null && data["total"]!.GetValue<int>() != result["counts"]![view]!.GetValue<int>()) throw Invalid();
+        if (data["items"] is not JsonArray items || items.Count > size) throw Invalid();
+        var projected = new JsonArray();
+        foreach (var item in items)
+        {
+            var row = Object(item);
+            var output = Fields(row, "wordKey:s word:s snapshotIncomplete:b");
+            if (row["meanings"] is not JsonArray meanings || meanings.Count == 0 || (view == "due" && meanings.Count != 1)) throw Invalid();
+            var list = new JsonArray();
+            foreach (var meaning in meanings)
+            {
+                var entry = Object(meaning);
+                RequireEnum(entry, "stage", "learning", "familiar", "mastered");
+                list.Add(Fields(entry, "meaningKey:s meaning:s snapshotIncomplete:b stage:s dueAt:t reps:n lapses:n firstLearnedAt:t lastReviewedAt:t"));
+            }
+            if (view == "mastered" && !list.Any(entry => entry!["stage"]!.GetValue<string>() == "mastered")) throw Invalid();
+            output["meanings"] = list;
+            projected.Add(output);
+        }
+        result["items"] = projected;
+        return result;
+    }
     public static JsonNode BatchOwners(JsonNode? node, IReadOnlySet<Guid> requested)
     {
         var data = Object(node);

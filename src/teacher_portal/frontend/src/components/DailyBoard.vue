@@ -151,9 +151,17 @@
                 </div>
                 <div class="rr-nums">
                   <span class="rr-num" :class="{ 'rr-num--ok': (entry.vocabulary.checkIns?.currentStreak ?? 0) >= 7 }"><b>{{ num(entry.vocabulary.checkIns?.currentStreak) }}<small>天</small></b><span>连续打卡</span></span>
-                  <span class="rr-num"><b>{{ num(entry.vocabulary.vocabularySize) }}<small>词</small></b><span>已掌握</span></span>
-                  <span class="rr-num" :class="{ 'rr-num--warn': isBacklog(entry.vocabulary) }"><b>{{ num(entry.vocabulary.dueReviews) }}<small>个</small></b><span>待复习</span></span>
-                  <span class="rr-num" :class="{ 'rr-num--bad': (entry.vocabulary.errorProne?.total ?? 0) >= MANY_ERRORS }"><b>{{ num(entry.vocabulary.errorProne?.total) }}<small>个</small></b><span>易错词</span></span>
+                  <!-- The three learning numbers open the student's 学习情况 at that list. -->
+                  <component
+                    :is="entry.vocabulary.available ? 'button' : 'span'"
+                    v-for="stat in learningStats(entry.vocabulary)"
+                    :key="stat.view"
+                    :type="entry.vocabulary.available ? 'button' : undefined"
+                    class="rr-num"
+                    :class="[stat.className, { 'rr-num--link': entry.vocabulary.available }]"
+                    :aria-label="entry.vocabulary.available ? `查看 ${entry.name} ${stat.label}的单词：${num(stat.value)}` : undefined"
+                    @click.stop="entry.vocabulary.available && openStudent(entry.id, 'status', stat.view)"
+                  ><b>{{ num(stat.value) }}<small>{{ stat.unit }}</small></b><span>{{ stat.label }}</span></component>
                   <span class="rr-prog">
                     <span class="rr-prog-label">范围进度</span>
                     <template v-if="entry.vocabulary.plan && planSegments(entry.vocabulary.plan).length && entry.vocabulary.progress">
@@ -238,6 +246,8 @@
       :initial-student-ids="studentPanel ? [studentPanel.id] : []"
       update-existing
       :initial-view="studentPanel?.view"
+      :initial-status-view="studentPanel?.statusView"
+      :status-counts="studentPanel?.counts"
       :student-sub="studentPanel?.sub"
       @close="closeStudent"
       @created="reload"
@@ -254,6 +264,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useDailyRoster } from '@/composables/useDailyRoster'
 import { planSegments } from '@/composables/useVocabulary'
 import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
+import type { LearningStatusView } from '@/types/vocabularyWords'
 import {
   BACKLOG_GROUPS, MANY_ERRORS, LISTEN_PASS_MS, LISTENING_FILTERS, VOCABULARY_FILTERS,
   checkInState, isBacklog, listenedMinutes, listeningAttention, listeningDay, listeningFlags, listeningTrend,
@@ -293,8 +304,8 @@ const reload = () => roster.value.load()
 
 const filter = ref<string>('all')
 const drawerId = ref<string | null>(null)
-type StudentView = 'notebook' | 'settings'
-const studentPanel = ref<{ id: string; view: StudentView; sub?: string } | null>(null)
+type StudentView = 'notebook' | 'settings' | 'status'
+const studentPanel = ref<{ id: string; view: StudentView; sub?: string; statusView?: LearningStatusView; counts?: StatusCounts } | null>(null)
 // The card's week dots expand the month calendar inside the card.
 const expandedId = ref<string | null>(null)
 const toggleMonth = (id: string) => { expandedId.value = expandedId.value === id ? null : id }
@@ -461,12 +472,23 @@ const setFilter = (id: string) => { filter.value = id }
 const activate = (entry: Entry) => { if (entry.listening) openDrawer(entry.id) }
 
 // 背单词：管理打开学生抽屉的学习设置，生词本是同一抽屉的另一个标签；打开时先选中该学生。
-const openStudent = (id: string) => {
+const openStudent = (id: string, view: StudentView = 'settings', statusView?: LearningStatusView) => {
   const student = studentOf(id)
   if (student) selectStudent(student)
   const entry = entries.value.find(item => item.id === id)
-  studentPanel.value = { id, view: 'settings', sub: entry?.sub }
+  const vocabulary = entry?.vocabulary
+  studentPanel.value = {
+    id, view, sub: entry?.sub, statusView,
+    counts: vocabulary ? { mastered: vocabulary.vocabularySize, due: vocabulary.dueReviews, errorProne: vocabulary.errorProne?.total } : undefined,
+  }
 }
+type StatusCounts = { mastered?: number | null; due?: number | null; errorProne?: number | null }
+// The mastered, due and error-prone numbers on a vocabulary card, each opening that list.
+const learningStats = (row: VocabularyRosterRow) => [
+  { view: 'mastered' as const, label: '已掌握', unit: '词', value: row.vocabularySize, className: '' },
+  { view: 'due' as const, label: '待复习', unit: '个', value: row.dueReviews, className: isBacklog(row) ? 'rr-num--warn' : '' },
+  { view: 'errorProne' as const, label: '易错词', unit: '个', value: row.errorProne?.total, className: (row.errorProne?.total ?? 0) >= MANY_ERRORS ? 'rr-num--bad' : '' },
+]
 // Closing re-reads the roster: settings, hand-back or notebook changes may alter the row.
 const closeStudent = () => {
   studentPanel.value = null
@@ -595,6 +617,12 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-num--ok b { color: var(--color-accent-green); }
 .rr-num--warn b { color: var(--color-accent-yellow); }
 .rr-num--bad b { color: var(--color-accent-red); }
+/* Learning numbers are buttons: a full-height tap target on phones, a quiet underline cue on desktop. */
+button.rr-num { align-items: flex-start; min-height: 44px; margin: -6px -6px; padding: 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.rr-num:active { background: var(--color-surface-subtle); }
+button.rr-num:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 0; }
+button.rr-num > span { text-decoration: underline dotted; text-underline-offset: 3px; }
+@media (hover: hover) { button.rr-num:hover { background: var(--color-surface-subtle); } }
 .rr-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rr-prog-label { font-size: 11px; color: var(--color-text-tertiary); flex: none; }
 .rr-bar { flex: 1; height: 4px; min-width: 40px; border-radius: 2px; background: var(--color-surface-subtle); overflow: hidden; }

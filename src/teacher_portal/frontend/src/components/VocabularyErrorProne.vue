@@ -55,9 +55,13 @@
   </section>
 </template>
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useVocabularyErrorProne } from '@/composables/useVocabularyErrorProne'
 import type { VocabularyErrorProneItem } from '@/types/vocabularyErrorProne'
-const { snapshot, error, loading, load } = useVocabularyErrorProne()
+const props = defineProps<{ studentId?: string }>()
+const { snapshot, error, loading, load } = useVocabularyErrorProne(() => props.studentId)
+const emit = defineEmits<{ total: [total: number] }>()
+watch(snapshot, value => { if (value) emit('total', value.total) })
 const percent = (value: number | null) => value === null ? '暂无作答' : `${(value * 100).toFixed(1)}%`
 const directionsOf = (item: VocabularyErrorProneItem) => [
   { label: '英 → 中', value: item.englishToChinese },

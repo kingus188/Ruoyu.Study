@@ -190,7 +190,7 @@ Fill-letter statistics use that same stats fixture and test. Normal shows all th
 
 ## 教师易错词组件
 
-`VocabularyErrorProne` 目前不在任何页面挂载，展示方式待定。教师端 npm ci/build 后，仓库根运行 `node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs`：实际 Vue/composable/模板覆盖服务端理由/阈值、双向 nullable 比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry 与学生切换/退出/关闭/卸载的迟到响应。
+`VocabularyErrorProne` is mounted in the Daily drawer's 学习情况 tab.教师端 npm ci/build 后，仓库根运行 `node --test tests/frontend/teacher-vocabulary-error-prone.test.cjs`：实际 Vue/composable/模板覆盖服务端理由/阈值、双向 nullable 比例、真实遗忘、全局/卡级覆盖、空页不足、快照键回退、分页/retry 与学生切换/退出/关闭/卸载的迟到响应。
 
 ## 教师作业列表与计划状态
 
@@ -212,7 +212,13 @@ Teacher frontend 先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、需关注优先的排列、近 7 天趋势，以及听课文严格超过 10 分钟与未开始记录的日子。
 
-浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。导航“日常”的图标与学生端一致（太阳）。背单词点近 7 天打卡点在该学生卡片内、紧接打卡点下方（连续打卡等数字之上）展开打卡月历，1440 宽度的表格中在整行下方，再点收起；点卡片其他位置不打开任何东西，卡片上只有“管理”一个按钮（有无设置都同一文字），打开学生抽屉的学习设置标签，可切到生词本，抽屉没有学习概览，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。导航“日常”的图标与学生端一致（太阳）。背单词点近 7 天打卡点在该学生卡片内、紧接打卡点下方（连续打卡等数字之上）展开打卡月历，1440 宽度的表格中在整行下方，再点收起；点卡片其他位置不打开任何东西，卡片上的“管理”按钮（有无设置都同一文字），打开学生抽屉的学习设置标签，可切到生词本，抽屉没有学习概览，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+
+## Teacher mastered and due word lists
+
+After the teacher `npm run build`, run `node --test tests/frontend/teacher-vocabulary-words.test.cjs` from the repository root. It uses the real composable and template to cover the first request and its abort signal, load-more de-duplication and stopping at the total, debounced search with an explained empty result, load more and retry keeping the search the shown rows came from, the due list's overdue label and stage, rejecting late answers after switching student or list, owner or page mismatches and retry after failure, 403/404 clearing the list, and no request for non-English teachers.
+
+In the browser, use the Daily roster fixture above: the 已掌握, 待复习 and 易错词 numbers on a vocabulary card open the drawer's 学习情况 tab on that list (管理 still opens 学习设置). At 390 width, check that the sub-tabs stay pinned to the drawer top while scrolling, the search box does not zoom on focus, tapping a row expands each meaning's dates and counts, 加载更多 appends 30 rows and updates 已显示 N / total, searching `lig` keeps only matching words, and there is no horizontal scroll; at 1440 the roster table keeps its layout.
 
 ## 教师端与助教端待审核卡片
 

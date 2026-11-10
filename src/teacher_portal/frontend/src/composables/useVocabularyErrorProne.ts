@@ -3,14 +3,15 @@ import { useAuth } from '@/composables/useAuth'
 import type { VocabularyErrorProne } from '@/types/vocabularyErrorProne'
 
 /** Independent paged snapshots; cancellation plus generations reject late results. */
-export function useVocabularyErrorProne() {
+/** `student` overrides the page's current student, e.g. a roster drawer showing one student. */
+export function useVocabularyErrorProne(student?: () => string | null | undefined) {
   const { apiFetch, isLoggedIn, selectedStudent, teacherSubjects } = useAuth()
   const snapshot = ref<VocabularyErrorProne | null>(null)
   const error = ref('')
   const loading = ref(false)
   const page = ref(1)
   const size = 20
-  const studentId = computed(() => isLoggedIn.value && teacherSubjects.value.includes(3) ? selectedStudent.value?.id ?? null : null)
+  const studentId = computed(() => isLoggedIn.value && teacherSubjects.value.includes(3) ? (student?.() ?? selectedStudent.value?.id ?? null) : null)
   let controller: AbortController | null = null
   let generation = 0
   let disposed = false

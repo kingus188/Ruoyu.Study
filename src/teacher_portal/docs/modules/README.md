@@ -19,4 +19,4 @@
 | Daily | [教师日常：全班看板](./DailyRoster.md) | 全部管辖学生的背单词与听课文名单、提醒、卡片内打卡月历与学生抽屉（生词本、学习设置） |
 | Listening | [Listening calendar](./ListeningCalendar.md) — selected student daily listening and per-pass details |
 | AdminConsole | [Administration console](./AdminConsole.md) | SignaCore-administrator console at `/teacher/console/` (ADR-0030): teachers, mistake items and sign-in lines. It replaced the `/api/admin/*` teacher-management endpoints that only Ruoyu.Admin called |
-| Vocabulary | [背单词计划 BFF](./Vocabulary/TeacherVocabularyPlans.md), [学生易错词](./Vocabulary/TeacherVocabularyErrorProne.md), [学生生词本](./Vocabulary/TeacherVocabularyNotebook.md) | 教师创建、调整与交还持续学习设置管理权；学习记录由 Student 主责 |
+| Vocabulary | [背单词计划 BFF](./Vocabulary/TeacherVocabularyPlans.md), [学生易错词](./Vocabulary/TeacherVocabularyErrorProne.md), [mastered and due words](./Vocabulary/TeacherVocabularyWords.md), [学生生词本](./Vocabulary/TeacherVocabularyNotebook.md) | 教师创建、调整与交还持续学习设置管理权；学习记录由 Student 主责 |
