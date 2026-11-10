@@ -39,8 +39,8 @@ The browser decides; see `@shared/utils/shareText` and `@shared/utils/shareActio
 | Phone or tablet browser | iOS/iPadOS or Android user agent | Bottom panel: 发微信 (copy, then open `weixin://`; if the page is still in front after 2 s, a toast says to open WeChat by hand), 发信息 on iOS / 发短信 on Android (`sms:` with the body pre-filled, no recipient), 更多 (system share sheet, only when `navigator.share` exists), 复制文案 |
 | Computer | Anything else | Copy, toast “已复制，切到微信粘贴即可” |
 
-Copying on a computer happens on the 催一下 click; on a phone it happens on the panel's button, so the
-teacher sees the text first. Copying tries a selection-based copy inside the click first (some in-app browsers reject the async
+Copying on a computer happens on the 催一下 click; inside WeChat and in phone browsers it happens on the
+panel's button, so the teacher sees the text first. Copying tries a selection-based copy inside the click first (some in-app browsers reject the async
 Clipboard API) and then the Clipboard API. If both fail, the panel opens with the text selectable by
 hand. The system share sheet and Clipboard API need HTTPS; over plain HTTP only the selection copy and
 the 发微信 / 发短信 buttons are available.
