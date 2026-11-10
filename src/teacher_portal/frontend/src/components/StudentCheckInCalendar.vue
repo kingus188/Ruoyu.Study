@@ -77,6 +77,10 @@ const props = defineProps<{
   studentId: string | null
 }>()
 
+const emit = defineEmits<{
+  'today-state': [state: 'submitted' | 'absent' | 'future' | 'out' | null]
+}>()
+
 const { fetchStudentCalendar } = useHomework()
 const { showToast } = useToast()
 
@@ -151,6 +155,17 @@ const months = computed(() => {
   }
   return result
 })
+
+/** Today's cell for the shown student, so the drawer can offer 催一下; null until read or outside the month grid. */
+const todayState = computed<CalendarCell['state'] | null>(() => {
+  const today = ymd(new Date())
+  for (const month of months.value) {
+    const cell = month.cells.find(item => item?.date === today)
+    if (cell) return cell.state
+  }
+  return null
+})
+watch(todayState, state => emit('today-state', state), { immediate: true })
 
 const loadCalendar = async () => {
   if (!props.homeworkId || !props.studentId) return

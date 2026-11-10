@@ -220,6 +220,19 @@ After the teacher `npm run build`, run `node --test tests/frontend/teacher-vocab
 
 In the browser, use the Daily roster fixture above: the 已掌握, 待复习 and 易错词 numbers on a vocabulary card open the drawer's 学习情况 tab on that list (管理 still opens 学习设置). At 390 width, check that the sub-tabs stay pinned to the drawer top while scrolling, the search box does not zoom on focus, tapping a row expands each meaning's dates and counts, 加载更多 appends 30 rows and updates 已显示 N / total, searching `lig` keeps only matching words, and there is no horizontal scroll; at 1440 the roster table keeps its layout.
 
+## Teacher reminders (催一下)
+
+After the Teacher and student builds, run `node --test tests/frontend/teacher-nudge.test.cjs` for the
+reminder texts, show conditions, link format, environment detection (iOS, iPadOS, Android, WeChat,
+WeCom, computers), SMS body separator and daily marks. With the external Playwright runtime on
+`NODE_PATH`, `node tests/frontend/teacher-nudge.browser.cjs` uses the Daily fixture to check copying and
+今天已催 on a computer, the panel labels on iPhone and Android user agents, copy-only inside WeChat, the
+roster action column at 1280–1920px, and pending homework and check-in reminders; set
+`TEACHER_NUDGE_SCREENSHOT_DIR` to keep screenshots. `node tests/frontend/student-reminder-link.browser.cjs`
+opens `?go=` links in the student build, before and after signing in, and checks the landing page, the
+opened homework and the cleaned address. Headless Chromium has no share sheet, and opening WeChat or
+Messages needs real phones.
+
 ## 教师端与助教端待审核卡片
 
 教师端与助教端分别 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-pending-record-card.test.cjs`。专项用各自门户的 Vue 编译并服务端渲染真实 RecordCard，断言待审核卡片同时显示学生姓名与 AI 根因摘要（`description`），没有摘要时显示核对提示，错题卡片仍显示原描述。

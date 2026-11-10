@@ -23,6 +23,8 @@ function harness({realEnums=false,realLogin=false}={}){
   if(name==='@shared/utils/record')return {formatTime:()=>'',getSubjectClass:()=>''}
   if(name==='@shared/composables/useLazyImage')return {useLazyImage:()=>({state:{loading:vue.ref(false),shouldLoad:vue.ref(false)},onLoad(){},onError(){}})}
   if(!realEnums && name==='@/composables/useEnumOptions')return {useEnumOptions:()=>({enumOptions:vue.ref({subjects:[]}),loadEnumOptions:async()=>{},getSubjectName:()=> '英语'})}
+  if(name==='@/composables/useNudge')return {studentLink:()=>'https://fixture/',useNudge:()=>({})}
+  if(name==='@/utils/nudge')return {homeworkNudge:()=>null,checkInNudge:()=>'',nudgeKey:()=>''}
   if(name==='@/composables/useReanalyzePolling')return {useReanalyzePolling:()=>({onJobDone:()=>()=>{},loadActiveOnMount:async()=>{},getStatusForItem:()=>null})}
   if(name==='./useAuth')return {useAuth:()=>auth}
   if(name==='@/composables/useAuth')return {useAuth:()=>auth}

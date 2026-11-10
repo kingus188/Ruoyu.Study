@@ -75,10 +75,12 @@
         <div class="section-head">
           <h3>{{ selectedStudent?.studentName || '学生' }}的打卡日历</h3>
           <span v-if="selectedStudent" class="section-count">{{ selectedStudent.actualDays }} / {{ selectedStudent.requiredDays }} 天</span>
+          <NudgeButton v-if="nudgeRequest" class="section-nudge" :request="nudgeRequest" />
         </div>
         <StudentCheckInCalendar
           :homework-id="homeworkId"
           :student-id="selectedStudentId"
+          @today-state="calendarToday = $event"
         />
       </section>
 
@@ -100,6 +102,9 @@ import { useHomework, type StudentProgress, type HomeworkListItem } from '@/comp
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import StudentCheckInCalendar from './StudentCheckInCalendar.vue'
+import NudgeButton from './NudgeButton.vue'
+import { studentLink, type NudgeRequest } from '@/composables/useNudge'
+import { checkInNudge, nudgeKey } from '@/utils/nudge'
 
 const assignmentActive = ref(false)
 
@@ -152,6 +157,18 @@ const resolvedProgressList = computed(() =>
 const selectedStudent = computed(() =>
   resolvedProgressList.value.find((item) => item.studentId === selectedStudentId.value) ?? null
 )
+
+// Today's cell of the shown calendar; 催一下 appears only when today is inside the task and not checked in.
+const calendarToday = ref<string | null>(null)
+const nudgeRequest = computed<NudgeRequest | null>(() => {
+  const student = selectedStudent.value
+  const name = student ? students.value.find(item => item.id === student.studentId)?.name || student.studentName : ''
+  if (!student || !props.homeworkId || calendarToday.value !== 'absent' || !name || name === student.studentId) return null
+  // The batch id is not the student's own homework id, so the link opens their homework list.
+  const text = checkInNudge({ title: homework.value?.title || props.taskTitle, actualDays: student.actualDays, requiredDays: student.requiredDays },
+    name, studentLink({ go: 'homework', student: student.studentId }))
+  return { key: nudgeKey('homework', student.studentId, props.homeworkId), studentName: name, text }
+})
 
 const subtitleText = computed(() => {
   const count = resolvedProgressList.value.length
@@ -276,6 +293,8 @@ const getRateClass = (rate: number): string => {
   gap: 8px;
   margin-bottom: 8px;
 }
+
+.section-nudge { margin-left: auto; align-self: center; }
 
 .section-head h3 {
   margin: 0;

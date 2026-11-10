@@ -1,4 +1,6 @@
 <template>
+  <!-- 催一下 sits beside the card button, not inside it: a button cannot contain another button. -->
+  <div class="homework-card-shell">
   <button type="button" class="homework-card" :class="`kind-${cardKind}`" @click="emit('click', item)">
     <span class="hw-head">
       <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
@@ -40,12 +42,14 @@
         <small>{{ scoreUnit }}</small>
         <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
       </span>
-      <span class="hw-foot">
+      <span class="hw-foot" :class="{ 'has-nudge': !!nudge }">
         <span class="meta">{{ submissionText }}</span>
         <span class="hw-link">{{ actionText }} <ChevronIcon /></span>
       </span>
     </template>
   </button>
+  <NudgeButton v-if="nudge" class="hw-nudge" :request="nudge" />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -53,6 +57,8 @@ import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
 import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
 import { getSubjectClass } from '@shared/utils/record'
+import type { NudgeRequest } from '@/composables/useNudge'
+import NudgeButton from './NudgeButton.vue'
 
 const props = defineProps<{
   item: RecordItem
@@ -61,6 +67,8 @@ const props = defineProps<{
   /** The current student's check-in progress, read in the background. */
   progress?: StudentProgress
   studentName?: string
+  /** 催一下 for a normal homework still waiting for the student. */
+  nudge?: NudgeRequest | null
 }>()
 
 const emit = defineEmits<{
@@ -131,6 +139,11 @@ const submissionText = computed(() => {
 </script>
 
 <style scoped>
+.homework-card-shell { position: relative; min-width: 0; }
+/* Over the footer, left of 查看详情; the footer keeps the chip's height. */
+.hw-nudge { position: absolute; right: 88px; bottom: 14px; }
+.hw-foot.has-nudge { min-height: 28px; }
+
 .homework-card {
   display: flex;
   flex-direction: column;

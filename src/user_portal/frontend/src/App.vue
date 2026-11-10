@@ -194,6 +194,8 @@ import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
+import { useLinkedHomework } from './composables/useLinkedHomework'
+import { parseStudentLink, stripStudentLink, type StudentLink } from '@shared/utils/studentLink'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -247,7 +249,39 @@ const processingSectionRef = ref<HTMLElement | null>(null)
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const vocabPageRef = ref<HTMLElement | null>(null)
 
-restoreSession()
+// A teacher reminder link (?go=...) lands once, after signing in when needed. The parameters are
+// removed from the address at once so a reload or a shared screenshot does not repeat them.
+const pendingLink = ref<StudentLink | null>(parseStudentLink(window.location.search))
+if (pendingLink.value) {
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${stripStudentLink(window.location.search)}${window.location.hash}`)
+}
+const linkedHomeworkId = useLinkedHomework()
+
+// A restored session signs in from saved data first and re-reads the account with /me, which picks
+// the default student again; the link waits for that so its student choice is not overwritten.
+let restoringForLink = true
+const applyStudentLink = (): boolean => {
+  const link = pendingLink.value
+  if (!link || !isLoggedIn.value || restoringForLink) return false
+  pendingLink.value = null
+  // An account linked to several students switches to the one the reminder is about.
+  const target = link.student ? students.value.find(student => student.id === link.student) : undefined
+  if (target && target.id !== selectedStudent.value?.id) selectStudent(target)
+  if (link.go === 'homework') {
+    linkedHomeworkId.value = link.id ?? null
+    activeTab.value = 'homework'
+    return true
+  }
+  vocabularySession.value = false
+  dailyModule.value = link.go
+  activeTab.value = 'daily'
+  return true
+}
+
+void restoreSession().finally(() => {
+  restoringForLink = false
+  applyStudentLink()
+})
 
 const setTab = (tab: string) => {
   if (!isLoggedIn.value) {
@@ -324,6 +358,7 @@ watch(isLoggedIn, (newVal) => {
     tabBeforeTutor.value = 'mistakes'
     return
   }
+  if (applyStudentLink()) return
   const action = pendingAction.value
   if (action === 'upload') {
     activeTab.value = 'mistakes'

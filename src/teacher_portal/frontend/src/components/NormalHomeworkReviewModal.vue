@@ -81,7 +81,8 @@
       </section>
     </div>
 
-    <template v-if="homework && !loading && showReviewAction" #footer>
+    <template v-if="homework && !loading && (showReviewAction || nudgeRequest)" #footer>
+      <NudgeButton v-if="nudgeRequest" variant="task" :request="nudgeRequest" />
       <button v-if="showReviewAction" type="button" class="task-button task-button--primary" :aria-busy="submitting" :disabled="submitting || !isReviewValid" @click="submitReview">
         <span v-if="submitting" class="task-button-spinner" aria-hidden="true"></span>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
@@ -129,11 +130,14 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
+import NudgeButton from './NudgeButton.vue'
+import { studentLink, type NudgeRequest } from '@/composables/useNudge'
+import { homeworkNudge, nudgeKey } from '@/utils/nudge'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 
 const assignmentActive = ref(false)
 
-const props = defineProps<{ visible: boolean; homeworkId: string | null; studentName?: string | null }>()
+const props = defineProps<{ visible: boolean; homeworkId: string | null; studentId?: string | null; studentName?: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()
 const { fetchHomeworkDetail, reviewHomework } = useHomework()
 const { showToast } = useToast()
@@ -177,6 +181,13 @@ const imagePaths = computed(() => homework.value?.detail?.imagePaths ?? [])
 const submissionComments = computed(() => homework.value?.detail?.submissionComments || homework.value?.detail?.comments || '')
 const subjectName = computed(() => homework.value ? getSubjectName(homework.value.subject) : '')
 const showReviewAction = computed(() => (homework.value?.status === 2 || homework.value?.status === 3) && canReview.value)
+/** 催一下 while the student has not submitted: the only footer action of a pending homework. */
+const nudgeRequest = computed<NudgeRequest | null>(() => {
+  const item = homework.value
+  if (!item || !props.studentId || !props.studentName) return null
+  const text = homeworkNudge(item, props.studentName, studentLink({ go: 'homework', student: props.studentId, id: item.id }), new Date())
+  return text ? { key: nudgeKey('homework', props.studentId, item.id), studentName: props.studentName, text } : null
+})
 const pad = (n: number) => String(n).padStart(2, '0')
 const dayLabel = (date: Date) => {
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()

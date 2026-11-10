@@ -190,6 +190,7 @@
               </template>
 
               <div class="rr-go">
+                <NudgeButton v-if="entry.nudge" :request="entry.nudge" />
                 <button
                   v-if="entry.vocabulary?.available"
                   type="button"
@@ -271,7 +272,10 @@ import {
   matchesListeningFilter, matchesVocabularyFilter, recentDates, shiftDate, silentWeek, vocabularyAttention, vocabularyFlags,
   vocabularyTrend, weekdayLabel, weekPasses, type RosterFlag, type TrendDay,
 } from '@/utils/dailyRoster'
+import { listeningNudge, nudgeKey, vocabularyNudge } from '@/utils/nudge'
+import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import CreateTaskModal from './CreateTaskModal.vue'
+import NudgeButton from './NudgeButton.vue'
 import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
 
 type Module = 'vocabulary' | 'listening'
@@ -287,6 +291,8 @@ interface Entry {
   listening?: ListeningRosterRow
   yesterdayClass?: string
   todayClass?: string
+  /** 催一下 for a student who has not finished today; absent otherwise. */
+  nudge?: NudgeRequest | null
 }
 interface Stat { label: string; value: number | string; of?: number; unit: string; sub: string; filter?: string; tone?: 'warn' | 'bad' }
 
@@ -328,6 +334,12 @@ const asOf = computed(() => {
   return `${y}年${m}月${d}日 · 周${weekdayLabel(today.value)}`
 })
 
+// Only a student whose name is known gets a reminder; the text addresses them by full name.
+const nudgeRequest = (name: string | undefined, kind: 'vocabulary' | 'listening', studentId: string, build: (name: string) => string | null): NudgeRequest | null => {
+  const text = name ? build(name) : null
+  return text && name ? { key: nudgeKey(kind, studentId), studentName: name, text } : null
+}
+
 const vocabularyEntry = (row: VocabularyRosterRow): Entry => {
   const student = studentOf(row.studentId)
   const week = headDates.value.map(date => {
@@ -342,6 +354,7 @@ const vocabularyEntry = (row: VocabularyRosterRow): Entry => {
     week,
     weekText: week.map(day => `${day.date} ${day.label}`).join('，'),
     vocabulary: row,
+    nudge: nudgeRequest(student?.name, 'vocabulary', row.studentId, name => vocabularyNudge(row, name, studentLink({ go: 'vocabulary', student: row.studentId }))),
   }
 }
 const listeningEntry = (row: ListeningRosterRow): Entry => {
@@ -372,6 +385,7 @@ const listeningEntry = (row: ListeningRosterRow): Entry => {
     listening: row,
     yesterdayClass: dayClass(-1),
     todayClass: dayClass(0),
+    nudge: nudgeRequest(student?.name, 'listening', row.studentId, name => listeningNudge(row, name, studentLink({ go: 'listening', student: row.studentId }))),
   }
 }
 
@@ -606,7 +620,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-flag--bad { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
 .rr-flag--warn { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 .rr-ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-accent-green); }
-.rr-go { display: flex; align-items: center; gap: 4px; color: var(--color-text-muted); }
+.rr-go { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
 .rr-edit { height: 28px; padding: 0 11px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--color-brand); cursor: pointer; }
 .rr-edit:hover { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); }
 .rr-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; padding-top: 12px; border-top: 1px dashed var(--color-border); }
@@ -690,7 +704,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 }
 @media (min-width: 1280px) {
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
-  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 76px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
+  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 136px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
   .rr:last-of-type { border-bottom: 0; }
   .rr.is-expanded { border-color: var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
@@ -702,6 +716,8 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); align-items: center; padding: 0; border: 0; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
   .rr-go { justify-content: flex-end; }
+  /* Keep 催一下 and 管理 inside the action column of the table. */
+  .rr-go :deep(.nudge-chip) { padding: 0 8px; font-size: 12px; }
   .rr-num > span { display: none; }
   .rr-num b { font-size: 17px; }
   .rr-prog { grid-column: auto; }
@@ -710,6 +726,14 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr--head { display: grid; padding-top: 10px; padding-bottom: 9px; background: var(--color-surface); font-size: 11.5px; color: var(--color-text-tertiary); cursor: default; }
   .rr--head:hover { border-color: transparent; }
   .rr--head .wk em { font-size: 10.5px; }
+}
+/* Up to 1439px the table has no room for 催一下 beside 管理: they stack in a narrower column. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 88px; column-gap: 10px; }
+  .rr-go { flex-wrap: wrap; row-gap: 4px; }
+  /* Listening has one number column fewer and only an arrow beside 催一下, so both stay on one line. */
+  .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(220px, 2.4fr) 104px; }
+  .roster--listen .rr-go { flex-wrap: nowrap; }
 }
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
