@@ -226,7 +226,8 @@ After the Teacher and student builds, run `node --test tests/frontend/teacher-nu
 reminder texts, show conditions, link format, environment detection (iOS, iPadOS, Android, WeChat,
 WeCom, computers), SMS body separator and daily marks. With the external Playwright runtime on
 `NODE_PATH`, `node tests/frontend/teacher-nudge.browser.cjs` uses the Daily fixture to check copying and
-今天已催 on a computer, the panel labels on iPhone and Android user agents, copy-only inside WeChat, the
+今天已催 on a computer, the panel labels on iPhone and Android user agents, the copy-only panel inside WeChat with a
+one-line toast, the
 roster action column at 1280–1920px, and pending homework and check-in reminders; set
 `TEACHER_NUDGE_SCREENSHOT_DIR` to keep screenshots. `node tests/frontend/student-reminder-link.browser.cjs`
 opens `?go=` links in the student build, before and after signing in, and checks the landing page, the

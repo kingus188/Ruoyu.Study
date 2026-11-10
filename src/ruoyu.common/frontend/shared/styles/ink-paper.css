@@ -190,7 +190,10 @@ textarea::placeholder {
   font-weight: 500;
   z-index: 1000;
   box-shadow: var(--shadow-elevated);
+  /* left: 50% alone would cap the width at half the screen and squeeze phone toasts. */
+  width: max-content;
   max-width: min(90vw, 520px);
+  box-sizing: border-box;
   backdrop-filter: blur(14px);
 }
 

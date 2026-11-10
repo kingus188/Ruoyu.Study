@@ -55,16 +55,19 @@ export function useNudge() {
     try { localStorage.setItem(storageKey.value, JSON.stringify({ date: marksDate.value, keys: [...next] })) } catch { /* The mark still shows until reload. */ }
   }
 
-  /** In WeChat or on a computer the text is copied; a phone browser opens the panel. */
+  /**
+   * A computer copies at once. A phone, in a browser or inside WeChat, opens the panel so the teacher
+   * sees the text and confirms the copy or picks an app; WeChat's panel only offers copying.
+   */
   const nudge = async (request: NudgeRequest) => {
     const context = currentShareContext()
-    if (context.environment === 'mobile') {
+    if (context.environment !== 'desktop') {
       sheet.value = { request, context }
       return
     }
     if (await copyText(request.text)) {
       mark(request.key)
-      showToast(context.environment === 'wechat' ? '已复制，回到聊天粘贴即可' : '已复制，切到微信粘贴即可', 'success', 2500)
+      showToast('已复制，切到微信粘贴即可', 'success', 2500)
       return
     }
     // Copying was refused: the panel shows the text so it can be selected by hand.
@@ -79,7 +82,7 @@ export function useNudge() {
     if (await copyText(current.request.text)) {
       mark(current.request.key)
       closeSheet()
-      showToast('已复制，粘贴到聊天里即可', 'success', 2500)
+      showToast(current.context.environment === 'wechat' ? '已复制，回到聊天粘贴即可' : '已复制，粘贴到聊天里即可', 'success', 2500)
     } else {
       showToast('无法自动复制，请长按文字手动复制', 'warning')
     }

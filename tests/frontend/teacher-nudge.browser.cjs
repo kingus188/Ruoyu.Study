@@ -1,5 +1,5 @@
-// Real Teacher build with the synthetic class-roster fixture: 催一下 copies on a computer and inside WeChat,
-// opens the sending panel in phone browsers (iOS 发信息 / Android 发短信), marks 今天已催, keeps the roster
+// Real Teacher build with the synthetic class-roster fixture: 催一下 copies on a computer, opens a copy-only
+// panel inside WeChat and the sending panel in phone browsers (iOS 发信息 / Android 发短信), marks 今天已催, keeps the roster
 // table inside its columns, and appears on pending homework and on a check-in not done today.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -107,8 +107,20 @@ async function rosterFits(page) {
       const { page, context, go } = await open(browser, base, { width: 390, height: 844 }, UA.wechat, '日常')
       await go()
       await page.locator('.nudge-chip').first().click()
-      await page.locator('.global-toast', { hasText: '已复制，回到聊天粘贴即可' }).waitFor()
+      // WeChat blocks jumps to other apps: the panel shows the text with copying as the only action.
+      const sheet = page.locator('.nudge-sheet')
+      await sheet.waitFor()
+      assert.deepEqual(await sheet.locator('.nudge-action').allInnerTexts(), ['复制文案'])
+      await sheet.locator('.nudge-hint').waitFor()
+      await shot(page, 'sheet-wechat')
+      await sheet.getByRole('button', { name: '复制文案' }).click()
+      const toast = page.locator('.global-toast', { hasText: '已复制，回到聊天粘贴即可' })
+      await toast.waitFor()
+      await page.waitForTimeout(400)
+      const box = await toast.boundingBox()
+      assert(box.height < 48 && box.x >= 0 && box.x + box.width <= 390, `the toast reads on one line inside the screen: ${JSON.stringify(box)}`)
       assert.equal(await page.locator('.nudge-sheet').count(), 0)
+      assert.equal(await page.locator('.nudge-chip').first().innerText(), '今天已催')
       await context.close()
     }
 
