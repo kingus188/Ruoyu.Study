@@ -12,6 +12,7 @@
 [FreeReview](./FreeReview.md) 提供无进行中计划的到期复习。
 [Overview](./Overview.md) 提供只读词汇量、阶段、到期卡与当前计划概览。
 [ErrorProne](./ErrorProne.md) 提供只读易错词义与真实历史覆盖统计。
+[WordList](./WordList.md) lists the mastered words and due meanings behind those counts, read-only.
 [PlanStats](./PlanStats.md) 提供只读批量计划进度、打卡率与其他计划已学词统计。
 [CheckIns](./CheckIns.md) 提供只读打卡日历：逐日打卡状态、累计打卡天数与连续打卡天数。
 [Notebook](./Notebook.md) 提供学生生词本：引用或投稿 Lexarbor 释义，生词优先作为当日新词（ADR-0027）。

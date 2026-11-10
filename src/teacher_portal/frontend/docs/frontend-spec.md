@@ -84,7 +84,7 @@ PortalShell（共享布局）
    ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
    ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
-   ├─ 日常：DailyBoard 全班看板（背单词 / 听课文名单；背单词卡片内展开打卡月历，“管理”打开学生抽屉 CreateTaskModal 的学习设置，抽屉分生词本、学习设置，听课文详情抽屉）
+   ├─ 日常：DailyBoard 全班看板（背单词 / 听课文名单；背单词卡片内展开打卡月历，“管理”打开学生抽屉 CreateTaskModal 的学习设置，抽屉分生词本、学习设置，听课文详情抽屉; the learning numbers open the drawer's 学习情况 tab）
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
@@ -335,17 +335,19 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 
 ### 4.3 日常背单词设置
 
-背单词位于“日常”，从概览创建或调整持续学习设置；作业新建只提供普通作业与周期打卡。创建弹窗在日常入口以背单词模式打开，只针对打开时给定的一名学生，不提供学生选择和学科选择。日常名单打开的学生抽屉以学生名为标题，分「生词本」「学习设置」两个分段标签，只有学习设置显示保存按钮，切换标签回到抽屉顶部。开启与调整共用设置表单 `VocabScopeEditor`，词书部分是与学生端学习设置共用的 `@shared` `VocabularyScopeBooks`：平时只列在学的书（顺序号、书名、整本书或 N 个单元，以及“调整单元 / 换书 / 移除”），点“调整单元”才在该书下展开单元（按点选顺序编号、清空为整本书、约词数），点“＋ 添加词书”或“换书”才出现书名搜索、分类 / 学段 / 年级筛选和只显示书名的书单，开启时没有书则直接显示书单；其下是每组词数（步进、10/20/30/50 常用值与预计天数），手机宽度不横向滚动；调整时从该学生当前设置开始；须为每一本选择词书，换书后单元加载完成才能保存。学习设置以读取的 version 保存；教师控制的设置在表单下方提供“撤销指派”文字链接，确认后交还学生管理并关闭抽屉；不提供结束长期任务或作业关联。见[教师学习设置](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md)。
+背单词位于“日常”，从概览创建或调整持续学习设置；作业新建只提供普通作业与周期打卡。创建弹窗在日常入口以背单词模式打开，只针对打开时给定的一名学生，不提供学生选择和学科选择。日常名单打开的学生抽屉以学生名为标题，分「生词本」「学习设置」两个分段标签（plus 学习情况, see 4.4），只有学习设置显示保存按钮，切换标签回到抽屉顶部。开启与调整共用设置表单 `VocabScopeEditor`，词书部分是与学生端学习设置共用的 `@shared` `VocabularyScopeBooks`：平时只列在学的书（顺序号、书名、整本书或 N 个单元，以及“调整单元 / 换书 / 移除”），点“调整单元”才在该书下展开单元（按点选顺序编号、清空为整本书、约词数），点“＋ 添加词书”或“换书”才出现书名搜索、分类 / 学段 / 年级筛选和只显示书名的书单，开启时没有书则直接显示书单；其下是每组词数（步进、10/20/30/50 常用值与预计天数），手机宽度不横向滚动；调整时从该学生当前设置开始；须为每一本选择词书，换书后单元加载完成才能保存。学习设置以读取的 version 保存；教师控制的设置在表单下方提供“撤销指派”文字链接，确认后交还学生管理并关闭抽屉；不提供结束长期任务或作业关联。见[教师学习设置](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md)。
 
 ### 4.4 学生背单词概览
 
 已移除：日常学生抽屉不再提供学习概览，概览组件、`useVocabularyOverview`/`useVocabularyPlanStats`/`useVocabularyPlanCatalog` 与 BFF 的概览、单学生计划统计接口均已删除。已掌握、待复习、易错词数与范围进度显示在[全班看板](../../docs/modules/DailyRoster.md)的名单上，打卡月历在名单卡片内展开。
 
+The three learning numbers on a roster card open the drawer's 学习情况 tab (`VocabularyLearningStatus`) at that list. It has three pinned sub-tabs: 已掌握 and 待复习 use `VocabularyWordList` with `useVocabularyWords` (search, rows that expand to per-meaning facts, 30 rows per 加载更多), and 易错词 uses `VocabularyErrorProne` with the drawer's student. Phone-first rules (44px targets, 16px search text, no horizontal scroll) and the contract are in [teacher word lists](../../docs/modules/Vocabulary/TeacherVocabularyWords.md).
+
 ### 4.5 学生易错词
 
 紧凑卡片默认展示单词与词义、“错 N / M”与错误率、英译中、中译英和“填字母”三行短正确率条（含百分比和可访问标签）与理由标签。“详细记录”保留各题型作答/错误次数、遗忘、覆盖和最近作答，页级“判定依据与数据覆盖”保留窗口、阈值和全局历史；全局历史不足仍直接提示。
 
-易错词组件（目前不在任何页面挂载）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
+易错词组件（mounted in the drawer's 学习情况 tab; it reads the `studentId` prop and falls back to the current student）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 
 学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，从“管理”打开抽屉后切换；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；rejected words show a 未通过 badge and the reason as plain text and can be edited and resubmitted in an inline form; words revised during review show a 审核时已修改 badge with the entered text and the note, or a generic line, as plain text；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
 
@@ -380,6 +382,7 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
 | `/api/admin/vocabulary/assign` | POST | 指派背单词计划并布置作业（只给无进行中计划的学生新建；BFF 编排，逐学生结果） |
 | `/api/admin/vocabulary/students/{id}/error-prone` | GET | 易错词义分页与真实历史覆盖 |
+| `/api/admin/vocabulary/students/{id}/words` | GET | Mastered words (`view=mastered`) or due meanings (`view=due`), paged, optional `q` search |
 | `/api/admin/vocabulary/students/{id}/plan` | GET | 查询单个学生当前计划（创建弹窗“已有计划”标记） |
 | `/api/admin/vocabulary/plans/{id}` | PUT | 修改/调整计划参数（version 透传；`segments` 为完整有序书单；含学生自建计划，保存后转为教师控制） |
 | `/api/admin/vocabulary/plans/{id}/end` | POST | 旧入口授权后返回409，不结束任务 |

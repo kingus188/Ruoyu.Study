@@ -74,6 +74,26 @@ const listeningDays = (studentId, month) => {
 const notebooks = {}
 const notebookOf = studentId => notebooks[studentId] ??= [{ id: `nb-${studentId}`, wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'student', addedAt: '2026-10-16T08:00:00Z', learned: false }]
 const notebookSearch = keyword => keyword && 'library'.startsWith(keyword) ? [{ wordId: 'w-library', word: 'library', wordKey: 'library', phoneticUk: null, phoneticUs: 'ˈlaɪbreri', bookId: 'b1', bookName: '人教版八年级上册', meaningId: 'm-library', partOfSpeech: 'n.', meaning: '图书馆', meaningKey: '图书馆' }] : []
+// Synthetic word lists for the drawer's 学习情况 tab: mastered words match the roster's 已掌握 and due meanings its 待复习.
+const WORD_BANK = [['apple', 'n. 苹果'], ['borrow', 'v. 借入'], ['light', 'n. 光；灯', 'adj. 轻的'], ['look after', '照顾'], ['library', 'n. 图书馆'], ['environment', 'n. 环境'],
+  ['necessary', 'adj. 必要的'], ['accompany', 'v. 陪伴；伴随'], ['separate', 'adj. 分开的', 'v. 分开'], ['pronounce', 'v. 发音'], ['receive', 'v. 收到'], ['curious', 'adj. 好奇的'],
+  ['patient', 'adj. 有耐心的', 'n. 病人'], ['journey', 'n. 旅行'], ['decide', 'v. 决定'], ['popular', 'adj. 受欢迎的'], ['knowledge', 'n. 知识'], ['explain', 'v. 解释'],
+  ['translate', 'v. 翻译'], ['improve', 'v. 改进'], ['weather', 'n. 天气'], ['festival', 'n. 节日'], ['quiet', 'adj. 安静的'], ['interview', 'n. 面试；采访']]
+const STAGES = ['learning', 'familiar', 'mastered']
+const at = days => new Date(Date.parse(`${TODAY}T08:00:00Z`) + days * 86400000).toISOString()
+const bankWord = i => { const entry = WORD_BANK[i % WORD_BANK.length], round = Math.floor(i / WORD_BANK.length); return round ? [`${entry[0]} ${round + 1}`, ...entry.slice(1)] : entry }
+const meaningOf = (text, stage, i) => ({ meaningKey: text, meaning: text, snapshotIncomplete: false, stage, dueAt: at(stage === 'mastered' ? 12 + (i % 20) : -(i % 6)), reps: 3 + (i % 7), lapses: i % 3, firstLearnedAt: at(-40 - (i % 30)), lastReviewedAt: at(-(i % 9)) })
+const wordLists = studentId => {
+  const v = vocab[studentId]
+  const mastered = Array.from({ length: v.size }, (_, i) => { const [word, ...texts] = bankWord(i); return { wordKey: word, word, snapshotIncomplete: false, meanings: texts.map((text, n) => meaningOf(text, n === 0 ? 'mastered' : STAGES[i % 2], i)) } })
+  const due = Array.from({ length: v.due }, (_, i) => { const [word, text] = bankWord(i + 7); return { wordKey: word, word, snapshotIncomplete: false, meanings: [{ ...meaningOf(text, STAGES[i % 3], i), dueAt: at(-Math.floor((v.due - 1 - i) / 4)) }] } })
+  return { mastered, due }
+}
+const wordPage = (studentId, view, query, page, size) => {
+  const lists = wordLists(studentId), all = lists[view]
+  const matched = query ? all.filter(item => item.wordKey.toLowerCase().includes(query.toLowerCase())) : all
+  return { studentId, requestNow: `${TODAY}T08:00:00Z`, view, query: query || null, page, size, total: matched.length, counts: { mastered: lists.mastered.length, due: lists.due.length }, items: matched.slice((page - 1) * size, page * size) }
+}
 const vocabularyRoster = () => students.map(({ id: studentId }) => {
   const v = vocab[studentId]
   return {
@@ -117,6 +137,7 @@ const server = http.createServer(async (req, res) => {
       }
       ok({ items }); return
     }
+    if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/words$/))) { ok(wordPage(m[1], url.searchParams.get('view'), (url.searchParams.get('q') || '').trim(), Number(url.searchParams.get('page') || 1), Number(url.searchParams.get('size') || 20))); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/error-prone$/))) { ok(errorPage(m[1], Number(url.searchParams.get('page') || 1), Number(url.searchParams.get('size') || 20))); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/plans\/([^/]+)$/)) && req.method === 'PUT') { const plan = planOf(m[1].replace('4444444', '2222222')); ok({ ...plan, ...body, controller: 'Teacher', version: plan.version + 1 }); return }
     if (api === '/api/admin/vocabulary/assign') { ok({ operationId: body.operationId, results: body.studentIds.map(studentId => ({ studentId, studentName: studentId, status: 'created', planId: studentId })) }); return }

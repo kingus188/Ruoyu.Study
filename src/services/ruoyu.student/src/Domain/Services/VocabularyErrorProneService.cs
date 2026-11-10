@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -68,29 +67,7 @@ public sealed class VocabularyErrorProneService(IVocabularyErrorProneRepository 
     private static VocabularyErrorProneItem.Direction Direction(long attempts, long errors) => new(attempts, errors,
         attempts == 0 ? null : (double)(attempts - errors) / attempts);
 
-    private static (string Word, string Meaning, bool Incomplete) ReadDisplay(VocabularyErrorProneRow row)
-    {
-        if (row.SnapshotDirection == 3)
-            return !string.IsNullOrWhiteSpace(row.AnswerWord) && !string.IsNullOrWhiteSpace(row.Prompt)
-                ? (row.AnswerWord, row.Prompt, false) : (row.WordKey, row.MeaningKey, true);
-        if (row.SnapshotDirection is not (1 or 2) || string.IsNullOrWhiteSpace(row.Prompt) || row.CorrectOptionId is null || row.OptionsSnapshot is null)
-            return (row.WordKey, row.MeaningKey, true);
-        try
-        {
-            using var document = JsonDocument.Parse(row.OptionsSnapshot);
-            if (document.RootElement.ValueKind != JsonValueKind.Array) return (row.WordKey, row.MeaningKey, true);
-            string? answer = null;
-            foreach (var option in document.RootElement.EnumerateArray())
-            {
-                if (option.ValueKind != JsonValueKind.Object || !option.TryGetProperty("optionId", out var id) ||
-                    id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var value) || value != row.CorrectOptionId) continue;
-                if (answer is not null || !option.TryGetProperty("text", out var text) || text.ValueKind != JsonValueKind.String)
-                    return (row.WordKey, row.MeaningKey, true);
-                answer = text.GetString();
-            }
-            if (string.IsNullOrWhiteSpace(answer)) return (row.WordKey, row.MeaningKey, true);
-            return row.SnapshotDirection == 1 ? (row.Prompt, answer, false) : (answer, row.Prompt, false);
-        }
-        catch (JsonException) { return (row.WordKey, row.MeaningKey, true); }
-    }
+    private static (string Word, string Meaning, bool Incomplete) ReadDisplay(VocabularyErrorProneRow row) =>
+        VocabularyCardDisplay.Read(row.WordKey, row.MeaningKey, row.SnapshotDirection is { } direction && row.Prompt is not null
+            ? new VocabularyErrorProneDisplay(direction, row.Prompt, row.OptionsSnapshot, row.CorrectOptionId, row.AnswerWord) : null);
 }

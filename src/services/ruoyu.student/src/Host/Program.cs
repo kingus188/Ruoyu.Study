@@ -95,6 +95,8 @@ builder.Services.AddScoped<IVocabularyCheckInRepository, VocabularyCheckInReposi
 builder.Services.AddScoped<VocabularyCheckInService>();
 builder.Services.AddScoped<IVocabularyErrorProneRepository, VocabularyErrorProneRepository>();
 builder.Services.AddScoped<VocabularyErrorProneService>();
+builder.Services.AddScoped<IVocabularyWordListRepository, VocabularyWordListRepository>();
+builder.Services.AddScoped<VocabularyWordListService>();
 builder.Services.AddOptions<VocabularyErrorProneOptions>()
     .Bind(builder.Configuration.GetSection(VocabularyErrorProneOptions.SectionName));
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyErrorProneOptions>, VocabularyErrorProneOptionsValidation>();
@@ -235,6 +237,7 @@ app.MapVocabularyOverviewHttpEndpoints();
 app.MapVocabularyPlanStatsHttpEndpoints();
 app.MapVocabularyCheckInHttpEndpoints();
 app.MapVocabularyErrorProneHttpEndpoints();
+app.MapVocabularyWordListHttpEndpoints();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");

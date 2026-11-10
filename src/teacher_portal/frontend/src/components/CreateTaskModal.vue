@@ -27,6 +27,7 @@
       >{{ tab.label }}</button>
     </nav>
     <VocabularyNotebook v-if="studentTabs && studentView === 'notebook'" :key="vocabSingle!" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
+    <VocabularyLearningStatus v-else-if="studentTabs && studentView === 'status'" :key="`status:${vocabSingle!}`" :student-id="vocabSingle!" :initial-view="initialStatusView" :initial-counts="statusCounts" />
     <template v-else>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
@@ -255,6 +256,8 @@ import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import VocabScopeEditor from './VocabScopeEditor.vue'
 import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
+import VocabularyLearningStatus from './VocabularyLearningStatus.vue'
+import type { LearningStatusView } from '@/types/vocabularyWords'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
 const props = defineProps<{
@@ -265,8 +268,12 @@ const props = defineProps<{
   initialStudentIds?: string[]
   /** 背单词：已有设置的学生也可选，保存时改为同一设置（教师调整后转为教师控制）。 */
   updateExisting?: boolean
-  /** 日常名单打开单个学生时传入：抽屉分生词本、学习设置两个标签，从这个标签开始。 */
+  /** Daily roster opening one student: the drawer has 生词本, 学习设置 and 学习情况 tabs and starts on this one. */
   initialView?: StudentView
+  /** Which list the 学习情况 tab opens on: mastered, due or error-prone. */
+  initialStatusView?: LearningStatusView
+  /** Roster numbers shown on the 学习情况 sub-tabs until the lists report their own. */
+  statusCounts?: { mastered?: number | null; due?: number | null; errorProne?: number | null }
   /** 学生名下的副标题（年级等）。 */
   studentSub?: string
 }>()
@@ -289,10 +296,11 @@ const {
   revokeVocabAssignment,
 } = useVocabulary()
 
-type StudentView = 'notebook' | 'settings'
+type StudentView = 'notebook' | 'settings' | 'status'
 const STUDENT_TABS: { id: StudentView; label: string }[] = [
   { id: 'notebook', label: '生词本' },
   { id: 'settings', label: '学习设置' },
+  { id: 'status', label: '学习情况' },
 ]
 const studentView = ref<StudentView>('settings')
 const studentTabsNav = ref<HTMLElement | null>(null)
@@ -650,6 +658,11 @@ watch(() => props.visible, (newVal) => {
     attachmentDraft.value = { ...attachmentDraft.value, busy: false }
     isSubmitting.value = false
   }
+}, { flush: 'sync' })
+// The open watcher above runs synchronously as soon as `visible` changes, which may be before `initialView`
+// of the same update arrives; take the requested tab whenever it arrives while the drawer is open.
+watch(() => props.initialView, (view) => {
+  if (props.visible && view) studentView.value = view
 }, { flush: 'sync' })
 
 // 日常名单：没有设置的学生新开启，已有设置的学生改为同一设置；逐人返回结果，失败的保留选择以便重试。
