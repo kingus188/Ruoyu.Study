@@ -110,9 +110,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import type { HomeworkView } from '@/composables/useHomework'
 import { useHomeworkList } from '@/composables/useHomeworkList'
+import { useLinkedHomework } from '@/composables/useLinkedHomework'
 import HomeworkCard from './HomeworkCard.vue'
 import HomeworkDetail from './HomeworkDetail.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
@@ -188,6 +189,19 @@ const closeDetail = () => {
 }
 
 watch(studentId, closeDetail, { flush: 'sync' })
+
+// A teacher reminder link opens its homework directly, even when it is not on the current page of the list.
+// It waits until mounted: the detail drawer loads when it sees `visible` change, not when it starts open.
+const linkedHomeworkId = useLinkedHomework()
+const openLinkedHomework = () => {
+  const id = linkedHomeworkId.value
+  if (!id) return
+  linkedHomeworkId.value = null
+  detailHomeworkId.value = id
+  showDetail.value = true
+}
+watch(linkedHomeworkId, openLinkedHomework)
+onMounted(openLinkedHomework)
 
 // Expose refresh for parent components
 defineExpose({

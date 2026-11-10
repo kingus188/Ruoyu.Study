@@ -22,6 +22,19 @@ Retired plan cards and VocabularyPlan homework rendering/enrichment are removed.
 
 The [mistake tutoring contract](../../docs/modules/AiTutor/LearningTools.md) adds typed `mistake:<UUID>` source buttons to assistant answers. Opening a source rechecks the currently selected student and uses the existing read-only mistake drawer. Other model links remain plain text; source reads and late responses are cleared on student/account change, logout, close and unmount.
 
+## Teacher reminder links
+
+A teacher reminder ([催一下](../../../teacher_portal/docs/modules/StudentNudge.md)) links to
+`/?go=vocabulary|listening|homework&student=<id>[&id=<homeworkId>]`, parsed by
+`@shared/utils/studentLink`. `App.vue` reads it once at start and removes the parameters from the
+address immediately (`history.replaceState`), so a reload does not land again. After the session is
+restored, or after signing in from the landing page, it switches to that student when the account is
+linked to it (an unknown id is ignored and the current student stays), then opens 日常 → 背单词,
+日常 → 听课文, or 作业. A homework id is handed to `HomeworkList` through `useLinkedHomework` and opened
+once the list is mounted, even when it is not on the current page; a check-in link has no id and lands
+on the homework list. Unknown targets or malformed ids are ignored. Permissions are unchanged: the link
+only chooses where to land.
+
 ## Administration console
 
 The console is a second Vite entry: `console/index.html` → `src/console/main.ts` → `src/console/ConsoleApp.vue`, built to `dist/console/` and served at `/console/`. It renders the shared `ConsoleShell` and shares no state, storage or code path with the student app. Behavior and deployment: [Administration console](../../docs/modules/AdminConsole.md).

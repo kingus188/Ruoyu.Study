@@ -122,6 +122,7 @@
                 :detail="homeworkDetails[item.id]"
                 :progress="homeworkProgress[item.id]"
                 :student-name="selectedStudent?.name"
+                :nudge="homeworkNudgeRequest(item)"
                 @click="handleCardClick"
               />
             </div>
@@ -241,6 +242,7 @@
     <NormalHomeworkReviewModal
       :visible="showNormalHomework"
       :homework-id="normalHomeworkId"
+      :student-id="selectedStudent?.id ?? null"
       :student-name="selectedStudent?.name ?? null"
       @close="showNormalHomework = false"
       @reviewed="handleHomeworkReviewed"
@@ -260,6 +262,8 @@ import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ReviewQueueCard from './ReviewQueueCard.vue'
 import HomeworkCard from './HomeworkCard.vue'
+import { studentLink, type NudgeRequest } from '@/composables/useNudge'
+import { homeworkNudge, nudgeKey } from '@/utils/nudge'
 import CreateTaskModal from './CreateTaskModal.vue'
 import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
@@ -703,6 +707,15 @@ const loadHomeworkExtras = async (context: ListRequest) => {
       if (context.current() && result.success && result.data?.detail) homeworkDetails.value = { ...homeworkDetails.value, [item.id]: result.data.detail }
     }
   }))
+}
+
+/** 催一下 on a normal homework the current student has not submitted; check-ins remind from their detail. */
+const homeworkNudgeRequest = (item: RecordItem): NudgeRequest | null => {
+  const student = selectedStudent.value
+  if (!student?.name || item.taskType !== 'Normal') return null
+  const text = homeworkNudge({ title: item.title, status: Number(item.status), deadline: item.deadline }, student.name,
+    studentLink({ go: 'homework', student: student.id, id: item.id }), new Date())
+  return text ? { key: nudgeKey('homework', student.id, item.id), studentName: student.name, text } : null
 }
 
 const handleCardClick = (item: RecordItem) => {

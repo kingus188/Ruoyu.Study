@@ -64,6 +64,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => {} }
+      if (name === './composables/useLinkedHomework') return load(path.join(root, 'src/user_portal/frontend/src/composables/useLinkedHomework.ts'))
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
       throw new Error(`Unexpected import ${name}`)

@@ -121,6 +121,7 @@
     <LoginDialog role="teacher" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector @confirm="handleStudentSelected" />
+    <NudgeSheet />
     <ToastDisplay />
   </PortalShell>
 </template>
@@ -139,6 +140,7 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import DailyBoard from './components/DailyBoard.vue'
+import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'

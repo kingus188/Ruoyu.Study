@@ -8,6 +8,15 @@ Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../doc
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
+## Student reminders (催一下)
+
+`NudgeButton.vue` (a `chip` on roster rows and cards, a `task` button in drawers) and the single
+`NudgeSheet.vue` mounted in `App.vue` share `composables/useNudge.ts`. Texts come from
+`utils/nudge.ts`; environment detection, copying and app jumps from `@shared/utils/shareText` and
+`@shared/utils/shareActions`; links from `@shared/utils/studentLink`. A normal homework card is a
+`.homework-card-shell` holding the card button and, as a sibling, its 催一下 chip, because a button cannot
+contain another button. Behavior: [Student reminders](../../docs/modules/StudentNudge.md).
+
 ## Administration console
 
 The console is a second Vite entry: `console/index.html` → `src/console/main.ts` → `src/console/ConsoleApp.vue`, built to `dist/console/` and served at `/teacher/console/`. It renders the shared `ConsoleShell` with `api-base="/teacher"` and shares no state, storage or code path with the teacher app. Behavior and deployment: [Administration console](../../docs/modules/AdminConsole.md).
