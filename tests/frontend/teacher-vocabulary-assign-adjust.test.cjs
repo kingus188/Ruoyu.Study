@@ -481,6 +481,21 @@ test('opening reads the requested tab and list even when visible arrives before 
   } finally { c.stop() }
 })
 
+test('reopening for another student reads only that student\'s plan', async () => {
+  const h = harness()
+  const props = studentDrawer('settings')
+  const c = h.component('CreateTaskModal', props)
+  try {
+    props.visible = true; await settle()
+    assert.deepEqual(h.planReads().map(r => r.url.match(/students\/([^/]+)\/plan/)[1]), ['student-b'])
+    props.visible = false; await settle()
+    // The roster changes the student and opens in one update; the previous student must not be read again.
+    props.visible = true; props.initialStudentIds = ['student-c']; await settle()
+    assert.deepEqual(h.planReads().slice(1).map(r => r.url.match(/students\/([^/]+)\/plan/)[1]), ['student-c'])
+    assert.deepEqual([...c.ui.vocabTargets.value], ['student-c'])
+  } finally { c.stop() }
+})
+
 test('student-controlled settings warn about the transfer and offer no revoke', async () => {
   const h = harness()
   const props = studentDrawer('settings')
