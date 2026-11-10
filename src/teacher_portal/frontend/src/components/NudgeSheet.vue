@@ -17,6 +17,7 @@
             <CloseButton variant="default" aria-label="关闭" @click="closeSheet" />
           </header>
           <p class="nudge-text">{{ sheet.request.text }}</p>
+          <p v-if="sheet.context.environment === 'wechat'" class="nudge-hint">复制后回到学生的微信聊天，粘贴发送</p>
           <div class="nudge-actions">
             <template v-if="sheet.context.environment === 'mobile'">
               <button type="button" class="nudge-action primary" @click="sendByWeChat">
@@ -32,7 +33,7 @@
                 更多
               </button>
             </template>
-            <button type="button" class="nudge-action" @click="copyFromSheet">
+            <button type="button" class="nudge-action" :class="{ primary: sheet.context.environment !== 'mobile' }" @click="copyFromSheet">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
               复制文案
             </button>
@@ -70,6 +71,7 @@ watch(() => !!sheet.value, (open) => {
 .nudge-head :deep(.close-btn) { position: static; flex: none; width: 40px; height: 40px; }
 .nudge-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
 .nudge-text { margin: 0 0 14px; padding: 12px; border-radius: var(--radius-md); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.nudge-hint { margin: -6px 0 14px; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.6; }
 .nudge-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .nudge-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); font: inherit; font-size: 15px; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }
 .nudge-action:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }

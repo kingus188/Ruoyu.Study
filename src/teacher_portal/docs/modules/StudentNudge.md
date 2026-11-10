@@ -35,11 +35,12 @@ The browser decides; see `@shared/utils/shareText` and `@shared/utils/shareActio
 
 | Environment | Detection | On 催一下 |
 |---|---|---|
-| WeChat / WeCom in-app browser | User agent contains `MicroMessenger` | Copy, toast “已复制，回到聊天粘贴即可” (WeChat blocks jumps to other apps) |
+| WeChat / WeCom in-app browser | User agent contains `MicroMessenger` | Bottom panel with the text, a hint to paste it back in the student's chat, and 复制文案 only (WeChat blocks jumps to other apps); after copying, toast “已复制，回到聊天粘贴即可” |
 | Phone or tablet browser | iOS/iPadOS or Android user agent | Bottom panel: 发微信 (copy, then open `weixin://`; if the page is still in front after 2 s, a toast says to open WeChat by hand), 发信息 on iOS / 发短信 on Android (`sms:` with the body pre-filled, no recipient), 更多 (system share sheet, only when `navigator.share` exists), 复制文案 |
 | Computer | Anything else | Copy, toast “已复制，切到微信粘贴即可” |
 
-Copying tries a selection-based copy inside the click first (some in-app browsers reject the async
+Copying on a computer happens on the 催一下 click; on a phone it happens on the panel's button, so the
+teacher sees the text first. Copying tries a selection-based copy inside the click first (some in-app browsers reject the async
 Clipboard API) and then the Clipboard API. If both fail, the panel opens with the text selectable by
 hand. The system share sheet and Clipboard API need HTTPS; over plain HTTP only the selection copy and
 the 发微信 / 发短信 buttons are available.
