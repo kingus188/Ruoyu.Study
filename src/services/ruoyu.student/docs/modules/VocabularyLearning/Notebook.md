@@ -75,8 +75,6 @@ Learning waits for approval ([ADR-0027](../../../../../../docs/adr/0027-vocabula
 
 ## Lexarbor 集成身份
 
-## Lexarbor 集成身份
-
 集成接口需要服务令牌（ADR-0027，沿用 [ADR-0014](../../../../../../docs/adr/0014-mistake-student-local-service-identity.md) 的模式）：`LexarborServiceTokenHandler` 用部署私钥逐请求签发 RS256 JWT（`kid`、`iss`、`aud`、`sub`、`scope=meaning-submissions`、`iat`、寿命 60 秒、随机 `jti`），只挂在命名客户端 `LexarborIntegration` 上，超时 5 秒。公共只读调用（范围、出题、发音）仍匿名。配置见 [Deployment](../../development/Deployment.md#学生生词本lexarbor-集成)。
 
 补充词书由 `Lexarbor:SupplementaryBookId` 指定：它不出现在计划可选书单中，作为计划范围时按「书不存在」拒绝。
@@ -88,7 +86,8 @@ Learning waits for approval ([ADR-0027](../../../../../../docs/adr/0027-vocabula
 ## 验证
 
 - `VocabularyNotebookServiceTests`：引用、合并与教师接管、删除权限、审核结果三种同步、查询失败、校验，以及生词先于 Plan Scope 出新词。
-  Learning waits for approval: pending items added by the student or a teacher are not new words for the learning group or the Extra Learning Batch and become the first new word after approval; a submission approved at once is a new word immediately; a card learned from a pending item is left out of the daily review groups and free review until approval, then continues at the approved meaning; a removed item's card continues only after an approval that kept its key; no request reaches Lexarbor with the submission book ID.Rejection: the kept item and its reason (trimmed, empty, cut to 500), no further lookups, a submission shared by two students, removal rights, the merge rank, and that a rejected item is never a new word while its card and attempts stay.
+  Learning waits for approval: pending items added by the student or a teacher are not new words for the learning group or the Extra Learning Batch and become the first new word after approval; a submission approved at once is a new word immediately; a card learned from a pending item is left out of the daily review groups and free review until approval, then continues at the approved meaning; a removed item's card continues only after an approval that kept its key; no request reaches Lexarbor with the submission book ID.
+  Rejection: the kept item and its reason (trimmed, empty, cut to 500), no further lookups, a submission shared by two students, removal rights, the merge rank, and that a rejected item is never a new word while its card and attempts stay.
   Revised items: an approval with changed text marks the item with the entered text and the trimmed note (or none), a part-of-speech-only revision is marked too, and a kept approval is not; a corrected key landing on a ready, pending or rejected item takes the mark, unmarked merges keep it, and a later revision replaces it; the old card and attempts stay and the corrected meaning is a new word.
   Resubmission: unchanged text gives a new pending submission that is learned once approved; approved at once becomes ready; changed text moves to a new key or merges into an existing one by the rank; either actor, with the adder and `addedAt` kept; 404/409/400 without calling Lexarbor; 503 with no change; another student's shared rejection unchanged; an item made ready while Lexarbor answered stays ready.
 - `VocabularyNotebookHttpEndpointTests`: the GET contract through the real Lexarbor integration client, with and without `reviewComment`, and `original` with the note on revised approvals (`null` otherwise). The resubmit route: actor and text validation, 404 and 409 without calling Lexarbor, the forwarded text and the returned item, and 503 with no change.
