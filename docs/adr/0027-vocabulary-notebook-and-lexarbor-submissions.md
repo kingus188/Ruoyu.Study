@@ -6,6 +6,8 @@
 - Amended 2026-11-03 ([#IKSFVY](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSFVY)): a rejected submission keeps the notebook item with Lexarbor's reason instead of removing it silently. The reason comes from Lexarbor's review outcome metadata ([Lexarbor#350](https://github.com/philfanzhou/Lexarbor/issues/350)).
 - Amended 2026-11-03 ([#IKSFVZ](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSFVZ)): the student or a teacher of that student can edit a rejected item's word, part of speech and meaning and resubmit it for review.
 - Amended 2026-11-03 ([#IKSFW0](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSFW0)): an item whose submission was approved with changed text is marked 审核时已修改 and keeps the text that was entered and the review note.
+- Amended 2026-11-11 (maintainer confirmed the rules in design discussion; depends on [StructaDoc#209](https://github.com/philfanzhou/StructaDoc/issues/209)): a student or a teacher can add words from a photo of a printed word list. Student recognizes the photo through StructaDoc's non-archiving text recognition, has an LLM check and structure the recognized text, matches each row against Lexarbor (preferring existing meanings), and the user confirms a preview before anything is added. See [Photo import](#photo-import).
+- Amended 2026-11-11 (maintainer decision, same discussion): a pending Meaning Submission is no longer learned before Lexarbor approves it, for every way of adding. Lexarbor's review, optionally automatic, is the single validity check before a new word is learned. See [Learning waits for approval](#learning-waits-for-approval).
 - 修订范围：ADR-0019 第 3 条「Student 对 Lexarbor 只读匿名调用、不新增服务凭据」，仅对本 ADR 的投稿接口放开；其余 Lexarbor 边界、不可用语义与内容可变规则继续适用。ADR-0026 的「必须有新词范围」不变，本 ADR 只在新词来源前增加生词本。
 
 ## 背景
@@ -20,7 +22,8 @@
 
 - 每个 Student 有且只有一本 Vocabulary Notebook。学生给自己加词；管辖该学生的英语教师也能给该学生加词。
 - 加词只有一个入口：按拼写搜索 Lexarbor 全库，选中已有释义就直接引用；全库都没有时，由加词的人填写词性和中文释义提交 Meaning Submission。第一版不做做题时收藏、答错自动加入。
-- 投稿必须经 Lexarbor 管理员在 Lexarbor 管理端审核，审核时可用 AI 辅助；学生和教师的投稿同样要审。审核通过前，生词本所属学生已经可以学这条释义；其他人搜索不到待审投稿。
+- Amended 2026-11-11: students and teachers have a second entry, [photo import](#photo-import). It only prepares candidates; every confirmed candidate is added through the same reference-or-submission rule above, so merging, removal rights, review and learning order are unchanged.
+- 投稿必须经 Lexarbor 管理员在 Lexarbor 管理端审核，审核时可用 AI 辅助；学生和教师的投稿同样要审。~~审核通过前，生词本所属学生已经可以学这条释义~~（Superseded 2026-11-11: a pending meaning is not learned until approved, see [Learning waits for approval](#learning-waits-for-approval)）；其他人搜索不到待审投稿。
 - 管理员审核时可以修改释义，并为全新单词补音标、上传发音。拼写已存在的词直接复用已有音标和发音；全新单词在审核前没有音标和发音按钮。
 - 审核通过且释义文字未改：条目改为引用正式释义，学习无缝延续。释义文字被改：按 ADR-0019「释义文字变化视为新词义」，条目改指新词义，原卡保留为历史、不再出题。
 - Approved with changed text (Lexarbor's `definitionKept = false`): besides the rule above, the ready item is marked 审核时已修改. It keeps the word, part of speech and meaning that the student or teacher entered, and Lexarbor's review note (which may be empty). The mark follows Lexarbor's flag, not a comparison of the text: Lexarbor clears the flag for every revision, even one that only changed the part of speech or phonetics. The label is neutral because Study is not told whether AI or an administrator reviewed it. When the corrected text lands on a key the student already has, the merged item takes the incoming mark, because it is the latest review result for that key; additions without a mark, such as adding the same catalog meaning again, never clear a mark. The mark stays until the item is removed. Items revised before this amendment are not marked, because what was entered was not stored.
@@ -55,11 +58,37 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - Student 识别补充词书并在计划设置的书单中排除它，补充词书不能作为 Plan Scope。
 - Lexarbor 不可用时：搜索、提交投稿、开始当日学习与发题返回 503 且不改变状态，读取生词本仍可用（显示快照）；其余沿用 ADR-0019 第 4 条。
 
+### Photo import
+
+- **Who and where.** The student, from their own notebook in the User Portal; or an English teacher who manages the student, from the student's notebook tab in the Teacher Portal. Additions are made as that actor, so a student's photo additions are theirs to remove, and a teacher's are not removable by the student.
+- **Input.** One JPEG or PNG of a printed word list whose rows give an English word or phrase, usually a part of speech, and a Chinese definition. The photo passes from the portal to Student to StructaDoc within the request and is stored by none of them; StructaDoc archives nothing for this route.
+- **Recognition.** Student calls StructaDoc `POST /api/v1/image/recognize` (StructaDoc ADR-0015) and gets the recognized lines and table rows with their positions.
+- **LLM check.** Student sends the recognized text (not the image, and no student identity) to its configured OpenAI-compatible model, which:
+  - turns each row into candidates `{word, partOfSpeech?, meaning}`, one per definition when a row lists several (for example 「n. 银行；河岸」);
+  - corrects evident recognition errors in spelling (for example `recieve` → `receive`) and drops text that is not a vocabulary entry, such as headings and page numbers;
+  - may only restructure and correct what was recognized, never add words that are not on the photo. Every correction is shown in the preview with the recognized original.
+- **Matching prefers Lexarbor.** Each candidate's word is searched in Lexarbor as in manual adding, and the model judges which existing meaning, if any, has the same sense as the printed definition:
+  - Same sense found: that existing meaning is preselected, even when its wording differs from the photo.
+  - The word exists but no meaning clearly has the same sense: the candidate is marked for the user to choose among the word's existing meanings, or to submit the printed definition.
+  - The word does not exist: the candidate is marked new, with the printed text prefilled, and becomes a Meaning Submission when confirmed. The preview says new words are learned only after Lexarbor approves them.
+- **Preview, then confirm.** Nothing is added before the user confirms. The preview lists every candidate with its state (matched, needs a choice, new) and any correction; the user can untick candidates, correct spelling, part of speech or definition, and pick meanings. Confirming adds each ticked candidate through the rules above, with no further LLM call; each candidate succeeds or fails on its own, and the result says which did not go in.
+- **No extra limits.** There is no cap on how many candidates one photo gives. Notebook words are learned before the Plan Scope in the order they were added, as for any other addition, much like a scope that lists several books or units.
+- **Failures.** Photo import, StructaDoc or the model disabled, unavailable or timing out, or Lexarbor unavailable, answers 503 with nothing added; an unrecognizable photo gives an empty preview, not an error. There is no fallback that skips the LLM check.
+- **Integration identity.** Student uses its own StructaDoc API client holding only `image:recognize`, with the base URL and key from deployment secrets and a switch that defaults to off, following the Mistake layout precedent ([ADR-0023](./0023-mistake-structadoc-layout-detection.md)); the model endpoint follows Student's existing OpenAI-compatible configuration pattern. These are consumption of external products; they add no data ownership and no context relationship.
+
+### Learning waits for approval
+
+- A pending item is not a new-word source and gets no questions. It starts as a new word only once Lexarbor approves it and the item becomes ready; an approval with changed text gives the corrected meaning, as before. A submission that Lexarbor approves at once (an equivalent kept definition) is ready immediately.
+- This applies to manual adding, photo import and resubmission alike. Lexarbor's review, with its optional automatic AI review, is the only validity check before a new word is learned; Student adds no second check of its own.
+- A card that was already learned from a pending item before this amendment stops being scheduled until its submission is approved, then continues; if it is rejected, the existing rejection rule applies.
+- The pending item stays visible in the notebook as 待审核, so the student and teacher know why it is not being learned yet.
+
 ### Portal 边界
 
 - User Portal 从 JWT 解析 Account 并校验 studentId 后转发，学生只能操作自己的生词本。
 - Teacher Portal 校验教师身份、英语学科与管辖学生后转发（ADR-0019 第 5 条），教师可查看、加词、移除。
 - Both portals forward the resubmission of a rejected item with the same checks (the student's own notebook, or a managed English student).
+- Both portals forward photo recognition and the confirmed candidates with the same checks as other notebook writes (the student's own notebook, or a managed English student); the photo is not kept.
 
 ## 方案取舍
 
@@ -76,10 +105,13 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - Lexarbor 需要新增投稿、审核队列、AI 辅助审核、服务身份认证和跨书补足干扰项，作为通用能力在 Lexarbor 仓库设计并发布；Ruoyu.Study 的实施依赖该版本。
 - Student 新增生词本数据、投稿状态拉取和每日选词的新词来源顺序；部署需要为 Student 生成签名私钥，并把公钥配置到 Lexarbor。
 - 生词本里的词会挤占词书新词：教师一次加很多词时，词书进度会暂停到生词学完。
-- 审核前学生可能先学到不准确的释义；管理员改了释义文字时，学生要重新学一张新卡。
+- ~~审核前学生可能先学到不准确的释义~~（Superseded 2026-11-11: pending meanings are not learned before approval）；管理员改了释义文字时，学生要重新学一张新卡。
+- Because learning waits for approval, a new word reaches the student only as fast as Lexarbor reviews it. Without automatic review that means waiting for an administrator; deployments should enable Lexarbor's automatic AI review. Words that already exist in Lexarbor are unaffected. Lexarbor's question route for pending submissions is no longer used by Student.
 - A rejected word stays visible with the reason, so the student and teacher know why it is not being learned. It stays until someone removes it or adds an accepted meaning for the same key. Items removed by rejections before this amendment cannot be recovered.
 - An older Student version must not run against a database that holds rejected items: it would read them as ready items without a location. The schema downgrade refuses while they exist (see [Student migrations](../../src/services/ruoyu.student/docs/database/migrations.md)).
 - A revised word shows what the student or teacher entered and why it was changed, instead of changing silently. An older Student version ignores the original-text columns and shows the item as an ordinary ready word; the schema downgrade refuses while marks exist, and deleting a mark loses only that display history.
+- Photo import makes Student a direct StructaDoc consumer (a second one after Mistake): the deployment needs a StructaDoc release with ADR-0015, `Recognition:Enabled` there, a scoped API client for Student, a model endpoint for the LLM check, and the Student switch turned on. With any of them missing the entry is unavailable and manual adding is unchanged. The photo goes to MinerU Cloud through StructaDoc, and the recognized text to the configured model. `PROJECT.md` and `CONTEXT-MAP.md` list the new dependency when it is implemented.
+- Because Lexarbor's existing meanings win, the student may see a definition worded differently from the textbook; only words missing from Lexarbor are submitted, so near-duplicate definitions do not pile up in the Supplementary Book.
 
 ## 实施
 
@@ -100,4 +132,5 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - Rejection: the item stays rejected with the trimmed reason (or none), its submission ID, snapshot and adder; it is not a new word and its card and attempts are unchanged; a shared submission rejects every student's item; the removal rule is unchanged; a catalog add or a new submission for the same key replaces the rejected state. The schema upgrade, stamped repair and refused downgrade run on PostgreSQL.
 - Edit and resubmit: unchanged text creates a new submission and the item becomes pending (or ready when approved at once) and is learned again; changed text merges into an existing key by the ranking; who added the item and when are kept; only a rejected item of that student can be resubmitted; another student's shared rejection is unchanged; a request that loses a race answers 409 without changing the winner's state.
 - Lexarbor 不可用时 503 且无状态变化。
-
+- Photo import, for a student and for a teacher: the LLM check structures rows, splits several definitions, corrects and marks spelling errors, drops non-entries and never adds words absent from the recognized text; an existing word whose meaning has the same sense is preselected even when worded differently; an existing word without a clear match needs a choice; a missing word becomes a submission with the printed text; nothing is added before confirmation; confirmation adds only ticked candidates as that actor's additions under the existing merge rules, with no LLM call, and reports per-candidate failures; the photo is stored nowhere; StructaDoc, the model or Lexarbor unavailable answers 503 with nothing added; another student's notebook, or a non-English or unmanaged student for a teacher, is refused before any call.
+- Learning waits for approval: a pending item is neither a new word nor scheduled, by any adding route; it becomes a new word when approved (or at once when approved immediately); a card learned from a pending item before the change pauses and resumes on approval; a rejected item follows the rejection rule.
