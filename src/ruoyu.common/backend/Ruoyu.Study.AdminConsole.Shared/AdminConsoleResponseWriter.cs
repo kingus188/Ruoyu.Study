@@ -9,18 +9,18 @@ namespace Ruoyu.Study.AdminConsole;
 /// <c>authError</c>; the session and logout endpoints, called with <c>fetch</c>, answer the
 /// Portals' JSON envelope. No body ever carries a token, code, state or query string.
 /// </summary>
-internal sealed class AdminConsoleResponseWriter(AdminConsolePortal portal) : ISignaCoreHostedLoginResponseWriter
+internal sealed class AdminConsoleResponseWriter(AdminConsolePortal portal) : IHostedLoginResponseWriter
 {
     public Task WriteSignInUnavailableAsync(HttpContext context, CancellationToken cancellationToken)
         => RedirectAsync(context, "unavailable", cancellationToken);
 
-    public Task WriteSignInFailureAsync(HttpContext context, SignaCoreSignInReason reason, CancellationToken cancellationToken)
+    public Task WriteSignInFailureAsync(HttpContext context, SignInReason reason, CancellationToken cancellationToken)
         => RedirectAsync(context, AuthError(reason), cancellationToken);
 
-    public Task WriteFailurePageAsync(HttpContext context, SignaCoreSignInReason? reason, CancellationToken cancellationToken)
+    public Task WriteFailurePageAsync(HttpContext context, SignInReason? reason, CancellationToken cancellationToken)
         => RedirectAsync(context, reason is { } value ? AuthError(value) : "sign_in_failed", cancellationToken);
 
-    public async Task WriteSessionStatusAsync(HttpContext context, SignaCoreSessionStatus status, CancellationToken cancellationToken)
+    public async Task WriteSessionStatusAsync(HttpContext context, SessionStatus status, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         context.Response.Headers.CacheControl = "no-store";
@@ -76,12 +76,12 @@ internal sealed class AdminConsoleResponseWriter(AdminConsolePortal portal) : IS
     /// (<c>denied</c>), as Lexarbor does; everything without a user-facing meaning is
     /// <c>sign_in_failed</c>.
     /// </summary>
-    internal static string AuthError(SignaCoreSignInReason reason) => reason switch
+    internal static string AuthError(SignInReason reason) => reason switch
     {
-        SignaCoreSignInReason.AuthorityUnreachable => "identity_unavailable",
-        SignaCoreSignInReason.UserCanceled => "canceled",
-        SignaCoreSignInReason.PreSignInDenied => "denied",
-        SignaCoreSignInReason.AccessDenied => "denied",
+        SignInReason.AuthorityUnreachable => "identity_unavailable",
+        SignInReason.UserCanceled => "canceled",
+        SignInReason.PreSignInDenied => "denied",
+        SignInReason.AccessDenied => "denied",
         _ => "sign_in_failed"
     };
 }

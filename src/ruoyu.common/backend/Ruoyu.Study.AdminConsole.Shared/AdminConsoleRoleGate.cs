@@ -12,15 +12,15 @@ namespace Ruoyu.Study.AdminConsole;
 /// the next sign-in at the latest.
 /// </summary>
 internal sealed class AdminConsoleRoleGate(IOptionsMonitor<AdminConsoleOptions> options)
-    : ISignaCorePreSignInAuthorizationDecision
+    : IPreSignInAuthorizationDecision
 {
-    public ValueTask<SignaCoreAuthorizationDecisionResult> DecideAsync(
-        SignaCorePreSignInAuthorizationContext context, CancellationToken cancellationToken)
+    public ValueTask<AuthorizationDecisionResult> DecideAsync(
+        PreSignInAuthorizationContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return ValueTask.FromResult(HasRole(context.AccessTokenPrincipal, options.CurrentValue.RequiredRole)
-            ? SignaCoreAuthorizationDecisionResult.Allowed
-            : SignaCoreAuthorizationDecisionResult.Denied);
+            ? AuthorizationDecisionResult.Allowed
+            : AuthorizationDecisionResult.Denied);
     }
 
     /// <summary>

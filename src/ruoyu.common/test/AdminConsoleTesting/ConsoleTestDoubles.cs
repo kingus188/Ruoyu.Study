@@ -30,11 +30,11 @@ internal sealed class OneSessionTicketStore : ITicketStore
     public const string Key = "test-session";
     public const string AccessToken = "admin-access-token-canary";
 
-    public Task<string?> StoreAsync(SignaCoreSessionTicket ticket, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    public Task<string?> StoreAsync(SessionTicket ticket, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
-    public Task<SignaCoreSessionTicket?> RetrieveAsync(string key, CancellationToken cancellationToken)
+    public Task<SessionTicket?> RetrieveAsync(string key, CancellationToken cancellationToken)
         => Task.FromResult(key == Key
-            ? new SignaCoreSessionTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "admin-1")], "test")),
+            ? new SessionTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "admin-1")], "test")),
                 DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(10), AccessToken, "id-token")
             : null);
 

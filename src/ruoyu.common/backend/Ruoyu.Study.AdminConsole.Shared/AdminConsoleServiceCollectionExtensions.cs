@@ -63,7 +63,7 @@ public static class AdminConsoleServiceCollectionExtensions
                 string.Equals(returnUrl, portal.LandingPath, StringComparison.Ordinal) ? returnUrl : null;
             options.ResponseWriter = new AdminConsoleResponseWriter(portal);
         });
-        services.AddOptions<SignaCoreHostedLoginOptions>()
+        services.AddOptions<HostedLoginOptions>()
             .PostConfigure<IOptionsMonitor<AdminConsoleOptions>>((options, consoleOptions) =>
                 options.PreSignInAuthorizationDecision = new AdminConsoleRoleGate(consoleOptions));
 
@@ -73,7 +73,7 @@ public static class AdminConsoleServiceCollectionExtensions
         services.PostConfigure<AntiforgeryOptions>(options =>
         {
             options.Cookie.Name = portal.AntiforgeryCookieName;
-            options.HeaderName = SignaCoreHostedLoginDefaults.AntiforgeryHeaderName;
+            options.HeaderName = HostedLoginDefaults.AntiforgeryHeaderName;
         });
 
         services.AddAuthentication()
@@ -81,7 +81,7 @@ public static class AdminConsoleServiceCollectionExtensions
             {
                 options.ForwardDefaultSelector = context => context.Request.Headers.ContainsKey("Authorization")
                     ? AdminConsoleDefaults.PresentationScheme
-                    : SignaCoreHostedLoginDefaults.SessionAuthenticationScheme;
+                    : HostedLoginDefaults.SessionAuthenticationScheme;
                 options.ForwardChallenge = AdminConsoleDefaults.PresentationScheme;
                 options.ForwardForbid = AdminConsoleDefaults.PresentationScheme;
             })

@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="SignaCore.Client.AspNetCore" Version="0.1.21" />
+    <PackageReference Include="SignaCore.Client.AspNetCore" Version="0.1.22" />
   </ItemGroup>
 
   <ItemGroup>

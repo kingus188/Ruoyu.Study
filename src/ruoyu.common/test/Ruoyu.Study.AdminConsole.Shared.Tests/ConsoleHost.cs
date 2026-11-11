@@ -58,7 +58,7 @@ internal sealed class ConsoleHost : IAsyncDisposable
             new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         builder.Services.AddAdminConsole(builder.Configuration, portal);
         ConsoleHost? host = null;
-        builder.Services.AddHttpClient(SignaCoreHostedLoginDefaults.HttpClientName)
+        builder.Services.AddHttpClient(HostedLoginDefaults.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => host!.Authority);
 
         var app = builder.Build();
