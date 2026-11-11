@@ -81,7 +81,7 @@ public static partial class MistakeHttpEndpoints
             if (schemes!=null && intake!=null && await NeedsManagedAuthenticationAsync(context,intake))
             {
                 var identities=new List<ClaimsIdentity>();
-                foreach(var name in new[] {JwtBearerDefaults.AuthenticationScheme,RuoyuAdminApiAuthorization.SchemeName})
+                foreach(var name in new[] {JwtBearerDefaults.AuthenticationScheme,AdminAudienceAuthorization.SchemeName})
                 {
                     if(await schemes.GetSchemeAsync(name)==null) continue;
                     var result=await context.HttpContext.AuthenticateAsync(name);

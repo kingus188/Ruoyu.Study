@@ -85,19 +85,19 @@ SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。�
 
 ## 管理员受众 scheme（ADR-0030）
 
-`AddRuoyuAdminAudienceJwtBearer` 额外注册 `RuoyuAdminAudience` JWT Bearer scheme，只接受 `IdentityService:AdminAudience` 列出的应用 id 作为受众。Portal 管理端以管理员自己的 SignaCore 访问令牌调用下游服务，该令牌的受众是管理端自己的应用（PerApplication），所以接受这类调用的服务必须列出这些管理端应用。当前只有 Mistake 注册该 scheme（User Portal 管理端的上传分配、Teacher Portal 管理端的错题查看与修改），由它自己的 `MistakeApiAuthenticatedUser` 策略与端点授权决定放行范围；scheme 本身只做认证。
+`AddAdminAudienceJwtBearer` 额外注册 `AdminAudience` JWT Bearer scheme（`AdminAudienceAuthorization.SchemeName`），只接受 `IdentityService:AdminAudience` 列出的应用 id 作为受众。Portal 管理端以管理员自己的 SignaCore 访问令牌调用下游服务，该令牌的受众是管理端自己的应用（PerApplication），所以接受这类调用的服务必须列出这些管理端应用。当前只有 Mistake 注册该 scheme（User Portal 管理端的上传分配、Teacher Portal 管理端的错题查看与修改），由它自己的 `MistakeApiAuthenticatedUser` 策略与端点授权决定放行范围；scheme 本身只做认证。
 
 - 受众逐个精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过；签名、Issuer、有效期与 ClockSkew 校验与共享受众 scheme 完全相同。
 - 未配置或空白值时该 scheme 失败关闭（该受众令牌一律 401），共享受众路径不受影响；不会从 `AppId`/`AppSecret` 或其他键回退。部署上由 `rebuild-and-test.sh` 的 `MISTAKE_ADMIN_AUDIENCES` 组成，`src/services/ruoyu.mistake/start.sh` 以 `IdentityService__AdminAudience` 传入。
 - 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。
 
-历史：该 scheme 最初为 Ruoyu.Admin 的 `ADMIN` 应用而设（IKJ8PJ 兼容窗口、IKJE0J 收紧开关 `AdminApiStrictAudience`、`RuoyuAdminApi` 策略与 `IDENTITY_APP_ID_ADMIN` 回退键）。Ruoyu.Admin 已按 ADR-0030 第 3 步停用，Teacher Portal 与 Assistant Portal 只供它调用的 `api/admin/*` 端点、该策略、收紧开关与回退键随之删除。
+历史：该 scheme 最初为 Ruoyu.Admin 的 `ADMIN` 应用而设（IKJ8PJ 兼容窗口、IKJE0J 收紧开关 `AdminApiStrictAudience`、`RuoyuAdminApi` 策略与 `IDENTITY_APP_ID_ADMIN` 回退键）。Ruoyu.Admin 已按 ADR-0030 第 3 步停用，Teacher Portal 与 Assistant Portal 只供它调用的 `api/admin/*` 端点、该策略、收紧开关与回退键随之删除；scheme 保留并改为中性命名（`RuoyuAdminAudience` → `AdminAudience`，`RuoyuAdminApiAuthorization` → `AdminAudienceAuthorization`）。
 
 单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`；Mistake 的真实管线矩阵见下节。
 
 ## Mistake 入站认证兼容窗口（IKJEIC）
 
-Mistake Host 通过 `AddRuoyuJwtBearer` + `AddRuoyuAdminAudienceJwtBearer` 接入同一共享信任快照，是第七个共享认证组件消费者（ADR-0008 第 2、7 条的 2026-09-30 修订）。与 Portal 不同，Mistake 不设全局 `RequireAuthenticatedUser` fallback policy：`/api/*` 全部 18 个业务端点默认处于匿名兼容窗口，由 `IdentityService:MistakeApiStrictAuth`（环境键 `IdentityService__MistakeApiStrictAuth`）在启动快照中收紧。
+Mistake Host 通过 `AddRuoyuJwtBearer` + `AddAdminAudienceJwtBearer` 接入同一共享信任快照，是第七个共享认证组件消费者（ADR-0008 第 2、7 条的 2026-09-30 修订）。与 Portal 不同，Mistake 不设全局 `RequireAuthenticatedUser` fallback policy：`/api/*` 全部 18 个业务端点默认处于匿名兼容窗口，由 `IdentityService:MistakeApiStrictAuth`（环境键 `IdentityService__MistakeApiStrictAuth`）在启动快照中收紧。
 
 | 配置 | 端点 | 请求 | 结果 |
 |---|---|---|---|

@@ -27,7 +27,7 @@ public static class MistakeApiAuthorization
         options.AddPolicy(PolicyName, policy => policy
             .AddAuthenticationSchemes(
                 JwtBearerDefaults.AuthenticationScheme,
-                RuoyuAdminApiAuthorization.SchemeName)
+                AdminAudienceAuthorization.SchemeName)
             .RequireAuthenticatedUser());
     }
 }

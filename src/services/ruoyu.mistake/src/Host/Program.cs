@@ -189,7 +189,7 @@ if (identityTrustConfigured)
         });
     // Optional Admin AppId audience scheme (shared library, IKJ8PJ failure
     // semantics): unconfigured fails closed for that audience only.
-    builder.Services.AddRuoyuAdminAudienceJwtBearer(builder.Configuration);
+    builder.Services.AddAdminAudienceJwtBearer(builder.Configuration);
 }
 
 // Kestrel has one HTTP/1 listener. Resolve the final value after Platform

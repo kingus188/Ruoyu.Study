@@ -355,7 +355,7 @@ public sealed class MistakeApiStrictAuthTests
                 services.AddDbContext<MistakeDbContext>(options => options.UseInMemoryDatabase(databaseName));
 
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, UseStaticSigningKeys);
-                services.PostConfigure<JwtBearerOptions>(RuoyuAdminApiAuthorization.SchemeName, UseStaticSigningKeys);
+                services.PostConfigure<JwtBearerOptions>(AdminAudienceAuthorization.SchemeName, UseStaticSigningKeys);
             });
         }
 

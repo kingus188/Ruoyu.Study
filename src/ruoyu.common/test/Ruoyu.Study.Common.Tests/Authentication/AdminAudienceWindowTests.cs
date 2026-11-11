@@ -61,7 +61,7 @@ public sealed class AdminAudienceWindowTests
         });
 
         var scheme = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(RuoyuAdminApiAuthorization.SchemeName);
+            .Get(AdminAudienceAuthorization.SchemeName);
 
         scheme.TokenValidationParameters.ValidAudience.Should().Be(AdminAppId);
         scheme.TokenValidationParameters.ValidIssuers.Should().Equal(Issuer);
@@ -81,7 +81,7 @@ public sealed class AdminAudienceWindowTests
         });
 
         var parameters = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(RuoyuAdminApiAuthorization.SchemeName).TokenValidationParameters.Clone();
+            .Get(AdminAudienceAuthorization.SchemeName).TokenValidationParameters.Clone();
         parameters.IssuerSigningKeys = [SigningKey];
 
         parameters.ValidAudiences.Should().Equal(AdminAppId, "user-console-app", "teacher-console-app");
@@ -106,7 +106,7 @@ public sealed class AdminAudienceWindowTests
                 : new Dictionary<string, string?> { ["IdentityService:AdminAudience"] = value });
 
             var scheme = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-                .Get(RuoyuAdminApiAuthorization.SchemeName);
+                .Get(AdminAudienceAuthorization.SchemeName);
 
             scheme.TokenValidationParameters.ValidAudience.Should().BeEmpty();
             scheme.TokenValidationParameters.ValidateAudience.Should().BeTrue();
@@ -124,7 +124,7 @@ public sealed class AdminAudienceWindowTests
         });
 
         var scheme = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(RuoyuAdminApiAuthorization.SchemeName);
+            .Get(AdminAudienceAuthorization.SchemeName);
 
         scheme.TokenValidationParameters.ValidAudience.Should().BeEmpty();
     }
@@ -139,7 +139,7 @@ public sealed class AdminAudienceWindowTests
         });
 
         var scheme = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(RuoyuAdminApiAuthorization.SchemeName);
+            .Get(AdminAudienceAuthorization.SchemeName);
 
         scheme.TokenValidationParameters.ValidAudience.Should().BeEmpty();
     }
@@ -162,7 +162,7 @@ public sealed class AdminAudienceWindowTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddRuoyuAdminAudienceJwtBearer(configuration);
+        services.AddAdminAudienceJwtBearer(configuration);
         return services.BuildServiceProvider();
     }
 

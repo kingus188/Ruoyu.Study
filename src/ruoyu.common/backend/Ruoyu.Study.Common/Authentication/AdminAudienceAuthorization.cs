@@ -10,13 +10,13 @@ namespace Ruoyu.Study.Common.Authentication;
 /// console's application (ADR-0030); a service that accepts those calls (Mistake) lists the
 /// console applications in <c>IdentityService:AdminAudience</c>.
 /// </summary>
-public static class RuoyuAdminApiAuthorization
+public static class AdminAudienceAuthorization
 {
     /// <summary>JWT Bearer scheme that validates only the configured administrator audiences.</summary>
-    public const string SchemeName = "RuoyuAdminAudience";
+    public const string SchemeName = "AdminAudience";
 }
 
-public static class RuoyuAdminAudienceJwtBearerExtensions
+public static class AdminAudienceJwtBearerExtensions
 {
     /// <summary>
     /// Registers a second JWT Bearer scheme that accepts only the application ids listed in
@@ -28,7 +28,7 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
     /// When no administrator audience is configured the scheme still exists but accepts no
     /// audience at all (fail closed); the shared audience path is unaffected.
     /// </summary>
-    public static IServiceCollection AddRuoyuAdminAudienceJwtBearer(
+    public static IServiceCollection AddAdminAudienceJwtBearer(
         this IServiceCollection services,
         IConfiguration configuration,
         Action<RuoyuJwtBearerConsumerOptions>? configureConsumer = null)
@@ -57,7 +57,7 @@ public static class RuoyuAdminAudienceJwtBearerExtensions
         var adminAudiences = identityOptions.GetAdminAudiences();
 
         services.AddAuthentication()
-            .AddJwtBearer(RuoyuAdminApiAuthorization.SchemeName, options =>
+            .AddJwtBearer(AdminAudienceAuthorization.SchemeName, options =>
             {
                 options.Authority = identityOptions.Authority.Trim().TrimEnd('/');
                 options.RequireHttpsMetadata = identityOptions.RequireHttpsMetadata;

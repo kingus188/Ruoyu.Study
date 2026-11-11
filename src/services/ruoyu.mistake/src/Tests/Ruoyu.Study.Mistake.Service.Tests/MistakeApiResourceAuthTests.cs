@@ -912,7 +912,7 @@ public sealed class MistakeApiResourceAuthTests
                 services.AddSingleton<IOssService>(new FakeOssService());
 
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, UseStaticSigningKeys);
-                services.PostConfigure<JwtBearerOptions>(Ruoyu.Study.Common.Authentication.RuoyuAdminApiAuthorization.SchemeName, UseStaticSigningKeys);
+                services.PostConfigure<JwtBearerOptions>(Ruoyu.Study.Common.Authentication.AdminAudienceAuthorization.SchemeName, UseStaticSigningKeys);
             });
         }
 
