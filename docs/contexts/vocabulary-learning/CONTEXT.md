@@ -13,7 +13,7 @@ The source of new words: one or more word books in order, each of which can be l
 _Avoid_: Book, Range
 
 **Vocabulary Notebook**:
-Each Student's single vocabulary notebook, to which the student or their English teacher manually adds meanings; meanings in it that have no Memory Card yet are learned first as new words. It is not a segment of the Plan Scope and does not count toward the plan's total word count or Learning Progress.
+Each Student's single vocabulary notebook, to which the student or their English teacher adds meanings, either by searching or from a confirmed photo of a printed word list; meanings in it that are available to learn (not pending review) and have no Memory Card yet are learned first as new words. It is not a segment of the Plan Scope and does not count toward the plan's total word count or Learning Progress.
 _Avoid_: Plan Scope, Error-prone Meaning, custom word book
 
 **Notebook Item**:
@@ -21,7 +21,7 @@ One meaning in the Vocabulary Notebook, identified by word and definition like a
 _Avoid_: Memory Card, Vocabulary Entry
 
 **Meaning Submission**:
-A meaning that is missing from the entire Lexarbor library, for which the adding student or teacher fills in the part of speech and Chinese definition and submits it for review by a Lexarbor administrator. Before review, only the student who owns that notebook can learn it; once approved it enters the Supplementary Book. If the reviewer approves it with changed text, its Notebook Item is marked as revised during review and keeps what was entered and the reviewer's note. If rejected, its Notebook Item stays in the notebook as rejected, with the reviewer's reason when one was given, and is no longer learned. The student or their English teacher can edit a rejected item and resubmit it for review.
+A meaning that is missing from the entire Lexarbor library, for which the adding student or teacher fills in the part of speech and Chinese definition and submits it for review by a Lexarbor administrator. It is not learned before it is approved; once approved it enters the Supplementary Book and the owning student learns it as a new word. If the reviewer approves it with changed text, its Notebook Item is marked as revised during review and keeps what was entered and the reviewer's note. If rejected, its Notebook Item stays in the notebook as rejected, with the reviewer's reason when one was given, and is no longer learned. The student or their English teacher can edit a rejected item and resubmit it for review.
 _Avoid_: custom word book, Mistake Item
 
 **Supplementary Book**:
