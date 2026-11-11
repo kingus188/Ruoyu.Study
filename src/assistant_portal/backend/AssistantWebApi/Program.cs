@@ -80,7 +80,9 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
 // ========== HTTP Clients (Student HTTP / Mistake HTTP) ==========
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
-builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
+builder.Services.AddMistakeHttpClient(
+    builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
+    builder.Configuration["MistakeService:ApiKey"]);
 
 // ========== AssistantDbService (Singleton, CreateScope per call) + Subject Resolver ==========
 builder.Services.AddSingleton<AssistantDbService>();

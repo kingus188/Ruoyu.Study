@@ -17,6 +17,7 @@ dotnet run
 | IdentityService__Authority | http://localhost:5002 | Identity HTTP 认证地址 |
 | StudentService__Url | http://localhost:5005 | Student Service HTTP 地址 |
 | MistakeService__Url | http://localhost:5007 | Mistake Service HTTP 地址 |
+| MistakeService__ApiKey | （空） | Emenda 产品凭据；非空时每个 Mistake 请求附加 X-Emenda-Api-Key |
 
 > 环境变量使用 `__`（双下划线）替代 JSON 中的 `:` 分隔层级。
 

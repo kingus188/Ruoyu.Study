@@ -81,6 +81,7 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 | `IdentityService__AppId` | Assistant Portal 在 Identity 注册的 AppId | （部署时获取） |
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |
 | `MistakeService__Url` | Mistake 服务地址（实际由 Consul提供） | `http://192.168.100.10:5007`（仓库假内网示例） |
+| `MistakeService__ApiKey` | Emenda 产品凭据；非空时每个 Mistake 请求附加 X-Emenda-Api-Key，空值走现行 JWT 透传 | （空） |
 | `StudentService__Url` | Student 服务地址 | `http://192.168.100.10:5005`（示例内网地址） |
 | `DocLibraryService__Url` | 规划中文档模块的下游地址；原 DocLibrary 已迁出为外部仓库 Doctheca（ADR-0012），模块未实现，此键为保留占位 | `http://192.168.100.10:5012`（历史占位示例） |
 | `QuestionBankService__Url` | 规划中题库模块的下游地址；原 QuestionBank 已迁出为外部仓库 Quaestura（ADR-0011），模块未实现，此键为保留占位 | `http://ruoyu-questionbank:5007`（历史占位，当前不可达） |
