@@ -507,6 +507,11 @@ public sealed partial class VocabularyLearningService
             .ToList();
     }
 
+    /// <summary>Cards keyed by a pending notebook item wait for approval and are not scheduled (ADR-0027).</summary>
+    private async Task<IReadOnlySet<CardKey>> ReadPausedCardKeysAsync(Guid studentId, CancellationToken cancellationToken) =>
+        _notebookSource is null ? new HashSet<CardKey>()
+            : await _notebookSource.ReadPausedCardKeysAsync(studentId, cancellationToken).ConfigureAwait(false);
+
     /// <summary>
     /// Takes the next learnable word in section order (some meaning without a card, no open new-word question) and issues all its unlearned meanings.
     /// 一个单词的未学词义同一天一起出；计数按单词（作答时结算）。
@@ -599,6 +604,25 @@ public sealed partial class VocabularyLearningService
         CancellationToken cancellationToken,
         MemoryCardState? cardState = null)
     {
+        if (bookId == VocabNotebook.SubmissionBookId)
+        {
+            // Learning waits for approval (ADR-0027): a target saved from a meaning submission continues at the
+            // approved catalog meaning; while the submission is pending, rejected or changed it gets no question.
+            var location = _notebookSource is null ? null : await _notebookSource.ResolveSubmissionCardAsync(
+                studentId, new CardKey(entry.NormalizedWord, entry.MeaningKey), entry.MeaningId, cancellationToken).ConfigureAwait(false);
+            if (location is null)
+            {
+                _logger?.LogInformation(
+                    "Vocabulary question skipped for submission {SubmissionId}: it is not approved (kind {Kind}, plan {PlanId}).",
+                    entry.MeaningId, kind, planId);
+                return null;
+            }
+
+            bookId = location.BookId;
+            entry = location.Entry;
+            unitId = null;
+        }
+
         var mode = kind == VocabQuestionKind.Review && cardState == MemoryCardState.Review
             ? VocabGenerationMode.Review : VocabGenerationMode.New;
         var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, mode);
@@ -702,6 +726,7 @@ public sealed partial class VocabularyLearningService
     {
         MemoryCardCursor? cursor = null;
         var sawDue = false;
+        var paused = await ReadPausedCardKeysAsync(studentId, cancellationToken).ConfigureAwait(false);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -711,6 +736,7 @@ public sealed partial class VocabularyLearningService
             foreach (var card in dueCards)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (paused.Contains(new CardKey(card.WordKey, card.MeaningKey))) continue;
                 var latest = await _questionRepository.FindLatestByCardKeyAsync(studentId, card.WordKey, card.MeaningKey, cancellationToken).ConfigureAwait(false);
                 if (latest is null || string.IsNullOrWhiteSpace(latest.BookId)
                     || string.IsNullOrWhiteSpace(latest.WordId) || string.IsNullOrWhiteSpace(latest.MeaningId)) continue;

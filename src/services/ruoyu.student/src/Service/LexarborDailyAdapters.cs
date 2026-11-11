@@ -150,28 +150,23 @@ public sealed class LexarborScopeEntryReader : IVocabularyScopeEntryReader
 /// VocabCatalogUnavailableException.
 /// </summary>
 /// <remarks>
-/// A pending notebook meaning (book ID VocabNotebook.SubmissionBookId, ADR-0027) uses the authenticated
-/// submission learning-question route with the submission ID; a rejected or changed submission is unavailable.
+/// A pending notebook meaning (book ID VocabNotebook.SubmissionBookId, ADR-0027) is not learned before approval, so it
+/// never reaches Lexarbor: the learning service resolves such targets to the approved meaning first, and the adapter
+/// answers null for one that slips through.
 /// </remarks>
 public sealed class LexarborQuestionGenerator : IVocabularyQuestionGenerator
 {
     private readonly ILexarborClient _client;
-    private readonly LexarborIntegrationClient? _integration;
 
-    public LexarborQuestionGenerator(ILexarborClient client, LexarborIntegrationClient? integration = null)
+    public LexarborQuestionGenerator(ILexarborClient client)
     {
         _client = client;
-        _integration = integration;
     }
 
     public Task<VocabGeneratedQuestion?> CreateAsync(VocabQuestionSpec spec, CancellationToken cancellationToken = default)
     {
         var mode = LexarborLearningQuestionReader.ModeName(spec.Mode);
-        if (spec.BookId == VocabNotebook.SubmissionBookId)
-        {
-            if (_integration is null) throw new VocabCatalogUnavailableException();
-            return _integration.CreateSubmissionQuestionAsync(spec.MeaningId, mode, cancellationToken);
-        }
+        if (spec.BookId == VocabNotebook.SubmissionBookId) return Task.FromResult<VocabGeneratedQuestion?>(null);
 
         return _client.GetLearningQuestionAsync(new LexarborLearningQuestionRequest(
             spec.WordId,

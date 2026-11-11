@@ -15,6 +15,8 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// Rejected submissions stay as rejected items with the reason, are never learned, and rank below pending and ready.
 /// A rejected item can be edited and resubmitted by either actor; the race paths on PostgreSQL are in VocabularyNotebookResubmitPostgresTests.
 /// An approval with changed text marks the ready item as revised with the entered text and the note; merges carry the mark.
+/// Learning waits for approval: a pending item is not a new word, and a card learned from one before that rule is paused
+/// until the submission is approved, then continues at the approved meaning.
 /// </summary>
 public sealed class VocabularyNotebookServiceTests : IDisposable
 {
@@ -220,11 +222,13 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         Assert.Equal((VocabNotebookActorType.Teacher, rejected.Item.AddedAt), (entry.Item.AddedBy, entry.Item.AddedAt));
         var listed = Assert.Single(await _service.ListAsync(_studentId)).Item;
         Assert.Equal((VocabNotebookItemStatus.Pending, "sub-qwzx-2"), (listed.Status, listed.SubmissionId));
-        Assert.Equal("sub-qwzx-2", Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId)).Entry.WordId);
+        Assert.Empty(await _service.ReadNewWordSourcesAsync(_studentId));
+        _catalog.Approve("sub-qwzx-2", "乱码");
+        Assert.Equal("mid-乱码", Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId)).Entry.MeaningId);
     }
 
     [Fact]
-    public async Task ResubmittingUnchangedText_CreatesANewSubmission_AndTheItemIsLearnedAgain()
+    public async Task ResubmittingUnchangedText_CreatesANewSubmission_AndTheItemIsLearnedOnceApproved()
     {
         var rejected = await RejectedAsync(Teacher, "qwzx", "n.", "乱码", "不是英文单词");
         _catalog.NextSubmissionSuffix = "-2";
@@ -239,7 +243,10 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         var listed = Assert.Single(await _service.ListAsync(_studentId)).Item;
         Assert.Equal((rejected.Id, VocabNotebookItemStatus.Pending, "sub-qwzx-2", (string?)null),
             (listed.Id, listed.Status, listed.SubmissionId, listed.ReviewComment));
-        Assert.Equal("sub-qwzx-2", Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId)).Entry.WordId);
+        Assert.Empty(await _service.ReadNewWordSourcesAsync(_studentId));
+        _catalog.Approve("sub-qwzx-2", "乱码");
+        var source = Assert.Single(await _service.ReadNewWordSourcesAsync(_studentId));
+        Assert.Equal(("book-s", "mid-乱码"), (source.BookId, source.Entry.MeaningId));
     }
 
     [Fact]
@@ -474,9 +481,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
     {
         var (learning, generator) = await LearningAsync([new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null)]);
         var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "zeal", "n.", "热情心");
-        var first = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
-        Assert.Equal(("zeal", "热情心", VocabNotebook.SubmissionBookId), (first.WordKey, first.MeaningKey, first.BookId));
-        await learning.AnswerAsync(first.Id, _studentId, first.CorrectOptionId, false, 100, Day);
+        await LegacyCardAsync(learning, pending.Item);
         var oldCard = await CardAsync("zeal");
         var attempts = await _dbContext.VocabAttempts.AsNoTracking().Select(attempt => attempt.IssuedQuestionId).ToListAsync();
         _catalog.Approve(pending.Item.SubmissionId!, "热情", "改为常用释义");
@@ -495,6 +500,8 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         await learning.GetTodayAsync(_studentId, nextDay);
         var next = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, nextDay)).Question!;
         Assert.Equal(("zeal", "热情", "book-s"), (next.WordKey, next.MeaningKey, next.BookId));
+        // The old card's key has no item any more and Lexarbor moved it to the corrected key: it gets no review.
+        Assert.Null(await _service.ResolveSubmissionCardAsync(_studentId, new CardKey("zeal", "热情心"), pending.Item.SubmissionId!));
         Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
     }
 
@@ -548,37 +555,120 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task NotebookMeanings_ComeBeforeThePlanScope_AndPendingOnesUseTheSubmission()
+    public async Task NotebookMeanings_ComeBeforeThePlanScope_AndPendingOnesWaitForApproval()
     {
         _catalog.Meanings.Add(Meaning("apple", "苹果"));
-        var scopeReader = new ScopeReader([new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null)]);
-        var generator = new Generator();
-        var planService = new VocabularyPlanService(
-            new VocabPlanRepository(_dbContext), new VocabPlanChangeRepository(_dbContext), new VocabPlanDayRepository(_dbContext),
-            new PlanScopeReader(), new UnitOfWork(_dbContext));
-        var memory = new VocabularyMemoryService(new MemoryCardRepository(_dbContext), new MemoryReviewLogRepository(_dbContext),
-            new UnitOfWork(_dbContext), Options.Create(new VocabularyFsrsOptions()));
-        var learning = new VocabularyLearningService(
-            new StudentProfileRepository(_dbContext), new VocabPlanRepository(_dbContext), new VocabPlanDayRepository(_dbContext),
-            new VocabIssuedQuestionRepository(_dbContext), new VocabAttemptRepository(_dbContext), new MemoryCardRepository(_dbContext),
-            memory, planService, scopeReader, generator, new UnitOfWork(_dbContext),
-            Options.Create(new VocabularyLearningOptions()), notebookSource: _service);
-        await planService.CreateAsync(_studentId, VocabPlanActor.AsStudent(), "book-1", null, 2);
-        await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
+        var (learning, generator) = await LearningAsync(
+            [new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null), new("wid-w3", "w3", "mid-w3", "m3", null)]);
+        var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
+        await _service.SubmitAsync(_studentId, Teacher, "zeal", null, "热情");
         await _service.AddExistingAsync(_studentId, Teacher, "apple", "mid-apple");
 
         var today = await learning.GetTodayAsync(_studentId, Day);
         var first = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
-
         Assert.Equal(2, today.NewWordsTarget);
-        Assert.Equal(("serendipity", VocabNotebook.SubmissionBookId), (first.WordKey, first.BookId));
-        Assert.Equal(VocabNotebook.SubmissionBookId, generator.Requests[0].BookId);
-        Assert.Equal(VocabGenerationMode.New, generator.Requests[0].Mode);
+        Assert.Equal(("apple", "book-1"), (first.WordKey, first.BookId));
         await learning.AnswerAsync(first.Id, _studentId, first.CorrectOptionId, false, 100, Day);
         var second = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
-        Assert.Equal(("apple", "book-1"), (second.WordKey, second.BookId));
-        Assert.DoesNotContain(generator.Requests, request => request.WordId == "wid-w1");
-        Assert.True((await _service.ListAsync(_studentId)).Single(entry => entry.Item.WordKey == "serendipity").Learned);
+        Assert.Equal(("w1", "book-1"), (second.WordKey, second.BookId));
+        await learning.AnswerAsync(second.Id, _studentId, second.CorrectOptionId, false, 100, Day);
+
+        // The Extra Learning Batch skips pending items as well.
+        var extra = (await learning.GetNextAsync(_studentId, VocabQuestionMode.Extra, Day)).Question!;
+        Assert.Equal(("w2", "book-1"), (extra.WordKey, extra.BookId));
+        await learning.AnswerAsync(extra.Id, _studentId, extra.CorrectOptionId, false, 100, Day);
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+        Assert.All((await _service.ListAsync(_studentId)).Where(entry => entry.Item.Status == VocabNotebookItemStatus.Pending),
+            entry => Assert.False(entry.Learned));
+        Assert.Equal(2, (await _service.ListAsync(_studentId)).Count(entry => entry.Item.Status == VocabNotebookItemStatus.Pending));
+
+        // Once approved, the item is the first new word of the next day, at the approved meaning.
+        _catalog.Approve(pending.Item.SubmissionId!, "意外发现");
+        var nextDay = Day.AddDays(1);
+        await learning.GetTodayAsync(_studentId, nextDay);
+        var next = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, nextDay)).Question!;
+        Assert.Equal(("serendipity", "book-s", "mid-意外发现"), (next.WordKey, next.BookId, next.MeaningId));
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+    }
+
+    [Fact]
+    public async Task ASubmissionApprovedAtOnce_IsANewWordImmediately()
+    {
+        var (learning, generator) = await LearningAsync([new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null)]);
+        _catalog.ApproveOnSubmit = true;
+
+        var entry = await _service.SubmitAsync(_studentId, Teacher, "serendipity", "n.", "意外发现");
+        var first = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
+
+        Assert.Equal(VocabNotebookItemStatus.Ready, entry.Item.Status);
+        Assert.Equal(("serendipity", "book-s", "mid-意外发现"), (first.WordKey, first.BookId, first.MeaningId));
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+    }
+
+    [Fact]
+    public async Task ACardLearnedFromAPendingItem_IsNotScheduled_UntilApproval_ThenContinuesAtTheApprovedMeaning()
+    {
+        var (learning, generator) = await LearningAsync([new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null)]);
+        var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
+        await LegacyCardAsync(learning, pending.Item);
+        var card = await CardAsync("serendipity");
+
+        var today = await learning.GetTodayAsync(_studentId, Day);
+        Assert.Equal((0, 0), (today.ReviewRequired, today.FillReviewRequired));
+        Assert.Equal("daily-reviews-completed", (await learning.GetNextAsync(_studentId, VocabQuestionMode.Review, Day)).DoneReason);
+        var learned = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
+        Assert.Equal("w1", learned.WordKey);
+        Assert.Equal(card, await CardAsync("serendipity"));
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+
+        _catalog.Approve(pending.Item.SubmissionId!, "意外发现");
+        var nextDay = Day.AddDays(1);
+        Assert.Equal(1, (await learning.GetTodayAsync(_studentId, nextDay)).ReviewRequired);
+        var review = (await learning.GetNextAsync(_studentId, VocabQuestionMode.Review, nextDay)).Question!;
+
+        Assert.Equal(("serendipity", "意外发现", "book-s", "wid-serendipity", "mid-意外发现"),
+            (review.WordKey, review.MeaningKey, review.BookId, review.WordId, review.MeaningId));
+        await learning.AnswerAsync(review.Id, _studentId, review.CorrectOptionId, false, 100, nextDay);
+        Assert.Equal(card.Reps + 1, (await CardAsync("serendipity")).Reps);
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+    }
+
+    [Fact]
+    public async Task FreeReview_SkipsAPausedCard_UntilItsSubmissionIsApproved()
+    {
+        var (learning, generator) = await LearningAsync([], withPlan: false);
+        var pending = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
+        await LegacyCardAsync(learning, pending.Item);
+
+        var paused = await learning.GetNextFreeReviewAsync(_studentId);
+        Assert.Equal((null, "no-reviewable-due-cards"), (paused.Question, paused.DoneReason));
+
+        _catalog.Approve(pending.Item.SubmissionId!, "意外发现");
+        var review = (await learning.GetNextFreeReviewAsync(_studentId)).Question!;
+
+        Assert.Equal(("serendipity", "book-s", "mid-意外发现"), (review.WordKey, review.BookId, review.MeaningId));
+        Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+    }
+
+    [Fact]
+    public async Task ACardWhoseItemWasRemoved_ContinuesOnlyAfterAnApprovalThatKeptItsKey()
+    {
+        var kept = (await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现")).Item;
+        var changed = (await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "zeal", null, "热情心")).Item;
+        await _service.RemoveAsync(_studentId, VocabNotebookActor.AsStudent(), kept.Id);
+        await _service.RemoveAsync(_studentId, VocabNotebookActor.AsStudent(), changed.Id);
+
+        Assert.Null(await _service.ResolveSubmissionCardAsync(_studentId, kept.Key, kept.SubmissionId!));
+        _catalog.Approve(kept.SubmissionId!, "意外发现");
+        _catalog.Approve(changed.SubmissionId!, "热情");
+
+        var location = await _service.ResolveSubmissionCardAsync(_studentId, kept.Key, kept.SubmissionId!);
+        Assert.Equal(("book-s", "wid-serendipity", "mid-意外发现", kept.Key),
+            (location!.BookId, location.Entry.WordId, location.Entry.MeaningId, new CardKey(location.Entry.NormalizedWord, location.Entry.MeaningKey)));
+        Assert.Null(await _service.ResolveSubmissionCardAsync(_studentId, changed.Key, changed.SubmissionId!));
+        _catalog.Unavailable = true;
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(
+            () => _service.ResolveSubmissionCardAsync(_studentId, kept.Key, kept.SubmissionId!));
     }
 
     [Fact]
@@ -587,9 +677,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         var (learning, generator) = await LearningAsync(
             [new("wid-w1", "w1", "mid-w1", "m1", null), new("wid-w2", "w2", "mid-w2", "m2", null), new("wid-w3", "w3", "mid-w3", "m3", null)]);
         var learned = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "serendipity", "n.", "意外发现");
-        var first = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
-        Assert.Equal(("serendipity", VocabNotebook.SubmissionBookId), (first.WordKey, first.BookId));
-        await learning.AnswerAsync(first.Id, _studentId, first.CorrectOptionId, false, 100, Day);
+        await LegacyCardAsync(learning, learned.Item);
         var card = await CardAsync("serendipity");
         var attempts = await _dbContext.VocabAttempts.AsNoTracking().Select(attempt => attempt.IssuedQuestionId).ToListAsync();
         var unlearned = await _service.SubmitAsync(_studentId, VocabNotebookActor.AsStudent(), "qwzx", null, "乱码");
@@ -601,12 +689,36 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         Assert.Equal(card, await CardAsync("serendipity"));
         Assert.Equal(attempts, await _dbContext.VocabAttempts.AsNoTracking().Select(attempt => attempt.IssuedQuestionId).ToListAsync());
 
-        generator.Requests.Clear();
-        var nextDay = Day.AddDays(1);
-        Assert.Equal(2, (await learning.GetTodayAsync(_studentId, nextDay)).NewWordsTarget);
-        var next = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, nextDay)).Question!;
+        Assert.Equal(2, (await learning.GetTodayAsync(_studentId, Day)).NewWordsTarget);
+        var next = (await learning.GetNextAsync(_studentId, VocabQuestionMode.New, Day)).Question!;
         Assert.Equal("book-1", next.BookId);
+        Assert.Equal("daily-reviews-completed", (await learning.GetNextAsync(_studentId, VocabQuestionMode.Review, Day)).DoneReason);
+        Assert.Equal(card, await CardAsync("serendipity"));
         Assert.DoesNotContain(generator.Requests, request => request.BookId == VocabNotebook.SubmissionBookId);
+    }
+
+    /// <summary>
+    /// A card learned from a pending submission before learning waited for approval: the answered question carries the
+    /// submission book ID and submission IDs, as the old submission route saved it. The card is made due.
+    /// </summary>
+    private async Task LegacyCardAsync(VocabularyLearningService learning, VocabNotebookItemModel item)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var options = new List<VocabQuestionOption> { new(Guid.NewGuid(), "right"), new(Guid.NewGuid(), "wrong") };
+        var question = new VocabIssuedQuestionModel
+        {
+            Id = Guid.NewGuid(), StudentId = _studentId, PlanId = null, Kind = VocabQuestionKind.New,
+            WordKey = item.WordKey, MeaningKey = item.MeaningKey, WordId = item.SubmissionId!, MeaningId = item.SubmissionId!,
+            BookId = VocabNotebook.SubmissionBookId, Direction = VocabQuestionDirection.EnglishToChinese, Prompt = item.Word,
+            Options = options, CorrectOptionId = options[0].OptionId, IssuedAt = now.AddSeconds(-5), ExpiresAt = now.AddMinutes(30),
+        };
+        await new VocabIssuedQuestionRepository(_dbContext).AddRangeAsync([question]);
+        await new UnitOfWork(_dbContext).SaveChangesAsync();
+        await learning.AnswerAsync(question.Id, _studentId, question.CorrectOptionId, false, 100, Day.AddDays(-1));
+        var card = await _dbContext.MemoryCards.SingleAsync(entry => entry.StudentId == _studentId && entry.WordKey == item.WordKey);
+        card.DueAt = now.AddDays(-1);
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
     }
 
     private async Task<(int State, int Reps, DateTimeOffset DueAt, int Version)> CardAsync(string wordKey)
@@ -615,7 +727,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
         return (card.State, card.Reps, card.DueAt, card.Version);
     }
 
-    private async Task<(VocabularyLearningService Learning, Generator Generator)> LearningAsync(List<VocabularyScopeEntry> scope)
+    private async Task<(VocabularyLearningService Learning, Generator Generator)> LearningAsync(List<VocabularyScopeEntry> scope, bool withPlan = true)
     {
         var generator = new Generator();
         var planService = new VocabularyPlanService(
@@ -628,7 +740,7 @@ public sealed class VocabularyNotebookServiceTests : IDisposable
             new VocabIssuedQuestionRepository(_dbContext), new VocabAttemptRepository(_dbContext), new MemoryCardRepository(_dbContext),
             memory, planService, new ScopeReader(scope), generator, new UnitOfWork(_dbContext),
             Options.Create(new VocabularyLearningOptions()), notebookSource: _service);
-        await planService.CreateAsync(_studentId, VocabPlanActor.AsStudent(), "book-1", null, 2);
+        if (withPlan) await planService.CreateAsync(_studentId, VocabPlanActor.AsStudent(), "book-1", null, 2);
         return (learning, generator);
     }
 

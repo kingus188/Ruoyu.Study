@@ -56,8 +56,8 @@ public sealed partial class LexarborClient : ILexarborClient
     }
 
     /// <summary>
-    /// On-demand learning question (Lexarbor POST /api/vocabulary/learning-question). Decoding is shared
-    /// with the submission route (<see cref="LexarborLearningQuestionReader"/>): only the documented
+    /// On-demand learning question (Lexarbor POST /api/vocabulary/learning-question). Decoding lives in
+    /// <see cref="LexarborLearningQuestionReader"/>: only the documented
     /// unavailable business codes return null; every other failure throws VocabCatalogUnavailableException.
     /// Correct answers in the response only flow into the saved snapshot.
     /// </summary>

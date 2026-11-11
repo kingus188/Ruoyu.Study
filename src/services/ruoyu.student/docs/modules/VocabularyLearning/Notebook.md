@@ -46,7 +46,7 @@
 | 投稿结果 | 条目 |
 |---|---|
 | 仍待审 / 查不到 | 不变 |
-| 通过且未改字（`definitionKept`） | 改为 Ready，指向补充词书里的释义，键不变，学习无缝延续 |
+| 通过且未改字（`definitionKept`） | 改为 Ready，指向补充词书里的释义，键不变；从此作为新词学习，已有的卡恢复安排复习 |
 | 通过但改了单词或释义 | 改指新键并合并到同键条目；旧卡保留为历史，不再出题. With `definitionKept = false` the ready item is also marked revised (see below) |
 | Rejected | The item becomes `rejected` and keeps its submission ID, snapshot, adder and `addedAt`; `updatedAt` changes. `reviewComment` (Lexarbor's optional reason) is stored trimmed: empty becomes null, and anything longer than 500 characters is cut to 500. A Lexarbor version without the field gives null. A rejected item is not looked up again, and its memory card and attempts stay as history |
 
@@ -63,9 +63,17 @@
 
 ## 新词来源与出题
 
-[DailyLearning](./DailyLearning.md) 的今日学习组与继续学习批次先取生词本中尚无记忆卡的词义（按加入先后），再取 Plan Scope；计划总词数与学习进度只按 Plan Scope 计算。Only ready and pending items are new-word sources; rejected items are skipped.
+[DailyLearning](./DailyLearning.md) 的今日学习组与继续学习批次先取生词本中尚无记忆卡的词义（按加入先后），再取 Plan Scope；计划总词数与学习进度只按 Plan Scope 计算。
 
-待审条目以 `bookId = "lexarbor-submission"`、`wordId = meaningId = 投稿 ID` 进入当日名单与已发题目快照。 For these questions the generator calls Lexarbor `POST /integration/meaning-submissions/{id}/learning-question` with only `{mode}` (`new` for a first question, `review` for reviews; choice distractors come from all enabled books, and review can also produce FillLetters without distractors), using the same decoding and validation as catalog questions ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)). A rejected or changed submission answers 404 `QUESTION_TARGET_NOT_FOUND` and is skipped; an undeployed route, an invalid request, 401/403 or a missing integration configuration is 503 and never skips the word.这类题目没有发音（`VOCAB_AUDIO_UNAVAILABLE`），不调用 Lexarbor。补充词书本身出题时由 Lexarbor 从其他启用词书补足干扰项。
+Learning waits for approval ([ADR-0027](../../../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md#learning-waits-for-approval)), for every way of adding:
+
+- Only ready items are new-word sources. A pending item becomes a new word once sync makes it ready, at the approved catalog meaning (the corrected meaning when review changed the text). A submission Lexarbor approves at once is ready immediately. Rejected items are never learned.
+- Student no longer calls Lexarbor `POST /integration/meaning-submissions/{id}/learning-question`; a pending word gets no questions and no pronunciation.
+- Cards learned from a pending item before this rule saved questions with `bookId = "lexarbor-submission"` and `wordId = meaningId = 投稿 ID`. While the item at the card's key is pending, the card is paused: the daily review and fill groups leave it out and free review skips it (the pending keys are read after a best-effort sync). It is not changed, so its due date and history stay as they were.
+- When such a card is up for a question, its target is resolved before generation: a ready item at the card's key gives the approved location, so the card continues and later questions are saved at that location; a pending or rejected item gives no question (a rejected item follows the rejection rule above). With no item at the key (the item was removed, or an approval with changed text moved it to a new key), Student looks the submission up through `POST /integration/meaning-submissions/lookup`: an approval whose result keeps the card's key continues at the approved location, anything else gives no question, and Lexarbor unavailable is 503 as for any question.
+- A question already issued from a submission stays answerable.
+
+## Lexarbor 集成身份
 
 ## Lexarbor 集成身份
 
@@ -79,9 +87,10 @@
 
 ## 验证
 
-- `VocabularyNotebookServiceTests`：引用、合并与教师接管、删除权限、审核结果三种同步、查询失败、校验，以及生词先于 Plan Scope 出新词、待审词走投稿出题。Rejection: the kept item and its reason (trimmed, empty, cut to 500), no further lookups, a submission shared by two students, removal rights, the merge rank, and that a rejected item is never a new word while its card and attempts stay.
+- `VocabularyNotebookServiceTests`：引用、合并与教师接管、删除权限、审核结果三种同步、查询失败、校验，以及生词先于 Plan Scope 出新词。
+  Learning waits for approval: pending items added by the student or a teacher are not new words for the learning group or the Extra Learning Batch and become the first new word after approval; a submission approved at once is a new word immediately; a card learned from a pending item is left out of the daily review groups and free review until approval, then continues at the approved meaning; a removed item's card continues only after an approval that kept its key; no request reaches Lexarbor with the submission book ID.Rejection: the kept item and its reason (trimmed, empty, cut to 500), no further lookups, a submission shared by two students, removal rights, the merge rank, and that a rejected item is never a new word while its card and attempts stay.
   Revised items: an approval with changed text marks the item with the entered text and the trimmed note (or none), a part-of-speech-only revision is marked too, and a kept approval is not; a corrected key landing on a ready, pending or rejected item takes the mark, unmarked merges keep it, and a later revision replaces it; the old card and attempts stay and the corrected meaning is a new word.
-  Resubmission: unchanged text gives a new pending submission that is learned again; approved at once becomes ready; changed text moves to a new key or merges into an existing one by the rank; either actor, with the adder and `addedAt` kept; 404/409/400 without calling Lexarbor; 503 with no change; another student's shared rejection unchanged; an item made ready while Lexarbor answered stays ready.
+  Resubmission: unchanged text gives a new pending submission that is learned once approved; approved at once becomes ready; changed text moves to a new key or merges into an existing one by the rank; either actor, with the adder and `addedAt` kept; 404/409/400 without calling Lexarbor; 503 with no change; another student's shared rejection unchanged; an item made ready while Lexarbor answered stays ready.
 - `VocabularyNotebookHttpEndpointTests`: the GET contract through the real Lexarbor integration client, with and without `reviewComment`, and `original` with the note on revised approvals (`null` otherwise). The resubmit route: actor and text validation, 404 and 409 without calling Lexarbor, the forwarded text and the returned item, and 503 with no change.
 - `VocabularyNotebookResubmitPostgresTests`: in-place and changed-key resubmissions commit on PostgreSQL; a resubmission that loses the same row to a concurrent write, or the new key to a concurrent insert, answers 409 with the winner's row intact and no duplicate.
 - `VocabularyNotebookPostgresTests`：真实 PostgreSQL 上的 CHECK、唯一键与学生级联删除；`MigrationDiscoveryPostgresTests` 覆盖迁移链，模型快照由 `TextbookListeningPostgresTests` 校验。`VocabularyNotebookRejectionMigrationPostgresTests` covers the upgrade through EF and through startup alone, a stamped table missing the column, repeated startup, unchanged pending and ready rows, and Down (refused with rejected rows, succeeds without). `VocabularyNotebookRevisionMigrationPostgresTests` covers the same for the revision migration: upgrade through EF and startup alone, a stamped table missing the columns or still holding the previous review-comment check, repeated startup, unchanged ready, pending and rejected rows with no backfill, the new checks, and Down (refused with revised rows, succeeds without). `VocabularyNotebookPostgresTests` also round-trips a revised item.

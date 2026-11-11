@@ -35,7 +35,7 @@
         <label>单词或短语<input v-model="draft.word" maxlength="100" required /></label>
         <label>词性<input v-model="draft.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
         <label>中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
-        <p class="hint">新释义要经管理员审核，审核前就可以先学；审核通过后才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
+        <p class="hint">新释义要经管理员审核，审核通过后才开始学，也才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
           <button type="submit" class="primary" :disabled="saving || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
           <button type="button" :disabled="saving" @click="showSubmit = false">取消</button>
@@ -46,9 +46,9 @@
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
       <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
         <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
-          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template></span>
+          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template></span>
           <span class="badges">
-            <span v-if="item.status === 'pending'" class="badge pending">审核中</span>
+            <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
             <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
             <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
             <span v-if="item.learned" class="badge learned">已学</span>
@@ -60,7 +60,7 @@
             <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
             <label>词性<input v-model="edit.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
             <label>中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
-            <p class="hint">修改后重新提交给管理员审核，审核前就可以先学。</p>
+            <p class="hint">修改后重新提交给管理员审核，审核通过后开始学。</p>
             <p v-if="editError" class="status error" role="alert">{{ editError }}</p>
             <div class="actions">
               <button type="submit" class="primary" :disabled="saving || !edit.word.trim() || !edit.meaning.trim()">重新提交</button>
@@ -168,11 +168,11 @@ function openSubmit() {
   showSubmit.value = true
 }
 
-async function save(body: object, success: string) {
+async function save(body: object, success: string | ((entry: Item | null) => string)) {
   saving.value = true; notice.value = ''; error.value = ''
   try {
-    await call(url('items'), { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
-    notice.value = success
+    const entry = await call<Item>(url('items'), { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+    notice.value = typeof success === 'string' ? success : success(entry ?? null)
     await load()
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : '加入失败，请重试'
@@ -186,7 +186,7 @@ const addExisting = (match: Match) => save({ word: match.word, meaningId: match.
 async function submit() {
   const word = draft.word.trim(), meaning = draft.meaning.trim()
   if (!word || !meaning) return
-  await save({ word, meaning, ...(draft.partOfSpeech.trim() ? { partOfSpeech: draft.partOfSpeech.trim() } : {}) }, `已提交「${word}」，审核前就可以先学`)
+  await save({ word, meaning, ...(draft.partOfSpeech.trim() ? { partOfSpeech: draft.partOfSpeech.trim() } : {}) }, entry => entry?.status === 'ready' ? `已提交「${word}」，已通过审核，可以开始学` : `已提交「${word}」，审核通过后开始学`)
   if (!error.value) showSubmit.value = false
 }
 
@@ -203,7 +203,7 @@ async function resubmit(item: Item) {
   try {
     const entry = await call<Item>(url(`items/${encodeURIComponent(item.id)}/resubmit`), { method: 'POST', body: JSON.stringify({ word, meaning, ...(partOfSpeech ? { partOfSpeech } : {}) }), headers: { 'Content-Type': 'application/json' } })
     editing.value = ''
-    notice.value = entry?.status === 'ready' ? `已重新提交「${word}」，已通过审核` : `已重新提交「${word}」，审核前就可以先学`
+    notice.value = entry?.status === 'ready' ? `已重新提交「${word}」，已通过审核` : `已重新提交「${word}」，审核通过后开始学`
     await load()
   } catch (failure) {
     editError.value = failure instanceof Error ? failure.message : '重新提交失败，请重试'

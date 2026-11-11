@@ -15,6 +15,8 @@ namespace Ruoyu.Study.Student.Domain.Services;
 /// A rejected submission keeps the item as Rejected with Lexarbor's reason; it is listed but never learned.
 /// 学生只能移除自己加入的条目，教师可以移除任何条目；教师再次加入同一条目时加入方改为教师。
 /// The student or a teacher may edit a rejected item and resubmit it to Lexarbor.
+/// Learning waits for approval: only ready items are new words, and a card keyed by a pending item is paused until
+/// the submission is approved.
 /// </summary>
 public sealed class VocabularyNotebookService : IVocabularyNotebookSource
 {
@@ -191,23 +193,42 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     {
         await TrySyncPendingAsync(studentId, cancellationToken).ConfigureAwait(false);
         var items = await _notebookRepository.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
-        // A rejected item has no catalog location and must not be learned.
+        // Learning waits for approval: a pending item is learned once sync makes it ready; a rejected item never is.
         return items
-            .Where(item => item.Status is VocabNotebookItemStatus.Ready or VocabNotebookItemStatus.Pending)
+            .Where(item => item.Status == VocabNotebookItemStatus.Ready)
             .OrderBy(item => item.AddedAt)
             .ThenBy(item => item.Id)
-            .Select(ToSource)
+            .Select(Location)
             .ToList();
     }
 
-    /// <summary>
-    /// 待审条目出题时以 SubmissionBookId 代替书 ID，词与词义 ID 都是投稿 ID；出题端口据此改走投稿出题。
-    /// </summary>
-    private static VocabularyPlanScopeEntry ToSource(VocabNotebookItemModel item) => item.Status == VocabNotebookItemStatus.Pending
-        ? new(VocabNotebook.SubmissionBookId, false,
-            new VocabularyScopeEntry(item.SubmissionId!, item.WordKey, item.SubmissionId!, item.MeaningKey, null))
-        : new(item.BookId!, false,
-            new VocabularyScopeEntry(item.WordId!, item.WordKey, item.MeaningId!, item.MeaningKey, null));
+    public async Task<IReadOnlySet<CardKey>> ReadPausedCardKeysAsync(Guid studentId, CancellationToken cancellationToken = default)
+    {
+        await TrySyncPendingAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var items = await _notebookRepository.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
+        return items.Where(item => item.Status == VocabNotebookItemStatus.Pending).Select(item => item.Key).ToHashSet();
+    }
+
+    public async Task<VocabularyPlanScopeEntry?> ResolveSubmissionCardAsync(
+        Guid studentId, CardKey key, string submissionId, CancellationToken cancellationToken = default)
+    {
+        var item = await _notebookRepository.FindByKeyAsync(studentId, key, cancellationToken).ConfigureAwait(false);
+        if (item is not null) return item.Status == VocabNotebookItemStatus.Ready ? Location(item) : null;
+
+        // No item for the key: it was removed, or an approval moved it to another key (the card stays as history).
+        var submission = (await _catalog.LookupAsync([submissionId], cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(found => found.Id == submissionId);
+        if (submission is not { Status: VocabSubmissionStatus.Approved }
+            || submission.ResultBookId is null || submission.ResultWordId is null || submission.ResultMeaningId is null
+            || (submission.ResultWordKey ?? submission.WordKey) != key.WordKey
+            || (submission.ResultMeaningKey ?? submission.MeaningKey) != key.MeaningKey)
+            return null;
+        return new(submission.ResultBookId, false,
+            new VocabularyScopeEntry(submission.ResultWordId, key.WordKey, submission.ResultMeaningId, key.MeaningKey, null));
+    }
+
+    private static VocabularyPlanScopeEntry Location(VocabNotebookItemModel item) => new(item.BookId!, false,
+        new VocabularyScopeEntry(item.WordId!, item.WordKey, item.MeaningId!, item.MeaningKey, null));
 
     private async Task TrySyncPendingAsync(Guid studentId, CancellationToken cancellationToken)
     {
