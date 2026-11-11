@@ -2,20 +2,11 @@
 
 ruoyu.mistake 是 Ruoyu.Study 教育平台的错题本 gRPC 微服务，负责错题记录的全生命周期管理——轮询采集学生上传的错题图片、VL 视觉语言分析、自动创建待审核错题、教师逐条审核确认/退回、审核完成后触发 OSS 图片迁移，到错题练习追踪与类型分析。本服务是错题业务域的唯一数据权威，通过轮询 ruoyu.student 获取已分类的上传记录，并通过 gRPC 对外暴露能力。
 
-> **停用说明（2026-11-07）**：下图与下文中的 Ruoyu.Admin 已按 [ADR-0030](../../../../../docs/adr/0030-portal-hosted-administration.md) 停用。管理员对 Mistake 的调用改由 User Portal 管理端（上传分配）与 Teacher Portal 管理端（错题查看与修改）发出，均携带管理员自己的访问令牌。
+> **管理端调用方（ADR-0030）**：管理员对 Mistake 的调用由 User Portal 管理端（上传分配）与 Teacher Portal 管理端（错题查看与修改）发出，均携带管理员自己的 SignaCore 访问令牌（受众为管理端应用，经 `IdentityService:AdminAudience` 校验）；原管理后台 Ruoyu.Admin 已停用。
 
 ## 系统上下文图
 
 ```
-                          ┌──────────────────┐
-                          │  Ruoyu.Admin    │
-                          │  (管理后台)       │
-                          └────────┬─────────┘
-                                   │ gRPC :5006
-                                   │ GetMistakeItemList, GetMistakeItem,
-                                   │ GetMistakeItemsByUpload, UpdateMistakeItem,
-                                   │ GetAllReferencedImagePaths
-                                   ▼
 ┌──────────────┐  轮询 gRPC  ┌──────────────────────────────┐     S3 API    ┌──────────────┐
 │              │◀────────────│                              │─────────────▶│              │
 │  ruoyu.      │  :5005      │       ruoyu.mistake          │              │  MinIO /     │
@@ -59,11 +50,11 @@ ruoyu.mistake 是 Ruoyu.Study 教育平台的错题本 gRPC 微服务，负责�
 - **调用接口**: `GetProcessingUploadRecords`（轮询）、`RemoveProcessedImages`（处理完成通知）、`CreateReturnedUploadRecord`（退回）
 - **典型用途**: Mistake 每 60 秒轮询 Student 的 Processing 状态上传记录，获取标记为 "mistake" 的图片进行 VL 分析和错题创建
 
-### Ruoyu.Admin
+### Portal 管理端（ADR-0030）
 
-- **协议**: gRPC (HTTP/2)，目标端口 5006
-- **调用接口**: `GetMistakeItemList`, `GetMistakeItem`, `GetMistakeItemsByUpload`, `UpdateMistakeItem`, `GetAllReferencedImagePaths`
-- **典型用途**: 管理后台查看/编辑错题数据；`OssAuditWorker` 调用 `GetAllReferencedImagePaths` 进行 OSS 垃圾清理审计
+- **协议**: HTTP，携带管理员自己的 SignaCore 访问令牌（受众为管理端应用，`IdentityService:AdminAudience` 校验）
+- **调用方**: User Portal 管理端（上传分配）、Teacher Portal 管理端（错题查看与修改，含仅管理员的 `PUT /api/mistakes/{id}`）
+- **典型用途**: 管理员在 Portal 管理端查看/编辑错题数据、分配上传记录；原 Ruoyu.Admin 管理后台已停用
 
 ### teacher_portal
 

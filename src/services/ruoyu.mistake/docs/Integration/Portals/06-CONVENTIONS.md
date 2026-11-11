@@ -6,7 +6,6 @@
 
 | Portal | 前缀 | 说明 |
 |--------|------|------|
-| Ruoyu.Admin | `api/admin/mistakes` | 管理端，复数名词 |
 | teacher_portal | `api/mistake` | 教师端，单数名词 |
 | user_portal | `api/mistake` | 学生端，单数名词 |
 
@@ -17,15 +16,13 @@
 | 查询列表 | GET | GET /api/mistake/list |
 | 查询详情 | GET | GET /api/mistake/{id} |
 | 创建/执行操作 | POST | POST /api/mistake/review-item |
-| 更新 | PUT | PUT /api/admin/mistakes/{id} |
+| 更新 | PUT | PUT /api/mistakes/{id}（管理端，ADR-0030） |
 | 删除 | DELETE | DELETE /api/mistake/{id} |
 
 ### 特殊路由
 
 | 路由 | Portal | 说明 |
 |------|--------|------|
-| `by-upload/{uploadId}` | admin | 按上传记录查询，使用连字符分隔 |
-| `migrate-images/{id}` | admin | 手动迁移图片，使用连字符分隔 |
 | `pending-reviews` | teacher | 待审核列表，使用连字符分隔 |
 | `review-detail/{id}` | teacher | 审核详情，使用连字符分隔 |
 | `review-item` | teacher | 审核单条，使用连字符分隔 |
@@ -57,12 +54,6 @@
 ### 业务错误响应格式
 
 各 Portal 的错误响应格式略有不同：
-
-**Ruoyu.Admin**：
-```json
-{ "message": "Failed to get mistake items" }
-```
-使用 `ErrorResponse` 对象，HTTP 状态码表示错误类型。
 
 **teacher_portal**：
 ```json
@@ -109,7 +100,6 @@ HTTP 200 + 业务字段 `Success=false`，或 HTTP 502（gRPC 不可用）。
 
 | Portal | 策略 | 实现方式 |
 |--------|------|----------|
-| Ruoyu.Admin | 无过滤 | 管理员可查看所有数据 |
 | teacher_portal | 学科过滤 | `GetTeacherSubjects()` → gRPC 请求中携带 Subjects → 内存二次过滤 |
 | user_portal | 学生ID过滤 | 必填 `studentId` 参数 + `ReviewStatus=Confirmed` 固定 |
 
@@ -137,7 +127,6 @@ HTTP 200 + 业务字段 `Success=false`，或 HTTP 502（gRPC 不可用）。
 
 | Portal | 默认页码 | 默认每页条数 | 最大每页条数 |
 |--------|----------|-------------|-------------|
-| Ruoyu.Admin | 1 | 20 | 100 |
 | teacher_portal (pending-reviews) | 1 | 10 | 50 |
 | teacher_portal (pending-items) | 1 | 20 | 100 |
 | teacher_portal (list) | 1 | 10 | 50 |
@@ -145,10 +134,10 @@ HTTP 200 + 业务字段 `Success=false`，或 HTTP 502（gRPC 不可用）。
 
 ### 参数名约定
 
-| 含义 | Ruoyu.Admin | teacher_portal | user_portal |
-|------|-------------|----------------|-------------|
-| 页码 | page | page | page |
-| 每页条数 | size | pageSize | pageSize |
+| 含义 | teacher_portal | user_portal |
+|------|----------------|-------------|
+| 页码 | page | page |
+| 每页条数 | pageSize | pageSize |
 
 ### 边界处理
 

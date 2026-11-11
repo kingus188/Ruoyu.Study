@@ -1,6 +1,6 @@
 # ruoyu.student 集成关系
 
-> **消费方迁出说明（2026-09-24）**：本文中的 `Ruoyu.Admin`（原 `admin_portal` / Admin Portal）已于 [ADR-0010](../../../../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立开源仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)。**本文件描述的端点契约仍由本仓库该服务主责**，消费方改为外部仓库；契约变更不会在该仓库产生编译错误（它持有手写镜像 DTO），因此变更时必须把 Ruoyu.Admin 视为受影响方并同步通知。 **停用说明（2026-11-07）**：Ruoyu.Admin 已按 [ADR-0030](../../../../../docs/adr/0030-portal-hosted-administration.md) 停用。本文中由它发起的管理调用改由 Portal 管理端发出（User Portal 管理端：学生档案、Account Mapping、开放学科、上传记录；Teacher Portal 管理端：错题查看与修改；Assistant Portal 管理端：助教），其余调用（如存储审计引用快照）已无调用方。
+> **历史消费方说明**：原 `Ruoyu.Admin`（Admin Portal）曾按 [ADR-0010](../../../../../docs/adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库，并已按 [ADR-0030](../../../../../docs/adr/0030-portal-hosted-administration.md) 停用：其学生档案、Account Mapping、开放学科与上传记录管理调用改由 User Portal 管理端（[AdminConsole](../../../../user_portal/docs/modules/AdminConsole.md)）发出，存储审计引用快照等其余调用已无调用方。**本文件描述的端点契约仍由本服务主责。**
 >
 > **协议描述已过期**：本文中以 gRPC 描述的交互在实际实现中已改为 HTTP/JSON，gRPC 已整体移除。这是迁出前就已存在的文档漂移，尚未逐条重新核对；当前实现事实以本服务的 `Controllers/` 与路由配置为准。
 
@@ -22,9 +22,8 @@
 
 | 对象 | 方向 | 协议/方式 | `ruoyu.student` 承担的职责 | 关键注意点 |
 |------|------|-----------|----------------------------|------------|
-| `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力；提供图片暂存（StageImage）和预签名 URL（GetPresignedUrl） | portal 负责用户会话，student 不负责登录 |
+| `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力；提供图片暂存（StageImage）和预签名 URL（GetPresignedUrl）；登录页激励语（见下）；管理端（`/console/`，ADR-0030）经 `ConsoleStudentClient` 调用学生档案、Account Mapping、开放学科与上传记录管理接口 | portal 负责用户会话，student 不负责登录 |
 | `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据；提供预签名 URL（GetPresignedUrl） | teacher 侧展示与审核不归 student |
-| `Ruoyu.Admin` | 上游 -> student | gRPC | 提供学生档案、开放学科、上传记录的后台管理能力 | 后台用户名展示等通常由 portal/Identity 补齐 |
 | `SignaCore` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
 | `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
 | `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用；调用 MigrateImagesToMistake 迁移图片 | 调用失败要容错，避免影响整体审核完成 |
@@ -37,7 +36,7 @@
 
 ## 主要 gRPC 边界
 
-### 1. Portal -> StudentManagementGrpcService（管理端服务：仅供 Ruoyu.Admin 调用）
+### 1. Portal -> StudentManagementGrpcService（管理端服务：面向 Portal 管理端）
 
 典型能力：
 
@@ -52,7 +51,7 @@
 
 - Portal 负责把当前登录账户上下文转换成业务操作
 - `student` 只处理学生域数据，不处理浏览器登录态
-- 本服务仅供 Ruoyu.Admin 调用，不面向终端用户
+- 本服务仅供 Portal 管理端（User Portal 管理端，ADR-0030；原消费方 Ruoyu.Admin 已停用）调用，不面向终端用户
 
 ### 2. Portal -> StudentLearningGrpcService（学习端服务：面向 user_portal、teacher_portal 和 mistake 服务）
 

@@ -91,7 +91,7 @@ Teacher    Portal     Mistake    Student     OSS
 
 ## 4. 后台维护学生主数据
 
-适用场景：`Ruoyu.Admin`
+适用场景：User Portal 管理端（`/console/`，ADR-0030；原 Ruoyu.Admin 已停用）
 
 ```text
 Admin     Portal     Identity    Student

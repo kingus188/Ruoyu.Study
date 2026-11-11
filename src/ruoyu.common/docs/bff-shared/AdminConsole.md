@@ -4,7 +4,7 @@
 
 ## Sign-in
 
-The official package `SignaCore.Client.AspNetCore` 0.1.22 owns the protocol, as it does for Lexarbor and Ruoyu.Admin: authorization code + PKCE S256, a hardened callback, server-side code redemption, a server-side ticket store, pending state, prepared logout and antiforgery. The library adds only Ruoyu's rules:
+The official package `SignaCore.Client.AspNetCore` 0.1.22 owns the protocol, as it does for Lexarbor: authorization code + PKCE S256, a hardened callback, server-side code redemption, a server-side ticket store, pending state, prepared logout and antiforgery. The library adds only Ruoyu's rules:
 
 - **Administrators only.** A pre-sign-in gate admits a subject only when its validated SignaCore access token carries `role=admin` (exact match; the `role` claim or the mapped role URI; `AdminConsole:RequiredRole` can rename it). Anyone else returns to the console page with `authError=denied` and gets no session or cookie. A session cannot outlive the access token, so a role removed in SignaCore takes effect at the next sign-in at the latest. There is no account allowlist; the separate network allowlist below is required.
 - **Lands on the console page.** A `returnUrl` other than the Portal's landing path answers `authError=sign_in_failed`. A start without any `returnUrl` lands on the package's fixed default `/`; the console page always sends its own path.

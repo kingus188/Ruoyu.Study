@@ -11,7 +11,7 @@
 ```text
 user_portal ------\
 teacher_portal -----> ruoyu.student -----> ruoyu.mistake
-Ruoyu.Admin -----/     |       |                |
+                       |       |                |
                         |       |                v
                         |       |          PostgreSQL
                         |       |
@@ -46,10 +46,10 @@ Ruoyu.Admin -----/     |       |                |
   - 登录后确定当前教师可见的学生
   - 错题审核链路中回看上传来源
 
-### Ruoyu.Admin
+### user_portal 管理端（Portal 管理端，ADR-0030）
 
-- 通过 `StudentManagementGrpcService` 管理学生档案、Identity 账户绑定、开放学科
-- 通过 `StudentLearningGrpcService` 管理 OSS 上传记录与学生侧图片容器
+- 原由已停用的 Ruoyu.Admin 发起的管理调用，现由 User Portal 管理端（`/console/`）发出
+- 通过管理端接口维护学生档案、Identity 账户绑定、开放学科与上传记录
 - 典型用途：
   - 创建和维护学生资料
   - 查看上传记录

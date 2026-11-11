@@ -24,7 +24,7 @@ Teaching Staff owns the assistant records in `ruoyu_assistant`.
 | `DELETE /assistant/api/console/assistants/{userId}` | Revokes the assistant role. `DELETE …/assistants/by-phone/{phone}` removes only a legacy assistant with no account linked (`409 linked_assistant` otherwise). |
 | `GET /assistant/api/console/subjects` | The nine subjects. |
 
-Teacher and assistant roles are meant to be exclusive ([assistant_accounts](../database/tables/assistant_accounts.md)); that cross-Portal check is not implemented yet, here or in Ruoyu.Admin, so the console does not enforce it either.
+Teacher and assistant roles are meant to be exclusive ([assistant_accounts](../database/tables/assistant_accounts.md)); that cross-Portal check is not implemented yet, so the console does not enforce it either.
 
 ## Login quotes
 

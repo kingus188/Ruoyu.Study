@@ -2,7 +2,7 @@
 
 路径：`src/ruoyu.common/frontend/shared/`
 
-引用方：user_portal、teacher_portal、assistant_portal（Ruoyu.Admin 使用 Element Plus，不参与手写 CSS 共享）
+引用方：user_portal、teacher_portal、assistant_portal
 
 
 ## Ink & Paper 设计系统（2026-10）

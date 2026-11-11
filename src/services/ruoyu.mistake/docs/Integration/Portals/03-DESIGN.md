@@ -11,41 +11,38 @@
 │  UpdateMistakeItem   ReviewMistakeItem  DeleteMistakeItem            │
 │  AddMistakeItem      CompleteUploadReview                            │
 │  GetPendingReviewUploads  GetAllReferencedImagePaths                 │
-└──────────┬───────────────────┬───────────────────┬──────────────────┘
-           │                   │                   │
-           │ gRPC              │ gRPC              │ gRPC
-           ▼                   ▼                   ▼
-┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-│  Ruoyu.Admin    │ │  teacher_portal  │ │  user_portal     │
-│                  │ │                  │ │                  │
-│ MistakeController│ │ MistakeController│ │ MistakeController│
-│ OssAuditWorker   │ │                  │ │                  │
-└────────┬─────────┘ └────────┬─────────┘ └──────────────────┘
-         │                    │
-         │ gRPC               │ gRPC
-         ▼                    ▼
+└──────────────────────┬──────────────────┬──────────────────┘
+                       │                  │
+                       │ gRPC             │ gRPC
+                       ▼                  ▼
 ┌──────────────────┐ ┌──────────────────┐
-│ Student          │ │ Student          │
-│ ManagementGrpc   │ │ LearningGrpc     │
-│ (GetStudentAsync)│ │ (MarkUpload...   │
-│                  │ │  DeleteUpload...) │
-└──────────────────┘ └──────────────────┘
+│  teacher_portal  │ │  user_portal     │
+│                  │ │                  │
+│ MistakeController│ │ MistakeController│
+└────────┬─────────┘ └──────────────────┘
+         │
+         │ gRPC
+         ▼
+┌──────────────────┐
+│ Student          │
+│ LearningGrpc     │
+│ (MarkUpload...   │
+│  DeleteUpload...) │
+└──────────────────┘
 ```
 
 ## 各 Portal 的 gRPC 调用矩阵
 
-| gRPC 方法 | Ruoyu.Admin | teacher_portal | user_portal |
-|-----------|:---:|:---:|:---:|
-| GetMistakeItemList | ✅ | ✅ | ✅ |
-| GetMistakeItem | ✅ | ✅ | ✅ |
-| GetMistakeItemsByUpload | ✅ | ✅ | — |
-| UpdateMistakeItem | ✅ | — | — |
-| ReviewMistakeItem | — | ✅ | — |
-| DeleteMistakeItem | — | ✅ | ✅ |
-| AddMistakeItem | — | ✅ | — |
-| CompleteUploadReview | — | ✅ | — |
-| GetPendingReviewUploads | — | ✅ | — |
-| GetAllReferencedImagePaths | ✅(OssAudit) | — | — |
+| gRPC 方法 | teacher_portal | user_portal |
+|-----------|:---:|:---:|
+| GetMistakeItemList | ✅ | ✅ |
+| GetMistakeItem | ✅ | ✅ |
+| GetMistakeItemsByUpload | ✅ | — |
+| ReviewMistakeItem | ✅ | — |
+| DeleteMistakeItem | ✅ | ✅ |
+| AddMistakeItem | ✅ | — |
+| CompleteUploadReview | ✅ | — |
+| GetPendingReviewUploads | ✅ | — |
 
 ## teacher_portal 审核流程设计
 
@@ -150,11 +147,6 @@ ReturnMistake(id, studentId, returnReason)
 - `ReviewStatus` 固定为 `Confirmed`，学生只能看到已确认的错题
 - 删除操作增加状态校验：`Confirmed` 状态不允许删除
 
-### Ruoyu.Admin 无过滤
-
-- 管理员可查看所有数据
-- 所有筛选参数均为可选
-
 ## Portal 层额外行为总结
 
 ### 退回后清理链
@@ -172,9 +164,3 @@ ReturnMistake(id, studentId, returnReason)
 | 1 | — | `GetMistakeItemsByUpload(sourceUploadId)` | 记录日志，跳过 |
 | 2 | pendingCount == 0 且 totalItems > 0 | `CompleteUploadReview(sourceUploadId, reviewerId)` | 记录日志，跳过 |
 | 3 | CompleteUploadReview 成功且含 StudentId | `DeleteUploadRecordAfterReview(recordId, studentId)` | 仅记录日志 |
-
-### Ruoyu.Admin 学生姓名补充
-
-- 每次查询错题后，提取所有不重复的 `studentId`
-- 逐个调用 `GetStudentAsync(studentId)` 获取学生姓名
-- 调用失败时降级为使用 `studentId` 作为显示名

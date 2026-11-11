@@ -64,7 +64,7 @@
 | 依赖方 | 关系 | 说明 |
 |--------|------|------|
 | SignaCore | 逻辑依赖 | student 持有 identity_account_id 引用，不调用 Identity API |
-| user_portal / teacher_portal / Ruoyu.Admin | 上游调用方 | 通过 gRPC 调用 student 服务 |
+| user_portal / teacher_portal（含管理端，ADR-0030） | 上游调用方 | 通过 gRPC 调用 student 服务 |
 | ruoyu.mistake | 双向交互 | student 提交错题，mistake 回调清理图片 |
 | ruoyu.homework | 下游调用 | student 分发作业条目 |
 | OSS / SeaweedFS | 基础设施 | 图片存储 |

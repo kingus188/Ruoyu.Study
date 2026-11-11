@@ -106,10 +106,10 @@
 
 ### AC-FR-12：鉴权边界（关键约束）
 
-- **Given** Ruoyu.Admin BFF
-- **When** 扫描 `api/admin/mistake/{id}/reanalyze` 路由
-- **Then** **不**存在该路由（admin **不可**调用此功能）
-- **And** 不存在 `api/admin/mistake/reanalyze/jobs`、`api/admin/mistake/reanalyze/active-jobs`
+- **Given** Portal 管理端（ADR-0030；原 Ruoyu.Admin 已停用，`api/admin/*` 路由已删除）
+- **When** 检查管理端能力面
+- **Then** **不**存在错题 AI 重新分析入口（管理端**不可**调用此功能）
+- **And** 不存在 `api/admin/mistake/{id}/reanalyze`、`api/admin/mistake/reanalyze/jobs`、`api/admin/mistake/reanalyze/active-jobs`
 - **Given** teacher_portal BFF
 - **When** 扫描 `api/mistake` 路径
 - **Then** 存在以下 3 个路由：

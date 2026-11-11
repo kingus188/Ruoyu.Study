@@ -1,36 +1,5 @@
 # Mistake 与 Portals 集成 — 任务清单
 
-## Ruoyu.Admin 集成
-
-### HTTP 客户端注册
-- [ ] 配置 `MistakeService:Url` = `http://localhost:5007`
-- [ ] 注册 `IMistakeHttpClient` 到 DI（AddMistakeHttpClient）
-- [ ] 注册 `IStudentHttpClient` 到 DI（AddStudentHttpClient）
-
-### MistakeController
-- [ ] GET /api/admin/mistakes — 分页查询错题列表
-- [ ] GET /api/admin/mistakes/{id} — 查询单条错题
-- [ ] GET /api/admin/mistakes/by-upload/{uploadId} — 按上传记录查询
-- [ ] PUT /api/admin/mistakes/{id} — 更新错题
-- [ ] POST /api/admin/mistakes/migrate-images/{id} — 手动迁移图片
-
-### 学生姓名补充
-- [ ] 列表查询中批量获取学生姓名（去重 studentId 后逐个调用 GetStudentAsync）
-- [ ] 单条查询中获取学生姓名
-- [ ] GetStudentAsync 失败时降级为显示 studentId
-
-### 图片迁移
-- [ ] 筛选 uploads/ 前缀的图片路径
-- [ ] 逐个执行 CopyObjectAsync + DeleteAsync
-- [ ] pathMapping 缓存避免重复迁移
-- [ ] 迁移后调用 UpdateMistakeItem 更新路径
-- [ ] 单个图片迁移失败时中断并返回错误
-
-### OssAuditWorker
-- [ ] 调用 GetAllReferencedImagePaths 获取错题引用路径
-- [ ] 与 Student 引用路径交叉比对
-- [ ] 识别僵尸对象
-
 ## teacher_portal 集成
 
 ### HTTP 客户端注册
