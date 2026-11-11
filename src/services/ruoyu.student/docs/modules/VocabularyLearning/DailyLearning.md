@@ -68,8 +68,9 @@ exists; concurrent card updates can change it. Lifecycle authority remains ADR-0
 
 **Question generation** ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)):
 Student asks Lexarbor for one question at a time and Lexarbor chooses the type. Catalog targets use
-`POST /api/vocabulary/learning-question` with `{wordId,bookId,meaningId,mode,unitId,sameEntryKind:true}`;
-pending notebook submissions use the authenticated submission route (see [Notebook](./Notebook.md)).
+`POST /api/vocabulary/learning-question` with `{wordId,bookId,meaningId,mode,unitId,sameEntryKind:true}`.
+Pending notebook submissions get no questions; a target saved from a submission before learning waited for
+approval is resolved to the approved catalog meaning first (see [Notebook](./Notebook.md#新词来源与出题)).
 New and extra-set words send `mode:"new"`, and Lexarbor only returns EnglishToChinese for them. A
 review (daily review group, learning-group fill reviews requested in UI mode `new`, and free review)
 sends `mode:"review"` only when the card is in the FSRS Review state; Lexarbor then draws uniformly
@@ -159,8 +160,14 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
   Section（无/其他、A、B）、Lexarbor 返回顺序；同一词条在最早范围单元有多个位置时取最低 Section 档位，整书范围未分配单元的词条排最后。
   同一卡键出现在多个书段时只保留第一个书段的词条；新词题使用该词条所在书段的 bookId，书段限定单元时携带 unitId。
 - **生词本优先（[ADR-0027](../../../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）**：今日学习组与继续学习批次的新词来源先是
-  [生词本](./Notebook.md)条目（按加入先后），再是上述 Plan Scope 顺序，同卡键只保留第一次；`new_words_exhausted` 表示两者都已没有可学新词。
-  `total_words` 与学习进度仍只按 Plan Scope 计算。待审生词的题目快照以 `bookId = "lexarbor-submission"` 记录，出题改走 Lexarbor 投稿出题，没有发音。
+  [生词本](./Notebook.md)里已可学（ready）的条目（按加入先后），再是上述 Plan Scope 顺序，同卡键只保留第一次；`new_words_exhausted` 表示两者都已没有可学新词。
+  `total_words` 与学习进度仍只按 Plan Scope 计算。Learning waits for approval: a pending item is not a new word until
+  Lexarbor approves it and sync makes it ready, and a rejected item never is.
+- **Paused cards**: a memory card keyed by a pending notebook item (learned from it before learning waited for
+  approval) is left out of the independent review group and the fill group when the day's lists are frozen, and free
+  review skips it. Once the submission is approved it is scheduled again and its questions use the approved catalog
+  meaning. `review.allDue` and the free-review due count still include it; free review answers
+  `no-reviewable-due-cards` when only such cards are due.
 - **在途新词**：冻结每日或加学名单前先跳过其他计划占用的待答新词，再顺延选择后续可学词以补足目标；本计划的待答新词可直接恢复。暂被占用的词不代表范围已学完，不据此永久标记耗尽。同一单词不会在一天内既作新词又作复习：冻结当日名单时，任何计划中仍有待答新词或加学题的单词不进入独立复习组和补位组；加学批次选词跳过当日独立复习组与补位组里的单词。
 - **固定任务存储**：`vocab_plan_day.daily_tasks` 保存所选新词卡键与词库定位快照、实际新词要求、补位卡键及已完成键、已计数新词和已签发题目 ID。`due_in_scope` / `reviewed_in_scope` 改为独立复习组，展示计数按不同 wordKey，全部所选词义作答后该词才完成。跨组按 wordKey 去重；全量到期查询使用游标分页，先过滤范围再选词，没有全学生前500张卡的截断。
 - **Daily check-in**: follows the two groups in ADR-0019 "持续计划". Fill reviews remain kind=Review, are requested like every review (choice-only until the card graduates, then Lexarbor picks the type) and update the existing memory card; they only advance fill progress, never new_words_learned or new-word statistics. Regular review only serves the day's independent review group and does not keep clearing the backlog after it; mode=new serves new words first, then fill reviews. Days already checked in keep their lists; an unchecked older day keeps its real progress on first access and then builds lists by the new rules, and a reviewed card counts for both the independent and the fill group. When the catalog fails on the answer path of an old question, conversion is deferred and old progress kept; an incomplete new list is never saved.
@@ -233,10 +240,13 @@ Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配�
 - Issuance: `Tests/Vocabulary/VocabularyQuestionIssuanceTests.cs` uses real PostgreSQL and controlled Lexarbor HTTP for the exact review-mode request, saving each provider type as received, pending reuse and judging without another request, no-write provider failures, invalid responses and cancellation, and pre-upgrade questions that survive repeated startup and are judged while Lexarbor is down. Request modes for new, extra, daily review and fill reviews are covered in `VocabularyLearningServiceTests`; `VocabularyLearningServiceTests.Spelling.cs` covers choice-only reviews before graduation, the review-mode fallback, and keeping one word out of review and new learning on the same day, and `ReviewOfACardStillLearningAsksForAChoiceQuestion` checks the new-mode request over real HTTP.
 - HTTP 契约（Kestrel）：`Tests/Vocabulary/VocabularyLearningHttpEndpointTests.cs`
   （出题响应不含对错字段的序列化断言、参数校验、404/409/410/503 信封）。
-- Lexarbor clients and adapter (fake HTTP): `Tests/Vocabulary/LexarborQuestionClientTests.cs` covers the
-  exact catalog and submission requests, every current response shape, the business codes that may skip a
-  target, every other status or code, contract violations, timeouts, cancellation and integration
-  configuration through both clients, without leaking response bodies; it also covers the IKKT3Y scope order.
+- Lexarbor client and adapter (fake HTTP): `Tests/Vocabulary/LexarborQuestionClientTests.cs` covers the
+  exact catalog request, every current response shape, the business codes that may skip a target, every
+  other status or code, contract violations, timeouts, cancellation and an unconfigured catalog, without
+  leaking response bodies, and that a pending submission target is never sent to Lexarbor; it also covers the
+  IKKT3Y scope order.
+- Notebook sources and paused cards: `Tests/Vocabulary/VocabularyNotebookServiceTests.cs` (see
+  [Notebook](./Notebook.md#验证)).
 - PostgreSQL：`Tests/VocabularyDailyPostgresTests.cs`（并发作答只评分一次、并发生成单行、
   级联删除）、`Tests/VocabularyDailyMigrationPostgresTests.cs`（迁移三形态 + Down 只删新表）。
 - 需要环境变量 `STUDENT_SCAN_TEST_CONNECTION`（与其他 Student PostgreSQL 套件相同的专用

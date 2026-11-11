@@ -7,7 +7,7 @@ using Ruoyu.Study.Student.Domain.Services;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Strict decoding shared by both Lexarbor learning-question routes (catalog and submission).
+/// Strict decoding of the Lexarbor learning-question route (POST /api/vocabulary/learning-question).
 /// Only 404 QUESTION_TARGET_NOT_FOUND and 422 QUESTION_SOURCE_UNAVAILABLE/QUESTION_UNAVAILABLE with
 /// success=false mean "unavailable" (null). Every other status or code, an unreadable envelope and any
 /// response that breaks the provider contract throws VocabCatalogUnavailableException. Response bodies

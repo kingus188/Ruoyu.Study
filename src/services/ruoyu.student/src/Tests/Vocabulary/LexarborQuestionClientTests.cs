@@ -1,8 +1,6 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
@@ -13,17 +11,15 @@ using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
 namespace Ruoyu.Study.Student.Domain.Tests;
 
 /// <summary>
-/// Lexarbor learning-question clients and adapter over fake HTTP (IKS4TY): the exact outgoing target and
-/// mode for the catalog and submission routes, decoding of every current union shape, strict business-code
-/// handling shared by both routes, contract validation of new responses, and failure/cancellation mapping
-/// without leaking response bodies. Also the IKKT3Y ordering of the scope entry reader.
+/// Lexarbor learning-question client and adapter over fake HTTP (IKS4TY): the exact outgoing target and
+/// mode, decoding of every current union shape, strict business-code handling, contract validation of new
+/// responses, and failure/cancellation mapping without leaking response bodies. A pending submission target is
+/// never sent to Lexarbor (ADR-0027, learning waits for approval). Also the IKKT3Y ordering of the scope entry reader.
 /// </summary>
 public sealed class LexarborQuestionClientTests
 {
     private const string BaseUrl = "http://lexarbor-test";
     private const string Secret = "secret-diagnostic-payload";
-
-    public enum Route { Catalog, Submission }
 
     private static string Envelope(object data) => JsonSerializer.Serialize(new { success = true, data });
 
@@ -50,19 +46,16 @@ public sealed class LexarborQuestionClientTests
         answerWord = "Explode",
     };
 
-    private static VocabQuestionSpec Spec(Route route, VocabGenerationMode mode, string? unitId = null) => route == Route.Catalog
-        ? new VocabQuestionSpec("word-1", "book-1", "meaning-1", unitId, mode)
-        : new VocabQuestionSpec("submission-1", VocabNotebook.SubmissionBookId, "submission-1", null, mode);
+    private static VocabQuestionSpec Spec(VocabGenerationMode mode, string? unitId = null) =>
+        new("word-1", "book-1", "meaning-1", unitId, mode);
 
-    private static async Task<VocabGeneratedQuestion?> RunAsync(Route route, VocabGenerationMode mode, Lexarbor handler,
+    private static Task<VocabGeneratedQuestion?> RunAsync(VocabGenerationMode mode, Lexarbor handler,
         string? unitId = null, CancellationToken cancellationToken = default)
     {
-        await using var keys = await IntegrationKeys.CreateAsync();
         var generator = new LexarborQuestionGenerator(
             new LexarborClient(new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(500) },
-                Options.Create(new LexarborOptions { BaseUrl = BaseUrl })),
-            new LexarborIntegrationClient(handler, keys.Options));
-        return await generator.CreateAsync(Spec(route, mode, unitId), cancellationToken);
+                Options.Create(new LexarborOptions { BaseUrl = BaseUrl })));
+        return generator.CreateAsync(Spec(mode, unitId), cancellationToken);
     }
 
     [Theory]
@@ -73,7 +66,7 @@ public sealed class LexarborQuestionClientTests
     {
         var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
 
-        await RunAsync(Route.Catalog, mode, handler, unitId);
+        await RunAsync(mode, handler, unitId);
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal($"{BaseUrl}/api/vocabulary/learning-question", request.Uri);
@@ -91,35 +84,14 @@ public sealed class LexarborQuestionClientTests
     }
 
     [Theory]
-    [InlineData(VocabGenerationMode.New)]
-    [InlineData(VocabGenerationMode.Review)]
-    public async Task SubmissionRequestCarriesOnlyTheMode(VocabGenerationMode mode)
-    {
-        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
-
-        await RunAsync(Route.Submission, mode, handler);
-
-        var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://lexarbor.test/integration/meaning-submissions/submission-1/learning-question", request.Uri);
-        Assert.Equal("POST", request.Method);
-        using var body = JsonDocument.Parse(request.Body!);
-        Assert.Equal(["mode"], body.RootElement.EnumerateObject().Select(x => x.Name));
-        Assert.Equal(mode == VocabGenerationMode.New ? "new" : "review", body.RootElement.GetProperty("mode").GetString());
-    }
-
-    [Theory]
-    [InlineData(Route.Catalog, VocabGenerationMode.New, "EnglishToChinese")]
-    [InlineData(Route.Catalog, VocabGenerationMode.Review, "EnglishToChinese")]
-    [InlineData(Route.Catalog, VocabGenerationMode.Review, "ChineseToEnglish")]
-    [InlineData(Route.Catalog, VocabGenerationMode.Review, "FillLetters")]
-    [InlineData(Route.Submission, VocabGenerationMode.New, "EnglishToChinese")]
-    [InlineData(Route.Submission, VocabGenerationMode.Review, "EnglishToChinese")]
-    [InlineData(Route.Submission, VocabGenerationMode.Review, "ChineseToEnglish")]
-    [InlineData(Route.Submission, VocabGenerationMode.Review, "FillLetters")]
-    public async Task EverySupportedTypeIsDecodedAsReceived(Route route, VocabGenerationMode mode, string type)
+    [InlineData(VocabGenerationMode.New, "EnglishToChinese")]
+    [InlineData(VocabGenerationMode.Review, "EnglishToChinese")]
+    [InlineData(VocabGenerationMode.Review, "ChineseToEnglish")]
+    [InlineData(VocabGenerationMode.Review, "FillLetters")]
+    public async Task EverySupportedTypeIsDecodedAsReceived(VocabGenerationMode mode, string type)
     {
         var data = type == "FillLetters" ? Fill() : Choice(type, type == "EnglishToChinese" ? "Explode" : "爆炸");
-        var question = await RunAsync(route, mode, new Lexarbor(HttpStatusCode.OK, Envelope(data)));
+        var question = await RunAsync(mode, new Lexarbor(HttpStatusCode.OK, Envelope(data)));
 
         Assert.NotNull(question);
         Assert.Equal(Enum.Parse<VocabQuestionDirection>(type), question.Direction);
@@ -137,37 +109,32 @@ public sealed class LexarborQuestionClientTests
         Assert.Equal([false, true, false, false], question.Options.Select(option => option.IsCorrect));
     }
 
-    [Theory]
-    [InlineData(Route.Catalog)]
-    [InlineData(Route.Submission)]
-    public async Task UnicodeScalarPatternIsKeptExactly(Route route)
+    [Fact]
+    public async Task UnicodeScalarPatternIsKeptExactly()
     {
         var data = new { type = "FillLetters", prompt = "测试", pattern = new[] { "𐐀", null, "-", "É", null }, answerWord = "𐐀𐐁-Éa" };
 
-        var question = await RunAsync(route, VocabGenerationMode.Review, new Lexarbor(HttpStatusCode.OK, Envelope(data)));
+        var question = await RunAsync(VocabGenerationMode.Review, new Lexarbor(HttpStatusCode.OK, Envelope(data)));
 
         Assert.Equal(["𐐀", null, "-", "É", null], question!.Pattern!);
         Assert.Equal("𐐀𐐁-Éa", question.AnswerWord);
     }
 
     [Theory]
-    [InlineData(Route.Catalog, 404, "QUESTION_TARGET_NOT_FOUND")]
-    [InlineData(Route.Catalog, 422, "QUESTION_SOURCE_UNAVAILABLE")]
-    [InlineData(Route.Catalog, 422, "QUESTION_UNAVAILABLE")]
-    [InlineData(Route.Submission, 404, "QUESTION_TARGET_NOT_FOUND")]
-    [InlineData(Route.Submission, 422, "QUESTION_SOURCE_UNAVAILABLE")]
-    [InlineData(Route.Submission, 422, "QUESTION_UNAVAILABLE")]
-    public async Task OnlyExplicitBusinessUnavailabilityReturnsNull(Route route, int status, string code)
+    [InlineData(404, "QUESTION_TARGET_NOT_FOUND")]
+    [InlineData(422, "QUESTION_SOURCE_UNAVAILABLE")]
+    [InlineData(422, "QUESTION_UNAVAILABLE")]
+    public async Task OnlyExplicitBusinessUnavailabilityReturnsNull(int status, string code)
     {
         var handler = new Lexarbor((HttpStatusCode)status, Failure(code));
 
-        Assert.Null(await RunAsync(route, VocabGenerationMode.Review, handler));
+        Assert.Null(await RunAsync(VocabGenerationMode.Review, handler));
         Assert.Single(handler.Requests);
     }
 
-    public static TheoryData<Route, int, string> NonBusinessFailures()
+    public static TheoryData<int, string> NonBusinessFailures()
     {
-        var data = new TheoryData<Route, int, string>();
+        var data = new TheoryData<int, string>();
         string[] failures =
         [
             "404|{}",
@@ -198,30 +165,29 @@ public sealed class LexarborQuestionClientTests
             "200|not json " + Secret,
             "204|",
         ];
-        foreach (var route in new[] { Route.Catalog, Route.Submission })
-            foreach (var failure in failures)
-            {
-                var parts = failure.Split('|', 2);
-                data.Add(route, int.Parse(parts[0]), parts[1]);
-            }
+        foreach (var failure in failures)
+        {
+            var parts = failure.Split('|', 2);
+            data.Add(int.Parse(parts[0]), parts[1]);
+        }
         return data;
     }
 
     [Theory]
     [MemberData(nameof(NonBusinessFailures))]
-    public async Task EveryOtherStatusOrCodeIsCatalogUnavailableWithoutLeakingTheBody(Route route, int status, string body)
+    public async Task EveryOtherStatusOrCodeIsCatalogUnavailableWithoutLeakingTheBody(int status, string body)
     {
         var handler = new Lexarbor((HttpStatusCode)status, body);
 
-        var error = await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(route, VocabGenerationMode.Review, handler));
+        var error = await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(VocabGenerationMode.Review, handler));
 
         Assert.DoesNotContain(Secret, error.Message, StringComparison.Ordinal);
         Assert.Single(handler.Requests);
     }
 
-    public static TheoryData<Route, VocabGenerationMode, string> InvalidData()
+    public static TheoryData<VocabGenerationMode, string> InvalidData()
     {
-        var data = new TheoryData<Route, VocabGenerationMode, string>();
+        var data = new TheoryData<VocabGenerationMode, string>();
         const string options = "[{\"text\":\"a\",\"isCorrect\":true},{\"text\":\"b\",\"isCorrect\":false},{\"text\":\"c\",\"isCorrect\":false},{\"text\":\"d\",\"isCorrect\":false}]";
         (VocabGenerationMode Mode, string Data)[] cases =
         [
@@ -268,28 +234,25 @@ public sealed class LexarborQuestionClientTests
             // Data must be one object.
             (VocabGenerationMode.Review, "[]"),
         ];
-        foreach (var route in new[] { Route.Catalog, Route.Submission })
-            foreach (var (mode, json) in cases)
-                data.Add(route, mode, json);
+        foreach (var (mode, json) in cases)
+            data.Add(mode, json);
         return data;
     }
 
     [Theory]
     [MemberData(nameof(InvalidData))]
-    public async Task ResponsesBreakingTheContractAreCatalogUnavailable(Route route, VocabGenerationMode mode, string dataJson)
+    public async Task ResponsesBreakingTheContractAreCatalogUnavailable(VocabGenerationMode mode, string dataJson)
     {
         var handler = new Lexarbor(HttpStatusCode.OK, "{\"success\":true,\"data\":" + dataJson + "}");
 
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(route, mode, handler));
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(mode, handler));
         Assert.Single(handler.Requests);
     }
 
     [Theory]
-    [InlineData(Route.Catalog, "timeout")]
-    [InlineData(Route.Catalog, "network")]
-    [InlineData(Route.Submission, "timeout")]
-    [InlineData(Route.Submission, "network")]
-    public async Task TransportFailuresAreCatalogUnavailable(Route route, string outcome)
+    [InlineData("timeout")]
+    [InlineData("network")]
+    public async Task TransportFailuresAreCatalogUnavailable(string outcome)
     {
         var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()))
         {
@@ -297,20 +260,18 @@ public sealed class LexarborQuestionClientTests
             FailWith = outcome == "network" ? new HttpRequestException(Secret) : null,
         };
 
-        var error = await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(route, VocabGenerationMode.Review, handler));
+        var error = await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(VocabGenerationMode.Review, handler));
         Assert.DoesNotContain(Secret, error.Message, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(Route.Catalog)]
-    [InlineData(Route.Submission)]
-    public async Task CancellationPropagates(Route route)
+    [Fact]
+    public async Task CancellationPropagates()
     {
         var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice())) { Delay = TimeSpan.FromSeconds(5) };
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => RunAsync(route, VocabGenerationMode.Review, handler, cancellationToken: cancellation.Token));
+            () => RunAsync(VocabGenerationMode.Review, handler, cancellationToken: cancellation.Token));
     }
 
     [Fact]
@@ -319,38 +280,20 @@ public sealed class LexarborQuestionClientTests
         var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
         var generator = new LexarborQuestionGenerator(new LexarborClient(new HttpClient(handler), Options.Create(new LexarborOptions { BaseUrl = "" })));
 
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => generator.CreateAsync(Spec(Route.Catalog, VocabGenerationMode.New)));
-        Assert.Empty(handler.Requests);
-    }
-
-    [Fact]
-    public async Task SubmissionWithoutEnabledIntegrationIsUnavailableWithoutACall()
-    {
-        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
-        var catalog = new LexarborClient(new HttpClient(handler), Options.Create(new LexarborOptions { BaseUrl = BaseUrl }));
-
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
-            new LexarborQuestionGenerator(catalog).CreateAsync(Spec(Route.Submission, VocabGenerationMode.Review)));
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
-            new LexarborQuestionGenerator(catalog, new LexarborIntegrationClient(handler, new LexarborIntegrationOptions()))
-                .CreateAsync(Spec(Route.Submission, VocabGenerationMode.Review)));
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => generator.CreateAsync(Spec(VocabGenerationMode.New)));
         Assert.Empty(handler.Requests);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    public async Task SignedSubmissionRequestRejectedByLexarborIsUnavailable(HttpStatusCode status)
+    [InlineData(VocabGenerationMode.New)]
+    [InlineData(VocabGenerationMode.Review)]
+    public async Task APendingSubmissionTargetIsNeverSentToLexarbor(VocabGenerationMode mode)
     {
-        await using var keys = await IntegrationKeys.CreateAsync();
-        var lexarbor = new Lexarbor(status, "{}");
-        var factory = new SigningFactory(new LexarborServiceTokenHandler(keys.Options) { InnerHandler = lexarbor });
-        var generator = new LexarborQuestionGenerator(
-            new LexarborClient(new HttpClient(lexarbor), Options.Create(new LexarborOptions { BaseUrl = BaseUrl })),
-            new LexarborIntegrationClient(factory, keys.Options));
+        var handler = new Lexarbor(HttpStatusCode.OK, Envelope(Choice()));
+        var generator = new LexarborQuestionGenerator(new LexarborClient(new HttpClient(handler), Options.Create(new LexarborOptions { BaseUrl = BaseUrl })));
 
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => generator.CreateAsync(Spec(Route.Submission, VocabGenerationMode.Review)));
-        Assert.StartsWith("Bearer ", Assert.Single(lexarbor.Requests).Authorization, StringComparison.Ordinal);
+        Assert.Null(await generator.CreateAsync(new VocabQuestionSpec("submission-1", VocabNotebook.SubmissionBookId, "submission-1", null, mode)));
+        Assert.Empty(handler.Requests);
     }
 
     internal sealed record RecordedRequest(string Uri, string Method, string? Body, string? Authorization);
@@ -372,39 +315,6 @@ public sealed class LexarborQuestionClientTests
             if (Delay is { } delay) await Task.Delay(delay, cancellationToken);
             if (FailWith is not null) throw FailWith;
             return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-        }
-    }
-
-    private sealed class SigningFactory(HttpMessageHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
-
-    /// <summary>Enabled integration options with a synthetic key in a private temporary directory.</summary>
-    internal sealed class IntegrationKeys(string directory, LexarborIntegrationOptions options) : IAsyncDisposable
-    {
-        public LexarborIntegrationOptions Options => options;
-
-        public static Task<IntegrationKeys> CreateAsync()
-        {
-            var directory = Directory.CreateTempSubdirectory("lexarbor-question-").FullName;
-            var path = Path.Combine(directory, "integration.pem");
-            using (var rsa = RSA.Create(2048)) File.WriteAllText(path, rsa.ExportRSAPrivateKeyPem());
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            var options = LexarborIntegrationOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Lexarbor:BaseUrl"] = "https://lexarbor.test",
-                ["Lexarbor:Integration:Enabled"] = "true",
-                ["Lexarbor:Integration:KeyId"] = "test-key",
-                ["Lexarbor:Integration:PrivateKeyPath"] = path,
-            }).Build());
-            return Task.FromResult(new IntegrationKeys(directory, options));
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            Directory.Delete(directory, recursive: true);
-            return ValueTask.CompletedTask;
         }
     }
 

@@ -30,7 +30,7 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} routes co
  const base=teacher?'api/admin/vocabulary/students/student-a/notebook':'/api/vocabulary/notebook'
  assert.ok(p.calls[0].url.startsWith(base))
  let html=await p.html()
- assert.match(html,/审核中/);assert.match(html,/已学/);assert.match(html,/老师加入/)
+ assert.match(html,/待审核/);assert.match(html,/审核通过后开始学/);assert.match(html,/已学/);assert.match(html,/老师加入/)
  assert.equal(/移除 apple/.test(html),teacher,'only a teacher can remove a teacher-added word')
  p.ui.keyword.value='Apple';await p.ui.search();await flush()
  assert.ok(p.calls.at(-1).url.includes(teacher?'api/admin/vocabulary/notebook/search?keyword=Apple':'/api/vocabulary/notebook/search?studentId=student-a&keyword=Apple'))
@@ -56,7 +56,7 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view keep
  await flush()
  let html=await p.html()
  assert.equal((html.match(/未通过<\/span>/g)||[]).length,2)
- assert.match(html,/未通过原因：不是常用释义/);assert.match(html,/审核未通过，未说明原因/);assert.doesNotMatch(html,/审核中/)
+ assert.match(html,/未通过原因：不是常用释义/);assert.match(html,/审核未通过，未说明原因/);assert.doesNotMatch(html,/待审核/)
  assert.equal(/移除 qwzx/.test(html),teacher,'the removal rule is unchanged for rejected words')
  assert.match(html,/移除 apple/)
  // A rejected item does not mark the catalog meaning as already in the notebook.
@@ -108,8 +108,8 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view edit
  assert.equal(sent.url,teacher?'api/admin/vocabulary/students/student-a/notebook/items/r1/resubmit':'/api/vocabulary/notebook/items/r1/resubmit?studentId=student-a')
  assert.deepEqual(sent.body,{word:'going to',meaning:'将要'})
  assert.equal(p.calls.at(-1).method,'GET','the list is reloaded after a resubmission')
- assert.equal(p.ui.editing.value,'');assert.match(p.ui.notice.value,/已重新提交「going to」，审核前就可以先学/)
- html=await p.html();assert.match(html,/going to/);assert.doesNotMatch(html,/口语缩写/);assert.match(html,/审核中/)
+ assert.equal(p.ui.editing.value,'');assert.match(p.ui.notice.value,/已重新提交「going to」，审核通过后开始学/)
+ html=await p.html();assert.match(html,/going to/);assert.doesNotMatch(html,/口语缩写/);assert.match(html,/待审核/)
  p.dispose()
 })
 
@@ -134,14 +134,18 @@ for(const teacher of [false,true])test(`${teacher?'teacher':'student'} view mark
 })
 
 test('an unknown word opens the submission form and posts the definition for review',async()=>{
- const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?reply(item('i3')):reply({items:[]})))
+ let status='pending'
+ const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[]}):options.method==='POST'?reply(item('i3',{status})):reply({items:[]})))
  await flush();p.ui.keyword.value=' serendipity ';await p.ui.search();await flush()
  assert.equal(p.ui.showSubmit.value,true);assert.equal(p.ui.draft.word,'serendipity')
  const form=await p.html()
- assert.match(form,/经管理员审核/);assert.match(form,/没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交/);assert.doesNotMatch(form,/从生词本移除/)
+ assert.match(form,/经管理员审核，审核通过后才开始学/);assert.doesNotMatch(form,/审核前就可以先学/);assert.match(form,/没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交/);assert.doesNotMatch(form,/从生词本移除/)
  p.ui.draft.meaning=' 意外发现 ';p.ui.draft.partOfSpeech='n.';await p.ui.submit();await flush()
  assert.deepEqual(p.calls.find(call=>call.method==='POST').body,{word:'serendipity',meaning:'意外发现',partOfSpeech:'n.'})
- assert.equal(p.ui.showSubmit.value,false);assert.match(p.ui.notice.value,/审核前就可以先学/)
+ assert.equal(p.ui.showSubmit.value,false);assert.match(p.ui.notice.value,/已提交「serendipity」，审核通过后开始学/)
+ // Lexarbor may approve an equivalent definition at once: the word is ready to learn.
+ status='ready';p.ui.openSubmit();p.ui.draft.word='serendipity';p.ui.draft.meaning='意外发现';await p.ui.submit();await flush()
+ assert.match(p.ui.notice.value,/已提交「serendipity」，已通过审核，可以开始学/)
  p.dispose()
 })
 

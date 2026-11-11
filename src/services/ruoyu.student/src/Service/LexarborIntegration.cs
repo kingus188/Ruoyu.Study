@@ -163,21 +163,6 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
         return data?.Items.Select(item => item.ToModel()).ToList() ?? throw new VocabCatalogUnavailableException();
     }
 
-    /// <summary>
-    /// Submission learning question (POST /integration/meaning-submissions/{id}/learning-question, mode "new" or
-    /// "review"). Null only for 404 QUESTION_TARGET_NOT_FOUND (for example a rejected or changed submission) or
-    /// 422 QUESTION_SOURCE_UNAVAILABLE/QUESTION_UNAVAILABLE; an undeployed route, an invalid request, 401/403 and
-    /// every other failure are VocabCatalogUnavailableException and never skip the word.
-    /// </summary>
-    public async Task<VocabGeneratedQuestion?> CreateSubmissionQuestionAsync(string submissionId, string mode, CancellationToken cancellationToken = default)
-    {
-        if (!_options.Enabled) throw new VocabCatalogUnavailableException();
-        using var request = Request(HttpMethod.Post,
-            $"integration/meaning-submissions/{Uri.EscapeDataString(submissionId)}/learning-question", new { mode });
-        using var response = await SendRawAsync(request, cancellationToken).ConfigureAwait(false);
-        return await LexarborLearningQuestionReader.ReadAsync(response, mode, _logger, cancellationToken).ConfigureAwait(false);
-    }
-
     private async Task<T?> SendAsync<T>(HttpMethod method, string relativeUrl, object? body, CancellationToken cancellationToken)
         where T : class
     {

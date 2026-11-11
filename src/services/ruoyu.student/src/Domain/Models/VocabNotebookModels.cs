@@ -74,8 +74,9 @@ public sealed record VocabNotebookEntry(VocabNotebookItemModel Item, bool Learne
 public static class VocabNotebook
 {
     /// <summary>
-    /// Saved in place of a Lexarbor book ID for a meaning still under review: questions about it are
-    /// generated from the submission, and it has no pronunciation until approved.
+    /// The book ID of questions saved from a meaning still under review, before learning waited for approval
+    /// (ADR-0027). No new question uses it: such a card gets questions again at the approved catalog meaning, and it
+    /// has no pronunciation.
     /// </summary>
     public const string SubmissionBookId = "lexarbor-submission";
 

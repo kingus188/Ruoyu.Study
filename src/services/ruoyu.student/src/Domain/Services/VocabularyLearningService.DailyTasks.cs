@@ -44,6 +44,8 @@ public sealed partial class VocabularyLearningService
             // Reserve the independent review group first; never repeat a word across groups.
             var newWordKeys = tasks.NewKeys.Select(key => key.WordKey).ToHashSet(StringComparer.Ordinal);
             var due = day.ReviewedInScope.Concat(day.DueInScope).Where(key => !newWordKeys.Contains(key.WordKey)).ToList();
+            // Cards keyed by a pending notebook item wait for approval and are not scheduled.
+            var paused = await ReadPausedCardKeysAsync(plan.StudentId, cancellationToken).ConfigureAwait(false);
             var scanned = new List<CardKey>();
             MemoryCardCursor? cursor = null;
             while (true)
@@ -52,7 +54,7 @@ public sealed partial class VocabularyLearningService
                 var page = await _cardRepository.GetDuePageAsync(plan.StudentId, DateTimeOffset.MaxValue, cursor, ReviewScanLimit, cancellationToken).ConfigureAwait(false);
                 if (page.Count == 0) break;
                 scanned.AddRange(page.Select(card => new CardKey(card.WordKey, card.MeaningKey))
-                    .Where(key => !newWordKeys.Contains(key.WordKey)));
+                    .Where(key => !newWordKeys.Contains(key.WordKey) && !paused.Contains(key)));
                 var last = page[^1];
                 cursor = new(last.DueAt, last.WordKey, last.MeaningKey);
             }

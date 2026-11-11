@@ -225,8 +225,10 @@ during maintenance. See [migrations](../database/migrations.md#填字母存储�
 ## On-demand learning questions
 
 Since [ADR-0028](../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md), Student gets every new
-learning question from Lexarbor's `POST /api/vocabulary/learning-question` (anonymous internal API) and, for pending
-notebook submissions, `POST /integration/meaning-submissions/{id}/learning-question` (the integration identity above).
+learning question from Lexarbor's `POST /api/vocabulary/learning-question` (anonymous internal API). Since learning
+waits for approval (ADR-0027, amended 2026-11-11), Student no longer calls
+`POST /integration/meaning-submissions/{id}/learning-question` for pending notebook submissions. Deployments should
+enable Lexarbor's automatic AI review, because a new word is learned only after Lexarbor approves it.
 There is no new Student setting, migration or data conversion.
 
 - **Order.** Deploy a Lexarbor build that contains these routes before the updated Student. The first such build is
