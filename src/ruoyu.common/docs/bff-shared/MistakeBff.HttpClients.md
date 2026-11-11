@@ -12,10 +12,10 @@
 
 ### MistakeHttpClient (`IMistakeHttpClient`)
 
-- 14 个 HTTP 方法，对应 Mistake 服务 HTTP 端点
+- 14 个 HTTP 方法，对应错题服务（现为外部仓库 Emenda，ADR-0031）HTTP 端点
 - 包含所有 Mistake 相关 DTO（`MistakeItemDto`、`PendingReviewUploadDto`、`ReanalyzeJobDto` 等）
-- 使用 `HttpClient` + JSON 序列化调用 Mistake 服务
-- 可选 Emenda 产品凭据：`AddMistakeHttpClient(baseAddress, apiKey)` 在 `apiKey` 非空时由 `MistakeApiKeyHandler` 为每个请求附加 `X-Emenda-Api-Key`；空值不附加任何头，保持对现行 Mistake 服务（JWT 调用方信任）完全兼容。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。配置键 `MistakeService:ApiKey`（Portal appsettings，默认空）；凭据值不写日志。
+- 使用 `HttpClient` + JSON 序列化调用错题服务
+- 调用方凭据：`AddMistakeHttpClient(baseAddress, apiKey)` 在 `apiKey` 非空时由 `MistakeApiKeyHandler` 为每个请求附加 `X-Emenda-Api-Key`——Emenda standalone 产品模式接受的唯一凭据；空值不附加任何头。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。配置键 `MistakeService:ApiKey`（Portal appsettings + 部署脚本 `MISTAKE_API_KEY`，默认空）；凭据值不写日志。历史上的调用方 JWT 透传（`MistakeBearerPassThroughHandler`）已随服务退役移除，Portal 不再向错题提供方转发用户 Authorization 头。
 
 ### StudentHttpClient (`IStudentHttpClient`)
 
@@ -31,11 +31,11 @@
 
 ## 固定 HTTP 合同与实际消费验证
 
-14 个 Mistake 方法引用 [mistake-http-v3](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md) 的同一 embedded artifact；只 source-link 纯 schema 校验器，不引用服务 DTO、Domain 或 Database。反序列化前检查 required、type/null、数值 enum 与 managed pending；添加字段仍可忽略。当前 producer v3 沿用 v2 的可信退回身份、持久 Capturing 与 Admin 安全状态读取，仅登记合法 LegacyReturns 开启后的恢复可用性；历史 v1/v2 bytes 原样保留供核对。默认认证开关没有改变，所有 Rejected 仍必须校验操作身份。
+14 个 Mistake 方法引用同一 embedded v3 artifact（本库 `Contracts/mistake-http-v3.json`）；机器合同由外部仓库 Emenda 发布并主责（ADR-0031），本库持有的是 consumer 快照副本与纯 schema 校验器 `Contracts/MistakeHttpContract.cs`（vendor 副本参与编译），不引用服务 DTO、Domain 或 Database。当前 producer v3 沿用 v2 的可信退回身份、持久 Capturing 与 Admin 安全状态读取，仅登记合法 LegacyReturns 开启后的恢复可用性；历史 v1/v2 bytes 原样保留供核对。默认认证开关没有改变，所有 Rejected 仍必须校验操作身份。
 
 ### Docker 构建输入
 
-三个 Portal API 的 Docker 构建上下文必须使用仓库根目录。除 Portal 和共享库源码外，构建阶段还必须复制 `src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs` 与当前 `src/services/ruoyu.mistake/docs/Integration/mistake-http-v3.json`，保留相对于本库 `.csproj` 的 `../../../services/ruoyu.mistake/` 路径。前者参与编译，同时复制原样 `mistake-http-v1.json` 与 `mistake-http-v2.json`；三份分别以对应版本名嵌入共享库；仅复制 `ruoyu.common` 目录无法完成发布。
+三个 Portal API 的 Docker 构建上下文必须使用仓库根目录。合同工件（`Contracts/MistakeHttpContract.cs` 与 v1/v2/v3 JSON）已作为 vendor 副本随本库目录一起进入版本库，`COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/` 整目录复制即可完成发布，不再依赖 Mistake 服务树（ADR-0031）。
 
 ## 失败与取消边界
 

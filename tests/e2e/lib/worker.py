@@ -145,6 +145,11 @@ class WorkerClient:
         if role == "student" and path.startswith("/api/integrations/mistake/"):
             token_key = "return" if "/returns/" in path else "handoff" if path.endswith("/handoff") else "snapshot"
         headers = {"Accept": "application/json", "Authorization": "Bearer " + data["tokens"][token_key]}
+        # Emenda standalone authenticates callers with a per-caller credential (ADR-0031);
+        # the Bearer header stays harmless because Emenda does not validate it.
+        mistake_api_key = os.environ.get("E2E_MISTAKE_API_KEY", "")
+        if role == "mistake" and mistake_api_key:
+            headers["X-Emenda-Api-Key"] = mistake_api_key
         if payload is not None:
             require(raw_body is None, "invalid_request")
             raw_body = json.dumps(payload, ensure_ascii=False).encode()

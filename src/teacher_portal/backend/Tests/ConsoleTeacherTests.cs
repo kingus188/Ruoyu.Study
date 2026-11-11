@@ -225,14 +225,17 @@ public sealed class ConsoleTeacherTests : IDisposable
     }
 
     [Fact]
-    public async Task Mistakes_ExpiredAdministratorToken_AsksToSignInAgain()
+    public async Task Mistakes_ProviderRejectingThePortalCredential_ReportsMistakeNotAuthorized()
     {
+        // ADR-0031: Emenda authenticates the Portal by its per-caller credential. A provider 401
+        // now means the credential was rejected (configuration), not that the administrator's
+        // session expired; the console session expiry path is covered by the token gate itself.
         _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
 
         using var response = await SignedIn(HttpMethod.Get, "/teacher/api/console/mistakes");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("unauthorized", (await Body(response)).GetProperty("errorCode").GetString());
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal("mistake_not_authorized", (await Body(response)).GetProperty("errorCode").GetString());
     }
 
     [Theory]
@@ -279,7 +282,9 @@ public sealed class ConsoleTeacherTests : IDisposable
         Assert.Equal(1, item.GetProperty("reviewStatus").GetInt32());
         Assert.Equal("mistakes/a.jpg", item.GetProperty("images")[0].GetString());
         var call = _factory.Mistake.Requests.Single();
-        Assert.Equal("Bearer " + OneSessionTicketStore.AccessToken, call.Headers["Authorization"]);
+        // ADR-0031: Emenda authenticates the Portal by its per-caller credential; no
+        // administrator token is forwarded to the mistake provider anymore.
+        Assert.False(call.Headers.ContainsKey("Authorization"));
         Assert.Equal($"?subject=2&grade=0&reviewStatus=1&page=1&size=20&studentId={StudentId}", call.Query);
     }
 

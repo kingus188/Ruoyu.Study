@@ -1,5 +1,7 @@
 # 集成索引
 
+> **Mistake 消费方（[ADR-0031](../../../../../docs/adr/0031-retire-mistake-to-emenda.md)）**：Mistake 服务已迁出为外部仓库 [Emenda](https://github.com/philfanzhou/Emenda)；下表 Mistake 行描述的交互由 Emenda 承接（轮询采集继续，wire 合同与 ADR-0014 服务身份不变；审核退回不再创建退回记录）。历史文档保持原文。
+
 | 外部系统 | 交互点入口 |
 |----------|------------|
 | Lexarbor / 学生词汇复习 | [DailyLearning](../modules/VocabularyLearning/DailyLearning.md)、[FreeReview](../modules/VocabularyLearning/FreeReview.md)（内部匿名词库调用，Portal身份注入边界） |

@@ -69,7 +69,7 @@
 - `config/ruoyu/service-endpoints.json`
   - `IdentityService:Authority` / `IdentityService:Audience` / `IdentityService:RequireHttpsMetadata`（JWT 验证；AppId/AppSecret 为敏感凭据,保留在各 portal 的 start.sh）
   - `StudentService:Url`
-  - `MistakeService:Url`
+  - `MistakeService:Url`（Portals 调用错题服务的地址；错题服务已迁出为外部仓库 Emenda，ADR-0031，该键现指向 Emenda 容器。`MistakeService:ApiKey` 为 per-caller 敏感凭据，不入共享 KV）
   - `HomeworkService:Url`
   - `TeacherPortal:Url`（user_portal check-teacher，透传调用方 Bearer）
   - `DocLibraryService:Url`（assistant_portal 消费的规划占位；原 DocLibrary 已迁出为外部仓库 Doctheca，ADR-0012，模块未实现）
@@ -83,8 +83,8 @@
 首批迁移到该共享项目的服务：
 
 - `src/services/ruoyu.doclibrary`（已迁出为外部仓库 Doctheca，ADR-0012；携带 vendored 副本 `Doctheca.Consul`）
+- `src/services/ruoyu.mistake`（已迁出为外部仓库 Emenda，ADR-0031）
 - `src/services/ruoyu.homework`
-- `src/services/ruoyu.mistake`
 
 这些服务改造后，`start.sh` 只保留：
 
@@ -99,7 +99,7 @@
 
 | 服务 | Consul 配置源 | BuildOrFallback DB | OSS 共享配置 | 服务间调用地址 | 备注 |
 |------|:---:|:---:|:---:|:---:|------|
-| mistake | ✅ | ✅ | ✅ | ✅ StudentService | 参考标准 |
+| mistake | ✅ | ✅ | ✅ | ✅ StudentService | 已迁出为外部仓库 Emenda（ADR-0031），表中为其迁出前的接入状态 |
 | student | ✅ | ✅ | ✅ | — | 被调用方 |
 | homework | ✅ | ✅ | — | — | 无 OSS |
 | TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |

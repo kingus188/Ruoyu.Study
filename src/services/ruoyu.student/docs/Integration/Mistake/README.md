@@ -1,5 +1,7 @@
 # Mistake
 
+> **注（[ADR-0031](../../../../../../docs/adr/0031-retire-mistake-to-emenda.md)）**：Mistake 服务已迁出为外部仓库 [Emenda](https://github.com/philfanzhou/Emenda)，这些端点的 Mistake 消费方现为 Emenda 产品（轮询采集继续，wire 合同与 ADR-0014 服务身份不变）；审核退回不再创建 Student 退回记录。以下历史文档保持原文。
+
 本功能块描述 `ruoyu.student` 与 `ruoyu.mistake` 之间的交互点。
 
 ## 当前功能点

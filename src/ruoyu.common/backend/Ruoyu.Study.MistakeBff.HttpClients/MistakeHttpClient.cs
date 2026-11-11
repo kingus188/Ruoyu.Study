@@ -529,25 +529,22 @@ public static class MistakeHttpClientServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the shared Mistake client. <paramref name="apiKey"/> is the
-    /// optional Emenda product credential (MistakeService:ApiKey): when it is
-    /// non-empty, every request also carries X-Emenda-Api-Key so the client
-    /// works against Emenda standalone product mode; when empty the header is
-    /// absent and the legacy in-repo Mistake service keeps working unchanged.
+    /// Emenda product credential (MistakeService:ApiKey): when it is non-empty,
+    /// every request carries X-Emenda-Api-Key, which is the only credential the
+    /// external Emenda product (standalone mode, ADR-0031) accepts. When it is
+    /// empty no credential header is attached. The legacy caller-JWT
+    /// pass-through was retired together with the in-repo Mistake service;
+    /// user JWTs are no longer forwarded to the mistake provider, and the
+    /// Portal BFF boundary owns caller authorization.
     /// </summary>
     public static IServiceCollection AddMistakeHttpClient(
         this IServiceCollection services, string baseAddress, string? apiKey = null)
     {
-        // Caller token pass-through (IKJEIC): when the portal's current
-        // request carries an Authorization Bearer header, the same Bearer is
-        // forwarded to Mistake unchanged; otherwise no header is attached.
-        services.AddHttpContextAccessor();
-        services.AddTransient<MistakeBearerPassThroughHandler>();
         services.AddHttpClient<IMistakeHttpClient, MistakeHttpClient>((sp, client) =>
         {
             client.BaseAddress = new Uri(baseAddress);
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RemoveAllLoggers().AddHttpMessageHandler<MistakeBearerPassThroughHandler>()
-            .AddMistakeApiKey(apiKey);
+            .RemoveAllLoggers().AddMistakeApiKey(apiKey);
         return services;
     }
 

@@ -17,7 +17,7 @@ public sealed class AiTutorLearningLeases
         var expires = DateTimeOffset.UtcNow.AddMinutes(5);
         if (long.TryParse(context.User.FindFirstValue("exp"), NumberStyles.None, CultureInfo.InvariantCulture, out var expiry))
             expires = DateTimeOffset.FromUnixTimeSeconds(Math.Min(expiry, expires.ToUnixTimeSeconds()));
-        var lease = new Lease(token, studentId, new ClaimsPrincipal(context.User), context.Request.Headers.Authorization.ToString(), expires,
+        var lease = new Lease(token, studentId, new ClaimsPrincipal(context.User), expires,
             cancellation, () => leases.TryRemove(token, out _));
         leases[token] = lease;
         return lease;
@@ -39,15 +39,14 @@ public sealed class AiTutorLearningLeases
         internal string Token { get; }
         internal string StudentId { get; }
         internal ClaimsPrincipal User { get; }
-        internal string Authorization { get; }
         internal DateTimeOffset Expires { get; }
         internal CancellationToken Cancellation { get; }
         internal int Calls;
 
-        internal Lease(string token, string studentId, ClaimsPrincipal user, string authorization,
+        internal Lease(string token, string studentId, ClaimsPrincipal user,
             DateTimeOffset expires, CancellationToken cancellation, Action close)
         {
-            Token = token; StudentId = studentId; User = user; Authorization = authorization;
+            Token = token; StudentId = studentId; User = user;
             Expires = expires; this.close = close;
             lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             // Cache the token: a callback may acquire this lease just before disposal.

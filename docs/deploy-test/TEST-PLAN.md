@@ -1,4 +1,4 @@
-﻿# 自动测试验收契约
+# 自动测试验收契约
 
 > 本档作为远程 Debian 测试环境下自动测试的**验收契约**，是 AI 执行测试的对照基线。
 > 任何不在本档范围内的功能变更不纳入本次自动测试验收。
@@ -11,7 +11,6 @@
 |------|---------|-------------|---------|
 | **ruoyu.common** | 共享库 | S3OssService / DatabaseInitializer 基础能力 | `src/ruoyu.common/docs/` |
 | **ruoyu.student** | 微服务 | gRPC 接口、去重/哈希、上传下载 | `src/services/ruoyu.student/docs/modules/` |
-| **ruoyu.mistake** | 微服务 | 审核流程、OSS 迁移一致性、process_log 迁移验证 | `src/services/ruoyu.mistake/docs/modules/` |
 | **ruoyu.homework** | 微服务 | 作业 CRUD、Subject 过滤 | `src/services/ruoyu.homework/docs/modules/` |
 | **SignaCore** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/SignaCore/tree/main/docs) |
 | **门户 BFF** (3) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/assistant_portal/` |
@@ -46,10 +45,6 @@
 - 文件去重流程：上传相同文件哈希时返回已有记录，不重复存储
 - ⚠️ 临时测试限制：测试不使用大文件（> 50MB），当前 fallback 哈希读取使用单次 `ReadAsync`
 - ⚠️ 已知行为：创建退回记录时 OSS 下载失败会写入随机占位哈希；该场景必须标记为 KNOWN，不能据此声称文件存在
-
-**ruoyu.mistake**
-- 部署后必须验证 `process_log.student_id` 列存在，且 EF Core 迁移记录与表结构一致
-- 审核通过/驳回流程：OSS 文件迁移完成后，DB 状态同步变为 Reviewed
 
 **ruoyu.homework**
 - 作业创建、更新、提交和周期性打卡按 Homework 正式规格断言，不设置历史人工审核豁免

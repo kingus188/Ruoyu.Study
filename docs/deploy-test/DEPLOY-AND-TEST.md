@@ -1,4 +1,4 @@
-﻿# 远程部署与生产同构测试指南
+# 远程部署与生产同构测试指南
 
 本指南面向已经准备好的 Debian 测试机。部署脚本负责 build/start；生产同构 E2E 只访问已经运行的服务，不启动 Mock、不清空数据库、不创建自定义 Docker 网络。
 
@@ -41,7 +41,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | Teacher Portal API | `http://192.168.55.10:5004` |
 | Identity | `http://192.168.55.10:5002` |
 | Student | `http://192.168.55.10:5005` |
-| Mistake | `http://192.168.55.10:5007` |
+| Emenda（外部依赖，GHCR 镜像；原 Mistake，ADR-0031） | `http://192.168.55.10:5007` |
 | Lexarbor（外部依赖，GHCR 镜像） | `http://192.168.55.10:5008` |
 | SeaweedFS S3 | `http://192.168.55.10:8333` |
 | Consul | `http://192.168.55.10:8500` |

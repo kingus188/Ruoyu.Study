@@ -71,12 +71,10 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         {
             var student = await students.ResolveAsync(lease.User, lease.StudentId, ct);
             if (student is null) return StudentAuthorizationService.StudentForbidden();
-            // The original Bearer remains inside Ruoyu. Reuse Mistake's existing caller pass-through;
-            // the Agent sees only an opaque, operation-bound capability and projected learning data.
-            var previous = Request.Headers.Authorization;
-            Request.Headers.Authorization = lease.Authorization;
-            try { return await action(student.Id, ct); }
-            finally { Request.Headers.Authorization = previous; }
+            // Login credentials stay inside the BFF. Emenda authenticates the Portal with its
+            // per-caller credential (ADR-0031); no user JWT is forwarded to the provider, and
+            // the Agent sees only an opaque, operation-bound capability and projected data.
+            return await action(student.Id, ct);
         }, ct);
     }
 

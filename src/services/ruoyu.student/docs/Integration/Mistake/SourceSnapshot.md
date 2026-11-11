@@ -77,7 +77,7 @@ CreateReturnedRecord 对既有路径的下载至数据库 Save 使用相同路�
 
 `Student:Integration:Mistake:SourceSnapshots:Enabled` 是启动快照，默认 false。非法 bool 或 true 无有效公钥 ring 启动失败；false 只拒绝 PUT，GET、数据库 guards 和对象保护一直有效。历史记录不回填快照，不把全部 Processing 冻结。
 
-Mistake 新[来源入库](../../../../ruoyu.mistake/docs/modules/SourceIntake.md)显式消费此协议并保持 SourceRetained、零 copy/delete/remove；关闭新模式的未受管旧 Worker 与 legacy CompleteReview 仍可能直接移走/删除源对象。此提供方不控制拥有 S3 权限的其它进程；上线 capture 前必须完成[部署门禁](../../development/Deployment.md#来源快照启用与回退)，停止旧 direct movers/manual CompleteReview 和破坏性外部 StorageAudit。提供方 snapshot 不是业务 claim、多区域结果、目标复制或完成确认。
+Mistake 的来源入库（SourceIntake，文档随服务迁入外部仓库 Emenda，ADR-0031）显式消费此协议并保持 SourceRetained、零 copy/delete/remove；关闭新模式的未受管旧 Worker 与 legacy CompleteReview 仍可能直接移走/删除源对象。此提供方不控制拥有 S3 权限的其它进程；上线 capture 前必须完成[部署门禁](../../development/Deployment.md#来源快照启用与回退)，停止旧 direct movers/manual CompleteReview 和破坏性外部 StorageAudit。提供方 snapshot 不是业务 claim、多区域结果、目标复制或完成确认。
 
 [SourceHandoff](./SourceHandoff.md)绑定同snapshot原内容、完整固定目标字节与原历史receipt，在原子消费后解除当前内容freeze但永久保留旧pins。当前没有物理release、TTL或隐藏S3 snapshot namespace。StorageAudit 现有分页/不区分大小写扫描不能证明引用全集，不授权 GC。
 
@@ -93,4 +93,4 @@ dotnet test Ruoyu.Study.Student.sln --configuration Release
 
 提供 `STUDENT_SCAN_TEST_CONNECTION` 为可创建/删除随机库的自有 PG15 admin 连接；backup case 另需 `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` 指向同一自有 PG 容器。不得指向共享业务库。仓库验证与三前端构建沿 pre-commit 实际命令；没有新前端产品流程。
 
-Mistake 的[来源目标物化](../../../../ruoyu.mistake/docs/modules/SourceTargets.md)只复制其已提交组实际引用的原图；独立候选与选定目标由消费方主责。它不改变本提供方的snapshot/pin保护，不调用remove/ack/release，也不证明来源可释放或完整handoff。
+Mistake 的来源目标物化（SourceTargets，文档随服务迁入外部仓库 Emenda，ADR-0031）只复制其已提交组实际引用的原图；独立候选与选定目标由消费方主责。它不改变本提供方的snapshot/pin保护，不调用remove/ack/release，也不证明来源可释放或完整handoff。

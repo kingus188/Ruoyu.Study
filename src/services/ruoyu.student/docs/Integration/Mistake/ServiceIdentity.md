@@ -30,7 +30,7 @@ Student 使用本地 `MistakeService` scheme 验证 Mistake Host 签发的短期
 | `PublicKeys:<index>:KeyId` | 唯一，1–128 个字母、数字、`.`、`_`、`-` |
 | `PublicKeys:<index>:PublicKeyPath` | PEM RSA 公钥文件路径 |
 
-错误的开关、重复/非法 kid、缺文件、私钥混入、弱公钥等均启动失败，只报配置键。配置/文件变更须重启，不允许运行中静默降级。传输、部署和轮换见 [部署文档](../../development/Deployment.md)。调用方签发与兼容策略见 [Mistake 集成](../../../../ruoyu.mistake/docs/Integration/Student.md)。
+错误的开关、重复/非法 kid、缺文件、私钥混入、弱公钥等均启动失败，只报配置键。配置/文件变更须重启，不允许运行中静默降级。传输、部署和轮换见 [部署文档](../../development/Deployment.md)。调用方签发与兼容策略见 Mistake 集成文档（签发方现为外部仓库 Emenda，wire 合同不变；ADR-0031）。
 
 ## 验证
 

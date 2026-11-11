@@ -163,7 +163,9 @@ public sealed class ConsoleUploadsTests : IDisposable
 
         var calls = _factory.Mistake.Requests;
         Assert.Equal(2, calls.Count);
-        Assert.All(calls, c => Assert.Equal("Bearer " + AdminAccessToken, c.Headers["Authorization"]));
+        // ADR-0031: Emenda authenticates the Portal by its per-caller credential; no user or
+        // administrator token is forwarded to the mistake provider anymore.
+        Assert.All(calls, c => Assert.False(c.Headers.ContainsKey("Authorization")));
         var body = JsonDocument.Parse(calls[0].Body!).RootElement;
         Assert.Equal("/api/mistakes/upload", calls[0].Path);
         Assert.Equal(Revision, body.GetProperty("expectedContentRevision").GetString());

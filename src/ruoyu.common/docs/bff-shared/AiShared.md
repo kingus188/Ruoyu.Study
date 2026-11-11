@@ -1,6 +1,6 @@
 # Ai.Shared — AI 调用共享库
 
-> **消费方变更（ADR-0012）**：doclibrary 已迁出为外部仓库 Doctheca，并携带 vendored 副本 `Doctheca.Ai`。本库在仓库内的消费方现仅剩 mistake（VL 图片分析，非流式）。下文所有 `doclibrary` 引用与 SSE 流式场景描述的是原双消费方设计；`OpenAiSseReader`/流式能力在仓库内已无消费方，是否收缩为独立清理决策。
+> **消费方变更（ADR-0012 / ADR-0031）**：doclibrary 已迁出为外部仓库 Doctheca（携带 vendored 副本 `Doctheca.Ai`），mistake 已迁出为外部仓库 Emenda。本库在仓库内的消费方现仅剩 LoginQuotes.Shared（登录页激励语候选生成：student、teacher_portal、assistant_portal）。下文所有 `doclibrary`/`mistake` 引用描述的是原历史设计；`OpenAiSseReader`/流式能力在仓库内已无消费方，是否收缩为独立清理决策。
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/`
 
@@ -148,7 +148,7 @@ public abstract class AiClientOptions
 | `OpenAiSseReader` | 9 | constructor 默认值/自定义值；正常 SSE + [DONE]；空行 + 注释跳过；malformed JSON 跳过；空流；无 [DONE] EOF 终止。idle timeout and caller cancellation with a stalled asynchronous stream |
 | `OpenAiCompatibleClient` | 8 | 构造函数 BaseAddress/Authorization/Timeout；CallAsync 成功；CallAsync 4xx 不重试；CallAsync 5xx 重试；CallStreamingAsync 无 SseReader 抛异常；CallStreamingAsync 成功；CallStreamingAsync 5xx 重试 |
 
-**OpenAiSseReader timeout verification (.NET 10)**: EOF is detected from the null result of the awaited `ReadLineAsync`, without a synchronous `EndOfStream` probe. Tests use a stalled `Stream` whose asynchronous read observes cancellation and whose synchronous read throws; they verify idle timeout conversion to `TimeoutException` and preservation of caller cancellation. The in-repository Mistake consumer remains non-streaming; these unit tests do not claim deployed streaming acceptance.
+**OpenAiSseReader timeout verification (.NET 10)**: EOF is detected from the null result of the awaited `ReadLineAsync`, without a synchronous `EndOfStream` probe. Tests use a stalled `Stream` whose asynchronous read observes cancellation and whose synchronous read throws; they verify idle timeout conversion to `TimeoutException` and preservation of caller cancellation. The former in-repository Mistake consumer was non-streaming (it moved out to the external Emenda repository, ADR-0031); these unit tests do not claim deployed streaming acceptance.
 
 - doclibrary 现有 UT 通过 mock `HttpMessageHandler` 验证 LLM 调用，改造后 mock 方式不变
 - mistake 现有 UT 通过 mock `IHttpClientFactory` 验证 VL 调用，改造后改为 mock `OpenAiCompatibleClient`
