@@ -527,7 +527,15 @@ public class MistakeHttpClient : IMistakeHttpClient
 
 public static class MistakeHttpClientServiceCollectionExtensions
 {
-    public static IServiceCollection AddMistakeHttpClient(this IServiceCollection services, string baseAddress)
+    /// <summary>
+    /// Registers the shared Mistake client. <paramref name="apiKey"/> is the
+    /// optional Emenda product credential (MistakeService:ApiKey): when it is
+    /// non-empty, every request also carries X-Emenda-Api-Key so the client
+    /// works against Emenda standalone product mode; when empty the header is
+    /// absent and the legacy in-repo Mistake service keeps working unchanged.
+    /// </summary>
+    public static IServiceCollection AddMistakeHttpClient(
+        this IServiceCollection services, string baseAddress, string? apiKey = null)
     {
         // Caller token pass-through (IKJEIC): when the portal's current
         // request carries an Authorization Bearer header, the same Bearer is
@@ -538,7 +546,24 @@ public static class MistakeHttpClientServiceCollectionExtensions
         {
             client.BaseAddress = new Uri(baseAddress);
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RemoveAllLoggers().AddHttpMessageHandler<MistakeBearerPassThroughHandler>();
+            .RemoveAllLoggers().AddHttpMessageHandler<MistakeBearerPassThroughHandler>()
+            .AddMistakeApiKey(apiKey);
         return services;
+    }
+
+    /// <summary>
+    /// Adds <see cref="MistakeApiKeyHandler"/> to a typed or named Mistake
+    /// client (for example a console admin client) when <paramref name="apiKey"/>
+    /// is non-empty; an empty value leaves the pipeline untouched.
+    /// </summary>
+    public static IHttpClientBuilder AddMistakeApiKey(
+        this IHttpClientBuilder builder, string? apiKey)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return builder;
+        }
+
+        return builder.AddHttpMessageHandler(_ => new MistakeApiKeyHandler(apiKey));
     }
 }

@@ -46,7 +46,7 @@ builder.Services.AddHttpClient<ConsoleMistakeAdminClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
     client.Timeout = TimeSpan.FromSeconds(20);
-});
+}).AddMistakeApiKey(builder.Configuration["MistakeService:ApiKey"]);
 builder.Services.AddHttpClient<ConsoleStudentDirectory>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
@@ -74,7 +74,9 @@ builder.Services.AddDbContext<TeacherDbContext>(options =>
 
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
-builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
+builder.Services.AddMistakeHttpClient(
+    builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
+    builder.Configuration["MistakeService:ApiKey"]);
 
 builder.Services.AddHttpClient("IdentityService", client =>
 {

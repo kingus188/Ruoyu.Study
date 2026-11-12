@@ -15,6 +15,7 @@
 - 14 个 HTTP 方法，对应 Mistake 服务 HTTP 端点
 - 包含所有 Mistake 相关 DTO（`MistakeItemDto`、`PendingReviewUploadDto`、`ReanalyzeJobDto` 等）
 - 使用 `HttpClient` + JSON 序列化调用 Mistake 服务
+- 可选 Emenda 产品凭据：`AddMistakeHttpClient(baseAddress, apiKey)` 在 `apiKey` 非空时由 `MistakeApiKeyHandler` 为每个请求附加 `X-Emenda-Api-Key`；空值不附加任何头，保持对现行 Mistake 服务（JWT 调用方信任）完全兼容。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。配置键 `MistakeService:ApiKey`（Portal appsettings，默认空）；凭据值不写日志。
 
 ### StudentHttpClient (`IStudentHttpClient`)
 

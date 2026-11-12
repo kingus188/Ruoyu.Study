@@ -68,9 +68,11 @@ builder.Services.AddHttpClient<ConsoleMistakeClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+}).AddMistakeApiKey(builder.Configuration["MistakeService:ApiKey"]);
 
-builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
+builder.Services.AddMistakeHttpClient(
+    builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
+    builder.Configuration["MistakeService:ApiKey"]);
 
 builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 {

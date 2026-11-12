@@ -127,6 +127,8 @@ Learner-side 的允许学生集经 `IUploadSourceGateway` 调 Student `GetStuden
 
 调用方令牌透传：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient` 注册 `MistakeBearerPassThroughHandler`——仅当 Portal 当前请求携带 `Authorization: Bearer` 头时向 Mistake 透传同一 Bearer；无则不附加任何头；不缓存、不改写、不落盘，非 Bearer scheme 不透传。三个 Portal 无需代码改动即获得该行为。消费者 claim 映射与 Portal 现行选择一致（默认 inbound claim 映射，`sub`/`role` 可经 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取）。
 
+Emenda 产品凭据（可选）：`AddMistakeHttpClient` 的 `apiKey` 参数与 `MistakeApiKeyHandler`、类型化客户端的 `AddMistakeApiKey(apiKey)` 在配置 `MistakeService:ApiKey` 非空时为每个 Mistake 请求附加 `X-Emenda-Api-Key`，供 Emenda standalone 产品模式认证调用方；空值不附加任何头，透传行为保持不变，两种头可在切换窗口并存。凭据值不写日志、不接受调用方输入。
+
 Exception accepted by the maintainer on 2026-11-04 (tracker [IKSU9H](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSU9H)): User Portal's AI Tutor learning callbacks arrive without the student's Bearer, so the BFF keeps the originating chat's `Authorization` value in its in-memory capability lease for at most five minutes (never past the login token's expiry) and sets it on the inbound request only while one callback read runs. The handler itself still does not cache it. See [AI Tutor learning tools](../../user_portal/docs/modules/AiTutor/LearningTools.md).
 
 真实管线验收测试（真实 JwtBearer 管线 + 测试签名密钥 + WebApplicationFactory，含 strict=true/strict=false 正负矩阵与主体解析断言）位于 `src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/MistakeApiStrictAuthTests.cs`；逐资源授权矩阵测试（18 端点 × Learner/Staff/Admin、主体绑定、失败关闭、列表缺省范围）位于同目录 `MistakeApiResourceAuthTests.cs`；启动快照与无 JWKS 访问的子进程测试位于同目录 `MistakeApiStrictAuthStartupTests.cs` 与 `MistakeApiResourceAuthStartupTests.cs`；透传测试位于 `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeBearerPassThroughHandlerTests.cs`。
