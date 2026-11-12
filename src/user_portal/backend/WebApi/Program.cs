@@ -99,6 +99,13 @@ builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
     client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(5);
 });
+// Photo import previews wait for StructaDoc recognition and the model check (ADR-0027).
+builder.Services.AddHttpClient(StudentVocabularyProxyService.PhotoClientName, (sp, client) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(300);
+});
 builder.Services.AddScoped<StudentVocabularyProxyService>();
 builder.Services.AddScoped<StudentTextbookAudioProxyService>();
 builder.Services.AddSingleton(new AiTutorOptions(builder.Configuration["AiTutorService:Url"], builder.Configuration.GetSection("AiTutorService")));

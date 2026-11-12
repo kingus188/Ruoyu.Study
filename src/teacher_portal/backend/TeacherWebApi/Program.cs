@@ -116,6 +116,13 @@ builder.Services.AddHttpClient<VocabularyNotebookProxyService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
+// Photo import previews wait for StructaDoc recognition and the model check (ADR-0027).
+builder.Services.AddHttpClient(VocabularyNotebookProxyService.PhotoClientName, client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+    client.Timeout = TimeSpan.FromSeconds(300);
+});
 builder.Services.AddScoped<TeacherVocabularyAuthorization>();
 builder.Services.AddScoped<DailyRosterService>();
 

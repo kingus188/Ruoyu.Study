@@ -118,6 +118,7 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - Lexarbor（[ADR-009](https://github.com/philfanzhou/Lexarbor/blob/main/docs/adr/ADR-009-meaning-submissions.md)、[API](https://github.com/philfanzhou/Lexarbor/blob/main/docs/api/MeaningSubmissions.md)）：投稿表、`/integration/vocabulary/search` 与 `/integration/meaning-submissions*`、管理端「投稿审核」、可选 AI 建议、补充词书跨书补足干扰项；投稿响应带与公共词条一致的 `wordKey`/`meaningKey`。
 - Student：表 `vocab_notebook_item`、生词本服务与接口、集成客户端与服务令牌（`Lexarbor:Integration:*`，默认关闭）、`Lexarbor:SupplementaryBookId` 过滤计划书单；待审词义以 `bookId = "lexarbor-submission"` 出题。契约见 [Student Notebook](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md)。
 - Portal：User Portal 与 Teacher Portal 的生词本 BFF；两端共用前端组件 `VocabularyNotebook`。
+- Photo import: Student's preview route with the StructaDoc recognizer and the model check (`VocabularyPhotoImport:*`, `VocabularyPhotoImportAi:*`, off by default), both portals' photo routes, and the preview in `VocabularyNotebook`; confirmation reuses the add route. Contract in [Student Notebook](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md#photo-import); enabling in [Student deployment](../../src/services/ruoyu.student/docs/development/Deployment.md#photo-import).
 - 测试环境启用需要先建补充词书、生成密钥对并配置两侧，见 [Student 部署](../../src/services/ruoyu.student/docs/development/Deployment.md#学生生词本lexarbor-集成)。
 
 ## 验证要求

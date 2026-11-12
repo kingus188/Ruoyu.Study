@@ -64,6 +64,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 | `Lexarbor:SupplementaryBookId` | Lexarbor 补充词书 ID，必须与 Lexarbor 的 `MeaningSubmissions:BookId` 相同；不出现在计划书单中，也不能作为计划范围（ADR-0027）。空 = 不过滤 | Consul / 环境变量（`Lexarbor__SupplementaryBookId`）/ appsettings.json（空默认值） |
 | `Lexarbor:Integration:*` | 学生生词本调用 Lexarbor 集成接口的服务身份，见下文[学生生词本 Lexarbor 集成](#学生生词本lexarbor-集成) | Consul / 环境变量 / appsettings.json（默认关闭） |
 | `LoginQuoteAi:ApiKey` / `BaseUrl` / `Model` | 登录页激励语的可选 AI 候选生成（OpenAI 兼容；未配置时只能手动添加），见 [Login Quotes](../modules/LoginQuotes.md#configuration)；`start.sh` 默认沿用 `VL_*` | 环境变量（`LoginQuoteAi__*`，由 `LOGIN_QUOTE_AI_*` / `VL_*` 传入） |
+| `VocabularyPhotoImport:*` / `VocabularyPhotoImportAi:*` | 生词本拍照导入（默认关闭），见下文 [Photo import](#photo-import) | 环境变量（`start.sh` 由 `VOCAB_PHOTO_IMPORT_*` / `VL_*` 传入） |
 | `Doctheca:BaseUrl` | Doctheca 内部 API 基地址（含 PathBase；教材录音，ADR-0021；内网匿名调用，JSON 5 秒、字节等待响应头 40 秒，不带凭据；空/非法 = 未配置，`/api/textbook-audio/*` 返回 503 `TEXTBOOK_AUDIO_UNAVAILABLE`）。需 Doctheca ≥ v0.1.2、内部 S3 配置完整，且公网入口屏蔽 `/internal/*`（内部 API 始终开启，无需开关），见[教材录音](../modules/TextbookAudio.md#deployment-requirements) | Consul / 环境变量（`Doctheca__BaseUrl`）/ appsettings.json（空默认值） |
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。
@@ -340,3 +341,22 @@ Legacy compatibility retains elapsed time and the original visit/session effecti
 
 令牌和密钥不写日志、不进响应。测试环境脚本未自动生成这对密钥，启用前按上述步骤配置。
 
+## Photo import
+
+[Notebook photo import](../modules/VocabularyLearning/Notebook.md#photo-import) ([ADR-0027](../../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md#photo-import)) is off by default. With it off, the photo route answers 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE` and makes no StructaDoc or model request; manual adding is unchanged. Turning it on needs:
+
+1. StructaDoc v0.1.14-rc.1 or later (ADR-0015), with `Recognition:Enabled` turned on in its administration page and restarted, and an enabled default MinerU Cloud Provider with its credential. The photo is sent to MinerU Cloud through StructaDoc; StructaDoc archives nothing for this route.
+2. A StructaDoc API client for Student holding only `image:recognize` (not `layout:detect` or any document scope).
+3. The Lexarbor integration identity above, because matching and new submissions use it.
+4. An OpenAI-compatible model for the check. The recognized text (no image, no student identity) is sent to it.
+
+| `start.sh` variable | Setting |
+|---|---|
+| `VOCAB_PHOTO_IMPORT_ENABLED=true` | `VocabularyPhotoImport:Enabled` |
+| `VOCAB_PHOTO_IMPORT_STRUCTADOC_URL` | `VocabularyPhotoImport:BaseUrl`, StructaDoc's root, for example the Consul `StructaDoc:BaseUrl` address |
+| `VOCAB_PHOTO_IMPORT_STRUCTADOC_KEY` | `VocabularyPhotoImport:ApiKey` |
+| `VOCAB_PHOTO_IMPORT_AI_API_KEY` / `_BASE_URL` / `_MODEL` | `VocabularyPhotoImportAi:ApiKey` / `BaseUrl` / `Model`; default to `VL_API_KEY` / `VL_API_BASE_URL` / `VL_MODEL` |
+
+With `Enabled=true`, a missing or invalid StructaDoc address or key, or an incomplete model, stops Student at startup with the key name. A preview can take up to the StructaDoc budget (150 s) plus two model calls (60 s each), so the portals forward this route with a 300-second timeout, and the User Portal and Teacher Portal nginx configurations give it its own 300-second location. Roll back by setting `VOCAB_PHOTO_IMPORT_ENABLED=false` and restarting Student; nothing is stored, so there is nothing to clean up.
+
+Smoke check after enabling: upload a non-sensitive printed word list (a table and a plain-line layout) from a test student's notebook. Expect candidates with existing meanings preselected, corrected spellings marked, and nothing added until confirmed; StructaDoc's administration page shows no new document.

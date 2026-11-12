@@ -32,6 +32,8 @@
 | VL Provider | student -> 下游 | HTTP | 对上传图片做分析分组 | 分析失败应可回退到人工分配或失败态 |
 | `user_portal` | 上游 -> student | HTTP | 登录页激励语：匿名随机读取一句启用的激励语，管理端增删、启停与 AI 候选（[Login Quotes](../modules/LoginQuotes.md)） | 这些内部路由与 Student 其他管理路由一样在内网匿名；`generate` 会消耗 AI 额度 |
 | OpenAI 兼容 AI 服务 | student -> 下游 | HTTP | 生成登录页激励语候选（可选 `LoginQuoteAi`） | 未配置时只能手动添加；单次最长约 25 秒 |
+| StructaDoc（外部仓库） | student -> 下游 | HTTP + scoped API key | 生词本拍照导入的非归档图片文字识别 `POST /api/v1/image/recognize`（[Notebook](../modules/VocabularyLearning/Notebook.md#photo-import)，默认关闭） | 照片只在请求内传递、双方都不存档；不可用时拍照导入返回 503，手动加词不受影响 |
+| OpenAI 兼容 AI 服务（拍照导入） | student -> 下游 | HTTP | 把识别文字整理成词条并判断与词库释义是否同义（`VocabularyPhotoImportAi`，随拍照导入开启） | 只发识别文字与词库释义，不发图片和学生身份；失败时整次预览 503，不跳过核对 |
 | PostgreSQL | student -> 下游 | EF Core / SQL | 保存本服务主数据 | 不应把 mistake 主数据混入 student 库 |
 
 ## 主要 gRPC 边界

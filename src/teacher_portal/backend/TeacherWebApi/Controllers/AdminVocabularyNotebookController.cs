@@ -11,6 +11,7 @@ namespace TeacherWebApi.Controllers;
 /// 教师管理学生生词本（ADR-0027）：校验教师身份、英语学科与管辖学生后，以 teacher actor 转发 Student。
 /// 教师可以查看、加词、移除该学生的任何条目；释义投稿与学生一样进入 Lexarbor 审核。
 /// The teacher can also edit and resubmit any rejected word of the student; Student checks that it is rejected.
+/// Photo import: one JPEG or PNG is forwarded for a preview and kept nowhere; the confirmed candidates use the add route.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -59,6 +60,22 @@ public sealed class AdminVocabularyNotebookController(
         if (body == null || !body.ContainsKey("word") || !body.ContainsKey("meaning")) return Invalid();
         body["actor"] = Actor();
         return await notebook.SendAsync(HttpMethod.Post, $"students/{student}/notebook/items/{item}/resubmit", body, ct);
+    }
+
+    /// <summary>
+    /// Photo import preview (ADR-0027): multipart with exactly one JPEG or PNG <c>file</c> part of at most 20 MB. The
+    /// teacher and the managed English student are verified before the photo is read or forwarded.
+    /// </summary>
+    [HttpPost("students/{studentId}/notebook/photo")]
+    [RequestSizeLimit(VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
+    public async Task<IActionResult> PhotoAsync(string studentId, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        var photo = await VocabularyNotebookProxyService.ReadPhotoAsync(Request, ct);
+        if (photo == null) return VocabularyNotebookProxyService.Error(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
+        return await notebook.SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, ct);
     }
 
     [HttpPost("students/{studentId}/notebook/items/{itemId}/remove")]

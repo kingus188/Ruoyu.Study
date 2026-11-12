@@ -13,6 +13,7 @@ namespace WebApi.Tests;
 /// <summary>
 /// ADR-0027 生词本：只转发当前账户可访问学生的请求，actor 固定为 student，请求体只保留白名单字段。
 /// The resubmit route needs word and meaning, forwards only word, partOfSpeech and meaning, and maps the new 409 code.
+/// Photo import forwards exactly one JPEG or PNG file part for a verified student, and refuses anything else first.
 /// </summary>
 public sealed class VocabularyNotebookBoundaryTests
 {
@@ -133,5 +134,53 @@ public sealed class VocabularyNotebookBoundaryTests
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         text = await response.Content.ReadAsStringAsync();
         text.Should().Contain("VOCAB_NOTEBOOK_ITEM_NOT_REJECTED").And.Contain("这个词已不需要重新提交，请刷新").And.NotContain("private upstream body");
+    }
+
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+
+    private static MultipartFormDataContent Photo(byte[] bytes, string type, string name = "file")
+    {
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(type);
+        return new MultipartFormDataContent { { file, name, "photo.jpg" } };
+    }
+
+    [Fact]
+    public async Task PhotoImportIsVerifiedThenForwardedAsOneFilePartAsync()
+    {
+        using var factory = new VocabularyFactory();
+        factory.Handler.Data = new JsonObject { ["candidates"] = new JsonArray() };
+        using var client = Client(factory);
+
+        (await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={OtherId}", Photo(Jpeg, "image/jpeg"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={StudentId}", Photo(Jpeg, "image/gif"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={StudentId}", Photo(Jpeg, "image/jpeg", "image"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={StudentId}", Photo([], "image/jpeg"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={StudentId}", Json("{}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Handler.Requests.Should().BeEmpty();
+
+        var response = await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={StudentId}", Photo(Jpeg, "image/jpeg"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"candidates\":[]");
+        factory.Handler.Requests.Select(request => request.Path).Should().Equal($"/api/vocabulary/students/{StudentId}/notebook/photo");
+        factory.Handler.Requests.Should().OnlyContain(request => !request.HasCredentials);
+        factory.Handler.Multipart.Single().Should().Contain("name=file").And.Contain("Content-Type: image/jpeg");
+    }
+
+    [Theory]
+    [InlineData(503, "VOCAB_PHOTO_IMPORT_UNAVAILABLE", "拍照导入暂时不可用")]
+    [InlineData(400, "VOCAB_PHOTO_INVALID", "JPG 或 PNG")]
+    public async Task PhotoImportErrorsKeepTheirCodesAsync(int status, string code, string message)
+    {
+        using var factory = new VocabularyFactory();
+        factory.Handler.Status = status;
+        factory.Handler.Code = code;
+        using var client = Client(factory);
+
+        var response = await client.PostAsync($"/api/vocabulary/notebook/photo?studentId={StudentId}", Photo(Jpeg, "image/jpeg"));
+
+        ((int)response.StatusCode).Should().Be(status);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(code).And.Contain(message).And.NotContain("private upstream body");
     }
 }

@@ -33,6 +33,18 @@ if [ -n "$LOGIN_QUOTE_AI_API_KEY" ]; then
     LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__Model=${LOGIN_QUOTE_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
 fi
 
+# Optional vocabulary photo import (ADR-0027): off unless VOCAB_PHOTO_IMPORT_ENABLED=true. It needs StructaDoc's
+# address and a scoped key holding only image:recognize, and a model, by default the same VL_* provider.
+PHOTO_IMPORT_ARGS=()
+if [ "${VOCAB_PHOTO_IMPORT_ENABLED:-false}" = true ]; then
+    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImport__Enabled=true")
+    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImport__BaseUrl=${VOCAB_PHOTO_IMPORT_STRUCTADOC_URL:-}")
+    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImport__ApiKey=${VOCAB_PHOTO_IMPORT_STRUCTADOC_KEY:-}")
+    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__ApiKey=${VOCAB_PHOTO_IMPORT_AI_API_KEY:-${VL_API_KEY:-}}")
+    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__BaseUrl=${VOCAB_PHOTO_IMPORT_AI_BASE_URL:-${VL_API_BASE_URL:-https://api.stepfun.com/v1}}")
+    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__Model=${VOCAB_PHOTO_IMPORT_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
+fi
+
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
@@ -52,4 +64,5 @@ docker run -d \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e Database__Name="${DB_NAME}" \
   ${LOGIN_QUOTE_AI_ARGS[@]+"${LOGIN_QUOTE_AI_ARGS[@]}"} \
+  ${PHOTO_IMPORT_ARGS[@]+"${PHOTO_IMPORT_ARGS[@]}"} \
   "$IMAGE_NAME"
