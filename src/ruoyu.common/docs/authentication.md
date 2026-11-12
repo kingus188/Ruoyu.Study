@@ -88,7 +88,7 @@ SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。�
 `AddAdminAudienceJwtBearer` 额外注册 `AdminAudience` JWT Bearer scheme（`AdminAudienceAuthorization.SchemeName`），只接受 `IdentityService:AdminAudience` 列出的应用 id 作为受众。Portal 管理端以管理员自己的 SignaCore 访问令牌调用下游服务，该令牌的受众是管理端自己的应用（PerApplication），所以接受这类调用的服务必须列出这些管理端应用。当前只有 Mistake 注册该 scheme（User Portal 管理端的上传分配、Teacher Portal 管理端的错题查看与修改），由它自己的 `MistakeApiAuthenticatedUser` 策略与端点授权决定放行范围；scheme 本身只做认证。
 
 - 受众逐个精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过；签名、Issuer、有效期与 ClockSkew 校验与共享受众 scheme 完全相同。
-- 未配置或空白值时该 scheme 失败关闭（该受众令牌一律 401），共享受众路径不受影响；不会从 `AppId`/`AppSecret` 或其他键回退。部署上由 `rebuild-and-test.sh` 的 `MISTAKE_ADMIN_AUDIENCES` 组成，`src/services/ruoyu.mistake/start.sh` 以 `IdentityService__AdminAudience` 传入。
+- 未配置或空白值时该 scheme 失败关闭（该受众令牌一律 401），共享受众路径不受影响；不会从 `AppId`/`AppSecret` 或其他键回退。历史上的 Mistake 部署输入 `MISTAKE_ADMIN_AUDIENCES` 已随服务退役移除（ADR-0031）；Emenda standalone 以 API key 认证 Portal 调用方，不消费该受众。
 - 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。
 
 历史：该 scheme 最初为 Ruoyu.Admin 的 `ADMIN` 应用而设（IKJ8PJ 兼容窗口、IKJE0J 收紧开关 `AdminApiStrictAudience`、`RuoyuAdminApi` 策略与 `IDENTITY_APP_ID_ADMIN` 回退键）。Ruoyu.Admin 已按 ADR-0030 第 3 步停用，Teacher Portal 与 Assistant Portal 只供它调用的 `api/admin/*` 端点、该策略、收紧开关与回退键随之删除；scheme 保留并改为中性命名（`RuoyuAdminAudience` → `AdminAudience`，`RuoyuAdminApiAuthorization` → `AdminAudienceAuthorization`）。
@@ -123,15 +123,15 @@ Mistake Host 通过 `AddRuoyuJwtBearer` + `AddAdminAudienceJwtBearer` 接入同�
 | resource=true 且信任配置缺失/不完整 | 启动显式失败（沿用切片①校验） |
 | resource=true | 主体分类（role 声明，大小写不敏感，两个已接受 scheme 同规则）：Admin（`admin`）/ Staff（`teacher` 或 `assistant`）/ Learner-side（其余已认证主体，含无 role 声明令牌） |
 
-Learner-side 的允许学生集经 `IUploadSourceGateway` 调 Student `GetStudentsByIdentityAccountId(sub)` 按请求解析、不缓存；归属解析不可用（Student 能力禁用、调用失败或超时）时学生范围请求失败关闭返回明确不可用（503 语义），绝不回退为空集合放行；映射为空账号的学生范围访问 403。授权失败一律 403；端点 × 主体 × 结果矩阵、启用前置与回滚由 `src/services/ruoyu.mistake/docs/development/Deployment.md` 安全矩阵承载。
+Learner-side 的允许学生集经 `IUploadSourceGateway` 调 Student `GetStudentsByIdentityAccountId(sub)` 按请求解析、不缓存；归属解析不可用（Student 能力禁用、调用失败或超时）时学生范围请求失败关闭返回明确不可用（503 语义），绝不回退为空集合放行；映射为空账号的学生范围访问 403。授权失败一律 403；端点 × 主体 × 结果矩阵由 [ADR-0013](../../../docs/adr/0013-mistake-per-resource-authorization.md) 记录（上游执行已随服务退役，ADR-0031；该矩阵现在是 Portal BFF 边界的对照基线）。
 
-调用方令牌透传：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient` 注册 `MistakeBearerPassThroughHandler`——仅当 Portal 当前请求携带 `Authorization: Bearer` 头时向 Mistake 透传同一 Bearer；无则不附加任何头；不缓存、不改写、不落盘，非 Bearer scheme 不透传。三个 Portal 无需代码改动即获得该行为。消费者 claim 映射与 Portal 现行选择一致（默认 inbound claim 映射，`sub`/`role` 可经 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取）。
+调用方凭据（ADR-0031）：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient(baseAddress, apiKey)` 在 `MistakeService:ApiKey` 非空时由 `MistakeApiKeyHandler` 为每个 Mistake 请求附加 `X-Emenda-Api-Key`，这是外部仓库 Emenda（standalone 产品模式）接受的唯一调用方凭据；空值不附加任何头。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。凭据值不写日志、不接受调用方输入。
 
-Emenda 产品凭据（可选）：`AddMistakeHttpClient` 的 `apiKey` 参数与 `MistakeApiKeyHandler`、类型化客户端的 `AddMistakeApiKey(apiKey)` 在配置 `MistakeService:ApiKey` 非空时为每个 Mistake 请求附加 `X-Emenda-Api-Key`，供 Emenda standalone 产品模式认证调用方；空值不附加任何头，透传行为保持不变，两种头可在切换窗口并存。凭据值不写日志、不接受调用方输入。
+历史上的调用方 JWT 透传（`MistakeBearerPassThroughHandler`，IKJEIC）与其 AI Tutor 短时 Bearer 租约（IKSU9H，2026-11-04 维护者接受的过渡例外）已随仓内 Mistake 服务退役一并移除：Portal 不再向错题提供方转发任何用户 Authorization 头，调用方授权职责收敛到 Portal BFF 边界。
 
-Exception accepted by the maintainer on 2026-11-04 (tracker [IKSU9H](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSU9H)): User Portal's AI Tutor learning callbacks arrive without the student's Bearer, so the BFF keeps the originating chat's `Authorization` value in its in-memory capability lease for at most five minutes (never past the login token's expiry) and sets it on the inbound request only while one callback read runs. The handler itself still does not cache it. See [AI Tutor learning tools](../../user_portal/docs/modules/AiTutor/LearningTools.md).
+历史记录：2026-11-04 维护者曾接受（tracker [IKSU9H](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKSU9H)）AI Tutor 回调的短时 Bearer 租约——BFF 在五分钟内（不超过登录令牌有效期）把 originating chat 的 Authorization 值保存在内存能力租约中，仅在单次回调读取期间设置到入站请求。该机制已随 ADR-0031 退役，历史细节见 git 记录与 [AI Tutor learning tools](../../user_portal/docs/modules/AiTutor/LearningTools.md)。
 
-真实管线验收测试（真实 JwtBearer 管线 + 测试签名密钥 + WebApplicationFactory，含 strict=true/strict=false 正负矩阵与主体解析断言）位于 `src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/MistakeApiStrictAuthTests.cs`；逐资源授权矩阵测试（18 端点 × Learner/Staff/Admin、主体绑定、失败关闭、列表缺省范围）位于同目录 `MistakeApiResourceAuthTests.cs`；启动快照与无 JWKS 访问的子进程测试位于同目录 `MistakeApiStrictAuthStartupTests.cs` 与 `MistakeApiResourceAuthStartupTests.cs`；透传测试位于 `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeBearerPassThroughHandlerTests.cs`。
+原 Mistake 服务的 strict/resource 认证与逐资源授权矩阵测试（`MistakeApiStrictAuthTests` 等）已随服务树迁入外部仓库 Emenda 并由其继承；本仓库保留消费侧凭据 wire 测试 `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/MistakeApiKeyHandlerTests.cs`。
 
 ## 教职 Portal 的共享错题端点授权
 

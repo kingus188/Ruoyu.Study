@@ -5,6 +5,8 @@ date: 2026-09-30
 
 # Mistake 逐资源归属与角色授权矩阵（PD-002 决定 A）
 
+> 所有权迁移：Mistake 服务的上游逐资源授权已随服务迁出（[ADR-0031](./0031-retire-mistake-to-emenda.md)）退役；这些检查现在由 Portal BFF 边界承担。下文为历史决定记录。
+
 ## Context
 
 PD-002（图片资源授权与学生归属边界）记录了共享图片端点「已认证即可按请求参数操作」的边界问题：Mistake Host 的全部 18 个 `/api` 业务端点直接信任请求提供的 `studentId`、`reviewerId` 与对象路径——上传/建项/练习/日志使用请求 StudentId，PUT 可改 owner，审核与重分析使用请求 ReviewerId，预签名仅校验 `mistakes/` 前缀，重分析任务持久化请求 studentId 而不与条目归属比对。
@@ -24,5 +26,5 @@ PD-002（图片资源授权与学生归属边界）记录了共享图片端点�
 - 参数（studentId、reviewerId、对象路径）在 resource=true 时不再赋权；越权主体/资源组合获得 403。
 - 实际启用时点（Ruoyu.Admin 直连调用方 Bearer 升级、跨服务 E2E、回滚演练）属父项切片③，本决定交付机制且默认关闭；回滚 = 置 `false` 重启，无数据迁移。
 - 不保证：撤销已签发且未过期的 S3 URL；Staff 对 `mistakes/` 前缀的审核可见性收窄；resource=false 兼容窗口内的任何访问控制。
-- PD-002 自 `docs/pending-decisions.md` 迁出；语义矩阵的端点 × 主体 × 结果表由 `src/services/ruoyu.mistake/docs/development/Deployment.md` 安全矩阵承载，配置语义见 `src/ruoyu.common/docs/authentication.md`。
+- PD-002 自 `docs/pending-decisions.md` 迁出；语义矩阵的端点 × 主体 × 结果表原由 Mistake 仓库的 `docs/development/Deployment.md` 安全矩阵承载（已随服务迁出至外部仓库 Emenda，ADR-0031），配置语义见 `src/ruoyu.common/docs/authentication.md`。
 - 与 #IKIZY1 的 Mistake→Student 写回调服务凭据协调不受影响：本决定只新增只读归属解析。

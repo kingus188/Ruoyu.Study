@@ -55,6 +55,13 @@ if [ -n "$LOGIN_QUOTE_AI_API_KEY" ]; then
     LOGIN_QUOTE_AI_ARGS+=(-e "LoginQuoteAi__Model=${LOGIN_QUOTE_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
 fi
 
+# Emenda product credential (ADR-0031): when set, every Mistake BFF call carries
+# X-Emenda-Api-Key; empty keeps the legacy JWT pass-through behavior.
+mistake_api_key_args=()
+if [ -n "${MISTAKE_API_KEY:-}" ]; then
+    mistake_api_key_args+=(-e "MistakeService__ApiKey=${MISTAKE_API_KEY}")
+fi
+
 DB_NAME="ruoyu_teacher"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -78,4 +85,5 @@ docker run -d \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   ${console_args[@]+"${console_args[@]}"} \
   ${LOGIN_QUOTE_AI_ARGS[@]+"${LOGIN_QUOTE_AI_ARGS[@]}"} \
+  ${mistake_api_key_args[@]+"${mistake_api_key_args[@]}"} \
   "$IMAGE_NAME"

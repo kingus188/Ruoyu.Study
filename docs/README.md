@@ -1,4 +1,4 @@
-﻿# Ruoyu.Study Platform Documentation
+# Ruoyu.Study Platform Documentation
 
 > The repository root `docs/` directory holds formal **cross-service, project-level** documentation.
 > Internal documentation for each service/portal lives in its own `<service>/docs/`.
@@ -23,7 +23,8 @@ docs/
 │   ├── 0021-textbook-audio-from-doctheca.md
 │   ├── 0022-textbook-listening-records.md
 │   ├── 0029-student-scoped-ai-tutor-state.md
-│   └── 0030-portal-hosted-administration.md
+│   ├── 0030-portal-hosted-administration.md
+│   └── 0031-retire-mistake-to-emenda.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 上下文术语（跨部署单元或按平台级 ADR 划定的上下文）
 │   ├── teaching-staff/
@@ -66,6 +67,7 @@ docs/
 | [`docs/adr/`](./adr/) | Decisions on cross-context boundaries, data ownership and integration patterns |
 | [ADR-0029: Student-scoped AI Tutor state](./adr/0029-student-scoped-ai-tutor-state.md) | Approved student identity, conversation and memory ownership; integration and acceptance details are linked from the ADR |
 | [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |
+| [ADR-0031: Retire the in-repo Mistake service for the external Emenda product](./adr/0031-retire-mistake-to-emenda.md) | Accepted: the mistake service is deployed from the external repository Emenda (v0.1.1-rc.2, API-key caller auth); Mistake Learning is maintained there, the Portals' BFF contracts are unchanged |
 | [`pending-decisions.md`](./pending-decisions.md) | Decisions that still need a user or architecture trade-off; they block only their declared scope |
 | `<context>/CONTEXT.md` | Domain terminology for a single context |
 | `<context>/docs/adr/` | Architecture decisions internal to a single context |
@@ -83,7 +85,7 @@ StorageReferences v1, the reference observation contract for the retired Storage
 |--------|---------|
 | SignaCore (separate repository) | [github.com/philfanzhou/SignaCore](https://github.com/philfanzhou/SignaCore/blob/main/docs/README.md) |
 | Student | `src/services/ruoyu.student/docs/README.md` |
-| Mistake | `src/services/ruoyu.mistake/docs/README.md` |
+| Emenda (moved out, formerly Mistake) | [github.com/philfanzhou/Emenda](https://github.com/philfanzhou/Emenda) |
 | Homework | `src/services/ruoyu.homework/docs/README.md` |
 | Quaestura (moved out) | [github.com/philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura/blob/main/docs/README.md) |
 | Lexarbor (moved out) | [github.com/philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) |

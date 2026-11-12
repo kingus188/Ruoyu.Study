@@ -25,8 +25,8 @@
 | `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力；提供图片暂存（StageImage）和预签名 URL（GetPresignedUrl）；登录页激励语（见下）；管理端（`/console/`，ADR-0030）经 `ConsoleStudentClient` 调用学生档案、Account Mapping、开放学科与上传记录管理接口 | portal 负责用户会话，student 不负责登录 |
 | `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据；提供预签名 URL（GetPresignedUrl） | teacher 侧展示与审核不归 student |
 | `SignaCore` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
-| `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
-| `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用；调用 MigrateImagesToMistake 迁移图片 | 调用失败要容错，避免影响整体审核完成 |
+| `Emenda`（外部仓库，原 `ruoyu.mistake`，ADR-0031） | student -> 下游 | HTTP | 轮询采集 Processing 上传记录；Student 被动提供 scan/remove-processed/returned 端点 | 错题条目主数据归 Emenda |
+| `Emenda`（外部仓库） | 下游 -> student | HTTP + RS256 服务身份（ADR-0014） | 以 ADR-0014 服务令牌调用轮询采集、移除已处理图片、退回记录与来源快照/交接端点 | 调用失败要容错，避免影响整体审核完成 |
 | `ruoyu.homework` | student -> 下游 | gRPC | 分发上传分组结果创建作业条目 | 作业条目主数据归 homework；分发失败不阻断错题链路 |
 | OSS / SeaweedFS | student -> 下游 | `IOssService` | 存取、删除、迁移学生上传图片 | 对象存储是基础设施，不是业务主数据 |
 | VL Provider | student -> 下游 | HTTP | 对上传图片做分析分组 | 分析失败应可回退到人工分配或失败态 |

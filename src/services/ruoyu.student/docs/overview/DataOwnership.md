@@ -1,4 +1,4 @@
-﻿# ruoyu.student 跨服务数据归属
+# ruoyu.student 跨服务数据归属
 
 ## 目的
 
@@ -20,8 +20,8 @@
 | 默认学生 / 开放学科 | `ruoyu.student` | portal 可读取展示 | 学生域配置，不归 portal |
 | 上传记录 `image_upload_record` | `ruoyu.student` | portal 可显示，mistake 可引用 | 上传记录是 student 的图片容器 |
 | 图片指纹 `image_fingerprint` | `ruoyu.student` | 不建议外部持久化 | 去重和清理语义归 student |
-| 错题条目 `mistake_item` | `ruoyu.mistake` | student 只引用 `source_upload_id` 关系 | 错题主数据不归 student |
-| 错题审核状态 | `ruoyu.mistake` | portal 可展示 | 审核流转不归 student |
+| 错题条目 `mistake_item` | Emenda（外部仓库，ADR-0031） | student 只引用 `source_upload_id` 关系 | 错题主数据不归 student |
+| 错题审核状态 | Emenda（外部仓库） | portal 可展示 | 审核流转不归 student |
 | Identity 账户信息 | `SignaCore` | student 仅存账户 ID | 用户名、密码、认证状态不归 student |
 | OSS 对象文件 | OSS / SeaweedFS | student 维护引用关系 | 文件不是业务真相，引用关系才是 |
 

@@ -19,11 +19,6 @@ COPY src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/ /ruoyu.common/ba
 COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/ /ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/
 COPY src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/ /ruoyu.common/backend/Ruoyu.Study.Consul.Shared/
 COPY src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/ /ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/
-# Keep the source-linked validator and embedded contract at their project-relative paths.
-COPY src/services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs /services/ruoyu.mistake/src/Service/Contracts/
-COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v1.json /services/ruoyu.mistake/docs/Integration/
-COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v2.json /services/ruoyu.mistake/docs/Integration/
-COPY src/services/ruoyu.mistake/docs/Integration/mistake-http-v3.json /services/ruoyu.mistake/docs/Integration/
 RUN dotnet publish "backend/WebApi/WebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM ${ASPNET_IMAGE} AS final

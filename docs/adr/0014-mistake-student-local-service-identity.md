@@ -1,5 +1,7 @@
 # ADR 0014: Mistake → Student 本地服务身份
 
+> 签发方自 [ADR-0031](./0031-retire-mistake-to-emenda.md) 起为外部仓库 Emenda 产品；wire 合同与 Student 信任环不变。下文为迁出前的记录。
+
 - 状态：Accepted
 - 日期：2026-10-02
 

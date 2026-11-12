@@ -38,6 +38,25 @@ LEXARBOR_CONTAINER_NAME="${LEXARBOR_CONTAINER_NAME:-lexarbor}"
 LEXARBOR_PORT="${LEXARBOR_PORT:-5008}"
 LEXARBOR_PUBLIC_API_PERMIT_LIMIT="${LEXARBOR_PUBLIC_API_PERMIT_LIMIT:-3000}"
 
+# Emenda（ADR-0031）：原 Mistake 服务已迁出为外部仓库 Emenda（standalone 产品模式，
+# 每调用方 API key 认证），接管同端口 5007、同一 ruoyu_study_mistake 库与 ruoyu-study
+# 桶，并显式保留 Student 轮询采集与 ADR-0014 RS256 服务身份。镜像钉 v0.1.1-rc.2；
+# 升级用 EMENDA_IMAGE 固定新 tag。EMENDA_API_KEY 建议来自部署 secret（否则每次运行
+# 随机生成，跨运行轮换）。
+EMENDA_IMAGE="${EMENDA_IMAGE:-ghcr.io/philfanzhou/emenda:v0.1.1-rc.2}"
+EMENDA_CONTAINER_NAME="${EMENDA_CONTAINER_NAME:-emenda}"
+EMENDA_PORT="${EMENDA_PORT:-5007}"
+EMENDA_DB_HOST="${EMENDA_DB_HOST:-192.168.100.10}"
+EMENDA_DB_PORT="${EMENDA_DB_PORT:-5432}"
+EMENDA_DB_NAME="${EMENDA_DB_NAME:-ruoyu_study_mistake}"
+EMENDA_DB_USERNAME="${EMENDA_DB_USERNAME:-postgres}"
+EMENDA_DB_PASSWORD="${EMENDA_DB_PASSWORD:-postgres}"
+# Own：接管既有库（迁移链与旧服务一致，v14 库上零操作、空库自动建表）。
+# 共存观察窗口可用 Shared（零 DDL，只读基线核验；此时旧容器必须先停）。
+EMENDA_SCHEMA_OWNERSHIP="${EMENDA_SCHEMA_OWNERSHIP:-Own}"
+EMENDA_STUDENT_URL="${EMENDA_STUDENT_URL:-http://192.168.100.10:5005}"
+EMENDA_API_KEY="${EMENDA_API_KEY:-}"
+
 cd "$REPO_ROOT"
 
 echo "================================================"
@@ -107,11 +126,13 @@ echo "### Phase 1: 停止并清理业务容器（保留基础设施）"
 echo ""
 # ruoyu-admin: Ruoyu.Admin is retired (ADR-0030) and no longer started; listing it here removes
 # a container left over from an earlier deployment.
+# ruoyu-mistake: the in-repo Mistake service is retired (ADR-0031); its container is removed the
+# same way and replaced by the external Emenda container (see 3.2c).
 BUSINESS_CONTAINERS=(
     ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
     ruoyu-homework ruoyu-mistake ruoyu-student "$SIGNACORE_CONTAINER_NAME"
-    structadoc "$LEXARBOR_CONTAINER_NAME"
+    structadoc "$LEXARBOR_CONTAINER_NAME" "$EMENDA_CONTAINER_NAME"
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
     docker stop "$c" 2>/dev/null || true
@@ -332,20 +353,122 @@ else
 fi
 echo ""
 
-# 3.3 Student/Mistake/Homework
-echo "--- 3.3 启动微服务 ---"
-# Mistake accepts administrator tokens issued to the Portal console applications that call it
-# (ADR-0030). A console skipped by register-apps.sh hands off an empty id, so only registered
-# applications are listed.
-if [ -z "${MISTAKE_ADMIN_AUDIENCES:-}" ]; then
-    MISTAKE_ADMIN_AUDIENCES="${IDENTITY_APP_ID_USER_CONSOLE:-} ${IDENTITY_APP_ID_TEACHER_CONSOLE:-}"
-    # Both consoles skipped: pass nothing rather than a blank audience list.
-    [ -n "${MISTAKE_ADMIN_AUDIENCES// /}" ] || MISTAKE_ADMIN_AUDIENCES=""
+# 3.2c Emenda（外部依赖服务，原 Mistake；GHCR 官方镜像，ADR-0031）
+#     standalone 产品模式：每调用方 API key 认证（本脚本生成/注入，3.4 起经
+#     MISTAKE_API_KEY 交给三个 Portal），接管同端口与既有数据库；显式保留
+#     Student 轮询采集。EMENDA_STUDENT_AUTH_ENV_FILE / EMENDA_STUDENT_SIGNING_KEY_FILE
+#     语义与旧 MISTAKE_STUDENT_SERVICE_AUTH_* 相同（0600 部署文件 + 只读挂载，
+#     ADR-0014）；EMENDA_STUDENT_CA_BUNDLE_FILE 可选。版面检测默认关闭
+#     （EMENDA_LAYOUT_ENABLED=true 时需同时给 BaseUrl 与 scoped ApiKey，ADR-0023）。
+echo "--- 3.2c 启动 Emenda（外部镜像，接管 :${EMENDA_PORT}）---"
+if [ -z "$EMENDA_API_KEY" ]; then
+    EMENDA_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 fi
-export MISTAKE_ADMIN_AUDIENCES
+# 三个 Portal 的共享调用凭据（X-Emenda-Api-Key）。
+export MISTAKE_API_KEY="$EMENDA_API_KEY"
+if ! docker image inspect "$EMENDA_IMAGE" >/dev/null 2>&1; then
+    echo "  解析 Emenda 镜像: $EMENDA_IMAGE"
+    docker pull "$EMENDA_IMAGE" >/dev/null 2>&1 || true
+fi
+if docker image inspect "$EMENDA_IMAGE" >/dev/null 2>&1; then
+    emenda_auth_args=()
+    if [ -n "${EMENDA_STUDENT_AUTH_ENV_FILE:-}" ] || [ -n "${EMENDA_STUDENT_SIGNING_KEY_FILE:-}" ]; then
+        : "${EMENDA_STUDENT_AUTH_ENV_FILE:?A protected service authentication env file is required}"
+        : "${EMENDA_STUDENT_SIGNING_KEY_FILE:?Service authentication key material is required}"
+        test -f "${EMENDA_STUDENT_AUTH_ENV_FILE}"
+        test "$(stat -c '%a' "${EMENDA_STUDENT_AUTH_ENV_FILE}")" = 600
+        test "${EMENDA_STUDENT_SIGNING_KEY_FILE:0:1}" = /
+        case "${EMENDA_STUDENT_SIGNING_KEY_FILE}" in *','*|*$'\n'*|*$'\r'*) exit 2 ;; esac
+        test -f "${EMENDA_STUDENT_SIGNING_KEY_FILE}"
+        test "$(stat -c '%a' "${EMENDA_STUDENT_SIGNING_KEY_FILE}")" = 600
+        emenda_auth_args+=(--env-file "${EMENDA_STUDENT_AUTH_ENV_FILE}" --mount "type=bind,source=${EMENDA_STUDENT_SIGNING_KEY_FILE},target=/run/ruoyu/mistake-signing-key.pem,readonly")
+    fi
+    if [ -n "${EMENDA_STUDENT_CA_BUNDLE_FILE:-}" ]; then
+        test "${EMENDA_STUDENT_CA_BUNDLE_FILE:0:1}" = /
+        case "${EMENDA_STUDENT_CA_BUNDLE_FILE}" in *','*|*$'\n'*|*$'\r'*) exit 2 ;; esac
+        test -f "${EMENDA_STUDENT_CA_BUNDLE_FILE}"
+        emenda_auth_args+=(--mount "type=bind,source=${EMENDA_STUDENT_CA_BUNDLE_FILE},target=/run/ruoyu/student-ca-bundle.pem,readonly" -e SSL_CERT_FILE=/run/ruoyu/student-ca-bundle.pem)
+    fi
+    emenda_layout_args=()
+    if [ -n "${EMENDA_LAYOUT_ENABLED:-}" ]; then
+        : "${EMENDA_LAYOUT_BASE_URL:?EMENDA_LAYOUT_BASE_URL is required when EMENDA_LAYOUT_ENABLED}"
+        : "${EMENDA_LAYOUT_API_KEY:?EMENDA_LAYOUT_API_KEY is required when EMENDA_LAYOUT_ENABLED}"
+        emenda_layout_args+=(-e "Mistake__Layout__Enabled=${EMENDA_LAYOUT_ENABLED}"
+                             -e "Mistake__Layout__BaseUrl=${EMENDA_LAYOUT_BASE_URL}"
+                             -e "Mistake__Layout__ApiKey=${EMENDA_LAYOUT_API_KEY}")
+    fi
+    # Emenda 管理台（SignaCore OIDC，role=admin；凭据由 register-apps.sh 的 EMENDA 应用收敛，
+    # 见 3.1。未注册时省略，管理台回答 503，API 不受影响）。
+    emenda_admin_args=()
+    if [ -n "${IDENTITY_APP_ID_EMENDA:-}" ] && [ -n "${IDENTITY_APP_SECRET_EMENDA:-}" ] && [ -n "${EMENDA_ADMIN_REDIRECT_URI:-}" ]; then
+        emenda_admin_args+=(
+          -e "Emenda__Admin__Oidc__Authority=${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}"
+          -e "Emenda__Admin__Oidc__ClientId=${IDENTITY_APP_ID_EMENDA}"
+          -e "Emenda__Admin__Oidc__ClientSecret=${IDENTITY_APP_SECRET_EMENDA}"
+          -e "Emenda__Admin__Oidc__RedirectUri=${EMENDA_ADMIN_REDIRECT_URI}"
+        )
+        if [ -n "${EMENDA_ADMIN_POST_LOGOUT_REDIRECT_URI:-}" ]; then
+            emenda_admin_args+=(-e "Emenda__Admin__Oidc__PostLogoutRedirectUri=${EMENDA_ADMIN_POST_LOGOUT_REDIRECT_URI}")
+        fi
+    fi
+    mkdir -p "$REPO_ROOT/data/emenda"
+    chmod 700 "$REPO_ROOT/data/emenda"
+    docker rm -f "$EMENDA_CONTAINER_NAME" 2>/dev/null || true
+    docker run -d \
+      --name "$EMENDA_CONTAINER_NAME" \
+      --restart unless-stopped \
+      -p "${EMENDA_PORT}:5007" \
+      -v "$REPO_ROOT/data/emenda:/app/data" \
+      -e TZ=Asia/Shanghai \
+      -e "Emenda__Runtime__Mode=Standalone" \
+      -e "ConnectionStrings__Emenda=Host=${EMENDA_DB_HOST};Port=${EMENDA_DB_PORT};Database=${EMENDA_DB_NAME};Username=${EMENDA_DB_USERNAME};Password=${EMENDA_DB_PASSWORD}" \
+      -e "Emenda__Database__SchemaOwnership=${EMENDA_SCHEMA_OWNERSHIP}" \
+      -e "Emenda__Security__Callers__0__Name=ruoyu-portals" \
+      -e "Emenda__Security__Callers__0__ApiKey=${EMENDA_API_KEY}" \
+      -e "Oss__InternalEndpoint=${EMENDA_OSS_INTERNAL_ENDPOINT:-192.168.100.10:8333}" \
+      -e "Oss__InternalSecure=${EMENDA_OSS_INTERNAL_SECURE:-false}" \
+      -e "Oss__AccessKey=${EMENDA_OSS_ACCESS_KEY:-seaweedfs_admin}" \
+      -e "Oss__SecretKey=${EMENDA_OSS_SECRET_KEY:-seaweedfs_admin}" \
+      -e "Oss__BucketName=${EMENDA_OSS_BUCKET_NAME:-ruoyu-study}" \
+      -e "Oss__PublicBaseUrl=${EMENDA_OSS_PUBLIC_BASE_URL:-https://ry.zhoufan.asia/oss}" \
+      -e "Mistake__Student__Enabled=true" \
+      -e "Mistake__Workers__UploadPollingWorker__Enabled=true" \
+      -e "StudentService__Url=${EMENDA_STUDENT_URL}" \
+      -e "VlAnalyzer__ApiKey=${VL_API_KEY:-}" \
+      -e "VlAnalyzer__BaseUrl=${VL_API_BASE_URL:-https://api.stepfun.com/v1}" \
+      -e "VlAnalyzer__Model=${VL_MODEL:-step-3.7-flash}" \
+      ${emenda_layout_args[@]+"${emenda_layout_args[@]}"} \
+      ${emenda_admin_args[@]+"${emenda_admin_args[@]}"} \
+      ${emenda_auth_args[@]+"${emenda_auth_args[@]}"} \
+      "$EMENDA_IMAGE" >/dev/null
+    # 启动含数据库接管核验（Own 下空库自动建表）；失败告警不阻断（Portal 对
+    # Mistake 不可用按共享合同安全失败）。
+    EMENDA_READY=false
+    for attempt in $(seq 1 30); do
+        if curl -fsS --max-time 3 "http://localhost:${EMENDA_PORT}/health/ready" >/dev/null 2>&1; then
+            EMENDA_READY=true
+            break
+        fi
+        sleep 2
+    done
+    if [ "$EMENDA_READY" = true ]; then
+        echo "  [OK] $EMENDA_CONTAINER_NAME ready on :${EMENDA_PORT}"
+    else
+        echo "  [WARN] Emenda 未在 :${EMENDA_PORT} 通过 /health/ready（可稍后复查；错题能力将不可用）"
+        docker logs --tail 20 "$EMENDA_CONTAINER_NAME" 2>&1
+    fi
+else
+    echo "  [WARN] Emenda 镜像 $EMENDA_IMAGE 不可用，跳过部署。"
+    echo "         镜像来自外部仓库 Emenda 的 GHCR 官方发布；检查网络与 GHCR 可达性，"
+    echo "         或用 EMENDA_IMAGE 指定替代镜像。"
+    echo "         影响：错题采集/审核/查询不可用；不影响其他服务。"
+fi
+echo ""
+
+# 3.3 Student/Homework
+echo "--- 3.3 启动微服务 ---"
 MICROSERVICES=(
     "src/services/ruoyu.student/start.sh"
-    "src/services/ruoyu.mistake/start.sh"
     "src/services/ruoyu.homework/start.sh"
 )
 for script in "${MICROSERVICES[@]}"; do

@@ -1,4 +1,4 @@
-﻿# 测试环境接入手册
+# 测试环境接入手册
 
 > 本档为 AI 在远程 Debian 测试环境执行**部署 + 自动测试**的操作指南。
 > 连接信息（IP / 账户 / 密码）由用户在对话中提供，不记录在本档。
@@ -146,7 +146,7 @@ curl -s http://localhost:8500/v1/catalog/services
 |--------------|---------------|
 | signacore | TokenService, Authentication, JwtBearer |
 | ruoyu-student | GrpcService, ImageUpload, Fingerprint |
-| ruoyu-mistake | ReviewMistakeItem, MigrateImagesToMistake |
+| emenda | UploadPollingWorker, MistakeHttpEndpoints |
 | ruoyu-homework | HomeworkDomainService, Validation |
 | ruoyu-doclibrary | OssService, Mapster |
 

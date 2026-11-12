@@ -21,8 +21,8 @@ SCRIPT = ROOT / "docs/deploy-test/scripts/register-apps.sh"
 TOKEN = "scm1." + "A" * 43
 PASSWORD = "synthetic-password-canary"
 SECRET = "synthetic-app-secret-canary"
-NAMES = ["User Portal", "Teacher Portal", "Assistant Portal", "DocLibrary", "Lexarbor"]
-KEYS = ["USER", "TEACHER", "ASSISTANT", "DOCLIBRARY", "LEXARBOR"]
+NAMES = ["User Portal", "Teacher Portal", "Assistant Portal", "DocLibrary", "Lexarbor", "Emenda"]
+KEYS = ["USER", "TEACHER", "ASSISTANT", "DOCLIBRARY", "LEXARBOR", "EMENDA"]
 # Ruoyu.Admin's application is retired (ADR-0030) but may still be registered in SignaCore.
 RETIRED_ADMIN = "synthetic-client-ADMIN"
 REDIRECT = "http://test-host:5008/admin/auth/callback"
@@ -254,6 +254,7 @@ class RegisterAppsBearer(unittest.TestCase):
                "TEACHER_CALLBACK_URL": "http://teacher/api/auth/callback",
                "ASSISTANT_CALLBACK_URL": "http://assistant/api/auth/callback",
                "LEXARBOR_REDIRECT_URIS": REDIRECT, "LEXARBOR_POST_LOGOUT_URIS": LOGOUT,
+               "EMENDA_REDIRECT_URIS": REDIRECT, "EMENDA_POST_LOGOUT_URIS": LOGOUT,
                "PORTAL_CREDS_FILE": str(self.directory / "handoff.sh")}
         for key in KEYS:
             env["IDENTITY_APP_ID_" + key] = "synthetic-client-" + key
@@ -314,10 +315,17 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertTrue(lexarbor["allowAuthorizationCode"])
         self.assertEqual([REDIRECT], [x["uri"] for x in lexarbor["redirectUris"]])
         self.assertEqual([LOGOUT], [x["uri"] for x in lexarbor["postLogoutRedirectUris"]])
+        emenda = copy.deepcopy(self.policies["synthetic-client-EMENDA"])
+        self.assertEqual("PerApplication", emenda["audienceMode"])
+        self.assertEqual("Confidential", emenda["clientType"])
+        self.assertTrue(emenda["allowAuthorizationCode"])
+        self.assertEqual([REDIRECT], [x["uri"] for x in emenda["redirectUris"]])
+        self.assertEqual([LOGOUT], [x["uri"] for x in emenda["postLogoutRedirectUris"]])
         self.requests.clear()
         self.assertEqual(0, self.run_script().returncode)
         self.assertEqual(admin, self.policies[RETIRED_ADMIN])
         self.assertEqual(lexarbor, self.policies["synthetic-client-LEXARBOR"])
+        self.assertEqual(emenda, self.policies["synthetic-client-EMENDA"])
         self.assertFalse(any("redirect-uris" in path for _, path in self.requests))
         self.assertEqual((2, 2), (self.sessions, self.revocations))
         self.assertEqual(0o600, (self.directory / "handoff.sh").stat().st_mode & 0o777)

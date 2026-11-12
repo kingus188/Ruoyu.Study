@@ -96,7 +96,7 @@ public interface ISubjectResolver
 
 pending-items 任一来源取数失败，立即终止当前完整页的成功响应及后续来源读取，不能把已收集条目当作完整结果。review/reanalyze/return 的前置读取失败立即终止后续 Mistake/Student 写入；Return 删除返回 false 时不调用 Student Mark。legacy 删除成功后 Student Mark 失败的旧一致性边界仍存在，本合同不新增补偿或事务。调用方取消透传，并停止后续 I/O；响应未知不能宣称未提交或取消已回滚。
 
-实际 HTTP 客户端按[固定机器合同](../../../services/ruoyu.mistake/docs/Integration/MachineHttpContract.md)检查受管 review：202 内层 false 保留 operationId/returnState/errorKind 并显示“退回处理中，请稍后重试”，只有 durable Completed 的 200/内层 true 显示成功。不得以外层 success 或 HTTP 成功码代替终态；未知/缺失/矛盾字段进入安全 502。身份、reviewer 绑定、来源交接与永久 pins 沿原 producer guards。
+实际 HTTP 客户端按固定机器合同（Emenda 发布的 mistake-http-v3；本仓库消费方快照与校验器见 [MistakeBff.HttpClients](./MistakeBff.HttpClients.md)，ADR-0031）检查受管 review：202 内层 false 保留 operationId/returnState/errorKind 并显示“退回处理中，请稍后重试”，只有 durable Completed 的 200/内层 true 显示成功。不得以外层 success 或 HTTP 成功码代替终态；未知/缺失/矛盾字段进入安全 502。身份、reviewer 绑定、来源交接与永久 pins 沿原 producer guards。
 
 共享 controller 测试及 Teacher/Assistant 实际 Program 的 DI/HTTP 专项覆盖全部 action，包括发送/读取/RequestAborted 取消、并发请求隔离、故障停止后续 I/O 和 TCP DELETE 断响应。回退须使用完整 Portal 版本；旧版本错误报告与新负向断言的边界见共享 HTTP client 文档。
 

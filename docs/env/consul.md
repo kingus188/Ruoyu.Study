@@ -415,7 +415,7 @@ SignaCore 不使用这棵启动参数。其部署侧只负责镜像、端口、�
 | **SignaCore** | 数据库目标与外部根密钥 | 外部持久化 `config/signacore.bootstrap.json` | P0 |
 | **Doctheca（原 DocLibrary，外部仓库）** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | 外部仓库 Doctheca 的 `start.sh` / `appsettings.json`（ADR-0012；仍从共享 Consul KV 读取） | P0 |
 | **Homework** | `ConnectionStrings:Default` 中的数据库名、gRPC/HTTP 端口 | `src/services/ruoyu.homework/start.sh` / `appsettings.json` | P0 |
-| **Mistake** | `ConnectionStrings:Default` 中的数据库名、`VlAnalyzer:*`、gRPC/HTTP 端口 | `src/services/ruoyu.mistake/start.sh` / `appsettings.json` | P0 |
+| **Emenda（原 Mistake，外部仓库）** | `ConnectionStrings:Emenda`、`Oss__*`、`VlAnalyzer__*`、Student URL 与 RS256 服务身份 | 不读 Consul KV（standalone 模式）；由 `rebuild-and-test.sh` 3.2c 节以 `EMENDA_*` 环境变量供给（ADR-0031） | P0 |
 | **SignaCore** | PublicBaseUrl、JWT、回调、provider、observability、可选 Consul discovery | SignaCore `system_settings` | P0 |
 | **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/serilog.json` | P0 |
 | **单服务专属策略** | 仅某服务自身使用的业务策略 | 各自项目脚本 / 项目配置文件 | P2 |

@@ -9,7 +9,7 @@
 | `03-multi-image-review.py` | 三张图片的完整有序来源、每张目标与字节、单项审核和原交接回执 |
 | `04-admin-bind-student.py` | 可选部署抽查：无学生账号经 User Portal 管理端（ADR-0030）绑定后，User Portal 看到关系 |
 
-业务规则只引用 [SourceIntake](../../src/services/ruoyu.mistake/docs/modules/SourceIntake.md)、[SourceTargets](../../src/services/ruoyu.mistake/docs/modules/SourceTargets.md)、[SourceReturns](../../src/services/ruoyu.mistake/docs/modules/SourceReturns.md)、[SourceHandoffs](../../src/services/ruoyu.mistake/docs/modules/SourceHandoffs.md) 和 [Student 原退回摘要](../../src/services/ruoyu.student/docs/Integration/Mistake/ReturnedReceipt.md)。原 `uploads/` 来源与选定目标是分别保留的图片；默认列表隐藏已退回历史，不证明物理删除。任意旧 `status=5`、当前记录 404、HTTP 200 或路径前缀都不代表本次操作完成。
+业务规则只引用 Mistake 受管来源族文档（SourceIntake/SourceTargets/SourceReturns/SourceHandoffs，随服务迁入外部仓库 Emenda，ADR-0031；该能力族在平台侧已退役，存量数据只读遗留）和 [Student 原退回摘要](../../src/services/ruoyu.student/docs/Integration/Mistake/ReturnedReceipt.md)。原 `uploads/` 来源与选定目标是分别保留的图片；默认列表隐藏已退回历史，不证明物理删除。任意旧 `status=5`、当前记录 404、HTTP 200 或路径前缀都不代表本次操作完成。
 
 ## 无外部环境的代码验证
 

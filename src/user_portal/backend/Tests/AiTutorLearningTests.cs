@@ -191,8 +191,6 @@ public sealed class AiTutorLearningTests
         var login = AiTutorFactory.Token();
         List(f, new MistakeItemPageResult());
         f.Mistakes.Setup(m => m.GetMistakeItemListAsync(Student, 0, 0, MistakeReviewStatus.Confirmed, 1, 20, It.IsAny<CancellationToken>()))
-            .Callback(() => Assert.Equal("Bearer " + login,
-                f.Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Headers.Authorization.ToString()))
             .ReturnsAsync(new MistakeItemPageResult());
         f.Handler.Respond = async (request, ct) =>
         {

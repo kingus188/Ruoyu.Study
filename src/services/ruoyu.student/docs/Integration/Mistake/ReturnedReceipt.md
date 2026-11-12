@@ -65,4 +65,4 @@ dotnet test Ruoyu.Study.Student.sln --configuration Release
 
 `STUDENT_SCAN_TEST_CONNECTION` 只指向可创建/删除随机库的任务自有 PG15 admin，不能指向共享业务库。缺连接的 PG skip 不代表通过。仓库检查沿 `tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration` 和文档 checker；无前端变更。
 
-仓内受管消费者见 [Mistake SourceReturns](../../../../ruoyu.mistake/docs/modules/SourceReturns.md)：固定载荷与正常完成的独立副本后查询此receipt，只在完全匹配时原子完成本域；合法当前记录编辑/删除不导致重新POST或补建。source snapshot/forward target仍保护，返回uploads对象不属于静态reserved source-target namespace。
+受管消费者语义见 Mistake SourceReturns（文档随服务迁入外部仓库 Emenda，ADR-0031）：固定载荷与正常完成的独立副本后查询此receipt，只在完全匹配时原子完成本域；合法当前记录编辑/删除不导致重新POST或补建。source snapshot/forward target仍保护，返回uploads对象不属于静态reserved source-target namespace。

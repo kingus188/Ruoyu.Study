@@ -20,6 +20,13 @@ if [ -n "${AI_TUTOR_URL:-}" ]; then
     ai_tutor_args+=(-e "AiTutorService__Url=${AI_TUTOR_URL}")
 fi
 
+# Emenda product credential (ADR-0031): when set, every Mistake BFF call carries
+# X-Emenda-Api-Key; empty keeps the legacy JWT pass-through behavior.
+mistake_api_key_args=()
+if [ -n "${MISTAKE_API_KEY:-}" ]; then
+    mistake_api_key_args+=(-e "MistakeService__ApiKey=${MISTAKE_API_KEY}")
+fi
+
 # Administration console (ADR-0030): its own SignaCore application. All four values are
 # optional; without a client the Portal starts and the console says sign-in is unavailable.
 # Without an explicit client network allowlist, all console endpoints remain unavailable.
@@ -69,5 +76,6 @@ docker run -d \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   ${ai_tutor_args[@]+"${ai_tutor_args[@]}"} \
+  ${mistake_api_key_args[@]+"${mistake_api_key_args[@]}"} \
   ${console_args[@]+"${console_args[@]}"} \
   "$IMAGE_NAME"

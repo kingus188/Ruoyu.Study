@@ -1,5 +1,7 @@
 # ADR-0018：来源条件消费与永久受保护归档
 
+> 该能力已随 Mistake 服务迁出（[ADR-0031](./0031-retire-mistake-to-emenda.md)）在平台侧退役：Standalone 模式无法启用受管来源族，存量受管数据转为只读遗留；文档随服务存续于 Emenda 仓库。下文为历史决定记录。
+
 - 状态：Accepted
 - 日期：2026-10-03
 - 上下文：Learner → Mistake Learning
@@ -18,4 +20,4 @@ snapshot移除到当前record的RESTRICT外键，receipt→snapshot仍RESTRICT�
 
 本决定承接[ADR-0015](./0015-student-acquired-source-snapshots.md)的永久current FK/freeze边界与[ADR-0016](./0016-mistake-retained-source-intake.md)的后继交接；不是SourceReleased、TTL、物理GC或外部全消费者rollout。普通SQL/旧EF受最终guards约束，数据库不证明S3bytes或认证DB账号，另持DB/OSS管理权限者不在保证内。
 
-唯一执行模型在[SourceHandoffs](../../src/services/ruoyu.mistake/docs/modules/SourceHandoffs.md)，提供方合同在[SourceHandoff](../../src/services/ruoyu.student/docs/Integration/Mistake/SourceHandoff.md)。
+唯一执行模型在 SourceHandoffs（文档已随服务迁出至外部仓库 Emenda，ADR-0031），提供方合同在 [SourceHandoff](../../src/services/ruoyu.student/docs/Integration/Mistake/SourceHandoff.md)。

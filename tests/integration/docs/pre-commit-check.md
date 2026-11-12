@@ -116,15 +116,14 @@ python3 -m unittest tests.integration.test_pre_commit
 | 序号 | 解决方案 / 项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `src/services/ruoyu.student/src/Ruoyu.Study.Student.sln` | 学生服务 |
-| 2 | `src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln` | 错题服务 |
-| 3 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 4 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
-| 5 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
-| 6 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
-| 7 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试（含 Mistake provider 测试） |
-| 8 | `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj` | Common 测试；不在任何解决方案中，单独编译 |
-| 9 | `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj` | HttpClients 测试；不在任何解决方案中，单独编译 |
-| 10 | `src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj` | Portal 管理端登录共享库测试（ADR-0030）；不在任何解决方案中，单独编译 |
+| 2 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
+| 3 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
+| 4 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
+| 5 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
+| 6 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试基础设施（Mistake provider 套件已随服务退役删除，ADR-0031） |
+| 7 | `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj` | Common 测试；不在任何解决方案中，单独编译 |
+| 8 | `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj` | HttpClients 测试；不在任何解决方案中，单独编译 |
+| 9 | `src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj` | Portal 管理端登录共享库测试（ADR-0030）；不在任何解决方案中，单独编译 |
 
 阶段 2 以 `--no-build` 运行测试，因此每个测试项目都必须由本次阶段 1 编译；全新检出（无 bin/obj）也能直接运行，不会用到残留的旧产物。DocLibrary 已于 ADR-0012 迁出为外部仓库 Doctheca，不再纳入编译。
 
@@ -186,10 +185,9 @@ cd src/assistant_portal/frontend && npm run build
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `src/ruoyu.common/test/` | 公共库测试 |
-| 2 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
-| 3 | `src/services/ruoyu.student/test/` | 学生服务测试 |
-| 4 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
-| 5 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
+| 2 | `src/services/ruoyu.student/test/` | 学生服务测试 |
+| 3 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
+| 4 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
 #### Student HTTP 性能进程边界
 
@@ -206,7 +204,7 @@ Student 项目由 `scripts/run_student_tests.py` 顺序启动六个独立 `dotne
 
 六组合计为完整 Student 覆盖，不能把普通组计数单独称为完整结果，也不固定总数。性能日志保留原冷请求及五次暖请求；[Overview](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)、[PlanStats](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md#验证入口) 、[ErrorProne](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md#验证入口) 和 [WordList](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/WordList.md#verification) 的真实 PG、数据量、HTTP/JSON/SQL 断言及每次500ms要求不变。运行方须为计时组提供隔离的资源窗口；任意外部负载下的确定性延迟不在保证内。首次失败应保留并调查，不能以重复运行覆盖记录。
 
-这些组与真实 Mistake provider 验证均属于常规必跑测试，`--skip-integration` 不省略它们；`--skip-tests` 才省略整个 .NET 测试阶段。
+这些组属于常规必跑测试，`--skip-integration` 不省略它们；`--skip-tests` 才省略整个 .NET 测试阶段。原真实 Mistake provider 验证已随仓内 Mistake 服务退役删除（ADR-0031），其能力覆盖现由外部仓库 Emenda 的继承测试承担。
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -269,10 +267,9 @@ frontend bundles, administrator sign-in or a deployed proxy chain.
 | 1 | quantumzhou.identity | `scripts/2.identity/1.build/Dockerfile` |
 | 2 | ruoyu.study.student | `scripts/3.student/1.build/Dockerfile` |
 | 3 | ruoyu.homework | `scripts/4.homework/1.build/Dockerfile` |
-| 4 | ruoyu.mistake | `scripts/5.mistake/1.build/Dockerfile` |
-| 5 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
-| 6 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
-| 7 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
+| 4 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
+| 5 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
+| 6 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
 
 #### Web 前端
 | 序号 | 服务名称 | Dockerfile 路径 |

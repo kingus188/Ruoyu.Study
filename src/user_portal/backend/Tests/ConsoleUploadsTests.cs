@@ -24,7 +24,6 @@ public sealed class ConsoleUploadsTests : IDisposable
     private const string RecordId = "22222222-2222-2222-2222-222222222222";
     private const string Revision = "33333333-3333-3333-3333-333333333333";
     private const string SessionKey = OneSessionTicketStore.Key;
-    private const string AdminAccessToken = OneSessionTicketStore.AccessToken;
 
     private readonly UploadsFactory _factory = new();
 
@@ -163,7 +162,9 @@ public sealed class ConsoleUploadsTests : IDisposable
 
         var calls = _factory.Mistake.Requests;
         Assert.Equal(2, calls.Count);
-        Assert.All(calls, c => Assert.Equal("Bearer " + AdminAccessToken, c.Headers["Authorization"]));
+        // ADR-0031: Emenda authenticates the Portal by its per-caller credential; no user or
+        // administrator token is forwarded to the mistake provider anymore.
+        Assert.All(calls, c => Assert.False(c.Headers.ContainsKey("Authorization")));
         var body = JsonDocument.Parse(calls[0].Body!).RootElement;
         Assert.Equal("/api/mistakes/upload", calls[0].Path);
         Assert.Equal(Revision, body.GetProperty("expectedContentRevision").GetString());

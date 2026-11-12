@@ -1,4 +1,4 @@
-﻿# 远程部署与测试入口
+# 远程部署与测试入口
 
 本目录负责 Debian 目标机上的镜像重建、服务启动和部署排查；生产同构环境的跨服务 E2E 统一位于 [`tests/e2e/`](../../tests/e2e/)。
 
@@ -143,31 +143,15 @@ SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidenti
 
 **Admin 受众迁移（IKJ8MO / IKJ8PJ / IKJCMI / IKJE0J）已结束**：Ruoyu.Admin 按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 第 3 步停用，Teacher Portal 与 Assistant Portal 只供 Ruoyu.Admin 调用的 `api/admin/*` 管理端点、`IDENTITY_ADMIN_APP_ID` / `IDENTITY_ADMIN_API_STRICT` 部署输入与 `IdentityService:AdminApiStrictAudience` 收紧开关均已删除，`register-apps.sh` 不再收敛 `ADMIN` 应用。教师与助教的管理改由各 Portal 管理端完成（见下文与各 Portal 的 `docs/modules/AdminConsole.md`）；迁移过程见 git 历史。
 
-## Mistake strict 启用前置（IKIZY0 切片③）
+## Mistake 认证（已随 Emenda 接管退役）
 
-Mistake 的 `/api` 认证由两个启动快照开关控制（详见 [Mistake Deployment](../../src/services/ruoyu.mistake/docs/development/Deployment.md) 与 [ADR-0013](../adr/0013-mistake-per-resource-authorization.md)）：`IdentityService:MistakeApiStrictAuth`（默认 false，true 时 `/api` 18 端点要求已认证调用方，信任配置缺失或非法时启动显式失败）与 `IdentityService:MistakeApiResourceAuth`（默认 false，true 前置要求 strict=true）。`Mistake:SourceIntake/SourceTargets/SourceReturns/SourceHandoffs` 能力开关依赖 strict/resource（Intake/Returns/Handoffs 还要求 `Mistake:Student:Enabled=true`），启用 strict 前必须确认这些能力开关的期望状态。
+仓内 Mistake 服务的 strict/resource 认证开关（`IdentityService:MistakeApiStrictAuth` / `MistakeApiResourceAuth`，[ADR-0013](../adr/0013-mistake-per-resource-authorization.md)）已随服务退役成为历史（ADR-0031）。现由外部仓库 Emenda 以 standalone 产品模式接管 ：5007——`/api/*` 改为每调用方凭据 `X-Emenda-Api-Key`（部署见 `rebuild-and-test.sh` 3.2c 节的 `EMENDA_API_KEY`，经 `MISTAKE_API_KEY` 注入三个 Portal）；上游逐资源授权的职责移至 Portal BFF 边界。`MISTAKE_ADMIN_AUDIENCES` 输入随之作废。受管来源族（`Mistake:Source*`）在 standalone 下无法启用，存量数据只读遗留。
 
-启用 strict 需要的信任配置（Consul `config/ruoyu/service-endpoints.json` 的 `IdentityService` 节，键后缀 `.json` 为该环境事实）：
-
-| 键 | 要求 |
-|----|------|
-| `Authority` | 非空绝对 HTTP(S) URI；JWKS 经该 Authority 的 OIDC 发现获取 |
-| `Issuer` | 非空绝对 HTTP(S) URI，与签发方 `jwt.issuer` 一致；可用 `AdditionalValidIssuers` 声明兼容窗口 |
-| `Audience` | 非空；共享受众（如 `QuantumZhou.microservices`） |
-| `AdminAudience` | 可选；调用 Mistake 的 Portal 管理端应用 AppId（User Portal 与 Teacher Portal 管理端，逗号、分号或空白分隔，见 ADR-0030），供管理员受众 scheme 验证管理端转发的管理员访问令牌；部署上由 `rebuild-and-test.sh` 的 `MISTAKE_ADMIN_AUDIENCES` 组成。缺省时该 scheme 拒绝一切令牌（fail closed），strict 本身仍可经共享受众 scheme 工作 |
-| `RequireHttpsMetadata` | Authority/Issuer 为 HTTP 时必须显式 false |
-| `ClockSkewSeconds` | 0–300 |
-
-演练前置核对清单（2026-10-08 在 55.10 核验，均属部署动作，不由代码切片解除）：
-
-1. **Mistake 镜像**：已满足。55.10 当前 Ruoyu.Study 服务镜像 `20261008` 构建自 master `90e6334c`，包含 IKJEIC/IKJEPZ 开关代码。Ruoyu.Study 自有镜像不受 55.10「GitHub 项目只用官方版本」规则约束，由本仓库自行构建部署。
-2. **管理员受众**：Ruoyu.Admin 已按 ADR-0030 停用，原「`ADMIN` 应用 PerApplication 收敛」与「Ruoyu.Admin 升级到 `0.1.2`」两项前置随之作废。Mistake 的 `AdminAudience` 改为列出 User Portal 与 Teacher Portal 管理端应用（见上表）。
-3. **跨服务联测与真实环境演练**：由父项切片③在上述前置满足后执行；启用顺序=先补齐信任配置、再置 strict=true 重启、观察启动快照日志后按矩阵验证。
-4. **回滚**：把两开关置 false（或移除键）后重启即可，无数据库或 schema 迁移；回滚不影响 `Mistake:Source*` 之外的持久数据。
+原 strict 启用的信任配置键（`Authority`/`Issuer`/`Audience`/`AdminAudience`/`RequireHttpsMetadata`/`ClockSkewSeconds`）与演练记录保留在 git 历史中；Emenda legacy Local/Platform 模式的等价开关见 Emenda 仓库文档。
 
 ## 测试环境作业图片存储
 
-测试环境 Student/Mistake API 从 Consul 读取 SeaweedFS 的实际测试凭据；`Oss:PublicBaseUrl` 应使用浏览器可访问的 `http://127.0.0.1:8001/oss`。User Portal 的 `/oss/` 反向代理必须保留请求 Host 中的端口，否则带签名的图片 URL 会因签名校验失败返回 403。SeaweedFS 测试身份还需要对 `ruoyu-study` 具备建桶所需的 Admin 权限。
+测试环境 Student API 与 Emenda（原 Mistake 面）从各自配置读取 SeaweedFS 的实际测试凭据；`Oss:PublicBaseUrl` 应使用浏览器可访问的 `http://127.0.0.1:8001/oss`。User Portal 的 `/oss/` 反向代理必须保留请求 Host 中的端口，否则带签名的图片 URL 会因签名校验失败返回 403。SeaweedFS 测试身份还需要对 `ruoyu-study` 具备建桶所需的 Admin 权限。
 
 ## 关联入口
 

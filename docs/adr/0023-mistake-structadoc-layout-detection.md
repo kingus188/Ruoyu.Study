@@ -1,5 +1,7 @@
 # ADR 0023: Mistake 直接消费 StructaDoc 版面检测
 
+> 消费方自 [ADR-0031](./0031-retire-mistake-to-emenda.md) 起为外部仓库 Emenda 产品；配置键 `Mistake:Layout:*` 与 scoped key `ruoyu-study-layout` 不变，现注入 Emenda 容器。下文为迁出前的记录。
+
 - 状态：Accepted
 - 日期：2026-10-25
 

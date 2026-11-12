@@ -197,7 +197,6 @@ echo "=========================================="
 
 SOLUTIONS=(
     "src/services/ruoyu.student/src/Ruoyu.Study.Student.sln"
-    "src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln"
     "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
@@ -290,14 +289,12 @@ else
     echo ""
     echo "运行单元测试..."
 
-    # Keep the original real Mistake provider coverage mandatory even with --skip-integration.
+    # Keep the shared Mistake BFF consumer coverage mandatory even with --skip-integration;
+    # the provider suite moved to the external Emenda repository with the service (ADR-0031).
     UNIT_TEST_PROJECTS=(
         "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj"
-        "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
-        "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
-        "tests/integration/src/Ruoyu.Study.Mistake.Provider.Tests/Ruoyu.Study.Mistake.Provider.Tests.csproj"
         "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"
@@ -386,7 +383,6 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     for dockerfile in \
         "src/services/ruoyu.student/src/Host/Dockerfile" \
         "src/services/ruoyu.homework/src/Host/Dockerfile" \
-        "src/services/ruoyu.mistake/src/Host/Dockerfile" \
         "src/teacher_portal/backend/TeacherWebApi/Dockerfile" \
         "src/user_portal/backend/WebApi/Dockerfile" \
         "src/user_portal/frontend/Dockerfile" \
@@ -422,7 +418,6 @@ else
 
     DOCKER_BUILD_SCRIPTS=(
         "script/build-script/03-student.build.sh"
-        "script/build-script/04-mistake.build.sh"
         "script/build-script/05-homework.build.sh"
         "script/build-script/20-teacher-portal-api.build.sh"
         "script/build-script/30-user-portal-api.build.sh"

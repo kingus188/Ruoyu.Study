@@ -19,19 +19,20 @@ public enum ConsoleAssignOutcome
 public sealed record ConsoleAssignResult(ConsoleAssignOutcome Outcome, IReadOnlyList<string> CreatedItemIds, string? ErrorKind);
 
 /// <summary>
-/// Creates mistake items from an Upload Record for the console (ADR-0030), through Mistake's
-/// administrator-only <c>POST /api/mistakes/upload</c>. The managed form (Mistake's source intake)
-/// carries the record's content revision and a request key, so a retry is idempotent and a
-/// stale page fails instead of creating items from images that changed. While Mistake's intake
-/// is switched off only the legacy form (paths only, not idempotent) is accepted, as in
-/// Ruoyu.Admin. The administrator's own SignaCore access token is the Bearer.
+/// Creates mistake items from an Upload Record for the console (ADR-0030), through
+/// <c>POST /api/mistakes/upload</c>. Emenda authenticates this Portal with its per-caller
+/// credential (ADR-0031); the console session gate stays in the Portal. The managed form
+/// (source intake) carries the record's content revision and a request key, so a retry is
+/// idempotent and a stale page fails instead of creating items from images that changed;
+/// Emenda standalone keeps the managed family off, so it answers intake_disabled and only
+/// the legacy form (paths only, not idempotent) is accepted.
 /// </summary>
 public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistakeClient> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<ConsoleAssignResult> SubmitAsync(
-        string accessToken, Guid studentId, Guid recordId, Guid contentRevision, Guid requestKey,
+        Guid studentId, Guid recordId, Guid contentRevision, Guid requestKey,
         int subject, int grade, IReadOnlyList<string> imagePaths, string? comments, bool managed, CancellationToken ct)
     {
         object payload = managed
@@ -59,7 +60,6 @@ public sealed class ConsoleMistakeClient(HttpClient http, ILogger<ConsoleMistake
         {
             Content = JsonContent.Create(payload, options: Json),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         try
         {

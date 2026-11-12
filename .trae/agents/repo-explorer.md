@@ -20,12 +20,14 @@ model: inherit
 src/
 ├── services/
 │   ├── ruoyu.student/     # 学生端服务（上传、VL 分析、错题提交）
-│   ├── ruoyu.mistake/     # 错题服务（审核、入库、练习）
+│   ├── ruoyu.homework/    # 作业服务（作业、打卡）
 │   ├── ruoyu.common/      # 共享库（OSS、Database、Constants）
 │   └── SignaCore/            # 身份认证服务（独立仓库）
 ├── teacher_portal/  # 教师 Web API（审核界面、错题管理）
 └── user_portal/     # 用户端
 ```
+
+> 错题服务已迁出为外部仓库 Emenda（原 `src/services/ruoyu.mistake`，ADR-0031）。
 
 > 管理后台已于 ADR-0010 迁出为独立仓库 [Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin)，本仓库不再有 `admin_portal/` 目录；Ruoyu.Admin 现已按 ADR-0030 停用，管理端由各 Portal 自带（`/api/console/*`）。
 

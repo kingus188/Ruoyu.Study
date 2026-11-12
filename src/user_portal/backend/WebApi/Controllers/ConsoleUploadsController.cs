@@ -148,12 +148,12 @@ public sealed class ConsoleUploadsController(
             }
             var paths = group.ImageIndices!.Distinct().Select(i => entries[i].Path).ToList();
 
-            var outcome = await mistakes.SubmitAsync(token, studentId, recordId, revision, group.RequestKey,
+            var outcome = await mistakes.SubmitAsync(studentId, recordId, revision, group.RequestKey,
                 group.Subject, group.Grade, paths, Blank(group.Comments), managed, ct);
             if (outcome.Outcome == ConsoleAssignOutcome.IntakeDisabled && managed)
             {
                 managed = false;
-                outcome = await mistakes.SubmitAsync(token, studentId, recordId, revision, group.RequestKey,
+                outcome = await mistakes.SubmitAsync(studentId, recordId, revision, group.RequestKey,
                     group.Subject, group.Grade, paths, Blank(group.Comments), managed, ct);
             }
             results.Add(new

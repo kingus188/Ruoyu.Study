@@ -2,18 +2,16 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using FluentAssertions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Ruoyu.Study.MistakeBff.HttpClients;
 
 namespace Ruoyu.Study.MistakeBff.HttpClients.Tests;
 
 /// <summary>
-/// Emenda product credential tests: the shared Mistake client attaches
-/// X-Emenda-Api-Key when a key is configured, attaches no header when the key
-/// is empty (legacy in-repo Mistake service compatibility), and can carry the
-/// product credential alongside the legacy Bearer pass-through during the
-/// transition window.
+/// Emenda product credential tests (ADR-0031): the shared Mistake client attaches
+/// X-Emenda-Api-Key when a key is configured, attaches no credential header when
+/// the key is empty, and never forwards any Authorization header — the legacy
+/// caller-JWT pass-through was retired together with the in-repo Mistake service.
 /// </summary>
 public sealed class MistakeApiKeyHandlerTests
 {
@@ -49,6 +47,7 @@ public sealed class MistakeApiKeyHandlerTests
 
         var head = await probe.RequestHeadAsync();
         head.Should().Contain($"{MistakeApiKeyHandler.HeaderName}: {TestApiKey}");
+        head.Should().NotContain("Authorization");
     }
 
     [Fact]
@@ -62,22 +61,7 @@ public sealed class MistakeApiKeyHandlerTests
 
         var head = await probe.RequestHeadAsync();
         head.Should().NotContain(MistakeApiKeyHandler.HeaderName);
-    }
-
-    [Fact]
-    public async Task AddMistakeHttpClient_SendsApiKeyAlongsideBearerPassThroughAsync()
-    {
-        await using var probe = new RecordingHttpProbe();
-        using var provider = BuildProvider(probe.BaseAddress, TestApiKey);
-        var accessor = provider.GetRequiredService<IHttpContextAccessor>();
-        accessor.HttpContext = CreateContext("Bearer test-access-token-ikjeic");
-
-        var client = provider.GetRequiredService<IMistakeHttpClient>();
-        await client.GetMistakeItemAsync("00000000-0000-0000-0000-000000000001");
-
-        var head = await probe.RequestHeadAsync();
-        head.Should().Contain("Authorization: Bearer test-access-token-ikjeic");
-        head.Should().Contain($"{MistakeApiKeyHandler.HeaderName}: {TestApiKey}");
+        head.Should().NotContain("Authorization");
     }
 
     [Fact]
@@ -95,16 +79,6 @@ public sealed class MistakeApiKeyHandlerTests
         services.AddMistakeHttpClient(baseAddress, apiKey);
         services.AddLogging();
         return services.BuildServiceProvider();
-    }
-
-    private static DefaultHttpContext CreateContext(string? authorization)
-    {
-        var context = new DefaultHttpContext();
-        if (authorization is not null)
-        {
-            context.Request.Headers.Authorization = authorization;
-        }
-        return context;
     }
 
     private static async Task<HttpRequestMessage> SendThroughHandlerAsync(string apiKey)

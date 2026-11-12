@@ -5,6 +5,8 @@ date: 2026-11-06
 
 # ADR-0030: Portals host their own administration; retire Ruoyu.Admin and Storage Audit
 
+> Mistake 的提供方自 [ADR-0031](./0031-retire-mistake-to-emenda.md) 起为外部仓库 Emenda；Teacher Portal 管理端仍经本仓库 BFF 管理错题。
+
 - Status: Accepted (maintainer decision of 2026-11-06; the target design, implemented step by step as described in "Migration order"). Steps 1–4 are implemented in this repository (2026-11-07). Still open outside it: disabling or deleting the existing SignaCore `ADMIN` registration on deployed hosts, and archiving the Ruoyu.Admin repository.
 - Scope: User Portal, Teacher Portal, Assistant Portal, Learner, Mistake Learning, Homework, Storage Audit, the external Ruoyu.Admin and SignaCore
 - Partially supersedes: [ADR-0010](./0010-extract-ruoyu-admin.md) — the decision that the platform's administration console is Ruoyu.Admin. ADR-0010's record of how the code was moved out stays valid history.

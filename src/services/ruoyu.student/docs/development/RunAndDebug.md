@@ -61,4 +61,4 @@ grpcurl -plaintext -d '{"identity_account_id": "test-user"}' localhost:5005 Stud
 
 ### 下游服务不可达
 
-mistake（5006）和 homework（5008）服务未启动时，gRPC 调用会失败。这不影响服务启动，但上传分析链路中的错题/作业分发会失败。
+Emenda（:5007，外部仓库，原 Mistake 服务，ADR-0031）和 homework（:5009）服务未启动时，相应 HTTP 调用会失败。这不影响服务启动，但上传分析链路中的错题轮询采集/作业分发改由各服务自行重试。

@@ -13,7 +13,9 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ARTIFACT = ROOT / 'src/services/ruoyu.mistake/docs/Integration/mistake-http-v3.json'
+# Vendored consumer snapshot of the Emenda-owned published contract (ADR-0031);
+# the mistake service tree no longer exists in this repository.
+ARTIFACT = ROOT / 'src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/Contracts/mistake-http-v3.json'
 METHODS = {'get', 'post', 'put', 'delete', 'patch', 'head', 'options', 'trace'}
 VOCABULARY = {'type', 'properties', 'required', 'additionalProperties', '$ref', 'anyOf', 'items', 'enum', 'const', 'format', 'pattern', 'description'}
 

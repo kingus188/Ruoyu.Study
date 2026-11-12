@@ -9,10 +9,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../../services/ruoyu.mistake/src/Service/Contracts/MistakeHttpContract.cs" Link="Contracts/MistakeHttpContract.cs" />
-    <EmbeddedResource Include="../../../services/ruoyu.mistake/docs/Integration/mistake-http-v1.json" LogicalName="mistake-http-v1.json" />
-    <EmbeddedResource Include="../../../services/ruoyu.mistake/docs/Integration/mistake-http-v2.json" LogicalName="mistake-http-v2.json" />
-    <EmbeddedResource Include="../../../services/ruoyu.mistake/docs/Integration/mistake-http-v3.json" LogicalName="mistake-http-v3.json" />
+    <!-- Vendored copies of the Emenda-owned contract artifacts (ADR-0031): the
+         mistake service tree is retired from this repository; these bytes are
+         the consumer snapshot of the same published mistake-http v1/v2/v3
+         OpenAPI documents and their pinned schema validator. -->
+    <EmbeddedResource Include="Contracts/mistake-http-v1.json" LogicalName="mistake-http-v1.json" />
+    <EmbeddedResource Include="Contracts/mistake-http-v2.json" LogicalName="mistake-http-v2.json" />
+    <EmbeddedResource Include="Contracts/mistake-http-v3.json" LogicalName="mistake-http-v3.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

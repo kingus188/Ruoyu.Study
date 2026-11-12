@@ -14,37 +14,35 @@ public sealed class ConsoleMistakeException(HttpStatusCode? statusCode, string? 
 
 /// <summary>
 /// Mistake Item administration for the Teacher Portal console (ADR-0030): list, read and edit.
-/// Every call carries the administrator's own SignaCore access token from the console session,
-/// so Mistake's administrator-only edit sees the administrator; Mistake must list this console's
-/// application in <c>IdentityService:AdminAudience</c>.
+/// Emenda authenticates this Portal with its per-caller credential (ADR-0031); the console
+/// session gate stays in the Portal, so no administrator token is forwarded to the provider.
 /// </summary>
 public sealed class ConsoleMistakeAdminClient(HttpClient http)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public Task<MistakeItemPageResult> ListAsync(string token, string? studentId, int subject, int grade, int reviewStatus, int page, int size, CancellationToken ct)
+    public Task<MistakeItemPageResult> ListAsync(string? studentId, int subject, int grade, int reviewStatus, int page, int size, CancellationToken ct)
     {
         var query = $"subject={subject}&grade={grade}&reviewStatus={reviewStatus}&page={page}&size={size}";
         if (!string.IsNullOrWhiteSpace(studentId)) query += "&studentId=" + Uri.EscapeDataString(studentId);
-        return SendAsync<MistakeItemPageResult>(token, HttpMethod.Get, "/api/mistakes?" + query, null, ct);
+        return SendAsync<MistakeItemPageResult>(HttpMethod.Get, "/api/mistakes?" + query, null, ct);
     }
 
-    public Task<MistakeItemDto> GetAsync(string token, Guid id, CancellationToken ct)
-        => SendAsync<MistakeItemDto>(token, HttpMethod.Get, $"/api/mistakes/{id}", null, ct);
+    public Task<MistakeItemDto> GetAsync(Guid id, CancellationToken ct)
+        => SendAsync<MistakeItemDto>(HttpMethod.Get, $"/api/mistakes/{id}", null, ct);
 
     /// <summary>
-    /// Changes subject and grade, and the student when <paramref name="studentId"/> is given; Mistake
+    /// Changes subject and grade, and the student when <paramref name="studentId"/> is given; Emenda
     /// leaves everything not sent (source regions included) as it is.
     /// </summary>
-    public Task<MistakeItemDto> UpdateAsync(string token, Guid id, int subject, int grade, Guid? studentId, CancellationToken ct)
-        => SendAsync<MistakeItemDto>(token, HttpMethod.Put, $"/api/mistakes/{id}", studentId is { } student
+    public Task<MistakeItemDto> UpdateAsync(Guid id, int subject, int grade, Guid? studentId, CancellationToken ct)
+        => SendAsync<MistakeItemDto>(HttpMethod.Put, $"/api/mistakes/{id}", studentId is { } student
             ? new { id = id.ToString(), studentId = student.ToString(), subject, grade }
             : new { id = id.ToString(), subject, grade }, ct);
 
-    private async Task<T> SendAsync<T>(string token, HttpMethod method, string path, object? body, CancellationToken ct)
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body, options: Json);
 
         HttpResponseMessage response;

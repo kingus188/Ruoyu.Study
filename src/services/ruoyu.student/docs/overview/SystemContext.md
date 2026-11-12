@@ -1,4 +1,4 @@
-﻿# ruoyu.student 系统上下文
+# ruoyu.student 系统上下文
 
 ## 服务定位
 
@@ -58,6 +58,8 @@ teacher_portal -----> ruoyu.student -----> ruoyu.mistake
 ## 下游依赖
 
 ### ruoyu.mistake
+
+> 注：`ruoyu.mistake` 已迁出为外部仓库 [Emenda](https://github.com/philfanzhou/Emenda)（[ADR-0031](../../../../../docs/adr/0031-retire-mistake-to-emenda.md)）；Mistake Learning 上下文由该仓库维护，Student 侧代码不变。以下描述保持原文。
 
 - `ruoyu.student` 在 VL 分析或上传分组完成后，会调用 `ruoyu.mistake` 的 `SubmitMistakeUpload`
 - 作用：把学生上传图片按组提交给错题服务创建 `mistake_item`

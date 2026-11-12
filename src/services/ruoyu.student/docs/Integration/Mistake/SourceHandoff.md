@@ -1,6 +1,6 @@
 # 来源条件消费与历史交接回执
 
-Student 将同一 acquired snapshot 的全部精确 Type==mistake 位置原子消费，并保留不可变原回执。当前来源的存在不决定原结果，原快照与源/目标键永久受保护。消费方完整封口与唯一编码在[Mistake SourceHandoffs](../../../../ruoyu.mistake/docs/modules/SourceHandoffs.md)，数据关系在[receipt表](../../database/tables/source_handoff_receipt.md)。
+Student 将同一 acquired snapshot 的全部精确 Type==mistake 位置原子消费，并保留不可变原回执。当前来源的存在不决定原结果，原快照与源/目标键永久受保护。消费方完整封口与唯一编码见 Mistake SourceHandoffs（文档随服务迁入外部仓库 Emenda，ADR-0031），数据关系在[receipt表](../../database/tables/source_handoff_receipt.md)。
 
 ## 始终授权的合同
 

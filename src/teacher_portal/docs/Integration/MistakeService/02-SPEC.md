@@ -73,7 +73,7 @@
   - 不修改 `ReviewStatus`（不重置审核流程）
   - 不修改 `subject` / `grade` / `source_regions`
   - 写 ProcessLog（Action=Reanalyzed=7），details JSON 必含 `job_id`
-  - 详见 [Mistake 服务侧 ReanalyzeMistakeItem 文档](../../../../services/ruoyu.mistake/docs/modules/MistakeReview/ReanalyzeMistakeItem/README.md)
+  - 详见 Mistake 服务侧 ReanalyzeMistakeItem 文档（现随服务位于外部仓库 Emenda，ADR-0031）
 
 ## GetReanalyzeJobs (gRPC, 批量状态查询)
 

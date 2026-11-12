@@ -10,7 +10,8 @@ namespace TeacherWebApi.Controllers;
 /// <summary>
 /// Mistake Item administration in the Teacher Portal console (ADR-0030): query across students,
 /// read one item with its source images, and correct its subject or grade. Mistake Learning owns
-/// the items; every call carries the administrator's own SignaCore token.
+/// the items; Emenda authenticates the Portal with its per-caller credential (ADR-0031) and the
+/// console session gate stays in the Portal.
 /// </summary>
 [ApiController]
 [Route("teacher/api/console")]
@@ -35,11 +36,11 @@ public sealed class ConsoleMistakesController(
     [HttpGet("mistakes")]
     public Task<ObjectResult> List(
         [FromQuery] Guid? studentId, [FromQuery] int? subject, [FromQuery] int? grade, [FromQuery] int? reviewStatus,
-        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct) => Run(async token =>
+        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct) => Run(async () =>
     {
         if (subject is < 0 or > 9 || grade is < 0 or > 12 || reviewStatus is < 0 or > 3) return AdminConsoleResults.Invalid("筛选条件不正确");
         var size = pageSize is > 0 ? Math.Min(pageSize.Value, 100) : 20;
-        var result = await mistakes.ListAsync(token, studentId?.ToString(), subject ?? 0, grade ?? 0, reviewStatus ?? 0, Math.Max(page ?? 1, 1), size, ct);
+        var result = await mistakes.ListAsync(studentId?.ToString(), subject ?? 0, grade ?? 0, reviewStatus ?? 0, Math.Max(page ?? 1, 1), size, ct);
         var names = await NamesAsync(result.Items.Select(i => i.StudentId), ct);
         return AdminConsoleResults.Ok(new
         {
@@ -51,20 +52,20 @@ public sealed class ConsoleMistakesController(
     });
 
     [HttpGet("mistakes/{id:guid}")]
-    public Task<ObjectResult> Detail(Guid id, CancellationToken ct) => Run(async token =>
+    public Task<ObjectResult> Detail(Guid id, CancellationToken ct) => Run(async () =>
     {
-        var item = await mistakes.GetAsync(token, id, ct);
+        var item = await mistakes.GetAsync(id, ct);
         var names = await NamesAsync([item.StudentId], ct);
         return AdminConsoleResults.Ok(Present(item, names.GetValueOrDefault(item.StudentId)));
     });
 
-    /// <summary>Corrects the subject and grade, and moves the item to another student when asked. Mistake's edit is administrator-only.</summary>
+    /// <summary>Corrects the subject and grade, and moves the item to another student when asked.</summary>
     [HttpPut("mistakes/{id:guid}")]
-    public Task<ObjectResult> Update(Guid id, [FromBody] UpdateConsoleMistakeRequest request, CancellationToken ct) => Run(async token =>
+    public Task<ObjectResult> Update(Guid id, [FromBody] UpdateConsoleMistakeRequest request, CancellationToken ct) => Run(async () =>
     {
         if (request.Subject is < 1 or > 9) return AdminConsoleResults.Invalid("请选择学科");
         if (request.Grade is < 1 or > 12) return AdminConsoleResults.Invalid("请选择年级");
-        var item = await mistakes.UpdateAsync(token, id, request.Subject, request.Grade, request.StudentId, ct);
+        var item = await mistakes.UpdateAsync(id, request.Subject, request.Grade, request.StudentId, ct);
         var names = await NamesAsync([item.StudentId], ct);
         return AdminConsoleResults.Ok(Present(item, names.GetValueOrDefault(item.StudentId)));
     });
@@ -95,13 +96,15 @@ public sealed class ConsoleMistakesController(
         return new Dictionary<string, string>(names, StringComparer.OrdinalIgnoreCase);
     }
 
-    private async Task<ObjectResult> Run(Func<string, Task<ObjectResult>> action)
+    private async Task<ObjectResult> Run(Func<Task<ObjectResult>> action)
     {
+        // The console session must still carry a live administrator access token; it is no
+        // longer forwarded to Emenda, which authenticates the Portal by API key (ADR-0031).
         var token = await accessToken.GetAsync(HttpContext);
         if (token is null) return AdminConsoleResults.Fail(401, "unauthorized", "登录已过期，请重新登录");
         try
         {
-            return await action(token);
+            return await action();
         }
         catch (ConsoleMistakeException ex)
         {
@@ -109,10 +112,9 @@ public sealed class ConsoleMistakesController(
             return ex.StatusCode switch
             {
                 HttpStatusCode.NotFound => AdminConsoleResults.NotFound("错题不存在，可能已被删除"),
-                // The session outlived its access token's acceptance: sign in again.
-                HttpStatusCode.Unauthorized => AdminConsoleResults.Fail(401, "unauthorized", "登录已过期，请重新登录"),
-                HttpStatusCode.Forbidden => AdminConsoleResults.Fail(502, "mistake_not_authorized",
-                    "错题服务没有接受管理员身份：请检查 Mistake 的 AdminAudience 是否包含教师门户管理端应用"),
+                // The caller credential was rejected by the provider: check the Emenda key.
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => AdminConsoleResults.Fail(502, "mistake_not_authorized",
+                    "错题服务没有接受门户凭据：请检查 Emenda 的 API key 配置"),
                 HttpStatusCode.BadRequest or HttpStatusCode.Conflict => AdminConsoleResults.Invalid("错题服务没有接受这次修改，请刷新后重试"),
                 _ => AdminConsoleResults.Unavailable("错题服务暂时不可用，请稍后重试"),
             };

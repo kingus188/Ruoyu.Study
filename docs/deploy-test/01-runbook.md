@@ -1,4 +1,4 @@
-﻿# 实战执行手册
+# 实战执行手册
 
 > 按章节顺序执行即可完成一次完整部署 + 联调测试。
 > 本手册沉淀自 2026-07-12 一次真实执行，每一步都标注**踩坑警告**和**如何识别**。
@@ -164,9 +164,10 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 export CONSUL_TOKEN='<from-deployment-secret>'
 
 bash src/services/ruoyu.student/start.sh &
-bash src/services/ruoyu.mistake/start.sh &
 bash src/services/ruoyu.homework/start.sh &
 ```
+
+> Mistake 服务已按 ADR-0031 退役并转接外部仓库 Emenda（standalone 模式，接管 :5007 与既有 `ruoyu_study_mistake` 库）：部署入口是 `rebuild-and-test.sh` 的 3.2c 节（GHCR 镜像 + `EMENDA_*` 环境变量），不再有仓内 start 脚本。
 
 > ✅ **N6 已修复**：`DatabaseInitializer.EnsureSchemaIntegrityAsync` 已新增 `TopologicalSortTables` 方法，按 FK 依赖关系对缺失表做拓扑排序后建表，被依赖的父表先创建。服务启动时会自动建表，无需手动干预。
 
@@ -322,7 +323,7 @@ bash tests/e2e/run.sh
 |------|-----------|-----------|
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
-**局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、Lexarbor 5008（外部依赖）、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
+**局域网独立宿主机端口**：Identity 5002、Student 5005、Emenda 5007（外部依赖，原 Mistake，ADR-0031）、Homework 5009、Lexarbor 5008（外部依赖）、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
 
 **可能未发布到宿主机的服务**：
 
