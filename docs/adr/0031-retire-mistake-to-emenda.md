@@ -40,6 +40,6 @@ Mistake（`src/services/ruoyu.mistake`，HTTP :5007，PostgreSQL `ruoyu_study_mi
 - `ruoyu_study_mistake` 数据库主责移交外部 Emenda 仓库；`mistakes/` OSS 路径前缀主责随之移交（Student 的 `uploads/` 归属不变）。
 - `mistake-http-v1/v2/v3` 机器合同所有权移交 Emenda。`src/ruoyu.common` 的 vendored 副本没有编译期同步：上游变更只会产生运行时偏差，升级 Emenda 时必须以其仓库的合同工件为准比对。
 - `Ai.Shared` 失去 mistake 消费方：仓库内仅剩 LoginQuotes.Shared（student、teacher_portal、assistant_portal 的登录页激励语候选生成）；SSE 流式能力仍无仓内消费方。
-- 回滚：共存窗口内（两侧都处于迁移基线 14，Emenda 以 `Shared` 模式零 DDL 运行）可以停 Emenda 容器、换回旧 Mistake 容器；一旦 Emenda 应用了新的迁移，回滚需要配套的数据库降级。
+- 回滚：共存窗口内（两侧都处于迁移基线 14，Emenda 以 `Shared` 模式零 DDL 运行）可以停 Emenda 容器、换回旧 Mistake 容器，前提是旧容器以 strict=false（匿名兼容窗口）运行——新 Portal 镜像不再发送用户 Authorization 头，strict=true 的旧服务会拒绝其审核面调用；因此严格场景的安全回滚是整栈回退到上一个部署 tag（本仓库 `rebuild-and-test.sh` 的既有回滚模型）。一旦 Emenda 应用了新的迁移，回滚还需要配套的数据库降级。
 - 运行时切换（停旧容器、启动 Emenda、翻转 `MistakeService:Url`）是运维任务，不属于本 ADR 的代码变更范围。
 - 历史文档按既定约定保留原文：ADR-0013/0014/0016/0017/0018/0023 与各子项目文档中的 Mistake 引用保留原描述并标注迁出，不能作为当前运行手册使用。

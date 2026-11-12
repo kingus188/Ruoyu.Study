@@ -24,7 +24,6 @@ public sealed class ConsoleUploadsTests : IDisposable
     private const string RecordId = "22222222-2222-2222-2222-222222222222";
     private const string Revision = "33333333-3333-3333-3333-333333333333";
     private const string SessionKey = OneSessionTicketStore.Key;
-    private const string AdminAccessToken = OneSessionTicketStore.AccessToken;
 
     private readonly UploadsFactory _factory = new();
 
