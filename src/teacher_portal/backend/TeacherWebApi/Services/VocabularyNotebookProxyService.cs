@@ -9,14 +9,51 @@ namespace TeacherWebApi.Services;
 /// Credential-free Student notebook calls (ADR-0027). Success data is passed through; known
 /// notebook errors keep their codes with fixed Chinese messages, anything else is 503.
 /// </summary>
-public sealed class VocabularyNotebookProxyService(HttpClient client)
+public sealed class VocabularyNotebookProxyService(HttpClient client, IHttpClientFactory clients)
 {
-    public async Task<IActionResult> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct)
+    /// <summary>The largest photo forwarded for photo import, matching Student's own bound.</summary>
+    public const int MaxPhotoBytes = 20 * 1024 * 1024;
+
+    /// <summary>The Student client for photo import, whose preview waits for StructaDoc and the model.</summary>
+    public const string PhotoClientName = "VocabularyNotebookPhoto";
+
+    public Task<IActionResult> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct) =>
+        SendAsync(client, method, path, body == null ? null : JsonContent.Create(body), ct);
+
+    /// <summary>
+    /// The one image of a photo import request: exactly one <c>file</c> part, JPEG or PNG by declared type, not empty and
+    /// not above MaxPhotoBytes; otherwise null. Student checks the bytes' signature.
+    /// </summary>
+    public static async Task<(byte[] Content, string ContentType)?> ReadPhotoAsync(HttpRequest request, CancellationToken ct)
+    {
+        if (!request.HasFormContentType) return null;
+        IFormCollection form;
+        try { form = await request.ReadFormAsync(ct); }
+        catch (Exception error) when (error is InvalidDataException or IOException or BadHttpRequestException) { return null; }
+        if (form.Files.Count != 1 || form.Files[0].Name != "file") return null;
+        var file = form.Files[0];
+        var type = (file.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+        if (type is not ("image/jpeg" or "image/png") || file.Length is 0 or > MaxPhotoBytes) return null;
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, ct);
+        return (buffer.ToArray(), type);
+    }
+
+    /// <summary>Forwards a photo import preview on the long-running client; answers like SendAsync.</summary>
+    public Task<IActionResult> SendPhotoAsync(string path, (byte[] Content, string ContentType) photo, CancellationToken ct)
+    {
+        var file = new ByteArrayContent(photo.Content);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(photo.ContentType);
+        var form = new MultipartFormDataContent { { file, "file", photo.ContentType == "image/png" ? "photo.png" : "photo.jpg" } };
+        return SendAsync(clients.CreateClient(PhotoClientName), HttpMethod.Post, path, form, ct);
+    }
+
+    private static async Task<IActionResult> SendAsync(HttpClient client, HttpMethod method, string path, HttpContent? content, CancellationToken ct)
     {
         try
         {
             using var request = new HttpRequestMessage(method, "api/vocabulary/" + path);
-            if (body != null) request.Content = JsonContent.Create(body);
+            if (content != null) request.Content = content;
             using var response = await client.SendAsync(request, ct);
             var data = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)) as JsonObject;
             ct.ThrowIfCancellationRequested();
@@ -33,6 +70,8 @@ public sealed class VocabularyNotebookProxyService(HttpClient client)
                     (404, "VOCAB_STUDENT_NOT_FOUND") => "学生不存在",
                     (409, "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED") => "这个词已不需要重新提交，请刷新",
                     (503, "VOCAB_CATALOG_UNAVAILABLE") => "词库暂时不可用，请重试",
+                    (400, "VOCAB_PHOTO_INVALID") => "请上传一张 20 MB 以内的 JPG 或 PNG 图片",
+                    (503, "VOCAB_PHOTO_IMPORT_UNAVAILABLE") => "拍照导入暂时不可用，请稍后再试，或搜索单词加入",
                     _ => null,
                 };
                 if (message != null) return Error(status, text, message);

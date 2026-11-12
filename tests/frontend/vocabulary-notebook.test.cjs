@@ -8,11 +8,11 @@ const item=(id,extra={})=>({id,wordKey:'apple',meaningKey:'苹果',word:'apple',
 const match=(id,word,meaning)=>({wordId:'w-'+word,word,wordKey:word,phoneticUk:null,phoneticUs:'ˈæpl',bookId:'b',bookName:'七年级上册',meaningId:id,partOfSpeech:'n.',meaning,meaningKey:meaning})
 // ADR-0027 shared notebook panel: the same SFC serves the student page and the teacher's student view.
 function page(teacher,handler){
- const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body?JSON.parse(options.body):null});return handler(url,options)}})
+ const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body instanceof FormData?options.body:options.body?JSON.parse(options.body):null});return handler(url,options)}})
  const filename=path.join(root,'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
  const script=compiler.compileScript(descriptor,{id:'vocabulary-notebook'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'vocabulary-notebook',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
- const context=vm.createContext({exports:{},AbortController,Date})
+ const context=vm.createContext({exports:{},AbortController,Date,FormData,File})
  function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
  const scope=vue.effectScope(),ui=scope.run(()=>evaluate(script.content).default.setup(props,{expose(){},emit(){}})),render=evaluate(template.code).render
  return{props,ui,calls,html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
@@ -173,5 +173,68 @@ test('switching students discards a late list and clears the search',async()=>{
  const p=page(false,url=>url.includes('student-a')&&!url.includes('search')?pending:Promise.resolve(reply({items:[item('b1')]})))
  p.ui.keyword.value='apple';p.props.studentId='student-b';await flush();resolve(reply({items:[item('a1'),item('a2')]}));await flush()
  assert.deepEqual(p.ui.items.value.map(entry=>entry.id),['b1']);assert.equal(p.ui.keyword.value,'')
+ p.dispose()
+})
+
+// ADR-0027 photo import: a preview from one photo, Lexarbor's meanings first, nothing added before confirmation.
+const meaning=(id,word,text,pos='n.')=>({meaningId:id,word,wordKey:word,partOfSpeech:pos,meaning:text,meaningKey:text,bookName:'七年级上册'})
+const photo=(type='image/jpeg')=>new File([new Uint8Array([0xff,0xd8,0xff,0xe0])],'list.jpg',{type})
+const preview={candidates:[
+ {word:'apple',recognized:null,partOfSpeech:'n.',meaning:'苹果',state:'matched',meaningId:'m-apple',meanings:[meaning('m-apple','apple','苹果；苹果树')]},
+ {word:'bank',recognized:null,partOfSpeech:'n.',meaning:'河岸',state:'choose',meaningId:null,meanings:[meaning('m-bank','bank','银行')]},
+ {word:'receive',recognized:'recieve',partOfSpeech:'v.',meaning:'收到',state:'new',meaningId:null,meanings:[]},
+ {word:'pear',recognized:null,partOfSpeech:'n.',meaning:'梨',state:'matched',meaningId:'m-pear',meanings:[meaning('m-pear','pear','梨')]}]}
+
+for(const teacher of [false,true])test(`${teacher?'teacher':'student'} photo import previews, then adds the ticked candidates one by one`,async()=>{
+ let items=[item('i0',{word:'pear',wordKey:'pear',meaning:'梨',meaningKey:'梨'})],fail=''
+ const p=page(teacher,(url,options)=>{
+  if(url.includes('/photo'))return Promise.resolve(reply(preview))
+  if(options.method==='POST'){const body=JSON.parse(options.body);if(body.word===fail)return Promise.resolve(failure(503,'词库暂时不可用，请重试'));items=[...items,item('i'+items.length,{word:body.word})];return Promise.resolve(reply(items.at(-1)))}
+  return Promise.resolve(reply({items}))
+ })
+ await flush()
+ await p.ui.importPhoto(photo());await flush()
+ const upload=p.calls.find(call=>call.url.includes('/photo'))
+ assert.equal(upload.url,teacher?'api/admin/vocabulary/students/student-a/notebook/photo':'/api/vocabulary/notebook/photo?studentId=student-a')
+ assert.equal(upload.method,'POST');assert.ok(upload.body instanceof FormData);assert.equal(upload.body.get('file').name,'list.jpg')
+ assert.equal(p.calls.filter(call=>call.method==='POST').length,1,'nothing is added before confirmation')
+ let html=await p.html()
+ assert.match(html,/照片里的单词/);assert.match(html,/词库已有/);assert.match(html,/请选择释义/);assert.match(html,/新词/)
+ assert.match(html,/照片上是「recieve」，已按拼写改正/);assert.match(html,/已在生词本/)
+ const rows=p.ui.candidates.value
+ assert.deepEqual(rows.map(row=>[row.word,row.checked,row.choice]),[['apple',true,'m-apple'],['bank',true,''],['receive',true,'__submit__'],['pear',false,'m-pear']])
+ assert.equal(p.ui.unchosen.value,1);assert.match(html,/还有 1 个勾选的词需要先选择释义/)
+ // The choice for bank is to submit the printed definition; receive's spelling is corrected by hand too.
+ rows[1].choice='__submit__';rows[2].word='receive ';fail='receive'
+ await p.ui.addCandidates();await flush()
+ const adds=p.calls.filter(call=>call.method==='POST'&&call.url.includes('items')).map(call=>call.body)
+ assert.deepEqual(adds,[{word:'apple',meaningId:'m-apple'},{word:'bank',meaning:'河岸',partOfSpeech:'n.'},{word:'receive',meaning:'收到',partOfSpeech:'v.'}])
+ assert.match(p.ui.notice.value,/已加入 2 个，1 个没有加入/)
+ assert.deepEqual(p.ui.candidates.value.map(row=>[row.word,row.error]),[['receive ','词库暂时不可用，请重试'],['pear','']])
+ fail='';p.ui.candidates.value[1].checked=false
+ await p.ui.addCandidates();await flush()
+ assert.match(p.ui.notice.value,/已加入 1 个；新词审核通过后开始学/)
+ assert.deepEqual(p.ui.candidates.value.map(row=>row.word),['pear'])
+ p.dispose()
+})
+
+test('photo import refuses other files locally and shows unavailable recognition',async()=>{
+ const p=page(false,(url)=>Promise.resolve(url.includes('/photo')?failure(503,'拍照导入暂时不可用，请稍后再试，或搜索单词加入'):reply({items:[]})))
+ await flush()
+ await p.ui.importPhoto(photo('image/gif'));await flush()
+ assert.equal(p.ui.photoError.value,'请上传一张 20 MB 以内的 JPG 或 PNG 图片')
+ assert.ok(!p.calls.some(call=>call.url.includes('/photo')))
+ await p.ui.importPhoto(photo());await flush()
+ assert.equal(p.ui.photoError.value,'拍照导入暂时不可用，请稍后再试，或搜索单词加入');assert.equal(p.ui.photoDone.value,false)
+ assert.match(await p.html(),/拍照导入暂时不可用/)
+ p.dispose()
+})
+
+test('a photo without words gives an empty preview',async()=>{
+ const p=page(false,(url)=>Promise.resolve(reply(url.includes('/photo')?{candidates:[]}:{items:[]})))
+ await flush()
+ await p.ui.importPhoto(photo());await flush()
+ assert.match(await p.html(),/没有从照片里识别出单词/)
+ p.ui.closePhoto();assert.equal(p.ui.photoDone.value,false)
  p.dispose()
 })

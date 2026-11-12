@@ -27,6 +27,7 @@ namespace TeacherWebApi.Tests;
 /// <summary>
 /// ADR-0027 教师管理学生生词本：只有管辖该学生的英语教师可访问，写入以 teacher actor 转发。
 /// The resubmit route needs word and meaning, forwards only word, partOfSpeech and meaning, and maps the new 409 code.
+/// Photo import forwards exactly one JPEG or PNG file part for a managed English student, and refuses anything else first.
 /// </summary>
 public sealed class VocabularyNotebookBoundaryTests
 {
@@ -53,6 +54,7 @@ public sealed class VocabularyNotebookBoundaryTests
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
+        ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo", Photo(Jpeg, "image/jpeg"))).StatusCode).Should().Be(status);
         if (scenario != "unmanaged")
             ((int)(await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=apple")).StatusCode).Should().Be(status);
         factory.Calls.Should().BeEmpty();
@@ -152,6 +154,51 @@ public sealed class VocabularyNotebookBoundaryTests
             .And.Contain("这个词已不需要重新提交，请刷新").And.NotContain("secret");
     }
 
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+
+    private static MultipartFormDataContent Photo(byte[] bytes, string type, string name = "file")
+    {
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(type);
+        return new MultipartFormDataContent { { file, name, "photo.jpg" } };
+    }
+
+    [Fact]
+    public async Task PhotoImportIsVerifiedThenForwardedAsOneFilePartAsync()
+    {
+        using var factory = new Factory();
+        using var client = factory.Client();
+        var route = $"/api/admin/vocabulary/students/{Student}/notebook/photo";
+        (await client.PostAsync(route, Photo(Jpeg, "image/gif"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync(route, Photo(Jpeg, "image/jpeg", "image"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync(route, Photo([], "image/png"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync(route, Json("{}"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync("/api/admin/vocabulary/students/garbage/notebook/photo", Photo(Jpeg, "image/jpeg"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Calls.Should().BeEmpty();
+
+        (await client.PostAsync(route, Photo(Jpeg, "image/png"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        factory.Calls.Should().Equal($"/api/vocabulary/students/{Student}/notebook/photo");
+        factory.Multipart.Single().Should().Contain("name=file").And.Contain("Content-Type: image/png");
+        factory.CredentialSeen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PhotoImportUnavailableIsMappedWithoutUpstreamTextAsync()
+    {
+        using var factory = new Factory
+        {
+            Reply = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent("{\"success\":false,\"code\":\"VOCAB_PHOTO_IMPORT_UNAVAILABLE\",\"message\":\"secret\"}")
+            })
+        };
+        using var client = factory.Client();
+        var response = await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo", Photo(Jpeg, "image/jpeg"));
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_PHOTO_IMPORT_UNAVAILABLE").And.Contain("拍照导入暂时不可用").And.NotContain("secret");
+    }
+
     private sealed class Factory : WebApplicationFactory<Program>
     {
         public Mock<TeacherDbService> Teachers { get; } = new(Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
@@ -159,6 +206,7 @@ public sealed class VocabularyNotebookBoundaryTests
         public Mock<IStudentInfoFetcher> Students { get; } = new();
         public List<string> Calls { get; } = [];
         public List<JsonObject?> Bodies { get; } = [];
+        public List<string> Multipart { get; } = [];
         public bool CredentialSeen { get; private set; }
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Reply { get; set; } = (_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"success\":true,\"data\":{\"items\":[]}}") });
@@ -190,6 +238,7 @@ public sealed class VocabularyNotebookBoundaryTests
                 services.RemoveAll<ISubjectResolver>(); services.AddSingleton(Subjects.Object);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
                 services.AddHttpClient<VocabularyNotebookProxyService>().ConfigurePrimaryHttpMessageHandler(() => new Handler(this));
+                services.AddHttpClient(VocabularyNotebookProxyService.PhotoClientName).ConfigurePrimaryHttpMessageHandler(() => new Handler(this));
                 services.AddAuthentication(BoundaryTestAuthHandler.AuthenticationScheme).AddScheme<AuthenticationSchemeOptions, BoundaryTestAuthHandler>(BoundaryTestAuthHandler.AuthenticationScheme, null);
             });
         }
@@ -199,7 +248,8 @@ public sealed class VocabularyNotebookBoundaryTests
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
             {
                 factory.Calls.Add(request.RequestUri!.PathAndQuery);
-                if (request.Content != null) factory.Bodies.Add(JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject);
+                if (request.Content?.Headers.ContentType?.MediaType == "multipart/form-data") factory.Multipart.Add(await request.Content.ReadAsStringAsync(ct));
+                else if (request.Content != null) factory.Bodies.Add(JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject);
                 factory.CredentialSeen |= request.Headers.Any(h => h.Key.Contains("Authorization", StringComparison.OrdinalIgnoreCase));
                 return await factory.Reply(request, ct);
             }

@@ -10,6 +10,7 @@ namespace WebApi.Controllers;
 /// 学生生词本（ADR-0027）：校验当前账户可访问 studentId 后转发 Student；actor 固定为 student，
 /// 学生只能移除自己加入的词由 Student 判定。请求体只保留白名单字段。
 /// A rejected word can be edited and resubmitted, including one a teacher added; Student checks that it is rejected.
+/// Photo import: one JPEG or PNG is forwarded for a preview and kept nowhere; the confirmed candidates use the add route.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -62,6 +63,22 @@ public sealed class VocabularyNotebookController(
         body["actor"] = new JsonObject { ["type"] = "student" };
         return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
             $"students/{studentId}/notebook/items/{id}/resubmit", body, ct));
+    }
+
+    /// <summary>
+    /// Photo import preview (ADR-0027): multipart with exactly one JPEG or PNG <c>file</c> part of at most 20 MB. The
+    /// student is verified before the photo is read or forwarded; nothing is added until candidates are confirmed.
+    /// </summary>
+    [HttpPost("photo")]
+    [RequestSizeLimit(StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
+    public async Task<IActionResult> PhotoAsync(CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        var photo = await StudentVocabularyProxyService.ReadPhotoAsync(Request, ct);
+        if (photo == null) return Fail(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
+        return StudentVocabularyProxyService.ToResult(await proxy.SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, ct));
     }
 
     [HttpPost("items/{itemId}/remove")]

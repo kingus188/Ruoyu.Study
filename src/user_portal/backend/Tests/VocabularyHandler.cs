@@ -16,9 +16,15 @@ public sealed class VocabularyHandler : HttpMessageHandler
     public int Status { get; set; } = 200;
     public string Code { get; set; } = "VOCAB_PLAN_VERSION_CONFLICT";
     public string? Failure { get; set; }
+    /// <summary>Raw multipart bodies (photo import), in order; they are not JSON.</summary>
+    public List<string> Multipart { get; } = new();
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        var body = request.Content == null ? null : JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject;
+        JsonObject? body = null;
+        if (request.Content?.Headers.ContentType?.MediaType == "multipart/form-data")
+            Multipart.Add(await request.Content.ReadAsStringAsync(ct));
+        else if (request.Content != null)
+            body = JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject;
         Requests.Add(new(request.RequestUri!.PathAndQuery, body, request.Headers.Authorization != null
             || request.Headers.Any(header => header.Key.Contains("Secret", StringComparison.OrdinalIgnoreCase))));
         if (Failure == "cancel")

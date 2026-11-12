@@ -116,6 +116,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Emenda → VL Provider (HTTP)：视觉语言图片分析
 - Emenda → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
 - Student → SeaweedFS (S3)：图片上传/读取
+- Student → StructaDoc (HTTP)：可选生词本拍照导入，专用非归档 `POST /api/v1/image/recognize`（`VocabularyPhotoImport:Enabled` 默认关闭，ADR-0027）；识别文字再交 OpenAI 兼容模型（`VocabularyPhotoImportAi`）整理与核对
 - Student、Teacher Portal、Assistant Portal → OpenAI 兼容 AI 服务（可选，`LoginQuoteAi`）：为各自登录页激励语生成候选
 - 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`）
 - User Portal → Student HTTP：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理；管理端调用学生档案、Account Mapping 与 Open Subjects 接口；匿名读取登录页激励语，管理端管理激励语轮换池
@@ -186,6 +187,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；内网匿名调用，ADR-0019。学生生词本 `/integration/vocabulary/search`、`/integration/meaning-submissions*`（搜索、投稿、查状态；待审投稿不出题，ADR-0027 2026-11-11 修订），Student 本地私钥签发的 RS256 服务令牌（`Lexarbor:Integration:*`，默认关闭，ADR-0027）。Learning questions use `POST /api/vocabulary/learning-question`; Lexarbor chooses the type (requires Lexarbor `08610dd4` or later, first pre-release `v0.1.8-rc.1`; ADR-0028) |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
+| Student | StructaDoc（外部仓库） | HTTP | 8080 | 可选生词本拍照导入：`POST /api/v1/image/recognize`（StructaDoc ≥ v0.1.14-rc.1 且开启 `Recognition:Enabled`；`VocabularyPhotoImport:Enabled` 默认关闭，只持 `image:recognize` 的专用 API key，ADR-0027）；照片经 StructaDoc 发往 MinerU Cloud，双方都不存档 |
+| Student | OpenAI 兼容模型 | HTTP | — | 拍照导入的识别文字整理与释义核对（`VocabularyPhotoImportAi:*`，随拍照导入开启；只发识别文字和词库释义，不发图片和学生身份） |
 | Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）；审核退回不再创建 Student 退回记录（ADR-0031），调用以 ADR-0014 RS256 服务身份认证 |
 | Emenda（外部仓库） | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Emenda（外部仓库） | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析（`VlAnalyzer:*` 配置注入 Emenda 容器） |

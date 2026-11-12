@@ -21,6 +21,7 @@ public static class VocabularyNotebookHttpEndpoints
         group.MapPost("/students/{studentId:guid}/notebook/items", Add);
         group.MapPost("/students/{studentId:guid}/notebook/items/{itemId:guid}/remove", Remove);
         group.MapPost("/students/{studentId:guid}/notebook/items/{itemId:guid}/resubmit", Resubmit);
+        group.MapPost("/students/{studentId:guid}/notebook/photo", Photo).DisableAntiforgery();
         return app;
     }
 
@@ -100,6 +101,68 @@ public static class VocabularyNotebookHttpEndpoints
         }
     }
 
+    /// <summary>
+    /// Photo import preview (ADR-0027): multipart with one JPEG or PNG <c>file</c> part. Nothing is added and the photo
+    /// is not kept; the caller confirms candidates through the add route. 503 when photo import, StructaDoc, the model or
+    /// Lexarbor is unavailable.
+    /// </summary>
+    private static async Task<IResult> Photo(Guid studentId, HttpRequest request,
+        VocabularyPhotoImportService service, CancellationToken cancellationToken)
+    {
+        if (!request.HasFormContentType) return MapError(new VocabPhotoInvalidException());
+        IFormFile? file;
+        try
+        {
+            var form = await request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+            file = form.Files.Count == 1 && form.Files[0].Name == "file" ? form.Files[0] : null;
+        }
+        // BadHttpRequestException (a body over the server limit) is an IOException.
+        catch (Exception error) when (error is InvalidDataException or IOException)
+        {
+            file = null;
+        }
+
+        if (file is null || file.Length is 0 or > VocabularyPhotoImportService.MaxPhotoBytes)
+            return MapError(new VocabPhotoInvalidException());
+        try
+        {
+            using var buffer = new MemoryStream((int)file.Length);
+            await file.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+            var candidates = await service.PreviewAsync(studentId, new VocabPhoto(buffer.ToArray(), file.ContentType ?? string.Empty), cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { success = true, data = new { candidates = candidates.Select(ToDto).ToList() } });
+        }
+        catch (Exception error) when (IsMapped(error))
+        {
+            return MapError(error);
+        }
+    }
+
+    private static object ToDto(VocabPhotoCandidate candidate) => new
+    {
+        candidate.Word,
+        candidate.Recognized,
+        candidate.PartOfSpeech,
+        candidate.Meaning,
+        state = candidate.State switch
+        {
+            VocabPhotoCandidateState.Matched => "matched",
+            VocabPhotoCandidateState.Choose => "choose",
+            _ => "new",
+        },
+        candidate.MeaningId,
+        meanings = candidate.Meanings.Select(meaning => new
+        {
+            meaning.MeaningId,
+            meaning.Word,
+            meaning.WordKey,
+            meaning.PartOfSpeech,
+            meaning.Meaning,
+            meaning.MeaningKey,
+            meaning.BookName,
+        }).ToList(),
+    };
+
     private static object ToDto(VocabNotebookEntry entry) => new
     {
         entry.Item.Id,
@@ -144,7 +207,8 @@ public static class VocabularyNotebookHttpEndpoints
 
     private static bool IsMapped(Exception error) => error is VocabStudentNotFoundException or VocabNotebookInvalidException
         or VocabNotebookItemNotFoundException or VocabNotebookMeaningNotFoundException or VocabNotebookRemovalForbiddenException
-        or VocabNotebookItemNotRejectedException or VocabCatalogUnavailableException;
+        or VocabNotebookItemNotRejectedException or VocabCatalogUnavailableException
+        or VocabPhotoInvalidException or VocabPhotoImportUnavailableException;
 
     private static IResult MapError(Exception error) => error switch
     {
@@ -154,6 +218,8 @@ public static class VocabularyNotebookHttpEndpoints
         VocabNotebookMeaningNotFoundException => Error(404, "VOCAB_NOTEBOOK_MEANING_NOT_FOUND", error.Message),
         VocabNotebookRemovalForbiddenException => Error(403, "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", error.Message),
         VocabNotebookItemNotRejectedException => Error(409, "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED", error.Message),
+        VocabPhotoInvalidException => Error(400, "VOCAB_PHOTO_INVALID", error.Message),
+        VocabPhotoImportUnavailableException => Error(503, "VOCAB_PHOTO_IMPORT_UNAVAILABLE", "Photo import is temporarily unavailable."),
         _ => Error(503, "VOCAB_CATALOG_UNAVAILABLE", "The vocabulary catalog is temporarily unavailable."),
     };
 

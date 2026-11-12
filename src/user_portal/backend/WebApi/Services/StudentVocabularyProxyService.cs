@@ -21,17 +21,56 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_AUDIO_LOCKED", "VOCAB_AUDIO_UNAVAILABLE", "VOCAB_AUDIO_LOCALE_INVALID",
         "VOCAB_PLAN_IDS_INVALID", "VOCAB_STATISTICS_UNAVAILABLE", "VOCAB_REVIEW_QUERY_INVALID",
         "VOCAB_NOTEBOOK_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_FOUND", "VOCAB_NOTEBOOK_MEANING_NOT_FOUND",
-        "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", "VOCAB_NOTEBOOK_ACTOR_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED"
+        "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", "VOCAB_NOTEBOOK_ACTOR_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED",
+        "VOCAB_PHOTO_INVALID", "VOCAB_PHOTO_IMPORT_UNAVAILABLE"
     };
 
-    public async Task<(int Status, JsonObject Body)> SendAsync(
+    /// <summary>The largest photo forwarded for photo import, matching Student's own bound.</summary>
+    public const int MaxPhotoBytes = 20 * 1024 * 1024;
+
+    /// <summary>
+    /// The one image of a photo import request: exactly one <c>file</c> part, JPEG or PNG by declared type, not empty and
+    /// not above MaxPhotoBytes; otherwise null. Student checks the bytes' signature.
+    /// </summary>
+    public static async Task<(byte[] Content, string ContentType)?> ReadPhotoAsync(HttpRequest request, CancellationToken ct)
+    {
+        if (!request.HasFormContentType) return null;
+        IFormCollection form;
+        try { form = await request.ReadFormAsync(ct); }
+        catch (Exception error) when (error is InvalidDataException or IOException or BadHttpRequestException) { return null; }
+        if (form.Files.Count != 1 || form.Files[0].Name != "file") return null;
+        var file = form.Files[0];
+        var type = (file.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+        if (type is not ("image/jpeg" or "image/png") || file.Length is 0 or > MaxPhotoBytes) return null;
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, ct);
+        return (buffer.ToArray(), type);
+    }
+
+    /// <summary>Forwards a photo import preview on the long-running client; answers like SendAsync.</summary>
+    public Task<(int Status, JsonObject Body)> SendPhotoAsync(string path, (byte[] Content, string ContentType) photo, CancellationToken ct)
+    {
+        var file = new ByteArrayContent(photo.Content);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(photo.ContentType);
+        var form = new MultipartFormDataContent { { file, "file", photo.ContentType == "image/png" ? "photo.png" : "photo.jpg" } };
+        return SendAsync(HttpMethod.Post, path, form, PhotoClientName, ct);
+    }
+
+    /// <summary>The Student client for photo import, whose preview waits for StructaDoc and the model.</summary>
+    public const string PhotoClientName = "StudentVocabularyPhoto";
+
+    public Task<(int Status, JsonObject Body)> SendAsync(
         HttpMethod method, string path, JsonObject? body, CancellationToken ct)
+        => SendAsync(method, path, body == null ? null : HomeworkJsonParser.ToJsonContent(body), "StudentVocabulary", ct);
+
+    private async Task<(int Status, JsonObject Body)> SendAsync(
+        HttpMethod method, string path, HttpContent? content, string clientName, CancellationToken ct)
     {
         try
         {
             using var request = new HttpRequestMessage(method, "api/vocabulary/" + path);
-            if (body != null) request.Content = HomeworkJsonParser.ToJsonContent(body);
-            using var response = await clients.CreateClient("StudentVocabulary").SendAsync(request, ct);
+            if (content != null) request.Content = content;
+            using var response = await clients.CreateClient(clientName).SendAsync(request, ct);
             var status = (int)response.StatusCode;
             var parsed = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)) as JsonObject;
             if (status == 200 && parsed?["success"] is JsonValue success
@@ -54,6 +93,8 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
                     "VOCAB_NOTEBOOK_MEANING_NOT_FOUND" => "这条释义已不在词库中，请重新搜索",
                     "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN" => "老师加入的词只能由老师移除",
                     "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED" => "这个词已不需要重新提交，请刷新",
+                    "VOCAB_PHOTO_INVALID" => "请上传一张 20 MB 以内的 JPG 或 PNG 图片",
+                    "VOCAB_PHOTO_IMPORT_UNAVAILABLE" => "拍照导入暂时不可用，请稍后再试，或搜索单词加入",
                     _ => status switch
                     {
                         403 => "无权修改该词汇计划", 404 => "词书、单元或计划不存在",
