@@ -7,6 +7,9 @@ import { newId } from '../utils/uuid'
 class LearningError extends Error {
   constructor(public status: number, public code: string) { super('Learning request failed') }
 }
+
+type StudyProgress = { label: string } & ({ done: number; total: number } | { text: string })
+
 export function useVocabularyLearning() {
   const { isLoggedIn, selectedStudent, apiFetch, showLogin, openStudentSelector } = useAuth()
   const studentId = computed(() => isLoggedIn.value ? selectedStudent.value?.id ?? '' : '')
@@ -138,20 +141,37 @@ export function useVocabularyLearning() {
     if (reviewRemaining(value)) return 'review'
     return value.canLearnExtra && (!value.extraBatchSize || !value.newWords.exhausted || value.extraBatch?.completedAt === null) ? 'extra' : null
   })
-  // Layer header progress comes from today/reviews; only the extra round counts its own answers.
-  const progress = computed<{ label: string; done?: number; total?: number; text?: string }>(() => {
+  const newWordProgress = computed(() => {
     const value = today.value
-    if (noPlan.value || !value) return { label: '自由复习', text: `剩余 ${reviews.value?.allDue ?? '—'}` }
-    if (mode.value === 'new') return value.learning
-      ? { label: '今日学习', done: value.learning.completed, total: value.learning.required }
-      : { label: '今日新词', done: value.newWords.learned, total: value.newWords.target }
-    if (mode.value === 'review' && value.learning) return { label: '今日复习', done: value.review.inScopeCompleted, total: value.review.inScopeRequired }
-    if (mode.value === 'review') return value.review.inScopeCompleted < value.review.inScopeRequired
+    if (!value) return { done: 0, total: 0 }
+    const total = value.learning
+      ? Math.max(0, value.learning.required - (value.learning.fillReviewRequired ?? 0))
+      : value.newWords.target
+    return { done: Math.min(value.newWords.learned, total), total }
+  })
+  // The learning entry shows new words and fill reviews using separate counts.
+  const progress = computed<StudyProgress[]>(() => {
+    const value = today.value
+    if (noPlan.value || !value) return [{ label: '自由复习', text: `剩余 ${reviews.value?.allDue ?? '—'}` }]
+    if (mode.value === 'new') {
+      if (!value.learning) return [{ label: '今日新词', done: value.newWords.learned, total: value.newWords.target }]
+      const newWords = newWordProgress.value
+      const fillRequired = value.learning.fillReviewRequired ?? 0
+      const rows: StudyProgress[] = [newWords.total > 0
+        ? { label: '新学单词', ...newWords }
+        : { label: '新学单词', text: '0 个' }]
+      if (fillRequired > 0) rows.push({
+        label: '复习旧词', done: value.learning.fillReviewCompleted, total: fillRequired,
+      })
+      return rows
+    }
+    if (mode.value === 'review' && value.learning) return [{ label: '今日复习', done: value.review.inScopeCompleted, total: value.review.inScopeRequired }]
+    if (mode.value === 'review') return [value.review.inScopeCompleted < value.review.inScopeRequired
       ? { label: '范围内复习', done: value.review.inScopeCompleted, total: value.review.inScopeRequired }
-      : { label: '到期复习', text: `剩余 ${value.review.allDue}` }
+      : { label: '到期复习', text: `剩余 ${value.review.allDue}` }]
     const batch = extraBatch.value
-    return batch ? { label: '再学一组', done: batch.completed, total: batch.required }
-      : { label: '再学一组', text: `已答 ${answered.value}` }
+    return [batch ? { label: '再学一组', done: batch.completed, total: batch.required }
+      : { label: '再学一组', text: `已答 ${answered.value}` }]
   })
   // The completion view continues with the first other available mode in new, review, extra order.
   const nextMode = computed<VocabularyMode | null>(() => {
@@ -334,5 +354,5 @@ export function useVocabularyLearning() {
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   const dayRefresh = setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000)
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
-  return { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }
