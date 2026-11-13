@@ -75,6 +75,24 @@ export function nudgeKey(kind: NudgeKind, studentId: string, targetId?: string |
   return targetId ? `${kind}:${studentId}:${targetId}` : `${kind}:${studentId}`
 }
 
+const KIND_LABELS: Record<NudgeKind, string> = { vocabulary: '背单词', listening: '听课文', homework: '作业' }
+
+/** What a reminder is about, read back from its `nudgeKey`, for the panel's subtitle. */
+export function nudgeKindLabel(key: string): string | null {
+  const kind = key.split(':', 1)[0] as NudgeKind
+  return KIND_LABELS[kind] ?? null
+}
+
+/**
+ * Splits a reminder into its sentence and the trailing link, so the panel can show the link on one
+ * shortened line. Both parts stay in the text the teacher copies.
+ */
+export function splitNudgeText(text: string): { message: string; link: string | null } {
+  const match = /(https?:\/\/\S+)\s*$/.exec(text)
+  if (!match || match.index === 0) return { message: text, link: null }
+  return { message: text.slice(0, match.index), link: match[1] }
+}
+
 /** The Beijing calendar date (ADR-0025) that the 今天已催 marks belong to. */
 export function beijingDate(now: Date): string {
   return new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10)

@@ -131,3 +131,14 @@ test('the Messages/SMS link separates the body the way each platform expects', (
   assert.equal(share.smsHref('ios', '张小明，记得完成：https://x/?go=a&b=c'), 'sms:&body=%E5%BC%A0%E5%B0%8F%E6%98%8E%EF%BC%8C%E8%AE%B0%E5%BE%97%E5%AE%8C%E6%88%90%EF%BC%9Ahttps%3A%2F%2Fx%2F%3Fgo%3Da%26b%3Dc')
   assert.match(share.smsHref('android', 'hi'), /^sms:\?body=hi$/)
 })
+
+test('the panel shows the sentence and the trailing link apart, and names what the reminder is about', () => {
+  const text = `张小明，今天的背单词还没完成，记得完成哦：${LINK}&student=s1`
+  assert.deepEqual(nudge.splitNudgeText(text), { message: '张小明，今天的背单词还没完成，记得完成哦：', link: `${LINK}&student=s1` })
+  assert.deepEqual(nudge.splitNudgeText('没有链接的文案'), { message: '没有链接的文案', link: null })
+  assert.deepEqual(nudge.splitNudgeText(LINK), { message: LINK, link: null }, 'a bare link stays the message')
+  assert.equal(nudge.nudgeKindLabel(nudge.nudgeKey('vocabulary', 's1')), '背单词')
+  assert.equal(nudge.nudgeKindLabel(nudge.nudgeKey('listening', 's1')), '听课文')
+  assert.equal(nudge.nudgeKindLabel(nudge.nudgeKey('homework', 's1', 'h1')), '作业')
+  assert.equal(nudge.nudgeKindLabel('unknown:s1'), null)
+})

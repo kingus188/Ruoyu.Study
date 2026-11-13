@@ -140,9 +140,9 @@ const submissionText = computed(() => {
 
 <style scoped>
 .homework-card-shell { position: relative; min-width: 0; }
-/* Over the footer, left of 查看详情; the footer keeps the chip's height. */
+/* Over the footer, left of 查看详情; the footer's content box keeps the chip's height below the dashed line. */
 .hw-nudge { position: absolute; right: 88px; bottom: 14px; }
-.hw-foot.has-nudge { min-height: 28px; }
+.hw-foot.has-nudge { box-sizing: content-box; min-height: 28px; }
 
 .homework-card {
   display: flex;
@@ -338,5 +338,6 @@ const submissionText = computed(() => {
 
 @media (min-width: 1024px) {
   .homework-card { padding: 18px 18px 18px 20px; }
+  .hw-nudge { right: 92px; bottom: 18px; }
 }
 </style>
