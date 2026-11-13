@@ -72,7 +72,11 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 ### 专注答题层
 
-点击模式入口后进入专注答题层。手机与平板（< 1024px）为全屏层，覆盖 App 顶栏、底部导航、页面标题与“今日任务”卡片；桌面（≥ 1024px）保留左侧导航与顶栏，答题卡片在页面内占满内容区，页面标题、分区标签与“今日任务”卡片在答题期间让位，退出后恢复。今日页面本身不再内嵌题目卡。层顶部只有退出按钮（✕，aria-label“退出背单词”）和当前模式进度：今日学习显示学习组（新词 + 补位复习）已完成/实际要求与进度条，与今日任务卡片只显示新词的第一条进度不同；今日复习显示独立复习组已完成/实际要求与进度条；再学一组显示服务端本批已学词数/实际要求及进度条；自由复习显示剩余到期数。日常进度以 today、自由复习以 reviews、加学以当前 extraBatch 的服务端响应为准，不在客户端推算。
+The study layer is full-screen on phones and tablets below 1024 px. On desktop it sits alongside the portal navigation, and the page heading, tabs and Today Tasks card return on exit. The header has a close button with the accessible name “退出背单词” and shows progress for the current session.
+
+The learning session displays separate “新学单词” (new words) and “复习旧词” (fill reviews) counts. The new-word count uses the same requirement as the Today Tasks card. A day without new words displays “0 个”, and the fill-review row appears when reviews are assigned to this session. A learning session composed entirely of fill reviews uses “本组旧词复习已完成” on completion. Older Student responses without `learning` retain the existing new-word meter.
+
+The independent review session shows its own assigned progress. Extra learning shows its batch progress, and free review shows the due count. All word counts come from the corresponding server snapshot.
 
 一屏只显示一道题：选择题的作答方向说明、题干与发音区居中于上方空白，四个选项贴近底部操作区；填字母题的题干与完整词形保持在一起居中。底部操作区固定在拇指区同一位置，判分前为“不认识”（填字母题为“不认识”与“提交”并排），判分后同一位置换为“下一题”。375×667 及以上视口内题目、选项与底部操作无需滚动即可完整显示；更矮的视口或桌面卡片内题目空间不足时，先按题目区实际高度收紧间距与选项高度，内容仍放不下时只滚动题目区域，题干开头保持可达，选项滚动或聚焦后与底部裁切边界保留留白，底部操作区始终可见。原“不认识不扣分，蒙错会更频繁复习”说明不再显示。
 

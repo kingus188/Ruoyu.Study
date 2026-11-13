@@ -16,8 +16,8 @@
           <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
           <div class="meters">
             <div class="meter">
-              <div class="meter-label"><span>今日学习</span><b>{{ newWordCompleted }} / {{ newWordRequired }}</b></div>
-              <div class="bar" :data-full="newWordCompleted >= newWordRequired || undefined"><i :style="{ width: percent(newWordCompleted, newWordRequired) + '%' }"></i></div>
+              <div class="meter-label"><span>今日学习</span><b>{{ newWordProgress.done }} / {{ newWordProgress.total }}</b></div>
+              <div class="bar" :data-full="newWordProgress.done >= newWordProgress.total || undefined"><i :style="{ width: percent(newWordProgress.done, newWordProgress.total) + '%' }"></i></div>
             </div>
             <div class="meter">
               <div class="meter-label"><span>今日复习</span><b>{{ reviewCompleted }} / {{ reviewRequired }}</b></div>
@@ -63,8 +63,13 @@
           <header class="study-head">
             <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
             <div class="study-progress">
-              <div class="study-progress-text"><span>{{ progress.label }}</span><b>{{ progress.total !== undefined ? `${progress.done} / ${progress.total}` : progress.text }}</b></div>
-              <div v-if="progress.total !== undefined" class="bar" :data-full="(progress.done ?? 0) >= progress.total || undefined"><i :style="{ width: percent(progress.done ?? 0, progress.total) + '%' }"></i></div>
+              <div v-for="item in progress" :key="item.label" class="study-progress-item">
+                <div class="study-progress-text">
+                  <span>{{ item.label }}</span>
+                  <b>{{ 'total' in item ? `${item.done} / ${item.total}` : item.text }}</b>
+                </div>
+                <div v-if="'total' in item" class="bar" :data-full="item.done >= item.total || undefined"><i :style="{ width: percent(item.done, item.total) + '%' }"></i></div>
+              </div>
             </div>
           </header>
           <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
@@ -147,19 +152,12 @@ import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
-const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 // No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.
 const activeExtraBatch = computed(() => !!today.value?.extraBatch && !today.value.extraBatch.completedAt)
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
   && (today.value.learning ? today.value.learning.required === 0 : !!today.value.newWords.exhausted && today.value.newWords.learned === 0))
-// The today card reports the actual new-word task and every review word separately.
-// The learning group is new words plus fill reviews; move its fill reviews into the review meter.
-const newWordRequired = computed(() => !today.value ? 0 : today.value.learning
-  ? Math.max(0, today.value.learning.required - (today.value.learning.fillReviewRequired ?? 0))
-  : today.value.newWords.target)
-const newWordCompleted = computed(() => !today.value ? 0 : today.value.learning
-  ? Math.min(today.value.newWords.learned, newWordRequired.value)
-  : Math.min(today.value.newWords.learned, today.value.newWords.target))
+// The today card includes fill reviews in the total review meter.
 const reviewRequired = computed(() => !today.value ? 0
   : (today.value.learning?.fillReviewRequired ?? 0) + today.value.review.inScopeRequired)
 const reviewCompleted = computed(() => !today.value ? 0
@@ -250,7 +248,7 @@ function optionMark(optionId: string) {
   return selectedOption.value === optionId ? 'selected' : ''
 }
 const finishedTitle = computed(() => finished.value === 'extra-batch-completed' ? '本组学习已完成'
-  : finished.value === 'daily-learning-completed' ? '今日学习已完成'
+  : finished.value === 'daily-learning-completed' ? (today.value?.learning?.fillReviewRequired && newWordProgress.value.total === 0 ? '本组旧词复习已完成' : '今日学习已完成')
   : finished.value === 'daily-reviews-completed' ? '今日复习已完成'
   : finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
   : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')
@@ -403,9 +401,10 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .study-head { flex: none; width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px 8px; }
 button.study-exit { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); }
 button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle); color: var(--color-text-primary); }
-.study-progress { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.study-progress-text { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-tertiary); }
-.study-progress-text b { font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.study-progress { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.study-progress-item { display: grid; gap: 4px; }
+.study-progress-text { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }
+.study-progress-text b { margin-inline-start: auto; font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .study-progress .bar { height: 4px; }
 /* Overflow starts at the reachable top; focused options keep their borders clear of the footer. */
 .study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; scroll-padding-block: 8px; animation: study-q 0.24s var(--ease-out-quart); }
@@ -500,6 +499,7 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 @media (min-width: 1024px) {
   .study { padding-top: 0; }
   .study-head { padding: 22px 24px 8px 14px; }
+  .study-progress { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 24px; }
   .study-main { gap: 24px; }
 }
 @media (min-width: 1024px) and (hover: hover) { .study-keys { display: block; } }
