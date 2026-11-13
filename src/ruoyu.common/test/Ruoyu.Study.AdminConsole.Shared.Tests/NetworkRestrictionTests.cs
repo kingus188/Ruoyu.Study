@@ -65,7 +65,7 @@ public sealed class NetworkRestrictionTests
     {
         await using var host = await ConsoleHost.StartAsync(pathBase: pathBase, allowedNetworks: []);
         using var browser = host.Browser();
-        foreach (var path in new[] { "/whoami", "/echo", "/unknown", "/auth/start", "/auth/callback", "/auth/session", "/auth/csrf", "/auth/logout", "/auth/logout/return", "/auth/signin-failed" })
+        foreach (var path in new[] { "/whoami", "/echo", "/unknown", "/auth/start", "/auth/callback", "/auth/session", "/auth/csrf", "/auth/logout", "/auth/logout/return", "/auth/logout/continue", "/auth/signin-failed" })
         {
             using var request = new HttpRequestMessage(path is "/echo" or "/auth/logout" ? HttpMethod.Post : HttpMethod.Get,
                 pathBase + "/api/console" + path);
@@ -83,11 +83,11 @@ public sealed class NetworkRestrictionTests
     [InlineData("")]
     [InlineData("/teacher")]
     [InlineData("/assistant")]
-    public async Task AuthMapping_ProtectsEveryPackageEndpoint_WithoutBoundaryMiddleware(string pathBase)
+    public async Task AuthMapping_ProtectsEveryOidcEndpoint_WithoutBoundaryMiddleware(string pathBase)
     {
         await using var host = await ConsoleHost.StartAsync(pathBase: pathBase, remoteAddress: "203.0.113.8", useMiddleware: false);
         using var browser = host.Browser();
-        foreach (var path in new[] { "start", "callback", "session", "csrf", "logout", "logout/return", "signin-failed" })
+        foreach (var path in new[] { "start", "callback", "session", "csrf", "logout", "logout/return", "logout/continue", "signin-failed" })
         {
             using var request = new HttpRequestMessage(path == "logout" ? HttpMethod.Post : HttpMethod.Get,
                 pathBase + "/api/console/auth/" + path);

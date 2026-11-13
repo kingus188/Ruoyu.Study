@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Http;
-using SignaCore.Client.AspNetCore;
+using Microsoft.AspNetCore.Authentication;
 
 namespace Ruoyu.Study.AdminConsole;
 
@@ -10,18 +10,12 @@ namespace Ruoyu.Study.AdminConsole;
 /// reaches the browser; its audience is the console's own application, so the receiving
 /// service must list that application in <c>IdentityService:AdminAudience</c>.
 /// </summary>
-public sealed class AdminConsoleAccessToken(ITicketStore tickets, AdminConsolePortal portal, TimeProvider clock)
+public sealed class AdminConsoleAccessToken
 {
     /// <summary>The access token of the current console session, or null without a live session.</summary>
-    public async Task<string?> GetAsync(HttpContext context)
+    public Task<string?> GetAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (!context.Request.Cookies.TryGetValue(portal.SessionCookieName, out var key) || string.IsNullOrEmpty(key))
-            return null;
-
-        var ticket = await tickets.RetrieveAsync(key, context.RequestAborted);
-        if (ticket is null || ticket.ExpiresUtc <= clock.GetUtcNow() || string.IsNullOrEmpty(ticket.AccessToken))
-            return null;
-        return ticket.AccessToken;
+        return context.GetTokenAsync(AdminConsoleDefaults.AuthenticationScheme, "access_token");
     }
 }

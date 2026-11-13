@@ -1,19 +1,10 @@
 using System.Security.Claims;
-using SignaCore.Client.AspNetCore;
 using Xunit;
 
 namespace Ruoyu.Study.AdminConsole.Tests;
 
 public sealed class ResponseVocabularyTests
 {
-    [Theory]
-    [InlineData(SignInReason.AuthorityUnreachable, "identity_unavailable")]
-    [InlineData(SignInReason.UserCanceled, "canceled")]
-    [InlineData(SignInReason.PreSignInDenied, "denied")]
-    [InlineData(SignInReason.InvalidReturnUrl, "sign_in_failed")]
-    public void SignInReasons_MapToTheClosedPageVocabulary(SignInReason reason, string expected) =>
-        Assert.Equal(expected, AdminConsoleResponseWriter.AuthError(reason));
-
     [Theory]
     [InlineData("role", "admin", true)]
     [InlineData(ClaimTypes.Role, "admin", true)]

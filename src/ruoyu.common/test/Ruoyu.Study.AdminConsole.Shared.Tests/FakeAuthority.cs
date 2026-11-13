@@ -24,6 +24,8 @@ internal sealed class FakeAuthority : HttpMessageHandler
     private readonly object _signing = new();
     private readonly ConcurrentDictionary<string, (string Nonce, string Challenge, string? Role)> _codes = [];
 
+    internal bool SupportsLogout { get; init; } = true;
+
     internal string Code(IDictionary<string, string> authorizeQuery, string? role)
     {
         var code = "fictitious-code-" + Guid.NewGuid().ToString("N");
@@ -40,6 +42,7 @@ internal sealed class FakeAuthority : HttpMessageHandler
                 issuer = Issuer,
                 authorization_endpoint = Issuer + "/authorize",
                 token_endpoint = Issuer + "/token",
+                end_session_endpoint = SupportsLogout ? Issuer + "/oauth2/session/end" : null,
                 jwks_uri = Issuer + "/keys",
                 response_types_supported = new[] { "code" },
                 subject_types_supported = new[] { "public" },
@@ -56,6 +59,9 @@ internal sealed class FakeAuthority : HttpMessageHandler
 
         var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken))
             .ToDictionary(pair => pair.Key, pair => pair.Value.ToString());
+        if (form["client_id"] != ClientId || form["client_secret"] != Secret
+            || !form["redirect_uri"].StartsWith(Origin + "/", StringComparison.Ordinal))
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
         if (!_codes.TryRemove(form["code"], out var handshake)) return new HttpResponseMessage(HttpStatusCode.BadRequest);
         var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"])));
         if (challenge != handshake.Challenge) throw new InvalidOperationException("fake.pkce_mismatch");

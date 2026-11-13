@@ -12,7 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using SignaCore.Client.AspNetCore;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 
 namespace Ruoyu.Study.AdminConsole.Tests;
 
@@ -27,13 +27,13 @@ internal sealed class ConsoleHost : IAsyncDisposable
 
     private readonly string _pathBase;
 
-    private ConsoleHost(WebApplication app, string pathBase) => (_app, _pathBase) = (app, pathBase);
+    private ConsoleHost(WebApplication app, string pathBase, FakeAuthority authority) => (_app, _pathBase, Authority) = (app, pathBase, authority);
 
-    internal FakeAuthority Authority { get; } = new();
+    internal FakeAuthority Authority { get; }
 
     /// <param name="pathBase">The public prefix the Portal is served under, as Teacher Portal's <c>/teacher</c>.</param>
     internal static async Task<ConsoleHost> StartAsync(bool configured = true, string pathBase = "",
-        string[]? allowedNetworks = null, string? remoteAddress = "192.168.50.10", bool useMiddleware = true)
+        string[]? allowedNetworks = null, string? remoteAddress = "192.168.50.10", bool useMiddleware = true, bool providerLogout = true, bool registerLogoutReturn = true)
     {
         var portal = pathBase.Length == 0 ? Portal : Portal with { LandingPath = pathBase + "/console/", PathBase = pathBase };
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
@@ -48,6 +48,8 @@ internal sealed class ConsoleHost : IAsyncDisposable
             settings["AdminConsole:ClientId"] = FakeAuthority.ClientId;
             settings["AdminConsole:ClientSecret"] = FakeAuthority.Secret;
             settings["AdminConsole:RedirectUri"] = FakeAuthority.Origin + pathBase + "/api/console/auth/callback";
+            if (registerLogoutReturn)
+                settings["AdminConsole:PostLogoutRedirectUri"] = FakeAuthority.Origin + pathBase + "/api/console/auth/logout/return";
         }
         builder.Configuration.AddInMemoryCollection(settings);
 
@@ -57,12 +59,12 @@ internal sealed class ConsoleHost : IAsyncDisposable
         builder.Services.AddAuthorization(options => options.FallbackPolicy =
             new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         builder.Services.AddAdminConsole(builder.Configuration, portal);
-        ConsoleHost? host = null;
-        builder.Services.AddHttpClient(HostedLoginDefaults.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => host!.Authority);
+        var authority = new FakeAuthority { SupportsLogout = providerLogout };
+        builder.Services.Configure<OpenIdConnectOptions>(AdminConsoleDefaults.OidcScheme, options =>
+            options.BackchannelHttpHandler = authority);
 
         var app = builder.Build();
-        host = new ConsoleHost(app, pathBase);
+        var host = new ConsoleHost(app, pathBase, authority);
         app.Use((context, next) =>
         {
             context.Connection.RemoteIpAddress = remoteAddress is null ? null : IPAddress.Parse(remoteAddress);
@@ -74,7 +76,7 @@ internal sealed class ConsoleHost : IAsyncDisposable
         app.MapAdminConsoleAuth();
         app.MapGet(pathBase + "/api/console/whoami", (ClaimsPrincipal user) => Results.Ok(new { name = user.FindFirst("nickname")?.Value }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
-        app.MapGet("/api/console/token", async (HttpContext context, AdminConsoleAccessToken token) => Results.Ok(new { token = await token.GetAsync(context) }))
+        app.MapGet(pathBase + "/api/console/token", async (HttpContext context, AdminConsoleAccessToken token) => Results.Ok(new { token = await token.GetAsync(context) }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
         app.MapPost(pathBase + "/api/console/echo", () => Results.Ok(new { ok = true }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);

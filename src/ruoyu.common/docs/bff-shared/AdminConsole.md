@@ -4,18 +4,18 @@
 
 ## Sign-in
 
-The official package `SignaCore.Client.AspNetCore` 0.1.22 owns the protocol, as it does for Lexarbor: authorization code + PKCE S256, a hardened callback, server-side code redemption, a server-side ticket store, pending state, prepared logout and antiforgery. The library adds only Ruoyu's rules:
+The ASP.NET Core OpenID Connect handler uses SignaCore discovery, authorization code + PKCE S256, a query callback, server-side code redemption and standard RP-initiated logout. The shared library provides the server-side ticket store and enforces the console boundary.
 
-- **Administrators only.** A pre-sign-in gate admits a subject only when its validated SignaCore access token carries `role=admin` (exact match; the `role` claim or the mapped role URI; `AdminConsole:RequiredRole` can rename it). Anyone else returns to the console page with `authError=denied` and gets no session or cookie. A session cannot outlive the access token, so a role removed in SignaCore takes effect at the next sign-in at the latest. There is no account allowlist; the separate network allowlist below is required.
-- **Lands on the console page.** A `returnUrl` other than the Portal's landing path answers `authError=sign_in_failed`. A start without any `returnUrl` lands on the package's fixed default `/`; the console page always sends its own path.
+- **Administrators only.** Before writing a ticket, the console validates the SignaCore RS256 access token and matches its issuer and subject to the verified ID token. The access token must carry `role=admin` (exact match; the `role` claim or the mapped role URI; `AdminConsole:RequiredRole` can rename it). Anyone else returns to the console page with `authError=denied` and gets no session or cookie. A session cannot outlive the access token, so a role removed in SignaCore takes effect at the next sign-in at the latest. There is no account allowlist; the separate network allowlist below is required.
+- **Lands on the console page.** A `returnUrl` other than the Portal's landing path answers `authError=sign_in_failed`. A start without any `returnUrl` lands on the default `/`; the console page always sends its own path.
 - **Separate from end-user sign-in.** The Portal's default scheme (its end-user Bearer JWT) is unchanged. Console routes authenticate only from the console session, and a console request that carries an `Authorization` header is anonymous. End-user routes never read the console session.
-- **Closed until configured.** With the `AdminConsole` section blank the Portal starts, but every console API and hosted-login endpoint answers `503 sign_in_unavailable`. Once a client network is allowed, a missing SignaCore application makes sign-in land on `authError=unavailable`.
+- **Closed until configured.** With the `AdminConsole` section blank the Portal starts, but every console API and hosted-login endpoint answers `503 sign_in_unavailable`. Once a client network is allowed, a missing or invalid local OIDC configuration makes sign-in land on `authError=unavailable`.
 
 ## Network boundary
 
 Following [IKTPSM](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKTPSM), the fully closed default applies to all three Portals. `AdminConsole:AllowedNetworks` is an explicit array of IPv4/IPv6 CIDRs. An absent or empty list, any malformed entry, or a missing peer address denies access. Private networks and loopback are not allowed implicitly. A malformed list disables only the console, logs a configuration warning without its values, and does not stop the end-user Portal.
 
-`UseAdminConsole` checks the entire `{PathBase}/api/console` prefix before authentication and CSRF. `MapAdminConsoleAuth` also wraps every package endpoint independently, including start, callback, session, CSRF, logout, logout return and sign-in failure. Rejection returns `503 { success: false, errorCode: "sign_in_unavailable", message: "管理端暂不可用" }` with `Cache-Control: no-store`, no redirect and no new cookies. An existing administrator session does not bypass the gate. Admitted clients still need the administrator role, session and CSRF checks. End-user routes retain their existing behavior.
+`UseAdminConsole` checks the entire `{PathBase}/api/console` prefix before authentication and CSRF. `MapAdminConsoleAuth` also wraps each mapped auth endpoint independently. The OIDC handler enforces the same network gate on callbacks before endpoint routing. Rejection returns `503 { success: false, errorCode: "sign_in_unavailable", message: "管理端暂不可用" }` with `Cache-Control: no-store`, no redirect and no new cookies. An existing administrator session does not bypass the gate. Admitted clients still need the administrator role, session and CSRF checks. End-user routes retain their existing behavior.
 
 Client address resolution does not modify `Connection.RemoteIpAddress` or the host:
 
@@ -37,7 +37,7 @@ The existing `proxy` entries are only trusted hop ranges. nginx's [`geo` proxy r
 
 ## Endpoints
 
-Mapped by `app.MapAdminConsoleAuth()` under `/api/console/auth` in an anonymous group. The following answers apply only after the network gate admits the request; each endpoint also keeps the package's own gate:
+Mapped by `app.MapAdminConsoleAuth()` under `/api/console/auth` in an anonymous group. The following answers apply only after the network gate admits the request; each endpoint enforces its own session, correlation or antiforgery checks as applicable.
 
 | Endpoint | Answer |
 |---|---|
@@ -45,15 +45,16 @@ Mapped by `app.MapAdminConsoleAuth()` under `/api/console/auth` in an anonymous 
 | `GET callback` | 302 to the landing path with the session cookie, or to `<landing>?authError=…` |
 | `GET session` | `{ success: true, data: { authenticated, displayName, requiresReauthentication } }`; `requiresReauthentication` only while an expired session's cookie is still present; 401 when an `Authorization` header is present |
 | `GET csrf` | `{ token }` and the antiforgery cookie |
-| `POST logout` (CSRF) | Revokes the local session first, then `{ success: true, data: { logoutUrl } }`: the SignaCore sign-out page to navigate to, or `null` when only the local session ended. A missing or stale token answers the package's fixed `400 { outcome: "csrf_rejected" }` and changes nothing; the client fetches a new token and retries once |
+| `POST logout` (CSRF) | Revokes the local session first, then returns `{ success: true, data: { logoutUrl } }`. The URL is the same-origin continuation, or `null` if only the local session ended. Missing or stale CSRF returns `400 { outcome: "csrf_rejected" }` and leaves the session live. The client fetches a new token and retries once |
+| `GET logout/continue` | Uses a short-lived, single-use browser cookie to redirect to SignaCore’s discovered `end_session_endpoint` with the standard `id_token_hint`. The hint is sent only on this browser navigation and is absent from the JSON response |
 | `GET logout/return` | 302 to the landing path; an unconfirmed return lands on `authError=logout_failed` |
-| `GET signin-failed` | Package failure handler; redirects to the configured sign-in failure target |
+| `GET signin-failed` | 302 to the landing path with `authError=sign_in_failed` |
 
-`authError` values: `denied`, `canceled`, `identity_unavailable`, `unavailable`, `logout_failed`, `sign_in_failed`. No answer carries a token, code, state or query string.
+`authError` values: `denied`, `canceled`, `identity_unavailable`, `unavailable`, `logout_failed`, `sign_in_failed`. Session and logout JSON carry no tokens, authorization codes or protocol state.
 
-The callback and logout return carry a one-time code and state in their query string, so keep them out of logs:
+The sign-in callback and logout return carry protocol parameters in the query string. The logout continuation carries an ID token hint in the Location header. Keep those values out of logs.
 
-- The library filters `Microsoft.AspNetCore.Hosting.Diagnostics` for `Microsoft.Extensions.Logging`. A Serilog host does not read that filter and must override the category itself; User Portal sets it to `Warning` in `appsettings.json`.
+- The library filters hosting diagnostics and OIDC handler logging for Microsoft.Extensions.Logging. The three Portal Serilog configurations suppress those categories below `Fatal`. Keep sensitive IdentityModel logging disabled.
 - A reverse proxy in front must not log the query string of `/api/console/auth/*`. User Web's nginx logs these routes by path only.
 
 ## Console API boundary
@@ -62,7 +63,7 @@ Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` 
 
 - `Cache-Control: no-store` on every `/api/console/*` response, failures included;
 - the network boundary above before any console authentication or write;
-- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET {PathBase}/api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs. The package's session scheme enforces the same rule;
+- for writes (anything but GET, HEAD, OPTIONS, TRACE) that carry the console session cookie, a check of the `X-SignaCore-CSRF` token from `GET {PathBase}/api/console/auth/csrf`; a missing or wrong token answers `403 { success: false, errorCode: "csrf_invalid" }` before the controller runs.
 - a request whose last `X-Forwarded-Proto` value is `https` is treated as HTTPS. The Portal API runs behind its Web nginx over plain HTTP; with a Secure profile the antiforgery system otherwise refuses to issue or check tokens. This changes only the scheme; network evaluation reads the peer and forwarding header separately without rewriting the connection address or host.
 
 `AdminConsoleIdentityDirectory` searches SignaCore accounts (by phone when all digits, otherwise by username; 20 results) and reads given accounts, through the Portal's `IdentityService` HTTP client with its own `IdentityService:AppId` / `AppSecret` in `X-Admin-AppId` / `X-Admin-AppSecret` (PD-004). It answers null when Identity is unavailable.
@@ -75,7 +76,7 @@ Failures use the Portals' envelope: `503 errorCode=sign_in_unavailable` at the n
 
 ## Configuration
 
-Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery cookie name, landing path, and an optional `PathBase`). A Portal published under a prefix, as Teacher Portal under `/teacher`, sets `PathBase`: its console API, hosted-login endpoints included, then lives at `{PathBase}/api/console` on the Portal API itself, because the package requires the mapped callback path to equal the registered redirect URI's path. Its reverse proxy forwards those routes without stripping the prefix, and the page passes the same prefix as `ConsoleShell`'s `apiBase`. `AddAdminConsole` refuses a `PathBase` that does not start with `/` or ends with `/`. Portals can share a browser origin, so the names are per Portal. Only the names are the Portal's; the cookie attributes are the package's profile (Secure and, for antiforgery, SameSite=Strict with an https redirect URI; no Secure with a plain-http one). The `AdminConsole` section holds the console's own SignaCore application:
+Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery cookie name, landing path, and an optional `PathBase`). A Portal published under a prefix, as Teacher Portal under `/teacher`, sets `PathBase`: its console API, hosted-login endpoints included, then lives at `{PathBase}/api/console` on the Portal API itself, because the OIDC handler uses the exact registered callback path. Its reverse proxy forwards those routes without stripping the prefix, and the page passes the same prefix as `ConsoleShell`'s `apiBase`. `AddAdminConsole` refuses a `PathBase` that does not start with `/` or ends with `/`. Portals can share a browser origin, so the names are per Portal. Session and OIDC cookies use SameSite=Lax for top-level navigation. The antiforgery cookie uses SameSite=Strict. An HTTPS callback uses Secure cookies. An intentionally HTTP callback uses non-Secure cookies. The `AdminConsole` section holds the console's own SignaCore application:
 
 | Key | Meaning |
 |---|---|
@@ -88,7 +89,9 @@ Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery coo
 
 For a directly configured container, use indexed .NET settings such as `AdminConsole__AllowedNetworks__0=192.168.50.0/24` and `AdminConsole__AllowedNetworks__1=fd12:3456::/48`. The Portal start scripts accept comma-separated `USER_CONSOLE_ALLOWED_NETWORKS`, `TEACHER_CONSOLE_ALLOWED_NETWORKS` or `ASSISTANT_CONSOLE_ALLOWED_NETWORKS` and emit those indexed keys. `rebuild-and-test.sh` passes the matching Portal input; it supplies no default network. Empty comma-separated elements are preserved so malformed input cannot silently widen or partially enable access. These settings do not render the Web nginx allowlists.
 
-Sessions are held in the package's in-memory ticket store: a Portal restart signs administrators out, and a multi-instance Portal would need a shared store.
+Sessions use the ASP.NET Core cookie handler with a bounded in-memory ticket store. The browser session cookie holds a protected reference, and the tokens are held in the server-side ticket. Sessions expire by the access token expiry, without sliding renewal. Deploying this change or restarting a Portal requires administrators to sign in again. A multi-instance Portal needs a shared ticket store, shared Data Protection keys and a shared logout continuation store or request affinity.
+
+Upgrade SignaCore before the Portal backends. Use `v0.1.24-rc.2` or a later compatible release with standard RP-initiated logout and the PostgreSQL state/nonce widening from [SignaCore #639](https://github.com/philfanzhou/SignaCore/pull/639). Reuse the existing Confidential clients, `openid profile` scope, per-application audience and exact callback registrations. When a post-logout URI is registered, use the same scheme and origin as the sign-in callback so the browser returns the logout cookie.
 
 ## Frontend
 
@@ -101,13 +104,12 @@ Sessions are held in the package's in-memory ticket store: a Portal restart sign
 
 ## Verification
 
-- `dotnet test src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests`: the whole flow against an in-process fake SignaCore authority — administrator sign-in, role checks, landing-path rules, Bearer isolation, CSRF, logout, CIDR boundaries, forwarded-origin spoofing, default-closed routes under all three prefixes, mapper-only login protection and existing sessions denied after a network change.
+- `dotnet test src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests`: the ASP.NET Core OIDC flow against an in-process authority. Covers all three Portal prefixes, administrator admission, Bearer isolation, CSRF, single-use logout and callback correlation, CIDR boundaries, and default-closed routes.
 - `python3 tests/deployment/test-console-nginx-runtime.py`: actual nginx HTTP checks for all six shipped configs, default denials, explicit allowlists, spoofed chains, IPv4/IPv6, callback log redaction and ordinary page/API compatibility, using temporary fixtures and a synthetic local upstream.
 - `python3 tests/deployment/test-user-console-input.py`, `test-teacher-console-input.py` and `test-assistant-console-input.py`: indexed settings, malformed-list preservation and Portal-specific deployment inputs using a fake Docker command.
 - `node --test tests/frontend/admin-console-session.test.cjs`: the frontend client.
-
 - `node --test tests/frontend/admin-console-api.test.cjs`: the JSON call helper.
 
-A Portal's console controller tests compile `src/ruoyu.common/test/AdminConsoleTesting/*.cs`: `ConsoleTestSession` explicitly configures an allowed test network and peer, then authenticates a request carrying the `X-Test-Console-Admin` header through a test scheme while every other request keeps the real console scheme; the network gate still runs. `OneSessionTicketStore` holds one session with a known access token; `RecordingHandler` fakes an upstream service at the HTTP boundary.
+A Portal's console controller tests compile `src/ruoyu.common/test/AdminConsoleTesting/*.cs`: `ConsoleTestSession` explicitly configures an allowed test network and peer, then authenticates a request carrying the `X-Test-Console-Admin` header through a test scheme while every other request keeps the real console scheme; the network gate still runs. The test scheme attaches a known access token when the test includes a console cookie. `RecordingHandler` fakes an upstream service at the HTTP boundary.
 
-They do not cover a real SignaCore deployment, its role assignment or a real browser's cookie handling.
+For deployment acceptance, use a real SignaCore instance and an administrator browser session to sign in to and out of each Portal. Confirm ordinary accounts cannot start an administrator session, logout returns to the correct Portal, and a fresh sign-in requires SignaCore credentials.

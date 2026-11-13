@@ -32,6 +32,10 @@ public static class AdminConsoleDefaults
     /// <summary>The scheme that writes the console API's JSON 401/403 answers.</summary>
     public const string PresentationScheme = "AdminConsole.Presentation";
 
+    internal const string SessionScheme = "AdminConsole.Session";
+    internal const string OidcScheme = "AdminConsole.Oidc";
+    internal const string CsrfHeader = "X-SignaCore-CSRF";
+
     /// <summary>The SignaCore role an administrator must hold to sign in.</summary>
     public const string DefaultRequiredRole = "admin";
 }

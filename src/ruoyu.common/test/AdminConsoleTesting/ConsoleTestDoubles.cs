@@ -1,6 +1,4 @@
 using System.Net;
-using System.Security.Claims;
-using SignaCore.Client.AspNetCore;
 
 namespace Ruoyu.Study.AdminConsole.Testing;
 
@@ -22,23 +20,4 @@ internal sealed class RecordingHandler : HttpMessageHandler
         lock (_requests) _requests.Add(new RecordedRequest(request.Method, request.RequestUri!.AbsolutePath, request.RequestUri.Query, body, headers));
         return Respond(request);
     }
-}
-
-/// <summary>A SignaCore ticket store holding one live administrator session under <see cref="Key"/>.</summary>
-internal sealed class OneSessionTicketStore : ITicketStore
-{
-    public const string Key = "test-session";
-    public const string AccessToken = "admin-access-token-canary";
-
-    public Task<string?> StoreAsync(SessionTicket ticket, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-    public Task<SessionTicket?> RetrieveAsync(string key, CancellationToken cancellationToken)
-        => Task.FromResult(key == Key
-            ? new SessionTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "admin-1")], "test")),
-                DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(10), AccessToken, "id-token")
-            : null);
-
-    public Task RemoveAsync(string key, CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public int RemoveExpired(CancellationToken cancellationToken) => 0;
 }
