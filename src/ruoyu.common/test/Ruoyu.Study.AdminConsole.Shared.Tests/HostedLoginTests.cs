@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.WebUtilities;
 using Xunit;
 
 namespace Ruoyu.Study.AdminConsole.Tests;
@@ -167,19 +168,84 @@ public sealed class HostedLoginTests
         Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
     }
 
-    [Fact]
-    public async Task Logout_EndsTheSession()
+    [Theory]
+    [InlineData("")]
+    [InlineData("/teacher")]
+    [InlineData("/assistant")]
+    public async Task Administrator_SignsInAndOutWithStandardOidc(string prefix)
     {
-        await using var host = await ConsoleHost.StartAsync();
+        await using var host = await ConsoleHost.StartAsync(pathBase: prefix);
+        using var browser = host.Browser();
+        var auth = prefix + "/api/console/auth";
+        var landing = prefix + "/console/";
+        var (callback, cookies) = await host.SignInAsync(browser, "admin");
+        using (callback) Assert.Equal(landing, callback.Headers.Location?.OriginalString);
+        var (token, csrfCookies) = await CsrfAsync(browser, cookies, auth);
+        var cookieHeader = cookies + "; " + csrfCookies;
+
+        using var rejected = await SendAsync(browser, HttpMethod.Post, auth + "/logout", cookieHeader, csrf: token + "x");
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal("csrf_rejected", (await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("outcome").GetString());
+        using var stillSignedIn = await SendAsync(browser, HttpMethod.Get, prefix + "/api/console/whoami", cookies);
+        Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
+
+        using var logout = await SendAsync(browser, HttpMethod.Post, auth + "/logout", cookieHeader, csrf: token);
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
+        Assert.Null(logout.Headers.Location);
+        var body = await logout.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("success").GetBoolean());
+        var continuation = body.GetProperty("data").GetProperty("logoutUrl").GetString();
+        Assert.Equal(auth + "/logout/continue", continuation);
+        var logoutCookie = ConsoleHost.Cookies(logout);
+
+        using var after = await SendAsync(browser, HttpMethod.Get, prefix + "/api/console/whoami", cookies);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        using var anonymous = await SendAsync(browser, HttpMethod.Get, continuation!);
+        Assert.Equal(landing + "?authError=logout_failed", anonymous.Headers.Location?.OriginalString);
+        using var upstream = await SendAsync(browser, HttpMethod.Get, continuation!, logoutCookie);
+        var target = upstream.Headers.Location!;
+        Assert.Equal(FakeAuthority.Issuer + "/oauth2/session/end", target.GetLeftPart(UriPartial.Path));
+        var query = QueryHelpers.ParseQuery(target.Query);
+        Assert.Equal(FakeAuthority.Origin + auth + "/logout/return", query["post_logout_redirect_uri"]);
+        Assert.NotEmpty(query["id_token_hint"].ToString());
+
+        var returnPath = QueryHelpers.AddQueryString(auth + "/logout/return", "state", query["state"].ToString());
+        using var invalidReturn = await SendAsync(browser, HttpMethod.Get, returnPath);
+        Assert.Equal(landing + "?authError=logout_failed", invalidReturn.Headers.Location?.OriginalString);
+        using var returned = await SendAsync(browser, HttpMethod.Get, returnPath, logoutCookie);
+        Assert.Equal(landing, returned.Headers.Location?.OriginalString);
+        using var replay = await SendAsync(browser, HttpMethod.Get, returnPath, logoutCookie);
+        Assert.Equal(landing + "?authError=logout_failed", replay.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task Logout_WithoutRegisteredReturn_StillStartsProviderLogout()
+    {
+        await using var host = await ConsoleHost.StartAsync(registerLogoutReturn: false);
         using var browser = host.Browser();
         var (_, cookies) = await host.SignInAsync(browser, "admin");
         var (token, csrfCookies) = await CsrfAsync(browser, cookies);
 
         using var logout = await SendAsync(browser, HttpMethod.Post, "/api/console/auth/logout", cookies + "; " + csrfCookies, csrf: token);
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
+        using var continuation = await SendAsync(browser, HttpMethod.Get, "/api/console/auth/logout/continue", ConsoleHost.Cookies(logout));
+        Assert.Equal(HttpStatusCode.Redirect, continuation.StatusCode);
+        var query = QueryHelpers.ParseQuery(continuation.Headers.Location!.Query);
+        Assert.False(query.ContainsKey("post_logout_redirect_uri"));
+        Assert.NotEmpty(query["id_token_hint"].ToString());
+    }
 
+    [Fact]
+    public async Task Logout_WithoutProviderEndpoint_StillRevokesLocalSession()
+    {
+        await using var host = await ConsoleHost.StartAsync(providerLogout: false);
+        using var browser = host.Browser();
+        var (_, cookies) = await host.SignInAsync(browser, "admin");
+        var (token, csrfCookies) = await CsrfAsync(browser, cookies);
+
+        using var logout = await SendAsync(browser, HttpMethod.Post, "/api/console/auth/logout", cookies + "; " + csrfCookies, csrf: token);
         Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
         var body = await logout.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(body.GetProperty("success").GetBoolean());
         Assert.Equal(JsonValueKind.Null, body.GetProperty("data").GetProperty("logoutUrl").ValueKind);
         using var after = await SendAsync(browser, HttpMethod.Get, "/api/console/whoami", cookies);
         Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
@@ -203,7 +269,7 @@ public sealed class HostedLoginTests
     }
 
     [Fact]
-    public async Task AntiforgeryCookie_KeepsThePackageProfile_UnderThePortalsOwnName()
+    public async Task AntiforgeryCookie_UsesThePortalNameAndSecureProfile()
     {
         await using var host = await ConsoleHost.StartAsync();
         using var browser = host.Browser();
@@ -211,7 +277,7 @@ public sealed class HostedLoginTests
         using var response = await SendAsync(browser, HttpMethod.Get, "/api/console/auth/csrf");
 
         var cookie = response.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith(ConsoleHost.Portal.AntiforgeryCookieName + "=", StringComparison.Ordinal));
-        // The redirect URI is https, so the package's Secure, SameSite=Strict profile applies.
+        // The redirect URI is https, so the Secure, SameSite=Strict profile applies.
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
@@ -231,13 +297,13 @@ public sealed class HostedLoginTests
         request.Headers.Add("X-Forwarded-Proto", forwardedProto);
         using var response = await browser.SendAsync(request);
 
-        // Without the header the package's antiforgery refuses its Secure profile over plain HTTP.
+        // Without the header antiforgery refuses its Secure profile over plain HTTP.
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static async Task<(string Token, string Cookies)> CsrfAsync(HttpClient browser, string cookies)
+    private static async Task<(string Token, string Cookies)> CsrfAsync(HttpClient browser, string cookies, string auth = "/api/console/auth")
     {
-        using var response = await SendAsync(browser, HttpMethod.Get, "/api/console/auth/csrf", cookies);
+        using var response = await SendAsync(browser, HttpMethod.Get, auth + "/csrf", cookies);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (body.GetProperty("token").GetString()!, ConsoleHost.Cookies(response));

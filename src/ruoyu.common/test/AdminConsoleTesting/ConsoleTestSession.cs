@@ -19,6 +19,7 @@ namespace Ruoyu.Study.AdminConsole.Testing;
 /// </summary>
 internal static class ConsoleTestSession
 {
+    public const string AccessToken = "admin-access-token-canary";
     public const string Header = "X-Test-Console-Admin";
     private const string SchemeName = "ConsoleTestAdmin";
 
@@ -66,7 +67,11 @@ internal static class ConsoleTestSession
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             var identity = new ClaimsIdentity([new Claim("sub", "console-admin"), new Claim("name", "测试管理员")], SchemeName);
-            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+            var properties = new AuthenticationProperties();
+            var portal = Context.RequestServices.GetRequiredService<AdminConsolePortal>();
+            if (Request.Cookies.ContainsKey(portal.SessionCookieName))
+                properties.StoreTokens([new AuthenticationToken { Name = "access_token", Value = AccessToken }]);
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), properties, SchemeName)));
         }
     }
 }

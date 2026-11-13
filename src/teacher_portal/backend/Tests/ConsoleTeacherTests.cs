@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Ruoyu.Study.AdminConsole.Testing;
 using Ruoyu.Study.MistakeBff.HttpClients;
-using SignaCore.Client.AspNetCore;
 using TeacherWebApi.Database;
 using TeacherWebApi.Services;
 using Xunit;
@@ -354,7 +353,7 @@ public sealed class ConsoleTeacherTests : IDisposable
         var client = _factory.CreateClient();
         var request = new HttpRequestMessage(method, path).AsAdmin();
         request.Headers.Add("X-Forwarded-Proto", "https");
-        var cookie = $"TeacherPortal.ConsoleSession={OneSessionTicketStore.Key}";
+        var cookie = $"TeacherPortal.ConsoleSession=test-session";
         if (method != HttpMethod.Get)
         {
             using var csrf = new HttpRequestMessage(HttpMethod.Get, "/teacher/api/console/auth/csrf");
@@ -402,8 +401,6 @@ public sealed class ConsoleTeacherTests : IDisposable
                 services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
                 services.AddDbContext<TeacherDbContext>(options => options.UseInMemoryDatabase(databaseName));
                 services.AddConsoleTestSession();
-                services.RemoveAll<ITicketStore>();
-                services.AddSingleton<ITicketStore>(new OneSessionTicketStore());
             });
         }
     }

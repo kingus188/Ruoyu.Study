@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ruoyu.Study.AdminConsole.Testing;
-using SignaCore.Client.AspNetCore;
 using WebApi.Services;
 using Xunit;
 
@@ -23,7 +22,6 @@ public sealed class ConsoleUploadsTests : IDisposable
     private const string StudentId = "11111111-1111-1111-1111-111111111111";
     private const string RecordId = "22222222-2222-2222-2222-222222222222";
     private const string Revision = "33333333-3333-3333-3333-333333333333";
-    private const string SessionKey = OneSessionTicketStore.Key;
 
     private readonly UploadsFactory _factory = new();
 
@@ -347,7 +345,7 @@ public sealed class ConsoleUploadsTests : IDisposable
 
         var request = new HttpRequestMessage(method, path).AsAdmin();
         request.Headers.Add("X-Forwarded-Proto", "https");
-        request.Headers.Add("Cookie", $"UserPortal.ConsoleSession={SessionKey}; {antiforgeryCookie}");
+        request.Headers.Add("Cookie", $"UserPortal.ConsoleSession=test-session; {antiforgeryCookie}");
         request.Headers.Add("X-SignaCore-CSRF", token);
         request.Content = JsonContent.Create(body);
         return await client.SendAsync(request);
@@ -384,8 +382,6 @@ public sealed class ConsoleUploadsTests : IDisposable
                 services.AddConsoleTestSession();
                 services.AddHttpClient<ConsoleStudentClient>().ConfigurePrimaryHttpMessageHandler(() => Student);
                 services.AddHttpClient<ConsoleMistakeClient>().ConfigurePrimaryHttpMessageHandler(() => Mistake);
-                services.RemoveAll<ITicketStore>();
-                services.AddSingleton<ITicketStore>(new OneSessionTicketStore());
             });
         }
     }

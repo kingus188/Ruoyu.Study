@@ -14,7 +14,7 @@ namespace Ruoyu.Study.AdminConsole;
 /// <param name="PathBase">
 /// The public path prefix the Portal is served under, for example <c>/teacher</c>, or empty.
 /// The console API then lives at <c>{PathBase}/api/console</c> on the Portal API itself: the
-/// package requires the mapped callback path to equal the registered redirect URI's path, so
+/// OIDC callback path must equal the registered redirect URI's path, so
 /// the reverse proxy forwards console routes without stripping the prefix.
 /// </param>
 public sealed record AdminConsolePortal(string SessionCookieName, string AntiforgeryCookieName, string LandingPath, string PathBase = "")

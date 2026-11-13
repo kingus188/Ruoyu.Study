@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using SignaCore.Client.AspNetCore;
 
 namespace Ruoyu.Study.AdminConsole;
 
@@ -22,8 +21,7 @@ public static class AdminConsoleApplicationBuilderExtensions
     /// <item>A write (anything but GET, HEAD, OPTIONS, TRACE) to a console API route that carries the
     /// console session cookie must present the token from <c>GET /api/console/auth/csrf</c>;
     /// otherwise it answers one fixed 403 <c>csrf_invalid</c> and the controller never runs. The
-    /// session scheme enforces the same rule again; this check only gives the page a clear answer
-    /// instead of a sign-in prompt. The hosted-login endpoints keep the package's own gates.</item>
+    /// logout endpoint separately enforces antiforgery before removing a session.</item>
     /// </list>
     /// </summary>
     public static IApplicationBuilder UseAdminConsole(this IApplicationBuilder app) => app.Use(async (context, next) =>
@@ -34,7 +32,7 @@ public static class AdminConsoleApplicationBuilderExtensions
             await next(context);
             return;
         }
-        // The Portal API runs behind its Web nginx over plain HTTP. The package's cookies are
+        // The Portal API runs behind its Web nginx over plain HTTP. Console cookies are
         // Secure for an https console, and antiforgery refuses to run on a request it believes
         // is plain HTTP, so console routes take the scheme from the proxy's X-Forwarded-Proto.
         // This rewrites only the scheme. The network gate reads addresses separately without
@@ -56,13 +54,7 @@ public static class AdminConsoleApplicationBuilderExtensions
             && context.Request.Cookies.ContainsKey(portal.SessionCookieName))
         {
             var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
-            try
-            {
-                // Authentication has not run yet, so the pair is validated user-neutrally, the
-                // same way the package issues it.
-                await antiforgery.ValidateRequestAsync(context);
-            }
-            catch (AntiforgeryValidationException)
+            if (!await AdminConsoleAuthEndpoints.ValidateCsrfAsync(context, antiforgery))
             {
                 await AdminConsoleResponses.WriteAsync(context.Response, StatusCodes.Status403Forbidden, "csrf_invalid", context.RequestAborted);
                 return;
@@ -73,22 +65,20 @@ public static class AdminConsoleApplicationBuilderExtensions
 
     /// <summary>
     /// Maps the console's hosted-login endpoints under the Portal's <see cref="AdminConsolePortal.AuthPrefix"/>.
-    /// They sit in an anonymous group, as in Ruoyu.Admin: the Portals' fallback policy would
-    /// otherwise reject them, and the package owns each endpoint's own gate (one-time state,
-    /// session cookie, antiforgery).
+    /// The anonymous group supplies its own network gate. The OIDC handler checks the same gate
+    /// before processing its callbacks, which can run before the mapped endpoints.
     /// </summary>
     public static IEndpointConventionBuilder MapAdminConsoleAuth(this IEndpointRouteBuilder endpoints)
     {
-        var mapped = endpoints.MapGroup(string.Empty).AllowAnonymous().MapSignaCoreHostedLogin(
-            endpoints.ServiceProvider.GetRequiredService<AdminConsolePortal>().AuthPrefix);
-        // The package maps RequestDelegates, so wrap every endpoint rather than relying on
-        // minimal-API filters. This also protects login when a host omits UseAdminConsole.
-        mapped.Add(builder =>
+        var portal = endpoints.ServiceProvider.GetRequiredService<AdminConsolePortal>();
+        var mapped = endpoints.MapGroup(portal.AuthPrefix).AllowAnonymous();
+        AdminConsoleAuthEndpoints.Map(mapped);
+        ((IEndpointConventionBuilder)mapped).Add(builder =>
         {
             var next = builder.RequestDelegate ?? throw new InvalidOperationException("Console auth endpoint has no request delegate.");
             builder.RequestDelegate = async context =>
             {
-                if (await context.RequestServices.GetRequiredService<AdminConsoleNetworkGate>().EnforceAsync(context))
+                if (await AdminConsoleAuthEndpoints.EnforceAsync(context, context.RequestServices.GetRequiredService<AdminConsoleNetworkGate>()))
                     await next(context);
             };
         });
