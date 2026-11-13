@@ -97,6 +97,13 @@ async function rosterFits(page) {
       assert.deepEqual(await sheet.locator('.nudge-action').allInnerTexts(), labels)
       const close = await sheet.locator('.close-btn').boundingBox(), panel = await sheet.boundingBox()
       assert(close.y >= panel.y && close.x + close.width <= panel.x + panel.width, 'close sits inside the panel')
+      // The link reads on one shortened line, yet the bubble still holds the whole text for a long-press copy.
+      const bubble = await sheet.locator('.nudge-text').evaluate(el => ({ text: el.textContent.replace(/\s+/g, ''), url: el.querySelector('.nudge-url').getBoundingClientRect().height }))
+      assert.match(bubble.text, /^张昊然，昨天的背单词没完成（还有96个单词待复习），今天记得完成哦：http:\/\/127\.0\.0\.1:\d+\/\?go=vocabulary&student=[\w-]+$/)
+      assert(bubble.url < 24, `the link stays on one line: ${bubble.url}`)
+      assert.equal(await sheet.locator('.nudge-title p').innerText(), '背单词提醒')
+      const tiles = await sheet.locator('.nudge-action:not(.primary)').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().top)))
+      assert.equal(new Set(tiles).size, 1, 'the other ways to send share one row under 发微信')
       await shot(page, `sheet-${name}`)
       await sheet.getByRole('button', { name: '复制文案' }).click()
       await page.locator('.global-toast', { hasText: '已复制' }).waitFor()
@@ -129,7 +136,7 @@ async function rosterFits(page) {
     start.setDate(start.getDate() - 5); end.setDate(end.getDate() + 4)
     const student = students[0]
     const normal = { id: '33333333-3333-4333-8333-333333333333', studentId: student.id, subject: 3, title: 'Unit 3 阅读练习', homeworkType: 'Normal', taskType: 'Normal', status: 1,
-      deadline: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 0).toISOString(), canEdit: true, canDelete: true, canManage: true, canReview: true,
+      deadline: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 20, 0).toISOString(), canEdit: true, canDelete: true, canManage: true, canReview: true,
       hasSubmissions: false, createdAt: today.toISOString(), gradingType: 'Points', maxScore: 100, assignmentVersion: 1, attachments: [], detail: { imagePaths: [] } }
     const checkin = { id: '44444444-4444-4444-8444-444444444444', studentId: student.id, subject: 3, title: '每日朗读打卡', homeworkType: 'PeriodicCheckIn', taskType: 'PeriodicCheckIn',
       startDate: ymd(start), periodDays: 10, studentCount: 1, createdAt: start.toISOString(), canEdit: true, canDelete: true, canManage: true, attachments: [] }
@@ -146,11 +153,13 @@ async function rosterFits(page) {
     await go()
     const card = page.locator('.homework-card-shell').filter({ hasText: normal.title })
     await card.locator('.nudge-chip').waitFor()
+    const [chipBox, footBox] = await Promise.all([card.locator('.nudge-chip').boundingBox(), card.locator('.hw-foot').boundingBox()])
+    assert(chipBox.y >= footBox.y && chipBox.y + chipBox.height <= footBox.y + footBox.height + 1, 'the card chip sits inside the footer, below the dashed line')
     assert.equal(await page.locator('.homework-card-shell').filter({ hasText: checkin.title }).locator('.nudge-chip').count(), 0, 'check-ins remind from their detail')
     await card.locator('.homework-card').click()
     await page.locator('.homework-detail-drawer .drawer-footer .nudge-task').click()
     await page.locator('.global-toast', { hasText: '已复制' }).waitFor()
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(`^${student.name}，作业《Unit 3 阅读练习》还没提交，截止时间是今天 23:00，记得按时提交哦：.+go=homework&student=${student.id}&id=${normal.id}$`))
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(`^${student.name}，作业《Unit 3 阅读练习》还没提交，截止时间是明天 20:00，记得按时提交哦：.+go=homework&student=${student.id}&id=${normal.id}$`))
     await page.locator('.homework-detail-drawer .drawer-header .close-btn').click()
     assert.equal(await card.locator('.nudge-chip').innerText(), '今天已催', 'the card shares the detail’s mark')
     await page.locator('.homework-card').filter({ hasText: checkin.title }).click()

@@ -39,6 +39,12 @@ The browser decides; see `@shared/utils/shareText` and `@shared/utils/shareActio
 | Phone or tablet browser | iOS/iPadOS or Android user agent | Bottom panel: 发微信 (copy, then open `weixin://`; if the page is still in front after 2 s, a toast says to open WeChat by hand), 发信息 on iOS / 发短信 on Android (`sms:` with the body pre-filled, no recipient), 更多 (system share sheet, only when `navigator.share` exists), 复制文案 |
 | Computer | Anything else | Copy, toast “已复制，切到微信粘贴即可” |
 
+The bottom panel names the student and what the reminder is about (背单词 / 听课文 / 作业提醒), and shows the
+text as a message bubble with the link on one shortened line underneath; the whole text, link included, is
+what gets copied or sent. The panel's main action spans the full width, and the other ways to send share one
+row of icon tiles below it. From 560px wide (tablets, or a computer whose copy failed) the panel floats as a
+centered card.
+
 Copying on a computer happens on the 催一下 click; inside WeChat and in phone browsers it happens on the
 panel's button, so the teacher sees the text first. Copying tries a selection-based copy inside the click first (some in-app browsers reject the async
 Clipboard API) and then the Clipboard API. If both fail, the panel opens with the text selectable by

@@ -735,6 +735,13 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(220px, 2.4fr) 104px; }
   .roster--listen .rr-go { flex-wrap: nowrap; }
 }
+/* Narrow phones: tighter actions so the student's plan line is not cut short. */
+@media (max-width: 399px) {
+  .rr { column-gap: 8px; padding: 14px; }
+  .rr-go { gap: 4px; }
+  .rr-go :deep(.nudge-chip) { gap: 3px; padding: 0 9px; }
+  .rr-edit { padding: 0 10px; }
+}
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
   .dz-asof { display: none; }
