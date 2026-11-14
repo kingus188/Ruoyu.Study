@@ -21,13 +21,13 @@ public sealed class VocabularyNotebookBoundaryTests
     private const string OtherId = "22222222-2222-2222-2222-222222222222";
     private const string ItemId = "33333333-3333-3333-3333-333333333333";
 
-    private static HttpClient Client(VocabularyFactory factory, bool authenticated = true)
+    private static HttpClient Client(VocabularyFactory factory, bool authenticated = true, string account = "fixture-account")
     {
         factory.AllowedStudents = new() { new StudentInfo { Id = StudentId, Name = "Fixture student" } };
         var client = factory.CreateClient();
         if (authenticated)
         {
-            var token = new JwtSecurityToken(claims: new[] { new Claim("sub", "fixture-account") });
+            var token = new JwtSecurityToken(claims: new[] { new Claim("sub", account) });
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
                 new JwtSecurityTokenHandler().WriteToken(token));
         }
@@ -182,5 +182,92 @@ public sealed class VocabularyNotebookBoundaryTests
 
         ((int)response.StatusCode).Should().Be(status);
         (await response.Content.ReadAsStringAsync()).Should().Contain(code).And.Contain(message).And.NotContain("private upstream body");
+    }
+
+    [Fact]
+    public async Task AcceptedPhotoAndConfirmedRowsSurviveTheCallingClientAsync()
+    {
+        using var factory = new VocabularyFactory();
+        factory.Handler.RoutedData["/photo"] = JsonNode.Parse("""
+            {"candidates":[{"word":"apple", "meanings":[]},{"word":"pear", "meanings":[]}]}
+            """);
+        var releasePreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseAdds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        factory.Handler.BeforeReply = (request, ct) => (request.RequestUri!.AbsolutePath.EndsWith("/photo")
+            ? releasePreview.Task : releaseAdds.Task).WaitAsync(ct);
+        const string route = "/api/vocabulary/notebook/photo";
+        string id;
+        using (var upload = Client(factory))
+        using (var disconnect = new CancellationTokenSource())
+        {
+            using var response = await upload.PutAsync($"{route}?studentId={StudentId}", Photo(Jpeg, "image/jpeg"), disconnect.Token);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var accepted = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
+            accepted["state"]!.GetValue<string>().Should().Be("recognizing");
+            id = accepted["id"]!.GetValue<string>();
+            disconnect.Cancel();
+        }
+
+        using var returned = Client(factory);
+        using var anotherAccount = Client(factory, account: "other-account");
+        (await GetPhotoAsync(anotherAccount, route)).Should().BeNull();
+        (await anotherAccount.DeleteAsync($"{route}/{id}?studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await returned.GetAsync($"{route}?studentId={OtherId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using (var duplicate = await returned.PutAsync($"{route}?studentId={StudentId}", Photo(Jpeg, "image/jpeg")))
+            JsonNode.Parse(await duplicate.Content.ReadAsStringAsync())!["data"]!["id"]!.GetValue<string>().Should().Be(id);
+        releasePreview.SetResult();
+        var preview = await WaitForPhotoAsync(returned, route, "ready");
+        preview["candidates"]!.AsArray().Should().HaveCount(2);
+        factory.Handler.Requests.Should().ContainSingle();
+
+        var confirmationRoute = $"{route}/{id}/confirm?studentId={StudentId}";
+        (await returned.PostAsync(confirmationRoute, Json("""
+            {"rows":[{"key":0,"word":"apple","meaning":"苹果"}]}
+            """))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await returned.PostAsync(confirmationRoute, Json("""
+            {"version":0,"rows":[{"word":"apple","meaning":"苹果"}]}
+            """))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Handler.Requests.Should().ContainSingle();
+        const string body = """
+            {"version":0,"rows":[{"key":0,"word":"apple","meaning":"苹果"},{"key":1,"word":"pear","meaning":"梨"}]}
+            """;
+        (await anotherAccount.PostAsync(confirmationRoute, Json(body))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using (var confirm = Client(factory))
+        using (var disconnect = new CancellationTokenSource())
+        {
+            using var response = await confirm.PostAsync(confirmationRoute, Json(body), disconnect.Token);
+            JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["state"]!.GetValue<string>().Should().Be("adding");
+            disconnect.Cancel();
+        }
+        (await returned.PostAsync(confirmationRoute, Json(body))).StatusCode.Should().Be(HttpStatusCode.OK);
+        releaseAdds.SetResult();
+        var completed = await WaitForPhotoAsync(returned, route, "ready");
+        completed["added"]!.GetValue<int>().Should().Be(2);
+        completed["candidates"]!.AsArray().Should().BeEmpty();
+        (await returned.PostAsync(confirmationRoute, Json(body))).StatusCode.Should().Be(HttpStatusCode.OK);
+        factory.Handler.Requests.Select(request => request.Path).Should().Equal(
+            $"/api/vocabulary/students/{StudentId}/notebook/photo",
+            $"/api/vocabulary/students/{StudentId}/notebook/items",
+            $"/api/vocabulary/students/{StudentId}/notebook/items");
+        factory.Handler.Requests.Skip(1).Should().OnlyContain(request => request.Body!["actor"]!["type"]!.GetValue<string>() == "student");
+    }
+
+    private static async Task<JsonNode?> GetPhotoAsync(HttpClient client, string route)
+    {
+        using var response = await client.GetAsync($"{route}?studentId={StudentId}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"];
+    }
+
+    private static async Task<JsonNode> WaitForPhotoAsync(HttpClient client, string route, string state)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (true)
+        {
+            var photo = await GetPhotoAsync(client, route);
+            if (photo?["state"]?.GetValue<string>() == state) return photo;
+            await Task.Delay(20, timeout.Token);
+        }
     }
 }

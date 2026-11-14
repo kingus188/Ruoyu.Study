@@ -26,7 +26,7 @@
         @click="studentView = tab.id"
       >{{ tab.label }}</button>
     </nav>
-    <VocabularyNotebook v-if="studentTabs && studentView === 'notebook'" :key="vocabSingle!" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
+    <VocabularyNotebook v-if="studentTabs && studentView === 'notebook'" :key="`${userInfo?.userId}:${vocabSingle}`" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
     <VocabularyLearningStatus v-else-if="studentTabs && studentView === 'status'" :key="`status:${vocabSingle!}`" :student-id="vocabSingle!" :initial-view="initialStatusView" :initial-counts="statusCounts" />
     <template v-else>
 
@@ -283,7 +283,7 @@ const emit = defineEmits<{
   created: []
 }>()
 
-const { students, teacherSubjects, selectedStudent, apiFetch } = useAuth()
+const { students, teacherSubjects, selectedStudent, apiFetch, userInfo } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 const { createNormalHomework, createPeriodicTask } = useHomework()

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Common.Services;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Services;
 
 namespace TeacherWebApi.Controllers;
@@ -17,7 +18,7 @@ namespace TeacherWebApi.Controllers;
 [Authorize]
 [Route("api/admin/vocabulary")]
 public sealed class AdminVocabularyNotebookController(
-    TeacherVocabularyAuthorization authorization, VocabularyNotebookProxyService notebook) : ControllerBase
+    TeacherVocabularyAuthorization authorization, VocabularyNotebookProxyService notebook, VocabularyPhotoImportJobs imports) : ControllerBase
 {
     [HttpGet("students/{studentId}/notebook")]
     public async Task<IActionResult> ListAsync(string studentId, CancellationToken ct)
@@ -78,6 +79,51 @@ public sealed class AdminVocabularyNotebookController(
         return await notebook.SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, ct);
     }
 
+    [HttpPut("students/{studentId}/notebook/photo")]
+    [RequestSizeLimit(VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
+    public async Task<IActionResult> StartPhotoAsync(string studentId, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        var photo = await VocabularyNotebookProxyService.ReadPhotoAsync(Request, ct);
+        if (photo == null) return VocabularyNotebookProxyService.Error(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
+        return imports.Start(PhotoOwner(student), (services, token) => services.GetRequiredService<VocabularyNotebookProxyService>()
+            .SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, token), ct);
+    }
+
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpGet("students/{studentId}/notebook/photo")]
+    public async Task<IActionResult> GetPhotoAsync(string studentId, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        return denied ?? imports.Get(PhotoOwner(student));
+    }
+
+    [HttpDelete("students/{studentId}/notebook/photo/{id:guid}")]
+    public async Task<IActionResult> ClosePhotoAsync(string studentId, Guid id, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        return denied ?? imports.Close(PhotoOwner(student), id);
+    }
+
+    [HttpPost("students/{studentId}/notebook/photo/{id:guid}/confirm")]
+    public async Task<IActionResult> ConfirmPhotoAsync(string studentId, Guid id,
+        [FromBody] VocabularyPhotoImportJobs.Confirmation confirmation, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        var owner = PhotoOwner(student);
+        return imports.Confirm(owner, id, confirmation, (services, body, token) =>
+        {
+            body["actor"] = new JsonObject { ["type"] = "teacher", ["teacherId"] = owner.AccountId };
+            return services.GetRequiredService<VocabularyNotebookProxyService>()
+                .SendAsync(HttpMethod.Post, $"students/{student}/notebook/items", body, token);
+        }, ct);
+    }
+
+    private VocabularyPhotoImportJobs.Owner PhotoOwner(Guid student) => new(TeacherId().ToString(), student.ToString());
+
     [HttpPost("students/{studentId}/notebook/items/{itemId}/remove")]
     public async Task<IActionResult> RemoveAsync(string studentId, string itemId, CancellationToken ct)
     {
@@ -98,8 +144,10 @@ public sealed class AdminVocabularyNotebookController(
     private JsonObject Actor() => new()
     {
         ["type"] = "teacher",
-        ["teacherId"] = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value).ToString(),
+        ["teacherId"] = TeacherId().ToString(),
     };
+
+    private Guid TeacherId() => Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value);
 
     private static readonly HomeworkJsonParser.FieldDefinition[] AddFields =
     [

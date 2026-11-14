@@ -124,6 +124,7 @@ builder.Services.AddHttpClient(VocabularyNotebookProxyService.PhotoClientName, c
     client.Timeout = TimeSpan.FromSeconds(300);
 });
 builder.Services.AddScoped<TeacherVocabularyAuthorization>();
+builder.Services.AddSingleton<VocabularyPhotoImportJobs>();
 builder.Services.AddScoped<DailyRosterService>();
 
 builder.Services.AddSingleton<TeacherDbService>();

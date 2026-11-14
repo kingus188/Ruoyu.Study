@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Common.Services;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
 
 namespace WebApi.Controllers;
@@ -16,7 +17,7 @@ namespace WebApi.Controllers;
 [Authorize]
 [Route("api/vocabulary/notebook")]
 public sealed class VocabularyNotebookController(
-    StudentAuthorizationService authorization, StudentVocabularyProxyService proxy) : ControllerBase
+    StudentAuthorizationService authorization, StudentVocabularyProxyService proxy, VocabularyPhotoImportJobs imports) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListAsync(CancellationToken ct)
@@ -80,6 +81,49 @@ public sealed class VocabularyNotebookController(
         if (photo == null) return Fail(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return StudentVocabularyProxyService.ToResult(await proxy.SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, ct));
     }
+
+    [HttpPut("photo")]
+    [RequestSizeLimit(StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
+    public async Task<IActionResult> StartPhotoAsync(CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        var photo = await StudentVocabularyProxyService.ReadPhotoAsync(Request, ct);
+        if (photo == null) return Fail(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
+        return imports.Start(PhotoOwner(studentId!), async (services, token) => StudentVocabularyProxyService.ToResult(
+            await services.GetRequiredService<StudentVocabularyProxyService>().SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, token)), ct);
+    }
+
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpGet("photo")]
+    public async Task<IActionResult> GetPhotoAsync(CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        return error ?? imports.Get(PhotoOwner(studentId!));
+    }
+
+    [HttpDelete("photo/{id:guid}")]
+    public async Task<IActionResult> ClosePhotoAsync(Guid id, CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        return error ?? imports.Close(PhotoOwner(studentId!), id);
+    }
+
+    [HttpPost("photo/{id:guid}/confirm")]
+    public async Task<IActionResult> ConfirmPhotoAsync(Guid id, [FromBody] VocabularyPhotoImportJobs.Confirmation confirmation, CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        return imports.Confirm(PhotoOwner(studentId!), id, confirmation, async (services, body, token) =>
+        {
+            body["actor"] = new JsonObject { ["type"] = "student" };
+            return StudentVocabularyProxyService.ToResult(await services.GetRequiredService<StudentVocabularyProxyService>()
+                .SendAsync(HttpMethod.Post, $"students/{studentId}/notebook/items", body, token));
+        }, ct);
+    }
+
+    private VocabularyPhotoImportJobs.Owner PhotoOwner(string studentId) => new(StudentAuthorizationService.GetAccountId(User)!, studentId);
 
     [HttpPost("items/{itemId}/remove")]
     public async Task<IActionResult> RemoveAsync(string itemId, CancellationToken ct)

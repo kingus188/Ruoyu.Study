@@ -13,13 +13,25 @@
 | `POST /api/vocabulary/notebook/items?studentId=` | `{word, meaningId}` 引用已有释义，或 `{word, meaning, partOfSpeech?}` 提交新释义审核 |
 | `POST /api/vocabulary/notebook/items/{itemId}/remove?studentId=` | 移除自己加入的条目 |
 | `POST /api/vocabulary/notebook/items/{itemId}/resubmit?studentId=` | `{word, meaning, partOfSpeech?}`: edit a rejected word, including one a teacher added, and submit it for review again |
-| `POST /api/vocabulary/notebook/photo?studentId=` | Photo import preview: multipart with exactly one `file` part, JPEG or PNG by declared type, 1 byte to 20 MB. Answers Student's `candidates`; adds nothing and keeps nothing |
+| `PUT /api/vocabulary/notebook/photo?studentId=` | Accept one multipart `file`, JPEG or PNG by declared type, up to 20 MiB, and start recognition in the background |
+| `GET /api/vocabulary/notebook/photo?studentId=` | Read the current import and its result for this account and student |
+| `POST /api/vocabulary/notebook/photo/{id}/confirm?studentId=` | Accept a batch of selected and complete rows from the preview |
+| `DELETE /api/vocabulary/notebook/photo/{id}?studentId=` | Cancel recognition or dismiss its preview or result |
+| `POST /api/vocabulary/notebook/photo?studentId=` | Synchronous preview for existing clients |
 
 请求体只保留 `word`、`meaningId`、`partOfSpeech`、`meaning` 四个字段（大小写重复的字段视为非法），BFF 固定注入 `actor: {type: "student"}`，转发不带用户凭据。Student 的生词本错误码保留并换成固定中文提示（例如 `VOCAB_NOTEBOOK_REMOVE_FORBIDDEN` → 老师加入的词只能由老师移除），其余失败统一为 503。
 
 For the photo, the student is verified first; then a request that is not multipart, has another part name or count, another type, or no bytes answers 400 `VOCAB_PHOTO_INVALID` (请上传一张 20 MB 以内的 JPG 或 PNG 图片) without calling Student. The photo is forwarded on a client with a 300-second timeout, because Student waits for StructaDoc and the model; nginx gives this exact path a 300-second location. `VOCAB_PHOTO_IMPORT_UNAVAILABLE` (503) maps to 拍照导入暂时不可用，请稍后再试，或搜索单词加入.
 
 For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpeech` and `meaning`; `word` and `meaning` are required. An invalid request answers 400 without calling Student. `VOCAB_NOTEBOOK_ITEM_NOT_REJECTED` (409, the word no longer needs resubmitting) maps to 这个词已不需要重新提交，请刷新.
+
+## Recoverable photo imports
+
+Both portals use the same background import lifecycle. Each authenticated account and verified student pair can have one current import per portal. The BFF returns the import as soon as it has received the whole photo. A repeated `PUT` returns the current import while it is recognizing, ready or adding. A failed recognition can be replaced by another `PUT`.
+
+The status response wraps `data` with `success: true`. `data` is null when no import is available, or contains `id`, `version`, `state` (`recognizing`, `ready`, `failed`, `adding`), `candidates`, `added`, `failed` and `message`. The status read uses `Cache-Control: no-store`. Each preview candidate has a numeric `key`. Confirmation accepts `{version, rows: [{key, word, meaningId?, partOfSpeech?, meaning?}]}`. The portal checks the candidate keys and catalog choices and forwards the selected rows through the ordinary Student add route with the verified actor. Each row gets an independent result. Successful rows leave the preview and failed rows carry an `error` and the submitted `selection` for retry. Repeating a confirmation with an already accepted version returns current status. Deleting a running add batch returns its current status.
+
+The import lives in the accepting portal API process. Use a single API instance per portal for recovery and deploy the Portal APIs before their frontends. Completed status expires after one hour, and restarting the API clears pending work and status. A confirmed batch interrupted by a restart may have committed some rows, which are visible in the notebook. The portal limits concurrent work and retained imports and returns 503 when full. Original photo bytes are held in memory for recognition. The portal keeps preview and batch results in memory until dismissal or expiry.
 
 ## 页面
 
@@ -33,12 +45,12 @@ For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpe
 - A rejected word offers 修改并重新提交, including one a teacher added. It opens a form under that word, prefilled with its word, part of speech and meaning, with only one form open at a time. On success the form closes, a notice shows and the list reloads. On failure the form stays open with the server message.
 - A word that review approved with changed text shows a 审核时已修改 badge, then 原来填写： followed by the entered word, part of speech and meaning, and the review note as text, or 审核时修正了内容 when there is no note. The label does not say whether AI or an administrator reviewed it. It is otherwise an ordinary ready word.
 - The list (`GET`) passes Student's `data` through unchanged, including `status: "rejected"`, `reviewComment` and `original`.
-- 拍照导入 accepts one JPEG or PNG up to 20 MB. When a valid photo is selected, the button reads 识别中 and a status panel shows a spinner, 正在识别照片并核对词库 and 取消识别. On failure the panel shows the error and offers 重试识别 with the same photo. The file is held for retry in page memory and released on success, dismissal, replacement or leaving the notebook.
+- 拍照导入 accepts one JPEG or PNG up to 20 MiB. The status panel shows when the photo is uploading and when recognition has started. Once recognition starts, the user can refresh or leave and return to the same notebook to see progress or the preview. The user can explicitly cancel recognition. On failure the panel shows the error and offers 重试识别 while the original photo is available in page memory. Returning after a failed recognition requires selecting the photo again.
 - The 照片里的单词 preview supports both spelling-only words and words with Chinese definitions. Matching follows the [Student contract](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md#photo-import).
   - 词库已有 shows the preselected meaning with its part of speech and book. 请选择释义 opens a list of meanings to choose from. Users can also choose to enter their own definition for review.
   - 新词 lets users edit the recognized spelling, part of speech and definition. 待补释义 prompts the user to enter a Chinese definition when the photo supplied only a spelling. A corrected spelling shows the recognized original. A preselected meaning already in the notebook starts unticked.
-  - 加入 N 个 counts the selected rows that are ready. Added rows leave the preview. Rows awaiting a choice or definition stay editable, and failed adds stay with their own errors. Closing the preview discards the remaining candidates.
-  - An empty preview asks for a clearer photo. Canceling recognition, switching students or leaving the notebook clears the pending preview and ignores late results. Switching students or leaving also stops further requests from a pending add batch.
+  - 加入 N 个 counts the selected rows that are ready. After the portal accepts confirmation, the batch continues when the user leaves. Returning shows its progress or result. Added rows leave the preview and failed rows stay with their submitted values and errors. Incomplete rows remain available for editing. Edits and selections made before confirmation belong to the open page. Closing the preview discards its remaining candidates.
+  - An empty preview asks for a clearer photo. Leaving or changing students stops the page's status checks. Reopening the same notebook resumes checks under the current account. If a status check fails, use 重查进度 to reconnect to the current import.
 
 ## 验证
 

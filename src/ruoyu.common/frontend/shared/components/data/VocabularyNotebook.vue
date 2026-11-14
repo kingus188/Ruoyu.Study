@@ -12,29 +12,36 @@
       <form class="search" role="search" @submit.prevent="search">
         <input v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">搜索</button>
-        <label class="photo-button" :class="{ disabled: photoBusy || adding }">{{ photoBusy ? '识别中…' : '拍照导入' }}<input type="file" accept="image/jpeg,image/png" :disabled="photoBusy || adding" aria-label="拍照导入单词表" @change="pickPhoto" /></label>
+        <label class="photo-button" :class="{ disabled: photoLocked }">{{ uploading ? '上传中…' : photoBusy ? '识别中…' : '拍照导入' }}<input type="file" accept="image/jpeg,image/png" :disabled="photoLocked" aria-label="拍照导入单词表" @change="pickPhoto" /></label>
       </form>
-      <p v-if="!searched && !searching && !searchError && !photoBusy && !photoError && !photoDone" class="hint">词库里没有的词，可以自己填写释义。照片里只有英文单词或短语也能导入。</p>
+      <p v-if="!searched && !searching && !searchError && !photo && !uploading && !photoError" class="hint">词库里没有的词，可以自己填写释义。照片里只有英文单词或短语也能导入。</p>
       <div v-if="photoBusy" class="photo-feedback">
         <span class="global-spinner" aria-hidden="true"></span>
         <div class="photo-feedback-text" role="status">
-          <strong>正在识别照片并核对词库</strong>
-          <span class="hint">这可能需要几分钟，完成后就可以预览和勾选。</span>
+          <strong>{{ photo?.state === 'recognizing' ? '正在识别照片并核对词库' : '正在上传照片' }}</strong>
+          <span class="hint">{{ photo?.state === 'recognizing' ? '可以离开此页，回来后查看识别结果。' : '上传完成后即可离开此页。' }}</span>
         </div>
-        <button type="button" @click="closePhoto">取消识别</button>
+        <button v-if="photo?.state === 'recognizing'" type="button" :disabled="photoAction" @click="closePhoto">取消识别</button>
+      </div>
+      <div v-if="adding" class="photo-feedback" role="status">
+        <span class="global-spinner" aria-hidden="true"></span>
+        <div class="photo-feedback-text"><strong>正在加入生词本</strong><span class="hint">可以离开此页，回来后查看加入结果。</span></div>
       </div>
       <div v-if="photoError" class="photo-feedback">
         <p class="photo-feedback-text status error" role="alert">{{ photoError }}</p>
-        <button v-if="retryPhoto" type="button" @click="importPhoto(retryPhoto)">重试识别</button>
-        <button type="button" @click="closePhoto">关闭</button>
+        <button v-if="statusError" type="button" :disabled="photoAction" @click="refreshPhoto">重查进度</button>
+        <button v-else-if="retryPhoto" type="button" :disabled="photoAction" @click="importPhoto(retryPhoto)">重试识别</button>
+        <button v-if="!statusError && !photoBusy && !adding && !photoDone" type="button" :disabled="photoAction" @click="closePhoto">关闭</button>
       </div>
       <section v-if="photoDone" class="results photo" aria-label="照片里的单词">
         <h3>照片里的单词<small v-if="candidates.length"> · 共 {{ candidates.length }} 个，已选 {{ checkedCount }} 个</small></h3>
-        <p v-if="!candidates.length" class="status">没有从照片里识别出单词，换一张更清晰的照片再试。</p>
-        <p v-else class="hint">词库里已有的词会优先用词库里的释义；词库里没有的新词要经管理员审核，审核通过后才开始学。</p>
+        <p v-if="photoSummary" class="status" role="status">{{ photoSummary }}</p>
+        <p v-if="photo?.message" class="status error" role="alert">{{ photo.message }}</p>
+        <p v-if="!candidates.length && !photoSummary && !photo?.message" class="status">没有从照片里识别出单词，换一张更清晰的照片再试。</p>
+        <p v-if="candidates.length" class="hint">词库里已有的词会优先用词库里的释义；词库里没有的新词要经管理员审核，审核通过后才开始学。</p>
         <ul v-if="candidates.length" class="candidates">
           <li v-for="row in candidates" :key="row.key" :class="{ failed: row.error }">
-            <input v-model="row.checked" type="checkbox" :disabled="adding" :aria-label="`选择 ${row.word}`" />
+            <input v-model="row.checked" type="checkbox" :disabled="photoAction" :aria-label="`选择 ${row.word}`" />
             <div class="candidate">
               <div class="candidate-head">
                 <b>{{ row.word }}</b> <i v-if="row.partOfSpeech">{{ row.partOfSpeech }}</i> {{ row.meaning }}
@@ -42,15 +49,15 @@
                 <span v-if="chosenInNotebook(row)" class="badge learned">已在生词本</span>
               </div>
               <small v-if="row.recognized" class="revision">照片上是「{{ row.recognized }}」，已按拼写改正</small>
-              <select v-if="row.meanings.length" v-model="row.choice" :disabled="adding" :aria-label="`${row.word} 的释义`">
+              <select v-if="row.meanings.length" v-model="row.choice" :disabled="photoAction" :aria-label="`${row.word} 的释义`">
                 <option v-if="row.state === 'choose'" value="" disabled>请选择一个释义</option>
                 <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId">{{ [meaning.partOfSpeech, meaning.meaning].filter(Boolean).join(' ') }}（{{ meaning.bookName }}）</option>
                 <option :value="SUBMIT">{{ row.hasPrintedMeaning ? '都不对，用照片上的释义提交审核' : '没有合适的释义，自己填写' }}</option>
               </select>
               <div v-if="row.choice === SUBMIT" class="edit-row">
-                <input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="adding" :aria-label="`${row.word} 的拼写`" />
-                <input v-model="row.partOfSpeech" maxlength="32" placeholder="词性" :disabled="adding" :aria-label="`${row.word} 的词性`" />
-                <input v-model="row.meaning" maxlength="500" placeholder="填写中文释义" :disabled="adding" :aria-label="`${row.word} 的中文释义`" />
+                <input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="photoAction" :aria-label="`${row.word} 的拼写`" />
+                <input v-model="row.partOfSpeech" maxlength="32" placeholder="词性" :disabled="photoAction" :aria-label="`${row.word} 的词性`" />
+                <input v-model="row.meaning" maxlength="500" placeholder="填写中文释义" :disabled="photoAction" :aria-label="`${row.word} 的中文释义`" />
               </div>
               <small v-if="row.error" class="review">{{ row.error }}</small>
             </div>
@@ -58,8 +65,8 @@
         </ul>
         <p v-if="incompleteCount" class="hint">{{ incompleteCount }} 个已选词还需选择释义或补全内容，可先加入其他已填好的词。</p>
         <div class="actions">
-          <button v-if="candidates.length" type="button" class="primary" :disabled="adding || !readyRows.length" @click="addCandidates">{{ adding ? '正在加入…' : readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
-          <button type="button" :disabled="adding" @click="closePhoto">关闭预览</button>
+          <button v-if="candidates.length" type="button" class="primary" :disabled="photoAction || statusError || !readyRows.length" @click="addCandidates">{{ readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
+          <button type="button" :disabled="photoAction" @click="closePhoto">{{ candidates.length ? '关闭预览' : '完成' }}</button>
         </div>
       </section>
       <p v-if="searchError" class="status error" role="alert">{{ searchError }}</p>
@@ -133,7 +140,9 @@ interface Match { wordId: string; word: string; wordKey: string; phoneticUk: str
 
 // Photo import preview (ADR-0027): Lexarbor's existing meanings come first; a new word is submitted for review.
 interface PhotoMeaning { meaningId: string; word: string; wordKey: string; partOfSpeech: string | null; meaning: string; meaningKey: string; bookName: string }
-interface PhotoCandidate { word: string; recognized: string | null; partOfSpeech: string | null; meaning: string | null; state: 'matched' | 'choose' | 'new'; meaningId: string | null; meanings: PhotoMeaning[] }
+interface PhotoSelection { key: number; word: string; meaningId?: string; partOfSpeech?: string | null; meaning?: string }
+interface PhotoCandidate { key: number; word: string; recognized: string | null; partOfSpeech: string | null; meaning: string | null; state: 'matched' | 'choose' | 'new'; meaningId: string | null; meanings: PhotoMeaning[]; selection?: PhotoSelection; error?: string }
+interface PhotoStatus { id: string; version: number; state: 'recognizing' | 'ready' | 'failed' | 'adding'; candidates?: PhotoCandidate[]; message?: string; added: number; failed: number }
 // choice: a meaning ID, SUBMIT to submit the (editable) printed text, or '' while a choice is still needed.
 interface CandidateRow { key: number; checked: boolean; word: string; recognized: string | null; partOfSpeech: string; meaning: string; hasPrintedMeaning: boolean; state: PhotoCandidate['state']; meanings: PhotoMeaning[]; choice: string; error: string }
 
@@ -148,10 +157,22 @@ const draft = reactive({ word: '', partOfSpeech: '', meaning: '' })
 const editing = ref(''), editError = ref('')
 const edit = reactive({ word: '', partOfSpeech: '', meaning: '' })
 const SUBMIT = '__submit__'
-const candidates = ref<CandidateRow[]>([]), photoBusy = ref(false), photoDone = ref(false), photoError = ref(''), adding = ref(false)
+const candidates = ref<CandidateRow[]>([]), photo = ref<PhotoStatus | null>(null)
+const photoAction = ref(false), uploading = ref(false), statusError = ref(false), photoError = ref('')
 const retryPhoto = ref<File | null>(null)
 let generation = 0, request: AbortController | null = null, searchRequest: AbortController | null = null, photoRequest: AbortController | null = null
-let addRequest: AbortController | null = null
+let photoPoll: ReturnType<typeof setTimeout> | undefined
+
+const photoBusy = computed(() => uploading.value || photo.value?.state === 'recognizing')
+const adding = computed(() => photo.value?.state === 'adding')
+const photoDone = computed(() => photo.value?.state === 'ready')
+const photoLocked = computed(() => photoAction.value || photoBusy.value || adding.value || photoDone.value || statusError.value)
+const photoSummary = computed(() => {
+  const result = photo.value
+  if (!result || result.state !== 'ready') return ''
+  if (result.failed) return `已加入 ${result.added} 个，${result.failed} 个未确认加入，详见下方。`
+  return result.added ? `已加入 ${result.added} 个；新词审核通过后开始学。` : ''
+})
 
 const student = () => encodeURIComponent(props.studentId)
 const url = (path: '' | 'search' | 'items' | string) => props.teacher
@@ -288,80 +309,113 @@ function pickPhoto(event: Event) {
   if (file) void importPhoto(file)
 }
 
-// Uploads one photo for a preview; nothing is added until the ticked candidates are confirmed.
-async function importPhoto(file: File) {
-  if (!props.studentId || photoBusy.value || adding.value) return
-  closePhoto()
-  notice.value = ''
-  if (!/^image\/(jpeg|png)$/.test(file.type) || !file.size || file.size > 20 * 1024 * 1024) {
-    photoError.value = '请上传一张 20 MB 以内的 JPG 或 PNG 图片'
-    return
-  }
-  const controller = photoRequest = new AbortController()
-  photoBusy.value = true
-  try {
-    const form = new FormData()
-    form.append('file', file)
-    const data = await call<{ candidates: PhotoCandidate[] }>(url('photo'), { method: 'POST', body: form, signal: controller.signal })
-    if (controller !== photoRequest) return
-    candidates.value = (Array.isArray(data.candidates) ? data.candidates : []).map((candidate, index) => {
-      const choice = candidate.state === 'matched' && candidate.meaningId ? candidate.meaningId : candidate.state === 'new' ? SUBMIT : ''
-      const meaning = candidate.meaning ?? ''
-      const row: CandidateRow = { key: index, checked: true, word: candidate.word, recognized: candidate.recognized, partOfSpeech: candidate.partOfSpeech ?? '', meaning, hasPrintedMeaning: !!meaning.trim(), state: candidate.state, meanings: Array.isArray(candidate.meanings) ? candidate.meanings : [], choice, error: '' }
-      // A meaning already in the notebook is listed but not ticked.
+function stopPhotoRequests() {
+  clearTimeout(photoPoll)
+  photoRequest?.abort()
+  photoRequest = null
+  photoAction.value = false
+  uploading.value = false
+}
+
+function applyPhoto(result: PhotoStatus | null, closed: boolean) {
+  const previous = photo.value
+  photo.value = result
+  photoError.value = result?.state === 'failed' ? result.message || '照片识别失败，请重试' : ''
+  statusError.value = false
+  if (result?.state === 'ready') {
+    retryPhoto.value = null
+    if (previous?.id === result.id && previous.version === result.version && previous.state === 'ready') return
+    const priorRows = previous?.id === result.id ? new Map(candidates.value.map(row => [row.key, row])) : new Map()
+    candidates.value = (result.candidates ?? []).map(candidate => {
+      const existing = priorRows.get(candidate.key)
+      if (existing) {
+        existing.error = candidate.error ?? ''
+        return existing
+      }
+      const selection = candidate.selection
+      const choice = selection ? (selection.meaningId || SUBMIT)
+        : candidate.state === 'matched' && candidate.meaningId ? candidate.meaningId : candidate.state === 'new' ? SUBMIT : ''
+      const meaning = selection?.meaning ?? candidate.meaning ?? ''
+      const row: CandidateRow = {
+        key: candidate.key, checked: true, word: selection?.word ?? candidate.word, recognized: candidate.recognized,
+        partOfSpeech: (selection ? selection.partOfSpeech : candidate.partOfSpeech) ?? '', meaning,
+        hasPrintedMeaning: !!candidate.meaning?.trim(), state: candidate.state, meanings: candidate.meanings ?? [],
+        choice, error: candidate.error ?? '',
+      }
       if (chosenInNotebook(row)) row.checked = false
       return row
     })
-    photoDone.value = true
-  } catch (failure) {
-    if (controller === photoRequest && !controller.signal.aborted) {
-      photoError.value = failure instanceof Error ? failure.message : '拍照导入暂时不可用，请重试'
-      retryPhoto.value = file
+    if (result.version) void load()
+  } else if (!result) {
+    candidates.value = []
+    if (!closed && (previous?.state === 'adding' || previous?.state === 'recognizing')) {
+      photoError.value = '这次导入已关闭或过期，请查看生词本后重试。'
+      void load()
     }
+  }
+}
+
+async function requestPhoto(path: string, options: RequestInit = {}) {
+  stopPhotoRequests()
+  const controller = photoRequest = new AbortController()
+  photoAction.value = true
+  uploading.value = options.method === 'PUT'
+  photoError.value = ''
+  try {
+    const result = await call<PhotoStatus | null>(path, { ...options, signal: controller.signal })
+    if (controller !== photoRequest) return
+    applyPhoto(result, options.method === 'DELETE')
+  } catch (failure) {
+    if (controller !== photoRequest) return
+    statusError.value = options.method !== 'PUT' || photo.value !== null
+    photoError.value = failure instanceof Error ? failure.message : '拍照导入暂时不可用，请重试'
   } finally {
     if (controller === photoRequest) {
       photoRequest = null
-      photoBusy.value = false
+      photoAction.value = false
+      uploading.value = false
+      if (!statusError.value && (photo.value?.state === 'recognizing' || adding.value))
+        photoPoll = setTimeout(() => void refreshPhoto(), 2500)
     }
   }
 }
 
-// Adds each ticked candidate through the ordinary add route, one at a time; each succeeds or fails on its own.
+const refreshPhoto = () => requestPhoto(url('photo'))
+
+// The portal owns recognition once it accepts the upload.
+async function importPhoto(file: File) {
+  if (!props.studentId || photoLocked.value) return
+  notice.value = ''
+  if (!/^image\/(jpeg|png)$/.test(file.type) || !file.size || file.size > 20 * 1024 * 1024) {
+    photoError.value = '请上传一张 20 MB 以内的 JPG 或 PNG 图片'
+    retryPhoto.value = null
+    return
+  }
+  retryPhoto.value = file
+  const form = new FormData()
+  form.append('file', file)
+  await requestPhoto(url('photo'), { method: 'PUT', body: form })
+}
+
 async function addCandidates() {
-  const rows = readyRows.value
-  if (adding.value || !rows.length) return
-  const controller = addRequest = new AbortController()
-  const path = url('items')
-  adding.value = true; notice.value = ''; error.value = ''
-  const added: CandidateRow[] = []
-  for (const row of rows) {
-    row.error = ''
+  const current = photo.value
+  if (current?.state !== 'ready' || photoAction.value || statusError.value || !readyRows.value.length) return
+  const rows: PhotoSelection[] = readyRows.value.map(row => {
     const meaning = chosenMeaning(row)
-    const word = row.word.trim(), text = row.meaning.trim(), pos = row.partOfSpeech.trim()
-    try {
-      await call<Item>(path, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(meaning ? { word: meaning.word, meaningId: meaning.meaningId } : { word, meaning: text, ...(pos ? { partOfSpeech: pos } : {}) }) })
-      added.push(row)
-    } catch (failure) {
-      row.error = failure instanceof Error ? failure.message : '加入失败，请重试'
-    }
-    if (controller !== addRequest) return
-  }
-  candidates.value = candidates.value.filter(row => !added.includes(row))
-  const failed = rows.length - added.length
-  notice.value = failed ? `已加入 ${added.length} 个，${failed} 个没有加入，原因见下方` : `已加入 ${added.length} 个；新词审核通过后开始学`
-  if (!candidates.value.length) photoDone.value = false
-  addRequest = null
-  adding.value = false
-  await load()
+    return meaning ? { key: row.key, word: meaning.word, meaningId: meaning.meaningId }
+      : { key: row.key, word: row.word.trim(), meaning: row.meaning.trim(), partOfSpeech: row.partOfSpeech.trim() || null }
+  })
+  await requestPhoto(url(`photo/${current.id}/confirm`), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: current.version, rows }),
+  })
 }
 
-function closePhoto() {
-  const preview = photoRequest, batch = addRequest
-  photoRequest = null; addRequest = null
-  preview?.abort(); batch?.abort()
-  retryPhoto.value = null; adding.value = false
-  candidates.value = []; photoDone.value = false; photoError.value = ''; photoBusy.value = false
+async function closePhoto() {
+  const current = photo.value
+  if (adding.value || photoAction.value) return
+  retryPhoto.value = null
+  if (current) await requestPhoto(url(`photo/${current.id}`), { method: 'DELETE' })
+  else photoError.value = ''
 }
 
 async function remove(item: Item) {
@@ -376,13 +430,24 @@ async function remove(item: Item) {
   }
 }
 
+let active = true
+let photoScope = 0
 watch(() => props.studentId, () => {
+  const scope = ++photoScope
   items.value = []; matches.value = []; ready.value = false; searched.value = false; showSubmit.value = false; editing.value = ''; editError.value = ''
   keyword.value = ''; notice.value = ''; searchError.value = ''
-  closePhoto()
-  void load()
-}, { immediate: true })
-onUnmounted(() => { generation++; request?.abort(); searchRequest?.abort(); closePhoto() })
+  searchRequest?.abort()
+  searchRequest = null
+  searching.value = false
+  stopPhotoRequests()
+  photo.value = null; candidates.value = []; retryPhoto.value = null; photoError.value = ''; statusError.value = false
+  photoAction.value = !!props.studentId
+  void (async () => {
+    await load()
+    if (scope === photoScope && props.studentId && active) await refreshPhoto()
+  })()
+}, { immediate: true, flush: 'sync' })
+onUnmounted(() => { active = false; generation++; request?.abort(); searchRequest?.abort(); stopPhotoRequests() })
 </script>
 
 <style scoped>
