@@ -89,9 +89,25 @@ internal static class LexarborLearningQuestionReader
             case "EnglishToChinese": direction = VocabQuestionDirection.EnglishToChinese; break;
             case "ChineseToEnglish": direction = VocabQuestionDirection.ChineseToEnglish; break;
             case "FillLetters": direction = VocabQuestionDirection.FillLetters; break;
+            case "PartOfSpeechChoice": direction = VocabQuestionDirection.PartOfSpeechChoice; break;
             default: return null;
         }
         if (mode == NewMode && direction != VocabQuestionDirection.EnglishToChinese) return null;
+
+        if (direction == VocabQuestionDirection.PartOfSpeechChoice)
+        {
+            if (!TryString(data, "anchorWord", out var anchorWord) || string.IsNullOrWhiteSpace(anchorWord)
+                || !TryString(data, "partOfSpeech", out var partOfSpeech) || !IsPartOfSpeech(partOfSpeech)
+                || data.TryGetProperty("answerWord", out _) || data.TryGetProperty("pattern", out _)
+                || data.TryGetProperty("relationType", out _) || !data.TryGetProperty("options", out var choices))
+                return null;
+            var question = DecodeChoice(direction, prompt, choices);
+            if (question is null
+                || question.Options.Any(option => string.Equals(option.Text.Trim(), anchorWord.Trim(), StringComparison.OrdinalIgnoreCase))
+                || question.Options.Select(option => option.Text.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4)
+                return null;
+            return question with { AnchorWord = anchorWord, PartOfSpeech = partOfSpeech };
+        }
 
         var hasOptions = data.TryGetProperty("options", out var options);
         var hasPattern = data.TryGetProperty("pattern", out var pattern);
@@ -146,6 +162,9 @@ internal static class LexarborLearningQuestionReader
         }
         return blanks == 0 ? null : new VocabGeneratedQuestion(VocabQuestionDirection.FillLetters, prompt, [], decoded, answer);
     }
+
+    private static bool IsPartOfSpeech(string value) => value is "noun" or "verb" or "adjective" or "adverb"
+        or "pronoun" or "preposition" or "conjunction" or "determiner" or "article" or "numeral" or "interjection";
 
     private static bool TryString(JsonElement element, string name, out string value)
     {

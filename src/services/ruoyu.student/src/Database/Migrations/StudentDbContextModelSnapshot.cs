@@ -689,6 +689,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AnchorWord")
+                        .HasColumnType("text")
+                        .HasColumnName("anchor_word");
+
                     b.Property<string>("AnswerWord")
                         .HasColumnType("text")
                         .HasColumnName("answer_word");
@@ -744,6 +748,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("plan_id");
 
+                    b.Property<string>("PartOfSpeech")
+                        .HasColumnType("text")
+                        .HasColumnName("part_of_speech");
+
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasColumnType("text")
@@ -777,7 +785,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                     b.ToTable("vocab_issued_question", null, t =>
                         {
-                            t.HasCheckConstraint("CK_vocab_issued_question_answer_shape", "(direction IN (1,2) AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL) OR (direction=3 AND options_snapshot IS NULL AND correct_option_id IS NULL AND letter_pattern IS NOT NULL AND answer_word IS NOT NULL)");
+                            t.HasCheckConstraint("CK_vocab_issued_question_answer_shape", "(((direction IN (1,2) AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL) OR (direction=3 AND options_snapshot IS NULL AND correct_option_id IS NULL AND letter_pattern IS NOT NULL AND answer_word IS NOT NULL)) AND anchor_word IS NULL AND part_of_speech IS NULL) OR (direction=7 AND kind=2 AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL AND anchor_word IS NOT NULL AND btrim(anchor_word) <> '' AND part_of_speech IS NOT NULL AND part_of_speech IN ('noun','verb','adjective','adverb','pronoun','preposition','conjunction','determiner','article','numeral','interjection'))");
 
                             t.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2");
                         });

@@ -57,6 +57,30 @@ test('new words unknown/wrong, due review and extra obey server snapshots and mo
  for(const r of h.requests.filter(r=>r.url.includes('/answer?'))) {const body=JSON.parse(r.options.body);assert.match(body.localDate,/^\d{4}-\d{2}-\d{2}$/);assert.ok(body.tzOffsetMinutes>=-720&&body.tzOffsetMinutes<=840);assert.ok(body.elapsedMs>=0)}
  h.dispose()
 })
+test('part-of-speech review displays its clue and answers by keyboard without revealing correctness early', async () => {
+ const review = { ...question, kind: 'Review', direction: 'PartOfSpeechChoice', prompt: '快乐地',
+  anchorWord: 'happiness', partOfSpeech: 'adverb',
+  options: ['happy', 'happily', 'cheerful', 'sadly'].map((text, index) => ({ optionId: String(index), text })) }
+ const h = harness((url, options) => {
+  if (url.includes('/next?')) return response({ status: 'question', question: review })
+  if (url.includes('/answer?')) return response({ ...score('Correct'), correctOptionId: '1' })
+  return basic(url, options)
+ })
+ await flush()
+ await h.state.start('review')
+ const before = layer(await rendered(h.state))
+ assert.match(before, /happiness/)
+ assert.match(before, /快乐地.*副词/)
+ assert.doesNotMatch(before, /aria-label="播放英音"|aria-label="正确答案"/)
+ assert.equal(h.state.shortcut('2'), true)
+ await flush()
+ const payload = JSON.parse(h.requests.find(request => request.url.includes('/answer?')).options.body)
+ assert.equal(payload.optionId, '1')
+ const after = layer(await rendered(h.state))
+ assert.match(after, /happily[\s\S]*aria-label="正确答案"/)
+ assert.match(after, /aria-label="播放英音"/)
+ h.dispose()
+})
 test('double submission sends once, network retry preserves original choice and idempotent question',async()=>{
  let resolve, failed=true;const pending=new Promise(r=>resolve=r)
  const h=harness((url,options)=>url.includes('/answer?')?(failed?pending:response(score('Correct'))):basic(url,options));await flush();await h.state.start('new')

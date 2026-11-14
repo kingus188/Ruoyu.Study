@@ -99,7 +99,7 @@ public class VocabIssuedQuestionEntity
     [Column("unit_id")]
     public string? UnitId { get; set; }
 
-    /// <summary>Direction: 1=English to Chinese, 2=Chinese to English, 3=fill letters.</summary>
+    /// <summary>Direction: 1=English to Chinese, 2=Chinese to English, 3=fill letters, 7=part-of-speech choice.</summary>
     [Column("direction")]
     public int Direction { get; set; }
 
@@ -107,6 +107,12 @@ public class VocabIssuedQuestionEntity
     [Column("prompt")]
     [Required]
     public string Prompt { get; set; } = string.Empty;
+
+    [Column("anchor_word")]
+    public string? AnchorWord { get; set; }
+
+    [Column("part_of_speech")]
+    public string? PartOfSpeech { get; set; }
 
     /// <summary>选项快照 JSON：[{optionId,text}]，不含对错标记与词库 wordId。</summary>
     [Column("options_snapshot")]

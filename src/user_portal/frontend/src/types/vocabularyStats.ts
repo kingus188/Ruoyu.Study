@@ -14,6 +14,7 @@ export interface VocabularyErrorProneItem extends VocabularyCoverage {
   englishToChinese: { attempts: number; errors: number; correctRate: number | null }
   chineseToEnglish: { attempts: number; errors: number; correctRate: number | null }
   fillLetters: { attempts: number; errors: number; correctRate: number | null }
+  partOfSpeechChoice?: { attempts: number; errors: number; correctRate: number | null }
   recordedForgetCount: number; forgetCount: number | null
   reasons: ('high-error-rate' | 'recorded-forgetting')[]
 }

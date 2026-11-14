@@ -235,7 +235,8 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         await context.SaveChangesAsync();
     }
     internal async Task<VocabIssuedQuestionModel> QuestionAsync(Guid? plan, string book = "book-A", string word = "take\na", string meaning = "a\nmeaning",
-        string wordId = "word-A", string meaningId = "meaning-A", bool answered = true, Guid? student = null, DateTimeOffset? issued = null)
+        string wordId = "word-A", string meaningId = "meaning-A", bool answered = true, Guid? student = null, DateTimeOffset? issued = null,
+        bool beforePartOfSpeechChoice = false)
     {
         var now = issued ?? DateTimeOffset.UtcNow.AddDays(-2);
         var q = new VocabIssuedQuestionModel
@@ -257,7 +258,22 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
             AnsweredAt = answered ? now.AddSeconds(1) : null
         };
         q.Options = [new(q.CorrectOptionId!.Value, "meaning"), new(Guid.NewGuid(), "distractor")];
-        await using var context = Context(); await new VocabIssuedQuestionRepository(context).AddRangeAsync([q]); await context.SaveChangesAsync();
+        await using var context = Context();
+        if (beforePartOfSpeechChoice)
+        {
+            var options = JsonSerializer.Serialize(q.Options.Select(option => new { optionId = option.OptionId.ToString("N"), text = option.Text }));
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO vocab_issued_question (id,student_id,plan_id,kind,word_key,meaning_key,book_id,word_id,meaning_id,
+                    direction,prompt,options_snapshot,correct_option_id,issued_at,expires_at,answered_at)
+                VALUES ({q.Id},{q.StudentId},{q.PlanId},{(short)q.Kind},{q.WordKey},{q.MeaningKey},{q.BookId},{q.WordId},{q.MeaningId},
+                    {(short)q.Direction},{q.Prompt},{options},{q.CorrectOptionId},{q.IssuedAt},{q.ExpiresAt},{q.AnsweredAt})
+                """);
+        }
+        else
+        {
+            await new VocabIssuedQuestionRepository(context).AddRangeAsync([q]);
+            await context.SaveChangesAsync();
+        }
         ScopeEntries.RemoveAll(entry => entry.NormalizedWord == word && entry.MeaningKey == meaning);
         ScopeEntries.Add(new VocabularyScopeEntry(wordId, word, meaningId, meaning, null));
         CatalogEntries[wordId] = (book, meaningId); return q;
@@ -278,7 +294,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal Task<string> FingerprintAsync(bool includeFillLetters = true) => ScalarAsync(includeFillLetters ? FingerprintSql : FingerprintSql
         .Replace("to_jsonb(x) ORDER BY id) FROM vocab_plan x", "(to_jsonb(x) - 'segments') ORDER BY id) FROM vocab_plan x")
         .Replace("to_jsonb(x) ORDER BY plan_id,local_date) FROM vocab_plan_day", "(to_jsonb(x) - 'new_words_exhausted') ORDER BY plan_id,local_date) FROM vocab_plan_day")
-        .Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question", "(to_jsonb(x) - 'letter_pattern' - 'answer_word') ORDER BY id) FROM vocab_issued_question")
+        .Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question", "(to_jsonb(x) - 'letter_pattern' - 'answer_word' - 'anchor_word' - 'part_of_speech') ORDER BY id) FROM vocab_issued_question")
         .Replace("to_jsonb(x) ORDER BY issued_question_id) FROM vocab_attempt", "(to_jsonb(x) - 'filled_letters') ORDER BY issued_question_id) FROM vocab_attempt"));
     private const string FingerprintSql = """
         SELECT jsonb_build_array(

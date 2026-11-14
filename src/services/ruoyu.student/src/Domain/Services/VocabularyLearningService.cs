@@ -668,7 +668,7 @@ public sealed partial class VocabularyLearningService
         var direction = generated.Direction;
         var fillLetters = direction == VocabQuestionDirection.FillLetters;
         // The adapter validates the provider contract; these guards keep an impossible shape out of storage.
-        if (direction is not (VocabQuestionDirection.EnglishToChinese or VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters)
+        if (direction is not (VocabQuestionDirection.EnglishToChinese or VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters or VocabQuestionDirection.PartOfSpeechChoice)
             || (mode == VocabGenerationMode.New && direction != VocabQuestionDirection.EnglishToChinese)
             || (fillLetters && (generated.Options.Count != 0 || generated.Pattern is not { Count: > 0 } || string.IsNullOrEmpty(generated.AnswerWord))))
         {
@@ -707,6 +707,8 @@ public sealed partial class VocabularyLearningService
             UnitId = unitId,
             Direction = direction,
             Prompt = generated.Prompt,
+            AnchorWord = generated.AnchorWord,
+            PartOfSpeech = generated.PartOfSpeech,
             Options = options,
             CorrectOptionId = fillLetters ? null : options[correctIndex].OptionId,
             AnswerWord = fillLetters ? generated.AnswerWord : null,

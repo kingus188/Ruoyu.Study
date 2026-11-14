@@ -7,5 +7,7 @@ public sealed record VocabularyErrorProneItem(string WordKey, string MeaningKey,
     DateTimeOffset? StateCoverageStart, DateTimeOffset? AnswerCoverageStart,
     long KnownStateLogCount, long UnknownStateLogCount, bool HistoryInsufficient, IReadOnlyList<string> Reasons)
 {
+    public Direction PartOfSpeechChoice { get; init; } = new(0, 0, null);
+
     public sealed record Direction(long Attempts, long Errors, double? CorrectRate);
 }

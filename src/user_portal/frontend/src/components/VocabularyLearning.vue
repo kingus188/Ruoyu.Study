@@ -74,8 +74,12 @@
           </header>
           <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
             <div ref="promptBlock" class="study-prompt">
-              <p v-if="question.direction !== 'FillLetters'" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
-              <h3 :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+              <div v-if="question.direction === 'PartOfSpeechChoice'">
+                <p class="study-dir">同一词族中，表示「{{ question.prompt }}」的{{ partOfSpeechLabels[question.partOfSpeech ?? ''] ?? '词' }}是什么？</p>
+                <h3 lang="en">{{ question.anchorWord }}</h3>
+              </div>
+              <p v-else-if="question.direction !== 'FillLetters'" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
+              <h3 v-if="question.direction !== 'PartOfSpeechChoice'" :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
               <div v-if="question.direction === 'EnglishToChinese' || result" class="audio-row">
                 <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
                 <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
@@ -102,7 +106,7 @@
             </div>
             <div v-if="question.direction !== 'FillLetters'" class="options">
               <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
-                :lang="question.direction === 'ChineseToEnglish' ? 'en' : undefined" :class="optionMark(option.optionId)"
+                :lang="question.direction === 'ChineseToEnglish' || question.direction === 'PartOfSpeechChoice' ? 'en' : undefined" :class="optionMark(option.optionId)"
                 @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
             </div>
           </div>
@@ -151,6 +155,12 @@ import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLear
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
+
+const partOfSpeechLabels: Record<string, string> = {
+  noun: '名词', verb: '动词', adjective: '形容词', adverb: '副词', pronoun: '代词',
+  preposition: '介词', conjunction: '连词', determiner: '限定词', article: '冠词',
+  numeral: '数词', interjection: '感叹词',
+}
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
 const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 // No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.

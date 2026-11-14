@@ -16,7 +16,7 @@ internal static class VocabularyCardDisplay
         if (display.Direction == 3)
             return !string.IsNullOrWhiteSpace(display.AnswerWord) && !string.IsNullOrWhiteSpace(display.Prompt)
                 ? (display.AnswerWord, display.Prompt, false) : (wordKey, meaningKey, true);
-        if (display.Direction is not (1 or 2) || string.IsNullOrWhiteSpace(display.Prompt)
+        if (display.Direction is not ((int)VocabQuestionDirection.EnglishToChinese or (int)VocabQuestionDirection.ChineseToEnglish or (int)VocabQuestionDirection.PartOfSpeechChoice) || string.IsNullOrWhiteSpace(display.Prompt)
             || display.CorrectOptionId is null || display.OptionsSnapshot is null)
             return (wordKey, meaningKey, true);
         try

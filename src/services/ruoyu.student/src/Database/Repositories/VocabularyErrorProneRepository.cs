@@ -83,14 +83,17 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
                         count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 2) AS zh_attempts,
                         count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 2 AND a.result IN (2,3)) AS zh_errors,
                         count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 3) AS fill_attempts,
-                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 3 AND a.result IN (2,3)) AS fill_errors
+                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 3 AND a.result IN (2,3)) AS fill_errors,
+                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 7) AS pos_attempts,
+                        count(*) FILTER (WHERE a.answered_at >= {2} AND q.direction = 7 AND a.result IN (2,3)) AS pos_errors
                     FROM vocab_attempt a JOIN vocab_issued_question q ON q.id = a.issued_question_id
                     WHERE q.student_id = {0} AND a.answered_at <= {1} GROUP BY q.word_key COLLATE "C", q.meaning_key COLLATE "C"
                 )
                 SELECT c.word_key, c.meaning_key, c.stability,
                     COALESCE(a.attempts,0), COALESCE(a.errors,0), COALESCE(a.en_attempts,0), COALESCE(a.en_errors,0),
                     COALESCE(a.zh_attempts,0), COALESCE(a.zh_errors,0), COALESCE(a.fill_attempts,0), COALESCE(a.fill_errors,0), a.last_answered,
-                    COALESCE(s.forget_count,0), s.coverage_start, a.coverage_start, COALESCE(s.known_count,0), COALESCE(s.unknown_count,0)
+                    COALESCE(s.forget_count,0), s.coverage_start, a.coverage_start, COALESCE(s.known_count,0), COALESCE(s.unknown_count,0),
+                    COALESCE(a.pos_attempts,0), COALESCE(a.pos_errors,0)
                 FROM vocab_memory_card c
                 LEFT JOIN states s ON s.word_key = c.word_key AND s.meaning_key = c.meaning_key
                 LEFT JOIN answers a ON a.word_key = c.word_key AND a.meaning_key = c.meaning_key
@@ -103,7 +106,7 @@ public sealed class VocabularyErrorProneRepository(StudentDbContext context) : I
                     reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7), reader.GetInt64(8),
                     reader.GetInt64(9), reader.GetInt64(10), Date(reader, 11), reader.GetInt64(12),
                     new(Date(reader, 13), Date(reader, 14), reader.GetInt64(15), reader.GetInt64(16)),
-                    null, null, null, null, null));
+                    null, null, null, null, null, reader.GetInt64(17), reader.GetInt64(18)));
             return result;
         }
         public Task<IReadOnlyDictionary<CardKey, VocabularyErrorProneDisplay>> ReadSnapshotsAsync(IReadOnlyList<CardKey> keys,

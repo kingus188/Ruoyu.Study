@@ -207,7 +207,7 @@ public sealed class VocabularyFillLettersMigrationPostgresTests
     private static Task<string> HistoryAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("SELECT jsonb_agg(\"MigrationId\" ORDER BY \"MigrationId\")::text FROM \"__EFMigrationsHistory\"");
     private static Task<string> ShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""
         SELECT jsonb_build_array(
-          (SELECT jsonb_agg(table_name||'|'||column_name||'|'||data_type||'|'||is_nullable ORDER BY table_name,ordinal_position)
+          (SELECT jsonb_agg(table_name||'|'||column_name||'|'||data_type||'|'||is_nullable ORDER BY table_name,column_name)
             FROM information_schema.columns WHERE table_name IN ('vocab_issued_question','vocab_attempt')),
           (SELECT jsonb_agg(conname||'|'||pg_get_constraintdef(oid) ORDER BY conname)
             FROM pg_constraint WHERE conrelid IN ('vocab_issued_question'::regclass,'vocab_attempt'::regclass)))::text

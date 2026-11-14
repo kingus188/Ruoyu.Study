@@ -109,6 +109,38 @@ public sealed class LexarborQuestionClientTests
         Assert.Equal([false, true, false, false], question.Options.Select(option => option.IsCorrect));
     }
 
+    private const string PartOfSpeechQuestion = """
+        {"success":true,"data":{"type":"PartOfSpeechChoice","prompt":"快乐地","anchorWord":"happiness","partOfSpeech":"adverb",
+        "options":[{"text":"happy","isCorrect":false},{"text":"happily","isCorrect":true},
+        {"text":"cheerful","isCorrect":false},{"text":"sadly","isCorrect":false}]}}
+        """;
+
+    [Fact]
+    public async Task PartOfSpeechChoiceAcceptsOrdinaryReviewAndKeepsItsClue()
+    {
+        var handler = new Lexarbor(HttpStatusCode.OK, PartOfSpeechQuestion);
+        var question = await RunAsync(VocabGenerationMode.Review, handler);
+        Assert.NotNull(question);
+        Assert.Equal(VocabQuestionDirection.PartOfSpeechChoice, question.Direction);
+        Assert.Equal("快乐地", question.Prompt);
+        Assert.Equal("happiness", question.AnchorWord);
+        Assert.Equal("adverb", question.PartOfSpeech);
+        Assert.Equal("happily", Assert.Single(question.Options, option => option.IsCorrect).Text);
+        Assert.DoesNotContain("relation", Assert.Single(handler.Requests).Body);
+    }
+
+    [Theory]
+    [InlineData(VocabGenerationMode.New, "adverb", "happiness")]
+    [InlineData(VocabGenerationMode.Review, "adv.", "happiness")]
+    [InlineData(VocabGenerationMode.Review, "adverb", " ")]
+    [InlineData(VocabGenerationMode.Review, "adverb", " HAPPILY ")]
+    public async Task PartOfSpeechChoiceRejectsInvalidModeCodeOrClue(VocabGenerationMode mode, string code, string anchor)
+    {
+        var data = PartOfSpeechQuestion.Replace("\"adverb\"", JsonSerializer.Serialize(code))
+            .Replace("\"happiness\"", JsonSerializer.Serialize(anchor));
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => RunAsync(mode, new Lexarbor(HttpStatusCode.OK, data)));
+    }
+
     [Fact]
     public async Task UnicodeScalarPatternIsKeptExactly()
     {

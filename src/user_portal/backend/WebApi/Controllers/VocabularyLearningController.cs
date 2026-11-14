@@ -195,7 +195,7 @@ public sealed class VocabularyLearningController(
         {
             if (node is not JsonObject question
                 || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)
-                || Text(question["direction"]) is not ("EnglishToChinese" or "ChineseToEnglish" or "FillLetters")) return null;
+                || Text(question["direction"]) is not ("EnglishToChinese" or "ChineseToEnglish" or "FillLetters" or "PartOfSpeechChoice")) return null;
             var fill = Text(question["direction"]) == "FillLetters";
             var options = question["options"] as JsonArray;
             if (fill)
@@ -213,6 +213,17 @@ public sealed class VocabularyLearningController(
                 || options!.Select(option => Guid.Parse(Text(option!["optionId"])!)).Distinct().Count() != 4))) return null;
             var safe = new JsonObject();
             foreach (var key in new[] { "id", "kind", "direction", "prompt", "expiresAt" }) safe[key] = question[key]?.DeepClone();
+            if (Text(question["direction"]) == "PartOfSpeechChoice")
+            {
+                var anchor = Text(question["anchorWord"]);
+                var partOfSpeech = Text(question["partOfSpeech"]);
+                if (Text(question["kind"]) != "Review" || string.IsNullOrWhiteSpace(anchor)
+                    || partOfSpeech is not ("noun" or "verb" or "adjective" or "adverb" or "pronoun"
+                        or "preposition" or "conjunction" or "determiner" or "article" or "numeral" or "interjection"))
+                    return null;
+                safe["anchorWord"] = anchor;
+                safe["partOfSpeech"] = partOfSpeech;
+            }
             if (fill) safe["pattern"] = question["pattern"]!.DeepClone();
             else safe["options"] = new JsonArray(options!.Select(option => (JsonNode)new JsonObject
             { ["optionId"] = option!["optionId"]?.DeepClone(), ["text"] = option["text"]?.DeepClone() }).ToArray());

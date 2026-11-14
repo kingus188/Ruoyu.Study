@@ -19,6 +19,9 @@ public enum VocabQuestionDirection
 
     /// <summary>Recall hidden letters from a persisted word pattern.</summary>
     FillLetters = 3,
+
+    // Values 4–6 are reserved for the notebook-linked review types.
+    PartOfSpeechChoice = 7,
 }
 
 /// <summary>作答结果：答对 / 答错 / 不认识（不认识等同答错，评分 Again）。</summary>
@@ -101,6 +104,10 @@ public sealed class VocabIssuedQuestionModel
 
     /// <summary>题干文本（英译中为单词，中译英为释义）。</summary>
     public string Prompt { get; set; } = string.Empty;
+
+    public string? AnchorWord { get; set; }
+
+    public string? PartOfSpeech { get; set; }
 
     public List<VocabQuestionOption> Options { get; set; } = [];
 

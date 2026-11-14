@@ -21,6 +21,11 @@ const fillExamples = {
 }
 let fillExample = 'single'
 function issuedQuestion(id, kind, direction) {
+  if (direction === 'PartOfSpeechChoice') {
+    return { id, kind, direction, prompt: '快乐地', anchorWord: 'happiness', partOfSpeech: 'adverb',
+      options: ['happily', 'happy', 'cheerful', 'sadly'].map((text, index) => ({ optionId: ['a', 'b', 'c', 'd'][index], text })),
+      expiresAt: '2030-01-01T12:00:00Z' }
+  }
   if (direction === 'FillLetters') {
     const example = fillExamples[fillExample], pattern = Array.from(example.word).map((char, position) => example.blanks.includes(position) ? null : char)
     scores.get(id).fill = { word: example.word, pattern }

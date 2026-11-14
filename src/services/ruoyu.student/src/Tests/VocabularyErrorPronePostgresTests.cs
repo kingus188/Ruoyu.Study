@@ -39,6 +39,7 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
             Kind = kind, Direction = direction, Prompt = direction == 1 ? "Word " + word : "Meaning " + meaning,
             CorrectOptionId = direction == 3 ? null : correct,
             OptionsSnapshot = direction == 3 ? null : snapshot ?? JsonSerializer.Serialize(new[] { new { optionId = correct, text = direction == 1 ? "Meaning " + meaning : "Word " + word } }),
+            AnchorWord = direction == 7 ? "private-anchor" : null, PartOfSpeech = direction == 7 ? "noun" : null,
             AnswerWord = direction == 3 ? "Word " + word : null, LetterPattern = direction == 3 ? "[null,\"x\"]" : null,
             IssuedAt = issued ?? time.AddSeconds(-1), ExpiresAt = time.AddMinutes(30), AnsweredAt = time });
         db.VocabAttempts.Add(new VocabAttemptEntity { IssuedQuestionId = id, Result = result, Rating = 1, ElapsedMs = 5,
@@ -242,7 +243,7 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task AllThreeTypesHaveExactCountsRatesAndSafeHttpFieldsWithoutChangingEligibilityOrHistory()
+    public async Task AllQuestionTypesHaveExactCountsRatesAndSafeHttpFieldsWithoutChangingEligibilityOrHistory()
     {
         await using var fixture = await ErrorProneDatabase.CreateAsync(); await fixture.AddPlanAsync();
         await using (var seed = fixture.Context())
@@ -253,6 +254,8 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
                 for (var i = 0; i < 3; i++)
                     Answer(seed, fixture.StudentId, direction == 3 ? null : fixture.PlanId, "mixed",
                         Now.AddDays(-i - 1), results[direction - 1][i], direction, kind: 2);
+            for (var i = 0; i < 3; i++)
+                Answer(seed, fixture.StudentId, null, "mixed", Now.AddDays(-i - 1), results[0][i], direction: 7, kind: 2);
             Answer(seed, fixture.StudentId, null, "mixed", Now.AddDays(-31), 2, direction: 3, kind: 2);
             Answer(seed, fixture.StudentId, null, "mixed", Now.AddDays(1), 2, direction: 3, kind: 2);
             await seed.SaveChangesAsync();
@@ -265,10 +268,10 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
         var data = JsonDocument.Parse(text).RootElement.GetProperty("data");
         Assert.Equal(1, data.GetProperty("total").GetInt32());
         var item = Assert.Single(data.GetProperty("items").EnumerateArray());
-        Assert.Equal(9, item.GetProperty("attemptCount").GetInt64()); Assert.Equal(5, item.GetProperty("errorCount").GetInt64());
-        Assert.Equal(5d / 9, item.GetProperty("errorRate").GetDouble());
+        Assert.Equal(12, item.GetProperty("attemptCount").GetInt64()); Assert.Equal(6, item.GetProperty("errorCount").GetInt64());
+        Assert.Equal(0.5, item.GetProperty("errorRate").GetDouble());
         long attempts = 0, errors = 0;
-        foreach (var (name, expectedErrors) in new[] { ("englishToChinese", 1), ("chineseToEnglish", 2), ("fillLetters", 2) })
+        foreach (var (name, expectedErrors) in new[] { ("englishToChinese", 1), ("chineseToEnglish", 2), ("fillLetters", 2), ("partOfSpeechChoice", 1) })
         {
             var counts = item.GetProperty(name);
             Assert.Equal(new[] { "attempts", "correctRate", "errors" }, counts.EnumerateObject().Select(p => p.Name).Order().ToArray());
@@ -280,9 +283,9 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
         Assert.Equal(Now.AddDays(-1), item.GetProperty("lastAnsweredAt").GetDateTimeOffset());
         Assert.Equal(Now.AddDays(-31), item.GetProperty("answerCoverageStart").GetDateTimeOffset());
         Assert.Equal(new[] { "high-error-rate" }, item.GetProperty("reasons").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal(new[] { "answerCoverageStart", "attemptCount", "chineseToEnglish", "englishToChinese", "errorCount", "errorRate", "fillLetters", "forgetCount", "historyInsufficient", "knownStateLogCount", "lastAnsweredAt", "meaning", "meaningKey", "reasons", "recordedForgetCount", "snapshotIncomplete", "stateCoverageStart", "unknownStateLogCount", "word", "wordKey" },
+        Assert.Equal(new[] { "answerCoverageStart", "attemptCount", "chineseToEnglish", "englishToChinese", "errorCount", "errorRate", "fillLetters", "forgetCount", "historyInsufficient", "knownStateLogCount", "lastAnsweredAt", "meaning", "meaningKey", "partOfSpeechChoice", "reasons", "recordedForgetCount", "snapshotIncomplete", "stateCoverageStart", "unknownStateLogCount", "word", "wordKey" },
             item.EnumerateObject().Select(p => p.Name).Order().ToArray());
-        foreach (var privateField in new[] { "pattern", "letterPattern", "filledLetters", "answerWord", "correctWord", "optionId", "correctOption", "selectedOption", "options", "isCorrect", "private-filled-letter", "private-word", "private-meaning" })
+        foreach (var privateField in new[] { "pattern", "letterPattern", "filledLetters", "answerWord", "correctWord", "optionId", "correctOption", "selectedOption", "options", "isCorrect", "private-filled-letter", "private-word", "private-meaning", "private-anchor" })
             Assert.DoesNotContain(privateField, text);
         Assert.Equal(before, await fixture.FingerprintAsync());
     }
