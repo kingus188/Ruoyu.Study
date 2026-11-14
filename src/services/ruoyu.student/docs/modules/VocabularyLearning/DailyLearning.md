@@ -47,9 +47,14 @@ or one Unicode scalar string, including supplementary letters; visible punctuati
 other nonletters are preserved. Pending daily and free-review reuse returns the saved pattern.
 No options, complete answer, hidden letters, correct-option marker or Lexarbor IDs are returned.
 
+A `PartOfSpeechChoice` review uses the choice shape with `anchorWord` (the English clue)
+and `partOfSpeech` (the target part-of-speech code). The prompt is the target definition.
+Choice grading, timing and retries use the existing option-ID path. Target pronunciation
+unlocks after the saved answer. See [ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md#part-of-speech-choice).
+
 Answer with exactly one action: `letters:["P","O","E"]`, `optionId`, or `unknown:true`.
-`unknown:false` is not an action. FillLetters accepts letters or unknown; directions 1–2 accept
-optionId or unknown. Letters must be an array with exactly one Unicode letter scalar per blank;
+`unknown:false` is not an action. FillLetters accepts letters or unknown. Choice questions accept
+`optionId` or unknown. Letters must be an array with exactly one Unicode letter scalar per blank;
 null, empty, wrong-type, multiple-scalar and nonletter entries, wrong counts, conflicting actions
 and letters for a choice question return fixed 400 `VOCAB_LETTERS_INVALID` without changing
 Attempt, AnsweredAt, Card or PlanDay. There is no 64-blank limit. Comparison uses
@@ -92,8 +97,7 @@ elements equal to the answer and nulls only on letters). A response that fails, 
 the legacy question shape is a catalog failure. The check never applies to saved questions. Pending
 questions are reused without another request; pre-upgrade questions of all three directions stay
 reusable and judgeable with the same audio guard and statistics, including while Lexarbor is down.
-Deploy a Lexarbor version with these routes before this Student version (see
-[Deployment](../../development/Deployment.md#on-demand-learning-questions)).
+Follow the compatibility order in [Deployment](../../development/Deployment.md#on-demand-learning-questions).
 
 `done` 的 reason：`daily-learning-completed`（今日学习组已完成）、`daily-reviews-completed`（今日独立复习组已完成）、`extra-batch-completed`（本批继续学习已完成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡；计划保持 Active，当日记“新词已学完”并按当前范围刷新 total_words，学生追加范围后继续学新词）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
@@ -214,7 +218,7 @@ Student先部署，Portal后部署。Lexarbor must have audio enabled, S3 config
 
 ## 能力边界
 
-本模块包含三题型的签发、投影、判分、发音门禁与真实作答统计；User/Teacher Portal 的兼容消费已实现。
+The four question types support issuance, safe projection, judging, pronunciation and attempt statistics in Student and the portals.
 易错词与统计见 [ErrorProne](./ErrorProne.md)，词汇量概览见 [Overview](./Overview.md)。
 听音题型和 FSRS 参数优化器仍不包含。无进行中计划的到期复习使用独立入口，见
 [FreeReview](./FreeReview.md)，不生成计划日。实际部署与手机验收由

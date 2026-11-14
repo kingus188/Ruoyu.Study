@@ -81,6 +81,38 @@ public sealed class VocabularyLearningBoundaryTests
         f.Handler.Requests.Single().HasCredentials.Should().BeFalse();
     }
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PartOfSpeechChoiceProjectsClueWithoutAnswerFieldsAsync(bool freeReview)
+    {
+        using var factory = new VocabularyFactory();
+        using var client = Client(factory);
+        factory.Handler.Data = new JsonObject
+        {
+            ["status"] = "question",
+            ["question"] = new JsonObject
+            {
+                ["id"] = Question, ["kind"] = "Review", ["direction"] = "PartOfSpeechChoice",
+                ["prompt"] = "快乐地", ["anchorWord"] = "happiness", ["partOfSpeech"] = "adverb",
+                ["expiresAt"] = "2026-10-11T12:00:00Z", ["correctOptionId"] = Option, ["wordId"] = "private-id",
+                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject
+                {
+                    ["optionId"] = Guid.NewGuid(), ["text"] = $"Option {i}", ["isCorrect"] = i == 1,
+                }).ToArray()),
+            },
+        };
+        var route = freeReview ? "reviews/next" : "questions/next";
+        var body = freeReview ? "{}" : """{"mode":"review"}""";
+        using var response = await client.PostAsync($"/api/vocabulary/students/{Student}/{route}?{DateQuery}", Json(body));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        var question = JsonNode.Parse(text)!["data"]!["question"]!;
+        question["anchorWord"]!.GetValue<string>().Should().Be("happiness");
+        question["partOfSpeech"]!.GetValue<string>().Should().Be("adverb");
+        text.Should().NotContain("correctOptionId").And.NotContain("isCorrect").And.NotContain("private-id");
+    }
+
+    [Theory]
     [InlineData("{\"unknown\":true,\"Unknown\":false,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
     [InlineData("{\"unknown\":\"true\",\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
     [InlineData("{\"unknown\":false,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]

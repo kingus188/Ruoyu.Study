@@ -85,14 +85,15 @@ public sealed class VocabularyNotebookMigrationPostgresTests
         await fixture.FingerprintAsync() + await fixture.ScalarAsync("SELECT jsonb_agg(to_jsonb(x) ORDER BY id)::text FROM student_profile x");
 
     // Every table except the notebook: columns, constraints and indexes.
-    // Everything but the notebook. Tables that later migrations add (login_quote) come and go with
-    // the migration target and are outside this test.
+    // Exclude the notebook and schema owned by later migrations, which comes and goes with the migration target.
     private static Task<string> ShapeAsync(FreeReviewFixture fixture) => fixture.ScalarAsync("""
         SELECT jsonb_build_array(
           (SELECT jsonb_agg(table_name||'|'||column_name||'|'||data_type||'|'||is_nullable||'|'||coalesce(column_default,'') ORDER BY table_name,ordinal_position)
-            FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')),
+            FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')
+                AND NOT (table_name='vocab_issued_question' AND column_name IN ('anchor_word','part_of_speech'))),
           (SELECT jsonb_agg(conrelid::regclass::text||'|'||conname||'|'||pg_get_constraintdef(oid) ORDER BY conrelid::regclass::text,conname)
-            FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid<>0 AND conrelid::regclass::text NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')),
+            FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid<>0 AND conrelid::regclass::text NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')
+                AND NOT (conrelid='vocab_issued_question'::regclass AND conname='CK_vocab_issued_question_answer_shape')),
           (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename NOT IN ('vocab_notebook_item','login_quote','storage_reference_snapshot')))::text
         """);
 

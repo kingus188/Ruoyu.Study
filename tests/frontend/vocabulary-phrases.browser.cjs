@@ -121,6 +121,20 @@ async function screenshot(page, name, options = {}) {
       fixture.once('error', reject); fixture.once('exit', code => { clearTimeout(timer); reject(Error(`Fixture exited: ${code}`)) })
     })
     browser = await chromium.launch({ headless: true })
+    for (const free of [false, true]) {
+      const page = await open(375, 667, free, 'single', 'PartOfSpeechChoice')
+      assert.equal(await page.locator('.study h3[lang="en"]').innerText(), 'happiness')
+      assert.match(await page.locator('.study-dir').innerText(), /快乐地.*副词/)
+      assert.equal(await page.getByRole('button', { name: '播放英音' }).count(), 0)
+      await choiceLayout(page, true)
+      await page.keyboard.press('1')
+      await page.getByRole('button', { name: '下一题', exact: true }).waitFor()
+      assert.match(await page.locator('.options button.correct').innerText(), /happily/)
+      assert.equal(await page.getByRole('button', { name: '播放英音' }).isVisible(), true)
+      await choiceLayout(page, true)
+      await page.close()
+    }
+    console.log('PASS: daily/free part-of-speech choice at phone width')
     let choiceFlows = 0
     for (const [width, height] of [[1280, 720], [1280, 667], [375, 667], [390, 844], [375, 400], [1440, 900]]) {
       for (const free of [false, true]) for (const direction of ['EnglishToChinese', 'ChineseToEnglish']) for (const example of ['single', 'long-choice']) {

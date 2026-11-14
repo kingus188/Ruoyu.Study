@@ -199,7 +199,8 @@ public sealed class VocabularyDailyTasksPostgresTests
             due.Add(new(word, "meaning"));
             await fixture.CardAsync(word, "meaning", plan,
                 due: i < alreadyReviewed ? DateTimeOffset.UtcNow.AddDays(1) : DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(i));
-            var question = await fixture.QuestionAsync(plan, word: word, meaning: "meaning", wordId: word, meaningId: $"meaning-{i}");
+            var question = await fixture.QuestionAsync(plan, word: word, meaning: "meaning", wordId: word, meaningId: $"meaning-{i}",
+                beforePartOfSpeechChoice: true);
             if (i < alreadyReviewed)
             {
                 await using var context = fixture.Context();
@@ -315,7 +316,7 @@ public sealed class VocabularyDailyTasksPostgresTests
 
     private const string HistorySql = """
         SELECT jsonb_build_array(
-          (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_issued_question x),
+          (SELECT jsonb_agg((to_jsonb(x) - 'anchor_word' - 'part_of_speech') ORDER BY id) FROM vocab_issued_question x),
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY issued_question_id) FROM vocab_attempt x),
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY student_id,word_key,meaning_key) FROM vocab_memory_card x),
           (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM vocab_review_log x))::text

@@ -5,4 +5,5 @@ public sealed record VocabularyErrorProneRow(string WordKey, string MeaningKey, 
     long AttemptCount, long ErrorCount, long EnglishAttempts, long EnglishErrors,
     long ChineseAttempts, long ChineseErrors, long FillAttempts, long FillErrors, DateTimeOffset? LastAnsweredAt,
     long RecordedForgetCount, VocabularyHistoryCoverage Coverage,
-    int? SnapshotDirection, string? Prompt, string? OptionsSnapshot, Guid? CorrectOptionId, string? AnswerWord);
+    int? SnapshotDirection, string? Prompt, string? OptionsSnapshot, Guid? CorrectOptionId, string? AnswerWord,
+    long PartOfSpeechAttempts = 0, long PartOfSpeechErrors = 0);

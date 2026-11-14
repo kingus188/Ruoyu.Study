@@ -109,7 +109,8 @@ internal static class VocabularyStatsProjection
             AddCoverage(row, output);
             output["englishToChinese"] = Fields(Object(row["englishToChinese"]), "attempts:n errors:n correctRate:r?");
             output["chineseToEnglish"] = Fields(Object(row["chineseToEnglish"]), "attempts:n errors:n correctRate:r?");
-            output["fillLetters"] = FillLetters(row);
+            output["fillLetters"] = OptionalDirection(row, "fillLetters");
+            output["partOfSpeechChoice"] = OptionalDirection(row, "partOfSpeechChoice");
             if (row["reasons"] is not JsonArray reasons || reasons.Any(reason => reason?.ToString() is not ("high-error-rate" or "recorded-forgetting"))) throw Invalid();
             output["reasons"] = reasons.DeepClone();
             projected.Add(output);
@@ -117,11 +118,11 @@ internal static class VocabularyStatsProjection
         result["items"] = projected;
         return result;
     }
-    private static JsonObject FillLetters(JsonObject row)
+    private static JsonObject OptionalDirection(JsonObject row, string key)
     {
-        if (!row.ContainsKey("fillLetters"))
+        if (!row.ContainsKey(key))
             return new JsonObject { ["attempts"] = 0L, ["errors"] = 0L, ["correctRate"] = null };
-        var result = Fields(Object(row["fillLetters"]), "attempts:n errors:n correctRate:r?");
+        var result = Fields(Object(row[key]), "attempts:n errors:n correctRate:r?");
         var attempts = result["attempts"]!.GetValue<long>();
         var errors = result["errors"]!.GetValue<long>();
         var rate = result["correctRate"]?.GetValue<double>();

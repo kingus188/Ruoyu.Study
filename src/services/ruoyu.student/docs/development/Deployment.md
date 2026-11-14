@@ -231,6 +231,15 @@ only after a notebook submission is approved (ADR-0027). See [Lexarbor business 
 for compatible builds and authentication. A missing route or rejected credential gives 503
 `VOCAB_CATALOG_UNAVAILABLE`. Saved questions stay answerable.
 
+Before routing review to Lexarbor [#408](https://github.com/philfanzhou/Lexarbor/pull/408)
+(first revision `3a2ba67`), upgrade the User Portal BFF and frontend, the Teacher
+Portal statistics consumers and all Student instances. Student startup applies
+`20261114000000_AddVocabularyPartOfSpeechChoice`, which keeps older question
+snapshots readable. Lexarbor can return the type on any catalog review request.
+After direction 7 has been issued, keep compatible Student and Portal readers
+when rolling back the provider. The Student migration refuses downgrade while
+any direction 7 snapshot exists, including answered and expired questions.
+
 
 ## 持续计划升级
 

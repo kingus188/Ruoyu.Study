@@ -52,7 +52,10 @@ public sealed class VocabularyErrorProneService(IVocabularyErrorProneRepository 
                 Rate(row.ErrorCount, row.AttemptCount), Direction(row.EnglishAttempts, row.EnglishErrors),
                 Direction(row.ChineseAttempts, row.ChineseErrors), Direction(row.FillAttempts, row.FillErrors), row.LastAnsweredAt, row.RecordedForgetCount,
                 insufficient ? null : row.RecordedForgetCount, row.Coverage.StateCoverageStart, row.Coverage.AnswerCoverageStart,
-                row.Coverage.KnownStateLogCount, row.Coverage.UnknownStateLogCount, insufficient, reasons));
+                row.Coverage.KnownStateLogCount, row.Coverage.UnknownStateLogCount, insufficient, reasons)
+            {
+                PartOfSpeechChoice = Direction(row.PartOfSpeechAttempts, row.PartOfSpeechErrors),
+            });
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new(studentId, now, start, now, page, size, eligible.Count,

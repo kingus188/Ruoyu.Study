@@ -282,8 +282,9 @@ public static class VocabularyLearningHttpEndpoints
     };
 
     /// <summary>Safe pending view: choices or scalar pattern, without stored answers.</summary>
-    private static object ToDto(VocabIssuedQuestionModel question) => question.Direction == VocabQuestionDirection.FillLetters
-        ? new
+    private static object ToDto(VocabIssuedQuestionModel question) => question.Direction switch
+    {
+        VocabQuestionDirection.FillLetters => new
         {
             question.Id,
             kind = question.Kind.ToString(),
@@ -291,20 +292,31 @@ public static class VocabularyLearningHttpEndpoints
             question.Prompt,
             pattern = question.LetterPattern,
             expiresAt = question.ExpiresAt,
-        }
-        : new
+        },
+        VocabQuestionDirection.PartOfSpeechChoice => new
         {
             question.Id,
             kind = question.Kind.ToString(),
             direction = question.Direction.ToString(),
             question.Prompt,
-            options = question.Options.Select(option => new
-            {
-                optionId = option.OptionId,
-                text = option.Text,
-            }).ToList(),
+            question.AnchorWord,
+            question.PartOfSpeech,
+            options = ToOptionsDto(question),
             expiresAt = question.ExpiresAt,
-        };
+        },
+        _ => new
+        {
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            options = ToOptionsDto(question),
+            expiresAt = question.ExpiresAt,
+        },
+    };
+
+    private static object ToOptionsDto(VocabIssuedQuestionModel question) =>
+        question.Options.Select(option => new { optionId = option.OptionId, text = option.Text }).ToList();
 
     private static object ToDto(VocabAnswerResult result) => result.CorrectWord is not null
         ? new

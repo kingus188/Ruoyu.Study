@@ -57,7 +57,9 @@ public sealed record VocabGeneratedQuestion(
     string Prompt,
     IReadOnlyList<VocabGeneratedOption> Options,
     IReadOnlyList<string?>? Pattern = null,
-    string? AnswerWord = null);
+    string? AnswerWord = null,
+    string? AnchorWord = null,
+    string? PartOfSpeech = null);
 
 public sealed record VocabGeneratedOption(string Text, bool IsCorrect);
 

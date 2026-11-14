@@ -16,11 +16,11 @@
 
 批量统计先 batch-get 校验全部存在计划的学生归属。外学生计划返回403且不发统计请求；异常 ID、重复计划或无效归属失败关闭为503。缺失计划允许返回 missing；统计响应再次复核归属与 ID 全集，删除竞态允许 missing，新出现而未校验的存在计划拒绝返回。成功只投影消费 DTO 白名单，包括嵌套字段，missing 项仅 planId/missing，不透传题目选项或额外敏感字段。
 
-Each error-prone item includes `fillLetters:{attempts,errors,correctRate}` alongside the existing
+Each error-prone item includes `fillLetters` and `partOfSpeechChoice` alongside the existing
 two directions. Counts are nonnegative Int64 values with errors no greater than attempts;
 correctRate is finite and in 0..1, and is null exactly when attempts is zero. The BFF preserves
-Student's values without calculating accuracy. An older Student response that omits fillLetters
-receives `0/0/null` on every item. A present null, missing nested field or malformed value fails
+Student's values without calculating accuracy. An older Student response that omits either `fillLetters` or
+`partOfSpeechChoice` receives `0/0/null` on every item. A present null, missing nested field or malformed value fails
 the whole response with 503 `VOCAB_UNAVAILABLE`; it never becomes a successful empty result.
 Only these three nested fields are exposed: raw answers, submitted letters, patterns, options,
 question or Lexarbor IDs and other upstream extras are discarded. Existing ownership, paging,
@@ -30,9 +30,9 @@ coverage, error and cancellation behavior is unchanged. This contract adds no le
 
 ## 显示与隔离
 
-词汇量是系统内掌握词数；新词仅当前范围，其他阶段全部历史，阶段和不代表计划总数。易错词显示服务端阈值与入选依据、真实作答/错误次数、三种题型正确率、最近作答、已记录真实“复习→重新学习”次数与窗口总次数。空比例显示“暂无作答”，窗口遗忘总次数为空显示未知，不能变成0。快照不完整明确显示键回退。
+词汇量是系统内掌握词数；新词仅当前范围，其他阶段全部历史，阶段和不代表计划总数。易错词显示服务端阈值与入选依据、真实作答/错误次数、各题型正确率、最近作答、已记录真实“复习→重新学习”次数与窗口总次数。空比例显示“暂无作答”，窗口遗忘总次数为空显示未知，不能变成0。快照不完整明确显示键回退。
 
-概览以分段条展示四个阶段分布，口径说明收入“数据说明”折叠区。易错词卡片默认显示错误次数/作答次数、错误率、三种题型正确率条与入选理由标签，遗忘次数、覆盖起点和最近作答收入“详细记录”折叠区；页级判定依据与覆盖收入“判定依据与数据覆盖”折叠区，全局历史不足时在折叠区外另显提示。整页与词义卡分别显示状态及作答覆盖起点；空起点显示“暂无可验证起点”，不足显示“历史数据不足”。全局覆盖直接使用服务端元数据，包含未入选、掌握和其他页，不从本页重算。无作答但真实遗忘入选仍显示，空页也保留全局不足提示。概览和易错词独立加载/重试，同学生失败保留已有数据并明确未刷新。
+概览以分段条展示四个阶段分布，口径说明收入“数据说明”折叠区。易错词卡片默认显示错误次数/作答次数、错误率、各题型正确率条与入选理由标签，遗忘次数、覆盖起点和最近作答收入“详细记录”折叠区；页级判定依据与覆盖收入“判定依据与数据覆盖”折叠区，全局历史不足时在折叠区外另显提示。整页与词义卡分别显示状态及作答覆盖起点；空起点显示“暂无可验证起点”，不足显示“历史数据不足”。全局覆盖直接使用服务端元数据，包含未入选、掌握和其他页，不从本页重算。无作答但真实遗忘入选仍显示，空页也保留全局不足提示。概览和易错词独立加载/重试，同学生失败保留已有数据并明确未刷新。
 
 作业列表仅展示普通作业和周期性打卡，不加载背单词参数或统计，不提供旧背单词卡片和每日学习跳转。批量统计 BFF 仍按既有归属边界提供只读响应，日常统计与历史打卡读取保持。
 
