@@ -31,8 +31,7 @@ SIGNACORE_READY_ATTEMPTS="${SIGNACORE_READY_ATTEMPTS:-60}"
 
 # Lexarbor（IKKT4R）：原 Vocabulary 已迁出为外部仓库通用开源产品，测试环境将其作为
 # 外部依赖重新部署（与 StructaDoc 同一模式：拉 GHCR 官方镜像，不构建）。
-# LEXARBOR_IMAGE 可固定具体版本（Lexarbor #239/#240 发布后应固定；latest 不保证包含
-# Student 后续所需新接口）。/api 匿名，仅限内网开放；管理端经 SignaCore 托管登录。
+# Pin LEXARBOR_IMAGE to an API-key-capable build when switching Student to API keys.
 LEXARBOR_IMAGE="${LEXARBOR_IMAGE:-ghcr.io/philfanzhou/lexarbor:latest}"
 LEXARBOR_CONTAINER_NAME="${LEXARBOR_CONTAINER_NAME:-lexarbor}"
 LEXARBOR_PORT="${LEXARBOR_PORT:-5008}"
@@ -101,6 +100,15 @@ done
 
 # 0.4 确认 Consul Token
 : "${CONSUL_TOKEN:?CONSUL_TOKEN must come from deployment secrets}"
+# Validate the optional Student credential file before stopping any containers.
+if [ -n "${STUDENT_LEXARBOR_ENV_FILE:-}" ] &&
+   { [[ "$STUDENT_LEXARBOR_ENV_FILE" != /* ]] ||
+     [ ! -f "$STUDENT_LEXARBOR_ENV_FILE" ] ||
+     [ ! -r "$STUDENT_LEXARBOR_ENV_FILE" ] ||
+     [ "$(stat -c '%a' "$STUDENT_LEXARBOR_ENV_FILE")" != 600 ]; }; then
+    echo "FAIL: STUDENT_LEXARBOR_ENV_FILE must be an absolute path to a readable mode-0600 file." >&2
+    exit 1
+fi
 echo ""
 
 # 0.5 确认业务数据库存在
@@ -273,8 +281,7 @@ fi
 echo ""
 
 # 3.2b Lexarbor（外部依赖服务，原 Vocabulary；GHCR 官方镜像，IKKT4R）
-#     词库与出题，/api 匿名（仅限内网开放，RateLimits__PublicApi__PermitLimit 默认调至
-#     3000/60s）；管理端经 SignaCore 托管登录，Confidential Code 客户端与 PerApplication
+#     管理端经 SignaCore 托管登录，Confidential Code 客户端与 PerApplication
 #     受众由 register-apps.sh 的 LEXARBOR 应用收敛，凭据在 3.1 已 source 进本脚本。
 #     数据自持 SQLite 于 /app/data（含 Data Protection 根密钥文件），绑定挂载保留数据。
 echo "--- 3.2b 启动 Lexarbor（外部镜像）---"
@@ -305,8 +312,11 @@ if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
       -e "AdminAuthentication__OidcCode__ClientId=${IDENTITY_APP_ID_LEXARBOR}"
       -e "AdminAuthentication__OidcCode__ClientSecret=${IDENTITY_APP_SECRET_LEXARBOR}"
       -e "AdminAuthentication__OidcCode__RedirectUri=${LEXARBOR_REDIRECT_URI:?LEXARBOR_REDIRECT_URI is required (or set LEXARBOR_REDIRECT_URIS, as registered by register-apps.sh)}"
-      -e "RateLimits__PublicApi__PermitLimit=$LEXARBOR_PUBLIC_API_PERMIT_LIMIT"
     )
+    if [ -z "${STUDENT_LEXARBOR_ENV_FILE:-}" ]; then
+        # Keep the existing rate limit for deployments still using pre-API-key Lexarbor.
+        LEXARBOR_ENV+=(-e "RateLimits__PublicApi__PermitLimit=$LEXARBOR_PUBLIC_API_PERMIT_LIMIT")
+    fi
     if [ -n "${LEXARBOR_POST_LOGOUT_REDIRECT_URI:-}" ]; then
         LEXARBOR_ENV+=(-e "AdminAuthentication__OidcCode__PostLogoutRedirectUri=$LEXARBOR_POST_LOGOUT_REDIRECT_URI")
     fi

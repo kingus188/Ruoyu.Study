@@ -60,9 +60,9 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 | `Database:Name` | 数据库名（`ruoyu_study_student`） | 环境变量 / appsettings.json |
 | `ConnectionStrings:StudentDb` | 连接串兜底（开发环境） | appsettings.json |
 | `FingerprintCleanup` | 指纹清理配置 | appsettings.json |
-| `Lexarbor:BaseUrl` | Lexarbor 词库基地址（内网匿名调用，超时 5 秒，不带凭据；空 = 未配置，词库接口返回 503 `VOCAB_CATALOG_UNAVAILABLE`） | Consul / 环境变量 / appsettings.json（空默认值） |
+| `Lexarbor:BaseUrl` | Internal Lexarbor base URL, with a five-second request timeout. An empty URL leaves the catalog unavailable. | Consul / 环境变量 / appsettings.json（空默认值） |
 | `Lexarbor:SupplementaryBookId` | Lexarbor 补充词书 ID，必须与 Lexarbor 的 `MeaningSubmissions:BookId` 相同；不出现在计划书单中，也不能作为计划范围（ADR-0027）。空 = 不过滤 | Consul / 环境变量（`Lexarbor__SupplementaryBookId`）/ appsettings.json（空默认值） |
-| `Lexarbor:Integration:*` | 学生生词本调用 Lexarbor 集成接口的服务身份，见下文[学生生词本 Lexarbor 集成](#学生生词本lexarbor-集成) | Consul / 环境变量 / appsettings.json（默认关闭） |
+| `Lexarbor:ApiKey` / `Lexarbor:Integration:ApiKey` | Scoped keys for catalog and optional notebook calls. See [Lexarbor business API keys](#lexarbor-business-api-keys). | Student deployment secrets |
 | `LoginQuoteAi:ApiKey` / `BaseUrl` / `Model` | 登录页激励语的可选 AI 候选生成（OpenAI 兼容；未配置时只能手动添加），见 [Login Quotes](../modules/LoginQuotes.md#configuration)；`start.sh` 默认沿用 `VL_*` | 环境变量（`LoginQuoteAi__*`，由 `LOGIN_QUOTE_AI_*` / `VL_*` 传入） |
 | `VocabularyPhotoImport:*` / `VocabularyPhotoImportAi:*` | 生词本拍照导入（默认关闭），见下文 [Photo import](#photo-import) | 环境变量（`start.sh` 由 `VOCAB_PHOTO_IMPORT_*` / `VL_*` 传入） |
 | `Doctheca:BaseUrl` | Doctheca 内部 API 基地址（含 PathBase；教材录音，ADR-0021；内网匿名调用，JSON 5 秒、字节等待响应头 40 秒，不带凭据；空/非法 = 未配置，`/api/textbook-audio/*` 返回 503 `TEXTBOOK_AUDIO_UNAVAILABLE`）。需 Doctheca ≥ v0.1.2、内部 S3 配置完整，且公网入口屏蔽 `/internal/*`（内部 API 始终开启，无需开关），见[教材录音](../modules/TextbookAudio.md#deployment-requirements) | Consul / 环境变量（`Doctheca__BaseUrl`）/ appsettings.json（空默认值） |
@@ -226,24 +226,11 @@ during maintenance. See [migrations](../database/migrations.md#填字母存储�
 ## On-demand learning questions
 
 Since [ADR-0028](../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md), Student gets every new
-learning question from Lexarbor's `POST /api/vocabulary/learning-question` (anonymous internal API). Since learning
-waits for approval (ADR-0027, amended 2026-11-11), Student no longer calls
-`POST /integration/meaning-submissions/{id}/learning-question` for pending notebook submissions. Deployments should
-enable Lexarbor's automatic AI review, because a new word is learned only after Lexarbor approves it.
-There is no new Student setting, migration or data conversion.
+learning question from Lexarbor's `POST /api/vocabulary/learning-question`. Student gets new questions
+only after a notebook submission is approved (ADR-0027). See [Lexarbor business API keys](#lexarbor-business-api-keys)
+for compatible builds and authentication. A missing route or rejected credential gives 503
+`VOCAB_CATALOG_UNAVAILABLE`. Saved questions stay answerable.
 
-- **Order.** Deploy a Lexarbor build that contains these routes before the updated Student. The first such build is
-  Lexarbor commit `08610dd4` (pre-release `v0.1.8-rc.1`); record the first final release here when it exists. The test
-  environment script pulls Lexarbor `:latest` by default, so pin `LEXARBOR_IMAGE` to a compatible version until
-  `:latest` contains the routes.
-- **Wrong order.** An updated Student against an older Lexarbor answers 503 `VOCAB_CATALOG_UNAVAILABLE` for new
-  questions (a bare 404 from a missing route is never treated as a missing word) and writes nothing. Saved questions,
-  including pending ones, stay answerable.
-- **Rollback.** An older Student keeps working against the upgraded Lexarbor, because Lexarbor keeps its legacy
-  question routes. Roll Student back only to a version that can read direction 3 (see the fill-in-letters section
-  above); no data changes are needed.
-- **Verification.** Besides the Student suites, the change was checked with a real Lexarbor built from `08610dd4`
-  (SQLite, synthetic integration keys) against an isolated Student host on a disposable PostgreSQL database.
 
 ## 持续计划升级
 
@@ -320,26 +307,49 @@ The Student-only update adds [AddLegacyListeningCalendar](../../src/Database/Mig
 
 Legacy compatibility retains elapsed time and the original visit/session effectiveness; it cannot reconstruct speed, individual loops or coverage. See [ListeningCalendar](../modules/ListeningCalendar.md#storage-and-migration). Keep the compatibility schema and code when repairing an upgrade. Down refuses if compatibility rows exist; use a forward fix or a verified full restore with writers stopped and post-backup learning accounted for. Do not delete learning records to force downgrade. Verify locally with the Student Release build/tests and a dedicated PostgreSQL connection; the focused suite is `TextbookListeningPostgresTests` (including `LegacyListeningCalendarPostgresTests.cs`).
 
-## 学生生词本：Lexarbor 集成
+## Lexarbor business API keys
 
-[生词本](../modules/VocabularyLearning/Notebook.md)的搜索与投稿调用 Lexarbor 集成接口（Lexarbor ≥ 包含 [Lexarbor#331](https://github.com/philfanzhou/Lexarbor/pull/331) 的版本），用本地服务身份签名（[ADR-0027](../../../../../docs/adr/0027-vocabulary-notebook-and-lexarbor-submissions.md)）。未启用时生词本读取、背单词与其余能力不受影响，搜索和投稿返回 503 `VOCAB_CATALOG_UNAVAILABLE`。
+Use a Lexarbor build containing [#403](https://github.com/philfanzhou/Lexarbor/pull/403)
+(first compatible revision `2d66fef`) and pin its image using `LEXARBOR_IMAGE`.
+Follow the [provider's upgrade steps](https://github.com/philfanzhou/Lexarbor/blob/2d66fef/docs/development/Deployment.md#business-api-key-upgrade)
+in a maintenance window. Record the previous submission JWT subject before upgrading.
+Issue a `catalog` key for Student and, when notebook integration is used, a separate
+`meaning-submissions` key whose caller ID is that exact subject (default `ruoyu.student`).
+Keep the existing supplementary book and submission IDs.
 
-| `Lexarbor:Integration:` 后缀 | 说明 |
-|---|---|
-| `Enabled` | 默认 false，严格布尔；true 时下列项必须完整，否则启动失败（只报配置键） |
-| `AllowInsecureHttp` | 默认 false；`Lexarbor:BaseUrl` 为 HTTP 时必须显式 true（仅限受控内网） |
-| `Issuer` / `Audience` / `Subject` | 默认 `urn:ruoyu:student` / `urn:lexarbor:integration` / `ruoyu.student`，必须与 Lexarbor `MeaningSubmissions:Integration:*` 一致；显式空值非法 |
-| `KeyId` | 1–128 个字母、数字、`.`、`_`、`-`，与 Lexarbor 公钥 ring 中登记的 kid 相同 |
-| `PrivateKeyPath` | PEM RSA 私钥（≥2048 位）；文件不得有组或其他用户权限（0600），目录建议 0700，以只读方式挂载 |
+Set the following in a deployment-owned mode-0600 environment file outside the
+repository and export its absolute path as `STUDENT_LEXARBOR_ENV_FILE` for
+`start.sh` and the test deployment script. Example variable names:
 
-启用步骤：
+```dotenv
+Lexarbor__BaseUrl=https://lexarbor.internal
+Lexarbor__ApiKey=<catalog-key>
+Lexarbor__Integration__ApiKey=<meaning-submissions-key>
+```
 
-1. 在 Lexarbor 管理端建一本启用词书作为补充词书，把它的 ID 同时配置为 Lexarbor `MeaningSubmissions:BookId` 和 Student `Lexarbor:SupplementaryBookId`。
-2. 生成密钥对（例如 `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out student-lexarbor.pem` 与 `openssl pkey -in student-lexarbor.pem -pubout -out student-lexarbor.pub.pem`），私钥只挂载给 Student，公钥只挂载给 Lexarbor。
-3. Lexarbor 配置 `MeaningSubmissions:Integration:Issuer/Subject` 与 `PublicKeys:0:KeyId/PublicKeyPath`；Student 配置上表，重启两侧。
-4. 轮换：先把新公钥追加到 Lexarbor ring 并重启，再切换 Student 的 `KeyId`/`PrivateKeyPath` 并重启，至少 65 秒后从 ring 移除旧公钥。
+Omit the last line for deployments without notebook search and submissions.
+Both scripts validate the file before stopping containers.
+Use HTTPS for the keys. An isolated test network can set
+`Lexarbor__AllowInsecureHttp=true` explicitly for internal HTTP. Student uses
+dedicated clients, disables redirects and redacts request headers in HTTP client logs.
+Each supplied key takes precedence over the previous authentication mode for its route.
+Missing or rejected catalog credentials on the upgraded provider return the existing
+catalog or audio unavailable error. Missing or rejected integration credentials leave
+local notebook reads available but prevent search, submission and status updates.
 
-令牌和密钥不写日志、不进响应。测试环境脚本未自动生成这对密钥，启用前按上述步骤配置。
+With keys unset, Student can still call pre-#403 Lexarbor using anonymous
+catalog reads. The optional legacy integration uses
+`Lexarbor:Integration:Enabled=true`, the previous `Issuer`, `Audience`,
+`Subject`, `KeyId` and `PrivateKeyPath` values, and the matching provider public
+key. Its HTTPS rule uses the legacy `Lexarbor:Integration:AllowInsecureHttp`
+setting. During migration, preserve the old deployment configuration for rollback.
+Once verified, retire old signing configuration and public rate-limit overrides.
+Check books, question generation, pronunciation and, when enabled, search and
+lookup of an existing submission before resuming vocabulary traffic. To rotate a
+key, issue its replacement with the same caller ID and scope, restart Student
+with the replacement, verify calls, then revoke the old key. A rollback to a
+pre-key provider restores the former configuration on both services. No Student
+database migration is required.
 
 ## Photo import
 

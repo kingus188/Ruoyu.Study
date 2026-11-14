@@ -104,8 +104,7 @@ IKLY0N 起，`GET …/plan` 的 `data.active` 在计划字段之外增加 `teach
   单元范围逐单元分页读取，按 meaningId 去重（应对跨页内容变化）、按 normalizedWord 跨单元去重计数；多书段时
   逐段读取单词集合，按 normalizedWord 跨书去重。不随词库内容实时变化；每日学习发现范围内已无可学新词时，
   按当前范围词数刷新（`RefreshTotalWordsAsync`：计划保持 Active、`version+1`，不写变更，版本已变则放弃）。
-- **Lexarbor 内网匿名调用**：`HttpClient` + 配置 `Lexarbor:BaseUrl`（Consul/环境变量，空默认值），
-  超时 5 秒，不带任何凭据；404/422/5xx/429/超时按上表映射，异常消息为固定英文，不包含响应体。
+- **Catalog calls.** Student sends a `catalog` API key to the internal Lexarbor address. The timeout is five seconds. Authentication failures map to `VOCAB_CATALOG_UNAVAILABLE`. See [deployment settings](../../development/Deployment.md#lexarbor-business-api-keys).
 - **计划不自动结束**：最后一个新词学完时计划保持 Active，只有 `end` 使其 Ended；原自动完成方法已删除。
 - **历史 Completed 一次性恢复**：迁移 `20261024000000_AddVocabularyContinuousPlans` 对没有 Active 计划、且
   最近一个已结束计划（Completed/Ended 中 `updated_at` 最大者，同时刻按 id）为 Completed 的学生，把该计划改回

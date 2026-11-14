@@ -14,10 +14,45 @@ SECOND = "http://other-host:5008/admin/auth/logout/return"
 
 
 class LexarborPostLogout(unittest.TestCase):
+    def test_invalid_student_credentials_stop_before_container_changes(self):
+        with tempfile.TemporaryDirectory(prefix="ruoyu-lexarbor-credentials-") as temporary:
+            directory = pathlib.Path(temporary)
+            docker = directory / "docker"
+            docker.write_text("""#!/bin/sh
+case "$1" in
+    info|--version) exit 0 ;;
+    ps) printf '%s\n' ruoyu-postgres ruoyu-consul ruoyu-opensearch ruoyu-seaweedfs ;;
+    *) printf '%s\n' "$1" >> "$DOCKER_CALL_LOG"; exit 33 ;;
+esac
+""")
+            docker.chmod(0o700)
+            public_file = directory / "student.env"
+            public_file.write_text("Lexarbor__ApiKey=synthetic-catalog-key\n")
+            public_file.chmod(0o644)
+            commands = [
+                SCRIPT,
+                ROOT / "src/services/ruoyu.student/start.sh",
+            ]
+            for command in commands:
+                for path in ("student.env", str(directory / "missing.env"), str(public_file)):
+                    with self.subTest(script=command.name, path=path):
+                        call_log = directory / "docker-calls"
+                        env = {
+                            "PATH": str(directory) + os.pathsep + os.environ["PATH"],
+                            "CONSUL_TOKEN": "synthetic-consul-token",
+                            "DOCKER_CALL_LOG": str(call_log),
+                            "STUDENT_LEXARBOR_ENV_FILE": path,
+                        }
+                        result = subprocess.run(["bash", str(command)], cwd=directory,
+                                                env=env, capture_output=True, text=True)
+                        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                        self.assertIn("STUDENT_LEXARBOR_ENV_FILE", result.stderr)
+                        self.assertFalse(call_log.exists())
+
     def run_deployment(self, variables, expected):
         source = SCRIPT.read_text(encoding="utf-8-sig")
         start = source.index("# 3.2b Lexarbor")
-        end = source.index("# 3.3 Student/Mistake/Homework", start)
+        end = source.index("# 3.2c Emenda", start)
         section = source[start:end]
         # Keep set -u and execute every line of the production section; only the
         # external Docker/HTTP operations are stubbed. No host service is touched.
@@ -56,6 +91,12 @@ sleep() { return 0; }
             self.assertIn("CONTINUED_TO_DOWNSTREAM_SERVICES", result.stdout)
             self.assertNotIn("synthetic-secret-canary", result.stdout + result.stderr)
             arguments = call_log.read_bytes().decode().split("\0")
+            rate_limit = "RateLimits__PublicApi__PermitLimit=3000"
+            if variables.get("STUDENT_LEXARBOR_ENV_FILE"):
+                self.assertNotIn(rate_limit, arguments)
+                self.assertNotIn(variables["STUDENT_LEXARBOR_ENV_FILE"], arguments)
+            else:
+                self.assertIn(rate_limit, arguments)
             post_logout = [value for value in arguments if value.startswith(POST_LOGOUT_KEY)]
             self.assertEqual([] if expected is None else [POST_LOGOUT_KEY + expected], post_logout)
             if expected is not None:
@@ -75,6 +116,9 @@ sleep() { return 0; }
             "LEXARBOR_POST_LOGOUT_URIS": FIRST + " " + SECOND,
             "LEXARBOR_POST_LOGOUT_REDIRECT_URI": SECOND,
         }, SECOND)
+
+    def test_api_key_deployment_omits_legacy_public_rate_limit(self):
+        self.run_deployment({"STUDENT_LEXARBOR_ENV_FILE": "/external/student-lexarbor.env"}, None)
 
 
 if __name__ == "__main__":

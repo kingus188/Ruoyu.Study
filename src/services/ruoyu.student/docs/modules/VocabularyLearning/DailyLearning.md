@@ -125,10 +125,10 @@ HTTP(S) URL 和 UTC ISO 时间，stale 可直接播放；missing 的 URL/时间�
 URL是短期凭证，只经本响应→BFF白名单→当前浏览器媒体请求；Student不抓取音频，BFF不代理下载，
 浏览器媒体请求不携带BFF Bearer。BFF/前端不得写storage、分析日志或持久化，每次点击现取，不自动播放。
 签出后无法撤销，拿到链接者在 Lexarbor `Audio:PlaybackTtlSeconds`（默认900秒）内可下载。
-Lexarbor已知wordId的内网匿名公开接口仍可直取；这属于部署边界，前端隐藏按钮不能代替服务端校验。
+Student uses its backend catalog credential for Lexarbor audio link issuance. The browser receives only the signed playback link. See [deployment settings](../../development/Deployment.md#lexarbor-business-api-keys).
 签名前存储检查最长60秒，超过Student5秒超时会503；本项不调整。
 
-Student先部署，Portal后部署。Lexarbor须≥v0.1.3且打开音频、配置S3并上传MP3；实际部署和手机播放
+Student先部署，Portal后部署。Lexarbor must have audio enabled, S3 configured and MP3s uploaded；实际部署和手机播放
 需独立验收，受控测试不代表已上线。旧Portal无需调用新路由；无迁移，可回退Student路由而不改数据。
 本能力是题目发音，仍不包含听音题型。
 

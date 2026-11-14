@@ -9,6 +9,8 @@ Question type selection and fill-in-letters generation are superseded by [ADR-00
 - 上下文：Vocabulary Learning / Learner / Homework / 外部 Lexarbor
 - 来源：产品规则与方案由维护者逐项确认，定稿于 [IKKT3Y](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKKT3Y)（背单词训练 tracker，含第 1–19 条产品规则的出处正文）
 
+> Authentication amendment (2026-11-14): [ADR-0027](./0027-vocabulary-notebook-and-lexarbor-submissions.md#lexarbor-business-api-keys) supersedes the anonymous catalog access in decisions 3 and 6 and in the access matrix for API-key-capable Lexarbor. The external catalog and learner data boundary stays as described below.
+
 ## 背景
 
 Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS 记忆调度完成每日新词与到期复习，教师可布置背单词打卡作业并查看每个学生的词汇量、记忆阶段分布和易错词。词库由外部开源产品 [Lexarbor](https://github.com/philfanzhou/Lexarbor) 提供——它原是本仓库的 Vocabulary 服务，已按 [ADR-0004](./0004-extract-lexarbor.md) 迁出为通用开源产品，本仓库当前对它没有任何运行时调用，环境中也未部署。

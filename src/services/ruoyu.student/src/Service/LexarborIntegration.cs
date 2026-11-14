@@ -14,9 +14,8 @@ using Ruoyu.Study.Student.Domain.Services;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Student → Lexarbor 服务身份（ADR-0027，沿用 ADR-0014 的本地服务身份模式）：Student 用部署私钥
-/// 逐请求签发 RS256 短期 JWT（寿命 60 秒，scope meaning-submissions），Lexarbor 只加载公钥 ring。
-/// 不联系 SignaCore。未启用时生词本的搜索与投稿返回 503，读取生词本和背单词不受影响。
+/// The Lexarbor submission API key enables integration. Older Lexarbor versions can use the legacy
+/// opt-in RS256 credentials until the deployment switches to API keys.
 /// </summary>
 public sealed class LexarborIntegrationOptions
 {
@@ -25,6 +24,7 @@ public sealed class LexarborIntegrationOptions
 
     public bool Enabled { get; private init; }
     public string BaseUrl { get; private init; } = string.Empty;
+    internal string ApiKey { get; private init; } = string.Empty;
     public string Issuer { get; private init; } = "urn:ruoyu:student";
     public string Audience { get; private init; } = "urn:lexarbor:integration";
     public string Subject { get; private init; } = "ruoyu.student";
@@ -34,13 +34,24 @@ public sealed class LexarborIntegrationOptions
     public static LexarborIntegrationOptions Read(IConfiguration configuration)
     {
         var section = configuration.GetSection(Section);
+        var apiKey = section["ApiKey"] ?? string.Empty;
+        var baseUrl = (configuration[$"{LexarborOptions.SectionName}:BaseUrl"] ?? string.Empty).Trim().TrimEnd('/');
+        if (apiKey.Length > 0)
+        {
+            if (!LexarborApiKey.IsValid(apiKey)) throw Invalid("ApiKey");
+            var allowInsecureHttp = configuration.GetValue<bool>("Lexarbor:AllowInsecureHttp");
+            if (!LexarborApiKey.IsAllowedEndpoint(baseUrl, allowInsecureHttp))
+                throw new InvalidOperationException(
+                    $"{Section}:ApiKey requires an HTTPS Lexarbor:BaseUrl; controlled HTTP requires Lexarbor:AllowInsecureHttp.");
+            return new LexarborIntegrationOptions { Enabled = true, BaseUrl = baseUrl, ApiKey = apiKey };
+        }
+
         var enabled = Boolean(section, "Enabled");
         var insecure = Boolean(section, "AllowInsecureHttp");
         var issuer = Text(section, "Issuer", "urn:ruoyu:student");
         var audience = Text(section, "Audience", "urn:lexarbor:integration");
         var subject = Text(section, "Subject", "ruoyu.student");
         if (!enabled) return new LexarborIntegrationOptions();
-        var baseUrl = (configuration[$"{LexarborOptions.SectionName}:BaseUrl"] ?? string.Empty).Trim().TrimEnd('/');
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var address)
             || (address.Scheme != Uri.UriSchemeHttps && !(insecure && address.Scheme == Uri.UriSchemeHttp))
             || address.UserInfo.Length != 0 || address.Query.Length != 0 || address.Fragment.Length != 0)
@@ -88,13 +99,18 @@ public sealed class LexarborIntegrationOptions
     private static InvalidOperationException Invalid(string key) => new($"{Section}:{key} is invalid or incomplete.");
 }
 
-/// <summary>Signs every request of the integration client; each request owns its RSA instance.</summary>
-public sealed class LexarborServiceTokenHandler(LexarborIntegrationOptions options) : DelegatingHandler
+internal sealed class LexarborIntegrationAuthenticationHandler(LexarborIntegrationOptions options) : DelegatingHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!options.Enabled) throw new InvalidOperationException("Lexarbor integration is not enabled.");
+        if (options.ApiKey.Length > 0)
+        {
+            request.Headers.Add(LexarborApiKey.HeaderName, options.ApiKey);
+            return base.SendAsync(request, cancellationToken);
+        }
+
         try
         {
             using var rsa = RSA.Create();
