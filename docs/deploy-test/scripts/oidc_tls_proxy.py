@@ -151,14 +151,23 @@ class Deployment:
 
     def start(self, materials):
         template=pathlib.Path(__file__).resolve().parent.parent/'nginx/oidc-tls.conf.template'
-        config=template.read_text().replace('@PUBLIC_HOST@',self.args.public_host).replace('@IDENTITY_UPSTREAM@',self.args.identity_upstream).replace('@ADMIN_UPSTREAM@',self.args.admin_upstream)
+        config=template.read_text()
+        if self.args.callback_upstream is None:
+            config=re.sub(r'    # BEGIN CALLBACK\n.*?    # END CALLBACK\n', '', config, flags=re.DOTALL)
+        else:
+            config=config.replace('@CALLBACK_UPSTREAM@',self.args.callback_upstream)
+        config=config.replace('@PUBLIC_HOST@',self.args.public_host).replace('@IDENTITY_UPSTREAM@',self.args.identity_upstream)
+        ports=[self.args.identity_port]
+        if self.args.callback_port is not None:
+            ports.append(self.args.callback_port)
+        bindings=[arg for port, target in zip(ports, [443,444]) for arg in ('-p',f'{port}:{target}')]
         # No private-key-derived fingerprint is published in labels or logs.
-        fingerprint=hashlib.sha256(config.encode()+materials[0]+materials[2]+self.args.image.encode()+str([self.args.identity_port,self.args.admin_port,self.args.network,self.args.ip]).encode()).hexdigest()
+        fingerprint=hashlib.sha256(config.encode()+materials[0]+materials[2]+self.args.image.encode()+str([ports,self.args.network,self.args.ip]).encode()).hexdigest()
         old=self.state['active'];previous=self.state['previous']
         if old and self.owned(old['id']) and self.owned(old['id'])['State']['Running'] and old['fingerprint']==fingerprint:
             self.health(old); print('PASS: UNCHANGED'); return
         if self.owned(self.name) and (not old or self.owned(self.name)['Id'] != old['id']): raise Failure('OWNERSHIP')
-        self.free_ports([self.args.identity_port,self.args.admin_port],old)
+        self.free_ports(ports,old)
         generation=self.directory/('generation-'+uuid.uuid4().hex);generation.mkdir(mode=0o700)
         for filename,content in zip(['server.crt','server.key','ca.crt'],materials):
             descriptor=os.open(generation/filename,os.O_WRONLY | os.O_CREAT | os.O_EXCL,0o600)
@@ -178,10 +187,10 @@ class Deployment:
                 command(self.docker+['stop','--time','10',old['id']],phase='SWITCH')
                 command(self.docker+['rename',old['id'],self.name+'-previous-'+uuid.uuid4().hex[:12]],phase='SWITCH');old_renamed=True
             address=['--ip',self.args.ip] if self.args.ip else []
-            command(self.docker+['run','-d','--name',self.name]+base+address+['--restart','unless-stopped','-p',f'{self.args.identity_port}:443','-p',f'{self.args.admin_port}:444','--entrypoint','nginx',self.args.image,'-g','daemon off;'],phase='START')
+            command(self.docker+['run','-d','--name',self.name]+base+address+['--restart','unless-stopped']+bindings+['--entrypoint','nginx',self.args.image,'-g','daemon off;'],phase='START')
             info=self.owned(self.name)
             if not info: raise Failure('START')
-            candidate={'id':info['Id'],'generation':str(generation),'host':self.args.public_host,'ports':[self.args.identity_port,self.args.admin_port],'fingerprint':fingerprint}
+            candidate={'id':info['Id'],'generation':str(generation),'host':self.args.public_host,'ports':ports,'fingerprint':fingerprint}
             self.health(candidate)
             self.state={'active':candidate,'previous':old};self.save()
         except BaseException:
@@ -235,20 +244,25 @@ def main():
     parser.add_argument('--cert');parser.add_argument('--key');parser.add_argument('--ca')
     parser.add_argument('--public-host',default='192.168.55.10')
     parser.add_argument('--identity-upstream',default='192.168.55.10:5002')
-    parser.add_argument('--admin-upstream',default='192.168.55.10:5020')
-    parser.add_argument('--identity-port',type=int,default=15443);parser.add_argument('--admin-port',type=int,default=15444)
+    parser.add_argument('--identity-port',type=int,default=15443)
+    parser.add_argument('--callback-upstream',help='Optional OIDC probe upstream, with GET /health')
+    parser.add_argument('--callback-port',type=int,help='Public TLS port for the optional callback upstream')
     parser.add_argument('--image',default=IMAGE)
     parser.add_argument('--network',help='Existing task-owned Docker network; default bridge when omitted')
     parser.add_argument('--ip',help='Dedicated IPv4 address within that network')
     args=parser.parse_args()
     if not re.fullmatch(r'nginx@sha256:[a-f0-9]{64}',args.image): raise Failure('IMAGE')
-    args.public_host=host(args.public_host);args.identity_upstream=endpoint(args.identity_upstream);args.admin_upstream=endpoint(args.admin_upstream)
+    args.public_host=host(args.public_host);args.identity_upstream=endpoint(args.identity_upstream)
     if args.network and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,62}',args.network): raise Failure('NETWORK')
     if args.ip:
         if not args.network: raise Failure('NETWORK')
         try: args.ip=str(ipaddress.IPv4Address(args.ip))
         except ValueError: raise Failure('NETWORK') from None
-    if not (1024<=args.identity_port<=65535 and 1024<=args.admin_port<=65535) or args.identity_port==args.admin_port: raise Failure('PORT')
+    if not 1024<=args.identity_port<=65535: raise Failure('PORT')
+    if (args.callback_port is None) != (args.callback_upstream is None): raise Failure('INPUT')
+    if args.callback_port is not None:
+        if not 1024<=args.callback_port<=65535 or args.identity_port==args.callback_port: raise Failure('PORT')
+        args.callback_upstream=endpoint(args.callback_upstream)
     materials=None
     if args.action=='start':
         if not all([args.cert,args.key,args.ca]): raise Failure('INPUT')

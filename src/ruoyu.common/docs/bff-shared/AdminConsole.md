@@ -68,7 +68,7 @@ Console controllers use `[Authorize(Policy = AdminConsoleDefaults.PolicyName)]` 
 
 `AdminConsoleIdentityDirectory` searches SignaCore accounts (by phone when all digits, otherwise by username; 20 results) and reads given accounts, through the Portal's `IdentityService` HTTP client with its own `IdentityService:AppId` / `AppSecret` in `X-Admin-AppId` / `X-Admin-AppSecret` (PD-004). It answers null when Identity is unavailable.
 
-`AdminConsoleAccessToken.GetAsync(HttpContext)` returns the signed-in administrator's SignaCore access token from the server-side session (null without a live session). A console forwards it as a Bearer when a domain service must see the administrator themself, as User Portal does for Mistake's administrator-only upload assignment. The token never reaches the browser, and its audience is the console's own application, so the receiving service lists that application id in `IdentityService:AdminAudience`.
+The console session authorizes the administrator at the Portal. Requests to Emenda use the Portal credential configured in `MistakeService:ApiKey`.
 
 A console request body that cannot be bound answers `400 invalid_request` in the envelope instead of the framework's ProblemDetails.
 
@@ -110,6 +110,6 @@ Upgrade SignaCore before the Portal backends. Use `v0.1.24-rc.2` or a later comp
 - `node --test tests/frontend/admin-console-session.test.cjs`: the frontend client.
 - `node --test tests/frontend/admin-console-api.test.cjs`: the JSON call helper.
 
-A Portal's console controller tests compile `src/ruoyu.common/test/AdminConsoleTesting/*.cs`: `ConsoleTestSession` explicitly configures an allowed test network and peer, then authenticates a request carrying the `X-Test-Console-Admin` header through a test scheme while every other request keeps the real console scheme; the network gate still runs. The test scheme attaches a known access token when the test includes a console cookie. `RecordingHandler` fakes an upstream service at the HTTP boundary.
+A Portal's console controller tests compile `src/ruoyu.common/test/AdminConsoleTesting/*.cs`: `ConsoleTestSession` explicitly configures an allowed test network and peer, then authenticates a request carrying the `X-Test-Console-Admin` header through a test scheme while every other request keeps the real console scheme; the network gate still runs. `RecordingHandler` fakes an upstream service at the HTTP boundary.
 
 For deployment acceptance, use a real SignaCore instance and an administrator browser session to sign in to and out of each Portal. Confirm ordinary accounts cannot start an administrator session, logout returns to the correct Portal, and a fresh sign-in requires SignaCore credentials.

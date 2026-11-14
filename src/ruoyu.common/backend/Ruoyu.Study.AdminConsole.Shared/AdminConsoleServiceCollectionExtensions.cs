@@ -45,7 +45,6 @@ public static class AdminConsoleServiceCollectionExtensions
         services.AddSingleton(portal);
         services.AddSingleton<AdminConsoleNetworkGate>();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<AdminConsoleAccessToken>();
         services.AddScoped<AdminConsoleIdentityDirectory>();
         services.AddSingleton<ITicketStore, AdminConsoleTicketStore>();
         services.AddSingleton<AdminConsoleLogoutStore>();

@@ -1,4 +1,4 @@
-﻿# 故障排查指南
+# 故障排查指南
 
 > 按"现象 → 根因 → 修复命令"组织。每条都附识别命令和修复脚本引用。
 
@@ -30,7 +30,7 @@ docker logs <container-name>
 | 137 | OOM Killed | `docker stats` 看内存，限制调大 |
 | 1 | 应用异常 | 看 `docker logs` 的 stack trace |
 
-**典型场景**：Admin Portal 启动报 139，日志显示 `Failed to connect to 127.0.0.1:5432` → 触发 N2，环境变量键名错误（✅ 已代码修复：`admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`，重建镜像即可）。
+**典型场景**：某服务启动报 139，日志显示 `Failed to connect to 127.0.0.1:5432` → 多为环境变量键名错误，核对 start.sh 的键名与 Program.cs 读取的配置键后重建镜像。
 
 ### 1.2 容器状态 Restarting
 
@@ -138,9 +138,8 @@ docker logs <container> 2>&1 | grep "does not exist" | head -3
 | SignaCore | `security_keys` 等 | 检查实际镜像 ID、bootstrap 文件中的数据库目标、数据库权限和 migration 失败原因；不要注入旧 Identity 的 AutoMigrate 开关 |
 | Homework | `homework` 等 4 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
 | DocLibrary | `document_parses` 等 5 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
-| Admin | `OssAuditRecords` | ✅ 已代码修复（Program.cs switch 补全 case，N3） |
 
-> 所有缺失表问题（N3/N6）已通过代码修复解决，服务启动时会自动按 FK 依赖顺序创建表，不再需要手动建表脚本。
+> 所有缺失表问题已通过代码修复解决，服务启动时会自动按 FK 依赖顺序创建表，不再需要手动建表脚本。
 
 ### 3.3 DB 连接失败
 
@@ -149,8 +148,7 @@ docker logs <container> 2>&1 | grep "does not exist" | head -3
 **根因**：环境变量配置键名错误，导致服务读到默认值 `localhost`。
 
 **典型场景**：
-- Admin Portal：start.sh 用 `ConnectionStrings__AuditDb`（正确），代码读 `GetConnectionString("AuditDb")`
-- 修复脚本中误写成 `ConnectionStrings__AuditDatabase`（错误）→ 服务读不到，回退到默认 `localhost`
+- 服务 start.sh 的连接串键名与代码读取的键不一致（如误写 `ConnectionStrings__AuditDatabase`）→ 服务读不到，回退到默认 `localhost`
 
 **排查**：
 ```bash
@@ -268,16 +266,9 @@ docker logs <container> 2>&1 | grep "Now listening on"
 docker logs <bff-container> 2>&1 | grep "localhost:"
 ```
 
-**典型场景**：Admin Portal 调用 `localhost:5005`（N2），应改为 Consul `StudentService:Url` 中配置的可达地址；跨主机示例为 `http://192.168.100.10:5005`。
+**典型场景**：BFF 容器调用 `localhost:5005`，应改为 Consul `StudentService:Url` 中配置的可达地址；跨主机示例为 `http://192.168.100.10:5005`。
 
-**修复**：用正确的环境变量名重启容器。关键对照表：
-
-| 服务 | start.sh 错误键名 | Program.cs 正确键名 |
-|------|------------------|---------------------|
-| Admin Portal | `StudentGrpcService__Address` | `StudentService:Url` |
-| Admin Portal | `MistakeService__Url`（正确，旧名 `MistakeService__BaseUrl`，已改为 `Url`） | `MistakeService:Url` |
-| Admin Portal | `ConnectionStrings__AuditDb`（正确） | `ConnectionStrings:AuditDb` |
-| Admin Portal | `Oss__BucketName`（正确） | `Oss:BucketName` |
+**修复**：用正确的环境变量名重启容器。通用规则：start.sh 的 `X__Y` 双下划线环境变量必须与 Program.cs 读取的 `X:Y` 配置键一一对应（如 `MistakeService__Url` ↔ `MistakeService:Url`）。
 
 ### 5.3 容器内 curl 不存在
 
@@ -378,7 +369,7 @@ npm config set registry https://registry.npmmirror.com
 4. **看数据库**：在 PostgreSQL 宿主机执行 `docker exec ruoyu-postgres psql -U postgres -l`，或从调用方使用 `psql -h <postgres-host> -p 5432`
 5. **看网络**：检查容器的默认 bridge、Consul 地址、host 端口和防火墙；不要为 E2E 临时创建自定义 Docker 网络
 6. **看 Consul KV**：`curl -s http://localhost:8500/v1/kv/config/ruoyu?recurse=true | python3 -m json.tool`
-7. **跑生产同构 E2E**：先按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 配置账号，再执行 `bash tests/e2e/run.sh`
+7. **跑生产同构 E2E**：先按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 配置账号，再执行 `bash tests/e2e/run.sh 04-admin-bind-student.py`
 
 ---
 

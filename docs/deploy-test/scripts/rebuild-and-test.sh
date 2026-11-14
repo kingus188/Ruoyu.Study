@@ -104,8 +104,6 @@ done
 echo ""
 
 # 0.5 确认业务数据库存在
-# Ruoyu.Admin 已按 ADR-0030 停用，本脚本不再供给 ruoyu_admin；既有库不会被删除，
-# 是否保留或删除由运维决定。
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca（数据库更名 doctheca），本脚本
 # 不再供给其库或部署其容器；待 Doctheca 自身 CI 发布镜像后按外部服务方式部署。
 echo "  确认业务数据库..."
@@ -124,14 +122,10 @@ echo ""
 # ---------- Phase 1: 停止并清理所有业务容器 ----------
 echo "### Phase 1: 停止并清理业务容器（保留基础设施）"
 echo ""
-# ruoyu-admin: Ruoyu.Admin is retired (ADR-0030) and no longer started; listing it here removes
-# a container left over from an earlier deployment.
-# ruoyu-mistake: the in-repo Mistake service is retired (ADR-0031); its container is removed the
-# same way and replaced by the external Emenda container (see 3.2c).
 BUSINESS_CONTAINERS=(
-    ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
+    ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
-    ruoyu-homework ruoyu-mistake ruoyu-student "$SIGNACORE_CONTAINER_NAME"
+    ruoyu-homework ruoyu-student "$SIGNACORE_CONTAINER_NAME"
     structadoc "$LEXARBOR_CONTAINER_NAME" "$EMENDA_CONTAINER_NAME"
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
@@ -357,8 +351,8 @@ echo ""
 #     standalone 产品模式：每调用方 API key 认证（本脚本生成/注入，3.4 起经
 #     MISTAKE_API_KEY 交给三个 Portal），接管同端口与既有数据库；显式保留
 #     Student 轮询采集。EMENDA_STUDENT_AUTH_ENV_FILE / EMENDA_STUDENT_SIGNING_KEY_FILE
-#     语义与旧 MISTAKE_STUDENT_SERVICE_AUTH_* 相同（0600 部署文件 + 只读挂载，
-#     ADR-0014）；EMENDA_STUDENT_CA_BUNDLE_FILE 可选。版面检测默认关闭
+#     use a 0600 deployment file and a read-only key mount (ADR-0014).
+#     EMENDA_STUDENT_CA_BUNDLE_FILE 可选。版面检测默认关闭
 #     （EMENDA_LAYOUT_ENABLED=true 时需同时给 BaseUrl 与 scoped ApiKey，ADR-0023）。
 echo "--- 3.2c 启动 Emenda（外部镜像，接管 :${EMENDA_PORT}）---"
 if [ -z "$EMENDA_API_KEY" ]; then

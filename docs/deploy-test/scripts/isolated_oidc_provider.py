@@ -290,8 +290,8 @@ class Provider:
         if self.args.docker_sudo:args+=['--docker-sudo']
         if action=='start':
             args+=['--cert',str(self.directory/'inputs'/'server.crt'),'--key',str(self.directory/'inputs'/'server.key'),'--ca',str(self.directory/'inputs'/'ca.crt'),
-                   '--public-host',self.args.public_host,'--identity-port',str(self.args.identity_port),'--admin-port',str(self.args.callback_port),
-                   '--identity-upstream',self.names['identity']+':5002','--admin-upstream',self.names['callback']+':8080',
+                   '--public-host',self.args.public_host,'--identity-port',str(self.args.identity_port),'--callback-port',str(self.args.callback_port),
+                   '--identity-upstream',self.names['identity']+':5002','--callback-upstream',self.names['callback']+':8080',
                    '--network',self.names['network'],'--ip',self.state['proxy_ip']]
         command(args,phase='TLS')
 

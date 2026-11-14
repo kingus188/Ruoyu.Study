@@ -453,7 +453,7 @@ class RegisterAppsBearer(unittest.TestCase):
             operations = [(method, path.split("/", 5)[5]) for method, path in self.requests
                           if method != "GET" and path.startswith("/api/admin/apps/synthetic-client-" + key + "/")]
             expected = [("PUT", "callback"), ("PUT", "audience-mode")]
-            if key == "LEXARBOR":
+            if key in {"LEXARBOR", "EMENDA"}:
                 expected = [("PUT", "callback"), ("POST", "oidc/redirect-uris"),
                             ("POST", "oidc/redirect-uris"), ("PUT", "audience-mode"),
                             ("PUT", "oidc-policy")]

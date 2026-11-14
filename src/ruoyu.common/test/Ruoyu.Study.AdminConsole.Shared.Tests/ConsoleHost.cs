@@ -76,8 +76,6 @@ internal sealed class ConsoleHost : IAsyncDisposable
         app.MapAdminConsoleAuth();
         app.MapGet(pathBase + "/api/console/whoami", (ClaimsPrincipal user) => Results.Ok(new { name = user.FindFirst("nickname")?.Value }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
-        app.MapGet(pathBase + "/api/console/token", async (HttpContext context, AdminConsoleAccessToken token) => Results.Ok(new { token = await token.GetAsync(context) }))
-            .RequireAuthorization(AdminConsoleDefaults.PolicyName);
         app.MapPost(pathBase + "/api/console/echo", () => Results.Ok(new { ok = true }))
             .RequireAuthorization(AdminConsoleDefaults.PolicyName);
         app.MapGet("/api/me", (ClaimsPrincipal user) => Results.Ok(new { name = user.Identity!.Name }))

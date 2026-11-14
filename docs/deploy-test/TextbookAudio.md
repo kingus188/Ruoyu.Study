@@ -158,7 +158,7 @@ bash tests/e2e/run.sh 05-textbook-audio.py
 
 Use a fresh owner profile for each independent attempt. Results must be canonical
 owner-only directories; input files and existing output symlinks are refused. The case
-is explicitly selected, never part of the default Worker batch. Its `owned-content.json`
+requires explicit selection. Its `owned-content.json`
 retains the owned source paths and audio IDs. Source paths are unique per parse, so a
 rerun reconciles existing owned rows by reading the parse's audio metadata instead of
 importing a second copy; do not delete imported content to make a failed run appear

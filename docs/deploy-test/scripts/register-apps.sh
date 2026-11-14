@@ -459,8 +459,6 @@ PY
 ensure_app USER "User Portal" "$USER_CALLBACK_URL" "$USER_SMS_LOGIN_MODE" "$USER_SMS_PROFILE_KEY"
 ensure_app TEACHER "Teacher Portal" "$TEACHER_CALLBACK_URL" "$TEACHER_SMS_LOGIN_MODE" "$TEACHER_SMS_PROFILE_KEY"
 ensure_app ASSISTANT "Assistant Portal" "$ASSISTANT_CALLBACK_URL" "$ASSISTANT_SMS_LOGIN_MODE" "$ASSISTANT_SMS_PROFILE_KEY"
-# Ruoyu.Admin and its ADMIN application are retired (ADR-0030): the script no longer verifies,
-# creates or hands off ADMIN, and leaves an existing ADMIN registration in SignaCore untouched.
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca，但测试环境仍部署它并经 SignaCore
 # 管理员 OIDC 登录；本脚本继续为其注册/校验 SignaCore 应用。
 # 凭据变量键仍为 IDENTITY_APP_ID_DOCLIBRARY / _SECRET_DOCLIBRARY，应用改名与凭据轮换

@@ -62,7 +62,7 @@ class Lifecycle(unittest.TestCase):
     def tearDown(self):self.temporary.cleanup()
     def arguments(self, action='start', extra=None):
         values=[str(SCRIPT),action,'--deployment-dir',str(self.deploy)]
-        if action=='start':values+=['--cert',str(self.keys/'server.crt'),'--key',str(self.keys/'server.key'),'--ca',str(self.keys/'ca.crt'),'--public-host','127.0.0.1','--identity-upstream','127.0.0.1:5002','--admin-upstream','127.0.0.1:5020','--identity-port',str(self.ports[0]),'--admin-port',str(self.ports[1])]
+        if action=='start':values+=['--cert',str(self.keys/'server.crt'),'--key',str(self.keys/'server.key'),'--ca',str(self.keys/'ca.crt'),'--public-host','127.0.0.1','--identity-upstream','127.0.0.1:5002','--identity-port',str(self.ports[0])]
         return values+(extra or [])
     def run_launcher(self,action='start',extra=None,env=None,success=True):
         result=subprocess.run(self.arguments(action,extra),env={**self.env,**(env or {})},capture_output=True,text=True)
@@ -77,9 +77,27 @@ class Lifecycle(unittest.TestCase):
         self.run_launcher(extra=['--identity-upstream','127.0.0.1:5003']);changed=self.active();self.assertNotEqual(original['id'],changed['id'])
         self.run_launcher('rollback');self.assertEqual(original['id'],self.active()['id']);self.assertTrue(next(x for x in self.fake_state()['containers'].values() if x['Id']==original['id'])['State']['Running'])
         self.run_launcher('stop');self.assertEqual({},self.fake_state()['containers'])
+    def test_callback_listener_requires_an_explicit_upstream_and_port(self):
+        for extra in [['--callback-port',str(self.ports[1])],['--callback-upstream','callback:8080'],
+                      ['--callback-upstream','callback:8080','--callback-port',str(self.ports[0])]]:
+            self.run_launcher(extra=extra,success=False)
+        self.assertEqual([],self.fake_state()['calls'])
+        self.run_launcher()
+        single=self.active()
+        self.assertEqual([self.ports[0]],single['ports'])
+        self.assertNotIn('listen 444', (pathlib.Path(single['generation'])/'nginx.conf').read_text())
+        self.run_launcher(extra=['--callback-upstream','callback:8080','--callback-port',str(self.ports[1])])
+        dual=self.active()
+        self.assertEqual(self.ports,dual['ports'])
+        self.assertIn('proxy_pass http://callback:8080', (pathlib.Path(dual['generation'])/'nginx.conf').read_text())
+        runs=[call for call in self.fake_state()['calls'] if call[0]=='run' and '-d' in call]
+        self.assertNotIn(f'{self.ports[1]}:444',runs[0])
+        self.assertIn(f'{self.ports[1]}:444',runs[1])
+        self.run_launcher('rollback')
+        self.assertEqual(single,self.active())
     def test_invalid_material_input_ca_san_keypair_permissions_no_container_mutation(self):
         self.run_launcher();original=self.active()
-        for arguments in [['--cert',str(self.directory/'missing')],['--cert',str(self.expired)],['--ca',str(self.other/'ca.crt')],['--public-host','192.0.2.2'],['--key',str(self.other/'server.key')],['--identity-upstream','127.0.0.1:5002/private-canary'],['--identity-upstream','127.0.0.1:5002;echo private-canary'],['--identity-port','443'],['--identity-port','private-canary'],['--admin-port',str(self.ports[0])],['--image','nginx:latest']]:
+        for arguments in [['--cert',str(self.directory/'missing')],['--cert',str(self.expired)],['--ca',str(self.other/'ca.crt')],['--public-host','192.0.2.2'],['--key',str(self.other/'server.key')],['--identity-upstream','127.0.0.1:5002/private-canary'],['--identity-upstream','127.0.0.1:5002;echo private-canary'],['--identity-port','443'],['--identity-port','private-canary'],['--image','nginx:latest']]:
             with self.subTest(arguments=arguments):
                 before=len(self.fake_state()['calls']);self.run_launcher(extra=arguments,success=False);self.assertEqual(original,self.active())
                 self.assertFalse(any(c[0] in ['run','rm','stop','rename','start'] for c in self.fake_state()['calls'][before:]))

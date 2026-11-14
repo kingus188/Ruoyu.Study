@@ -30,12 +30,14 @@ http {
             proxy_pass http://@IDENTITY_UPSTREAM@;
         }
     }
+    # BEGIN CALLBACK
     server {
         listen 444 ssl;
         server_name @PUBLIC_HOST@;
-        set $trusted_host @ADMIN_UPSTREAM@;
+        set $trusted_host @CALLBACK_UPSTREAM@;
         location / {
-            proxy_pass http://@ADMIN_UPSTREAM@;
+            proxy_pass http://@CALLBACK_UPSTREAM@;
         }
     }
+    # END CALLBACK
 }

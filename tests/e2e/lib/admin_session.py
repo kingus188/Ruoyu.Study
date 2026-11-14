@@ -1,8 +1,7 @@
 """Exact-origin, single-send administration-console session transport for E2E consumers.
 
-It signs in to the User Portal administration console (ADR-0030), which replaced Ruoyu.Admin:
-the console's SignaCore hosted-login session cookie, its antiforgery pair, and only the
-console's own /api/console routes.
+It uses the User Portal console's SignaCore session cookie and antiforgery pair
+for requests to its /api/console routes.
 """
 from __future__ import annotations
 

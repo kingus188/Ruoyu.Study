@@ -22,7 +22,7 @@ class Upstream(http.server.BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     servers=[]
-    for port, origin in ((19889, "identity"), (19890, "admin")):
+    for port, origin in ((19889, "identity"), (19890, "callback")):
         server=http.server.ThreadingHTTPServer(("0.0.0.0", port),Upstream);server.origin=origin
         threading.Thread(target=server.serve_forever,daemon=True).start();servers.append(server)
     threading.Event().wait()

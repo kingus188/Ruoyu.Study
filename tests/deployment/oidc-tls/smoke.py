@@ -27,9 +27,13 @@ def main():
         ports=[]
         for _ in range(2):
             with socket.socket() as sock:sock.bind(('127.0.0.1',0));ports.append(sock.getsockname()[1])
-        def launch(action='start',extra=None,success=True):
+        def launch(action='start',extra=None,success=True,with_callback=True):
             command=[str(SCRIPT),action,'--deployment-dir',str(deployment)]
-            if action=='start':command+=['--cert',str(keys/'server.crt'),'--key',str(keys/'server.key'),'--ca',str(keys/'ca.crt'),'--public-host','127.0.0.1','--identity-port',str(ports[0]),'--admin-port',str(ports[1]),'--identity-upstream',gateway+':'+str(upstream_ports[0]),'--admin-upstream',gateway+':'+str(upstream_ports[1])]
+            if action=='start':
+                command+=['--cert',str(keys/'server.crt'),'--key',str(keys/'server.key'),'--ca',str(keys/'ca.crt'),
+                          '--public-host','127.0.0.1','--identity-port',str(ports[0]),'--identity-upstream',gateway+':'+str(upstream_ports[0])]
+                if with_callback:
+                    command+=['--callback-port',str(ports[1]),'--callback-upstream',gateway+':'+str(upstream_ports[1])]
             result=subprocess.run(command+(extra or []),stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
             with log_file.open('ab') as log:log.write(result.stdout)
             assert (result.returncode==0)==success,result.stdout.decode(errors='replace').strip()
@@ -37,9 +41,16 @@ def main():
         def curl(url,ca=keys/'ca.crt',additional=None):
             return subprocess.run(['curl','--noproxy','*','--silent','--show-error','--cacert',str(ca),url]+(additional or []),capture_output=True)
         try:
+            launch(with_callback=False)
+            identity_only=json.loads((deployment/'state.json').read_text())['active']
+            assert identity_only['ports']==ports[:1]
+            assert curl(f'https://127.0.0.1:{ports[0]}/health/live').returncode==0
+            with socket.socket() as unbound:
+                unbound.bind(('0.0.0.0',ports[1]))
+            print('PASS: the default ingress serves Identity and leaves the callback port free.')
             launch();state=json.loads((deployment/'state.json').read_text());original=state['active']['id']
             launch();assert json.loads((deployment/'state.json').read_text())['active']['id']==original
-            for port,origin,upstream in zip(ports,('identity','admin'),upstream_ports):
+            for port,origin,upstream in zip(ports,('identity','callback'),upstream_ports):
                 url=f'https://127.0.0.1:{port}'
                 for route in ('/health','/spa/deep/route'):
                     assert curl(url+route).returncode==0

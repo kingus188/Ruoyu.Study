@@ -223,13 +223,12 @@ public sealed class ConsoleTeacherTests : IDisposable
         Assert.Equal(other, JsonDocument.Parse(_factory.Mistake.Requests.Single().Body!).RootElement.GetProperty("studentId").GetString());
     }
 
-    [Fact]
-    public async Task Mistakes_ProviderRejectingThePortalCredential_ReportsMistakeNotAuthorized()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task Mistakes_ProviderRejectingThePortalCredential_ReportsMistakeNotAuthorized(HttpStatusCode status)
     {
-        // ADR-0031: Emenda authenticates the Portal by its per-caller credential. A provider 401
-        // now means the credential was rejected (configuration), not that the administrator's
-        // session expired; the console session expiry path is covered by the token gate itself.
-        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        _factory.Mistake.Respond = _ => new HttpResponseMessage(status);
 
         using var response = await SignedIn(HttpMethod.Get, "/teacher/api/console/mistakes");
 
@@ -264,7 +263,7 @@ public sealed class ConsoleTeacherTests : IDisposable
     }
 
     [Fact]
-    public async Task Mistakes_ListWithTheAdministratorsToken_AndStudentNames()
+    public async Task Mistakes_ListWithTheEmendaApiKey_AndStudentNames()
     {
         _factory.Mistake.Respond = _ => Json(new
         {
@@ -281,9 +280,8 @@ public sealed class ConsoleTeacherTests : IDisposable
         Assert.Equal(1, item.GetProperty("reviewStatus").GetInt32());
         Assert.Equal("mistakes/a.jpg", item.GetProperty("images")[0].GetString());
         var call = _factory.Mistake.Requests.Single();
-        // ADR-0031: Emenda authenticates the Portal by its per-caller credential; no
-        // administrator token is forwarded to the mistake provider anymore.
         Assert.False(call.Headers.ContainsKey("Authorization"));
+        Assert.Equal(ConsoleFactory.ApiKey, call.Headers["X-Emenda-Api-Key"]);
         Assert.Equal($"?subject=2&grade=0&reviewStatus=1&page=1&size=20&studentId={StudentId}", call.Query);
     }
 
@@ -305,20 +303,9 @@ public sealed class ConsoleTeacherTests : IDisposable
     }
 
     [Fact]
-    public async Task Mistakes_RefusedByMistake_NameTheAdminAudience()
+    public async Task Mistakes_WithoutAConsoleSession_AreUnauthorized()
     {
-        _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Forbidden);
-
-        using var response = await SignedIn(HttpMethod.Get, "/teacher/api/console/mistakes");
-
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-        Assert.Equal("mistake_not_authorized", (await Body(response)).GetProperty("errorCode").GetString());
-    }
-
-    [Fact]
-    public async Task Mistakes_WithoutASessionToken_AreUnauthorized()
-    {
-        using var response = await Admin(HttpMethod.Get, "/teacher/api/console/mistakes");
+        using var response = await _factory.CreateClient().GetAsync("/teacher/api/console/mistakes");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Empty(_factory.Mistake.Requests);
@@ -374,6 +361,7 @@ public sealed class ConsoleTeacherTests : IDisposable
 
     private sealed class ConsoleFactory : WebApplicationFactory<Program>
     {
+        public const string ApiKey = "test-emenda-teacher-key";
         public RecordingHandler Identity { get; } = new();
         public RecordingHandler Mistake { get; } = new();
         public RecordingHandler Student { get; } = new();
@@ -387,6 +375,7 @@ public sealed class ConsoleTeacherTests : IDisposable
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            builder.UseSetting("MistakeService:ApiKey", ApiKey);
             var databaseName = $"teacher_console_{Guid.NewGuid():N}";
             builder.ConfigureTestServices(services =>
             {

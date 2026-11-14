@@ -30,7 +30,7 @@ dotnet restore backend/TeacherWebApi.csproj
 | IdentityService:AppSecret | Teacher Portal 在 Identity 注册的 AppSecret | 空 |
 | StudentService:Url | Student Service HTTP 地址 | `http://localhost:5005` |
 | MistakeService:Url | Mistake Service HTTP 地址 | `http://localhost:5007` |
-| MistakeService:ApiKey | Emenda 产品凭据；非空时每个 Mistake 请求附加 X-Emenda-Api-Key，空值走现行 JWT 透传 | （空） |
+| MistakeService:ApiKey | Caller credential for Emenda Standalone, sent as `X-Emenda-Api-Key` | （空） |
 
 ### 数据库连接策略
 

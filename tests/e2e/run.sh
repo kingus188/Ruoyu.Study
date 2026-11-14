@@ -9,11 +9,11 @@ CASES_DIR="$SCRIPT_DIR/cases"
 
 case_files=()
 if [[ "$#" -eq 0 ]]; then
-    case_files=("$CASES_DIR"/0[123]-*.py)
-    # The administration-console account-binding check (ADR-0030) is explicitly
-    # selected, never a prerequisite for ordinary Worker cases.
     if [[ "${E2E_INCLUDE_ADMIN_CASE:-false}" == true ]]; then
         case_files+=("$CASES_DIR/04-admin-bind-student.py")
+    else
+        echo "Select an E2E case: 04-admin-bind-student.py or 05-textbook-audio.py" >&2
+        exit 1
     fi
 else
     for selector in "$@"; do

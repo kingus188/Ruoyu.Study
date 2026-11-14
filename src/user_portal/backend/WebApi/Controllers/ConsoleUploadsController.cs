@@ -9,7 +9,7 @@ namespace WebApi.Controllers;
 /// <summary>
 /// Upload Record handling in the User Portal console (ADR-0030): list and preview, reset the
 /// status, rotate or remove an image, and assign images to new mistake items. Student owns the
-/// records; Mistake owns the items and checks that the administrator may create them.
+/// records; Emenda owns the items and authenticates the Portal by API key.
 /// </summary>
 [ApiController]
 [Route("api/console/uploads")]
@@ -17,7 +17,6 @@ namespace WebApi.Controllers;
 public sealed class ConsoleUploadsController(
     ConsoleStudentClient students,
     ConsoleMistakeClient mistakes,
-    AdminConsoleAccessToken accessToken,
     ILogger<ConsoleUploadsController> logger) : ControllerBase
 {
     /// <summary>Student's upload statuses an administrator may set (1 待处理, 2 处理中, 5 已退回).</summary>
@@ -118,9 +117,6 @@ public sealed class ConsoleUploadsController(
         if (request.Groups.Select(g => g.RequestKey).Distinct().Count() != request.Groups.Count)
             return AdminConsoleResults.Invalid("分组请求编号重复，请刷新后重试");
 
-        var token = await accessToken.GetAsync(HttpContext);
-        if (token is null) return AdminConsoleResults.Fail(401, "unauthorized", "登录已过期，请重新登录");
-
         // The current record decides which image each position means; a changed record stops here.
         var record = await students.GetUploadAsync(studentId, recordId, ct);
         if (!string.Equals(record.ContentRevision, revision.ToString(), StringComparison.OrdinalIgnoreCase)
@@ -136,9 +132,6 @@ public sealed class ConsoleUploadsController(
 
         var results = new List<object>();
         var stopped = false;
-        // Managed first; Mistake answers intake_disabled while its source intake is off, and then
-        // the rest of this request uses the legacy form, as Ruoyu.Admin did without managed mode.
-        var managed = true;
         foreach (var group in request.Groups)
         {
             if (stopped)
@@ -148,14 +141,8 @@ public sealed class ConsoleUploadsController(
             }
             var paths = group.ImageIndices!.Distinct().Select(i => entries[i].Path).ToList();
 
-            var outcome = await mistakes.SubmitAsync(studentId, recordId, revision, group.RequestKey,
-                group.Subject, group.Grade, paths, Blank(group.Comments), managed, ct);
-            if (outcome.Outcome == ConsoleAssignOutcome.IntakeDisabled && managed)
-            {
-                managed = false;
-                outcome = await mistakes.SubmitAsync(studentId, recordId, revision, group.RequestKey,
-                    group.Subject, group.Grade, paths, Blank(group.Comments), managed, ct);
-            }
+            var outcome = await mistakes.SubmitAsync(studentId, recordId,
+                group.Subject, group.Grade, paths, Blank(group.Comments), ct);
             results.Add(new
             {
                 group.RequestKey,
@@ -164,7 +151,6 @@ public sealed class ConsoleUploadsController(
                     ConsoleAssignOutcome.Created => "created",
                     ConsoleAssignOutcome.NotAuthorized => "not_authorized",
                     ConsoleAssignOutcome.Rejected => "rejected",
-                    ConsoleAssignOutcome.IntakeDisabled => "rejected",
                     _ => "unavailable",
                 },
                 createdItemIds = outcome.CreatedItemIds,
@@ -173,7 +159,7 @@ public sealed class ConsoleUploadsController(
             stopped = outcome.Outcome != ConsoleAssignOutcome.Created;
         }
 
-        return AdminConsoleResults.Ok(new { completed = !stopped, mode = managed ? "managed" : "legacy", groups = results });
+        return AdminConsoleResults.Ok(new { completed = !stopped, mode = "legacy", groups = results });
     });
 
     private object Present(ConsoleUploadRecord record, string? studentName) => new

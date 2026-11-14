@@ -24,7 +24,7 @@ This version reuses v2's local scenario fixtures, flow handlers and baseline com
 | Homework | Normal, periodic check-in and vocabulary-plan references; submission, grading schemes, current per-image annotation documents and process history | Keep three task types distinct. Vocabulary tasks open learning/plan controls and do not accept photos or ordinary homework grading. |
 | Teaching Staff | Teacher/assistant membership, assigned subjects and associated students | Review queues span students within authorized subjects. Student-scoped notebooks, homework and vocabulary follow the selected student. |
 | Shared portal BFFs | Authentication, current account, default student, password change, upload/review clients, enum options and teacher SSO | Retain account and role entry points without inventing settings modules. Authentication and SSO are simulated here. |
-| Infrastructure and external products | SignaCore authentication, Lexarbor word content, S3-compatible storage; independent Ruoyu.Admin, Quaestura, Doctheca and StructaDoc boundaries | Do not turn independent/admin/planned services into student, teacher or assistant features. No production service is contacted. |
+| Infrastructure and external products | SignaCore authentication, Lexarbor word content, S3-compatible storage; independent Emenda, Quaestura, Doctheca and StructaDoc boundaries | Do not turn independent/admin/planned services into student, teacher or assistant features. No production service is contacted. |
 
 ## Portal coverage and primary evidence
 

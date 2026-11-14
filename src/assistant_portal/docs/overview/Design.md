@@ -1,4 +1,4 @@
-﻿# Design — 架构设计
+# Design — 架构设计
 
 ## 总体架构
 
@@ -103,9 +103,9 @@ Assistant Portal 同时引用两个 BFF 共享库以复用教师端审核/查看
 |--------|------|------------|
 | `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 端点：审核/查看/重分析/退回）+ ISubjectResolver + DTO | teacher_portal |
 | `Ruoyu.Study.MistakeUploadBff.Shared` | ImageUploadController（4 端点）+ UploadRecordController（8 端点）+ DTO + Mappings | user_portal |
-| `Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student gRPC Client 生成（集中生成避免两个 BFF 共享库重复定义类型） | 新建 |
+| `Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义避免两个 BFF 共享库重复定义类型） | teacher_portal、user_portal、assistant_portal |
 
-详细共享库设计见 [modules/Mistake/Design.md](../modules/Mistake/Design.md)。
+详细共享库设计见 [ruoyu.common BFF 共享库文档](../../../ruoyu.common/docs/bff-shared/README.md)与 [助教侧 Mistake 模块](../modules/Mistake/README.md)。
 
 ### ISubjectResolver 实现
 

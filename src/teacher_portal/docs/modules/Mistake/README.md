@@ -41,8 +41,8 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 | AdminHomeworkController | 管理侧作业代理 | 保留 |
 
 图片上传与预览由 `MistakeUploadBff.Shared` 提供，不再保留教师端本地
-`ImageController`。图片资源的学生归属与角色授权已采用
-[ADR-0013](../../../../../docs/adr/0013-mistake-per-resource-authorization.md) 的学生归属、教职代办与服务端逐资源核验方案；`IdentityService:MistakeApiResourceAuth` 默认关闭，启用仍需完成该 ADR 要求的调用方升级、跨服务验证与回滚演练。
+`ImageController`。学生归属、教职代办与服务端逐资源核验的对照基线见
+[ADR-0013](../../../../../docs/adr/0013-mistake-per-resource-authorization.md)；上游执行已随仓内服务退役（ADR-0031），本 Portal 的 BFF 边界检查（教职过滤器与科目规则）即错题面的授权边界。
 
 ## 前端结构
 

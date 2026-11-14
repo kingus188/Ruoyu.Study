@@ -29,8 +29,7 @@ test('only mistake photos can be assigned', () => {
 
 test('group outcomes name their cause', () => {
   const { assignStateMessage } = load()
-  assert.match(assignStateMessage('not_authorized', 'authentication_required'), /身份信任配置/)
-  assert.match(assignStateMessage('not_authorized', null), /AdminAudience/)
+  assert.match(assignStateMessage('not_authorized'), /Emenda 的 API key/)
   assert.equal(assignStateMessage('rejected', 'student_conflict'), '这条记录不属于该学生')
   assert.match(assignStateMessage('rejected', 'something_new'), /something_new/)
   assert.match(assignStateMessage('unavailable'), /稍后重试/)

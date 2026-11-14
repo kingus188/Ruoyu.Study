@@ -31,30 +31,12 @@ public sealed class HostedLoginTests
     }
 
     [Fact]
-    public async Task AccessToken_IsReadFromTheServerSideSession()
+    public async Task ForgedSessionCookie_IsRejected()
     {
         await using var host = await ConsoleHost.StartAsync();
         using var browser = host.Browser();
-        var (_, cookies) = await host.SignInAsync(browser, "admin");
-
-        var signedIn = await GetJsonAsync(browser, "/api/console/token", cookies);
-        var token = signedIn.GetProperty("token").GetString();
-
-        // The console's own access token: its audience is the console application.
-        Assert.False(string.IsNullOrEmpty(token));
-        var payload = JsonDocument.Parse(Base64Url(token!.Split('.')[1])).RootElement;
-        Assert.Equal("admin", payload.GetProperty("role").GetString());
-        Assert.Equal(FakeAuthority.ClientId, payload.GetProperty("aud").GetString());
-
-        // A forged session key is no session at all.
-        using var forged = await SendAsync(browser, HttpMethod.Get, "/api/console/token", ConsoleHost.Portal.SessionCookieName + "=forged");
+        using var forged = await SendAsync(browser, HttpMethod.Get, "/api/console/whoami", ConsoleHost.Portal.SessionCookieName + "=forged");
         Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
-    }
-
-    private static byte[] Base64Url(string value)
-    {
-        var padded = value.Replace('-', '+').Replace('_', '/');
-        return Convert.FromBase64String(padded.PadRight(padded.Length + (4 - padded.Length % 4) % 4, '='));
     }
 
     [Fact]

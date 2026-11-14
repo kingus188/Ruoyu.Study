@@ -15,7 +15,7 @@ namespace WebApi.Tests;
 
 /// <summary>
 /// Upload Record handling in the User Portal console (ADR-0030), against faked Student and
-/// Mistake services. Assignment forwards the administrator's own session access token.
+/// Emenda services, including the Portal API key used for assignment.
 /// </summary>
 public sealed class ConsoleUploadsTests : IDisposable
 {
@@ -136,7 +136,7 @@ public sealed class ConsoleUploadsTests : IDisposable
     }
 
     [Fact]
-    public async Task Assign_SendsManagedRequestsWithTheAdministratorsToken()
+    public async Task Assign_SendsEachGroupOnce_WithTheEmendaApiKey()
     {
         _factory.Student.Respond = _ => Ok(Record(StudentId));
         _factory.Mistake.Respond = _ => Json(new { success = true, data = new { success = true, createdItemIds = new[] { "item-1" } } });
@@ -156,50 +156,25 @@ public sealed class ConsoleUploadsTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var data = (await Body(response)).GetProperty("data");
         Assert.True(data.GetProperty("completed").GetBoolean());
+        Assert.Equal("legacy", data.GetProperty("mode").GetString());
+        Assert.Equal(second, data.GetProperty("groups")[1].GetProperty("requestKey").GetGuid());
         Assert.Equal("created", data.GetProperty("groups")[1].GetProperty("state").GetString());
 
         var calls = _factory.Mistake.Requests;
         Assert.Equal(2, calls.Count);
-        // ADR-0031: Emenda authenticates the Portal by its per-caller credential; no user or
-        // administrator token is forwarded to the mistake provider anymore.
-        Assert.All(calls, c => Assert.False(c.Headers.ContainsKey("Authorization")));
+        Assert.All(calls, c =>
+        {
+            Assert.False(c.Headers.ContainsKey("Authorization"));
+            Assert.Equal(UploadsFactory.ApiKey, c.Headers["X-Emenda-Api-Key"]);
+        });
         var body = JsonDocument.Parse(calls[0].Body!).RootElement;
         Assert.Equal("/api/mistakes/upload", calls[0].Path);
-        Assert.Equal(Revision, body.GetProperty("expectedContentRevision").GetString());
-        Assert.Equal(first, body.GetProperty("requestKey").GetGuid());
+        Assert.False(body.TryGetProperty("expectedContentRevision", out _));
+        Assert.False(body.TryGetProperty("requestKey", out _));
         Assert.Equal(RecordId, body.GetProperty("sourceUploadId").GetString());
         Assert.Equal(["uploads/b.jpg", "uploads/a.jpg"], body.GetProperty("imagePaths").EnumerateArray().Select(p => p.GetString()));
         Assert.Equal(JsonValueKind.Null, body.GetProperty("rootCause").ValueKind);
-    }
-
-    [Fact]
-    public async Task Assign_FallsBackToTheLegacyForm_WhileMistakeIntakeIsOff()
-    {
-        _factory.Student.Respond = _ => Ok(Record(StudentId));
-        _factory.Mistake.Respond = r => r.Content!.ReadAsStringAsync().Result.Contains("requestKey")
-            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"success\":false,\"errorKind\":\"intake_disabled\"}", Encoding.UTF8, "application/json") }
-            : Json(new { success = true, data = new { success = true, createdItemIds = new[] { "legacy-item" } } });
-
-        using var response = await SignedInWrite(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/assign", new
-        {
-            contentRevision = Revision,
-            groups = new object[]
-            {
-                new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 0 } },
-                new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 1 } },
-            },
-        });
-
-        var data = (await Body(response)).GetProperty("data");
-        Assert.True(data.GetProperty("completed").GetBoolean());
-        Assert.Equal("legacy", data.GetProperty("mode").GetString());
-        // One managed attempt, then the legacy form for that group and the next.
-        var bodies = _factory.Mistake.Requests.Select(r => JsonDocument.Parse(r.Body!).RootElement).ToList();
-        Assert.Equal(3, bodies.Count);
-        Assert.True(bodies[0].TryGetProperty("requestKey", out _));
-        Assert.False(bodies[1].TryGetProperty("requestKey", out _));
-        Assert.False(bodies[2].TryGetProperty("expectedContentRevision", out _));
-        Assert.Equal("uploads/b.jpg", bodies[2].GetProperty("imagePaths")[0].GetString());
+        Assert.Equal("uploads/b.jpg", JsonDocument.Parse(calls[1].Body!).RootElement.GetProperty("imagePaths")[0].GetString());
     }
 
     [Fact]
@@ -248,7 +223,7 @@ public sealed class ConsoleUploadsTests : IDisposable
     }
 
     [Fact]
-    public async Task Assign_StopsAfterAFailedGroup_AndNamesMissingAdminAudience()
+    public async Task Assign_StopsWhenEmendaRejectsThePortalCredential()
     {
         _factory.Student.Respond = _ => Ok(Record(StudentId));
         _factory.Mistake.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
@@ -287,9 +262,9 @@ public sealed class ConsoleUploadsTests : IDisposable
     }
 
     [Fact]
-    public async Task Assign_WithoutASessionToken_IsUnauthorized()
+    public async Task Assign_WithoutAConsoleSession_IsUnauthorized()
     {
-        using var response = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/assign", new
+        using var response = await _factory.CreateClient().PostAsJsonAsync($"/api/console/uploads/{StudentId}/{RecordId}/assign", new
         {
             contentRevision = Revision,
             groups = new object[] { new { requestKey = Guid.NewGuid(), subject = 2, grade = 7, imageIndices = new[] { 0 } } },
@@ -371,12 +346,14 @@ public sealed class ConsoleUploadsTests : IDisposable
 
     private sealed class UploadsFactory : CustomWebApplicationFactory
     {
+        public const string ApiKey = "test-emenda-upload-key";
         public RecordingHandler Student { get; } = new();
         public RecordingHandler Mistake { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
+            builder.UseSetting("MistakeService:ApiKey", ApiKey);
             builder.ConfigureTestServices(services =>
             {
                 services.AddConsoleTestSession();

@@ -19,7 +19,7 @@
 
 ### StudentHttpClient (`IStudentHttpClient`)
 
-- 23 个 HTTP 方法；Portal 使用图片上传、上传记录、账户关联查询、默认学生、开放学科查询与作业图片能力
+- Portal HTTP client for uploads, upload records, account lookup, default student, open subjects and homework images. Emenda owns the polling client.
 - 包含 Student 调用所需 DTO（`StudentInfoDto`、`UploadRecordDto`、`PresignedUrlResult` 等）
 - 使用 `HttpClient` + JSON 序列化调用 Student 服务
 
