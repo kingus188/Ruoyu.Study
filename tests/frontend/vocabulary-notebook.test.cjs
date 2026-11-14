@@ -7,12 +7,12 @@ const failure=(status,message)=>new Response(JSON.stringify({success:false,error
 const item=(id,extra={})=>({id,wordKey:'apple',meaningKey:'苹果',word:'apple',partOfSpeech:'n.',meaning:'苹果',status:'ready',addedBy:'student',addedAt:'2026-11-01T00:00:00Z',learned:false,...extra})
 const match=(id,word,meaning)=>({wordId:'w-'+word,word,wordKey:word,phoneticUk:null,phoneticUs:'ˈæpl',bookId:'b',bookName:'七年级上册',meaningId:id,partOfSpeech:'n.',meaning,meaningKey:meaning})
 // ADR-0027 shared notebook panel: the same SFC serves the student page and the teacher's student view.
-function page(teacher,handler){
- const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body instanceof FormData?options.body:options.body?JSON.parse(options.body):null});return handler(url,options)}})
+function page(teacher,handler,{ photoStatus } = {}){
+ const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body instanceof FormData?options.body:options.body?JSON.parse(options.body):null});if (!options.method && /\/photo(?:\?|$)/.test(url)) return photoStatus ? photoStatus(url,options) : reply(null);return handler(url,options)}})
  const filename=path.join(root,'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
  const script=compiler.compileScript(descriptor,{id:'vocabulary-notebook'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'vocabulary-notebook',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
- const context=vm.createContext({exports:{},AbortController,Date,FormData,File})
+ const context=vm.createContext({exports:{},AbortController,Date,FormData,File,setTimeout,clearTimeout})
  function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
  const scope=vue.effectScope(),ui=scope.run(()=>evaluate(script.content).default.setup(props,{expose(){},emit(){}})),render=evaluate(template.code).render
  return{props,ui,calls,html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
@@ -185,160 +185,214 @@ const preview={candidates:[
  {word:'receive',recognized:'recieve',partOfSpeech:'v.',meaning:'收到',state:'new',meaningId:null,meanings:[]},
  {word:'pear',recognized:null,partOfSpeech:'n.',meaning:'梨',state:'matched',meaningId:'m-pear',meanings:[meaning('m-pear','pear','梨')]}]}
 
-for(const teacher of [false,true])test(`${teacher?'teacher':'student'} photo import previews, then adds the ticked candidates one by one`,async()=>{
- let items=[item('i0',{word:'pear',wordKey:'pear',meaning:'梨',meaningKey:'梨'})],fail=''
- const p=page(teacher,(url,options)=>{
-  if(url.includes('/photo'))return Promise.resolve(reply(preview))
-  if(options.method==='POST'){const body=JSON.parse(options.body);if(body.word===fail)return Promise.resolve(failure(503,'词库暂时不可用，请重试'));items=[...items,item('i'+items.length,{word:body.word})];return Promise.resolve(reply(items.at(-1)))}
-  return Promise.resolve(reply({items}))
- })
+function photoBackend(candidates = preview.candidates) {
+ let status = null
+ let next = 0
+ let pending
+ const selections = []
+ const backend = {
+  selections,
+  get status() { return status },
+  recognize() {
+   status = { ...status, state: 'ready', candidates: candidates.map((row, key) => ({ key, ...row })) }
+  },
+  finish(failWord) {
+   assert.equal(status.state, 'adding')
+   const byKey = new Map(pending.map(row => [row.key, row]))
+   let added = 0
+   const remaining = status.candidates.flatMap(row => {
+    const selection = byKey.get(row.key)
+    if (!selection) return [row]
+    if (selection.word === failWord) return [{ ...row, selection, error: '词库暂时不可用，请重试' }]
+    added++
+    return []
+   })
+   status = { ...status, state: 'ready', candidates: remaining, added, failed: pending.length - added }
+  },
+  handler(url, options) {
+   if (!url.includes('/photo')) return reply({ items: [item('existing', { word: 'pear', wordKey: 'pear', meaning: '梨', meaningKey: '梨' })] })
+   if (url.includes('student-b')) return reply(null)
+   if (options.method === 'PUT') {
+    status = { id: 'job-' + ++next, state: 'recognizing', version: 0, added: 0, failed: 0 }
+   } else if (options.method === 'POST') {
+    const { version, rows } = JSON.parse(options.body)
+    assert.equal(status.version, version)
+    assert.equal(status.state, 'ready')
+    pending = rows
+    selections.push(rows)
+    status = { ...status, version: version + 1, state: 'adding', added: 0, failed: 0 }
+   } else if (options.method === 'DELETE') {
+    status = null
+   }
+   return reply(status)
+  },
+ }
+ return backend
+}
+
+for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} can return while recognition is running and later recover the preview`, async () => {
+ const backend = photoBackend()
+ const first = page(teacher, backend.handler, { photoStatus: backend.handler })
  await flush()
- await p.ui.importPhoto(photo());await flush()
- const upload=p.calls.find(call=>call.url.includes('/photo'))
- assert.equal(upload.url,teacher?'api/admin/vocabulary/students/student-a/notebook/photo':'/api/vocabulary/notebook/photo?studentId=student-a')
- assert.equal(upload.method,'POST');assert.ok(upload.body instanceof FormData);assert.equal(upload.body.get('file').name,'list.jpg')
- assert.equal(p.calls.filter(call=>call.method==='POST').length,1,'nothing is added before confirmation')
- let html=await p.html()
- assert.match(html,/照片里的单词/);assert.match(html,/词库已有/);assert.match(html,/请选择释义/);assert.match(html,/新词/)
- assert.match(html,/照片上是「recieve」，已按拼写改正/);assert.match(html,/已在生词本/)
- const rows=p.ui.candidates.value
- assert.deepEqual(rows.map(row=>[row.word,row.checked,row.choice]),[['apple',true,'m-apple'],['bank',true,''],['receive',true,'__submit__'],['pear',false,'m-pear']])
- assert.equal(p.ui.incompleteCount.value,1);assert.match(html,/1 个已选词还需选择释义/)
- // The choice for bank is to submit the printed definition; receive's spelling is corrected by hand too.
- rows[1].choice='__submit__';rows[2].word='receive ';fail='receive'
- await p.ui.addCandidates();await flush()
- const adds=p.calls.filter(call=>call.method==='POST'&&call.url.includes('items')).map(call=>call.body)
- assert.deepEqual(adds,[{word:'apple',meaningId:'m-apple'},{word:'bank',meaning:'河岸',partOfSpeech:'n.'},{word:'receive',meaning:'收到',partOfSpeech:'v.'}])
- assert.match(p.ui.notice.value,/已加入 2 个，1 个没有加入/)
- assert.deepEqual(p.ui.candidates.value.map(row=>[row.word,row.error]),[['receive ','词库暂时不可用，请重试'],['pear','']])
- fail='';p.ui.candidates.value[1].checked=false
- await p.ui.addCandidates();await flush()
- assert.match(p.ui.notice.value,/已加入 1 个；新词审核通过后开始学/)
- assert.deepEqual(p.ui.candidates.value.map(row=>row.word),['pear'])
- p.dispose()
-})
+ await first.ui.importPhoto(photo())
+ const upload = first.calls.find(call => call.method === 'PUT')
+ assert.equal(upload.url, teacher ? 'api/admin/vocabulary/students/student-a/notebook/photo' : '/api/vocabulary/notebook/photo?studentId=student-a')
+ assert.ok(upload.body instanceof FormData)
+ assert.equal(upload.body.get('file').name, 'list.jpg')
+ assert.match(await first.html(), /可以离开此页，回来后查看识别结果/)
+ first.dispose()
+ assert.equal(backend.status.state, 'recognizing')
+ assert.equal(first.calls.some(call => call.method === 'DELETE'), false)
 
-test('photo import refuses other files locally and shows unavailable recognition',async()=>{
- const p=page(false,(url)=>Promise.resolve(url.includes('/photo')?failure(503,'拍照导入暂时不可用，请稍后再试，或搜索单词加入'):reply({items:[]})))
+ const reopened = page(teacher, backend.handler, { photoStatus: backend.handler })
  await flush()
- await p.ui.importPhoto(photo('image/gif'));await flush()
- assert.equal(p.ui.photoError.value,'请上传一张 20 MB 以内的 JPG 或 PNG 图片')
- assert.ok(!p.calls.some(call=>call.url.includes('/photo')))
- await p.ui.importPhoto(photo());await flush()
- assert.equal(p.ui.photoError.value,'拍照导入暂时不可用，请稍后再试，或搜索单词加入');assert.equal(p.ui.photoDone.value,false)
- assert.match(await p.html(),/拍照导入暂时不可用/)
- p.dispose()
+ assert.match(await reopened.html(), /正在识别照片并核对词库/)
+ backend.recognize()
+ await reopened.ui.refreshPhoto()
+ const html = await reopened.html()
+ assert.match(html, /选择释义/)
+ assert.match(html, /照片上是「recieve」，已按拼写改正/)
+ assert.match(html, /已在生词本/)
+ assert.equal(reopened.ui.incompleteCount.value, 1)
+ assert.deepEqual(reopened.ui.candidates.value.map(row => [row.word, row.checked]), [
+  ['apple', true], ['bank', true], ['receive', true], ['pear', false],
+ ])
+ assert.equal(reopened.calls.some(call => call.method === 'PUT' || call.method === 'POST'), false)
+ reopened.dispose()
 })
 
-test('a photo without words gives an empty preview',async()=>{
- const p=page(false,(url)=>Promise.resolve(reply(url.includes('/photo')?{candidates:[]}:{items:[]})))
+for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} recovers results for a confirmed batch and can retry one failed word`, async () => {
+ const backend = photoBackend()
+ const first = page(teacher, backend.handler, { photoStatus: backend.handler })
  await flush()
- await p.ui.importPhoto(photo());await flush()
- assert.match(await p.html(),/没有从照片里识别出单词/)
- p.ui.closePhoto();assert.equal(p.ui.photoDone.value,false)
- p.dispose()
+ await first.ui.importPhoto(photo())
+ backend.recognize()
+ await first.ui.refreshPhoto()
+ first.ui.candidates.value[2].word = 'recover '
+ await first.ui.addCandidates()
+ assert.match(await first.html(), /可以离开此页，回来后查看加入结果/)
+ assert.deepEqual(backend.selections, [[
+  { key: 0, word: 'apple', meaningId: 'm-apple' },
+  { key: 2, word: 'recover', meaning: '收到', partOfSpeech: 'v.' },
+ ]])
+ first.dispose()
+ backend.finish('recover')
+ const reopened = page(teacher, backend.handler, { photoStatus: backend.handler })
+ await flush()
+ assert.match(await reopened.html(), /已加入 1 个，1 个未确认加入/)
+ assert.deepEqual(reopened.ui.candidates.value.map(row => [row.word, row.error]), [
+  ['bank', ''], ['recover', '词库暂时不可用，请重试'], ['pear', ''],
+ ])
+ reopened.ui.candidates.value[0].choice = 'm-bank'
+ await reopened.ui.addCandidates()
+ backend.finish()
+ await reopened.ui.refreshPhoto()
+ assert.deepEqual(backend.selections[1].map(row => row.key), [1, 2])
+ assert.match(await reopened.html(), /已加入 2 个/)
+ assert.deepEqual(reopened.ui.candidates.value.map(row => row.word), ['pear'])
+ reopened.dispose()
 })
 
-for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} can add complete words and finish the other meanings later`, async () => {
- const candidates = [
-  { ...preview.candidates[0], partOfSpeech: null, meaning: '' },
-  { ...preview.candidates[1], partOfSpeech: null, meaning: '', meanings: [meaning('m-bank','bank','银行'), meaning('m-riverbank','bank','河岸')] },
-  { ...preview.candidates[2], partOfSpeech: null, meaning: null },
- ]
- const p = page(teacher, (url, options) => {
-  if (url.includes('/photo')) return reply({ candidates })
-  if (options.method === 'POST') return reply(item('new'))
-  return reply({ items: [] })
- })
- const added = () => p.calls.filter(call => call.method === 'POST' && call.url.includes('/items')).map(call => call.body)
- await p.ui.importPhoto(photo())
- let html = await p.html()
- assert.match(html, /苹果；苹果树/)
- assert.match(html, /待补释义/)
- assert.match(html, /没有合适的释义，自己填写/)
- assert.match(html, /2 个已选词还需选择释义或补全内容/)
- assert.deepEqual(added(), [])
-
- await p.ui.addCandidates()
- assert.deepEqual(added(), [{ word: 'apple', meaningId: 'm-apple' }])
- const [bank, receive] = p.ui.candidates.value
- assert.equal(bank.choice, '')
- assert.equal(receive.meaning, '')
- await p.ui.addCandidates()
- assert.equal(added().length, 1)
-
- bank.choice = 'm-riverbank'
- receive.meaning = ' 收到 '
- await p.ui.addCandidates()
- assert.deepEqual(added().slice(1), [{ word: 'bank', meaningId: 'm-riverbank' }, { word: 'receive', meaning: '收到' }])
- assert.equal(p.ui.photoDone.value, false)
- p.dispose()
-})
-
-test('photo import immediately shows progress and discards a canceled preview', async () => {
- let resolvePreview, signal
- const p = page(false, (url, options) => {
-  if (!url.includes('/photo')) return reply({ items: [] })
-  signal = options.signal
-  return new Promise(resolve => { resolvePreview = resolve })
- })
- const pending = p.ui.importPhoto(photo())
- const html = await p.html()
- assert.match(html, /识别中/)
- assert.match(html, /role="status"><strong>正在识别照片并核对词库/)
- assert.match(html, /取消识别/)
- assert.match(html, /type="file"[^>]*disabled/)
- await p.ui.importPhoto(photo())
- assert.equal(p.calls.filter(call => call.url.includes('/photo')).length, 1)
-
- p.ui.closePhoto()
- assert.equal(signal.aborted, true)
- resolvePreview(reply(preview))
- await pending
- assert.equal(p.ui.photoBusy.value, false)
- assert.equal(p.ui.photoDone.value, false)
- assert.equal(p.ui.candidates.value.length, 0)
- p.dispose()
-})
-
-test('a failed recognition retries the same file and clears it after success', async () => {
+test('photo import refuses invalid files and retries a failed upload with the same file', async () => {
  let uploads = 0
- const p = page(false, url => {
-  if (!url.includes('/photo')) return reply({ items: [] })
-  return ++uploads === 1 ? failure(503, '识别服务暂时不可用') : reply(preview)
- })
+ const backend = photoBackend()
+ const p = page(false, (url, options) => {
+  if (options.method === 'PUT' && ++uploads === 1) return failure(503, '拍照导入暂时不可用')
+  return backend.handler(url, options)
+ }, { photoStatus: backend.handler })
+ await flush()
+ await p.ui.importPhoto(photo('image/gif'))
+ assert.equal(p.ui.photoError.value, '请上传一张 20 MB 以内的 JPG 或 PNG 图片')
+ assert.equal(uploads, 0)
  const file = photo()
  await p.ui.importPhoto(file)
  assert.match(await p.html(), /重试识别/)
  assert.equal(p.ui.retryPhoto.value, file)
  await p.ui.importPhoto(p.ui.retryPhoto.value)
+ backend.recognize()
+ await p.ui.refreshPhoto()
  assert.equal(uploads, 2)
  assert.equal(p.ui.retryPhoto.value, null)
- assert.equal(p.ui.photoDone.value, true)
  assert.equal(p.ui.photoError.value, '')
  p.dispose()
 })
 
-test('switching students stops an in-flight add batch and ignores its late response', async () => {
- let resolveAdd, signal
- const p = page(false, (url, options) => {
-  if (url.includes('/photo')) return reply(preview)
-  if (options.method !== 'POST') return reply({ items: [] })
-  signal = options.signal
-  return new Promise(resolve => { resolveAdd = resolve })
- })
+test('empty previews can be dismissed and only explicit cancellation clears accepted recognition', async () => {
+ const backend = photoBackend([])
+ const p = page(false, backend.handler, { photoStatus: backend.handler })
+ await flush()
  await p.ui.importPhoto(photo())
- const pending = p.ui.addCandidates()
+ assert.match(await p.html(), /取消识别/)
+ await p.ui.closePhoto()
+ assert.equal(backend.status, null)
+ assert.equal(p.ui.photoError.value, '')
+ await p.ui.importPhoto(photo())
+ backend.recognize()
+ await p.ui.refreshPhoto()
+ assert.match(await p.html(), /没有从照片里识别出单词/)
+ await p.ui.closePhoto()
+ assert.equal(p.ui.photoDone.value, false)
+ p.dispose()
+})
+
+test('a failed status read offers a retry that restores the upload control', async () => {
+ const backend = photoBackend()
+ let reads = 0
+ const p = page(false, backend.handler, { photoStatus: (url, options) =>
+  ++reads === 1 ? failure(503, '词汇服务暂时不可用') : backend.handler(url, options),
+ })
+ await flush()
+ const html = await p.html()
+ assert.match(html, /重查进度/)
+ assert.doesNotMatch(html, />关闭<\/button>/)
+ assert.equal(p.ui.photoLocked.value, true)
+ await p.ui.refreshPhoto()
+ assert.equal(p.ui.photoLocked.value, false)
+ await p.ui.importPhoto(photo())
+ assert.equal(backend.status.state, 'recognizing')
+ p.dispose()
+})
+
+test('spelling-only words awaiting a definition remain in the preview after confirmation', async () => {
+ const backend = photoBackend([
+  { ...preview.candidates[0], partOfSpeech: null, meaning: '' },
+  { ...preview.candidates[1], partOfSpeech: null, meaning: '', meanings: [meaning('m-bank','bank','银行'), meaning('m-riverbank','bank','河岸')] },
+  { ...preview.candidates[2], partOfSpeech: null, meaning: null },
+ ])
+ const p = page(false, backend.handler, { photoStatus: backend.handler })
+ await flush()
+ await p.ui.importPhoto(photo())
+ backend.recognize()
+ await p.ui.refreshPhoto()
+ const html = await p.html()
+ assert.match(html, /待补释义/)
+ assert.match(html, /没有合适的释义，自己填写/)
+ assert.match(html, /2 个已选词还需选择释义或补全内容/)
+ await p.ui.addCandidates()
+ assert.deepEqual(backend.selections[0], [{ key: 0, word: 'apple', meaningId: 'm-apple' }])
+ backend.finish()
+ await p.ui.refreshPhoto()
+ assert.deepEqual(p.ui.candidates.value.map(row => row.word), ['bank', 'receive'])
+ p.dispose()
+})
+
+test('changing students aborts the old status read and only shows the new student’s import', async () => {
+ const backend = photoBackend()
+ let resolveStatus, signal
+ const p = page(false, backend.handler, { photoStatus: (url, options) => {
+  if (url.includes('student-a') && url.includes('/photo') && !options.method) {
+   signal = options.signal
+   return new Promise(resolve => { resolveStatus = resolve })
+  }
+  return backend.handler(url, options)
+ } })
+ await flush()
  p.props.studentId = 'student-b'
  await flush()
  assert.equal(signal.aborted, true)
- resolveAdd(reply(item('old-student')))
- await pending
- assert.deepEqual(p.calls.filter(call => call.method === 'POST' && call.url.includes('/items')).map(call => call.url), [
-  '/api/vocabulary/notebook/items?studentId=student-a',
- ])
- assert.equal(p.ui.adding.value, false)
- assert.equal(p.ui.photoDone.value, false)
- assert.equal(p.ui.notice.value, '')
+ resolveStatus(reply({ id: 'old', state: 'ready', version: 0, candidates: preview.candidates }))
+ await flush()
+ assert.equal(p.ui.photo.value, null)
+ assert.equal(p.ui.candidates.value.length, 0)
  p.dispose()
 })

@@ -92,6 +92,7 @@ builder.Services.AddHttpClient("HomeworkService", client =>
 builder.Services.AddScoped<WebApi.Services.HomeworkProxyService>();
 // Verify that client-selected studentId values belong to the authenticated account.
 builder.Services.AddScoped<StudentAuthorizationService>();
+builder.Services.AddSingleton<VocabularyPhotoImportJobs>();
 
 builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
 {

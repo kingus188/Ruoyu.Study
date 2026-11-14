@@ -16,6 +16,7 @@ public sealed class VocabularyHandler : HttpMessageHandler
     public int Status { get; set; } = 200;
     public string Code { get; set; } = "VOCAB_PLAN_VERSION_CONFLICT";
     public string? Failure { get; set; }
+    public Func<HttpRequestMessage, CancellationToken, Task>? BeforeReply { get; set; }
     /// <summary>Raw multipart bodies (photo import), in order; they are not JSON.</summary>
     public List<string> Multipart { get; } = new();
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -27,6 +28,7 @@ public sealed class VocabularyHandler : HttpMessageHandler
             body = JsonNode.Parse(await request.Content.ReadAsStringAsync(ct)) as JsonObject;
         Requests.Add(new(request.RequestUri!.PathAndQuery, body, request.Headers.Authorization != null
             || request.Headers.Any(header => header.Key.Contains("Secret", StringComparison.OrdinalIgnoreCase))));
+        if (BeforeReply is { } wait) await wait(request, ct);
         if (Failure == "cancel")
         {
             Entered.TrySetResult();

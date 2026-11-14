@@ -112,7 +112,7 @@
           </nav>
           <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
           <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
-          <VocabularyNotebook v-else-if="vocabularySection === 'notebook'" :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
+          <VocabularyNotebook v-else-if="vocabularySection === 'notebook'" :key="userInfo?.userId" :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
           <VocabularyStats v-else embedded />
         </section>
       </div>

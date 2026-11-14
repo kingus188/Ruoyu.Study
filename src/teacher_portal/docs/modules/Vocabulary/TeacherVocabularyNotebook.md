@@ -14,12 +14,17 @@
 | `POST /api/admin/vocabulary/students/{studentId}/notebook/items/{itemId}/remove` | 移除任何条目 |
 | `POST /api/admin/vocabulary/students/{studentId}/notebook/items/{itemId}/resubmit` | `{word, meaning, partOfSpeech?}`: edit any rejected word of the student and submit it for review again |
 | `POST /api/admin/vocabulary/students/{studentId}/notebook/photo` | Photo import preview: multipart with exactly one `file` part, JPEG or PNG by declared type, 1 byte to 20 MB. Answers Student's `candidates`; adds nothing and keeps nothing |
+| `PUT` or `GET /api/admin/vocabulary/students/{studentId}/notebook/photo` | Start or read a background import |
+| `POST /api/admin/vocabulary/students/{studentId}/notebook/photo/{id}/confirm` | Confirm a background import batch as the verified teacher |
+| `DELETE /api/admin/vocabulary/students/{studentId}/notebook/photo/{id}` | Cancel recognition or dismiss the result |
 
 教师再次加入学生已加入的词，条目改为教师加入，学生之后不能移除。错误码 `VOCAB_NOTEBOOK_INVALID`、`VOCAB_NOTEBOOK_ITEM_NOT_FOUND`、`VOCAB_NOTEBOOK_MEANING_NOT_FOUND`、`VOCAB_STUDENT_NOT_FOUND`、`VOCAB_CATALOG_UNAVAILABLE` 保留并换成固定中文提示，其余失败为 503 `VOCAB_SERVICE_UNAVAILABLE`。
 
 For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpeech` and `meaning`; `word` and `meaning` are required. An invalid request answers 400 without calling Student. 409 `VOCAB_NOTEBOOK_ITEM_NOT_REJECTED` is kept, with the message 这个词已不需要重新提交，请刷新.
 
 For the photo, the teacher and the managed English student are verified first; then a request that is not multipart, has another part name or count, another type, or no bytes answers 400 `VOCAB_PHOTO_INVALID` without calling Student. The photo is forwarded on its own client with a 300-second timeout; nginx (the Teacher frontend's and the public gateway's `/teacher/` hop) gives this path a 300-second location. 400 `VOCAB_PHOTO_INVALID` and 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE` are kept with fixed messages. Confirmed candidates are added through the add route above, as the teacher.
+
+The asynchronous endpoints share the [import lifecycle and response contract](../../../../user_portal/docs/modules/Vocabulary/Notebook.md#recoverable-photo-imports). Each request verifies the current teacher and their access to the English student's notebook; status belongs to that teacher account and student.
 
 ## 页面
 

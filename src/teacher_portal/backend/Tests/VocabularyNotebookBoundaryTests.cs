@@ -55,6 +55,10 @@ public sealed class VocabularyNotebookBoundaryTests
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo", Photo(Jpeg, "image/jpeg"))).StatusCode).Should().Be(status);
+        ((int)(await client.PutAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo", Photo(Jpeg, "image/jpeg"))).StatusCode).Should().Be(status);
+        ((int)(await client.GetAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo")).StatusCode).Should().Be(status);
+        ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo/{Item}/confirm",
+            Json("{\"version\":0,\"rows\":[]}"))).StatusCode).Should().Be(status);
         if (scenario != "unmanaged")
             ((int)(await client.GetAsync("/api/admin/vocabulary/notebook/search?keyword=apple")).StatusCode).Should().Be(status);
         factory.Calls.Should().BeEmpty();
@@ -197,6 +201,78 @@ public sealed class VocabularyNotebookBoundaryTests
         var response = await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/photo", Photo(Jpeg, "image/jpeg"));
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         (await response.Content.ReadAsStringAsync()).Should().Contain("VOCAB_PHOTO_IMPORT_UNAVAILABLE").And.Contain("拍照导入暂时不可用").And.NotContain("secret");
+    }
+
+    [Fact]
+    public async Task PhotoConfirmationPreservesTeacherActorAndReturnsFailedRowsAsync()
+    {
+        using var factory = new Factory
+        {
+            Reply = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("/photo")
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = Json("""
+                        {"success":true,"data":{"candidates":[{"word":"apple","meanings":[]}]}}
+                        """)
+                }
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                {
+                    Content = Json("""
+                        {"success":false,"code":"VOCAB_CATALOG_UNAVAILABLE","message":"secret"}
+                        """)
+                })
+        };
+        using var client = factory.Client();
+        var route = $"/api/admin/vocabulary/students/{Student}/notebook/photo";
+        using var upload = await client.PutAsync(route, Photo(Jpeg, "image/jpeg"));
+        upload.StatusCode.Should().Be(HttpStatusCode.OK);
+        var preview = await WaitForPreviewAsync(client, route, 0);
+        var id = preview["id"]!.GetValue<string>();
+        using var confirm = await client.PostAsync($"{route}/{id}/confirm", Json("""
+            {"version":0,"rows":[{"key":0,"word":"apple","meaning":"苹果","actor":{"type":"student"}}]}
+            """));
+        confirm.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await WaitForPreviewAsync(client, route, 1);
+        result["failed"]!.GetValue<int>().Should().Be(1);
+        result["candidates"]![0]!["error"]!.GetValue<string>().Should().Be("词库暂时不可用，请重试");
+        factory.Bodies.Single()!["actor"]!.ToJsonString().Should().Be($$"""{"type":"teacher","teacherId":"{{Teacher}}"}""");
+        factory.CredentialSeen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ExplicitCancellationStopsAnAcceptedPreviewAsync()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var factory = new Factory
+        {
+            Reply = async (_, token) =>
+            {
+                entered.TrySetResult();
+                try { await Task.Delay(Timeout.Infinite, token); }
+                catch (OperationCanceledException) { canceled.TrySetResult(); throw; }
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+        };
+        using var client = factory.Client();
+        var route = $"/api/admin/vocabulary/students/{Student}/notebook/photo";
+        using var upload = await client.PutAsync(route, Photo(Jpeg, "image/jpeg"));
+        var id = JsonNode.Parse(await upload.Content.ReadAsStringAsync())!["data"]!["id"]!.GetValue<string>();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        (await client.DeleteAsync($"{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await canceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        JsonNode.Parse(await client.GetStringAsync(route))!["data"].Should().BeNull();
+    }
+
+    private static async Task<JsonNode> WaitForPreviewAsync(HttpClient client, string route, int version)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (true)
+        {
+            var photo = JsonNode.Parse(await client.GetStringAsync(route, timeout.Token))!["data"];
+            if (photo?["state"]?.GetValue<string>() == "ready" && photo["version"]?.GetValue<int>() == version) return photo;
+            await Task.Delay(20, timeout.Token);
+        }
     }
 
     private sealed class Factory : WebApplicationFactory<Program>
