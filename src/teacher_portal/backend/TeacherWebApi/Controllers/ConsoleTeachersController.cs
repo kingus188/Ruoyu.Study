@@ -32,7 +32,7 @@ public sealed class ConsoleTeachersController(
         var size = pageSize is > 0 ? Math.Min(pageSize.Value, 100) : 20;
         var (items, total) = teachers.GetTeachersPage(Blank(keyword), subject, current, size);
 
-        // Names and phones the teacher record lacks come from SignaCore, as Ruoyu.Admin showed them.
+        // Names and phones the teacher record lacks come from SignaCore.
         var ids = items.Where(t => !string.IsNullOrEmpty(t.UserId)).Select(t => t.UserId!).Distinct().ToList();
         var accounts = (await identity.GetManyAsync(ids, ct) ?? [])
             .GroupBy(a => a.UserId, StringComparer.OrdinalIgnoreCase)

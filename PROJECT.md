@@ -21,7 +21,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排、独立日常背单词设置与学生听课文日历；SignaCore 管理员管理端 `/teacher/console/`（ADR-0030：教师、错题与登录页激励语管理） | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中）；SignaCore 管理员管理端 `/assistant/console/`（ADR-0030：助教与登录页激励语管理） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户、开放学科、上传记录与登录页激励语） | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Emenda、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户、开放学科、上传记录与登录页激励语） | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
 
@@ -164,7 +164,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 3000 | Grafana | HTTP | 对外（admin/admin） |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
 | 15443 | 独立测试Identity TLS入口（可选） | HTTPS | 固定反代5002；[配置与边界](docs/deploy-test/OIDC-TLS.md) |
-| 15444 | 独立测试Admin TLS入口（可选，Ruoyu.Admin 停用后无上游） | HTTPS | 固定反代5020；同上 |
 
 ## 服务间通信矩阵
 
@@ -220,7 +219,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 
 StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为外部仓库 Doctheca（原 DocLibrary，ADR-0012）签发 scoped API key；Doctheca 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。Emenda（原 Mistake，ADR-0031）的可选版面检测能力直接消费同一部署的专用非归档 layout 端点（ADR-0023）：`Mistake:Layout:Enabled` 默认关闭，启用需配置 `Mistake:Layout:BaseUrl` 与部署密钥中的 scoped `Mistake:Layout:ApiKey`（专用 `ruoyu-study-layout` 客户端，仅 `layout:detect`；配置键不变，注入 Emenda 容器）；关闭时零请求、既有处理不变。
 
-Ruoyu.Admin 已按 ADR-0030 停用：`docs/deploy-test/scripts/rebuild-and-test.sh` 不再启动它，只删除旧部署遗留的 `ruoyu-admin` 容器，也不再供给 `ruoyu_admin` 数据库（既有库不删除）；`register-apps.sh` 不再校验或交接其 `ADMIN` 应用。
+Deployments upgrading from before ADR-0030 or ADR-0031 must stop the retired containers before running the current deployment script. See the [upgrade instructions](docs/deploy-test/README.md#upgrading-from-the-retired-services).
 
 Lexarbor 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/lexarbor`；容器名 `lexarbor`，宿主机端口 5008 → 容器 5008，`/app/data` 绑定挂载自持 SQLite 与 Data Protection 根密钥）。本仓库不构建该镜像；`docs/deploy-test/scripts/rebuild-and-test.sh` 默认拉取 `:latest` 并启动它（`LEXARBOR_IMAGE` 可固定版本），镜像不可用或健康检查失败时降级为警告，不阻断其他服务；`docs/deploy-test/scripts/register-apps.sh` 负责在 Identity 注册其 `LEXARBOR` 应用（Confidential Code 客户端、PerApplication 受众）并签发 `IDENTITY_APP_ID_LEXARBOR` / `IDENTITY_APP_SECRET_LEXARBOR`。首次部署后由 SignaCore 引导管理员登录其管理端导入词书；生产部署必须使用 HTTPS 回调（见 `docs/deploy-test/README.md`）。
 

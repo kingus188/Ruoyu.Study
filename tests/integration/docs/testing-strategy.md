@@ -42,8 +42,7 @@ export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04：Us
 export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
 export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
-export E2E_TEACHER_PHONE='...'
-bash tests/e2e/run.sh
+bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 管理端凭据不使用密码环境变量：先在 `E2E_CONSOLE_URL` 的 `/console/` 完成 SignaCore 管理员登录并按 [`tests/e2e/README.md`](../../../tests/e2e/README.md) 导出受限会话夹具。

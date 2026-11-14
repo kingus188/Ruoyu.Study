@@ -2,7 +2,7 @@
 
 ## 目的与范围
 
-学生在 User Portal 的“错题”页中查看已确认的错题列表和详情，并删除尚未确认的错题。端点由 User Portal 本地 `MistakeController` 提供，不属于共享库；请求与响应示例见 [User Portal API — 错题相关 API](../../api.md#错题相关-api)。
+学生在 User Portal 的“错题”页中查看已确认的错题列表和详情，并删除尚未确认的错题。端点由 User Portal 本地 `MistakeController` 提供，不属于共享库；下游错题服务由外部仓库 [Emenda](https://github.com/philfanzhou/Emenda) 提供（ADR-0031，18 个业务端点 wire 合同不变），本 Portal 经 `MistakeService:Url` + `MistakeService:ApiKey` 调用。请求与响应示例见 [User Portal API — 错题相关 API](../../api.md#错题相关-api)。
 
 不在本能力范围内：错题创建（由 Student 识别流程或教师补录产生）、错题审核（Teacher Portal，见 [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)）、错题练习和根因分析。
 

@@ -14,7 +14,7 @@ class ServiceIdentityMounts(unittest.TestCase):
     def test_compatibility_public_only_and_fail_before_container_mutation(self):
         with tempfile.TemporaryDirectory(prefix='ruoyu-auth-mounts-') as temporary:
             directory=pathlib.Path(temporary); log=directory/'calls.jsonl'
-            fake=directory/'docker';fake.write_text('#!/usr/bin/env python3\nimport json,os,sys\nwith open(os.environ["DOCKER_CALL_LOG"],"a") as log: log.write(json.dumps(os.argv[1:])+"\\n")\n');fake.chmod(0o700)
+            fake=directory/'docker';fake.write_text('#!/usr/bin/env python3\nimport json,os,sys\nwith open(os.environ["DOCKER_CALL_LOG"],"a") as log: log.write(json.dumps(sys.argv[1:])+"\\n")\n');fake.chmod(0o700)
             env_file=directory/'auth.env';env_file.write_text('NonSecretPath=/run/key.pem\n');env_file.chmod(0o600)
             public=directory/'public';public.mkdir();(public/'key.pem').write_text('public-file-canary')
             def run(variables):

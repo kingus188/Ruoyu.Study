@@ -133,7 +133,7 @@ assistant.html#/me              助教端 · 我的
 | 打卡进度：逐学生完成率、日历、当天照片 | 打卡进度 |
 | 日常背单词：学生卡片内展开打卡月历，卡片上“管理”打开学生弹窗；每名学生一个弹窗，分生词本（搜索加词、审核中 / 已学 / 老师加入标记、移除; a rejected word shows 未通过 and the reason and can be edited and resubmitted; a revised word shows 审核时已修改, 原来填写 and the note or a generic line）与学习设置（平时只列在学的书，点“调整单元”才展开该书单元，点“＋ 添加词书 / 换书”才出现书名搜索、筛选与只显示书名的书单；每组词数；没有只复习选项），学习设置里可撤销指派交还学生管理，没有结束 | 日常 · 全班看板与学生弹窗 |
 | 日常听课文：逐日有效时长、严格超过 10 分钟打卡、逐遍明细；教师只读 | 日常 · 全班看板与学生详情 |
-| 管理员端点（教师/科目/身份管理）属于外部 `Ruoyu.Admin` | **不放入教师端** |
+| Teacher administration is provided by the Teacher Portal console | **不放入教师端** |
 
 **明确不做**：AI 置信度、批量审核、通知中心、虚构的“今日已审”统计、班级均分、每份普通作业的虚假提交进度、管理员管理页。
 

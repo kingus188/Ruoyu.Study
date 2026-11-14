@@ -179,13 +179,9 @@ bash src/user_portal/start-api.sh &
 bash src/assistant_portal/start-api.sh &
 ```
 
-Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用，测试环境不再部署它：`rebuild-and-test.sh` 不再启动 `ruoyu-admin`（若旧部署留有该容器，Phase 1 会将其删除），也不再创建 `ruoyu_admin` 数据库（既有库不删除，去留由运维决定）。管理功能改由各 Portal 的管理端提供（`/console/`、`/teacher/console/`、`/assistant/console/`），E2E 的管理员通道是 User Portal 管理端（见 `tests/e2e/README.md`）。
-
 Lexarbor（原 Vocabulary，外部依赖，IKKT4R）同样不在本仓库构建：`rebuild-and-test.sh` 的 3.2b 节默认拉取 `ghcr.io/philfanzhou/lexarbor:latest` 并启动（`LEXARBOR_IMAGE` 可固定版本；容器名 `lexarbor`，5008 → 5008，数据目录 `data/lexarbor` owner-only 挂载）。镜像不可用或 `/health/ready` 失败只告警不阻断其他服务。其 `LEXARBOR` SignaCore 应用由 `register-apps.sh` 注册/校验（Confidential Code 客户端、PerApplication 受众、精确私网 HTTP 回调）；首次部署后经 SignaCore 托管登录其管理端导入词书，生产部署必须改用 HTTPS 回调——详见 [`README.md`](./README.md) 的「Lexarbor 部署」。
 
-> ✅ **N2 已修复**（历史记录，Ruoyu.Admin 已停用）：原 `admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`。
-
-> ✅ **N3 已修复**（历史记录，Ruoyu.Admin 已停用）：原 `Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
+> 历史上 Admin Portal 的 N2/N3 修复记录已随 Ruoyu.Admin 停用（ADR-0030）清理，见 [03-known-issues.md](./03-known-issues.md)。
 
 ### 3.4 注册并校验 Portal 与 DocLibrary App
 
@@ -294,9 +290,9 @@ curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 
 ## 5. 联调测试
 
-### 5.1 推荐：一键脚本（已包含此步）
+### 5.1 After deploying
 
-如果用了 2.1 的 `rebuild-and-test.sh`，服务已完成重建和启动；配置 E2E 账号后运行 `bash tests/e2e/run.sh`，再跳到 [第 6 节](#6-关键概念与陷阱速查)。
+After `rebuild-and-test.sh` starts the services, select a case using the [E2E guide](../../tests/e2e/README.md).
 
 ### 5.2 手动执行测试
 
@@ -304,12 +300,12 @@ curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
-bash tests/e2e/run.sh
+bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 测试用例规格详见 [02-test-cases.md](./02-test-cases.md)。
 
-脚本会依次执行 `tests/e2e/cases/` 下的四个业务 case：单图审核通过、审核退回、多图审核和 Admin 绑定学生。健康检查属于部署验证，不与业务 E2E 混合；执行结果和失败日志由 Agent 汇总。
+Select the textbook audio case separately with its [owned deployment fixture](./TextbookAudio.md).
 
 ---
 
@@ -385,8 +381,6 @@ curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 
 | # | 问题 | 修复状态 |
 |---|------|---------|
-| N2 | Admin Portal start.sh 用错配置键名 | ✅ 已代码修复（`StudentGrpcService__Address`→`StudentService__Url`）；Ruoyu.Admin 已停用 |
-| N3 | Admin Portal OssAuditRecords 表缺失 | ✅ 已代码修复（Program.cs 补全 switch case）；Ruoyu.Admin 已停用 |
 | N4 | Docker Root Dir 不在 /mnt/data1 | 未修复（运维项） |
 | N5 | Identity 需 AutoMigrate=true | ✅ 已代码修复（start.sh 默认 true） |
 | N6 | Homework/DocLibrary 表未自动创建 | ✅ 已代码修复（DatabaseInitializer 拓扑排序） |

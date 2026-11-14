@@ -19,7 +19,6 @@ namespace TeacherWebApi.Controllers;
 public sealed class ConsoleMistakesController(
     ConsoleMistakeAdminClient mistakes,
     ConsoleStudentDirectory students,
-    AdminConsoleAccessToken accessToken,
     ILogger<ConsoleMistakesController> logger) : ControllerBase
 {
     private const int StudentNameConcurrency = 6;
@@ -98,10 +97,6 @@ public sealed class ConsoleMistakesController(
 
     private async Task<ObjectResult> Run(Func<Task<ObjectResult>> action)
     {
-        // The console session must still carry a live administrator access token; it is no
-        // longer forwarded to Emenda, which authenticates the Portal by API key (ADR-0031).
-        var token = await accessToken.GetAsync(HttpContext);
-        if (token is null) return AdminConsoleResults.Fail(401, "unauthorized", "登录已过期，请重新登录");
         try
         {
             return await action();

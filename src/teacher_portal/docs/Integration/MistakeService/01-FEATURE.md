@@ -1,8 +1,10 @@
 # Mistake Service 集成 (MistakeService)
 
+> 错题服务由外部仓库 [Emenda](https://github.com/philfanzhou/Emenda) 提供（原仓内 Mistake 服务已按 ADR-0031 退役；standalone 产品模式，18 个业务端点 wire 合同不变）。本 Portal 经共享 `MistakeBff.HttpClients` 调用，凭据为 `MistakeService:ApiKey`。
+
 ## 核心用户故事
 
-> 作为 Teacher Portal，我需要与 Mistake Service 交互以查询和审核错题条目。
+> 作为 Teacher Portal，我需要与错题服务（Emenda）交互以查询和审核错题条目。
 
 ## 集成点清单
 
@@ -28,7 +30,8 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| MistakeService:Url | HTTP 地址（默认 localhost:5007） |
+| MistakeService:Url | HTTP 地址（默认 localhost:5007，指向 Emenda 容器） |
+| MistakeService:ApiKey | Emenda per-caller 凭据；非空时每个请求附加 `X-Emenda-Api-Key`（ADR-0031） |
 
 ## 文档索引
 

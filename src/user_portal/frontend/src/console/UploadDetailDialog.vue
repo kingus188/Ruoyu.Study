@@ -239,7 +239,6 @@ function assign() {
       `${base()}/assign`,
       {
         contentRevision: groupsRevision ?? current.contentRevision,
-        // The same request keys on a retry let Mistake recognise groups it already created.
         groups: sending.map(g => ({ requestKey: g.requestKey, subject: g.subject, grade: g.grade, imageIndices: g.imageIndices, comments: g.comments || null })),
       })
     for (const outcome of result.groups) {

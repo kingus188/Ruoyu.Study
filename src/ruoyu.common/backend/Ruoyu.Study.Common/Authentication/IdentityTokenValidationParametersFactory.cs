@@ -8,8 +8,7 @@ public static class IdentityTokenValidationParametersFactory
         IdentityAuthenticationOptions options,
         IEnumerable<SecurityKey>? signingKeys = null,
         string? nameClaimType = null,
-        string? roleClaimType = null,
-        string? audienceOverride = null)
+        string? roleClaimType = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -28,12 +27,7 @@ public static class IdentityTokenValidationParametersFactory
                     : throw new SecurityTokenInvalidIssuerException(
                         "Token issuer is not trusted by IdentityService:Issuer or AdditionalValidIssuers."),
             ValidateAudience = true,
-            // A non-null override replaces the configured audience with an
-            // exact-match requirement; an empty override combined with
-            // ValidateAudience=true rejects every token (fail closed).
-            ValidAudience = audienceOverride is null
-                ? options.Audience
-                : audienceOverride.Trim(),
+            ValidAudience = options.Audience,
             ValidateLifetime = true,
             RequireExpirationTime = true,
             ClockSkew = TimeSpan.FromSeconds(options.ClockSkewSeconds)

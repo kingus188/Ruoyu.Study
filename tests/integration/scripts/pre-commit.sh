@@ -42,7 +42,7 @@ print_usage() {
     echo "示例:"
     echo "  $0                                          运行所有检查"
     echo "  $0 --skip-docker --skip-e2e                 编译 + UT（约 2 分钟）"
-    echo "  $0 --skip-docker --skip-e2e --skip-integration  常规必跑测试（含 Mistake provider）"
+    echo "  $0 --skip-docker --skip-e2e --skip-integration  常规必跑测试"
     echo "  $0 --docs-only                               仅文档治理检查"
 }
 
@@ -145,14 +145,6 @@ if ! python3 -m unittest tests.e2e.test_admin_session; then
     FAILED_STAGE="阶段 0: 管理端 E2E transport"
     FAILED_ERROR="本地管理端 session/CSRF transport 安全回归失败"
     FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.e2e.test_admin_session")
-    exit 1
-fi
-
-# Worker consumer regressions use only random loopback HTTP, no login environment.
-if ! python3 -m unittest tests.e2e.test_worker; then
-    FAILED_STAGE="阶段 0: Worker E2E consumer"
-    FAILED_ERROR="本地 Worker 结果确认和历史保护回归失败"
-    FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.e2e.test_worker")
     exit 1
 fi
 
@@ -492,8 +484,8 @@ if [ "$SKIP_E2E" = true ]; then
     echo "⏭️  已跳过 (使用 --skip-e2e)"
 else
     echo ""
-    if [ -z "${E2E_BASE_URL:-}" ] && [ -z "${E2E_WORKER_IDENTITY_FILE:-}" ]; then
-        echo "⏭️  未设置 E2E_BASE_URL，跳过远程生产同构环境 E2E"
+    if [ "${E2E_INCLUDE_ADMIN_CASE:-false}" != true ]; then
+        echo "⏭️  Set E2E_INCLUDE_ADMIN_CASE=true to run the deployed User Portal console case."
         echo "   需要运行时请先按 tests/e2e/README.md 配置凭据和地址"
     elif [ -f "tests/e2e/run.sh" ]; then
         echo "步骤 4.1: 运行生产同构环境 E2E..."
@@ -504,7 +496,7 @@ else
             FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
             FAILED_SUGGESTIONS+=("查看 E2E case 输出，并确认测试环境服务和测试账户可用")
-            FAILED_SUGGESTIONS+=("Worker 01–03 使用仓外 E2E_WORKER_IDENTITY_FILE；可选 case04 才需要管理端会话和手机")
+            FAILED_SUGGESTIONS+=("Configure the User Portal console session and test student account as described in tests/e2e/README.md.")
             exit 1
         fi
     else

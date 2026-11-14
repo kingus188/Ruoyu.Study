@@ -9,30 +9,17 @@
 ## 当前系统位置
 
 ```text
-user_portal ------\
-teacher_portal -----> ruoyu.student -----> ruoyu.mistake
-                       |       |                |
-                        |       |                v
-                        |       |          PostgreSQL
-                        |       |
-                        |       +-------> ruoyu.homework
-                        |                |
-                        v                v
-                  PostgreSQL        PostgreSQL
-                        |
-                        v
-                   OSS / SeaweedFS
-                        |
-                        v
-                    VL Provider
+Portals  ──────► Student ──► PostgreSQL
+Emenda   ──────►    │
+Homework ──────►    └──────► SeaweedFS
 ```
 
 ## 上游调用方
 
 ### user_portal
 
-- 通过 `StudentManagementGrpcService` 查询当前 Identity 账户关联的学生列表
-- 通过 `StudentLearningGrpcService` 创建图片上传记录、查询上传记录、触发学生侧上传链路
+- 通过 Student HTTP API 查询当前 Identity 账户关联的学生列表
+- 通过 Student HTTP API 创建图片上传记录、查询上传记录、触发学生侧上传链路
 - 典型用途：
   - 登录后获取可切换学生
   - 学生上传图片
@@ -40,8 +27,8 @@ teacher_portal -----> ruoyu.student -----> ruoyu.mistake
 
 ### teacher_portal
 
-- 通过 `StudentManagementGrpcService` 获取教师可操作学生上下文
-- 通过 `StudentLearningGrpcService` 获取与错题处理相关的学生侧上传信息
+- 通过 Student HTTP API 获取教师可操作学生上下文
+- 通过 Student HTTP API 获取与错题处理相关的学生侧上传信息
 - 典型用途：
   - 登录后确定当前教师可见的学生
   - 错题审核链路中回看上传来源
@@ -55,35 +42,19 @@ teacher_portal -----> ruoyu.student -----> ruoyu.mistake
   - 查看上传记录
   - 管理开放学科
 
-## 下游依赖
+### Emenda
 
-### ruoyu.mistake
+Emenda polls classified Student uploads and reports processed image paths using the service identity in [ADR-0014](../../../../../docs/adr/0014-mistake-student-local-service-identity.md). Emenda owns the mistake items and visual analysis. See the [Student integration contract](../Integration/Mistake/README.md).
 
-> 注：`ruoyu.mistake` 已迁出为外部仓库 [Emenda](https://github.com/philfanzhou/Emenda)（[ADR-0031](../../../../../docs/adr/0031-retire-mistake-to-emenda.md)）；Mistake Learning 上下文由该仓库维护，Student 侧代码不变。以下描述保持原文。
+### Homework
 
-- `ruoyu.student` 在 VL 分析或上传分组完成后，会调用 `ruoyu.mistake` 的 `SubmitMistakeUpload`
-- 作用：把学生上传图片按组提交给错题服务创建 `mistake_item`
+Homework calls Student for assignment image cleanup.
 
-### ruoyu.homework
-
-- `ruoyu.student` 在上传分组完成后，可通过 `GrpcUploadDispatcher` 分发到 `ruoyu.homework`
-- 作用：把图片分组结果提交给作业服务创建作业条目
-- 分发失败不阻断错题提交链路
+## Storage
 
 ### OSS / SeaweedFS
 
-- `ruoyu.student` 通过 `IOssService` 管理学生上传图片
-- 作用：
-  - 保存上传图片
-  - 读取图片供 VL 分析
-  - 删除或迁移图片
-
-### VL Provider
-
-- `ruoyu.student` 的上传分析链路会调用 VL 模型提供方
-- 当前职责：
-  - 对图片做分组（建议不超过 9 张，为 VL 分析能力边界）
-  - 给出学科、年级等辅助判断
+Student stores uploaded images and serves access to them through the Student API.
 
 ### PostgreSQL
 

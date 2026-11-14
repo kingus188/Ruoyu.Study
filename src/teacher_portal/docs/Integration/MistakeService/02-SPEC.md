@@ -1,55 +1,55 @@
 # Mistake Service 集成 — 详细规格
 
-## GetPendingReviewUploads (gRPC)
+## GetPendingReviewUploads (HTTP)
 
 - **请求**：subjects[] (int)
 - **响应**：uploads[] (sourceUploadId, studentId, subject, grade, pendingCount)
 - **失败**：502 Bad Gateway
 
-## GetMistakeItemsByUpload (gRPC)
+## GetMistakeItemsByUpload (HTTP)
 
 - **请求**：sourceUploadId (string)
 - **响应**：items[] (id, studentId, subject, grade, reviewStatus, type, sourceRegions[], createdAt)
 - **失败**：502 Bad Gateway
 
-## GetMistakeItem (gRPC)
+## GetMistakeItem (HTTP)
 
 - **请求**：id (string)
 - **响应**：MistakeItemDto
 - **失败**：502 Bad Gateway
 
-## GetMistakeItemList (gRPC)
+## GetMistakeItemList (HTTP)
 
 - **请求**：studentId (string), reviewStatus (int), subject (int), grade (int), page (int), size (int)
 - **响应**：MistakeItemPageResult (items[], pageMeta.totalCount)
 - **失败**：502 Bad Gateway
-- **说明**：支持分页查询，参考 userportal 实现方式，使用 gRPC 原生分页
+- **说明**：支持分页查询，参考 userportal 实现方式，分页参数与共享 HTTP 合同一致
 
-## ReviewMistakeItem (gRPC)
+## ReviewMistakeItem (HTTP)
 
 - **请求**：id, reviewStatus (2=确认/3=退回), reviewerId, reviewComment, subject, grade
 - **响应**：success, sourceUploadId, studentId, removedImagePaths[]
 - **失败**：记录为失败 ID，继续处理
 
-## DeleteMistakeItem (gRPC)
+## DeleteMistakeItem (HTTP)
 
 - **请求**：id (string)
 - **响应**：success (bool)
 - **失败**：502 Bad Gateway
 
-## AddMistakeItem (gRPC)
+## AddMistakeItem (HTTP)
 
 - **请求**：studentId, subject, grade, sourceUploadId, sourceRegions[]
 - **响应**：success, id
 - **失败**：502 Bad Gateway
 
-## CompleteUploadReview (gRPC)
+## CompleteUploadReview (HTTP)
 
 - **请求**：sourceUploadId, reviewerId
 - **响应**：success, studentId, removedImagePaths[]
 - **失败**：502 Bad Gateway
 
-## ReanalyzeMistakeItem (gRPC, 异步 Job)
+## ReanalyzeMistakeItem (HTTP, 异步 Job)
 
 - **请求**：id (string), reviewerId (string), studentId (string), teacherDescription (string, optional)
 - **响应**：success (bool), errorMessage (string), **jobId (string)**
@@ -75,7 +75,7 @@
   - 写 ProcessLog（Action=Reanalyzed=7），details JSON 必含 `job_id`
   - 详见 Mistake 服务侧 ReanalyzeMistakeItem 文档（现随服务位于外部仓库 Emenda，ADR-0031）
 
-## GetReanalyzeJobs (gRPC, 批量状态查询)
+## GetReanalyzeJobs (HTTP, 批量状态查询)
 
 - **请求**：jobIds[] (string, 1-100 个)
 - **响应**：success (bool), errorMessage (string), jobs[] (ReanalyzeJobDto)
@@ -85,7 +85,7 @@
 - **鉴权**：仅返回 `ReviewerId == 调用方 JWT.sub` 的 Job（其他教师的 Job 静默过滤）
 - **失败**：502 Bad Gateway
 
-## GetActiveReanalyzeJobs (gRPC, 教师活跃 Job)
+## GetActiveReanalyzeJobs (HTTP, 教师活跃 Job)
 
 - **请求**：无参数
 - **响应**：success (bool), errorMessage (string), jobs[] (ReanalyzeJobDto)
@@ -104,7 +104,7 @@
 
 - **需求**：支持查询所有记录，而不是只显示前10条
 - **实现**：
-  - 后端参考 userportal 的实现方式，使用 gRPC 原生分页功能
+  - 后端参考 userportal 的实现方式，分页参数与共享 HTTP 合同一致功能
   - 前端增加每页显示数量选项（10/20/50）
   - 前端显示分页控件，支持翻页
 - **理由**：原实现只显示前10条，无法查看所有记录

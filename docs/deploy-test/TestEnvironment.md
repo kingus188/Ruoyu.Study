@@ -35,10 +35,10 @@
 │  ├─ ruoyu-loki          (loki, 可选)                       │
 │  └─ ruoyu-grafana       (grafana, 可选)                    │
 │                                                         │
-│  微服务 (gRPC)                                           │
+│  HTTP services                                           │
 │  ├─ signacore           (Identity API + bootstrap/admin SPA)│
 │  ├─ ruoyu-student       (ruoyu.study.student)              │
-│  ├─ ruoyu-mistake       (ruoyu.study.mistake)              │
+│  ├─ emenda              (external image)              │
 │  ├─ ruoyu-homework      (ruoyu.study.homework)             │
 │  └─ ruoyu-doclibrary    (ruoyu.doclibrary)                 │
 │                                                         │
@@ -106,15 +106,14 @@ cd Ruoyu.Study/script/env-script
 cd Ruoyu.Study/script/build-script
 
 # 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序；DocLibrary 已迁出为外部 Doctheca，ADR-0012，不再由本仓库构建）：
-#     03-student → 04-mistake
-#     → 05-homework
+#     03-student → 05-homework
 #     → 20/21-teacher-portal
 #     → 30/31-user-portal → 40/41-assistant-portal
 sudo bash 00-all.build.sh
 ```
 
 > 查看构建脚本全览：`ls script/build-script/[0-9]*-*.build.sh`
-> Admin Portal 曾于 [ADR-0010](../adr/0010-extract-ruoyu-admin.md) 迁出为独立仓库 Ruoyu.Admin，现已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：测试环境不再部署 `ruoyu-admin`（宿主端口 5020 不再使用），管理功能由各 Portal 的管理端提供。
+> Each Portal hosts its own administration console. The deployment script starts Emenda from its external image. See the [deployment guide](./README.md#upgrading-from-the-retired-services) for upgrades.
 > SignaCore 由独立仓库维护；Ruoyu 部署流程使用 `SIGNACORE_IMAGE` 指定满足可编辑 bootstrap 契约的镜像并解析实际 image ID。生产应固定版本或 digest；本地联调可先在 SignaCore 仓库构建 `signacore:latest`。
 
 ### 3.4 验证服务健康

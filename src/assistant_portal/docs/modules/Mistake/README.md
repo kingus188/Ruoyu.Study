@@ -1,6 +1,6 @@
 # Mistake 模块（助教侧）
 
-> 共享逻辑文档（端点清单、设计、UT 策略）见 [ruoyu.common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)。本文档只记录助教侧特有逻辑。
+> 共享逻辑文档（端点清单、设计、UT 策略）见 [ruoyu.common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)。本文档只记录助教侧特有逻辑。错题服务由外部仓库 [Emenda](https://github.com/philfanzhou/Emenda) 提供（ADR-0031）；本 Portal 经共享 BFF 库调用，凭据为 `MistakeService:ApiKey`。
 
 ## 助教侧职责
 
@@ -40,21 +40,6 @@
 | 上传记录 | `uploads` | 管理已上传记录（追加/删除/重提） | `/api/pending/list` + `/api/pending/batch-status` + `/api/upload-record/*` |
 | 待审核 | `pending` | 助教审核错题（复用教师端 ReviewDetail） | `/api/mistake/pending-items` + 11 个审核端点 |
 | 错题本 | `mistake` | 查看已审核错题（复用教师端 RecordDetail + AI 重新分析） | `/api/mistake/list` + `/api/mistake/{id}` + reanalyze |
-
-## 实现状态
-
-- [x] 共享库创建（MistakeReviewBff.Shared + MistakeUploadBff.Shared + GrpcClients）
-- [x] teacher_portal 重构（移除 MistakeController，引用 MistakeReviewBff.Shared）
-- [x] user_portal 重构（移除 ImageController + UploadRecordController，引用 MistakeUploadBff.Shared）
-- [x] assistant_portal 后端集成（引用两个共享库，实现 AssistantSubjectResolver）
-- [x] assistant_portal AuthController（6 端点）
-- [x] assistant_portal AdminController（13 端点）
-- [x] assistant_portal 前端 - 上传 tab（UploadZone + 学生选择器）
-- [x] assistant_portal 前端 - 上传记录 tab（共享 UploadRecordDetail.vue）
-- [x] assistant_portal 前端 - AI 重分析 studentId 来源统一（useStudentContext）
-- [x] assistant_portal 前端 - 列表查询传 studentId（useStudentContext + 空学生 ID 提示）
-- [x] assistant_portal 前端 - 待审核 tab（复用教师端 ReviewDetail）
-- [x] assistant_portal 前端 - 错题本 tab（复用教师端 RecordDetail + AI 重新分析）
 
 ## 不实现的端点
 

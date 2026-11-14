@@ -1,26 +1,12 @@
 namespace Ruoyu.Study.Common.Database;
 
 /// <summary>
-/// The retired StorageReferences v1 snapshot table (ADR-0030 step 4). Kept only so the historical
-/// <c>AddStorageReferenceSnapshots</c> migrations, their reversal and Mistake's exact schema check
-/// for versions that still had the table keep working; nothing reads or writes the table any more.
+/// SQL for historical Student migrations and Student and Homework startup cleanup
+/// of the retired StorageReferences v1 snapshot table (ADR-0030 step 4).
 /// </summary>
 public static class RetiredStorageReferenceSchema
 {
-    public const string Table = "storage_reference_snapshot";
-
-    public static readonly string[] Columns = [
-        "storage_reference_snapshot|snapshot_id|uuid|N", "storage_reference_snapshot|requester|text|N",
-        "storage_reference_snapshot|provider|text|N", "storage_reference_snapshot|version|text|N",
-        "storage_reference_snapshot|created_at|timestamp with time zone|N", "storage_reference_snapshot|expires_at|timestamp with time zone|N",
-        "storage_reference_snapshot|coverage|text|N", "storage_reference_snapshot|keys|jsonb|N",
-        "storage_reference_snapshot|entry_count|integer|N", "storage_reference_snapshot|sha256|text|N"];
-    public static readonly string[] Indexes = ["PK_storage_reference_snapshot|storage_reference_snapshot|snapshot_id|U", "IX_storage_reference_snapshot_expiry|storage_reference_snapshot|expires_at|N"];
-    public static readonly string[] Constraints = ["PK_storage_reference_snapshot|p|snapshot_id|-|-|-|V"];
-    public static readonly string[] Triggers = [
-        "storage_reference_snapshot|trg_reference_snapshot|27|guard_storage_reference_snapshot|False|False",
-        "storage_reference_snapshot|trg_reference_snapshot_truncate|34|guard_storage_reference_snapshot|False|False"];
-    public const string GuardBody = """
+    private const string GuardBody = """
         BEGIN
           IF TG_OP='DELETE' AND OLD.expires_at <= clock_timestamp() THEN RETURN OLD; END IF;
           RAISE EXCEPTION 'reference_snapshot_immutable';

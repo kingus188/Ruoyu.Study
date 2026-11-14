@@ -5,7 +5,7 @@ date: 2026-11-06
 
 # ADR-0030: Portals host their own administration; retire Ruoyu.Admin and Storage Audit
 
-> Mistake 的提供方自 [ADR-0031](./0031-retire-mistake-to-emenda.md) 起为外部仓库 Emenda；Teacher Portal 管理端仍经本仓库 BFF 管理错题。
+> [ADR-0031](./0031-retire-mistake-to-emenda.md) supersedes the Mistake-specific authentication and assignment steps below. The Portals authorize administrators through their console sessions and call Emenda with a Portal API key. Emenda Standalone accepts the path-based upload form.
 
 - Status: Accepted (maintainer decision of 2026-11-06; the target design, implemented step by step as described in "Migration order"). Steps 1–4 are implemented in this repository (2026-11-07). Still open outside it: disabling or deleting the existing SignaCore `ADMIN` registration on deployed hosts, and archiving the Ruoyu.Admin repository.
 - Scope: User Portal, Teacher Portal, Assistant Portal, Learner, Mistake Learning, Homework, Storage Audit, the external Ruoyu.Admin and SignaCore

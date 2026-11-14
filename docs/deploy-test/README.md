@@ -17,7 +17,7 @@
 |------|------|
 | `DEPLOY-AND-TEST.md` | 部署和测试环境操作入口 |
 | `TEST-PLAN.md` | 验收范围和通过条件 |
-| [OIDC-TLS.md](./OIDC-TLS.md) | Identity/Admin 独立受信TLS入口与生命周期 |
+| [OIDC-TLS.md](./OIDC-TLS.md) | Isolated Identity TLS ingress and lifecycle |
 | [IsolatedOidcProvider.md](./IsolatedOidcProvider.md) | 固定真实 SignaCore/PG15、官方安装与 HTTPS Code/S256 验证环境 |
 | [TextbookAudio.md](./TextbookAudio.md) | 教材录音（Doctheca，ADR-0021）：版本与升级顺序、同源转发与代理/日志要求、Doctheca 管理端导入到学生“听课文”播放的真实验收用例及存储故障辅助 |
 | `TestEnvironment.md` | 环境拓扑、端口和账号约定 |
@@ -51,6 +51,8 @@ export ASSISTANT_CALLBACK_URL=https://assistant.test.ruoyu.study/api/auth/callba
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
 export LEXARBOR_REDIRECT_URIS='http://192.168.55.10:5008/admin/auth/callback'
 export LEXARBOR_POST_LOGOUT_URIS='http://192.168.55.10:5008/admin/auth/logout/return'
+export EMENDA_REDIRECT_URIS='http://192.168.55.10:5007/admin/auth/oidc/callback'
+export EMENDA_ADMIN_REDIRECT_URI="$EMENDA_REDIRECT_URIS"
 # User Portal 管理端（ADR-0030，可选）：独立的 Confidential Code 客户端；不设置则跳过注册，
 # 管理端登录显示“尚未配置”。回调必须是 User Web 对外地址下的 /api/console/auth/callback。
 # export USER_CONSOLE_REDIRECT_URIS='http://192.168.55.10/api/console/auth/callback'
@@ -74,6 +76,8 @@ export IDENTITY_APP_ID_DOCLIBRARY='...'
 export IDENTITY_APP_SECRET_DOCLIBRARY='...'
 export IDENTITY_APP_ID_LEXARBOR='...'
 export IDENTITY_APP_SECRET_LEXARBOR='...'
+export IDENTITY_APP_ID_EMENDA='...'
+export IDENTITY_APP_SECRET_EMENDA='...'
 # Lexarbor 容器侧 OIDC 发现（可选覆盖；Redirect/PostLogout 默认取上方已注册集合的第一个 URI）。
 # Authority 须从容器网络可达；http 且非 loopback 时需 LEXARBOR_REQUIRE_HTTPS_METADATA=false。
 # export LEXARBOR_IDENTITY_AUTHORITY='http://192.168.55.10:5002'
@@ -90,8 +94,7 @@ export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04：Us
 export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
 export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
-export E2E_TEACHER_PHONE='...'
-bash tests/e2e/run.sh
+bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 管理端凭据不使用密码环境变量：仅 case04 需要，先在 `E2E_CONSOLE_URL` 的 `/console/` 以 SignaCore 管理员登录并按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 导出受限会话夹具（ADR-0030，User Portal 管理端；该 HTTPS 入口须转发 `X-Forwarded-Proto: https`，管理端回调注册在该 origin 下）。
@@ -141,13 +144,9 @@ SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidenti
 
 数据与备份：Lexarbor 自持 SQLite（`/app/data` 内 `vocabulary.db`）与 Data Protection 根密钥文件（`/app/data/data-protection-root-key`，owner-only）。两者必须按 [Lexarbor Deployment.md](https://github.com/philfanzhou/Lexarbor/blob/main/docs/development/Deployment.md) 的 "Database" 与 "Data Protection key storage" 一致性要求一起备份、分开存放（停写后复制或使用 SQLite 在线备份；丢失根密钥只使管理员会话失效，词书数据不受影响）。回滚 = 删除 `lexarbor` 容器与脚本 3.2b 节，`data/lexarbor` 目录可保留。
 
-**Admin 受众迁移（IKJ8MO / IKJ8PJ / IKJCMI / IKJE0J）已结束**：Ruoyu.Admin 按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 第 3 步停用，Teacher Portal 与 Assistant Portal 只供 Ruoyu.Admin 调用的 `api/admin/*` 管理端点、`IDENTITY_ADMIN_APP_ID` / `IDENTITY_ADMIN_API_STRICT` 部署输入与 `IdentityService:AdminApiStrictAudience` 收紧开关均已删除，`register-apps.sh` 不再收敛 `ADMIN` 应用。教师与助教的管理改由各 Portal 管理端完成（见下文与各 Portal 的 `docs/modules/AdminConsole.md`）；迁移过程见 git 历史。
+## Emenda caller authentication
 
-## Mistake 认证（已随 Emenda 接管退役）
-
-仓内 Mistake 服务的 strict/resource 认证开关（`IdentityService:MistakeApiStrictAuth` / `MistakeApiResourceAuth`，[ADR-0013](../adr/0013-mistake-per-resource-authorization.md)）已随服务退役成为历史（ADR-0031）。现由外部仓库 Emenda 以 standalone 产品模式接管 ：5007——`/api/*` 改为每调用方凭据 `X-Emenda-Api-Key`（部署见 `rebuild-and-test.sh` 3.2c 节的 `EMENDA_API_KEY`，经 `MISTAKE_API_KEY` 注入三个 Portal）；上游逐资源授权的职责移至 Portal BFF 边界。`MISTAKE_ADMIN_AUDIENCES` 输入随之作废。受管来源族（`Mistake:Source*`）在 standalone 下无法启用，存量数据只读遗留。
-
-原 strict 启用的信任配置键（`Authority`/`Issuer`/`Audience`/`AdminAudience`/`RequireHttpsMetadata`/`ClockSkewSeconds`）与演练记录保留在 git 历史中；Emenda legacy Local/Platform 模式的等价开关见 Emenda 仓库文档。
+The deployment script starts Emenda Standalone and configures the `EMENDA_API_KEY` caller credential. It passes the key to each Portal as `MISTAKE_API_KEY`, which the Portal sends to Emenda as `X-Emenda-Api-Key`. The Portal authorizes the end user or administrator at its own request boundary. Set `MistakeService:Url` to the Emenda origin in Consul. See [ADR-0031](../adr/0031-retire-mistake-to-emenda.md).
 
 ## 测试环境作业图片存储
 
@@ -161,3 +160,7 @@ SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidenti
 | [`docs/env/README.md`](../env/README.md) | 基础设施启动脚本 |
 | [`tests/integration/docs/README.md`](../../tests/integration/docs/README.md) | .NET 集成测试基础设施 |
 | [`tests/e2e/README.md`](../../tests/e2e/README.md) | 生产同构 E2E case |
+
+## Upgrading from the retired services
+
+Before running the current deployment script on a host that still has the retired `ruoyu-admin` or `ruoyu-mistake` container, stop it. Stopping the old Mistake instance frees port 5007 and prevents concurrent writes to the database taken over by Emenda. Use the Emenda origin for the Portals' `MistakeService:Url` and provide the caller API key through `MistakeService:ApiKey`. See [ADR-0030](../adr/0030-portal-hosted-administration.md) and [ADR-0031](../adr/0031-retire-mistake-to-emenda.md).

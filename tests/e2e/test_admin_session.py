@@ -153,7 +153,7 @@ class AdminTransportTests(unittest.TestCase):
         self.assertEqual(self.wire.requests, [])
 
     def test_invalid_origins(self):
-        for origin in ["http://localhost:5020", "http://192.168.55.10:5020", "https://user:password@host", "https://host/", "https://host?x=secret", "https://host#x", "https://host:99999", "https://host:", "https://host\n", "https://host/api"]:
+        for origin in ["http://localhost:8001", "http://192.168.55.10:8001", "https://user:password@host", "https://host/", "https://host?x=secret", "https://host#x", "https://host:99999", "https://host:", "https://host\n", "https://host/api"]:
             with self.assertRaises(AdminError):
                 AdminSessionTransport(origin, str(self.file))
         self.assertEqual(self.wire.requests, [])
@@ -252,7 +252,7 @@ class AdminTransportTests(unittest.TestCase):
     def test_client_portal_bearer_and_cleanup_failure_preserve_case_error(self):
         portal = WireServer()
         self.addCleanup(portal.close)
-        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_CONSOLE_URL": self.wire.origin, "E2E_CONSOLE_SESSION_FILE": str(self.file), "E2E_USER_URL": portal.origin, "E2E_STUDENT_PHONE": "synthetic", "E2E_TEACHER_PHONE": "synthetic"}
+        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_CONSOLE_URL": self.wire.origin, "E2E_CONSOLE_SESSION_FILE": str(self.file), "E2E_USER_URL": portal.origin, "E2E_STUDENT_PHONE": "synthetic"}
         with patch.dict(os.environ, env):
             c = E2EClient()
         c.admin_connect()
@@ -275,7 +275,7 @@ class AdminTransportTests(unittest.TestCase):
         self.assertEqual([r[1] for r in deletes], ["/api/console/students/owned-student"])
 
     def test_client_without_console_refuses_console_use(self):
-        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_STUDENT_PHONE": "synthetic", "E2E_TEACHER_PHONE": "synthetic"}
+        env = {"E2E_BASE_URL": "http://127.0.0.1", "E2E_STUDENT_PHONE": "synthetic"}
         with patch.dict(os.environ, env, clear=False):
             os.environ.pop("E2E_CONSOLE_URL", None)
             c = E2EClient()

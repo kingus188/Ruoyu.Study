@@ -28,7 +28,7 @@ dotnet restore
 | IdentityService:Authority | http://localhost:5002 | Identity Service HTTP 认证地址 |
 | StudentService:Url | http://localhost:5005 | Student Service HTTP 地址 |
 | MistakeService:Url | http://localhost:5007 | Mistake Service HTTP 地址 |
-| MistakeService:ApiKey | （空） | Emenda 产品凭据；非空时每个 Mistake 请求附加 X-Emenda-Api-Key，空值走现行 JWT 透传 |
+| MistakeService:ApiKey | （空） | Caller credential for Emenda Standalone, sent as `X-Emenda-Api-Key` |
 | TeacherPortal:Url | http://localhost:5004 | Teacher Portal 内部地址（后端服务间调用） |
 | TeacherPortal:AdminApiKey | (空) | 为空时 check-teacher 返回 false |
 | Cors:AllowedOrigins | localhost:5173, 5174 | 允许的前端源 |

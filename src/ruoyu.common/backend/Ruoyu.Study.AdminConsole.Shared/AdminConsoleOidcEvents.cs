@@ -68,7 +68,7 @@ internal sealed class AdminConsoleOidcEvents(
         }
 
         var metadata = await context.Options.ConfigurationManager!.GetConfigurationAsync(context.HttpContext.RequestAborted);
-        // The access token is the existing role authority and may be forwarded to domain services.
+        // The access token supplies the role and caps the lifetime of the console session.
         var parameters = context.Options.TokenValidationParameters.Clone();
         parameters.ValidIssuer = configuration.Issuer;
         parameters.IssuerSigningKeys = metadata.SigningKeys;

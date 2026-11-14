@@ -56,7 +56,7 @@ if [ -n "$LOGIN_QUOTE_AI_API_KEY" ]; then
 fi
 
 # Emenda product credential (ADR-0031): when set, every Mistake BFF call carries
-# X-Emenda-Api-Key; empty keeps the legacy JWT pass-through behavior.
+# X-Emenda-Api-Key. Emenda Standalone requires a configured key.
 mistake_api_key_args=()
 if [ -n "${MISTAKE_API_KEY:-}" ]; then
     mistake_api_key_args+=(-e "MistakeService__ApiKey=${MISTAKE_API_KEY}")

@@ -70,22 +70,12 @@ export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04
 export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
 export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='测试学生手机号'
-export E2E_TEACHER_PHONE='测试教师手机号'
-bash tests/e2e/run.sh
+bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 管理端凭据不使用密码环境变量：仅 case04 需要，先在 `E2E_CONSOLE_URL` 的 `/console/` 以 SignaCore 管理员登录并按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 导出受限会话夹具。
 
-单独运行一个 case：
-
-```bash
-python3 tests/e2e/cases/01-upload-worker-approve.py
-python3 tests/e2e/cases/02-upload-worker-reject.py
-python3 tests/e2e/cases/03-multi-image-review.py
-python3 tests/e2e/cases/04-admin-bind-student.py
-```
-
-每个 case 只清理自己创建的错题、上传记录和学生；使用已有学生时不会删除该学生及其既有记录。测试期间不要在前端同时操作同一测试账号。
+Select the textbook audio case separately with the owned fixture described in the [textbook audio deployment guide](./TextbookAudio.md).
 
 ## 5. 结果与排查
 

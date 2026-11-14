@@ -81,7 +81,7 @@ SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标
 │  │                    业务服务层                          │    │
 │  │                                                      │    │
 │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐             │    │
-│  │  │ portals  │ │ student  │ │ mistake  │ ...          │    │
+│  │  │ portals  │ │ student  │ │homework  │ ...          │    │
 │  │  └────┬─────┘ └────┬─────┘ └────┬─────┘             │    │
 │  │       │ Steeltoe    │            │                    │    │
 │  │       │ ConsulClient│            │                    │    │
@@ -285,7 +285,7 @@ consul/
 > **当前阶段范围**：
 > - SignaCore 不读取 `config/ruoyu/*`；全局配置以自身业务数据库为权威，仅可选使用数据库设置注册 Consul discovery
 > - `ruoyu.common` 新增独立共享项目 `Ruoyu.Study.Consul.Shared`，统一承载 KV Loader、缓存回退、配置优先级合并与 Steeltoe Discovery 注册
-> - `Student`、`Homework`、`Mistake` 与各 Portal 直接引用共享 Consul 项目（原 `DocLibrary` 已随 ADR-0012 迁出为外部仓库 Doctheca，携带 vendored 副本 `Doctheca.Consul`，仍从共享 KV 读取）
+> - `Student`、`Homework` 与各 Portal 直接引用共享 Consul 项目（原 `DocLibrary` 已随 ADR-0012 迁出为外部仓库 Doctheca，携带 vendored 副本 `Doctheca.Consul`，仍从共享 KV 读取；原 `Mistake` 已随 ADR-0031 迁出为外部仓库 Emenda，standalone 模式不读 Consul，各 Portal 的 `MistakeService:Url` 仍由共享 KV 下发、现在指向 Emenda 容器）
 > - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.3.0`
 > - SignaCore 不引用该共享项目，避免独立仓库反向依赖 `ruoyu.common`
 

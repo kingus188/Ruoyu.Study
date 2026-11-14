@@ -1,6 +1,6 @@
 # 集成测试基础设施
 
-`tests/integration/` 保存 .NET 集成测试所需的 Mock 服务、真实 Mistake 跨域 provider 测试和测试基础设施；它不再承载生产同构环境的 E2E case。
+`tests/integration/` contains .NET test infrastructure and mock services.
 
 ## 目录结构
 
@@ -11,12 +11,10 @@ tests/integration/
 ├── src/
 │   ├── Ruoyu.Study.MockIdentity/ # 集成测试用 JWT Mock
 │   ├── Ruoyu.Study.MockS3Server/ # 集成测试用 S3 Mock
-│   ├── Ruoyu.Study.TestInfrastructure/
-│   └── Ruoyu.Study.Mistake.Provider.Tests/ # 真实 Student HTTPS/PG/S3 联合验证及 Portal consumer 模式
+│   └── Ruoyu.Study.TestInfrastructure/
 ├── scripts/
 │   ├── pre-commit.sh             # 文档、编译、UT、Docker 检查入口
-│   ├── docker-check.sh           # Dockerfile 语法检查
-│   └── ops/cleanup-legacy-data.sh
+│   └── docker-check.sh           # Dockerfile syntax checks
 └── Ruoyu.Study.IntegrationTests.sln
 ```
 

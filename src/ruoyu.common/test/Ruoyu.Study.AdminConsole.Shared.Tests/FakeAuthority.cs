@@ -10,7 +10,7 @@ namespace Ruoyu.Study.AdminConsole.Tests;
 
 /// <summary>
 /// In-process SignaCore authority (Discovery, JWKS and the token endpoint) for the hosted-login
-/// flow, adapted from Ruoyu.Admin's OidcTestAuthority. No network, credential or real key.
+/// flow using an in-memory backchannel and synthetic signing key.
 /// Each issued code remembers the role its access token will carry.
 /// </summary>
 internal sealed class FakeAuthority : HttpMessageHandler
@@ -87,7 +87,7 @@ internal sealed class FakeAuthority : HttpMessageHandler
         var header = JsonSerializer.Serialize(new { alg = "RS256", typ = type, kid = "test-kid" });
         var input = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(header)) + "."
             + WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload)));
-        // One RSA instance must not sign concurrently (Ruoyu.Admin issue #63).
+        // One RSA instance must not sign concurrently.
         lock (_signing)
             return input + "." + WebEncoders.Base64UrlEncode(_rsa.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
     }

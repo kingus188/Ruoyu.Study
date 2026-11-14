@@ -268,7 +268,6 @@ frontend bundles, administrator sign-in or a deployed proxy chain.
 | 2 | ruoyu.study.student | `scripts/3.student/1.build/Dockerfile` |
 | 3 | ruoyu.homework | `scripts/4.homework/1.build/Dockerfile` |
 | 4 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
-| 5 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
 | 6 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
 
 #### Web 前端
@@ -308,9 +307,6 @@ done
 #### E2E 测试场景
 | 序号 | 测试名称 | 测试文件 | 说明 |
 |------|---------|---------|------|
-| 1 | Worker 产出并审核通过 | `tests/e2e/cases/01-upload-worker-approve.py` | 核心跨服务流程 |
-| 2 | Worker 产出后教师退回 | `tests/e2e/cases/02-upload-worker-reject.py` | OSS 回迁与退回记录 |
-| 3 | 多图错题审核 | `tests/e2e/cases/03-multi-image-review.py` | 多图 sourceRegions 与迁移 |
 | 4 | 管理端绑定学生账号 | `tests/e2e/cases/04-admin-bind-student.py` | User Portal 管理端（ADR-0030）绑定持久化与 User Portal 关系返回 |
 
 ### 命令
@@ -322,8 +318,7 @@ export E2E_CONSOLE_URL=https://<user-web-tls-origin>  # 可选，仅 case04：Us
 export E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json
 export E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt  # 可选，入口为私有测试 CA 时
 export E2E_STUDENT_PHONE='...'
-export E2E_TEACHER_PHONE='...'
-bash tests/e2e/run.sh
+bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 管理端凭据不使用密码环境变量：仅 case04 需要，先在 `E2E_CONSOLE_URL` 的 `/console/` 完成 SignaCore 管理员登录并按 [`tests/e2e/README.md`](../../../tests/e2e/README.md) 导出受限会话夹具。
@@ -335,7 +330,7 @@ bash tests/e2e/run.sh
 ### 注意事项
 - E2E 测试需要所有后端服务运行
 - 测试时间较长，建议在 CI/CD 环境运行
-- 未配置 `E2E_BASE_URL` 时默认跳过远程 E2E；配置测试环境地址后由脚本自动执行，或直接运行 `bash tests/e2e/run.sh`
+- Set `E2E_INCLUDE_ADMIN_CASE=true` to run case04 from the verification script. Select other cases using the [E2E guide](../../../tests/e2e/README.md).
 
 ---
 
@@ -435,8 +430,8 @@ chmod +x .git/hooks/pre-commit
 # 可选 E2E_CA_BUNDLE_FILE=/outside-repository/test-ca.crt，入口为私有测试 CA 时）
 E2E_BASE_URL=http://<test-host> E2E_CONSOLE_URL=https://<user-web-tls-origin> \
 E2E_CONSOLE_SESSION_FILE=/outside-repository/console-session.json \
-E2E_STUDENT_PHONE='...' E2E_TEACHER_PHONE='...' \
-bash tests/e2e/run.sh
+E2E_STUDENT_PHONE='...' \
+bash tests/e2e/run.sh 04-admin-bind-student.py
 ```
 
 ---

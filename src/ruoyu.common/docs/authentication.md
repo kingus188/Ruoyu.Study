@@ -12,9 +12,6 @@
 | `Issuer` | 是 | 当前规范 Issuer；不从 Authority 推导 |
 | `AdditionalValidIssuers` | 否 | 迁移期额外接受的 Issuer；去空、去重 |
 | `Audience` | 是 | 当前共享 audience，迁移期保持 `QuantumZhou.microservices` |
-| `AdminAudience` | 否 | 管理员受众（当前只有 Mistake 使用，见下）：调用该服务的 Portal 管理端应用 id，可列出多个（逗号、分号或空白分隔，ADR-0030），每个都须精确匹配；空白视为未配置 |
-| `MistakeApiStrictAuth` | 否 | Mistake 入站认证收紧开关（默认 `false`，见下）：`true` 时 Mistake 的 `/api/*` 端点组要求已认证主体；非法值启动失败 |
-| `MistakeApiResourceAuth` | 否 | Mistake 逐资源授权开关（默认 `false`，见下，ADR-0013）：`true` 时在已认证主体之上实施学生归属 + 教职代办的端点 × 主体矩阵；要求 `MistakeApiStrictAuth=true`，否则启动失败；非法值启动失败 |
 | `RequireHttpsMetadata` | 是 | 默认 `true`；仅在 SignaCore 也显式允许 HTTP 的部署中设为 `false` |
 | `ClockSkewSeconds` | 是 | 0-300；当前为 30 秒 |
 
@@ -33,7 +30,7 @@
 }
 ```
 
-默认和 Admin scheme 仅以 `Issuer` 与 `AdditionalValidIssuers` 的去空、去重列表按 Ordinal 精确校验 token issuer。Authority 的 discovery metadata 用于获取签名密钥，不自动增加可接受的 issuer；保持真实 Authority 而单独误配 Issuer 时，该真实 token 仍被拒绝（除非其 issuer 已显式列入迁移窗口）。
+The shared JWT scheme validates the issuer by ordinal comparison against `Issuer` and `AdditionalValidIssuers`. Discovery from `Authority` supplies the signing keys. Each accepted issuer must appear in the configured list.
 
 观察期结束后将 `AdditionalValidIssuers` 设为空数组并滚动重启全部消费者。AppId/AppSecret 是 Portal 私有部署密钥，不进入 Consul、Git appsettings 或日志。
 
@@ -83,47 +80,11 @@ SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。�
 
 `AddRuoyuJwtBearer` 建立 `RequireAuthenticatedUser` fallback policy。健康检查、登录、回调、静态 SPA fallback 等匿名入口必须显式 `.AllowAnonymous()`；Doctheca（原 DocLibrary，已迁出，ADR-0012）额外保留要求 `role=admin` 的 Admin policy。
 
-## 管理员受众 scheme（ADR-0030）
+## 原管理员受众 scheme 与 Mistake 入站认证（历史）
 
-`AddAdminAudienceJwtBearer` 额外注册 `AdminAudience` JWT Bearer scheme（`AdminAudienceAuthorization.SchemeName`），只接受 `IdentityService:AdminAudience` 列出的应用 id 作为受众。Portal 管理端以管理员自己的 SignaCore 访问令牌调用下游服务，该令牌的受众是管理端自己的应用（PerApplication），所以接受这类调用的服务必须列出这些管理端应用。当前只有 Mistake 注册该 scheme（User Portal 管理端的上传分配、Teacher Portal 管理端的错题查看与修改），由它自己的 `MistakeApiAuthenticatedUser` 策略与端点授权决定放行范围；scheme 本身只做认证。
+历史上的三个共享认证配置键已随消费方退役删除：`IdentityService:AdminAudience`（管理员受众 scheme，最初为 Ruoyu.Admin 而设、后仅 Mistake 注册）、`IdentityService:MistakeApiStrictAuth`（`/api` 匿名兼容窗口收紧开关，IKJEIC）与 `IdentityService:MistakeApiResourceAuth`（学生归属 + 教职代办的逐资源授权矩阵，IKJEPZ/ADR-0013）。Ruoyu.Admin 按第 3 步停用、Mistake 服务按 [ADR-0031](../../../docs/adr/0031-retire-mistake-to-emenda.md) 迁出为外部 Emenda 后，本仓库不再有任何服务消费这些键；共享库中的 `AddAdminAudienceJwtBearer` scheme、对应 options 属性与 `AdminAudienceWindowTests` 已删除，其实现与真实管线矩阵测试由 Emenda 仓库继承（Emenda legacy Local/Platform 模式仍支持等价开关）。
 
-- 受众逐个精确匹配：通配、任意应用 AppId、未验证自报 header 或仅凭 `role` 都不能通过；签名、Issuer、有效期与 ClockSkew 校验与共享受众 scheme 完全相同。
-- 未配置或空白值时该 scheme 失败关闭（该受众令牌一律 401），共享受众路径不受影响；不会从 `AppId`/`AppSecret` 或其他键回退。历史上的 Mistake 部署输入 `MISTAKE_ADMIN_AUDIENCES` 已随服务退役移除（ADR-0031）；Emenda standalone 以 API key 认证 Portal 调用方，不消费该受众。
-- 其余应用（USER/TEACHER/ASSISTANT/DOCLIBRARY）的共享受众配置与行为不变。
-
-历史：该 scheme 最初为 Ruoyu.Admin 的 `ADMIN` 应用而设（IKJ8PJ 兼容窗口、IKJE0J 收紧开关 `AdminApiStrictAudience`、`RuoyuAdminApi` 策略与 `IDENTITY_APP_ID_ADMIN` 回退键）。Ruoyu.Admin 已按 ADR-0030 第 3 步停用，Teacher Portal 与 Assistant Portal 只供它调用的 `api/admin/*` 端点、该策略、收紧开关与回退键随之删除；scheme 保留并改为中性命名（`RuoyuAdminAudience` → `AdminAudience`，`RuoyuAdminApiAuthorization` → `AdminAudienceAuthorization`）。
-
-单元断言位于 `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Authentication/AdminAudienceWindowTests.cs`；Mistake 的真实管线矩阵见下节。
-
-## Mistake 入站认证兼容窗口（IKJEIC）
-
-Mistake Host 通过 `AddRuoyuJwtBearer` + `AddAdminAudienceJwtBearer` 接入同一共享信任快照，是第七个共享认证组件消费者（ADR-0008 第 2、7 条的 2026-09-30 修订）。与 Portal 不同，Mistake 不设全局 `RequireAuthenticatedUser` fallback policy：`/api/*` 全部 18 个业务端点默认处于匿名兼容窗口，由 `IdentityService:MistakeApiStrictAuth`（环境键 `IdentityService__MistakeApiStrictAuth`）在启动快照中收紧。
-
-| 配置 | 端点 | 请求 | 结果 |
-|---|---|---|---|
-| strict=false（默认） | `/api/*` | 匿名或任意令牌 | 到达端点；行为与基线一致（令牌验证失败视为匿名，不拒绝请求） |
-| strict=false | `/api/*` | 有效共享受众或 Admin AppId 受众令牌 | 到达端点，主体解析入 `HttpContext.User`，无任何角色/归属判定 |
-| strict=true | `/api/*` | 匿名 | 401 |
-| strict=true | `/api/*` | issuer/受众/签名/寿命任一无效 | 401 |
-| strict=true | `/api/*` | 有效共享受众令牌，或有效 Admin AppId 受众令牌（已配置 `AdminAudience`） | 到达端点（认证-only 策略 `MistakeApiAuthenticatedUser`，无角色要求） |
-| 任意 strict | `/`（根）与后续健康端点 | 任意 | 匿名 |
-| strict=false | 启动 | 未配置或不完整的 `IdentityService` | 正常启动、不校验、不访问 JWKS（Local 模式无需 Identity 亦可启动） |
-| strict=true | 启动 | Authority/Issuer/Audience 任一缺失 | 启动显式失败，错误只引用配置键（不产生静默全 401 面） |
-
-`MistakeApiStrictAuth` 非法值（非 `true`/`false`）在数据库访问前以键名拒绝启动。开关为启动快照，变更须重启；回滚 = 置 `false` 重启即恢复匿名窗口，无数据迁移。强制启用时点不在本窗口范围内。
-
-## Mistake 逐资源授权窗口（IKJEPZ，ADR-0013）
-
-在 strict 认证之上，`IdentityService:MistakeApiResourceAuth`（环境键 `IdentityService__MistakeApiResourceAuth`，默认 `false`，启动快照）为全部 18 个 `/api` 端点叠加学生归属 + 教职代办的逐资源授权矩阵，请求参数（`studentId`、`reviewerId`、对象路径）不再赋权。
-
-| 配置 | 结果 |
-|---|---|
-| resource=false（默认） | 全部端点行为与基线 `91fb253e` 逐字节一致（strict 语义保持切片①原样），无任何授权判定 |
-| resource=true 且 MistakeApiStrictAuth=false | 启动显式失败，错误仅引用两个配置键（资源授权以已认证主体为前提） |
-| resource=true 且信任配置缺失/不完整 | 启动显式失败（沿用切片①校验） |
-| resource=true | 主体分类（role 声明，大小写不敏感，两个已接受 scheme 同规则）：Admin（`admin`）/ Staff（`teacher` 或 `assistant`）/ Learner-side（其余已认证主体，含无 role 声明令牌） |
-
-Learner-side 的允许学生集经 `IUploadSourceGateway` 调 Student `GetStudentsByIdentityAccountId(sub)` 按请求解析、不缓存；归属解析不可用（Student 能力禁用、调用失败或超时）时学生范围请求失败关闭返回明确不可用（503 语义），绝不回退为空集合放行；映射为空账号的学生范围访问 403。授权失败一律 403；端点 × 主体 × 结果矩阵由 [ADR-0013](../../../docs/adr/0013-mistake-per-resource-authorization.md) 记录（上游执行已随服务退役，ADR-0031；该矩阵现在是 Portal BFF 边界的对照基线）。
+ADR-0013 的端点 × 主体 × 结果矩阵保留为 Portal BFF 边界授权的对照基线：上游逐资源授权不复存在后，三 Portal 的边界检查（教职过滤器、学生归属校验）即是错题面的授权边界。
 
 调用方凭据（ADR-0031）：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient(baseAddress, apiKey)` 在 `MistakeService:ApiKey` 非空时由 `MistakeApiKeyHandler` 为每个 Mistake 请求附加 `X-Emenda-Api-Key`，这是外部仓库 Emenda（standalone 产品模式）接受的唯一调用方凭据；空值不附加任何头。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。凭据值不写日志、不接受调用方输入。
 
@@ -152,7 +113,6 @@ Teacher Portal 与 Assistant Portal 承载两个共享库的控制器：`Ruoyu.S
 
 - **科目规则**：通过教职身份校验后，单条错题的读写还要求错题科目在该教职人员的授权科目内，见 [MistakeReviewBff.Shared 授权模型](./bff-shared/MistakeReviewBff.md#授权模型)。教职人员仍可在本 Portal 和授权科目范围内代任意学生操作，这是现行产品规则。
 - **已知边界**：教职记录只有手机号、尚未关联用户 ID（本人从未用短信登录完成关联）时，按用户 ID 校验不通过；这与 Teacher Portal `HomeworkController` 的现有行为一致。关联后（一次短信登录或管理员映射）即可使用。
-- **第二层防护**：Mistake 自身的逐资源授权（`MistakeApiResourceAuth`，见上节）仍默认关闭，本规则不依赖它。
 - **部署与回退**：两个 Portal API 可按任意顺序部署；没有数据、迁移或配置变化，回退时重新部署旧版本即可（旧版本恢复旧的较弱校验）。
 
 过滤器单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`；实际 Program 的端点矩阵测试位于 `src/teacher_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs`。

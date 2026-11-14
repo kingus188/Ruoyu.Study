@@ -202,7 +202,7 @@ public sealed class ConsoleStudentsController(
     private static ObjectResult? CheckSubjects(IReadOnlyList<int>? subjects)
         => subjects?.Any(s => s is < 1 or > 9) == true ? AdminConsoleResults.Invalid("学科不正确") : null;
 
-    /// <summary>Student decides whether a subject is open by the UTC date, as Ruoyu.Admin did.</summary>
+    /// <summary>Student decides whether a subject is open by the UTC date.</summary>
     private static string StudentToday()
         => DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

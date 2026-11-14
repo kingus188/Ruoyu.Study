@@ -26,14 +26,14 @@ Teaching Staff owns the teacher records in `ruoyu_teacher`.
 
 ## Mistake items
 
-Mistake Learning owns the items. Every call carries the administrator's own SignaCore access token from the console session, so Mistake's `IdentityService:AdminAudience` must list the Teacher Portal Console application (see Deployment); otherwise Mistake answers 403 and the console `502 mistake_not_authorized`. A 401 from Mistake (the token is no longer accepted) answers `401 unauthorized`, and the page asks the administrator to sign in again.
+Emenda owns the items and authenticates the Portal through `MistakeService:ApiKey`. The console returns `502 mistake_not_authorized` when Emenda rejects the Portal credential with 401 or 403.
 
 | Console route | What it does |
 |---|---|
 | `GET /teacher/api/console/students?name=` | Student name search for the filter (Student `/api/students`). |
 | `GET /teacher/api/console/mistakes?studentId&subject&grade&reviewStatus&page&pageSize` | One page from Mistake `GET /api/mistakes`, with student names (read at most 6 at a time) and source image paths. |
 | `GET /teacher/api/console/mistakes/{id}` | One item. |
-| `PUT /teacher/api/console/mistakes/{id}` | Corrects the subject and grade, and moves the item to another student when `studentId` is given, as Ruoyu.Admin's edit did, through Mistake's administrator-only `PUT /api/mistakes/{id}`; source regions are left as they are. |
+| `PUT /teacher/api/console/mistakes/{id}` | Corrects the subject and grade, and moves the item to another student when `studentId` is given, through Emenda's `PUT /api/mistakes/{id}`; source regions are left as they are. |
 
 Images load through Teacher Portal's existing `/teacher/api/image?path=` redirect (`size=medium` in the grid, `size=full` for the original).
 
@@ -46,7 +46,7 @@ The teacher sign-in page shows one random enabled line from this Portal's own po
 The console also requires explicit Web and API client networks; configure `TEACHER_CONSOLE_ALLOWED_NETWORKS` and the nginx allowlists as described in [Deployment](../development/Deployment.md#console-client-networks-iktpsm). With no allowed networks, the page is denied and every login/API endpoint is unavailable, including existing sessions.
 
 1. Register the console with `docs/deploy-test/scripts/register-apps.sh`: set `TEACHER_CONSOLE_REDIRECT_URIS` to the exact public callback ending in `/teacher/api/console/auth/callback`, and optionally `TEACHER_CONSOLE_POST_LOGOUT_URIS` ending in `/teacher/api/console/auth/logout/return`. The script registers `Teacher Portal Console` as a Confidential, per-application-audience client and hands off `IDENTITY_APP_ID_TEACHER_CONSOLE` / `IDENTITY_APP_SECRET_TEACHER_CONSOLE`; without the URIs it skips the app.
-2. `rebuild-and-test.sh` passes `TEACHER_CONSOLE_*` only to `src/teacher_portal/start-api.sh`, with the first registered URIs, and adds the console application id to Mistake's `MISTAKE_ADMIN_AUDIENCES`.
+2. `rebuild-and-test.sh` passes `TEACHER_CONSOLE_*` only to `src/teacher_portal/start-api.sh`, with the first registered URIs.
 3. `start-api.sh` sets `AdminConsole__*`; a client id without its secret or redirect URI stops the script before the container changes.
 4. Give the administrators the `admin` role in SignaCore.
 
@@ -54,6 +54,6 @@ Once a client network is admitted, a missing SignaCore application leaves the Po
 
 ## Verification
 
-- `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter ConsoleTeacherTests`: sign-in under `/teacher`, anonymous and end-user Bearer rejection, teacher grant/list/subjects/revoke against an in-memory database, account search, and mistake list/update against faked Mistake, Student and Identity services with the session's token.
+- `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter ConsoleTeacherTests`: sign-in under `/teacher`, anonymous and end-user Bearer rejection, teacher grant/list/subjects/revoke against an in-memory database, account search, and mistake list/update against faked Mistake, Student and Identity services with the Portal API key.
 - `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter LoginQuoteTests`: the pool routes over an in-memory database and a fake AI provider.
 - `python3 tests/deployment/test-teacher-console-input.py` and `test-user-console-input.py`: the start script and the deployment caller.
