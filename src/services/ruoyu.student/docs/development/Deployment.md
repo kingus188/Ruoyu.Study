@@ -356,6 +356,7 @@ Legacy compatibility retains elapsed time and the original visit/session effecti
 | `VOCAB_PHOTO_IMPORT_STRUCTADOC_URL` | `VocabularyPhotoImport:BaseUrl`, StructaDoc's root, for example the Consul `StructaDoc:BaseUrl` address |
 | `VOCAB_PHOTO_IMPORT_STRUCTADOC_KEY` | `VocabularyPhotoImport:ApiKey` |
 | `VOCAB_PHOTO_IMPORT_AI_API_KEY` / `_BASE_URL` / `_MODEL` | `VocabularyPhotoImportAi:ApiKey` / `BaseUrl` / `Model`; default to `VL_API_KEY` / `VL_API_BASE_URL` / `VL_MODEL` |
+| `VOCAB_PHOTO_IMPORT_DEBUG_LOGS=true` | Sets `Serilog:MinimumLevel:Override:Ruoyu.Study.Student.Service.VocabularyPhotoAiChecker` to `Debug`. Set it in the test environment's Student launch environment to capture bounded [photo diagnostics](../modules/VocabularyLearning/Notebook.md#photo-import). Default is off. |
 
 With `Enabled=true`, a missing or invalid StructaDoc address or key, or an incomplete model, stops Student at startup with the key name. A preview can take up to the StructaDoc budget (150 s) plus two model calls (60 s each), so the portals forward this route with a 300-second timeout, and the User Portal and Teacher Portal nginx configurations give it its own 300-second location. Roll back by setting `VOCAB_PHOTO_IMPORT_ENABLED=false` and restarting Student; nothing is stored, so there is nothing to clean up.
 
