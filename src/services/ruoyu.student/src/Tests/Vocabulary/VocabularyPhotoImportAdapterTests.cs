@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ruoyu.Study.Common.Ai;
 using Ruoyu.Study.Student.Domain.Services;
@@ -160,6 +161,55 @@ public sealed class VocabularyPhotoImportAdapterTests
             sent.GetProperty("options")[0].GetProperty("id").GetString(), sent.GetProperty("options")[0].GetProperty("meaning").GetString()));
     }
 
+    [Theory]
+    [InlineData("[]", 0)]
+    [InlineData("[{\"recognized\":\" \",\"word\":\"pear\"},{\"recognized\":\"apple\"}]", 2)]
+    public async Task Checker_DebugDistinguishesEmptyEntriesFromSkippedEntries(string entries, int skipped)
+    {
+        var logs = new CaptureLogger(LogLevel.Debug);
+        var checker = Checker(new Server(HttpStatusCode.OK, Completion("{\"entries\":" + entries + "}")), logs);
+
+        Assert.Empty(await checker.StructureAsync([]));
+
+        Assert.Contains((LogLevel.Information, "Vocabulary photo check structured 0 entries."), logs.Messages);
+        Assert.Contains((LogLevel.Debug,
+            $"Vocabulary photo check saw {skipped} entries and skipped {skipped} with missing recognized text or spelling."), logs.Messages);
+    }
+
+    [Fact]
+    public async Task Checker_LogsOnlyBoundedOcrAndModelMessageContentAtDebug()
+    {
+        var ocr = new string('中', 3999) + "𠀀OCR tail";
+        var answer = new string('a', 4100) + "{\"entries\":[]}";
+        var blocks = new VocabRecognizedBlock[] { new("text", ocr, "plain", []) };
+        var raw = JsonSerializer.Serialize(new { choices = new[] { new { message = new { content = answer, reasoning_content = "hidden reasoning" } } } });
+        var debug = new CaptureLogger(LogLevel.Debug);
+        var normal = new CaptureLogger(LogLevel.Information);
+
+        Assert.Empty(await Checker(new Server(HttpStatusCode.OK, raw), debug).StructureAsync(blocks));
+        Assert.Empty(await Checker(new Server(HttpStatusCode.OK, raw), normal).StructureAsync(blocks));
+
+        Assert.Contains((LogLevel.Debug, $"Vocabulary photo check OCR input ({ocr.Length + 1} chars): {ocr[..3999]}"), debug.Messages);
+        Assert.Contains((LogLevel.Debug, $"Vocabulary photo check structure answer ({answer.Length} chars): {answer[..4000]}"), debug.Messages);
+        Assert.DoesNotContain(debug.Messages, log => log.Message.Contains("hidden reasoning", StringComparison.Ordinal));
+        Assert.Equal([(LogLevel.Information, "Vocabulary photo check structured 0 entries.")], normal.Messages);
+    }
+
+    [Fact]
+    public async Task Checker_LogsMatchAndUnreadableModelMessagesAtDebug()
+    {
+        const string match = "{\"matches\":[]}";
+        const string unreadable = "No JSON answer";
+        var logs = new CaptureLogger(LogLevel.Debug);
+
+        await Checker(new Server(HttpStatusCode.OK, Completion(match)), logs).MatchAsync([]);
+        await Assert.ThrowsAsync<VocabPhotoImportUnavailableException>(
+            () => Checker(new Server(HttpStatusCode.OK, Completion(unreadable)), logs).StructureAsync([]));
+
+        Assert.Contains((LogLevel.Debug, $"Vocabulary photo check match answer ({match.Length} chars): {match}"), logs.Messages);
+        Assert.Contains((LogLevel.Debug, $"Vocabulary photo check structure answer ({unreadable.Length} chars): {unreadable}"), logs.Messages);
+    }
+
     [Fact]
     public async Task Checker_FailsWhole_OnAnUnreadableAnswer_OrAFailedCall()
     {
@@ -182,11 +232,26 @@ public sealed class VocabularyPhotoImportAdapterTests
         }), Usable()),
         NullLogger<StructaDocPhotoRecognizer>.Instance);
 
-    private static VocabularyPhotoAiChecker Checker(Server server)
+    private static VocabularyPhotoAiChecker Checker(Server server, ILogger<VocabularyPhotoAiChecker>? logger = null)
     {
         var options = Usable();
         return new VocabularyPhotoAiChecker(new OpenAiCompatibleClient(server.CreateClient(""), options, NullLogger.Instance), options,
-            NullLogger<VocabularyPhotoAiChecker>.Instance);
+            logger ?? NullLogger<VocabularyPhotoAiChecker>.Instance);
+    }
+
+    private sealed class CaptureLogger(LogLevel minimum) : ILogger<VocabularyPhotoAiChecker>
+    {
+        public List<(LogLevel Level, string Message)> Messages { get; } = [];
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= minimum;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) Messages.Add((logLevel, formatter(state, exception)));
+        }
     }
 
     private static VocabularyPhotoImportAiOptions Usable() => new() { ApiKey = "model-key", BaseUrl = "https://model.test/v1", Model = "test-model" };

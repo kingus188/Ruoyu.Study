@@ -89,7 +89,8 @@ Decision: [ADR-0027 Photo import](../../../../../../docs/adr/0027-vocabulary-not
    - `new`: the word is absent from Lexarbor. `meanings` is empty and the user supplies or confirms a definition for review.
    - `meaning` is the printed definition or an empty string for spelling-only entries. The selected catalog definition is available in `meanings[]`.
    - `recognized` is the printed spelling when the model corrected it, otherwise null. `meanings[]` are `{meaningId, word, wordKey, partOfSpeech, meaning, meaningKey, bookName}`.
-7. **Failures.** StructaDoc or the model failing is 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE`; Lexarbor failing is 503 `VOCAB_CATALOG_UNAVAILABLE`. There is no partial preview and no fallback that skips the model. Logs carry statuses and counts only.
+7. **Failures.** StructaDoc or the model failing is 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE`; Lexarbor failing is 503 `VOCAB_CATALOG_UNAVAILABLE`. There is no partial preview and no fallback that skips the model.
+8. **Diagnostics.** Debug logs on `Ruoyu.Study.Student.Service.VocabularyPhotoAiChecker` include the rendered OCR text sent to the structuring model and the extracted message content from structuring and matching, including unreadable messages when content can be extracted. Each preview is capped at 4,000 UTF-16 code units and includes the original length. Debug also records how many entries the model returned and how many were skipped for missing recognized text or spelling. The existing Information counts stay in place. Full provider HTTP responses are excluded. See [Deployment](../../development/Deployment.md#photo-import) for the category override.
 
 Settings (startup snapshot, off by default; when on, a missing or invalid value fails startup naming the key), see [Deployment](../../development/Deployment.md#photo-import):
 

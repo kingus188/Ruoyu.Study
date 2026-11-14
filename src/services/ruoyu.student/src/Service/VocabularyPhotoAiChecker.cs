@@ -12,10 +12,12 @@ namespace Ruoyu.Study.Student.Service;
 /// The photo import model check through the configured OpenAI-compatible endpoint (ADR-0027). The model receives
 /// recognized text and catalog meanings only: no image and no student identity. It answers JSON; a failed call, a
 /// timeout or an answer that is not the expected JSON is VocabPhotoImportUnavailableException, never a partial result.
-/// Logs carry counts and error types only, never recognized text.
+/// Debug logs contain bounded previews of the OCR input and model message content. Accepted entry counts are logged at Information.
 /// </summary>
 public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
 {
+    private const int DiagnosticTextLimit = 4000;
+
     private const string StructurePrompt = """
         下面是照片经过文字识别（OCR）得到的内容，按阅读顺序给出；每行前面的方括号是该行在图片上的位置（y 从上到下、x 从左到右，取值 0 到 1），表格以 HTML 给出。
         英文单词或短语可能单独出现，也可能带词性（如 n. / v. / adj.）或中文释义。识别单列、多栏、表格、同一行里用序号或分隔符列出的多个词，以及只有部分词带中文释义的混合列表。保持短语完整。根据布局对应词和释义，只有关系明确时才配对。
@@ -48,7 +50,9 @@ public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
 
     public async Task<IReadOnlyList<VocabPhotoEntry>> StructureAsync(IReadOnlyList<VocabRecognizedBlock> blocks, CancellationToken cancellationToken = default)
     {
-        var answer = await AskAsync(StructurePrompt, Render(blocks), cancellationToken).ConfigureAwait(false);
+        var content = Render(blocks);
+        LogDiagnosticText("OCR input", content);
+        var answer = await AskAsync("structure", StructurePrompt, content, cancellationToken).ConfigureAwait(false);
         if (answer["entries"] is not JsonArray entries) throw Unreadable("entries");
         var result = new List<VocabPhotoEntry>();
         foreach (var node in entries)
@@ -62,6 +66,8 @@ public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
         }
 
         _logger.LogInformation("Vocabulary photo check structured {Count} entries.", result.Count);
+        _logger.LogDebug("Vocabulary photo check saw {EntryCount} entries and skipped {SkippedCount} with missing recognized text or spelling.",
+            entries.Count, entries.Count - result.Count);
         return result;
     }
 
@@ -83,7 +89,7 @@ public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
             });
         }
 
-        var answer = await AskAsync(MatchPrompt, items.ToJsonString(Json), cancellationToken).ConfigureAwait(false);
+        var answer = await AskAsync("match", MatchPrompt, items.ToJsonString(Json), cancellationToken).ConfigureAwait(false);
         if (answer["matches"] is not JsonArray matches) throw Unreadable("matches");
         var result = new Dictionary<int, string?>();
         foreach (var node in matches)
@@ -121,7 +127,7 @@ public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
         return builder.ToString();
     }
 
-    private async Task<JsonObject> AskAsync(string instructions, string content, CancellationToken cancellationToken)
+    private async Task<JsonObject> AskAsync(string phase, string instructions, string content, CancellationToken cancellationToken)
     {
         if (_client is null) throw new VocabPhotoImportUnavailableException("The photo import model is not configured.");
         var body = new
@@ -151,24 +157,34 @@ public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
             throw new VocabPhotoImportUnavailableException();
         }
 
-        return Parse(raw) ?? throw Unreadable("answer");
-    }
-
-    /// <summary>The first JSON object in the model's message; code fences and a preamble are tolerated.</summary>
-    internal static JsonObject? Parse(string raw)
-    {
         try
         {
-            var content = JsonSerializer.Deserialize<OpenAiApiResponse>(raw)?.Choices?.FirstOrDefault()?.Message?.Content;
-            if (string.IsNullOrWhiteSpace(content)) return null;
-            var start = content.IndexOf('{');
-            var end = content.LastIndexOf('}');
-            return start < 0 || end <= start ? null : JsonNode.Parse(content[start..(end + 1)]) as JsonObject;
+            var answer = JsonSerializer.Deserialize<OpenAiApiResponse>(raw)?.Choices?.FirstOrDefault()?.Message?.Content;
+            if (answer is not null) LogDiagnosticText(phase + " answer", answer);
+            if (Parse(answer) is { } parsed) return parsed;
         }
         catch (JsonException)
         {
-            return null;
+            // The provider's response or the JSON object inside its message could not be read.
         }
+        throw Unreadable("answer");
+    }
+
+    /// <summary>The first JSON object in the model's message; code fences and a preamble are tolerated.</summary>
+    private static JsonObject? Parse(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return null;
+        var start = content.IndexOf('{');
+        var end = content.LastIndexOf('}');
+        return start < 0 || end <= start ? null : JsonNode.Parse(content[start..(end + 1)]) as JsonObject;
+    }
+
+    private void LogDiagnosticText(string kind, string content)
+    {
+        if (!_logger.IsEnabled(LogLevel.Debug)) return;
+        var length = Math.Min(content.Length, DiagnosticTextLimit);
+        if (length < content.Length && char.IsHighSurrogate(content[length - 1])) length--;
+        _logger.LogDebug("Vocabulary photo check {Kind} ({Length} chars): {Text}", kind, content.Length, content[..length]);
     }
 
     private static string? Text(JsonObject node, string name) =>

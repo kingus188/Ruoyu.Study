@@ -43,6 +43,9 @@ if [ "${VOCAB_PHOTO_IMPORT_ENABLED:-false}" = true ]; then
     PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__ApiKey=${VOCAB_PHOTO_IMPORT_AI_API_KEY:-${VL_API_KEY:-}}")
     PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__BaseUrl=${VOCAB_PHOTO_IMPORT_AI_BASE_URL:-${VL_API_BASE_URL:-https://api.stepfun.com/v1}}")
     PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__Model=${VOCAB_PHOTO_IMPORT_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
+    if [ "${VOCAB_PHOTO_IMPORT_DEBUG_LOGS:-false}" = true ]; then
+        PHOTO_IMPORT_ARGS+=(-e "Serilog__MinimumLevel__Override__Ruoyu.Study.Student.Service.VocabularyPhotoAiChecker=Debug")
+    fi
 fi
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
