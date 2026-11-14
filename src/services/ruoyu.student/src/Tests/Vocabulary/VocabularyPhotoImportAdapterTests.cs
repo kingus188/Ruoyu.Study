@@ -114,6 +114,8 @@ public sealed class VocabularyPhotoImportAdapterTests
             ```json
             {"entries":[{"recognized":"recieve","word":"receive","partOfSpeech":"v.","meaning":"收到"},
                         {"recognized":"bank","word":"bank","partOfSpeech":null,"meaning":"银行"},
+                        {"recognized":"pear","word":"pear","meaning":null},
+                        {"recognized":"look up","word":"look up"},
                         {"recognized":"","word":"x","meaning":"y"}]}
             ```
             """));
@@ -122,11 +124,17 @@ public sealed class VocabularyPhotoImportAdapterTests
         {
             new("text", "recieve v. 收到", "plain", [new("recieve v. 收到", 0.1, 0.2, 0.8, 0.25)]),
             new("table", "<table><tr><td>bank</td><td>银行</td></tr></table>", "html", []),
+            new("text", "pear, look up", "plain", []),
         };
 
         var entries = await checker.StructureAsync(blocks);
 
-        Assert.Equal([new VocabPhotoEntry("recieve", "receive", "v.", "收到"), new VocabPhotoEntry("bank", "bank", null, "银行")], entries);
+        Assert.Equal([
+            new VocabPhotoEntry("recieve", "receive", "v.", "收到"),
+            new VocabPhotoEntry("bank", "bank", null, "银行"),
+            new VocabPhotoEntry("pear", "pear", null, ""),
+            new VocabPhotoEntry("look up", "look up", null, ""),
+        ], entries);
         Assert.Equal("https://model.test/v1/chat/completions", model.Uri);
         using var request = JsonDocument.Parse(model.Body);
         Assert.Equal("test-model", request.RootElement.GetProperty("model").GetString());

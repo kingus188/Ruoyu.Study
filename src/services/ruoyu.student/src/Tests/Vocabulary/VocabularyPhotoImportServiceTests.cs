@@ -66,10 +66,47 @@ public sealed class VocabularyPhotoImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Preview_ResolvesSpellingOnlyEntries_AlongsidePrintedDefinitions()
+    {
+        _recognizer.Lines("pear, bank, look up, quokka", "apple n. 苹果");
+        _checker.Entries.AddRange([
+            new("pear", "pear", null, ""),
+            new("bank", "bank", null, ""),
+            new("look up", "look up", null, ""),
+            new("quokka", "quokka", null, ""),
+            new("bank", "bank", null, ""),
+            new("orange", "orange", null, ""),
+            new("apple", "apple", "n.", "苹果"),
+        ]);
+        _catalog.Add("pear", "m-pear", "n.", "梨");
+        _catalog.Add("pear", "m-pear-other-book", "n.", "梨");
+        _catalog.Add("bank", "m-bank", "n.", "银行");
+        _catalog.Add("bank", "m-riverbank", "n.", "河岸");
+        _catalog.Add("look up", "m-look-up", "v.", "查阅");
+        _catalog.Add("apple", "m-apple", "n.", "苹果");
+        _checker.Answers[1] = "m-bank"; // This index was never sent to the model.
+        _checker.Answers[4] = "m-apple";
+
+        var candidates = await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg"));
+
+        Assert.Equal(["pear", "bank", "look up", "quokka", "apple"], candidates.Select(candidate => candidate.Word));
+        Assert.Equal((VocabPhotoCandidateState.Matched, "m-pear", ""), (candidates[0].State, candidates[0].MeaningId, candidates[0].Meaning));
+        Assert.Equal((VocabPhotoCandidateState.Choose, (string?)null), (candidates[1].State, candidates[1].MeaningId));
+        Assert.Equal(["m-bank", "m-riverbank"], candidates[1].Meanings.Select(meaning => meaning.MeaningId));
+        Assert.Equal("m-look-up", candidates[2].MeaningId);
+        Assert.Equal((VocabPhotoCandidateState.New, ""), (candidates[3].State, candidates[3].Meaning));
+        Assert.Empty(candidates[3].Meanings);
+        Assert.Equal("m-apple", candidates[4].MeaningId);
+        Assert.Equal(4, Assert.Single(_checker.Questions).Index);
+        Assert.Empty(_dbContext.VocabNotebookItems);
+    }
+
+    [Fact]
     public async Task Preview_DropsWhatTheModelAdded()
     {
         _recognizer.Lines("apple n. 苹果", "pear n. 梨");
         _checker.Entries.AddRange([
+            new("apple", "apple", "n.", "一种水果，味甜多汁"),    // retain the grounded definition below
             new("apple", "apple", "n.", "苹果"),
             new("orange", "orange", "n.", "橙子"),            // not on the photo
             new("pear", "pineapple", "n.", "梨"),             // not a spelling correction
@@ -79,8 +116,10 @@ public sealed class VocabularyPhotoImportServiceTests : IDisposable
 
         var candidates = await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg"));
 
-        Assert.Equal(["apple"], candidates.Select(candidate => candidate.Word));
+        Assert.Equal(["apple", "pear"], candidates.Select(candidate => candidate.Word));
         Assert.Equal(VocabPhotoCandidateState.New, candidates[0].State);
+        Assert.Equal("苹果", candidates[0].Meaning);
+        Assert.Equal(string.Empty, candidates[1].Meaning);
         Assert.Empty(_checker.Questions);
     }
 
