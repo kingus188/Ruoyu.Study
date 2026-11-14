@@ -17,15 +17,15 @@ namespace Ruoyu.Study.Student.Service;
 public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
 {
     private const string StructurePrompt = """
-        下面是一张单词表照片经过文字识别（OCR）得到的内容，按阅读顺序给出；每行前面的方括号是该行在图片上的位置（y 从上到下、x 从左到右，取值 0 到 1），表格以 HTML 给出。
-        单词表的每一行通常是一个英文单词或短语、常常带词性（如 n. / v. / adj.），以及中文释义；单词和释义也可能分在两栏，请按位置把同一行的内容对应起来。
+        下面是照片经过文字识别（OCR）得到的内容，按阅读顺序给出；每行前面的方括号是该行在图片上的位置（y 从上到下、x 从左到右，取值 0 到 1），表格以 HTML 给出。
+        英文单词或短语可能单独出现，也可能带词性（如 n. / v. / adj.）或中文释义。识别单列、多栏、表格、同一行里用序号或分隔符列出的多个词，以及只有部分词带中文释义的混合列表。保持短语完整。根据布局对应词和释义，只有关系明确时才配对。
         请把它整理成词条，规则：
         1. 一个释义一条：同一行列了几个释义（如「n. 银行；河岸」）就拆成几条，单词与词性相同；不同词性的释义分别带各自的词性。
         2. recognized 填照片上印的拼写（照抄识别结果）；word 填改正明显识别错误后的拼写（如 recieve → receive），没有错误就与 recognized 相同。
         3. 去掉不是词条的内容：标题、页码、单元名、说明文字、音标、例句、序号。
-        4. 只能整理和改正识别出的内容，不得添加照片上没有的单词或释义；没有中文释义的单词不要输出。
-        5. partOfSpeech 没有就填 null；meaning 只填中文释义本身，不带词性和序号。
-        只输出一个 JSON 对象，不要任何其他文字，格式：{"entries":[{"recognized":"...","word":"...","partOfSpeech":"n." 或 null,"meaning":"..."}]}
+        4. 只能整理和改正识别出的内容，不得添加照片上没有的单词或释义。只有英文拼写、没有对应中文释义的词条也要输出，meaning 填 null，不要翻译或猜测。
+        5. partOfSpeech 没有就填 null；有中文释义时，meaning 只填释义本身，不带词性和序号。
+        只输出一个 JSON 对象，不要任何其他文字，格式：{"entries":[{"recognized":"...","word":"...","partOfSpeech":"n." 或 null,"meaning":"..." 或 null}]}
         """;
 
     private const string MatchPrompt = """
@@ -56,8 +56,8 @@ public sealed class VocabularyPhotoAiChecker : IVocabularyPhotoChecker
             if (node is not JsonObject entry) throw Unreadable("entry");
             var recognized = Text(entry, "recognized");
             var word = Text(entry, "word");
-            var meaning = Text(entry, "meaning");
-            if (recognized is null || word is null || meaning is null) continue;
+            if (recognized is null || word is null) continue;
+            var meaning = Text(entry, "meaning") ?? string.Empty;
             result.Add(new VocabPhotoEntry(recognized, word, Text(entry, "partOfSpeech"), meaning));
         }
 

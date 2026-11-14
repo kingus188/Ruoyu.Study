@@ -39,7 +39,7 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var candidates = body.RootElement.GetProperty("data").GetProperty("candidates").EnumerateArray().ToList();
-        Assert.Equal(2, candidates.Count);
+        Assert.Equal(3, candidates.Count);
         Assert.Equal(
             new[] { "word", "recognized", "partOfSpeech", "meaning", "state", "meaningId", "meanings" },
             candidates[0].EnumerateObject().Select(property => property.Name).ToArray());
@@ -50,6 +50,8 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
             option.GetProperty("bookName").GetString()));
         Assert.Equal(("receive", "recieve", "new", JsonValueKind.Null), (candidates[1].GetProperty("word").GetString(),
             candidates[1].GetProperty("recognized").GetString(), candidates[1].GetProperty("state").GetString(), candidates[1].GetProperty("meaningId").ValueKind));
+        Assert.Equal(("quokka", "new", ""), (candidates[2].GetProperty("word").GetString(),
+            candidates[2].GetProperty("state").GetString(), candidates[2].GetProperty("meaning").GetString()));
         Assert.Equal(1, ports.Recognitions);
     }
 
@@ -99,11 +101,11 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
             Recognitions++;
             if (Unavailable) throw new VocabPhotoImportUnavailableException();
             return Task.FromResult<IReadOnlyList<VocabRecognizedBlock>>(
-                [new VocabRecognizedBlock("text", "apple n. 苹果\nrecieve v. 收到", "plain", [])]);
+                [new VocabRecognizedBlock("text", "apple n. 苹果\nrecieve v. 收到\nquokka", "plain", [])]);
         }
 
         public Task<IReadOnlyList<VocabPhotoEntry>> StructureAsync(IReadOnlyList<VocabRecognizedBlock> blocks, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<VocabPhotoEntry>>([new("apple", "apple", "n.", "苹果"), new("recieve", "receive", "v.", "收到")]);
+            Task.FromResult<IReadOnlyList<VocabPhotoEntry>>([new("apple", "apple", "n.", "苹果"), new("recieve", "receive", "v.", "收到"), new("quokka", "quokka", null, "")]);
 
         public Task<IReadOnlyDictionary<int, string?>> MatchAsync(IReadOnlyList<VocabPhotoMatchQuestion> questions, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyDictionary<int, string?>>(new Dictionary<int, string?> { [0] = "m-apple" });
