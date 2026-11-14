@@ -47,7 +47,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。Emenda（原 Mistake，ADR-0031）另以可选能力直接消费其专用非归档版面检测端点（`POST /api/v1/layout/detect`，scoped key + `Mistake:Layout:Enabled` 默认关闭，ADR-0023；配置键与 scoped key 不变，消费方随服务迁至 Emenda），该路由 StructaDoc 不归档任何内容；版面作业的受管 start/status 操作发布于 Emenda 的版本化机器合同 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
 | AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | 识题、解题与按学生归属的答疑会话、执行恢复和辅导记忆；[接入合同](src/user_portal/docs/Integration/AiTutorAgent.md#9-当前实现合同) | HTTP(S) 私有后端或来源受限入口；地址由部署配置 | AI Tutor 保存自身会话、原图、执行检查点及有来源的辅导记忆；Portal 无数据库；部署须两端配套 |
-| Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题与单词发音内容主责：公共只读 API（匿名，仅限内网开放）与 SignaCore 托管管理端。教材录音已在 Lexarbor#323 删除，现由 Doctheca 提供（ADR-0021） | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
+| Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题与单词发音内容主责：business APIs on the internal network and SignaCore-hosted administration。教材录音已在 Lexarbor#323 删除，现由 Doctheca 提供（ADR-0021） | HTTP :5008 | 自持（SQLite，`/app/data` 数据目录挂载） |
 | Doctheca | [Doctheca](https://github.com/philfanzhou/Doctheca) | 文档库、结构标注与教材录音主责（ADR-0012）；本仓库 Student 消费其始终开启的匿名内部只读 API（`/internal/v1`，公网入口必须屏蔽，仅限内网）读取有录音的文档（含无正文、仅有结构的书籍）、结构树、节点录音与限时代理播放链接（ADR-0021）；需 Doctheca ≥ v0.1.2 且内部 S3 配置完整，见[Student 教材录音](src/services/ruoyu.student/docs/modules/TextbookAudio.md) | HTTP :5012 | 自持（PostgreSQL `doctheca`、OpenSearch、S3） |
 | Emenda | [Emenda](https://github.com/philfanzhou/Emenda) | 错题服务（原 Mistake，ADR-0031）：错题轮询采集、OpenAI 兼容 VL 分析、错题提交与审核、条目 CRUD、练习追踪；Standalone 产品模式 + per-caller API key（`X-Emenda-Api-Key`），版本固定 v0.1.1-rc.2；18 个业务端点 wire 合同不变，三个 Portal 经 `MistakeService:Url` + `MistakeService:ApiKey` 调用；保留 Student 轮询采集与 ADR-0014 服务身份 | HTTP :5007 | 自持（PostgreSQL，接管既有 `ruoyu_study_mistake` 数据库，迁移链一致） |
 
@@ -149,7 +149,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5004 | Teacher Portal API | HTTP | 对外 |
 | 5005 | Student | HTTP | 内部（host 映射，地址由 Consul 配置） |
 | 5007 | Emenda（外部仓库，原 Mistake，ADR-0031） | HTTP | 内部（host 映射，地址由 Consul `MistakeService:Url` 下发） |
-| 5008 | Lexarbor（外部仓库） | HTTP | 内部（/api 匿名，仅限内网开放） |
+| 5008 | Lexarbor（外部仓库） | HTTP | Internal business API and administration |
 | 5009 | Homework | HTTP | 内部 |
 | 5012 | Doctheca API / Admin（外部仓库） | HTTP | 内部 |
 | 5021 | Assistant Portal API | HTTP | 对外 |
@@ -183,7 +183,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback）、自助改密（POST /api/profile/password） |
 | Assistant Portal API | Emenda（外部仓库） | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
-| Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；内网匿名调用，ADR-0019。学生生词本 `/integration/vocabulary/search`、`/integration/meaning-submissions*`（搜索、投稿、查状态；待审投稿不出题，ADR-0027 2026-11-11 修订），Student 本地私钥签发的 RS256 服务令牌（`Lexarbor:Integration:*`，默认关闭，ADR-0027）。Learning questions use `POST /api/vocabulary/learning-question`; Lexarbor chooses the type (requires Lexarbor `08610dd4` or later, first pre-release `v0.1.8-rc.1`; ADR-0028) |
+| Student | Lexarbor（外部仓库） | HTTP | 5008 | 词汇学习计划：词库浏览转发与范围读取（IKKT4U，`/api/vocabulary`）；题目发音 `GET /api/vocabulary/{wordId}/audio`（Lexarbor ≥ v0.1.3，需打开音频并配置 S3/上传 MP3）；Student sends a Lexarbor-issued `catalog` API key for catalog reads, pronunciation and `POST /api/vocabulary/learning-question`. Notebook search and submissions use a separate `meaning-submissions` key. See [Student deployment](src/services/ruoyu.student/docs/development/Deployment.md#lexarbor-business-api-keys) for versions and legacy compatibility |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
 | Student | StructaDoc（外部仓库） | HTTP | 8080 | 可选生词本拍照导入：`POST /api/v1/image/recognize`（StructaDoc ≥ v0.1.14-rc.1 且开启 `Recognition:Enabled`；`VocabularyPhotoImport:Enabled` 默认关闭，只持 `image:recognize` 的专用 API key，ADR-0027）；照片经 StructaDoc 发往 MinerU Cloud，双方都不存档 |

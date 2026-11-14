@@ -102,23 +102,10 @@ builder.Services.AddOptions<VocabularyErrorProneOptions>()
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyErrorProneOptions>, VocabularyErrorProneOptionsValidation>();
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Lexarbor 词库客户端（IKKT4U）：内网匿名调用（ADR-0019，不带任何凭据），超时 5 秒；
-// 基地址来自 Consul/环境变量/appsettings 的 Lexarbor:BaseUrl（空默认值 = 未配置）。
-builder.Services.Configure<LexarborOptions>(builder.Configuration.GetSection(LexarborOptions.SectionName));
-builder.Services.AddHttpClient<ILexarborClient, LexarborClient>()
-    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddLexarborClients(builder.Configuration);
 builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
 builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader>();
 builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
-// 学生生词本（ADR-0027）：Lexarbor 集成接口用本地服务身份签名（Lexarbor:Integration:*）。
-// 未启用时生词本搜索与投稿返回 503；已有条目、背单词与其余能力不受影响。
-builder.Services.AddSingleton(provider => LexarborIntegrationOptions.Read(provider.GetRequiredService<IConfiguration>()));
-builder.Services.AddTransient<LexarborServiceTokenHandler>();
-builder.Services.AddHttpClient(LexarborIntegrationClient.HttpClientName)
-    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5))
-    .AddHttpMessageHandler<LexarborServiceTokenHandler>();
-builder.Services.AddScoped<LexarborIntegrationClient>();
-builder.Services.AddScoped<IVocabularyNotebookCatalog>(provider => provider.GetRequiredService<LexarborIntegrationClient>());
 builder.Services.AddScoped<IVocabNotebookRepository, VocabNotebookRepository>();
 builder.Services.AddScoped<VocabularyNotebookService>();
 builder.Services.AddScoped<IVocabularyNotebookSource>(provider => provider.GetRequiredService<VocabularyNotebookService>());

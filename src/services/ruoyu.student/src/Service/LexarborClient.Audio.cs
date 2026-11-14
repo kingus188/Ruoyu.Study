@@ -9,7 +9,7 @@ public sealed partial class LexarborClient
     public async Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale,
         CancellationToken cancellationToken = default)
     {
-        var baseUrl = (_options.BaseUrl ?? string.Empty).TrimEnd('/');
+        var baseUrl = GetBaseUrl();
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) || baseUri.Scheme is not ("http" or "https"))
             throw AudioError();
         var target = baseUrl + "/api/vocabulary/" + Uri.EscapeDataString(wordId) + "/audio?bookId="

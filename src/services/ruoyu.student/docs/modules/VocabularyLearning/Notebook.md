@@ -102,11 +102,11 @@ Settings (startup snapshot, off by default; when on, a missing or invalid value 
 | `VocabularyPhotoImport:MaxResponseBytes` | StructaDoc answer limit, default 4 MiB |
 | `VocabularyPhotoImportAi:ApiKey` / `BaseUrl` / `Model` | OpenAI-compatible model for the check, required when enabled; `TimeoutSeconds` default 60, one attempt |
 
-## Lexarbor 集成身份
+## Lexarbor integration identity
 
-集成接口需要服务令牌（ADR-0027，沿用 [ADR-0014](../../../../../../docs/adr/0014-mistake-student-local-service-identity.md) 的模式）：`LexarborServiceTokenHandler` 用部署私钥逐请求签发 RS256 JWT（`kid`、`iss`、`aud`、`sub`、`scope=meaning-submissions`、`iat`、寿命 60 秒、随机 `jti`），只挂在命名客户端 `LexarborIntegration` 上，超时 5 秒。公共只读调用（范围、出题、发音）仍匿名。配置见 [Deployment](../../development/Deployment.md#学生生词本lexarbor-集成)。
+Notebook search, submission and status lookup use a `meaning-submissions` API key. The catalog key is separate. See [Student deployment](../../development/Deployment.md#lexarbor-business-api-keys) for credentials, migration and legacy support.
 
-补充词书由 `Lexarbor:SupplementaryBookId` 指定：它不出现在计划可选书单中，作为计划范围时按「书不存在」拒绝。
+Set `Lexarbor:SupplementaryBookId` to exclude the submission supplement from the plan book list and reject it as a plan scope.
 
 ## 数据
 

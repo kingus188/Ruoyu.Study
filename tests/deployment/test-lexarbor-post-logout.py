@@ -17,7 +17,7 @@ class LexarborPostLogout(unittest.TestCase):
     def run_deployment(self, variables, expected):
         source = SCRIPT.read_text(encoding="utf-8-sig")
         start = source.index("# 3.2b Lexarbor")
-        end = source.index("# 3.3 Student/Mistake/Homework", start)
+        end = source.index("# 3.2c Emenda", start)
         section = source[start:end]
         # Keep set -u and execute every line of the production section; only the
         # external Docker/HTTP operations are stubbed. No host service is touched.
@@ -56,6 +56,12 @@ sleep() { return 0; }
             self.assertIn("CONTINUED_TO_DOWNSTREAM_SERVICES", result.stdout)
             self.assertNotIn("synthetic-secret-canary", result.stdout + result.stderr)
             arguments = call_log.read_bytes().decode().split("\0")
+            rate_limit = "RateLimits__PublicApi__PermitLimit=3000"
+            if variables.get("STUDENT_LEXARBOR_ENV_FILE"):
+                self.assertNotIn(rate_limit, arguments)
+                self.assertNotIn(variables["STUDENT_LEXARBOR_ENV_FILE"], arguments)
+            else:
+                self.assertIn(rate_limit, arguments)
             post_logout = [value for value in arguments if value.startswith(POST_LOGOUT_KEY)]
             self.assertEqual([] if expected is None else [POST_LOGOUT_KEY + expected], post_logout)
             if expected is not None:
@@ -75,6 +81,9 @@ sleep() { return 0; }
             "LEXARBOR_POST_LOGOUT_URIS": FIRST + " " + SECOND,
             "LEXARBOR_POST_LOGOUT_REDIRECT_URI": SECOND,
         }, SECOND)
+
+    def test_api_key_deployment_omits_legacy_public_rate_limit(self):
+        self.run_deployment({"STUDENT_LEXARBOR_ENV_FILE": "/external/student-lexarbor.env"}, None)
 
 
 if __name__ == "__main__":

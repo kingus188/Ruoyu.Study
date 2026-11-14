@@ -7,7 +7,8 @@ using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Lexarbor 公共只读词表客户端（IKKT4U）。内网匿名调用（ADR-0019 第 3 条：不带任何凭据），
+/// Lexarbor catalog client for books, entries, learning questions and pronunciation.
+/// Its dedicated HTTP pipeline attaches the configured catalog API key.
 /// 超时 5 秒由 HttpClient 注册处设置。错误映射（状态码语义已在 prepare 阶段与 Lexarbor #239 核对）：
 /// 404 → VOCAB_BOOK_NOT_FOUND / VOCAB_UNIT_NOT_FOUND；422 → VOCAB_BOOK_DISABLED；
 /// 429/5xx/超时/网络故障 → VOCAB_CATALOG_UNAVAILABLE（可重试）。异常消息为固定英文描述，
@@ -63,7 +64,7 @@ public sealed partial class LexarborClient : ILexarborClient
     /// </summary>
     public async Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default)
     {
-        var baseUrl = (_options.BaseUrl ?? string.Empty).TrimEnd('/');
+        var baseUrl = GetBaseUrl();
         if (baseUrl.Length == 0)
         {
             _logger?.LogWarning("The vocabulary catalog is not configured (Lexarbor:BaseUrl is empty).");
@@ -107,7 +108,7 @@ public sealed partial class LexarborClient : ILexarborClient
 
     private async Task<T> GetAsync<T>(string relativeUrl, string notFoundError, CancellationToken cancellationToken)
     {
-        var baseUrl = (_options.BaseUrl ?? string.Empty).TrimEnd('/');
+        var baseUrl = GetBaseUrl();
         if (baseUrl.Length == 0)
         {
             throw new LexarborCatalogException(CatalogUnavailable, retryable: false,
@@ -195,6 +196,8 @@ public sealed partial class LexarborClient : ILexarborClient
     private bool IsSupplementary(string? bookId) =>
         !string.IsNullOrWhiteSpace(_options.SupplementaryBookId)
         && string.Equals(bookId?.Trim(), _options.SupplementaryBookId.Trim(), StringComparison.Ordinal);
+
+    private string GetBaseUrl() => (_options.BaseUrl ?? string.Empty).Trim().TrimEnd('/');
 
     /// <summary>补充词书不能作为计划范围：按“书不存在”回答，计划创建与修改因此被拒绝。</summary>
     private void RejectSupplementary(string bookId)

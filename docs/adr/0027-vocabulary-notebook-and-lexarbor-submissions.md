@@ -58,6 +58,12 @@ Lexarbor 只知道「某个接入方提交了一条投稿」，不知道是哪�
 - Student 识别补充词书并在计划设置的书单中排除它，补充词书不能作为 Plan Scope。
 - Lexarbor 不可用时：搜索、提交投稿、开始当日学习与发题返回 503 且不改变状态，读取生词本仍可用（显示快照）；其余沿用 ADR-0019 第 4 条。
 
+### Lexarbor business API keys
+
+Lexarbor [#403](https://github.com/philfanzhou/Lexarbor/pull/403) introduces scoped API keys for existing catalog and integration routes. For versions with that change, Student sends `X-Api-Key`. Catalog browsing, question generation and pronunciation use the `catalog` scope. Notebook search, submission and status lookup use the `meaning-submissions` scope. Credentials stay with Student, and Lexarbor receives no student identity. The caller ID of a migrated submission key is the exact former JWT subject. The existing submission IDs and learning history are preserved.
+
+This supersedes anonymous catalog access in ADR-0019 and the original submission signing decision above for upgraded Lexarbor. During the transition, deployments on an older Lexarbor can retain their original credentials by leaving the respective API key unset. Student chooses credentials from configuration before sending a request. A rejected credential never triggers another authentication attempt. See [Student deployment](../../src/services/ruoyu.student/docs/development/Deployment.md#lexarbor-business-api-keys) for setup and rollback.
+
 ### Photo import
 
 - **Who and where.** The student, from their own notebook in the User Portal; or an English teacher who manages the student, from the student's notebook tab in the Teacher Portal. Additions are made as that actor, so a student's photo additions are theirs to remove, and a teacher's are not removable by the student.

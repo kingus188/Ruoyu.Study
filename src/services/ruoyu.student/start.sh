@@ -23,6 +23,14 @@ if [ -n "${STUDENT_SERVICE_AUTH_ENV_FILE:-}" ] || [ -n "${STUDENT_SERVICE_AUTH_P
     SERVICE_AUTH_ARGS+=(--env-file "${STUDENT_SERVICE_AUTH_ENV_FILE}" --mount "type=bind,source=${STUDENT_SERVICE_AUTH_PUBLIC_KEYS_DIR},target=/run/ruoyu/mistake-public-keys,readonly")
 fi
 
+# Lexarbor supplies separate credentials for the catalog and optional notebook integration.
+LEXARBOR_ARGS=()
+if [ -n "${STUDENT_LEXARBOR_ENV_FILE:-}" ]; then
+    test -f "$STUDENT_LEXARBOR_ENV_FILE"
+    test "$(stat -c '%a' "$STUDENT_LEXARBOR_ENV_FILE")" = 600
+    LEXARBOR_ARGS+=(--env-file "$STUDENT_LEXARBOR_ENV_FILE")
+fi
+
 # Optional AI provider for candidate sign-in lines (LoginQuoteAi). By default the same
 # OpenAI-compatible provider as Mistake's analysis (VL_*); without a key the console adds lines by hand.
 LOGIN_QUOTE_AI_API_KEY="${LOGIN_QUOTE_AI_API_KEY:-${VL_API_KEY:-}}"
@@ -56,6 +64,7 @@ fi
 
 docker run -d \
   ${SERVICE_AUTH_ARGS[@]+"${SERVICE_AUTH_ARGS[@]}"} \
+  ${LEXARBOR_ARGS[@]+"${LEXARBOR_ARGS[@]}"} \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   -p "${Port}:5005" \
