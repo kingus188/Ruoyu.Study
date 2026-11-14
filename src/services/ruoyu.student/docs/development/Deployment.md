@@ -328,6 +328,7 @@ Lexarbor__Integration__ApiKey=<meaning-submissions-key>
 ```
 
 Omit the last line for deployments without notebook search and submissions.
+Both scripts validate the file before stopping containers.
 Use HTTPS for the keys. An isolated test network can set
 `Lexarbor__AllowInsecureHttp=true` explicitly for internal HTTP. Student uses
 dedicated clients, disables redirects and redacts request headers in HTTP client logs.

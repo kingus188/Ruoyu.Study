@@ -100,6 +100,15 @@ done
 
 # 0.4 确认 Consul Token
 : "${CONSUL_TOKEN:?CONSUL_TOKEN must come from deployment secrets}"
+# Validate the optional Student credential file before stopping any containers.
+if [ -n "${STUDENT_LEXARBOR_ENV_FILE:-}" ] &&
+   { [[ "$STUDENT_LEXARBOR_ENV_FILE" != /* ]] ||
+     [ ! -f "$STUDENT_LEXARBOR_ENV_FILE" ] ||
+     [ ! -r "$STUDENT_LEXARBOR_ENV_FILE" ] ||
+     [ "$(stat -c '%a' "$STUDENT_LEXARBOR_ENV_FILE")" != 600 ]; }; then
+    echo "FAIL: STUDENT_LEXARBOR_ENV_FILE must be an absolute path to a readable mode-0600 file." >&2
+    exit 1
+fi
 echo ""
 
 # 0.5 确认业务数据库存在
