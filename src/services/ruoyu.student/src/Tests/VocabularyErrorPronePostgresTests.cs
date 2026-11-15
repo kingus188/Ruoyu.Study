@@ -283,7 +283,7 @@ public sealed class VocabularyErrorPronePostgresTests(ITestOutputHelper output)
         Assert.Equal(Now.AddDays(-1), item.GetProperty("lastAnsweredAt").GetDateTimeOffset());
         Assert.Equal(Now.AddDays(-31), item.GetProperty("answerCoverageStart").GetDateTimeOffset());
         Assert.Equal(new[] { "high-error-rate" }, item.GetProperty("reasons").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal(new[] { "answerCoverageStart", "attemptCount", "chineseToEnglish", "englishToChinese", "errorCount", "errorRate", "fillLetters", "forgetCount", "historyInsufficient", "knownStateLogCount", "lastAnsweredAt", "meaning", "meaningKey", "partOfSpeechChoice", "reasons", "recordedForgetCount", "snapshotIncomplete", "stateCoverageStart", "unknownStateLogCount", "word", "wordKey" },
+        Assert.Equal(new[] { "answerCoverageStart", "attemptCount", "chineseToEnglish", "englishToChinese", "errorCount", "errorRate", "fillLetters", "forgetCount", "formChoice", "formFill", "historyInsufficient", "knownStateLogCount", "lastAnsweredAt", "meaning", "meaningKey", "partOfSpeechChoice", "reasons", "recordedForgetCount", "relationChoice", "snapshotIncomplete", "stateCoverageStart", "unknownStateLogCount", "word", "wordKey" },
             item.EnumerateObject().Select(p => p.Name).Order().ToArray());
         foreach (var privateField in new[] { "pattern", "letterPattern", "filledLetters", "answerWord", "correctWord", "optionId", "correctOption", "selectedOption", "options", "isCorrect", "private-filled-letter", "private-word", "private-meaning", "private-anchor" })
             Assert.DoesNotContain(privateField, text);

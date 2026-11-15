@@ -191,7 +191,7 @@ public sealed partial class VocabularyLearningService
             throw new VocabQuestionExpiredException();
         }
 
-        var fillLetters = question.Direction == VocabQuestionDirection.FillLetters;
+        var fillLetters = question.Direction.IsSpelling();
         if (fillLetters)
         {
             if (optionId is not null || (unknown && letters is not null) || (!unknown && letters is null))
@@ -653,7 +653,13 @@ public sealed partial class VocabularyLearningService
 
         var mode = kind == VocabQuestionKind.Review && cardState == MemoryCardState.Review
             ? VocabGenerationMode.Review : VocabGenerationMode.New;
-        var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, mode);
+        var source = _notebookSource is null ? null : await _notebookSource.ReadFamilySourceAsync(studentId,
+            new CardKey(entry.NormalizedWord, entry.MeaningKey), cancellationToken).ConfigureAwait(false);
+        var relation = kind == VocabQuestionKind.Review && source is { Direction: "outgoing" }
+            ? new VocabQuestionRelation(source.WordId, source.RelationType)
+            : null;
+        var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, mode,
+            mode == VocabGenerationMode.Review ? relation : null);
         var generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
         if (generated is null && unitId is not null)
         {
@@ -665,7 +671,7 @@ public sealed partial class VocabularyLearningService
         {
             // No choice question (for example no distractors): keep the card reviewable in review mode.
             mode = VocabGenerationMode.Review;
-            spec = spec with { Mode = mode };
+            spec = spec with { Mode = mode, Relation = relation };
             generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
         }
 
@@ -679,7 +685,7 @@ public sealed partial class VocabularyLearningService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, unitId, mode, generated, now);
+        return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, unitId, spec, generated, source, now);
     }
 
     private VocabIssuedQuestionModel BuildIssuedQuestion(
@@ -689,15 +695,17 @@ public sealed partial class VocabularyLearningService
         VocabQuestionKind kind,
         VocabularyScopeEntry entry,
         string? unitId,
-        VocabGenerationMode mode,
+        VocabQuestionSpec spec,
         VocabGeneratedQuestion generated,
+        VocabNotebookFamilySource? source,
         DateTimeOffset now)
     {
         var direction = generated.Direction;
-        var fillLetters = direction == VocabQuestionDirection.FillLetters;
+        var fillLetters = direction.IsSpelling();
         // The adapter validates the provider contract; these guards keep an impossible shape out of storage.
-        if (direction is not (VocabQuestionDirection.EnglishToChinese or VocabQuestionDirection.ChineseToEnglish or VocabQuestionDirection.FillLetters or VocabQuestionDirection.PartOfSpeechChoice)
-            || (mode == VocabGenerationMode.New && direction != VocabQuestionDirection.EnglishToChinese)
+        if (!Enum.IsDefined(direction)
+            || (spec.Mode == VocabGenerationMode.New && direction != VocabQuestionDirection.EnglishToChinese)
+            || (direction.IsLinked() && (kind != VocabQuestionKind.Review || spec.Relation is null))
             || (fillLetters && (generated.Options.Count != 0 || generated.Pattern is not { Count: > 0 } || string.IsNullOrEmpty(generated.AnswerWord))))
         {
             throw new VocabCatalogUnavailableException();
@@ -737,6 +745,9 @@ public sealed partial class VocabularyLearningService
             Prompt = generated.Prompt,
             AnchorWord = generated.AnchorWord,
             PartOfSpeech = generated.PartOfSpeech,
+            RelationType = generated.RelationType,
+            FamilySource = kind != VocabQuestionKind.Review && direction == VocabQuestionDirection.EnglishToChinese && source is not null
+                ? new VocabFamilyHint(source.Word, source.RelationType, source.Direction) : null,
             Options = options,
             CorrectOptionId = fillLetters ? null : options[correctIndex].OptionId,
             AnswerWord = fillLetters ? generated.AnswerWord : null,
@@ -789,6 +800,6 @@ public sealed partial class VocabularyLearningService
             ?? throw new VocabQuestionNotFoundException(question.Id);
         var card = await _cardRepository.FindAsync(question.StudentId, question.WordKey, question.MeaningKey, cancellationToken).ConfigureAwait(false);
         return new VocabAnswerResult(question.Id, first.Result, question.CorrectOptionId, first.Rating, card?.DueAt ?? first.AnsweredAt,
-            question.Direction == VocabQuestionDirection.FillLetters ? question.AnswerWord : null);
+            question.Direction.IsSpelling() ? question.AnswerWord : null);
     }
 }

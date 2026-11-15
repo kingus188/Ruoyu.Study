@@ -37,6 +37,6 @@
 
 ## Family source
 
-`20261115000000_AddVocabularyNotebookFamily` adds nullable text columns `family_source_word_key`, `family_source_word`, `family_source_word_id`, `family_relation_type` and `family_direction`. They are either all null or all populated on a Ready item with a non-self derivation. The direction is `incoming` or `outgoing`.
+`20261115000000_AddVocabularyNotebookFamily` adds nullable text columns `family_source_word_key`, `family_source_word`, `family_source_word_id`, `family_relation_type` and `family_direction`. They are either all null or all populated on a Ready item with a non-self relationship. The direction is `incoming` or `outgoing`. `20261115010000_AddVocabularyLinkedReview` extends the check from the four derivation types to include all seven supported inflections.
 
 `family_only` is a boolean with default false. It is true for words added solely through family expansion. A manually added meaning with an attached source remains false. A partial unique index on student ID and word key limits family-only additions to one entry per spelling. The ordinary item key is still student ID, word key and meaning key.

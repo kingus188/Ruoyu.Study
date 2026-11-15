@@ -54,6 +54,7 @@
               <div><dt>阶段</dt><dd>{{ STAGE_LABELS[meaning.stage] }}</dd></div>
               <div><dt>首次学习</dt><dd>{{ formatDay(meaning.firstLearnedAt) }}</dd></div>
               <div><dt>最近复习</dt><dd>{{ formatDay(meaning.lastReviewedAt) }}</dd></div>
+              <div v-if="meaning.latestLinkedQuestionType"><dt>最近题型</dt><dd>{{ linkedQuestionLabels[meaning.latestLinkedQuestionType] }}</dd></div>
               <div><dt>下次复习</dt><dd>{{ formatDay(meaning.dueAt) }}</dd></div>
               <div><dt>复习次数</dt><dd>{{ meaning.reps }} 次</dd></div>
               <div><dt>遗忘次数</dt><dd>{{ meaning.lapses }} 次</dd></div>
@@ -93,6 +94,7 @@ watch(counts, value => { if (value) emit('counts', value) })
 const STAGE_LABELS: Record<VocabularyStage, string> = { learning: '学习中', familiar: '熟悉', mastered: '已掌握' }
 const unit = computed(() => props.view === 'mastered' ? '个词' : '个词义待复习')
 const itemKey = (item: VocabularyWordItem) => `${item.wordKey}\u0000${props.view === 'due' ? item.meanings[0]?.meaningKey ?? '' : ''}`
+const linkedQuestionLabels = { FormChoice: '变形选择', RelationChoice: '关系辨认', FormFill: '变形拼写' }
 
 // Learning days follow the server's Beijing calendar (ADR-0025), never the device timezone.
 const BEIJING_OFFSET_MS = 8 * 3600_000

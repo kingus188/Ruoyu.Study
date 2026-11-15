@@ -14,9 +14,9 @@
 非法/空 GUID、重复日期/偏移/查询 studentId、错误日期与偏移返回400；未认证401、无关联403且不调用 Student。BFF只重建白名单路径/查询与空对象，丢弃 actor、teacherId、studentId、mode 及未知字段。复用已注册无凭据 StudentVocabulary HttpClient，不转浏览器 JWT 或 Identity 凭据。
 
 reviews只返回 studentId/localDate/allDue，响应学生/日期须与请求一致，到期数须为非负整数。next只返回 status/question 或 status/reason；自由题须为 Review。Question and answer shapes follow
-[DailyLearning BFF](./DailyLearning.md#bff): `EnglishToChinese`, `ChineseToEnglish` and `PartOfSpeechChoice` retain
-four unique valid GUID optionId/text pairs. Part-of-speech choice also carries the clue and target part of speech. `FillLetters` returns only the saved scalar/null
-pattern with at least one blank and no options field. Unknown directions, invalid patterns and
+[DailyLearning BFF](./DailyLearning.md#bff), including all three linked review types. Choice questions carry
+four unique valid GUID optionId/text pairs. Spelling questions return a saved scalar/null
+pattern with at least one blank. Unknown directions, invalid patterns and
 fill questions carrying options fail with 503. Correct answers, hidden letters, Lexarbor IDs and
 extra metadata do not enter pending-question responses. All next-question and shared answer
 responses, including 401/403/400, have `Cache-Control: no-store`.

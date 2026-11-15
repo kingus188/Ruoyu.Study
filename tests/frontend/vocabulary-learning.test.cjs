@@ -10,11 +10,11 @@ const response = (data,status=200,code='') => new Response(JSON.stringify({succe
 const snapshot = done => ({planId:'plan',localDate:'2026-10-11',newWords:{target:1,learned:done?1:0},review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:5},dayCompleted:!!done,completedAt:done?'2026-10-11T12:00:00Z':null,canLearnExtra:!!done})
 const question = {id:'question',kind:'New',direction:'EnglishToChinese',prompt:'hello',options:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}
 const score = result => ({questionId:'question',result,correctOptionId:'a',rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
-// The real vocabulary types module supplies the teacher-adjustment date helper.
-function vocabularyTypes() {
- const context=vm.createContext({exports:{},Date}),code=ts.transpileModule(fs.readFileSync(path.join(root,'src/user_portal/frontend/src/types/vocabulary.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+function vocabularyModule(file) {
+ const context=vm.createContext({exports:{},Date}),code=ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>({}),context.exports);return context.exports
 }
+const vocabularyTypes=()=>vocabularyModule('src/user_portal/frontend/src/types/vocabulary.ts')
 function harness(fetcher, media = {}) {
  const lifecycle=[], requests=[]; const auth={isLoggedIn:vue.ref(true),selectedStudent:vue.ref({id:'student-a'}),apiFetch:(url,options)=>{requests.push({url,options});return fetcher(url,options)}}
  const audio=[], storage=[], logs=[], timers=new Map();let timerId=0
@@ -81,6 +81,15 @@ test('part-of-speech review displays its clue and answers by keyboard without re
  assert.match(after, /aria-label="播放英音"/)
  h.dispose()
 })
+test('a new question displays the saved word-family hint before answering', async () => {
+ const familyQuestion={...question,prompt:'went',familySource:{word:'go',relationType:'past_tense',direction:'outgoing'}}
+ const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:familyQuestion}):basic(url,options))
+ await flush();await h.state.start('new')
+ const html=layer(await rendered(h.state))
+ assert.match(html,/来自 <span lang="en">go<\/span> · 过去式/)
+ assert.doesNotMatch(html,/aria-label="正确答案"/)
+ h.dispose()
+})
 test('double submission sends once, network retry preserves original choice and idempotent question',async()=>{
  let resolve, failed=true;const pending=new Promise(r=>resolve=r)
  const h=harness((url,options)=>url.includes('/answer?')?(failed?pending:response(score('Correct'))):basic(url,options));await flush();await h.state.start('new')
@@ -130,7 +139,10 @@ async function rendered(state) {
  const script=compiler.compileScript(parsed.descriptor,{id:'learning-ssr',inlineTemplate:true})
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{}})
- vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>state,useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''},context.exports)
+ const imports=name=>name==='vue'?vue:name.endsWith('/vocabularyFamily')
+  ?vocabularyModule('src/ruoyu.common/frontend/shared/components/data/vocabularyFamily.ts')
+  :{useVocabularyLearning:()=>state,useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''}
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(imports,context.exports)
  const ssr={}
  const html=await renderToString(vue.createSSRApp(context.exports.default),ssr)
  return html+(ssr.teleports?.body??'')

@@ -24,10 +24,12 @@ export type VocabularyMode = 'new' | 'review' | 'extra'
 export interface VocabularyQuestion {
   id: string
   kind: 'New' | 'Review' | 'Extra'
-  direction: 'EnglishToChinese' | 'ChineseToEnglish' | 'FillLetters' | 'PartOfSpeechChoice'
+  direction: 'EnglishToChinese' | 'ChineseToEnglish' | 'FillLetters' | 'PartOfSpeechChoice' | 'FormChoice' | 'RelationChoice' | 'FormFill'
   prompt: string
   anchorWord?: string
   partOfSpeech?: string
+  relationType?: string
+  familySource?: { word: string; relationType: string; direction: 'incoming' | 'outgoing' }
   options?: { optionId: string; text: string }[]
   pattern?: (string | null)[]
   expiresAt: string

@@ -59,8 +59,8 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             if (relations.TryGetValue(selection.RelationId!, out var relation) && relation.WordKey != word.Key)
             {
                 var meaning = relation.Meanings.FirstOrDefault(item => item.MeaningId == selection.MeaningId);
-                status = !relation.IsDerived ? "form-only" : meaning is null ? "invalid-meaning" : "in-notebook";
-                if (relation.IsDerived && meaning is not null && !acceptedWords.Contains(relation.WordKey))
+                status = meaning is null ? "invalid-meaning" : "in-notebook";
+                if (meaning is not null && !acceptedWords.Contains(relation.WordKey))
                 {
                     var link = new VocabNotebookFamilySource(word.Key, word.Word, word.WordId, relation.Type, relation.Direction);
                     status = await notebook.AddFamilyAsync(studentId, actor, meaning, link, cancellationToken).ConfigureAwait(false);
@@ -114,7 +114,7 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             var meanings = relation.Meanings.Select(meaning =>
             {
                 var existing = byKey.GetValueOrDefault(new(meaning.WordKey, meaning.MeaningKey));
-                var canSelect = relation.IsDerived && !learned.Contains(relation.WordKey) && existing?.FamilySource is null
+                var canSelect = !learned.Contains(relation.WordKey) && existing?.FamilySource is null
                     && (existing is not null || !familyWords.Contains(relation.WordKey));
                 return new VocabularyFamilyMeaning(meaning.MeaningId, meaning.PartOfSpeech, meaning.Meaning, meaning.BookName,
                     existing is not null, canSelect);
@@ -123,7 +123,7 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             var sourceHint = relation.Direction == "outgoing" ? relation.SourceMeaningId : relation.TargetMeaningId;
             var matched = meanings.Where(meaning => PosMatches(relation.Type, meaning.PartOfSpeech)).Take(2).ToArray();
             var preferred = meanings.Any(meaning => meaning.MeaningId == hint) ? hint : matched.Length == 1 ? matched[0].MeaningId : null;
-            var status = !relation.IsDerived ? "form-only" : learned.Contains(relation.WordKey) ? "learned"
+            var status = learned.Contains(relation.WordKey) ? "learned"
                 : meanings.Any(meaning => meaning.InNotebook) || familyWords.Contains(relation.WordKey) ? "in-notebook"
                 : meanings.Length == 0 ? "unavailable" : "addable";
             return new VocabularyFamilyCandidate(relation.RelationId, relation.Type, relation.Direction, relation.UsageNote,
@@ -133,10 +133,11 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
 
     private static bool PosMatches(string relationType, string? partOfSpeech) => (relationType, partOfSpeech?.Trim().ToLowerInvariant()) switch
     {
-        ("derived_noun", "n." or "n" or "noun") => true,
-        ("derived_verb", "v." or "v" or "verb" or "vt." or "vt" or "vi." or "vi") => true,
-        ("derived_adjective", "adj." or "adj" or "adjective") => true,
-        ("derived_adverb", "adv." or "adv" or "adverb") => true,
+        ("derived_noun" or "plural", "n." or "n" or "noun") => true,
+        ("derived_verb" or "past_tense" or "past_participle" or "ing_form" or "third_person_singular",
+            "v." or "v" or "verb" or "vt." or "vt" or "vi." or "vi") => true,
+        ("derived_adjective" or "comparative" or "superlative", "adj." or "adj" or "adjective") => true,
+        ("derived_adverb" or "comparative" or "superlative", "adv." or "adv" or "adverb") => true,
         _ => false,
     };
 

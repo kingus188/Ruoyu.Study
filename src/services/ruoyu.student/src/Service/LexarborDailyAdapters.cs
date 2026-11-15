@@ -174,6 +174,7 @@ public sealed class LexarborQuestionGenerator : IVocabularyQuestionGenerator
             spec.MeaningId,
             mode,
             spec.UnitId,
-            SameEntryKind: true), cancellationToken);
+            SameEntryKind: true,
+            spec.Mode == VocabGenerationMode.Review ? spec.Relation : null), cancellationToken);
     }
 }

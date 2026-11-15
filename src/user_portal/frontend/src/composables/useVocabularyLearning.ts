@@ -35,8 +35,10 @@ export function useVocabularyLearning() {
   const answeredCorrect = ref(0)
   const letters = ref<string[]>([])
   const composing = ref(false)
-  const canSubmitLetters = computed(() => question.value?.direction === 'FillLetters'
-    && letters.value.length > 0 && letters.value.length === question.value.pattern?.filter(value => value === null).length
+  const isSpelling = computed(() => question.value?.direction === 'FillLetters' || question.value?.direction === 'FormFill')
+  const showsTargetWord = computed(() => question.value?.direction === 'EnglishToChinese' || question.value?.direction === 'RelationChoice')
+  const canSubmitLetters = computed(() => isSpelling.value
+    && letters.value.length > 0 && letters.value.length === question.value?.pattern?.filter(value => value === null).length
     && letters.value.every(value => /^\p{L}$/u.test(value)))
   let generation = 0, disposed = false, started = 0
   let pendingAnswer: object | null = null
@@ -66,7 +68,7 @@ export function useVocabularyLearning() {
     const issued = question.value
     if (!issued || !questionVisible.value || manualAudioPlayed || manualAudioRequest) return
     // English prompts are read once shown; other directions wait for the score so audio cannot give the answer away.
-    if (!result.value && (issued.direction !== 'EnglishToChinese' || automaticAudioAttempted)) return
+    if (!result.value && (!showsTargetWord.value || automaticAudioAttempted)) return
     // A prompt attempt the browser refused gets one retry at the score.
     if (result.value && automaticAudioAttempted && !promptAudioRefused) return
     // Consume before any asynchronous work, including missing audio or browser refusal.
@@ -77,7 +79,7 @@ export function useVocabularyLearning() {
   async function initiateAudio(locale: VocabularyAudio['locale'], automatic: boolean) {
     const issued = question.value
     if (!issued || !questionVisible.value || !studentId.value
-      || issued.direction !== 'EnglishToChinese' && !result.value) return
+      || !showsTargetWord.value && !result.value) return
     // A silent attempt must preserve an earlier manual announcement and its deadline.
     clearAudio(!automatic)
     const epoch = audioGeneration, session = generation, id = studentId.value, questionId = issued.id, promptAttempt = automatic && !result.value
@@ -290,7 +292,7 @@ export function useVocabularyLearning() {
   }
   async function answer(optionId: string | null = null, fillLetters = false) {
     if (!question.value || !questionVisible.value || result.value || expired.value || loading.value || composing.value) return
-    if (fillLetters && !canSubmitLetters.value || optionId && question.value.direction === 'FillLetters') return
+    if (fillLetters && !canSubmitLetters.value || optionId && isSpelling.value) return
     if (!pendingAnswer) {
       selectedOption.value = optionId; answerLocked.value = true
       pendingAnswer = { ...(fillLetters ? { letters: [...letters.value] } : optionId ? { optionId } : { unknown: true }), elapsedMs: Math.min(86400000, Math.max(0, Date.now() - started)), ...localTime() }
@@ -313,7 +315,7 @@ export function useVocabularyLearning() {
     const current = question.value
     if (!studying.value || !current || !questionVisible.value || loading.value || composing.value) return false
     const index = Number(key) - 1
-    if (Number.isInteger(index) && index >= 0 && index < (current.options?.length ?? 0) && current.direction !== 'FillLetters' && !result.value && !expired.value && !answerLocked.value) {
+    if (Number.isInteger(index) && index >= 0 && index < (current.options?.length ?? 0) && !isSpelling.value && !result.value && !expired.value && !answerLocked.value) {
       void answer(current.options![index]!.optionId); return true
     }
     if (key === 'Enter' && !result.value && !expired.value && !answerLocked.value && canSubmitLetters.value) { void submitLetters(); return true }
@@ -348,11 +350,11 @@ export function useVocabularyLearning() {
   }
   watch(question, value => {
     clearAudio(); manualAudioPlayed = false; automaticAudioAttempted = false; promptAudioRefused = false; composing.value = false
-    letters.value = value?.direction === 'FillLetters' ? (value.pattern ?? []).filter(char => char === null).map(() => '') : []
+    letters.value = isSpelling.value ? (value?.pattern ?? []).filter(char => char === null).map(() => '') : []
   }, { flush: 'sync' })
   watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   const dayRefresh = setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000)
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
-  return { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

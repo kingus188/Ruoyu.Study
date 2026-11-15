@@ -6,7 +6,7 @@
 
 Students and English teachers can use a learned word to find related words and explicitly choose which meanings to add to the student's Vocabulary Notebook. The student can expand a word with any meaning at the Familiar stage or above. The English teacher can expand any word learned by a managed student. Word-level links come from Lexarbor and include confirmed generated relations. The student or teacher decides which meaning applies.
 
-Both ends of a derivation can be selected. Inflections are displayed as word forms. The linked question types and adding inflections are tracked by [IKVB5X](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKVB5X).
+Both ends of derivations and inflections can be selected. The Notebook displays inflections under Word Forms. The recorded source can inform [linked word-family review](./0028-lexarbor-selects-learning-question-types.md#linked-word-family-review).
 
 Student uses Lexarbor's catalog API key for family lookup. Lexarbor returns enabled-book meanings for the related words and keeps responsibility for the relation and vocabulary catalog. Student records provenance only when someone confirms a selection. The source record includes the spelling, the catalog word ID and key, the relation type and the direction returned for the selected source. IDs and the direction are kept so a later review can request a relationship that matches the recorded link.
 

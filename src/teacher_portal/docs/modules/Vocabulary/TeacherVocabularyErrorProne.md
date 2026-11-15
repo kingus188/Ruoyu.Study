@@ -10,6 +10,8 @@ The error-prone component `VocabularyErrorProne` is mounted under 易错词 in t
 
 ## 展示与生命周期
 
+The BFF also projects `formChoice`, `relationChoice` and `formFill` with the same count validation. Omission means zero attempts for that direction on older Student builds. The dashboard shows a linked type when the student has attempted it.
+
 `VocabularyErrorProne.vue`与`useVocabularyErrorProne.ts`独立加载、分页与重试；概览正常时易错词失败不清空概览，易错词同学生失败保留成功快照并明确标出其页码和“未刷新”。403/404清空结果。翻页请求与刷新均取消上一请求并递增代次；切学生立即清空并回第1页，退出、失去英语权限、关闭面板或卸载取消清空，拒绝迟到响应。
 
 区域标题显示“近 N 天 · 共 N 个”与“刷新”。每个词义是一张紧凑卡片：单词与词义、右上角“错 错误次数 / 作答次数”与错误率、各题型的短正确率条（带百分比和可访问标签）、入选理由标签；无作答方向显示“暂无作答”，不绘制正确率。总作答与错误、各题型的作答/错误次数、遗忘次数、最近作答、词义覆盖与状态日志放在默认收起的“详细记录”；页级窗口、阈值、全局覆盖与快照放在“判定依据与数据覆盖”。全局历史不足与词义快照不完整仍直接提示，所有原始事实保留在页面中，时间按浏览器本地格式显示。

@@ -21,6 +21,18 @@ const fillExamples = {
 }
 let fillExample = 'single'
 function issuedQuestion(id, kind, direction) {
+  if (direction === 'FormFill') {
+    const pattern = ['w', null, null, null]
+    scores.get(id).fill = { word: 'went', pattern }
+    return { id, kind, direction, prompt: '去了', anchorWord: 'go', relationType: 'past_tense', pattern, expiresAt: '2030-01-01T12:00:00Z' }
+  }
+  if (direction === 'FormChoice' || direction === 'RelationChoice') {
+    const form = direction === 'FormChoice'
+    const choices = form ? ['went', 'gone', 'going', 'goes'] : ['past_tense', 'past_participle', 'ing_form', 'third_person_singular']
+    return { id, kind, direction, prompt: form ? 'go' : 'went',
+      ...(form ? { relationType: 'past_tense' } : { anchorWord: 'go' }),
+      options: choices.map((text, index) => ({ optionId: ['a', 'b', 'c', 'd'][index], text })), expiresAt: '2030-01-01T12:00:00Z' }
+  }
   if (direction === 'PartOfSpeechChoice') {
     return { id, kind, direction, prompt: '快乐地', anchorWord: 'happiness', partOfSpeech: 'adverb',
       options: ['happily', 'happy', 'cheerful', 'sadly'].map((text, index) => ({ optionId: ['a', 'b', 'c', 'd'][index], text })),
@@ -66,7 +78,7 @@ const server = http.createServer(async (req, res) => {
         if (audioDelay) await new Promise(resolve => setTimeout(resolve, audioDelay))
         const row = scores.get(url.pathname.split('/').at(-2))
         if (!row) { json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return }
-        if (row.direction !== 'EnglishToChinese' && !row.result || audioScenario === 'locked') { json({success:false,errorCode:'VOCAB_AUDIO_LOCKED'},409);return }
+        if (!['EnglishToChinese', 'RelationChoice'].includes(row.direction) && !row.result || audioScenario === 'locked') { json({success:false,errorCode:'VOCAB_AUDIO_LOCKED'},409);return }
         if (audioScenario === 'failure') { json({success:false,errorCode:'VOCAB_AUDIO_UNAVAILABLE'},503);return }
         const status = audioScenario === 'missing' ? 'missing' : audioScenario === 'stale' ? 'stale' : 'ready'
         ok({locale:url.searchParams.get('locale'),status,url:status==='missing'?null:`http://${req.headers.host}/__audio/${audioScenario}`,expiresAt:status==='missing'?null:'2030-01-01T12:00:00Z'});return
@@ -95,8 +107,8 @@ const server = http.createServer(async (req, res) => {
         if(expired){json({success:false,errorCode:'VOCAB_QUESTION_EXPIRED'},410);return}
         if(!row){json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return}
         if(answerDelay) await new Promise(resolve => setTimeout(resolve, answerDelay))
-        const correct = row.direction === 'FillLetters' ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === row.fill.pattern.map((char, position) => char === null ? Array.from(row.fill.word)[position] : '').join('').toLowerCase() : body.optionId === 'a'
-        if(!row.result){answerCount++;if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=1;reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.direction==='FillLetters'?null:'a',...(row.direction==='FillLetters'?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
+        const correct = row.fill ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === row.fill.pattern.map((char, position) => char === null ? Array.from(row.fill.word)[position] : '').join('').toLowerCase() : body.optionId === 'a'
+        if(!row.result){answerCount++;if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=1;reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
         ok(row.result);return
       }
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')

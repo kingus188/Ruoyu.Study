@@ -264,7 +264,11 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         Prompt = model.Prompt,
         AnchorWord = model.AnchorWord,
         PartOfSpeech = model.PartOfSpeech,
-        OptionsSnapshot = model.Direction == VocabQuestionDirection.FillLetters ? null : JsonSerializer.Serialize(
+        RelationType = model.RelationType,
+        FamilySourceWord = model.FamilySource?.Word,
+        FamilySourceRelationType = model.FamilySource?.RelationType,
+        FamilySourceDirection = model.FamilySource?.Direction,
+        OptionsSnapshot = model.Direction.IsSpelling() ? null : JsonSerializer.Serialize(
             model.Options.Select(option => new OptionJson(option.OptionId.ToString("N"), option.Text)), OptionsJson),
         CorrectOptionId = model.CorrectOptionId,
         LetterPattern = model.LetterPattern is null ? null : JsonSerializer.Serialize(model.LetterPattern),
@@ -290,6 +294,9 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         Prompt = entity.Prompt,
         AnchorWord = entity.AnchorWord,
         PartOfSpeech = entity.PartOfSpeech,
+        RelationType = entity.RelationType,
+        FamilySource = entity.FamilySourceWord is { } word && entity.FamilySourceRelationType is { } relation
+            && entity.FamilySourceDirection is { } direction ? new VocabFamilyHint(word, relation, direction) : null,
         Options = DeserializeOptions(entity.OptionsSnapshot),
         CorrectOptionId = entity.CorrectOptionId,
         LetterPattern = entity.LetterPattern is null ? null : JsonSerializer.Deserialize<List<string?>>(entity.LetterPattern),

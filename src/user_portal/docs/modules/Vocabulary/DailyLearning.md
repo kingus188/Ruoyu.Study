@@ -25,8 +25,7 @@ Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../..
 
 日期严格为 `yyyy-MM-dd`，偏移为 UTC 加到本地的分钟数（-720..840），用时为 0..86400000 毫秒。重复 query 或冲突大小写/同名 JSON 字段返回 400；等价 JSON 字段规范为唯一 camelCase。ID 当作不透明值，不由文本推断答案。
 
-Both next routes accept `EnglishToChinese`, `ChineseToEnglish`, `FillLetters` and
-`PartOfSpeechChoice`. Choice questions include four `{optionId,text}` entries with
+Both next routes support the [seven Student question types](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#linked-word-family-questions). Choice questions include four `{optionId,text}` entries with
 `id,kind,direction,prompt,options,expiresAt`. For part-of-speech choice the BFF also
 projects `anchorWord` and `partOfSpeech` for Review. The student sees the clue and the
 target definition and word class, selects an option by touch or keys 1–4, and can
@@ -36,6 +35,8 @@ null, with at least one null. Visible punctuation, spaces and supplementary scal
 unchanged. Missing/invalid patterns, an unknown direction, or any `options` field on a fill
 question (including null) fail with 503 `VOCAB_UNAVAILABLE`. Complete answers, hidden-letter
 metadata, Lexarbor IDs and other upstream fields never enter this projection.
+
+For linked review, the BFF projects the fields specific to each type. The study view labels relationship codes, accepts keys 1–4 for both linked choices and reuses the fill-in-letters controls for `FormFill`. The target audio control follows the same visibility rule as Student. A new or extra English-to-Chinese question can show the saved `familySource` hint using its spelling, relationship and direction.
 
 Answer with exactly one action: a nonempty GUID `optionId`, `letters:["P","O","E"]`, or
 `unknown:true`. `unknown:false` is not an action. Letters must be a nonempty array of strings,

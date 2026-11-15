@@ -50,12 +50,48 @@ public sealed class LexarborQuestionClientTests
         new("word-1", "book-1", "meaning-1", unitId, mode);
 
     private static Task<VocabGeneratedQuestion?> RunAsync(VocabGenerationMode mode, Lexarbor handler,
-        string? unitId = null, CancellationToken cancellationToken = default)
+        string? unitId = null, CancellationToken cancellationToken = default, VocabQuestionRelation? relation = null)
     {
         var generator = new LexarborQuestionGenerator(
             new LexarborClient(new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(500) },
                 Options.Create(new LexarborOptions { BaseUrl = BaseUrl })));
-        return generator.CreateAsync(Spec(mode, unitId), cancellationToken);
+        return generator.CreateAsync(Spec(mode, unitId) with { Relation = relation }, cancellationToken);
+    }
+
+    [Theory]
+    [InlineData(VocabularyLinkedReviewPostgresTests.FormChoice, VocabQuestionDirection.FormChoice)]
+    [InlineData(VocabularyLinkedReviewPostgresTests.RelationChoice, VocabQuestionDirection.RelationChoice)]
+    [InlineData(VocabularyLinkedReviewPostgresTests.FormFill, VocabQuestionDirection.FormFill)]
+    public async Task LinkedShapeRequiresAReviewRelationAsync(string payload, VocabQuestionDirection direction)
+    {
+        var envelope = "{\"success\":true,\"data\":" + payload + "}";
+        var relation = new VocabQuestionRelation("go-id", "past_tense");
+        var provider = new Lexarbor(HttpStatusCode.OK, envelope);
+        var result = await RunAsync(VocabGenerationMode.Review, provider, relation: relation);
+        Assert.Equal(direction, result!.Direction);
+        using var body = JsonDocument.Parse(Assert.Single(provider.Requests).Body!);
+        Assert.Equal("go-id", body.RootElement.GetProperty("relation").GetProperty("sourceWordId").GetString());
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
+            RunAsync(VocabGenerationMode.Review, new Lexarbor(HttpStatusCode.OK, envelope)));
+        var newProvider = new Lexarbor(HttpStatusCode.OK, envelope);
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
+            RunAsync(VocabGenerationMode.New, newProvider, relation: relation));
+        using var newBody = JsonDocument.Parse(Assert.Single(newProvider.Requests).Body!);
+        Assert.False(newBody.RootElement.TryGetProperty("relation", out _));
+    }
+
+    [Theory]
+    [InlineData(VocabularyLinkedReviewPostgresTests.FormChoice, "\"past_tense\"", "\"other\"")]
+    [InlineData(VocabularyLinkedReviewPostgresTests.FormChoice, "\"goes\"", "\"GONE\"")]
+    [InlineData(VocabularyLinkedReviewPostgresTests.RelationChoice, "\"past_participle\"", "\"plural\"")]
+    [InlineData(VocabularyLinkedReviewPostgresTests.RelationChoice, "\"anchorWord\":\"go\"", "\"anchorWord\":\" \"")]
+    [InlineData(VocabularyLinkedReviewPostgresTests.FormFill, "\"w\",null,null,null", "\"w\",null,null")]
+    public async Task WrongLinkedResponseShapeFailsClosedAsync(string payload, string original, string replacement)
+    {
+        var invalid = payload.Replace(original, replacement, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
+            RunAsync(VocabGenerationMode.Review, new Lexarbor(HttpStatusCode.OK, "{\"success\":true,\"data\":" + invalid + "}"),
+                relation: new VocabQuestionRelation("go-id", "past_tense")));
     }
 
     [Theory]

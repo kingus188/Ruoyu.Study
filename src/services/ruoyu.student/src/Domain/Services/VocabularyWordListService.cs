@@ -68,8 +68,12 @@ public sealed class VocabularyWordListService(IVocabularyWordListRepository repo
                 displays.TryGetValue(new CardKey(card.WordKey, card.MeaningKey), out var display);
                 var (text, meaning, incomplete) = VocabularyCardDisplay.Read(card.WordKey, card.MeaningKey, display);
                 if (!incomplete) word ??= text;
+                var direction = (VocabQuestionDirection)(display?.Direction ?? 0);
                 meanings.Add(new(card.MeaningKey, meaning, incomplete, stage.ToString().ToLowerInvariant(), card.DueAt,
-                    card.Reps, card.Lapses, card.FirstLearnedAt, card.LastReviewedAt));
+                    card.Reps, card.Lapses, card.FirstLearnedAt, card.LastReviewedAt)
+                {
+                    LatestLinkedQuestionType = direction.IsLinked() ? direction.ToString() : null,
+                });
             }
             items.Add(new(row[0].Card.WordKey, word ?? row[0].Card.WordKey, word is null, meanings));
         }

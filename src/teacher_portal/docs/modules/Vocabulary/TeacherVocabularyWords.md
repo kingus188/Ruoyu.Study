@@ -23,6 +23,8 @@ The tab is designed for phones first:
 - Failures show a fixed message with 重试; a failed later page keeps the rows already shown. 403 and 404 clear the list. Changing student or view cancels the old request and rejects late answers.
 - 易错词 shows the existing error-prone component for the same student.
 
+The mastered and due meaning details also show a type label when the latest issued question was a linked word-family question. The BFF accepts the optional `latestLinkedQuestionType` field with the three types defined in the Student contract.
+
 No database, migration, dependency, configuration or credential change. Removing the endpoint and tab is a complete rollback; Student history is untouched.
 
 ## Verification

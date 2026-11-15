@@ -50,14 +50,14 @@ internal static class VocabularyStatisticsProjection
             AddCoverage(row, output);
             output["englishToChinese"] = Fields(Object(row["englishToChinese"]), "attempts:l errors:l correctRate:q?");
             output["chineseToEnglish"] = Fields(Object(row["chineseToEnglish"]), "attempts:l errors:l correctRate:q?");
-            foreach (var key in new[] { "fillLetters", "partOfSpeechChoice" })
+            foreach (var key in new[] { "fillLetters", "partOfSpeechChoice", "formChoice", "relationChoice", "formFill" })
                 output[key] = row.ContainsKey(key)
                     ? Fields(Object(row[key]), "attempts:l errors:l correctRate:q?")
                     : new JsonObject { ["attempts"] = 0L, ["errors"] = 0L, ["correctRate"] = null };
             if (row["reasons"] is not JsonArray reasons || reasons.Any(reason => reason?.ToString() is not ("high-error-rate" or "recorded-forgetting"))) throw Invalid();
             if (reasons.Count == 0 || reasons.Select(reason => reason!.ToString()).Distinct().Count() != reasons.Count) throw Invalid();
             if (row["errorCount"]!.GetValue<long>() > row["attemptCount"]!.GetValue<long>()) throw Invalid();
-            foreach (var key in new[] { "englishToChinese", "chineseToEnglish", "fillLetters", "partOfSpeechChoice" })
+            foreach (var key in new[] { "englishToChinese", "chineseToEnglish", "fillLetters", "partOfSpeechChoice", "formChoice", "relationChoice", "formFill" })
             {
                 var direction = output[key]!;
                 if (direction["errors"]!.GetValue<long>() > direction["attempts"]!.GetValue<long>()
@@ -96,7 +96,14 @@ internal static class VocabularyStatisticsProjection
             {
                 var entry = Object(meaning);
                 RequireEnum(entry, "stage", "learning", "familiar", "mastered");
-                list.Add(Fields(entry, "meaningKey:s meaning:s snapshotIncomplete:b stage:s dueAt:t reps:n lapses:n firstLearnedAt:t lastReviewedAt:t"));
+                var safeMeaning = Fields(entry, "meaningKey:s meaning:s snapshotIncomplete:b stage:s dueAt:t reps:n lapses:n firstLearnedAt:t lastReviewedAt:t");
+                if (entry.TryGetPropertyValue("latestLinkedQuestionType", out var type))
+                {
+                    if (type is not JsonValue value || !value.TryGetValue<string>(out var name)
+                        || name is not ("FormChoice" or "RelationChoice" or "FormFill")) throw Invalid();
+                    safeMeaning["latestLinkedQuestionType"] = name;
+                }
+                list.Add(safeMeaning);
             }
             if (view == "mastered" && !list.Any(entry => entry!["stage"]!.GetValue<string>() == "mastered")) throw Invalid();
             output["meanings"] = list;

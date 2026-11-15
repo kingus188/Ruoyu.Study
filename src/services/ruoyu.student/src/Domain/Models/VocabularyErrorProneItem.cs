@@ -8,6 +8,9 @@ public sealed record VocabularyErrorProneItem(string WordKey, string MeaningKey,
     long KnownStateLogCount, long UnknownStateLogCount, bool HistoryInsufficient, IReadOnlyList<string> Reasons)
 {
     public Direction PartOfSpeechChoice { get; init; } = new(0, 0, null);
+    public Direction FormChoice { get; init; } = new(0, 0, null);
+    public Direction RelationChoice { get; init; } = new(0, 0, null);
+    public Direction FormFill { get; init; } = new(0, 0, null);
 
     public sealed record Direction(long Attempts, long Errors, double? CorrectRate);
 }

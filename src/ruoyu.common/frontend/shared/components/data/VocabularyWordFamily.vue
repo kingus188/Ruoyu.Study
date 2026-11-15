@@ -25,10 +25,10 @@
         <h3 lang="en">{{ activeSource.word }}</h3>
       </div>
       <template v-if="candidates">
-        <div v-if="rows.length">
-          <h4>同族词</h4>
+        <div v-for="group in groups" :key="group.label">
+          <h4>{{ group.label }}</h4>
           <ul class="family-list">
-            <li v-for="row in rows" :key="row.relationId" class="family-candidate">
+            <li v-for="row in group.rows" :key="row.relationId" class="family-candidate">
               <input v-if="row.meanings.some(meaning => meaning.canSelect)" v-model="row.checked" type="checkbox"
                 :disabled="busy || (!row.checked && (selectedCount === 20 || selectedWords.has(row.wordKey)))"
                 :aria-label="`选择 ${row.word} ${familyRelationLabel(row.type, row.direction)}`" />
@@ -52,17 +52,7 @@
             </li>
           </ul>
         </div>
-        <div v-if="candidates.wordForms.length">
-          <h4>其他词形</h4>
-          <ul class="family-list word-forms">
-            <li v-for="form in candidates.wordForms" :key="form.relationId">
-              <b lang="en">{{ form.word }}</b><span class="family-label">{{ familyRelationLabel(form.type, form.direction) }}</span>
-              <span v-if="form.meanings[0]"> {{ form.meanings[0].meaning }}</span>
-              <p v-if="form.usageNote">{{ form.usageNote }}</p>
-            </li>
-          </ul>
-        </div>
-        <p v-if="!rows.length && !candidates.wordForms.length">词库暂时没有这个词的同族词</p>
+        <p v-if="!rows.length">词库暂时没有这个词的同族词</p>
         <div v-if="rows.some(row => row.meanings.some(meaning => meaning.canSelect))" class="family-actions">
           <button type="button" :disabled="busy || !selections.length || selections.length !== selectedCount" @click="add">
             {{ selectedCount ? `确认 ${selectedCount} 个` : '加入生词本' }}
@@ -100,6 +90,10 @@ const query = ref('')
 const sources = ref<Sources>(), activeSource = ref<Source>(), candidates = ref<Candidates>(), rows = ref<Row[]>([])
 const busy = ref(false), saving = ref(false), error = ref(''), summary = ref('')
 const selectedCount = computed(() => rows.value.filter(row => row.checked).length)
+const groups = computed(() => [
+  { label: '同族词', rows: rows.value.filter(row => row.type.startsWith('derived_')) },
+  { label: '其他词形', rows: rows.value.filter(row => !row.type.startsWith('derived_')) },
+].filter(group => group.rows.length))
 const selectedWords = computed(() => new Set(rows.value.filter(row => row.checked).map(row => row.wordKey)))
 const selections = computed(() => rows.value.filter(row => row.checked && row.choice)
   .map(row => ({ relationId: row.relationId, meaningId: row.choice })))
@@ -149,7 +143,7 @@ function loadCandidates(source: Source) {
   rows.value = []
   void run<Candidates>(() => loadCandidates(source), url('candidates', { wordKey: source.wordKey }), data => {
     candidates.value = data
-    rows.value = data.derivedWords.map(candidate => {
+    rows.value = [...data.derivedWords, ...data.wordForms].map(candidate => {
       const available = candidate.meanings.filter(meaning => meaning.canSelect)
       const preferred = available.find(meaning => meaning.meaningId === candidate.preselectedMeaningId)
       return { ...candidate, checked: false, choice: preferred?.meaningId ?? (available.length === 1 ? available[0].meaningId : '') }

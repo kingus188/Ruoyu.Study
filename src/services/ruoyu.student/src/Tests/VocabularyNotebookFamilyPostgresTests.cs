@@ -33,9 +33,9 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         await fixture.SeedStudentAsync(fixture.StudentId);
         await InsertManualAsync(fixture);
         await fixture.CardAsync(word: "happy");
-        await fixture.QuestionAsync(null, word: "happy");
+        await fixture.QuestionAsync(null, word: "happy", legacySchema: true);
         var previous = await fixture.ScalarAsync(OriginalItemSql);
-        var learning = await fixture.FingerprintAsync();
+        var learning = await fixture.FingerprintAsync(includeLinkedReview: false);
 
         await using (var context = fixture.Context()) await context.Database.MigrateAsync();
         await fixture.ExecuteAsync("ALTER TABLE vocab_notebook_item DROP COLUMN family_source_word;");
@@ -45,7 +45,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
             await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
         }
         Assert.Equal(previous, await fixture.ScalarAsync(OriginalItemSql));
-        Assert.Equal(learning, await fixture.FingerprintAsync());
+        Assert.Equal(learning, await fixture.FingerprintAsync(includeLinkedReview: false));
         var invalid = await Assert.ThrowsAsync<PostgresException>(() =>
             fixture.ExecuteAsync("UPDATE vocab_notebook_item SET family_only=true"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
@@ -89,10 +89,10 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         await fixture.ExecuteAsync("UPDATE vocab_memory_card SET stability=10 WHERE word_key='happy'");
         var rows = await service.SourcesAsync(fixture.StudentId, Student, "HAP", 1, 20, default);
         var source = Assert.Single(rows.Items);
-        Assert.Equal(("happy", 2), (source.Word, source.AddableCount));
+        Assert.Equal(("happy", 3), (source.Word, source.AddableCount));
         catalog.Verify(client => client.LookupFamiliesAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
         var candidates = await service.CandidatesAsync(fixture.StudentId, Student, "happy", default);
-        Assert.Equal("form-only", Assert.Single(candidates.WordForms).Status);
+        Assert.Equal("addable", Assert.Single(candidates.WordForms).Status);
         Assert.Equal("learned", candidates.DerivedWords.Single(row => row.RelationId == "adverb").Status);
         var existing = candidates.DerivedWords.Single(row => row.RelationId == "noun");
         Assert.Equal("in-notebook", existing.Status);
@@ -102,7 +102,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         var results = await service.AddAsync(fixture.StudentId, Student, "happy",
             [new("noun", "meaning-a"), new("root", "meaning-d"), new("adverb", "meaning-c"), new("form", "meaning-e"),
              new("noun", "foreign"), new("foreign", "meaning-a")], default);
-        Assert.Equal(["linked", "added", "learned", "form-only", "invalid-meaning", "invalid-relation"], results.Select(result => result.Status));
+        Assert.Equal(["linked", "added", "learned", "added", "invalid-meaning", "invalid-relation"], results.Select(result => result.Status));
 
         await using var concurrent = fixture.Context();
         var other = Family(fixture, concurrent, catalog.Object);
@@ -110,7 +110,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
             other.AddAsync(fixture.StudentId, Student, "happy", [new("extra", "meaning-g")], default));
         Assert.Equal(["added", "in-notebook"], simultaneous.Select(entries => Assert.Single(entries).Status).Order());
         var notebook = await new VocabNotebookRepository(context).ListAsync(fixture.StudentId);
-        Assert.Equal(3, notebook.Count);
+        Assert.Equal(4, notebook.Count);
         var manual = notebook.Single(item => item.WordKey == "happiness");
         Assert.Equal(originalId, manual.Id);
         Assert.Equal(new DateTimeOffset(2026, 10, 11, 0, 0, 0, TimeSpan.Zero), manual.AddedAt);
@@ -149,7 +149,8 @@ public sealed class VocabularyNotebookFamilyPostgresTests
               (id,student_id,word_key,meaning_key,word,meaning,status,book_id,word_id,meaning_id,added_by,added_at,updated_at,
                family_source_word_key,family_source_word,family_source_word_id,family_relation_type,family_direction,family_only)
             SELECT gen_random_uuid(),'{fixture.StudentId}','family-'||n,'定义','family-'||n,'定义',1,'book-A','family-'||n,
-              'family-meaning-'||n,1,now(),now(),'happy','happy','happy-id','derived_noun','outgoing',true
+              'family-meaning-'||n,1,now(),now(),'happy','happy','happy-id',
+              CASE WHEN n % 2 = 0 THEN 'comparative' ELSE 'derived_noun' END,'outgoing',true
             FROM generate_series(1,6) n
             """);
         if (scopeHasNewWords)

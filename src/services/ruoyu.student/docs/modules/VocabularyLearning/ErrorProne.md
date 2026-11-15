@@ -18,9 +18,11 @@
 
 items 含 wordKey/meaningKey、word/meaning、snapshotIncomplete、attemptCount/errorCount/errorRate、`englishToChinese`, `chineseToEnglish`, `fillLetters` and `partOfSpeechChoice` (each with `attempts`, `errors` and `correctRate`)、lastAnsweredAt、recordedForgetCount/forgetCount、同名本卡覆盖字段与 reasons。比例为0..1；无作答的比例和最近作答时刻为空。reasons 固定为 `high-error-rate` / `recorded-forgetting`，可同时出现；调用方使用服务端阈值与原始计数，不另算判定。`recordedForgetCount` 是已记录次数，`forgetCount=null` 表示历史不足，不能转换为0。全局不足与本卡不足各自保留。
 
-All four types contribute to the overall attempt and error counts. Wrong and Unknown count as errors. Each type has its own `attempts`, `errors` and `correctRate`, with `correctRate=null` when there are no attempts for that type.
+All seven types contribute to the overall attempt and error counts. The three linked types add `formChoice`, `relationChoice` and `formFill` alongside the original four direction objects. Wrong and Unknown count as errors. Each type has its own `attempts`, `errors` and `correctRate`, with `correctRate=null` when there are no attempts for that type.
 
 词/释义取最新已签发快照（issuedAt、题目 ID 倒序），不回找较旧有效题。英译中与中译英保持选择题快照映射；填字母在 prompt 与 answer_word 均非空白时，word=answer_word、meaning=prompt、snapshotIncomplete=false，任一缺失或空白则以键回退并标记不完整。 Part-of-speech choice uses the same display mapping as Chinese-to-English, taking the target word from the saved correct option and the definition from the prompt.
+
+Form choice uses the correct option's spelling and the target meaning key. Relation choice uses the target spelling in the prompt and the target meaning key. Form fill uses the saved complete spelling and target definition, as fill-in-letters does.
 
 词/释义是授权统计展示；接口不返回题目/词库 ID、正确选项 ID、选项数组、所选 ID、填入字母、字母模式、对错标记、账户或密钥。旧快照损坏用键回退且 snapshotIncomplete=true，不使整页失败。
 

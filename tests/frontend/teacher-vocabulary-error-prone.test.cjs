@@ -30,10 +30,9 @@ function basic(url) { const match=url.match(/students\/([^/]+)\/error-prone\?pag
 async function render(state) {
   const filename = path.join(root, 'src/teacher_portal/frontend/src/components/VocabularyErrorProne.vue')
   const descriptor = compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor
-  const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'overview' })
-  assert.deepEqual(template.errors, [])
-  const module = load(template.code, () => vue)
-  return renderToString(vue.createSSRApp({ setup: () => ({...state,percent:value=>value===null?"暂无作答":`${(value*100).toFixed(1)}%`,directionsOf:item=>[{label:'英 → 中',value:item.englishToChinese},{label:'中 → 英',value:item.chineseToEnglish},{label:'填字母',value:item.fillLetters}]}), render: module.render }))
+  const script = compiler.compileScript(descriptor, { id: 'overview', inlineTemplate: true })
+  const module = load(script.content, name => name === 'vue' ? vue : { useVocabularyErrorProne: () => state })
+  return renderToString(vue.createSSRApp(module.default))
 }
 
 test('real template shows server reasons, thresholds, all three directions, nullable counts and both coverage levels',async()=>{
@@ -43,6 +42,14 @@ test('real template shows server reasons, thresholds, all three directions, null
  assert.match(html,/aria-label="填字母正确率 75.0%"/)
  assert.equal((html.match(/class="direction"/g)||[]).length,3)
  assert.equal(h.requests.length,1);assert.ok(h.requests[0].options.signal instanceof AbortSignal);h.dispose()
+})
+test('review details show each attempted linked type',async()=>{
+ const value=snapshot();Object.assign(value.items[0],{formChoice:{attempts:2,errors:1,correctRate:.5},relationChoice:{attempts:1,errors:0,correctRate:1},formFill:{attempts:1,errors:1,correctRate:0}})
+ const h=harness(()=>response(value));await flush();const html=await render(h.state)
+ assert.match(html,/变形选择：2 次作答，1 次错误，正确率 50.0%/)
+ assert.match(html,/关系辨认：1 次作答，0 次错误，正确率 100.0%/)
+ assert.match(html,/变形拼写：1 次作答，1 次错误，正确率 0.0%/)
+ h.dispose()
 })
 test('forgottens with no answers remain selected and empty page keeps global insufficiency',async()=>{
  const value=snapshot();Object.assign(value.items[0],{attemptCount:0,errorCount:0,errorRate:null,lastAnsweredAt:null,englishToChinese:{attempts:0,errors:0,correctRate:null},fillLetters:{attempts:0,errors:0,correctRate:null},reasons:['recorded-forgetting']})

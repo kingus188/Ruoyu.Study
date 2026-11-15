@@ -51,6 +51,9 @@
             <div role="group" :aria-label="`中→英：作答 ${item.chineseToEnglish.attempts} 次，错误 ${item.chineseToEnglish.errors} 次，正确率 ${vocabularyPercent(item.chineseToEnglish.correctRate)}`"><span>中→英</span><div class="rate" aria-hidden="true"><i :style="{ width: item.chineseToEnglish.correctRate === null ? '0%' : Math.round(item.chineseToEnglish.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.chineseToEnglish.correctRate) }}</b></div>
             <div role="group" :aria-label="`填字母：作答 ${item.fillLetters.attempts} 次，错误 ${item.fillLetters.errors} 次，正确率 ${vocabularyPercent(item.fillLetters.correctRate)}`"><span>填字母</span><div class="rate" aria-hidden="true"><i :style="{ width: item.fillLetters.correctRate === null ? '0%' : Math.round(item.fillLetters.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.fillLetters.correctRate) }}</b></div>
             <div v-if="item.partOfSpeechChoice" role="group" :aria-label="`词性选择：作答 ${item.partOfSpeechChoice.attempts} 次，错误 ${item.partOfSpeechChoice.errors} 次，正确率 ${vocabularyPercent(item.partOfSpeechChoice.correctRate)}`"><span>词性选择</span><div class="rate" aria-hidden="true"><i :style="{ width: item.partOfSpeechChoice.correctRate === null ? '0%' : Math.round(item.partOfSpeechChoice.correctRate * 100) + '%' }"></i></div><b>{{ vocabularyPercent(item.partOfSpeechChoice.correctRate) }}</b></div>
+            <div v-for="{ label, counts } in linkedDirections(item)" :key="label" role="group" :aria-label="`${label}：作答 ${counts.attempts} 次，错误 ${counts.errors} 次，正确率 ${vocabularyPercent(counts.correctRate)}`">
+              <span>{{ label }}</span><div class="rate" aria-hidden="true"><i :style="{ width: Math.round((counts.correctRate ?? 0) * 100) + '%' }"></i></div><b>{{ vocabularyPercent(counts.correctRate) }}</b>
+            </div>
           </div>
           <div class="reasons"><span v-for="reason in item.reasons" :key="reason">{{ reason === 'high-error-rate' ? '错误率高' : '反复遗忘' }}</span><span v-if="item.historyInsufficient" class="warning">历史数据不足</span></div>
           <details>
@@ -74,6 +77,13 @@
 <script setup lang="ts">
 import { useVocabularyStats } from '../composables/useVocabularyStats'
 import { vocabularyPercent, vocabularyTime, vocabularyPlanStatus } from '../types/vocabularyStats'
+import type { VocabularyErrorProneItem } from '../types/vocabularyStats'
+
+const linkedDirections = (item: VocabularyErrorProneItem) => [
+  ...(item.formChoice?.attempts ? [{ label: '变形选择', counts: item.formChoice }] : []),
+  ...(item.relationChoice?.attempts ? [{ label: '关系辨认', counts: item.relationChoice }] : []),
+  ...(item.formFill?.attempts ? [{ label: '变形拼写', counts: item.formFill }] : []),
+]
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { studentId, overview, errorProne, overviewLoading, errorProneLoading, overviewError, errorProneError, reload, loadOverview, loadPage } = useVocabularyStats()
 </script>

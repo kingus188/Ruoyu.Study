@@ -13,10 +13,26 @@ function harness(kind,fetcher){const lifecycle=[],requests=[],auth={isLoggedIn:v
  const module=load(`src/user_portal/frontend/src/composables/${kind}.ts`,imports),scope=vue.effectScope(),state=scope.run(()=>module[kind]());return{state,auth,requests,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}}
 const basic=url=>response(url.includes('/overview?')?overview:prone(Number(new URL(url,'http://fixture').searchParams.get('page')||1)))
 async function render(component,state){const descriptor=compiler.parse(fs.readFileSync(path.join(root,`src/user_portal/frontend/src/components/${component}.vue`),'utf8')).descriptor
+ if(component==='VocabularyStats'){
+  const script=compiler.compileScript(descriptor,{id:component,inlineTemplate:true})
+  const context=vm.createContext({exports:{}}),code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+  const imports=name=>name==='vue'?vue:name.endsWith('/useVocabularyStats')?{useVocabularyStats:()=>state}:format
+  vm.runInContext(`(function(require,exports){${code}\n})`,context)(imports,context.exports)
+  return renderToString(vue.createSSRApp(context.exports.default))
+ }
  const template=compiler.compileTemplate({source:descriptor.template.content,filename:component+'.vue',id:component});assert.equal(template.errors.length,0)
  const context=vm.createContext({exports:{}}),code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>vue,context.exports)
  return renderToString(vue.createSSRApp({setup:()=>state,render:context.exports.render}))}
 const format=load('src/user_portal/frontend/src/types/vocabularyStats.ts',()=>({}))
+test('statistics shows attempted linked types with their individual counts',async()=>{
+ const data=prone();data.items=[{...item,formChoice:{attempts:2,errors:1,correctRate:.5},relationChoice:{attempts:1,errors:0,correctRate:1},formFill:{attempts:1,errors:1,correctRate:0}}]
+ const h=harness('useVocabularyStats',url=>response(url.includes('/overview?')?overview:data));await flush()
+ const html=await render('VocabularyStats',h.state)
+ assert.match(html,/变形选择：作答 2 次，错误 1 次，正确率 50%/)
+ assert.match(html,/关系辨认：作答 1 次，错误 0 次，正确率 100%/)
+ assert.match(html,/变形拼写：作答 1 次，错误 1 次，正确率 0%/)
+ h.dispose()
+})
 test('statistics display global/card coverage, true recorded lower bound and nullable rates without invented zeros',async()=>{const h=harness('useVocabularyStats',basic);await flush();const html=await render('VocabularyStats',{...h.state,...format});assert.match(html,/我的统计|已掌握的词/);assert.match(html,/已记录 2 次/);assert.match(html,/窗口总次数 未知（历史数据不足）/);assert.match(html,/暂无作答/);assert.match(html,/暂无可验证起点/);assert.match(html,/快照不完整/);assert.match(html,/没有进行中的计划/);assert.match(html,/其他阶段来自全部学习历史/);assert.doesNotMatch(html,/错误率 0%/);await h.state.loadPage(2);const empty=await render('VocabularyStats',{...h.state,...format});assert.match(empty,/当前页没有符合条件/);assert.match(empty,/历史数据不足/);assert.equal(h.state.errorProne.value.page,2);h.dispose()})
 test('overview failure does not block error-prone history, retry keeps same-student data',async()=>{let fail=true;const h=harness('useVocabularyStats',url=>url.includes('/overview?')&&fail?response(null,503):basic(url));await flush();assert.equal(h.state.overview.value,null);assert.equal(h.state.errorProne.value.total,21);assert.ok(h.state.overviewError.value);fail=false;await h.state.loadOverview();assert.equal(h.state.overview.value.vocabularySize,3);fail=true;await h.state.loadOverview();assert.equal(h.state.overview.value.vocabularySize,3);h.dispose()})
 test('newer page wins over an aborted older page and failed page keeps committed page',async()=>{let resolve,delay=false,fail=false;const h=harness('useVocabularyStats',url=>delay&&url.includes('page=2')?new Promise(r=>resolve=r):fail?response(null,503):basic(url));await flush();delay=true;const old=h.state.loadPage(2);await flush();await h.state.loadPage(3);resolve(response(prone(2)));await old;assert.equal(h.state.errorProne.value.page,3);fail=true;await h.state.loadPage(4);assert.equal(h.state.errorProne.value.page,3);assert.ok(h.state.errorProneError.value);h.dispose()})

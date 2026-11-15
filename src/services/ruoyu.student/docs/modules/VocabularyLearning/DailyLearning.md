@@ -53,7 +53,7 @@ Choice grading, timing and retries use the existing option-ID path. Target pronu
 unlocks after the saved answer. See [ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md#part-of-speech-choice).
 
 Answer with exactly one action: `letters:["P","O","E"]`, `optionId`, or `unknown:true`.
-`unknown:false` is not an action. FillLetters accepts letters or unknown. Choice questions accept
+`unknown:false` is not an action. `FillLetters` and `FormFill` accept letters or unknown. Choice questions accept
 `optionId` or unknown. Letters must be an array with exactly one Unicode letter scalar per blank;
 null, empty, wrong-type, multiple-scalar and nonletter entries, wrong counts, conflicting actions
 and letters for a choice question return fixed 400 `VOCAB_LETTERS_INVALID` without changing
@@ -61,7 +61,7 @@ Attempt, AnsweredAt, Card or PlanDay. There is no 64-blank limit. Comparison use
 `Rune.ToUpperInvariant` per hidden scalar, without normalization, spelling variants or case
 expansion. Attempt retains the original case; unknown and multiple choice save no filled letters.
 
-Only after saved judging, FillLetters answer data is
+Only after saved judging, `FillLetters` and `FormFill` answer data is
 `{questionId,result,correctOptionId:null,correctWord,rating,dueAt}`. Correct/Good or Hard,
 Wrong/Again and Unknown/Again all reveal the saved complete word to the owning student.
 Repeated/concurrent answers use the first saved result, rating and word, with one Attempt and
@@ -83,24 +83,35 @@ among the types it can generate for that target. A card still in Learning or Rel
 `mode:"new"` and gets EnglishToChinese; only when that target has no choice question (404
 `QUESTION_TARGET_NOT_FOUND`, 422 `QUESTION_SOURCE_UNAVAILABLE`/`QUESTION_UNAVAILABLE`) does Student ask
 once more in `mode:"review"`, so a learned word without choice distractors can still get FillLetters.
-The saved kind stays Review either way. Student sends no type, direction or history and has no local type draw, eligibility
-check or letter hiding; the hiding rules are Lexarbor's (`docs/api/LearningQuestions.md`). There
+The saved kind stays Review either way. Student sends the saved relationship when eligible for linked review. Lexarbor owns the type draw, eligibility and letter hiding (`docs/api/LearningQuestions.md`). There
 is no enable/disable option; a legacy `VocabularyLearning:FillLettersEnabled` value is ignored.
 
 Student saves the type and content as received, with its own question and option IDs, kind,
 plan association and times: choices keep their four options and the correct option ID;
-FillLetters keeps the exact pattern and answer word, and no options. Before saving, each new
+Spelling questions keep the exact pattern and answer word. Before saving, each new
 response must pass a structural check: a known type, EnglishToChinese for new mode, a non-blank
 prompt, and exactly one shape (four distinct non-blank options with explicit `isCorrect` booleans
 and exactly one true; or a pattern with at least one null, one element per answer scalar, visible
 elements equal to the answer and nulls only on letters). A response that fails, an unknown type or
 the legacy question shape is a catalog failure. The check never applies to saved questions. Pending
-questions are reused without another request; pre-upgrade questions of all three directions stay
+questions are reused without another request; pre-upgrade questions stay
 reusable and judgeable with the same audio guard and statistics, including while Lexarbor is down.
 Follow the compatibility order in [Deployment](../../development/Deployment.md#on-demand-learning-questions).
 
 `done` 的 reason：`daily-learning-completed`（今日学习组已完成）、`daily-reviews-completed`（今日独立复习组已完成）、`extra-batch-completed`（本批继续学习已完成）、`no-due-reviews`（无到期复习）、
 `scope-exhausted`（范围内全部单词都已有卡；计划保持 Active，当日记“新词已学完”并按当前范围刷新 total_words，学生追加范围后继续学新词）；`no-reviewable-due-cards`（到期卡均缺定位或词库目标不可用，保留历史）。
+
+## Linked word-family questions
+
+Linked review uses the [saved Notebook source](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md#linked-word-family-review). The public question shape depends on the type.
+
+| Direction | Prompt and clue | Answer |
+| --- | --- | --- |
+| `FormChoice` | Source spelling and `relationType` | One of four spelling options |
+| `RelationChoice` | Target spelling and `anchorWord` for the source | One of four relationship codes in `options[].text` |
+| `FormFill` | Target definition, `anchorWord` for the source and `relationType` | Letters for the null entries in `pattern` |
+
+`RelationChoice` exposes target pronunciation immediately because it displays the target spelling. `FormChoice` and `FormFill` unlock it after a saved answer. Each uses the existing choice or spelling timing and scoring for the target card. New and extra English-to-Chinese questions can carry a saved `familySource: {word,relationType,direction}` hint. The answer word, correctness and catalog IDs remain server-side until their existing authorized reveal point.
 
 ## 题目发音
 

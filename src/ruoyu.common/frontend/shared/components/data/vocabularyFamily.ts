@@ -12,6 +12,6 @@ const relationLabels: Record<string, string> = {
   superlative: '最高级',
 }
 
-export function familyRelationLabel(type: string, direction: string) {
+export function familyRelationLabel(type: string, direction = 'outgoing') {
   return direction === 'incoming' ? '原词' : relationLabels[type] ?? '同族词'
 }

@@ -67,6 +67,8 @@ public interface IVocabularyNotebookCatalog
 /// </summary>
 public interface IVocabularyNotebookSource
 {
+    Task<VocabNotebookFamilySource?> ReadFamilySourceAsync(Guid studentId, CardKey key, CancellationToken cancellationToken = default);
+
     /// <summary>The student's ready items in the order they were added; pending and rejected items are not learned.</summary>
     Task<IReadOnlyList<VocabularyPlanScopeEntry>> ReadNewWordSourcesAsync(Guid studentId, CancellationToken cancellationToken = default);
 

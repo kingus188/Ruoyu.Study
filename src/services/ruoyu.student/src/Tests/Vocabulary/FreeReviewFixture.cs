@@ -36,6 +36,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     internal LearningTestClock Clock { get; } = new(new DateTimeOffset(2026, 10, 11, 4, 0, 0, TimeSpan.Zero));
     internal ConcurrentQueue<JsonElement> Targets { get; } = new();
     internal int CatalogStatus { get; set; } = 200;
+    internal bool CatalogNewUnavailable { get; set; }
     internal TimeSpan CatalogDelay { get; set; }
     /// <summary>Review responses default to ChineseToEnglish instead of EnglishToChinese.</summary>
     internal bool Flip { get; set; }
@@ -80,7 +81,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
 
     internal StudentDbContext Context() => new(new DbContextOptionsBuilder<StudentDbContext>().UseNpgsql(_connection).Options);
 
-    internal async Task StartHttpAsync()
+    internal async Task StartHttpAsync(Func<StudentDbContext, IVocabularyNotebookSource>? notebookSource = null)
     {
         var catalogBuilder = Builder();
         _catalog = catalogBuilder.Build();
@@ -101,6 +102,8 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
                 || entry.Book != target.GetProperty("bookId").GetString()
                 || entry.Meaning != target.GetProperty("meaningId").GetString())
                 return Results.Json(new { success = false, code = "QUESTION_TARGET_NOT_FOUND", message = "fixed" }, statusCode: 404);
+            if (CatalogNewUnavailable && target.GetProperty("mode").GetString() == "new")
+                return Results.Json(new { success = false, code = "QUESTION_UNAVAILABLE", message = "fixed" }, statusCode: 422);
             if (CatalogData is not null) return Results.Text("{\"success\":true,\"data\":" + CatalogData + "}", "application/json");
             var type = target.GetProperty("mode").GetString() == "new" ? "EnglishToChinese"
                 : CatalogType ?? (Flip ? "ChineseToEnglish" : "EnglishToChinese");
@@ -147,7 +150,11 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         builder.Services.AddSingleton<IVocabularyPlanScopeReader, EmptyScope>();
         builder.Services.AddSingleton<IVocabularyScopeEntryReader, EmptyScope>();
         builder.Services.AddSingleton(_generator);
-        builder.Services.AddScoped<VocabularyLearningService>(services => Service(services.GetRequiredService<StudentDbContext>()));
+        builder.Services.AddScoped<VocabularyLearningService>(services =>
+        {
+            var context = services.GetRequiredService<StudentDbContext>();
+            return Service(context, notebookSource: notebookSource?.Invoke(context));
+        });
         _student = builder.Build();
         _student.MapVocabularyLearningHttpEndpoints();
         await _student.StartAsync();
@@ -236,7 +243,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     }
     internal async Task<VocabIssuedQuestionModel> QuestionAsync(Guid? plan, string book = "book-A", string word = "take\na", string meaning = "a\nmeaning",
         string wordId = "word-A", string meaningId = "meaning-A", bool answered = true, Guid? student = null, DateTimeOffset? issued = null,
-        bool beforePartOfSpeechChoice = false)
+        bool legacySchema = false)
     {
         var now = issued ?? DateTimeOffset.UtcNow.AddDays(-2);
         var q = new VocabIssuedQuestionModel
@@ -259,7 +266,7 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         };
         q.Options = [new(q.CorrectOptionId!.Value, "meaning"), new(Guid.NewGuid(), "distractor")];
         await using var context = Context();
-        if (beforePartOfSpeechChoice)
+        if (legacySchema)
         {
             var options = JsonSerializer.Serialize(q.Options.Select(option => new { optionId = option.OptionId.ToString("N"), text = option.Text }));
             await context.Database.ExecuteSqlInterpolatedAsync($"""
@@ -291,10 +298,13 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
         await using var command = new NpgsqlCommand(sql, connection); return (await command.ExecuteScalarAsync())?.ToString() ?? string.Empty;
     }
     /// <summary>includeFillLetters=false compares only columns that predate fill letters (and the later continuous-plan columns).</summary>
-    internal Task<string> FingerprintAsync(bool includeFillLetters = true) => ScalarAsync(includeFillLetters ? FingerprintSql : FingerprintSql
+    internal Task<string> FingerprintAsync(bool includeFillLetters = true, bool includeLinkedReview = true) => ScalarAsync(includeFillLetters
+        ? includeLinkedReview ? FingerprintSql : FingerprintSql.Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question",
+            "(to_jsonb(x) - 'relation_type' - 'family_source_word' - 'family_source_relation_type' - 'family_source_direction') ORDER BY id) FROM vocab_issued_question")
+        : FingerprintSql
         .Replace("to_jsonb(x) ORDER BY id) FROM vocab_plan x", "(to_jsonb(x) - 'segments') ORDER BY id) FROM vocab_plan x")
         .Replace("to_jsonb(x) ORDER BY plan_id,local_date) FROM vocab_plan_day", "(to_jsonb(x) - 'new_words_exhausted') ORDER BY plan_id,local_date) FROM vocab_plan_day")
-        .Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question", "(to_jsonb(x) - 'letter_pattern' - 'answer_word' - 'anchor_word' - 'part_of_speech') ORDER BY id) FROM vocab_issued_question")
+        .Replace("to_jsonb(x) ORDER BY id) FROM vocab_issued_question", "(to_jsonb(x) - 'letter_pattern' - 'answer_word' - 'anchor_word' - 'part_of_speech' - 'relation_type' - 'family_source_word' - 'family_source_relation_type' - 'family_source_direction') ORDER BY id) FROM vocab_issued_question")
         .Replace("to_jsonb(x) ORDER BY issued_question_id) FROM vocab_attempt", "(to_jsonb(x) - 'filled_letters') ORDER BY issued_question_id) FROM vocab_attempt"));
     private const string FingerprintSql = """
         SELECT jsonb_build_array(
