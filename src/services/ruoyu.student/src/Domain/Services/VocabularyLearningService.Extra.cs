@@ -29,9 +29,11 @@ public sealed partial class VocabularyLearningService
                 return VocabNextQuestionOutcome.Done("extra-batch-completed", batch.Snapshot());
             }
 
+            var reviewKeys = today.DueInScope.Concat(today.Tasks?.FillReviews ?? []).ToList();
             if (batch is null)
             {
-                if (day.NewWordsExhausted) return VocabNextQuestionOutcome.Done("scope-exhausted");
+                if (day.NewWordsExhausted && !await HasUnlearnedNotebookMeaningsAsync(plan.StudentId, cancellationToken).ConfigureAwait(false))
+                    return VocabNextQuestionOutcome.Done("scope-exhausted");
                 var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
                 var sources = await WithNotebookAsync(plan, scope, cancellationToken).ConfigureAwait(false);
                 var keys = sources.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
@@ -49,17 +51,14 @@ public sealed partial class VocabularyLearningService
                 var held = await _questionRepository.FindPendingNewWordKeysAsync(plan.StudentId,
                     words.Select(word => word.Key).ToList(), DateTimeOffset.UtcNow, plan.Id, cancellationToken).ConfigureAwait(false);
                 // Words in today's review groups wait for another day, so a word is never reviewed and learned as new on one day.
-                var reviewedToday = today.DueInScope.Concat(today.Tasks?.FillReviews ?? [])
-                    .Select(key => key.WordKey).ToHashSet(StringComparer.Ordinal);
-                var selected = SelectNewWords(words.Where(word => !held.Contains(word.Key) && !reviewedToday.Contains(word.Key)),
+                var reviewedToday = reviewKeys.Select(key => key.WordKey).ToHashSet(StringComparer.Ordinal);
+                var selected = SelectNewWords(words.Where(word => !held.Contains(word.Key) && !reviewedToday.Contains(word.Key)).ToList(),
                     plan.DailyNewWords, plan.DailyNewWords);
                 batch = new VocabExtraBatch
                 {
                     Id = requestedId ?? Guid.NewGuid(), Target = plan.DailyNewWords, Required = selected.Count,
                     PlanVersion = plan.Version, AllRemainingSelected = selected.Count == words.Count,
-                    Words = selected.SelectMany(word => word.Select(item => new VocabDailyWord(item.BookId,
-                        item.UnitScoped ? item.Entry.UnitId : null, item.Entry.WordId, item.Entry.NormalizedWord,
-                        item.Entry.MeaningId, item.Entry.MeaningKey))).ToList(),
+                    Words = selected.SelectMany(SnapshotNewWord).ToList(),
                 };
                 batches.Add(batch);
             }
@@ -73,9 +72,13 @@ public sealed partial class VocabularyLearningService
             var questions = new List<VocabIssuedQuestionModel>();
             if (pending is null)
             {
-                var frozen = batch.Words.Select(word => new VocabularyPlanScopeEntry(word.BookId, word.UnitId is not null,
-                    new VocabularyScopeEntry(word.WordId, word.WordKey, word.MeaningId, word.MeaningKey, word.UnitId))).ToList();
-                questions = await PickNewWordQuestionsAsync(plan, VocabQuestionKind.Extra, frozen, now, cancellationToken).ConfigureAwait(false);
+                var unavailable = day.Tasks.UnavailableNewMeanings;
+                var unavailableBefore = unavailable.Count;
+                questions = await PickNewWordQuestionsAsync(plan, VocabQuestionKind.Extra, batch.Words, unavailable,
+                    batch.LearnedWords, reviewKeys, batch.Required - batch.LearnedWords.Count, batch.Target,
+                    now, cancellationToken).ConfigureAwait(false);
+                if (unavailable.Count > unavailableBefore || VocabDailyTasks.WordCount(batch.Words.Select(word => new CardKey(word.WordKey, word.MeaningKey))) < batch.Required)
+                    batch.AllRemainingSelected = false;
                 if (questions.Count == 0)
                 {
                     // Deleted or unavailable remaining targets cannot hold a batch open forever.

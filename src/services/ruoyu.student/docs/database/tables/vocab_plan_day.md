@@ -20,7 +20,7 @@ No columns or saved rows are removed. Both fixed word groups can contain due or 
 |------|------|------|------|
 | plan_id | UUID | NOT NULL, PK, 外键 | 计划 ID → `vocab_plan(id)` ON DELETE CASCADE |
 | local_date | DATE | NOT NULL, PK | 学生本地日期（作答/请求携带，PlanDay 归属口径） |
-| daily_tasks | TEXT | NULL | 两组固定名单（含新词词库定位）、实际新词要求、补位完成集合、已计数词、签发题目ID及有限加学批次的JSON；旧历史为NULL |
+| daily_tasks | TEXT | NULL | JSON for the task rosters, new-word locations and family quota use, unavailable new-word locations, progress, issued question IDs and extra batches. Older rows may have null JSON. |
 | new_words_target | INT | NOT NULL | 当日新词目标（= 生成时的 daily_new_words，含跨零点生成的次日行） |
 | new_words_learned | INT | NOT NULL | 当日已学新词数（按单词计，含再学一组） |
 | due_in_scope | TEXT | NOT NULL | 独立复习组所选到期卡键（按词数封顶，JSON：`[{"w":wordKey,"m":meaningKey}]`） |

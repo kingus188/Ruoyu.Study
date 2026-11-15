@@ -64,12 +64,10 @@ expansion. Attempt retains the original case; unknown and multiple choice save n
 Only after saved judging, `FillLetters` and `FormFill` answer data is
 `{questionId,result,correctOptionId:null,correctWord,rating,dueAt}`. Correct/Good or Hard,
 Wrong/Again and Unknown/Again all reveal the saved complete word to the owning student.
-Repeated/concurrent answers use the first saved result, rating and word, with one Attempt and
-at most one scoring attempt. The existing two-transaction boundary remains: cancellation before
-the first commit writes nothing; an Attempt/AnsweredAt commit survives later scoring/day
-failure or cancellation. Retry returns the saved answer without inventing missing scoring or
-progress. Replay dueAt remains the current card due date, or the saved answer time when no card
-exists; concurrent card updates can change it. Lifecycle authority remains ADR-0019.
+Repeated or concurrent answers use the first committed result, rating and word. The attempt,
+issued question's answered time, FSRS update, review log and applicable progress commit together.
+After a rollback, the learner can retry the same question. Replay returns the current card due
+date, or the saved answer time for historical attempts whose cards are absent. See [ADR-0019](../../../../../../docs/adr/0019-vocabulary-learning-context.md#独立复习生命周期与边界).
 
 **Question generation** ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)):
 Student asks Lexarbor for one question at a time and Lexarbor chooses the type. Catalog targets use
@@ -187,9 +185,12 @@ Student先部署，Portal后部署。Lexarbor must have audio enabled, S3 config
 - **固定任务存储**：`vocab_plan_day.daily_tasks` 保存所选新词卡键与词库定位快照、实际新词要求、补位卡键及已完成键、已计数新词和已签发题目 ID。`due_in_scope` / `reviewed_in_scope` 改为独立复习组，展示计数按不同 wordKey，全部所选词义作答后该词才完成。跨组按 wordKey 去重；全量到期查询使用游标分页，先过滤范围再选词，没有全学生前500张卡的截断。
 - **Daily check-in**: follows the two groups in ADR-0019 "持续计划". Fill reviews remain kind=Review, are requested like every review (choice-only until the card graduates, then Lexarbor picks the type) and update the existing memory card; they only advance fill progress, never new_words_learned or new-word statistics. Regular review only serves the day's independent review group and does not keep clearing the backlog after it; mode=new serves new words first, then fill reviews. Days already checked in keep their lists; an unchecked older day keeps its real progress on first access and then builds lists by the new rules, and a reviewed card counts for both the independent and the fill group. When the catalog fails on the answer path of an old question, conversion is deferred and old progress kept; an incomplete new list is never saved.
 - **today additive contract**：新增 `learning:{required,completed,fillReviewRequired,fillReviewCompleted}`，全部为按词计数的非负整数；required 为第一组实际任务量，不足时可小于计划数量。`newWords.learned` 仍只计真正新词（含自愿再学），`review.inScopeRequired/inScopeCompleted` 为独立复习组的词数，`review.allDue` 保留全部到期卡数量。`learning.completed` 包含补位，不能用于学习进度或词汇量统计。
-- **新词已学完标记 `new_words_exhausted`**：生成 PlanDay 时若范围内每个卡键都已有卡即为 true；当天选词器返回
-  `scope-exhausted` 时也会写入（计划版本在读取后已变化则放弃，留给下一次取题重新判断）。标记后 `extra` 直接返回 `scope-exhausted`；`new` 仍须完成已保存的补位名单，不能因新词耗尽跳过补位。计划范围被修改时，同一事务清除该计划所有日（含已打卡的日，`completed_at` 不变）的标记并递增其版本，
-  使并发中基于旧范围的写入以版本冲突重放；已打卡后追加范围即可再学一组，追加的新词仅由自愿再学或次日新任务安排，当天两组名单不追加。
+- **New-word exhaustion**
+  The daily exhaustion flag means the plan and Ready notebook have no remaining unlearned meanings.
+  A new extra batch reads current sources, and a new Ready notebook meaning clears the exhausted state
+  in the Today response. Plan progress and total word count still use the Plan Scope. Expanding the
+  Plan Scope clears the persisted flags under the plan version check. Extra learning or the next day
+  can use additions made after check-in.
 - **再学一组**：`daily_tasks` 的 `ExtraBatches` 保存有限批次（按持久JSON采用类属性名序列化），每批含 id、请求别名、开始时目标/计划版本、实际要求、词库定位快照、已学词集合、题目ID和完成时刻。大小及行为规则唯一引用 ADR-0019「继续学习批次」。不新增数据库列或迁移；旧JSON缺少批次字段时读为空列表，旧已打卡日只附加标记为 legacyDay 的批次容器，原日口径保留。历史无限加学计数不回填成虚构批次。
 - **extra request/response**：extra 模式可提交非空GUID `extraBatchId`，其他模式携带或非法值为400 `VOCAB_EXTRA_BATCH_INVALID`。新ID表示显式开始下一批，有未完成批时恢复原批并保存请求别名；旧ID重放始终返回原批。省略ID只允许首批/恢复，完成后停止。extra 的 question/done data 可带 `extraBatch:{id,target,required,completed,completedAt}`，不返回词表、定位或正确答案。`today.extraBatchSize` 为当前计划设置，`today.extraBatch` 优先返回跨日未完成批，否则返回当日最近批次。批次按不同词计数，待答复用与签发同计划日版本事务保存，跨日作答对批次和当日增量同次保存。
 
@@ -200,8 +201,8 @@ Student先部署，Portal后部署。Lexarbor must have audio enabled, S3 config
   （主键兜底）：并发重复提交第二次整体失败后重读首次结果，卡只更新一次；过期（410）不判分。
 - **Unavailable targets**: only 404 `QUESTION_TARGET_NOT_FOUND` and 422 `QUESTION_SOURCE_UNAVAILABLE` or
   `QUESTION_UNAVAILABLE` (with `success:false`) mean the target is unavailable. A unit-scoped request then
-  retries once without `unitId` (same target and mode); if it is still unavailable, the meaning is skipped
-  this time with a warning (not counted in check-in requirements, so the day does not get stuck). Every
+  retries once without `unitId` using the same target and mode. Student skips unavailable meanings and
+  fills open new-word slots as described [below](#family-notebook-additions). Every
   other answer (a bare 404 from a Lexarbor without the route, a status/code mismatch, an unknown code, 400,
   401/403, 429, 5xx, an invalid envelope or response, a timeout or network failure) is 503
   `VOCAB_CATALOG_UNAVAILABLE` with no learning change and no skip; cancellation propagates. Reviews send no
@@ -271,4 +272,10 @@ The four question types support issuance, safe projection, judging, pronunciatio
 
 ## Family notebook additions
 
-When creating a day roster or extra batch, Student follows [ADR-0032](../../../../../../docs/adr/0032-vocabulary-notebook-word-family.md) for the ordering of manual notebook words, family-only words and Plan Scope. It counts eligible words rather than meanings for the family limit. Existing daily rosters and extra batches are read from their saved snapshots.
+When creating a day roster or extra batch, Student follows [ADR-0032](../../../../../../docs/adr/0032-vocabulary-notebook-word-family.md) for the ordering of manual notebook words, family-only words and Plan Scope. It counts eligible words for the family limit. The daily roster and extra batch use their saved
+assignments and issue one word at a time. When Lexarbor reports a selected meaning unavailable,
+Student records the failed catalog location for that day. A word with an issuable or already learned
+meaning keeps its slot. When every meaning in a selected slot is unavailable, Student looks for the
+next eligible word in the same source order, within the group and family limits and outside both
+review groups. Catalog failures leave the saved requirements and assignments intact. Issued
+questions, answered progress and completed check-ins keep their snapshots.

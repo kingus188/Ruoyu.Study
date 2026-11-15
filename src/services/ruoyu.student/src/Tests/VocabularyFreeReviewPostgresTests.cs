@@ -259,7 +259,7 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task CancellationBeforeWritingAndAfterAttemptRespectSeparateTransactions()
+    public async Task CancellationBeforeCommitRollsBackTheEntireFreeReview()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync(); await fixture.CardAsync(); await fixture.QuestionAsync(null); fixture.CatalogDelay = TimeSpan.FromSeconds(2); await fixture.StartHttpAsync();
         var before = await fixture.FingerprintAsync();
@@ -282,10 +282,12 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
             using var token = new CancellationTokenSource(); var unit = new CancelAfterSave(new UnitOfWork(context), token);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service(context, unit).AnswerAsync(q.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day, token.Token));
         }
-        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_attempt")); Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
-        Assert.Equal("4", await fixture.ScalarAsync("SELECT reps FROM vocab_memory_card")); Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
+        Assert.Equal(before, await fixture.FingerprintAsync());
         await using (var context = fixture.Context()) await fixture.Service(context).AnswerAsync(q.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day);
-        Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log")); // Retry returns the first attempt, without inventing missing scoring history.
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_attempt"));
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
+        Assert.Equal("5", await fixture.ScalarAsync("SELECT reps FROM vocab_memory_card"));
+        Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
     }
 
     [Fact]
@@ -299,10 +301,11 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task DatabaseFailureAfterAttemptRollsBackCardAndLogOnly()
+    public async Task DatabaseFailureAfterAttemptRollsBackTheEntireFreeReview()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync(); await fixture.CardAsync();
         var q = await fixture.QuestionAsync(null, answered: false, issued: DateTimeOffset.UtcNow);
+        var before = await fixture.FingerprintAsync();
         await fixture.ExecuteAsync("ALTER TABLE vocab_review_log ADD CONSTRAINT test_reject_again CHECK (rating<>1)");
         await using (var context = fixture.Context())
         {
@@ -310,10 +313,6 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
             var postgres = Assert.IsType<Npgsql.PostgresException>(error.InnerException);
             Assert.Equal("23514", postgres.SqlState);
         }
-        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_attempt")); Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
-        Assert.Equal("4", await fixture.ScalarAsync("SELECT reps FROM vocab_memory_card")); Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
-        var before = await fixture.FingerprintAsync();
-        await using (var context = fixture.Context()) await fixture.Service(context).AnswerAsync(q.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day);
         Assert.Equal(before, await fixture.FingerprintAsync());
     }
 
@@ -346,6 +345,8 @@ public sealed class VocabularyFreeReviewPostgresTests(ITestOutputHelper output)
     private sealed class CancelAfterSave(IUnitOfWork inner, CancellationTokenSource token) : IUnitOfWork
     {
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) { var result = await inner.SaveChangesAsync(cancellationToken); token.Cancel(); return result; }
+        public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+            inner.InTransactionAsync(work, cancellationToken);
         public void DiscardChanges() => inner.DiscardChanges();
     }
     private static object Answer(Guid student, Guid? option) => new { studentId = student, optionId = option, elapsedMs = 100, localDate = "2026-10-11", tzOffsetMinutes = 0 };

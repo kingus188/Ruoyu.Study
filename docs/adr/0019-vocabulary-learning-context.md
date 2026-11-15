@@ -126,7 +126,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习在英译中、中译英、填字母三种题型间等概率随机（不满足填字母条件的词义只在两方向间随机），sameEntryKind=true、无 unitId。自由复习按到期时刻与两列精确卡键分页扫描全部到期卡；Active 每日出题只消费当天两组名单。同次扫描固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。自由复习的无到期与到期但全不可出题有不同 done 原因，Active 则返回对应每日组完成原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
 
-作答先在既有事务保存 Attempt/AnsweredAt，再由 MemoryService 自有事务保存卡与真实状态日志；这两个事务并非整体原子。写前取消不写，题目已提交则重试复用；Attempt已提交后取消/故障可能没有对应评分，不删除或补造已提交事实，重试仍返回首次结果。卡与其日志同次保存，既有卡首次学习来源不改；跨设备不同题仍沿用卡乐观并发重试，不保证题序。
+An answer commits the Attempt, AnsweredAt, FSRS card, review log and any applicable daily or extra-batch progress in one Student database transaction. A failure before commit rolls back all of those writes. Retry returns the first committed result or submits the answer again if the earlier transaction rolled back. Optimistic write conflicts retry the work from fresh database state. Distinct questions on the same card can be rated in either order.
 
 NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写方、备份、升级 schema 与全部 Student 实例，确认新版本后才允许 Portal 消费新入口；混跑不兼容。停入口可保留新服务/schema/历史；Down 无 NULL 时才可恢复 NOT NULL，有 NULL 固定失败并保全数据，不允许静默删除题/作答以回退。具体维护顺序见 [Student 部署](../../src/services/ruoyu.student/docs/development/Deployment.md#自由复习升级与回退)。
 
@@ -136,7 +136,7 @@ NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写�
 
 易错以学生与精确词/词义键计，包含全部历史计划、跨书同键和短语。请求捕获一次 UTC 时刻，默认观察首尾包含的近30天，未来记录不计。真实 Attempt 与 IssuedQuestion 一对一关联统计全部题型作答；Wrong/Unknown 都是错误，不从评分反推答案。默认作答≥3且错误率≥40%，或真实 Review→Relearning≥2 即符合条件；阈值可配置。按该词义当前 FSRS 阶段为 Mastered 时移出；不同词义互不替代。排序为总错误率降序（无作答最后）、错误次数降序、词键与词义键 ordinal 升序，判定后分页。
 
-遗忘只认可评分日志实际 stateBefore=Review/stateAfter=Relearning。缺任一状态或超出 before 0..3 / after 1..3 均未知，不按 Again、累计 lapses、当前状态、当前调度配置或迁移日期推断。评分保存与 Attempt 保存是两次事务，没有可猜测的日志/题目配对；仅有作答仍计真实作答，仅有状态日志仍可计真实遗忘。
+遗忘只认可评分日志实际 stateBefore=Review/stateAfter=Relearning。缺任一状态或超出 before 0..3 / after 1..3 均未知，不按 Again、累计 lapses、当前状态、当前调度配置或迁移日期推断。Historical records can lack a matching scoring log. Statistics count recorded attempts and recorded transitions independently without inferring missing history.
 
 对学生全集及每个卡分别计算：截至请求时刻最后未知日志为 U；状态覆盖起点是严格晚于 U 的第一条有效日志，无未知时取第一条有效日志，无有效后续记录则为空。同一时刻未知优先；滚动发布后新 NULL 可重新产生缺口。起点为空、晚于窗口起点或窗口内仍有未知日志，即“历史数据不足”。全局覆盖包含未入选、已掌握及未分页返回的卡；无卡/无记录也是不足。未来未知不影响当前请求。作答覆盖起点独立取第一条已保存真实作答，不代替状态覆盖。
 
@@ -174,7 +174,7 @@ Old Student binaries cannot safely read direction 3 and must not run alongside u
 
 取发音只接受已保存的题目，由Student校验studentId归属；无题与他人题均404，不泄露存在性。
 英译中允许未答、已答、过期题；中译英与填字母只看读取时已存AnsweredAt，未答包括过期均409且零词库调用。
-已答（正确/错误/不认识）即解锁，包括NULL-plan自由题；不等待或补写FSRS，原作答两事务边界保持。
+A committed Correct, Wrong or Unknown answer unlocks pronunciation, including for free-review questions.
 与作答并发时观察未答返回409，提交后重试解锁，无新事务或跨请求锁。
 
 用已存wordId/bookId/meaningId和一个合法locale匿名调用Lexarbor。合法单条ready/stale→四字段临时响应；

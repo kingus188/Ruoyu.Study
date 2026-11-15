@@ -265,50 +265,57 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task CancellationAndFailureKeepExistingTwoTransactionBoundary(bool afterCommit, bool databaseFailure)
+    [InlineData("before-save")]
+    [InlineData("after-attempt-save")]
+    [InlineData("rating")]
+    [InlineData("progress")]
+    public async Task FailedAnswerRollsBackEveryWriteAndRetryCompletesOnce(string failure)
     {
         await using var fixture = await FreeReviewFixture.CreateAsync();
         var plan = await fixture.PlanAsync(VocabPlanStatus.Active);
         var question = await SeedAsync(fixture, plan);
         await SeedDayAsync(fixture, plan, question);
         var before = await fixture.FingerprintAsync();
-        var planBefore = await fixture.PlanFactsAsync();
         await using (var context = fixture.Context())
         {
             using var token = new CancellationTokenSource();
-            IUnitOfWork unit = new CancelAtSave(new UnitOfWork(context), token, afterCommit);
-            if (databaseFailure)
+            if (failure is "rating" or "progress")
             {
-                await fixture.ExecuteAsync("ALTER TABLE vocab_review_log ADD CONSTRAINT test_reject_rating CHECK (rating<>3)");
-                unit = new UnitOfWork(context);
-                await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service(context, unit).AnswerAsync(question.Id, fixture.StudentId, null, false, 100, FreeReviewFixture.Day, letters: ["p", "o", "e"]));
+                await fixture.ExecuteAsync(failure == "rating"
+                    ? "ALTER TABLE vocab_review_log ADD CONSTRAINT test_reject_rating CHECK (false)"
+                    : "ALTER TABLE vocab_plan_day ADD CONSTRAINT test_reject_progress CHECK (completed_at IS NULL)");
+                await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Service(context)
+                    .AnswerAsync(question.Id, fixture.StudentId, null, false, 100, FreeReviewFixture.Day, letters: ["p", "o", "e"]));
             }
             else
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service(context, unit).AnswerAsync(question.Id, fixture.StudentId, null, false, 100, FreeReviewFixture.Day, token.Token, ["p", "o", "e"]));
-        }
-        if (!afterCommit)
-        {
-            Assert.Equal(before, await fixture.FingerprintAsync());
-            return;
-        }
-        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_attempt"));
-        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_issued_question WHERE answered_at IS NOT NULL"));
-        Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_memory_card"));
-        Assert.Equal("0", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
-        Assert.Equal(planBefore, await fixture.PlanFactsAsync());
-        before = await fixture.FingerprintAsync();
-        await using (var context = fixture.Context())
-        {
-            var result = await fixture.Service(context).AnswerAsync(question.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day);
-            Assert.Equal(VocabAttemptResult.Correct, result.Result);
-            Assert.Equal(ReviewRating.Good, result.Rating);
-            Assert.Equal("explode", result.CorrectWord);
-            Assert.Equal((await new VocabAttemptRepository(context).FindByQuestionIdAsync(question.Id))!.AnsweredAt, result.DueAt);
+            {
+                var unit = new CancelAtSave(new UnitOfWork(context), token, failure == "after-attempt-save");
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service(context, unit)
+                    .AnswerAsync(question.Id, fixture.StudentId, null, false, 100, FreeReviewFixture.Day, token.Token, ["p", "o", "e"]));
+            }
         }
         Assert.Equal(before, await fixture.FingerprintAsync());
+        if (failure == "rating") await fixture.ExecuteAsync("ALTER TABLE vocab_review_log DROP CONSTRAINT test_reject_rating");
+        if (failure == "progress") await fixture.ExecuteAsync("ALTER TABLE vocab_plan_day DROP CONSTRAINT test_reject_progress");
+
+        await using (var context = fixture.Context())
+        {
+            var result = await fixture.Service(context)
+                .AnswerAsync(question.Id, fixture.StudentId, null, false, 100, FreeReviewFixture.Day, letters: ["p", "o", "e"]);
+            Assert.Equal(VocabAttemptResult.Correct, result.Result);
+            Assert.Equal("explode", result.CorrectWord);
+        }
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_attempt"));
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT reps FROM vocab_memory_card"));
+        Assert.Equal("1", await fixture.ScalarAsync("SELECT count(*) FROM vocab_plan_day WHERE completed_at IS NOT NULL"));
+        var settled = await fixture.FingerprintAsync();
+        await using (var context = fixture.Context())
+        {
+            var replay = await fixture.Service(context).AnswerAsync(question.Id, fixture.StudentId, null, true, 100, FreeReviewFixture.Day);
+            Assert.Equal(VocabAttemptResult.Correct, replay.Result);
+        }
+        Assert.Equal(settled, await fixture.FingerprintAsync());
     }
 
     [Fact]
@@ -345,6 +352,8 @@ public sealed class VocabularyFillLettersAnswerPostgresTests
             if (after) source.Cancel();
             return count;
         }
+        public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+            inner.InTransactionAsync(work, cancellationToken);
         public void DiscardChanges() => inner.DiscardChanges();
     }
 

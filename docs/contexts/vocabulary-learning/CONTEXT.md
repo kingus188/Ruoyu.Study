@@ -49,7 +49,7 @@ Independent review of existing due Memory Cards when there is no active plan; th
 _Avoid_: New Learning, Plan Day, Session
 
 **Plan Day / Check-in Day**:
-One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-time calendar. It stores two fixed lists: today's learning prefers new words (first from the Vocabulary Notebook, then from the Plan Scope) and fills any shortfall with learned words, while today's review schedules learned words separately; each group is capped at the words per group, due words come first, old words never repeat between the groups, and the separate review group is filled first. A day counts as checked in only when it has actual tasks and both groups are complete; days without tasks are not checked in automatically.
+One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-time calendar. It stores two task lists: today's learning prefers new words (first from the Vocabulary Notebook, then from the Plan Scope) and fills any shortfall with learned words, while today's review schedules learned words separately; each group is capped at the words per group, due words come first, old words never repeat between the groups, and the separate review group is filled first. An unavailable new-word slot can be filled by another eligible new word. A day counts as checked in only when it has actual tasks and both groups are complete; days without tasks are not checked in automatically.
 _Avoid_: Daily Submission, Periodic Check-In
 
 **Extra Learning Batch**:
