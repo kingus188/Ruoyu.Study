@@ -385,7 +385,11 @@ h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--col
 .meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .meter { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .meter-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }
-.meter-label b { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.meter-label b, .study-progress-text b {
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
 .bar { height: 8px; background: var(--color-surface-subtle); border-radius: var(--radius-full); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--color-brand); border-radius: inherit; transition: width 0.35s var(--ease-out-quart); }
 .bar[data-full] i { background: var(--color-accent-green); }
@@ -421,7 +425,7 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 .study-progress { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .study-progress-item { display: grid; gap: 4px; }
 .study-progress-text { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }
-.study-progress-text b { margin-inline-start: auto; font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.study-progress-text b { margin-inline-start: auto; white-space: nowrap; }
 .study-progress .bar { height: 4px; }
 /* Overflow starts at the reachable top; focused options keep their borders clear of the footer. */
 .study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; scroll-padding-block: 8px; animation: study-q 0.24s var(--ease-out-quart); }
