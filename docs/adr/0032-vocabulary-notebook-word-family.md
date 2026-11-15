@@ -1,0 +1,17 @@
+# ADR 0032 — Expand learned words through the Vocabulary Notebook
+
+- Status: Accepted
+- Date: 2026-11-15
+- Context: Vocabulary Learning, User Portal, Teacher Portal and external Lexarbor
+
+Students and English teachers can use a learned word to find related words and explicitly choose which meanings to add to the student's Vocabulary Notebook. The student can expand a word with any meaning at the Familiar stage or above. The English teacher can expand any word learned by a managed student. Word-level links come from Lexarbor and include confirmed generated relations. The student or teacher decides which meaning applies.
+
+Both ends of a derivation can be selected. Inflections are displayed as word forms. The linked question types and adding inflections are tracked by [IKVB5X](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKVB5X).
+
+Student uses Lexarbor's catalog API key for family lookup. Lexarbor returns enabled-book meanings for the related words and keeps responsibility for the relation and vocabulary catalog. Student records provenance only when someone confirms a selection. The source record includes the spelling, the catalog word ID and key, the relation type and the direction returned for the selected source. IDs and the direction are kept so a later review can request a relationship that matches the recorded link.
+
+Existing notebook and card keys remain the basis for merging and learning. A ready catalog meaning chosen through family expansion can attach provenance to an existing item at the same key. A separate flag identifies items added solely through family expansion. Attaching provenance preserves the manual entry's priority and earliest addition time. A manual catalog addition of an existing family item gives it manual priority. The existing status and actor merge rules apply. A target with a memory card for its spelling shows as learned and cannot be added through this flow.
+
+New daily rosters and extra batches schedule manual notebook words first, then family-only words, then the remaining Plan Scope. When the scope still has eligible new words, family-only words outside that scope take at most the greater of one and a third of the group size rounded down. Words in the scope continue to count toward the scope and its learning progress. Saved rosters, issued questions and memory history are preserved.
+
+See [Student Notebook](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md#word-family-expansion) for the API and [Student deployment](../../src/services/ruoyu.student/docs/development/Deployment.md#word-family-notebook) for rollout and rollback.

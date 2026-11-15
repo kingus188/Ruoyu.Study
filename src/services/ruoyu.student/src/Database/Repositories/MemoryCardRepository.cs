@@ -26,6 +26,9 @@ public class MemoryCardRepository : IMemoryCardRepository
         return _dbContext.MemoryCards.AddAsync(ToEntity(card), cancellationToken).AsTask();
     }
 
+    public Task<bool> HasWordAsync(Guid studentId, string wordKey, CancellationToken cancellationToken = default) =>
+        _dbContext.MemoryCards.AnyAsync(card => card.StudentId == studentId && card.WordKey == wordKey, cancellationToken);
+
     public async Task UpdateAsync(MemoryCardModel card, CancellationToken cancellationToken = default)
     {
         // 与 ImageUploadRecordRepository 相同的乐观版本约定：

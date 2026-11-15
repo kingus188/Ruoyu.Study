@@ -25,6 +25,8 @@ public interface IMemoryCardRepository
     /// <summary>给定卡键集合中该学生已存在的卡键（选词时排除已学单词，IKKT4V）。</summary>
     Task<HashSet<CardKey>> FindExistingKeysAsync(Guid studentId, IReadOnlyCollection<CardKey> keys, CancellationToken cancellationToken = default);
 
+    Task<bool> HasWordAsync(Guid studentId, string wordKey, CancellationToken cancellationToken = default);
+
     /// <summary>该学生当前到期卡总数（不限书；今日快照展示用，IKKT4V）。</summary>
     Task<int> CountDueAsync(Guid studentId, DateTimeOffset now, CancellationToken cancellationToken = default);
 }

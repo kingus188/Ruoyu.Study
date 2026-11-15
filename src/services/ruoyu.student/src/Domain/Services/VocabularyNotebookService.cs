@@ -82,6 +82,35 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         return await UpsertAsync(item, cancellationToken).ConfigureAwait(false);
     }
 
+    internal async Task<string> AddFamilyAsync(Guid studentId, VocabNotebookActor actor, VocabCatalogMeaning meaning,
+        VocabNotebookFamilySource source, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _notebookRepository.InRepeatableReadAsync(async () =>
+            {
+                if (await _cardRepository.HasWordAsync(studentId, meaning.WordKey, cancellationToken).ConfigureAwait(false))
+                    return "learned";
+
+                var item = NewItem(studentId, actor, meaning.WordKey, meaning.MeaningKey, meaning.Word, meaning.PartOfSpeech, meaning.Meaning);
+                Locate(item, meaning.BookId, meaning.WordId, meaning.MeaningId);
+                var existing = await _notebookRepository.FindByKeyAsync(studentId, item.Key, cancellationToken).ConfigureAwait(false);
+                if (existing?.FamilySource is not null)
+                    return "in-notebook";
+
+                item.FamilySource = source;
+                item.FamilyOnly = true;
+                await MergeAsync(item, cancellationToken, existing).ConfigureAwait(false);
+                await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return existing is null ? "added" : "linked";
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (VocabNotebookWriteConflictException)
+        {
+            return "in-notebook";
+        }
+    }
+
     /// <summary>
     /// 提交全库都没有的释义。Lexarbor 合并等价投稿；补充词书里已有同一释义时投稿直接为已通过。
     /// </summary>
@@ -228,7 +257,8 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     }
 
     private static VocabularyPlanScopeEntry Location(VocabNotebookItemModel item) => new(item.BookId!, false,
-        new VocabularyScopeEntry(item.WordId!, item.WordKey, item.MeaningId!, item.MeaningKey, null));
+        new VocabularyScopeEntry(item.WordId!, item.WordKey, item.MeaningId!, item.MeaningKey, null))
+        { FamilyOnly = item.FamilyOnly, FromNotebook = true, InPlanScope = false };
 
     private async Task TrySyncPendingAsync(Guid studentId, CancellationToken cancellationToken)
     {
@@ -307,9 +337,10 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     /// An incoming revised mark (only a ready item carries one) replaces the existing mark and note, because it is the
     /// latest review result about that key; an incoming item without a mark never clears an existing mark.
     /// </summary>
-    private async Task<VocabNotebookItemModel> MergeAsync(VocabNotebookItemModel item, CancellationToken cancellationToken)
+    private async Task<VocabNotebookItemModel> MergeAsync(VocabNotebookItemModel item, CancellationToken cancellationToken,
+        VocabNotebookItemModel? existing = null)
     {
-        var existing = await _notebookRepository.FindByKeyAsync(item.StudentId, item.Key, cancellationToken).ConfigureAwait(false);
+        existing ??= await _notebookRepository.FindByKeyAsync(item.StudentId, item.Key, cancellationToken).ConfigureAwait(false);
         if (existing is null)
         {
             await _notebookRepository.AddAsync(item, cancellationToken).ConfigureAwait(false);
@@ -335,6 +366,18 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         {
             existing.Original = item.Original;
             existing.ReviewComment = item.ReviewComment;
+            changed = true;
+        }
+
+        if (item.FamilySource is { } familySource && existing.FamilySource is null)
+        {
+            existing.FamilySource = familySource;
+            changed = true;
+        }
+
+        if (!item.FamilyOnly && item.Status == VocabNotebookItemStatus.Ready && existing.FamilyOnly)
+        {
+            existing.FamilyOnly = false;
             changed = true;
         }
 

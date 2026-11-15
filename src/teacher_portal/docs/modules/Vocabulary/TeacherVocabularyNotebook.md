@@ -33,3 +33,9 @@ The asynchronous endpoints share the [import lifecycle and response contract](..
 ## 验证
 
 `src/teacher_portal/backend/Tests/VocabularyNotebookBoundaryTests.cs` 覆盖未登录、非教师、非英语、非管辖学生不调用 Student，非法请求 400，写入的 teacher actor 与错误映射 (resubmit and photo import included)；前端见 `tests/frontend/vocabulary-notebook.test.cjs`。
+
+## Word-family expansion
+
+The Notebook entry 从已学的词拓展 shows a paged source list and each selected word's related meanings. The user checks and confirms the meanings to add. Other word forms are listed for reference. Existing entries can show a family source.
+
+`GET word-family/sources`, `GET word-family/candidates` and `POST word-family/items` live under the existing Notebook route. The teacher must teach English and manage the selected student. Every learned word with a catalog location is eligible. The portal verifies access and injects the actor before forwarding the request. See the [Student contract](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md#word-family-expansion) for payloads and status codes.

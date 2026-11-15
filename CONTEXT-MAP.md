@@ -67,3 +67,4 @@ The Shared Kernel does not own any context's state machines, entity lifecycles o
 - [ADR-0028: Lexarbor selects learning question types and hides letters](./docs/adr/0028-lexarbor-selects-learning-question-types.md)
 - [ADR-0030: Portals host their own administration; retire Ruoyu.Admin and Storage Audit](./docs/adr/0030-portal-hosted-administration.md)
 - [ADR-0031: Retire the in-repo Mistake service and move to the external Emenda product](./docs/adr/0031-retire-mistake-to-emenda.md)
+- [ADR-0032: Expand learned words through the Vocabulary Notebook](./docs/adr/0032-vocabulary-notebook-word-family.md)

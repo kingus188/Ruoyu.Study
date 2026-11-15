@@ -127,3 +127,21 @@ Set `Lexarbor:SupplementaryBookId` to exclude the submission supplement from the
 - `VocabularyNotebookResubmitPostgresTests`: in-place and changed-key resubmissions commit on PostgreSQL; a resubmission that loses the same row to a concurrent write, or the new key to a concurrent insert, answers 409 with the winner's row intact and no duplicate.
 - `VocabularyNotebookPostgresTests`：真实 PostgreSQL 上的 CHECK、唯一键与学生级联删除；`MigrationDiscoveryPostgresTests` 覆盖迁移链，模型快照由 `TextbookListeningPostgresTests` 校验。`VocabularyNotebookRejectionMigrationPostgresTests` covers the upgrade through EF and through startup alone, a stamped table missing the column, repeated startup, unchanged pending and ready rows, and Down (refused with rejected rows, succeeds without). `VocabularyNotebookRevisionMigrationPostgresTests` covers the same for the revision migration: upgrade through EF and startup alone, a stamped table missing the columns or still holding the previous review-comment check, repeated startup, unchanged ready, pending and rejected rows with no backfill, the new checks, and Down (refused with revised rows, succeeds without). `VocabularyNotebookPostgresTests` also round-trips a revised item.
 - PostgreSQL suites need `STUDENT_SCAN_TEST_CONNECTION` pointing at a dedicated test instance; a skip is not a pass.
+
+## Word-family expansion
+
+Student uses the catalog key on Lexarbor's `GET /api/vocabulary/{wordId}/relations` and `POST /api/vocabulary/relations/lookup`. Source words use the latest issued catalog question for each learned meaning. A word without a usable catalog location is skipped. Source search is case-insensitive; pages sort by last review descending, then word key. There is one batch catalog request per nonempty page, up to 100 distinct word IDs.
+
+The routes below are under `/api/vocabulary/students/{studentId}/word-family`. The two GETs receive `actor=student|teacher` and `teacherId` for a teacher. Portals authenticate and set the actor. A student can expand Familiar or Mastered words. A teacher can expand any learned word of a student they manage.
+
+| Method and path | Payload |
+| --- | --- |
+| `GET /sources?q=&page=1&size=20` | `{page,size,total,items}`. Each item has `wordKey,word,lastReviewedAt,addableCount`. |
+| `GET /candidates?wordKey=...` | `{wordKey,word,derivedWords,wordForms}`. The key is a query value so it can contain characters such as a slash. |
+| `POST /items` | `{actor,sourceWordKey,items:[{relationId,meaningId}]}` with 1–20 selections. Returns a status for each selection. |
+
+A candidate gives the relation ID, type, direction, usage note, spelling, meanings in enabled books, a suggested meaning when available and a status (`learned`, `in-notebook`, `addable`, `unavailable`, or `form-only`). A meaning is selectable when it can be added or can attach a missing source to an existing entry. The suggestion uses a Lexarbor meaning hint when supplied, otherwise a sole meaning whose part of speech matches the derivation. The current provider may omit both hints. In that case the matching-learned-meaning flag is false.
+
+The add endpoint rechecks the source and Lexarbor relation before writing. It records `added` for a new item or `linked` for an existing one. Individual skips return `learned`, `in-notebook`, `invalid-relation`, `invalid-meaning` or `form-only`. One family-only item per target spelling is enforced even when requests choose different meanings concurrently. A failed catalog request returns 503 `VOCAB_CATALOG_UNAVAILABLE`. An ineligible source returns 403 `VOCAB_FAMILY_SOURCE_FORBIDDEN`. Invalid requests return 400 `VOCAB_FAMILY_INVALID`.
+
+Notebook responses include nullable `familySource: {word,relationType,direction}`. The stored source ID and key remain inside Student. New daily rosters and extra batches apply the scheduling priority in [ADR-0032](../../../../../../docs/adr/0032-vocabulary-notebook-word-family.md).

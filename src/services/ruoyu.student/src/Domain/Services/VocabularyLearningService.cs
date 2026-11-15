@@ -501,10 +501,38 @@ public sealed partial class VocabularyLearningService
         if (_notebookSource is null) return scope;
         var notebook = await _notebookSource.ReadNewWordSourcesAsync(plan.StudentId, cancellationToken).ConfigureAwait(false);
         if (notebook.Count == 0) return scope;
+        var planKeys = scope.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
         var seen = new HashSet<CardKey>();
-        return notebook.Concat(scope)
+        return notebook.OrderBy(item => item.FamilyOnly)
+            .Select(item => item with { InPlanScope = planKeys.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey)) })
+            .Concat(scope)
             .Where(item => seen.Add(new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
             .ToList();
+    }
+
+    private static List<IGrouping<string, VocabularyPlanScopeEntry>> SelectNewWords(
+        IEnumerable<IGrouping<string, VocabularyPlanScopeEntry>> eligible, int target, int groupSize)
+    {
+        var words = eligible.Select(word => new
+        {
+            Word = word,
+            InScope = word.Any(item => item.InPlanScope),
+            Family = word.Any(item => item.FamilyOnly),
+            Manual = word.Any(item => item.FromNotebook && !item.FamilyOnly),
+        }).ToList();
+        var familyRemaining = words.Any(word => word.InScope) ? Math.Max(1, groupSize / 3) : int.MaxValue;
+        var selected = new List<IGrouping<string, VocabularyPlanScopeEntry>>();
+        foreach (var word in words.OrderBy(word => word.Manual ? 0 : word.Family && !word.InScope ? 1 : 2))
+        {
+            if (selected.Count == target) break;
+            if (word.Family && !word.Manual && !word.InScope)
+            {
+                if (familyRemaining == 0) continue;
+                familyRemaining--;
+            }
+            selected.Add(word.Word);
+        }
+        return selected;
     }
 
     /// <summary>Cards keyed by a pending notebook item wait for approval and are not scheduled (ADR-0027).</summary>

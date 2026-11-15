@@ -90,3 +90,9 @@ _Avoid_: Mistake Item, Practice
 **Vocabulary Size**:
 The number of words in the system whose Memory Stage is "掌握" (mastered) (each word or phrase counts as one); it is not an estimate of real vocabulary size.
 _Avoid_: Learning Progress, real vocabulary-size estimate
+
+**Word Family**:
+Words linked by a confirmed inflection or derivation. Family expansion starts with a learned word and lets a student or teacher choose a related meaning for the Vocabulary Notebook.
+
+**Family Source**:
+The learned word and relationship recorded when a related meaning is chosen through family expansion. A notebook item can have a Family Source and retain its manual learning priority.

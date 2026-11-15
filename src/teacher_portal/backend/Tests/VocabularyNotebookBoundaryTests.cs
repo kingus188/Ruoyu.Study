@@ -38,6 +38,27 @@ public sealed class VocabularyNotebookBoundaryTests
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
+    [Fact]
+    public async Task WordFamilyForwardsTheVerifiedTeacherAsync()
+    {
+        using var factory = new Factory();
+        using var client = factory.Client();
+        var route = $"/api/admin/vocabulary/students/{Student}/notebook/word-family";
+        (await client.GetAsync($"{route}/sources?actor=student&q=joy&page=2&size=10")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"{route}/items", Json("""
+            {"sourceWordKey":"joy","items":[{"relationId":"r1","meaningId":"m1","actor":"private"}],
+            "actor":{"type":"student","teacherId":"private"}}
+            """))).StatusCode.Should().Be(HttpStatusCode.OK);
+        factory.Calls.Should().Equal(
+            $"/api/vocabulary/students/{Student}/word-family/sources?actor=teacher&teacherId={Teacher}&page=2&size=10&q=joy",
+            $"/api/vocabulary/students/{Student}/word-family/items");
+        var sent = factory.Bodies.Should().ContainSingle().Subject!;
+        sent["actor"]!["teacherId"]!.GetValue<string>().Should().Be(Teacher.ToString());
+        sent["actor"]!["type"]!.GetValue<string>().Should().Be("teacher");
+        sent["items"]!.ToJsonString().Should().Be("""[{"relationId":"r1","meaningId":"m1"}]""");
+        factory.CredentialSeen.Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("anonymous", 401)]
     [InlineData("non-teacher", 403)]
@@ -51,6 +72,7 @@ public sealed class VocabularyNotebookBoundaryTests
         if (scenario == "unmanaged") factory.Students.Setup(s => s.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([new StudentInfo { Id = Other.ToString() }]);
         using var client = factory.Client(scenario != "anonymous");
         ((int)(await client.GetAsync($"/api/admin/vocabulary/students/{Student}/notebook")).StatusCode).Should().Be(status);
+        ((int)(await client.GetAsync($"/api/admin/vocabulary/students/{Student}/notebook/word-family/sources")).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/remove", Json("{}"))).StatusCode).Should().Be(status);
         ((int)(await client.PostAsync($"/api/admin/vocabulary/students/{Student}/notebook/items/{Item}/resubmit", Json("{\"word\":\"a\",\"meaning\":\"b\"}"))).StatusCode).Should().Be(status);

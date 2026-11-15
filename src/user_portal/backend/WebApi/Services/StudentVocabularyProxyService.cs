@@ -22,6 +22,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_PLAN_IDS_INVALID", "VOCAB_STATISTICS_UNAVAILABLE", "VOCAB_REVIEW_QUERY_INVALID",
         "VOCAB_NOTEBOOK_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_FOUND", "VOCAB_NOTEBOOK_MEANING_NOT_FOUND",
         "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", "VOCAB_NOTEBOOK_ACTOR_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED",
+        "VOCAB_FAMILY_SOURCE_FORBIDDEN", "VOCAB_FAMILY_INVALID",
         "VOCAB_PHOTO_INVALID", "VOCAB_PHOTO_IMPORT_UNAVAILABLE"
     };
 
@@ -93,6 +94,8 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
                     "VOCAB_NOTEBOOK_MEANING_NOT_FOUND" => "这条释义已不在词库中，请重新搜索",
                     "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN" => "老师加入的词只能由老师移除",
                     "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED" => "这个词已不需要重新提交，请刷新",
+                    "VOCAB_FAMILY_SOURCE_FORBIDDEN" => "这个词暂时不能用来拓展",
+                    "VOCAB_FAMILY_INVALID" => "词族请求无效",
                     "VOCAB_PHOTO_INVALID" => "请上传一张 20 MB 以内的 JPG 或 PNG 图片",
                     "VOCAB_PHOTO_IMPORT_UNAVAILABLE" => "拍照导入暂时不可用，请稍后再试，或搜索单词加入",
                     _ => status switch

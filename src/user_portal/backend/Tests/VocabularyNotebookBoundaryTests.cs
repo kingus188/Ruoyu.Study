@@ -39,6 +39,27 @@ public sealed class VocabularyNotebookBoundaryTests
     private const string Resubmit = "{\"word\":\"qwzx\",\"meaning\":\"乱码\"}";
 
     [Fact]
+    public async Task WordFamilyForwardsOnlyVerifiedStudentAndSelectionsAsync()
+    {
+        using var factory = new VocabularyFactory();
+        using var client = Client(factory);
+        const string body = """
+            {"sourceWordKey":"happy","items":[{"relationId":"r1","meaningId":"m1","studentId":"forged"}],
+            "actor":{"type":"teacher"}}
+            """;
+        const string route = "/api/vocabulary/notebook/word-family";
+        (await client.PostAsync($"{route}/items?studentId={OtherId}", Json(body))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        factory.Handler.Requests.Should().BeEmpty();
+        (await client.GetAsync($"{route}/candidates?studentId={StudentId}&wordKey=a%2Fb&actor=teacher")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"{route}/items?studentId={StudentId}", Json(body))).StatusCode.Should().Be(HttpStatusCode.OK);
+        factory.Handler.Requests[0].Path.Should().Be($"/api/vocabulary/students/{StudentId}/word-family/candidates?actor=student&wordKey=a%2Fb");
+        var sent = factory.Handler.Requests[1].Body!;
+        sent["actor"]!.ToJsonString().Should().Be("""{"type":"student"}""");
+        sent["items"]!.ToJsonString().Should().Be("""[{"relationId":"r1","meaningId":"m1"}]""");
+        factory.Handler.Requests.Should().OnlyContain(entry => !entry.HasCredentials);
+    }
+
+    [Fact]
     public async Task ForeignOrMissingStudentsNeverReachStudentAsync()
     {
         using var factory = new VocabularyFactory();

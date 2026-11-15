@@ -32,7 +32,8 @@ internal static class VocabularyQuestionSnapshots
         }
         var command = context.GetService<IRawSqlCommandBuilder>().Build("""
             SELECT DISTINCT ON (q.word_key COLLATE "C", q.meaning_key COLLATE "C")
-                q.word_key, q.meaning_key, q.direction::integer, q.prompt, q.options_snapshot, q.correct_option_id, q.answer_word
+                q.word_key, q.meaning_key, q.direction::integer, q.prompt, q.options_snapshot, q.correct_option_id, q.answer_word,
+                q.word_id, q.meaning_id, q.book_id
             FROM jsonb_to_recordset(CAST({2} AS jsonb)) k(word_key text, meaning_key text)
             JOIN vocab_issued_question q ON q.student_id = {0} AND q.word_key = k.word_key AND q.meaning_key = k.meaning_key
             WHERE q.issued_at <= {1}
@@ -45,7 +46,8 @@ internal static class VocabularyQuestionSnapshots
         while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
             result.Add(new(reader.GetString(0), reader.GetString(1)),
                 new(reader.GetInt32(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4),
-                    reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetString(6)));
+                    reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetString(6),
+                    reader.GetString(7), reader.GetString(8), reader.GetString(9)));
         return result;
     }
 }

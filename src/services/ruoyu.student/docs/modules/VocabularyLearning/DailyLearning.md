@@ -257,3 +257,7 @@ The four question types support issuance, safe projection, judging, pronunciatio
   PG15 管理员连接串）。
 - 真实镜像冒烟：`ghcr.io/philfanzhou/lexarbor` 须含 #239/#240（`edge` 或 ≥0.1.2 版本镜像；
   `latest`/`0.1.1` 不含），完成一天学习与一次复习的端到端核对。
+
+## Family notebook additions
+
+When creating a day roster or extra batch, Student follows [ADR-0032](../../../../../../docs/adr/0032-vocabulary-notebook-word-family.md) for the ordering of manual notebook words, family-only words and Plan Scope. It counts eligible words rather than meanings for the family limit. Existing daily rosters and extra batches are read from their saved snapshots.

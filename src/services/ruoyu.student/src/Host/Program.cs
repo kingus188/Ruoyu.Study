@@ -108,6 +108,7 @@ builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader
 builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
 builder.Services.AddScoped<IVocabNotebookRepository, VocabNotebookRepository>();
 builder.Services.AddScoped<VocabularyNotebookService>();
+builder.Services.AddScoped<VocabularyFamilyService>();
 builder.Services.AddScoped<IVocabularyNotebookSource>(provider => provider.GetRequiredService<VocabularyNotebookService>());
 // Photo import (ADR-0027): StructaDoc image recognition (scoped image:recognize key) and an OpenAI-compatible model
 // check, both off unless VocabularyPhotoImport:Enabled; enabled with incomplete settings fails startup by key name.
@@ -240,6 +241,7 @@ app.MapListeningCalendar();
 app.MapLoginQuoteHttpEndpoints();
 app.MapVocabularyPlanHttpEndpoints();
 app.MapVocabularyNotebookHttpEndpoints();
+app.MapVocabularyFamilyHttpEndpoints();
 app.MapVocabularyLearningHttpEndpoints();
 app.MapVocabularyOverviewHttpEndpoints();
 app.MapVocabularyPlanStatsHttpEndpoints();

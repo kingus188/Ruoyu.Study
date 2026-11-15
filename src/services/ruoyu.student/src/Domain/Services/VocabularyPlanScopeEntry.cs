@@ -9,6 +9,12 @@ namespace Ruoyu.Study.Student.Domain.Services;
 /// </summary>
 public sealed record VocabularyPlanScopeEntry(string BookId, bool UnitScoped, VocabularyScopeEntry Entry)
 {
+    public bool FamilyOnly { get; init; }
+
+    public bool FromNotebook { get; init; }
+
+    public bool InPlanScope { get; init; } = true;
+
     public static async Task<IReadOnlyList<VocabularyPlanScopeEntry>> ReadAsync(
         IVocabularyScopeEntryReader reader, IReadOnlyList<VocabPlanSegment> segments, CancellationToken cancellationToken = default)
     {

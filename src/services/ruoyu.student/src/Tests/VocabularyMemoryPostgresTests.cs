@@ -279,6 +279,9 @@ public sealed class VocabularyMemoryPostgresTests
         public Task<HashSet<CardKey>> FindExistingKeysAsync(Guid studentId, IReadOnlyCollection<CardKey> keys, CancellationToken cancellationToken = default) =>
             inner.FindExistingKeysAsync(studentId, keys, cancellationToken);
 
+        public Task<bool> HasWordAsync(Guid studentId, string wordKey, CancellationToken cancellationToken = default) =>
+            inner.HasWordAsync(studentId, wordKey, cancellationToken);
+
         public Task<List<MemoryCardModel>> GetDuePageAsync(Guid studentId, DateTimeOffset now, MemoryCardCursor? after, int limit, CancellationToken cancellationToken = default) =>
             inner.GetDuePageAsync(studentId, now, after, limit, cancellationToken);
 

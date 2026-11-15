@@ -51,8 +51,8 @@ public sealed partial class VocabularyLearningService
                 // Words in today's review groups wait for another day, so a word is never reviewed and learned as new on one day.
                 var reviewedToday = today.DueInScope.Concat(today.Tasks?.FillReviews ?? [])
                     .Select(key => key.WordKey).ToHashSet(StringComparer.Ordinal);
-                var selected = words.Where(word => !held.Contains(word.Key) && !reviewedToday.Contains(word.Key))
-                    .Take(plan.DailyNewWords).ToList();
+                var selected = SelectNewWords(words.Where(word => !held.Contains(word.Key) && !reviewedToday.Contains(word.Key)),
+                    plan.DailyNewWords, plan.DailyNewWords);
                 batch = new VocabExtraBatch
                 {
                     Id = requestedId ?? Guid.NewGuid(), Target = plan.DailyNewWords, Required = selected.Count,

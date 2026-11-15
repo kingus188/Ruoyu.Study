@@ -32,8 +32,8 @@ public sealed partial class VocabularyLearningService
                 .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal).ToList();
             var held = await _questionRepository.FindPendingNewWordKeysAsync(plan.StudentId,
                 newWords.Select(word => word.Key).ToList(), now, plan.Id, cancellationToken).ConfigureAwait(false);
-            var selected = newWords.Where(word => !held.Contains(word.Key))
-                .Take(Math.Max(0, day.NewWordsTarget - day.NewWordsLearned)).ToList();
+            var selected = SelectNewWords(newWords.Where(word => !held.Contains(word.Key)),
+                Math.Max(0, day.NewWordsTarget - day.NewWordsLearned), day.NewWordsTarget);
             tasks.NewWords = selected.SelectMany(word => word.Select(item => new VocabDailyWord(item.BookId,
                 item.UnitScoped ? item.Entry.UnitId : null, item.Entry.WordId, item.Entry.NormalizedWord,
                 item.Entry.MeaningId, item.Entry.MeaningKey))).ToList();

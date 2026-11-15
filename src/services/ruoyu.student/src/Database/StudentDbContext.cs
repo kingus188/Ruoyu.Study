@@ -222,8 +222,12 @@ public class StudentDbContext : DbContext
 
         modelBuilder.Entity<VocabNotebookItemEntity>(entity =>
         {
+            entity.Property(item => item.FamilyOnly).HasDefaultValue(false).HasSentinel(false);
+            entity.HasIndex(item => new { item.StudentId, item.WordKey }).IsUnique().HasFilter("family_only")
+                .HasDatabaseName("IX_vocab_notebook_item_family_word");
             entity.ToTable("vocab_notebook_item", table =>
             {
+                table.HasCheckConstraint("CK_vocab_notebook_item_family", VocabularyNotebookFamilySchema.Link);
                 table.HasCheckConstraint("CK_vocab_notebook_item_location", VocabularyNotebookRejectionSchema.Location);
                 table.HasCheckConstraint("CK_vocab_notebook_item_review_comment", VocabularyNotebookRevisionSchema.ReviewComment);
                 table.HasCheckConstraint("CK_vocab_notebook_item_original", VocabularyNotebookRevisionSchema.Original);
