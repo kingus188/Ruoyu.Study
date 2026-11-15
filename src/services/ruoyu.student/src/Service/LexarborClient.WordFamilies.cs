@@ -1,6 +1,4 @@
-using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 
@@ -10,19 +8,19 @@ public sealed partial class LexarborClient : IVocabularyFamilyCatalog
 {
     public async Task<IReadOnlyList<VocabularyFamilyRelation>> GetFamilyAsync(string wordId, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, FamilyUrl($"api/vocabulary/{EscapeSegment(wordId)}/relations"));
-        var data = await ReadFamilyAsync<FamilyResult>(request, allowMissingWord: true, cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, CatalogUrl($"api/vocabulary/{EscapeSegment(wordId)}/relations"));
+        var data = await ReadCatalogAsync<FamilyResult>(request, allowMissingWord: true, cancellationToken).ConfigureAwait(false);
         return data is null ? [] : ReadRelations(wordId, data);
     }
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<VocabularyFamilyRelation>>> LookupFamiliesAsync(
         IReadOnlyList<string> wordIds, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, FamilyUrl("api/vocabulary/relations/lookup"))
+        using var request = new HttpRequestMessage(HttpMethod.Post, CatalogUrl("api/vocabulary/relations/lookup"))
         {
             Content = JsonContent.Create(new { wordIds }),
         };
-        var data = await ReadFamilyAsync<FamilyBatch>(request, allowMissingWord: false, cancellationToken).ConfigureAwait(false);
+        var data = await ReadCatalogAsync<FamilyBatch>(request, allowMissingWord: false, cancellationToken).ConfigureAwait(false);
         if (data?.Items is not { } items || items.Count != wordIds.Count) throw new VocabCatalogUnavailableException();
 
         var results = new Dictionary<string, IReadOnlyList<VocabularyFamilyRelation>>(StringComparer.Ordinal);
@@ -34,38 +32,6 @@ public sealed partial class LexarborClient : IVocabularyFamilyCatalog
             results.Add(wordIds[i], ReadRelations(wordIds[i], item));
         }
         return results;
-    }
-
-    private string FamilyUrl(string relativeUrl)
-    {
-        var baseUrl = GetBaseUrl();
-        if (baseUrl.Length == 0) throw new VocabCatalogUnavailableException();
-        return baseUrl + "/" + relativeUrl;
-    }
-
-    private async Task<T?> ReadFamilyAsync<T>(HttpRequestMessage request, bool allowMissingWord, CancellationToken cancellationToken)
-        where T : class
-    {
-        try
-        {
-            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (allowMissingWord && response.StatusCode == HttpStatusCode.NotFound)
-            {
-                var missing = await response.Content.ReadFromJsonAsync<FamilyEnvelope<T>>(ReadJsonOptions, cancellationToken).ConfigureAwait(false);
-                if (missing is { Success: false, Message: "Vocabulary word was not found." }) return null;
-            }
-            if (response.IsSuccessStatusCode)
-            {
-                var envelope = await response.Content.ReadFromJsonAsync<FamilyEnvelope<T>>(ReadJsonOptions, cancellationToken).ConfigureAwait(false);
-                if (envelope is { Success: true, Data: { } data }) return data;
-            }
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
-        catch (HttpRequestException) { }
-        catch (JsonException) { }
-        catch (NotSupportedException) { }
-
-        throw new VocabCatalogUnavailableException();
     }
 
     private static IReadOnlyList<VocabularyFamilyRelation> ReadRelations(string wordId, FamilyResult data)
@@ -95,7 +61,6 @@ public sealed partial class LexarborClient : IVocabularyFamilyCatalog
         return relations;
     }
 
-    private sealed record FamilyEnvelope<T>(bool? Success, T? Data, string? Message);
     private sealed record FamilyBatch(List<FamilyResult?>? Items);
     private sealed record FamilyResult(string? WordId, bool? Found, List<FamilyRelation?>? Items);
     private sealed record FamilyRelation(string? RelationId, string? Type, string? Direction, string? UsageNote,

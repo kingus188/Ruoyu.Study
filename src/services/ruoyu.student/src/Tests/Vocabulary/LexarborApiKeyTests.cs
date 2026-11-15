@@ -48,6 +48,7 @@ public sealed class LexarborApiKeyTests
                 "/api/vocabulary-books/book/entries" => """{"success":true,"data":{"total":0,"items":[]}}""",
                 "/api/vocabulary/learning-question" => null,
                 "/api/vocabulary/word/audio" => """{"success":true,"data":{"items":[{"locale":"en-GB","status":"missing","url":null,"expiresAt":null}]}}""",
+                "/api/vocabulary/meanings/lookup" => """{"success":true,"data":{"items":[{"word":"term","meanings":[]}]}}""",
                 "/integration/vocabulary/search" => """{"success":true,"data":{"items":[]}}""",
                 "/integration/meaning-submissions" => """{"success":true,"data":{"id":"historic-id","status":"pending","word":"term","meaning":"词","wordKey":"term","meaningKey":"词"}}""",
                 "/integration/meaning-submissions/lookup" => """{"success":true,"data":{"items":[]}}""",
@@ -73,6 +74,7 @@ public sealed class LexarborApiKeyTests
         using var services = new ServiceCollection().AddLogging().AddLexarborClients(Configuration(settings)).BuildServiceProvider();
         using var scope = services.CreateScope();
         var catalog = scope.ServiceProvider.GetRequiredService<ILexarborClient>();
+        var photoCatalog = scope.ServiceProvider.GetRequiredService<IVocabularyPhotoCatalog>();
         var integration = scope.ServiceProvider.GetRequiredService<IVocabularyNotebookCatalog>();
         Assert.Empty(await catalog.GetBooksAsync());
         Assert.Empty(await catalog.GetUnitsAsync("book"));
@@ -81,6 +83,7 @@ public sealed class LexarborApiKeyTests
         await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
             catalog.GetLearningQuestionAsync(new("word", "book", "meaning", "review", null, true)));
         Assert.False(redirectFollowed);
+        Assert.Empty((await photoCatalog.LookupMeaningsAsync(["term"], CancellationToken.None))["term"]);
 
         if (useApiKeys)
         {
@@ -93,7 +96,7 @@ public sealed class LexarborApiKeyTests
             await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => integration.SearchAsync("term"));
         }
 
-        Assert.Equal(useApiKeys ? 8 : 5, seen.Count);
+        Assert.Equal(useApiKeys ? 9 : 6, seen.Count);
         Assert.All(seen, request =>
         {
             var expectedKey = request.Path.StartsWith("/integration/", StringComparison.Ordinal) ? IntegrationKey : CatalogKey;

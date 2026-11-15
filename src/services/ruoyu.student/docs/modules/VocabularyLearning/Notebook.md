@@ -17,7 +17,7 @@
 | `POST /api/vocabulary/students/{studentId}/notebook/items/{itemId}/resubmit` | `{actor, word, partOfSpeech?, meaning}`: edits a rejected item and submits it to Lexarbor again (see [Resubmitting a rejected item](#resubmitting-a-rejected-item)). Returns the stored item |
 | `POST /api/vocabulary/students/{studentId}/notebook/photo` | Photo import preview: multipart with exactly one `file` part (JPEG or PNG, at most 20 MB). Adds nothing and keeps nothing; returns `candidates` (see [Photo import](#photo-import)) |
 
-`actor` 为 `{"type":"student"}` 或 `{"type":"teacher","teacherId":"…"}`。错误：400 `VOCAB_NOTEBOOK_INVALID`（空或超长：单词 100、释义 500、词性 32）/ `VOCAB_NOTEBOOK_ACTOR_INVALID`；403 `VOCAB_NOTEBOOK_REMOVE_FORBIDDEN`；404 `VOCAB_STUDENT_NOT_FOUND` / `VOCAB_NOTEBOOK_ITEM_NOT_FOUND` / `VOCAB_NOTEBOOK_MEANING_NOT_FOUND`（引用的释义已不在启用词书中）；409 `VOCAB_NOTEBOOK_ITEM_NOT_REJECTED` (resubmit only: the item is not rejected, or stopped being rejected while the request ran)；503 `VOCAB_CATALOG_UNAVAILABLE`（Lexarbor 不可用或未启用集成，状态不变）。The photo route also answers 400 `VOCAB_PHOTO_INVALID` (no single `file` part, not a JPEG or PNG by signature, empty, over 20 MB, or refused by StructaDoc) and 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE` (photo import off, or StructaDoc or the model unavailable, timed out or answering outside its contract).
+`actor` 为 `{"type":"student"}` 或 `{"type":"teacher","teacherId":"…"}`。错误：400 `VOCAB_NOTEBOOK_INVALID`（空或超长：单词 100、释义 500、词性 32）/ `VOCAB_NOTEBOOK_ACTOR_INVALID`；403 `VOCAB_NOTEBOOK_REMOVE_FORBIDDEN`；404 `VOCAB_STUDENT_NOT_FOUND` / `VOCAB_NOTEBOOK_ITEM_NOT_FOUND` / `VOCAB_NOTEBOOK_MEANING_NOT_FOUND`（引用的释义已不在启用词书中）；409 `VOCAB_NOTEBOOK_ITEM_NOT_REJECTED` (resubmit only: the item is not rejected, or stopped being rejected while the request ran)；503 `VOCAB_CATALOG_UNAVAILABLE`（Lexarbor 不可用或未启用集成，状态不变）。The photo route also answers 400 `VOCAB_PHOTO_INVALID` (no single `file` part, not a JPEG or PNG by signature, empty, over 20 MB, or refused by StructaDoc) and 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE` (photo import off, or StructaDoc unavailable, timed out or answering outside its contract).
 
 ## 条目与合并
 
@@ -80,28 +80,16 @@ Decision: [ADR-0027 Photo import](../../../../../../docs/adr/0027-vocabulary-not
 
 1. **Input.** The photo is read into memory, checked (JPEG `FF D8 FF` or the PNG signature, 1 byte to 20 MB) and the student must exist; then it is passed on and dropped. Nothing about it is stored.
 2. **Recognition.** StructaDoc `POST /api/v1/image/recognize` (StructaDoc ADR-0015, first in v0.1.14-rc.1): multipart with one `file` part, `Authorization: ApiKey <key>` for a client holding only `image:recognize`. Student reads `blocks[]` (`type`, `content`, `contentFormat` `plain`/`html`/`latex`, `lines[] {text, bbox}`); the frame fields are not used. 400/413/415 are `VOCAB_PHOTO_INVALID`; any other status, a transport failure, the budget (default 150 s) or a body outside that shape is `VOCAB_PHOTO_IMPORT_UNAVAILABLE`. A page without text is an empty preview, and the model is not called.
-3. **Model check, structuring.** The model (`VocabularyPhotoImportAi`) receives recognized lines with normalized positions and tables as HTML. It answers `{"entries":[{recognized, word, partOfSpeech, meaning}]}` with one entry per printed definition or one entry with `meaning: null` for a spelling-only word or phrase. `recognized` contains the printed spelling and `word` allows evident spelling corrections. The model skips headings, examples and other text outside vocabulary entries.
-4. **Grounding.** The printed spelling must occur in the recognized text and be within a small edit distance of the proposed word (at most 2, or a quarter of its length when longer). A supplied definition must have at least 60% of its letters, digits and CJK characters present in the recognized text. If the definition fails that check or exceeds the add limit, the spelling remains available for lookup. Entries with the same word key and definition are kept once. A spelling-only entry is kept only when that word has no grounded definition. Field lengths follow the add limits.
-5. **Matching.** Each distinct word is searched in Lexarbor (`/integration/vocabulary/search`, four at a time). Only exact word keys qualify. Entries with both a printed definition and catalog options go to the model in one call (`{"matches":[{index, meaningId}]}`). Each answer must refer to one of the supplied options for that entry.
-6. **Answer.** `candidates[]` in printed order, each `{word, recognized, partOfSpeech, meaning, state, meaningId, meanings[]}`:
-   - `matched`: `meaningId` is the preselected catalog meaning. It either matches a printed definition or is the only distinct `meaningKey` available for a spelling-only word. `word` is Lexarbor's spelling.
-   - `choose`: the user must pick a catalog meaning or supply a definition. `meaningId` is null.
-   - `new`: the word is absent from Lexarbor. `meanings` is empty and the user supplies or confirms a definition for review.
-   - `meaning` is the printed definition or an empty string for spelling-only entries. The selected catalog definition is available in `meanings[]`.
-   - `recognized` is the printed spelling when the model corrected it, otherwise null. `meanings[]` are `{meaningId, word, wordKey, partOfSpeech, meaning, meaningKey, bookName}`.
-7. **Failures.** StructaDoc or the model failing is 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE`; Lexarbor failing is 503 `VOCAB_CATALOG_UNAVAILABLE`. There is no partial preview and no fallback that skips the model.
-8. **Diagnostics.** Debug logs on `Ruoyu.Study.Student.Service.VocabularyPhotoAiChecker` include the rendered OCR text sent to the structuring model and the extracted message content from structuring and matching, including unreadable messages when content can be extracted. Each preview is capped at 4,000 UTF-16 code units and includes the original length. Debug also records how many entries the model returned and how many were skipped for missing recognized text or spelling. The existing Information counts stay in place. Full provider HTTP responses are excluded. See [Deployment](../../development/Deployment.md#photo-import) for the category override.
+3. **Extract entries.** Student reads OCR lines in visual rows and HTML tables by row and cell. Explicit separators such as list numbers can distinguish entries on a single OCR line. The recognized spelling, optional part of speech and complete Chinese definition stay together, including punctuation. Distinct printed entries can carry different definitions for one spelling. An entry may have only a spelling.
+4. **Exact lookup.** Student sends each distinct spelling once to Lexarbor `POST /api/vocabulary/meanings/lookup` with the `catalog` key, up to 100 spellings per request. Lexarbor returns meanings from enabled books. Options with the same `meaningKey` across books use the first catalog result.
+5. **Answer.** `candidates[]` has entries `{word, recognized, partOfSpeech, meaning, state, meaningId, meanings[]}`.
+   - `matched` preselects the only distinct catalog meaning by `meaningId` and uses its catalog spelling. Candidates with the same preselected ID appear once.
+   - `choose` lets the user select among multiple catalog meanings or enter a new definition. `meaningId` is null.
+   - `new` keeps the OCR spelling and complete printed definition, if present. `meaningId` is null and `meanings` is empty.
+   - `meaning` is the OCR definition or an empty string for spelling-only entries. `recognized` is null and remains in the response for compatibility. `meanings[]` contains `{meaningId, word, wordKey, partOfSpeech, meaning, meaningKey, bookName}`.
+6. **Failures and diagnostics.** StructaDoc errors return 503 `VOCAB_PHOTO_IMPORT_UNAVAILABLE`. A failed or malformed Lexarbor batch returns 503 `VOCAB_CATALOG_UNAVAILABLE` for the whole preview. Student logs counts for the OCR response, extracted entries and matches.
 
-Settings (startup snapshot, off by default; when on, a missing or invalid value fails startup naming the key), see [Deployment](../../development/Deployment.md#photo-import):
-
-| Key | Meaning |
-|---|---|
-| `VocabularyPhotoImport:Enabled` | `true` turns photo import on; anything but `true`/`false` fails startup |
-| `VocabularyPhotoImport:BaseUrl` | StructaDoc's root (absolute HTTP(S), no credentials, query or fragment) |
-| `VocabularyPhotoImport:ApiKey` | The scoped StructaDoc key (`image:recognize` only) |
-| `VocabularyPhotoImport:RecognitionBudgetSeconds` | Whole StructaDoc exchange, default 150 (1–3600), above StructaDoc's own 120 s cloud deadline |
-| `VocabularyPhotoImport:MaxResponseBytes` | StructaDoc answer limit, default 4 MiB |
-| `VocabularyPhotoImportAi:ApiKey` / `BaseUrl` / `Model` | OpenAI-compatible model for the check, required when enabled; `TimeoutSeconds` default 60, one attempt |
+See [Deployment](../../development/Deployment.md#photo-import) for settings and verification.
 
 ## Lexarbor integration identity
 

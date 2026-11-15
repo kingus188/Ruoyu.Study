@@ -47,18 +47,12 @@ if [ -n "$LOGIN_QUOTE_AI_API_KEY" ]; then
 fi
 
 # Optional vocabulary photo import (ADR-0027): off unless VOCAB_PHOTO_IMPORT_ENABLED=true. It needs StructaDoc's
-# address and a scoped key holding only image:recognize, and a model, by default the same VL_* provider.
+# address and a scoped key holding only image:recognize, plus the Lexarbor catalog key.
 PHOTO_IMPORT_ARGS=()
 if [ "${VOCAB_PHOTO_IMPORT_ENABLED:-false}" = true ]; then
     PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImport__Enabled=true")
     PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImport__BaseUrl=${VOCAB_PHOTO_IMPORT_STRUCTADOC_URL:-}")
     PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImport__ApiKey=${VOCAB_PHOTO_IMPORT_STRUCTADOC_KEY:-}")
-    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__ApiKey=${VOCAB_PHOTO_IMPORT_AI_API_KEY:-${VL_API_KEY:-}}")
-    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__BaseUrl=${VOCAB_PHOTO_IMPORT_AI_BASE_URL:-${VL_API_BASE_URL:-https://api.stepfun.com/v1}}")
-    PHOTO_IMPORT_ARGS+=(-e "VocabularyPhotoImportAi__Model=${VOCAB_PHOTO_IMPORT_AI_MODEL:-${VL_MODEL:-step-3.7-flash}}")
-    if [ "${VOCAB_PHOTO_IMPORT_DEBUG_LOGS:-false}" = true ]; then
-        PHOTO_IMPORT_ARGS+=(-e "Serilog__MinimumLevel__Override__Ruoyu.Study.Student.Service.VocabularyPhotoAiChecker=Debug")
-    fi
 fi
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then

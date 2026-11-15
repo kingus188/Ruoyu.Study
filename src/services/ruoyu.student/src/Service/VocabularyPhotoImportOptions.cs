@@ -1,13 +1,9 @@
 using Microsoft.Extensions.Configuration;
-using Ruoyu.Study.Common.Ai;
 
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Photo import (ADR-0027) startup snapshot, section <c>VocabularyPhotoImport</c>. Off by default: no StructaDoc or
-/// model request is made and the photo route answers 503. When on, StructaDoc's base URL and the scoped API key
-/// (a dedicated client holding only <c>image:recognize</c>) are required, and so is a usable
-/// <see cref="VocabularyPhotoImportAiOptions"/> model; anything missing fails startup naming the key.
+/// Photo import settings. When enabled, the StructaDoc address and scoped <c>image:recognize</c> key are required.
 /// </summary>
 public sealed class VocabularyPhotoImportOptions
 {
@@ -28,7 +24,7 @@ public sealed class VocabularyPhotoImportOptions
 
     public int MaxResponseBytes { get; private init; } = DefaultMaxResponseBytes;
 
-    public static VocabularyPhotoImportOptions Read(IConfiguration configuration, VocabularyPhotoImportAiOptions ai)
+    public static VocabularyPhotoImportOptions Read(IConfiguration configuration)
     {
         var section = configuration.GetSection(SectionName);
         var enabledText = section["Enabled"];
@@ -45,9 +41,6 @@ public sealed class VocabularyPhotoImportOptions
         if (key.Length == 0) throw Invalid("ApiKey", "is required");
         var budget = Integer(section, "RecognitionBudgetSeconds", DefaultRecognitionBudgetSeconds, 1, 3600);
         var maxBytes = Integer(section, "MaxResponseBytes", DefaultMaxResponseBytes, 4096, 64 * 1024 * 1024);
-        if (!ai.IsUsable)
-            throw new InvalidOperationException(
-                $"{SectionName}:Enabled requires {VocabularyPhotoImportAiOptions.SectionName}:ApiKey, :BaseUrl (absolute HTTP(S)) and :Model.");
         return new VocabularyPhotoImportOptions
         {
             Enabled = true,
@@ -68,22 +61,4 @@ public sealed class VocabularyPhotoImportOptions
     }
 
     private static InvalidOperationException Invalid(string name, string rule) => new($"{SectionName}:{name} {rule}.");
-}
-
-/// <summary>
-/// The OpenAI-compatible model for the photo import check, section <c>VocabularyPhotoImportAi</c>, following
-/// <c>LoginQuoteAi</c>. One attempt per call, so a slow model fails the preview instead of doubling the wait.
-/// </summary>
-public sealed class VocabularyPhotoImportAiOptions : AiClientOptions
-{
-    public const string SectionName = "VocabularyPhotoImportAi";
-
-    public VocabularyPhotoImportAiOptions()
-    {
-        TimeoutSeconds = 60;
-        MaxRetries = 0;
-    }
-
-    public bool IsUsable => IsConfigured && !string.IsNullOrWhiteSpace(Model)
-        && Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 }

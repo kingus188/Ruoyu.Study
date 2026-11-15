@@ -22,6 +22,7 @@ internal static class LexarborClients
             .ConfigureLexarborTransport()
             .AddHttpMessageHandler<LexarborCatalogApiKeyHandler>();
         services.AddScoped<IVocabularyFamilyCatalog>(provider => (LexarborClient)provider.GetRequiredService<ILexarborClient>());
+        services.AddScoped<IVocabularyPhotoCatalog>(provider => (LexarborClient)provider.GetRequiredService<ILexarborClient>());
         services.AddTransient<LexarborIntegrationAuthenticationHandler>();
         services.AddHttpClient(LexarborIntegrationClient.HttpClientName)
             .ConfigureLexarborTransport()

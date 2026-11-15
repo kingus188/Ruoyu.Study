@@ -14,7 +14,7 @@ public sealed class VocabularyNotebookProxyService(HttpClient client, IHttpClien
     /// <summary>The largest photo forwarded for photo import, matching Student's own bound.</summary>
     public const int MaxPhotoBytes = 20 * 1024 * 1024;
 
-    /// <summary>The Student client for photo import, whose preview waits for StructaDoc and the model.</summary>
+    /// <summary>The Student client for photo import, whose preview waits for StructaDoc and Lexarbor.</summary>
     public const string PhotoClientName = "VocabularyNotebookPhoto";
 
     public Task<IActionResult> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct) =>
