@@ -110,26 +110,12 @@ builder.Services.AddScoped<IVocabNotebookRepository, VocabNotebookRepository>();
 builder.Services.AddScoped<VocabularyNotebookService>();
 builder.Services.AddScoped<VocabularyFamilyService>();
 builder.Services.AddScoped<IVocabularyNotebookSource>(provider => provider.GetRequiredService<VocabularyNotebookService>());
-// Photo import (ADR-0027): StructaDoc image recognition (scoped image:recognize key) and an OpenAI-compatible model
-// check, both off unless VocabularyPhotoImport:Enabled; enabled with incomplete settings fails startup by key name.
-// The photo passes through and is stored nowhere.
-var photoImportAi = builder.Configuration.GetSection(VocabularyPhotoImportAiOptions.SectionName).Get<VocabularyPhotoImportAiOptions>()
-    ?? new VocabularyPhotoImportAiOptions();
-var photoImport = VocabularyPhotoImportOptions.Read(builder.Configuration, photoImportAi);
-builder.Services.AddSingleton(photoImport);
-builder.Services.AddSingleton(photoImportAi);
-// The budget is enforced per exchange; the client itself never times out first.
+// Photo import uses the scoped StructaDoc recognizer and Lexarbor's existing catalog client.
+builder.Services.AddSingleton(VocabularyPhotoImportOptions.Read(builder.Configuration));
+// The recognition budget is enforced per exchange; the client itself never times out first.
 builder.Services.AddHttpClient(StructaDocPhotoRecognizer.HttpClientName)
     .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
-builder.Services.AddHttpClient("VocabularyPhotoImportAi");
 builder.Services.AddSingleton<IVocabularyPhotoRecognizer, StructaDocPhotoRecognizer>();
-builder.Services.AddSingleton<IVocabularyPhotoChecker>(sp => new VocabularyPhotoAiChecker(
-    photoImport.Enabled
-        ? new Ruoyu.Study.Common.Ai.OpenAiCompatibleClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("VocabularyPhotoImportAi"), photoImportAi,
-            sp.GetRequiredService<ILogger<Ruoyu.Study.Common.Ai.OpenAiCompatibleClient>>())
-        : null,
-    photoImportAi,
-    sp.GetRequiredService<ILogger<VocabularyPhotoAiChecker>>()));
 builder.Services.AddScoped<VocabularyPhotoImportService>();
 
 // Doctheca 教材录音只读适配（ADR-0021）：内网匿名调用，不带凭据、Cookie 或重定向；

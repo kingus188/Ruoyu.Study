@@ -57,7 +57,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         return SendAsync(HttpMethod.Post, path, form, PhotoClientName, ct);
     }
 
-    /// <summary>The Student client for photo import, whose preview waits for StructaDoc and the model.</summary>
+    /// <summary>The Student client for photo import, whose preview waits for StructaDoc and Lexarbor.</summary>
     public const string PhotoClientName = "StudentVocabularyPhoto";
 
     public Task<(int Status, JsonObject Body)> SendAsync(

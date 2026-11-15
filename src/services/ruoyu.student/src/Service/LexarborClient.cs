@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -96,6 +98,40 @@ public sealed partial class LexarborClient : ILexarborClient
             return await LexarborLearningQuestionReader.ReadAsync(response, request, _logger, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private string CatalogUrl(string relativeUrl)
+    {
+        var baseUrl = GetBaseUrl();
+        if (baseUrl.Length == 0) throw new VocabCatalogUnavailableException();
+        return baseUrl + "/" + relativeUrl;
+    }
+
+    private async Task<T?> ReadCatalogAsync<T>(HttpRequestMessage request, bool allowMissingWord, CancellationToken cancellationToken)
+        where T : class
+    {
+        try
+        {
+            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (allowMissingWord && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                var missing = await response.Content.ReadFromJsonAsync<CatalogEnvelope<T>>(ReadJsonOptions, cancellationToken).ConfigureAwait(false);
+                if (missing is { Success: false, Message: "Vocabulary word was not found." }) return null;
+            }
+            if (response.IsSuccessStatusCode)
+            {
+                var envelope = await response.Content.ReadFromJsonAsync<CatalogEnvelope<T>>(ReadJsonOptions, cancellationToken).ConfigureAwait(false);
+                if (envelope is { Success: true, Data: { } data }) return data;
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+        catch (HttpRequestException) { }
+        catch (JsonException) { }
+        catch (NotSupportedException) { }
+
+        throw new VocabCatalogUnavailableException();
+    }
+
+    private sealed record CatalogEnvelope<T>(bool? Success, T? Data, string? Message);
 
     private static readonly JsonSerializerOptions WriteJsonOptions = new(JsonSerializerDefaults.Web);
 

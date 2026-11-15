@@ -103,7 +103,7 @@ public static partial class VocabularyNotebookHttpEndpoints
 
     /// <summary>
     /// Photo import preview (ADR-0027): multipart with one JPEG or PNG <c>file</c> part. Nothing is added and the photo
-    /// is not kept; the caller confirms candidates through the add route. 503 when photo import, StructaDoc, the model or
+    /// is not kept; the caller confirms candidates through the add route. 503 when photo import, StructaDoc or
     /// Lexarbor is unavailable.
     /// </summary>
     private static async Task<IResult> Photo(Guid studentId, HttpRequest request,

@@ -48,8 +48,8 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
         var option = candidates[0].GetProperty("meanings")[0];
         Assert.Equal(("m-apple", "苹果", "Book"), (option.GetProperty("meaningId").GetString(), option.GetProperty("meaning").GetString(),
             option.GetProperty("bookName").GetString()));
-        Assert.Equal(("receive", "recieve", "new", JsonValueKind.Null), (candidates[1].GetProperty("word").GetString(),
-            candidates[1].GetProperty("recognized").GetString(), candidates[1].GetProperty("state").GetString(), candidates[1].GetProperty("meaningId").ValueKind));
+        Assert.Equal(("belief", "信念；信仰（确信）", "new", JsonValueKind.Null), (candidates[1].GetProperty("word").GetString(),
+            candidates[1].GetProperty("meaning").GetString(), candidates[1].GetProperty("state").GetString(), candidates[1].GetProperty("meaningId").ValueKind));
         Assert.Equal(("quokka", "new", ""), (candidates[2].GetProperty("word").GetString(),
             candidates[2].GetProperty("state").GetString(), candidates[2].GetProperty("meaning").GetString()));
         Assert.Equal(1, ports.Recognitions);
@@ -81,6 +81,12 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
         using var unavailable = await host.Client.PostAsync(route, Photo(Jpeg, "image/jpeg"));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
         Assert.Equal("VOCAB_PHOTO_IMPORT_UNAVAILABLE", JsonDocument.Parse(await unavailable.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString());
+
+        ports.Unavailable = false;
+        ports.CatalogUnavailable = true;
+        using var catalogUnavailable = await host.Client.PostAsync(route, Photo(Jpeg, "image/jpeg"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, catalogUnavailable.StatusCode);
+        Assert.Equal("VOCAB_CATALOG_UNAVAILABLE", JsonDocument.Parse(await catalogUnavailable.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString());
     }
 
     private static MultipartFormDataContent Photo(byte[] bytes, string type)
@@ -90,30 +96,33 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
         return new MultipartFormDataContent { { file, "file", "photo.jpg" } };
     }
 
-    private sealed class Ports : IVocabularyPhotoRecognizer, IVocabularyPhotoChecker, IVocabularyNotebookCatalog
+    private sealed class Ports : IVocabularyPhotoRecognizer, IVocabularyPhotoCatalog, IVocabularyNotebookCatalog
     {
         public int Recognitions { get; private set; }
 
         public bool Unavailable { get; set; }
+        public bool CatalogUnavailable { get; set; }
 
         public Task<IReadOnlyList<VocabRecognizedBlock>> RecognizeAsync(VocabPhoto photo, CancellationToken cancellationToken = default)
         {
             Recognitions++;
             if (Unavailable) throw new VocabPhotoImportUnavailableException();
             return Task.FromResult<IReadOnlyList<VocabRecognizedBlock>>(
-                [new VocabRecognizedBlock("text", "apple n. 苹果\nrecieve v. 收到\nquokka", "plain", [])]);
+                [new VocabRecognizedBlock("text", "apple n. 苹果\nbelief n. 信念；信仰（确信）\nquokka", "plain", [])]);
         }
 
-        public Task<IReadOnlyList<VocabPhotoEntry>> StructureAsync(IReadOnlyList<VocabRecognizedBlock> blocks, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<VocabPhotoEntry>>([new("apple", "apple", "n.", "苹果"), new("recieve", "receive", "v.", "收到"), new("quokka", "quokka", null, "")]);
-
-        public Task<IReadOnlyDictionary<int, string?>> MatchAsync(IReadOnlyList<VocabPhotoMatchQuestion> questions, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<int, string?>>(new Dictionary<int, string?> { [0] = "m-apple" });
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<VocabCatalogMeaning>>> LookupMeaningsAsync(
+            IReadOnlyList<string> words, CancellationToken cancellationToken)
+        {
+            if (CatalogUnavailable) throw new VocabCatalogUnavailableException();
+            return Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<VocabCatalogMeaning>>>(
+                words.ToDictionary(word => word, word => word == "apple"
+                    ? (IReadOnlyList<VocabCatalogMeaning>)[new("w-apple", "apple", "apple", null, null, "book-1", "Book", "m-apple", "n.", "苹果", "苹果")]
+                    : []));
+        }
 
         public Task<IReadOnlyList<VocabCatalogMeaning>> SearchAsync(string keyword, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<VocabCatalogMeaning>>(keyword == "apple"
-                ? [new VocabCatalogMeaning("w-apple", "apple", "apple", null, null, "book-1", "Book", "m-apple", "n.", "苹果", "苹果")]
-                : []);
+            throw new InvalidOperationException("Photo import uses batch lookup.");
 
         public Task<VocabMeaningSubmission> SubmitAsync(string word, string? partOfSpeech, string meaning, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException();
@@ -135,7 +144,7 @@ public sealed class VocabularyPhotoImportHttpEndpointTests
             builder.Services.AddDbContext<StudentDbContext>(db => db.UseInMemoryDatabase(database));
             builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
             builder.Services.AddSingleton<IVocabularyPhotoRecognizer>(ports);
-            builder.Services.AddSingleton<IVocabularyPhotoChecker>(ports);
+            builder.Services.AddSingleton<IVocabularyPhotoCatalog>(ports);
             builder.Services.AddSingleton<IVocabularyNotebookCatalog>(ports);
             builder.Services.AddScoped<VocabularyPhotoImportService>();
             // The other notebook routes on the same group need their service to bind.

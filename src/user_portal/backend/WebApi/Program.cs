@@ -100,7 +100,7 @@ builder.Services.AddHttpClient("StudentVocabulary", (sp, client) =>
     client.BaseAddress = new Uri((config["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(5);
 });
-// Photo import previews wait for StructaDoc recognition and the model check (ADR-0027).
+// Photo import previews wait for StructaDoc recognition and Lexarbor lookup (ADR-0027).
 builder.Services.AddHttpClient(StudentVocabularyProxyService.PhotoClientName, (sp, client) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();

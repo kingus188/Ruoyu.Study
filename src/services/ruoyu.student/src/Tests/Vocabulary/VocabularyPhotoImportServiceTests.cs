@@ -7,17 +7,11 @@ using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
-/// <summary>
-/// ADR-0027 photo import preview with fake StructaDoc, model and Lexarbor ports: entries are grounded in the recognized
-/// text (the model never adds words), Lexarbor's existing meanings are preferred, and nothing is written.
-/// </summary>
 public sealed class VocabularyPhotoImportServiceTests : IDisposable
 {
-    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
-
+    private static readonly VocabPhoto Photo = new([0xFF, 0xD8, 0xFF, 0xE0], "image/jpeg");
     private readonly StudentDbContext _dbContext;
     private readonly Recognizer _recognizer = new();
-    private readonly Checker _checker = new();
     private readonly Catalog _catalog = new();
     private readonly VocabularyPhotoImportService _service;
     private readonly Guid _studentId = Guid.NewGuid();
@@ -28,159 +22,127 @@ public sealed class VocabularyPhotoImportServiceTests : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         _dbContext.StudentProfiles.Add(new StudentProfileEntity { Id = _studentId, Name = "s" });
         _dbContext.SaveChanges();
-        _service = new VocabularyPhotoImportService(new StudentProfileRepository(_dbContext), _recognizer, _checker, _catalog);
+        _service = new VocabularyPhotoImportService(new StudentProfileRepository(_dbContext), _recognizer, _catalog);
     }
 
     public void Dispose() => _dbContext.Dispose();
 
     [Fact]
-    public async Task Preview_PrefersExistingMeanings_SplitsDefinitions_AndMarksCorrections()
+    public async Task Preview_BatchesRecognizedSpellings_AndKeepsOneCompleteMeaningForAMiss()
     {
-        _recognizer.Lines("Unit 1 Food", "apple n. 苹果", "bank n. 银行；河岸", "recieve v. 收到", "12");
-        _checker.Entries.AddRange([
-            new("apple", "apple", "n.", "苹果"),
-            new("bank", "bank", "n.", "银行"),
-            new("bank", "bank", "n.", "河岸"),
-            new("recieve", "receive", "v.", "收到"),
-        ]);
-        _catalog.Add("apple", "m-apple", "n.", "苹果；苹果树");
-        _catalog.Add("applet", "m-applet", "n.", "小程序");
-        _catalog.Add("bank", "m-bank", "n.", "银行");
-        _checker.Answers[0] = "m-apple";
-        _checker.Answers[2] = "m-not-an-option";
+        _recognizer.AddText("1. Belief /bɪˈli:f/ n. 信念；信仰（确信）", "belief", "bank n. 银行", "pear, look up", "recieve v. 收到");
+        _catalog.Add("bank", "m-bank", "银行");
+        _catalog.Add("bank", "m-riverbank", "河岸");
+        _catalog.Add("pear", "m-pear", "梨");
+        _catalog.Add("pear", "m-pear-other-book", "梨");
+        _catalog.Add("look up", "m-look-up", "查阅");
+        _catalog.Add("receive", "m-receive", "收到");
 
-        var candidates = await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg"));
+        var candidates = await _service.PreviewAsync(_studentId, Photo);
 
-        Assert.Equal(4, candidates.Count);
-        var apple = candidates[0];
-        Assert.Equal((VocabPhotoCandidateState.Matched, "m-apple", "苹果", (string?)null), (apple.State, apple.MeaningId, apple.Meaning, apple.Recognized));
-        Assert.Equal(["m-apple"], apple.Meanings.Select(meaning => meaning.MeaningId));
+        Assert.Equal(["Belief", "bank", "pear", "look up", "recieve"], candidates.Select(row => row.Word));
+        Assert.Equal<string>(["Belief", "bank", "pear", "look up", "recieve"], Assert.Single(_catalog.Requests));
+        Assert.Equal((VocabPhotoCandidateState.New, "n.", "信念；信仰（确信）"),
+            (candidates[0].State, candidates[0].PartOfSpeech, candidates[0].Meaning));
         Assert.Equal((VocabPhotoCandidateState.Choose, (string?)null), (candidates[1].State, candidates[1].MeaningId));
-        Assert.Equal((VocabPhotoCandidateState.Choose, "河岸"), (candidates[2].State, candidates[2].Meaning));
-        var receive = candidates[3];
-        Assert.Equal((VocabPhotoCandidateState.New, "receive", "recieve", "v."), (receive.State, receive.Word, receive.Recognized, receive.PartOfSpeech));
-        Assert.Empty(receive.Meanings);
-        // Only words with catalog meanings are asked about, each with its own options.
-        Assert.Equal([0, 1, 2], _checker.Questions.Select(question => question.Index));
+        Assert.Equal(["m-bank", "m-riverbank"], candidates[1].Meanings.Select(item => item.MeaningId));
+        Assert.Equal("m-pear", candidates[2].MeaningId);
+        Assert.Single(candidates[2].Meanings);
+        Assert.Equal("m-look-up", candidates[3].MeaningId);
+        Assert.Equal((VocabPhotoCandidateState.New, "收到", (string?)null),
+            (candidates[4].State, candidates[4].Meaning, candidates[4].Recognized));
         Assert.Empty(_dbContext.VocabNotebookItems);
     }
 
     [Fact]
-    public async Task Preview_ResolvesSpellingOnlyEntries_AlongsidePrintedDefinitions()
+    public async Task Preview_DeduplicatesASelectedMeaning_ButKeepsDistinctPrintedRowsForUnlistedWords()
     {
-        _recognizer.Lines("pear, bank, look up, quokka", "apple n. 苹果");
-        _checker.Entries.AddRange([
-            new("pear", "pear", null, ""),
-            new("bank", "bank", null, ""),
-            new("look up", "look up", null, ""),
-            new("quokka", "quokka", null, ""),
-            new("bank", "bank", null, ""),
-            new("orange", "orange", null, ""),
-            new("apple", "apple", "n.", "苹果"),
-        ]);
-        _catalog.Add("pear", "m-pear", "n.", "梨");
-        _catalog.Add("pear", "m-pear-other-book", "n.", "梨");
-        _catalog.Add("bank", "m-bank", "n.", "银行");
-        _catalog.Add("bank", "m-riverbank", "n.", "河岸");
-        _catalog.Add("look up", "m-look-up", "v.", "查阅");
-        _catalog.Add("apple", "m-apple", "n.", "苹果");
-        _checker.Answers[1] = "m-bank"; // This index was never sent to the model.
-        _checker.Answers[4] = "m-apple";
+        _recognizer.AddText("apple n. 苹果", "Apple n. 苹果树", "cleave v. 劈开", "CLEAVE vi. 黏附");
+        _catalog.Add("apple", "m-apple", "苹果");
 
-        var candidates = await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg"));
+        var candidates = await _service.PreviewAsync(_studentId, Photo);
 
-        Assert.Equal(["pear", "bank", "look up", "quokka", "apple"], candidates.Select(candidate => candidate.Word));
-        Assert.Equal((VocabPhotoCandidateState.Matched, "m-pear", ""), (candidates[0].State, candidates[0].MeaningId, candidates[0].Meaning));
-        Assert.Equal((VocabPhotoCandidateState.Choose, (string?)null), (candidates[1].State, candidates[1].MeaningId));
-        Assert.Equal(["m-bank", "m-riverbank"], candidates[1].Meanings.Select(meaning => meaning.MeaningId));
-        Assert.Equal("m-look-up", candidates[2].MeaningId);
-        Assert.Equal((VocabPhotoCandidateState.New, ""), (candidates[3].State, candidates[3].Meaning));
-        Assert.Empty(candidates[3].Meanings);
-        Assert.Equal("m-apple", candidates[4].MeaningId);
-        Assert.Equal(4, Assert.Single(_checker.Questions).Index);
-        Assert.Empty(_dbContext.VocabNotebookItems);
+        Assert.Equal(["apple", "cleave", "CLEAVE"], candidates.Select(row => row.Word));
+        Assert.Equal<string>(["apple", "cleave"], Assert.Single(_catalog.Requests));
+        Assert.Equal(["苹果", "劈开", "黏附"], candidates.Select(row => row.Meaning));
     }
 
     [Fact]
-    public async Task Preview_DropsWhatTheModelAdded()
+    public async Task Preview_ReadsTableCellsAndPositionedColumns()
     {
-        _recognizer.Lines("apple n. 苹果", "pear n. 梨");
-        _checker.Entries.AddRange([
-            new("apple", "apple", "n.", "一种水果，味甜多汁"),    // retain the grounded definition below
-            new("apple", "apple", "n.", "苹果"),
-            new("orange", "orange", "n.", "橙子"),            // not on the photo
-            new("pear", "pineapple", "n.", "梨"),             // not a spelling correction
-            new("pear", "pear", "n.", "一种水果，味甜多汁"),     // definition not printed
-            new("apple", "apple", "n.", "苹果"),              // repeated
-        ]);
+        _recognizer.Blocks.Add(new("title", "Word list", "plain", []));
+        _recognizer.Blocks.Add(new("table", """
+            <table><tr><th>Word</th><th>Meaning</th></tr>
+            <tr><td>1</td><td><b>be</b>lief</td><td>n.</td><td>信念；<br/>信仰（确信）</td></tr>
+            <tr><td>2</td><td>careful</td><td>adj. 小心的&amp;仔细的</td></tr></table>
+            """, "html", []));
+        _recognizer.Blocks.Add(new("text", "", "plain", [
+            new("梨", 0.23, 0.6, 0.3, 0.65),
+            new("pear", 0.1, 0.6, 0.2, 0.65),
+            new("bank n. 银行；河岸", 0.5, 0.605, 0.9, 0.655),
+            new("look up", 0.1, 0.67, 0.2, 0.72),
+            new("phr. 查阅", 0.23, 0.675, 0.4, 0.725),
+            new("；检查", 0.23, 0.73, 0.4, 0.78),
+        ]));
 
-        var candidates = await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg"));
+        var candidates = await _service.PreviewAsync(_studentId, Photo);
 
-        Assert.Equal(["apple", "pear"], candidates.Select(candidate => candidate.Word));
-        Assert.Equal(VocabPhotoCandidateState.New, candidates[0].State);
-        Assert.Equal("苹果", candidates[0].Meaning);
-        Assert.Equal(string.Empty, candidates[1].Meaning);
-        Assert.Empty(_checker.Questions);
+        Assert.Equal(["belief", "careful", "pear", "bank", "look up"], candidates.Select(row => row.Word));
+        Assert.Equal(("n.", "信念； 信仰（确信）"), (candidates[0].PartOfSpeech, candidates[0].Meaning));
+        Assert.Equal(("adj.", "小心的&仔细的"), (candidates[1].PartOfSpeech, candidates[1].Meaning));
+        Assert.Equal(["梨", "银行；河岸", "查阅 ；检查"], candidates.Skip(2).Select(row => row.Meaning));
     }
 
     [Fact]
-    public async Task Preview_ReadsTables()
+    public async Task Preview_SeparatesExplicitEntriesOnOneOcrLine_AndKeepsParallelTranslations()
     {
-        _recognizer.Blocks.Add(new VocabRecognizedBlock("table",
-            "<table><tr><td>careful</td><td>adj.</td><td>小心的&amp;仔细的</td></tr></table>", "html", []));
-        _checker.Entries.Add(new("careful", "careful", "adj.", "小心的"));
+        _recognizer.AddText("1. belief n. 信念；信仰 | 2. bank n. 银行；河岸 ｜ look up：查阅 3. pear n. 梨");
 
-        var candidates = await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg"));
+        var candidates = await _service.PreviewAsync(_studentId, Photo);
 
-        Assert.Equal("careful", Assert.Single(candidates).Word);
+        Assert.Equal(["belief", "bank", "look up", "pear"], Assert.Single(_catalog.Requests).AsEnumerable());
+        Assert.Equal(["信念；信仰", "银行；河岸", "查阅", "梨"], candidates.Select(row => row.Meaning));
     }
 
     [Fact]
-    public async Task Preview_WithNoText_IsEmpty_WithoutAskingTheModel()
+    public async Task Preview_WithNoEntries_IsEmptyWithoutCatalogLookup()
     {
-        _recognizer.Blocks.Add(new VocabRecognizedBlock("image", null, null, []));
+        _recognizer.Blocks.Add(new("image", null, null, []));
+        _recognizer.AddText("12");
 
-        Assert.Empty(await _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg")));
-        Assert.Equal(0, _checker.Calls);
+        Assert.Empty(await _service.PreviewAsync(_studentId, Photo));
+        Assert.Empty(_catalog.Requests);
     }
 
     [Fact]
-    public async Task Preview_RefusesBadInput_BeforeAnyCall()
+    public async Task Preview_RefusesBadInputBeforeRecognition()
     {
-        await Assert.ThrowsAsync<VocabPhotoInvalidException>(() => _service.PreviewAsync(_studentId, new VocabPhoto([1, 2, 3, 4], "image/jpeg")));
+        await Assert.ThrowsAsync<VocabPhotoInvalidException>(() => _service.PreviewAsync(_studentId, new VocabPhoto([1, 2, 3], "image/jpeg")));
         await Assert.ThrowsAsync<VocabPhotoInvalidException>(() => _service.PreviewAsync(_studentId, new VocabPhoto([], "image/png")));
         await Assert.ThrowsAsync<VocabPhotoInvalidException>(() => _service.PreviewAsync(_studentId,
             new VocabPhoto(new byte[VocabularyPhotoImportService.MaxPhotoBytes + 1], "image/jpeg")));
-        await Assert.ThrowsAsync<VocabStudentNotFoundException>(() => _service.PreviewAsync(Guid.NewGuid(), new VocabPhoto(Jpeg, "image/jpeg")));
+        await Assert.ThrowsAsync<VocabStudentNotFoundException>(() => _service.PreviewAsync(Guid.NewGuid(), Photo));
         Assert.Equal(0, _recognizer.Calls);
     }
 
     [Fact]
-    public async Task Preview_FailsWhole_WhenAPortIsUnavailable()
+    public async Task Preview_FailsWholeWhenADependencyIsUnavailable()
     {
-        _recognizer.Lines("apple n. 苹果");
-        _checker.Entries.Add(new("apple", "apple", "n.", "苹果"));
+        _recognizer.AddText("belief n. 信念");
         _catalog.Unavailable = true;
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg")));
-
-        _catalog.Unavailable = false;
-        _checker.Unavailable = true;
-        await Assert.ThrowsAsync<VocabPhotoImportUnavailableException>(() => _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg")));
+        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => _service.PreviewAsync(_studentId, Photo));
 
         _recognizer.Unavailable = true;
-        await Assert.ThrowsAsync<VocabPhotoImportUnavailableException>(() => _service.PreviewAsync(_studentId, new VocabPhoto(Jpeg, "image/jpeg")));
+        await Assert.ThrowsAsync<VocabPhotoImportUnavailableException>(() => _service.PreviewAsync(_studentId, Photo));
     }
 
     private sealed class Recognizer : IVocabularyPhotoRecognizer
     {
         public List<VocabRecognizedBlock> Blocks { get; } = [];
-
         public bool Unavailable { get; set; }
-
         public int Calls { get; private set; }
 
-        public void Lines(params string[] lines) => Blocks.Add(new VocabRecognizedBlock("text", string.Join('\n', lines), "plain",
-            lines.Select((text, index) => new VocabRecognizedLine(text, 0.1, index * 0.1, 0.9, index * 0.1 + 0.05)).ToList()));
+        public void AddText(params string[] lines) => Blocks.Add(new("text", string.Join('\n', lines), "plain", []));
 
         public Task<IReadOnlyList<VocabRecognizedBlock>> RecognizeAsync(VocabPhoto photo, CancellationToken cancellationToken = default)
         {
@@ -190,54 +152,23 @@ public sealed class VocabularyPhotoImportServiceTests : IDisposable
         }
     }
 
-    private sealed class Checker : IVocabularyPhotoChecker
-    {
-        public List<VocabPhotoEntry> Entries { get; } = [];
-
-        public Dictionary<int, string?> Answers { get; } = [];
-
-        public List<VocabPhotoMatchQuestion> Questions { get; } = [];
-
-        public bool Unavailable { get; set; }
-
-        public int Calls { get; private set; }
-
-        public Task<IReadOnlyList<VocabPhotoEntry>> StructureAsync(IReadOnlyList<VocabRecognizedBlock> blocks, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            if (Unavailable) throw new VocabPhotoImportUnavailableException();
-            return Task.FromResult<IReadOnlyList<VocabPhotoEntry>>(Entries);
-        }
-
-        public Task<IReadOnlyDictionary<int, string?>> MatchAsync(IReadOnlyList<VocabPhotoMatchQuestion> questions, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            Questions.AddRange(questions);
-            return Task.FromResult<IReadOnlyDictionary<int, string?>>(Answers);
-        }
-    }
-
-    private sealed class Catalog : IVocabularyNotebookCatalog
+    private sealed class Catalog : IVocabularyPhotoCatalog
     {
         private readonly List<VocabCatalogMeaning> _meanings = [];
-
+        public List<string[]> Requests { get; } = [];
         public bool Unavailable { get; set; }
 
-        public void Add(string word, string meaningId, string? partOfSpeech, string meaning) =>
-            _meanings.Add(new VocabCatalogMeaning("w-" + word, word, word, null, null, "book-1", "Book", meaningId, partOfSpeech, meaning, meaning));
+        public void Add(string word, string id, string meaning) =>
+            _meanings.Add(new("w-" + word, word, word, null, null, "b", "Book", id, "n.", meaning, meaning));
 
-        // Like Lexarbor: a prefix search that also lists longer words.
-        public Task<IReadOnlyList<VocabCatalogMeaning>> SearchAsync(string keyword, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<VocabCatalogMeaning>>> LookupMeaningsAsync(
+            IReadOnlyList<string> words, CancellationToken cancellationToken)
         {
             if (Unavailable) throw new VocabCatalogUnavailableException();
-            return Task.FromResult<IReadOnlyList<VocabCatalogMeaning>>(
-                _meanings.Where(meaning => meaning.WordKey.StartsWith(keyword.ToLowerInvariant(), StringComparison.Ordinal)).ToList());
+            Requests.Add(words.ToArray());
+            return Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<VocabCatalogMeaning>>>(
+                words.ToDictionary(word => word, word => (IReadOnlyList<VocabCatalogMeaning>)_meanings
+                    .Where(item => item.WordKey == word.ToLowerInvariant()).ToArray()));
         }
-
-        public Task<VocabMeaningSubmission> SubmitAsync(string word, string? partOfSpeech, string meaning, CancellationToken cancellationToken = default) =>
-            throw new InvalidOperationException("A preview never submits.");
-
-        public Task<IReadOnlyList<VocabMeaningSubmission>> LookupAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
-            throw new InvalidOperationException("A preview never looks submissions up.");
     }
 }
