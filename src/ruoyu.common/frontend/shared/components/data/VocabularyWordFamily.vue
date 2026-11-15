@@ -132,9 +132,16 @@ async function run<T>(action: () => void, path: string, apply: (data: T) => void
   }
 }
 
-function loadSources(page = 1) {
+function loadSources(page = 1, keyword = query.value.trim()) {
   if (!props.studentId) return
-  void run<Sources>(() => loadSources(page), url('sources', { q: query.value.trim(), page: String(page) }), data => { sources.value = data })
+  void run<Sources>(() => loadSources(page, keyword), url('sources', { q: keyword, page: String(page) }), data => {
+    const lastPage = Math.ceil(data.total / data.size)
+    if (lastPage > 0 && data.page > lastPage) {
+      loadSources(lastPage, keyword)
+      return
+    }
+    sources.value = data
+  })
 }
 
 function loadCandidates(source: Source) {
