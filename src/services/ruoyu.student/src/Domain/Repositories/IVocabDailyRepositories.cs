@@ -27,6 +27,9 @@ public interface IVocabIssuedQuestionRepository
 {
     Task<VocabIssuedQuestionModel?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Serializes settlement of a student's new-word meanings within the current transaction.</summary>
+    Task LockNewWordAnswersAsync(Guid studentId, string wordKey, CancellationToken cancellationToken = default);
+
     /// <summary>在已跟踪实体上标记判分时刻（与 attempt 同一保存事务）。</summary>
     Task MarkAnsweredAsync(Guid id, DateTimeOffset answeredAt, CancellationToken cancellationToken = default);
 

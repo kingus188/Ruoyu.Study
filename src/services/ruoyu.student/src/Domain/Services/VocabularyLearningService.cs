@@ -254,6 +254,8 @@ public sealed partial class VocabularyLearningService
             {
                 return await _unitOfWork.InTransactionAsync(async () =>
                 {
+                    if (question.Kind is VocabQuestionKind.New or VocabQuestionKind.Extra)
+                        await _questionRepository.LockNewWordAnswersAsync(studentId, question.WordKey, cancellationToken).ConfigureAwait(false);
                     // Claim the answer before applying the rating. Every save is part of this transaction.
                     await _questionRepository.MarkAnsweredAsync(question.Id, now, cancellationToken).ConfigureAwait(false);
                     await _attemptRepository.AddAsync(attempt, cancellationToken).ConfigureAwait(false);

@@ -147,6 +147,14 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         return entity is null ? null : ToModel(entity);
     }
 
+    public async Task LockNewWordAnswersAsync(Guid studentId, string wordKey, CancellationToken cancellationToken = default)
+    {
+        if (!_dbContext.Database.IsRelational()) return;
+        var key = $"Student/vocab/new-word-answer/{studentId:N}/{wordKey}";
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task MarkAnsweredAsync(Guid id, DateTimeOffset answeredAt, CancellationToken cancellationToken = default)
     {
         var entity = await _dbContext.VocabIssuedQuestions.FindAsync(new object[] { id }, cancellationToken).ConfigureAwait(false);

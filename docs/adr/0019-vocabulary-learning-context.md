@@ -126,7 +126,7 @@ Ruoyu.Study 要让学生背单词：学生自建词汇学习计划并按 FSRS �
 
 Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId/wordId/meaningId（签发时刻倒序、题目ID倒序），不用当前计划的书替换历史书。复习在英译中、中译英、填字母三种题型间等概率随机（不满足填字母条件的词义只在两方向间随机），sameEntryKind=true、无 unitId。自由复习按到期时刻与两列精确卡键分页扫描全部到期卡；Active 每日出题只消费当天两组名单。同次扫描固定 now、每批游标前进并传播取消；缺定位或词库404/422跳过且保留卡与历史。自由复习的无到期与到期但全不可出题有不同 done 原因，Active 则返回对应每日组完成原因；503/429/网络/超时返回固定503，签发写入前不改变状态。
 
-An answer commits the Attempt, AnsweredAt, FSRS card, review log and any applicable daily or extra-batch progress in one Student database transaction. A failure before commit rolls back all of those writes. Retry returns the first committed result or submits the answer again if the earlier transaction rolled back. Optimistic write conflicts retry the work from fresh database state. Distinct questions on the same card can be rated in either order.
+An answer commits the Attempt, AnsweredAt, FSRS card, review log and any applicable daily or extra-batch progress in one Student database transaction. A failure before commit rolls back all of those writes. Retry returns the first committed result or submits the answer again if the earlier transaction rolled back. Answers to a student's new-word meanings settle in sequence so the last answer can count the word even when concurrent requests cross a date boundary. Optimistic write conflicts retry the work from fresh database state. Distinct review questions on the same card can be rated in either order.
 
 NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写方、备份、升级 schema 与全部 Student 实例，确认新版本后才允许 Portal 消费新入口；混跑不兼容。停入口可保留新服务/schema/历史；Down 无 NULL 时才可恢复 NOT NULL，有 NULL 固定失败并保全数据，不允许静默删除题/作答以回退。具体维护顺序见 [Student 部署](../../src/services/ruoyu.student/docs/development/Deployment.md#自由复习升级与回退)。
 
