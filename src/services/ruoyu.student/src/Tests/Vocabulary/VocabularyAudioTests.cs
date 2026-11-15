@@ -335,7 +335,7 @@ public sealed class VocabularyAudioTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task SavedAnswerUnlocksEvenWhenLaterScoringFailsOrIsCancelled(bool cancellation)
+    public async Task RolledBackAnswerKeepsAudioLocked(bool cancellation)
     {
         await using var database = await FreeReviewFixture.CreateAsync();
         var question = await SeedFillLettersAsync(database, free: false);
@@ -353,17 +353,18 @@ public sealed class VocabularyAudioTests
                     question.StudentId, null, false, 100, FreeReviewFixture.Day, letters: ["p", "o", "e"]));
             }
         }
-        Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM vocab_attempt"));
-        Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM vocab_issued_question WHERE answered_at IS NOT NULL"));
+        Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_attempt"));
+        Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_issued_question WHERE answered_at IS NOT NULL"));
         Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_memory_card"));
         Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
         Assert.Equal("0", await database.ScalarAsync("SELECT count(*) FROM vocab_plan_day"));
         await using var f = await Fixture.CreateAsync(question, (id, token) => ReadQuestionAsync(database, id, token));
         var before = await database.FingerprintAsync();
         using var response = await f.GetAsync();
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("VOCAB_AUDIO_LOCKED", await CodeAsync(response));
         Assert.True(response.Headers.CacheControl!.NoStore);
-        Assert.Equal(1, f.Handler.Calls);
+        Assert.Equal(0, f.Handler.Calls);
         Assert.Equal(before, await database.FingerprintAsync());
         f.AssertReadOnly();
     }
@@ -383,6 +384,8 @@ public sealed class VocabularyAudioTests
             }
             return await inner.SaveChangesAsync(cancellationToken);
         }
+        public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+            inner.InTransactionAsync(work, cancellationToken);
         public void DiscardChanges() => inner.DiscardChanges();
     }
 
@@ -394,6 +397,8 @@ public sealed class VocabularyAudioTests
             source.Cancel();
             return count;
         }
+        public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+            inner.InTransactionAsync(work, cancellationToken);
         public void DiscardChanges() => inner.DiscardChanges();
     }
 

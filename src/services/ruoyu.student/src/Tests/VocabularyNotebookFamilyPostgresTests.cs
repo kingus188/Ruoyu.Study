@@ -223,6 +223,9 @@ public sealed class VocabularyNotebookFamilyPostgresTests
             """);
         if (scopeHasNewWords)
             for (var i = 0; i < 12; i++) fixture.ScopeEntries.Add(new($"scope-{i}", $"scope-{i}", $"meaning-{i}", "定义", null));
+        fixture.CatalogEntries["happiness-id"] = ("book-A", "meaning-a");
+        for (var i = 1; i <= 6; i++) fixture.CatalogEntries[$"family-{i}"] = ("book-A", $"family-meaning-{i}");
+        foreach (var entry in fixture.ScopeEntries) fixture.CatalogEntries[entry.WordId] = ("book-A", entry.MeaningId);
 
         await using var context = fixture.Context();
         var notebook = Notebook(context);
@@ -245,6 +248,122 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         Assert.Equal("happiness", batch.Words.First().WordKey);
         Assert.Equal(familyCount, batch.Words.Count(row => row.WordKey.StartsWith("family-", StringComparison.Ordinal)));
     }
+
+    [Theory]
+    [InlineData(VocabQuestionMode.New)]
+    [InlineData(VocabQuestionMode.Extra)]
+    public async Task UnavailableFamilyWordsAreReplacedBeyondTheOriginalRosterAsync(VocabQuestionMode mode)
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var plan = await fixture.PlanAsync(VocabPlanStatus.Active);
+        await fixture.CardAsync(word: "go", meaning: "去");
+        await fixture.QuestionAsync(null, word: "go", meaning: "去", wordId: "go-id", meaningId: "go-meaning");
+        await InsertFormsAsync(fixture, 6);
+        fixture.CatalogEntries["form-6"] = ("book-A", "meaning-6");
+        await fixture.StartHttpAsync();
+
+        await using (var context = fixture.Context())
+            await fixture.Service(context, notebookSource: Notebook(context)).GetTodayAsync(fixture.StudentId, FreeReviewFixture.Day);
+        if (mode == VocabQuestionMode.Extra)
+            await fixture.ExecuteAsync($"UPDATE vocab_plan_day SET completed_at=now() WHERE plan_id='{plan}'");
+
+        VocabIssuedQuestionModel question;
+        await using (var context = fixture.Context())
+        {
+            var next = await fixture.Service(context, notebookSource: Notebook(context))
+                .GetNextAsync(fixture.StudentId, mode, FreeReviewFixture.Day);
+            question = Assert.IsType<VocabIssuedQuestionModel>(next.Question);
+            Assert.Equal("form-6", question.WordKey);
+            var day = (await new VocabPlanDayRepository(context).FindAsync(plan, FreeReviewFixture.Day))!;
+            Assert.False(day.NewWordsExhausted);
+            Assert.Equal(5, day.Tasks!.UnavailableNewMeanings.Count);
+        }
+
+        await using (var context = fixture.Context())
+        {
+            var learning = fixture.Service(context, notebookSource: Notebook(context));
+            var replay = await learning.GetNextAsync(fixture.StudentId, mode, FreeReviewFixture.Day);
+            Assert.Equal(question.Id, replay.Question?.Id);
+            await learning.AnswerAsync(question.Id, fixture.StudentId, question.CorrectOptionId, false, 100, FreeReviewFixture.Day);
+            var done = await learning.GetNextAsync(fixture.StudentId, mode, FreeReviewFixture.Day);
+            Assert.Equal(mode == VocabQuestionMode.Extra ? "extra-batch-completed" : "daily-learning-completed", done.DoneReason);
+            if (mode == VocabQuestionMode.Extra)
+            {
+                Assert.Equal(1, done.ExtraBatch?.Completed);
+                Assert.Equal(1, done.ExtraBatch?.Required);
+            }
+        }
+        Assert.Equal(Enumerable.Range(1, 6).Select(index => $"form-{index}"),
+            fixture.Targets.Select(target => target.GetProperty("wordId").GetString()));
+    }
+
+    [Fact]
+    public async Task ReplacementCountsPreviouslyLearnedFamilyWordsAgainstTheSameQuotaAsync()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var plan = await fixture.PlanAsync(VocabPlanStatus.Active);
+        await fixture.ExecuteAsync($"UPDATE vocab_plan SET daily_new_words=3 WHERE id='{plan}'");
+        await InsertFormsAsync(fixture, 2);
+        fixture.CatalogEntries["form-1"] = ("book-A", "meaning-1");
+        fixture.CatalogEntries["form-2"] = ("book-A", "meaning-2");
+        for (var index = 1; index <= 4; index++)
+        {
+            var key = $"scope-{index}";
+            fixture.ScopeEntries.Add(new(key, key, $"scope-meaning-{index}", "定义", null));
+            if (index >= 3) fixture.CatalogEntries[key] = ("book-A", $"scope-meaning-{index}");
+        }
+        await fixture.StartHttpAsync();
+        var expected = new[] { "form-1", "scope-3", "scope-4" };
+        foreach (var key in expected)
+        {
+            await using var context = fixture.Context();
+            var learning = fixture.Service(context, notebookSource: Notebook(context));
+            var next = await learning.GetNextAsync(fixture.StudentId, VocabQuestionMode.New, FreeReviewFixture.Day);
+            var question = Assert.IsType<VocabIssuedQuestionModel>(next.Question);
+            Assert.Equal(key, question.WordKey);
+            await learning.AnswerAsync(question.Id, fixture.StudentId, question.CorrectOptionId, false, 100, FreeReviewFixture.Day);
+        }
+        Assert.DoesNotContain(fixture.Targets, target => target.GetProperty("wordId").GetString() == "form-2");
+    }
+
+    [Fact]
+    public async Task AddingNotebookWordsAfterExhaustionReopensExtraLearningWithoutChangingCheckInAsync()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var plan = await fixture.PlanAsync(VocabPlanStatus.Active);
+        await fixture.CardAsync(word: "go", meaning: "去");
+        await fixture.QuestionAsync(null, word: "go", meaning: "去", wordId: "go-id", meaningId: "go-meaning");
+        await fixture.StartHttpAsync();
+        await using (var context = fixture.Context())
+        {
+            var learning = fixture.Service(context, notebookSource: Notebook(context));
+            Assert.True((await learning.GetTodayAsync(fixture.StudentId, FreeReviewFixture.Day)).NewWordsExhausted);
+            var review = (await learning.GetNextAsync(fixture.StudentId, VocabQuestionMode.Review, FreeReviewFixture.Day)).Question!;
+            await learning.AnswerAsync(review.Id, fixture.StudentId, review.CorrectOptionId, false, 100, FreeReviewFixture.Day);
+        }
+        await InsertFormsAsync(fixture, 1);
+        fixture.CatalogEntries["form-1"] = ("book-A", "meaning-1");
+
+        await using (var context = fixture.Context())
+        {
+            var learning = fixture.Service(context, notebookSource: Notebook(context));
+            var before = await learning.GetTodayAsync(fixture.StudentId, FreeReviewFixture.Day);
+            Assert.NotNull(before.CompletedAt);
+            Assert.False(before.NewWordsExhausted);
+            var next = await learning.GetNextAsync(fixture.StudentId, VocabQuestionMode.Extra, FreeReviewFixture.Day);
+            Assert.Equal("form-1", next.Question?.WordKey);
+            Assert.Equal(before.CompletedAt, (await learning.GetTodayAsync(fixture.StudentId, FreeReviewFixture.Day)).CompletedAt);
+        }
+    }
+
+    private static Task InsertFormsAsync(FreeReviewFixture fixture, int count) => fixture.ExecuteAsync($"""
+        INSERT INTO vocab_notebook_item
+          (id,student_id,word_key,meaning_key,word,meaning,status,book_id,word_id,meaning_id,added_by,added_at,updated_at,
+           family_source_word_key,family_source_word,family_source_word_id,family_relation_type,family_direction,family_only)
+        SELECT gen_random_uuid(),'{fixture.StudentId}','form-'||n,'定义','form-'||n,'定义',1,'book-A','form-'||n,
+          'meaning-'||n,1,now()+n*interval '1 second',now(),'go','go','go-id','past_tense','outgoing',true
+        FROM generate_series(1,{count}) n
+        """);
 
     private static VocabularyFamilyService Family(FreeReviewFixture fixture, StudentDbContext context, IVocabularyFamilyCatalog catalog) =>
         new(new VocabularyWordListRepository(context), new VocabNotebookRepository(context), catalog, fixture.Memory(context),

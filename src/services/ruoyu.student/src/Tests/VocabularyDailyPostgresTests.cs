@@ -43,6 +43,71 @@ public sealed class VocabularyDailyPostgresTests
     }
 
     [Fact]
+    public async Task ConcurrentMeaningsAcrossDatesCountTheWordOnTheLastAnswer()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var planId = await fixture.PlanAsync(VocabPlanStatus.Active);
+        var first = await fixture.QuestionAsync(planId, word: "start", meaning: "start-verb", meaningId: "verb", answered: false);
+        var second = await fixture.QuestionAsync(planId, word: "start", meaning: "start-noun", meaningId: "noun", answered: false);
+        await fixture.ExecuteAsync($"UPDATE vocab_issued_question SET kind={(int)VocabQuestionKind.New}");
+        var nextDay = Day.AddDays(1);
+        await using (var context = fixture.Context())
+        {
+            var service = fixture.Service(context);
+            await service.GetTodayAsync(fixture.StudentId, Day);
+            await service.GetTodayAsync(fixture.StudentId, nextDay);
+        }
+
+        await using var contextA = fixture.Context();
+        await using var contextB = fixture.Context();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var unitA = new PauseBeforeCommit(new UnitOfWork(contextA));
+        var answerA = fixture.Service(contextA, unitA).AnswerAsync(
+            first.Id, fixture.StudentId, first.CorrectOptionId, false, 500, Day, timeout.Token);
+        await unitA.Ready.Task.WaitAsync(timeout.Token);
+        var answerB = fixture.Service(contextB).AnswerAsync(
+            second.Id, fixture.StudentId, second.CorrectOptionId, false, 500, nextDay, timeout.Token);
+        try
+        {
+            const string waitingForWordLock = """
+                SELECT EXISTS (
+                    SELECT FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                    AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))
+                """;
+            // Keep the first answer invisible until the second reaches the shared lock or completes.
+            while (!answerB.IsCompleted && !bool.Parse(await fixture.ScalarAsync(waitingForWordLock)))
+                await Task.Delay(20, timeout.Token);
+        }
+        finally
+        {
+            unitA.Continue.TrySetResult();
+            await Task.WhenAll(answerA, answerB);
+        }
+
+        Assert.Equal("2", await fixture.ScalarAsync("SELECT count(*) FROM vocab_review_log"));
+        Assert.Equal("0,1", await fixture.ScalarAsync(
+            "SELECT string_agg(new_words_learned::text, ',' ORDER BY local_date) FROM vocab_plan_day"));
+    }
+
+    private sealed class PauseBeforeCommit(IUnitOfWork inner) : IUnitOfWork
+    {
+        public TaskCompletionSource Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => inner.SaveChangesAsync(cancellationToken);
+        public void DiscardChanges() => inner.DiscardChanges();
+
+        public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+            inner.InTransactionAsync(async () =>
+            {
+                var result = await work();
+                Ready.TrySetResult();
+                await Continue.Task.WaitAsync(cancellationToken);
+                return result;
+            }, cancellationToken);
+    }
+
+    [Fact]
     public async Task ConcurrentDayMaterializationKeepsSingleRow()
     {
         await using var database = await IsolatedDatabase.CreateAsync();

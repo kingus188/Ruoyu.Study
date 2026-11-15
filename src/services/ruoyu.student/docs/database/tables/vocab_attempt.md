@@ -37,11 +37,10 @@
   重读首次结果返回，卡只更新一次；同题顺序重复提交直接返回首次结果
 - 表只追加（仓储不提供更新或删除）；评分映射：错/不认识 → Again，对且用时超过
   选择题 `VocabularyLearning:SlowAnswerMs` 或填字母专用 `VocabularyLearning:FillLettersSlowAnswerMs`（默认15000毫秒）→ Hard，否则 Good
-- 与题目标记判分在同一保存事务；FSRS 记分（vocab_memory_card/vocab_review_log）在其后
-  自有事务内完成
+- The attempt, question's answered time, FSRS card, review log and any applicable plan progress commit in one transaction.
 
 ## 迁移
 
 - 创建：`20261011020000_AddVocabularyLearningDaily`（见 [migrations.md](../migrations.md)）
 
-- 填字母存储列：`20261016000000_AddVocabularyFillLetters`，见[迁移与回退](../migrations.md#填字母存储迁移与回退)。现有服务校验每个空格位恰好一个 Unicode 字母，按文化无关大小写比较判分；方向3真实作答计入三题型统计。判分与 FSRS 两事务边界保持不变。
+- 填字母存储列：`20261016000000_AddVocabularyFillLetters`，见[迁移与回退](../migrations.md#填字母存储迁移与回退)。现有服务校验每个空格位恰好一个 Unicode 字母，按文化无关大小写比较判分；方向3真实作答计入三题型统计。

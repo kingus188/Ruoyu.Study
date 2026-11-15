@@ -163,6 +163,8 @@ public sealed class VocabularyMemoryPostgresTests
             cancellation.Cancel();
             return await inner.SaveChangesAsync(cancellationToken);
         }
+        public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+            inner.InTransactionAsync(work, cancellationToken);
         public void DiscardChanges() => inner.DiscardChanges();
     }
 

@@ -17,7 +17,7 @@ public enum VocabQuestionMode
 /// <summary>
 /// 每日新词与复习编排、出题与判分（IKKT4V）。状态规则以 ADR-0019 统一语义模型为唯一权威：
 /// A new word is an in-scope word with at least one meaning that has no card; its unlearned meanings are issued together and count as one word.
-/// Active plans use two fixed, bounded daily word groups; free review scans all due cards.
+/// Active plans use two bounded daily word groups. Free review scans all due cards.
 /// 再学一组在打卡完成后继续取新词。范围按书段顺序展开（「持续计划」节）；范围内已无可学新词时
 /// 计划保持 Active（只刷新 total_words），当日记“新词已学完”；当日至少有一项任务且全部完成才打卡。
 /// 出题只经 IVocabularyQuestionGenerator 端口；正确选项 ID 只落库，不进入任何返回视图。
@@ -97,6 +97,7 @@ public sealed partial class VocabularyLearningService
         var activeExtraDay = await _planDayRepository.FindExtraBatchDayAsync(plan.Id, cancellationToken: cancellationToken).ConfigureAwait(false);
         var extraBatch = activeExtraDay?.Tasks?.ExtraBatches.LastOrDefault(batch => batch.CompletedAt is null)
             ?? day.Tasks?.ExtraBatches.LastOrDefault();
+        var exhausted = day.NewWordsExhausted && !await HasUnlearnedNotebookMeaningsAsync(studentId, cancellationToken).ConfigureAwait(false);
         return new VocabTodaySnapshot(
             plan.Id,
             localDate,
@@ -108,7 +109,7 @@ public sealed partial class VocabularyLearningService
             day.CompletedAt,
             day.CompletedAt is not null,
             teacherAdjustedAt,
-            day.NewWordsExhausted,
+            exhausted,
             LearningRequired(day),
             LearningCompleted(day),
             day.Tasks is null ? 0 : VocabDailyTasks.WordCount(day.Tasks.FillReviews),
@@ -122,7 +123,7 @@ public sealed partial class VocabularyLearningService
     /// <summary>
     /// 取下一题（mode=new/review/extra），无题可发时返回 done 及原因。
     /// Daily modes reuse only questions belonging to the current plan and assigned keys.
-    /// The question and its fixed daily assignment are saved together after successful generation.
+    /// The question and its daily assignment are saved together after successful generation.
     /// Catalog failures before saving leave no issued question or new daily row.
     /// </summary>
     public async Task<VocabNextQuestionOutcome> GetNextAsync(
@@ -246,26 +247,35 @@ public sealed partial class VocabularyLearningService
             LocalDate = localDate,
         };
 
-        // 第一步：attempt 落库 + 题目标记已判分（唯一约束使并发第二次提交整体失败）。
-        await _questionRepository.MarkAnsweredAsync(question.Id, now, cancellationToken).ConfigureAwait(false);
-        await _attemptRepository.AddAsync(attempt, cancellationToken).ConfigureAwait(false);
-        try
+        for (var retry = 0; ; retry++)
         {
-            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return await _unitOfWork.InTransactionAsync(async () =>
+                {
+                    if (question.Kind is VocabQuestionKind.New or VocabQuestionKind.Extra)
+                        await _questionRepository.LockNewWordAnswersAsync(studentId, question.WordKey, cancellationToken).ConfigureAwait(false);
+                    // Claim the answer before applying the rating. Every save is part of this transaction.
+                    await _questionRepository.MarkAnsweredAsync(question.Id, now, cancellationToken).ConfigureAwait(false);
+                    await _attemptRepository.AddAsync(attempt, cancellationToken).ConfigureAwait(false);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                    var card = await _memoryService.RecordAsync(
+                        studentId, question.WordKey, question.MeaningKey, rating, now, question.PlanId, cancellationToken).ConfigureAwait(false);
+                    await ApplyDayProgressAsync(question, attempt, cancellationToken).ConfigureAwait(false);
+                    return new VocabAnswerResult(question.Id, result, question.CorrectOptionId, rating, card.DueAt,
+                        fillLetters ? question.AnswerWord : null);
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (VocabAttemptDuplicateException)
+            {
+                return await LoadFirstResultAsync(question, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (retry < 4 && error is VocabPlanDayConflictException or MemoryCardConflictException)
+            {
+                // Replay from a fresh database state after the entire answer has rolled back.
+            }
         }
-        catch (VocabAttemptDuplicateException)
-        {
-            _unitOfWork.DiscardChanges();
-            return await LoadFirstResultAsync(question, cancellationToken).ConfigureAwait(false);
-        }
-
-        // 第二步：FSRS 记分（自有事务）+ PlanDay 增量（乐观版本重试）。
-        var card = await _memoryService.RecordAsync(
-            studentId, question.WordKey, question.MeaningKey, rating, now, question.PlanId, cancellationToken).ConfigureAwait(false);
-        await ApplyDayProgressAsync(question, attempt, cancellationToken).ConfigureAwait(false);
-
-        return new VocabAnswerResult(question.Id, result, question.CorrectOptionId, rating, card.DueAt,
-            fillLetters ? question.AnswerWord : null);
     }
 
     private static bool JudgeLetters(VocabIssuedQuestionModel question, IReadOnlyList<string> letters)
@@ -384,76 +394,45 @@ public sealed partial class VocabularyLearningService
         }
     }
 
-    /// <summary>作答后的 PlanDay 增量：新词计数（按单词）、范围内复习集合、完成判定。</summary>
     private async Task ApplyDayProgressAsync(VocabIssuedQuestionModel question, VocabAttemptModel attempt, CancellationToken cancellationToken)
     {
         if (question.PlanId is not { } planId) return;
-        var now = DateTimeOffset.UtcNow;
-        for (var attemptIndex = 0; ; attemptIndex++)
+        var day = await _planDayRepository.FindAsync(planId, attempt.LocalDate, cancellationToken).ConfigureAwait(false);
+        var exists = day is not null;
+        var learning = question.Kind is VocabQuestionKind.New or VocabQuestionKind.Extra;
+        if (day is null or { Tasks: null, CompletedAt: null })
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var day = await _planDayRepository.FindAsync(planId, attempt.LocalDate, cancellationToken).ConfigureAwait(false);
-            if (day is null)
+            var plan = await _planRepository.FindByIdAsync(planId, cancellationToken).ConfigureAwait(false);
+            if (plan is not null)
             {
-                var plan = await _planRepository.FindByIdAsync(planId, cancellationToken).ConfigureAwait(false);
-                if (plan is null)
-                {
-                    return;
-                }
-                day = await GetOrCreateDayAsync(plan, attempt.LocalDate, tolerateCatalogFailure: true, cancellationToken,
-                    question.Kind is VocabQuestionKind.New or VocabQuestionKind.Extra ? question.WordKey : null).ConfigureAwait(false);
-            }
-
-            if (day.Tasks is null && day.CompletedAt is null)
-            {
-                var currentPlan = await _planRepository.FindByIdAsync(planId, cancellationToken).ConfigureAwait(false);
-                if (currentPlan is not null)
-                    day = await GetOrCreateDayAsync(currentPlan, attempt.LocalDate, tolerateCatalogFailure: true, cancellationToken,
-                        question.Kind is VocabQuestionKind.New or VocabQuestionKind.Extra ? question.WordKey : null).ConfigureAwait(false);
-            }
-
-            if (question.Kind is VocabQuestionKind.New or VocabQuestionKind.Extra)
-            {
-                // 单词批次内全部题目已判分（或过期不再阻塞）时按单词计数一次。
-                var stillPending = await _questionRepository.HasPendingForWordAsync(
-                    question.StudentId, question.WordKey, now, cancellationToken).ConfigureAwait(false);
-                if (!stillPending && (day.Tasks is null || !day.Tasks.LearnedWords.Contains(question.WordKey, StringComparer.Ordinal)))
-                {
-                    day.NewWordsLearned += 1;
-                    day.Tasks?.LearnedWords.Add(question.WordKey);
-                }
-                if (!stillPending)
-                    await ApplyExtraProgressAsync(day, question, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (question.Kind == VocabQuestionKind.Review)
-            {
-                var key = new CardKey(question.WordKey, question.MeaningKey);
-                if (day.DueInScope.Contains(key) && !day.ReviewedInScope.Contains(key))
-                {
-                    day.ReviewedInScope.Add(key);
-                }
-                if (day.Tasks is { } tasks && tasks.FillReviews.Contains(key) && !tasks.FillReviewed.Contains(key))
-                    tasks.FillReviewed.Add(key);
-            }
-
-            if (IsDayComplete(day) && day.CompletedAt is null)
-            {
-                day.CompletedAt = DateTimeOffset.UtcNow;
-            }
-
-            try
-            {
-                await _planDayRepository.UpdateAsync(day, cancellationToken).ConfigureAwait(false);
-                await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                return;
-            }
-            catch (VocabPlanDayConflictException) when (attemptIndex < 4)
-            {
-                // 重读后重放增量（计数与集合并集从最新状态重算）。
-                _unitOfWork.DiscardChanges();
+                (day, exists, _) = await PrepareDayAsync(plan, attempt.LocalDate, tolerateCatalogFailure: true,
+                    cancellationToken, learning ? question.WordKey : null).ConfigureAwait(false);
             }
         }
+        if (day is null) return;
+
+        if (learning)
+        {
+            var stillPending = await _questionRepository.HasPendingForWordAsync(
+                question.StudentId, question.WordKey, attempt.AnsweredAt, cancellationToken).ConfigureAwait(false);
+            if (!stillPending && (day.Tasks is null || !day.Tasks.LearnedWords.Contains(question.WordKey, StringComparer.Ordinal)))
+            {
+                day.NewWordsLearned += 1;
+                day.Tasks?.LearnedWords.Add(question.WordKey);
+            }
+            if (!stillPending)
+                await ApplyExtraProgressAsync(day, question, cancellationToken).ConfigureAwait(false);
+        }
+        else if (question.Kind == VocabQuestionKind.Review)
+        {
+            var key = new CardKey(question.WordKey, question.MeaningKey);
+            if (day.DueInScope.Contains(key) && !day.ReviewedInScope.Contains(key))
+                day.ReviewedInScope.Add(key);
+            if (day.Tasks is { } tasks && tasks.FillReviews.Contains(key) && !tasks.FillReviewed.Contains(key))
+                tasks.FillReviewed.Add(key);
+        }
+
+        await SaveDailyAsync(day, exists, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task UpdateDayWithRetryAsync(VocabPlanDayModel day, CancellationToken cancellationToken)
@@ -496,43 +475,67 @@ public sealed partial class VocabularyLearningService
     /// 计划总词数与学习进度仍只按 Plan Scope 计算。
     /// </summary>
     private async Task<IReadOnlyList<VocabularyPlanScopeEntry>> WithNotebookAsync(
-        VocabPlanModel plan, IReadOnlyList<VocabularyPlanScopeEntry> scope, CancellationToken cancellationToken)
+        VocabPlanModel plan, IReadOnlyList<VocabularyPlanScopeEntry> scope, CancellationToken cancellationToken,
+        IReadOnlySet<VocabDailyWord>? unavailable = null)
     {
-        if (_notebookSource is null) return scope;
-        var notebook = await _notebookSource.ReadNewWordSourcesAsync(plan.StudentId, cancellationToken).ConfigureAwait(false);
-        if (notebook.Count == 0) return scope;
+        var notebook = _notebookSource is null ? [] :
+            await _notebookSource.ReadNewWordSourcesAsync(plan.StudentId, cancellationToken).ConfigureAwait(false);
+        if (notebook.Count == 0 && unavailable is null) return scope;
         var planKeys = scope.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
         var seen = new HashSet<CardKey>();
         return notebook.OrderBy(item => item.FamilyOnly)
             .Select(item => item with { InPlanScope = planKeys.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey)) })
             .Concat(scope)
+            .Where(item => unavailable?.Contains(ToDailyWord(item)) != true)
             .Where(item => seen.Add(new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
             .ToList();
     }
 
-    private static List<IGrouping<string, VocabularyPlanScopeEntry>> SelectNewWords(
-        IEnumerable<IGrouping<string, VocabularyPlanScopeEntry>> eligible, int target, int groupSize)
+    private async Task<bool> HasUnlearnedNotebookMeaningsAsync(Guid studentId, CancellationToken cancellationToken)
     {
-        var words = eligible.Select(word => new
-        {
-            Word = word,
-            InScope = word.Any(item => item.InPlanScope),
-            Family = word.Any(item => item.FamilyOnly),
-            Manual = word.Any(item => item.FromNotebook && !item.FamilyOnly),
-        }).ToList();
-        var familyRemaining = words.Any(word => word.InScope) ? Math.Max(1, groupSize / 3) : int.MaxValue;
+        if (_notebookSource is null) return false;
+        var sources = await _notebookSource.ReadNewWordSourcesAsync(studentId, cancellationToken).ConfigureAwait(false);
+        var keys = sources.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet();
+        return keys.Count > 0 &&
+            (await _cardRepository.FindExistingKeysAsync(studentId, keys, cancellationToken).ConfigureAwait(false)).Count < keys.Count;
+    }
+
+    private static List<IGrouping<string, VocabularyPlanScopeEntry>> SelectNewWords(
+        IReadOnlyList<IGrouping<string, VocabularyPlanScopeEntry>> eligible, int target, int groupSize)
+    {
+        var familyRemaining = eligible.Any(word => word.Any(item => item.InPlanScope)) ? Math.Max(1, groupSize / 3) : int.MaxValue;
         var selected = new List<IGrouping<string, VocabularyPlanScopeEntry>>();
-        foreach (var word in words.OrderBy(word => word.Manual ? 0 : word.Family && !word.InScope ? 1 : 2))
+        foreach (var word in OrderNewWords(eligible))
         {
             if (selected.Count == target) break;
-            if (word.Family && !word.Manual && !word.InScope)
+            if (UsesFamilyQuota(word))
             {
                 if (familyRemaining == 0) continue;
                 familyRemaining--;
             }
-            selected.Add(word.Word);
+            selected.Add(word);
         }
         return selected;
+    }
+
+    private static bool ManualNotebookWord(IEnumerable<VocabularyPlanScopeEntry> word) =>
+        word.Any(item => item.FromNotebook && !item.FamilyOnly);
+
+    private static bool UsesFamilyQuota(IEnumerable<VocabularyPlanScopeEntry> word) =>
+        word.Any(item => item.FamilyOnly) && !ManualNotebookWord(word) && !word.Any(item => item.InPlanScope);
+
+    private static IEnumerable<IGrouping<string, VocabularyPlanScopeEntry>> OrderNewWords(
+        IEnumerable<IGrouping<string, VocabularyPlanScopeEntry>> words) =>
+        words.OrderBy(word => ManualNotebookWord(word) ? 0 : UsesFamilyQuota(word) ? 1 : 2);
+
+    private static VocabDailyWord ToDailyWord(VocabularyPlanScopeEntry item) =>
+        new(item.BookId, item.UnitScoped ? item.Entry.UnitId : null, item.Entry.WordId, item.Entry.NormalizedWord,
+            item.Entry.MeaningId, item.Entry.MeaningKey);
+
+    private static IEnumerable<VocabDailyWord> SnapshotNewWord(IGrouping<string, VocabularyPlanScopeEntry> word)
+    {
+        var usesFamilyQuota = UsesFamilyQuota(word);
+        return word.Select(item => ToDailyWord(item) with { UsesFamilyQuota = usesFamilyQuota });
     }
 
     /// <summary>Cards keyed by a pending notebook item wait for approval and are not scheduled (ADR-0027).</summary>
@@ -540,78 +543,91 @@ public sealed partial class VocabularyLearningService
         _notebookSource is null ? new HashSet<CardKey>()
             : await _notebookSource.ReadPausedCardKeysAsync(studentId, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>
-    /// Takes the next learnable word in section order (some meaning without a card, no open new-word question) and issues all its unlearned meanings.
-    /// 一个单词的未学词义同一天一起出；计数按单词（作答时结算）。
-    /// 返回空列表 = 范围内无可学新词。
-    /// </summary>
     private async Task<List<VocabIssuedQuestionModel>> PickNewWordQuestionsAsync(
-        VocabPlanModel plan, VocabQuestionKind kind, IReadOnlyList<VocabularyPlanScopeEntry> scope, DateTimeOffset now, CancellationToken cancellationToken)
+        VocabPlanModel plan, VocabQuestionKind kind, List<VocabDailyWord> roster, List<VocabDailyWord> unavailable,
+        IReadOnlyCollection<string> learnedWords, IEnumerable<CardKey> reviewKeys, int remaining, int groupSize,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var words = scope
-            .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal)
-            .Select(group => new { WordKey = group.Key, Meanings = group.ToList() })
-            .ToList();
-
-        for (var offset = 0; offset < words.Count; offset += WordChunkSize)
+        var questions = await IssueFromRosterAsync(plan, kind, roster, unavailable, now, cancellationToken).ConfigureAwait(false);
+        if (questions.Count > 0 || roster.Select(word => word.WordKey).Distinct(StringComparer.Ordinal)
+            .Count(word => !learnedWords.Contains(word)) >= remaining)
         {
-            var chunk = words.Skip(offset).Take(WordChunkSize).ToList();
-            var chunkKeys = chunk.SelectMany(word => word.Meanings, (_, item) => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToList();
-            var existingKeys = await _cardRepository.FindExistingKeysAsync(plan.StudentId, chunkKeys, cancellationToken).ConfigureAwait(false);
-            var pendingWordKeys = await _questionRepository.FindPendingNewWordKeysAsync(
-                plan.StudentId, chunk.Select(word => word.WordKey).ToList(), now, cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            foreach (var word in chunk)
-            {
-                if (pendingWordKeys.Contains(word.WordKey))
-                {
-                    continue;
-                }
-                var unlearned = word.Meanings
-                    .Where(item => !existingKeys.Contains(new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)))
-                    .ToList();
-                if (unlearned.Count == 0)
-                {
-                    // Every meaning already has a card (including the same key from another book): not a new word.
-                    continue;
-                }
-
-                var questions = await CreateQuestionsForMeaningsAsync(
-                    plan, kind, unlearned, now, cancellationToken).ConfigureAwait(false);
-                if (questions.Count > 0)
-                {
-                    return questions;
-                }
-                // 全部词义被跳过（词库数据问题）：继续尝试下一个单词，不卡死当天。
-            }
+            return questions;
         }
 
-        return [];
+        // Refill only the open slots left by unavailable selections. Previously reserved words
+        // and both review groups still own their places, including words already answered.
+        var scope = await ReadScopeAsync(plan, cancellationToken).ConfigureAwait(false);
+        var sources = await WithNotebookAsync(plan, scope, cancellationToken, unavailable.ToHashSet()).ConfigureAwait(false);
+        var existing = await _cardRepository.FindExistingKeysAsync(plan.StudentId,
+            sources.Select(item => new CardKey(item.Entry.NormalizedWord, item.Entry.MeaningKey)).ToHashSet(),
+            cancellationToken).ConfigureAwait(false);
+        var unlearned = sources.Where(item => !existing.Contains(new(item.Entry.NormalizedWord, item.Entry.MeaningKey))).ToList();
+        var assigned = roster.Select(word => word.WordKey).Concat(learnedWords).Concat(reviewKeys.Select(key => key.WordKey))
+            .ToHashSet(StringComparer.Ordinal);
+        var familyLimit = unlearned.Any(item => item.InPlanScope) ? Math.Max(1, groupSize / 3) : int.MaxValue;
+        var familyWords = sources.GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal)
+            .Where(UsesFamilyQuota).Select(word => word.Key).ToHashSet(StringComparer.Ordinal);
+        var familyUsed = roster.Where(word => word.UsesFamilyQuota ?? familyWords.Contains(word.WordKey))
+            .Select(word => word.WordKey).Distinct(StringComparer.Ordinal).Count();
+        var candidates = OrderNewWords(unlearned.Where(item => !assigned.Contains(item.Entry.NormalizedWord))
+            .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal)).ToList();
+        var reserve = candidates
+            .Where(word => familyUsed < familyLimit || !UsesFamilyQuota(word))
+            .SelectMany(SnapshotNewWord).ToList();
+        questions = await IssueFromRosterAsync(plan, kind, reserve, unavailable, now, cancellationToken).ConfigureAwait(false);
+        if (questions.Count == 0 && familyUsed >= familyLimit)
+        {
+            var failedLocations = unavailable.ToHashSet();
+            if (!unlearned.Any(item => item.InPlanScope && !failedLocations.Contains(ToDailyWord(item))))
+            {
+                // The last eligible plan meanings failed during this scan. The family quota no longer applies.
+                reserve = candidates.Where(UsesFamilyQuota).SelectMany(SnapshotNewWord).ToList();
+                questions = await IssueFromRosterAsync(plan, kind, reserve, unavailable, now, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        if (questions.Count > 0)
+            roster.AddRange(reserve.Where(word => word.WordKey == questions[0].WordKey));
+        return questions;
     }
 
-    /// <summary>为词义列表逐一生成题目；单个词义失败按“带 unitId 重试一次→跳过”处理。
-    /// 批内签发时间按词义顺序微秒递增，保证待答队列按同批词义顺序出题。</summary>
-    private async Task<List<VocabIssuedQuestionModel>> CreateQuestionsForMeaningsAsync(
-        VocabPlanModel plan,
-        VocabQuestionKind kind,
-        IReadOnlyList<VocabularyPlanScopeEntry> meanings,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private async Task<List<VocabIssuedQuestionModel>> IssueFromRosterAsync(
+        VocabPlanModel plan, VocabQuestionKind kind, List<VocabDailyWord> roster, List<VocabDailyWord> unavailable,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var questions = new List<VocabIssuedQuestionModel>();
-        for (var index = 0; index < meanings.Count; index++)
+        var unavailableLocations = unavailable.ToHashSet();
+        roster.RemoveAll(word => unavailableLocations.Contains(word with { UsesFamilyQuota = null }));
+        foreach (var chunk in roster.GroupBy(word => word.WordKey, StringComparer.Ordinal).ToList().Chunk(WordChunkSize))
         {
-            var item = meanings[index];
-            var issuedAt = now.AddTicks(10 * (index + 1));
-            var unitId = item.UnitScoped ? item.Entry.UnitId : null;
-            var question = await CreateQuestionAsync(plan.StudentId, plan.Id, item.BookId, kind, item.Entry, unitId, issuedAt, cancellationToken).ConfigureAwait(false);
-            if (question is not null)
+            var keys = chunk.SelectMany(word => word).Select(word => new CardKey(word.WordKey, word.MeaningKey)).ToList();
+            var existing = await _cardRepository.FindExistingKeysAsync(plan.StudentId, keys, cancellationToken).ConfigureAwait(false);
+            var pending = await _questionRepository.FindPendingNewWordKeysAsync(plan.StudentId, chunk.Select(word => word.Key).ToList(),
+                now, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            foreach (var word in chunk.Where(word => !pending.Contains(word.Key)))
             {
-                questions.Add(question);
+                var questions = new List<VocabIssuedQuestionModel>();
+                var issuedAt = now;
+                foreach (var meaning in word.Where(item => !existing.Contains(new(item.WordKey, item.MeaningKey))))
+                {
+                    issuedAt = issuedAt.AddTicks(10);
+                    var entry = new VocabularyScopeEntry(meaning.WordId, meaning.WordKey, meaning.MeaningId, meaning.MeaningKey, meaning.UnitId);
+                    var question = await CreateQuestionAsync(plan.StudentId, plan.Id, meaning.BookId, kind, entry,
+                        meaning.UnitId, issuedAt, cancellationToken).ConfigureAwait(false);
+                    if (question is null)
+                    {
+                        unavailable.Add(meaning with { UsesFamilyQuota = null });
+                        roster.Remove(meaning);
+                    }
+                    else
+                    {
+                        questions.Add(question);
+                    }
+                }
+                if (questions.Count > 0) return questions;
             }
         }
-
-        return questions;
+        return [];
     }
 
     /// <summary>

@@ -32,11 +32,9 @@ public sealed partial class VocabularyLearningService
                 .GroupBy(item => item.Entry.NormalizedWord, StringComparer.Ordinal).ToList();
             var held = await _questionRepository.FindPendingNewWordKeysAsync(plan.StudentId,
                 newWords.Select(word => word.Key).ToList(), now, plan.Id, cancellationToken).ConfigureAwait(false);
-            var selected = SelectNewWords(newWords.Where(word => !held.Contains(word.Key)),
+            var selected = SelectNewWords(newWords.Where(word => !held.Contains(word.Key)).ToList(),
                 Math.Max(0, day.NewWordsTarget - day.NewWordsLearned), day.NewWordsTarget);
-            tasks.NewWords = selected.SelectMany(word => word.Select(item => new VocabDailyWord(item.BookId,
-                item.UnitScoped ? item.Entry.UnitId : null, item.Entry.WordId, item.Entry.NormalizedWord,
-                item.Entry.MeaningId, item.Entry.MeaningKey))).ToList();
+            tasks.NewWords = selected.SelectMany(SnapshotNewWord).ToList();
             tasks.NewRequired = Math.Min(day.NewWordsTarget, day.NewWordsLearned + selected.Count);
             day.NewWordsExhausted = newWords.Count == 0;
 
@@ -120,9 +118,9 @@ public sealed partial class VocabularyLearningService
             var batch = new List<VocabIssuedQuestionModel>();
             if (mode == VocabQuestionMode.New && day.NewWordsLearned < tasks.NewRequired)
             {
-                var frozen = tasks.NewWords.Select(word => new VocabularyPlanScopeEntry(word.BookId, word.UnitId is not null,
-                    new VocabularyScopeEntry(word.WordId, word.WordKey, word.MeaningId, word.MeaningKey, word.UnitId))).ToList();
-                batch = await PickNewWordQuestionsAsync(plan, VocabQuestionKind.New, frozen, now, cancellationToken).ConfigureAwait(false);
+                batch = await PickNewWordQuestionsAsync(plan, VocabQuestionKind.New, tasks.NewWords, tasks.UnavailableNewMeanings,
+                    tasks.LearnedWords, day.DueInScope.Concat(tasks.FillReviews), tasks.NewRequired - day.NewWordsLearned,
+                    day.NewWordsTarget, now, cancellationToken).ConfigureAwait(false);
                 if (batch.Count == 0) tasks.NewRequired = Math.Min(tasks.NewRequired, day.NewWordsLearned);
             }
             if (batch.Count == 0)
@@ -136,7 +134,7 @@ public sealed partial class VocabularyLearningService
                 var existing = await _cardRepository.FindExistingKeysAsync(plan.StudentId, keys, cancellationToken).ConfigureAwait(false);
                 if (existing.Count >= keys.Count)
                 {
-                    day.NewWordsExhausted = true;
+                    day.NewWordsExhausted = !await HasUnlearnedNotebookMeaningsAsync(plan.StudentId, cancellationToken).ConfigureAwait(false);
                     totalWords = scope.Select(item => item.Entry.NormalizedWord).Distinct(StringComparer.Ordinal).Count();
                 }
             }

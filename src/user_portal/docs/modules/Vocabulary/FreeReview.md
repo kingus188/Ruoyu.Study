@@ -1,6 +1,6 @@
 # 学生无计划到期复习
 
-既有“背单词 → 每日学习”在没有进行中计划时展示全部到期卡、“开始复习”和“创建新计划”。历史 Completed/Ended 不影响入口。业务事实与两事务边界唯一引用 Student [FreeReview](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
+既有“背单词 → 每日学习”在没有进行中计划时展示全部到期卡、“开始复习”和“创建新计划”。历史 Completed/Ended 不影响入口。业务与判分契约见 Student [FreeReview](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
 
 ## 授权 BFF
 

@@ -24,7 +24,7 @@ Free review requests each new question like a daily review: review mode for a ca
 
 `VocabularyLearningService` 共用复习签发链，以最新题目完整三键定位跨书内容；`MemoryCardRepository.GetDuePageAsync` 按dueAt、wordKey、meaningKey的同一数据库顺序每批100张游标读取，两列键不拼接。latest按issuedAt、id倒序精确匹配student与词/词义；空定位跳过。无unitId与sameEntryKind=true保持原复习规则；题型按上述资格规则自动选择。
 
-自由题关联与CHECK见 [vocab_issued_question](../../database/tables/vocab_issued_question.md)；真实本地作答事实与两事务边界见 [vocab_attempt](../../database/tables/vocab_attempt.md)。自由题作答在整个PlanDay调用链前返回，不查询、生成或更新任何计划日，不改变旧/新计划进度或打卡。真实Attempt/日志被现有 [ErrorProne](./ErrorProne.md) 统计自然读取，NULL plan不是未知日志，缺日志仍不能推算。
+自由题关联与CHECK见 [vocab_issued_question](../../database/tables/vocab_issued_question.md)；判分事务见 [vocab_attempt](../../database/tables/vocab_attempt.md)。自由题作答在整个PlanDay调用链前返回，不查询、生成或更新任何计划日，不改变旧/新计划进度或打卡。真实Attempt/日志被现有 [ErrorProne](./ErrorProne.md) 统计自然读取，NULL plan不是未知日志，缺日志仍不能推算。
 
 ## 验证与启用
 
