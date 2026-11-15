@@ -7,7 +7,9 @@ const { server: teacherFixture, students } = require('./teacher-daily-roster-fix
 
 const root = path.resolve(__dirname, '../..')
 const studentId = '11111111-1111-1111-1111-111111111111'
-const word = { wordKey: 'happy', word: 'happy', addableCount: 1 }
+const otherSources = Array.from({ length: 20 }, (_, index) => ({
+  wordKey: `source-${index + 1}`, word: `source-${index + 1}`, addableCount: 1,
+}))
 const existing = { id: 'existing', wordKey: 'happiness', meaningKey: '幸福', word: 'happiness', meaning: '幸福',
   status: 'ready', addedBy: 'student', addedAt: '2026-10-11T00:00:00Z', learned: false }
 let browser, fixture
@@ -47,8 +49,11 @@ async function exercise(base, teacher = false) {
     requests.push(url.pathname)
     const last = url.pathname.split('/').at(-1)
     let data
-    if (last === 'sources') data = { page: 1, size: 20, total: 1, items: [word] }
-    else if (last === 'candidates') {
+    if (last === 'sources') {
+      const page = Number(url.searchParams.get('page'))
+      const sources = added ? otherSources : [...otherSources, { wordKey: 'happy', word: 'happy', addableCount: linked ? 1 : 2 }]
+      data = { page, size: 20, total: sources.length, items: sources.slice((page - 1) * 20, page * 20) }
+    } else if (last === 'candidates') {
       assert.equal(url.searchParams.get('wordKey'), 'happy')
       data = {
         derivedWords: [{ relationId: 'noun-link', word: 'happiness', wordKey: 'happiness', type: 'derived_noun', direction: 'outgoing',
@@ -95,6 +100,7 @@ async function exercise(base, teacher = false) {
   await wordList.getByText('happiness').waitFor()
   assert.equal(requests.some(request => request.endsWith('/sources')), false)
   await page.getByRole('button', { name: '从已学的词拓展' }).click()
+  await page.getByRole('button', { name: '下一页', exact: true }).click()
   await page.getByRole('button', { name: /happy.*个可加/ }).click()
   await page.getByText('happier', { exact: true }).waitFor()
   await page.getByRole('checkbox', { name: /happiness/ }).check()
@@ -108,9 +114,12 @@ async function exercise(base, teacher = false) {
   await page.getByRole('button', { name: '确认 1 个' }).click()
   await wordList.getByText(/来自.*happy.*比较级/).waitFor()
   assert.equal(await wordList.getByRole('listitem').count(), 2)
+  await page.getByRole('button', { name: '返回已学词', exact: true }).click()
+  await page.getByRole('button', { name: /^source-1\s*1 个可加$/ }).waitFor()
+  assert.equal(await page.getByRole('button', { name: /happy.*个可加/ }).count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   assert.deepEqual(errors, [])
-  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook: mobile confirmation, source annotation and inflection addition passed.`)
+  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook: mobile confirmation, source annotation, inflection addition and page recovery passed.`)
   await page.close()
 }
 

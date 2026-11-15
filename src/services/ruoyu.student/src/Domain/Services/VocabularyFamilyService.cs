@@ -6,6 +6,8 @@ namespace Ruoyu.Study.Student.Domain.Services;
 public sealed class VocabularyFamilyService(IVocabularyWordListRepository words, IVocabNotebookRepository items,
     IVocabularyFamilyCatalog catalog, VocabularyMemoryService memory, VocabularyNotebookService notebook, TimeProvider clock)
 {
+    private const int MaxFamilyLookupItems = 100;
+
     public async Task<VocabularyFamilySources> SourcesAsync(Guid studentId, VocabNotebookActor actor,
         string? query, int page, int size, CancellationToken cancellationToken)
     {
@@ -13,19 +15,30 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             throw new VocabNotebookInvalidException();
         var filter = query?.Trim();
         var source = await ReadSourcesAsync(studentId, actor, filter, exact: false, cancellationToken).ConfigureAwait(false);
-        var pageRows = source.Eligible.Skip((page - 1) * size).Take(size).ToArray();
-        if (pageRows.Length == 0) return new(page, size, source.Eligible.Count, []);
-        var ids = pageRows.Select(word => word.WordId).Distinct(StringComparer.Ordinal).ToArray();
-        var families = await catalog.LookupFamiliesAsync(ids, cancellationToken).ConfigureAwait(false);
+        if (source.Eligible.Count == 0) return new(page, size, 0, []);
+
         var notebookItems = await items.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
-        var result = pageRows.Select(word =>
+        var availability = new CandidateAvailability(source.Learned, notebookItems);
+        var offset = (page - 1) * size;
+        var total = 0;
+        var result = new List<VocabularyFamilySourceSummary>(size);
+        foreach (var batch in source.Eligible.Chunk(MaxFamilyLookupItems))
         {
-            var candidates = BuildCandidates(word, families[word.WordId], source.Learned, notebookItems);
-            var addable = candidates.Where(candidate => candidate.Status == "addable").Select(candidate => candidate.WordKey)
-                .Distinct(StringComparer.Ordinal).Count();
-            return new VocabularyFamilySourceSummary(word.Key, word.Word, word.LastReviewedAt, addable);
-        }).ToList();
-        return new(page, size, source.Eligible.Count, result);
+            var ids = batch.Select(word => word.WordId).Distinct(StringComparer.Ordinal).ToArray();
+            var families = await catalog.LookupFamiliesAsync(ids, cancellationToken).ConfigureAwait(false);
+            foreach (var word in batch)
+            {
+                var addable = families[word.WordId]
+                    .Where(relation => relation.WordKey != word.Key && relation.Meanings.Any(meaning =>
+                        availability.CanSelect(relation.WordKey, availability.FindItem(meaning))))
+                    .Select(relation => relation.WordKey).Distinct(StringComparer.Ordinal).Count();
+                if (addable == 0) continue;
+                if (total >= offset && result.Count < size)
+                    result.Add(new(word.Key, word.Word, word.LastReviewedAt, addable));
+                total++;
+            }
+        }
+        return new(page, size, total, result);
     }
 
     public async Task<VocabularyFamilyCandidates> CandidatesAsync(Guid studentId, VocabNotebookActor actor,
@@ -35,7 +48,7 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
         var word = source.Eligible.SingleOrDefault() ?? throw new VocabularyFamilySourceForbiddenException();
         var relations = await catalog.GetFamilyAsync(word.WordId, cancellationToken).ConfigureAwait(false);
         var notebookItems = await items.ListAsync(studentId, cancellationToken).ConfigureAwait(false);
-        var candidates = BuildCandidates(word, relations, source.Learned, notebookItems);
+        var candidates = BuildCandidates(word, relations, new CandidateAvailability(source.Learned, notebookItems));
         return new(word.Key, word.Word, candidates.Where(candidate => candidate.IsDerived).ToArray(),
             candidates.Where(candidate => !candidate.IsDerived).ToArray());
     }
@@ -105,26 +118,22 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
     }
 
     private static IReadOnlyList<VocabularyFamilyCandidate> BuildCandidates(Source source, IReadOnlyList<VocabularyFamilyRelation> relations,
-        IReadOnlySet<string> learned, IReadOnlyList<VocabNotebookItemModel> notebookItems)
+        CandidateAvailability availability)
     {
-        var byKey = notebookItems.ToDictionary(item => item.Key);
-        var familyWords = notebookItems.Where(item => item.FamilyOnly).Select(item => item.WordKey).ToHashSet(StringComparer.Ordinal);
         return relations.Where(relation => relation.WordKey != source.Key).Select(relation =>
         {
             var meanings = relation.Meanings.Select(meaning =>
             {
-                var existing = byKey.GetValueOrDefault(new(meaning.WordKey, meaning.MeaningKey));
-                var canSelect = !learned.Contains(relation.WordKey) && existing?.FamilySource is null
-                    && (existing is not null || !familyWords.Contains(relation.WordKey));
+                var existing = availability.FindItem(meaning);
                 return new VocabularyFamilyMeaning(meaning.MeaningId, meaning.PartOfSpeech, meaning.Meaning, meaning.BookName,
-                    existing is not null, canSelect);
+                    existing is not null, availability.CanSelect(relation.WordKey, existing));
             }).ToArray();
             var hint = relation.Direction == "outgoing" ? relation.TargetMeaningId : relation.SourceMeaningId;
             var sourceHint = relation.Direction == "outgoing" ? relation.SourceMeaningId : relation.TargetMeaningId;
             var matched = meanings.Where(meaning => PosMatches(relation.Type, meaning.PartOfSpeech)).Take(2).ToArray();
             var preferred = meanings.Any(meaning => meaning.MeaningId == hint) ? hint : matched.Length == 1 ? matched[0].MeaningId : null;
-            var status = learned.Contains(relation.WordKey) ? "learned"
-                : meanings.Any(meaning => meaning.InNotebook) || familyWords.Contains(relation.WordKey) ? "in-notebook"
+            var status = availability.IsLearned(relation.WordKey) ? "learned"
+                : meanings.Any(meaning => meaning.InNotebook) || availability.HasFamilyItem(relation.WordKey) ? "in-notebook"
                 : meanings.Length == 0 ? "unavailable" : "addable";
             return new VocabularyFamilyCandidate(relation.RelationId, relation.Type, relation.Direction, relation.UsageNote,
                 relation.Word, relation.WordKey, status, preferred, sourceHint is not null && source.MeaningIds.Contains(sourceHint), meanings);
@@ -146,6 +155,19 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             ? wordKey : throw new VocabNotebookInvalidException();
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Contains('\0');
+
+    private sealed class CandidateAvailability(IReadOnlySet<string> learned, IReadOnlyList<VocabNotebookItemModel> notebookItems)
+    {
+        private readonly Dictionary<CardKey, VocabNotebookItemModel> _byKey = notebookItems.ToDictionary(item => item.Key);
+        private readonly HashSet<string> _familyWords = notebookItems.Where(item => item.FamilyOnly)
+            .Select(item => item.WordKey).ToHashSet(StringComparer.Ordinal);
+
+        public VocabNotebookItemModel? FindItem(VocabCatalogMeaning meaning) => _byKey.GetValueOrDefault(new(meaning.WordKey, meaning.MeaningKey));
+        public bool IsLearned(string wordKey) => learned.Contains(wordKey);
+        public bool HasFamilyItem(string wordKey) => _familyWords.Contains(wordKey);
+        public bool CanSelect(string wordKey, VocabNotebookItemModel? existing) => !IsLearned(wordKey) && existing?.FamilySource is null
+            && (existing is not null || !HasFamilyItem(wordKey));
+    }
 
     private sealed record Source(string Key, string Word, string WordId, DateTimeOffset LastReviewedAt, IReadOnlySet<string> MeaningIds);
     private sealed record SourceSnapshot(IReadOnlyList<Source> Eligible, IReadOnlySet<string> Learned);

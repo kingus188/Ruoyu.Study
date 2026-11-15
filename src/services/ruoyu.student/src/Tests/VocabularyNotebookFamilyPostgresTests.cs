@@ -89,7 +89,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         await fixture.ExecuteAsync("UPDATE vocab_memory_card SET stability=10 WHERE word_key='happy'");
         var rows = await service.SourcesAsync(fixture.StudentId, Student, "HAP", 1, 20, default);
         var source = Assert.Single(rows.Items);
-        Assert.Equal(("happy", 3), (source.Word, source.AddableCount));
+        Assert.Equal(("happy", 4), (source.Word, source.AddableCount));
         catalog.Verify(client => client.LookupFamiliesAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
         var candidates = await service.CandidatesAsync(fixture.StudentId, Student, "happy", default);
         Assert.Equal("addable", Assert.Single(candidates.WordForms).Status);
@@ -133,6 +133,65 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         duplicate.EnsureSuccessStatusCode();
         var result = await duplicate.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("in-notebook", result.GetProperty("data").GetProperty("items")[0].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task SourcesOnlyPageWordsWithSelectableRelatedMeaningsAsync()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        var sourceWords = new[] { "quick", "happy", "closed", "plain" }
+            .Concat(Enumerable.Range(1, 98).Select(index => $"filler-{index}"));
+        foreach (var word in sourceWords)
+        {
+            await fixture.CardAsync(word: word);
+            await fixture.QuestionAsync(null, word: word, wordId: word + "-id");
+        }
+        await fixture.ExecuteAsync("""
+            UPDATE vocab_memory_card SET stability=30, last_reviewed_at=last_reviewed_at - CASE word_key
+                WHEN 'happy' THEN interval '1 day' WHEN 'quick' THEN interval '2 days' ELSE interval '0 days' END
+            """);
+        await fixture.CardAsync(word: "quickly");
+        await InsertManualAsync(fixture);
+        var families = new Dictionary<string, IReadOnlyList<VocabularyFamilyRelation>>
+        {
+            ["plain-id"] = [],
+            ["closed-id"] = [
+                Relation("self", "past_tense", "outgoing", "closed", ("self-meaning", "关闭")),
+                Relation("missing", "ing_form", "outgoing", "closing"),
+                Relation("learned", "derived_adverb", "outgoing", "quickly", ("learned-meaning", "快速地")),
+            ],
+            ["happy-id"] = [Relation("noun", "derived_noun", "outgoing", "happiness", ("meaning-a", "幸福"))],
+            ["quick-id"] = [
+                Relation("adjective", "comparative", "outgoing", "quicker", ("meaning-b", "更快的")),
+                Relation("adverb", "comparative", "outgoing", "quicker", ("meaning-c", "更快地")),
+            ],
+        };
+        var catalog = new Mock<IVocabularyFamilyCatalog>(MockBehavior.Strict);
+        catalog.Setup(client => client.LookupFamiliesAsync(It.Is<IReadOnlyList<string>>(ids => ids.Count > 0 && ids.Count <= 100),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> ids, CancellationToken _) => ids.ToDictionary(id => id, id => families.GetValueOrDefault(id) ?? []));
+        catalog.Setup(client => client.GetFamilyAsync("happy-id", It.IsAny<CancellationToken>())).ReturnsAsync(families["happy-id"]);
+
+        await using var context = fixture.Context();
+        var service = Family(fixture, context, catalog.Object);
+        var first = await service.SourcesAsync(fixture.StudentId, Student, null, 1, 1, default);
+        var second = await service.SourcesAsync(fixture.StudentId, Teacher, null, 2, 1, default);
+        Assert.Equal(2, first.Total);
+        Assert.Equal(2, second.Total);
+        Assert.Equal(("happy", 1), Summary(Assert.Single(first.Items)));
+        Assert.Equal(("quick", 1), Summary(Assert.Single(second.Items)));
+
+        var search = await service.SourcesAsync(fixture.StudentId, Student, "PLAIN", 1, 20, default);
+        Assert.Equal(0, search.Total);
+        Assert.Empty(search.Items);
+
+        var linked = await service.AddAsync(fixture.StudentId, Student, "happy", [new("noun", "meaning-a")], default);
+        Assert.Equal("linked", Assert.Single(linked).Status);
+        var remaining = await service.SourcesAsync(fixture.StudentId, Student, null, 1, 1, default);
+        Assert.Equal(1, remaining.Total);
+        Assert.Equal(("quick", 1), Summary(Assert.Single(remaining.Items)));
+
+        static (string, int) Summary(VocabularyFamilySourceSummary row) => (row.WordKey, row.AddableCount);
     }
 
     [Theory]
