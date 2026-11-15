@@ -194,9 +194,12 @@ public sealed class VocabularyLearningController(
         try
         {
             if (node is not JsonObject question
-                || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)
-                || Text(question["direction"]) is not ("EnglishToChinese" or "ChineseToEnglish" or "FillLetters" or "PartOfSpeechChoice")) return null;
-            var fill = Text(question["direction"]) == "FillLetters";
+                || new[] { "id", "kind", "direction", "prompt", "expiresAt" }.Any(key => Text(question[key]) == null)) return null;
+            var direction = Text(question["direction"]);
+            if (direction is not ("EnglishToChinese" or "ChineseToEnglish" or "FillLetters" or "PartOfSpeechChoice"
+                or "FormChoice" or "RelationChoice" or "FormFill")) return null;
+            var kind = Text(question["kind"]);
+            var fill = direction is "FillLetters" or "FormFill";
             var options = question["options"] as JsonArray;
             if (fill)
             {
@@ -213,7 +216,7 @@ public sealed class VocabularyLearningController(
                 || options!.Select(option => Guid.Parse(Text(option!["optionId"])!)).Distinct().Count() != 4))) return null;
             var safe = new JsonObject();
             foreach (var key in new[] { "id", "kind", "direction", "prompt", "expiresAt" }) safe[key] = question[key]?.DeepClone();
-            if (Text(question["direction"]) == "PartOfSpeechChoice")
+            if (direction == "PartOfSpeechChoice")
             {
                 var anchor = Text(question["anchorWord"]);
                 var partOfSpeech = Text(question["partOfSpeech"]);
@@ -224,6 +227,36 @@ public sealed class VocabularyLearningController(
                 safe["anchorWord"] = anchor;
                 safe["partOfSpeech"] = partOfSpeech;
             }
+            if (direction is "FormChoice" or "RelationChoice" or "FormFill")
+            {
+                if (kind != "Review") return null;
+                if (direction is "RelationChoice" or "FormFill")
+                {
+                    var anchor = Text(question["anchorWord"]);
+                    if (string.IsNullOrWhiteSpace(anchor)) return null;
+                    safe["anchorWord"] = anchor;
+                }
+                if (direction is "FormChoice" or "FormFill")
+                {
+                    var type = Text(question["relationType"]);
+                    if (!KnownRelationType(type)) return null;
+                    safe["relationType"] = type;
+                }
+                if (direction == "RelationChoice")
+                {
+                    var texts = options!.Select(option => Text(option!["text"])).ToArray();
+                    if (texts.Any(text => !KnownRelationType(text)) || texts.Distinct(StringComparer.Ordinal).Count() != 4) return null;
+                }
+            }
+            if (direction == "EnglishToChinese" && (kind is "New" or "Extra") && question["familySource"] is JsonObject source)
+            {
+                var sourceWord = Text(source["word"]);
+                var type = Text(source["relationType"]);
+                var sourceDirection = Text(source["direction"]);
+                if (string.IsNullOrWhiteSpace(sourceWord) || !KnownRelationType(type)
+                    || sourceDirection is not ("incoming" or "outgoing")) return null;
+                safe["familySource"] = new JsonObject { ["word"] = sourceWord, ["relationType"] = type, ["direction"] = sourceDirection };
+            }
             if (fill) safe["pattern"] = question["pattern"]!.DeepClone();
             else safe["options"] = new JsonArray(options!.Select(option => (JsonNode)new JsonObject
             { ["optionId"] = option!["optionId"]?.DeepClone(), ["text"] = option["text"]?.DeepClone() }).ToArray());
@@ -231,6 +264,10 @@ public sealed class VocabularyLearningController(
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
     }
+
+    private static bool KnownRelationType(string? type) => type is "derived_noun" or "derived_verb" or "derived_adjective"
+        or "derived_adverb" or "past_tense" or "past_participle" or "ing_form" or "third_person_singular"
+        or "plural" or "comparative" or "superlative";
 
     private async Task<(string? Student, IActionResult? Error)> VerifyAsync(string? requested, CancellationToken ct)
     {

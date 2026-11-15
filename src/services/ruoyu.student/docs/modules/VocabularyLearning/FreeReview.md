@@ -10,7 +10,7 @@
 |---|---|
 | `GET students/{studentId}/reviews` | query `localDate=YYYY-MM-DD&tzOffsetMinutes=-720..840`；`{success:true,data:{studentId,localDate,allDue}}` |
 | `POST students/{studentId}/reviews/next` | 相同 query、空对象 `{}`；沿用 next 的 `question` 或 `done` 信封与安全题目投影 |
-| `POST questions/{questionId}/answer` | Shares the choice/FillLetters answer request, saved result and answer reveal contract in [DailyLearning](./DailyLearning.md) |
+| `POST questions/{questionId}/answer` | Shares the choice and spelling answer request, saved result and answer reveal contract in [DailyLearning](./DailyLearning.md) |
 
 两新入口要求非空学生GUID、两个必填参数各恰好一次（同值重复也拒绝）、严格日期格式和合法整数偏移；未知 query、非空/非对象 next body 为400 `VOCAB_REVIEW_QUERY_INVALID`。学生不存在404 `VOCAB_STUDENT_NOT_FOUND`，有Active409 `VOCAB_PLAN_ACTIVE_EXISTS`。旧 today/next 仍要求Active，不返回自由题。
 

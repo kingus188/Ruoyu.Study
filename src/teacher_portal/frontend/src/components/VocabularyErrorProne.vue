@@ -68,6 +68,9 @@ const directionsOf = (item: VocabularyErrorProneItem) => [
   { label: '中 → 英', value: item.chineseToEnglish },
   { label: '填字母', value: item.fillLetters },
   ...(item.partOfSpeechChoice ? [{ label: '词性选择', value: item.partOfSpeechChoice }] : []),
+  ...(item.formChoice?.attempts ? [{ label: '变形选择', value: item.formChoice }] : []),
+  ...(item.relationChoice?.attempts ? [{ label: '关系辨认', value: item.relationChoice }] : []),
+  ...(item.formFill?.attempts ? [{ label: '变形拼写', value: item.formFill }] : []),
 ]
 </script>
 <style scoped>

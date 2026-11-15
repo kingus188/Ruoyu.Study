@@ -718,6 +718,18 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<string>("FamilySourceDirection")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_direction");
+
+                    b.Property<string>("FamilySourceRelationType")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_relation_type");
+
+                    b.Property<string>("FamilySourceWord")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_word");
+
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at");
@@ -757,6 +769,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("prompt");
 
+                    b.Property<string>("RelationType")
+                        .HasColumnType("text")
+                        .HasColumnName("relation_type");
+
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uuid")
                         .HasColumnName("student_id");
@@ -785,7 +801,9 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                     b.ToTable("vocab_issued_question", null, t =>
                         {
-                            t.HasCheckConstraint("CK_vocab_issued_question_answer_shape", "(((direction IN (1,2) AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL) OR (direction=3 AND options_snapshot IS NULL AND correct_option_id IS NULL AND letter_pattern IS NOT NULL AND answer_word IS NOT NULL)) AND anchor_word IS NULL AND part_of_speech IS NULL) OR (direction=7 AND kind=2 AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL AND anchor_word IS NOT NULL AND btrim(anchor_word) <> '' AND part_of_speech IS NOT NULL AND part_of_speech IN ('noun','verb','adjective','adverb','pronoun','preposition','conjunction','determiner','article','numeral','interjection'))");
+                            t.HasCheckConstraint("CK_vocab_issued_question_answer_shape", "(((((direction IN (1,2) AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL) OR (direction=3 AND options_snapshot IS NULL AND correct_option_id IS NULL AND letter_pattern IS NOT NULL AND answer_word IS NOT NULL)) AND anchor_word IS NULL AND part_of_speech IS NULL) OR (direction=7 AND kind=2 AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL AND anchor_word IS NOT NULL AND btrim(anchor_word) <> '' AND part_of_speech IS NOT NULL AND part_of_speech IN ('noun','verb','adjective','adverb','pronoun','preposition','conjunction','determiner','article','numeral','interjection'))) AND relation_type IS NULL) OR (kind=2 AND part_of_speech IS NULL AND ((direction=4 AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL AND anchor_word IS NULL AND relation_type IS NOT NULL AND relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative')) OR (direction=5 AND options_snapshot IS NOT NULL AND correct_option_id IS NOT NULL AND letter_pattern IS NULL AND answer_word IS NULL AND anchor_word IS NOT NULL AND btrim(anchor_word) <> '' AND relation_type IS NULL) OR (direction=6 AND options_snapshot IS NULL AND correct_option_id IS NULL AND letter_pattern IS NOT NULL AND answer_word IS NOT NULL AND anchor_word IS NOT NULL AND btrim(anchor_word) <> '' AND relation_type IS NOT NULL AND relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative'))))");
+
+                            t.HasCheckConstraint("CK_vocab_issued_question_family_hint", "(family_source_word IS NULL AND family_source_relation_type IS NULL AND family_source_direction IS NULL) OR (direction=1 AND kind IN (1,3) AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_relation_type IS NOT NULL AND family_source_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative') AND family_source_direction IS NOT NULL AND family_source_direction IN ('incoming','outgoing'))");
 
                             t.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2");
                         });
@@ -920,7 +938,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         {
                             t.HasCheckConstraint("CK_vocab_notebook_item_added_by", "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_vocab_notebook_item_family", "(family_source_word_key IS NULL AND family_source_word IS NULL AND family_source_word_id IS NULL AND family_relation_type IS NULL AND family_direction IS NULL AND NOT family_only) OR (status = 1 AND family_source_word_key IS NOT NULL AND btrim(family_source_word_key) <> '' AND family_source_word_key <> word_key AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_word_id IS NOT NULL AND btrim(family_source_word_id) <> '' AND family_relation_type IS NOT NULL AND family_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb') AND family_direction IS NOT NULL AND family_direction IN ('incoming','outgoing'))");
+                            t.HasCheckConstraint("CK_vocab_notebook_item_family", "(family_source_word_key IS NULL AND family_source_word IS NULL AND family_source_word_id IS NULL AND family_relation_type IS NULL AND family_direction IS NULL AND NOT family_only) OR (status = 1 AND family_source_word_key IS NOT NULL AND btrim(family_source_word_key) <> '' AND family_source_word_key <> word_key AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_word_id IS NOT NULL AND btrim(family_source_word_id) <> '' AND family_relation_type IS NOT NULL AND family_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative') AND family_direction IS NOT NULL AND family_direction IN ('incoming','outgoing'))");
 
                             t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status IN (2, 3) AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
 

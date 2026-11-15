@@ -293,6 +293,37 @@ public static class VocabularyLearningHttpEndpoints
             pattern = question.LetterPattern,
             expiresAt = question.ExpiresAt,
         },
+        VocabQuestionDirection.FormFill => new
+        {
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            question.AnchorWord,
+            question.RelationType,
+            pattern = question.LetterPattern,
+            expiresAt = question.ExpiresAt,
+        },
+        VocabQuestionDirection.FormChoice => new
+        {
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            question.RelationType,
+            options = ToOptionsDto(question),
+            expiresAt = question.ExpiresAt,
+        },
+        VocabQuestionDirection.RelationChoice => new
+        {
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            question.AnchorWord,
+            options = ToOptionsDto(question),
+            expiresAt = question.ExpiresAt,
+        },
         VocabQuestionDirection.PartOfSpeechChoice => new
         {
             question.Id,
@@ -301,6 +332,16 @@ public static class VocabularyLearningHttpEndpoints
             question.Prompt,
             question.AnchorWord,
             question.PartOfSpeech,
+            options = ToOptionsDto(question),
+            expiresAt = question.ExpiresAt,
+        },
+        VocabQuestionDirection.EnglishToChinese when question.FamilySource is { } source => new
+        {
+            question.Id,
+            kind = question.Kind.ToString(),
+            direction = question.Direction.ToString(),
+            question.Prompt,
+            familySource = new { source.Word, source.RelationType, source.Direction },
             options = ToOptionsDto(question),
             expiresAt = question.ExpiresAt,
         },

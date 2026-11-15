@@ -30,7 +30,7 @@ async function exercise(base, teacher = false) {
   const page = await browser.newPage({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })
   const errors = []
   const requests = []
-  let linked = false
+  let linked = false, added = false
   page.on('pageerror', error => errors.push(error.message))
   if (!teacher) await page.addInitScript(id => {
     const token = `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 }))}.fixture`
@@ -56,14 +56,27 @@ async function exercise(base, teacher = false) {
             { meaningId: 'meaning-a', partOfSpeech: 'n.', meaning: '幸福', bookName: 'Test', inNotebook: true, canSelect: !linked },
             { meaningId: 'meaning-b', partOfSpeech: 'n.', meaning: '快乐', bookName: 'Test', inNotebook: false, canSelect: !linked },
           ] }],
-        wordForms: [{ relationId: 'form', word: 'happier', wordKey: 'happier', type: 'comparative', direction: 'outgoing', meanings: [] }],
+        wordForms: [{ relationId: 'form', word: 'happier', wordKey: 'happier', type: 'comparative', direction: 'outgoing',
+          status: added ? 'in-notebook' : 'addable', meanings: [
+            { meaningId: 'meaning-c', partOfSpeech: 'adj.', meaning: '更快乐的', bookName: 'Test', inNotebook: added, canSelect: !added },
+          ] }],
       }
     } else if (last === 'items') {
-      assert.deepEqual(request.postDataJSON(), { sourceWordKey: 'happy', items: [{ relationId: 'noun-link', meaningId: 'meaning-a' }] })
-      linked = true
-      data = { items: [{ relationId: 'noun-link', meaningId: 'meaning-a', status: 'linked' }] }
+      const submitted = request.postDataJSON()
+      assert.equal(submitted.sourceWordKey, 'happy')
+      if (submitted.items[0].relationId === 'noun-link') {
+        assert.deepEqual(submitted.items, [{ relationId: 'noun-link', meaningId: 'meaning-a' }])
+        linked = true
+        data = { items: [{ relationId: 'noun-link', meaningId: 'meaning-a', status: 'linked' }] }
+      } else {
+        assert.deepEqual(submitted.items, [{ relationId: 'form', meaningId: 'meaning-c' }])
+        added = true
+        data = { items: [{ relationId: 'form', meaningId: 'meaning-c', status: 'added' }] }
+      }
     } else if (last === 'photo') data = null
     else data = { items: [{ ...existing, familySource: linked ? { word: 'happy', relationType: 'derived_noun', direction: 'outgoing' } : null }] }
+    if (last === 'notebook' && added) data.items.push({ ...existing, id: 'form', wordKey: 'happier', word: 'happier',
+      meaning: '更快乐的', meaningKey: '更快乐的', familySource: { word: 'happy', relationType: 'comparative', direction: 'outgoing' } })
     await route.fulfill({ json: { success: true, data } })
   })
 
@@ -84,7 +97,6 @@ async function exercise(base, teacher = false) {
   await page.getByRole('button', { name: '从已学的词拓展' }).click()
   await page.getByRole('button', { name: /happy.*个可加/ }).click()
   await page.getByText('happier', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('checkbox', { name: /happier/ }).count(), 0)
   await page.getByRole('checkbox', { name: /happiness/ }).check()
   assert.equal(await page.getByRole('button', { name: '确认 1 个' }).isDisabled(), true)
   await page.getByRole('combobox', { name: 'happiness 的释义' }).selectOption('meaning-a')
@@ -92,9 +104,13 @@ async function exercise(base, teacher = false) {
   await page.getByText('已记录 1 个词的来源').waitFor()
   await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
   assert.equal(await wordList.getByRole('listitem').count(), 1)
+  await page.getByRole('checkbox', { name: /happier/ }).check()
+  await page.getByRole('button', { name: '确认 1 个' }).click()
+  await wordList.getByText(/来自.*happy.*比较级/).waitFor()
+  assert.equal(await wordList.getByRole('listitem').count(), 2)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   assert.deepEqual(errors, [])
-  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook: mobile confirmation, source annotation and readonly inflection passed.`)
+  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook: mobile confirmation, source annotation and inflection addition passed.`)
   await page.close()
 }
 

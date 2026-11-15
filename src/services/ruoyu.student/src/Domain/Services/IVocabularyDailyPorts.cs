@@ -45,7 +45,10 @@ public sealed record VocabQuestionSpec(
     string BookId,
     string MeaningId,
     string? UnitId,
-    VocabGenerationMode Mode);
+    VocabGenerationMode Mode,
+    VocabQuestionRelation? Relation = null);
+
+public sealed record VocabQuestionRelation(string SourceWordId, string Type);
 
 /// <summary>
 /// A validated provider question. Choice directions carry four options with exactly one
@@ -59,7 +62,8 @@ public sealed record VocabGeneratedQuestion(
     IReadOnlyList<string?>? Pattern = null,
     string? AnswerWord = null,
     string? AnchorWord = null,
-    string? PartOfSpeech = null);
+    string? PartOfSpeech = null,
+    string? RelationType = null);
 
 public sealed record VocabGeneratedOption(string Text, bool IsCorrect);
 

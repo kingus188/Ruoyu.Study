@@ -23,7 +23,7 @@ Success is `{success:true,data:...}`:
 | `total` | Items matching the view and filter |
 | `counts.mastered` / `counts.due` | Unfiltered totals of both views at the same snapshot |
 | `items[]` | `wordKey`, `word`, `snapshotIncomplete`, `meanings[]` |
-| `meanings[]` | `meaningKey`, `meaning`, `snapshotIncomplete`, `stage` (`learning`/`familiar`/`mastered`), `dueAt`, `reps`, `lapses`, `firstLearnedAt`, `lastReviewedAt` |
+| `meanings[]` | `meaningKey`, `meaning`, `snapshotIncomplete`, `stage` (`learning`/`familiar`/`mastered`), `dueAt`, `reps`, `lapses`, `firstLearnedAt`, `lastReviewedAt`, and `latestLinkedQuestionType` when the latest snapshot is `FormChoice`, `RelationChoice` or `FormFill` |
 
 ### Views
 

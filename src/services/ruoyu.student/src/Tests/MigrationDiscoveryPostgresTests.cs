@@ -65,6 +65,7 @@ public sealed class MigrationDiscoveryPostgresTests
         "20261107010000_DropStorageReferenceSnapshots",
         "20261114000000_AddVocabularyPartOfSpeechChoice",
         "20261115000000_AddVocabularyNotebookFamily",
+        "20261115010000_AddVocabularyLinkedReview",
     };
 
     [Fact]

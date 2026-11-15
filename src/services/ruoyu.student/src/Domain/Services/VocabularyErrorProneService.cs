@@ -55,6 +55,9 @@ public sealed class VocabularyErrorProneService(IVocabularyErrorProneRepository 
                 row.Coverage.KnownStateLogCount, row.Coverage.UnknownStateLogCount, insufficient, reasons)
             {
                 PartOfSpeechChoice = Direction(row.PartOfSpeechAttempts, row.PartOfSpeechErrors),
+                FormChoice = Direction(row.FormChoiceAttempts, row.FormChoiceErrors),
+                RelationChoice = Direction(row.RelationChoiceAttempts, row.RelationChoiceErrors),
+                FormFill = Direction(row.FormFillAttempts, row.FormFillErrors),
             });
         }
         cancellationToken.ThrowIfCancellationRequested();

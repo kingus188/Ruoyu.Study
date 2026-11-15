@@ -339,4 +339,9 @@ After building both portals, run `node tests/frontend/vocabulary-word-family.bro
 with the existing Playwright runtime on `NODE_PATH`. The student page and teacher
 drawer use synthetic notebook and family responses at 375 px to verify explicit
 confirmation of a selected meaning, the source label on an existing item, and
-read-only word forms.
+adding a selected inflection.
+
+Run `node tests/frontend/vocabulary-linked-review.browser.cjs` with the built User
+Portal and the same Playwright runtime. It verifies all three linked question
+types in daily and free review at 375 px, including keyboard input, answer reveal
+and when target pronunciation is available.

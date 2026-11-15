@@ -73,11 +73,14 @@ Check-in days ÷ days elapsed from the plan's start to today (or its end date), 
 _Avoid_: Learning Progress, Completion Rate
 
 **Question Type**:
-How a question tests a meaning: English-to-Chinese and Chinese-to-English (both multiple choice) and fill-in-letters (spelling recall), plus part-of-speech choice in review. A new word's first question is always English-to-Chinese. A review of a card that is still being learned (not yet in the FSRS Review state) is also English-to-Chinese when a choice question can be made; once the card has graduated, Lexarbor picks at random among the types that the meaning supports, so a meaning without enough options can still be reviewed by fill-in-letters.
+How a question tests a meaning. A new word starts with English-to-Chinese. Review can use English-to-Chinese, Chinese-to-English, fill-in-letters, part-of-speech choice or a Linked Word-Family Question, according to the card's Memory Stage and the available content.
 _Avoid_: Question Kind, Mode
 
 **Part-of-Speech Choice**:
 A review question that gives a word from the same family, the target definition and the target part of speech, and asks the learner to choose the target spelling. The answer updates the memory card for the target meaning.
+
+**Linked Word-Family Question**:
+A review question that uses a recorded Family Source to ask the learner to choose the target spelling, identify its relationship to the source or complete the target spelling. The answer updates the target meaning's memory card.
 
 **Fill-in-Letters Question**:
 A question type that shows the Chinese definition and the word with some letters hidden, and the student fills in the hidden letters; it tests spelling recall rather than recognition from options. Lexarbor chooses which letters are hidden; the question keeps that pattern until it is answered or expires.

@@ -114,6 +114,18 @@ public class VocabIssuedQuestionEntity
     [Column("part_of_speech")]
     public string? PartOfSpeech { get; set; }
 
+    [Column("relation_type")]
+    public string? RelationType { get; set; }
+
+    [Column("family_source_word")]
+    public string? FamilySourceWord { get; set; }
+
+    [Column("family_source_relation_type")]
+    public string? FamilySourceRelationType { get; set; }
+
+    [Column("family_source_direction")]
+    public string? FamilySourceDirection { get; set; }
+
     /// <summary>选项快照 JSON：[{optionId,text}]，不含对错标记与词库 wordId。</summary>
     [Column("options_snapshot")]
     public string? OptionsSnapshot { get; set; }

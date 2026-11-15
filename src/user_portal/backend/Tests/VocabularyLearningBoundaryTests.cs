@@ -113,6 +113,66 @@ public sealed class VocabularyLearningBoundaryTests
     }
 
     [Theory]
+    [InlineData("FormChoice")]
+    [InlineData("RelationChoice")]
+    [InlineData("FormFill")]
+    public async Task LinkedQuestionProjectsOnlyFieldsForItsTypeAsync(string direction)
+    {
+        using var factory = new VocabularyFactory();
+        using var client = Client(factory);
+        var question = new JsonObject
+        {
+            ["id"] = Question, ["kind"] = "Review", ["direction"] = direction, ["prompt"] = "target",
+            ["expiresAt"] = "2026-10-11T12:00:00Z", ["correctOptionId"] = Option, ["answerWord"] = "private-answer",
+        };
+        if (direction != "FormChoice") question["anchorWord"] = "go";
+        if (direction != "RelationChoice") question["relationType"] = "past_tense";
+        var words = direction == "RelationChoice" ? new[] { "past_tense", "past_participle", "ing_form", "third_person_singular" }
+            : new[] { "went", "gone", "going", "goes" };
+        if (direction == "FormFill") question["pattern"] = new JsonArray(JsonValue.Create("w"), null, null, null);
+        else question["options"] = new JsonArray(words.Select(word => (JsonNode)new JsonObject
+        { ["optionId"] = Guid.NewGuid(), ["text"] = word, ["isCorrect"] = false }).ToArray());
+        factory.Handler.Data = new JsonObject { ["status"] = "question", ["question"] = question };
+        var route = $"/api/vocabulary/students/{Student}/reviews/next?{DateQuery}";
+        using var response = await client.PostAsync(route, Json("{}"));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().NotContain("correctOptionId").And.NotContain("isCorrect").And.NotContain("private-answer");
+        var projected = JsonNode.Parse(text)!["data"]!["question"]!.AsObject();
+        projected.ContainsKey("anchorWord").Should().Be(direction != "FormChoice");
+        projected.ContainsKey("relationType").Should().Be(direction != "RelationChoice");
+        projected.ContainsKey("pattern").Should().Be(direction == "FormFill");
+        projected.ContainsKey("options").Should().Be(direction != "FormFill");
+
+        if (direction == "RelationChoice") question["options"]![0]!["text"] = "invented";
+        else question["relationType"] = "invented";
+        (await client.PostAsync(route, Json("{}"))).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task NewQuestionProjectsFamilyHintWithoutItsSourceIdsAsync()
+    {
+        using var factory = new VocabularyFactory();
+        using var client = Client(factory);
+        factory.Handler.Data = new JsonObject
+        {
+            ["status"] = "question", ["question"] = new JsonObject
+            {
+                ["id"] = Question, ["kind"] = "New", ["direction"] = "EnglishToChinese", ["prompt"] = "went",
+                ["expiresAt"] = "2026-10-11T12:00:00Z",
+                ["familySource"] = new JsonObject { ["word"] = "go", ["relationType"] = "past_tense", ["direction"] = "outgoing", ["wordId"] = "private-id" },
+                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject
+                { ["optionId"] = Guid.NewGuid(), ["text"] = $"Option {i}" }).ToArray()),
+            },
+        };
+        using var response = await client.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}", Json("""{"mode":"new"}"""));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        JsonNode.Parse(text)!["data"]!["question"]!["familySource"]!["word"]!.GetValue<string>().Should().Be("go");
+        text.Should().NotContain("private-id");
+    }
+
+    [Theory]
     [InlineData("{\"unknown\":true,\"Unknown\":false,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
     [InlineData("{\"unknown\":\"true\",\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]
     [InlineData("{\"unknown\":false,\"elapsedMs\":0,\"localDate\":\"2026-10-11\",\"tzOffsetMinutes\":0}")]

@@ -72,21 +72,27 @@
               </div>
             </div>
           </header>
-          <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: question.direction === 'FillLetters' }">
+          <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: isSpelling }">
             <div ref="promptBlock" class="study-prompt">
               <div v-if="question.direction === 'PartOfSpeechChoice'">
                 <p class="study-dir">同一词族中，表示「{{ question.prompt }}」的{{ partOfSpeechLabels[question.partOfSpeech ?? ''] ?? '词' }}是什么？</p>
                 <h3 lang="en">{{ question.anchorWord }}</h3>
               </div>
-              <p v-else-if="question.direction !== 'FillLetters'" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
-              <h3 v-if="question.direction !== 'PartOfSpeechChoice'" :lang="question.direction === 'EnglishToChinese' ? 'en' : 'zh'">{{ question.prompt }}</h3>
-              <div v-if="question.direction === 'EnglishToChinese' || result" class="audio-row">
+              <template v-else>
+                <p v-if="question.direction === 'FormChoice'" class="study-dir">选择这个词的{{ familyRelationLabel(question.relationType ?? '') }}</p>
+                <p v-else-if="question.direction === 'RelationChoice'" class="study-dir">这个词是 <span lang="en">{{ question.anchorWord }}</span> 的哪种形式？</p>
+                <p v-else-if="question.direction === 'FormFill'" class="study-dir"><span lang="en">{{ question.anchorWord }}</span> 的{{ familyRelationLabel(question.relationType ?? '') }} →</p>
+                <p v-else-if="!isSpelling" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
+                <h3 :lang="showsTargetWord || question.direction === 'FormChoice' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+                <p v-if="question.familySource" class="study-dir">来自 <span lang="en">{{ question.familySource.word }}</span> · {{ familyRelationLabel(question.familySource.relationType, question.familySource.direction) }}</p>
+              </template>
+              <div v-if="showsTargetWord || result" class="audio-row">
                 <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
                 <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
                 <span class="audio-message" aria-live="polite">{{ audioMessage }}</span>
               </div>
               <div v-else class="audio-row reserved" aria-hidden="true"></div>
-              <template v-if="question.direction === 'FillLetters'">
+              <template v-if="isSpelling">
                 <div ref="letterRow" class="letter-word" :class="{ phrase: letterGroups.length > 1, stacked: wordsStacked }" lang="en" aria-label="填写缺少的字母">
                   <span v-for="(group, wordIndex) in letterGroups" :key="group[0]?.position" class="letter-group" role="group" :aria-label="`第 ${wordIndex + 1} 个词`">
                     <template v-for="slot in group" :key="slot.position">
@@ -104,10 +110,10 @@
                 <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
               </template>
             </div>
-            <div v-if="question.direction !== 'FillLetters'" class="options">
+            <div v-if="!isSpelling" class="options">
               <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
-                :lang="question.direction === 'ChineseToEnglish' || question.direction === 'PartOfSpeechChoice' ? 'en' : undefined" :class="optionMark(option.optionId)"
-                @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
+                :lang="question.direction === 'ChineseToEnglish' || question.direction === 'PartOfSpeechChoice' || question.direction === 'FormChoice' ? 'en' : undefined" :class="optionMark(option.optionId)"
+                @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ question.direction === 'RelationChoice' ? familyRelationLabel(option.text) : option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
             </div>
           </div>
           <div v-else-if="finished" class="study-main done">
@@ -131,11 +137,11 @@
             <template v-if="question && questionVisible">
               <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">{{ mode === 'extra' && extraBatch?.completedAt ? '本组完成' : '下一题' }}</button>
               <template v-else>
-                <button key="unknown" :disabled="loading || expired || answerLocked || composing" class="secondary study-btn" :class="{ half: question.direction === 'FillLetters' }" @click="answer(null)">不认识</button>
-                <button v-if="question.direction === 'FillLetters'" key="submit" class="primary study-btn half"
+                <button key="unknown" :disabled="loading || expired || answerLocked || composing" class="secondary study-btn" :class="{ half: isSpelling }" @click="answer(null)">不认识</button>
+                <button v-if="isSpelling" key="submit" class="primary study-btn half"
                   :disabled="!canSubmitLetters || composing || loading || expired || answerLocked" @click="submitLetters">提交</button>
               </template>
-              <p class="study-keys" aria-hidden="true">{{ question.direction === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题' }} · Esc 退出</p>
+              <p class="study-keys" aria-hidden="true">{{ isSpelling ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题' }} · Esc 退出</p>
             </template>
             <template v-else-if="finished">
               <button v-if="nextMode" key="continue" :disabled="loading" class="primary study-btn" @click="start(nextMode)">继续 · {{ modeLabel(nextMode) }}</button>
@@ -152,6 +158,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
+import { familyRelationLabel } from '@shared/components/data/vocabularyFamily'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -162,7 +169,7 @@ const partOfSpeechLabels: Record<string, string> = {
   numeral: '数词', interjection: '感叹词',
 }
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
-const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
 // No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.
 const activeExtraBatch = computed(() => !!today.value?.extraBatch && !today.value.extraBatch.completedAt)
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
@@ -274,9 +281,9 @@ function syncViewport() {
   const viewport = window.visualViewport
   viewportBox.value = viewport && Number.isFinite(viewport.height) && viewport.height > 0 ? { top: viewport.offsetTop || 0, height: viewport.height } : null
 }
-const layerStyle = computed(() => viewportBox.value && question.value?.direction === 'FillLetters' && questionVisible.value
+const layerStyle = computed(() => viewportBox.value && isSpelling.value && questionVisible.value
   ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
-const compactFill = computed(() => question.value?.direction === 'FillLetters' && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
+const compactFill = computed(() => isSpelling.value && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
 // Letters wait for compositionend: moving focus mid-composition lets some WebViews (WeChat) commit the
 // pending keystroke into the next blank as well, so one key would fill two blanks.
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
@@ -332,12 +339,12 @@ function letterMark(blank: number, position: number) {
 watch(studying, open => {
   if (!open) return
   syncViewport()
-  void nextTick(() => { if (studying.value && question.value?.direction !== 'FillLetters') layer.value?.focus({ preventScroll: true }) })
+  void nextTick(() => { if (studying.value && !isSpelling.value) layer.value?.focus({ preventScroll: true }) })
 })
 let focusedQuestion: VocabularyQuestion | null = null
 watch([question, loading, questionVisible], ([issued, busy, visible]) => {
   if (!issued) focusedQuestion = null
-  if (!busy && visible && issued?.direction === 'FillLetters' && issued !== focusedQuestion) void nextTick(() => {
+  if (!busy && visible && issued && isSpelling.value && issued !== focusedQuestion) void nextTick(() => {
     if (question.value !== issued || loading.value || !questionVisible.value || result.value || expired.value || answerLocked.value) return
     focusLetter(0); focusedQuestion = issued
   })

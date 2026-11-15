@@ -93,7 +93,7 @@ public sealed partial class LexarborClient : ILexarborClient
 
         using (response)
         {
-            return await LexarborLearningQuestionReader.ReadAsync(response, request.Mode, _logger, cancellationToken).ConfigureAwait(false);
+            return await LexarborLearningQuestionReader.ReadAsync(response, request, _logger, cancellationToken).ConfigureAwait(false);
         }
     }
 

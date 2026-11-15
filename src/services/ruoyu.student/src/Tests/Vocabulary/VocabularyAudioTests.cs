@@ -42,12 +42,12 @@ public sealed class VocabularyAudioTests
         await using var fixture = await Fixture.CreateAsync();
         fixture.Question.PlanId = free ? null : Guid.NewGuid();
         fixture.Question.Direction = direction;
-        fixture.Question.AnswerWord = direction == VocabQuestionDirection.FillLetters ? AnswerCanary : null;
+        fixture.Question.AnswerWord = direction is VocabQuestionDirection.FillLetters or VocabQuestionDirection.FormFill ? AnswerCanary : null;
         fixture.Question.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(expired ? -10 : 10);
         fixture.Question.AnsweredAt = answered ? DateTimeOffset.UtcNow.AddMinutes(-1) : null;
         using var response = await fixture.GetAsync();
         Assert.True(response.Headers.CacheControl!.NoStore);
-        if (direction != VocabQuestionDirection.EnglishToChinese && !answered)
+        if (direction is not (VocabQuestionDirection.EnglishToChinese or VocabQuestionDirection.RelationChoice) && !answered)
         {
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             Assert.Equal("VOCAB_AUDIO_LOCKED", await CodeAsync(response));

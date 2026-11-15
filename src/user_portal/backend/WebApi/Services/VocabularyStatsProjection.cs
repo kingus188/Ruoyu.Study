@@ -111,6 +111,8 @@ internal static class VocabularyStatsProjection
             output["chineseToEnglish"] = Fields(Object(row["chineseToEnglish"]), "attempts:n errors:n correctRate:r?");
             output["fillLetters"] = OptionalDirection(row, "fillLetters");
             output["partOfSpeechChoice"] = OptionalDirection(row, "partOfSpeechChoice");
+            foreach (var key in new[] { "formChoice", "relationChoice", "formFill" })
+                output[key] = OptionalDirection(row, key);
             if (row["reasons"] is not JsonArray reasons || reasons.Any(reason => reason?.ToString() is not ("high-error-rate" or "recorded-forgetting"))) throw Invalid();
             output["reasons"] = reasons.DeepClone();
             projected.Add(output);

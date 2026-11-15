@@ -13,10 +13,13 @@ internal static class VocabularyCardDisplay
         VocabularyErrorProneDisplay? display)
     {
         if (display is null) return (wordKey, meaningKey, true);
-        if (display.Direction == 3)
+        var direction = (VocabQuestionDirection)display.Direction;
+        if (direction.IsSpelling())
             return !string.IsNullOrWhiteSpace(display.AnswerWord) && !string.IsNullOrWhiteSpace(display.Prompt)
                 ? (display.AnswerWord, display.Prompt, false) : (wordKey, meaningKey, true);
-        if (display.Direction is not ((int)VocabQuestionDirection.EnglishToChinese or (int)VocabQuestionDirection.ChineseToEnglish or (int)VocabQuestionDirection.PartOfSpeechChoice) || string.IsNullOrWhiteSpace(display.Prompt)
+        if (direction == VocabQuestionDirection.RelationChoice)
+            return string.IsNullOrWhiteSpace(display.Prompt) ? (wordKey, meaningKey, true) : (display.Prompt, meaningKey, false);
+        if (!Enum.IsDefined(direction) || string.IsNullOrWhiteSpace(display.Prompt)
             || display.CorrectOptionId is null || display.OptionsSnapshot is null)
             return (wordKey, meaningKey, true);
         try
@@ -33,7 +36,12 @@ internal static class VocabularyCardDisplay
                 answer = text.GetString();
             }
             if (string.IsNullOrWhiteSpace(answer)) return (wordKey, meaningKey, true);
-            return display.Direction == 1 ? (display.Prompt, answer, false) : (answer, display.Prompt, false);
+            return direction switch
+            {
+                VocabQuestionDirection.EnglishToChinese => (display.Prompt, answer, false),
+                VocabQuestionDirection.FormChoice => (answer, meaningKey, false),
+                _ => (answer, display.Prompt, false),
+            };
         }
         catch (JsonException) { return (wordKey, meaningKey, true); }
     }

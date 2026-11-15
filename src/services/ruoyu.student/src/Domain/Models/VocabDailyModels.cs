@@ -20,8 +20,22 @@ public enum VocabQuestionDirection
     /// <summary>Recall hidden letters from a persisted word pattern.</summary>
     FillLetters = 3,
 
-    // Values 4–6 are reserved for the notebook-linked review types.
+    FormChoice = 4,
+    RelationChoice = 5,
+    FormFill = 6,
     PartOfSpeechChoice = 7,
+}
+
+public static class VocabQuestionDirections
+{
+    public static bool IsSpelling(this VocabQuestionDirection direction) =>
+        direction is VocabQuestionDirection.FillLetters or VocabQuestionDirection.FormFill;
+
+    public static bool IsLinked(this VocabQuestionDirection direction) =>
+        direction is VocabQuestionDirection.FormChoice or VocabQuestionDirection.RelationChoice or VocabQuestionDirection.FormFill;
+
+    public static bool ShowsTargetWord(this VocabQuestionDirection direction) =>
+        direction is VocabQuestionDirection.EnglishToChinese or VocabQuestionDirection.RelationChoice;
 }
 
 /// <summary>作答结果：答对 / 答错 / 不认识（不认识等同答错，评分 Again）。</summary>
@@ -108,6 +122,8 @@ public sealed class VocabIssuedQuestionModel
     public string? AnchorWord { get; set; }
 
     public string? PartOfSpeech { get; set; }
+    public string? RelationType { get; set; }
+    public VocabFamilyHint? FamilySource { get; set; }
 
     public List<VocabQuestionOption> Options { get; set; } = [];
 
@@ -126,6 +142,8 @@ public sealed class VocabIssuedQuestionModel
 
     public DateTimeOffset? AnsweredAt { get; set; }
 }
+
+public sealed record VocabFamilyHint(string Word, string RelationType, string Direction);
 
 /// <summary>作答记录（ADR-0019 Attempt）：与 IssuedQuestion 一对一（唯一约束兜底）。</summary>
 public sealed class VocabAttemptModel

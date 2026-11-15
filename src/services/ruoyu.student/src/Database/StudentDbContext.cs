@@ -227,7 +227,7 @@ public class StudentDbContext : DbContext
                 .HasDatabaseName("IX_vocab_notebook_item_family_word");
             entity.ToTable("vocab_notebook_item", table =>
             {
-                table.HasCheckConstraint("CK_vocab_notebook_item_family", VocabularyNotebookFamilySchema.Link);
+                table.HasCheckConstraint("CK_vocab_notebook_item_family", VocabularyLinkedReviewSchema.NotebookLink);
                 table.HasCheckConstraint("CK_vocab_notebook_item_location", VocabularyNotebookRejectionSchema.Location);
                 table.HasCheckConstraint("CK_vocab_notebook_item_review_comment", VocabularyNotebookRevisionSchema.ReviewComment);
                 table.HasCheckConstraint("CK_vocab_notebook_item_original", VocabularyNotebookRevisionSchema.Original);
@@ -258,7 +258,8 @@ public class StudentDbContext : DbContext
             entity.ToTable("vocab_issued_question", table =>
             {
                 table.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2");
-                table.HasCheckConstraint("CK_vocab_issued_question_answer_shape", VocabularyPartOfSpeechChoiceSchema.AnswerShape);
+                table.HasCheckConstraint("CK_vocab_issued_question_answer_shape", VocabularyLinkedReviewSchema.AnswerShape);
+                table.HasCheckConstraint("CK_vocab_issued_question_family_hint", VocabularyLinkedReviewSchema.FamilyHint);
             });
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Kind).HasColumnType("smallint");

@@ -238,6 +238,12 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         return items.Where(item => item.Status == VocabNotebookItemStatus.Pending).Select(item => item.Key).ToHashSet();
     }
 
+    public async Task<VocabNotebookFamilySource?> ReadFamilySourceAsync(Guid studentId, CardKey key, CancellationToken cancellationToken = default)
+    {
+        var item = await _notebookRepository.FindByKeyAsync(studentId, key, cancellationToken).ConfigureAwait(false);
+        return item is { Status: VocabNotebookItemStatus.Ready } ? item.FamilySource : null;
+    }
+
     public async Task<VocabularyPlanScopeEntry?> ResolveSubmissionCardAsync(
         Guid studentId, CardKey key, string submissionId, CancellationToken cancellationToken = default)
     {

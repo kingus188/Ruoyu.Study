@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using Ruoyu.Study.Student.Domain.Services;
+
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>Lexarbor 词书（字段与 Lexarbor VocabularyBookDto 一致，camelCase JSON）。</summary>
@@ -51,7 +54,9 @@ public sealed record LexarborLearningQuestionRequest(
     string MeaningId,
     string Mode,
     string? UnitId,
-    bool? SameEntryKind);
+    bool? SameEntryKind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    VocabQuestionRelation? Relation = null);
 
 /// <summary>Lexarbor 信封的内层数据容器（books / units 列表）。</summary>
 internal sealed record LexarborBookList(List<LexarborBook> Books);

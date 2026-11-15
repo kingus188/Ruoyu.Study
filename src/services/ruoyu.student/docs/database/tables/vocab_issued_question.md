@@ -22,8 +22,11 @@
 | meaning_id | TEXT | NOT NULL | 出题目标的 Lexarbor 词义 ID |
 | book_id | TEXT | NOT NULL | 出题时的词书 ID |
 | unit_id | TEXT | NULL | 出题时命中的单元（单元范围计划）；整书或复习题为 NULL |
-| direction | SMALLINT | NOT NULL | 方向：1=EnglishToChinese（英译中）、2=ChineseToEnglish（中译英）、3=FillLetters（填字母）, 7=PartOfSpeechChoice |
-| anchor_word / part_of_speech | TEXT | NULL | Required for direction 7 and null for the earlier types. The saved English clue and standardized target part-of-speech code. |
+| direction | SMALLINT | NOT NULL | 1=EnglishToChinese, 2=ChineseToEnglish, 3=FillLetters, 4=FormChoice, 5=RelationChoice, 6=FormFill, 7=PartOfSpeechChoice |
+| anchor_word | TEXT | NULL | Required source spelling in directions 5–7. |
+| part_of_speech | TEXT | NULL | Required standardized target part of speech in direction 7. |
+| relation_type | TEXT | NULL | Required relationship code in directions 4 and 6. Direction 5 stores codes as option text. |
+| family_source_word / family_source_relation_type / family_source_direction | TEXT | NULL | The optional Notebook source hint on New and Extra direction 1; all three fields are present together. |
 | prompt | TEXT | NOT NULL | 题干文本（英译中为单词，中译英为释义） |
 | options_snapshot | TEXT | NULL（选择题必填） | 选项快照 JSON：`[{optionId,text}]`，**不含对错标记与词库 wordId** |
 | correct_option_id | UUID | NULL（选择题必填） | 正确选项的不透明 ID；**只存于本表，不进入任何出题响应** |
@@ -47,7 +50,8 @@
 - 外键：非NULL `plan_id` → `vocab_plan(id)` ON DELETE CASCADE；删除其他计划不删除NULL题
 - CHECK `CK_vocab_issued_question_free_review`：`plan_id IS NOT NULL OR kind=2`，NULL只允许Review
 
-- CHECK `CK_vocab_issued_question_answer_shape`: directions 1, 2 and 7 use the options snapshot and correct option ID. Direction 3 uses the letter pattern and answer word. Direction 7 requires kind 2, a nonblank clue and a known part-of-speech code.
+- `CK_vocab_issued_question_answer_shape` requires an options snapshot and correct option ID for directions 1, 2, 4, 5 and 7. Directions 3 and 6 require a letter pattern and answer word. Directions 4–7 require Review and the clue fields listed above for their type.
+- `CK_vocab_issued_question_family_hint` allows the optional source hint on New and Extra direction 1 and requires a recognized relationship and direction when it is present.
 
 ## 业务规则
 
@@ -69,3 +73,5 @@
 - 填字母存储：`20261016000000_AddVocabularyFillLetters`；NULL选项读为空列表，正确选项ID可空。Direction 3 is issued when Lexarbor chooses it for a review ([ADR-0028](../../../../../../docs/adr/0028-lexarbor-selects-learning-question-types.md)); the received pattern and answer word are stored unchanged. 支持已保存模式复用、判分和发音门禁；真实作答统计与 Portal 消费已支持三题型。易错展示使用已保存的完整单词/释义，损坏快照按键回退并标记 snapshotIncomplete。升级与受控Down见[迁移](../migrations.md#填字母存储迁移与回退)。
 
 - Part-of-speech choice storage uses `20261114000000_AddVocabularyPartOfSpeechChoice`. Student startup repairs older stamped schemas with the same SQL. Down is guarded while any direction 7 snapshot exists.
+
+- Linked review storage uses `20261115010000_AddVocabularyLinkedReview`. It adds nullable clue and hint fields and extends the checks. See [Student deployment](../../development/Deployment.md#linked-word-family-review) for compatibility and rollback.

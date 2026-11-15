@@ -5,6 +5,7 @@ export type LearningStatusView = VocabularyWordView | 'errorProne'
 export type VocabularyStage = 'learning' | 'familiar' | 'mastered'
 
 export interface VocabularyWordMeaning {
+  latestLinkedQuestionType?: 'FormChoice' | 'RelationChoice' | 'FormFill'
   meaningKey: string
   meaning: string
   /** No usable question snapshot: `meaning` is the opaque key. */

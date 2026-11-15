@@ -40,12 +40,9 @@ function harness(fetcher, { english = true, view = 'mastered', student = 'studen
 async function render(state, view) {
   const filename = path.join(root, 'src/teacher_portal/frontend/src/components/VocabularyWordList.vue')
   const descriptor = compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor
-  const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'words' })
-  assert.deepEqual(template.errors, [])
-  const module = load(template.code, () => vue)
-  const labels = { learning: '学习中', familiar: '熟悉', mastered: '已掌握' }
-  return renderToString(vue.createSSRApp({ setup: () => ({ ...state, view, WORD_SEARCH_MAX: 50, STAGE_LABELS: labels, unit: view === 'mastered' ? '个词' : '个词义待复习',
-    itemKey: item => item.wordKey, overdueDays: () => 3, dueLabel: () => '逾期 3 天', formatDay: iso => iso.slice(5, 10) }), render: module.render }))
+  const script = compiler.compileScript(descriptor, { id: 'words', inlineTemplate: true })
+  const module = load(script.content, name => name === 'vue' ? vue : { useVocabularyWords: () => state, WORD_SEARCH_MAX: 50 })
+  return renderToString(vue.createSSRApp(module.default, { view, studentId: 'student-a' }))
 }
 
 test('first page requests the chosen view with an abort signal and renders every learned meaning', async () => {
@@ -56,6 +53,17 @@ test('first page requests the chosen view with an abort signal and renders every
   assert.equal(h.state.items.value.length, 30); assert.equal(h.state.total.value, 45); assert.equal(h.state.hasMore.value, true)
   const html = await render(h.state, 'mastered')
   for (const text of ['共 45 个词', 'Word0', 'n. 灯', 'adj. 轻的', '学习中', '复习 6 次', '已显示 30 / 45', '加载更多', '首次学习', '遗忘次数']) assert.ok(html.includes(text), text)
+  h.dispose()
+})
+
+test('meaning details show the latest linked question type', async () => {
+  const h = harness(url => {
+    const value = page(url)
+    value.items[0].meanings[0].latestLinkedQuestionType = 'RelationChoice'
+    return response(value)
+  })
+  await flush()
+  assert.match(await render(h.state, 'mastered'), /最近题型<\/dt><dd>关系辨认<\/dd>/)
   h.dispose()
 })
 

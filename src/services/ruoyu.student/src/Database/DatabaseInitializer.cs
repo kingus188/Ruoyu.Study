@@ -36,6 +36,7 @@ public static class DatabaseInitializer
             await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRejectionSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRevisionSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(VocabularyNotebookFamilySchema.Sql, cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(VocabularyLinkedReviewSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(TextbookListeningSchema.ViewSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(ListeningCalendarSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LegacyListeningCalendarSchema.Sql, cancellationToken);
