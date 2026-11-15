@@ -166,10 +166,19 @@ public sealed class VocabularyNotebookFamilyPostgresTests
                 Relation("adverb", "comparative", "outgoing", "quicker", ("meaning-c", "更快地")),
             ],
         };
+        var secondLookupStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lookupCount = 0;
         var catalog = new Mock<IVocabularyFamilyCatalog>(MockBehavior.Strict);
         catalog.Setup(client => client.LookupFamiliesAsync(It.Is<IReadOnlyList<string>>(ids => ids.Count > 0 && ids.Count <= 100),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<string> ids, CancellationToken _) => ids.ToDictionary(id => id, id => families.GetValueOrDefault(id) ?? []));
+            .Returns(async (IReadOnlyList<string> ids, CancellationToken token) =>
+            {
+                if (Interlocked.Increment(ref lookupCount) == 1)
+                    await secondLookupStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                else
+                    secondLookupStarted.TrySetResult();
+                return ids.ToDictionary(id => id, id => families.GetValueOrDefault(id) ?? []);
+            });
         catalog.Setup(client => client.GetFamilyAsync("happy-id", It.IsAny<CancellationToken>())).ReturnsAsync(families["happy-id"]);
 
         await using var context = fixture.Context();

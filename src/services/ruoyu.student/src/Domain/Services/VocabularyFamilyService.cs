@@ -7,6 +7,7 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
     IVocabularyFamilyCatalog catalog, VocabularyMemoryService memory, VocabularyNotebookService notebook, TimeProvider clock)
 {
     private const int MaxFamilyLookupItems = 100;
+    private const int MaxConcurrentFamilyLookups = 4;
 
     public async Task<VocabularyFamilySources> SourcesAsync(Guid studentId, VocabNotebookActor actor,
         string? query, int page, int size, CancellationToken cancellationToken)
@@ -22,13 +23,17 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
         var offset = (page - 1) * size;
         var total = 0;
         var result = new List<VocabularyFamilySourceSummary>(size);
-        foreach (var batch in source.Eligible.Chunk(MaxFamilyLookupItems))
+        foreach (var wave in source.Eligible.Chunk(MaxFamilyLookupItems).Chunk(MaxConcurrentFamilyLookups))
         {
-            var ids = batch.Select(word => word.WordId).Distinct(StringComparer.Ordinal).ToArray();
-            var families = await catalog.LookupFamiliesAsync(ids, cancellationToken).ConfigureAwait(false);
-            foreach (var word in batch)
+            var lookups = await Task.WhenAll(wave.Select(async batch =>
             {
-                var addable = families[word.WordId]
+                var ids = batch.Select(word => word.WordId).Distinct(StringComparer.Ordinal).ToArray();
+                var families = await catalog.LookupFamiliesAsync(ids, cancellationToken).ConfigureAwait(false);
+                return batch.Select(word => (Word: word, Relations: families[word.WordId]));
+            })).ConfigureAwait(false);
+            foreach (var (word, relations) in lookups.SelectMany(batch => batch))
+            {
+                var addable = relations
                     .Where(relation => relation.WordKey != word.Key && relation.Meanings.Any(meaning =>
                         availability.CanSelect(relation.WordKey, availability.FindItem(meaning))))
                     .Select(relation => relation.WordKey).Distinct(StringComparer.Ordinal).Count();
