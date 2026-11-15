@@ -43,6 +43,16 @@ async function exercise(base, direction, free) {
   const layer = page.locator('.study')
   const clue = layer.locator('.study-dir')
   await clue.waitFor()
+  if (!free) {
+    const readTypography = element => {
+      const { fontFamily, fontSize, fontWeight, fontVariantNumeric } = getComputedStyle(element)
+      return { fontFamily, fontSize, fontWeight, fontVariantNumeric }
+    }
+    const todayProgress = page.locator('.meter-label').filter({ hasText: '今日复习' }).locator('b')
+    const studyProgress = layer.locator('.study-progress-text b')
+    assert.equal(await studyProgress.textContent(), '0 / 1')
+    assert.deepEqual(await studyProgress.evaluate(readTypography), await todayProgress.evaluate(readTypography))
+  }
   const audio = layer.getByRole('button', { name: '播放英音' })
   assert.equal(await audio.count(), direction === 'RelationChoice' ? 1 : 0)
   const post = page.waitForRequest(request => /\/answer\?/.test(request.url()))
