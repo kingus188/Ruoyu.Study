@@ -104,6 +104,10 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         Original = entity.OriginalWord is null || entity.OriginalMeaning is null
             ? null
             : new VocabNotebookOriginal(entity.OriginalWord, entity.OriginalPartOfSpeech, entity.OriginalMeaning),
+        FamilySource = entity.FamilySourceWordKey is { } key && entity.FamilySourceWord is { } word
+            && entity.FamilySourceWordId is { } wordId && entity.FamilyRelationType is { } relation && entity.FamilyDirection is { } direction
+            ? new VocabNotebookFamilySource(key, word, wordId, relation, direction) : null,
+        FamilyOnly = entity.FamilyOnly,
         AddedBy = (VocabNotebookActorType)entity.AddedBy,
         AddedByTeacherId = entity.AddedByTeacherId,
         AddedAt = entity.AddedAt,
@@ -128,6 +132,12 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         entity.OriginalWord = item.Original?.Word;
         entity.OriginalPartOfSpeech = item.Original?.PartOfSpeech;
         entity.OriginalMeaning = item.Original?.Meaning;
+        entity.FamilySourceWordKey = item.FamilySource?.WordKey;
+        entity.FamilySourceWord = item.FamilySource?.Word;
+        entity.FamilySourceWordId = item.FamilySource?.WordId;
+        entity.FamilyRelationType = item.FamilySource?.RelationType;
+        entity.FamilyDirection = item.FamilySource?.Direction;
+        entity.FamilyOnly = item.FamilyOnly;
         entity.AddedBy = (short)item.AddedBy;
         entity.AddedByTeacherId = item.AddedByTeacherId;
         entity.AddedAt = item.AddedAt;

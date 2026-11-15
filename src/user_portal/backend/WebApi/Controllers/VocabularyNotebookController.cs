@@ -19,6 +19,37 @@ namespace WebApi.Controllers;
 public sealed class VocabularyNotebookController(
     StudentAuthorizationService authorization, StudentVocabularyProxyService proxy, VocabularyPhotoImportJobs imports) : ControllerBase
 {
+    [HttpGet("word-family/sources")]
+    public async Task<IActionResult> FamilySourcesAsync(string? q, int? page, int? size, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(ct);
+        if (denied != null) return denied;
+        var filters = VocabularyFamilyRequest.SourceFilters(q, page, size);
+        return filters is null ? Invalid() : StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Get,
+            $"students/{student}/word-family/sources?actor=student&{filters}", null, ct));
+    }
+
+    [HttpGet("word-family/candidates")]
+    public async Task<IActionResult> FamilyCandidatesAsync(string? wordKey, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(ct);
+        if (denied != null) return denied;
+        if (!VocabularyFamilyRequest.ValidWordKey(wordKey)) return Invalid();
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Get,
+            $"students/{student}/word-family/candidates?actor=student&wordKey={Uri.EscapeDataString(wordKey!)}", null, ct));
+    }
+
+    [HttpPost("word-family/items")]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<IActionResult> FamilyItemsAsync([FromBody] VocabularyFamilyRequest request, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(ct);
+        if (denied != null) return denied;
+        var body = request.ToBody(new JsonObject { ["type"] = "student" });
+        return body is null ? Invalid() : StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
+            $"students/{student}/word-family/items", body, ct));
+    }
+
     [HttpGet]
     public async Task<IActionResult> ListAsync(CancellationToken ct)
     {

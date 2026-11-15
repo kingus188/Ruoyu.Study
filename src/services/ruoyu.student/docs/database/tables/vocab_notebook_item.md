@@ -34,3 +34,9 @@
 - `CK_vocab_notebook_item_added_by`：学生加入无教师 ID，教师加入必须有教师 ID。
 - 唯一索引 `IX_vocab_notebook_item_student_id_word_key_meaning_key`。
 - 索引 `IX_vocab_notebook_item_student_id_added_at`（按加入先后取新词）。
+
+## Family source
+
+`20261115000000_AddVocabularyNotebookFamily` adds nullable text columns `family_source_word_key`, `family_source_word`, `family_source_word_id`, `family_relation_type` and `family_direction`. They are either all null or all populated on a Ready item with a non-self derivation. The direction is `incoming` or `outgoing`.
+
+`family_only` is a boolean with default false. It is true for words added solely through family expansion. A manually added meaning with an attached source remains false. A partial unique index on student ID and word key limits family-only additions to one entry per spelling. The ordinary item key is still student ID, word key and meaning key.

@@ -20,6 +20,37 @@ namespace TeacherWebApi.Controllers;
 public sealed class AdminVocabularyNotebookController(
     TeacherVocabularyAuthorization authorization, VocabularyNotebookProxyService notebook, VocabularyPhotoImportJobs imports) : ControllerBase
 {
+    [HttpGet("students/{studentId}/notebook/word-family/sources")]
+    public async Task<IActionResult> FamilySourcesAsync(string studentId, string? q, int? page, int? size, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        var filters = VocabularyFamilyRequest.SourceFilters(q, page, size);
+        return filters is null ? Invalid() : await notebook.SendAsync(HttpMethod.Get,
+            $"students/{student}/word-family/sources?actor=teacher&teacherId={TeacherId()}&{filters}", null, ct);
+    }
+
+    [HttpGet("students/{studentId}/notebook/word-family/candidates")]
+    public async Task<IActionResult> FamilyCandidatesAsync(string studentId, string? wordKey, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        if (!VocabularyFamilyRequest.ValidWordKey(wordKey)) return Invalid();
+        return await notebook.SendAsync(HttpMethod.Get,
+            $"students/{student}/word-family/candidates?actor=teacher&teacherId={TeacherId()}&wordKey={Uri.EscapeDataString(wordKey!)}", null, ct);
+    }
+
+    [HttpPost("students/{studentId}/notebook/word-family/items")]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<IActionResult> FamilyItemsAsync(string studentId, [FromBody] VocabularyFamilyRequest request, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        if (denied != null) return denied;
+        var body = request.ToBody(Actor());
+        return body is null ? Invalid() : await notebook.SendAsync(HttpMethod.Post,
+            $"students/{student}/word-family/items", body, ct);
+    }
+
     [HttpGet("students/{studentId}/notebook")]
     public async Task<IActionResult> ListAsync(string studentId, CancellationToken ct)
     {

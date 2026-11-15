@@ -1,0 +1,105 @@
+// Built portals with loopback fixtures. No real students, catalog data or credentials.
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const path = require('node:path')
+const { chromium } = require('playwright')
+const { server: teacherFixture, students } = require('./teacher-daily-roster-fixture.cjs')
+
+const root = path.resolve(__dirname, '../..')
+const studentId = '11111111-1111-1111-1111-111111111111'
+const word = { wordKey: 'happy', word: 'happy', addableCount: 1 }
+const existing = { id: 'existing', wordKey: 'happiness', meaningKey: '幸福', word: 'happiness', meaning: '幸福',
+  status: 'ready', addedBy: 'student', addedAt: '2026-10-11T00:00:00Z', learned: false }
+let browser, fixture
+async function main() {
+  fixture = spawn(process.execPath, ['tests/frontend/vocabulary-fixture.cjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
+  const base = await new Promise((resolve, reject) => {
+    fixture.stdout.on('data', chunk => {
+      const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/)
+      if (match) resolve(match[0])
+    })
+    fixture.once('exit', code => reject(new Error(`Fixture exited ${code}`)))
+  })
+  browser = await chromium.launch({ headless: true })
+  await exercise(base)
+  await new Promise(resolve => teacherFixture.listen(0, '127.0.0.1', resolve))
+  await exercise(`http://127.0.0.1:${teacherFixture.address().port}/teacher/`, true)
+}
+
+async function exercise(base, teacher = false) {
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })
+  const errors = []
+  const requests = []
+  let linked = false
+  page.on('pageerror', error => errors.push(error.message))
+  if (!teacher) await page.addInitScript(id => {
+    const token = `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 }))}.fixture`
+    const students = [{ id, name: 'Family learner', isDefault: true }]
+    localStorage.setItem('authToken', token)
+    localStorage.setItem('userData', JSON.stringify({ userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true }))
+    localStorage.setItem('lastSelectedStudentId', id)
+  }, studentId)
+  const notebookPath = teacher ? `/api/admin/vocabulary/students/${students[0].id}/notebook` : '/api/vocabulary/notebook'
+  await page.route(`**${notebookPath}**`, async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (!teacher) assert.equal(url.searchParams.get('studentId'), studentId)
+    requests.push(url.pathname)
+    const last = url.pathname.split('/').at(-1)
+    let data
+    if (last === 'sources') data = { page: 1, size: 20, total: 1, items: [word] }
+    else if (last === 'candidates') {
+      assert.equal(url.searchParams.get('wordKey'), 'happy')
+      data = {
+        derivedWords: [{ relationId: 'noun-link', word: 'happiness', wordKey: 'happiness', type: 'derived_noun', direction: 'outgoing',
+          status: 'in-notebook', meanings: [
+            { meaningId: 'meaning-a', partOfSpeech: 'n.', meaning: '幸福', bookName: 'Test', inNotebook: true, canSelect: !linked },
+            { meaningId: 'meaning-b', partOfSpeech: 'n.', meaning: '快乐', bookName: 'Test', inNotebook: false, canSelect: !linked },
+          ] }],
+        wordForms: [{ relationId: 'form', word: 'happier', wordKey: 'happier', type: 'comparative', direction: 'outgoing', meanings: [] }],
+      }
+    } else if (last === 'items') {
+      assert.deepEqual(request.postDataJSON(), { sourceWordKey: 'happy', items: [{ relationId: 'noun-link', meaningId: 'meaning-a' }] })
+      linked = true
+      data = { items: [{ relationId: 'noun-link', meaningId: 'meaning-a', status: 'linked' }] }
+    } else if (last === 'photo') data = null
+    else data = { items: [{ ...existing, familySource: linked ? { word: 'happy', relationType: 'derived_noun', direction: 'outgoing' } : null }] }
+    await route.fulfill({ json: { success: true, data } })
+  })
+
+  await page.goto(base)
+  if (teacher) {
+    await page.locator('.login-landing-btn').click()
+    await page.getByLabel('账号', { exact: true }).fill('fixture-account')
+    await page.getByLabel('密码', { exact: true }).fill('fixture-password')
+    await page.locator('button[type=submit]').click()
+  }
+  await page.getByRole('button', { name: '日常', exact: true }).first().click()
+  const area = teacher ? page.locator('.vocab-settings-drawer') : page
+  if (teacher) await page.locator('.rr').filter({ hasText: students[0].name }).getByRole('button', { name: '管理', exact: true }).click()
+  await area.getByRole('tab', { name: '生词本', exact: true }).click()
+  const wordList = area.getByRole('list', { name: '生词本里的词' })
+  await wordList.getByText('happiness').waitFor()
+  assert.equal(requests.some(request => request.endsWith('/sources')), false)
+  await page.getByRole('button', { name: '从已学的词拓展' }).click()
+  await page.getByRole('button', { name: /happy.*个可加/ }).click()
+  await page.getByText('happier', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('checkbox', { name: /happier/ }).count(), 0)
+  await page.getByRole('checkbox', { name: /happiness/ }).check()
+  assert.equal(await page.getByRole('button', { name: '确认 1 个' }).isDisabled(), true)
+  await page.getByRole('combobox', { name: 'happiness 的释义' }).selectOption('meaning-a')
+  await page.getByRole('button', { name: '确认 1 个' }).click()
+  await page.getByText('已记录 1 个词的来源').waitFor()
+  await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
+  assert.equal(await wordList.getByRole('listitem').count(), 1)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  assert.deepEqual(errors, [])
+  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook: mobile confirmation, source annotation and readonly inflection passed.`)
+  await page.close()
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
+  if (browser) await browser.close()
+  if (fixture) fixture.kill('SIGTERM')
+  if (teacherFixture.listening) teacherFixture.close()
+})

@@ -54,6 +54,24 @@ public class VocabNotebookItemEntity
     [Column("original_meaning")]
     public string? OriginalMeaning { get; set; }
 
+    [Column("family_source_word_key")]
+    public string? FamilySourceWordKey { get; set; }
+
+    [Column("family_source_word")]
+    public string? FamilySourceWord { get; set; }
+
+    [Column("family_source_word_id")]
+    public string? FamilySourceWordId { get; set; }
+
+    [Column("family_relation_type")]
+    public string? FamilyRelationType { get; set; }
+
+    [Column("family_direction")]
+    public string? FamilyDirection { get; set; }
+
+    [Column("family_only")]
+    public bool FamilyOnly { get; set; }
+
     [Column("added_by")]
     public short AddedBy { get; set; }
 

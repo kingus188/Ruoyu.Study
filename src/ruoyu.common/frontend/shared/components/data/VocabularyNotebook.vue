@@ -14,6 +14,10 @@
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">搜索</button>
         <label class="photo-button" :class="{ disabled: photoLocked }">{{ uploading ? '上传中…' : photoBusy ? '识别中…' : '拍照导入' }}<input type="file" accept="image/jpeg,image/png" :disabled="photoLocked" aria-label="拍照导入单词表" @change="pickPhoto" /></label>
       </form>
+      <div class="actions">
+        <button type="button" :aria-expanded="familyOpen" @click="familyOpen = !familyOpen">从已学的词拓展</button>
+      </div>
+      <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @changed="load" />
       <p v-if="!searched && !searching && !searchError && !photo && !uploading && !photoError" class="hint">词库里没有的词，可以自己填写释义。照片里只有英文单词或短语也能导入。</p>
       <div v-if="photoBusy" class="photo-feedback">
         <span class="global-spinner" aria-hidden="true"></span>
@@ -101,7 +105,7 @@
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
       <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
         <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
-          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template></span>
+          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-if="item.familySource" class="revision">来自 <span lang="en">{{ item.familySource.word }}</span> · {{ familyRelationLabel(item.familySource.relationType, item.familySource.direction) }}</small></span>
           <span class="badges">
             <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
             <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
@@ -131,11 +135,14 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import VocabularyWordFamily from './VocabularyWordFamily.vue'
+import { familyRelationLabel } from './vocabularyFamily'
 
 // A rejected item stays listed with Lexarbor's reason (reviewComment, null when none was given) and is not learned.
 // A revised item (review approved it with changed text) carries original, what was entered, and the note in reviewComment.
 interface Original { word: string; partOfSpeech: string | null; meaning: string }
-interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+interface FamilySource { word: string; relationType: string; direction: string }
+interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; familySource?: FamilySource | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
 interface Match { wordId: string; word: string; wordKey: string; phoneticUk: string | null; phoneticUs: string | null; bookId: string; bookName: string; meaningId: string; partOfSpeech: string | null; meaning: string; meaningKey: string }
 
 // Photo import preview (ADR-0027): Lexarbor's existing meanings come first; a new word is submitted for review.
@@ -150,6 +157,7 @@ interface CandidateRow { key: number; checked: boolean; word: string; recognized
 const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response>; teacher?: boolean }>()
 
 const items = ref<Item[]>([]), matches = ref<Match[]>([])
+const familyOpen = ref(false)
 const ready = ref(false), loading = ref(false), saving = ref(false), searching = ref(false), searched = ref(false), showSubmit = ref(false)
 const error = ref(''), searchError = ref(''), notice = ref(''), keyword = ref(''), searchedKeyword = ref('')
 const draft = reactive({ word: '', partOfSpeech: '', meaning: '' })
@@ -434,6 +442,7 @@ let active = true
 let photoScope = 0
 watch(() => props.studentId, () => {
   const scope = ++photoScope
+  familyOpen.value = false
   items.value = []; matches.value = []; ready.value = false; searched.value = false; showSubmit.value = false; editing.value = ''; editError.value = ''
   keyword.value = ''; notice.value = ''; searchError.value = ''
   searchRequest?.abort()

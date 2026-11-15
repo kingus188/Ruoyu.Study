@@ -58,7 +58,7 @@ public sealed class VocabularyNotebookHttpEndpointTests
         var items = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("items")
             .EnumerateArray().ToDictionary(item => item.GetProperty("word").GetString()!);
         Assert.Equal(
-            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "familySource", "addedBy", "addedByTeacherId", "addedAt", "learned" },
             items["qwzx"].EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal(("rejected", "不是英文单词", "teacher", teacher.ToString()),
             (items["qwzx"].GetProperty("status").GetString(), items["qwzx"].GetProperty("reviewComment").GetString(),
@@ -153,7 +153,7 @@ public sealed class VocabularyNotebookHttpEndpointTests
                 sent.RootElement.GetProperty("partOfSpeech").GetString(), sent.RootElement.GetProperty("meaning").GetString()));
         var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
         Assert.Equal(
-            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "familySource", "addedBy", "addedByTeacherId", "addedAt", "learned" },
             data.EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal((rejected.Id.ToString(), "pending", JsonValueKind.Null, "teacher", "2026-11-01T01:00:00+00:00"),
             (data.GetProperty("id").GetString(), data.GetProperty("status").GetString(), data.GetProperty("reviewComment").ValueKind,

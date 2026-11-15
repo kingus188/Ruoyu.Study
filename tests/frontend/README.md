@@ -332,3 +332,11 @@ From the repository root run `node --test tests/frontend/admin-console-session.t
 `node --test tests/frontend/login-quote.test.cjs` executes the shared `utils/loginQuote.ts`: the anonymous no-store read of one random line, the default kept on any failure, and the line break after the first full-width comma.
 
 Homework assignment attachment/edit/delete checks: `node --test tests/frontend/homework-assignment-attachments.test.cjs`. Covers draft retention, multiple uploads, permissions, submission/delete conflicts and stale responses.
+
+## Word-family notebook
+
+After building both portals, run `node tests/frontend/vocabulary-word-family.browser.cjs`
+with the existing Playwright runtime on `NODE_PATH`. The student page and teacher
+drawer use synthetic notebook and family responses at 375 px to verify explicit
+confirmation of a selected meaning, the source label on an existing item, and
+read-only word forms.

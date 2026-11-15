@@ -11,7 +11,7 @@ namespace Ruoyu.Study.Student.Service;
 /// 学生生词本 HTTP 端点（ADR-0027）。受信任内部调用（ADR-0002/ADR-0019）：studentId 与
 /// actor（student / teacher+teacherId）由 Portal 在请求边界校验身份与管辖关系后注入。
 /// </summary>
-public static class VocabularyNotebookHttpEndpoints
+public static partial class VocabularyNotebookHttpEndpoints
 {
     public static IEndpointRouteBuilder MapVocabularyNotebookHttpEndpoints(this IEndpointRouteBuilder app)
     {
@@ -181,6 +181,9 @@ public static class VocabularyNotebookHttpEndpoints
         // The revised mark: what was entered before review changed the text; null on other items.
         original = entry.Item.Original is { } original
             ? new { original.Word, original.PartOfSpeech, original.Meaning }
+            : null,
+        familySource = entry.Item.FamilySource is { } family
+            ? new { family.Word, family.RelationType, family.Direction }
             : null,
         addedBy = entry.Item.AddedBy == VocabNotebookActorType.Teacher ? "teacher" : "student",
         entry.Item.AddedByTeacherId,

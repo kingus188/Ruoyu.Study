@@ -55,3 +55,9 @@ The import lives in the accepting portal API process. Use a single API instance 
 ## 验证
 
 `tests/frontend/vocabulary-notebook.test.cjs` covers both portals, including notebook actions, rejection and revision notices, recognition feedback, cancellation and retry, and batch confirmation with spelling-only or incomplete entries. BFF boundary checks are in `src/user_portal/backend/Tests/VocabularyNotebookBoundaryTests.cs`.
+
+## Word-family expansion
+
+The Notebook entry 从已学的词拓展 shows a paged source list and each selected word's related meanings. The user checks and confirms the meanings to add. Other word forms are listed for reference. Existing entries can show a family source.
+
+`GET word-family/sources`, `GET word-family/candidates` and `POST word-family/items` live under the existing Notebook route. The student must own the selected student record. Familiar and mastered words are eligible. The portal verifies access and injects the actor before forwarding the request. See the [Student contract](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md#word-family-expansion) for payloads and status codes.

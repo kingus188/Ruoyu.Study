@@ -143,3 +143,7 @@ This supersedes anonymous catalog access in ADR-0019 and the original submission
 - Lexarbor 不可用时 503 且无状态变化。
 - Photo import, for a student and for a teacher: the model extracts printed entries, splits definitions and marks spelling corrections. A matching catalog sense is preselected, a word without a clear match needs a choice, and a missing word can be submitted with the printed definition. Confirmation adds only selected candidates as the verified actor, with a result for each row. Test that recognition and confirmation continue after the calling client disconnects, that a subsequent client can read the result, and that unauthorized requests cannot read or mutate it. Dependency failures must be visible and the original photo is never archived.
 - Learning waits for approval: a pending item is neither a new word nor scheduled, by any adding route; it becomes a new word when approved (or at once when approved immediately); a card learned from a pending item before the change pauses and resumes on approval; a rejected item follows the rejection rule.
+
+## Word-family notebook entries
+
+[ADR-0032](./0032-vocabulary-notebook-word-family.md) adds family expansion and defines the order for planning a new daily roster or extra batch. Manual notebook additions take priority, followed by capped family-only additions and the Plan Scope. An existing notebook entry can acquire a family source while keeping its manual priority.

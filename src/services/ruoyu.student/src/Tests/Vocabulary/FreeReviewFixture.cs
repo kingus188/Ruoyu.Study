@@ -169,13 +169,13 @@ internal sealed class FreeReviewFixture : IAsyncDisposable
     private static string Address(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
 
     internal VocabularyMemoryService Memory(StudentDbContext context, IUnitOfWork? unit = null) => new(new MemoryCardRepository(context), new MemoryReviewLogRepository(context), unit ?? new UnitOfWork(context), Options.Create(new VocabularyFsrsOptions()));
-    internal VocabularyLearningService Service(StudentDbContext context, IUnitOfWork? unit = null)
+    internal VocabularyLearningService Service(StudentDbContext context, IUnitOfWork? unit = null, IVocabularyNotebookSource? notebookSource = null)
     {
         unit ??= new UnitOfWork(context);
         return new(new StudentProfileRepository(context), new VocabPlanRepository(context), new VocabPlanDayRepository(context),
             new VocabIssuedQuestionRepository(context), new VocabAttemptRepository(context), new MemoryCardRepository(context), Memory(context, unit),
             new VocabularyPlanService(new VocabPlanRepository(context), new VocabPlanChangeRepository(context), new VocabPlanDayRepository(context), new EmptyScope(ScopeEntries), unit),
-            new EmptyScope(ScopeEntries), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions));
+            new EmptyScope(ScopeEntries), _generator ?? new UnusedGenerator(), unit, Options.Create(LearningOptions), notebookSource: notebookSource);
     }
 
     internal async Task SeedStudentAsync(Guid id)

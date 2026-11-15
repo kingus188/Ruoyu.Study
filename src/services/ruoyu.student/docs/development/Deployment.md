@@ -380,3 +380,9 @@ database migration is required.
 With `Enabled=true`, a missing or invalid StructaDoc address or key, or an incomplete model, stops Student at startup with the key name. A preview can take up to the StructaDoc budget (150 s) plus two model calls (60 s each), so the portals forward this route with a 300-second timeout, and the User Portal and Teacher Portal nginx configurations give it its own 300-second location. Roll back by setting `VOCAB_PHOTO_IMPORT_ENABLED=false` and restarting Student; nothing is stored, so there is nothing to clean up.
 
 Smoke check after enabling: upload a non-sensitive printed word list (a table and a plain-line layout) from a test student's notebook. Expect candidates with existing meanings preselected, corrected spellings marked, and nothing added until confirmed; StructaDoc's administration page shows no new document.
+
+## Word-family notebook
+
+Deploy Lexarbor with the [family lookup routes](https://github.com/philfanzhou/Lexarbor/blob/3a2ba67/docs/api/VocabularyFamilies.md) and configure Student's `catalog` API key. If upgrading to a provider that produces part-of-speech questions, follow the client-first order above. Enable the new Notebook entry by deploying compatible Student and Portal builds.
+
+Student startup adds the family columns and partial index. Old entries have a null source and manual priority. Once any source has been recorded, the migration rejects Down so the stored links are retained. Verify family candidates and select a meaning on a test student after the catalog, Student and Portals have been upgraded.

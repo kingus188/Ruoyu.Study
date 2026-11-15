@@ -57,6 +57,10 @@ public sealed class VocabNotebookItemModel
     /// <summary>The text entered before review changed it (the revised mark); null on items that were not revised.</summary>
     public VocabNotebookOriginal? Original { get; set; }
 
+    public VocabNotebookFamilySource? FamilySource { get; set; }
+
+    public bool FamilyOnly { get; set; }
+
     public VocabNotebookActorType AddedBy { get; set; }
     public Guid? AddedByTeacherId { get; set; }
     public DateTimeOffset AddedAt { get; set; }
@@ -67,6 +71,8 @@ public sealed class VocabNotebookItemModel
 
 /// <summary>What the student or teacher entered for a submission that review approved with changed text.</summary>
 public sealed record VocabNotebookOriginal(string Word, string? PartOfSpeech, string Meaning);
+
+public sealed record VocabNotebookFamilySource(string WordKey, string Word, string WordId, string RelationType, string Direction);
 
 /// <summary>An item as a reader sees it: Learned means the student already holds a memory card for it.</summary>
 public sealed record VocabNotebookEntry(VocabNotebookItemModel Item, bool Learned);

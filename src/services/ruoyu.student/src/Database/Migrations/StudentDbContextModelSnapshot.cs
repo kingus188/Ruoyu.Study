@@ -814,6 +814,32 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("book_id");
 
+                    b.Property<string>("FamilyDirection")
+                        .HasColumnType("text")
+                        .HasColumnName("family_direction");
+
+                    b.Property<bool>("FamilyOnly")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("family_only");
+
+                    b.Property<string>("FamilyRelationType")
+                        .HasColumnType("text")
+                        .HasColumnName("family_relation_type");
+
+                    b.Property<string>("FamilySourceWord")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_word");
+
+                    b.Property<string>("FamilySourceWordId")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_word_id");
+
+                    b.Property<string>("FamilySourceWordKey")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_word_key");
+
                     b.Property<string>("Meaning")
                         .IsRequired()
                         .HasColumnType("text")
@@ -882,12 +908,19 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                     b.HasIndex("StudentId", "AddedAt");
 
+                    b.HasIndex("StudentId", "WordKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_vocab_notebook_item_family_word")
+                        .HasFilter("family_only");
+
                     b.HasIndex("StudentId", "WordKey", "MeaningKey")
                         .IsUnique();
 
                     b.ToTable("vocab_notebook_item", null, t =>
                         {
                             t.HasCheckConstraint("CK_vocab_notebook_item_added_by", "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_vocab_notebook_item_family", "(family_source_word_key IS NULL AND family_source_word IS NULL AND family_source_word_id IS NULL AND family_relation_type IS NULL AND family_direction IS NULL AND NOT family_only) OR (status = 1 AND family_source_word_key IS NOT NULL AND btrim(family_source_word_key) <> '' AND family_source_word_key <> word_key AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_word_id IS NOT NULL AND btrim(family_source_word_id) <> '' AND family_relation_type IS NOT NULL AND family_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb') AND family_direction IS NOT NULL AND family_direction IN ('incoming','outgoing'))");
 
                             t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status IN (2, 3) AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
 

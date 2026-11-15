@@ -63,11 +63,15 @@ internal static class WordListTestSupport
     {
         public HttpClient Client => client;
 
-        public static async Task<ApiHost> CreateAsync(Action<IServiceCollection> register)
+        public static async Task<ApiHost> CreateAsync(Action<IServiceCollection> register, Action<WebApplication>? map = null)
         {
             var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
-            register(builder.Services); var app = builder.Build(); app.MapVocabularyWordListHttpEndpoints(); await app.StartAsync();
+            register(builder.Services);
+            var app = builder.Build();
+            if (map is null) app.MapVocabularyWordListHttpEndpoints();
+            else map(app);
+            await app.StartAsync();
             var feature = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()
                 ?? throw new InvalidOperationException("Addresses are unavailable.");
             return new(app, new HttpClient { BaseAddress = new Uri(feature.Addresses.Single()), Timeout = TimeSpan.FromSeconds(10) });

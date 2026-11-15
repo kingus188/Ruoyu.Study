@@ -65,6 +65,8 @@ public sealed class VocabularyNotebookProxyService(HttpClient client, IHttpClien
                 var message = (status, text) switch
                 {
                     (400, "VOCAB_NOTEBOOK_INVALID") => "单词或释义为空或过长",
+                    (400, "VOCAB_FAMILY_INVALID") => "词族请求无效",
+                    (403, "VOCAB_FAMILY_SOURCE_FORBIDDEN") => "这个词暂时不能用来拓展",
                     (404, "VOCAB_NOTEBOOK_ITEM_NOT_FOUND") => "生词本里没有这个词",
                     (404, "VOCAB_NOTEBOOK_MEANING_NOT_FOUND") => "这条释义已不在词库中，请重新搜索",
                     (404, "VOCAB_STUDENT_NOT_FOUND") => "学生不存在",
