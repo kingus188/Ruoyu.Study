@@ -228,6 +228,7 @@ public class StudentDbContext : DbContext
             entity.ToTable("vocab_notebook_item", table =>
             {
                 table.HasCheckConstraint("CK_vocab_notebook_item_family", VocabularyLinkedReviewSchema.NotebookLink);
+                table.HasCheckConstraint("CK_vocab_notebook_item_family_meaning_pair", VocabularyLinkedReviewSchema.NotebookMeaningPair);
                 table.HasCheckConstraint("CK_vocab_notebook_item_location", VocabularyNotebookRejectionSchema.Location);
                 table.HasCheckConstraint("CK_vocab_notebook_item_review_comment", VocabularyNotebookRevisionSchema.ReviewComment);
                 table.HasCheckConstraint("CK_vocab_notebook_item_original", VocabularyNotebookRevisionSchema.Original);

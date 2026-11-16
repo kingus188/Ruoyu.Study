@@ -669,26 +669,13 @@ public sealed partial class VocabularyLearningService
 
         var mode = kind == VocabQuestionKind.Review && cardState == MemoryCardState.Review
             ? VocabGenerationMode.Review : VocabGenerationMode.New;
-        var source = _notebookSource is null ? null : await _notebookSource.ReadFamilySourceAsync(studentId,
+        var family = _notebookSource is null ? null : await _notebookSource.ReadVerifiedFamilyAsync(studentId,
             new CardKey(entry.NormalizedWord, entry.MeaningKey), cancellationToken).ConfigureAwait(false);
-        var relation = kind == VocabQuestionKind.Review && source is { Direction: "outgoing" }
-            ? new VocabQuestionRelation(source.WordId, source.RelationType)
-            : null;
-        var spec = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, unitId, mode,
-            mode == VocabGenerationMode.Review ? relation : null);
-        var generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
-        if (generated is null && unitId is not null)
-        {
-            // 单元 404/422 → 去掉 unitId 用整书重试一次。
-            spec = spec with { UnitId = null };
-            generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
-        }
+        var (spec, generated) = await TryModeAsync(mode, unitId).ConfigureAwait(false);
         if (generated is null && kind == VocabQuestionKind.Review && mode == VocabGenerationMode.New)
         {
             // No choice question (for example no distractors): keep the card reviewable in review mode.
-            mode = VocabGenerationMode.Review;
-            spec = spec with { Mode = mode, Relation = relation };
-            generated = await _questionGenerator.CreateAsync(spec, cancellationToken).ConfigureAwait(false);
+            (spec, generated) = await TryModeAsync(VocabGenerationMode.Review, spec.UnitId).ConfigureAwait(false);
         }
 
         if (generated is null)
@@ -701,8 +688,51 @@ public sealed partial class VocabularyLearningService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        var source = family is { } saved && IsTarget(saved.Location, spec) ? saved.Source : null;
+        if (bookId != spec.BookId || entry.WordId != spec.WordId || entry.MeaningId != spec.MeaningId)
+        {
+            bookId = spec.BookId;
+            entry = entry with { WordId = spec.WordId, MeaningId = spec.MeaningId };
+            unitId = spec.UnitId;
+        }
         return BuildIssuedQuestion(studentId, planId, bookId, kind, entry, unitId, spec, generated, source, now);
+
+        async Task<(VocabQuestionSpec Request, VocabGeneratedQuestion? Question)> TryModeAsync(
+            VocabGenerationMode attempt, string? attemptUnitId)
+        {
+            var request = new VocabQuestionSpec(entry.WordId, bookId, entry.MeaningId, attemptUnitId, attempt);
+            if (kind == VocabQuestionKind.Review && attempt == VocabGenerationMode.Review
+                && family is { Source.Direction: "outgoing" } verified)
+            {
+                var relation = new VocabQuestionRelation(verified.Source.WordId, verified.Source.RelationType,
+                    verified.Source.RelationId, verified.Source.MeaningId);
+                if (IsTarget(verified.Location, request))
+                {
+                    request = request with { Relation = relation };
+                }
+                else
+                {
+                    var linkedRequest = request with
+                    {
+                        WordId = verified.Location.Entry.WordId, BookId = verified.Location.BookId,
+                        MeaningId = verified.Location.Entry.MeaningId, UnitId = null, Relation = relation
+                    };
+                    var linked = await _questionGenerator.CreateAsync(linkedRequest, cancellationToken).ConfigureAwait(false);
+                    if (linked is not null) return (linkedRequest, linked);
+                }
+            }
+            var question = await _questionGenerator.CreateAsync(request, cancellationToken).ConfigureAwait(false);
+            if (question is null && request.UnitId is not null)
+            {
+                request = request with { UnitId = null };
+                question = await _questionGenerator.CreateAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            return (request, question);
+        }
     }
+
+    private static bool IsTarget(VocabularyPlanScopeEntry location, VocabQuestionSpec request) =>
+        location.BookId == request.BookId && location.Entry.WordId == request.WordId && location.Entry.MeaningId == request.MeaningId;
 
     private VocabIssuedQuestionModel BuildIssuedQuestion(
         Guid studentId,

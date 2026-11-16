@@ -69,6 +69,15 @@ public class VocabNotebookItemEntity
     [Column("family_direction")]
     public string? FamilyDirection { get; set; }
 
+    [Column("family_relation_id")]
+    public string? FamilyRelationId { get; set; }
+
+    [Column("family_source_meaning_id")]
+    public string? FamilySourceMeaningId { get; set; }
+
+    [Column("family_source_book_id")]
+    public string? FamilySourceBookId { get; set; }
+
     [Column("family_only")]
     public bool FamilyOnly { get; set; }
 

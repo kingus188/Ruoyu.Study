@@ -95,7 +95,7 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
                 var item = NewItem(studentId, actor, meaning.WordKey, meaning.MeaningKey, meaning.Word, meaning.PartOfSpeech, meaning.Meaning);
                 Locate(item, meaning.BookId, meaning.WordId, meaning.MeaningId);
                 var existing = await _notebookRepository.FindByKeyAsync(studentId, item.Key, cancellationToken).ConfigureAwait(false);
-                if (existing?.FamilySource is not null)
+                if (existing?.FamilySource is { } prior && (prior.HasMeaningPair || !source.HasMeaningPair))
                     return "in-notebook";
 
                 item.FamilySource = source;
@@ -238,10 +238,12 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         return items.Where(item => item.Status == VocabNotebookItemStatus.Pending).Select(item => item.Key).ToHashSet();
     }
 
-    public async Task<VocabNotebookFamilySource?> ReadFamilySourceAsync(Guid studentId, CardKey key, CancellationToken cancellationToken = default)
+    public async Task<(VocabularyPlanScopeEntry Location, VocabNotebookFamilySource Source)?> ReadVerifiedFamilyAsync(
+        Guid studentId, CardKey key, CancellationToken cancellationToken)
     {
         var item = await _notebookRepository.FindByKeyAsync(studentId, key, cancellationToken).ConfigureAwait(false);
-        return item is { Status: VocabNotebookItemStatus.Ready } ? item.FamilySource : null;
+        return item is { Status: VocabNotebookItemStatus.Ready, FamilySource: { HasMeaningPair: true } source }
+            ? (Location(item), source) : null;
     }
 
     public async Task<VocabularyPlanScopeEntry?> ResolveSubmissionCardAsync(
@@ -375,9 +377,19 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
             changed = true;
         }
 
-        if (item.FamilySource is { } familySource && existing.FamilySource is null)
+        if (item.FamilySource is { } familySource
+            && (existing.FamilySource is null || familySource.HasMeaningPair && !existing.FamilySource.HasMeaningPair))
         {
             existing.FamilySource = familySource;
+            if (familySource.HasMeaningPair)
+            {
+                existing.BookId = item.BookId;
+                existing.WordId = item.WordId;
+                existing.MeaningId = item.MeaningId;
+                existing.Word = item.Word;
+                existing.PartOfSpeech = item.PartOfSpeech;
+                existing.Meaning = item.Meaning;
+            }
             changed = true;
         }
 

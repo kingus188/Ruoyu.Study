@@ -2,6 +2,13 @@ namespace Ruoyu.Study.Student.Database;
 
 internal static class VocabularyLinkedReviewSchema
 {
+    internal const string NotebookMeaningPair = """
+        (family_relation_id IS NULL AND family_source_meaning_id IS NULL AND family_source_book_id IS NULL)
+        OR (family_source_word_id IS NOT NULL AND family_relation_id IS NOT NULL AND btrim(family_relation_id) <> ''
+            AND family_source_meaning_id IS NOT NULL AND btrim(family_source_meaning_id) <> ''
+            AND family_source_book_id IS NOT NULL AND btrim(family_source_book_id) <> '')
+        """;
+
     internal const string Inflections = "'past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative'";
     internal const string RelationTypes = "'derived_noun','derived_verb','derived_adjective','derived_adverb'," + Inflections;
     internal static readonly string NotebookLink = VocabularyNotebookFamilySchema.Link.Replace(

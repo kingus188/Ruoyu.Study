@@ -48,7 +48,11 @@ public sealed record VocabQuestionSpec(
     VocabGenerationMode Mode,
     VocabQuestionRelation? Relation = null);
 
-public sealed record VocabQuestionRelation(string SourceWordId, string Type);
+public sealed record VocabQuestionRelation(string SourceWordId, string Type,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? RelationId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? SourceMeaningId = null);
 
 /// <summary>
 /// A validated provider question. Choice directions carry four options with exactly one

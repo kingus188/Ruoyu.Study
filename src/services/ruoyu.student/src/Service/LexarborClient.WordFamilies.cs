@@ -55,16 +55,34 @@ public sealed partial class LexarborClient : IVocabularyFamilyCatalog
                 return new VocabCatalogMeaning(word.WordId!, word.Word!, word.NormalizedWord!, null, null, meaning.BookId,
                     meaning.BookName, meaning.MeaningId, meaning.PartOfSpeech, meaning.Meaning, meaning.MeaningKey);
             }).ToArray();
-            relations.Add(new(id, item.Type!, item.Direction, item.UsageNote, word.Word, word.NormalizedWord, meanings,
-                item.SourceMeaningId, item.TargetMeaningId));
+            var otherMeanings = meanings.Select(meaning => new VocabularyCatalogReference(meaning.WordId, meaning.BookId, meaning.MeaningId)).ToHashSet();
+            var pairs = new List<VocabularyFamilyMeaningPair>();
+            foreach (var pair in item.MeaningPairs ?? [])
+            {
+                if (pair?.Source is not { } source || pair.Target is not { } target
+                    || !ValidReference(source) || !ValidReference(target))
+                    throw new VocabCatalogUnavailableException();
+                var outgoing = item.Direction == "outgoing";
+                if ((outgoing ? source : target).WordId != wordId || !otherMeanings.Contains(outgoing ? target : source))
+                    throw new VocabCatalogUnavailableException();
+                pairs.Add(new(source, target));
+            }
+            relations.Add(new(id, item.Type!, item.Direction, item.UsageNote, word.Word, word.NormalizedWord, meanings, pairs)
+            {
+                QueryWordId = wordId
+            });
         }
         return relations;
     }
 
+    private static bool ValidReference(VocabularyCatalogReference reference) =>
+        !string.IsNullOrWhiteSpace(reference.WordId) && !string.IsNullOrWhiteSpace(reference.BookId)
+        && !string.IsNullOrWhiteSpace(reference.MeaningId);
+
     private sealed record FamilyBatch(List<FamilyResult?>? Items);
     private sealed record FamilyResult(string? WordId, bool? Found, List<FamilyRelation?>? Items);
     private sealed record FamilyRelation(string? RelationId, string? Type, string? Direction, string? UsageNote,
-        FamilyWord? Word, List<FamilyMeaning?>? Meanings, string? SourceMeaningId, string? TargetMeaningId);
+        FamilyWord? Word, List<FamilyMeaning?>? Meanings, List<VocabularyFamilyMeaningPair?>? MeaningPairs);
     private sealed record FamilyWord(string? WordId, string? Word, string? NormalizedWord);
     private sealed record FamilyMeaning(string? BookId, string? BookName, string? MeaningId, string? PartOfSpeech,
         string? Meaning, string? MeaningKey);

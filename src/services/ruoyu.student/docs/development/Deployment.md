@@ -242,6 +242,12 @@ any direction 7 snapshot exists, including answered and expired questions.
 
 ### Linked word-family review
 
+Deploy the Lexarbor meaning-pair update before the corresponding Student build.
+Student startup applies `20261116020000_AddVocabularyFamilyMeaningPair`. Existing
+Notebook provenance stays readable in the database. Linked review uses saved
+meaning pairs, and old links use ordinary review until a pair is saved. Rolling
+back this migration preserves the Notebook and removes its saved pair IDs.
+
 Deploy compatible Student and both Portal builds before enabling linked review traffic. Student startup applies `20261115010000_AddVocabularyLinkedReview`, adding nullable question clues and extending the Notebook relationship check. Old question and Notebook rows keep their existing values. Lexarbor [#406](https://github.com/philfanzhou/Lexarbor/pull/406), first available at `650ab65`, supports the optional review relationship. An earlier provider with the catalog route can still produce ordinary reviews. For Lexarbor #408, follow the client-first order above.
 
 After issuing a linked question or saving an inflected Notebook source, use linked-review-capable Student and Portal builds with the retained database, including if the provider is rolled back. Down refuses to drop the new fields or restore the old check while any direction 4–6 question, question source hint or inflected Notebook source exists.

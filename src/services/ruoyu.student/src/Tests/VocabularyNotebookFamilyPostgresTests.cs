@@ -70,7 +70,10 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         await fixture.ExecuteAsync("UPDATE vocab_issued_question SET prompt='happy'");
         await fixture.CardAsync(word: "happily", meaning: "欢乐地");
         var originalId = await InsertManualAsync(fixture);
-        var nouns = Relation("noun", "derived_noun", "outgoing", "happiness", ("meaning-a", "幸福"), ("meaning-b", "快乐"));
+        var nouns = Relation("noun", "derived_noun", "outgoing", "happiness", ("meaning-a", "幸福"), ("meaning-b", "快乐")) with
+        {
+            MeaningPairs = [new(new("happy-id", "book-A", "happy-meaning"), new("happiness-id", "book-A", "meaning-a"))]
+        };
         var adverbs = Relation("adverb", "derived_adverb", "outgoing", "happily", ("meaning-c", "快乐地"));
         var baseWords = Relation("root", "derived_adjective", "incoming", "delight", ("meaning-d", "使高兴"));
         var forms = Relation("form", "comparative", "outgoing", "happier", ("meaning-e", "更快乐的"));
@@ -97,6 +100,8 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         var existing = candidates.DerivedWords.Single(row => row.RelationId == "noun");
         Assert.Equal("in-notebook", existing.Status);
         Assert.True(existing.Meanings[0].CanSelect);
+        Assert.Equal("meaning-a", existing.PreselectedMeaningId);
+        Assert.Null(Assert.Single(candidates.WordForms).PreselectedMeaningId);
         Assert.Equal("incoming", candidates.DerivedWords.Single(row => row.RelationId == "root").Direction);
 
         var results = await service.AddAsync(fixture.StudentId, Student, "happy",
@@ -116,6 +121,8 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         Assert.Equal(new DateTimeOffset(2026, 10, 11, 0, 0, 0, TimeSpan.Zero), manual.AddedAt);
         Assert.False(manual.FamilyOnly);
         Assert.Equal("happy-id", manual.FamilySource?.WordId);
+        Assert.Equal("happy-meaning", manual.FamilySource?.MeaningId);
+        Assert.Equal("noun", manual.FamilySource?.RelationId);
         Assert.True(notebook.Single(item => item.WordKey == "delight").FamilyOnly);
         Assert.Equal("incoming", notebook.Single(item => item.WordKey == "delight").FamilySource?.Direction);
         Assert.Equal(2, await context.MemoryCards.CountAsync());
@@ -380,7 +387,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         params (string MeaningId, string Definition)[] meanings) =>
         new(id, type, direction, null, word, word, meanings.Select(meaning =>
             new VocabCatalogMeaning(word + "-id", word, word, null, null, "book-A", "Test book",
-                meaning.MeaningId, "n.", meaning.Definition, meaning.Definition)).ToArray(), null, null);
+                meaning.MeaningId, "n.", meaning.Definition, meaning.Definition)).ToArray(), []);
 
     private static async Task<Guid> InsertManualAsync(FreeReviewFixture fixture)
     {

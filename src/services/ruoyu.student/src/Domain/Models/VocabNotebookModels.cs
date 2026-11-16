@@ -72,7 +72,11 @@ public sealed class VocabNotebookItemModel
 /// <summary>What the student or teacher entered for a submission that review approved with changed text.</summary>
 public sealed record VocabNotebookOriginal(string Word, string? PartOfSpeech, string Meaning);
 
-public sealed record VocabNotebookFamilySource(string WordKey, string Word, string WordId, string RelationType, string Direction);
+public sealed record VocabNotebookFamilySource(string WordKey, string Word, string WordId, string RelationType, string Direction,
+    string? RelationId = null, string? MeaningId = null, string? BookId = null)
+{
+    public bool HasMeaningPair => RelationId is not null && MeaningId is not null && BookId is not null;
+}
 
 /// <summary>An item as a reader sees it: Learned means the student already holds a memory card for it.</summary>
 public sealed record VocabNotebookEntry(VocabNotebookItemModel Item, bool Learned);

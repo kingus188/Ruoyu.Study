@@ -27,6 +27,40 @@ public sealed class LexarborClientTests
         return new LexarborClient(httpClient, Options.Create(new LexarborOptions { BaseUrl = baseUrl }));
     }
 
+    [Theory]
+    [InlineData("pair")]
+    [InlineData("legacy")]
+    [InlineData("mismatched-book")]
+    public async Task FamilyLookupReadsExactSenseReferencesAsync(string kind)
+    {
+        var item = new Dictionary<string, object>
+        {
+            ["relationId"] = "see-saw", ["type"] = "past_tense", ["direction"] = "outgoing",
+            ["word"] = new { wordId = "saw-historical", word = "saw", normalizedWord = "saw" },
+            ["meanings"] = new[] { new { bookId = "forms", bookName = "Forms", meaningId = "past", meaning = "看见了", meaningKey = "看见了" } }
+        };
+        if (kind != "legacy")
+            item["meaningPairs"] = new[]
+            {
+                new
+                {
+                    source = new { wordId = "see", bookId = "base", meaningId = "see-sense" },
+                    target = new { wordId = "saw-historical", bookId = kind == "pair" ? "forms" : "wrong", meaningId = "past" }
+                }
+            };
+        var client = CreateClient(new StubHandler(HttpStatusCode.OK, Envelope(new { wordId = "see", items = new[] { item } })));
+        if (kind == "mismatched-book")
+        {
+            await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => client.GetFamilyAsync("see", default));
+            return;
+        }
+        var relation = Assert.Single(await client.GetFamilyAsync("see", default));
+        if (kind == "legacy")
+            Assert.Empty(relation.MeaningPairs);
+        else
+            Assert.Equal(new VocabularyCatalogReference("saw-historical", "forms", "past"), Assert.Single(relation.MeaningPairs).Target);
+    }
+
     [Fact]
     public async Task BooksAreParsedFromTheSuccessEnvelope()
     {

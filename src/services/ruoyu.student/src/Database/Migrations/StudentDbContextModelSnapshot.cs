@@ -842,9 +842,21 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("family_only");
 
+                    b.Property<string>("FamilyRelationId")
+                        .HasColumnType("text")
+                        .HasColumnName("family_relation_id");
+
                     b.Property<string>("FamilyRelationType")
                         .HasColumnType("text")
                         .HasColumnName("family_relation_type");
+
+                    b.Property<string>("FamilySourceBookId")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_book_id");
+
+                    b.Property<string>("FamilySourceMeaningId")
+                        .HasColumnType("text")
+                        .HasColumnName("family_source_meaning_id");
 
                     b.Property<string>("FamilySourceWord")
                         .HasColumnType("text")
@@ -939,6 +951,8 @@ namespace Ruoyu.Study.Student.Database.Migrations
                             t.HasCheckConstraint("CK_vocab_notebook_item_added_by", "(added_by = 1 AND added_by_teacher_id IS NULL) OR (added_by = 2 AND added_by_teacher_id IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_vocab_notebook_item_family", "(family_source_word_key IS NULL AND family_source_word IS NULL AND family_source_word_id IS NULL AND family_relation_type IS NULL AND family_direction IS NULL AND NOT family_only) OR (status = 1 AND family_source_word_key IS NOT NULL AND btrim(family_source_word_key) <> '' AND family_source_word_key <> word_key AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_word_id IS NOT NULL AND btrim(family_source_word_id) <> '' AND family_relation_type IS NOT NULL AND family_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative') AND family_direction IS NOT NULL AND family_direction IN ('incoming','outgoing'))");
+
+                            t.HasCheckConstraint("CK_vocab_notebook_item_family_meaning_pair", VocabularyLinkedReviewSchema.NotebookMeaningPair);
 
                             t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status IN (2, 3) AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
 

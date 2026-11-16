@@ -62,7 +62,7 @@ async function exercise(base, teacher = false) {
             { meaningId: 'meaning-b', partOfSpeech: 'n.', meaning: '快乐', bookName: 'Test', inNotebook: false, canSelect: !linked },
           ] }],
         wordForms: [{ relationId: 'form', word: 'happier', wordKey: 'happier', type: 'comparative', direction: 'outgoing',
-          status: added ? 'in-notebook' : 'addable', meanings: [
+          status: added ? 'in-notebook' : 'addable', matchesLearnedMeaning: teacher, preselectedMeaningId: 'meaning-c', meanings: [
             { meaningId: 'meaning-c', partOfSpeech: 'adj.', meaning: '更快乐的', bookName: 'Test', inNotebook: added, canSelect: !added },
           ] }],
       }
@@ -81,7 +81,8 @@ async function exercise(base, teacher = false) {
     } else if (last === 'photo') data = null
     else data = { items: [{ ...existing, familySource: linked ? { word: 'happy', relationType: 'derived_noun', direction: 'outgoing' } : null }] }
     if (last === 'notebook' && added) data.items.push({ ...existing, id: 'form', wordKey: 'happier', word: 'happier',
-      meaning: '更快乐的', meaningKey: '更快乐的', familySource: { word: 'happy', relationType: 'comparative', direction: 'outgoing' } })
+      meaning: '更快乐的', meaningKey: '更快乐的',
+      familySource: teacher ? { word: 'happy', relationType: 'comparative', direction: 'outgoing' } : null })
     await route.fulfill({ json: { success: true, data } })
   })
 
@@ -111,8 +112,15 @@ async function exercise(base, teacher = false) {
   await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
   assert.equal(await wordList.getByRole('listitem').count(), 1)
   await page.getByRole('checkbox', { name: /happier/ }).check()
+  const formMeaning = page.getByRole('combobox', { name: 'happier 的释义' })
+  if (teacher) assert.equal(await formMeaning.count(), 0)
+  else {
+    assert.equal(await page.getByRole('button', { name: '确认 1 个' }).isDisabled(), true)
+    await formMeaning.selectOption('meaning-c')
+  }
   await page.getByRole('button', { name: '确认 1 个' }).click()
-  await wordList.getByText(/来自.*happy.*比较级/).waitFor()
+  await wordList.getByText('happier', { exact: true }).waitFor()
+  assert.equal(await wordList.getByText(/来自.*happy.*比较级/).count(), teacher ? 1 : 0)
   assert.equal(await wordList.getByRole('listitem').count(), 2)
   await page.getByRole('button', { name: '返回已学词', exact: true }).click()
   await page.getByRole('button', { name: /^source-1\s*1 个可加$/ }).waitFor()
