@@ -38,7 +38,8 @@
                 <span v-if="row.status !== 'addable'" class="family-label">{{ statusLabels[row.status] }}</span>
                 <p v-if="row.usageNote">{{ row.usageNote }}</p>
                 <p v-if="row.matchesLearnedMeaning">关联已学词义</p>
-                <select v-if="row.meanings.some(meaning => meaning.canSelect) && row.meanings.length > 1"
+                <select v-if="row.meanings.some(meaning => meaning.canSelect) &&
+                    (row.meanings.length > 1 || !row.preselectedMeaningId)"
                   v-model="row.choice" :disabled="busy" :aria-label="`${row.word} 的释义`">
                   <option value="" disabled>请选择释义</option>
                   <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId" :disabled="!meaning.canSelect">
@@ -151,9 +152,10 @@ function loadCandidates(source: Source) {
   void run<Candidates>(() => loadCandidates(source), url('candidates', { wordKey: source.wordKey }), data => {
     candidates.value = data
     rows.value = [...data.derivedWords, ...data.wordForms].map(candidate => {
-      const available = candidate.meanings.filter(meaning => meaning.canSelect)
-      const preferred = available.find(meaning => meaning.meaningId === candidate.preselectedMeaningId)
-      return { ...candidate, checked: false, choice: preferred?.meaningId ?? (available.length === 1 ? available[0].meaningId : '') }
+      const preferred = candidate.matchesLearnedMeaning
+        ? candidate.meanings.find(meaning => meaning.canSelect && meaning.meaningId === candidate.preselectedMeaningId)
+        : undefined
+      return { ...candidate, preselectedMeaningId: preferred?.meaningId, checked: false, choice: preferred?.meaningId ?? '' }
     })
   })
 }

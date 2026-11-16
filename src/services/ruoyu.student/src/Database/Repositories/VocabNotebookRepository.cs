@@ -106,7 +106,8 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
             : new VocabNotebookOriginal(entity.OriginalWord, entity.OriginalPartOfSpeech, entity.OriginalMeaning),
         FamilySource = entity.FamilySourceWordKey is { } key && entity.FamilySourceWord is { } word
             && entity.FamilySourceWordId is { } wordId && entity.FamilyRelationType is { } relation && entity.FamilyDirection is { } direction
-            ? new VocabNotebookFamilySource(key, word, wordId, relation, direction) : null,
+            ? new VocabNotebookFamilySource(key, word, wordId, relation, direction,
+                entity.FamilyRelationId, entity.FamilySourceMeaningId, entity.FamilySourceBookId) : null,
         FamilyOnly = entity.FamilyOnly,
         AddedBy = (VocabNotebookActorType)entity.AddedBy,
         AddedByTeacherId = entity.AddedByTeacherId,
@@ -137,6 +138,9 @@ public sealed class VocabNotebookRepository : IVocabNotebookRepository
         entity.FamilySourceWordId = item.FamilySource?.WordId;
         entity.FamilyRelationType = item.FamilySource?.RelationType;
         entity.FamilyDirection = item.FamilySource?.Direction;
+        entity.FamilyRelationId = item.FamilySource?.RelationId;
+        entity.FamilySourceMeaningId = item.FamilySource?.MeaningId;
+        entity.FamilySourceBookId = item.FamilySource?.BookId;
         entity.FamilyOnly = item.FamilyOnly;
         entity.AddedBy = (short)item.AddedBy;
         entity.AddedByTeacherId = item.AddedByTeacherId;

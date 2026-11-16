@@ -61,6 +61,8 @@ public sealed class VocabularyLinkedReviewPostgresTests
         var target = Assert.Single(fixture.Targets);
         Assert.Equal("review", target.GetProperty("mode").GetString());
         Assert.Equal("go-id", target.GetProperty("relation").GetProperty("sourceWordId").GetString());
+        Assert.Equal("go-meaning", target.GetProperty("relation").GetProperty("sourceMeaningId").GetString());
+        Assert.Equal("go-went-relation", target.GetProperty("relation").GetProperty("relationId").GetString());
         Assert.Equal("past_tense", target.GetProperty("relation").GetProperty("type").GetString());
 
         var audioSource = new Mock<IVocabularyAudioSource>();
@@ -117,12 +119,15 @@ public sealed class VocabularyLinkedReviewPostgresTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RemovedOrIncomingSourceOmitsRelationFromFutureQuestionsAndRejectsLinkedPayloadAsync(bool incoming)
+    [InlineData("removed")]
+    [InlineData("incoming")]
+    [InlineData("legacy")]
+    public async Task UnusableSourceOmitsRelationFromFutureQuestionsAndRejectsLinkedPayloadAsync(string reason)
     {
-        await using var fixture = await ReviewFixtureAsync("FormChoice", incoming: incoming);
-        if (!incoming) await fixture.ExecuteAsync("DELETE FROM vocab_notebook_item");
+        await using var fixture = await ReviewFixtureAsync("FormChoice", incoming: reason == "incoming");
+        if (reason == "removed") await fixture.ExecuteAsync("DELETE FROM vocab_notebook_item");
+        if (reason == "legacy")
+            await fixture.ExecuteAsync("UPDATE vocab_notebook_item SET family_relation_id=NULL, family_source_meaning_id=NULL, family_source_book_id=NULL");
         var before = await fixture.FingerprintAsync();
         using var rejected = await fixture.Client.PostAsJsonAsync(fixture.Next(), new { });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, rejected.StatusCode);
@@ -149,6 +154,37 @@ public sealed class VocabularyLinkedReviewPostgresTests
         Assert.Equal("go", question.GetProperty("familySource").GetProperty("word").GetString());
         Assert.DoesNotContain("go-id", question.GetRawText());
         Assert.False(Assert.Single(fixture.Targets).TryGetProperty("relation", out _));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReviewPrefersTheSavedCatalogReferenceOverAnOlderSameSpellingRowAsync(bool savedReferenceExists)
+    {
+        await using var fixture = await ReviewFixtureAsync("FormFill");
+        await fixture.ExecuteAsync("UPDATE vocab_issued_question SET word_id='historical-went', meaning_id='historical-meaning'");
+        if (savedReferenceExists)
+            fixture.CatalogEntries["went-id"] = ("book-A", "went-meaning");
+        else
+        {
+            fixture.CatalogEntries.Remove("went-id");
+            fixture.CatalogEntries["historical-went"] = ("book-A", "historical-meaning");
+            fixture.CatalogData = null;
+        }
+        var question = await NextAsync(fixture);
+        Assert.Equal(savedReferenceExists ? "FormFill" : "EnglishToChinese", question.GetProperty("direction").GetString());
+        var requests = fixture.Targets.ToArray();
+        Assert.Equal("went-id", requests[0].GetProperty("wordId").GetString());
+        Assert.Equal("went-meaning", requests[0].GetProperty("meaningId").GetString());
+        Assert.True(requests[0].TryGetProperty("relation", out _));
+        if (savedReferenceExists)
+            Assert.Single(requests);
+        else
+        {
+            Assert.Equal(2, requests.Length);
+            Assert.Equal("historical-went", requests[1].GetProperty("wordId").GetString());
+            Assert.False(requests[1].TryGetProperty("relation", out _));
+        }
     }
 
     [Fact]
@@ -261,9 +297,10 @@ public sealed class VocabularyLinkedReviewPostgresTests
     private static Task SeedNotebookAsync(FreeReviewFixture fixture, bool incoming = false) => fixture.ExecuteAsync($"""
         INSERT INTO vocab_notebook_item
           (id,student_id,word_key,meaning_key,word,meaning,status,book_id,word_id,meaning_id,added_by,added_at,updated_at,
-           family_source_word_key,family_source_word,family_source_word_id,family_relation_type,family_direction,family_only)
+           family_source_word_key,family_source_word,family_source_word_id,family_relation_type,family_direction,family_only,
+           family_relation_id,family_source_meaning_id,family_source_book_id)
         VALUES (gen_random_uuid(),'{fixture.StudentId}','went','去了','went','去了',1,'book-A','went-id','went-meaning',1,now(),now(),
-          'go','go','go-id','past_tense','{(incoming ? "incoming" : "outgoing")}',true)
+          'go','go','go-id','past_tense','{(incoming ? "incoming" : "outgoing")}',true,'go-went-relation','go-meaning','book-A')
         """);
 
     private static async Task<JsonElement> NextAsync(FreeReviewFixture fixture)
