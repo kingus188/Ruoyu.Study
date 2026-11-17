@@ -80,7 +80,7 @@
                 <span class="link-word" lang="en">{{ link.source }}</span>
                 <div class="link-edge">
                   <span v-if="link.tag" class="link-tag"><span lang="en">{{ link.tag.en }}</span><small v-if="result && link.tag.zh">{{ link.tag.zh }}</small></span>
-                  <span v-else class="link-tag unknown" aria-label="关系待选择">?</span>
+                  <span v-else class="link-tag unknown" role="img" aria-label="关系待选择">?</span>
                   <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1v13M1.5 8.5 7 14l5.5-5.5" /></svg>
                 </div>
                 <h3 v-if="question.direction === 'RelationChoice'" class="link-word" lang="en">{{ question.prompt }}</h3>
@@ -88,7 +88,8 @@
                 <p v-else-if="question.direction === 'FormFill'" class="link-meaning">{{ link.meaning }}</p>
                 <span v-else class="link-slot" :class="{ filled: !!correctOptionText }">
                   <small v-if="link.meaning" class="link-slot-meaning">{{ link.meaning }}</small>
-                  <span lang="en" :aria-label="correctOptionText ? undefined : '待选择的词'">{{ correctOptionText ?? '?' }}</span>
+                  <span v-if="correctOptionText" lang="en">{{ correctOptionText }}</span>
+                  <span v-else role="img" aria-label="待选择的词">?</span>
                 </span>
               </div>
               <template v-else>
@@ -198,8 +199,7 @@ const showsCorrectWord = computed(() => {
   const word = result.value?.correctWord
   if (!word) return false
   if (result.value?.result !== 'Correct') return true
-  let blank = 0
-  return (question.value?.pattern ?? []).map(character => character ?? letters.value[blank++] ?? '').join('') !== word
+  return letterSlots.value.map(slot => slot.character ?? letters.value[slot.blank] ?? '').join('') !== word
 })
 const link = computed(() => {
   const value = question.value
@@ -573,11 +573,11 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 @media (max-width: 480px) { .meters { grid-template-columns: 1fr; gap: 12px; } .card { padding: 16px; } }
 /* The relation diagram is taller than a single prompt, so common phone heights tighten it first. */
 @media (max-height: 740px) {
-  .study-main.linked { gap: 10px; }
-  .study-main.linked .options button { min-height: 50px; padding-block: 8px; }
-  .link .link-word { font-size: 30px; }
-  .link-edge::before { height: 8px; margin-top: 4px; }
-  .link-slot { font-size: 26px; }
+  .study:not(.is-inline) .study-main.linked { gap: 10px; }
+  .study:not(.is-inline) .study-main.linked .options button { min-height: 50px; padding-block: 8px; }
+  .study:not(.is-inline) .link .link-word { font-size: 30px; }
+  .study:not(.is-inline) .link-edge::before { height: 8px; margin-top: 4px; }
+  .study:not(.is-inline) .link-slot { font-size: 26px; }
 }
 /* Short viewports tighten spacing first; only the question area may scroll. */
 @media (max-height: 640px) {
