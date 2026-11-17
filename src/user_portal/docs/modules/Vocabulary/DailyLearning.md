@@ -36,7 +36,7 @@ unchanged. Missing/invalid patterns, an unknown direction, or any `options` fiel
 question (including null) fail with 503 `VOCAB_UNAVAILABLE`. Complete answers, hidden-letter
 metadata, Lexarbor IDs and other upstream fields never enter this projection.
 
-For linked review, the BFF projects the fields specific to each type. The study view accepts keys 1–4 for both linked choices and reuses the fill-in-letters controls for `FormFill`. The target audio control follows the same visibility rule as Student. A new or extra English-to-Chinese question can show the saved `familySource` hint using its spelling, relationship and direction.
+For linked review, the BFF projects the fields specific to each type. The study view accepts keys 1–4 for both linked choices and reuses the fill-in-letters controls for `FormFill`. The target audio control follows the same visibility rule as Student. A new or extra English-to-Chinese question can show the saved `familySource` hint using its spelling, relationship and direction. English-to-Chinese and Chinese-to-English choices show no instruction line above the prompt; the prompt and options make the task clear.
 
 ### Word-family question layout
 

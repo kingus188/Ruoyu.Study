@@ -97,7 +97,6 @@
                 </span>
               </div>
               <template v-else>
-                <p v-if="!isSpelling" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
                 <h3 :lang="showsTargetWord ? 'en' : 'zh'">{{ question.prompt }}</h3>
                 <p v-if="question.familySource" class="study-dir">来自 <span lang="en">{{ question.familySource.word }}</span> · {{ familyRelationLabel(question.familySource.relationType, question.familySource.direction) }}</p>
               </template>
