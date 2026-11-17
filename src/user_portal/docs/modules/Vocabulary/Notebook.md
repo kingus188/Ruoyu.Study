@@ -58,6 +58,6 @@ The import lives in the accepting portal API process. Use a single API instance 
 
 ## Word-family expansion
 
-The Notebook entry 从已学的词拓展 shows a paged source list and each selected word's related meanings. The user can choose and confirm eligible meanings in both the derived words and word forms groups. Existing entries can show a family source.
+The Notebook entry 从已学的词拓展 shows a paged source list and each selected word's related meanings. The user can choose and confirm eligible meanings in both the derived words and word forms groups. Each entry shows all saved family sources. Multiple relationships with the same spelling can be selected together; the same meaning shares one entry, and an existing or learned meaning can receive a missing relationship. Results distinguish added meanings from additional relationships.
 
 `GET word-family/sources`, `GET word-family/candidates` and `POST word-family/items` live under the existing Notebook route. The student must own the selected student record. Familiar and mastered words are eligible. The portal verifies access and injects the actor before forwarding the request. See the [Student contract](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Notebook.md#word-family-expansion) for payloads and status codes.

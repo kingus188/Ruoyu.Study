@@ -85,29 +85,27 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
     internal async Task<string> AddFamilyAsync(Guid studentId, VocabNotebookActor actor, VocabCatalogMeaning meaning,
         VocabNotebookFamilySource source, CancellationToken cancellationToken)
     {
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            return await _notebookRepository.InRepeatableReadAsync(async () =>
+            try
             {
-                if (await _cardRepository.HasWordAsync(studentId, meaning.WordKey, cancellationToken).ConfigureAwait(false))
-                    return "learned";
-
-                var item = NewItem(studentId, actor, meaning.WordKey, meaning.MeaningKey, meaning.Word, meaning.PartOfSpeech, meaning.Meaning);
-                Locate(item, meaning.BookId, meaning.WordId, meaning.MeaningId);
-                var existing = await _notebookRepository.FindByKeyAsync(studentId, item.Key, cancellationToken).ConfigureAwait(false);
-                if (existing?.FamilySource is { } prior && (prior.HasMeaningPair || !source.HasMeaningPair))
-                    return "in-notebook";
-
-                item.FamilySource = source;
-                item.FamilyOnly = true;
-                await MergeAsync(item, cancellationToken, existing).ConfigureAwait(false);
-                await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                return existing is null ? "added" : "linked";
-            }, cancellationToken).ConfigureAwait(false);
-        }
-        catch (VocabNotebookWriteConflictException)
-        {
-            return "in-notebook";
+                return await _notebookRepository.InFamilyWriteAsync(studentId, async () =>
+                {
+                    var item = NewItem(studentId, actor, meaning.WordKey, meaning.MeaningKey, meaning.Word, meaning.PartOfSpeech, meaning.Meaning);
+                    Locate(item, meaning.BookId, meaning.WordId, meaning.MeaningId);
+                    var existing = await _notebookRepository.FindByKeyAsync(studentId, item.Key, cancellationToken).ConfigureAwait(false);
+                    var addsSource = existing?.CanAttachFamily(source) ?? true;
+                    item.AttachFamily(source);
+                    item.FamilyOnly = true;
+                    await MergeAsync(item, cancellationToken, existing).ConfigureAwait(false);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                    return existing is null ? "added" : addsSource ? "linked" : "in-notebook";
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (VocabNotebookWriteConflictException) when (attempt < 2)
+            {
+                // A manual notebook write can race the family lock; reread and merge its committed row.
+            }
         }
     }
 
@@ -242,8 +240,17 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
         Guid studentId, CardKey key, CancellationToken cancellationToken)
     {
         var item = await _notebookRepository.FindByKeyAsync(studentId, key, cancellationToken).ConfigureAwait(false);
-        return item is { Status: VocabNotebookItemStatus.Ready, FamilySource: { HasMeaningPair: true } source }
-            ? (Location(item), source) : null;
+        if (item is not { Status: VocabNotebookItemStatus.Ready }) return null;
+        var sources = item.FamilySources.Where(source => source.HasMeaningPair).ToArray();
+        if (sources.Length == 0) return null;
+        var outgoing = sources.Where(source => source.Direction == "outgoing").ToArray();
+        if (outgoing.Length > 0) sources = outgoing;
+        var source = sources[Random.Shared.Next(sources.Length)];
+        var location = Location(item);
+        if (source.Target is { } target)
+            location = location with { BookId = target.BookId,
+                Entry = location.Entry with { WordId = target.WordId, MeaningId = target.MeaningId } };
+        return (location, source);
     }
 
     public async Task<VocabularyPlanScopeEntry?> ResolveSubmissionCardAsync(
@@ -377,19 +384,10 @@ public sealed class VocabularyNotebookService : IVocabularyNotebookSource
             changed = true;
         }
 
-        if (item.FamilySource is { } familySource
-            && (existing.FamilySource is null || familySource.HasMeaningPair && !existing.FamilySource.HasMeaningPair))
+        foreach (var familySource in item.FamilySources)
         {
-            existing.FamilySource = familySource;
-            if (familySource.HasMeaningPair)
-            {
-                existing.BookId = item.BookId;
-                existing.WordId = item.WordId;
-                existing.MeaningId = item.MeaningId;
-                existing.Word = item.Word;
-                existing.PartOfSpeech = item.PartOfSpeech;
-                existing.Meaning = item.Meaning;
-            }
+            if (!existing.CanAttachFamily(familySource)) continue;
+            existing.AttachFamily(familySource);
             changed = true;
         }
 
@@ -526,4 +524,4 @@ public sealed class VocabNotebookRemovalForbiddenException() : Exception("A stud
 public sealed class VocabNotebookItemNotRejectedException() : Exception("Only a rejected notebook item can be resubmitted.");
 
 /// <summary>A notebook write lost a race: the row changed or was removed concurrently, or its key was taken.</summary>
-public sealed class VocabNotebookWriteConflictException() : Exception("The notebook item changed concurrently.");
+public sealed class VocabNotebookWriteConflictException(Exception? inner = null) : Exception("The notebook item changed concurrently.", inner);

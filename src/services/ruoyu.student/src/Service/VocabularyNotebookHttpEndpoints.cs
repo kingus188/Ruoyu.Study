@@ -182,7 +182,9 @@ public static partial class VocabularyNotebookHttpEndpoints
         original = entry.Item.Original is { } original
             ? new { original.Word, original.PartOfSpeech, original.Meaning }
             : null,
-        familySource = entry.Item.FamilySource is { HasMeaningPair: true } family
+        familySources = entry.Item.FamilySources.Select(source => new
+            { source.Word, source.RelationType, source.Direction }).Distinct().ToArray(),
+        familySource = entry.Item.FamilySources.FirstOrDefault(source => source.HasMeaningPair) is { } family
             ? new { family.Word, family.RelationType, family.Direction }
             : null,
         addedBy = entry.Item.AddedBy == VocabNotebookActorType.Teacher ? "teacher" : "student",

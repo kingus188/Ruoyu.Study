@@ -98,4 +98,4 @@ _Avoid_: Learning Progress, real vocabulary-size estimate
 Words linked by a confirmed inflection or derivation. Family expansion starts with a learned word and lets a student or teacher choose a related meaning for the Vocabulary Notebook.
 
 **Family Source**:
-The learned word and relationship recorded when a related meaning is chosen through family expansion. A notebook item can have a Family Source and retain its manual learning priority.
+The learned word and relationship recorded when a related meaning is chosen through family expansion. A Notebook Item can retain multiple Family Sources, including different grammatical forms with the same spelling, while keeping its manual learning priority. A source is usable for linked review only when its exact source and target meanings have a confirmed pairing.

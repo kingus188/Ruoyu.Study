@@ -339,7 +339,7 @@ After building both portals, run `node tests/frontend/vocabulary-word-family.bro
 with the existing Playwright runtime on `NODE_PATH`. The student page and teacher
 drawer use synthetic notebook and family responses at 375 px to verify explicit
 confirmation of a selected meaning, the source label on an existing item, and
-adding a selected inflection.
+adding selected inflections, including simultaneous past-tense and past-participle selections for `eased` and both source labels on one item.
 
 Run `node tests/frontend/vocabulary-linked-review.browser.cjs` with the built User
 Portal and the same Playwright runtime. It verifies all three linked question

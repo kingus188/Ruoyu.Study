@@ -30,7 +30,7 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             {
                 var addable = RelationsFor(word, lookups)
                     .Where(relation => relation.WordKey != word.Key && relation.Meanings.Any(meaning => availability.CanSelect(
-                        relation.WordKey, availability.FindItem(meaning), MatchSource(word, relation, meaning) is not null)))
+                        meaning, Link(word, relation, meaning))))
                     .Select(relation => relation.WordKey).Distinct(StringComparer.Ordinal).Count();
                 if (addable == 0) continue;
                 if (total >= offset && result.Count < size)
@@ -65,7 +65,6 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
         var relations = (await GetRelationsAsync(word, cancellationToken).ConfigureAwait(false))
             .ToDictionary(relation => relation.RelationId, StringComparer.Ordinal);
         var results = new List<VocabularyFamilyAddResult>(selections.Count);
-        var acceptedWords = new HashSet<string>(StringComparer.Ordinal);
         foreach (var selection in selections.OfType<VocabularyFamilySelection>())
         {
             var status = "invalid-relation";
@@ -73,13 +72,9 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             {
                 var meaning = relation.Meanings.FirstOrDefault(item => item.MeaningId == selection.MeaningId);
                 status = meaning is null ? "invalid-meaning" : "in-notebook";
-                if (meaning is not null && !acceptedWords.Contains(relation.WordKey))
+                if (meaning is not null)
                 {
-                    var match = MatchSource(word, relation, meaning);
-                    var link = new VocabNotebookFamilySource(word.Key, word.Word, match?.WordId ?? relation.QueryWordId ?? word.WordIds[0],
-                        relation.Type, relation.Direction, match is null ? null : relation.RelationId, match?.MeaningId, match?.BookId);
-                    status = await notebook.AddFamilyAsync(studentId, actor, meaning, link, cancellationToken).ConfigureAwait(false);
-                    if (status is "added" or "linked") acceptedWords.Add(relation.WordKey);
+                    status = await notebook.AddFamilyAsync(studentId, actor, meaning, Link(word, relation, meaning), cancellationToken).ConfigureAwait(false);
                 }
             }
             results.Add(new(selection.RelationId!, selection.MeaningId!, status));
@@ -117,7 +112,7 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
         await using var snapshot = await words.OpenAsync(studentId, cancellationToken).ConfigureAwait(false);
         if (!snapshot.StudentExists) throw new VocabStudentNotFoundException();
         var cards = await snapshot.ReadCardsAsync(cancellationToken).ConfigureAwait(false);
-        var learned = cards.Select(card => card.WordKey).ToHashSet(StringComparer.Ordinal);
+        var learned = cards.Select(card => new CardKey(card.WordKey, card.MeaningKey)).ToHashSet();
         var eligible = cards.GroupBy(card => card.WordKey, StringComparer.Ordinal)
             .Where(group => (string.IsNullOrEmpty(query) || (exact ? group.Key == query : group.Key.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 && group.Any(IsEligible))
@@ -157,14 +152,14 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
             {
                 var existing = availability.FindItem(meaning);
                 var verified = MatchSource(source, relation, meaning) is not null;
-                var selectable = availability.CanSelect(relation.WordKey, existing, verified);
+                var selectable = availability.CanSelect(meaning, Link(source, relation, meaning));
                 if (verified && selectable) matched.Add(meaning.MeaningId);
                 return new VocabularyFamilyMeaning(meaning.MeaningId, meaning.PartOfSpeech, meaning.Meaning, meaning.BookName,
                     existing is not null, selectable);
             }).ToArray();
             var preferred = matched.Count == 1 ? matched[0] : null;
-            var status = availability.IsLearned(relation.WordKey) ? "learned"
-                : meanings.Any(meaning => meaning.InNotebook) || availability.HasFamilyItem(relation.WordKey) ? "in-notebook"
+            var status = relation.Meanings.Count > 0 && relation.Meanings.All(availability.IsLearned) ? "learned"
+                : meanings.Any(meaning => meaning.InNotebook) ? "in-notebook"
                 : meanings.Length == 0 ? "unavailable" : "addable";
             return new VocabularyFamilyCandidate(relation.RelationId, relation.Type, relation.Direction, relation.UsageNote,
                 relation.Word, relation.WordKey, status, preferred, matched.Count > 0, meanings);
@@ -184,23 +179,26 @@ public sealed class VocabularyFamilyService(IVocabularyWordListRepository words,
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Contains('\0');
 
-    private sealed class CandidateAvailability(IReadOnlySet<string> learned, IReadOnlyList<VocabNotebookItemModel> notebookItems)
+    private static VocabNotebookFamilySource Link(Source source, VocabularyFamilyRelation relation, VocabCatalogMeaning meaning)
+    {
+        var match = MatchSource(source, relation, meaning);
+        return new(source.Key, source.Word, match?.WordId ?? relation.QueryWordId ?? source.WordIds[0],
+            relation.Type, relation.Direction, relation.RelationId, match?.MeaningId, match?.BookId,
+            new(meaning.WordId, meaning.BookId, meaning.MeaningId));
+    }
+
+    private sealed class CandidateAvailability(IReadOnlySet<CardKey> learned, IReadOnlyList<VocabNotebookItemModel> notebookItems)
     {
         private readonly Dictionary<CardKey, VocabNotebookItemModel> _byKey = notebookItems.ToDictionary(item => item.Key);
-        private readonly HashSet<string> _familyWords = notebookItems.Where(item => item.FamilyOnly)
-            .Select(item => item.WordKey).ToHashSet(StringComparer.Ordinal);
-
         public VocabNotebookItemModel? FindItem(VocabCatalogMeaning meaning) => _byKey.GetValueOrDefault(new(meaning.WordKey, meaning.MeaningKey));
-        public bool IsLearned(string wordKey) => learned.Contains(wordKey);
-        public bool HasFamilyItem(string wordKey) => _familyWords.Contains(wordKey);
-        public bool CanSelect(string wordKey, VocabNotebookItemModel? existing, bool verified) => !IsLearned(wordKey)
-            && (existing?.FamilySource is null || verified && !existing.FamilySource.HasMeaningPair)
-            && (existing is not null || !HasFamilyItem(wordKey));
+        public bool IsLearned(VocabCatalogMeaning meaning) => learned.Contains(new(meaning.WordKey, meaning.MeaningKey));
+        public bool CanSelect(VocabCatalogMeaning meaning, VocabNotebookFamilySource source) =>
+            FindItem(meaning)?.CanAttachFamily(source) ?? true;
     }
 
     private sealed record Source(string Key, string Word, IReadOnlyList<string> WordIds, DateTimeOffset LastReviewedAt,
         IReadOnlySet<VocabularyCatalogReference> References);
-    private sealed record SourceSnapshot(IReadOnlyList<Source> Eligible, IReadOnlySet<string> Learned);
+    private sealed record SourceSnapshot(IReadOnlyList<Source> Eligible, IReadOnlySet<CardKey> Learned);
 }
 
 public sealed class VocabularyFamilySourceForbiddenException : Exception

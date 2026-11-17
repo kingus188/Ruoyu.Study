@@ -93,5 +93,7 @@ public class VocabNotebookItemEntity
     [Column("updated_at")]
     public DateTimeOffset UpdatedAt { get; set; }
 
+    public List<VocabNotebookFamilySourceEntity> FamilySources { get; set; } = [];
+
     public StudentProfileEntity? Student { get; set; }
 }

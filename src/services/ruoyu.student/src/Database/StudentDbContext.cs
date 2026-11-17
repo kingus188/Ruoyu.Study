@@ -220,11 +220,24 @@ public class StudentDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<VocabNotebookFamilySourceEntity>(entity =>
+        {
+            entity.HasKey(source => source.Id);
+            entity.HasOne(source => source.NotebookItem).WithMany(item => item.FamilySources)
+                .HasForeignKey(source => source.NotebookItemId).OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_vocab_notebook_family_source_item");
+            entity.HasIndex(source => new { source.NotebookItemId, source.SourceWordId, source.RelationType,
+                source.Direction, source.TargetBookId, source.TargetWordId, source.TargetMeaningId,
+                source.SourceBookId, source.SourceMeaningId }).IsUnique().HasDatabaseName("IX_vocab_notebook_family_source_identity");
+            entity.ToTable("vocab_notebook_family_source", table =>
+            {
+                table.HasCheckConstraint("CK_vocab_notebook_family_source_shape", VocabularyNotebookSourcesSchema.Shape);
+            });
+        });
+
         modelBuilder.Entity<VocabNotebookItemEntity>(entity =>
         {
             entity.Property(item => item.FamilyOnly).HasDefaultValue(false).HasSentinel(false);
-            entity.HasIndex(item => new { item.StudentId, item.WordKey }).IsUnique().HasFilter("family_only")
-                .HasDatabaseName("IX_vocab_notebook_item_family_word");
             entity.ToTable("vocab_notebook_item", table =>
             {
                 table.HasCheckConstraint("CK_vocab_notebook_item_family", VocabularyLinkedReviewSchema.NotebookLink);
