@@ -20,7 +20,7 @@ No URL/key is returned to the browser. When disabled, the options endpoint hides
 
 Use the **same stable authenticated Emenda caller name** for learner and staff credentials that must share jobs. Caller names are the upstream source-key/list namespace, not a student or tenant boundary. Separate backend keys may resolve to that caller only if configured by the operator. Keep the target database and private bucket dedicated; do not point this adapter at a historical platform database as an implicit cutover.
 
-Deployment order: Emenda with the versioned extraction contract and `questionNumber` support, its configured real StructaDoc/AI Tutor dependencies, BFFs with explicit secrets, then portal frontend. Keep `MistakeService:Url` unchanged. Disabling the new section does not delete retained jobs, originals or mistakes. Existing Student upload/returned-record and old mistake counts remain separate.
+Deployment order: Emenda with the versioned extraction contract, `questionNumber` support and the conditional extraction review endpoint, its configured real StructaDoc/AI Tutor dependencies, BFFs with explicit secrets, then portal frontend. Keep `MistakeService:Url` unchanged. Disabling the new section does not delete retained jobs, originals or mistakes. Existing Student upload/returned-record and old mistake counts remain separate.
 
 ## Portal API
 
@@ -37,7 +37,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `GET /extractions/{job}/sources/{source}?studentId=` | Yes | No | Retained original, byte length and SHA-256 checked |
 | `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=` | Yes | Yes | Historical membership and staff subject checked before bytes; PNG digest verified; API part index starts at 0 |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
-| `POST /extractions/{job}/questions/{question}/review?studentId=` | No | Yes | `{reviewStatus:2|3,rootCause,returnReason}`; reviewer derives from authenticated claims, grade/subject from the actual item; rejection requires reason |
+| `POST /extractions/{job}/questions/{question}/review?studentId=` | No | Yes | `{expectedVersion,reviewStatus:2|3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
 | `GET /extractions/{job}/questions/{question}/practices?studentId=` | Yes | Yes | Only the bound item's practice history |
 | `POST /extractions/{job}/questions/{question}/practices?studentId=` | Yes | No | `{studentAnswer,isCorrect,comments}`, confirmed item required; explicit self-reported correction, not AI grading; no arbitrary image path writes |
 
@@ -45,11 +45,15 @@ The upload route alone raises the multipart/request budget to `9*15 MiB+65536`; 
 
 Review rejection updates standalone Emenda state only. It does not create a Student returned-upload record or silently resubmit to the old pipeline. Advanced group correction/merge/split is **not** proxied through service API keys: upstream `/admin/api/extractions/.../questions` requires its own administrator session plus CSRF, and the portals do not fabricate that session or widen the contract.
 
+Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/review`, including the inspected version and bound item UUID. Emenda serializes the version check and domain write under the same job lock as administrator revisions; a revision racing the BFF preflight returns a conflict instead of confirming unseen content. The legacy lifecycle review route refuses extraction-generated items. Completed or rejected items cannot be reviewed again until a content revision explicitly returns them to pending review.
+
 ## UI and isolation
 
 The shared `EmendaWorkspace` is mounted in the learner's mistakes page and the teacher/assistant review pages without replacing existing lists. The learner can submit ordered photos, inspect status and correct/incorrect/unknown groups, open ordered crop images and retained versions, explicitly retry a failed job, and record a text correction after teacher confirmation. Staff review the linked student's authorized-subject questions, inspect current mistake/practice state and explicitly confirm or reject.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. An unchanged upload retry reuses its original key and frozen photos; different content requires a new key. Service secrets stay server-side. Model text and labels render as plain text.
+
+Per-question item/history read sequences also reject older refreshes within the same open detail; starting a write invalidates outstanding reads. This prevents a late pre-write reload from restoring stale review status, root-cause draft or correction history after the saved state has been refreshed.
 
 ## Verification
 
@@ -69,4 +73,5 @@ Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, the three
 - Ego Lite opened all three real production frontend builds against the loopback `emenda-fixture.cjs`. Browser checks exercised literal HTML-looking and missing question labels, loaded ordered blob crops, read-only historical snapshots, teacher rejection validation/rejection/confirmation, assistant confirmation, learner explicit self-assessment and refreshed practice history, and multipart admission labeled as pending recognition. A single failed crop could be retried without reloading the other failed parts. Switching students cleared tasks/details/images; disabled options hid all three workspaces after capability discovery completed.
 - Desktop and 375px screenshots were inspected. All three narrow layouts had document width equal to viewport width (375px), with ordered parts kept in a single column. Fixture request evidence showed authenticated Emenda requests and no duplicate `/teacher/` or `/assistant/` API prefixes.
 - Before publication, the adapter was applied as an isolated commit onto current remote `master` (`461dd9bd`), excluding unrelated AI Tutor development commits. Main's existing console registration, Mistake API-key wiring and navigation badge behavior were retained. Revalidation passed 64 client, 7 staff and 14 learner tests (85 total), all 13 UI behavioral tests, all three frontend builds and both staff backend Release builds. The teacher workspace explicitly obtains `apiFetch` from the existing auth composable; this was checked by its full type-check/build. The desktop/mobile browser run above predates this main-branch integration.
+- Pre-merge review corrections passed 64 client, 10 staff and 14 learner tests (88 total), all 20 UI behavioral/fixture tests, all three frontend builds and both staff backend Release builds without compiler warnings. Added cases cover inspected-version binding, a revision after the BFF preflight, terminal-review refusal, reviewer schema limits and competing same-detail item/history responses. The earlier synthetic browser sequence allowed reject-then-confirm on one item; that fixture behavior was incorrect and is now rejected by both the real HTTP and fixture regressions. No fresh browser run is claimed for this final pending-only control change.
 - No production configuration, real student records or deployed credentials were changed. No deployment, real model/layout extraction, live upstream image integrity or production staff authorization acceptance is claimed. Those remain paired-environment acceptance steps, not outcomes of the synthetic browser fixture.

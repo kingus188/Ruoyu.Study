@@ -58,7 +58,7 @@ public sealed class EmendaReviewBoundaryTests
     {
         var controller = Controller(enrolled: false, linked: true, 2);
         Assert.Equal(403, Code(await controller.GetAsync(_job, Student, default)));
-        Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "cause", null), default)));
         _client.VerifyNoOtherCalls();
     }
 
@@ -90,31 +90,50 @@ public sealed class EmendaReviewBoundaryTests
     {
         var controller = Controller(true, true, 3);
         SetupJob(Question(_question, 2));
-        Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "cause", null), default)));
         Assert.Equal(403, Code(await controller.PracticesAsync(_job, _question, Student, default)));
         _client.Verify(c => c.GetMistakeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-        _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task ReviewDerivesActorGradeAndSubjectAndChecksInnerBusinessSuccess()
+    public async Task ReviewBindsVersionItemAndAuthenticatedActorAndChecksBusinessSuccess()
     {
         var controller = Controller(true, true, 2); SetupJob(Question(_question, 2)); SetupItem();
-        _client.Setup(c => c.ReviewAsync(_item, 2, "teacher-account", "cause", 7, 2, null, It.IsAny<CancellationToken>()))
+        _client.Setup(c => c.ReviewAsync(_job, _question, 1, _item, 2, "teacher-account", "cause", null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReviewMistakeItemResult { Success = false });
-        Assert.Equal(409, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
-        _client.Setup(c => c.ReviewAsync(_item, 2, "teacher-account", "cause", 7, 2, null, It.IsAny<CancellationToken>()))
+        Assert.Equal(409, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "cause", null), default)));
+        _client.Setup(c => c.ReviewAsync(_job, _question, 1, _item, 2, "teacher-account", "cause", null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
-        Assert.Equal(200, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
-        Assert.Equal(400, Code(await controller.ReviewAsync(_job, _question, Student, new(3, null, " "), default)));
+        Assert.Equal(200, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "cause", null), default)));
+        Assert.Equal(400, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 3, null, " "), default)));
     }
 
     [Fact]
     public async Task ForeignItemBindingDoesNotWriteEvenForAuthorizedSubjectAndStudent()
     {
         var controller = Controller(true, true, 2); SetupJob(Question(_question, 2)); SetupItem(subject: 3);
-        Assert.Equal(502, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
-        _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(502, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "cause", null), default)));
+        _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(0, 400)]
+    [InlineData(2, 409)]
+    public async Task StaleOrMissingInspectedVersionCannotReviewNewContent(int expectedVersion, int status)
+    {
+        var controller = Controller(true, true, 2); SetupJob(Question(_question, 2));
+        Assert.Equal(status, Code(await controller.ReviewAsync(_job, _question, Student, new(expectedVersion, 2, "old decision", null), default)));
+        _client.Verify(c => c.GetMistakeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RevisionAfterOwnershipPreflightIsAnUpstreamConflictNotSuccessfulReview()
+    {
+        var controller = Controller(true, true, 2); SetupJob(Question(_question, 2)); SetupItem();
+        _client.Setup(c => c.ReviewAsync(_job, _question, 1, _item, 2, "teacher-account", "old decision", null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new EmendaFailureException(409, "EMENDA_CONFLICT"));
+        Assert.Equal(409, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "old decision", null), default)));
     }
 
     [Fact]

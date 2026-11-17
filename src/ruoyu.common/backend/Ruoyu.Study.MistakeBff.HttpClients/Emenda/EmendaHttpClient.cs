@@ -128,17 +128,16 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         return item;
     }
 
-    public async Task<ReviewMistakeItemResult> ReviewAsync(Guid id, int reviewStatus, string reviewerId, string? rootCause, int grade, int subject, string? returnReason, CancellationToken ct = default)
+    public async Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? rootCause, string? returnReason, CancellationToken ct = default)
     {
-        Id(id); Input(reviewStatus is 2 or 3 && grade is >= 1 and <= 12 && subject is >= 1 and <= 9);
-        Input(!string.IsNullOrWhiteSpace(reviewerId) && reviewerId.Length <= 200 && (rootCause?.Length ?? 0) <= 16000
+        Id(job); Id(question); Id(item); Input(expectedVersion > 0 && reviewStatus is 2 or 3);
+        Input(!string.IsNullOrWhiteSpace(reviewerId) && reviewerId.Length <= 36 && (rootCause?.Length ?? 0) <= 8000
             && (returnReason?.Length ?? 0) <= 2000 && (reviewStatus != 3 || !string.IsNullOrWhiteSpace(returnReason)));
-        var result = await ReadAsync<ReviewMistakeItemResult>(HttpMethod.Post, $"api/mistakes/{id:D}/review",
-            JsonContent.Create(new { id = id.ToString(), reviewStatus, reviewerId, rootCause, grade, subject, returnReason }), ct);
+        var result = await ReadAsync<ReviewMistakeItemResult>(HttpMethod.Post, $"{Extractions}/{job:D}/questions/{question:D}/review",
+            JsonContent.Create(new { expectedVersion, itemId = item, reviewStatus, reviewerId, rootCause, returnReason }), ct);
         if (!result.Success) throw Failure(409, "EMENDA_REVIEW_FAILED");
         Valid(!string.IsNullOrWhiteSpace(result.StudentId) && result.StudentId.Length <= 36
-            && result.SourceUploadId.StartsWith("extract:", StringComparison.Ordinal)
-            && Guid.TryParseExact(result.SourceUploadId[8..], "N", out var source) && source != Guid.Empty);
+            && result.SourceUploadId == $"extract:{job:N}");
         result.ErrorMessage = "";
         return result;
     }

@@ -12,6 +12,8 @@ The shared workspace receives account/token session identity and the current `ap
 
 Assistants explicitly confirm or reject individual current-version mistakes, with a required rejection reason and a current-item refresh after successful writes. Staff cannot upload, retry extraction, submit student corrections or call Emenda's admin-only grouping endpoint. Returning a question changes Emenda's local review state rather than creating an old Student returned-upload record. Advanced regrouping remains in Emenda admin. History is read-only, and failures never trigger automatic write replay.
 
+Only pending items in a positive current version show review actions. Requests carry the displayed `expectedVersion` and use Emenda's conditional extraction review endpoint. Version conflicts stay failures; terminal items cannot be reviewed again. Each question has its own item/history read sequence, invalidated at write start, so an older refresh cannot overwrite the post-write state or draft.
+
 Student/account/token changes, logout, close and unmount abort owned work, invalidate late fetch/JSON/blob/finally responses, clear forms, stop bounded read-only polling and revoke blob URLs. Existing queue counts remain unchanged. Behavioral tests and the controlled desktop/375px fixture, with prerequisites and explicit synthetic-data limitations, are documented in the [student frontend Emenda section](../../../user_portal/frontend/docs/frontend-spec.md#independent-emenda-workspace); build this Portal before using `/assistant/`.
 
 

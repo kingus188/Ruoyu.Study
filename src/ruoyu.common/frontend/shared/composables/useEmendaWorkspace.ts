@@ -38,6 +38,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   let poll: number | undefined
   let pollsRemaining = 30
   const urls = new Set<string>(), retryKeys = new Map<string, string>()
+  const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
   const currentVersion = computed(() => version.value === selected.value?.version)
   const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
@@ -153,14 +154,17 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
     const id = question.question.id
     if (!question.itemId || question.itemDeleted || question.question.outcome !== 'incorrect') return
+    const sequence = (itemReads.get(id) || 0) + 1
+    itemReads.set(id, sequence)
+    const current = () => isCurrent(generation, detail) && itemReads.get(id) === sequence
     try {
       const result = await json<Item>(`${questionUrl(id)}/mistake?${studentQuery()}`, {}, detailController.signal)
-      if (!isCurrent(generation, detail)) return
+      if (!current()) return
       items.value = { ...items.value, [id]: result.data }; roots.value = { ...roots.value, [id]: result.data.rootCause }
       itemErrors.value = { ...itemErrors.value, [id]: '' }
       const history = await json<EmendaPractice[]>(`${questionUrl(id)}/practices?${studentQuery()}`, {}, detailController.signal)
-      if (isCurrent(generation, detail)) practices.value = { ...practices.value, [id]: history.data }
-    } catch (cause) { if (isCurrent(generation, detail)) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
+      if (current()) practices.value = { ...practices.value, [id]: history.data }
+    } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
   async function enrich(generation: number, detail: number) {
     await Promise.all(questions.value.flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, generation, detail))]))
@@ -204,9 +208,9 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   }
   async function review(question: EmendaQuestionView, reviewStatus: 2 | 3) {
     const id = question.question.id
-    if (!props.reviewer || !options.value?.canReview || !currentVersion.value || !items.value[id] || writing.value) return
+    if (!props.reviewer || !options.value?.canReview || !currentVersion.value || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
     if (reviewStatus === 3 && !reasons.value[id]?.trim()) { error.value = '退回前请填写原因。'; return }
-    await writeQuestion(question, 'review', { reviewStatus, rootCause: roots.value[id] || null, returnReason: reviewStatus === 3 ? reasons.value[id]!.trim() : null })
+    await writeQuestion(question, 'review', { expectedVersion: version.value, reviewStatus, rootCause: roots.value[id] || null, returnReason: reviewStatus === 3 ? reasons.value[id]!.trim() : null })
   }
   async function addPractice(question: EmendaQuestionView) {
     const id = question.question.id
@@ -216,6 +220,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   }
   async function writeQuestion(question: EmendaQuestionView, action: string, body: object) {
     const generation = epoch, detail = detailEpoch, id = question.question.id
+    itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
       const result = await json<{ success?: boolean }>(`${questionUrl(id)}/${action}?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)

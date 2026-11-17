@@ -59,7 +59,10 @@ function createFixture() {
           }
           if (/\/versions\/1$/.test(route)) { ok({ questions: [question('history-q1', '7（旧版）')] }); return }
           if (route.endsWith('/mistake')) { ok({ id: 'item-q1', reviewStatus: state.reviewStatus, rootCause: '需核对上下文时态与原始作答。' }); return }
-          if (route.endsWith('/review')) { state.reviewStatus = body.reviewStatus; ok({ success: true }); return }
+          if (route.endsWith('/review')) {
+            if (body.expectedVersion !== job(studentId).version || state.reviewStatus !== 1) { json({ success: false, errorCode: 'CONFLICT' }, 409); return }
+            state.reviewStatus = body.reviewStatus; ok({ success: true }); return
+          }
           if (route.endsWith('/practices')) {
             if (req.method === 'POST') { const practice = { id: `practice-${state.practices.length + 1}`, ...body, studentId, practiceDate: new Date().toISOString(), imagePaths: [] }; state.practices.unshift(practice); ok(practice); return }
             ok(state.practices); return

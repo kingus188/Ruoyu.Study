@@ -136,13 +136,18 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     [HttpPost("extractions/{id:guid}/questions/{question:guid}/review")]
     public Task<IActionResult> ReviewAsync(Guid id, Guid question, [FromQuery] string? studentId, [FromBody] EmendaReviewRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
     {
-        var item = await ItemAsync(id, question, studentId, ct);
+        var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
+        RequireSubject(RequireQuestion(job.Questions, question));
+        if (body.ExpectedVersion < 1) return Failure(400, "EMENDA_INVALID_REQUEST");
+        if (job.Version != body.ExpectedVersion) return Failure(409, "EMENDA_VERSION_CONFLICT");
+        var item = await RequireMistakeAsync(job, question, ct);
+        if (item.ReviewStatus != MistakeReviewStatus.PendingReview) return Failure(409, "EMENDA_REVIEW_REJECTED");
         var reviewer = await StaffAsync(ct);
         if (body.ReviewStatus is not (2 or 3) || body.RootCause?.Length > 8000 || body.ReturnReason?.Length > 2000 ||
             body.ReviewStatus == 3 && string.IsNullOrWhiteSpace(body.ReturnReason))
             return Failure(400, "EMENDA_INVALID_REQUEST");
-        var result = await EmendaClient.ReviewAsync(Guid.Parse(item.Id), body.ReviewStatus, reviewer, body.RootCause,
-            item.Grade, item.Subject, body.ReturnReason, ct);
+        var result = await EmendaClient.ReviewAsync(id, question, body.ExpectedVersion, Guid.Parse(item.Id),
+            body.ReviewStatus, reviewer, body.RootCause, body.ReturnReason, ct);
         if (!result.Success) return Failure(409, "EMENDA_REVIEW_REJECTED");
         return Ok(new { success = true, data = result });
     }, ct);

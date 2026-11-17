@@ -44,17 +44,22 @@ public sealed class EmendaHttpClientTests
             ReviewStatus = MistakeReviewStatus.PendingReview,
             SourceRegions = [new MistakeSourceRegionDto { SourceImagePath = "private/crop.png", BoundingBox = null }]
         };
+        Task<string>? reviewPayload = null;
         using var handler = new Handler(request =>
         {
             request.RequestUri!.Host.Should().Be("emenda.invalid");
             if (request.Method == HttpMethod.Get) return Response(item);
-            request.RequestUri.AbsolutePath.Should().EndWith($"/api/mistakes/{ItemId:D}/review");
+            request.RequestUri.AbsolutePath.Should().EndWith($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/review");
+            reviewPayload = request.Content!.ReadAsStringAsync();
             return Response(new ReviewMistakeItemResult { Success = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
         });
         using var http = new HttpClient(handler);
         var client = new EmendaHttpClient(http, Options());
         (await client.GetMistakeAsync(ItemId))!.QuestionId.Should().Be(QuestionId.ToString());
-        (await client.ReviewAsync(ItemId, 2, "trusted-reviewer", null, 7, 1, null)).Success.Should().BeTrue();
+        (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null, null)).Success.Should().BeTrue();
+        using var payload = JsonDocument.Parse(await reviewPayload!);
+        payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);
+        payload.RootElement.GetProperty("itemId").GetGuid().Should().Be(ItemId);
     }
 
     [Fact]
@@ -323,7 +328,7 @@ public sealed class EmendaHttpClientTests
     {
         using var handler = new Handler(_ => Response(new ReviewMistakeItemResult { Success = false, ErrorMessage = Canary }));
         using var http = new HttpClient(handler);
-        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ReviewAsync(ItemId, 2, "reviewer", null, 7, 1, null));
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ReviewAsync(JobId, QuestionId, 1, ItemId, 2, "reviewer", null, null));
         error.StatusCode.Should().Be(409); error.ToString().Should().NotContain(Canary); handler.Calls.Should().Be(1);
     }
 
@@ -375,7 +380,9 @@ public sealed class EmendaHttpClientTests
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.RetryAsync(JobId, Guid.Empty));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadCropAsync(JobId, QuestionId, 0, 0));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.AddPracticeAsync(ItemId, Student, "", false, null));
-        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(ItemId, 3, "reviewer", null, 7, 1, ""));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 3, "reviewer", null, ""));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 0, ItemId, 2, "reviewer", null, null));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 2, new string('r', 37), null, null));
         handler.Calls.Should().Be(0);
     }
 

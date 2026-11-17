@@ -138,21 +138,78 @@ test('history uses its own version and close aborts/discards late snapshot', asy
   p.dispose(); p2.dispose()
 })
 
-test('reviewer confirms/rejects explicitly, rereads lifecycle, and never uploads or retries', async () => {
+for (const status of [2, 3]) test(`reviewer transitions pending to ${status} only once and never uploads or retries`, async () => {
   const state = { reviewStatus: 1 }
   const p = page((url, options) => {
-    if (options.method === 'POST') { const body = JSON.parse(options.body); state.reviewStatus = body.reviewStatus; return ok({ success: true }) }
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body)
+      if (state.reviewStatus !== 1 || body.expectedVersion !== 2) return fail(409, 'CONFLICT')
+      state.reviewStatus = body.reviewStatus; return ok({ success: true })
+    }
     return routes(url, options, state)
   }, { reviewer: true })
   await flush(); await p.ui.openJob('job1'); assert.ok(p.calls.every(call => call.url.startsWith('api/emenda/')))
-  const view = p.ui.questions.value[0]; await p.ui.review(view, 3); assert.match(p.ui.error.value, /填写原因/)
-  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-  p.ui.reasons.value.q1 = '请核对作答'; p.ui.roots.value.q1 = 'Tense evidence'; await p.ui.review(view, 3)
-  assert.equal(p.ui.items.value.q1.reviewStatus, 3); await p.ui.review(view, 2); assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  const view = p.ui.questions.value[0]
+  if (status === 3) {
+    await p.ui.review(view, 3); assert.match(p.ui.error.value, /填写原因/)
+    assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+    p.ui.reasons.value.q1 = '请核对作答'
+  }
+  p.ui.roots.value.q1 = 'Tense evidence'; await p.ui.review(view, status)
+  assert.equal(p.ui.items.value.q1.reviewStatus, status)
+  await p.ui.review(view, 2); await p.ui.review(view, 3)
   const writes = p.calls.filter(call => call.options.method === 'POST')
-  assert.deepEqual(JSON.parse(writes[0].options.body), { reviewStatus: 3, rootCause: 'Tense evidence', returnReason: '请核对作答' })
-  await p.ui.upload(); await p.ui.retry(); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 2)
-  assert.doesNotMatch(await p.html(), /提交识题|本次文字订正/); p.dispose()
+  assert.equal(writes.length, 1)
+  assert.deepEqual(JSON.parse(writes[0].options.body), { expectedVersion: 2, reviewStatus: status, rootCause: 'Tense evidence', returnReason: status === 3 ? '请核对作答' : null })
+  await p.ui.upload(); await p.ui.retry(); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
+  assert.doesNotMatch(await p.html(), /提交识题|本次文字订正|确认错题|退回此题/); p.dispose()
+})
+
+test('review requires a positive displayed current version and sends it without refreshing', async () => {
+  const p = page((url, options) => options.method === 'POST' ? fail(409, 'CONFLICT') : routes(url, options), { reviewer: true })
+  await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
+  p.ui.version.value = 0; p.ui.selected.value.version = 0
+  await p.ui.review(view, 2); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  p.ui.version.value = 1; p.ui.selected.value.version = 2
+  await p.ui.review(view, 2); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  p.ui.version.value = 2
+  await p.ui.review(view, 2)
+  assert.equal(JSON.parse(p.calls.find(call => call.options.method === 'POST').options.body).expectedVersion, 2)
+  assert.equal(p.ui.notice.value, ''); assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.notEqual(p.ui.error.value, '')
+  p.dispose()
+})
+
+for (const pending of ['item', 'history']) for (const timing of ['during', 'after']) test(`late same-detail ${pending} reload ${timing} a review cannot overwrite its state`, async () => {
+  const late = deferred(), write = deferred(); let delaying = false, saved = false
+  const p = page((url, options) => {
+    if (options.method === 'POST') return write.promise.then(() => { saved = true; return ok({ success: true }) })
+    if (url.includes('/mistake?')) {
+      if (delaying && pending === 'item') { delaying = false; return late.promise }
+      return ok({ id: 'item-q1', reviewStatus: saved ? 2 : 1, rootCause: saved ? 'Saved root' : 'Old root' })
+    }
+    if (url.includes('/practices?')) {
+      if (delaying && pending === 'history') { delaying = false; return late.promise }
+      return ok(saved ? [{ id: 'saved-practice', studentAnswer: 'B', isCorrect: false }] : [])
+    }
+    return routes(url, options)
+  }, { reviewer: true })
+  await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
+  delaying = true; const reload = p.ui.loadItem(view); await flush()
+  const reviewing = p.ui.review(view, 2); await flush()
+  if (timing === 'after') {
+    write.resolve(); await reviewing
+    p.ui.roots.value.q1 = 'New unsaved draft'
+  }
+  late.resolve(pending === 'item' ? ok({ id: 'item-q1', reviewStatus: 3, rootCause: 'Obsolete root' }) : ok([{ id: 'obsolete-practice' }]))
+  await reload
+  if (timing === 'during') {
+    assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.equal(p.ui.roots.value.q1, 'Old root'); assert.deepEqual(Array.from(p.ui.practices.value.q1), [])
+    write.resolve(); await reviewing
+  }
+  assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  assert.equal(p.ui.roots.value.q1, timing === 'after' ? 'New unsaved draft' : 'Saved root')
+  assert.equal(p.ui.practices.value.q1[0].id, 'saved-practice')
+  p.dispose()
 })
 
 test('practice requires teacher confirmation and explicit self-report, then lists actual saved history', async () => {
@@ -192,4 +249,25 @@ test('closing upload or logout aborts admission and discards its late response',
   p.ui.close(); p.props.sessionKey = ''; await flush(); assert.equal(signal.aborted, true)
   admission.resolve(ok(job(), {}, 202)); await request
   assert.equal(p.ui.selected.value, null); assert.equal(p.ui.notice.value, ''); assert.equal(p.ui.uploading.value, false); assert.equal(p.ui.visible.value, false); p.dispose()
+})
+
+test('browser fixture rejects stale versions and repeated reviews of either terminal status', async () => {
+  const { server, state } = require('./emenda-fixture.cjs').createFixture()
+  const previousStatus = state.reviewStatus
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${server.address().port}/teacher/api/emenda/extractions/sample-job/questions/q1/review`
+  try {
+    for (const reviewStatus of [2, 3]) {
+      state.reviewStatus = 1
+      const stale = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion: 1, reviewStatus }) })
+      assert.equal(stale.status, 409); assert.equal(state.reviewStatus, 1)
+      const accepted = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion: 2, reviewStatus }) })
+      assert.equal(accepted.status, 200); assert.equal(state.reviewStatus, reviewStatus)
+      const repeated = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion: 2, reviewStatus: reviewStatus === 2 ? 3 : 2 }) })
+      assert.equal(repeated.status, 409); assert.equal(state.reviewStatus, reviewStatus)
+    }
+  } finally {
+    state.reviewStatus = previousStatus
+    await new Promise(resolve => server.close(resolve))
+  }
 })
