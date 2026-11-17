@@ -59,6 +59,10 @@
       <!-- Phones and tablets: keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS.
            Desktop: study in place of today's tasks, keeping the portal navigation. -->
       <Teleport to="body" :disabled="desktop">
+        <!-- Fill questions size the layer to the visual viewport, whose resize/scroll events arrive after the
+             browser has already moved it for the keyboard. This backdrop keeps the page underneath hidden and
+             untouchable during that lag. -->
+        <div v-if="studying && !desktop" class="study-backdrop" aria-hidden="true"></div>
         <div v-if="studying" ref="layer" class="study" :class="{ 'is-inline': desktop }" :data-compact-fill="compactFill || undefined" :role="desktop ? 'region' : 'dialog'" :aria-modal="desktop ? undefined : 'true'" aria-label="背单词" tabindex="-1" :style="desktop ? undefined : layerStyle">
           <header class="study-head">
             <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
@@ -465,6 +469,7 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 
 /* Focus study layer: covers the app chrome and the today card, one question per screen,
    with the answer slot fixed in the thumb zone. */
+.study-backdrop { position: fixed; inset: 0; z-index: 59; background: var(--color-surface); touch-action: none; animation: study-fade 0.26s var(--ease-out-quart); }
 .study { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); overscroll-behavior: contain; outline: none; animation: study-in 0.26s var(--ease-out-quart); }
 .study-head { flex: none; width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px 8px; }
 button.study-exit { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); }
@@ -613,9 +618,10 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study.is-inline .study-head { padding: 14px 24px 6px 12px; }
 .study.is-inline .study-foot { padding-bottom: 18px; }
 .study.is-inline .study-main { gap: 18px; }
+@keyframes study-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .study-backdrop, .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
 </style>
