@@ -1,0 +1,25 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+
+public static class EmendaHttpClientExtensions
+{
+    public static IServiceCollection AddEmendaHttpClient(this IServiceCollection services, IConfiguration configuration)
+    {
+        var options = new EmendaServiceOptions();
+        configuration.GetSection(EmendaServiceOptions.SectionName).Bind(options);
+        options.Validate();
+        services.AddSingleton(options);
+        services.AddHttpClient<IEmendaHttpClient, EmendaHttpClient>(client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(10)
+        }).RemoveAllLoggers();
+        return services;
+    }
+}

@@ -4,6 +4,17 @@
 
 The console is a second Vite entry: `console/index.html` → `src/console/main.ts` → `src/console/ConsoleApp.vue`, built to `dist/console/` and served at `/assistant/console/`. It renders the shared `ConsoleShell` with `api-base="/assistant"` and shares no state, storage or code path with the assistant app. Behavior and deployment: [Administration console](../../docs/modules/AdminConsole.md).
 
+## Independent Emenda review
+
+The existing Review page adds shared `EmendaWorkspace` in `reviewer` mode alongside the original Mistake queue, without changing top-level navigation or the existing upload/record/archive flows. Options are discovered from the current Portal; disabled capability hides the section. Only the currently selected linked student is queried, and the BFF independently filters current/history questions by permitted subject. New Emenda IDs, counts and records never enter original-flow lists.
+
+The shared workspace receives account/token session identity and the current `apiFetch`. Relative `api/emenda/*` paths are prefixed once by the existing fetcher, preserving `/assistant/` deployment. No browser service keys/hosts or raw upstream paths are used. Ordered crop parts are authenticated blobs; question numbers are escaped text, retain duplicates, and use `未知` when absent. Version selection uses that snapshot's crops. Current lifecycle/root cause and existing text-correction practice records are separate reads.
+
+Assistants explicitly confirm or reject individual current-version mistakes, with a required rejection reason and a current-item refresh after successful writes. Staff cannot upload, retry extraction, submit student corrections or call Emenda's admin-only grouping endpoint. Returning a question changes Emenda's local review state rather than creating an old Student returned-upload record. Advanced regrouping remains in Emenda admin. History is read-only, and failures never trigger automatic write replay.
+
+Student/account/token changes, logout, close and unmount abort owned work, invalidate late fetch/JSON/blob/finally responses, clear forms, stop bounded read-only polling and revoke blob URLs. Existing queue counts remain unchanged. Behavioral tests and the controlled desktop/375px fixture, with prerequisites and explicit synthetic-data limitations, are documented in the [student frontend Emenda section](../../../user_portal/frontend/docs/frontend-spec.md#independent-emenda-workspace); build this Portal before using `/assistant/`.
+
+
 ## 技术栈
 
 | 技术 | 版本 | 用途 |

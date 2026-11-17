@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
     <ProjectReference Include="..\Ruoyu.Study.MistakeBff.HttpClients\Ruoyu.Study.MistakeBff.HttpClients.csproj" />
+    <ProjectReference Include="..\Ruoyu.Study.PortalAuthBff.Shared\Ruoyu.Study.PortalAuthBff.Shared.csproj" />
   </ItemGroup>
 
 </Project>

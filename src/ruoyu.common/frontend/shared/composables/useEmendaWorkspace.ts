@@ -1,0 +1,233 @@
+import { computed, onUnmounted, ref, watch } from 'vue'
+import type { EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView } from '../types/emenda'
+
+interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
+interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
+class RequestFailure extends Error {
+  constructor(readonly status: number, readonly code = '') { super(code) }
+}
+const failureText = (error: unknown) => {
+  if (error instanceof RequestFailure) {
+    if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：识题服务未配置或未开启。'
+    if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
+    if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'
+    if (error.status === 403) return '失败：当前账号没有此项操作权限。'
+    if (error.status === 404) return '失败：记录不存在或已移除。'
+    if (error.status >= 500) return '暂不可用：识题服务未能响应，请稍后手动重试。'
+  }
+  return '失败：请求未完成，请核对当前状态后手动重试。'
+}
+function requestKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6]! & 15) | 64
+  bytes[8] = (bytes[8]! & 63) | 128
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+export function useEmendaWorkspace(props: WorkspaceProps) {
+  const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
+  const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
+  const selected = ref<EmendaJob | null>(null), questions = ref<EmendaQuestionView[]>([]), version = ref(0), detailLoading = ref(false)
+  const files = ref<File[]>([]), uploading = ref(false), writing = ref(false), sourceKey = ref('')
+  const items = ref<Record<string, Item>>({}), practices = ref<Record<string, EmendaPractice[]>>({})
+  const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
+  const roots = ref<Record<string, string>>({}), reasons = ref<Record<string, string>>({})
+  const answers = ref<Record<string, string>>({}), correctness = ref<Record<string, string>>({}), comments = ref<Record<string, string>>({})
+  let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
+  let rootController = new AbortController(), detailController = new AbortController()
+  let poll: number | undefined
+  let pollsRemaining = 30
+  const urls = new Set<string>(), retryKeys = new Map<string, string>()
+  const visible = computed(() => options.value?.enabled === true)
+  const currentVersion = computed(() => version.value === selected.value?.version)
+  const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
+  const isCurrent = (generation: number, detail?: number) => !disposed && generation === epoch && (detail === undefined || detail === detailEpoch)
+  const base = () => `${props.reviewer ? 'api' : '/api'}/emenda`
+  const studentQuery = () => `studentId=${encodeURIComponent(props.studentId)}`
+  const jobUrl = (id: string) => `${base()}/extractions/${encodeURIComponent(id)}`
+  const questionUrl = (id: string) => `${jobUrl(selected.value!.id)}/questions/${encodeURIComponent(id)}`
+  async function json<T>(url: string, init: RequestInit = {}, signal = rootController.signal): Promise<Envelope<T>> {
+    const response = await props.fetcher(url, { ...init, signal })
+    let body: Envelope<T>
+    try { body = await response.json() } catch { throw new RequestFailure(response.status) }
+    if (!response.ok || body.success !== true) throw new RequestFailure(response.status, body.errorCode)
+    return body
+  }
+  function releaseImages() {
+    urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); images.value = {}
+  }
+  function close() {
+    ++detailEpoch; detailController.abort(); detailController = new AbortController()
+    clearTimeout(poll); releaseImages(); selected.value = null; questions.value = []; version.value = 0
+    items.value = {}; practices.value = {}; itemErrors.value = {}; roots.value = {}; reasons.value = {}
+    answers.value = {}; correctness.value = {}; comments.value = {}; detailLoading.value = false; writing.value = false
+    uploading.value = false; pollsRemaining = 30
+  }
+  function reset() {
+    ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
+    options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
+    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; sourceKey.value = ''; uploading.value = false; retryKeys.clear()
+  }
+  async function discover() {
+    reset()
+    if (!props.studentId || !props.sessionKey || disposed) return
+    const generation = epoch
+    try {
+      const result = await json<EmendaOptions>(`${base()}/options`)
+      if (!isCurrent(generation)) return
+      options.value = result.data
+      if (result.data.enabled) await loadJobs(1)
+    } catch (cause) { if (isCurrent(generation)) discoveryError.value = failureText(cause) }
+  }
+  async function loadJobs(target = page.value) {
+    if (!visible.value || target < 1 || target > 100) return
+    const generation = epoch, list = ++listEpoch
+    listing.value = true; error.value = ''
+    try {
+      const result = await json<EmendaJob[]>(`${base()}/extractions?${studentQuery()}&page=${target}`)
+      if (!isCurrent(generation) || list !== listEpoch) return
+      jobs.value = result.data; page.value = target; hasMore.value = result.hasMore === true
+    } catch (cause) { if (isCurrent(generation) && list === listEpoch) error.value = failureText(cause) }
+    finally { if (isCurrent(generation) && list === listEpoch) listing.value = false }
+  }
+  function schedulePoll(generation: number, detail: number) {
+    clearTimeout(poll)
+    if (!selected.value || !active(selected.value)) return
+    if (pollsRemaining-- <= 0) { notice.value = '自动读取已暂停，请手动刷新任务。'; return }
+    poll = window.setTimeout(async () => {
+      if (!isCurrent(generation, detail) || !selected.value) return
+      await openJob(selected.value.id, true)
+    }, 4000)
+  }
+  async function openJob(id: string, polling = false) {
+    if (!polling) { close(); error.value = ''; notice.value = '' }
+    const generation = epoch, detail = detailEpoch, signal = detailController.signal
+    detailLoading.value = true
+    try {
+      const result = await json<EmendaJob>(`${jobUrl(id)}?${studentQuery()}`, {}, signal)
+      if (!isCurrent(generation, detail)) return
+      selected.value = result.data; version.value = result.data.version; questions.value = result.data.questions
+      jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
+      if (!active(result.data)) await enrich(generation, detail)
+      if (isCurrent(generation, detail)) schedulePoll(generation, detail)
+    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    finally { if (isCurrent(generation, detail)) detailLoading.value = false }
+  }
+  async function selectVersion(target: number) {
+    if (!selected.value || !Number.isInteger(target) || target < 1) return
+    const id = selected.value.id, latest = selected.value.version
+    ++detailEpoch; detailController.abort(); detailController = new AbortController(); clearTimeout(poll); releaseImages()
+    const generation = epoch, detail = detailEpoch
+    version.value = target; questions.value = []; items.value = {}; practices.value = {}; itemErrors.value = {}; detailLoading.value = true; error.value = ''
+    try {
+      const result = target === latest ? { data: { questions: selected.value.questions } } : await json<{ questions: EmendaQuestionView[] }>(`${jobUrl(id)}/versions/${target}?${studentQuery()}`, {}, detailController.signal)
+      if (!isCurrent(generation, detail)) return
+      questions.value = result.data.questions
+      await enrich(generation, detail)
+    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    finally { if (isCurrent(generation, detail)) detailLoading.value = false }
+  }
+  function cropKey(question: string, index: number) { return `crop:${version.value}:${question}:${index}` }
+  async function loadImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
+    if (images.value[key]?.loading || images.value[key]?.url) return
+    images.value = { ...images.value, [key]: { url: '', error: '', loading: true } }
+    try {
+      const response = await props.fetcher(url, { signal: detailController.signal })
+      if (!response.ok) throw new RequestFailure(response.status)
+      const blob = await response.blob()
+      if (!isCurrent(generation, detail)) return
+      if (!blob.type.startsWith('image/')) throw new RequestFailure(502)
+      const objectUrl = URL.createObjectURL(blob); urls.add(objectUrl)
+      images.value = { ...images.value, [key]: { url: objectUrl, error: '', loading: false } }
+    } catch (cause) {
+      if (isCurrent(generation, detail)) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
+    }
+  }
+  async function loadCrop(question: string, index: number, generation = epoch, detail = detailEpoch) {
+    await loadImage(cropKey(question, index), `${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, generation, detail)
+  }
+  async function loadSource(id: string) {
+    if (props.reviewer || !selected.value) return
+    await loadImage(`source:${id}`, `${jobUrl(selected.value.id)}/sources/${encodeURIComponent(id)}?${studentQuery()}`)
+  }
+  async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
+    const id = question.question.id
+    if (!question.itemId || question.itemDeleted || question.question.outcome !== 'incorrect') return
+    try {
+      const result = await json<Item>(`${questionUrl(id)}/mistake?${studentQuery()}`, {}, detailController.signal)
+      if (!isCurrent(generation, detail)) return
+      items.value = { ...items.value, [id]: result.data }; roots.value = { ...roots.value, [id]: result.data.rootCause }
+      itemErrors.value = { ...itemErrors.value, [id]: '' }
+      const history = await json<EmendaPractice[]>(`${questionUrl(id)}/practices?${studentQuery()}`, {}, detailController.signal)
+      if (isCurrent(generation, detail)) practices.value = { ...practices.value, [id]: history.data }
+    } catch (cause) { if (isCurrent(generation, detail)) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
+  }
+  async function enrich(generation: number, detail: number) {
+    await Promise.all(questions.value.flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, generation, detail))]))
+  }
+  function chooseFiles(next: File[]) {
+    if (uploading.value) return
+    error.value = ''; notice.value = ''
+    if (next.length > 9 || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 15 * 1024 * 1024)) {
+      error.value = '请选择 1 至 9 张 JPEG / PNG 图片，每张不超过 15 MiB。'; return
+    }
+    files.value = next; sourceKey.value = next.length ? requestKey() : ''
+  }
+  async function upload() {
+    if (!options.value?.canUpload || props.reviewer || uploading.value || !files.value.length) return
+    const generation = epoch, detail = detailEpoch, body = new FormData()
+    body.append('studentId', props.studentId); body.append('sourceKey', sourceKey.value)
+    files.value.forEach(file => body.append('images', file, file.name))
+    uploading.value = true; error.value = ''; notice.value = ''
+    try {
+      const result = await json<EmendaJob>(`${base()}/extractions`, { method: 'POST', body }, detailController.signal)
+      if (!isCurrent(generation, detail)) return
+      files.value = []; sourceKey.value = ''; uploading.value = false
+      await loadJobs(1)
+      if (!isCurrent(generation, detail)) return
+      await openJob(result.data.id)
+      if (isCurrent(generation) && selected.value?.id === result.data.id) notice.value = '已受理，仍需等待识别和老师确认。'
+    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    finally { if (isCurrent(generation, detail)) uploading.value = false }
+  }
+  async function retry() {
+    if (!selected.value || selected.value.status !== 'Failed' || props.reviewer || !options.value?.canUpload || writing.value) return
+    const generation = epoch, detail = detailEpoch, id = selected.value.id
+    const key = retryKeys.get(id) || requestKey(); retryKeys.set(id, key)
+    writing.value = true; error.value = ''
+    try {
+      await json<EmendaJob>(`${jobUrl(id)}/retry?${studentQuery()}`, { method: 'POST', body: JSON.stringify({ requestKey: key }) }, detailController.signal)
+      if (!isCurrent(generation, detail)) return
+      retryKeys.delete(id); await openJob(id, true)
+    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    finally { if (isCurrent(generation, detail)) writing.value = false }
+  }
+  async function review(question: EmendaQuestionView, reviewStatus: 2 | 3) {
+    const id = question.question.id
+    if (!props.reviewer || !options.value?.canReview || !currentVersion.value || !items.value[id] || writing.value) return
+    if (reviewStatus === 3 && !reasons.value[id]?.trim()) { error.value = '退回前请填写原因。'; return }
+    await writeQuestion(question, 'review', { reviewStatus, rootCause: roots.value[id] || null, returnReason: reviewStatus === 3 ? reasons.value[id]!.trim() : null })
+  }
+  async function addPractice(question: EmendaQuestionView) {
+    const id = question.question.id
+    if (props.reviewer || !currentVersion.value || items.value[id]?.reviewStatus !== 2 || writing.value) return
+    if (!answers.value[id]?.trim() || !['true', 'false'].includes(correctness.value[id] || '')) { error.value = '请填写订正答案，并明确选择本次自评结果。'; return }
+    await writeQuestion(question, 'practices', { studentAnswer: answers.value[id]!.trim(), isCorrect: correctness.value[id] === 'true', comments: comments.value[id] || null })
+  }
+  async function writeQuestion(question: EmendaQuestionView, action: string, body: object) {
+    const generation = epoch, detail = detailEpoch, id = question.question.id
+    writing.value = true; error.value = ''; notice.value = ''
+    try {
+      const result = await json<{ success?: boolean }>(`${questionUrl(id)}/${action}?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
+      if (result.data?.success === false) throw new RequestFailure(502)
+      if (!isCurrent(generation, detail)) return
+      notice.value = action === 'review' ? '审核已保存。' : '订正已记录，自评结果不代表老师判定。'
+      if (action === 'practices') { answers.value = { ...answers.value, [id]: '' }; correctness.value = { ...correctness.value, [id]: '' }; comments.value = { ...comments.value, [id]: '' } }
+      await loadItem(question, generation, detail)
+    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    finally { if (isCurrent(generation, detail)) writing.value = false }
+  }
+  watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
+  onUnmounted(() => { disposed = true; reset() })
+  return { options, visible, discoveryError, error, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, sourceKey, uploading, writing, items, itemErrors, practices, images, roots, reasons, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, addPractice }
+}

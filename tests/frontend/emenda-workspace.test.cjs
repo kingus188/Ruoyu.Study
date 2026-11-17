@@ -1,0 +1,195 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..'), portal = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/compiler-sfc'), { renderToString } = portal('@vue/server-renderer')
+const flush = async () => { for (let i = 0; i < 12; i++) { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() } }
+const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
+const ok = (data, extra = {}, status = 200) => new Response(JSON.stringify({ success: true, data, ...extra }), { status })
+const fail = (status = 502, errorCode = 'DEPENDENCY_ERROR') => new Response(JSON.stringify({ success: false, errorCode }), { status })
+const q = (id = 'q1', number = '12', extra = {}) => ({ question: { id, questionNumber: number, subject: 3, statement: 'Choose the answer.', studentAnswer: 'A', referenceAnswer: 'B', explanation: 'Check the tense.', outcome: 'incorrect', evidence: 'A is visible.', regions: [{ sourceId: 's2' }, { sourceId: 's1' }] }, itemId: 'item-' + id, itemDeleted: false, images: [{ sourceId: 's2', path: 'never-navigate-this' }, { sourceId: 's1', path: 'never-navigate-that' }], ...extra })
+const job = (extra = {}) => ({ id: 'job1', studentId: 'student-a', grade: 8, status: 'Succeeded', version: 2, attempt: 1, errorCode: null, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-11-01T08:00:00Z', sources: [{ id: 's2' }, { id: 's1' }], questions: [q()], versions: [{ version: 1 }, { version: 2 }], ...extra })
+function page(handler, extra = {}) {
+  const calls = [], lifecycle = [], timers = new Map(), created = [], revoked = []
+  let timer = 0
+  const props = vue.reactive({ studentId: 'student-a', sessionKey: 'account-a:token-a', reviewer: false, fetcher: async (url, options = {}) => { calls.push({ url, options }); return handler(url, options, calls) }, ...extra })
+  const context = vm.createContext({ AbortController, Response, Blob, File, FormData, Uint8Array, crypto: require('node:crypto').webcrypto, Date, console, URL: { createObjectURL(blob) { const url = 'blob:fixture-' + created.length; created.push({ url, blob }); return url }, revokeObjectURL(url) { revoked.push(url) } }, window: { setTimeout(fn) { timers.set(++timer, fn); return timer } }, clearTimeout(id) { timers.delete(id) } })
+  const vueRuntime = { ...vue, onUnmounted: fn => lifecycle.push(fn) }
+  function evaluate(source, requireModule) { const exports = {}; vm.runInContext(`(function(require,exports){${ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText}\n})`, context)(requireModule, exports); return exports }
+  const composablePath = path.join(root, 'src/ruoyu.common/frontend/shared/composables/useEmendaWorkspace.ts')
+  const composable = evaluate(fs.readFileSync(composablePath, 'utf8'), () => vueRuntime)
+  const filename = path.join(root, 'src/ruoyu.common/frontend/shared/components/data/EmendaWorkspace.vue')
+  const { descriptor } = compiler.parse(fs.readFileSync(filename, 'utf8'))
+  const script = compiler.compileScript(descriptor, { id: 'emenda' })
+  const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'emenda', compilerOptions: { bindingMetadata: script.bindings } })
+  assert.deepEqual(template.errors, [])
+  const scope = vue.effectScope()
+  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : composable).default.setup(props, { expose() {}, emit() {} }))
+  const render = evaluate(template.code, () => vueRuntime).render
+  return { props, ui, calls, timers, created, revoked, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
+}
+function routes(url, options, state = {}) {
+  if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true })
+  if (/\/extractions\?/.test(url)) return ok([state.job || job()], { hasMore: false })
+  if (/\/images\//.test(url) || /\/sources\//.test(url)) return new Response(new Blob(['png'], { type: 'image/png' }))
+  if (/\/mistake\?/.test(url)) return ok({ id: 'item-q1', reviewStatus: state.reviewStatus || 1, rootCause: 'Tense' })
+  if (/\/practices\?/.test(url)) return ok(state.practices || [])
+  return ok(state.job || job())
+}
+
+test('disabled discovery hides the component and never reads business data', async () => {
+  const p = page(() => ok({ enabled: false, canUpload: false, canReview: false }))
+  await flush(); assert.equal(p.ui.visible.value, false); assert.equal(p.calls.length, 1); assert.doesNotMatch(await p.html(), /多图识题|新识题审核/)
+  await p.ui.loadJobs(); await p.ui.upload(); assert.equal(p.calls.length, 1); p.dispose()
+})
+
+test('multi-source one-question preserves exact part order and duplicate/HTML-looking numbers as text', async () => {
+  const first = deferred(), j = job({ questions: [q('q1', '<img src=x onerror=alert(1)>'), q('q2', '<img src=x onerror=alert(1)>'), q('q3', null)] })
+  const p = page((url, options) => url.includes('/q1/images/2/0?') ? first.promise : routes(url, options, { job: j }))
+  await flush(); const opening = p.ui.openJob('job1'); await flush()
+  assert.equal(p.ui.questions.value[0].images[0].sourceId, 's2')
+  assert.ok(p.ui.images.value['crop:2:q1:1'].url)
+  first.resolve(new Response(new Blob(['first'], { type: 'image/png' }))); await opening
+  const html = await p.html(); assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.doesNotMatch(html, /<img src=x/)
+  assert.match(html, /题号 <span[^>]*>未知/); assert.equal((html.match(/class="question-number">&lt;img/g) || []).length, 2)
+  assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1'].url))
+  assert.equal(p.calls.filter(call => call.url.includes('/sources/')).length, 0)
+  await p.ui.loadSource('s2'); assert.ok(p.calls.some(call => call.url === '/api/emenda/extractions/job1/sources/s2?studentId=student-a'))
+  assert.ok(p.calls.every(call => !call.url.includes('never-navigate')))
+  p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
+})
+
+test('source and crop retries stay keyed to the requested source/version/index', async () => {
+  const failed = new Set(['/sources/s2?', '/q1/images/2/0?'])
+  const p = page((url, options) => { for (const key of failed) if (url.includes(key)) { failed.delete(key); return fail() } return routes(url, options) })
+  await flush(); await p.ui.openJob('job1'); await p.ui.loadSource('s2'); assert.ok(p.ui.images.value['source:s2'].error)
+  await p.ui.loadSource('s1'); const existing = p.ui.images.value['source:s1'].url
+  await p.ui.loadSource('s2'); await p.ui.loadCrop('q1', 0)
+  assert.ok(p.ui.images.value['source:s2'].url); assert.equal(p.ui.images.value['source:s1'].url, existing)
+  assert.equal(p.calls.filter(call => call.url.includes('/q1/images/2/0?')).length, 2)
+  assert.equal(p.calls.filter(call => call.url.includes('/q1/images/2/1?')).length, 1)
+  p.dispose()
+})
+
+test('unchanged manual upload retry preserves sourceKey and untouched multipart content type', async () => {
+  const p = page((url, options) => options.method === 'POST' ? fail(409) : routes(url, options))
+  await flush(); const photos = [new File(['a'], 'second.png', { type: 'image/png' }), new File(['b'], 'first.jpg', { type: 'image/jpeg' })]
+  p.ui.chooseFiles(photos); const key = p.ui.sourceKey.value
+  await p.ui.upload(); await p.ui.upload()
+  const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.equal(writes.length, 2); assert.equal(writes[0].options.body.get('sourceKey'), key); assert.equal(writes[1].options.body.get('sourceKey'), key)
+  assert.deepEqual(writes[0].options.body.getAll('images').map(file => file.name), ['second.png', 'first.jpg'])
+  assert.equal(writes[0].options.headers, undefined); assert.match(p.ui.error.value, /冲突/)
+  p.ui.chooseFiles([photos[1]]); assert.notEqual(p.ui.sourceKey.value, key); p.dispose()
+})
+
+test('202 admission shows pending recognition rather than mistake or correction success', async () => {
+  const j = job({ status: 'Queued', version: 0, questions: [], versions: [] })
+  const p = page((url, options) => options.method === 'POST' ? ok(j, {}, 202) : routes(url, options, { job: j }))
+  await flush(); p.ui.chooseFiles([new File(['a'], 'a.png', { type: 'image/png' })]); await p.ui.upload()
+  assert.equal(p.ui.selected.value.status, 'Queued'); assert.match(p.ui.notice.value, /已受理.*等待/); assert.equal(p.ui.questions.value.length, 0)
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
+  assert.equal(p.timers.size, 1); p.dispose(); assert.equal(p.timers.size, 0)
+})
+
+test('late discovery JSON and finally cannot overwrite a new student/session', async () => {
+  const late = deferred(), nextList = deferred(); let discovery = 0
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ++discovery === 1 ? { ok: true, status: 200, json: () => late.promise } : ok({ enabled: true, canUpload: true, canReview: false })
+    if (url.includes('student-b')) return nextList.promise
+    return routes(url, options)
+  })
+  await flush(); const oldSignal = p.calls[0].options.signal; p.props.studentId = 'student-b'; p.props.sessionKey = 'account-b:token-b'; await flush()
+  assert.equal(oldSignal.aborted, true); late.resolve({ success: true, data: { enabled: false } }); await flush()
+  assert.equal(p.ui.visible.value, true); assert.equal(p.ui.listing.value, true)
+  nextList.resolve(ok([job({ studentId: 'student-b', id: 'job-b' })])); await flush(); assert.equal(p.ui.jobs.value[0].id, 'job-b')
+  p.dispose()
+})
+
+test('student/session switch discards pending detail JSON and late blobs, including old finally', async () => {
+  const lateDetail = deferred(), lateBlob = deferred(), secondDetail = deferred()
+  const p = page((url, options) => {
+    if (url.includes('/job-old?')) return { ok: true, status: 200, json: () => lateDetail.promise }
+    if (url.includes('/job-next?')) return secondDetail.promise
+    if (url.includes('/sources/s2?')) return { ok: true, status: 200, blob: () => lateBlob.promise }
+    return routes(url, options)
+  })
+  await flush(); await p.ui.openJob('job1'); const blobRequest = p.ui.loadSource('s2'); await flush()
+  const oldDetail = p.ui.openJob('job-old'); await flush(); const oldSignal = p.calls.find(call => call.url.includes('/job-old?')).options.signal
+  p.props.studentId = 'student-b'; p.props.sessionKey = 'account-b'; await flush()
+  const newDetail = p.ui.openJob('job-next'); await flush(); assert.equal(p.ui.detailLoading.value, true)
+  lateDetail.resolve({ success: true, data: job({ id: 'job-old' }) }); lateBlob.resolve(new Blob(['late'], { type: 'image/png' })); await oldDetail; await blobRequest
+  assert.equal(oldSignal.aborted, true); assert.equal(p.ui.selected.value, null); assert.equal(p.ui.detailLoading.value, true)
+  secondDetail.resolve(ok(job({ id: 'job-next', studentId: 'student-b', questions: [] }))); await newDetail
+  assert.equal(p.ui.selected.value.id, 'job-next'); assert.equal(p.created.length, p.revoked.length); p.dispose()
+})
+
+test('history uses its own version and close aborts/discards late snapshot', async () => {
+  const snapshot = deferred()
+  const p = page((url, options) => url.includes('/versions/1?') ? snapshot.promise : routes(url, options))
+  await flush(); await p.ui.openJob('job1'); const history = p.ui.selectVersion(1); await flush()
+  assert.equal(p.ui.currentVersion.value, false); p.ui.close(); snapshot.resolve(ok({ questions: [q('history', '4')] })); await history
+  assert.equal(p.ui.questions.value.length, 0); assert.equal(p.ui.selected.value, null)
+  const p2 = page((url, options) => url.includes('/versions/1?') ? ok({ questions: [q('history', '4')] }) : routes(url, options))
+  await flush(); await p2.ui.openJob('job1'); await p2.ui.selectVersion(1)
+  assert.ok(p2.calls.some(call => call.url.includes('/history/images/1/0?')))
+  await p2.ui.addPractice(p2.ui.questions.value[0]); assert.equal(p2.calls.filter(call => call.options.method === 'POST').length, 0)
+  p.dispose(); p2.dispose()
+})
+
+test('reviewer confirms/rejects explicitly, rereads lifecycle, and never uploads or retries', async () => {
+  const state = { reviewStatus: 1 }
+  const p = page((url, options) => {
+    if (options.method === 'POST') { const body = JSON.parse(options.body); state.reviewStatus = body.reviewStatus; return ok({ success: true }) }
+    return routes(url, options, state)
+  }, { reviewer: true })
+  await flush(); await p.ui.openJob('job1'); assert.ok(p.calls.every(call => call.url.startsWith('api/emenda/')))
+  const view = p.ui.questions.value[0]; await p.ui.review(view, 3); assert.match(p.ui.error.value, /填写原因/)
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  p.ui.reasons.value.q1 = '请核对作答'; p.ui.roots.value.q1 = 'Tense evidence'; await p.ui.review(view, 3)
+  assert.equal(p.ui.items.value.q1.reviewStatus, 3); await p.ui.review(view, 2); assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.deepEqual(JSON.parse(writes[0].options.body), { reviewStatus: 3, rootCause: 'Tense evidence', returnReason: '请核对作答' })
+  await p.ui.upload(); await p.ui.retry(); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 2)
+  assert.doesNotMatch(await p.html(), /提交识题|本次文字订正/); p.dispose()
+})
+
+test('practice requires teacher confirmation and explicit self-report, then lists actual saved history', async () => {
+  const state = { reviewStatus: 1, practices: [] }
+  const p = page((url, options) => {
+    if (options.method === 'POST') { const body = JSON.parse(options.body); const practice = { id: 'practice1', ...body, practiceDate: '2026-11-01T09:00:00Z' }; state.practices = [practice]; return ok(practice) }
+    return routes(url, options, state)
+  })
+  await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
+  p.ui.answers.value.q1 = 'B'; p.ui.correctness.value.q1 = 'true'; await p.ui.addPractice(view)
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  state.reviewStatus = 2; await p.ui.loadItem(view); p.ui.correctness.value.q1 = ''; await p.ui.addPractice(view)
+  assert.match(p.ui.error.value, /明确选择/); p.ui.correctness.value.q1 = 'false'; await p.ui.addPractice(view)
+  const write = p.calls.find(call => call.options.method === 'POST'); assert.deepEqual(JSON.parse(write.options.body), { studentAnswer: 'B', isCorrect: false, comments: null })
+  assert.equal(p.ui.practices.value.q1[0].isCorrect, false); assert.match(await p.html(), /自评仍未订正正确/); assert.equal(p.ui.correctness.value.q1, '')
+  p.dispose()
+})
+
+test('inner review failure is not reported as saved and writes are not automatically replayed', async () => {
+  const p = page((url, options) => options.method === 'POST' ? ok({ success: false }) : routes(url, options), { reviewer: true })
+  await flush(); await p.ui.openJob('job1'); await p.ui.review(p.ui.questions.value[0], 2)
+  assert.equal(p.ui.notice.value, ''); assert.match(p.ui.error.value, /暂不可用/); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
+})
+
+test('failed job retry is explicit and retains requestKey after uncertain failure', async () => {
+  const p = page((url, options) => options.method === 'POST' ? fail() : routes(url, options, { job: job({ status: 'Failed' }) }))
+  await flush(); await p.ui.openJob('job1'); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  await p.ui.retry(); await p.ui.retry(); const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.equal(writes.length, 2); assert.deepEqual(JSON.parse(writes[0].options.body), JSON.parse(writes[1].options.body)); p.dispose()
+})
+
+test('closing upload or logout aborts admission and discards its late response', async () => {
+  const admission = deferred()
+  const p = page((url, options) => options.method === 'POST' ? admission.promise : routes(url, options))
+  await flush(); p.ui.chooseFiles([new File(['a'], 'a.png', { type: 'image/png' })]); const request = p.ui.upload(); await flush()
+  const signal = p.calls.find(call => call.options.method === 'POST').options.signal
+  p.ui.close(); p.props.sessionKey = ''; await flush(); assert.equal(signal.aborted, true)
+  admission.resolve(ok(job(), {}, 202)); await request
+  assert.equal(p.ui.selected.value, null); assert.equal(p.ui.notice.value, ''); assert.equal(p.ui.uploading.value, false); assert.equal(p.ui.visible.value, false); p.dispose()
+})

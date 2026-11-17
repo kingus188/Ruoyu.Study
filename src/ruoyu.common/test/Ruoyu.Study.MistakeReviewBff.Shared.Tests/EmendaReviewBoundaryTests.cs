@@ -1,0 +1,128 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Moq;
+using Ruoyu.Study.MistakeBff.HttpClients;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
+using Xunit;
+
+namespace Ruoyu.Study.MistakeReviewBff.Shared.Tests;
+
+public sealed class EmendaReviewBoundaryTests
+{
+    private const string Student = "10000000-0000-0000-0000-000000000001";
+    private readonly Guid _job = Guid.NewGuid(), _question = Guid.NewGuid(), _item = Guid.NewGuid(), _source = Guid.NewGuid();
+    private readonly Mock<IEmendaHttpClient> _client = new(MockBehavior.Strict);
+    private readonly Mock<IStudentInfoFetcher> _students = new();
+    private readonly Mock<ISubjectResolver> _subjects = new();
+    private readonly Mock<IRoleStore> _staff = new();
+    private EmendaReviewController Controller(bool enrolled = true, bool linked = true, params int[] subjects)
+    {
+        _staff.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(enrolled);
+        _students.Setup(s => s.FetchAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(linked ? [new StudentInfo { Id = Student, Grade = 7 }] : []);
+        _subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects.ToList());
+        return new(_client.Object, new() { Enabled = true }, _students.Object, _subjects.Object, _staff.Object)
+        {
+            ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "teacher-account"), new Claim(ClaimTypes.Role, "teacher")], "Test")) } }
+        };
+    }
+
+    private EmendaQuestionView Question(Guid id, int subject, string? number = "12")
+    {
+        var region = new EmendaRegion(_source, 0, 0, 1, 1);
+        return new(new(id, number, subject, "Question", "9", "7", "", "incorrect", "visible evidence", [region]), _item, false,
+            [new("mistakes/crop.png", 10, 10, _source, region, 3, new string('a', 64))]);
+    }
+    private EmendaJob Job(params EmendaQuestionView[] questions) => new(_job, Student, 7, "Succeeded", 1, 1, null,
+        DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [new(_source, "mistakes/original.png", "image/png", 3, new string('a', 64), 10, 10, 1)],
+        questions.ToList(), [new(1, Guid.NewGuid(), "automatic", "initial", "test", DateTimeOffset.UtcNow)]);
+    private void SetupJob(params EmendaQuestionView[] questions) => _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(Job(questions));
+    private void SetupItem(int subject = 2) => _client.Setup(c => c.GetMistakeAsync(_item, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
+    {
+        Id = _item.ToString(), StudentId = Student, QuestionId = _question.ToString(), Subject = subject, Grade = 7,
+        SourceUploadId = $"extract:{_job:N}", ReviewStatus = MistakeReviewStatus.PendingReview
+    });
+    private static int Code(IActionResult value) => value is ObjectResult result ? result.StatusCode ?? 200 : 200;
+    private static T Data<T>(IActionResult value)
+    {
+        var payload = Assert.IsType<OkObjectResult>(value).Value!;
+        return (T)payload.GetType().GetProperty("data")!.GetValue(payload)!;
+    }
+
+    [Fact]
+    public async Task ForgedTeacherRoleWithoutEnrollmentCannotReadOrReview()
+    {
+        var controller = Controller(enrolled: false, linked: true, 2);
+        Assert.Equal(403, Code(await controller.GetAsync(_job, Student, default)));
+        Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        _client.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task EnrolledTeacherCannotAccessUnlinkedStudent()
+    {
+        var controller = Controller(enrolled: true, linked: false, 2);
+        Assert.Equal(403, Code(await controller.ListAsync(Student, 1)));
+        Assert.Equal(403, Code(await controller.GetAsync(_job, Student, default)));
+        _client.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task JobsAndHistoricalVersionsFilterEachQuestionsCurrentSubjectIndependently()
+    {
+        var controller = Controller(true, true, 2);
+        SetupJob(Question(_question, 2), Question(Guid.NewGuid(), 3, "12"));
+        var job = Data<EmendaJob>(await controller.GetAsync(_job, Student, default));
+        Assert.Equal(_question, Assert.Single(job.Questions).Question.Id);
+        _client.Setup(c => c.GetVersionAsync(_job, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot([Question(_question, 3)]));
+        var history = Data<EmendaSnapshot>(await controller.VersionAsync(_job, 1, Student, default));
+        Assert.Empty(history.Questions);
+        Assert.Equal(403, Code(await controller.CropAsync(_job, _question, 1, 0, Student, default)));
+        _client.Verify(c => c.ReadCropAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ForeignSubjectCannotTriggerReviewOrPracticeRead()
+    {
+        var controller = Controller(true, true, 3);
+        SetupJob(Question(_question, 2));
+        Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        Assert.Equal(403, Code(await controller.PracticesAsync(_job, _question, Student, default)));
+        _client.Verify(c => c.GetMistakeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReviewDerivesActorGradeAndSubjectAndChecksInnerBusinessSuccess()
+    {
+        var controller = Controller(true, true, 2); SetupJob(Question(_question, 2)); SetupItem();
+        _client.Setup(c => c.ReviewAsync(_item, 2, "teacher-account", "cause", 7, 2, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReviewMistakeItemResult { Success = false });
+        Assert.Equal(409, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        _client.Setup(c => c.ReviewAsync(_item, 2, "teacher-account", "cause", 7, 2, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
+        Assert.Equal(200, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        Assert.Equal(400, Code(await controller.ReviewAsync(_job, _question, Student, new(3, null, " "), default)));
+    }
+
+    [Fact]
+    public async Task ForeignItemBindingDoesNotWriteEvenForAuthorizedSubjectAndStudent()
+    {
+        var controller = Controller(true, true, 2); SetupJob(Question(_question, 2)); SetupItem(subject: 3);
+        Assert.Equal(502, Code(await controller.ReviewAsync(_job, _question, Student, new(2, "cause", null), default)));
+        _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StaffDependencyFailureIsNotAnEmptySuccessfulQueue()
+    {
+        var controller = Controller(true, true, 2);
+        _staff.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException());
+        Assert.Equal(503, Code(await controller.ListAsync(Student, 1)));
+        _client.VerifyNoOtherCalls();
+    }
+}

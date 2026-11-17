@@ -1,5 +1,7 @@
 using Ruoyu.Study.AdminConsole;
 using Ruoyu.Study.LoginQuotes;
+using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.PortalAuthBff.Shared;
 using System.Data.Common;
 using Microsoft.AspNetCore.Http.Features;
@@ -77,6 +79,7 @@ builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"
 builder.Services.AddMistakeHttpClient(
     builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
     builder.Configuration["MistakeService:ApiKey"]);
+builder.Services.AddEmendaHttpClient(builder.Configuration);
 
 builder.Services.AddHttpClient("IdentityService", client =>
 {
@@ -257,6 +260,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Teacher Portal API v1"));
 }
 
+app.UseEmendaNoStore();
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
 app.Use(async (context, next) =>

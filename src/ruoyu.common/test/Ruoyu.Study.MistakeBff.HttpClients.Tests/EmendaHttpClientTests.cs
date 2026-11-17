@@ -1,0 +1,421 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+
+namespace Ruoyu.Study.MistakeBff.HttpClients.Tests;
+
+public sealed class EmendaHttpClientTests
+{
+    private const string Student = "student-1";
+    private const string Secret = "private-service-key";
+    private const string Canary = "private-body-token-url-student-canary";
+
+    [Theory]
+    [InlineData("correct")]
+    [InlineData("unknown")]
+    public async Task CorrectedQuestion_PreservesRetainedMistakeReceipt(string outcome)
+    {
+        var original = Job();
+        var view = original.Questions[0];
+        var corrected = original with { Questions = [view with { Question = view.Question with { Outcome = outcome, QuestionNumber = null } }] };
+        using var handler = new Handler(_ => Response(corrected));
+        using var http = new HttpClient(handler);
+        var result = await new EmendaHttpClient(http, Options()).GetJobAsync(JobId);
+        result.Questions[0].ItemId.Should().Be(ItemId);
+        result.Questions[0].Question.Outcome.Should().Be(outcome);
+        result.Questions[0].Question.QuestionNumber.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LifecycleReadsAndReviews_UseStandaloneServiceAndTrueWire()
+    {
+        var item = new MistakeItemDto
+        {
+            Id = ItemId.ToString(), StudentId = Student, Subject = 1, Grade = 7,
+            QuestionId = QuestionId.ToString(), SourceUploadId = $"extract:{JobId:N}",
+            ReviewStatus = MistakeReviewStatus.PendingReview,
+            SourceRegions = [new MistakeSourceRegionDto { SourceImagePath = "private/crop.png", BoundingBox = null }]
+        };
+        using var handler = new Handler(request =>
+        {
+            request.RequestUri!.Host.Should().Be("emenda.invalid");
+            if (request.Method == HttpMethod.Get) return Response(item);
+            request.RequestUri.AbsolutePath.Should().EndWith($"/api/mistakes/{ItemId:D}/review");
+            return Response(new ReviewMistakeItemResult { Success = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
+        });
+        using var http = new HttpClient(handler);
+        var client = new EmendaHttpClient(http, Options());
+        (await client.GetMistakeAsync(ItemId))!.QuestionId.Should().Be(QuestionId.ToString());
+        (await client.ReviewAsync(ItemId, 2, "trusted-reviewer", null, 7, 1, null)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MistakeActual404_IsNullable_ButMalformedSuccessIsNotAbsence()
+    {
+        using var missing = new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+        using var missingHttp = new HttpClient(missing);
+        (await new EmendaHttpClient(missingHttp, Options()).GetMistakeAsync(ItemId)).Should().BeNull();
+        using var malformed = new Handler(_ => Raw("{\"success\":true,\"data\":{}}"));
+        using var malformedHttp = new HttpClient(malformed);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(malformedHttp, Options()).GetMistakeAsync(ItemId));
+    }
+    private static readonly Guid JobId = Guid.Parse("9615d120-12be-4923-8310-d69c5db730a4");
+    private static readonly Guid SourceId = Guid.Parse("9615d120-12be-4923-8310-d69c5db730a5");
+    private static readonly Guid QuestionId = Guid.Parse("9615d120-12be-4923-8310-d69c5db730a6");
+    private static readonly Guid ItemId = Guid.Parse("9615d120-12be-4923-8310-d69c5db730a7");
+    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=");
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task DefaultDisabled_DoesNotSendOrRequireCredentials()
+    {
+        var services = new ServiceCollection();
+        services.AddEmendaHttpClient(new ConfigurationBuilder().Build());
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<EmendaServiceOptions>().Enabled.Should().BeFalse();
+        var failure = await Assert.ThrowsAsync<EmendaFailureException>(() => provider.GetRequiredService<IEmendaHttpClient>().GetJobAsync(JobId));
+        failure.StatusCode.Should().Be(503);
+        failure.ErrorCode.Should().Be("EMENDA_UNAVAILABLE");
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("https://user:password@service.example", Secret)]
+    [InlineData("https://service.example?token=private", Secret)]
+    [InlineData("file:///tmp/socket", Secret)]
+    [InlineData("http://localhost", "bad\r\nkey")]
+    [InlineData("http://localhost", "")]
+    public void EnabledInvalidConfiguration_FailsWithoutExposingValues(string url, string key)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["EmendaService:Enabled"] = "true", ["EmendaService:BaseUrl"] = url, ["EmendaService:ApiKey"] = key
+        }).Build();
+        Action act = () => new ServiceCollection().AddEmendaHttpClient(configuration);
+        act.Should().Throw<InvalidOperationException>().WithMessage("Enabled EmendaService requires a valid BaseUrl and ApiKey.");
+    }
+
+    [Fact]
+    public async Task List_PreservesWireLabelsAndPartOrder_AndUsesOnlyServiceCredentials()
+    {
+        var job = Job();
+        var second = job.Questions[0] with { Question = job.Questions[0].Question with { Id = Guid.NewGuid() }, ItemId = Guid.NewGuid() };
+        job = job with { Questions = [job.Questions[0], second] };
+        using var handler = new Handler(request =>
+        {
+            request.RequestUri!.AbsoluteUri.Should().Be("https://emenda.invalid/prefix/api/intake/extractions?studentId=student-1&page=2");
+            request.Headers.GetValues("X-Emenda-Api-Key").Should().Equal(Secret);
+            request.Headers.Authorization.Should().BeNull();
+            request.Headers.Contains("Cookie").Should().BeFalse();
+            request.Headers.Contains("X-Browser-Identity").Should().BeFalse();
+            return Response(new[] { job });
+        });
+        using var http = new HttpClient(handler);
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Canary);
+        http.DefaultRequestHeaders.Add("Cookie", Canary);
+        http.DefaultRequestHeaders.Add("X-Browser-Identity", Canary);
+        var result = await new EmendaHttpClient(http, Options()).ListJobsAsync(Student, 2);
+        result.Select(j => j.Id).Should().Equal(JobId);
+        result[0].Questions.Select(q => q.Question.QuestionNumber).Should().Equal("<b>1(a)</b>", "<b>1(a)</b>");
+        result[0].Questions[0].Images[0].Region.Should().Be(job.Questions[0].Question.Regions[0]);
+        handler.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Upload_SendsTrustedMultipartFieldsWithSafeNames_AndKeepsAdmissionStatus()
+    {
+        using var stream = new MemoryStream(Png);
+        var file = new FormFile(stream, 0, Png.Length, "images", "../../private-name.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
+        using var handler = new Handler(request =>
+        {
+            request.Method.Should().Be(HttpMethod.Post);
+            var parts = ((MultipartFormDataContent)request.Content!).ToList();
+            parts.Count.Should().Be(4);
+            parts[3].Headers.ContentDisposition!.FileName!.Trim('"').Should().Be("image.png");
+            return Response(Job() with { Status = "Queued", Version = 0, Questions = [], Versions = [] }, HttpStatusCode.Accepted);
+        });
+        using var http = new HttpClient(handler);
+        var result = await new EmendaHttpClient(http, Options()).UploadAsync(Student, 7, "source-1", [file]);
+        result.Status.Should().Be("Queued");
+        result.Questions.Should().BeEmpty();
+        handler.Calls.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("Queued")]
+    [InlineData("Failed")]
+    public async Task NonCompletedJobs_AllowEmptyQuestions(string status)
+    {
+        using var handler = new Handler(_ => Response(Job() with { Status = status, Version = 0, Questions = [], Versions = [] }));
+        using var http = new HttpClient(handler);
+        var result = await new EmendaHttpClient(http, Options()).GetJobAsync(JobId);
+        result.Status.Should().Be(status);
+    }
+
+    [Theory]
+    [InlineData(400, 400)]
+    [InlineData(401, 502)]
+    [InlineData(403, 502)]
+    [InlineData(404, 404)]
+    [InlineData(409, 409)]
+    [InlineData(413, 413)]
+    [InlineData(415, 415)]
+    [InlineData(302, 502)]
+    [InlineData(429, 502)]
+    [InlineData(500, 502)]
+    [InlineData(503, 503)]
+    public async Task HttpFailures_AreSafeAndNeverBecomeEmptySuccess(int upstream, int expected)
+    {
+        using var handler = new Handler(_ => new HttpResponseMessage((HttpStatusCode)upstream)
+        {
+            Content = new StringContent(Canary), Headers = { Location = new Uri("https://private.invalid/" + Canary) }
+        });
+        using var http = new HttpClient(handler);
+        var failure = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ListJobsAsync(Student, 1));
+        failure.StatusCode.Should().Be(expected);
+        failure.ToString().Should().NotContain(Canary).And.NotContain(Secret).And.NotContain("private.invalid");
+        failure.PublicMessage.Should().Be("Emenda request could not be completed.");
+        failure.InnerException.Should().BeNull();
+        handler.Calls.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"success\":true}")]
+    [InlineData("{\"success\":false,\"data\":[]}")]
+    [InlineData("{\"success\":true,\"data\":null}")]
+    [InlineData("{\"success\":\"true\",\"data\":[]}")]
+    [InlineData("{\"success\":true,\"success\":false,\"data\":[]}")]
+    [InlineData("{\"success\":true,\"data\":[{}]}")]
+    [InlineData("not-json")]
+    public async Task MalformedEnvelopes_AreExplicitFailures(string body)
+    {
+        using var handler = new Handler(_ => Raw(body));
+        using var http = new HttpClient(handler);
+        var failure = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ListJobsAsync(Student, 1));
+        failure.StatusCode.Should().Be(502);
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("studentId")]
+    [InlineData("grade")]
+    [InlineData("status")]
+    [InlineData("version")]
+    [InlineData("attempt")]
+    [InlineData("createdAt")]
+    [InlineData("updatedAt")]
+    [InlineData("sources")]
+    [InlineData("questions")]
+    [InlineData("versions")]
+    public async Task PartialJob_IsNotFabricatedFromClrDefaults(string field)
+    {
+        var node = JsonSerializer.SerializeToNode(Job(), Json)!.AsObject(); node.Remove(field);
+        using var handler = new Handler(_ => Response(node));
+        using var http = new HttpClient(handler);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).GetJobAsync(JobId));
+    }
+
+    [Fact]
+    public async Task IdentityStudentSubjectOutcomeAndOrder_AreValidated()
+    {
+        var question = Job().Questions[0];
+        var wrongRegion = question.Question.Regions[0] with { X0 = 0.2 };
+        var invalid = new[]
+        {
+            Job() with { Id = Guid.NewGuid() }, Job() with { StudentId = "" },
+            Job() with { Questions = [question with { Question = question.Question with { Subject = 0 } }] },
+            Job() with { Questions = [question with { Question = question.Question with { Outcome = "invented" } }] },
+            Job() with { Questions = [question with { Images = [question.Images[0] with { Region = wrongRegion }] }] },
+            Job() with { Questions = [question with { Question = question.Question with { QuestionNumber = " 1 " } }] },
+            Job() with { Questions = [question with { Question = question.Question with { Statement = new string('x', 8001) } }] }
+        };
+        foreach (var job in invalid)
+        {
+            using var handler = new Handler(_ => Response(job)); using var http = new HttpClient(handler);
+            await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).GetJobAsync(JobId));
+        }
+        using var crossStudent = new Handler(_ => Response(new[] { Job() with { StudentId = "other" } }));
+        using var crossHttp = new HttpClient(crossStudent);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(crossHttp, Options()).ListJobsAsync(Student, 1));
+    }
+
+    [Fact]
+    public async Task JsonBudget_RejectsOversizeWithoutReturningTruncatedSuccess()
+    {
+        using var handler = new Handler(_ => Raw("{\"success\":true,\"data\":[],\"padding\":\"" + new string('x', 8 * 1024 * 1024) + "\"}"));
+        using var http = new HttpClient(handler);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ListJobsAsync(Student, 1));
+    }
+
+    [Fact]
+    public async Task JobListBudget_RejectsMoreThanTwentyJobs()
+    {
+        using var handler = new Handler(_ => Response(Enumerable.Range(0, 21).Select(_ => Job() with { Id = Guid.NewGuid() }).ToArray()));
+        using var http = new HttpClient(handler);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ListJobsAsync(Student, 1));
+    }
+
+    [Fact]
+    public async Task Images_UseFixedPathsAndVerifyRetainedDigest()
+    {
+        using var handler = new Handler(request => request.RequestUri!.AbsolutePath.EndsWith(SourceId.ToString())
+            ? Image(Png) : Response(Job()));
+        using var http = new HttpClient(handler);
+        var result = await new EmendaHttpClient(http, Options()).ReadSourceAsync(JobId, SourceId);
+        result.Bytes.Should().Equal(Png); result.ContentType.Should().Be("image/png");
+        handler.Calls.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("digest")]
+    [InlineData("length")]
+    [InlineData("type")]
+    public async Task SourceBytesMismatch_IsRejected(string fault)
+    {
+        using var handler = new Handler(request =>
+        {
+            if (!request.RequestUri!.AbsolutePath.EndsWith(SourceId.ToString())) return Response(Job());
+            var bytes = fault == "length" ? Png[..^1] : Png.ToArray();
+            if (fault == "digest") bytes[^1] ^= 1;
+            var response = Image(bytes);
+            if (fault == "type") response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/html");
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ReadSourceAsync(JobId, SourceId));
+    }
+
+    [Fact]
+    public async Task Crop_UsesHistoricalSnapshotAndZeroBasedIndex()
+    {
+        using var handler = new Handler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/versions/1")) return Response(new EmendaSnapshot(Job().Questions));
+            path.Should().EndWith($"/questions/{QuestionId:D}/images/1/0");
+            return Image(Png);
+        });
+        using var http = new HttpClient(handler);
+        var result = await new EmendaHttpClient(http, Options()).ReadCropAsync(JobId, QuestionId, 1, 0);
+        result.Bytes.Should().Equal(Png); handler.Calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CropOutOfRange_NeverFetchesBytes()
+    {
+        using var handler = new Handler(_ => Response(new EmendaSnapshot(Job().Questions)));
+        using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ReadCropAsync(JobId, QuestionId, 1, 1));
+        error.StatusCode.Should().Be(404); handler.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Review_RejectsInnerFailureWithoutExposingMessage()
+    {
+        using var handler = new Handler(_ => Response(new ReviewMistakeItemResult { Success = false, ErrorMessage = Canary }));
+        using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).ReviewAsync(ItemId, 2, "reviewer", null, 7, 1, null));
+        error.StatusCode.Should().Be(409); error.ToString().Should().NotContain(Canary); handler.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Practices_ReadActualWrappedList_AndNeverSubmitImagePaths()
+    {
+        var practice = new EmendaPractice(Guid.NewGuid(), ItemId, Student, DateTimeOffset.UtcNow, [], "answer", true, "");
+        Task<string>? payload = null;
+        using var handler = new Handler(request =>
+        {
+            if (request.Method == HttpMethod.Get) return Response(new { practices = new[] { practice } });
+            payload = request.Content!.ReadAsStringAsync();
+            return Response(practice);
+        });
+        using var http = new HttpClient(handler);
+        var client = new EmendaHttpClient(http, Options());
+        (await client.GetPracticesAsync(ItemId)).Should().ContainSingle();
+        (await client.AddPracticeAsync(ItemId, Student, "answer", true, null)).Id.Should().Be(practice.Id);
+        using var document = JsonDocument.Parse(await payload!);
+        document.RootElement.GetProperty("imagePaths").GetArrayLength().Should().Be(0);
+        document.RootElement.GetProperty("studentId").GetString().Should().Be(Student);
+    }
+
+    [Fact]
+    public async Task Retry_UsesExplicitRequestKeyOnce()
+    {
+        var key = Guid.NewGuid();
+        Task<string>? payload = null;
+        using var handler = new Handler(request =>
+        {
+            request.RequestUri!.AbsolutePath.Should().EndWith($"/{JobId:D}/retry");
+            payload = request.Content!.ReadAsStringAsync();
+            return Response(Job());
+        });
+        using var http = new HttpClient(handler);
+        await new EmendaHttpClient(http, Options()).RetryAsync(JobId, key);
+        (await payload!).Should().Contain(key.ToString());
+        handler.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task InvalidInputs_DoNotMakeRequests()
+    {
+        using var handler = new Handler(_ => Response(Job())); using var http = new HttpClient(handler);
+        var client = new EmendaHttpClient(http, Options());
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(Guid.Empty));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ListJobsAsync(Student, 0));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ListJobsAsync("", 1));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.RetryAsync(JobId, Guid.Empty));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadCropAsync(JobId, QuestionId, 0, 0));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.AddPracticeAsync(ItemId, Student, "", false, null));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(ItemId, 3, "reviewer", null, 7, 1, ""));
+        handler.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CallerCancellation_IsNotDependencyFailure_AndPreventsSending()
+    {
+        using var handler = new Handler(_ => Response(Job())); using var http = new HttpClient(handler);
+        using var source = new CancellationTokenSource(); source.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new EmendaHttpClient(http, Options()).GetJobAsync(JobId, source.Token));
+        handler.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TransportException_IsSanitizedWithoutRetry()
+    {
+        using var handler = new Handler(_ => throw new HttpRequestException(Canary)); using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => new EmendaHttpClient(http, Options()).RetryAsync(JobId, Guid.NewGuid()));
+        error.StatusCode.Should().Be(503); error.InnerException.Should().BeNull(); error.ToString().Should().NotContain(Canary); handler.Calls.Should().Be(1);
+    }
+
+    private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
+    private static EmendaJob Job()
+    {
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Png));
+        var region = new EmendaRegion(SourceId, 0, 0, 1, 1);
+        var question = new EmendaQuestion(QuestionId, "<b>1(a)</b>", 1, "statement", "student answer", "reference", "explanation", "incorrect", "evidence", [region]);
+        return new EmendaJob(JobId, Student, 7, "Succeeded", 1, 1, null, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow,
+            [new EmendaSource(SourceId, "private/source.png", "image/png", Png.Length, hash, 1, 1, null)],
+            [new EmendaQuestionView(question, ItemId, false, [new EmendaCrop("private/crop.png", 1, 1, SourceId, region, Png.Length, hash)])],
+            [new EmendaVersion(1, Guid.NewGuid(), "caller", "initial", "model", DateTimeOffset.UtcNow)]);
+    }
+    private static HttpResponseMessage Response(object data, HttpStatusCode status = HttpStatusCode.OK) => Raw(JsonSerializer.Serialize(new { success = true, data }, Json), status);
+    private static HttpResponseMessage Raw(string body, HttpStatusCode status = HttpStatusCode.OK) => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    private static HttpResponseMessage Image(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new MediaTypeHeaderValue("image/png") } } };
+    private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++; return Task.FromResult(respond(request));
+        }
+    }
+}

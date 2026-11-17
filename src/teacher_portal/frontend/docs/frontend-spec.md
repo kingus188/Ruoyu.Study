@@ -1,5 +1,16 @@
 # Teacher Portal 前端 Spec
 
+## Independent Emenda review
+
+The existing Review page retains the original cross-student Mistake queue and adds a separate shared `EmendaWorkspace` for the selected linked student. This is an additive data source, not a replacement queue/archive or a navigation change. The component discovers the Portal's Emenda options; disabled capability hides the entire section. Its `reviewer` mode uses the existing `apiFetch` with relative `api/emenda/*` paths, so `/teacher/` is applied exactly once by the Portal fetcher. Upstream hosts, API keys and object paths are never browser configuration.
+
+The BFF filters questions and historical snapshots by authorized subject and linked student. The workspace displays ordered authenticated crops, printed question numbers as safe text (including duplicates and HTML-looking labels), result evidence, versioned history, and separately fetched current item status/root cause/practices. Confirmation and rejection are explicit per-question writes; rejection requires a reason. The item and practice listing are reread after success. There are no staff uploads, extraction retries, student correction writes or upstream admin grouping requests. Rejection updates Emenda's item state, not the original Student returned-upload records. Historical views are read-only; advanced regrouping remains in the separate Emenda admin.
+
+Session/account/token/student changes and unmount cancel requests and polling, invalidate late fetch/JSON/blob/finally completions, clear forms and revoke object URLs. Closing details independently cancels its reads/writes and releases images. Selected queued/running jobs poll read-only at four-second intervals for at most 30 reads; pagination stops at page 100. No failed write is automatically replayed. Existing queue counts remain independent.
+
+Behavioral tests, multi-Portal loopback fixture commands, prerequisites and evidence limitations are specified in the [student frontend Emenda section](../../../user_portal/frontend/docs/frontend-spec.md#independent-emenda-workspace). Build this Portal before opening the fixture's `/teacher/` route; check desktop and 375px layouts, student switching during delayed requests, explicit confirm/reject, history images and disabled options. Browser fixture data is synthetic and cannot establish deployed subject authorization or real extraction accuracy.
+
+
 Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is a student's detail drawer on the 日常 → 听课文 class roster. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
 
 ## Continuous daily vocabulary (current)

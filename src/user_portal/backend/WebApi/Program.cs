@@ -1,3 +1,5 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.PortalAuthBff.Shared;
 using Ruoyu.Study.AdminConsole;
 using Microsoft.AspNetCore.Http.Features;
@@ -73,6 +75,7 @@ builder.Services.AddHttpClient<ConsoleMistakeClient>(client =>
 builder.Services.AddMistakeHttpClient(
     builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
     builder.Configuration["MistakeService:ApiKey"]);
+builder.Services.AddEmendaHttpClient(builder.Configuration);
 
 builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 {
@@ -269,6 +272,7 @@ app.Use(async (context, next) =>
     await next(context);
 });
 
+app.UseEmendaNoStore();
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
 app.UseAdminConsole();

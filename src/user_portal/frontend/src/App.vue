@@ -79,6 +79,11 @@
           </div>
           <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
         </section>
+        <EmendaWorkspace
+          :student-id="selectedStudent?.id || ''"
+          :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+          :fetcher="apiFetch"
+        />
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
@@ -176,6 +181,7 @@ import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
+import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'

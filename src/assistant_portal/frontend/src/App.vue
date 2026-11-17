@@ -67,6 +67,12 @@
           <span lang="en">REVIEW</span>
         </div>
         <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
+        <EmendaWorkspace
+          :student-id="selectedStudent?.id || ''"
+          :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+          :fetcher="apiFetch"
+          reviewer
+        />
       </div>
 
       <div v-else-if="activeTab === 'mistakes'" class="ip-page">
@@ -132,6 +138,7 @@ import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
+import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
@@ -154,7 +161,7 @@ const tabs = [
 
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, assistantSubjects,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, assistantSubjects, apiFetch,
 } = useAuth()
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
