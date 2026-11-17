@@ -469,7 +469,7 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 
 /* Focus study layer: covers the app chrome and the today card, one question per screen,
    with the answer slot fixed in the thumb zone. */
-.study-backdrop { position: fixed; inset: 0; z-index: 59; background: var(--color-surface); touch-action: none; animation: study-fade 0.26s var(--ease-out-quart); }
+.study-backdrop { position: fixed; inset: 0; z-index: 59; background: var(--color-surface); touch-action: none; }
 .study { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); overscroll-behavior: contain; outline: none; animation: study-in 0.26s var(--ease-out-quart); }
 .study-head { flex: none; width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px 8px; }
 button.study-exit { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); }
@@ -618,10 +618,9 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study.is-inline .study-head { padding: 14px 24px 6px 12px; }
 .study.is-inline .study-foot { padding-bottom: 18px; }
 .study.is-inline .study-main { gap: 18px; }
-@keyframes study-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .study-backdrop, .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
 </style>
