@@ -41,8 +41,11 @@ async function exercise(base, direction, free) {
   await page.getByRole('button', { name: '日常', exact: true }).click()
   await page.getByRole('button', { name: '开始复习', exact: true }).click()
   const layer = page.locator('.study')
-  const clue = layer.locator('.study-dir')
-  await clue.waitFor()
+  const diagram = layer.locator('.link')
+  const tag = diagram.locator('.link-tag')
+  await diagram.waitFor()
+  // Relation names stay English until the answer is scored.
+  assert.doesNotMatch(await layer.innerText(), /过去式|过去分词/)
   if (!free) {
     const readTypography = element => {
       const { fontFamily, fontSize, fontWeight, fontVariantNumeric } = getComputedStyle(element)
@@ -57,27 +60,35 @@ async function exercise(base, direction, free) {
   assert.equal(await audio.count(), direction === 'RelationChoice' ? 1 : 0)
   const post = page.waitForRequest(request => /\/answer\?/.test(request.url()))
   if (direction === 'FormFill') {
-    assert.match(await clue.innerText(), /go.*过去式/)
-    assert.match(await layer.locator('h3').innerText(), /去了/)
+    assert.equal(await diagram.locator('.link-word').innerText(), 'go')
+    assert.equal(await tag.innerText(), 'past tense')
+    assert.equal(await diagram.locator('.link-meaning').innerText(), '去了')
     const blanks = layer.locator('.letter-input')
     assert.equal(await blanks.count(), 3)
     await blanks.first().focus()
     await page.keyboard.type('ent')
     await page.keyboard.press('Enter')
     assert.deepEqual((await post).postDataJSON().letters, ['e', 'n', 't'])
-    await layer.locator('.correct-word strong').filter({ hasText: 'went' }).waitFor()
+    await layer.locator('.letter-input.correct').nth(2).waitFor()
+    assert.equal(await layer.locator('.correct-word strong').count(), 0)
+    assert.match(await tag.innerText(), /past tense\s*过去式/)
   } else {
     if (direction === 'FormChoice') {
-      assert.match(await clue.innerText(), /过去式/)
-      assert.equal(await layer.locator('h3').innerText(), 'go')
+      assert.equal(await diagram.locator('.link-word').innerText(), 'go')
+      assert.equal(await tag.innerText(), 'past tense')
+      assert.equal(await diagram.locator('.link-slot').innerText(), '?')
     } else {
-      assert.match(await clue.innerText(), /go.*哪种形式/)
-      assert.equal(await layer.locator('h3').innerText(), 'went')
-      await layer.getByRole('button', { name: /过去式/ }).waitFor()
+      assert.deepEqual(await diagram.locator('.link-word').allInnerTexts(), ['go', 'went'])
+      assert.equal(await tag.innerText(), '?')
+      assert.deepEqual(await layer.locator('.options .text').allInnerTexts(),
+        ['past tense', 'past participle', '-ing form', 'third-person singular'])
     }
     await page.keyboard.press('1')
     assert.equal((await post).postDataJSON().optionId, 'a')
     await layer.locator('.options button.correct').waitFor()
+    assert.match(await tag.innerText(), /past tense\s*过去式/)
+    if (direction === 'FormChoice') assert.equal(await diagram.locator('.link-slot').innerText(), 'went')
+    else assert.match(await layer.locator('.options button.correct .text').innerText(), /past tense\s*过去式/)
   }
   await layer.getByRole('button', { name: '下一题', exact: true }).waitFor()
   assert.equal(await audio.isVisible(), true)

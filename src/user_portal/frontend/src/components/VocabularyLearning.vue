@@ -72,18 +72,28 @@
               </div>
             </div>
           </header>
-          <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: isSpelling }">
-            <div ref="promptBlock" class="study-prompt">
-              <div v-if="question.direction === 'PartOfSpeechChoice'">
-                <p class="study-dir">同一词族中，表示「{{ question.prompt }}」的{{ partOfSpeechLabels[question.partOfSpeech ?? ''] ?? '词' }}是什么？</p>
-                <h3 lang="en">{{ question.anchorWord }}</h3>
+          <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: isSpelling, linked: !!link }">
+            <div ref="promptBlock" class="study-prompt" :class="{ linked: link }">
+              <!-- Word-family questions draw the relationship: source word → relation → target.
+                   Labels stay English until the answer is scored, then gain their Chinese names. -->
+              <div v-if="link" class="link" role="group" :aria-label="link.ask" :data-answered="result ? '' : undefined">
+                <span class="link-word" lang="en">{{ link.source }}</span>
+                <div class="link-edge">
+                  <span v-if="link.tag" class="link-tag"><span lang="en">{{ link.tag.en }}</span><small v-if="result && link.tag.zh">{{ link.tag.zh }}</small></span>
+                  <span v-else class="link-tag unknown" aria-label="关系待选择">?</span>
+                  <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1v13M1.5 8.5 7 14l5.5-5.5" /></svg>
+                </div>
+                <h3 v-if="question.direction === 'RelationChoice'" class="link-word" lang="en">{{ question.prompt }}</h3>
+                <!-- FormFill's target is the letter row below, so its meaning sits just above it. -->
+                <p v-else-if="question.direction === 'FormFill'" class="link-meaning">{{ link.meaning }}</p>
+                <span v-else class="link-slot" :class="{ filled: !!correctOptionText }">
+                  <small v-if="link.meaning" class="link-slot-meaning">{{ link.meaning }}</small>
+                  <span lang="en" :aria-label="correctOptionText ? undefined : '待选择的词'">{{ correctOptionText ?? '?' }}</span>
+                </span>
               </div>
               <template v-else>
-                <p v-if="question.direction === 'FormChoice'" class="study-dir">选择这个词的{{ familyRelationLabel(question.relationType ?? '') }}</p>
-                <p v-else-if="question.direction === 'RelationChoice'" class="study-dir">这个词是 <span lang="en">{{ question.anchorWord }}</span> 的哪种形式？</p>
-                <p v-else-if="question.direction === 'FormFill'" class="study-dir"><span lang="en">{{ question.anchorWord }}</span> 的{{ familyRelationLabel(question.relationType ?? '') }} →</p>
-                <p v-else-if="!isSpelling" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
-                <h3 :lang="showsTargetWord || question.direction === 'FormChoice' ? 'en' : 'zh'">{{ question.prompt }}</h3>
+                <p v-if="!isSpelling" class="study-dir">{{ question.direction === 'EnglishToChinese' ? '选择对应的中文释义' : '选择对应的英文单词' }}</p>
+                <h3 :lang="showsTargetWord ? 'en' : 'zh'">{{ question.prompt }}</h3>
                 <p v-if="question.familySource" class="study-dir">来自 <span lang="en">{{ question.familySource.word }}</span> · {{ familyRelationLabel(question.familySource.relationType, question.familySource.direction) }}</p>
               </template>
               <div v-if="showsTargetWord || result" class="audio-row">
@@ -106,14 +116,14 @@
                     </template>
                   </span>
                 </div>
-                <p v-if="result" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
+                <p v-if="result && showsCorrectWord" class="correct-word">正确单词：<strong lang="en">{{ result.correctWord }}</strong></p>
                 <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
               </template>
             </div>
             <div v-if="!isSpelling" class="options">
               <button v-for="(option, index) in question.options" :key="option.optionId" :disabled="loading || !!result || expired || answerLocked"
-                :lang="question.direction === 'ChineseToEnglish' || question.direction === 'PartOfSpeechChoice' || question.direction === 'FormChoice' ? 'en' : undefined" :class="optionMark(option.optionId)"
-                @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span class="text">{{ question.direction === 'RelationChoice' ? familyRelationLabel(option.text) : option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
+                :lang="question.direction === 'EnglishToChinese' ? undefined : 'en'" :class="optionMark(option.optionId)"
+                @click="answer(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span v-if="question.direction === 'RelationChoice'" class="text">{{ familyRelationEnglish(option.text) }}<small v-if="result" class="text-zh" lang="zh">{{ familyRelationLabel(option.text) }}</small></span><span v-else class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
             </div>
           </div>
           <div v-else-if="finished" class="study-main done">
@@ -158,7 +168,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
-import { familyRelationLabel } from '@shared/components/data/vocabularyFamily'
+import { familyRelationEnglish, familyRelationLabel } from '@shared/components/data/vocabularyFamily'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -169,7 +179,44 @@ const partOfSpeechLabels: Record<string, string> = {
   numeral: '数词', interjection: '感叹词',
 }
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
+// Word-family questions share one diagram whose "?" already marks what to answer, so the question is
+// only the group's accessible name. It stays generic so no Chinese relation name leaks before scoring.
+const linkAsks: Record<string, string> = {
+  FormChoice: '选出对应的词形',
+  RelationChoice: '这两个词是什么关系？',
+  FormFill: '拼出对应的词形',
+  PartOfSpeechChoice: '选出同一词族中对应的词',
+}
 const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const correctOptionText = computed(() => {
+  const id = result.value?.correctOptionId
+  return id ? question.value?.options?.find(option => option.optionId === id)?.text ?? null : null
+})
+// Exactly correct blanks already spell the word. Show it for a wrong or unknown answer, or when a
+// correct answer differs only in letter case and so still teaches the standard spelling.
+const showsCorrectWord = computed(() => {
+  const word = result.value?.correctWord
+  if (!word) return false
+  if (result.value?.result !== 'Correct') return true
+  let blank = 0
+  return (question.value?.pattern ?? []).map(character => character ?? letters.value[blank++] ?? '').join('') !== word
+})
+const link = computed(() => {
+  const value = question.value
+  const ask = value ? linkAsks[value.direction] : undefined
+  if (!value || !ask) return null
+  const relation = (type: string) => ({ en: familyRelationEnglish(type), zh: familyRelationLabel(type) })
+  // RelationChoice asks for the relation itself; the tag stays unknown until the scored answer reveals it.
+  const tag = value.direction === 'PartOfSpeechChoice' ? { en: value.partOfSpeech ?? 'word', zh: partOfSpeechLabels[value.partOfSpeech ?? ''] ?? '' }
+    : value.direction === 'RelationChoice' ? (correctOptionText.value ? relation(correctOptionText.value) : null)
+      : relation(value.relationType ?? '')
+  return {
+    ask,
+    source: value.direction === 'FormChoice' ? value.prompt : value.anchorWord ?? '',
+    tag,
+    meaning: value.direction === 'FormFill' || value.direction === 'PartOfSpeechChoice' ? value.prompt : null,
+  }
+})
 // No new words left and no in-scope review today: nothing counts as a check-in until the scope grows.
 const activeExtraBatch = computed(() => !!today.value?.extraBatch && !today.value.extraBatch.completedAt)
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
@@ -436,6 +483,26 @@ button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle)
 /* Fill questions keep the prompt and word together. */
 .study-main.fill .study-prompt { margin-block: 0; }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
+/* Word-family relation diagram. The prompt becomes a column so scored audio sits after the target. */
+.study-prompt.linked { display: flex; flex-direction: column; }
+.study-prompt.linked .audio-row { order: 1; }
+.link { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.link .link-word { max-width: 100%; margin: 0; font: 600 clamp(30px, 9vw, 40px)/1.2 var(--font-latin); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.link-edge { display: flex; flex-direction: column; align-items: center; color: var(--color-border-hover); }
+.link-edge::before { content: ''; width: 2px; height: 12px; margin-top: 6px; background: currentColor; border-radius: 1px; }
+.link-edge svg { margin-bottom: 4px; }
+.link-tag { display: inline-flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: 2px 8px; max-width: 100%; margin-block: 3px; padding: 4px 14px; font: 600 15px/1.35 var(--font-latin); color: var(--color-brand); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-full); }
+.link-tag small { font: 500 13px/1.35 var(--font-sans); color: var(--color-text-secondary); animation: pop 0.26s var(--ease-spring); }
+.link-tag.unknown { min-width: 64px; justify-content: center; color: var(--color-text-tertiary); background: transparent; border: 1.5px dashed var(--color-border-hover); }
+.link-meaning { margin-bottom: 8px; font-size: clamp(20px, 6vw, 24px); font-weight: 600; letter-spacing: 0.04em; line-height: 1.35; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.link-slot { display: inline-flex; flex-direction: column; align-items: center; min-width: 104px; max-width: 100%; padding: 4px 18px; font: 600 clamp(26px, 8vw, 34px)/1.25 var(--font-latin); color: var(--color-text-muted); border: 2px dashed var(--color-border-hover); border-radius: var(--radius-md); overflow-wrap: anywhere; transition: background 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart); }
+.link-slot-meaning { padding-top: 4px; font: 600 17px/1.3 var(--font-sans); letter-spacing: 0.04em; color: var(--color-text-primary); }
+.link-slot.filled .link-slot-meaning { color: var(--color-text-secondary); }
+.link-slot.filled { color: var(--color-accent-green); background: var(--color-accent-green-bg); border: 2px solid var(--color-accent-green-border); }
+.link[data-answered] .link-tag:not(.unknown) { border-color: var(--color-accent-green); }
+.study-prompt.linked .letter-word { margin-top: 0; }
+.text-zh { margin-inline-start: 10px; font-size: 13px; color: var(--color-text-tertiary); animation: pop 0.26s var(--ease-spring); }
+.correct .text-zh, .wrong .text-zh { color: inherit; opacity: 0.8; }
 h3 { margin-top: 6px; font-family: var(--font-latin); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); letter-spacing: 0.04em; }
 .audio-row { min-height: 34px; margin-top: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
@@ -494,16 +561,30 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study[data-compact-fill] .audio-row.reserved { min-height: 0; height: 0; margin-top: 0; }
 .study[data-compact-fill] .correct-word.reserved { height: 0; line-height: 0; margin-top: 0; }
 .study[data-compact-fill] .letter-word { row-gap: 8px; }
+.study[data-compact-fill] .link .link-word { font-size: 26px; }
+.study[data-compact-fill] .link-edge::before { height: 4px; margin-top: 2px; }
+.study[data-compact-fill] .link-tag { margin-block: 2px; padding-block: 2px; }
+.study[data-compact-fill] .link-meaning { margin-bottom: 4px; font-size: 18px; }
 .study[data-compact-fill] .letter-group { padding-block: 4px; }
 .study[data-compact-fill] .study-foot { padding-block: 5px calc(10px + env(safe-area-inset-bottom)); }
 .study[data-compact-fill] .study-btn { min-height: 44px; }
 @media (min-width: 560px) { .card { padding: 24px; } }
 @media (hover: none) { .key { display: none; } }
 @media (max-width: 480px) { .meters { grid-template-columns: 1fr; gap: 12px; } .card { padding: 16px; } }
+/* The relation diagram is taller than a single prompt, so common phone heights tighten it first. */
+@media (max-height: 740px) {
+  .study-main.linked { gap: 10px; }
+  .study-main.linked .options button { min-height: 50px; padding-block: 8px; }
+  .link .link-word { font-size: 30px; }
+  .link-edge::before { height: 8px; margin-top: 4px; }
+  .link-slot { font-size: 26px; }
+}
 /* Short viewports tighten spacing first; only the question area may scroll. */
 @media (max-height: 640px) {
   .study-main { gap: 8px; }
   h3 { font-size: 30px; }
+  .link .link-word { font-size: 28px; }
+  .link-slot { font-size: 24px; }
   .audio-row { margin-top: 6px; }
   .options { gap: 7px; }
   .options button { min-height: 46px; padding: 7px 12px; }
@@ -512,6 +593,8 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 }
 @container choice-question (max-height: 420px) {
   h3 { font-size: 30px; }
+  .link .link-word { font-size: 28px; }
+  .link-slot { font-size: 24px; }
   .audio-row { margin-top: 6px; }
   .options { gap: 7px; }
   .options button { min-height: 44px; padding: 6px 12px; }
@@ -534,5 +617,5 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
 </style>
