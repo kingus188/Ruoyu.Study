@@ -48,7 +48,7 @@ function harness() {
     console: { log: () => {}, warn: () => {}, error: console.error },
     setTimeout: (fn, ms = 0) => (ms <= 250 ? setImmediate(fn) : 0), clearTimeout: () => {},
     setInterval: () => 0, clearInterval: () => {},
-    requestAnimationFrame: fn => setImmediate(fn),
+    requestAnimationFrame: fn => setImmediate(fn), cancelAnimationFrame: id => clearImmediate(id),
     window: { innerHeight: 844, location: { search: '', href: 'http://fixture/teacher/' }, addEventListener: () => {}, removeEventListener: () => {},
       confirm: () => { confirmCalls++; return false } },
     document: { addEventListener: () => {}, removeEventListener: () => {} }, navigator: {},
@@ -244,5 +244,42 @@ test('a failed automatic save is retried before closing instead of asking to dis
     await settle()
     assert.deepEqual(h.emitted.find(([name]) => name === 'close'), ['close'], 'closing proceeds once the retry succeeds')
     assert.equal(h.confirmCalls(), 0, 'no discard confirmation is ever shown')
+  } finally { h.stop() }
+})
+
+test('pan and pinch draw the surface once per frame and report the zoom when the gesture settles', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    const surface = { style: {} }
+    ed.ui.surfaceRef.value = surface
+    ed.ui.shellRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }), setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} }
+    await settle()
+    assert.equal(surface.style.transform, 'translate3d(0px, 0px, 0) scale(1)', 'a mounted surface starts from the reset view')
+    const touch = (pointerId, clientX, clientY) => ({ pointerType: 'touch', button: 0, target: h.canvas, pointerId, clientX, clientY, type: 'pointerup' })
+    ed.ui.activateTool('pan')
+
+    // Shell centre is (200, 100); the fingers straddle it, then spread to twice the distance.
+    ed.ui.pointerDown(touch(1, 100, 100))
+    ed.ui.pointerDown(touch(2, 300, 100))
+    ed.ui.pointerMove(touch(2, 500, 100))
+    assert.equal(surface.style.transform, 'translate3d(0px, 0px, 0) scale(1)', 'moves wait for the next frame')
+    await settle()
+    assert.equal(surface.style.transform, 'translate3d(100px, 0px, 0) scale(2)', 'the pinch zooms around the moving midpoint')
+    assert.equal(ed.ui.zoom.value, 1, 'zoom controls update when the gesture settles, not per move')
+
+    ed.ui.pointerUp(touch(2, 500, 100))
+    ed.ui.pointerMove(touch(1, 130, 120))
+    await settle()
+    assert.equal(surface.style.transform, 'translate3d(130px, 20px, 0) scale(2)', 'the remaining finger keeps panning')
+    ed.ui.pointerUp(touch(1, 130, 120))
+    assert.equal(ed.ui.zoom.value, 2)
+    assert.equal(surface.style.transform, 'translate3d(130px, 20px, 0) scale(2)')
+
+    ed.ui.resetViewport()
+    assert.equal(ed.ui.zoom.value, 1)
+    assert.equal(surface.style.transform, 'translate3d(0px, 0px, 0) scale(1)', 'reset recentres at once')
   } finally { h.stop() }
 })

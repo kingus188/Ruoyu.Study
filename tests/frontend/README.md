@@ -66,6 +66,19 @@ the Teacher consumers of the shared attachment component.
 
 学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/student-homework-annotations.test.cjs`。执行真实 `HomeworkDetail.vue` 与共享 `HomeworkAnnotationOverlay.vue`：已批注原图的缩略图和全屏预览携带当前 Annotation Document，叠加层跟随预览缩放；无批注图片与打卡照片保持原图；画布分辨率随缩放提高且不超过 1600 万像素。契约见[一次性作业提交](../../src/user_portal/docs/modules/Homework/NormalHomeworkSubmission.md#教师批注)。
 
+## Image preview gestures
+
+After `npm ci` in the Student frontend, run `node --test tests/frontend/image-preview-gestures.test.cjs`
+from the repository root (no build needed). It executes the real shared `ImagePreview.vue` and
+`useFrameTransform.ts`. A one-finger drag turns the settle transition off. Moves within one frame
+produce a single transform write and never re-render the template. Releasing an unzoomed picture
+recentres it immediately, and a pending frame cannot overwrite that. Pinch zooms around the finger
+midpoint, two fingers pan together, and the remaining finger keeps dragging. The toolbar/overlay
+`scale` updates when the gesture ends. The blurred placeholder leaves the DOM after the full image
+loads, and neither the preview nor the Teacher annotation editor uses `backdrop-filter`. The editor's
+frame-batched pan and pinch are covered in `teacher-annotation-editor.test.cjs`. Stage elements and
+animation frames are controlled stand-ins; real-device smoothness remains a manual phone check.
+
 ## Textbook audio
 
 Run `npm ci && npm run build` in `src/user_portal/frontend`, then from the

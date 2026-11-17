@@ -1,0 +1,187 @@
+// Full-size image preview gestures on phones: a one-finger drag follows the finger without the
+// settle animation, moves are drawn straight onto one transformed stage at most once per frame
+// (no component re-render per touch event), pinch zooms around the fingers and hands over to the
+// remaining finger, and nothing blurs the backdrop behind or above the moving picture.
+// Executes the real shared ImagePreview.vue and useFrameTransform.ts with real Vue refs; only the
+// modal manager, the stage/container elements and animation frames are replaced.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..')
+const frontend = path.join(root, 'src/user_portal/frontend')
+const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
+const previewFile = path.join(shared, 'components/data/ImagePreview.vue')
+const editorFile = path.join(root, 'src/teacher_portal/frontend/src/components/HomeworkAnnotationEditor.vue')
+const req = createRequire(path.join(frontend, 'package.json'))
+const ts = req('typescript')
+const vue = req('vue')
+const { parse, compileScript, compileTemplate } = req('@vue/compiler-sfc')
+const flush = async () => { for (let i = 0; i < 4; i++) { await new Promise(r => setImmediate(r)); await vue.nextTick() } }
+
+function harness() {
+  const cache = new Map()
+  const frames = new Map()
+  let nextFrame = 1
+  const scope = vue.effectScope()
+  const context = vm.createContext({ console, Math, JSON, Promise, Map, Set, setTimeout, clearTimeout,
+    requestAnimationFrame: fn => { const id = nextFrame++; frames.set(id, fn); return id },
+    cancelAnimationFrame: id => frames.delete(id),
+    navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' },
+    window: { innerWidth: 390 },
+  })
+  const module = base => fs.existsSync(base + '.ts') ? base + '.ts' : path.join(base, 'index.ts')
+  function load(filename, source = fs.readFileSync(filename, 'utf8')) {
+    if (cache.has(filename)) return cache.get(filename)
+    const exports = {}; cache.set(filename, exports)
+    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    const resolve = name => {
+      if (name === 'vue') return { ...vue, onBeforeUnmount: () => {} }
+      if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
+      if (name.startsWith('@shared/')) return load(module(path.join(shared, name.slice(8))))
+      throw new Error(`Unexpected import ${name}`)
+    }
+    vm.runInContext(`(function(require,exports){${code}\n})`, context)(resolve, exports)
+    return exports
+  }
+  function preview(props) {
+    const { descriptor } = parse(fs.readFileSync(previewFile, 'utf8'), { filename: previewFile })
+    const script = compileScript(descriptor, { id: 'image-preview' })
+    const template = compileTemplate({ source: descriptor.template.content, filename: previewFile, id: 'image-preview', compilerOptions: { bindingMetadata: script.bindings } })
+    assert.deepEqual(template.errors, [])
+    const ui = scope.run(() => load(previewFile + '.script', script.content).default.setup(props, { expose: () => {}, emit: () => {} }))
+    const render = load(previewFile + '.render', template.code).render
+    const draw = () => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})
+    // Counts how often the template would re-render: every reactive read of a render is tracked.
+    let renders = 0
+    scope.run(() => vue.watchEffect(() => { collect(draw()); renders++ }, { flush: 'sync' }))
+    return { ui, view: () => rendered(draw), renders: () => renders }
+  }
+  const runFrames = () => { const due = [...frames.values()]; frames.clear(); due.forEach(fn => fn()) }
+  return { preview, pendingFrames: () => frames.size, runFrames, stop: () => scope.stop() }
+}
+function collect(node, out = []) {
+  if (node == null || node?.type === vue.Comment) return out
+  if (Array.isArray(node)) { node.forEach(x => collect(x, out)); return out }
+  out.push(node)
+  if (typeof node !== 'object') return out
+  if (Array.isArray(node.children) || typeof node.children === 'string') collect(node.children, out)
+  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot(), out)
+  return out
+}
+function rendered(render) {
+  let nodes
+  const renderer = vue.createRenderer({ createComment: () => ({}), createText: () => ({}), createElement: () => ({}), setElementText: () => {}, patchProp: () => {}, insert: () => {}, remove: () => {}, parentNode: () => null, nextSibling: () => null })
+  const app = renderer.createApp({ render: () => { nodes = collect(render()); return null } })
+  app.mount({}); app.unmount()
+  const classes = node => typeof node?.props?.class === 'string' ? node.props.class.split(' ') : []
+  return { classed: cls => nodes.filter(x => classes(x).includes(cls)), classes }
+}
+const touches = (...points) => ({ touches: points.map(([clientX, clientY]) => ({ clientX, clientY })), preventDefault: () => {} })
+const css = (x, y, scale) => `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+
+async function open(h, extra = {}) {
+  const props = vue.reactive({ visible: false, imageUrls: ['/a-full.jpg', '/b-full.jpg'], thumbnailUrls: ['/a-thumb.jpg', '/b-thumb.jpg'], initialIndex: 0, ...extra })
+  const p = h.preview(props)
+  const stage = { style: {} }
+  p.ui.imageContainerRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 }) }
+  props.visible = true
+  await flush()
+  p.ui.stageRef.value = stage
+  await flush()
+  p.ui.handleImageLoad()
+  await flush()
+  return { ...p, props, stage }
+}
+
+test('a one-finger drag follows the finger without the settle animation or a re-render per move', async () => {
+  const h = harness()
+  try {
+    const p = await open(h)
+    assert.equal(p.stage.style.transform, css(0, 0, 1), 'a mounted stage starts from the reset view')
+    const atRest = p.renders()
+    p.ui.handleTouchStart(touches([100, 100]))
+    await flush()
+    assert.ok(p.renders() > atRest, 'the render counter tracks the template (gesture start re-renders once)')
+    const stage = p.view().classed('preview-stage')[0]
+    assert.ok(p.view().classes(stage).includes('is-gesturing'), 'touch dragging switches the transform transition off')
+
+    const before = p.renders()
+    p.ui.handleTouchMove(touches([130, 150]))
+    p.ui.handleTouchMove(touches([160, 190]))
+    p.ui.handleTouchMove(touches([170, 200]))
+    await flush()
+    assert.equal(p.renders(), before, 'moves never touch reactive render state')
+    assert.equal(h.pendingFrames(), 1, 'moves within one frame share a single write')
+    assert.equal(p.stage.style.transform, css(0, 0, 1), 'nothing is written before the frame')
+    h.runFrames()
+    assert.equal(p.stage.style.transform, css(70, 100, 1), 'the frame draws the latest finger position')
+  } finally { h.stop() }
+})
+
+test('releasing an unzoomed drag snaps back and a pending frame cannot overwrite it', async () => {
+  const h = harness()
+  try {
+    const p = await open(h)
+    p.ui.handleTouchStart(touches([100, 100]))
+    p.ui.handleTouchMove(touches([180, 160]))
+    p.ui.handleTouchEnd(touches())
+    assert.equal(p.stage.style.transform, css(0, 0, 1), 'release recentres immediately')
+    assert.equal(h.pendingFrames(), 0, 'the stale gesture frame was dropped')
+    await flush()
+    const stage = p.view().classed('preview-stage')[0]
+    assert.ok(!p.view().classes(stage).includes('is-gesturing'), 'the recentre animates')
+    assert.match(fs.readFileSync(previewFile, 'utf8'), /@touchcancel="handleTouchEnd"/, 'a cancelled touch settles the same way')
+  } finally { h.stop() }
+})
+
+test('pinch zooms around the fingers and the remaining finger keeps panning afterwards', async () => {
+  const h = harness()
+  try {
+    const p = await open(h)
+    // Container centre is (200, 400); the fingers straddle it.
+    p.ui.handleTouchStart(touches([150, 400], [250, 400]))
+    p.ui.handleTouchMove(touches([100, 400], [300, 400]))
+    h.runFrames()
+    assert.equal(p.stage.style.transform, css(0, 0, 2), 'doubling the finger distance doubles the zoom around their midpoint')
+    assert.equal(p.ui.scale.value, 1, 'toolbar and overlay sharpness wait until the gesture settles')
+
+    p.ui.handleTouchMove(touches([140, 450], [340, 450]))
+    h.runFrames()
+    assert.equal(p.stage.style.transform, css(40, 50, 2), 'moving both fingers pans the zoomed picture with them')
+
+    p.ui.handleTouchEnd(touches([340, 450]))
+    p.ui.handleTouchMove(touches([360, 480]))
+    h.runFrames()
+    assert.equal(p.stage.style.transform, css(60, 80, 2), 'the finger left on the screen continues the drag')
+
+    p.ui.handleTouchEnd(touches())
+    assert.equal(p.ui.scale.value, 2, 'the settled zoom reaches the toolbar and overlay')
+    assert.equal(p.stage.style.transform, css(60, 80, 2), 'a zoomed picture stays where it was released')
+
+    p.ui.zoomOut(); p.ui.zoomOut(); p.ui.zoomOut(); p.ui.zoomOut()
+    assert.equal(p.ui.scale.value, 1)
+    assert.equal(p.stage.style.transform, css(0, 0, 1), 'zooming back out recentres the picture')
+  } finally { h.stop() }
+})
+
+test('the blurred placeholder leaves the preview once the full image has loaded', async () => {
+  const h = harness()
+  try {
+    const props = vue.reactive({ visible: true, imageUrls: ['/a-full.jpg'], thumbnailUrls: ['/a-thumb.jpg'], initialIndex: 0 })
+    const p = h.preview(props)
+    assert.equal(p.view().classed('preview-image-thumb').length, 1, 'the placeholder shows while the full image loads')
+    p.ui.handleImageLoad()
+    await flush()
+    assert.equal(p.view().classed('preview-image-thumb').length, 0, 'its blur filter is no longer composited during gestures')
+  } finally { h.stop() }
+})
+
+test('nothing re-blurs the backdrop behind or above a moving picture', () => {
+  for (const file of [previewFile, editorFile]) {
+    const style = fs.readFileSync(file, 'utf8').split('<style')[1]
+    assert.doesNotMatch(style, /backdrop-filter/, `${path.basename(file)} keeps controls and backdrops unblurred`)
+  }
+})

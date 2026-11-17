@@ -102,6 +102,7 @@
           </div>
           <div
             v-show="!loading"
+            ref="surfaceRef"
             class="image-surface"
             :class="{ panning: tool === 'pan', dragging: panning || pinching, selecting: tool === 'select', transforming: !!selectionTransform }"
             :style="surfaceStyle"
@@ -123,6 +124,7 @@ import {
   type HomeworkAnnotation,
 } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
+import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
 import {
   drawAnnotationMark,
   newAnnotationId,
@@ -165,6 +167,7 @@ const { saveHomeworkAnnotation } = useHomework()
 const { showToast } = useToast()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const shellRef = ref<HTMLElement | null>(null)
+const surfaceRef = ref<HTMLElement | null>(null)
 const image = ref<HTMLImageElement | null>(null)
 const imageObjectUrl = ref<string | null>(null)
 const loading = ref(false)
@@ -182,9 +185,16 @@ const batchId = ref(newAnnotationId())
 const baseEditToken = ref<string | undefined>()
 const savedDocumentJson = ref('')
 const hasUnsavedChanges = ref(false)
+// Live pan/zoom. Panning and pinching draw it onto the surface at most once per frame without
+// re-rendering the editor; `zoom` (control state) and the pan reset follow when the gesture ends.
 const zoom = ref(1)
-const panX = ref(0)
-const panY = ref(0)
+const view: ViewTransform = { x: 0, y: 0, scale: 1 }
+const surfaceTransform = useFrameTransform(surfaceRef)
+const commitView = () => {
+  if (view.scale <= 1) { view.x = 0; view.y = 0 }
+  zoom.value = view.scale
+  surfaceTransform.apply(view)
+}
 const panning = ref(false)
 const pinching = ref(false)
 const panStart = ref({ x: 0, y: 0, translateX: 0, translateY: 0 })
@@ -195,11 +205,12 @@ const maxZoom = 5
 const zoomStep = .25
 const activePointers = new Map<number, Point>()
 const pinchStart = ref({ distance: 0, centerX: 0, centerY: 0, zoom: 1, translateX: 0, translateY: 0 })
+// Shell centre measured when a pinch starts, so pinch moves never force a layout read.
+let shellCenter = { x: 0, y: 0 }
 const selectionTransform = ref<SelectionTransform | null>(null)
 const surfaceStyle = computed(() => ({
   width: `${surfaceWidth.value}px`,
   height: `${surfaceHeight.value}px`,
-  transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
   transition: panning.value || pinching.value ? 'none' : 'transform 0.2s var(--ease-out-quart)',
 }))
 const serializeDocument = () => JSON.stringify({ version: 1, marks: marks.value } satisfies AnnotationDocument)
@@ -211,8 +222,10 @@ const saveStatusLabel = computed(() => saving.value ? '保存中' : hasUnsavedCh
 const activateTool = (value: Tool) => {
   tool.value = value
   activePointers.clear()
+  const wasGesturing = panning.value || pinching.value
   panning.value = false
   pinching.value = false
+  if (wasGesturing) commitView()
   selectionTransform.value = null
   if (value !== 'select') selectedMarkId.value = null
   redraw()
@@ -319,14 +332,15 @@ const beginPinch = () => {
   const pair = pointerPair()
   if (!shell || pair.length < 2) return
   const rect = shell.getBoundingClientRect()
+  shellCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
   const center = pairCenter(pair)
   pinchStart.value = {
     distance: Math.max(1, pairDistance(pair)),
-    centerX: center.x - rect.left - rect.width / 2,
-    centerY: center.y - rect.top - rect.height / 2,
-    zoom: zoom.value,
-    translateX: panX.value,
-    translateY: panY.value,
+    centerX: center.x - shellCenter.x,
+    centerY: center.y - shellCenter.y,
+    zoom: view.scale,
+    translateX: view.x,
+    translateY: view.y,
   }
   panning.value = false
   pinching.value = true
@@ -341,7 +355,7 @@ const pointerDown = (event: PointerEvent) => {
     if (activePointers.size >= 2) beginPinch()
     else {
       panning.value = true
-      panStart.value = { x: event.clientX, y: event.clientY, translateX: panX.value, translateY: panY.value }
+      panStart.value = { x: event.clientX, y: event.clientY, translateX: view.x, translateY: view.y }
     }
     return
   }
@@ -387,24 +401,23 @@ const pointerMove = (event: PointerEvent) => {
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
   if (pinching.value && activePointers.size >= 2) {
-    const shell = shellRef.value
     const pair = pointerPair()
-    if (!shell) return
-    const rect = shell.getBoundingClientRect()
     const center = pairCenter(pair)
     const nextZoom = Math.min(maxZoom, Math.max(minZoom, pinchStart.value.zoom * pairDistance(pair) / pinchStart.value.distance))
-    const currentCenterX = center.x - rect.left - rect.width / 2
-    const currentCenterY = center.y - rect.top - rect.height / 2
+    const currentCenterX = center.x - shellCenter.x
+    const currentCenterY = center.y - shellCenter.y
     const imagePointX = (pinchStart.value.centerX - pinchStart.value.translateX) / pinchStart.value.zoom
     const imagePointY = (pinchStart.value.centerY - pinchStart.value.translateY) / pinchStart.value.zoom
-    zoom.value = nextZoom
-    panX.value = currentCenterX - imagePointX * nextZoom
-    panY.value = currentCenterY - imagePointY * nextZoom
+    view.scale = nextZoom
+    view.x = currentCenterX - imagePointX * nextZoom
+    view.y = currentCenterY - imagePointY * nextZoom
+    surfaceTransform.schedule(view)
     return
   }
   if (tool.value === 'pan' && panning.value) {
-    panX.value = panStart.value.translateX + event.clientX - panStart.value.x
-    panY.value = panStart.value.translateY + event.clientY - panStart.value.y
+    view.x = panStart.value.translateX + event.clientX - panStart.value.x
+    view.y = panStart.value.translateY + event.clientY - panStart.value.y
+    surfaceTransform.schedule(view)
     return
   }
   const transform = selectionTransform.value
@@ -431,11 +444,11 @@ const pointerUp = (event: PointerEvent) => {
       const remaining = [...activePointers.values()][0]
       pinching.value = false
       panning.value = true
-      panStart.value = { x: remaining.x, y: remaining.y, translateX: panX.value, translateY: panY.value }
+      panStart.value = { x: remaining.x, y: remaining.y, translateX: view.x, translateY: view.y }
     } else {
       panning.value = false
       pinching.value = false
-      if (zoom.value <= 1) { panX.value = 0; panY.value = 0 }
+      commitView()
     }
     const shell = shellRef.value
     if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
@@ -486,22 +499,23 @@ const revertSelectedMark = () => {
 
 const setZoom = (value: number, anchorX = 0, anchorY = 0) => {
   const nextZoom = Math.min(maxZoom, Math.max(minZoom, value))
-  if (nextZoom === zoom.value) return
-  const ratio = nextZoom / zoom.value
-  panX.value = anchorX - (anchorX - panX.value) * ratio
-  panY.value = anchorY - (anchorY - panY.value) * ratio
-  zoom.value = nextZoom
-  if (zoom.value <= 1) { panX.value = 0; panY.value = 0 }
+  if (nextZoom === view.scale) return
+  const ratio = nextZoom / view.scale
+  view.x = anchorX - (anchorX - view.x) * ratio
+  view.y = anchorY - (anchorY - view.y) * ratio
+  view.scale = nextZoom
+  commitView()
 }
-const zoomIn = () => setZoom(zoom.value + zoomStep)
-const zoomOut = () => setZoom(zoom.value - zoomStep)
+const zoomIn = () => setZoom(view.scale + zoomStep)
+const zoomOut = () => setZoom(view.scale - zoomStep)
 const resetViewport = () => {
-  zoom.value = 1
-  panX.value = 0
-  panY.value = 0
+  view.x = 0
+  view.y = 0
+  view.scale = 1
   panning.value = false
   pinching.value = false
   activePointers.clear()
+  commitView()
 }
 const handleWheel = (event: WheelEvent) => {
   const shell = shellRef.value
@@ -509,7 +523,7 @@ const handleWheel = (event: WheelEvent) => {
   const rect = shell.getBoundingClientRect()
   const anchorX = event.clientX - rect.left - rect.width / 2
   const anchorY = event.clientY - rect.top - rect.height / 2
-  setZoom(zoom.value + (event.deltaY > 0 ? -zoomStep : zoomStep), anchorX, anchorY)
+  setZoom(view.scale + (event.deltaY > 0 ? -zoomStep : zoomStep), anchorX, anchorY)
 }
 
 const bounds = (mark: AnnotationMark): MarkBounds => {
@@ -672,9 +686,9 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .editor-load-error-actions button.secondary { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #e2e8f0; }
 .editor-load-error-actions button:hover { filter: brightness(1.08); }
 .canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
-.viewport-controls { position: absolute; top: 12px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding) - 1px); z-index: 3; display: flex; gap: 6px; padding: var(--viewport-controls-padding); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); }
+.viewport-controls { position: absolute; top: 12px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding) - 1px); z-index: 3; display: flex; gap: 6px; padding: var(--viewport-controls-padding); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); }
 .viewport-button { width: 38px; height: 38px; border-color: transparent; background: rgba(255,255,255,.08); }
-.image-navigation { position: absolute; bottom: 16px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-full); background: rgba(15,23,42,.72); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); transform: translateX(-50%); }
+.image-navigation { position: absolute; bottom: 16px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-full); background: rgba(15,23,42,.72); box-shadow: var(--shadow-elevated); transform: translateX(-50%); }
 .navigation-button { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: white; cursor: pointer; }.navigation-button:hover:not(:disabled) { background: rgba(255,255,255,.22); }.navigation-button:disabled { opacity: .35; cursor: not-allowed; }.navigation-counter { min-width: 44px; color: #e2e8f0; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .image-surface { position: relative; flex: none; transform-origin: center; box-shadow: 0 12px 40px rgba(0,0,0,.45); will-change: transform; }
 .image-surface img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; image-rendering: auto; }

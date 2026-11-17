@@ -49,30 +49,37 @@
           @touchstart="handleTouchStart"
           @touchmove="handleTouchMove"
           @touchend="handleTouchEnd"
+          @touchcancel="handleTouchEnd"
         >
           <div class="preview-image-wrapper">
-            <img
-              v-if="thumbnailUrls && thumbnailUrls.length > 0"
-              :src="currentThumbnailUrl"
-              alt=""
-              class="preview-image preview-image-thumb"
-              :class="{ 'thumb-hidden': isHighResLoaded }"
-              :style="imageStyle"
-              draggable="false"
-            />
-            <img
-              ref="imageRef"
-              :src="currentImageUrl"
-              alt="预览图片"
-              class="preview-image preview-image-highres"
-              :class="{ 'highres-loaded': isHighResLoaded }"
-              :style="imageStyle"
-              draggable="false"
-              @load="handleImageLoad"
-            />
-            <!-- Covers the loaded full image box and follows its zoom/pan, e.g. for homework annotations. -->
-            <div v-if="$slots.overlay && isHighResLoaded" class="preview-image-overlay" :style="imageStyle">
-              <slot name="overlay" :index="currentIndex" :scale="scale" />
+            <!-- One transformed stage carries every layer, so a gesture frame writes a single transform. -->
+            <div
+              ref="stageRef"
+              class="preview-stage"
+              :class="{ 'is-gesturing': isGesturing, 'is-zoomed': scale > 1 }"
+            >
+              <Transition name="preview-thumb">
+                <img
+                  v-if="thumbnailUrls && thumbnailUrls.length > 0 && !isHighResLoaded"
+                  :src="currentThumbnailUrl"
+                  alt=""
+                  class="preview-image preview-image-thumb"
+                  draggable="false"
+                />
+              </Transition>
+              <img
+                ref="imageRef"
+                :src="currentImageUrl"
+                alt="预览图片"
+                class="preview-image preview-image-highres"
+                :class="{ 'highres-loaded': isHighResLoaded }"
+                draggable="false"
+                @load="handleImageLoad"
+              />
+              <!-- Covers the loaded full image box and follows its zoom/pan, e.g. for homework annotations. -->
+              <div v-if="$slots.overlay && isHighResLoaded" class="preview-image-overlay">
+                <slot name="overlay" :index="currentIndex" :scale="scale" />
+              </div>
             </div>
             <div v-if="isImageLoading" class="image-loading-indicator">
               <div class="loading-spinner"></div>
@@ -106,6 +113,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
+import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
 
 const props = withDefaults(defineProps<{
   visible?: boolean
@@ -127,27 +135,26 @@ const emit = defineEmits<{
 const { openModal, closeModal } = useModalManager()
 const imageContainerRef = ref<HTMLElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
+const stageRef = ref<HTMLElement | null>(null)
 
 const currentIndex = ref(props.initialIndex)
-const scale = ref(1)
-const translateX = ref(0)
-const translateY = ref(0)
 
 const minScale = 0.5
 const maxScale = 5
 const zoomStep = 0.25
 
-const isDragging = ref(false)
-const dragStartX = ref(0)
-const dragStartY = ref(0)
-const dragStartTranslateX = ref(0)
-const dragStartTranslateY = ref(0)
+// Live pan/zoom. Gestures change it on every move and draw it straight onto the stage once per frame;
+// the reactive `scale` (toolbar state, overlay sharpness) and the pan reset follow when the gesture ends.
+const view: ViewTransform = { x: 0, y: 0, scale: 1 }
+const scale = ref(1)
+const isGesturing = ref(false)
+const stage = useFrameTransform(stageRef)
 
-const lastTouchDistance = ref(0)
-const lastTouchCenter = ref<{ x: number; y: number }>({ x: 0, y: 0 })
-const isPinching = ref(false)
-const isSingleTouch = ref(false)
-const touchStartTime = ref(0)
+type Point = { x: number; y: number }
+let gesture: 'none' | 'drag' | 'pinch' = 'none'
+let containerCenter: Point = { x: 0, y: 0 }
+let dragStart = { pointerX: 0, pointerY: 0, x: 0, y: 0 }
+let pinchStart = { distance: 1, imageX: 0, imageY: 0, scale: 1 }
 
 const isMobile = ref(false)
 const isImageLoading = ref(false)
@@ -164,12 +171,6 @@ const currentThumbnailUrl = computed(() => {
 })
 
 const imageCount = computed(() => props.imageUrls.length)
-
-const imageStyle = computed(() => ({
-  transform: `translate(${translateX.value}px, ${translateY.value}px) scale(${scale.value})`,
-  transition: isDragging.value || isPinching.value ? 'none' : 'transform 0.3s var(--ease-out-quart)',
-  cursor: isDragging.value ? 'grabbing' : scale.value > 1 ? 'grab' : 'zoom-in',
-}))
 
 // 只归还本组件持有的滚动锁
 let locked = false
@@ -225,139 +226,138 @@ const handleOverlayClick = (e: MouseEvent) => {
   }
 }
 
-const resetTransform = () => {
-  scale.value = 1
-  translateX.value = 0
-  translateY.value = 0
-}
+const clampScale = (value: number) => Math.min(maxScale, Math.max(minScale, value))
 
-const zoomIn = () => {
-  scale.value = Math.min(maxScale, scale.value + zoomStep)
-}
-
-const zoomOut = () => {
-  scale.value = Math.max(minScale, scale.value - zoomStep)
-  if (scale.value <= 1) {
-    translateX.value = 0
-    translateY.value = 0
+/** Settles the view: an unzoomed image recentres, and the transform is written at once (animated). */
+const commitView = () => {
+  if (view.scale <= 1) {
+    view.x = 0
+    view.y = 0
   }
+  scale.value = view.scale
+  stage.apply(view)
+}
+
+const resetTransform = () => {
+  gesture = 'none'
+  isGesturing.value = false
+  view.x = 0
+  view.y = 0
+  view.scale = 1
+  commitView()
+}
+
+/** Zooms to `nextScale` keeping the point at `anchor` (relative to the container centre) still. */
+const zoomAround = (nextScale: number, anchorX = 0, anchorY = 0) => {
+  if (nextScale === view.scale) return
+  const ratio = nextScale / view.scale
+  view.x = anchorX - (anchorX - view.x) * ratio
+  view.y = anchorY - (anchorY - view.y) * ratio
+  view.scale = nextScale
+  commitView()
+}
+
+const zoomIn = () => zoomAround(clampScale(view.scale + zoomStep))
+
+const zoomOut = () => zoomAround(clampScale(view.scale - zoomStep))
+
+// Measured once per gesture: reading layout on every move would force a synchronous layout per event.
+const measureContainer = () => {
+  const rect = imageContainerRef.value?.getBoundingClientRect()
+  containerCenter = rect
+    ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    : { x: 0, y: 0 }
 }
 
 const handleWheel = (e: WheelEvent) => {
   e.preventDefault()
-  const delta = e.deltaY > 0 ? -zoomStep : zoomStep
-  const newScale = Math.min(maxScale, Math.max(minScale, scale.value + delta))
+  measureContainer()
+  const nextScale = clampScale(view.scale + (e.deltaY > 0 ? -zoomStep : zoomStep))
+  zoomAround(nextScale, e.clientX - containerCenter.x, e.clientY - containerCenter.y)
+}
 
-  if (newScale !== scale.value) {
-    const rect = imageContainerRef.value!.getBoundingClientRect()
-    const mouseX = e.clientX - rect.left - rect.width / 2
-    const mouseY = e.clientY - rect.top - rect.height / 2
+const beginDrag = (pointerX: number, pointerY: number) => {
+  gesture = 'drag'
+  dragStart = { pointerX, pointerY, x: view.x, y: view.y }
+  isGesturing.value = true
+}
 
-    const scaleRatio = newScale / scale.value
-    translateX.value = mouseX - (mouseX - translateX.value) * scaleRatio
-    translateY.value = mouseY - (mouseY - translateY.value) * scaleRatio
-    scale.value = newScale
+const dragTo = (pointerX: number, pointerY: number) => {
+  view.x = dragStart.x + pointerX - dragStart.pointerX
+  view.y = dragStart.y + pointerY - dragStart.pointerY
+  stage.schedule(view)
+}
 
-    if (scale.value <= 1) {
-      translateX.value = 0
-      translateY.value = 0
-    }
+const touchPair = (touches: TouchList) => {
+  const first = touches[0]
+  const second = touches[1]
+  return {
+    distance: Math.max(1, Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY)),
+    x: (first.clientX + second.clientX) / 2 - containerCenter.x,
+    y: (first.clientY + second.clientY) / 2 - containerCenter.y,
   }
+}
+
+const beginPinch = (touches: TouchList) => {
+  const pair = touchPair(touches)
+  gesture = 'pinch'
+  pinchStart = {
+    distance: pair.distance,
+    imageX: (pair.x - view.x) / view.scale,
+    imageY: (pair.y - view.y) / view.scale,
+    scale: view.scale,
+  }
+  isGesturing.value = true
+}
+
+// The image point first under the fingers' midpoint stays under it, so two fingers zoom and pan together.
+const pinchTo = (touches: TouchList) => {
+  const pair = touchPair(touches)
+  const nextScale = clampScale(pinchStart.scale * pair.distance / pinchStart.distance)
+  view.scale = nextScale
+  view.x = pair.x - pinchStart.imageX * nextScale
+  view.y = pair.y - pinchStart.imageY * nextScale
+  stage.schedule(view)
+}
+
+const endGesture = () => {
+  gesture = 'none'
+  isGesturing.value = false
+  commitView()
 }
 
 const handleMouseDown = (e: MouseEvent) => {
   if (e.button !== 0) return
-  isDragging.value = true
-  dragStartX.value = e.clientX
-  dragStartY.value = e.clientY
-  dragStartTranslateX.value = translateX.value
-  dragStartTranslateY.value = translateY.value
+  beginDrag(e.clientX, e.clientY)
 }
 
 const handleMouseMove = (e: MouseEvent) => {
-  if (!isDragging.value) return
+  if (gesture !== 'drag') return
   e.preventDefault()
-  const dx = e.clientX - dragStartX.value
-  const dy = e.clientY - dragStartY.value
-  translateX.value = dragStartTranslateX.value + dx
-  translateY.value = dragStartTranslateY.value + dy
+  dragTo(e.clientX, e.clientY)
 }
 
 const handleMouseUp = () => {
-  isDragging.value = false
-}
-
-const getTouchDistance = (touches: TouchList): number => {
-  const dx = touches[0].clientX - touches[1].clientX
-  const dy = touches[0].clientY - touches[1].clientY
-  return Math.sqrt(dx * dx + dy * dy)
-}
-
-const getTouchCenter = (touches: TouchList): { x: number; y: number } => {
-  return {
-    x: (touches[0].clientX + touches[1].clientX) / 2,
-    y: (touches[0].clientY + touches[1].clientY) / 2,
-  }
+  if (gesture === 'drag') endGesture()
 }
 
 const handleTouchStart = (e: TouchEvent) => {
-  if (e.touches.length === 2) {
-    isPinching.value = true
-    isSingleTouch.value = false
-    lastTouchDistance.value = getTouchDistance(e.touches)
-    lastTouchCenter.value = getTouchCenter(e.touches)
-  } else if (e.touches.length === 1) {
-    isSingleTouch.value = true
-    isPinching.value = false
-    touchStartTime.value = Date.now()
-    dragStartX.value = e.touches[0].clientX
-    dragStartY.value = e.touches[0].clientY
-    dragStartTranslateX.value = translateX.value
-    dragStartTranslateY.value = translateY.value
-  }
+  measureContainer()
+  if (e.touches.length >= 2) beginPinch(e.touches)
+  else if (e.touches.length === 1) beginDrag(e.touches[0].clientX, e.touches[0].clientY)
 }
 
 const handleTouchMove = (e: TouchEvent) => {
   e.preventDefault()
-
-  if (e.touches.length === 2 && isPinching.value) {
-    const distance = getTouchDistance(e.touches)
-    const center = getTouchCenter(e.touches)
-    const scaleRatio = distance / lastTouchDistance.value
-    const newScale = Math.min(maxScale, Math.max(minScale, scale.value * scaleRatio))
-
-    if (newScale !== scale.value && imageContainerRef.value) {
-      const rect = imageContainerRef.value.getBoundingClientRect()
-      const centerX = center.x - rect.left - rect.width / 2
-      const centerY = center.y - rect.top - rect.height / 2
-
-      const zoomRatio = newScale / scale.value
-      translateX.value = centerX - (centerX - translateX.value) * zoomRatio
-      translateY.value = centerY - (centerY - translateY.value) * zoomRatio
-      scale.value = newScale
-    }
-
-    lastTouchDistance.value = distance
-    lastTouchCenter.value = center
-  } else if (e.touches.length === 1 && isSingleTouch.value) {
-    const dx = e.touches[0].clientX - dragStartX.value
-    const dy = e.touches[0].clientY - dragStartY.value
-    translateX.value = dragStartTranslateX.value + dx
-    translateY.value = dragStartTranslateY.value + dy
-  }
+  if (gesture === 'pinch' && e.touches.length >= 2) pinchTo(e.touches)
+  else if (gesture === 'drag' && e.touches.length === 1) dragTo(e.touches[0].clientX, e.touches[0].clientY)
 }
 
+// Lifting a finger hands the gesture over to the fingers still down instead of freezing the image.
 const handleTouchEnd = (e: TouchEvent) => {
-  if (e.touches.length < 2) {
-    isPinching.value = false
-  }
-  if (e.touches.length === 0) {
-    isSingleTouch.value = false
-    if (scale.value <= 1) {
-      translateX.value = 0
-      translateY.value = 0
-    }
-  }
+  if (e.touches.length >= 2) beginPinch(e.touches)
+  else if (e.touches.length === 1) beginDrag(e.touches[0].clientX, e.touches[0].clientY)
+  else endGesture()
 }
 
 const prevImage = () => {
@@ -390,8 +390,8 @@ const handleImageLoad = () => {
 .preview-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(12, 12, 12, 0.92);
-  backdrop-filter: blur(8px);
+  /* Opaque enough to hide the page without a backdrop blur, which re-renders under moving content. */
+  background: rgba(12, 12, 12, 0.97);
 }
 
 .preview-toolbar {
@@ -417,7 +417,7 @@ const handleImageLoad = () => {
   width: 40px;
   height: 40px;
   border: none;
-  background: color-mix(in srgb, var(--color-surface-elevated) 12%, transparent);
+  background: color-mix(in srgb, var(--color-surface-elevated) 12%, rgba(0, 0, 0, 0.45));
   border-radius: 10px;
   cursor: pointer;
   display: flex;
@@ -425,11 +425,10 @@ const handleImageLoad = () => {
   justify-content: center;
   color: var(--color-surface-elevated);
   transition: all 0.2s var(--ease-out-quart);
-  backdrop-filter: blur(8px);
 }
 
 .toolbar-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-surface-elevated) 25%, transparent);
+  background: color-mix(in srgb, var(--color-surface-elevated) 25%, rgba(0, 0, 0, 0.45));
 }
 
 .toolbar-btn:disabled {
@@ -472,25 +471,47 @@ const handleImageLoad = () => {
   max-height: 80vh;
 }
 
+/* Gestures write `transform` here directly; the transition only animates discrete changes. */
+.preview-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s var(--ease-out-quart);
+  will-change: transform;
+  cursor: zoom-in;
+}
+
+.preview-stage.is-zoomed {
+  cursor: grab;
+}
+
+.preview-stage.is-gesturing {
+  transition: none;
+  cursor: grabbing;
+}
+
 .preview-image {
   max-width: 90vw;
   max-height: 80vh;
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
-  will-change: transform, opacity;
 }
 
+/* The blurred placeholder leaves the DOM once the full image shows, so its filter is never composited during gestures. */
 .preview-image-thumb {
   position: absolute;
   inset: 0;
   margin: auto;
   filter: blur(8px) brightness(0.7);
-  opacity: 1;
+}
+
+.preview-thumb-leave-active {
   transition: opacity 0.4s var(--ease-out-quart);
 }
 
-.preview-image-thumb.thumb-hidden {
+.preview-thumb-leave-to {
   opacity: 0;
 }
 
@@ -508,7 +529,6 @@ const handleImageLoad = () => {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  will-change: transform;
 }
 
 .image-loading-indicator {
@@ -542,8 +562,7 @@ const handleImageLoad = () => {
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background: color-mix(in srgb, var(--color-surface-elevated) 12%, transparent);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--color-surface-elevated) 12%, rgba(0, 0, 0, 0.45));
   border-radius: 100px;
   z-index: 2;
 }
