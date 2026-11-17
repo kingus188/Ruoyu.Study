@@ -103,6 +103,7 @@ async function choiceLayout(page, fits) {
     if (!last.contains(hit)) issues.push('fourth option bottom border covered')
     if (footer.bottom > document.querySelector('.study').getBoundingClientRect().bottom + 1) issues.push('footer outside study layer')
     if (document.documentElement.scrollWidth > innerWidth + 1) issues.push('horizontal overflow')
+    if (/选择对应的(中文释义|英文单词)/.test(document.querySelector('.study-prompt').textContent)) issues.push('redundant choice instruction')
     main.scrollTop = saved
     return issues
   }, fits), [])
