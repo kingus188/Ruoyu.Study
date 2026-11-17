@@ -343,5 +343,5 @@ adding a selected inflection.
 
 Run `node tests/frontend/vocabulary-linked-review.browser.cjs` with the built User
 Portal and the same Playwright runtime. It verifies all three linked question
-types in daily and free review at 375 px, including keyboard input, answer reveal
+types in daily and free review at 375 px, including the relation diagram, English labels before scoring, Chinese labels after scoring, keyboard input, answer reveal
 and when target pronunciation is available.

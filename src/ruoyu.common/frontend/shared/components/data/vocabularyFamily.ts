@@ -12,6 +12,25 @@ const relationLabels: Record<string, string> = {
   superlative: '最高级',
 }
 
+const englishRelationLabels: Record<string, string> = {
+  derived_noun: 'noun form',
+  derived_verb: 'verb form',
+  derived_adjective: 'adjective form',
+  derived_adverb: 'adverb form',
+  past_tense: 'past tense',
+  past_participle: 'past participle',
+  ing_form: '-ing form',
+  third_person_singular: 'third-person singular',
+  plural: 'plural',
+  comparative: 'comparative',
+  superlative: 'superlative',
+}
+
 export function familyRelationLabel(type: string, direction = 'outgoing') {
   return direction === 'incoming' ? '原词' : relationLabels[type] ?? '同族词'
+}
+
+/** English name of an outgoing relationship, used where the study view keeps learners in English. */
+export function familyRelationEnglish(type: string) {
+  return englishRelationLabels[type] ?? 'related word'
 }

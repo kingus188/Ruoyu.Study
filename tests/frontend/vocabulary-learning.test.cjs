@@ -69,8 +69,8 @@ test('part-of-speech review displays its clue and answers by keyboard without re
  await flush()
  await h.state.start('review')
  const before = layer(await rendered(h.state))
- assert.match(before, /happiness/)
- assert.match(before, /快乐地.*副词/)
+ assert.match(before, /happiness[\s\S]*>adverb<[\s\S]*快乐地/)
+ assert.doesNotMatch(before, /副词/)
  assert.doesNotMatch(before, /aria-label="播放英音"|aria-label="正确答案"/)
  assert.equal(h.state.shortcut('2'), true)
  await flush()
@@ -78,6 +78,7 @@ test('part-of-speech review displays its clue and answers by keyboard without re
  assert.equal(payload.optionId, '1')
  const after = layer(await rendered(h.state))
  assert.match(after, /happily[\s\S]*aria-label="正确答案"/)
+ assert.match(after, />adverb<\/span><small>副词<\/small>/)
  assert.match(after, /aria-label="播放英音"/)
  h.dispose()
 })
@@ -533,8 +534,17 @@ for(const [typed,expected,equal] of [['𐐨','𐐀',true],['ᾀ','ᾈ',true],['�
  const q={...fillQuestion,pattern:['a',null,'-','𐐀',' ',"'"]}
  const h=harness((url,o)=>url.includes('/next?')?response({status:'question',question:q}):url.includes('/answer?')?response(fillScore(equal?'Correct':'Wrong',`a${expected}-𐐀 '`)):fillFetch(url,o)),ui=learningUI(h)
  await flush();await h.state.start('new');await flush();assert.equal(ui.inputs().length,1);assert.equal(ui.all().filter(n=>n.props.class?.split(' ').includes('visible-letter')).map(ui.text).join(''),"a-𐐀'")
- ui.input(0,typed);await flush();await ui.click('提交');await flush();assert.ok(ui.inputs()[0].props.class.includes(equal?'correct':'wrong'));assert.match(ui.text(ui.all()[0]),/正确单词：/);assert.doesNotMatch(ui.text(ui.all()[0]),banner)
+ ui.input(0,typed);await flush();await ui.click('提交');await flush();assert.ok(ui.inputs()[0].props.class.includes(equal?'correct':'wrong'));assert[equal&&typed===expected?'doesNotMatch':'match'](ui.text(ui.all()[0]),/正确单词：/);assert.doesNotMatch(ui.text(ui.all()[0]),banner)
  ui.dispose();h.dispose()
+})
+test('an exactly correct fill shows no separate correct word, a case-only difference still does',async()=>{
+ for(const [typed,shown] of [['nesto',false],['NESTO',true]]){
+  const h=harness((url,o)=>url.includes('/answer?')?response(fillScore('Correct')):fillFetch(url,o)),ui=learningUI(h)
+  await flush();await h.state.start('new');await flush();ui.paste(0,typed);await flush();await ui.click('提交');await flush()
+  assert.equal(h.state.result.value.result,'Correct');assert.ok(ui.button('下一题'))
+  assert[shown?'match':'doesNotMatch'](ui.text(ui.all()[0]),/正确单词：conversation/)
+  ui.dispose();h.dispose()
+ }
 })
 for(const freeMode of [false,true])for(const result of ['Correct','Wrong','Unknown'])test(`fill ${freeMode?'free':'daily'} ${result}: unknown action, audio unlock and result remain server owned`,async()=>{
  const h=harness((url,o)=>url.includes('/today?')&&freeMode?response(null,404,'VOCAB_PLAN_NOT_FOUND'):url.includes('/answer?')?response(fillScore(result)):fillFetch(url,o)),ui=learningUI(h)
