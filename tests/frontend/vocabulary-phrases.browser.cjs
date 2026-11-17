@@ -231,6 +231,12 @@ async function screenshot(page, name, options = {}) {
             return active.top >= main.top && active.bottom <= main.bottom
           })
           assert.equal(await keyboard.evaluate(() => innerHeight), 844, 'keyboard leaves layout viewport unchanged')
+          // The browser can pan the visual viewport before its event moves the layer; the page below must stay hidden.
+          assert.deepEqual(await keyboard.evaluate(() => {
+            const layer = document.querySelector('.study').getBoundingClientRect()
+            return [layer.top / 2, (layer.bottom + innerHeight) / 2].filter(y => y < layer.top || y > layer.bottom)
+              .map(y => document.elementFromPoint(innerWidth / 2, y)?.className)
+          }), box.offsetTop ? ['study-backdrop', 'study-backdrop'] : ['study-backdrop'], 'area outside the keyboard-sized layer shows the backdrop, not the page')
           if (example === 'five' || box.height <= 320) assert.ok(await rows(keyboard) < examples[example], 'insufficient keyboard height compacts whole words')
           else assert.equal(await rows(keyboard), examples[example], 'spare keyboard height still prefers one word per row')
           await layout(keyboard)

@@ -89,7 +89,7 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 ### 专注答题层
 
-The study layer is full-screen on phones and tablets below 1024 px. On desktop it sits alongside the portal navigation, and the page heading, tabs and Today Tasks card return on exit. The header has a close button with the accessible name “退出背单词” and shows progress for the current session. Progress values use the same sans-serif typeface and tabular digits as the Today Tasks card.
+The study layer is full-screen on phones and tablets below 1024 px. While a fill question sizes the layer to the visual viewport for the on-screen keyboard, an opaque full-screen backdrop stays behind it, so the Today page never shows through or receives taps when the browser moves the viewport before the layer catches up. On desktop it sits alongside the portal navigation, and the page heading, tabs and Today Tasks card return on exit. The header has a close button with the accessible name “退出背单词” and shows progress for the current session. Progress values use the same sans-serif typeface and tabular digits as the Today Tasks card.
 
 The learning session displays separate “新学单词” (new words) and “复习旧词” (fill reviews) counts. The new-word count uses the same requirement as the Today Tasks card. A day without new words displays “0 个”, and the fill-review row appears when reviews are assigned to this session. A learning session composed entirely of fill reviews uses “本组旧词复习已完成” on completion. Older Student responses without `learning` retain the existing new-word meter.
 
