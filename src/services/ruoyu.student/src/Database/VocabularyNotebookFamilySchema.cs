@@ -28,8 +28,15 @@ internal static class VocabularyNotebookFamilySchema
             );
           END IF;
         END $guard$;
-        CREATE UNIQUE INDEX IF NOT EXISTS "IX_vocab_notebook_item_family_word"
-          ON vocab_notebook_item (student_id, word_key) WHERE family_only;
+        DO $index$
+        BEGIN
+          IF to_regclass('vocab_notebook_family_source') IS NULL
+            AND NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory"
+              WHERE "MigrationId"='20261117000000_AddVocabularyNotebookSources') THEN
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_vocab_notebook_item_family_word"
+              ON vocab_notebook_item (student_id, word_key) WHERE family_only;
+          END IF;
+        END $index$;
         """;
 
     internal const string Down = """

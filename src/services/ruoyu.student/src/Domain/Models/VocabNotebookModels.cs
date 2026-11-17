@@ -57,7 +57,23 @@ public sealed class VocabNotebookItemModel
     /// <summary>The text entered before review changed it (the revised mark); null on items that were not revised.</summary>
     public VocabNotebookOriginal? Original { get; set; }
 
-    public VocabNotebookFamilySource? FamilySource { get; set; }
+    public List<VocabNotebookFamilySource> FamilySources { get; } = [];
+
+    // Compatibility projection for callers that still consume a single source.
+    public VocabNotebookFamilySource? FamilySource
+    {
+        get => FamilySources.FirstOrDefault();
+        set { FamilySources.Clear(); if (value is not null) FamilySources.Add(value); }
+    }
+
+    public bool CanAttachFamily(VocabNotebookFamilySource source) => !FamilySources.Any(prior => prior.Covers(source));
+
+    public void AttachFamily(VocabNotebookFamilySource source)
+    {
+        if (!CanAttachFamily(source)) return;
+        FamilySources.RemoveAll(prior => prior.SameRelation(source) && (!prior.HasMeaningPair || prior.SameIdentity(source)));
+        FamilySources.Add(source);
+    }
 
     public bool FamilyOnly { get; set; }
 
@@ -73,9 +89,19 @@ public sealed class VocabNotebookItemModel
 public sealed record VocabNotebookOriginal(string Word, string? PartOfSpeech, string Meaning);
 
 public sealed record VocabNotebookFamilySource(string WordKey, string Word, string WordId, string RelationType, string Direction,
-    string? RelationId = null, string? MeaningId = null, string? BookId = null)
+    string? RelationId = null, string? MeaningId = null, string? BookId = null,
+    VocabularyCatalogReference? Target = null)
 {
     public bool HasMeaningPair => RelationId is not null && MeaningId is not null && BookId is not null;
+
+    public bool SameRelation(VocabNotebookFamilySource other) => WordId == other.WordId
+        && RelationType == other.RelationType && Direction == other.Direction && Target == other.Target;
+
+    public bool SameIdentity(VocabNotebookFamilySource other) => SameRelation(other)
+        && MeaningId == other.MeaningId && BookId == other.BookId;
+
+    public bool Covers(VocabNotebookFamilySource other) => SameRelation(other)
+        && (!other.HasMeaningPair || HasMeaningPair && SameIdentity(other) && RelationId == other.RelationId);
 }
 
 /// <summary>An item as a reader sees it: Learned means the student already holds a memory card for it.</summary>

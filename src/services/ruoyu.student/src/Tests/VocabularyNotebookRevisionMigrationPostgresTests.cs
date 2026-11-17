@@ -154,7 +154,7 @@ public sealed class VocabularyNotebookRevisionMigrationPostgresTests
           (SELECT jsonb_agg(column_name||'|'||data_type||'|'||is_nullable ORDER BY ordinal_position)
             FROM information_schema.columns WHERE table_schema='public' AND table_name='vocab_notebook_item' AND left(column_name, 7) <> 'family_'),
           (SELECT jsonb_agg(conname||'|'||pg_get_constraintdef(oid) ORDER BY conname)
-            FROM pg_constraint WHERE conrelid=to_regclass('vocab_notebook_item') AND conname <> 'CK_vocab_notebook_item_family'),
+            FROM pg_constraint WHERE conrelid=to_regclass('vocab_notebook_item') AND conname NOT IN ('CK_vocab_notebook_item_family','CK_vocab_notebook_item_family_meaning_pair')),
           (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE tablename='vocab_notebook_item' AND indexname <> 'IX_vocab_notebook_item_family_word'))::text
         """);
 }

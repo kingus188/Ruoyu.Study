@@ -68,7 +68,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         await fixture.CardAsync(word: "happy", meaning: "快乐");
         await fixture.QuestionAsync(null, word: "happy", meaning: "快乐", wordId: "happy-id", meaningId: "happy-meaning");
         await fixture.ExecuteAsync("UPDATE vocab_issued_question SET prompt='happy'");
-        await fixture.CardAsync(word: "happily", meaning: "欢乐地");
+        await fixture.CardAsync(word: "happily", meaning: "快乐地");
         var originalId = await InsertManualAsync(fixture);
         var nouns = Relation("noun", "derived_noun", "outgoing", "happiness", ("meaning-a", "幸福"), ("meaning-b", "快乐")) with
         {
@@ -92,7 +92,7 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         await fixture.ExecuteAsync("UPDATE vocab_memory_card SET stability=10 WHERE word_key='happy'");
         var rows = await service.SourcesAsync(fixture.StudentId, Student, "HAP", 1, 20, default);
         var source = Assert.Single(rows.Items);
-        Assert.Equal(("happy", 4), (source.Word, source.AddableCount));
+        Assert.Equal(("happy", 5), (source.Word, source.AddableCount));
         catalog.Verify(client => client.LookupFamiliesAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
         var candidates = await service.CandidatesAsync(fixture.StudentId, Student, "happy", default);
         Assert.Equal("addable", Assert.Single(candidates.WordForms).Status);
@@ -107,15 +107,15 @@ public sealed class VocabularyNotebookFamilyPostgresTests
         var results = await service.AddAsync(fixture.StudentId, Student, "happy",
             [new("noun", "meaning-a"), new("root", "meaning-d"), new("adverb", "meaning-c"), new("form", "meaning-e"),
              new("noun", "foreign"), new("foreign", "meaning-a")], default);
-        Assert.Equal(["linked", "added", "learned", "added", "invalid-meaning", "invalid-relation"], results.Select(result => result.Status));
+        Assert.Equal(["linked", "added", "added", "added", "invalid-meaning", "invalid-relation"], results.Select(result => result.Status));
 
         await using var concurrent = fixture.Context();
         var other = Family(fixture, concurrent, catalog.Object);
         var simultaneous = await Task.WhenAll(service.AddAsync(fixture.StudentId, Student, "happy", [new("extra", "meaning-f")], default),
             other.AddAsync(fixture.StudentId, Student, "happy", [new("extra", "meaning-g")], default));
-        Assert.Equal(["added", "in-notebook"], simultaneous.Select(entries => Assert.Single(entries).Status).Order());
+        Assert.Equal(["added", "added"], simultaneous.Select(entries => Assert.Single(entries).Status).Order());
         var notebook = await new VocabNotebookRepository(context).ListAsync(fixture.StudentId);
-        Assert.Equal(4, notebook.Count);
+        Assert.Equal(6, notebook.Count);
         var manual = notebook.Single(item => item.WordKey == "happiness");
         Assert.Equal(originalId, manual.Id);
         Assert.Equal(new DateTimeOffset(2026, 10, 11, 0, 0, 0, TimeSpan.Zero), manual.AddedAt);
@@ -158,6 +158,14 @@ public sealed class VocabularyNotebookFamilyPostgresTests
                 WHEN 'happy' THEN interval '1 day' WHEN 'quick' THEN interval '2 days' ELSE interval '0 days' END
             """);
         await fixture.CardAsync(word: "quickly");
+        // A learned target stays eligible until this particular relationship has been recorded.
+        await fixture.ExecuteAsync($"""
+            INSERT INTO vocab_notebook_item
+              (id,student_id,word_key,meaning_key,word,meaning,status,book_id,word_id,meaning_id,added_by,added_at,updated_at,
+               family_source_word_key,family_source_word,family_source_word_id,family_relation_type,family_direction,family_only)
+            VALUES (gen_random_uuid(),'{fixture.StudentId}','quickly','快速地','quickly','快速地',1,'book-A','quickly-id',
+              'learned-meaning',1,now(),now(),'closed','closed','closed-id','derived_adverb','outgoing',true)
+            """);
         await InsertManualAsync(fixture);
         var families = new Dictionary<string, IReadOnlyList<VocabularyFamilyRelation>>
         {

@@ -756,13 +756,13 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("options_snapshot");
 
-                    b.Property<Guid?>("PlanId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("plan_id");
-
                     b.Property<string>("PartOfSpeech")
                         .HasColumnType("text")
                         .HasColumnName("part_of_speech");
+
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
 
                     b.Property<string>("Prompt")
                         .IsRequired()
@@ -806,6 +806,83 @@ namespace Ruoyu.Study.Student.Database.Migrations
                             t.HasCheckConstraint("CK_vocab_issued_question_family_hint", "(family_source_word IS NULL AND family_source_relation_type IS NULL AND family_source_direction IS NULL) OR (direction=1 AND kind IN (1,3) AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_relation_type IS NOT NULL AND family_source_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative') AND family_source_direction IS NOT NULL AND family_source_direction IN ('incoming','outgoing'))");
 
                             t.HasCheckConstraint("CK_vocab_issued_question_free_review", "plan_id IS NOT NULL OR kind=2");
+                        });
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabNotebookFamilySourceEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("direction");
+
+                    b.Property<Guid>("NotebookItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("notebook_item_id");
+
+                    b.Property<string>("RelationId")
+                        .HasColumnType("text")
+                        .HasColumnName("relation_id");
+
+                    b.Property<string>("RelationType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("relation_type");
+
+                    b.Property<string>("SourceBookId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_book_id");
+
+                    b.Property<string>("SourceMeaningId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_meaning_id");
+
+                    b.Property<string>("SourceWord")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_word");
+
+                    b.Property<string>("SourceWordId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_word_id");
+
+                    b.Property<string>("SourceWordKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_word_key");
+
+                    b.Property<string>("TargetBookId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_book_id");
+
+                    b.Property<string>("TargetMeaningId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_meaning_id");
+
+                    b.Property<string>("TargetWordId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_word_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotebookItemId", "SourceWordId", "RelationType", "Direction", "TargetBookId", "TargetWordId", "TargetMeaningId", "SourceBookId", "SourceMeaningId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_vocab_notebook_family_source_identity");
+
+                    b.ToTable("vocab_notebook_family_source", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_vocab_notebook_family_source_shape", "btrim(source_word_key) <> '' AND btrim(source_word) <> '' AND btrim(source_word_id) <> '' AND relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative') AND direction IN ('incoming','outgoing') AND btrim(target_word_id) <> '' AND btrim(target_meaning_id) <> '' AND btrim(target_book_id) <> '' AND ((source_book_id = '' AND source_meaning_id = '') OR (btrim(source_book_id) <> '' AND btrim(source_meaning_id) <> '' AND relation_id IS NOT NULL AND btrim(relation_id) <> ''))");
                         });
                 });
 
@@ -938,11 +1015,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                     b.HasIndex("StudentId", "AddedAt");
 
-                    b.HasIndex("StudentId", "WordKey")
-                        .IsUnique()
-                        .HasDatabaseName("IX_vocab_notebook_item_family_word")
-                        .HasFilter("family_only");
-
                     b.HasIndex("StudentId", "WordKey", "MeaningKey")
                         .IsUnique();
 
@@ -952,7 +1024,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                             t.HasCheckConstraint("CK_vocab_notebook_item_family", "(family_source_word_key IS NULL AND family_source_word IS NULL AND family_source_word_id IS NULL AND family_relation_type IS NULL AND family_direction IS NULL AND NOT family_only) OR (status = 1 AND family_source_word_key IS NOT NULL AND btrim(family_source_word_key) <> '' AND family_source_word_key <> word_key AND family_source_word IS NOT NULL AND btrim(family_source_word) <> '' AND family_source_word_id IS NOT NULL AND btrim(family_source_word_id) <> '' AND family_relation_type IS NOT NULL AND family_relation_type IN ('derived_noun','derived_verb','derived_adjective','derived_adverb','past_tense','past_participle','ing_form','third_person_singular','plural','comparative','superlative') AND family_direction IS NOT NULL AND family_direction IN ('incoming','outgoing'))");
 
-                            t.HasCheckConstraint("CK_vocab_notebook_item_family_meaning_pair", VocabularyLinkedReviewSchema.NotebookMeaningPair);
+                            t.HasCheckConstraint("CK_vocab_notebook_item_family_meaning_pair", "(family_relation_id IS NULL AND family_source_meaning_id IS NULL AND family_source_book_id IS NULL)\nOR (family_source_word_id IS NOT NULL AND family_relation_id IS NOT NULL AND btrim(family_relation_id) <> ''\n    AND family_source_meaning_id IS NOT NULL AND btrim(family_source_meaning_id) <> ''\n    AND family_source_book_id IS NOT NULL AND btrim(family_source_book_id) <> '')");
 
                             t.HasCheckConstraint("CK_vocab_notebook_item_location", "(status = 1 AND book_id IS NOT NULL AND word_id IS NOT NULL AND meaning_id IS NOT NULL AND submission_id IS NULL) OR (status IN (2, 3) AND submission_id IS NOT NULL AND book_id IS NULL AND word_id IS NULL AND meaning_id IS NULL)");
 
@@ -1238,6 +1310,18 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabNotebookFamilySourceEntity", b =>
+                {
+                    b.HasOne("Ruoyu.Study.Student.Database.Entities.VocabNotebookItemEntity", "NotebookItem")
+                        .WithMany("FamilySources")
+                        .HasForeignKey("NotebookItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("FK_vocab_notebook_family_source_item")
+                        .IsRequired();
+
+                    b.Navigation("NotebookItem");
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabNotebookItemEntity", b =>
                 {
                     b.HasOne("Ruoyu.Study.Student.Database.Entities.StudentProfileEntity", "Student")
@@ -1280,6 +1364,11 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.VocabNotebookItemEntity", b =>
+                {
+                    b.Navigation("FamilySources");
                 });
 #pragma warning restore 612, 618
         }

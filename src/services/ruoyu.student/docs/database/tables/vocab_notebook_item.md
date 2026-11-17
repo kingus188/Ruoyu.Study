@@ -39,10 +39,35 @@
 
 `20261115000000_AddVocabularyNotebookFamily` adds nullable text columns `family_source_word_key`, `family_source_word`, `family_source_word_id`, `family_relation_type` and `family_direction`. They are either all null or all populated on a Ready item with a non-self relationship. The direction is `incoming` or `outgoing`. `20261115010000_AddVocabularyLinkedReview` extends the check from the four derivation types to include all seven supported inflections.
 
-`family_only` is a boolean with default false. It is true for words added solely through family expansion. A manually added meaning with an attached source remains false. A partial unique index on student ID and word key limits family-only additions to one entry per spelling. The ordinary item key is still student ID, word key and meaning key.
+`family_only` is a boolean with default false. It is true for words added solely through family expansion. A manually added meaning with an attached source remains false. The former partial unique index on student ID and word key is removed by `AddVocabularyNotebookSources`; family-only items with distinct meaning keys can share a spelling. The ordinary item key is still student ID, word key and meaning key.
 
 `20261116020000_AddVocabularyFamilyMeaningPair` adds nullable text columns
 `family_relation_id`, `family_source_meaning_id` and `family_source_book_id`.
 They are all null for word-level provenance or all populated for a confirmed
 pair. The existing source word ID completes the source reference. The item's
 `book_id`, `word_id` and `meaning_id` store the exact target reference.
+
+
+## Multiple family sources
+
+`20261117000000_AddVocabularyNotebookSources` adds `vocab_notebook_family_source`.
+The legacy family columns remain a compatibility projection and migration input;
+new reads and writes use the source rows. Existing item columns, keys and timestamps
+are unchanged by migration.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| id | UUID, PK | Source row identity |
+| notebook_item_id | UUID, FK | Owning item; deletion cascades |
+| source_word_key / source_word / source_word_id | TEXT, required | Source spelling and catalog word |
+| relation_type / direction | TEXT, required | Supported derivation or inflection, incoming or outgoing |
+| relation_id | TEXT, nullable | Catalog relation ID; null only for legacy word-level provenance |
+| source_book_id / source_meaning_id | TEXT, required | Exact confirmed source; both empty for unverified word-level provenance |
+| target_book_id / target_word_id / target_meaning_id | TEXT, required | Exact target for this relationship |
+
+`IX_vocab_notebook_family_source_identity` uniquely identifies a source by item,
+source word, type, direction, target reference and source book/meaning. The shape
+check requires nonempty display and target fields, supported types and directions,
+and a relation ID with every confirmed pair. A confirmed pair can upgrade a
+word-level annotation. Multiple relations for one meaning share its item and card;
+different meanings retain separate items. Counts and learning quotas stay word-based.

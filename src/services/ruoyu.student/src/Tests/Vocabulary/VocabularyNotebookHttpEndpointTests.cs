@@ -32,6 +32,40 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 public sealed class VocabularyNotebookHttpEndpointTests
 {
     [Fact]
+    public async Task MultipleSourcesAreProjectedWithAConfirmedLegacySourceAndNoCatalogIdentifiers()
+    {
+        var student = Guid.NewGuid();
+        await using var host = await Host.StartAsync(new Lexarbor("{\"success\":true,\"data\":{\"items\":[]}}"), context =>
+        {
+            context.StudentProfiles.Add(new StudentProfileEntity { Id = student, Name = "s" });
+            var item = new VocabNotebookItemEntity
+            {
+                Id = Guid.NewGuid(), StudentId = student, WordKey = "eased", Word = "eased", MeaningKey = "缓解", Meaning = "缓解",
+                Status = 1, BookId = "book", WordId = "target-id", MeaningId = "target-meaning", AddedBy = 1,
+                AddedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
+            };
+            foreach (var type in new[] { "past_participle", "past_tense" })
+                item.FamilySources.Add(new()
+                {
+                    Id = Guid.NewGuid(), NotebookItemId = item.Id, SourceWordKey = "ease", SourceWord = "ease", SourceWordId = "source-id",
+                    RelationType = type, Direction = "outgoing", RelationId = type,
+                    SourceBookId = type == "past_tense" ? "source-book" : string.Empty,
+                    SourceMeaningId = type == "past_tense" ? "source-meaning" : string.Empty,
+                    TargetWordId = "target-id", TargetBookId = "book", TargetMeaningId = "target-meaning",
+                });
+            context.VocabNotebookItems.Add(item);
+        });
+        using var response = await host.Client.GetAsync($"/api/vocabulary/students/{student}/notebook");
+        response.EnsureSuccessStatusCode();
+        var item = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement
+            .GetProperty("data").GetProperty("items")[0];
+        Assert.Equal(2, item.GetProperty("familySources").GetArrayLength());
+        Assert.Equal("past_tense", item.GetProperty("familySource").GetProperty("relationType").GetString());
+        foreach (var source in item.GetProperty("familySources").EnumerateArray())
+            Assert.Equal(["word", "relationType", "direction"], source.EnumerateObject().Select(property => property.Name));
+    }
+
+    [Fact]
     public async Task RejectedSubmissionsAreListedWithTheirReason()
     {
         var student = Guid.NewGuid();
@@ -58,7 +92,7 @@ public sealed class VocabularyNotebookHttpEndpointTests
         var items = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("items")
             .EnumerateArray().ToDictionary(item => item.GetProperty("word").GetString()!);
         Assert.Equal(
-            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "familySource", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "familySources", "familySource", "addedBy", "addedByTeacherId", "addedAt", "learned" },
             items["qwzx"].EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal(("rejected", "不是英文单词", "teacher", teacher.ToString()),
             (items["qwzx"].GetProperty("status").GetString(), items["qwzx"].GetProperty("reviewComment").GetString(),
@@ -153,7 +187,7 @@ public sealed class VocabularyNotebookHttpEndpointTests
                 sent.RootElement.GetProperty("partOfSpeech").GetString(), sent.RootElement.GetProperty("meaning").GetString()));
         var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
         Assert.Equal(
-            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "familySource", "addedBy", "addedByTeacherId", "addedAt", "learned" },
+            new[] { "id", "wordKey", "meaningKey", "word", "partOfSpeech", "meaning", "status", "reviewComment", "original", "familySources", "familySource", "addedBy", "addedByTeacherId", "addedAt", "learned" },
             data.EnumerateObject().Select(property => property.Name).ToArray());
         Assert.Equal((rejected.Id.ToString(), "pending", JsonValueKind.Null, "teacher", "2026-11-01T01:00:00+00:00"),
             (data.GetProperty("id").GetString(), data.GetProperty("status").GetString(), data.GetProperty("reviewComment").ValueKind,

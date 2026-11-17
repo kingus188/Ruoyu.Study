@@ -30,7 +30,7 @@
           <ul class="family-list">
             <li v-for="row in group.rows" :key="row.relationId" class="family-candidate">
               <input v-if="row.meanings.some(meaning => meaning.canSelect)" v-model="row.checked" type="checkbox"
-                :disabled="busy || (!row.checked && (selectedCount === 20 || selectedWords.has(row.wordKey)))"
+                :disabled="busy || (!row.checked && selectedCount === 20)"
                 :aria-label="`选择 ${row.word} ${familyRelationLabel(row.type, row.direction)}`" />
               <div>
                 <b lang="en">{{ row.word }}</b>
@@ -95,7 +95,6 @@ const groups = computed(() => [
   { label: '同族词', rows: rows.value.filter(row => row.type.startsWith('derived_')) },
   { label: '其他词形', rows: rows.value.filter(row => !row.type.startsWith('derived_')) },
 ].filter(group => group.rows.length))
-const selectedWords = computed(() => new Set(rows.value.filter(row => row.checked).map(row => row.wordKey)))
 const selections = computed(() => rows.value.filter(row => row.checked && row.choice)
   .map(row => ({ relationId: row.relationId, meaningId: row.choice })))
 const statusLabels: Record<string, string> = { learned: '已学', 'in-notebook': '已在生词本', unavailable: '暂无可用释义' }
@@ -173,7 +172,7 @@ function add() {
     const added = data.items.filter(result => result.status === 'added').length
     const linked = data.items.filter(result => result.status === 'linked').length
     const skipped = data.items.length - added - linked
-    summary.value = [added ? `已加入 ${added} 个` : '', linked ? `已记录 ${linked} 个词的来源` : '', skipped ? `${skipped} 个未加入` : '']
+    summary.value = [added ? `已加入 ${added} 个词义` : '', linked ? `已补充 ${linked} 条词形关系` : '', skipped ? `${skipped} 个未加入` : '']
       .filter(Boolean).join('，')
     if (added || linked) emit('changed')
     loadCandidates(source)

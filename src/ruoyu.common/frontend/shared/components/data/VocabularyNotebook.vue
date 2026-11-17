@@ -105,7 +105,7 @@
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
       <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
         <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
-          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-if="item.familySource" class="revision">来自 <span lang="en">{{ item.familySource.word }}</span> · {{ familyRelationLabel(item.familySource.relationType, item.familySource.direction) }}</small></span>
+          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-for="(source, index) in familySources(item)" :key="index" class="revision">来自 <span lang="en">{{ source.word }}</span> · {{ familyRelationLabel(source.relationType, source.direction) }}</small></span>
           <span class="badges">
             <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
             <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
@@ -142,7 +142,8 @@ import { familyRelationLabel } from './vocabularyFamily'
 // A revised item (review approved it with changed text) carries original, what was entered, and the note in reviewComment.
 interface Original { word: string; partOfSpeech: string | null; meaning: string }
 interface FamilySource { word: string; relationType: string; direction: string }
-interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; familySource?: FamilySource | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; familySources?: FamilySource[]; familySource?: FamilySource | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+const familySources = (item: Item) => item.familySources ?? (item.familySource ? [item.familySource] : [])
 interface Match { wordId: string; word: string; wordKey: string; phoneticUk: string | null; phoneticUs: string | null; bookId: string; bookName: string; meaningId: string; partOfSpeech: string | null; meaning: string; meaningKey: string }
 
 // Photo import preview (ADR-0027): Lexarbor's existing meanings come first; a new word is submitted for review.

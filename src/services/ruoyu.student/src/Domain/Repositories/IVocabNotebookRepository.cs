@@ -22,5 +22,7 @@ public interface IVocabNotebookRepository
     /// concurrently before its write, or its insert takes a key that was added concurrently, the save throws
     /// VocabNotebookWriteConflictException and nothing is committed.
     /// </summary>
+    Task<T> InFamilyWriteAsync<T>(Guid studentId, Func<Task<T>> work, CancellationToken cancellationToken = default);
+
     Task<T> InRepeatableReadAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default);
 }

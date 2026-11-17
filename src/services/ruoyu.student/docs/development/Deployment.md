@@ -395,4 +395,22 @@ For a smoke test, upload a printed list from a test notebook with a single-meani
 
 Deploy Lexarbor with the [family lookup routes](https://github.com/philfanzhou/Lexarbor/blob/3a2ba67/docs/api/VocabularyFamilies.md) and configure Student's `catalog` API key. If upgrading to a provider that produces part-of-speech questions, follow the client-first order above. Enable the new Notebook entry by deploying compatible Student and Portal builds.
 
-Student startup adds the family columns and partial index. Old entries have a null source and manual priority. Once any source has been recorded, the migration rejects Down so the stored links are retained. Verify family candidates and select a meaning on a test student after the catalog, Student and Portals have been upgraded.
+Student startup adds the family columns and source table. `AddVocabularyNotebookSources` automatically backfills legacy sources and removes the former family-only spelling index. Old entries have a null source and manual priority. Once any source has been recorded, the migration rejects Down so the stored links are retained. Verify family candidates and select a meaning on a test student after the catalog, Student and Portals have been upgraded.
+
+
+### Multiple-source rollout
+
+Back up the complete Student database before upgrading. Stop older Student writers
+and start the new Student build; its migration and startup convergence perform the
+backfill automatically. Deploy compatible User and Teacher Portal frontends to
+allow same-spelling selections and display every saved source. No Lexarbor API
+change is required: each review still requests one confirmed relation at its exact
+target. Catalog corrections remain Lexarbor's responsibility and must not be
+inferred or applied as part of the learner-data migration.
+
+Keep the compatible Student version and schema after sources are stored. The old
+application represents only one source and cannot preserve multi-source semantics;
+Down refuses rather than discard provenance. Check that legacy source counts match
+the backfilled rows, existing learner data is unchanged, repeat startup is idempotent,
+and both `eased` forms can be selected together. Run the PostgreSQL source tests and
+[mobile browser checks](../../../../../tests/frontend/README.md#word-family-notebook).

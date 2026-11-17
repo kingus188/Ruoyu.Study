@@ -61,7 +61,10 @@ async function exercise(base, teacher = false) {
             { meaningId: 'meaning-a', partOfSpeech: 'n.', meaning: '幸福', bookName: 'Test', inNotebook: true, canSelect: !linked },
             { meaningId: 'meaning-b', partOfSpeech: 'n.', meaning: '快乐', bookName: 'Test', inNotebook: false, canSelect: !linked },
           ] }],
-        wordForms: [{ relationId: 'form', word: 'happier', wordKey: 'happier', type: 'comparative', direction: 'outgoing',
+        wordForms: [...['past_tense', 'past_participle'].map((type, i) => ({ relationId: 'eased-' + i, word: 'eased', wordKey: 'eased', type, direction: 'outgoing',
+          status: added ? 'in-notebook' : 'addable', matchesLearnedMeaning: true, preselectedMeaningId: 'eased-meaning', meanings: [
+            { meaningId: 'eased-meaning', partOfSpeech: 'v.', meaning: '减轻、缓解', bookName: 'Test', inNotebook: added, canSelect: !added },
+          ] })), { relationId: 'form', word: 'happier', wordKey: 'happier', type: 'comparative', direction: 'outgoing',
           status: added ? 'in-notebook' : 'addable', matchesLearnedMeaning: teacher, preselectedMeaningId: 'meaning-c', meanings: [
             { meaningId: 'meaning-c', partOfSpeech: 'adj.', meaning: '更快乐的', bookName: 'Test', inNotebook: added, canSelect: !added },
           ] }],
@@ -74,15 +77,18 @@ async function exercise(base, teacher = false) {
         linked = true
         data = { items: [{ relationId: 'noun-link', meaningId: 'meaning-a', status: 'linked' }] }
       } else {
-        assert.deepEqual(submitted.items, [{ relationId: 'form', meaningId: 'meaning-c' }])
+        assert.deepEqual(submitted.items, [{ relationId: 'eased-0', meaningId: 'eased-meaning' }, { relationId: 'eased-1', meaningId: 'eased-meaning' }, { relationId: 'form', meaningId: 'meaning-c' }])
         added = true
-        data = { items: [{ relationId: 'form', meaningId: 'meaning-c', status: 'added' }] }
+        data = { items: [{ relationId: 'eased-0', meaningId: 'eased-meaning', status: 'added' }, { relationId: 'eased-1', meaningId: 'eased-meaning', status: 'linked' }, { relationId: 'form', meaningId: 'meaning-c', status: 'added' }] }
       }
     } else if (last === 'photo') data = null
     else data = { items: [{ ...existing, familySource: linked ? { word: 'happy', relationType: 'derived_noun', direction: 'outgoing' } : null }] }
     if (last === 'notebook' && added) data.items.push({ ...existing, id: 'form', wordKey: 'happier', word: 'happier',
       meaning: '更快乐的', meaningKey: '更快乐的',
       familySource: teacher ? { word: 'happy', relationType: 'comparative', direction: 'outgoing' } : null })
+    if (last === 'notebook' && added) data.items.push({ ...existing, id: 'eased', word: 'eased', wordKey: 'eased', familySources: [
+      { word: 'ease', relationType: 'past_tense', direction: 'outgoing' }, { word: 'ease', relationType: 'past_participle', direction: 'outgoing' },
+    ] })
     await route.fulfill({ json: { success: true, data } })
   })
 
@@ -108,7 +114,7 @@ async function exercise(base, teacher = false) {
   assert.equal(await page.getByRole('button', { name: '确认 1 个' }).isDisabled(), true)
   await page.getByRole('combobox', { name: 'happiness 的释义' }).selectOption('meaning-a')
   await page.getByRole('button', { name: '确认 1 个' }).click()
-  await page.getByText('已记录 1 个词的来源').waitFor()
+  await page.getByText('已补充 1 条词形关系').waitFor()
   await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
   assert.equal(await wordList.getByRole('listitem').count(), 1)
   await page.getByRole('checkbox', { name: /happier/ }).check()
@@ -118,10 +124,16 @@ async function exercise(base, teacher = false) {
     assert.equal(await page.getByRole('button', { name: '确认 1 个' }).isDisabled(), true)
     await formMeaning.selectOption('meaning-c')
   }
-  await page.getByRole('button', { name: '确认 1 个' }).click()
+  await page.getByRole('checkbox', { name: '选择 eased 过去式', exact: true }).check()
+  await page.getByRole('checkbox', { name: '选择 eased 过去分词', exact: true }).check()
+  await page.getByRole('button', { name: '确认 3 个' }).click()
   await wordList.getByText('happier', { exact: true }).waitFor()
   assert.equal(await wordList.getByText(/来自.*happy.*比较级/).count(), teacher ? 1 : 0)
-  assert.equal(await wordList.getByRole('listitem').count(), 2)
+  assert.equal(await wordList.getByRole('listitem').count(), 3)
+  const eased = wordList.getByRole('listitem').filter({ hasText: 'eased' })
+  assert.equal(await eased.count(), 1)
+  await eased.getByText(/来自.*ease.*过去式/).waitFor()
+  await eased.getByText(/来自.*ease.*过去分词/).waitFor()
   await page.getByRole('button', { name: '返回已学词', exact: true }).click()
   await page.getByRole('button', { name: /^source-1\s*1 个可加$/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: /happy.*个可加/ }).count(), 0)
