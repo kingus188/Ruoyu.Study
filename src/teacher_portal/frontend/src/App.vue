@@ -172,6 +172,7 @@ const baseTabs = [
 const {
   isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
   showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects, apiFetch,
+  isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
 // Navigation counts: the whole review queue, and the current student's homework waiting to be graded.
@@ -183,10 +184,18 @@ const activeTab = ref<TabId>('review')
 const refreshBadges = (overrides: { review?: boolean; homework?: boolean } = {}) => {
   void readBadgeCounts({ review: activeTab.value !== 'review', homework: activeTab.value !== 'homework', ...overrides })
 }
-const tabs = computed(() => baseTabs.map(tab => ({
-  ...tab,
-  badge: tab.id === 'review' ? reviewBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
-})))
+const canViewDaily = computed(() =>
+  isLoggedIn.value && teacherProfileConfirmed.value && isTeacher.value && teacherSubjects.value.includes(3)
+)
+const tabs = computed(() => baseTabs
+  .filter(tab => tab.id !== 'vocabulary' || canViewDaily.value)
+  .map(tab => ({
+    ...tab,
+    badge: tab.id === 'review' ? reviewBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
+  })))
+watch(canViewDaily, allowed => {
+  if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'review'
+})
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
@@ -233,7 +242,7 @@ const setTab = (tab: string) => {
     showLogin()
     return
   }
-  activeTab.value = tab as TabId
+  if (tabs.value.some(item => item.id === tab)) activeTab.value = tab as TabId
 }
 
 const handleLogout = () => {

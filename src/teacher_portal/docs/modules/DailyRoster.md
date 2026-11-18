@@ -1,5 +1,7 @@
 # 教师日常：全班看板
 
+The teacher portal shows the 日常 tab only after sign-in or session verification confirms an English subject assignment.
+
 教师进入一级页“日常”先看全部管辖学生，而不是先选一个学生。该页顶栏不显示学生切换（`PortalShell` 的 `hideStudentSwitch`），其他一级页仍按当前学生工作。日期统一由服务端按北京时间计算（[ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)），浏览器时钟不决定“今天”。
 
 统计口径分别引用 Student [CheckIns](../../../services/ruoyu.student/docs/modules/VocabularyLearning/CheckIns.md)、[Overview](../../../services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)、[ErrorProne](../../../services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md)、[PlanStats](../../../services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md) 与[听课日历](../../../services/ruoyu.student/docs/modules/ListeningCalendar.md)。Portal 不计算领域计数，不写打卡、计划日或学习记录。
