@@ -18,6 +18,7 @@ const ME_TIMEOUT_MS = 10_000
 const userInfo = ref<TeacherUserInfo | null>(null)
 const authToken = ref<string | null>(null)
 const isTeacher = ref(false)
+const teacherProfileConfirmed = ref(false)
 const students = ref<Student[]>([])
 const hasStudent = ref(true)
 const selectedStudent = ref<Student | null>(null)
@@ -150,6 +151,7 @@ export function useAuth() {
     authToken.value = data.accessToken
     userInfo.value = data.userInfo
     isTeacher.value = data.isTeacher
+    teacherProfileConfirmed.value = true
     students.value = data.students || []
     hasStudent.value = data.hasStudent !== false
 
@@ -185,6 +187,7 @@ export function useAuth() {
     userInfo.value = null
     authToken.value = null
     isTeacher.value = false
+    teacherProfileConfirmed.value = false
     students.value = []
     hasStudent.value = true
     selectedStudent.value = null
@@ -252,6 +255,7 @@ export function useAuth() {
   }
 
   const restoreSession = async () => {
+    teacherProfileConfirmed.value = false
     const stored = localStorage.getItem('teacherAuthToken')
     if (!stored && !localStorage.getItem('teacherRefreshToken')) return
 
@@ -308,6 +312,7 @@ export function useAuth() {
         // A logout or another sign-in while /me was in flight discards its answer.
         if (data.success && authToken.value && generation === sessionGeneration) {
           userInfo.value = data.userInfo
+          teacherProfileConfirmed.value = true
           isTeacher.value = data.isTeacher
           students.value = data.students || []
           hasStudent.value = data.hasStudent !== false
@@ -360,6 +365,7 @@ export function useAuth() {
     userInfo,
     authToken,
     isTeacher,
+    teacherProfileConfirmed,
     students,
     hasStudent,
     selectedStudent,
