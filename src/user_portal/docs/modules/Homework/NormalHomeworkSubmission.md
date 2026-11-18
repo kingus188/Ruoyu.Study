@@ -6,6 +6,11 @@ BFF 先验证账号与 Student 关联并预检作业归属，再调用 Student �
 
 Normal 在 `Pending`、`Submitted` 和 `Reviewed` 状态都允许上传图片。首次提交把 `Pending` 更新为 `Submitted`；后续上传将新图片追加到已有图片，保持当前状态及已有批阅结果。单次最多上传 9 张，单个作业累计最多 30 张；未提供新备注时保留原提交备注。详情分别展示 `assignmentInstructions`、`submissionComments`、`score`、`reviewComments`。
 
+In “我的提交”, submitted and reviewed homework shows the latest successful
+submission date and time (`detail.submittedAt`) in the student's device time
+zone, to the minute. Appending a submission refreshes this time. Pending work
+and older records without a valid timestamp omit the time row.
+
 ## 教师批注
 
 教师在任一原图上保存过批注后，学生打开作业详情看到的就是“原图 + 教师当前批注”：缩略图和全屏预览都在原图上叠加 `detail.annotations` 中该图的当前 Annotation Document，预览缩放、拖动时批注随图片同步变换并保持清晰。批注随教师保存实时生效，与作业是否已“完成批阅”无关；没有批注的图片（包括批阅后追加上传的图片）显示原图，周期打卡照片不叠加批注。
