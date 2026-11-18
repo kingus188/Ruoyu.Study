@@ -66,13 +66,13 @@
           <span class="cn">错题审核</span>
           <span lang="en">REVIEW</span>
         </div>
-        <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
         <EmendaWorkspace
           :student-id="selectedStudent?.id || ''"
           :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
           :fetcher="apiFetch"
           reviewer
         />
+        <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
       </div>
 
       <div v-else-if="activeTab === 'mistakes'" class="ip-page">

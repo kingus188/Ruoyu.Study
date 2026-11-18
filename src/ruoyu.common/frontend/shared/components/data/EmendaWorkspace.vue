@@ -2,12 +2,15 @@
   <div v-if="discoveryError" class="emenda-discovery" role="status">
     {{ discoveryError }} <button type="button" @click="discover">重新检查识题功能</button>
   </div>
-  <section v-else-if="visible" class="emenda-workspace" aria-label="Emenda 独立识题">
+  <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
+    拆题服务暂不可用。<button type="button" @click="discover">重新检查</button>
+  </div>
+  <section v-else-if="visible" class="emenda-workspace" aria-label="试卷拆题">
     <header class="workspace-head">
-      <div><span class="eyebrow">EMENDA · 独立识题</span><h2>{{ reviewer ? '新识题审核' : '多图识题与订正' }}</h2></div>
+      <h2>{{ reviewer ? '拆题审核' : '上传试卷与错题' }}</h2>
       <button type="button" :disabled="listing" @click="loadJobs()">{{ listing ? '读取中…' : '刷新任务' }}</button>
     </header>
-    <p class="muted">此区单独保存新识题任务，不与原错题上传、处理中或错题归档合并。</p>
+    <p class="muted">{{ reviewer ? '按题核对裁图与作答，再确认或退回。' : '自动拆题、裁切并核对作答，错误题交老师审核。' }}</p>
     <form v-if="options?.canUpload && !reviewer" class="upload-form" @submit.prevent="upload">
       <label class="file-picker">按顺序选择照片（最多 9 张）<input :key="sourceKey || 'empty'" type="file" accept="image/jpeg,image/png" multiple :disabled="uploading" @change="onFiles" /></label>
       <p class="muted">JPEG / PNG，每张最多 15 MiB。跨页题按照片顺序识别，一道题可保留多个图片部分。</p>

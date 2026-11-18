@@ -36,33 +36,19 @@
           <span lang="en">MISTAKES</span>
         </div>
 
-        <section class="mistake-capture ip-panel">
-          <div class="mistake-capture-head">
-            <div>
-              <span class="mistake-capture-kicker">上传错题</span>
-              <h2>拍下错题 · 试卷、作业、错题本都可以</h2>
-              <p>自动去重与识别。老师确认后，错题会收进下方错题本。</p>
-            </div>
-            <span class="mistake-capture-seal">采</span>
-          </div>
-          <UploadZone
-            ref="uploadZoneRef"
-            student-selection-mode="selector"
-            @upload-success="handleUploadSuccess"
-            @need-select-student="openStudentSelector"
-            @view-record-list="handleViewProcessing"
-          />
-        </section>
+        <EmendaWorkspace
+          :student-id="selectedStudent?.id || ''"
+          :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+          :fetcher="apiFetch"
+        />
 
-        <section ref="processingSectionRef" class="workspace-section" aria-labelledby="processing-heading">
+        <section class="workspace-section" aria-labelledby="processing-heading">
           <div class="workspace-section-head">
             <div>
-              <h2 id="processing-heading">处理中<span v-if="processingCount" class="workspace-section-count">{{ processingCount }} 条</span></h2>
-              <p>识别中、待老师确认和需要补拍的图片。老师确认后会收进下方错题本。</p>
+              <h2 id="processing-heading">历史上传</h2>
             </div>
           </div>
           <RecordList
-            ref="processingListRef"
             category="pending"
             embedded
             compact-empty
@@ -73,17 +59,11 @@
         <section class="workspace-section" aria-labelledby="confirmed-heading">
           <div class="workspace-section-head">
             <div>
-              <h2 id="confirmed-heading">已确认错题</h2>
-              <p>老师确认后的错题，可以随时回看原图和错因。</p>
+              <h2 id="confirmed-heading">历史已确认错题</h2>
             </div>
           </div>
           <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
         </section>
-        <EmendaWorkspace
-          :student-id="selectedStudent?.id || ''"
-          :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
-          :fetcher="apiFetch"
-        />
       </div>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
@@ -185,7 +165,6 @@ import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
-import UploadZone from '@shared/components/data/UploadZone.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
@@ -249,10 +228,6 @@ const vocabularySession = ref(false)
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
-const processingListRef = ref<InstanceType<typeof RecordList> | null>(null)
-const processingCount = computed(() => processingListRef.value?.totalCount ?? 0)
-const processingSectionRef = ref<HTMLElement | null>(null)
-const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const vocabPageRef = ref<HTMLElement | null>(null)
 
 // A teacher reminder link (?go=...) lands once, after signing in when needed. The parameters are
@@ -323,16 +298,6 @@ const selectProfileStudent = (student: { id: string }) => {
   if (target) selectStudent(target)
 }
 
-const handleUploadSuccess = () => {
-  showToast('上传成功', 'success', 2000)
-  processingListRef.value?.refresh()
-}
-
-const handleViewProcessing = () => {
-  processingListRef.value?.refresh()
-  processingSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
 // Only a signed-out visitor sees the sign-in page, so only then is a line requested.
 watch(isLoggedIn, (signedIn) => {
   if (signedIn || landingQuoteRequested) return
@@ -366,10 +331,7 @@ watch(isLoggedIn, (newVal) => {
   }
   if (applyStudentLink()) return
   const action = pendingAction.value
-  if (action === 'upload') {
-    activeTab.value = 'mistakes'
-    nextTick(() => uploadZoneRef.value?.triggerPendingUpload?.())
-  } else if (action === 'view-list') {
+  if (action === 'upload' || action === 'view-list') {
     activeTab.value = 'mistakes'
   }
 })
@@ -385,101 +347,6 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 </script>
 
 <style scoped>
-.mistake-capture {
-  position: relative;
-  padding: 18px;
-  overflow: hidden;
-}
-
-.mistake-capture-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 14px;
-}
-
-.mistake-capture-kicker {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.13em;
-  color: var(--color-text-muted);
-}
-
-.mistake-capture-head h2 {
-  margin-top: 5px;
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
-.mistake-capture-head p {
-  margin-top: 4px;
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: var(--color-text-tertiary);
-}
-
-.mistake-capture-seal {
-  flex: none;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--seal) 45%, transparent);
-  border-radius: 7px;
-  color: var(--seal);
-  font-family: var(--font-display);
-  font-size: 18px;
-  transform: rotate(4deg);
-  opacity: 0.74;
-}
-
-.mistake-capture :deep(.upload-zone-wrapper) {
-  width: 100%;
-  max-width: none;
-}
-
-.mistake-capture :deep(.upload-zone) {
-  width: 100%;
-  height: 156px;
-  min-height: 156px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-surface) 65%, transparent);
-}
-
-.mistake-capture :deep(.upload-content) {
-  flex-direction: row;
-  gap: 15px;
-  padding: 20px;
-}
-
-.mistake-capture :deep(.upload-icon) {
-  width: 34px;
-  height: 34px;
-}
-
-.mistake-capture :deep(.upload-text) {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.mistake-capture :deep(.upload-hint) {
-  display: block;
-  margin: 0;
-  font-size: 10.5px;
-  line-height: 1.55;
-}
-
-.mistake-capture :deep(.upload-hint.desktop-only) {
-  display: none;
-}
 
 .workspace-section {
   display: flex;
@@ -503,20 +370,6 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
   letter-spacing: 0.03em;
 }
 
-.workspace-section-count {
-  margin-left: 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--color-text-muted);
-}
-
-.workspace-section-head p {
-  margin-top: 3px;
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
 
 
 .page-overline {
@@ -659,19 +512,5 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 @keyframes toastOut {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to { opacity: 0; transform: translateX(-50%) translateY(-10px); }
-}
-
-@media (max-width: 1023px) {
-  .mistake-capture {
-    padding: 15px;
-  }
-
-  .mistake-capture-head h2 {
-    font-size: 19px;
-  }
-
-  .mistake-capture :deep(.upload-zone) {
-    min-height: 108px;
-  }
 }
 </style>

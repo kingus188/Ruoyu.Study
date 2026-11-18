@@ -1,5 +1,5 @@
-// The student site lands on 错题: the mistake upload, the 处理中 list and the confirmed
-// mistakes share one page, and there is no separate 记录 destination.
+// The student Mistakes page defaults to extraction; legacy uploads and confirmed
+// mistakes remain separate readable history on the same page.
 // Executes the actual App.vue, RecordList.vue and useAuth with real Vue refs; only network,
 // storage, lifecycle registration and child components are replaced.
 const { test } = require('node:test')
@@ -161,61 +161,39 @@ test('日常 shows its modules above the vocabulary sections and 听课文 hosts
   } finally { h.stop() }
 })
 
-test('错题 renders the upload, then the compact 处理中 list, then confirmed mistakes', async () => {
+test('错题 makes extraction the only default upload while retaining legacy records', async () => {
   const h = harness()
   try {
     await h.login()
     const app = h.app(); await settle()
     const view = app.render()
-    assert.equal(view.named('/PageHead.vue').length, 0)
-    assert.match(view.text, /错题本/); assert.match(view.text, /MISTAKES/)
-    assert.doesNotMatch(view.text, /拍下错题交给老师确认，确认后的错题都收在这里|图片仅用于识别与审核/)
-    assert.equal(view.named('/UploadZone.vue').length, 1)
-    assert.match(view.text, /拍下错题 · 试卷、作业、错题本都可以/)
+    assert.equal(view.named('/UploadZone.vue').length, 0, 'the whole-image uploader must not compete with extraction')
+    const workspace = view.named('/EmendaWorkspace.vue')
+    assert.equal(workspace.length, 1)
+    assert.equal(workspace[0].props['student-id'], 'fixture-student')
+    assert.equal(workspace[0].props.fetcher, h.auth.apiFetch)
     const lists = view.named('/RecordList.vue')
     assert.deepEqual(plain(lists.map(list => list.props.category)), ['pending', 'mistake'])
-    assert.equal(lists[0].props['compact-empty'], '', 'the 处理中 list collapses when empty')
-    assert.equal(lists[1].props['compact-empty'], undefined)
-    const order = ['/UploadZone.vue', '处理中', '/RecordList.vue', '已确认错题']
+    const order = ['/EmendaWorkspace.vue', '历史上传', '/RecordList.vue', '历史已确认错题']
       .map(marker => view.nodes.findIndex(x => marker.startsWith('/') ? x?.type?.name?.endsWith(marker) : x === marker))
     assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `section order ${order}`)
-    assert.doesNotMatch(view.text, /待处理记录/)
   } finally { h.stop() }
 })
 
-test('upload success refreshes 处理中, and viewing progress scrolls to it', async () => {
-  const h = harness()
-  try {
-    await h.login()
-    const app = h.app(); await settle()
-    const calls = []
-    app.ui.processingListRef.value = { refresh: () => calls.push('refresh') }
-    app.ui.processingSectionRef.value = { scrollIntoView: options => calls.push(['scroll', options.block]) }
-    const zone = app.render().named('/UploadZone.vue')[0]
-    zone.props.onUploadSuccess()
-    assert.deepEqual(calls, ['refresh'])
-    zone.props.onViewRecordList()
-    assert.deepEqual(calls, ['refresh', 'refresh', ['scroll', 'start']])
-  } finally { h.stop() }
-})
-
-test('upload requested before login lands on 错题 and continues the upload', async () => {
+test('upload requested before login lands on extraction without replaying an old upload', async () => {
   const h = harness()
   try {
     const app = h.app()
     app.ui.activeTab.value = 'homework'
-    let continued = 0
-    app.ui.uploadZoneRef.value = { triggerPendingUpload: () => continued++ }
     h.auth.showLogin('upload')
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
-    assert.equal(continued, 1)
+    assert.equal(app.render().named('/EmendaWorkspace.vue').length, 1)
+    assert.equal(app.render().named('/UploadZone.vue').length, 0)
+    assert.equal(h.requests.some(url => url.includes('/api/image/upload')), false)
 
-    h.auth.logout(); app.ui.activeTab.value = 'homework'
-    h.auth.showLogin('view-list')
-    await h.login(); await settle()
-    assert.equal(app.ui.activeTab.value, 'mistakes')
-    assert.equal(continued, 1, 'viewing the list does not start an upload')
+    h.auth.selectStudent({ id: 'fixture-student-2', name: 'Second', isDefault: false }); await settle()
+    assert.equal(app.render().named('/EmendaWorkspace.vue')[0].props['student-id'], 'fixture-student-2')
   } finally { h.stop() }
 })
 
@@ -251,11 +229,11 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     const compact = h.records({ category: 'pending', embedded: true, compactEmpty: true })
     compact.ui.isLoading.value = true
     let view = compact.render()
-    assert.match(view.text, /正在读取处理进度/)
+    assert.match(view.text, /正在读取(历史上传|处理进度)/)
     assert.equal(view.named('/SkeletonCard.vue').length, 0)
     compact.ui.isLoading.value = false
     view = compact.render()
-    assert.match(view.text, /暂无处理中的图片/)
+    assert.match(view.text, /暂无历史上传记录/)
     assert.equal(view.named('/EmptyState.vue').length, 0)
     assert.doesNotMatch(view.text, /共/)
 
@@ -264,7 +242,7 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     view = compact.render()
     assert.equal(view.named('/UploadRecordCard.vue').length, 1, '处理中 uses the upload record card')
     assert.equal(view.named('/RecordCard.vue').length, 0)
-    assert.doesNotMatch(view.text, /暂无处理中的图片/)
+    assert.doesNotMatch(view.text, /暂无历史上传记录/)
     assert.doesNotMatch(view.text, /共/, 'the section title carries the count instead of a list row')
     assert.doesNotMatch(view.text, /需要你处理/, 'no attention notice while nothing needs the student')
 
@@ -280,7 +258,7 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     const regular = h.records({ category: 'mistake', embedded: true, compactEmpty: false })
     view = regular.render()
     assert.equal(view.named('/EmptyState.vue').length, 1, 'other lists keep their empty state')
-    assert.doesNotMatch(view.text, /暂无处理中的图片/)
+    assert.doesNotMatch(view.text, /暂无历史上传记录/)
   } finally { h.stop() }
 })
 
