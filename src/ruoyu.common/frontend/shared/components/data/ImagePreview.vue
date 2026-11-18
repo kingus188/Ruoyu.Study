@@ -59,7 +59,7 @@
               :class="{ 'is-gesturing': isGesturing, 'is-zoomed': scale > 1 }"
             >
               <Transition name="preview-thumb">
-                <img
+                <MistakeImage
                   v-if="thumbnailUrls && thumbnailUrls.length > 0 && !isHighResLoaded"
                   :src="currentThumbnailUrl"
                   alt=""
@@ -67,7 +67,7 @@
                   draggable="false"
                 />
               </Transition>
-              <img
+              <MistakeImage
                 ref="imageRef"
                 :src="currentImageUrl"
                 alt="预览图片"
@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
 import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'

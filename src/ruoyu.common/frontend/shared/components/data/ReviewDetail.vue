@@ -14,7 +14,7 @@
         <!-- Image section -->
         <div class="detail-image-section" v-if="imageUrls.length > 0">
           <div class="detail-image-wrapper">
-            <img :src="imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" @click="openImagePreview" />
+            <MistakeImage :src="imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" @click="openImagePreview" />
             <div class="image-zoom-btn" @click.stop="openImagePreview">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8"/>
@@ -46,7 +46,7 @@
               :class="{ active: idx === currentImageIndex }"
               @click="currentImageIndex = idx"
             >
-              <img :src="url" alt="缩略图" loading="lazy" />
+              <MistakeImage :src="url" alt="缩略图" loading="lazy" />
             </div>
           </div>
         </div>
@@ -197,6 +197,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useStudentContext } from '@shared/composables/useStudentContext'

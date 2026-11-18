@@ -1,0 +1,20 @@
+<template>
+  <img :src="display" :data-image-unavailable="failed || undefined" />
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+import { useStudentContext } from '@shared/composables/useStudentContext'
+import { useProtectedMistakeImage } from '@shared/composables/useProtectedMistakeImage'
+
+const props = defineProps<{ src?: string }>()
+const { apiFetch, authToken } = useAuth()
+const { currentStudentId } = useStudentContext()
+const source = computed(() => {
+  const value = props.src
+  const prefix = import.meta.env.BASE_URL
+  return value && prefix !== '/' && value.startsWith(prefix + 'api/mistake/') ? '/' + value.slice(prefix.length) : value
+})
+const { display, failed } = useProtectedMistakeImage(source, authToken, currentStudentId, apiFetch)
+</script>

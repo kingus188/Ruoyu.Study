@@ -218,6 +218,11 @@ public sealed class MistakeFailureBoundaryTests
                         read.Should().BeGreaterThan(0); remaining -= read;
                     }
                 }
+                else if (index == 6)
+                {
+                    // A bodyless DELETE need not carry Content-Length or chunk framing.
+                    received[split..].Should().BeEmpty();
+                }
                 else
                 {
                     received[..split].Should().Contain("Transfer-Encoding: chunked");

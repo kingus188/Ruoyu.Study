@@ -1,3 +1,5 @@
+using Emenda.HttpContracts;
+using MistakeHttpContract = Ruoyu.Study.Mistake.HttpContracts.MistakeHttpContract;
 using Ruoyu.Study.Mistake.HttpContracts;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -18,6 +20,8 @@ public enum MistakeReviewStatus
     PendingReview = 1,
     Confirmed = 2,
     Rejected = 3,
+    // Read filter only: confirmed uploads plus complete automatic conversation items.
+    LearnerVisible = 4,
 }
 
 public enum MistakeProcessAction
@@ -57,6 +61,10 @@ public class MistakeSourceRegionDto
 
 public class MistakeItemDto
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConversationQuestionSnapshot? ConversationSource { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ConversationActive { get; set; }
     public string Id { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }
@@ -440,7 +448,11 @@ public class MistakeHttpClient : IMistakeHttpClient
             var text = await response.Content.ReadAsStringAsync(timeout.Token);
             using var document = JsonDocument.Parse(text);
             var root = document.RootElement;
-            MistakeHttpContract.ValidateResponse(method.Method, request.RequestUri!.AbsolutePath, status, root);
+            // List/detail can include independent conversation snapshots; legacy writes stay v3-pinned.
+            if (method == HttpMethod.Get && (request.RequestUri!.AbsolutePath == "/api/mistakes"
+                || System.Text.RegularExpressions.Regex.IsMatch(request.RequestUri.AbsolutePath, @"^/api/mistakes/[0-9a-fA-F-]{36}$")))
+                global::Emenda.HttpContracts.MistakeHttpContract.ValidateResponse(method.Method, request.RequestUri.AbsolutePath, status, root);
+            else MistakeHttpContract.ValidateResponse(method.Method, request.RequestUri!.AbsolutePath, status, root);
             if (status is 400 or 409)
             {
                 // ProblemDetails is permitted producer wire, but is not a business classification.

@@ -32,7 +32,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
-        // MistakeReviewBff.Shared (11 actions)
+        // MistakeReviewBff.Shared (12 actions)
         ("GET", "/api/mistake/pending-items"),
         ("GET", "/api/mistake/pending-reviews"),
         ("GET", "/api/mistake/review-detail/source-1"),
@@ -40,6 +40,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
         ("POST", "/api/mistake/add-item"),
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
+        ("GET", $"/api/mistake/{ItemId}/images/0?studentId=student-1"),
         ("POST", $"/api/mistake/{ItemId}/reanalyze?studentId=student-1"),
         ("GET", "/api/mistake/reanalyze/jobs?ids=job-1"),
         ("GET", "/api/mistake/reanalyze/active-jobs"),
@@ -235,6 +236,29 @@ public sealed class SharedMistakeStaffAuthorizationTests
         json.RootElement.GetProperty("errorCode").GetString().Should().Be("MISTAKE_SUBJECT_FORBIDDEN");
     }
 
+    [Fact]
+    public async Task VerifiedAssistantCanReadConversationBytesOnlyInsideCurrentSubjectScope()
+    {
+        using var factory = new StaffFactory();
+        factory.Services.GetRequiredService<AssistantDbService>().AddAssistantByUserId("assistant-images", new List<int> { 1 });
+        const string path = "mistakes/conversation/caller/student/source/image.jpg";
+        var item = new MistakeItemDto { Id = ItemId, StudentId = "student-1", Subject = 1,
+            ConversationSource = new global::Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "Question" },
+            SourceRegions = [new() { SourceImagePath = path }] };
+        factory.Mistake.Setup(c => c.GetMistakeItemAsync(ItemId, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+        factory.Mistake.Setup(c => c.GetPresignedUrlAsync(path, 60, "full", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MistakePresignedUrlResult { Url = "https://storage.invalid/image" });
+        using var client = factory.CreateClient(Token("assistant-images", "assistant"));
+        using var response = await client.GetAsync($"/api/mistake/{ItemId}/images/0?studentId=student-1");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("image/jpeg");
+        response.Headers.Location.Should().BeNull();
+        item.Subject = 2;
+        using var denied = await client.GetAsync($"/api/mistake/{ItemId}/images/0?studentId=student-1");
+        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        factory.Mistake.Verify(c => c.GetPresignedUrlAsync(path, 60, "full", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("student")]
@@ -309,6 +333,17 @@ public sealed class SharedMistakeStaffAuthorizationTests
             => throw new InvalidOperationException("staff table unavailable");
     }
 
+    private sealed class ImageHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            request.Headers.Authorization.Should().BeNull();
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([255, 216, 255, 217]) };
+            response.Content.Headers.ContentType = new("image/jpeg");
+            return Task.FromResult(response);
+        }
+    }
+
     private sealed class StaffFactory : WebApplicationFactory<Program>
     {
         private readonly IRoleStore? _roleStore;
@@ -363,6 +398,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
                 services.AddSingleton(Mistake.Object);
                 services.RemoveAll<IStudentHttpClient>();
                 services.AddSingleton(Student.Object);
+                services.AddHttpClient(ConversationMistakeImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => new ImageHandler());
                 if (_roleStore != null)
                 {
                     services.RemoveAll<IRoleStore>();

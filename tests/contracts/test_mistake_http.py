@@ -137,5 +137,42 @@ class ContractDriftTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(Path(gate.__file__)), '--baseline', str(gate.ARTIFACT.with_name('mistake-http-v1.json')), '--artifact', str(gate.ARTIFACT.with_name('mistake-http-v2.json'))], capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
+
+class ConversationV5ContractTests(unittest.TestCase):
+    def setUp(self):
+        self.baseline = json.loads(gate.V4_ARTIFACT.read_text())
+        self.current = json.loads(gate.V5_ARTIFACT.read_text())
+
+    def test_explicit_v5_vocabulary_and_historical_core_preservation(self):
+        self.assertEqual([], gate.check(self.current))
+        self.assertFalse(gate.conversation_v5_transition_rejected(self.baseline, self.current))
+        self.assertEqual('mistake-http-v3', json.loads(gate.ARTIFACT.read_text())['info']['version'])
+
+    def test_conversation_cannot_drop_either_independent_credential(self):
+        operation = self.current['paths']['/api/mistakes/conversation-collections']['post']
+        for security in [[{'EmendaApiKey': []}], [{'QuestionCollectionKey': []}], [{}]]:
+            operation['security'] = security
+            self.assertTrue(gate.check(self.current))
+            self.assertTrue(gate.conversation_v5_transition_rejected(self.baseline, self.current))
+
+    def test_v5_cannot_hide_old_schema_security_or_structured_analysis_drift(self):
+        mutations = [
+            lambda value: value['paths']['/api/mistakes']['get'].update(security=[]),
+            lambda value: value['components']['schemas']['PageMetaDto']['properties']['totalCount'].update(type='string'),
+            lambda value: value['paths']['/api/mistakes/{id}/analysis']['get']['responses'].pop('409'),
+            lambda value: value['components']['securitySchemes']['Bearer'].update(scheme='basic'),
+        ]
+        for mutate in mutations:
+            changed = copy.deepcopy(self.current)
+            mutate(changed)
+            self.assertTrue(gate.conversation_v5_transition_rejected(self.baseline, changed))
+
+    def test_bounds_are_executable_and_cannot_change_silently(self):
+        changed = copy.deepcopy(self.current)
+        changed['components']['schemas']['ConversationQuestionSnapshot']['properties']['statement']['maxLength'] = 7
+        self.assertTrue(any(entry['breaking'] for entry in gate.differences(self.current, changed)))
+        changed['components']['schemas']['ConversationQuestionSnapshot']['properties']['statement']['exclusiveMinimum'] = 1
+        self.assertTrue(gate.check(changed))
+
 if __name__ == '__main__':
     unittest.main()

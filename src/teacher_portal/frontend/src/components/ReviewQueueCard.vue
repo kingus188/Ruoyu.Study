@@ -8,7 +8,7 @@
     @keydown.enter.self="emit('view-detail', record)"
   >
     <span ref="imageContainerRef" class="queue-thumb" @click.stop="emit('view-images', record)">
-      <img
+      <MistakeImage
         v-if="imgState.shouldLoad.value"
         :src="record.thumbnailUrl || placeholderImage"
         alt=""
@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { computed, ref } from 'vue'
 import type { RecordItem, ReanalyzeJobUiStatus } from '@/types'
 import { getSubjectClass } from '@shared/utils/record'

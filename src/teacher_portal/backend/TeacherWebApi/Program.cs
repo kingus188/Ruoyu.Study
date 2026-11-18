@@ -143,6 +143,7 @@ builder.Services.Configure<FormOptions>(options =>
 // TTL=1h. Shared by ImageUploadController and UploadRecordController so append-images
 // can read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
 builder.Services.AddMemoryCache();
+builder.Services.AddConversationMistakeImages();
 
 // HTTP listen port is hardcoded to 5004 (not configurable via ASPNETCORE_URLS).
 // host port mapping is controlled by start-api.sh: -p ${Port}:5004.

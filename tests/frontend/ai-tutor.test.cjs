@@ -46,7 +46,10 @@ function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
   const sse = {}, sseSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorSse.ts'), 'utf8')
   const sseCode = ts.transpileModule(sseSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${sseCode}\n})`, context)(sse)
-  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === 'vue' ? vue : sse, context.exports)
+  const meta = {}, metaSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorQuestionMeta.ts'), 'utf8')
+  const metaCode = ts.transpileModule(metaSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  vm.runInContext(`(function(exports){${metaCode}\n})`, context)(meta)
+  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === 'vue' ? vue : id === '../utils/tutorQuestionMeta' ? meta : sse, context.exports)
   const apiFetch = (url, init) => { requests.push({ url, init, body: init.body ? JSON.parse(init.body) : undefined }); const value = deferred(); responses.push(value); return value.promise }
   const student = selectedStudent === undefined ? undefined : vue.ref(selectedStudent)
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch, student))
@@ -687,4 +690,28 @@ test('stopped and replaced requests cannot tick a new conversation or leave a cl
   h.owner.value = 'account-b:student-b'
   assert.equal(s.elapsedSeconds.value, 0); assert.equal(h.timers.size, 0)
   h.responses[1].reject(new TypeError('cancelled')); await next; h.stop()
+})
+
+
+test('verified question attachments survive failed and canceled followups without entering browser-authored wire', async () => {
+  for (const cancel of [false, true]) {
+    const h = harness('account:student', {}, 'student'), s = h.state
+    s.draft.value = 'First question'
+    const first = s.send()
+    const output = stream(h, 0, { 'Content-Type': 'text/event-stream', 'X-Conversation-Id': savedConversation, 'X-Execution-Id': savedExecution })
+    output.write(sseEvent('text', { text: 'First answer' }) + doneEvent()); output.end(); await first
+    const meta = { version: 1, status: 'prepared', problems: [{ id: savedConversation, statement: '2 + 2?', assetIds: [savedExecution], outcome: 'incorrect' }] }
+    s.syncQuestionMetadata(s.messages.value.map((message, index) => index === 0 ? { ...message, meta } : message))
+    assert.equal(s.history.value[0].meta.problems[0].assetIds[0], savedExecution)
+    s.draft.value = 'Follow up'
+    const followup = s.send()
+    assert.equal(s.messages.value[0].meta.problems[0].assetIds[0], savedExecution)
+    assert.equal(h.requests[1].body.messages.some(message => 'meta' in message), false)
+    if (cancel) s.stop()
+    h.responses[1].resolve(new Response('', { status: 503 })); await followup
+    assert.equal(s.phase.value, 'incomplete')
+    assert.equal(s.messages.value[0].meta.problems[0].assetIds[0], savedExecution)
+    assert.equal(s.history.value[0].meta.problems[0].assetIds[0], savedExecution)
+    h.stop()
+  }
 })

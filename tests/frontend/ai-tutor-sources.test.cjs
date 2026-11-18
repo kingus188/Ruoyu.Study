@@ -6,7 +6,7 @@ const frontend = path.join(root, 'src/user_portal/frontend')
 const vue = require(path.join(frontend, 'node_modules/vue'))
 const ts = require(path.join(frontend, 'node_modules/typescript'))
 const id = '22222222-2222-4222-8222-222222222222'
-const item = { id, description: '<script>untrusted</script>', createdAt: '2026-11-03', subjectName: '数学', imageUrls: ['/api/image?path=mistakes%2Ffixture.png&size=medium'] }
+const item = { id, description: '<script>untrusted</script>', createdAt: '2026-11-03', subjectName: '数学', imageUrls: [`/api/mistake/${id}/images/0?studentId=student`] }
 function fixture() {
   const source = fs.readFileSync(path.join(frontend, 'src/composables/useTutorMistakeSource.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -52,4 +52,17 @@ test('foreign, missing and malformed source results show safe errors without sta
     assert.ok(f.state.error.value); assert.doesNotMatch(f.state.error.value, /private|remote.invalid/); f.stop()
   }
   const f = fixture(); await f.state.open('javascript:alert(1)'); assert.equal(f.calls.length, 0); f.stop()
+})
+
+
+test('text-only automatic conversation sources retain independent snapshot evidence without synthetic images', async () => {
+  const f = fixture(), pending = f.state.open(id)
+  f.respond({ ...item, imageUrls: [], questionText: '<b>2 + 2?</b>', studentAnswer: '5', evidence: 'Observed attempt was 5', referenceAnswer: '4', automaticCollection: true })
+  await pending
+  assert.equal(f.state.record.value.questionText, '<b>2 + 2?</b>')
+  assert.equal(f.state.record.value.studentAnswer, '5')
+  assert.equal(f.state.record.value.referenceAnswer, '4')
+  assert.equal(f.state.record.value.automaticCollection, true)
+  assert.deepEqual(f.state.record.value.imageUrls, [])
+  f.stop()
 })

@@ -60,3 +60,13 @@
 `common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 14 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher、Assistant 实际 Program 的 HTTP 测试通过 DI typed client 验证 15 个不同 action（User 3、共享 Review 11、共享图片 1），展开为 User 4 / Teacher 12 / Assistant 12 共 28 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
 
 旧版本共享客户端按当时规格保留列表 HTTP failure-to-empty 和原调用方异常路径；这是历史行为。完整 Portal binary 回退会恢复旧错误报告，不能宣称回退后仍满足这里的新负向断言。回退不得放松 producer 严格入口、managed 数据与永久来源 pins。协议发布/业务验证入口见上述权威合同。
+
+
+## Conversation-aware consumer contract
+
+The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v5.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v5 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v4 artifacts remain immutable. `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the additive v5 transition against the preserved product v4.
+
+Conversation admission/status/stop/analysis use the existing `MistakeApiKeyHandler` for `X-Emenda-Api-Key` and a separate configured `X-Question-Collection-Key`. User JWTs are neither forwarded nor retained in capability leases. Portal derives actor, canonical student and owner assertions server-side. See the User Portal [conversation deployment contract](../../../user_portal/docs/modules/AiTutor/LearningTools.md#conversation-collection-deployment) for default-off rollout and the strict current-authorization callback.
+
+
+Conversation evidence images use `ConversationMistakeImages`: full, live-reference signing remains inside the Portal, bounded bytes are returned through authenticated item/image routes, and no storage URL reaches the browser. Student reads reauthorize the current canonical Student association; staff reads retain the existing staff/subject gates. All three Portal hosts register the redirect/cookie-disabled image client. Anonymous shared signing rejects the normalized conversation namespace without changing legacy upload images.

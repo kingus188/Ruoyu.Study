@@ -20,17 +20,19 @@ public class MistakeReviewController : ControllerBase
     private readonly IStudentHttpClient _studentClient;
     private readonly ISubjectResolver _subjectResolver;
     private readonly ILogger<MistakeReviewController> _logger;
+    private readonly IHttpClientFactory _images;
 
     public MistakeReviewController(
         IMistakeHttpClient mistakeClient,
         IStudentHttpClient studentClient,
         ISubjectResolver subjectResolver,
-        ILogger<MistakeReviewController> logger)
+        ILogger<MistakeReviewController> logger, IHttpClientFactory images)
     {
         _mistakeClient = mistakeClient;
         _studentClient = studentClient;
         _subjectResolver = subjectResolver;
         _logger = logger;
+        _images = images;
     }
 
     private List<int> GetReviewerSubjects() => _subjectResolver.GetSubjectIds(User);
@@ -186,10 +188,10 @@ public class MistakeReviewController : ControllerBase
                             GradeName = Mappings.GradeToName(item.Grade),
                             SourceUploadId = item.SourceUploadId,
                             ThumbnailUrl = firstRegion != null
-                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                                ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "small")
                                 : null,
                             ImageUrl = firstRegion != null
-                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                                ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "medium")
                                 : null,
                             ImageCount = item.SourceRegions.Count,
                             Description = item.RootCause,
@@ -583,10 +585,10 @@ public class MistakeReviewController : ControllerBase
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
                 var thumbnailUrl = firstRegion != null
-                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                    ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "small")
                     : null;
                 var imageUrl = firstRegion != null
-                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                    ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "medium")
                     : null;
 
                 return new MistakeItem
@@ -604,10 +606,10 @@ public class MistakeReviewController : ControllerBase
                     ImageUrl = imageUrl,
                     ImageCount = item.SourceRegions.Count,
                     ThumbnailUrls = item.SourceRegions
-                        .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=small")
+                        .Select(r => ConversationMistakeImages.Url(item, r.SourceImagePath, "small"))
                         .ToList(),
                     ImageUrls = item.SourceRegions
-                        .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=large")
+                        .Select(r => ConversationMistakeImages.Url(item, r.SourceImagePath, "large"))
                         .ToList(),
                 };
             }).ToList();
@@ -637,6 +639,27 @@ public class MistakeReviewController : ControllerBase
         }
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    [HttpGet("{id:guid}/images/{index:int}")]
+    public async Task<IActionResult> ConversationImage(Guid id, int index, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var subjects = GetReviewerSubjects();
+        if (subjects.Count == 0) return SubjectForbidden();
+        try
+        {
+            var item = await _mistakeClient.GetMistakeItemAsync(id.ToString("D"), ct);
+            if (item is null || item.Id != id.ToString("D") || index < 0 || index >= item.SourceRegions.Count) return NotFound();
+            if (!subjects.Contains(item.Subject)) return SubjectForbidden();
+            if (!string.Equals(Request.Query["studentId"], item.StudentId, StringComparison.OrdinalIgnoreCase)) return NotFound();
+            var image = await ConversationMistakeImages.ReadAsync(_mistakeClient, _images, item, index, ct);
+            return File(image.Bytes, image.MediaType);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return StatusCode(504); }
+        catch (Exception) { return StatusCode(502); }
+    }
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
@@ -659,10 +682,10 @@ public class MistakeReviewController : ControllerBase
 
             var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
             var imageUrls = grpcResponse.SourceRegions
-                .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=large")
+                .Select(r => ConversationMistakeImages.Url(grpcResponse, r.SourceImagePath, "large"))
                 .ToList();
             var thumbnailUrls = grpcResponse.SourceRegions
-                .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=small")
+                .Select(r => ConversationMistakeImages.Url(grpcResponse, r.SourceImagePath, "small"))
                 .ToList();
 
             var data = new
@@ -678,10 +701,10 @@ public class MistakeReviewController : ControllerBase
                 reviewStatus = (int)grpcResponse.ReviewStatus,
                 createdAt = grpcResponse.CreatedAt,
                 imageUrl = firstRegion != null
-                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                    ? ConversationMistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "medium")
                     : null,
                 thumbnailUrl = firstRegion != null
-                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                    ? ConversationMistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "small")
                     : null,
                 imageUrls,
                 thumbnailUrls,

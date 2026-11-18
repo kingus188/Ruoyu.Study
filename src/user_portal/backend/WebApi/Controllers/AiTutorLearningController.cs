@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -9,12 +10,12 @@ namespace WebApi.Controllers;
 [ApiController]
 [Route("api/ai-tutor/learning/mistakes")]
 public sealed class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
-    AiTutorMistakeReader reader, ILogger<AiTutorLearningController> logger) : ControllerBase
+    AiTutorMistakeReader reader, AiTutorMistakeWriter writer, AiTutorQuestionPreparer preparer, AiTutorCollectionClient collection, ILogger<AiTutorLearningController> logger) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
     public Task<IActionResult> ListAsync(int subject = 0, string? fromDate = null, string? toDate = null, int page = 1)
-        => WithLeaseAsync(async (studentId, ct) =>
+        => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var today = AiTutorMistakeReader.Today;
             var from = ParseDate(fromDate, today.AddDays(-6));
@@ -25,7 +26,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
     [AllowAnonymous]
     [HttpGet("{id:guid}")]
     public Task<IActionResult> DetailAsync(Guid id)
-        => WithLeaseAsync(async (studentId, ct) =>
+        => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var item = await reader.FindAsync(studentId, id, ct);
             return item is null ? NotFound() : Ok(AiTutorMistakeReader.Detail(item));
@@ -34,10 +35,38 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
     [AllowAnonymous]
     [HttpGet("{id:guid}/images/{index:int}")]
     public Task<IActionResult> ImageAsync(Guid id, int index)
-        => WithLeaseAsync(async (studentId, ct) =>
+        => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var item = await reader.FindAsync(studentId, id, ct);
             return item is null ? NotFound() : Ok(await reader.ImageAsync(item, index, ct));
+        });
+
+    [AllowAnonymous]
+    [HttpPost]
+    public Task<IActionResult> SaveAsync()
+        => WithLeaseAsync(async (lease, studentId, ct) =>
+        {
+            if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? "")))
+                return StatusCode(415);
+            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
+            if (bytes is null) return StatusCode(413);
+            using var json = AiTutorJson.Parse(bytes);
+            if (json.RootElement.ValueKind != JsonValueKind.Object || json.RootElement.EnumerateObject().Count() != 1
+                || AiTutorJson.String(json.RootElement, "image") is not { } image)
+                return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" });
+            return Ok(await writer.SaveAsync(lease, studentId, image, ct));
+        }, write: true);
+
+    [AllowAnonymous]
+    [HttpPost("/api/ai-tutor/learning/questions/prepare")]
+    public Task<IActionResult> PrepareQuestionsAsync()
+        => WithLeaseAsync(async (_, _, ct) =>
+        {
+            if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
+            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
+            if (bytes is null) return StatusCode(413);
+            using var json = AiTutorJson.Parse(bytes);
+            return Ok(preparer.Prepare(json.RootElement, ct));
         });
 
     [Authorize]
@@ -54,11 +83,30 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             return Ok(new { id = item.Id, type = "mistake", subject = item.Subject,
                 subjectName = Ruoyu.Study.Common.Constants.SubjectConstants.GetDisplayName(item.Subject),
                 item.CreatedAt, description = item.RootCause,
-                imageUrls = item.SourceRegions.Select(region => "/api/image?path=" + Uri.EscapeDataString(region.SourceImagePath) + "&size=medium").Distinct().ToArray() });
+                questionText = item.ConversationSource?.Statement, studentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
+                evidence = item.ConversationSource?.Evidence, referenceAnswer = item.ConversationSource?.ReferenceAnswer,
+                automaticCollection = item.ConversationActive && item.ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed,
+                imageUrls = item.SourceRegions.Select((region, index) => item.ConversationSource is null
+                    ? "/api/image?path=" + Uri.EscapeDataString(region.SourceImagePath) + "&size=medium"
+                    : $"/api/mistake/{item.Id}/images/{index}?studentId={Uri.EscapeDataString(student.Id)}").ToArray() });
         }, ct);
     }
 
-    private async Task<IActionResult> WithLeaseAsync(Func<string, CancellationToken, Task<IActionResult>> action)
+    [AllowAnonymous]
+    [HttpPost("{id:guid}/analysis")]
+    public Task<IActionResult> SaveAnalysisAsync(Guid id)
+        => WithLeaseAsync(async (_, studentId, ct) =>
+        {
+            if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
+            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 64 * 1024);
+            if (bytes is null) return StatusCode(413);
+            using var json = AiTutorJson.Parse(bytes);
+            if (json.RootElement.ValueKind != JsonValueKind.Object) return BadRequest();
+            if (await reader.FindAsync(studentId, id, ct) is null) return NotFound();
+            return Ok(await collection.SaveAnalysisAsync(HttpContext, studentId, id, json.RootElement, ct));
+        }, write: true);
+
+    private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action, bool write = false)
     {
         Response.Headers.CacheControl = "no-store";
         if (Request.Headers.ContainsKey("Origin") || Request.Headers.ContainsKey("Sec-Fetch-Site")) return Unauthorized();
@@ -71,14 +119,14 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         {
             var student = await students.ResolveAsync(lease.User, lease.StudentId, ct);
             if (student is null) return StudentAuthorizationService.StudentForbidden();
-            // Login credentials stay inside the BFF. Emenda authenticates the Portal with its
-            // per-caller credential (ADR-0031); no user JWT is forwarded to the provider, and
-            // the Agent sees only an opaque, operation-bound capability and projected data.
-            return await action(student.Id, ct);
-        }, ct);
+            var previousUser = HttpContext.User;
+            HttpContext.User = lease.User;
+            try { return await action(lease, student.Id, ct); }
+            finally { HttpContext.User = previousUser; }
+        }, ct, write);
     }
 
-    private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct)
+    private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct, bool write = false)
     {
         try
         {
@@ -86,16 +134,18 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             ct.ThrowIfCancellationRequested();
             return result;
         }
+        catch (AiTutorCollectionException error) { return StatusCode(error.StatusCode, new { code = error.Code }); }
         catch (ArgumentException) { return BadRequest(new { code = "INVALID_MISTAKE_QUERY" }); }
+        catch (JsonException) { return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             HttpContext.RequestAborted.ThrowIfCancellationRequested();
-            return StatusCode(504, new { code = "MISTAKE_READ_TIMEOUT" });
+            return StatusCode(504, new { code = write ? "MISTAKE_WRITE_OUTCOME_UNKNOWN" : "MISTAKE_READ_TIMEOUT" });
         }
         catch (Exception error)
         {
-            logger.LogWarning("AI Tutor mistake read failed: {Category}", error is MistakeFailureException ? "mistake" : "source");
-            return StatusCode(502, new { code = "MISTAKE_READ_UNAVAILABLE" });
+            logger.LogWarning("AI Tutor mistake operation failed: {Category}", error is MistakeFailureException ? "mistake" : "source");
+            return StatusCode(502, new { code = write ? "MISTAKE_WRITE_OUTCOME_UNKNOWN" : "MISTAKE_READ_UNAVAILABLE" });
         }
     }
 

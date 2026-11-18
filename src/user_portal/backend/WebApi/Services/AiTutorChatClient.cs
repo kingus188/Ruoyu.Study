@@ -8,7 +8,7 @@ namespace WebApi.Services;
 
 /// <summary>One transient operation owns upload, deadlines, streaming and cleanup.</summary>
 public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger,
-    StudentAuthorizationService students, AiTutorLearningLeases learning)
+    StudentAuthorizationService students, AiTutorLearningLeases learning, AiTutorCollectionClient collection)
 {
     public async Task<IActionResult> ExecuteAsync(HttpContext context, Guid? resumeExecution = null)
     {
@@ -63,6 +63,12 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
             using var lease = student is null ? null : learning.Open(context, student.Id, ct);
             if (lease is not null) outbound.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
+            if (student is not null && options.CollectMistakes)
+            {
+                var registration = await collection.RegisterAsync(context, student, ct);
+                outbound.Headers.Add("X-Question-Operation", registration.ToString("D"));
+                context.Response.Headers["X-Question-Operation"] = registration.ToString("D");
+            }
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
             var identity = new Dictionary<string, string>();
@@ -111,6 +117,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             if (output || context.Response.HasStarted) context.Abort();
             throw new OperationCanceledException(context.RequestAborted);
         }
+        catch (AiTutorCollectionException error) { return Error(error.StatusCode, error.Code, "Question collection is unavailable."); }
         catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException || HasTimeout(ex))
         {
             context.RequestAborted.ThrowIfCancellationRequested();

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
-public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students)
+public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students, AiTutorCollectionClient collection)
 {
     private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
     public Task<IActionResult> ClearConversationsAsync(HttpContext context)
@@ -55,6 +55,15 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
                 : id.HasValue ? Conversation(root) : Array(root, Summary);
             if (id.HasValue && AiTutorJson.String(root, "id") != id.Value.ToString("D")) return Upstream();
             if (Encoding.UTF8.GetByteCount(content) > MaximumStateBytes) return Upstream();
+            if (method == HttpMethod.Delete && options.CollectMistakes)
+            {
+                try { await collection.StopAsync(context, student.Id, ct); }
+                catch (Exception ex) when (ex is AiTutorCollectionException or HttpRequestException or IOException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException or JsonException or OperationCanceledException)
+                {
+                    context.RequestAborted.ThrowIfCancellationRequested();
+                    return Error(502, "QUESTION_STOP_FAILED", "会话历史已清空，后台错题任务的停止状态未确认，请重试清空。");
+                }
+            }
             ct.ThrowIfCancellationRequested();
             return Json(200, content);
         }
@@ -100,7 +109,9 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         if (!root.TryGetProperty("messages", out var messages)) throw new JsonException();
         var projected = Array(messages, Message);
         var execution = root.TryGetProperty("execution", out var current) && current.ValueKind != JsonValueKind.Null ? ",\"execution\":" + Execution(current) : "";
-        return summary[..^1] + ",\"messages\":" + projected + execution + "}";
+        var operation = "";
+        if (root.TryGetProperty("questionOperationId", out _)) { Id(root, "questionOperationId"); operation = ",\"questionOperationId\":" + JsonSerializer.Serialize(AiTutorJson.String(root, "questionOperationId")); }
+        return summary[..^1] + ",\"messages\":" + projected + execution + operation + "}";
     }
 
     private static string Execution(JsonElement root)
@@ -123,14 +134,23 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
     private static string Message(JsonElement message)
     {
         if (message.ValueKind != JsonValueKind.Object || AiTutorJson.String(message, "role") is not ("user" or "assistant")) throw new JsonException();
+        var metadata = "";
+        if (message.TryGetProperty("meta", out var meta))
+        {
+            var position = message.GetProperty("position");
+            if (!position.TryGetInt32(out var index) || index is < 0 or > 79) throw new JsonException();
+            metadata = ",\"position\":" + index + ",\"meta\":" + JsonSerializer.Serialize(AiTutorQuestionMeta.Project(meta));
+        }
         if (message.TryGetProperty("image", out _))
         {
             var image = AiTutorJson.String(message, "image");
             if (image is null || AiTutorJson.CodePoints(image) > 6_000_000 || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
                 || image.StartsWith("data:image/png;base64,", StringComparison.Ordinal) || image.StartsWith("data:image/webp;base64,", StringComparison.Ordinal))) throw new JsonException();
-            return Fields(message, "role", "content", "image");
+            var projected = Fields(message, "role", "content", "image");
+            return projected[..^1] + metadata + "}";
         }
-        return Fields(message, "role", "content");
+        var fields = Fields(message, "role", "content");
+        return fields[..^1] + metadata + "}";
     }
 
     private static ContentResult Json(int status, string content) => new() { StatusCode = status, ContentType = "application/json; charset=utf-8", Content = content };

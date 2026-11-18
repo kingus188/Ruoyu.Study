@@ -119,6 +119,22 @@ builder.Services.AddScoped<AiTutorStateClient>();
 builder.Services.AddScoped<AiTutorMemoryClient>();
 builder.Services.AddSingleton<AiTutorLearningLeases>();
 builder.Services.AddScoped<AiTutorMistakeReader>();
+builder.Services.AddScoped<AiTutorMistakeWriter>();
+builder.Services.AddScoped<AiTutorQuestionPreparer>();
+builder.Services.AddScoped<AiTutorCollectionClient>();
+builder.Services.AddScoped<AiTutorQuestionHistoryClient>();
+builder.Services.AddHttpClient("AiTutorCollectionAuthorization", client =>
+{
+    client.BaseAddress = new Uri((builder.Configuration["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+}).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddHttpClient(AiTutorCollectionClient.ClientName, (sp, client) =>
+{
+    client.BaseAddress = new Uri((builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+    var key = sp.GetRequiredService<AiTutorOptions>().CollectionKey;
+    if (key.Length > 0) client.DefaultRequestHeaders.Add("X-Question-Collection-Key", key);
+}).AddMistakeApiKey(builder.Configuration["MistakeService:ApiKey"] ?? "").RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddHttpClient(AiTutorMistakeReader.ImageClient, client => client.Timeout = TimeSpan.FromSeconds(10))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
     .RemoveAllLoggers();
@@ -150,6 +166,7 @@ builder.Services.Configure<FormOptions>(options =>
 // TTL=1h. Shared by ImageController and UploadRecordController so append-images can
 // read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
 builder.Services.AddMemoryCache();
+builder.Services.AddConversationMistakeImages();
 
 // HTTP listen port is hardcoded to 5003 (not configurable via ASPNETCORE_URLS).
 // host port mapping is controlled by start-api.sh: -p ${Port}:5003.

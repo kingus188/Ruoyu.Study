@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -29,7 +30,10 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     internal AiTutorHandler Handler { get; } = new();
     internal AiTutorLogs Logs { get; } = new();
     internal Mock<IMistakeHttpClient> Mistakes { get; } = new();
+    internal Mock<IStudentHttpClient> Uploads { get; } = new();
     internal AiTutorHandler Images { get; } = new();
+    internal AiTutorHandler Collections { get; } = new();
+    internal bool CollectMistakes { get; set; }
     internal string? Url { get; set; } = "https://provider.example.test/prefix/";
     internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(110);
     internal TimeSpan ChatFirst { get; set; } = TimeSpan.FromSeconds(110);
@@ -65,11 +69,16 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
             services.RemoveAll<IMistakeHttpClient>();
             services.AddSingleton(Mistakes.Object);
+            services.RemoveAll<IStudentHttpClient>();
+            services.AddSingleton(Uploads.Object);
             services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
+            services.AddHttpClient(ConversationMistakeImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.RemoveAll<IStudentInfoFetcher>();
             services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));
             services.RemoveAll<AiTutorOptions>();
-            services.AddSingleton(new AiTutorOptions(Url) { OperationTimeout = Timeout, ChatFirstOutputTimeout = ChatFirst, ChatInactivityTimeout = ChatIdle, ChatTotalTimeout = ChatTotal });
+            services.AddSingleton(new AiTutorOptions(Url, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+                ["CollectMistakes"] = CollectMistakes.ToString(), ["CollectionKey"] = new string('c', 64) }).Build()) { OperationTimeout = Timeout, ChatFirstOutputTimeout = ChatFirst, ChatInactivityTimeout = ChatIdle, ChatTotalTimeout = ChatTotal });
+            services.AddHttpClient("AiTutorCollection").ConfigurePrimaryHttpMessageHandler(() => Collections);
             if (!RealTransport) services.AddHttpClient("AiTutor").ConfigurePrimaryHttpMessageHandler(() => Handler);
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {

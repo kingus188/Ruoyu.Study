@@ -48,6 +48,11 @@ export interface RecordItem {
   comments?: string
   returnReason?: string
   description?: string
+  questionText?: string
+  studentAnswer?: string
+  evidence?: string
+  referenceAnswer?: string
+  automaticCollection?: boolean
   failReason?: string
   pdfUrl?: string
   title?: string

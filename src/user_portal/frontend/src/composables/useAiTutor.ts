@@ -1,8 +1,9 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { createTutorSseDecoder } from '../utils/tutorSse'
+import { readQuestionMeta, type TutorQuestionMeta } from '../utils/tutorQuestionMeta'
 
 export const interruptedEnding = '（连接中断了，请再发一次）'
-export interface TutorTurn { role: 'user' | 'assistant'; content: string; image?: string }
+export interface TutorTurn { role: 'user' | 'assistant'; content: string; image?: string; meta?: TutorQuestionMeta }
 // reasoning is display-only model thinking; it never enters wire history.
 export interface TutorMessage extends TutorTurn { id: number; state: 'pending' | 'complete' | 'incomplete'; reasoning?: string }
 export interface TutorConversation { id: string; title: string; createdAt: string; updatedAt: string }
@@ -86,6 +87,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   const busy = ref(false), draft = ref(''), messages = ref<TutorMessage[]>([]), history = ref<TutorTurn[]>([])
   const previews = ref<TutorPreview[]>([]), error = ref(''), announcement = ref('')
   const memoryNotice = ref('')
+  const questionOperationId = ref<string | null>(null)
   const clearingHistory = ref(false)
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
   const elapsedSeconds = ref(0)
@@ -110,7 +112,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const message = value as Partial<TutorTurn> | null
     if (!message || !['user', 'assistant'].includes(message.role || '') || typeof message.content !== 'string'
       || message.image !== undefined && (typeof message.image !== 'string' || !prefixes.some(prefix => message.image!.startsWith(prefix)))) throw new Error(unreadable)
-    return { role: message.role as TutorTurn['role'], content: message.content, ...(message.image === undefined ? {} : { image: message.image }) }
+    return { role: message.role as TutorTurn['role'], content: message.content, ...(message.image === undefined ? {} : { image: message.image }),
+      ...(message.meta === undefined ? {} : { meta: readQuestionMeta(message.meta) }) }
   }
   function readExecution(value: unknown): TutorExecution {
     const item = value as Partial<TutorExecution> | null
@@ -168,6 +171,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     messages.value = []; history.value = []; error.value = ''; announcement.value = ''; phase.value = 'idle'; retryInput.value = null; elapsedSeconds.value = 0
     conversationId.value = null; execution.value = null
     memoryNotice.value = ''
+    questionOperationId.value = null
     historyReady.value = true
     clearingHistory.value = false
     if (!preserveInput) releasePreview()
@@ -255,6 +259,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
         const id = response.headers.get('X-Conversation-Id'), run = response.headers.get('X-Execution-Id')
         if (uuid(id) && uuid(run)) {
           conversationId.value = id; execution.value = { id: run, conversationId: id, status: response.ok ? 'running' : 'failed', answer: '', input: inputs[inputs.length - 1], inputs }
+          const collection = response.headers.get('X-Question-Operation'); questionOperationId.value = uuid(collection) ? collection : null
         } else if (response.ok) throw new Error(unreadable)
       }
       if (response.status !== 200) { void response.body?.cancel().catch(() => {}); throw new Error(responseError(response.status)) }
@@ -380,6 +385,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       const run = detail.execution ? readExecution(detail.execution) : null
       if (run && run.conversationId !== id) throw new Error(unreadable)
       conversationId.value = id; history.value = turns
+      if (detail.questionOperationId !== undefined && !uuid(detail.questionOperationId)) throw new Error(unreadable)
+      questionOperationId.value = detail.questionOperationId ?? null
       historyReady.value = true
       retryInput.value = null
       messages.value = turns.map(turn => ({ ...turn, id: ++messageId, state: 'complete' as const }))
@@ -393,6 +400,19 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     } catch (failure) { if (current(own)) error.value = (failure as Error).message }
     finally { if (current(own)) { active = undefined; busy.value = false } }
   }
+  function syncQuestionMetadata(projected: TutorMessage[]) {
+    // Caller has checked operation/student/session and every message against the saved conversation.
+    // Commit display and authoritative history together so rebuilding a failed follow-up preserves crops.
+    if (busy.value || projected.length !== messages.value.length || history.value.length > projected.length) return
+    const synced = history.value.map((turn, index) => {
+      const visible = projected[index]!
+      if (turn.role !== visible.role || turn.content !== visible.content || turn.image !== visible.image) throw new Error(unreadable)
+      return visible.meta === undefined ? turn : { ...turn, meta: visible.meta }
+    })
+    history.value = synced
+    messages.value = projected
+  }
+
   function retry() {
     if (!historyReady.value) return refreshExecution()
     if (canRetry.value && retryInput.value) return send('', retryInput.value, studentId ? execution.value?.id : undefined)
@@ -400,6 +420,6 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   function refreshExecution() { if (conversationId.value) return loadConversation(conversationId.value, true) }
   watch(sessionKey, () => { reset(); conversations.value = [] }, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
-  return { busy, draft, messages, history, previews, error, memoryNotice, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
-    reset, stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution }
+  return { busy, draft, messages, history, previews, error, memoryNotice, questionOperationId, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
+    reset, stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution, syncQuestionMetadata }
 }

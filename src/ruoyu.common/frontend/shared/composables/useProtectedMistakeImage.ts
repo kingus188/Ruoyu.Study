@@ -1,0 +1,35 @@
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
+
+type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
+export const isProtectedMistakeImage = (value: string) => /^\/api\/mistake\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/images\/\d{1,3}\?studentId=[A-Za-z0-9%._~-]+$/i.test(value)
+
+/** No signing redirects: authenticated bytes become revocable, component-local URLs. */
+export function useProtectedMistakeImage(source: Ref<string | undefined>, session: Ref<string | null>, student: Ref<string | null>, fetcher: Fetcher) {
+  const display = ref<string>(), failed = ref(false)
+  let pending: AbortController | undefined, blob: string | undefined
+  function clear() {
+    pending?.abort(); pending = undefined
+    if (blob) URL.revokeObjectURL(blob)
+    blob = undefined; display.value = undefined; failed.value = false
+  }
+  watch([source, session, student], async () => {
+    clear()
+    const path = source.value
+    if (!path || !isProtectedMistakeImage(path)) { display.value = path; return }
+    if (!session.value) return
+    const own = new AbortController(); pending = own
+    const current = () => pending === own && !own.signal.aborted
+    try {
+      const response = await fetcher(path, { signal: AbortSignal.any([own.signal, AbortSignal.timeout(15000)]), cache: 'no-store', redirect: 'error' })
+      if (!response.ok) throw new Error('Image unavailable')
+      const media = response.headers.get('Content-Type')?.split(';')[0]
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(media || '')) throw new Error('Invalid image')
+      const image = await response.blob()
+      if (!current()) return
+      if (!image.size || image.size > 15 * 1024 * 1024) throw new Error('Invalid image')
+      blob = URL.createObjectURL(image); display.value = blob
+    } catch { if (current()) failed.value = true }
+  }, { immediate: true, flush: 'sync' })
+  onScopeDispose(clear)
+  return { display, failed }
+}

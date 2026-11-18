@@ -13,15 +13,17 @@ public class MistakeController : ControllerBase
     private readonly IMistakeHttpClient _mistakeClient;
     private readonly StudentAuthorizationService _studentAuthorization;
     private readonly ILogger<MistakeController> _logger;
+    private readonly IHttpClientFactory _images;
 
     public MistakeController(
         IMistakeHttpClient mistakeClient,
         StudentAuthorizationService studentAuthorization,
-        ILogger<MistakeController> logger)
+        ILogger<MistakeController> logger, IHttpClientFactory images)
     {
         _mistakeClient = mistakeClient;
         _studentAuthorization = studentAuthorization;
         _logger = logger;
+        _images = images;
     }
 
     [HttpGet("list")]
@@ -65,7 +67,7 @@ public class MistakeController : ControllerBase
         try
         {
             var response = await _mistakeClient.GetMistakeItemListAsync(
-                studentId, subjectVal, gradeVal, MistakeReviewStatus.Confirmed, page, pageSize, cancellationToken);
+                studentId, subjectVal, gradeVal, MistakeReviewStatus.LearnerVisible, page, pageSize, cancellationToken);
 
             var totalCount = response.PageMeta?.TotalCount ?? 0;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
@@ -86,15 +88,18 @@ public class MistakeController : ControllerBase
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
                     ThumbnailUrl = imagePaths.Count > 0
-                        ? $"/api/image?path={Uri.EscapeDataString(imagePaths[0])}&size=small"
+                        ? ConversationMistakeImages.Url(item, imagePaths[0], "small")
                         : null,
                     ImageUrl = imagePaths.Count > 0
-                        ? $"/api/image?path={Uri.EscapeDataString(imagePaths[0])}&size=medium"
+                        ? ConversationMistakeImages.Url(item, imagePaths[0], "medium")
                         : null,
                     ThumbnailUrls = imagePaths
-                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                        .Select(p => ConversationMistakeImages.Url(item, p, "small"))
                         .ToList(),
                     Description = item.RootCause,
+                    QuestionText = item.ConversationSource?.Statement, StudentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
+                    Evidence = item.ConversationSource?.Evidence, ReferenceAnswer = item.ConversationSource?.ReferenceAnswer,
+                    AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 };
             }).ToList();
 
@@ -152,10 +157,10 @@ public class MistakeController : ControllerBase
                 .ToList();
 
             var imageUrls = imagePaths
-                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                .Select(p => ConversationMistakeImages.Url(item, p, "medium"))
                 .ToList();
             var thumbnailUrls = imagePaths
-                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                .Select(p => ConversationMistakeImages.Url(item, p, "small"))
                 .ToList();
 
             return Ok(new MistakeDetailResponse
@@ -172,6 +177,9 @@ public class MistakeController : ControllerBase
                     ImageUrls = imageUrls,
                     ThumbnailUrls = thumbnailUrls,
                     Description = item.RootCause,
+                    QuestionText = item.ConversationSource?.Statement, StudentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
+                    Evidence = item.ConversationSource?.Evidence, ReferenceAnswer = item.ConversationSource?.ReferenceAnswer,
+                    AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 }
             });
         }
@@ -188,6 +196,25 @@ public class MistakeController : ControllerBase
             _logger.LogWarning("Portal Mistake operation failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+    }
+
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    [HttpGet("{id:guid}/images/{index:int}")]
+    public async Task<IActionResult> ConversationImage(Guid id, int index, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var student = await _studentAuthorization.ResolveAsync(User, AiTutorStudentContext.RequestedId(HttpContext), ct);
+        if (student is null) return StudentAuthorizationService.StudentForbidden();
+        try
+        {
+            var item = await _mistakeClient.GetMistakeItemAsync(id.ToString("D"), ct);
+            if (item is null || item.StudentId != student.Id || item.Id != id.ToString("D") || index < 0 || index >= item.SourceRegions.Count) return NotFound();
+            var image = await ConversationMistakeImages.ReadAsync(_mistakeClient, _images, item, index, ct);
+            return File(image.Bytes, image.MediaType);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return StatusCode(504); }
+        catch (Exception) { return StatusCode(502); }
     }
 
     [HttpDelete("{id}")]

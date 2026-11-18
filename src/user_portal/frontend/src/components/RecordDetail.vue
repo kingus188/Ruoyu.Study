@@ -64,7 +64,7 @@
 
         <div class="detail-image-section" v-if="!isTask && imageUrls.length > 0">
           <div class="detail-image-wrapper">
-            <img :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
+            <MistakeImage :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
             <div v-if="showDelete && canDelete" class="image-delete-btn" @click.stop="$emit('delete-image', currentImageIndex)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"/>
@@ -103,7 +103,7 @@
               :class="{ active: idx === currentImageIndex }"
               @click="currentImageIndex = idx"
             >
-              <img :src="thumb" alt="缩略图" loading="lazy" />
+              <MistakeImage :src="thumb" alt="缩略图" loading="lazy" />
               <button
                 v-if="showDelete && canDelete"
                 class="thumbnail-delete-btn"
@@ -129,6 +129,21 @@
           </div>
 
           <div class="detail-meta-list">
+            <div v-if="displayRecord.questionText" class="detail-meta-item">
+              <span class="detail-meta-label">题目</span><span class="detail-meta-value">{{ displayRecord.questionText }}</span>
+            </div>
+            <div v-if="displayRecord.studentAnswer" class="detail-meta-item">
+              <span class="detail-meta-label">我的作答</span><span class="detail-meta-value">{{ displayRecord.studentAnswer }}</span>
+            </div>
+            <div v-if="displayRecord.evidence" class="detail-meta-item">
+              <span class="detail-meta-label">判错依据</span><span class="detail-meta-value">{{ displayRecord.evidence }}</span>
+            </div>
+            <div v-if="displayRecord.referenceAnswer" class="detail-meta-item">
+              <span class="detail-meta-label">参考讲解</span><span class="detail-meta-value">{{ displayRecord.referenceAnswer }}</span>
+            </div>
+            <div v-if="displayRecord.automaticCollection" class="detail-meta-item">
+              <span class="detail-meta-value">根据答疑自动收录，尚未经老师审核</span>
+            </div>
             <div v-if="displayRecord.knowledgePoint" class="detail-meta-item">
               <span class="detail-meta-label">知识点</span>
               <span class="detail-meta-value">{{ displayRecord.knowledgePoint }}</span>
@@ -193,6 +208,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'

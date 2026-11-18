@@ -8,7 +8,7 @@
 
 以学生为 Agent 状态的归属主体，接通基础学习背景、持久会话、历史读取、执行控制与长期记忆。User Portal 继续验证登录与学生访问权限，AI Tutor 管理自身会话、执行和辅导记忆。
 
-This integration retains the existing identity system and business data ownership. It now includes student-authorized, read-only mistake tools for guided review; it grants no business-write capabilities. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md).
+This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Enabled conversation collection prepares questions and source-backed automatic items; explicit whole-image submission remains the disabled-feature compatibility path. They do not change review decisions, grades or mastery. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md).
 
 ## 2. 实施前基线
 
@@ -228,9 +228,9 @@ BFF 的记忆请求上限 16 KiB、响应上限 512 KiB，只转发允许字段�
 
 现代页面与新 AI Tutor 必须作为兼容组合部署，地址使用可信私有后端或来源受限入口；旧客户端仍可按原格式调用。
 
-### Read-only mistake tools
+### Mistake tools
 
-Student-scoped chat and explicit resume now provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. Each read rechecks the current student association; business records stay read-only. The model chooses records by subject/date and guides review. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, transient tool context, failure semantics and verification are maintained in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
+Student-scoped chat and explicit resume provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. New student chat also offers `save_mistake` for explicitly requested original-image submission through the existing Student intake and Mistake recognition/review workflow. Every callback rechecks current student association. Resume retains read access but disables submission to prevent repeat writes after uncertain outcomes. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, submission limits, failure semantics and verification are maintained in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
 
 当前回归入口：
 
@@ -258,3 +258,12 @@ python3 tests/documentation/check_docs.py
 专项覆盖完成文字提炼、图片/背景/归属不进入额外模型请求、来源原文核对、未完成回合拒绝、模型异常/取消、Unicode 与容量边界、版本竞争、更正/删除优先及旧来源不重复提炼。前端覆盖版本化维护、安全展示、学生/账号切换后的迟到响应隔离及记忆失败仍保留已保存回答。
 
 交付分支：Ruoyu 为 `zhf/dev`，AI Tutor 为 `main`；设计文档起始提交为 `c6bd8246`，本次实施与同步文档的最终提交以两仓库 Git 记录为准。上述验证是本地源码与模拟服务验证；未部署、未做真实模型质量或 GUI 验收，未执行生产迁移、旧历史迁移或跨系统学生删除。沿用已有依赖版本；前阶段审计发现的 5 项 high 依赖告警未在本次范围内升级。
+
+## Conversation question integration
+
+[Conversation collection](../modules/AiTutor/LearningTools.md#conversation-collection-deployment) defines the paired capability, runtime model roles, independent service key and task protocol. The BFF registers the canonical student before dispatch, proxies owned question metadata/assets/status, provides the live crop callback and conditionally saves deep analysis against current evidence. History and response metadata are projected from the trusted provider; browser chat bodies cannot supply authoritative annotations or owners. History clear returns success only after the collection barrier acknowledges cleared-source task stops. The page displays actual collection counts and makes attachments available without holding the main answer stream open.
+
+
+### Emenda collection authorization
+
+Conversation collection is default-off (`AiTutorService:CollectMistakes=false`). Enable it only with the compatible Tutor question export/analysis build and Emenda v5/schema 18. Follow [the deployment contract](../modules/AiTutor/LearningTools.md#conversation-collection-deployment) for the independent collection key, product API key, fixed authorization callback and current-association rechecks. The Portal sends trusted actor, canonical student and owner assertions; it never forwards or persists a user Bearer token. The anonymous service callback is authenticated by its collection key and rejects browser-origin headers.

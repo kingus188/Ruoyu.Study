@@ -9,7 +9,7 @@
       <div v-if="imgState.loading.value" class="img-loading" aria-label="图片加载中">
         <div class="img-loading-spinner"></div>
       </div>
-      <img
+      <MistakeImage
         v-if="imgState.shouldLoad.value"
         :src="record.thumbnailUrl || placeholderImage"
         alt="记录图片"
@@ -104,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { computed, ref } from 'vue'
 import type { RecordItem, ReanalyzeJobUiStatus } from '@/types'
 import { formatTime, getSubjectClass } from '@shared/utils/record'

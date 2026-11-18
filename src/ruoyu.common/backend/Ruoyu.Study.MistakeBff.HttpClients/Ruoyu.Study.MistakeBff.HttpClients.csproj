@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Contracts/mistake-http-v1.json" LogicalName="mistake-http-v1.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v2.json" LogicalName="mistake-http-v2.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v3.json" LogicalName="mistake-http-v3.json" />
+    <EmbeddedResource Include="Contracts/mistake-http-v5.json" LogicalName="mistake-http-v5.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

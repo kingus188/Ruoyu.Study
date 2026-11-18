@@ -7,11 +7,11 @@
     <div v-if="isTask" class="card-task-icon" :class="taskIconClass">
       <span class="task-emoji">{{ taskEmoji }}</span>
     </div>
-    <div v-else ref="imageContainerRef" class="card-image" @click.stop="handleImageClick">
+    <div v-else-if="record.thumbnailUrl || record.imageUrl || record.imageCount > 0" ref="imageContainerRef" class="card-image" @click.stop="handleImageClick">
       <div v-if="imgState.loading.value" class="img-loading" aria-label="图片加载中">
         <div class="img-loading-spinner"></div>
       </div>
-      <img
+      <MistakeImage
         v-if="imgState.shouldLoad.value"
         :src="record.thumbnailUrl || placeholderImage"
         alt="记录图片"
@@ -54,9 +54,10 @@
       </div>
 
       <div class="info-body">
+        <p v-if="record.questionText" class="record-comments">{{ record.questionText }}</p>
         <p v-if="record.status === 'returned' && record.returnReason" class="record-comments">{{ record.returnReason }}</p>
         <p v-else-if="record.comments" class="record-comments">{{ record.comments }}</p>
-        <p v-else class="record-comments">{{ getRecordDesc(record) }}</p>
+        <p v-else-if="!record.questionText" class="record-comments">{{ getRecordDesc(record) }}</p>
       </div>
 
       <div class="card-actions">
@@ -100,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { computed, ref } from 'vue'
 import type { RecordItem } from '@/types'
 import { formatTime, getSubjectClass, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'

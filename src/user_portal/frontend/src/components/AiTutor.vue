@@ -67,6 +67,11 @@
                   <img :src="message.image" alt="本次提交的题目图片">
                 </button>
                 <p v-if="message.content">{{ message.content }}</p>
+                <div v-if="message.meta?.problems.some(question => question.assetIds.length)" class="tutor-questions">
+                  <button v-for="(question, index) in message.meta.problems.filter(question => question.assetIds.length)" :key="question.id" type="button" class="tutor-retry" :disabled="questionImageLoading || busy" @click="viewQuestionImages(question.assetIds)">
+                    {{ questionImageLoading ? '正在打开…' : `查看第 ${index + 1} 题` }}
+                  </button>
+                </div>
               </template>
               <template v-else>
                 <!-- Only real provider output creates a summary. The reader owns its expanded state. -->
@@ -86,9 +91,10 @@
               </template>
               <small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small>
             </article>
-            <div v-if="error || sourceError || memoryNotice || historyProblem || canRetry || execution?.status === 'running'" class="tutor-feedback">
+            <div v-if="error || sourceError || memoryNotice || questionNotice || historyProblem || canRetry || execution?.status === 'running'" class="tutor-feedback">
               <p v-if="sourceError" class="tutor-error" role="alert">{{ sourceError }}</p>
               <p v-if="memoryNotice" class="tutor-error" role="status">{{ memoryNotice }}</p>
+              <p v-if="questionNotice" role="status">{{ questionNotice }}</p>
               <p v-if="error" class="tutor-error" role="alert">{{ error }}</p>
               <p v-if="historyProblem && historyProblem !== error" class="tutor-error" role="status">{{ historyProblem }}</p>
               <button v-if="canRetry" type="button" class="tutor-retry" data-tutor-retry @click="retry">
@@ -153,6 +159,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { useAiTutor } from '../composables/useAiTutor'
+import { useTutorQuestions } from '../composables/useTutorQuestions'
 import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -184,10 +191,13 @@ function lockScroll(lock: boolean) {
   scrollLocked = lock
   if (lock) openModal(); else closeModal()
 }
-const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, questionOperationId, announcement, available, canSend, canRetry, historyProblem,
+  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution, syncQuestionMetadata } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
+const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
+  toRef(props, 'sessionKey'), computed(() => props.studentId || null), conversationId, questionOperationId, busy, messages, computed(() => phase.value === 'complete'), apiFetch, syncQuestionMetadata)
+async function viewQuestionImages(ids: string[]) { const images = await openQuestionImages(ids); if (images.length) viewSourceImages(images, 0) }
 const showHistory = ref(false)
 const showMemories = ref(false)
 const confirmingClear = ref(false)
@@ -200,7 +210,7 @@ const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(nul
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
 const viewingImage = ref(false), viewedImages = ref<string[]>([]), viewedImageIndex = ref(0)
-watch(() => props.sessionKey, () => { viewingImage.value = false; viewedImages.value = [] })
+watch(() => [props.sessionKey, conversationId.value], () => { viewingImage.value = false; viewedImages.value = [] })
 const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
 const frameHeight = computed(() => viewport.value?.height ?? windowHeight.value)
 // Follow the visual viewport so the composer stays above the on-screen keyboard.
@@ -356,6 +366,7 @@ onUnmounted(() => {
 .tutor-typing i:nth-child(2) { animation-delay: .15s; }
 .tutor-typing i:nth-child(3) { animation-delay: .3s; }
 .tutor-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -10px; }
+.tutor-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tutor-error { flex-basis: 100%; color: var(--color-accent-red); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .tutor-retry { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-full); background: transparent; color: var(--color-text-primary); font: inherit; font-size: 13px; cursor: pointer; }
 .tutor-retry:hover { background: var(--color-surface-subtle); }

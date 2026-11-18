@@ -39,6 +39,10 @@ Retired plan cards and VocabularyPlan homework rendering/enrichment are removed.
 
 The [mistake tutoring contract](../../docs/modules/AiTutor/LearningTools.md) adds typed `mistake:<UUID>` source buttons to assistant answers. Opening a source rechecks the currently selected student and uses the existing read-only mistake drawer. Other model links remain plain text; source reads and late responses are cleared on student/account change, logout, close and unmount.
 
+## Conversation-backed question records
+
+With default-off Emenda collection enabled, Tutor answers remain streaming while question metadata and bounded operation-status reads update independently. Complete question crops open through the selected-student BFF asset route. Mistake cards/details display plain-text question statements, actual student attempts, evidence and model reference explanations; automatic items are labeled separately from teacher-confirmed items. Text-only questions need no synthetic image. Student/account changes and unmount cancel pending metadata/asset reads. Existing multi-image attachment and batch reupload behavior is unchanged.
+
 ## Teacher reminder links
 
 A teacher reminder ([催一下](../../../teacher_portal/docs/modules/StudentNudge.md)) links to

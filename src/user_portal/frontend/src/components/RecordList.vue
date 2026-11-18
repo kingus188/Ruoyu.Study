@@ -637,7 +637,7 @@ const loadMistakeRecords = async () => {
     recordList.value = (result.data || []).map((item: RecordItem) => ({
       ...item,
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
-      imageCount: item.thumbnailUrls?.length || 1,
+      imageCount: item.thumbnailUrls?.length ?? (item.imageUrl ? 1 : 0),
       subject: item.subjectName || item.subject,
       description: item.description || null,
       grade: item.gradeName || item.grade,

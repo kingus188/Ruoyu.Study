@@ -42,6 +42,7 @@ public sealed class AiTutorLearningLeases
         internal DateTimeOffset Expires { get; }
         internal CancellationToken Cancellation { get; }
         internal int Calls;
+        internal Dictionary<string, Task<object>> Saves { get; } = new(StringComparer.Ordinal);
 
         internal Lease(string token, string studentId, ClaimsPrincipal user,
             DateTimeOffset expires, CancellationToken cancellation, Action close)

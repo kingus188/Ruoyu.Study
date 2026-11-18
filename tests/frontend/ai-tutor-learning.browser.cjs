@@ -1,18 +1,32 @@
 // Controlled browser acceptance against the real production build; no real account or model.
 const assert = require('node:assert/strict')
 const http = require('node:http'), fs = require('node:fs/promises'), path = require('node:path')
-const { chromium } = require('playwright')
+const serveOnly = process.argv.includes('--serve')
+const chromium = serveOnly ? null : require('playwright').chromium
 const dist = path.resolve(__dirname, '../../src/user_portal/frontend/dist')
 const student = { id: '11111111-1111-4111-8111-111111111111', name: '验收学生', isDefault: true }
 const userInfo = { userId: 'fixture-account', username: 'fixture-account' }
 const id = '22222222-2222-4222-8222-222222222222', executionId = '33333333-3333-4333-8333-333333333333'
 let sourceStatus = 200, sourceReads = 0, browser, checks = 0
 const errors = [], chatRequests = []
+const operationId = '44444444-4444-4444-8444-444444444444', assetId = '55555555-5555-4555-8555-555555555555'
+let savedMessages = []
+let conversationImages = false, failFollowup = false, imageReads = 0
+const imageEvidence = []
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
 const question = '两张照片是同一道题，请一起看。'
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')
   const json = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
+  if (url.pathname === '/__control' && req.method === 'POST') {
+    const parts = []; for await (const part of req) parts.push(part)
+    const input = JSON.parse(Buffer.concat(parts).toString('utf8'))
+    if (typeof input.conversationImages === 'boolean') conversationImages = input.conversationImages
+    if (typeof input.failFollowup === 'boolean') failFollowup = input.failFollowup
+    if (Number.isInteger(input.sourceStatus)) sourceStatus = input.sourceStatus
+    return json({ conversationImages, failFollowup, sourceStatus })
+  }
+  if (url.pathname === '/__evidence') return json({ imageReads, imageEvidence, chats: chatRequests.length })
   if (url.pathname.startsWith('/api/')) {
     if (url.pathname === '/api/auth/me') return json({ success: true, userInfo, students: [student], hasStudent: true })
     if (url.pathname === '/api/auth/check-teacher') return json({ isTeacher: false })
@@ -23,16 +37,29 @@ const server = http.createServer(async (req, res) => {
       for await (const part of req) parts.push(part)
       const body = JSON.parse(Buffer.concat(parts).toString('utf8'))
       chatRequests.push(body)
+      if (failFollowup && body.conversationId) { res.statusCode = 503; return json({ error: "Controlled follow-up failure" }) }
       const answer = body.turnSize === 2 ? '把两张照片的条件合起来即可解题。' : `请先尝试这道题。[查看错题来源](mistake:${id})`
-      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': id, 'X-Execution-Id': executionId })
+      savedMessages = [...body.messages, { role: 'assistant', content: answer }]
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': id, 'X-Execution-Id': executionId, 'X-Question-Operation': operationId })
       res.end(`event: text\ndata: ${JSON.stringify({ text: answer })}\n\nevent: done\ndata: ${JSON.stringify({ conversationId: id, executionId })}\n\n`)
       return
+    }
+    if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}`) return json({ id, questionOperationId: operationId, messages: savedMessages.map((message, position) => ({ ...message, position, ...(position === 0 ? { meta: { version: 1, status: 'prepared', problems: [{ id, statement: '2 + 2 = ?', assetIds: [assetId], outcome: 'incorrect' }] } } : {}) })) })
+    if (url.pathname === `/api/ai-tutor/tutoring/question-operations/${operationId}`) return json({ status: 'completed', collected: 1, updated: 0 })
+    if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}/assets/${assetId}`) {
+      assert.equal(url.searchParams.get('studentId'), student.id)
+      return json({ id: assetId, image: `data:image/jpeg;base64,${image.toString('base64')}` })
     }
     if (url.pathname === `/api/ai-tutor/tutoring/mistakes/${id}`) {
       sourceReads++
       assert.equal(url.searchParams.get('studentId'), student.id)
       res.statusCode = sourceStatus
-      return json(sourceStatus === 200 ? { id, type: 'mistake', subjectName: '数学', description: '<script>source evidence</script>', createdAt: '2026-11-03T00:00:00Z', imageUrls: [] } : { error: 'PRIVATE-GATEWAY' })
+      return json(sourceStatus === 200 ? { id, type: 'mistake', subjectName: '数学', description: '<script>source evidence</script>', createdAt: '2026-11-03T00:00:00Z', imageUrls: conversationImages ? [`/api/mistake/${id}/images/0?studentId=${student.id}`] : [], questionText: '2 + 2 = ?', studentAnswer: '5', evidence: 'The observed answer was 5.', referenceAnswer: '4', automaticCollection: true } : { error: 'PRIVATE-GATEWAY' })
+    }
+    if (url.pathname === `/api/mistake/${id}/images/0`) {
+      imageReads++; imageEvidence.push({ studentId: url.searchParams.get('studentId'), authenticated: !!req.headers.authorization })
+      if (!req.headers.authorization || url.searchParams.get('studentId') !== student.id) return res.writeHead(403).end()
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }); return res.end(image)
     }
     return json({ success: true, data: [], items: [], total: 0, totalPages: 1 })
   }
@@ -40,11 +67,19 @@ const server = http.createServer(async (req, res) => {
   if (!target.startsWith(dist + path.sep)) return res.writeHead(403).end()
   try {
     res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' })[path.extname(target)] || 'application/octet-stream')
-    res.end(await fs.readFile(target))
+    let bytes = await fs.readFile(target)
+    if (serveOnly && path.extname(target) === '.html') {
+      const token = `fixture.${Buffer.from(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 })).toString('base64')}.fixture`
+      const setup = `<script>localStorage.setItem('authToken',${JSON.stringify(token)});localStorage.setItem('userData',${JSON.stringify(JSON.stringify({ userInfo, students: [student], hasStudent: true }))});</script>`
+      bytes = Buffer.from(bytes.toString('utf8').replace('<head>', '<head>' + setup))
+    }
+    res.end(bytes)
   } catch { res.writeHead(404).end() }
 })
 function check(value, message) { assert.ok(value, message); checks++ }
-;(async () => {
+if (serveOnly) {
+  server.listen(Number(process.env.PORT || 5189), '127.0.0.1', () => console.log(`Conversation fixture: http://127.0.0.1:${server.address().port}/ (synthetic data, production dist)`))
+} else (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
@@ -62,12 +97,18 @@ function check(value, message) { assert.ok(value, message); checks++ }
     await page.locator('[data-tutor-send]').click()
     const source = page.getByRole('button', { name: '查看错题来源', exact: true })
     await source.waitFor()
+    await page.getByText('已收录 1 道错题', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '查看第 1 题', exact: true }).waitFor()
     await page.locator('[data-tutor-send]').waitFor()
     sourceStatus = 200
     await source.focus(); await page.keyboard.press('Enter')
     const drawer = page.locator('.detail-drawer')
     await drawer.waitFor()
     await drawer.getByText('<script>source evidence</script>', { exact: true }).waitFor()
+    await drawer.getByText('2 + 2 = ?', { exact: true }).waitFor()
+    await drawer.getByText('5', { exact: true }).waitFor()
+    check(await drawer.getByText('4', { exact: true }).isVisible(), 'text-only snapshot and reference answer display without a fake image')
+    if (process.env.CONVERSATION_SCREENSHOT) await page.screenshot({ path: process.env.CONVERSATION_SCREENSHOT.replace(/\.png$/, `-${viewport.width}.png`), fullPage: true })
     check(await drawer.evaluate(el => {
       const bounds = el.getBoundingClientRect(), hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
       return el.contains(hit)

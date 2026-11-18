@@ -45,7 +45,7 @@ public sealed class AiTutorLearningTests
         return request;
     }
     private static void List(AiTutorFactory f, MistakeItemPageResult value)
-        => f.Mistakes.Setup(m => m.GetMistakeItemListAsync(Student, It.IsAny<int>(), 0, MistakeReviewStatus.Confirmed,
+        => f.Mistakes.Setup(m => m.GetMistakeItemListAsync(Student, It.IsAny<int>(), 0, MistakeReviewStatus.LearnerVisible,
             It.IsAny<int>(), 20, It.IsAny<CancellationToken>())).ReturnsAsync(value);
 
     [Fact]
@@ -180,6 +180,14 @@ public sealed class AiTutorLearningTests
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(Mistake());
         using var own = await client.GetAsync(path); Assert.Equal(HttpStatusCode.OK, own.StatusCode);
         Assert.Contains("/api/image?path=", await own.Content.ReadAsStringAsync());
+        var conversation = Mistake();
+        conversation.ConversationSource = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "Retained question" };
+        f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(conversation);
+        using var protectedSource = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, protectedSource.StatusCode);
+        var protectedBody = await protectedSource.Content.ReadAsStringAsync();
+        Assert.Contains($"/api/mistake/{Item}/images/0?studentId={Student}", protectedBody);
+        Assert.DoesNotContain("/api/image?path=", protectedBody);
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(Mistake("other"));
         using var foreign = await client.GetAsync(path); Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
     }
@@ -190,7 +198,7 @@ public sealed class AiTutorLearningTests
         using var f = Factory(); using var client = f.CreateClient(); string? token = null;
         var login = AiTutorFactory.Token();
         List(f, new MistakeItemPageResult());
-        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(Student, 0, 0, MistakeReviewStatus.Confirmed, 1, 20, It.IsAny<CancellationToken>()))
+        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(Student, 0, 0, MistakeReviewStatus.LearnerVisible, 1, 20, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MistakeItemPageResult());
         f.Handler.Respond = async (request, ct) =>
         {

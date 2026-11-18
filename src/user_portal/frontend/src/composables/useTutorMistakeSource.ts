@@ -23,9 +23,18 @@ export function useTutorMistakeSource(sessionKey: Ref<string | null>, studentId:
       if (!current()) return
       if (item?.id?.toLowerCase() !== id.toLowerCase() || typeof item.createdAt !== 'string' || typeof item.description !== 'string'
         || typeof item.subjectName !== 'string' || !Array.isArray(item.imageUrls)
-        || !item.imageUrls.every((url: unknown) => typeof url === 'string' && url.startsWith('/api/image?path='))) throw new Error('错题来源返回了无法读取的数据。')
+        || !item.imageUrls.every((url: unknown) => {
+          if (typeof url !== 'string') return false
+          const prefix = `/api/mistake/${id}/images/`, suffix = `?studentId=${encodeURIComponent(student)}`
+          return url.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase() && url.endsWith(suffix) && /^\d{1,3}$/.test(url.slice(prefix.length, -suffix.length))
+        })) throw new Error('错题来源返回了无法读取的数据。')
       record.value = { id: item.id, type: 'mistake', status: 'confirmed', subject: item.subjectName, createdAt: item.createdAt,
-        description: item.description, imageCount: item.imageUrls.length, imageUrls: item.imageUrls }
+        description: item.description, imageCount: item.imageUrls.length, imageUrls: item.imageUrls,
+        questionText: typeof item.questionText === 'string' ? item.questionText : undefined,
+        studentAnswer: typeof item.studentAnswer === 'string' ? item.studentAnswer : undefined,
+        evidence: typeof item.evidence === 'string' ? item.evidence : undefined,
+        referenceAnswer: typeof item.referenceAnswer === 'string' ? item.referenceAnswer : undefined,
+        automaticCollection: item.automaticCollection === true }
     } catch (failure) {
       if (current()) { visible.value = false; error.value = failure instanceof Error ? failure.message : '错题来源暂时无法读取，请重试。' }
     } finally { if (current()) loading.value = false }
