@@ -31,6 +31,22 @@
 | `check-images` 的 `imageHashes` 为空 | 400 "缺少图片哈希" |
 | `check-images` 调用 Student 抛出异常 | 502，无响应体 |
 
+## Reupload selection
+
+The failed-record reupload dialog accepts up to nine nonempty images in one
+selection, with the existing 15 MiB per-image limit. Each file is staged through
+`upload-part` in selection order, then all returned part IDs are committed in
+one `upload` request. A staging failure never commits a partial batch. While
+uploading, duplicate submissions are blocked and the dialog shows its uploading
+state. A student change prevents remaining staging and final commit for the old
+selection. The existing Student staging cleanup lifecycle also owns uncommitted
+parts; the frontend does not retry or delete them automatically.
+
+The regression coverage executes the actual record-list component in
+`tests/frontend/pending-returned-records.test.cjs`, including ordered multi-file
+commit, staging failure, count validation, duplicate submission and student
+switching.
+
 ## 实现与依赖
 
 - 控制器：`src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/ImageUploadController.cs`；User Portal 通过 `ProjectReference` 加载，在 `src/user_portal/backend/WebApi/Program.cs` 注册所需的 Student HTTP Client、`AddMemoryCache` 和 `FormOptions`。

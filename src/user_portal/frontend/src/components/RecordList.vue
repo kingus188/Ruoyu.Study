@@ -158,6 +158,8 @@
       description="选择新图片替换当前记录，状态将重置为「处理中」"
       icon="info"
       confirm-text="选择图片"
+      :confirm-disabled="isReuploading"
+      confirm-loading-text="上传中..."
       confirm-btn-class="primary"
       dialog-class="reupload-dialog"
       @confirm="triggerReuploadFileSelect"
@@ -168,6 +170,8 @@
           ref="reuploadInputRef"
           type="file"
           accept="image/*"
+          multiple
+          :disabled="isReuploading"
           class="file-input"
           @change="handleReuploadFileChange"
         />
@@ -310,6 +314,7 @@ const previewImageIndex = ref(0)
 const showReuploadDialog = ref(false)
 const reuploadTarget = ref<RecordItem | null>(null)
 const reuploadInputRef = ref<HTMLInputElement | null>(null)
+const isReuploading = ref(false)
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 
 const sliderStyle = ref<Record<string, string>>({})
@@ -693,44 +698,60 @@ const handleReupload = (item: RecordItem) => {
 }
 
 const cancelReupload = () => {
+  if (isReuploading.value) return
   showReuploadDialog.value = false
   reuploadTarget.value = null
 }
 
 const triggerReuploadFileSelect = () => {
+  if (isReuploading.value) return
   reuploadInputRef.value?.click()
 }
 
 const handleReuploadFileChange = async (e: Event) => {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file || !reuploadTarget.value) return
+  const control = e.target as HTMLInputElement
+  const files = Array.from(control.files || [])
+  control.value = ''
+  if (!files.length || !reuploadTarget.value || isReuploading.value) return
+  if (files.length > 9) { showToast('每次最多上传 9 张图片', 'warning', 3000); return }
+  if (files.some(file => !file.type.startsWith('image/') || file.size === 0 || file.size > 15 * 1024 * 1024)) {
+    showToast('请选择非空图片，单张不能超过15MB', 'warning', 3000)
+    return
+  }
+  const targetId = reuploadTarget.value.id
+  const studentId = selectedStudent.value?.id
+  if (!studentId) return
+  const sameStudent = () => isLoggedIn.value && selectedStudent.value?.id === studentId
+  isReuploading.value = true
 
   try {
-    const formData = new FormData()
-    formData.append('image', file)
-
-    const response = await apiFetch(`/api/image/upload-part`, {
-      method: 'POST',
-      body: formData,
-    })
-
-    const partResult = await response.json()
-    if (!partResult.partId) {
-      showToast('图片上传失败', 'warning', 3000)
-      return
+    const partIds: string[] = []
+    for (const file of files) {
+      if (!sameStudent()) return
+      const formData = new FormData()
+      formData.append('image', file)
+      const response = await apiFetch('/api/image/upload-part', { method: 'POST', body: formData })
+      const partResult = await response.json()
+      if (!sameStudent()) return
+      if (!response.ok || !partResult.partId) {
+        showToast('图片上传失败，请重新选择整组图片', 'warning', 3000)
+        return
+      }
+      partIds.push(partResult.partId)
     }
 
     const commitResponse = await apiFetch('/api/image/upload', {
       method: 'POST',
       body: JSON.stringify({
-        studentId: selectedStudent.value?.id || '',
-        partIds: [partResult.partId],
+        studentId,
+        partIds,
       }),
     })
 
     const result = await commitResponse.json()
-    if (result.success) {
-      const idx = recordList.value.findIndex(r => r.id === reuploadTarget.value!.id)
+    if (!sameStudent()) return
+    if (commitResponse.ok && result.success) {
+      const idx = recordList.value.findIndex(r => r.id === targetId)
       if (idx !== -1) {
         recordList.value[idx] = {
           ...recordList.value[idx],
@@ -743,12 +764,14 @@ const handleReuploadFileChange = async (e: Event) => {
       showToast(result.message || '重新上传失败', 'warning', 3000)
     }
   } catch (error) {
-    showToast('重新上传失败，请稍后重试', 'warning', 3000)
+    if (sameStudent()) showToast('重新上传失败，请稍后重试', 'warning', 3000)
+  } finally {
+    isReuploading.value = false
+    if (reuploadTarget.value?.id === targetId) {
+      showReuploadDialog.value = false
+      reuploadTarget.value = null
+    }
   }
-
-  showReuploadDialog.value = false
-  reuploadTarget.value = null
-  ;(e.target as HTMLInputElement).value = ''
 }
 
 const openImageViewer = async (item: RecordItem) => {

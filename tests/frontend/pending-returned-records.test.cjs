@@ -33,7 +33,8 @@ const portals = {
 }
 
 function harness(portal) {
-  const storage = new Map(), cache = new Map(), checked = []
+  const storage = new Map(), cache = new Map(), checked = [], uploads = [], toasts = []
+  let upload = (url) => url.endsWith('upload-part') ? json({ partId: `part${uploads.length}` }) : json({ success: true })
   let batch = body => json({ success: true, data: body.ids.map(id => id === 'record-consumed' ? { id, exists: false, status: null } : { id, exists: true, status: current[id] ?? listed.find(r => r.id === id).status }) })
   const scope = vue.effectScope()
   const context = vm.createContext({ Response, AbortController, Error, FormData, URLSearchParams, atob, console,
@@ -41,6 +42,7 @@ function harness(portal) {
     window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { addEventListener: () => {}, removeEventListener: () => {} },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     fetch: async (url, init = {}) => {
+      if (url.startsWith('/api/image/upload')) { uploads.push({ url, body: init.body }); return upload(url, init) }
       if (url.includes('check-teacher')) return json({ isTeacher: false })
       if (url.includes('/api/pending/list')) return json({ success: true, data: listed.map(r => ({ ...r })), total: listed.length, totalPages: 1 })
       if (url.includes('/api/pending/batch-status')) { const body = JSON.parse(init.body); checked.push(body.ids); return batch(body) }
@@ -57,7 +59,7 @@ function harness(portal) {
       if (name.endsWith('/useEnumOptions')) return { useEnumOptions: () => ({ enumOptions: vue.ref({ subjects: [] }), loadEnumOptions: async () => {} }) }
       if (name.endsWith('/useReanalyzePolling')) return { useReanalyzePolling: () => ({ onJobDone: () => () => {}, loadActiveOnMount: async () => {} }) }
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
-      if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
+      if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
@@ -76,9 +78,59 @@ function harness(portal) {
     const props = vue.reactive({ category: portals[portal].category, embedded: true })
     return scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit: () => {} }))
   }
-  return { auth, checked, records, setBatch: fn => { batch = fn }, stop: () => scope.stop(),
+  return { auth, checked, records, uploads, toasts, setUpload: fn => { upload = fn }, setBatch: fn => { batch = fn }, stop: () => scope.stop(),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
+
+test('student reupload stages all selected images and commits one complete batch', async () => {
+  const h = harness('user')
+  try {
+    await h.login(); const ui = h.records(); await ui.loadPendingRecords()
+    ui.handleReupload(ui.recordList.value[0])
+    const files = [new File(['a'], 'a.png', { type: 'image/png' }), new File(['b'], 'b.png', { type: 'image/png' })]
+    const control = { files, value: 'selected' }
+    await ui.handleReuploadFileChange({ target: control })
+    assert.equal(control.value, '')
+    assert.deepEqual(h.uploads.slice(0, 2).map(call => call.body.get('image').name), ['a.png', 'b.png'])
+    assert.deepEqual(JSON.parse(h.uploads[2].body), { studentId: 'fixture-student', partIds: ['part1', 'part2'] })
+    assert.equal(h.uploads.length, 3); assert.equal(ui.isReuploading.value, false)
+    assert.match(h.toasts.at(-1)[0], /成功/)
+  } finally { h.stop() }
+})
+
+test('student reupload never commits an incomplete or invalid batch', async () => {
+  const h = harness('user')
+  try {
+    await h.login(); const ui = h.records(); await ui.loadPendingRecords()
+    const target = ui.recordList.value[0]
+    const file = new File(['a'], 'a.png', { type: 'image/png' })
+    ui.handleReupload(target)
+    await ui.handleReuploadFileChange({ target: { files: Array(10).fill(file), value: '' } })
+    assert.equal(h.uploads.length, 0)
+    h.setUpload(() => h.uploads.length === 1 ? json({ partId: 'first' }) : json({ message: 'failed' }, 500))
+    await ui.handleReuploadFileChange({ target: { files: [file, file], value: '' } })
+    assert.equal(h.uploads.length, 2); assert.ok(h.uploads.every(call => call.url.endsWith('upload-part')))
+    assert.equal(ui.isReuploading.value, false); assert.match(h.toasts.at(-1)[0], /失败/)
+  } finally { h.stop() }
+})
+
+test('student reupload blocks duplicate submission and stops after a student switch', async () => {
+  const h = harness('user')
+  try {
+    await h.login(); const ui = h.records(); await ui.loadPendingRecords()
+    ui.handleReupload(ui.recordList.value[0])
+    let finish
+    h.setUpload(() => new Promise(resolve => { finish = resolve }))
+    const event = { target: { files: [new File(['a'], 'a.png', { type: 'image/png' })], value: '' } }
+    const pending = ui.handleReuploadFileChange(event)
+    assert.equal(ui.isReuploading.value, true)
+    await ui.handleReuploadFileChange(event); assert.equal(h.uploads.length, 1)
+    h.auth.selectedStudent.value = { id: 'another-student', name: 'Other' }
+    finish(json({ partId: 'late' })); await pending
+    assert.equal(h.uploads.length, 1); assert.equal(ui.isReuploading.value, false)
+    assert.equal(h.toasts.length, 0)
+  } finally { h.stop() }
+})
 
 for (const portal of Object.keys(portals)) {
   test(`${portal}: the stale-record check keeps returned and awaiting-teacher records and removes only deleted ones`, async () => {
