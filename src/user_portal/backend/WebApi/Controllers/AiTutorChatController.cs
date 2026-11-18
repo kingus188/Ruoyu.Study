@@ -16,6 +16,9 @@ public sealed class AiTutorChatController(AiTutorChatClient client, AiTutorState
     [HttpGet("conversations")]
     public Task<IActionResult> ConversationsAsync() => state.ExecuteAsync(HttpContext, "conversations");
 
+    [HttpDelete("conversations")]
+    public Task<IActionResult> ClearConversationsAsync() => state.ClearConversationsAsync(HttpContext);
+
     [HttpGet("conversations/{id:guid}")]
     public Task<IActionResult> ConversationAsync(Guid id) => state.ExecuteAsync(HttpContext, "conversations", id);
 

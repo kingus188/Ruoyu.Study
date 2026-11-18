@@ -86,6 +86,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   const busy = ref(false), draft = ref(''), messages = ref<TutorMessage[]>([]), history = ref<TutorTurn[]>([])
   const previews = ref<TutorPreview[]>([]), error = ref(''), announcement = ref('')
   const memoryNotice = ref('')
+  const clearingHistory = ref(false)
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
   const elapsedSeconds = ref(0)
   const conversationId = ref<string | null>(null), execution = ref<TutorExecution | null>(null), conversations = ref<TutorConversation[]>([])
@@ -160,14 +161,17 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       }).catch(failure => { if (sessionKey.value === owner && ownGeneration === generation && available.value) error.value = (failure as Error).message })
     }
   }
-  function reset() {
+  function reset(preserveInput = false) {
     const operation = active
     active = undefined; generation++; busy.value = false
-    draft.value = ''; messages.value = []; history.value = []; error.value = ''; announcement.value = ''; phase.value = 'idle'; retryInput.value = null; elapsedSeconds.value = 0
+    if (!preserveInput) draft.value = ''
+    messages.value = []; history.value = []; error.value = ''; announcement.value = ''; phase.value = 'idle'; retryInput.value = null; elapsedSeconds.value = 0
     conversationId.value = null; execution.value = null
     memoryNotice.value = ''
     historyReady.value = true
-    releasePreview(); cancel(operation)
+    clearingHistory.value = false
+    if (!preserveInput) releasePreview()
+    cancel(operation)
   }
   function operation(): Operation {
     const value = { generation, owner: sessionKey.value, controller: new AbortController() }
@@ -336,6 +340,34 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     } catch (failure) { if (current(own)) error.value = (failure as Error).message }
     finally { if (current(own)) { active = undefined; busy.value = false } }
   }
+  async function clearHistory() {
+    if (!studentId || !available.value || busy.value) return false
+    if (execution.value?.status === 'running') { error.value = '仍有回答正在生成，请先停止再清除。'; return false }
+    const own = operation()
+    clearingHistory.value = true
+    try {
+      const response = await apiFetch(endpoint('conversations'), { method: 'DELETE', headers: { Accept: 'application/json' }, signal: own.controller.signal })
+      if (!current(own)) return false
+      if (!response.ok) {
+        error.value = response.status === 409 ? '仍有回答正在生成，请先停止再清除。'
+          : response.status === 401 ? responseError(401) : '清除结果未确认，请刷新对话历史后核对。'
+        return false
+      }
+      if (!utf8Media(response, 'application/json')) throw new Error(unreadable)
+      const result = await response.json()
+      if (!current(own)) return false
+      if (!Number.isSafeInteger(result?.deletedCount) || result.deletedCount < 0) throw new Error(unreadable)
+      reset(true)
+      conversations.value = []
+      announcement.value = '对话历史已清除。'
+      return true
+    } catch {
+      if (current(own)) error.value = '清除结果未确认，请刷新对话历史后核对。'
+      return false
+    } finally {
+      if (current(own)) { active = undefined; busy.value = false; clearingHistory.value = false }
+    }
+  }
   async function loadConversation(id: string, preserveInput = false) {
     if (!studentId || !available.value || busy.value || !uuid(id)) return
     if (!preserveInput) reset()
@@ -369,5 +401,5 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   watch(sessionKey, () => { reset(); conversations.value = [] }, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
   return { busy, draft, messages, history, previews, error, memoryNotice, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
-    reset, stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, refreshHistory, loadConversation, refreshExecution }
+    reset, stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution }
 }
