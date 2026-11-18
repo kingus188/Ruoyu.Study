@@ -19,12 +19,12 @@ const attachments = [
 const rows = [
   { title: '分数加减练习：完成课本第 26 页并写出每一步计算过程', attachments, assignmentInstructions: '完成第 1—5 题，写出计算过程。\n遇到困难可以先查看附件和相关链接。', maxScore: 120 },
   { title: '阅读理解', status: 3, gradingType: 'Percentage', detail: { imagePaths: ['fixture/submission.svg'], gradeValue: 0, reviewComments: '请订正第 1 题。' } },
-  { title: '朗读反馈', status: 3, gradingType: 'CommentOnly', attachments: [attachments[3]], detail: { imagePaths: [], reviewComments: '停顿自然，继续保持。' } },
+  { title: '朗读反馈', status: 3, gradingType: 'CommentOnly', attachments: [attachments[3]], detail: { imagePaths: [], submittedAt: '2026-11-17T16:15:00Z', reviewComments: '停顿自然，继续保持。' } },
   { title: '历史作业', gradingType: null, maxScore: null, attachments: null, detail: { imagePaths: [], assignmentInstructions: '旧版要求仍然显示。' } },
   { title: '图片已满的作业', status: 3, detail: { imagePaths: Array.from({ length: 30 }, (_, n) => `fixture/submitted-${n}.svg`), gradeValue: null } },
   { title: '每日练字', homeworkType: 'PeriodicCheckIn', attachments, assignmentInstructions: '每天完成一页练习。' },
   { title: '今日朗读', homeworkType: 'PeriodicCheckIn', attachments: [attachments[3]], checkedToday: true },
-  { title: '已提交练习', status: 2, attachments: [attachments[0]], detail: { imagePaths: ['fixture/submission.svg'], comments: '旧版提交备注。' } },
+  { title: '分数加减法练习', status: 2, deadline: '2026-11-18T12:00:00Z', assignmentInstructions: '完成课本第 26 页的分数加减题，并写出计算过程。', detail: { imagePaths: ['fixture/submission.svg'], submittedAt: '2026-11-18T07:24:36Z', comments: '计算过程已写在练习纸上。' } },
 ].map((row, index) => ({
   id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`, studentId: 'fixture-student',
   subject: 2, homeworkType: 'Normal', status: 1, gradingType: 'Points', maxScore: 100,
@@ -85,7 +85,7 @@ async function scenario(browser, base, engine, viewport) {
     await page.getByLabel('账号', {exact:true}).fill('fixture-account')
     await page.getByLabel('密码', {exact:true}).fill('fixture-password')
     await page.locator('button[type=submit]').click()
-    await page.getByRole('button', {name:'作业',exact:true}).first().click()
+    await page.getByRole('button').filter({ has: page.getByText('作业', { exact: true }) }).first().click()
     await page.locator('.homework-card').first().waitFor()
     await page.evaluate(() => document.fonts.ready)
     await snapshot('list')
@@ -103,6 +103,11 @@ async function scenario(browser, base, engine, viewport) {
       }
       assert.equal(await drawer.getByRole('heading', {name:'批阅方式',exact:true}).count(), 0, 'grading no longer occupies a separate section')
       assert(!(await drawer.innerText()).includes('作业附件'))
+      const submissionTime = drawer.locator('.submission-time time')
+      if (row.detail?.submittedAt) {
+        assert.equal(await submissionTime.getAttribute('datetime'), row.detail.submittedAt)
+        assert.equal(await submissionTime.innerText(), index === 2 ? '2026年11月18日 00:15' : '2026年11月18日 15:24')
+      } else assert.equal(await submissionTime.count(), 0)
       if (row.homeworkType === 'Normal') {
         assert.equal(await drawer.locator('.grading-badge').innerText(), expectedBadge)
         assert((await drawer.locator('.grading-badge').boundingBox()).height <= 28, 'grading stays a compact badge')
@@ -156,7 +161,10 @@ async function scenario(browser, base, engine, viewport) {
         await page.locator('.image-preview-overlay').waitFor({state:'hidden'})
       }
       if (index === 5) { await drawer.locator('.drawer-body').evaluate(el => { el.scrollTop = el.scrollHeight }); await snapshot('checkin') }
-      if (index === 7) assert((await drawer.locator('.submitted-comments').innerText()).includes('旧版提交备注'))
+      if (index === 7) {
+        assert.equal(await drawer.locator('.submitted-comments').innerText(), row.detail.comments)
+        await snapshot('submission')
+      }
       await drawer.getByRole('button', {name:'关闭作业详情',exact:true}).click(); await drawer.waitFor({state:'hidden'})
     }
     console.log(`PASS ${engine} ${viewport.width}x${viewport.height}: compact grading, image/link sections, previews, fixed actions, legacy data, review results and check-ins`)

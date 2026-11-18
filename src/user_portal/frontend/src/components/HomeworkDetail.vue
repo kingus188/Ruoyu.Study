@@ -37,8 +37,11 @@
       <HomeworkAttachments :attachments="homework.attachments" />
 
       <!-- Submitted content -->
-      <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
+      <div v-if="homework.detail && (submittedTime || homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="section-heading">我的提交<span v-if="homework.detail.imagePaths?.length" class="section-count">{{ normalImageCount }} 张</span></h3>
+        <p v-if="submittedTime" class="submission-time">
+          提交时间 <time :datetime="homework.detail.submittedAt">{{ submittedTime }}</time>
+        </p>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
           <HomeworkAnnotationThumbnail
             v-for="(path, idx) in homework.detail.imagePaths"
@@ -209,6 +212,15 @@ const SUBJECT_NAMES: Record<number, string> = {
 const MAX_TOTAL_IMAGE_COUNT = 30
 const subjectName = computed(() => homework.value ? SUBJECT_NAMES[homework.value.subject] || '' : '')
 const normalImageCount = computed(() => new Set(homework.value?.detail?.imagePaths ?? []).size)
+const submittedTime = computed(() => {
+  const value = homework.value?.detail?.submittedAt
+  if (!value || homework.value?.status === 1) return ''
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return ''
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  })
+})
 const assignmentInstructions = computed(() =>
   homework.value?.assignmentInstructions || homework.value?.detail?.assignmentInstructions || ''
 )
@@ -485,6 +497,20 @@ watch(() => props.homeworkId, (val) => {
   font-size: 12px;
   font-weight: 400;
   color: var(--color-text-muted);
+}
+
+.submission-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.submission-time time {
+  font-variant-numeric: tabular-nums;
 }
 
 .image-grid {
