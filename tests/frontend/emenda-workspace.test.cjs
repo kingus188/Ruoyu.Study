@@ -38,9 +38,11 @@ function routes(url, options, state = {}) {
   return ok(state.job || job())
 }
 
-test('disabled discovery hides the component and never reads business data', async () => {
+test('disabled extraction shows learner unavailability without offering whole-image fallback', async () => {
   const p = page(() => ok({ enabled: false, canUpload: false, canReview: false }))
-  await flush(); assert.equal(p.ui.visible.value, false); assert.equal(p.calls.length, 1); assert.doesNotMatch(await p.html(), /多图识题|新识题审核/)
+  await flush(); assert.equal(p.ui.visible.value, false); assert.equal(p.calls.length, 1)
+  assert.match(await p.html(), /拆题服务暂不可用/)
+  assert.doesNotMatch(await p.html(), /type="file"|提交识题/)
   await p.ui.loadJobs(); await p.ui.upload(); assert.equal(p.calls.length, 1); p.dispose()
 })
 

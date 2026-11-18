@@ -148,6 +148,21 @@ SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidenti
 
 The deployment script starts Emenda Standalone and configures the `EMENDA_API_KEY` caller credential. It passes the key to each Portal as `MISTAKE_API_KEY`, which the Portal sends to Emenda as `X-Emenda-Api-Key`. The Portal authorizes the end user or administrator at its own request boundary. Set `MistakeService:Url` to the Emenda origin in Consul. See [ADR-0031](../adr/0031-retire-mistake-to-emenda.md).
 
+Student upload compatibility requires explicit `Mistake__Student__Enabled=true`,
+`Mistake__Workers__UploadPollingWorker__Enabled=true` and a reachable `StudentService__Url`
+on the Emenda container; Standalone disables this consumer by default. Keep the existing
+Student service-authentication policy and provide its signing material when required.
+Inject a working `VlAnalyzer__ApiKey`, `VlAnalyzer__BaseUrl` and `VlAnalyzer__Model` from
+protected deployment configuration. An empty key skips AI analysis rather than proving
+recognition works. Use the same source-image bucket as Student for this legacy pipeline.
+The separate `EmendaService` extraction configuration does not consume Student records.
+
+After deployment, verify the worker startup log and process an existing upload through
+real VL analysis, mistake creation, image migration and the Student removal receipt.
+`/health/ready` alone is insufficient: a healthy Standalone instance with no polling
+worker leaves Student uploads in `Processing`, which the UI labels as AI recognition.
+
+
 ## 测试环境作业图片存储
 
 测试环境 Student API 与 Emenda（原 Mistake 面）从各自配置读取 SeaweedFS 的实际测试凭据；`Oss:PublicBaseUrl` 应使用浏览器可访问的 `http://127.0.0.1:8001/oss`。User Portal 的 `/oss/` 反向代理必须保留请求 Host 中的端口，否则带签名的图片 URL 会因签名校验失败返回 403。SeaweedFS 测试身份还需要对 `ruoyu-study` 具备建桶所需的 Admin 权限。

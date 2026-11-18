@@ -4,9 +4,9 @@ Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
 windows on a separate line. Teacher edits refresh that timestamp without changing
 original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).
 
-## Independent Emenda workspace
+## Default worksheet extraction
 
-The existing Mistakes page retains its original upload, processing and confirmed-mistake flows. A separate shared `@shared/components/data/EmendaWorkspace.vue` section discovers `/api/emenda/options` and is absent when disabled. Its tasks, item identities, counts and corrections are not mixed into the original Mistake archive. The component receives the selected student, the Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
+The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays retained per-question crops and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. Existing Student upload records and the original confirmed archive remain readable below as historical records; their identities and counts stay separate. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
 
 Students submit 1–9 ordered JPEG/PNG files (up to 15 MiB each). Multipart requests leave `Content-Type` to the browser. A manually repeated unchanged upload retains its source key; changing/removing files creates a new key. HTTP 202 means admission only, not successful recognition or correction. Task pages are bounded to 100; selected queued/running tasks use read-only four-second polling for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
 

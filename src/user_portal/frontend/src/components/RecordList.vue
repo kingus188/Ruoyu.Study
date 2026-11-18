@@ -69,7 +69,7 @@
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <p v-if="props.compactEmpty && recordList.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
-          {{ isLoading ? '正在读取处理进度…' : '暂无处理中的图片，上传后会显示在这里。' }}
+          {{ isLoading ? '正在读取历史上传…' : '暂无历史上传记录。' }}
         </p>
         <div v-else-if="isLoading" key="loading">
           <SkeletonCard :count="3" />

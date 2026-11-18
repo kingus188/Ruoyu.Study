@@ -2,9 +2,9 @@
 
 ## Boundary
 
-This adapter adds an independently configured Emenda workflow to the existing portals. It does not replace `MistakeService:Url`, migrate existing mistakes, change Student upload retention, or send new records into the old service. The learner owns authorization through Account Mapping; teachers and assistants additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and the generated mistake/review/practice history.
+This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers and assistants additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and generated mistake/review/practice history.
 
-The new workspace remains separate from the existing upload and mistake archive. An extraction returns `202` when accepted, not when recognition or mistake creation succeeds. Correct/unknown questions remain visible without inventing a mistake. Only source-backed incorrect questions have generated item IDs. Printed `questionNumber` is optional and not unique; UUIDs identify questions, and the regions/images arrays define part order.
+Historical Student uploads and the original confirmed archive remain readable separately. An extraction returns `202` when accepted, not when recognition or mistake creation succeeds. Correct/unknown questions remain visible without inventing a mistake. Only source-backed incorrect questions have generated item IDs. Printed `questionNumber` is optional and not unique; UUIDs identify questions, and regions/images arrays define part order.
 
 ## Configuration and deployment
 
@@ -49,7 +49,7 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 ## UI and isolation
 
-The shared `EmendaWorkspace` is mounted in the learner's mistakes page and the teacher/assistant review pages without replacing existing lists. The learner can submit ordered photos, inspect status and correct/incorrect/unknown groups, open ordered crop images and retained versions, explicitly retry a failed job, and record a text correction after teacher confirmation. Staff review the linked student's authorized-subject questions, inspect current mistake/practice state and explicitly confirm or reject.
+The shared `EmendaWorkspace` is the first section of the learner's mistakes page and staff review pages. The learner can submit ordered photos, inspect status and correct/incorrect/unknown groups, open ordered crop images and retained versions, explicitly retry a failed job, and record a text correction after teacher confirmation. Staff review the linked student's authorized-subject questions, inspect current mistake/practice state and explicitly confirm or reject. Original lists remain below for historical records, not as a competing default upload.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. An unchanged upload retry reuses its original key and frozen photos; different content requires a new key. Service secrets stay server-side. Model text and labels render as plain text.
 
