@@ -3,7 +3,7 @@
 > **共享库文档引用**
 >
 > 以下端点的端点清单、DTO、设计、UT 策略由共享库提供，单一事实源位于 [common BFF 共享库文档](../../../ruoyu.common/docs/bff-shared/README.md)：
-> - 图片上传 `POST /api/image/upload-part` / `POST /api/image/upload` / `POST /api/image/check-images` → [MistakeUploadBff.Shared](../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)
+> - Worksheet photos and homework attachment staging → [Student image uploads](Image/ImageUpload.md)
 > - 图片代理 `GET /api/image` → [MistakeUploadBff.Shared](../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 GetImage 端点）
 > - 上传记录管理 `/api/upload-record/*` / `/api/pending/*` → [MistakeUploadBff.Shared](../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)
 > - 设置默认学生 `POST /api/student/set-default` → [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)

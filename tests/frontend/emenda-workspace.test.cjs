@@ -77,22 +77,69 @@ test('source and crop retries stay keyed to the requested source/version/index',
 test('unchanged manual upload retry preserves sourceKey and untouched multipart content type', async () => {
   const p = page((url, options) => options.method === 'POST' ? fail(409) : routes(url, options))
   await flush(); const photos = [new File(['a'], 'second.png', { type: 'image/png' }), new File(['b'], 'first.jpg', { type: 'image/jpeg' })]
-  p.ui.chooseFiles(photos); const key = p.ui.sourceKey.value
+  p.ui.chooseFiles(photos)
   await p.ui.upload(); await p.ui.upload()
   const writes = p.calls.filter(call => call.options.method === 'POST')
-  assert.equal(writes.length, 2); assert.equal(writes[0].options.body.get('sourceKey'), key); assert.equal(writes[1].options.body.get('sourceKey'), key)
+  assert.equal(writes.length, 2); const key = writes[0].options.body.get('sourceKey'); assert.ok(key); assert.equal(writes[1].options.body.get('sourceKey'), key)
   assert.deepEqual(writes[0].options.body.getAll('images').map(file => file.name), ['second.png', 'first.jpg'])
-  assert.equal(writes[0].options.headers, undefined); assert.match(p.ui.error.value, /冲突/)
-  p.ui.chooseFiles([photos[1]]); assert.notEqual(p.ui.sourceKey.value, key); p.dispose()
+  assert.equal(writes[0].options.headers, undefined); assert.match(p.ui.uploadError.value, /冲突/)
+  p.ui.chooseFiles([photos[1]]); await p.ui.upload(); assert.notEqual(p.calls.at(-1).options.body.get('sourceKey'), key); p.dispose()
 })
 
-test('202 admission shows pending recognition rather than mistake or correction success', async () => {
-  const j = job({ status: 'Queued', version: 0, questions: [], versions: [] })
-  const p = page((url, options) => options.method === 'POST' ? ok(j, {}, 202) : routes(url, options, { job: j }))
-  await flush(); p.ui.chooseFiles([new File(['a'], 'a.png', { type: 'image/png' })]); await p.ui.upload()
-  assert.equal(p.ui.selected.value.status, 'Queued'); assert.match(p.ui.notice.value, /已受理.*等待/); assert.equal(p.ui.questions.value.length, 0)
+test('30 ordered exam photos create one job and an oversized selection preserves the draft', async () => {
+  const response = deferred()
+  const p = page((url, options) => options.method === 'POST' ? response.promise : routes(url, options))
+  await flush()
+  const photos = Array.from({ length: 30 }, (_, i) => new File(['page'], String(i + 1) + '.png', { type: 'image/png' }))
+  p.ui.chooseFiles(photos)
+  p.ui.chooseFiles([...photos, photos[0]])
+  assert.match(p.ui.uploadError.value, /30/)
+  assert.equal(p.ui.files.value.length, 30)
+  const submitting = p.ui.upload()
+  const request = p.calls.at(-1).options
+  request.onUploadProgress(61)
+  assert.equal(p.ui.uploadPercent.value, 61)
+  request.onUploadProgress(100)
+  assert.equal(p.ui.admission.value, null)
+  await p.ui.upload()
+  response.resolve(ok(job(), {}, 202))
+  await submitting
+  assert.equal(p.ui.admission.value.count, 30)
+  const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].url, '/api/emenda/extractions')
+  assert.deepEqual(writes[0].options.body.getAll('images').map(file => file.name), photos.map(file => file.name))
+  p.dispose()
+})
+
+test('one accepted set appears immediately, survives stale reads and advances in place without opening details', async () => {
+  let records = []
+  const firstRefresh = deferred()
+  let reads = 0
+  const p = page((url, options) => {
+    if (options.method === 'POST') return ok(job({ id: 'exam', status: 'Queued' }), {}, 202)
+    if (url.includes('/extractions?')) return ++reads === 2 ? firstRefresh.promise : ok(records)
+    return routes(url, options)
+  })
+  await flush()
+  p.ui.chooseFiles([new File(['a'], 'a.png', { type: 'image/png' })])
+  await p.ui.upload()
+  assert.equal(p.ui.jobs.value.length, 1)
+  assert.equal(p.ui.jobs.value[0].status, 'Queued')
+  assert.equal(p.ui.uploading.value, false)
+  assert.equal(p.ui.selected.value, null)
+  firstRefresh.resolve(ok([])); await flush()
+  assert.equal(p.ui.jobs.value.length, 1)
+  for (const status of ['Running', 'Succeeded']) {
+    records = [job({ id: 'exam', status })]
+    const [timer, callback] = [...p.timers.entries()][0]
+    p.timers.delete(timer); callback(); await flush()
+    assert.equal(p.ui.jobs.value.length, 1)
+    assert.equal(p.ui.jobs.value[0].status, status)
+  }
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
-  assert.equal(p.timers.size, 1); p.dispose(); assert.equal(p.timers.size, 0)
+  assert.equal(p.calls.filter(call => call.url.includes('/exam?')).length, 0)
+  assert.equal(p.timers.size, 0); p.dispose()
 })
 
 test('late discovery JSON and finally cannot overwrite a new student/session', async () => {

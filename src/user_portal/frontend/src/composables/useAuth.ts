@@ -1,3 +1,4 @@
+import type { EmendaRequestInit } from '@shared/types/emenda'
 import { switchPortal } from '@shared/utils/portalSwitch'
 import type { PortalRole } from '@shared/utils/portalAccess'
 import { ref, provide, computed } from 'vue'
@@ -135,6 +136,30 @@ const setDefaultStudent = async (studentId: string | null) => {
   }
 }
 
+// Fetch does not expose upload progress. This transport is used only for worksheet admission.
+function sendWorksheetPhotos(body: FormData, headers: Record<string, string>,
+  signal: AbortSignal | null | undefined, progress: (percent: number) => void): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', '/api/emenda/extractions')
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value)
+    const abort = () => xhr.abort()
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && event.total > 0) progress(Math.floor(100 * event.loaded / event.total))
+    }
+    xhr.onload = () => resolve(new Response(xhr.responseText || null, {
+      status: xhr.status,
+      headers: { 'Content-Type': xhr.getResponseHeader('Content-Type') || 'application/json' },
+    }))
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
+    xhr.onerror = () => reject(new TypeError('Worksheet upload failed'))
+    xhr.onloadend = () => signal?.removeEventListener('abort', abort)
+    signal?.addEventListener('abort', abort, { once: true })
+    xhr.send(body)
+  })
+}
+
 export function useAuth() {
   const login = async (credentials: LoginCredentials, signal?: AbortSignal): Promise<LoginResponse> => {
     const data = await requestLogin<LoginResponse>(credentials, path => `/${path}`, signal)
@@ -203,7 +228,7 @@ export function useAuth() {
   }
 
   // Renews through this Portal's refresh token when needed (ADR-0020).
-  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => sendWithSession({
+  const apiFetch = async (url: string, options: EmendaRequestInit = {}): Promise<Response> => sendWithSession({
     portal: 'student',
     refreshUrl: '/api/auth/refresh',
     token: authToken.value || localStorage.getItem('authToken'),
@@ -221,6 +246,9 @@ export function useAuth() {
       ...(options.headers as Record<string, string> || {}),
     }
     headers['Authorization'] = `Bearer ${token}`
+    if (url === '/api/emenda/extractions' && options.method === 'POST' && options.body instanceof FormData && options.onUploadProgress) {
+      return sendWorksheetPhotos(options.body, headers, options.signal, options.onUploadProgress)
+    }
     if (!(options.body instanceof FormData)) {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
     }

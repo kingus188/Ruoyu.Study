@@ -76,7 +76,7 @@ function collect(node, out = []) {
   out.push(node)
   if (typeof node !== 'object') return out
   if (Array.isArray(node.children) || typeof node.children === 'string') collect(node.children, out)
-  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot(), out)
+  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot({ files: [], busy: false, error: '' }), out)
   return out
 }
 function rendered(render) {
@@ -174,7 +174,7 @@ test('错题 makes extraction the only default upload while retaining legacy rec
     assert.equal(workspace[0].props.fetcher, h.auth.apiFetch)
     const lists = view.named('/RecordList.vue')
     assert.deepEqual(plain(lists.map(list => list.props.category)), ['pending', 'mistake'])
-    const order = ['/EmendaWorkspace.vue', '历史上传', '/RecordList.vue', '历史已确认错题']
+    const order = ['/EmendaWorkspace.vue', '处理中', '/RecordList.vue', '已确认错题']
       .map(marker => view.nodes.findIndex(x => marker.startsWith('/') ? x?.type?.name?.endsWith(marker) : x === marker))
     assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `section order ${order}`)
   } finally { h.stop() }
@@ -233,7 +233,7 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     assert.equal(view.named('/SkeletonCard.vue').length, 0)
     compact.ui.isLoading.value = false
     view = compact.render()
-    assert.match(view.text, /暂无历史上传记录/)
+    assert.match(view.text, /暂无上传记录/)
     assert.equal(view.named('/EmptyState.vue').length, 0)
     assert.doesNotMatch(view.text, /共/)
 
@@ -242,7 +242,7 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     view = compact.render()
     assert.equal(view.named('/UploadRecordCard.vue').length, 1, '处理中 uses the upload record card')
     assert.equal(view.named('/RecordCard.vue').length, 0)
-    assert.doesNotMatch(view.text, /暂无历史上传记录/)
+    assert.doesNotMatch(view.text, /暂无上传记录/)
     assert.doesNotMatch(view.text, /共/, 'the section title carries the count instead of a list row')
     assert.doesNotMatch(view.text, /需要你处理/, 'no attention notice while nothing needs the student')
 
@@ -258,7 +258,21 @@ test('compact 处理中 list shows one quiet line instead of an empty state, and
     const regular = h.records({ category: 'mistake', embedded: true, compactEmpty: false })
     view = regular.render()
     assert.equal(view.named('/EmptyState.vue').length, 1, 'other lists keep their empty state')
-    assert.doesNotMatch(view.text, /暂无历史上传记录/)
+    assert.doesNotMatch(view.text, /暂无上传记录/)
+  } finally { h.stop() }
+})
+
+test('the processing list uses the original card for each extraction and preserves distinct legacy IDs', async () => {
+  const h = harness()
+  try {
+    const job = { id: 'shared-id', createdAt: '2026-11-19T10:00:00Z', status: 'Running', sources: Array(30).fill({}) }
+    const list = h.records({ category: 'pending', embedded: true, compactEmpty: true, extractionJobs: [job] })
+    list.ui.recordList.value = [{ id: job.id, createdAt: '2026-11-18T08:00:00Z', status: 'completed', type: 'upload', imageCount: 1 }]
+    const cards = list.render().named('/UploadRecordCard.vue')
+    assert.deepEqual(plain(cards.map(card => [card.props.record.type, card.props.record.status, card.props.record.imageCount])), [
+      ['extraction', 'processing', 30], ['upload', 'completed', 1],
+    ])
+    assert.notEqual(cards[0].key, cards[1].key)
   } finally { h.stop() }
 })
 

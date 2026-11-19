@@ -1,5 +1,8 @@
 # MistakeUploadBff.Shared — 错题上传共享库
 
+The student Portal excludes the legacy upload commit, append-images and resubmit actions from routing. Student mistake photo submissions use [worksheet extraction](EmendaExtraction.md). Homework and daily check-ins retain upload-part staging. The legacy write routes below apply to staff hosts.
+
+
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/`
 
 引用方：user_portal、teacher_portal、assistant_portal

@@ -137,18 +137,29 @@ public sealed class EmendaHttpClientTests
     [Fact]
     public async Task Upload_SendsTrustedMultipartFieldsWithSafeNames_AndKeepsAdmissionStatus()
     {
-        using var stream = new MemoryStream(Png);
-        var file = new FormFile(stream, 0, Png.Length, "images", "../../private-name.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
-        using var handler = new Handler(request =>
+        var bytes = Enumerable.Range(0, 30).Select(i => (byte)i).ToArray();
+        using var stream = new MemoryStream(bytes);
+        var files = bytes.Select((_, i) => new FormFile(stream, i, 1, "images", "../../private-name.png")
+            { Headers = new HeaderDictionary(), ContentType = "image/png" }).ToArray();
+        var job = Job();
+        var sources = files.Select(_ => job.Sources[0] with { Id = Guid.NewGuid() }).ToList();
+        using var handler = new AsyncHandler(async request =>
         {
             request.Method.Should().Be(HttpMethod.Post);
-            var parts = ((MultipartFormDataContent)request.Content!).ToList();
-            parts.Count.Should().Be(4);
-            parts[3].Headers.ContentDisposition!.FileName!.Trim('"').Should().Be("image.png");
-            return Response(Job() with { Status = "Queued", Version = 0, Questions = [], Versions = [] }, HttpStatusCode.Accepted);
+            var parts = ((MultipartFormDataContent)request.Content!).Skip(3).ToList();
+            parts.Count.Should().Be(30);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                parts[i].Headers.ContentDisposition!.FileName!.Trim('"').Should().Be("image.png");
+                using var content = new MemoryStream();
+                await parts[i].CopyToAsync(content);
+                content.ToArray().Should().Equal(bytes[i]);
+            }
+            return Response(job with { Status = "Queued", Version = 0, Sources = sources, Questions = [], Versions = [] }, HttpStatusCode.Accepted);
         });
         using var http = new HttpClient(handler);
-        var result = await new EmendaHttpClient(http, Options()).UploadAsync(Student, 7, "source-1", [file]);
+        var result = await new EmendaHttpClient(http, Options()).UploadAsync(Student, 7, "source-1", files);
+        result.Sources.Should().BeEquivalentTo(sources, options => options.WithStrictOrdering());
         result.Status.Should().Be("Queued");
         result.Questions.Should().BeEmpty();
         handler.Calls.Should().Be(1);
@@ -417,6 +428,15 @@ public sealed class EmendaHttpClientTests
     private static HttpResponseMessage Response(object data, HttpStatusCode status = HttpStatusCode.OK) => Raw(JsonSerializer.Serialize(new { success = true, data }, Json), status);
     private static HttpResponseMessage Raw(string body, HttpStatusCode status = HttpStatusCode.OK) => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
     private static HttpResponseMessage Image(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new MediaTypeHeaderValue("image/png") } } };
+    private sealed class AsyncHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return respond(request);
+        }
+    }
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         public int Calls { get; private set; }

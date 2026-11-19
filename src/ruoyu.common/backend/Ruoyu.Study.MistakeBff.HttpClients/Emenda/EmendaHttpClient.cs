@@ -19,6 +19,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         http.DefaultRequestHeaders.Clear();
     }
 
+    public const int MaxUploadImages = 30;
     private const string Extractions = "api/intake/extractions";
     private const int JsonLimit = 8 * 1024 * 1024;
     private const int SourceLimit = 15 * 1024 * 1024;
@@ -45,7 +46,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
     {
         EnsureEnabled(); ct.ThrowIfCancellationRequested(); Student(studentId); Input(grade is >= 1 and <= 12);
         Input(sourceKey is { Length: >= 1 and <= 64 } && sourceKey.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'));
-        Input(images is { Count: >= 1 and <= 9 });
+        Input(images is { Count: >= 1 and <= MaxUploadImages });
         using var budget = Budget(ct, 120);
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(studentId), "studentId");
@@ -57,10 +58,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
             {
                 Input(image != null && image.Length is > 0 and <= SourceLimit);
                 Input(image.ContentType is "image/png" or "image/jpeg");
-                await using var stream = image.OpenReadStream();
-                var bytes = await BoundedAsync(stream, SourceLimit, budget.Token);
-                Input(bytes.LongLength == image.Length);
-                var part = new ByteArrayContent(bytes);
+                var part = new EmendaFormFileContent(image);
                 part.Headers.ContentType = new MediaTypeHeaderValue(image.ContentType);
                 form.Add(part, "images", image.ContentType == "image/png" ? "image.png" : "image.jpg");
             }

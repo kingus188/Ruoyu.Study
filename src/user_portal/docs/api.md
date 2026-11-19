@@ -15,8 +15,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 | 端点 | 学生来源 |
 |------|----------|
 | `GET /api/pending/list`、`POST /api/pending/batch-status` | 查询参数 `studentId` |
-| `GET /api/upload-record/list`、`GET`/`DELETE /api/upload-record/{id}`、`DELETE /api/upload-record/{id}/image/{imageIndex}`、`POST /api/upload-record/{id}/resubmit` | 查询参数 `studentId` |
-| `POST /api/image/upload`、`POST /api/image/check-images`、`POST /api/upload-record/{id}/append-images` | 请求体 `studentId`（若同时带查询参数，两者必须一致） |
+| `GET /api/upload-record/list`、`GET`/`DELETE /api/upload-record/{id}`、`DELETE /api/upload-record/{id}/image/{imageIndex}` | 查询参数 `studentId` |
+| `POST /api/image/check-images` | 请求体 `studentId`（若同时带查询参数，两者必须一致） |
 | `GET /api/mistake/list` | 查询参数 `studentId` |
 | `GET`/`DELETE /api/mistake/{id}` | 错题条目自身所属学生 |
 
@@ -164,53 +164,9 @@ Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/probl
 
 ---
 
-### 提交图片上传
+### Submit an ordered worksheet
 
-**接口**: `POST /api/image/upload`
-
-**认证**: 需要 Bearer Token
-
-**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
-
-**请求参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| studentId | string | 是 | 学生 ID |
-| partIds | array | 是 | 上传片段 ID 数组（**最多 9 个**） |
-
-**请求示例**:
-
-```json
-{
-  "studentId": "student-456",
-  "partIds": ["a1b2c3d4e5f6", "g7h8i9j0k1l2"]
-}
-```
-
-**响应示例**:
-
-```json
-{
-  "success": true,
-  "message": "上传成功",
-  "uploadRecordId": "record-789",
-  "imageCount": 2,
-  "duplicates": [
-    {
-      "imageIndex": 1,
-      "uploadRecordId": "record-000",
-      "createdAt": "2024-01-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-**约束**：
-- `partIds` 元素数量 ≤ 9（服务端强校验）。
-- 上传成功后，`image_upload_record` 进入 `Completed` 状态，系统自动触发 VL 模型分析（若可用）；VL 不可用时由管理员手动分配。
-
----
+`POST /api/emenda/extractions` accepts one multipart group of 1–30 JPEG/PNG photos. Send the authorized `studentId`, a stable `sourceKey` and repeated `images` parts in page order. HTTP 202 returns the admitted job. See the [worksheet extraction contract](../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) for payload limits, status reads and rollout.
 
 ### 检查图片是否已存在
 
@@ -659,101 +615,7 @@ Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/probl
 
 ---
 
-### 追加图片到记录
-
-**接口**: `POST /api/upload-record/{id}/append-images`
-
-**认证**: 需要 Bearer Token
-
-**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
-
-**路径参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| id | string | 是 | 记录 ID |
-
-**请求参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| studentId | string | 是 | 学生 ID |
-| partIds | array | 是 | 上传片段 ID 数组 |
-
-**请求示例**:
-
-```json
-{
-  "studentId": "student-456",
-  "partIds": ["a1b2c3d4e5f6"]
-}
-```
-
-**响应示例**:
-
-```json
-{
-  "success": true,
-  "message": "追加成功",
-  "imageCount": 3,
-  "duplicates": []
-}
-```
-
-> **设计说明**：上传记录接口不返回 `classification`、`subject`、`grade` 字段。上传记录作为"图片容器"，不携带业务分类属性。学科、年级、分类信息由下游业务实体（错题/作业条目）携带。管理员按图片粒度分配后，学生可通过错题列表查看分类结果。
-
----
-
-### 再次提交已退回的上传记录
-
-**接口**: `POST /api/upload-record/{id}/resubmit`
-
-**认证**: 需要 Bearer Token
-
-**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
-
-**路径参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| id | string | 是 | 记录 ID |
-
-**Query 参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| studentId | string | 是 | 学生 ID |
-
-**响应示例（成功）**:
-
-```json
-{
-  "success": true,
-  "message": "已重新提交，等待处理"
-}
-```
-
-**响应示例（状态不允许）**:
-
-```json
-{
-  "success": false,
-  "message": "记录状态不允许再次提交"
-}
-```
-
-**响应示例（记录不存在）**:
-
-```json
-{
-  "success": false,
-  "message": "记录不存在或无权操作"
-}
-```
-
-> **设计说明**：仅对 `Returned`(5) 状态的记录允许再次提交，调用 `ResetUploadRecordStatus` 把状态重置为 `Pending`(1) 并重新进入分析队列。不会创建新记录，复用现有记录 ID。
-
----
+Failed and returned historical uploads open the worksheet photo picker for a complete new submission. The historical record keeps its original ID and status.
 
 ## 其他 API
 
