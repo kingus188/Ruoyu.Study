@@ -1,5 +1,9 @@
 # 远程部署与生产同构测试指南
 
+Follow the [release and deployment policy](../release-and-deployment.md) first. A production-like test environment is still a test environment; this full rebuild is not approved for production use.
+
+Use the [designated test server](../release-and-deployment.md#test-environment-destination). The paths, service ports and `192.168.55.10` addresses below describe the older environment; verify the actual deployment directory and service endpoints on the designated server before adapting or running these examples.
+
 本指南面向已经准备好的 Debian 测试机。部署脚本负责 build/start；生产同构 E2E 只访问已经运行的服务，不启动 Mock、不清空数据库、不创建自定义 Docker 网络。
 
 ## 1. 前置检查
@@ -12,7 +16,7 @@ df -h
 docker ps
 ```
 
-确认基础设施已经运行：PostgreSQL、SeaweedFS、OpenSearch、Consul；Loki/Grafana 按需要运行。确认 `git status` 中没有需要保留的本地修改后，再执行 `git pull`。
+Confirm PostgreSQL, SeaweedFS, OpenSearch and Consul are available; Loki/Grafana are optional. Read back the host, repository status and exact authorized candidate commit. Preserve local changes and use that candidate; do not deploy an unreviewed branch tip via `git pull`.
 
 ## 2. 重建和启动
 
@@ -24,16 +28,16 @@ export SIGNACORE_IMAGE=signacore:latest
 export SIGNACORE_CONFIG_DIR=/srv/signacore/config
 export SIGNACORE_DATA_DIR=/srv/signacore/data
 # 管理员、Portal App 与 DocLibrary App 凭据从部署 secret 注入；bootstrap 文件由 SignaCore UI 管理。
-bash docs/deploy-test/scripts/rebuild-and-test.sh
+bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test
 ```
 
 脚本会按依赖顺序停止业务容器、调用 `script/build-script/00-all.build.sh`、解析指定 SignaCore 镜像、等待 liveness/readiness、幂等校验四个 Portal App 与 DocLibrary App 及 Lexarbor App（外部依赖，见 [`README.md`](./README.md) 的「Lexarbor 部署」），再调用各服务的 `start.sh`。如果 SignaCore 仅 live 而未 ready，说明仍在 bootstrap 配置或首次应用设置阶段；脚本保留容器、停止下游启动，并要求配置完成后重跑。它不会运行 E2E；完整部署结束后服务应保持运行。
 
 如果只更新单个服务，使用对应 build 脚本和服务目录中的 `start.sh`，不要复制临时脚本到 `/tmp`。
 
-## 3. 55.10 测试环境入口
+## 3. Historical 55.10 environment reference
 
-当前生产同构测试机为 `192.168.55.10`。业务调用通过宿主机端口和 Consul 配置完成，E2E 不依赖容器名解析：
+The older runbook used `192.168.55.10`. This table is retained as a topology reference only; it is not the current designated server or a verified port map for it. Business calls use host ports and Consul configuration; E2E does not depend on container-name resolution.
 
 | 服务 | 地址 |
 |------|------|

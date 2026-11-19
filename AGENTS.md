@@ -73,6 +73,7 @@
 
 - 写文件前确认目标路径和作用范围。
 - 删除、移动或批量改写前先验证精确目标。
+- Before release or deployment work, follow `docs/release-and-deployment.md`. It is the authority for artifact identity, environment scope, dependency order, acceptance and rollback. The full rebuild script is test-only and requires `--environment test`.
 
 ## 9. Verification
 

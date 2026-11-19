@@ -119,7 +119,7 @@ SQL
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
-bash docs/deploy-test/scripts/rebuild-and-test.sh
+bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test
 ```
 
 脚本会自动完成：环境检查 → 停业务容器 → 调用 `00-all.build.sh` 重建镜像 → 调用各 `start.sh` 启动服务。部署完成后，按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 单独运行生产同构 E2E。
@@ -152,7 +152,7 @@ export SIGNACORE_IMAGE=signacore:latest
 export SIGNACORE_CONFIG_DIR=/srv/signacore/config
 export SIGNACORE_DATA_DIR=/srv/signacore/data
 # 管理员、CONSUL_TOKEN、四组 Portal App 与 DocLibrary App 凭据必须由部署 secret 注入；完整清单见 README。
-bash docs/deploy-test/scripts/rebuild-and-test.sh
+bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test
 ```
 
 脚本先等待 `/health/live`，再等待 `/health/ready`。首次没有 bootstrap 文件时，SignaCore 保持 live、readiness 为 false，普通身份 API 返回 `503 bootstrap_configuration_required`；脚本以状态 2 停止并保留容器。打开 SignaCore 页面，使用容器日志中仅打印一次的 bootstrap code 创建 `signacore.bootstrap.json`，再完成 PublicBaseUrl、HTTP 显式开关、Audience 和初始管理员设置。配置目录以读写方式挂载，文件内只允许 `Database` 与内联 `MasterKey`，必须限制权限并与数据库一起备份。完成后重跑部署脚本。旧 Identity 容器只停止、不删除，直到迁移观察期结束。

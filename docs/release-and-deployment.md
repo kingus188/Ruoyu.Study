@@ -1,0 +1,99 @@
+# Release and Deployment Policy
+
+This is the operational contract for Ruoyu.Study and the companion services deployed with it: SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda and AI Tutor. Quaestura joins a deployment only when explicitly included; it is not a current platform dependency. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
+
+## Release boundaries
+
+- A release publishes a versioned artifact. A deployment changes a named environment. A commit, merge, image push or successful CI run is not deployment authorization or business acceptance.
+- Before an external write, establish the authorized repositories, operation and destination. Before deployment, also establish the target host/environment, service scope and permitted interruption. Existing authorization for that same scope remains valid; do not request it again for routine steps.
+- Test deployment does not authorize production deployment, credential rotation, application registration changes, database migration, data deletion or real-user writes outside the agreed scope.
+- Keep independent repository versions. Do not invent a shared version or force every repository to release for one service change. Verify the actual source/base branches and exact candidate commits; the agreed Gitee delivery branch below takes precedence over historical branch examples.
+
+## Test environment destination
+
+The maintainer-designated test server is **`zhf@192.168.31.5`** (SSH user `zhf`, host `192.168.31.5`). This destination is the default for the shared test release and handoff workflow below, not a production target.
+
+This identifies the server only. Its SSH reachability, operating system, repository/deployment paths, service ports, running versions and account permissions must be read back before relying on them. Do not infer those values from older environment examples. In particular, references to `192.168.55.10` or `/mnt/data1/Ruoyu.Study` in older runbooks are not verified facts about this server. Credentials remain outside repository documentation.
+
+## Agreed test release and handoff workflow
+
+- **GitHub: publish RC versions for testing.** Use a new `vX.Y.Z-rc.N` tag for each changed candidate and the owning repository's image publication pipeline. Do not publish a stable release solely to deliver a test build. Never reuse an RC tag for different code or advance `latest` with an RC.
+- **Gitee: deliver to `master`.** For repositories delivered through Gitee, integrate the reviewed changes into `master` through the repository's normal review/merge process. A personal branch or an open merge request is not completed delivery. This does not rename GitHub branches or authorize a force push. Record the delivered Gitee commit and, when relevant, its correspondence to the GitHub RC source; different repositories need not have identical commit hashes.
+- **Deploy the published RC image in the maintainer's test environment.** Wait for publication to finish, pull the registry artifact, and record its digest and source revision. Do not hand off a locally patched, uncommitted or otherwise unpublished image as the tested version. If a running instance contains a fix absent from the registry image, publish a new RC and replace that instance before claiming the environments match.
+- **Keep one running instance per service in each shared test environment.** Update the designated instance in place; do not keep a second `biztest`, debug or alternate-port copy running beside it. Retain previous artifacts and necessary data for recovery, not a second active service. Before consolidating existing instances, identify their endpoints, consumers and data ownership; this rule does not authorize deleting databases or volumes.
+- **Test interruption is acceptable.** The agreed shared test workflow permits replacing the existing instance even when that interrupts service. It does not require a parallel instance to preserve availability. This allowance does not extend to production, unrelated services or destructive data operations.
+- **Make the other maintainer's deployment reproducible.** Hand over the exact published image reference and digest used by the running test instance, its RC tag/source commit, required configuration names and migration notes, plus actual verification results. Both environments use the same artifact; matching a version label alone is insufficient. Fixes found during acceptance require a new RC and a refreshed handoff.
+
+For each delivered service, include this mapping in the deployment record:
+
+| Service / test instance and endpoint | GitHub RC tag and source commit | Published image reference and digest / architecture | Running image identity | Gitee `master` delivery commit, if applicable | Verification result |
+|---|---|---|---|---|---|
+
+Read back the running image and compare it with the registry artifact. For multi-platform images, record the index digest and selected platform digest where applicable; do not compare a Docker image/config ID directly to a registry manifest digest. Do not mark the mapping complete while any running instance cannot be traced to the published artifact.
+
+The intended GitHub path is RC tag → verified pipeline → published image. Verify the trigger in the owning repository: Emenda and Lexarbor currently publish from version-tag pushes, while AI Tutor's checked-in workflow uses `release.published` or manual dispatch, so pushing its tag alone does not publish an image. Its current `latest` rule also lacks an RC exclusion. Correct those workflow gaps before using AI Tutor for this RC delivery path; this document does not claim they are already fixed.
+
+## Candidate and artifact requirements
+
+1. Prepare a committed, reviewed candidate with the repository's required checks passing. Preserve unrelated local work. Failed or unavailable checks remain explicit blockers for the affected release; do not disable them to publish.
+2. Publish a new version from that candidate using the owning repository's pipeline. Never overwrite or move a released version tag. Prereleases must not advance stable aliases such as `latest`.
+3. For deployment, resolve every selected image to its registry digest and record the source commit, version and target architecture. For a non-container package, record the artifact checksum. Floating tags (`latest`, `main`, `dev`) and uncommitted server builds are not accepted deployment identities.
+4. Test the exact artifact combination, then promote those same digests/checksums. Do not rebuild from the same source and call it the tested artifact. Configuration changes require their own recorded revision and verification.
+5. Do not assume a tag name from a Git version: owning pipelines may remove the `v` prefix. Inspect the actual registry artifact. Image publication alone does not prove runtime compatibility.
+
+Local development experiments may use existing build scripts. Shared test deployment and handoff must use published RC artifacts under the agreed workflow above; a local rebuild is not a substitute.
+
+## Deployment record
+
+Keep one record per deployment in the approved change/release record, with no secret values. It must contain:
+
+| Field | Required evidence |
+|---|---|
+| Destination and scope | Environment, host, services, authorized operation, operator, interruption window |
+| Candidate | Repository, full commit, version, image digest or package checksum, architecture |
+| Compatibility | Selected provider/consumer versions, enabled capabilities, contract checks |
+| Configuration | Configuration revision, secret references, feature flags, exact public/private origins and OIDC callbacks |
+| Data | Schema before/after, migration owner, backup reference, restoration evidence when data changes |
+| Verification | Check commands/results, required smoke/business flows, explicit unavailable checks |
+| Recovery | Previous artifact/config identities, schema compatibility, rollback or restore procedure |
+| Outcome | Actual running identities, readiness and business results, remaining failures |
+
+Do not populate unknown versions, hosts or acceptance results with guesses. A missing required value blocks the dependent step only.
+
+## Deployment sequence
+
+1. Read back the target environment and currently running versions. Confirm database, storage, configuration and persistent key locations. Prepare backups and restoration steps for the affected data before any migration.
+2. Fetch and inspect all selected artifacts, validate required configuration and dependency connectivity before stopping services. A missing artifact or credential must fail before disruption.
+3. Update only the affected services and necessary dependents. Keep the old artifacts and configuration available. Do not use a whole-stack stop/rebuild for a normal release.
+4. Follow the dependency order below, waiting for readiness and the relevant contract check after each step. A failed required dependency stops its downstream rollout. Optional capability failures must be recorded and the capability kept disabled; they cannot silently produce a successful acceptance result.
+5. Enable consumer features only after provider verification. Validate the affected user journey and read back running identities after deployment. Process/container startup is not acceptance.
+
+| Change | Ordering and acceptance boundary |
+|---|---|
+| Authentication | SignaCore and exact registered clients/callbacks before dependent Portal authentication; verify sign-in, sign-out and administrator isolation |
+| Worksheet extraction | StructaDoc and AI Tutor analysis endpoint before Emenda, then Portal BFF and frontend; verify an authorized fixture through extraction, review and student visibility |
+| AI tutoring | AI Tutor before User Portal; verify trusted student ownership, streaming, saved history and recovery |
+| Vocabulary | Compatible Lexarbor database/image/authentication before Student; verify lookup and the changed learning flow |
+| Textbook audio | StructaDoc when parsing changes, then Doctheca before Student and Portal; verify playback and student authorization |
+| Platform services | Student/Homework and changed shared contracts before dependent BFFs, then frontend assets |
+
+Apply only rows affected by the change. Deploy compatible additive contracts first; remove old contracts only after consumers have migrated. When backward compatibility is impossible, record the coordinated interruption and rollback combination in advance.
+
+## Persistent data, security and rollback
+
+- Data migrations belong to the service owning the database. Use its migration procedure; do not create a replacement empty database or reset storage to make readiness pass.
+- Lexarbor PostgreSQL data and its persistent root keys are a recovery pair. Older SQLite installations must follow the owning product's supported migration before PostgreSQL-only versions are deployed.
+- Preserve SignaCore configuration/signing material, Portal session keys, AI Tutor state/checkpoints, and affected object-storage contents. Retain old image digests until the recovery window closes.
+- Keep AI Tutor private/source-restricted and block Doctheca `/internal/v1` at public ingress. Production uses HTTPS and exact OIDC callbacks. Do not weaken authentication, network isolation or certificate verification to pass a deployment check.
+- Before rollback, check whether the previous application can read the current schema and configuration. If it cannot, stop affected writes and use the approved restore/forward-fix procedure; swapping the image alone is not a rollback.
+- Stop downstream rollout on failed readiness, authentication/ownership regressions, persistence failures or failed required business checks. Report the failing service, current state and recovery result; never report partial rollout as complete.
+
+## Existing tooling and enforcement limits
+
+`docs/deploy-test/scripts/rebuild-and-test.sh --environment test` is a **test-only full rebuild**. The environment argument is required before any Docker/configuration/database action; `production`, missing values and unknown arguments are rejected. It is an operator declaration, not host attestation: verify the actual target independently.
+
+The script stops the business stack before building, uses some floating image defaults, can change application registrations, and retains warning-only paths for some dependencies. It neither runs E2E nor provides atomic rollback. It must not be used as a production release entry or as evidence that a candidate passed acceptance. The lower-level build/start scripts are not production approval gates either.
+
+The repository does not currently provide a platform-wide automated production promotion controller. Production execution must follow the recorded artifacts and procedures above; this policy does not claim that every rule is enforced by CI or Docker. Existing product publication triggers remain owned by each repository. Any workflow that can publish a prerelease to a stable alias must be corrected before that release is published.
+
+See the [test deployment guide](deploy-test/DEPLOY-AND-TEST.md) and [deployment boundary tests](../tests/deployment/README.md).

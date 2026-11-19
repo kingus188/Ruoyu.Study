@@ -1,5 +1,9 @@
 # 远程部署与测试入口
 
+Follow the [release and deployment policy](../release-and-deployment.md). The full rebuild below is test-only, interrupts the business stack, and is not a production release procedure.
+
+Use the [designated test server](../release-and-deployment.md#test-environment-destination). Older host addresses, deployment paths and callback examples below must be checked against that server's actual configuration before use; they are not a current environment inventory.
+
 本目录负责 Debian 目标机上的镜像重建、服务启动和部署排查；生产同构环境的跨服务 E2E 统一位于 [`tests/e2e/`](../../tests/e2e/)。
 
 > **DocLibrary 已迁出（ADR-0012）**：原 DocLibrary 已迁为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，本仓库的 `rebuild-and-test.sh` 不再构建或部署它。测试环境中它作为外部服务运行（数据库更名 `doctheca`、索引 `doctheca-segments`、Cookie `doctheca*`），由其自身仓库的镜像与脚本部署。下文凡涉及「从本仓库构建/启动 DocLibrary」的步骤均已废弃；其 SignaCore 应用注册（`register-apps.sh` 的 `DOCLIBRARY` 键，见下）与对运行实例的健康检查仍然适用。历史记录（已知问题、排障、既往测试结果）保留原文。
@@ -15,6 +19,7 @@
 
 | 文档 | 用途 |
 |------|------|
+| [2026-11-19 Emenda RC deployment](./2026-11-19-emenda-rc5-deployment.md) | Verified artifact, single-instance redeployment, recovery material and subsequent image cleanup |
 | `DEPLOY-AND-TEST.md` | 部署和测试环境操作入口 |
 | `TEST-PLAN.md` | 验收范围和通过条件 |
 | [OIDC-TLS.md](./OIDC-TLS.md) | Isolated Identity TLS ingress and lifecycle |
@@ -83,7 +88,7 @@ export IDENTITY_APP_SECRET_EMENDA='...'
 # export LEXARBOR_IDENTITY_AUTHORITY='http://192.168.55.10:5002'
 # export LEXARBOR_IDENTITY_ISSUER='https://identity.test.ruoyu.study'
 # export LEXARBOR_REQUIRE_HTTPS_METADATA=false
-bash docs/deploy-test/scripts/rebuild-and-test.sh
+bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test
 ```
 
 该脚本只重建并启动服务，不运行 E2E，不清空共享数据，也不创建 Docker 网络。E2E 使用已经运行的生产同构测试环境：
@@ -136,13 +141,13 @@ The synthetic management-API contract test is `python3 tests/deployment/test-reg
 
 ## Lexarbor 部署（外部依赖，IKKT4R）
 
-Lexarbor（原 Vocabulary，已迁出为外部仓库通用开源产品）在测试环境作为外部依赖重新部署：`rebuild-and-test.sh` 的 3.2b 节拉取其 GHCR 官方镜像（`ghcr.io/philfanzhou/lexarbor`，`LEXARBOR_IMAGE` 可固定版本）并以单容器启动（容器名 `lexarbor`，宿主机端口 5008 → 容器 5008，数据目录 `data/lexarbor` 绑定挂载到 `/app/data`，owner-only）。镜像不可用或 `/health/ready` 失败时只告警，不阻断其他服务。它不使用 Consul，不依赖本仓库数据库。
+Lexarbor is deployed by section 3.2b of `rebuild-and-test.sh` as an external image on port 5008, with owner-only `data/lexarbor` mounted at `/app/data`. Current releases require a dedicated PostgreSQL database. Load `LEXARBOR_DATABASE_CONNECTION_STRING` from deployment secrets before running the script; missing or whitespace-only input stops preflight before any container is stopped. The value is passed unchanged as `ConnectionStrings__Default`, without logging it. The application validates the full connection-string syntax. This explicit deployment input is required even when the mounted configuration contains an older connection: point it at the existing intended PostgreSQL database, never a new empty replacement. Pin `LEXARBOR_IMAGE` to the accepted release. Image/readiness failures retain the existing warning behavior. Lexarbor does not use Consul.
 
 SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidential Code 客户端、PerApplication 受众、精确回调与 post-logout URI，禁用短信），凭据写入同一 0600 交接文件并由部署脚本注入容器环境。Lexarbor 管理端要求访问令牌含 `role=admin`，由 SignaCore bootstrap 管理员天然满足。**首次部署后**：打开 `http://<测试机>:5008/admin/auth/start`，经 SignaCore 托管登录进入 Lexarbor 管理端创建并导入词书——Lexarbor 镜像不随附任何词书数据，`/api/vocabulary-books/all` 返回空书单属正常。冒烟检查：`curl http://<测试机>:5008/health/ready` 返回 200；check `GET /api/vocabulary-books/all` with a `catalog` key on API-key-capable builds.
 
 私网 HTTP 管理登录只用于隔离测试网络：SignaCore 0.1.16+ 对 http 与 https Redirect URI 在所有环境等效输入，Lexarbor 亦接受 `http://` 回调（无需任何 Testing 环境开关；历史 `LEXARBOR_HOSTED_LOGIN_HTTP_TEST_ORIGINS` 变量已移除，设置它会阻止启动）。**生产部署必须注册并使用 HTTPS 回调**，不得沿用测试机的私网 HTTP 回调；Keep port 5008 on the internal network. For API-key-capable Lexarbor, use an explicitly pinned image and follow the [Student key setup](../../src/services/ruoyu.student/docs/development/Deployment.md#lexarbor-business-api-keys).
 
-数据与备份：Lexarbor 自持 SQLite（`/app/data` 内 `vocabulary.db`）与 Data Protection 根密钥文件（`/app/data/data-protection-root-key`，owner-only）。两者必须按 [Lexarbor Deployment.md](https://github.com/philfanzhou/Lexarbor/blob/main/docs/development/Deployment.md) 的 "Database" 与 "Data Protection key storage" 一致性要求一起备份、分开存放（停写后复制或使用 SQLite 在线备份；丢失根密钥只使管理员会话失效，词书数据不受影响）。回滚 = 删除 `lexarbor` 容器与脚本 3.2b 节，`data/lexarbor` 目录可保留。
+Upgrade and backup: installations still using SQLite must first run Lexarbor `v0.2.0-rc.2` and complete its verified import before moving to a PostgreSQL-only image. This platform script does not perform that migration or delete old files. Preserve the same PostgreSQL database, the `/app/data` configuration and the Data Protection root key. Back up the database with PostgreSQL tools and protect the root-key backup separately; copying `/app/data` alone does not back up vocabulary data. A container rollback does not undo schema migrations: use a compatible image or an explicitly planned restore. Follow [Lexarbor Deployment.md](https://github.com/philfanzhou/Lexarbor/blob/main/docs/development/Deployment.md) for the migration and recovery procedure.
 
 ## Emenda caller authentication
 

@@ -11,9 +11,40 @@ SCRIPT = ROOT / "docs/deploy-test/scripts/rebuild-and-test.sh"
 POST_LOGOUT_KEY = "AdminAuthentication__OidcCode__PostLogoutRedirectUri="
 FIRST = "http://test-host:5008/admin/auth/logout/return"
 SECOND = "http://other-host:5008/admin/auth/logout/return"
+DATABASE = 'Host=database.internal;Database=lexarbor;Username=app;Password="synthetic;secret $canary"'
 
 
 class LexarborPostLogout(unittest.TestCase):
+    def test_database_required_before_container_changes(self):
+        source = SCRIPT.read_text(encoding="utf-8-sig")
+        preflight = source[:source.index("# 0.5")]
+        with tempfile.TemporaryDirectory(prefix="ruoyu-lexarbor-database-") as temporary:
+            directory = pathlib.Path(temporary)
+            docker = directory / "docker"
+            docker.write_text('''#!/bin/sh
+case "$1" in
+    info|--version) exit 0 ;;
+    ps) printf '%s\\n' ruoyu-postgres ruoyu-consul ruoyu-opensearch ruoyu-seaweedfs ;;
+    *) exit 33 ;;
+esac
+''')
+            docker.chmod(0o700)
+            # Use the real script location for its root resolution; stop after preflight.
+            preflight = preflight.replace('${BASH_SOURCE[0]}', str(SCRIPT))
+            for value in (None, "", " \t ", DATABASE):
+                with self.subTest(configured=value == DATABASE):
+                    env = {"PATH": str(directory) + os.pathsep + os.environ["PATH"],
+                           "CONSUL_TOKEN": "synthetic-token"}
+                    if value is not None:
+                        env["LEXARBOR_DATABASE_CONNECTION_STRING"] = value
+                    result = subprocess.run(["bash", "-s", "--", "--environment", "test"], input=preflight, env=env,
+                                            capture_output=True, text=True)
+                    self.assertEqual(0 if value == DATABASE else 1, result.returncode,
+                                     result.stdout + result.stderr)
+                    if value != DATABASE:
+                        self.assertIn("LEXARBOR_DATABASE_CONNECTION_STRING", result.stderr)
+                    self.assertNotIn(DATABASE, result.stdout + result.stderr)
+
     def test_invalid_student_credentials_stop_before_container_changes(self):
         with tempfile.TemporaryDirectory(prefix="ruoyu-lexarbor-credentials-") as temporary:
             directory = pathlib.Path(temporary)
@@ -43,7 +74,8 @@ esac
                             "DOCKER_CALL_LOG": str(call_log),
                             "STUDENT_LEXARBOR_ENV_FILE": path,
                         }
-                        result = subprocess.run(["bash", str(command)], cwd=directory,
+                        arguments = ["--environment", "test"] if command == SCRIPT else []
+                        result = subprocess.run(["bash", str(command), *arguments], cwd=directory,
                                                 env=env, capture_output=True, text=True)
                         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
                         self.assertIn("STUDENT_LEXARBOR_ENV_FILE", result.stderr)
@@ -78,6 +110,7 @@ sleep() { return 0; }
                 "LEXARBOR_CONTAINER_NAME": "lexarbor-regression",
                 "LEXARBOR_PORT": "5008",
                 "LEXARBOR_PUBLIC_API_PERMIT_LIMIT": "3000",
+                "LEXARBOR_DATABASE_CONNECTION_STRING": DATABASE,
                 "LEXARBOR_REDIRECT_URIS": "http://test-host:5008/admin/auth/callback",
                 "IDENTITY_APP_ID_LEXARBOR": "synthetic-client",
                 "IDENTITY_APP_SECRET_LEXARBOR": "synthetic-secret-canary",
@@ -91,6 +124,8 @@ sleep() { return 0; }
             self.assertIn("CONTINUED_TO_DOWNSTREAM_SERVICES", result.stdout)
             self.assertNotIn("synthetic-secret-canary", result.stdout + result.stderr)
             arguments = call_log.read_bytes().decode().split("\0")
+            self.assertIn("ConnectionStrings__Default=" + DATABASE, arguments)
+            self.assertNotIn(DATABASE, result.stdout + result.stderr)
             rate_limit = "RateLimits__PublicApi__PermitLimit=3000"
             if variables.get("STUDENT_LEXARBOR_ENV_FILE"):
                 self.assertNotIn(rate_limit, arguments)

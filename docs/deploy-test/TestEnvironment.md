@@ -1,7 +1,7 @@
 # 测试环境接入手册
 
 > 本档为 AI 在远程 Debian 测试环境执行**部署 + 自动测试**的操作指南。
-> 连接信息（IP / 账户 / 密码）由用户在对话中提供，不记录在本档。
+> The designated SSH destination is maintained in the [release and deployment policy](../release-and-deployment.md#test-environment-destination). Passwords and private keys must not be stored here. The Debian topology and paths below are reference examples, not a verified inventory of that server.
 
 > **DocLibrary 已迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)（ADR-0012）**：下文容器树/构建顺序/测试目标中涉及 DocLibrary 的条目代表其迁出前状态，本仓库已不再构建或部署它；测试环境中它作为外部服务运行。详见 [README.md](./README.md) 顶部说明。
 

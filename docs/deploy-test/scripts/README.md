@@ -1,5 +1,9 @@
 # 部署脚本说明
 
+Follow the [release and deployment policy](../../release-and-deployment.md). Full rebuilds require an explicitly identified test host and interrupt the business stack. They are not production releases.
+
+The [designated SSH destination](../../release-and-deployment.md#test-environment-destination) is authoritative. Verify the deployment directory and service endpoints there before using the older path and address examples below.
+
 这里的脚本只负责在 Debian 目标机上重建镜像、启动服务和注册门户应用，不承载生产同构 E2E。跨服务业务验证统一放在 [`tests/e2e/`](../../../tests/e2e/)。
 
 ## 部署
@@ -11,7 +15,7 @@ export SIGNACORE_CONFIG_DIR=/srv/signacore/config
 export SIGNACORE_DATA_DIR=/srv/signacore/data
 # SignaCore 管理员凭据、四个 Portal App 与 DocLibrary（现外部仓库 Doctheca，ADR-0012）App
 # 凭据及 Lexarbor App 凭据（IKKT4R，见 ../README.md「Lexarbor 部署」）从部署 secret 注入。
-bash docs/deploy-test/scripts/rebuild-and-test.sh
+bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test
 ```
 
 脚本会检查 Docker 和基础设施，调用现有的 `00-all.build.sh`，解析指定 SignaCore 镜像并以读写方式挂载持久化 config 目录。它先等待 `/health/live`，再等待 `/health/ready`；首次配置或应用设置未完成时保留容器并以状态 2 停止，不启动身份依赖服务。配置完成后重跑脚本，才会校验应用并调用各服务的 `start.sh`。它不会运行 E2E、清空共享数据库，也不会为 E2E 创建 Docker 网络。
@@ -42,7 +46,7 @@ bash tests/e2e/run.sh 04-admin-bind-student.py
 脚本应在目标机仓库目录内执行：
 
 ```bash
-ssh <user>@<ip> "cd /mnt/data1/Ruoyu.Study && git pull && bash docs/deploy-test/scripts/rebuild-and-test.sh"
+ssh <user>@<test-ip> "cd /mnt/data1/Ruoyu.Study && bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test"
 ```
 
-不要把脚本复制到 `/tmp` 后执行；脚本依赖仓库根目录的相对路径。不要把密码、Token 或 AppSecret 写入仓库。
+Verify the test destination and exact candidate commit before this command; it does not select a candidate. Do not copy the script to `/tmp`: it relies on repository-relative paths. Never store passwords, tokens or AppSecrets in the repository.

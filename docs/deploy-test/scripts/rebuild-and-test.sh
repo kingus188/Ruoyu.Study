@@ -21,6 +21,16 @@
 
 set -euo pipefail
 
+if [[ "$#" -eq 1 && "$1" == "--help" ]]; then
+    echo "Usage: bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test"
+    echo "Test-only full rebuild: stops the business stack; does not run E2E."
+    exit 0
+fi
+if [[ "$#" -ne 2 || "$1" != "--environment" || "$2" != "test" ]]; then
+    echo "FAIL: test-only full rebuild; require exactly --environment test. Production is unsupported." >&2
+    exit 2
+fi
+
 # 项目根目录（脚本从 docs/deploy-test/scripts/ 调用）
 REPO_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/../../.." && pwd )"
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
@@ -110,6 +120,14 @@ if [ -n "${STUDENT_LEXARBOR_ENV_FILE:-}" ] &&
     exit 1
 fi
 echo ""
+
+# Require an explicit deployment secret before stopping any containers. Lexarbor
+# validates the PostgreSQL connection string; this script never rewrites old data.
+LEXARBOR_DATABASE_CONNECTION_STRING="${LEXARBOR_DATABASE_CONNECTION_STRING:-}"
+if [[ -z "${LEXARBOR_DATABASE_CONNECTION_STRING//[[:space:]]/}" ]]; then
+    echo "FAIL: LEXARBOR_DATABASE_CONNECTION_STRING must contain the PostgreSQL connection string from deployment secrets." >&2
+    exit 1
+fi
 
 # 0.5 确认业务数据库存在
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca（数据库更名 doctheca），本脚本
@@ -283,7 +301,7 @@ echo ""
 # 3.2b Lexarbor（外部依赖服务，原 Vocabulary；GHCR 官方镜像，IKKT4R）
 #     管理端经 SignaCore 托管登录，Confidential Code 客户端与 PerApplication
 #     受众由 register-apps.sh 的 LEXARBOR 应用收敛，凭据在 3.1 已 source 进本脚本。
-#     数据自持 SQLite 于 /app/data（含 Data Protection 根密钥文件），绑定挂载保留数据。
+#     PostgreSQL owns business data; /app/data retains configuration and root keys.
 echo "--- 3.2b 启动 Lexarbor（外部镜像）---"
 if ! docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
     echo "  解析 Lexarbor 镜像: $LEXARBOR_IMAGE"
@@ -306,6 +324,7 @@ if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
     LEXARBOR_POST_LOGOUT_URIS="${LEXARBOR_POST_LOGOUT_URIS:-}"
     LEXARBOR_POST_LOGOUT_REDIRECT_URI="${LEXARBOR_POST_LOGOUT_REDIRECT_URI:-${LEXARBOR_POST_LOGOUT_URIS%% *}}"
     LEXARBOR_ENV=(
+      -e "ConnectionStrings__Default=$LEXARBOR_DATABASE_CONNECTION_STRING"
       -e "IdentityService__Authority=$LEXARBOR_IDENTITY_AUTHORITY"
       -e "IdentityService__Issuer=$LEXARBOR_IDENTITY_ISSUER"
       -e "IdentityService__Audience=${IDENTITY_APP_ID_LEXARBOR}"
@@ -333,7 +352,7 @@ if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
       -e TZ=Asia/Shanghai \
       "${LEXARBOR_ENV[@]}" \
       "$LEXARBOR_IMAGE" >/dev/null
-    # 首次启动含 SQLite 建库与迁移（容器 HEALTHCHECK 亦延迟 30 秒），做有界重试；
+    # PostgreSQL initialization/migrations may take time; readiness retries are bounded.
     # 失败只告警并打印日志尾部，不阻断其他服务（与 StructaDoc 一致）。
     LEXARBOR_READY=false
     for attempt in $(seq 1 30); do
