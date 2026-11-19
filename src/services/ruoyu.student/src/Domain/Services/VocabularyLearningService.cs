@@ -186,7 +186,9 @@ public sealed partial class VocabularyLearningService
             throw new VocabQuestionNotFoundException(questionId);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        // PostgreSQL persists microseconds. A first response and its saved replay must agree.
+        var instant = DateTimeOffset.UtcNow;
+        var now = instant.AddTicks(-(instant.Ticks % TimeSpan.TicksPerMicrosecond));
         if (question.AnsweredAt is null && now > question.ExpiresAt)
         {
             throw new VocabQuestionExpiredException();

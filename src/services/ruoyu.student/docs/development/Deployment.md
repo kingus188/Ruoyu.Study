@@ -414,3 +414,5 @@ Down refuses rather than discard provenance. Check that legacy source counts mat
 the backfilled rows, existing learner data is unchanged, repeat startup is idempotent,
 and both `eased` forms can be selected together. Run the PostgreSQL source tests and
 [mobile browser checks](../../../../../tests/frontend/README.md#word-family-notebook).
+
+For the learning key, historical backup import, per-student cutover and rollback, see [Vocabulary learning handoff](LearningHandoff.md).

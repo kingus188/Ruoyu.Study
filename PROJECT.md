@@ -117,7 +117,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Emenda → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
 - Student → SeaweedFS (S3)：图片上传/读取
 - Student → StructaDoc (HTTP)：可选生词本拍照导入，专用非归档 `POST /api/v1/image/recognize`（`VocabularyPhotoImport:Enabled` 默认关闭，ADR-0027）
-- Student → Lexarbor (HTTP). Notebook photo import looks up extracted spellings through the catalog batch endpoint.
+- Student → Lexarbor (HTTP). Enrolled learners use the caller-scoped learning API for plans, questions, scheduling, notebooks and reporting. See [ADR-0033](docs/adr/0033-lexarbor-learner-handoff.md). Notebook photo import looks up extracted spellings through the catalog batch endpoint.
 - Student、Teacher Portal、Assistant Portal → OpenAI 兼容 AI 服务（可选，`LoginQuoteAi`）：为各自登录页激励语生成候选
 - 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`）
 - User Portal → Student HTTP：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理；管理端调用学生档案、Account Mapping 与 Open Subjects 接口；匿名读取登录页激励语，管理端管理激励语轮换池

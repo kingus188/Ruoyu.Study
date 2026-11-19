@@ -43,3 +43,5 @@ Mistake provider suite（真实入库/目标/退回/交接测试与 `MistakeCons
 连续门户切换的真实提供方/三 BFF/生产前端本机验收入口见[前端测试说明](../../frontend/README.md#continuous-portal-switching)。
 
 已部署 StructaDoc 公共 layout 端点的可复现冒烟（活云检查，非自动化套件）见 Emenda 仓库的 StructaDoc 集成文档（消费方为外部仓库 Emenda，ADR-0031）。
+
+The [learning handoff rehearsal](../scripts/learning-handoff-rehearsal.py) exercises real Student and Lexarbor HTTP hosts with isolated databases named `learning_source_fixture` and `learning_target_fixture`. It uses synthetic learners, the operator DSNs, a fixture learning key and the service roots supplied in `STUDENT_FIXTURE_URL` and `LEXARBOR_FIXTURE_URL`.
