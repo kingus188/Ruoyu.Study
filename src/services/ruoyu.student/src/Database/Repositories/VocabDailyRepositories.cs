@@ -319,7 +319,7 @@ public class VocabIssuedQuestionRepository : IVocabIssuedQuestionRepository
         var parsed = string.IsNullOrEmpty(json)
             ? []
             : JsonSerializer.Deserialize<List<OptionJson>>(json, OptionsJson) ?? [];
-        return parsed.Select(option => new VocabQuestionOption(Guid.ParseExact(option.OptionId, "N"), option.Text)).ToList();
+        return parsed.Select(option => new VocabQuestionOption(Guid.Parse(option.OptionId), option.Text)).ToList();
     }
 
     private sealed record OptionJson(string OptionId, string Text);

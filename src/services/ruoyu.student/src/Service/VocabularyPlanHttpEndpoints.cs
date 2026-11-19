@@ -335,7 +335,7 @@ public static class VocabularyPlanHttpEndpoints
         plan.Segments.Select(segment => new { segment.BookId, unitIds = segment.UnitIds }).ToList();
 
     /// <summary>bookId / unitIds mirror the first segment so consumers that predate multi-book scopes keep working.</summary>
-    private static object? ToDto(VocabPlanModel? plan) => plan is null ? null : new
+    internal static object? ToDto(VocabPlanModel? plan) => plan is null ? null : new
     {
         plan.Id,
         plan.StudentId,

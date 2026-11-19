@@ -61,3 +61,5 @@ python3 -m venv .venv && .venv/bin/pip install fsrs==6.3.2
   `Tests/VocabularyReviewStateMigrationPostgresTests.cs`（状态快照升级/旧写方/缺列修复/受控 Down）、
   `Tests/VocabularyMigrationPostgresTests.cs`（迁移三形态结构一致 + Down 只删新表）。
 - 需要环境变量 `STUDENT_SCAN_TEST_CONNECTION`（与其他 Student PostgreSQL 套件相同的专用 PG15 管理员连接串）。
+
+The Student implementation serves local learners during the [Lexarbor handoff](../../development/LearningHandoff.md). Each transferred learner uses the same Portal contract and their complete existing history.

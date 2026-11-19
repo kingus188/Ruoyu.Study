@@ -103,6 +103,8 @@ builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<Voca
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddLexarborClients(builder.Configuration);
+LearningProvider.Register(builder.Services, connectionString);
+builder.Services.AddHostedService<LearningDeletionWorker>();
 builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
 builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader>();
 builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
@@ -216,6 +218,7 @@ using (var scope = app.Services.CreateScope())
 app.UseTextbookAudioNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(LearningGateway.InvokeAsync);
 
 app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();

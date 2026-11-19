@@ -2,6 +2,8 @@
 
 Vocabulary Learning defines a student's continuous daily vocabulary study, memory state and review scheduling. Daily check-ins belong to this context; word-list content is provided by the external product Lexarbor.
 
+The Portals authorize access and Student routes their learning requests. Lexarbor owns the complete vocabulary history and executes the learning rules for each transferred learner. See [ADR-0033](../../adr/0033-lexarbor-learner-handoff.md).
+
 ## Language
 
 **Vocabulary Learning Plan**:
