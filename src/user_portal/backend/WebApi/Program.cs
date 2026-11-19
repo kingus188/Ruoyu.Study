@@ -204,7 +204,11 @@ builder.Services.AddIdentitySmsActions();
 
 // Shared MistakeUploadBff controllers are discovered from the project reference; in User
 // Portal their per-request studentId must belong to the authenticated account.
-builder.Services.AddControllers(options => options.Filters.Add<StudentOwnershipFilter>());
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<StudentOwnershipFilter>();
+    options.Conventions.Add(new StudentUploadRoutes());
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>

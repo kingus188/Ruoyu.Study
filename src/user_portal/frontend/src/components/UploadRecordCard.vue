@@ -6,11 +6,15 @@
     tabindex="0"
     :aria-label="`查看上传记录，${statusLabel}`"
     @click="emit('view-detail', record)"
+    @keydown.space.self.prevent="emit('view-detail', record)"
     @keydown.enter.self="emit('view-detail', record)"
   >
     <span ref="imageContainerRef" class="upload-thumb" @click.stop="emit('view-images', record)">
+      <svg v-if="record.type === 'extraction'" class="worksheet-icon" aria-hidden="true" width="32" height="36" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 2h10l5 5v17H5zM15 2v6h5M8.5 12h8M8.5 16h8M8.5 20h5"/>
+      </svg>
       <img
-        v-if="imgState.shouldLoad.value"
+        v-else-if="imgState.shouldLoad.value"
         :src="record.thumbnailUrl || placeholderImage"
         alt=""
         @load="onImgLoad"
@@ -53,9 +57,10 @@
           </svg>
           待老师确认
         </span>
+        <span v-else-if="record.status === 'recognized' || record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
           <span class="upload-spinner" aria-hidden="true"></span>
-          识别中
+          {{ record.type === 'extraction' && record.status === 'pending' ? '排队中' : '识别中' }}
         </span>
       </span>
     </span>
@@ -90,6 +95,8 @@ const handleImgError = (e: Event) => {
 // The BFF maps Student UnderReview to "completed": the AI is done and a teacher still has to confirm.
 const STATUS_LABELS: Record<string, string> = {
   pending: '等待处理',
+  recognized: '识别完成',
+  unknown: '状态待确认',
   processing: 'AI 识别中',
   completed: '待老师确认',
   failed: '识别失败',
@@ -102,6 +109,8 @@ const actionable = computed(() => props.record.status === 'failed' || props.reco
 
 const description = computed(() => {
   const { status, returnReason } = props.record
+  if (status === 'recognized') return '查看这组照片的识别结果与逐题反馈。'
+  if (status === 'unknown') return '打开记录查看最新识别进度。'
   if (status === 'returned') return returnReason || '教师已退回此记录，请重新上传'
   if (status === 'failed') return '图片质量或网络异常，识别未能完成。'
   if (status === 'completed') return 'AI 已完成识别，等待老师审核入库。'
@@ -203,6 +212,8 @@ const timeLabel = computed(() => {
   border: 1px solid var(--color-border);
   background: var(--color-surface-subtle);
 }
+
+.worksheet-icon { position: absolute; inset: 0; margin: auto; color: var(--ink-muted); }
 
 .upload-thumb img {
   width: 100%;

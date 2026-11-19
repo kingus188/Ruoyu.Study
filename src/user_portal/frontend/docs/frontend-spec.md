@@ -6,9 +6,9 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 ## Default worksheet extraction
 
-The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays retained per-question crops and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. Existing Student upload records and the original confirmed archive remain readable below as historical records; their identities and counts stay separate. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
+The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays retained per-question crops and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. The Processing list displays one upload card per accepted extraction alongside historical Student uploads, ordered by submission time. The confirmed archive follows below. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
 
-Students submit 1–9 ordered JPEG/PNG files (up to 15 MiB each). Multipart requests leave `Content-Type` to the browser. A manually repeated unchanged upload retains its source key; changing/removing files creates a new key. HTTP 202 means admission only, not successful recognition or correction. Task pages are bounded to 100; selected queued/running tasks use read-only four-second polling for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
+Students submit 1–30 ordered JPEG/PNG files (up to 15 MiB each). Multipart requests leave `Content-Type` to the browser. A manually repeated unchanged upload retains its source key; changing/removing files creates a new key. HTTP 202 means admission only, not successful recognition or correction. Task pages are bounded to 100; the learner list refreshes active pages every four seconds for up to 30 rounds, with manual refresh available afterwards. Selected active details also poll for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
 
 Completed results display the printed question number as plain text (`未知` when absent), preserving duplicate labels and authoritative question/part order. Correct/unknown results do not claim to create mistakes. Crops use authenticated byte requests and revocable blob URLs, never upstream object paths; originals are fetched on demand. History reads the selected snapshot and its own versioned crops. Current item review status/root cause and existing correction records are fetched separately. Only a confirmed current-version mistake permits a text correction, with a required explicit correct/incorrect self-report and clear non-AI-grading language.
 
@@ -41,7 +41,7 @@ The [mistake tutoring contract](../../docs/modules/AiTutor/LearningTools.md) add
 
 ## Conversation-backed question records
 
-With default-off Emenda collection enabled, Tutor answers remain streaming while question metadata and bounded operation-status reads update independently. Complete question crops open through the selected-student BFF asset route. Mistake cards/details display plain-text question statements, actual student attempts, evidence and model reference explanations; automatic items are labeled separately from teacher-confirmed items. Text-only questions need no synthetic image. Student/account changes and unmount cancel pending metadata/asset reads. Existing multi-image attachment and batch reupload behavior is unchanged.
+With default-off Emenda collection enabled, Tutor answers remain streaming while question metadata and bounded operation-status reads update independently. Complete question crops open through the selected-student BFF asset route. Mistake cards/details display plain-text question statements, actual student attempts, evidence and model reference explanations; automatic items are labeled separately from teacher-confirmed items. Text-only questions need no synthetic image. Student/account changes and unmount cancel pending metadata/asset reads. Conversation collection has its own admission contract.
 
 ## Teacher reminder links
 
@@ -85,7 +85,7 @@ src/user_portal/frontend/src/
 │   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
 │   ├── AiTutorMemories.vue          # 辅导记忆查看、原文核对、更正和确认删除
 │   ├── TextbookAudio.vue             # 听课文：教材、课文目录与本次播放控制
-│   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有，指向错题页“处理中”区）
+│   ├── WorksheetPhotoUpload.vue     # Ordered exam photo selection and whole-set resubmission
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 已确认错题 / 任务卡片（user_portal 独有：task 分支）
 │   ├── UploadRecordCard.vue         # 错题页“处理中”的上传记录卡片（状态、张数、时间、单一操作）
@@ -118,10 +118,8 @@ src/user_portal/frontend/src/
 | layout | `PortalShell.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
 | common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
-| data 组件 | `UploadZone.vue` | `@shared/components/data/UploadZone.vue`（`studentSelectionMode="selector"`） |
 | data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
 | data 组件 | `HomeworkAnnotationThumbnail.vue` / `HomeworkAnnotationOverlay.vue` | `@shared/components/data/*`（作业详情原图叠加教师批注；预览经 `ImagePreview` 的 `#overlay`） |
-| data 组件 | `AppendImages.vue` | `@shared/components/data/AppendImages.vue` |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
 | data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
 | data 组件 | `UploadRecordDetail.vue` | `@shared/components/data/UploadRecordDetail.vue`（upload 类型记录详情） |
@@ -143,7 +141,7 @@ PortalShell（共享布局）
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
    ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
-   ├─ 错题（登录后默认）：UploadZone（错题上传）→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
+   ├─ 错题（登录后默认）：WorksheetPhotoUpload + EmendaWorkspace→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 日常：DailyModules → 背单词（VocabularyLearning / VocabularyPlans / 生词本 @shared VocabularyNotebook / VocabularyStats）| 听课文（TextbookAudio）
    └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
@@ -199,26 +197,11 @@ PortalShell（共享布局）
 - 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
 - `restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮。本地 access token 仍有效时不经过该状态。没有本地资料缓存时，`/me` 成功后同样进入登录态并写回缓存；`/me` 进行中退出登录或换账号登录，其迟到结果会被丢弃；`/me` 10 秒未响应即中止，保留已从缓存恢复的状态。
 - 登录成功后进入默认一级页“错题”，页内的处理中列表与已确认错题列表挂载并加载数据；退出登录或登录过期（401）后回到 `LoginLanding`，再次登录仍从“错题”开始；答疑在没有上一页时也退回“错题”。答疑虽排在导航首位，登录后默认页仍是“错题”。
-- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制）；登录后若 `pendingAction` 为 `upload` 或 `view-list`，App 切到“错题”页继续上传或查看处理中列表。
+- A sign-in requested for upload opens the Mistakes page with a fresh photo selection.
 
-### 2. 图片上传
+### 2. Worksheet photo upload
 
-| 功能 | 说明 |
-|------|------|
-| 拖拽上传 | 拖拽图片到上传区域 |
-| 选择上传 | 点击上传区域选择文件 |
-| 指纹去重 | 上传前计算 SHA256，跳过已上传图片 |
-| 分片上传 | 大文件分片上传到 OSS |
-| 上传成功 | 显示成功反馈（“已进入下方「处理中」，老师确认后会收进错题本”）+ "继续上传"/"查看处理进度"按钮；App 收到 `upload-success` 刷新处理中列表，`view-record-list` 刷新并滚动到处理中区 |
-| 未选学生 | 上传时若未选学生，弹出学生选择器 |
-
-**上传流程**：
-1. 用户选择/拖拽图片
-2. `useImageFingerprint` 计算每张图片 SHA256
-3. 调用 `/api/image/check` 检查已存在图片
-4. 未存在的图片通过 `/api/image/upload-part` 分片上传
-5. 调用 `/api/image/upload` 完成上传
-6. 显示 `UploadSuccess` 组件
+The capture panel supports the camera, multiple file selections and drag-and-drop. Tap a thumbnail for a full-size preview. The progress indicator reports photo bytes transmitted, then waits for admission. Numbered thumbnails let the student inspect the order, move pages, remove a page or clear the selection before sending the full exam as one job. A failed historical upload and a returned record both open this panel for a complete new set. A successful admission clears the picker and immediately adds one card for the entire group. A delayed list response preserves the card, and the matching server ID updates it in place. Selecting the card opens its details. The original Student record retains its own status. See the [worksheet extraction contract](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
 
 ### 3. 记录列表（RecordList，嵌在错题 / 作业页）
 
@@ -233,7 +216,7 @@ PortalShell（共享布局）
 | 删除 | 退回记录在详情抽屉中删除；卡片上不提供删除 |
 | 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查所有非退回记录状态，只把已不存在的记录（老师处理完后记录被删除）从 UI 局部移除；`completed`（待老师确认）记录保留并同步最新状态 |
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
-| 追加图片 | `AppendImages` 组件为已有记录追加图片 |
+| Returned upload | The detail drawer opens the complete-set photo picker. |
 
 **UploadRecordCard 布局（处理中）**：缩略图（多张时右下角“N 图”）+ 状态标签 + 时间（今天/昨天/M月D日 + HH:mm）、标题“N 张图片”、两行描述，底部左侧为“需要你处理”（退回、识别失败）或“学科由 AI 识别”，右侧为该状态唯一的操作或进度。卡片左缘 2px 状态色条。点击卡片打开上传记录详情。
 
@@ -281,7 +264,7 @@ PortalShell（共享布局）
   2. `comments` 非空 → 展示 `comments`
   3. 兜底 → `getRecordDesc(record)`（按状态返回默认文案，returned 兜底为"教师已退回此记录，请重新上传"）
 
-上传记录的删除、追加图片和再次提交只在 `returned` 状态的详情抽屉中提供。
+Returned upload details offer deletion or a new complete-set extraction.
 
 **作业列表（HomeworkList / HomeworkCard，作业页）**：按“待提交 / 已提交 / 已批阅”分组（分组名与后端状态一致，组名后接数量和细分隔线），桌面（≥1024px）每组两列。卡片左缘 3px 色条，头部为学科、类型或状态标签和时间：
 
@@ -331,16 +314,13 @@ PortalShell（共享布局）
 | `/api/student/set-default` | POST | 设置默认学生 |
 | `/api/student/open-subjects` | GET | 获取当前学生已开通的学科列表 |
 | `/api/image/upload-part` | POST | 分片上传图片 |
-| `/api/image/upload` | POST | 完成上传 |
-| `/api/image/check` | POST | 检查图片是否已存在 |
+| `/api/emenda/extractions` | POST | Submit one ordered worksheet |
 | `/api/image/?path=...` | GET | 获取图片 |
 | `/api/pending/list` | GET | 获取待处理上传记录列表（按状态排序） |
 | `/api/pending/batch-status` | POST | 批量查询上传记录状态（body: { ids: string[] }） |
 | `/api/upload-record/{id}` | GET | 获取上传记录详情 |
 | `/api/upload-record/{id}` | DELETE | 删除上传记录 |
 | `/api/upload-record/{id}/image/{imageIndex}` | DELETE | 删除上传记录中单张图片 |
-| `/api/upload-record/{id}/append-images` | POST | 追加上传图片 |
-| `/api/upload-record/{id}/resubmit` | POST | 重新提交已退回记录 |
 
 ---
 

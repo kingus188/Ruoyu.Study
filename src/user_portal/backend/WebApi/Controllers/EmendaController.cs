@@ -12,7 +12,7 @@ namespace WebApi.Controllers;
 public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOptions options,
     StudentAuthorizationService students) : EmendaControllerBase(client, options)
 {
-    private const long UploadLimit = 9L * 15 * 1024 * 1024 + 65536;
+    private const long UploadLimit = EmendaHttpClient.MaxUploadImages * 15L * 1024 * 1024 + 65536;
 
     [HttpGet("options")]
     public IActionResult Options() => Ok(new { success = true, data = new { enabled = EmendaEnabled, canUpload = EmendaEnabled, canReview = false } });
@@ -49,7 +49,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
         var sourceKey = form["sourceKey"].ToString();
         var images = form.Files.ToList();
         if (student.Grade is < 1 or > 12 || sourceKey.Length is < 1 or > 64 ||
-            sourceKey.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-')) || images.Count is < 1 or > 9 ||
+            sourceKey.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-')) || images.Count is < 1 or > EmendaHttpClient.MaxUploadImages ||
             images.Any(image => image.Name is not ("images" or "images[]") || image.Length is < 1 or > 15 * 1024 * 1024 || image.ContentType is not ("image/jpeg" or "image/png")))
             return Failure(400, "EMENDA_INVALID_REQUEST");
         var job = await EmendaClient.UploadAsync(student.Id, student.Grade, sourceKey, images, ct);

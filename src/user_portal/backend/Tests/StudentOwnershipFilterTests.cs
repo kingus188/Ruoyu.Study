@@ -50,6 +50,18 @@ public class StudentOwnershipFilterTests : TestBase
         OwnershipRequests.SetupStudentSuccess(Factory.MockStudentClient);
     }
 
+    [Theory]
+    [InlineData("image-upload")]
+    [InlineData("append-images")]
+    [InlineData("resubmit")]
+    public async Task LegacyMistakeWritesAreNotRouted(string endpoint)
+    {
+        SetupAuthenticatedClient();
+        using var response = await Client.SendAsync(OwnershipRequests.Build(endpoint, OwnStudentId));
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        StudentOperationCalls().Should().BeEmpty();
+    }
+
     private List<Moq.IInvocation> StudentOperationCalls() => Factory.MockStudentClient.Invocations
         .Where(invocation => StudentScopedOperations.Contains(invocation.Method.Name))
         .ToList();
@@ -213,8 +225,7 @@ public class StudentOwnershipFilterCancellationTests : IClassFixture<StudentOwne
 
     [Theory]
     [InlineData("pending-list")]
-    [InlineData("image-upload")]
-    [InlineData("append-images")]
+    [InlineData("check-images")]
     public async Task CallerCancellationDuringLookup_PropagatesAndStopsTheFlow(string endpoint)
     {
         _factory.Fetcher.Reset();
@@ -285,11 +296,11 @@ internal static class OwnershipRequests
     public static readonly string[] All =
     {
         "pending-list", "pending-batch-status", "upload-record-list", "upload-record-detail",
-        "upload-record-delete", "upload-record-delete-image", "append-images", "resubmit",
-        "image-upload", "check-images",
+        "upload-record-delete", "upload-record-delete-image",
+        "check-images",
     };
 
-    public static readonly string[] WithBody = { "append-images", "image-upload", "check-images" };
+    public static readonly string[] WithBody = { "check-images" };
 
     /// <summary>
     /// Builds a request. For query endpoints the student ID goes to the query; for body

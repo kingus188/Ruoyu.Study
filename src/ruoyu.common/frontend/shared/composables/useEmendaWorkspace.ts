@@ -1,5 +1,5 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
-import type { EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView } from '../types/emenda'
+import type { EmendaRequestInit, EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -28,6 +28,9 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), questions = ref<EmendaQuestionView[]>([]), version = ref(0), detailLoading = ref(false)
+  const admission = ref<{ id: string; count: number } | null>(null)
+  const uploadPercent = ref(0)
+  const uploadError = ref('')
   const files = ref<File[]>([]), uploading = ref(false), writing = ref(false), sourceKey = ref('')
   const items = ref<Record<string, Item>>({}), practices = ref<Record<string, EmendaPractice[]>>({})
   const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
@@ -37,6 +40,11 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   let rootController = new AbortController(), detailController = new AbortController()
   let poll: number | undefined
   let pollsRemaining = 30
+  let listPoll: number | undefined
+  let listReadsRemaining = 30
+  const learnerPages = new Map<number, EmendaJob[]>()
+  const unlisted = new Map<string, EmendaJob>()
+  const listError = ref('')
   const urls = new Set<string>(), retryKeys = new Map<string, string>()
   const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
@@ -47,7 +55,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   const studentQuery = () => `studentId=${encodeURIComponent(props.studentId)}`
   const jobUrl = (id: string) => `${base()}/extractions/${encodeURIComponent(id)}`
   const questionUrl = (id: string) => `${jobUrl(selected.value!.id)}/questions/${encodeURIComponent(id)}`
-  async function json<T>(url: string, init: RequestInit = {}, signal = rootController.signal): Promise<Envelope<T>> {
+  async function json<T>(url: string, init: EmendaRequestInit = {}, signal = rootController.signal): Promise<Envelope<T>> {
     const response = await props.fetcher(url, { ...init, signal })
     let body: Envelope<T>
     try { body = await response.json() } catch { throw new RequestFailure(response.status) }
@@ -62,12 +70,15 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
     clearTimeout(poll); releaseImages(); selected.value = null; questions.value = []; version.value = 0
     items.value = {}; practices.value = {}; itemErrors.value = {}; roots.value = {}; reasons.value = {}
     answers.value = {}; correctness.value = {}; comments.value = {}; detailLoading.value = false; writing.value = false
-    uploading.value = false; pollsRemaining = 30
+    pollsRemaining = 30
   }
   function reset() {
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
+    clearTimeout(listPoll)
+    learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
+    admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
-    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; sourceKey.value = ''; uploading.value = false; retryKeys.clear()
+    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; sourceKey.value = ''; uploading.value = false; retryKeys.clear(); uploadError.value = ''
   }
   async function discover() {
     reset()
@@ -80,16 +91,51 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
       if (result.data.enabled) await loadJobs(1)
     } catch (cause) { if (isCurrent(generation)) discoveryError.value = failureText(cause) }
   }
-  async function loadJobs(target = page.value) {
+  function updateLearnerRows() {
+    const rows = new Map(unlisted)
+    for (const records of learnerPages.values()) {
+      for (const job of records) {
+        const previous = rows.get(job.id)
+        if (!previous || Date.parse(previous.updatedAt) <= Date.parse(job.updatedAt)) {
+          rows.set(job.id, job)
+          unlisted.delete(job.id)
+        }
+      }
+    }
+    jobs.value = Array.from(rows.values())
+  }
+  async function loadJobs(target = page.value, polling = false) {
     if (!visible.value || target < 1 || target > 100) return
     const generation = epoch, list = ++listEpoch
-    listing.value = true; error.value = ''
+    clearTimeout(listPoll)
+    if (!polling) listReadsRemaining = 30
+    listing.value = true
+    if (props.reviewer) error.value = ''
+    else listError.value = ''
     try {
-      const result = await json<EmendaJob[]>(`${base()}/extractions?${studentQuery()}&page=${target}`)
-      if (!isCurrent(generation) || list !== listEpoch) return
-      jobs.value = result.data; page.value = target; hasMore.value = result.hasMore === true
-    } catch (cause) { if (isCurrent(generation) && list === listEpoch) error.value = failureText(cause) }
-    finally { if (isCurrent(generation) && list === listEpoch) listing.value = false }
+      const targets = props.reviewer || target > page.value ? [target]
+        : Array.from({ length: target }, (_, i) => i + 1)
+          .filter(n => !polling || n === 1 || learnerPages.get(n)?.some(active))
+      for (const n of targets) {
+        const result = await json<EmendaJob[]>(`${base()}/extractions?${studentQuery()}&page=${n}`)
+        if (!isCurrent(generation) || list !== listEpoch) return
+        if (props.reviewer) jobs.value = result.data
+        else { learnerPages.set(n, result.data); updateLearnerRows() }
+        if (n === target) { page.value = target; hasMore.value = result.hasMore === true }
+      }
+    } catch (cause) {
+      if (isCurrent(generation) && list === listEpoch) {
+        if (props.reviewer) error.value = failureText(cause)
+        else listError.value = failureText(cause)
+      }
+    } finally {
+      if (isCurrent(generation) && list === listEpoch) {
+        listing.value = false
+        if (!props.reviewer && !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0) {
+          listPoll = window.setTimeout(() => void loadJobs(page.value, true), 4000)
+        }
+      }
+    }
   }
   function schedulePoll(generation: number, detail: number) {
     clearTimeout(poll)
@@ -172,27 +218,45 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   function chooseFiles(next: File[]) {
     if (uploading.value) return
     error.value = ''; notice.value = ''
-    if (next.length > 9 || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 15 * 1024 * 1024)) {
-      error.value = '请选择 1 至 9 张 JPEG / PNG 图片，每张不超过 15 MiB。'; return
+    uploadError.value = ''
+    if (next.length > 30 || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > 15 * 1024 * 1024)) {
+      uploadError.value = '请选择 1 至 30 张 JPEG / PNG 图片，每张不超过 15 MiB。'; return
     }
+    admission.value = null
     files.value = next; sourceKey.value = next.length ? requestKey() : ''
   }
   async function upload() {
     if (!options.value?.canUpload || props.reviewer || uploading.value || !files.value.length) return
-    const generation = epoch, detail = detailEpoch, body = new FormData()
-    body.append('studentId', props.studentId); body.append('sourceKey', sourceKey.value)
+    const generation = epoch
+    const body = new FormData()
+    body.append('studentId', props.studentId)
+    body.append('sourceKey', sourceKey.value)
     files.value.forEach(file => body.append('images', file, file.name))
-    uploading.value = true; error.value = ''; notice.value = ''
+    uploadPercent.value = 0
+    uploading.value = true
+    uploadError.value = ''
+    notice.value = ''
     try {
-      const result = await json<EmendaJob>(`${base()}/extractions`, { method: 'POST', body }, detailController.signal)
-      if (!isCurrent(generation, detail)) return
-      files.value = []; sourceKey.value = ''; uploading.value = false
-      await loadJobs(1)
-      if (!isCurrent(generation, detail)) return
-      await openJob(result.data.id)
-      if (isCurrent(generation) && selected.value?.id === result.data.id) notice.value = '已受理，仍需等待识别和老师确认。'
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) uploading.value = false }
+      const result = await json<EmendaJob>(`${base()}/extractions`, {
+        method: 'POST', body,
+        onUploadProgress(percent) { if (isCurrent(generation)) uploadPercent.value = percent },
+      })
+      if (!isCurrent(generation)) return
+      admission.value = { id: result.data.id, count: files.value.length }
+      files.value = []
+      sourceKey.value = ''
+      unlisted.set(result.data.id, result.data)
+      updateLearnerRows()
+      void loadJobs()
+    } catch (cause) {
+      if (isCurrent(generation)) {
+        uploadError.value = cause instanceof RequestFailure && cause.status === 400
+          ? '拆题服务未受理这组照片。请核对图片格式和张数；已选照片仍保留。'
+          : failureText(cause)
+      }
+    } finally {
+      if (isCurrent(generation)) uploading.value = false
+    }
   }
   async function retry() {
     if (!selected.value || selected.value.status !== 'Failed' || props.reviewer || !options.value?.canUpload || writing.value) return
@@ -202,7 +266,9 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
     try {
       await json<EmendaJob>(`${jobUrl(id)}/retry?${studentQuery()}`, { method: 'POST', body: JSON.stringify({ requestKey: key }) }, detailController.signal)
       if (!isCurrent(generation, detail)) return
-      retryKeys.delete(id); await openJob(id, true)
+      retryKeys.delete(id)
+      void loadJobs()
+      await openJob(id, true)
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
@@ -234,5 +300,5 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { options, visible, discoveryError, error, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, sourceKey, uploading, writing, items, itemErrors, practices, images, roots, reasons, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, addPractice }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, reasons, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, addPractice }
 }

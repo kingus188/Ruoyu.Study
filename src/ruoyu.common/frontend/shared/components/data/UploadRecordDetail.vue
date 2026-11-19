@@ -105,7 +105,12 @@
               删除此记录
             </button>
             <button
-              v-if="canResubmit"
+              v-if="wholeSetResubmission"
+              class="detail-resubmit-btn"
+              @click="emit('reupload', displayRecord)"
+            >整组重新提交</button>
+            <button
+              v-else-if="canResubmit"
               class="detail-resubmit-btn"
               :disabled="isResubmitting"
               @click="handleResubmit"
@@ -118,7 +123,7 @@
             </button>
           </div>
 
-          <div v-if="canAppendImages" class="detail-actions">
+          <div v-if="!wholeSetResubmission && canAppendImages" class="detail-actions">
             <button class="detail-append-btn" @click="showAppendDrawer = true">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"/>
@@ -132,6 +137,7 @@
     </div>
 
     <AppendImages
+      v-if="!wholeSetResubmission"
       :visible="showAppendDrawer"
       :record-id="record?.id || null"
       :current-image-count="imageUrls.length"
@@ -157,6 +163,7 @@ const props = defineProps<{
   record: RecordItem | null
   detailData: RecordItem | null
   loading: boolean
+  wholeSetResubmission?: boolean
   showDelete: boolean
 }>()
 
@@ -165,6 +172,7 @@ const emit = defineEmits<{
   'delete-image': [index: number]
   'delete-record': [record: RecordItem]
   'open-preview': [urls: string[], index: number]
+  reupload: [record: RecordItem]
   'images-appended': []
   'resubmitted': [record: RecordItem]
 }>()

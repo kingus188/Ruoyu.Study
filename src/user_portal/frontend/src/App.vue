@@ -36,30 +36,36 @@
           <span lang="en">MISTAKES</span>
         </div>
 
+        <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         <EmendaWorkspace
+          :key="`${selectedStudent?.id}:${authToken}`"
           :student-id="selectedStudent?.id || ''"
           :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
           :fetcher="apiFetch"
-        />
-
-        <section class="workspace-section" aria-labelledby="processing-heading">
-          <div class="workspace-section-head">
-            <div>
-              <h2 id="processing-heading">历史上传</h2>
-            </div>
-          </div>
-          <RecordList
-            category="pending"
-            embedded
-            compact-empty
-            @need-select-student="openStudentSelector"
-          />
-        </section>
+          @reupload="startResubmission"
+        >
+          <template #upload="{ files, busy, percent, admission, error, change, submit }">
+            <WorksheetPhotoUpload ref="capture" :files="files" :busy="busy" :percent="percent" :receipt="admission" :error="error" @change="change" @submit="submit" />
+          </template>
+          <template #records="{ jobs, openJob, listing, listError, refresh, hasMore, loadMore }">
+            <section class="workspace-section" aria-labelledby="processing-heading">
+              <div class="workspace-section-head">
+                <h2 id="processing-heading">处理中</h2>
+                <button v-if="jobs?.length || listError" type="button" class="refresh-uploads" :disabled="listing" @click="refresh()">刷新进度</button>
+              </div>
+              <p v-if="listError" class="compact-empty" role="alert">{{ listError }}</p>
+              <RecordList category="pending" embedded compact-empty
+                :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
+                @open-extraction="openJob" @more-extractions="loadMore"
+                @reupload="startResubmission" @need-select-student="openStudentSelector" />
+            </section>
+          </template>
+        </EmendaWorkspace>
 
         <section class="workspace-section" aria-labelledby="confirmed-heading">
           <div class="workspace-section-head">
             <div>
-              <h2 id="confirmed-heading">历史已确认错题</h2>
+              <h2 id="confirmed-heading">已确认错题</h2>
             </div>
           </div>
           <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
@@ -161,6 +167,7 @@ import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
+import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
 import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
@@ -209,6 +216,11 @@ const {
   showLogin, isRestoringSession, restoreSession, navigateToPortal, pendingAction, isTeacher, logout, selectStudent,
 } = useAuth()
 const { showToast } = useToast()
+const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
+function startResubmission(status: string) {
+  if (capture.value) capture.value.startResubmission(status)
+  else showToast('拆题服务暂不可用，请稍后再试。', 'warning')
+}
 const desktop = useMediaQuery(DESKTOP_QUERY)
 
 // 作业 badge: tasks waiting for the student to submit. The mounted homework page publishes it
@@ -348,6 +360,7 @@ async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
 
 <style scoped>
 
+.refresh-uploads { margin-left: auto; background: transparent; border: 0; color: var(--color-brand); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 10px; }
 .workspace-section {
   display: flex;
   flex-direction: column;

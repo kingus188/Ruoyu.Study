@@ -15,4 +15,5 @@ export interface EmendaQuestionView {
 export interface EmendaItem { id: string; reviewStatus: number; rootCause: string }
 export interface EmendaPractice { id: string; studentAnswer: string; isCorrect: boolean; comments: string; practiceDate: string }
 export interface EmendaImageState { url: string; error: string; loading: boolean }
-export type EmendaFetcher = (url: string, options?: RequestInit) => Promise<Response>
+export interface EmendaRequestInit extends RequestInit { onUploadProgress?: (percent: number) => void }
+export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promise<Response>

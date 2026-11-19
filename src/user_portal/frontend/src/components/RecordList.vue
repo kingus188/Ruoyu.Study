@@ -31,19 +31,9 @@
       </div>
     </div>
 
-    <!-- Upload zone (when upload tab is active) -->
-    <div v-if="activeCategory === 'upload'" class="upload-panel">
-      <UploadZone
-        ref="uploadZoneRef"
-        student-selection-mode="selector"
-        @upload-success="handleUploadSuccess"
-        @need-select-student="$emit('need-select-student')"
-      />
-    </div>
-
     <!-- Homework tab: self-contained list with internal detail drawer -->
     <HomeworkList
-      v-else-if="activeCategory === 'homework'"
+      v-if="activeCategory === 'homework'"
       ref="homeworkListRef"
     />
 
@@ -62,26 +52,24 @@
       </span>
       <div>
         <b>{{ attentionCount }} 条需要你处理</b>
-        <p>退回的记录补拍后可再次提交；识别失败的记录可以重新拍摄。</p>
+        <p>请查看退回原因或重新拍摄，再按页序提交整组照片。</p>
       </div>
     </div>
 
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <p v-if="props.compactEmpty && recordList.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
-          {{ isLoading ? '正在读取历史上传…' : '暂无历史上传记录。' }}
+        <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
+          {{ isLoading || props.extractionLoading ? '正在读取处理进度…' : '暂无上传记录。' }}
         </p>
-        <div v-else-if="isLoading" key="loading">
+        <div v-else-if="isLoading && !props.compactEmpty" key="loading">
           <SkeletonCard :count="3" />
         </div>
         <EmptyState
-          v-else-if="recordList.length === 0"
+          v-else-if="displayRecords.length === 0"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
           :description="emptyStateDesc"
-          :action-text="emptyStateAction"
-          @action="handleEmptyAction"
         />
         <TransitionGroup
           v-else
@@ -92,8 +80,8 @@
         >
           <component
             :is="activeCategory === 'pending' ? UploadRecordCard : RecordCard"
-            v-for="(item, index) in recordList"
-            :key="item.id"
+            v-for="(item, index) in displayRecords"
+            :key="`${item.type}:${item.id}`"
             :record="item"
             :style="{ '--stagger-index': index }"
             @view-detail="openDetail"
@@ -105,7 +93,10 @@
       </Transition>
     </div>
 
-    <div v-if="totalPages > 1" class="pagination">
+    <div v-if="props.extractionJobs && (currentPage < totalPages || props.moreExtractions)" class="pagination">
+      <button type="button" class="page-number" :disabled="isLoading || props.extractionLoading" @click="loadMoreUploads">查看更多上传</button>
+    </div>
+    <div v-else-if="!props.extractionJobs && totalPages > 1" class="pagination">
       <button
         class="page-btn"
         :disabled="currentPage === 1"
@@ -152,32 +143,6 @@
       @cancel="cancelDelete"
     />
 
-    <ConfirmDialog
-      :visible="showReuploadDialog"
-      title="重新上传"
-      description="选择新图片替换当前记录，状态将重置为「处理中」"
-      icon="info"
-      confirm-text="选择图片"
-      :confirm-disabled="isReuploading"
-      confirm-loading-text="上传中..."
-      confirm-btn-class="primary"
-      dialog-class="reupload-dialog"
-      @confirm="triggerReuploadFileSelect"
-      @cancel="cancelReupload"
-    >
-      <template #extra>
-        <input
-          ref="reuploadInputRef"
-          type="file"
-          accept="image/*"
-          multiple
-          :disabled="isReuploading"
-          class="file-input"
-          @change="handleReuploadFileChange"
-        />
-      </template>
-    </ConfirmDialog>
-
     <RecordDetail
       :visible="showDetail"
       :record="selectedRecord"
@@ -189,8 +154,6 @@
       @delete-record="handleDetailDelete"
       @mark-complete="markTaskComplete"
       @open-preview="handleOpenPreview"
-      @images-appended="handleImagesAppended"
-      @resubmitted="handleResubmitted"
     />
 
     <UploadRecordDetail
@@ -203,8 +166,8 @@
       @delete-image="deleteSingleImage"
       @delete-record="handleDetailDelete"
       @open-preview="handleOpenPreview"
-      @images-appended="handleImagesAppended"
-      @resubmitted="handleResubmitted"
+      whole-set-resubmission
+      @reupload="handleReupload"
     />
 
     <ConfirmDialog
@@ -235,13 +198,13 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
+import type { EmendaJob } from '@shared/types/emenda'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import UploadRecordCard from './UploadRecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
-import UploadZone from '@shared/components/data/UploadZone.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import HomeworkList from './HomeworkList.vue'
@@ -251,25 +214,26 @@ const selectedSubject = ref<number | null>(null)
 
 const emit = defineEmits<{
   (e: 'need-select-student'): void
+  (e: 'reupload', status: string): void
+  (e: 'open-extraction', id: string): void
+  (e: 'more-extractions'): void
 }>()
 
 const props = withDefaults(defineProps<{
+  extractionJobs?: EmendaJob[]
+  extractionLoading?: boolean
+  moreExtractions?: boolean
   category?: string
   embedded?: boolean
   // Collapse the empty state to one quiet line so a section above other content stays small.
   compactEmpty?: boolean
 }>(), {
-  category: 'upload',
+  category: 'pending',
   embedded: false,
   compactEmpty: false,
 })
 
-const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const homeworkListRef = ref<InstanceType<typeof HomeworkList> | null>(null)
-
-const handleUploadSuccess = () => {
-  showToast('上传成功', 'success')
-}
 
 interface CategoryFilter {
   value: string
@@ -290,9 +254,20 @@ const totalPages = ref(0)
 
 const activeCategory = ref(props.category)
 
+const extractionStatuses: Record<string, string> = {
+  Staging: 'pending', Queued: 'pending', Running: 'processing', Succeeded: 'recognized', Failed: 'failed',
+}
+const displayRecords = computed<RecordItem[]>(() => {
+  if (!props.extractionJobs?.length || activeCategory.value !== 'pending') return recordList.value
+  const extractions = props.extractionJobs.map(job => ({
+    id: job.id, type: 'extraction', status: extractionStatuses[job.status] || 'unknown',
+    createdAt: job.createdAt, imageCount: job.sources.length,
+  }))
+  return [...extractions, ...recordList.value].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+})
 // 退回和识别失败的上传记录需要学生自己处理
 const attentionCount = computed(() =>
-  recordList.value.filter(r => r.status === 'returned' || r.status === 'failed').length
+  displayRecords.value.filter(r => r.status === 'returned' || r.status === 'failed').length
 )
 
 const showDeleteConfirm = ref(false)
@@ -311,16 +286,11 @@ const previewImageUrls = ref<string[]>([])
 const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 
-const showReuploadDialog = ref(false)
-const reuploadTarget = ref<RecordItem | null>(null)
-const reuploadInputRef = ref<HTMLInputElement | null>(null)
-const isReuploading = ref(false)
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 
 const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
-  { value: 'upload', label: '上传', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' },
   { value: 'pending', label: '待处理', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' },
   { value: 'mistake', label: '错题本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' },
   { value: 'homework', label: '作业本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' },
@@ -370,7 +340,6 @@ const handleResize = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  if (activeCategory.value === 'upload') return
   // HomeworkList self-manages its data loading on mount; skip parent loadRecords
   if (activeCategory.value === 'homework') return
   if (activeCategory.value === 'mistake') {
@@ -401,7 +370,6 @@ const visiblePages = computed(() => {
 
 const emptyStateIcon = computed(() => {
   const map: Record<string, 'inbox' | 'upload' | 'search'> = {
-    upload: 'upload',
     pending: 'inbox',
     mistake: 'search',
     homework: 'inbox',
@@ -411,7 +379,6 @@ const emptyStateIcon = computed(() => {
 
 const emptyStateTitle = computed(() => {
   const map: Record<string, string> = {
-    upload: '',
     pending: '暂无待处理项目',
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
@@ -421,30 +388,12 @@ const emptyStateTitle = computed(() => {
 
 const emptyStateDesc = computed(() => {
   const map: Record<string, string> = {
-    upload: '',
     pending: '上传图片后，处理中的项目将显示在这里',
     mistake: '错题记录将通过上传图片自动生成',
     homework: '作业记录将通过上传图片自动生成',
   }
   return map[activeCategory.value] || ''
 })
-
-const emptyStateAction = computed(() => {
-  if (props.embedded) return ''
-  const map: Record<string, string> = {
-    pending: '去上传',
-    mistake: '',
-    homework: '',
-  }
-  return map[activeCategory.value] || ''
-})
-
-const handleEmptyAction = () => {
-  if (props.embedded) return
-  if (activeCategory.value === 'pending') {
-    activeCategory.value = 'upload'
-  }
-}
 
 watch(selectedStudent, () => {
   currentPage.value = 1
@@ -467,7 +416,7 @@ watch(selectedSubject, () => {
 })
 
 const setCategory = (category: string) => {
- if (!isLoggedIn.value && category !== 'upload') {
+  if (!isLoggedIn.value) {
     activeCategory.value = category
     showLogin('view-list')
     return
@@ -476,7 +425,6 @@ const setCategory = (category: string) => {
   currentPage.value = 1
   selectedSubject.value = null
   openSubjects.value = []
-  if (category === 'upload') return
   // HomeworkList self-manages its data loading on mount; no need to call loadRecords
   if (category === 'homework') return
   if (category === 'mistake') {
@@ -492,9 +440,14 @@ const goToPage = (page: number) => {
   loadRecords()
 }
 
+function loadMoreUploads() {
+  if (props.moreExtractions) emit('more-extractions')
+  if (currentPage.value < totalPages.value) void loadRecords(true)
+}
+
 const MIN_LOADING_TIME = 250
 
-const loadRecords = async () => {
+const loadRecords = async (append = false) => {
   // Homework tab delegates to HomeworkList which self-manages data loading
   if (activeCategory.value === 'homework') {
     homeworkListRef.value?.refresh?.()
@@ -504,7 +457,7 @@ const loadRecords = async () => {
   isLoading.value = true
   try {
     if (activeCategory.value === 'pending') {
-      await loadPendingRecords()
+      await loadPendingRecords(append)
     } else if (activeCategory.value === 'mistake') {
       await loadMistakeRecords()
     }
@@ -520,15 +473,9 @@ const loadRecords = async () => {
 defineExpose({
   refresh: loadRecords,
   totalCount,
-  triggerUpload: () => {
-    activeCategory.value = 'upload'
-    nextTick(() => {
-      uploadZoneRef.value?.triggerPendingUpload?.()
-    })
-  }
 })
 
-const loadPendingRecords = async () => {
+const loadPendingRecords = async (append = false) => {
   if (!selectedStudent.value?.id) {
     showToast('请先选择学生', 'warning', 3000)
     recordList.value = []
@@ -536,27 +483,32 @@ const loadPendingRecords = async () => {
     totalPages.value = 0
     return
   }
-  const params = new URLSearchParams({
-    page: currentPage.value.toString(),
-    pageSize: pageSize.value.toString(),
-  })
-  params.append('studentId', selectedStudent.value.id)
+  const studentId = selectedStudent.value.id
+  const target = append ? currentPage.value + 1 : currentPage.value
+  const params = new URLSearchParams({ page: String(target), pageSize: String(pageSize.value), studentId })
 
   const response = await apiFetch(`/api/pending/list?${params}`)
   const result = await response.json()
+  if (selectedStudent.value?.id !== studentId) return
 
   if (result.success) {
-    recordList.value = (result.data || []).map((item: RecordItem) => ({
+    const records: RecordItem[] = (result.data || []).map((item: RecordItem) => ({
       ...item,
       type: item.recordType || 'upload',
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
       imageCount: item.imageCount || 1,
     }))
+    currentPage.value = target
+    if (append) {
+      const byId = new Map(recordList.value.map(record => [record.id, record]))
+      for (const record of records) byId.set(record.id, record)
+      recordList.value = Array.from(byId.values())
+    } else recordList.value = records
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
     // Batch check pending statuses to remove already-processed items
-    await checkPendingStatuses()
-  } else {
+    await checkPendingStatuses(records)
+  } else if (!append) {
     recordList.value = []
     totalCount.value = 0
     totalPages.value = 0
@@ -568,8 +520,8 @@ const loadPendingRecords = async () => {
  * 是否仍存在。只移除已不存在的记录（老师处理完后记录会被删除），避免用户看到僵尸条目；
  * completed 表示 AI 已识别、等待老师确认，必须保留。
  */
-const checkPendingStatuses = async () => {
-  const pendingItems = recordList.value.filter(
+const checkPendingStatuses = async (records = recordList.value) => {
+  const pendingItems = records.filter(
     r => r.status !== 'returned'
   )
   if (pendingItems.length === 0) return
@@ -692,89 +644,14 @@ const executeDelete = async () => {
   }
 }
 
-const handleReupload = (item: RecordItem) => {
-  reuploadTarget.value = item
-  showReuploadDialog.value = true
-}
-
-const cancelReupload = () => {
-  if (isReuploading.value) return
-  showReuploadDialog.value = false
-  reuploadTarget.value = null
-}
-
-const triggerReuploadFileSelect = () => {
-  if (isReuploading.value) return
-  reuploadInputRef.value?.click()
-}
-
-const handleReuploadFileChange = async (e: Event) => {
-  const control = e.target as HTMLInputElement
-  const files = Array.from(control.files || [])
-  control.value = ''
-  if (!files.length || !reuploadTarget.value || isReuploading.value) return
-  if (files.length > 9) { showToast('每次最多上传 9 张图片', 'warning', 3000); return }
-  if (files.some(file => !file.type.startsWith('image/') || file.size === 0 || file.size > 15 * 1024 * 1024)) {
-    showToast('请选择非空图片，单张不能超过15MB', 'warning', 3000)
-    return
-  }
-  const targetId = reuploadTarget.value.id
-  const studentId = selectedStudent.value?.id
-  if (!studentId) return
-  const sameStudent = () => isLoggedIn.value && selectedStudent.value?.id === studentId
-  isReuploading.value = true
-
-  try {
-    const partIds: string[] = []
-    for (const file of files) {
-      if (!sameStudent()) return
-      const formData = new FormData()
-      formData.append('image', file)
-      const response = await apiFetch('/api/image/upload-part', { method: 'POST', body: formData })
-      const partResult = await response.json()
-      if (!sameStudent()) return
-      if (!response.ok || !partResult.partId) {
-        showToast('图片上传失败，请重新选择整组图片', 'warning', 3000)
-        return
-      }
-      partIds.push(partResult.partId)
-    }
-
-    const commitResponse = await apiFetch('/api/image/upload', {
-      method: 'POST',
-      body: JSON.stringify({
-        studentId,
-        partIds,
-      }),
-    })
-
-    const result = await commitResponse.json()
-    if (!sameStudent()) return
-    if (commitResponse.ok && result.success) {
-      const idx = recordList.value.findIndex(r => r.id === targetId)
-      if (idx !== -1) {
-        recordList.value[idx] = {
-          ...recordList.value[idx],
-          status: 'processing',
-          failReason: undefined,
-        }
-      }
-      showToast('重新上传成功，正在处理中', 'success', 3000)
-    } else {
-      showToast(result.message || '重新上传失败', 'warning', 3000)
-    }
-  } catch (error) {
-    if (sameStudent()) showToast('重新上传失败，请稍后重试', 'warning', 3000)
-  } finally {
-    isReuploading.value = false
-    if (reuploadTarget.value?.id === targetId) {
-      showReuploadDialog.value = false
-      reuploadTarget.value = null
-    }
-  }
+const handleReupload = (record: RecordItem) => {
+  if (record.status !== 'failed' && record.status !== 'returned') return
+  showUploadDetail.value = false
+  emit('reupload', record.status)
 }
 
 const openImageViewer = async (item: RecordItem) => {
+  if (item.type === 'extraction') return emit('open-extraction', item.id)
   // 列表 API 只返回 thumbnailUrl/imageUrl（小/中图），需调详情 API 获取全尺寸图片
   try {
     const params = new URLSearchParams()
@@ -797,6 +674,7 @@ const openImageViewer = async (item: RecordItem) => {
 }
 
 const openDetail = async (item: RecordItem) => {
+  if (item.type === 'extraction') return emit('open-extraction', item.id)
   if (item.type === 'upload') {
     openUploadDetail(item)
     return
@@ -877,23 +755,6 @@ const closeDetail = () => {
 
 const closeUploadDetail = () => {
   showUploadDetail.value = false
-}
-
-const handleImagesAppended = () => {
-  if (selectedRecord.value) {
-    if (showUploadDetail.value) {
-      openUploadDetail(selectedRecord.value)
-    } else {
-      openDetail(selectedRecord.value)
-    }
-  }
-}
-
-// 再次提交成功后，关闭详情、刷新列表
-const handleResubmitted = () => {
-  showDetail.value = false
-  showUploadDetail.value = false
-  loadRecords()
 }
 
 watch([showDetail, showUploadDetail], ([newDetail, newUploadDetail]) => {
@@ -1171,13 +1032,6 @@ const handleDetailDelete = (record: RecordItem) => {
   }
 }
 
-.upload-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-}
-
 .attention {
   display: flex;
   align-items: flex-start;
@@ -1313,10 +1167,6 @@ const handleDetailDelete = (record: RecordItem) => {
   background: var(--color-brand);
   color: var(--color-surface-elevated);
   border-color: var(--color-brand);
-}
-
-.file-input {
-  display: none;
 }
 
 .list-items-wrapper {

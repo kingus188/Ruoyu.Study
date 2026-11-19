@@ -170,53 +170,21 @@
               </svg>
               删除此记录
             </button>
-            <button
-              v-if="canResubmit"
-              class="detail-resubmit-btn"
-              :disabled="isResubmitting"
-              @click="handleResubmit"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="23 4 23 10 17 10"/>
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-              </svg>
-              {{ isResubmitting ? '提交中...' : '再次提交' }}
-            </button>
-          </div>
-
-          <div v-if="canAppendImages" class="detail-actions">
-            <button class="detail-append-btn" @click="showAppendDrawer = true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"/>
-                <line x1="5" y1="12" x2="19" y2="12"/>
-              </svg>
-              追加图片
-            </button>
           </div>
         </div>
       </div>
     </div>
 
-    <AppendImages
-      :visible="showAppendDrawer"
-      :record-id="record?.id || null"
-      :current-image-count="imageUrls.length"
-      @close="showAppendDrawer = false"
-      @append-success="handleAppendSuccess"
-    />
   </BaseDrawer>
 </template>
 
 <script setup lang="ts">
 import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { ref, computed, watch } from 'vue'
-import { useAuth } from '@/composables/useAuth'
-import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import { formatTime, formatDateTime, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import AppendImages from '@shared/components/data/AppendImages.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -233,17 +201,12 @@ const emit = defineEmits<{
   'delete-record': [record: RecordItem]
   'mark-complete': [record: RecordItem]
   'open-preview': [urls: string[], index: number]
-  'images-appended': []
-  'resubmitted': [record: RecordItem]
 }>()
 
-const { apiFetch, selectedStudent } = useAuth()
-const { showToast } = useToast()
 
 const currentImageIndex = ref(0)
 const thumbnailStrip = ref<HTMLElement | null>(null)
 const thumbnailItems = ref<HTMLElement[]>([])
-const showAppendDrawer = ref(false)
 
 const displayRecord = computed<RecordItem>(() => {
   return props.detailData || props.record || {} as RecordItem
@@ -366,60 +329,12 @@ const openPdfNewTab = () => {
   window.open(r.pdfUrl, '_blank')
 }
 
-const canAppendImages = computed(() => {
-  const r = displayRecord.value
-  if (!r) return false
-  if (isTask.value) return false
-  if (r.type === 'mistake') return false
-  return r.status === 'returned'
-})
-
 const canDelete = computed(() => {
   const r = displayRecord.value
   if (!r) return false
   return r.status === 'returned'
 })
 
-// 仅在 returned 状态且非任务/错题时允许再次提交
-const canResubmit = computed(() => {
-  const r = displayRecord.value
-  if (!r) return false
-  if (isTask.value) return false
-  if (r.type === 'mistake') return false
-  return r.status === 'returned'
-})
-
-const isResubmitting = ref(false)
-
-const handleResubmit = async () => {
-  const r = displayRecord.value
-  if (!r?.id || isResubmitting.value) return
-
-  isResubmitting.value = true
-  try {
-    const params = new URLSearchParams()
-    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-    const response = await apiFetch(`/api/upload-record/${r.id}/resubmit?${params}`, {
-      method: 'POST',
-    })
-    const result = await response.json()
-    if (result.success) {
-      showToast(result.message || '已重新提交，等待处理', 'success')
-      emit('resubmitted', r)
-    } else {
-      showToast(result.message || '再次提交失败', 'warning')
-    }
-  } catch (error) {
-    showToast('再次提交失败，请稍后重试', 'warning')
-  } finally {
-    isResubmitting.value = false
-  }
-}
-
-const handleAppendSuccess = () => {
-  showAppendDrawer.value = false
-  emit('images-appended')
-}
 </script>
 
 <style>

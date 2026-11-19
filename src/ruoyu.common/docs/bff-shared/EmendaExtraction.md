@@ -16,9 +16,11 @@ Each participating BFF has the same independent section:
 | `EmendaService__BaseUrl` | Yes | Explicit operator-owned Emenda origin/base URL, not the old Mistake URL |
 | `EmendaService__ApiKey` | Yes | Backend-only `X-Emenda-Api-Key`; inject through deployment secrets |
 
-No URL/key is returned to the browser. When disabled, the options endpoint hides the workspace and business requests return `503 EMENDA_UNAVAILABLE`. Invalid enabled configuration fails startup. Existing Mistake and Student clients are unchanged. The typed client disables redirects, cookies, request logging and automatic retries, applies finite network/body limits, and maps upstream service-auth failures to a dependency error rather than a Portal `401` that logs the user out.
+No URL/key is returned to the browser. When disabled, options hide the upload controls, the learner sees the unavailable state and business requests return `503 EMENDA_UNAVAILABLE`. Invalid enabled configuration fails startup. Existing Mistake and Student clients are unchanged. The typed client disables redirects, cookies, request logging and automatic retries, applies finite network/body limits, and maps upstream service-auth failures to a dependency error rather than a Portal `401` that logs the user out.
 
 Use the **same stable authenticated Emenda caller name** for learner and staff credentials that must share jobs. Caller names are the upstream source-key/list namespace, not a student or tenant boundary. Separate backend keys may resolve to that caller only if configured by the operator. Keep the target database and private bucket dedicated; do not point this adapter at a historical platform database as an implicit cutover.
+
+The Ruoyu upload ceiling is 30 ordered photos in one job. Deployment of 10–30 page exams requires a compatible [Emenda release](https://github.com/philfanzhou/Emenda/issues/13) and downstream analyzer. Allow 451 MiB on the extraction POST at any external reverse proxy and provision temporary multipart storage for concurrent uploads. Each image is bounded to 15 MiB. The Portal forwards buffered form files sequentially. Failed or returned Student records can start a new complete-set extraction without changing the historical record.
 
 Deployment order: Emenda with the versioned extraction contract, `questionNumber` support and the conditional extraction review endpoint, its configured real StructaDoc/AI Tutor dependencies, BFFs with explicit secrets, then portal frontend. Keep `MistakeService:Url` unchanged. Disabling the new section does not delete retained jobs, originals or mistakes. Existing Student upload/returned-record and old mistake counts remain separate.
 
@@ -30,7 +32,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 |---|---|---|---|
 | `GET /options` | Yes | Yes | Enabled/upload/review capability booleans only |
 | `GET /extractions?studentId=&page=` | Yes | Yes | Upstream page of at most 20; staff questions filtered by assigned subjects, with upstream `hasMore` preserved |
-| `POST /extractions` | Yes | No | Multipart `studentId`, `sourceKey`, repeated `images`; canonical grade comes from Student, 1–9 JPEG/PNG, at most 15 MiB each |
+| `POST /extractions` | Yes | No | Multipart `studentId`, `sourceKey`, repeated `images`; canonical grade comes from Student, 1–30 JPEG/PNG, at most 15 MiB each |
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
 | `GET /extractions/{job}/versions/{version}?studentId=` | Yes | Yes | Historical snapshot; staff subjects checked independently in that version |
@@ -41,7 +43,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `GET /extractions/{job}/questions/{question}/practices?studentId=` | Yes | Yes | Only the bound item's practice history |
 | `POST /extractions/{job}/questions/{question}/practices?studentId=` | Yes | No | `{studentAnswer,isCorrect,comments}`, confirmed item required; explicit self-reported correction, not AI grading; no arbitrary image path writes |
 
-The upload route alone raises the multipart/request budget to `9*15 MiB+65536`; existing 20 MiB upload endpoints are unchanged. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
+The upload route alone raises the multipart/request budget to `30*15 MiB+65536`; existing 20 MiB upload endpoints are unchanged. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
 
 Review rejection updates standalone Emenda state only. It does not create a Student returned-upload record or silently resubmit to the old pipeline. Advanced group correction/merge/split is **not** proxied through service API keys: upstream `/admin/api/extractions/.../questions` requires its own administrator session plus CSRF, and the portals do not fabricate that session or widen the contract.
 
@@ -49,7 +51,7 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 ## UI and isolation
 
-The shared `EmendaWorkspace` is the first section of the learner's mistakes page and staff review pages. The learner can submit ordered photos, inspect status and correct/incorrect/unknown groups, open ordered crop images and retained versions, explicitly retry a failed job, and record a text correction after teacher confirmation. Staff review the linked student's authorized-subject questions, inspect current mistake/practice state and explicitly confirm or reject. Original lists remain below for historical records, not as a competing default upload.
+The learner’s Mistakes page uses the existing Processing cards for both accepted extractions and historical uploads. Each submission appears once, with its photo count and current status. Opening the card reads its details. Staff use the shared extraction workspace on their review pages. The learner can submit ordered photos, inspect status and correct/incorrect/unknown groups, open ordered crop images and retained versions, explicitly retry a failed job, and record a text correction after teacher confirmation. Staff review the linked student's authorized-subject questions, inspect current mistake/practice state and explicitly confirm or reject. The original confirmed archive follows the learner’s Processing list.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. An unchanged upload retry reuses its original key and frozen photos; different content requires a new key. Service secrets stay server-side. Model text and labels render as plain text.
 
