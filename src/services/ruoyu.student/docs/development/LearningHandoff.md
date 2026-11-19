@@ -17,11 +17,14 @@ Run these commands from the repository root with the caller, store UUID and pilo
 tool=script/ops/learning/transfer.py
 binding=(--caller "$LEARNING_CALLER" --store-id "$LEARNING_STORE_ID")
 python3 "$tool" preflight "${binding[@]}"
+python3 "$tool" inventory "${binding[@]}"
 python3 "$tool" migrate "${binding[@]}" --student "$STUDENT_ID"
 python3 "$tool" verify "${binding[@]}" --student "$STUDENT_ID"
 ```
 
 The preflight validates the vocabulary relation set, columns, types, primary keys, ownership and initial review-ID allocation. The handoff compares SHA-256 over each learner's ordered PostgreSQL rows, including nulls and every JSON column. It retains original IDs and absolute timestamps and checks the inactive copy before replacing it. The target allocates new review IDs from 2^62. Per-student copies use bounded memory. Inventory and ownership scans can read large tables, so measure their duration on a restored copy.
+
+Save the `inventory` JSON as aggregate evidence. During a quiet pilot window, `inventory --student "$STUDENT_ID"` reports a row count and SHA-256 for every table in both snapshots without exposing the underlying records.
 
 Verify the pilot's existing plan, today's assignments, saved question, calendar, notebook and teacher statistics. Submit and retry an answer, check the resulting due date and rehearse rollback on the restored databases. The separate `verify` command compares current snapshots. After new activity, the authoritative and frozen copies will legitimately differ. The cutover itself verifies the complete copy while the learner's requests are fenced.
 

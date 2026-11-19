@@ -3,6 +3,8 @@ import argparse
 import concurrent.futures
 import datetime
 import hashlib
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -164,6 +166,12 @@ def main():
         move("migrate")
         move("migrate")
         move("verify")
+        evidence = StringIO()
+        with redirect_stdout(evidence):
+            move("inventory")
+        report = json.loads(evidence.getvalue())
+        assert report["student"] == report["lexarbor"] and len(report["student"]) == 10
+        assert all(table["rows"] > 0 for table in report["student"].values())
         schema = "learn_"+hashlib.sha256(caller.encode()).hexdigest()[:48]
         transfer.configure(remote,schema)
         historical_archive(local,remote,caller,store,student)
@@ -177,6 +185,16 @@ def main():
             replies = list(pool.map(lambda _:submit(),range(2)))
         assert replies[0] == replies[1] and replies[0]["success"]
         assert local.execute("SELECT count(*) FROM vocab_attempt WHERE issued_question_id=%s",(question,)).fetchone()[0]==0
+        divergent = uuid4()
+        local.execute("INSERT INTO vocab_plan_change VALUES(%s,%s,1,NULL,'create',NULL,'{}',now())",(divergent,plan))
+        try:
+            move("rollback")
+        except transfer.HandoffError:
+            assert transfer.one(local,"SELECT 1 FROM vocab_plan_change WHERE id=%s",(divergent,))
+            assert transfer.one(local,"SELECT remote FROM learning_student_route WHERE student_id=%s",(student,))[0]
+        else:
+            raise AssertionError("Independent edits to the inactive copy were overwritten.")
+        local.execute("DELETE FROM vocab_plan_change WHERE id=%s",(divergent,))
         move("rollback")
         move("verify")
         assert request(calendar) == before
@@ -189,8 +207,13 @@ def main():
         with local.transaction():
             local.execute("UPDATE learning_destination SET pending_student=%s,pending_operation=%s,pending_remote=true",
                           (student,interrupted))
+        # The new source-side fact will reach the target before source routing is published.
+        local.execute("INSERT INTO vocab_plan_change VALUES(%s,%s,1,NULL,'create',NULL,'{}',now())",(uuid4(),plan))
         previous_generation = transfer.one(remote,"SELECT generation FROM learning_schema_version")[0]
         remote.execute("UPDATE learning_schema_version SET generation=%s",(interrupted,))
+        previous_digest = transfer.one(local,"SELECT frozen_digest FROM learning_student_route WHERE student_id=%s",(student,))[0]
+        with local.transaction(), remote.transaction():
+            transfer.copy_history(local,remote,transfer.inspect(local),student,previous_digest)
         assert request(api+f"/students/{other}/plan")["success"]
         try:
             urlopen(Request(lex_url+f"/learning/v1/learners/{student}",method="DELETE",

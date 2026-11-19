@@ -2,6 +2,7 @@
 """Transfer, verify or return complete student vocabulary histories, without logging learner content."""
 import argparse
 import hashlib
+import json
 import os
 import sys
 from uuid import UUID, uuid4
@@ -9,7 +10,7 @@ from uuid import UUID, uuid4
 import psycopg
 from psycopg import sql
 
-from history import HandoffError, copy_history, digest, inspect, validate_ownership
+from history import HandoffError, copy_history, digest, inspect, stream, validate_ownership
 
 
 def one(db, query, params=()):
@@ -85,6 +86,27 @@ def release_intent(local, operation):
                      pending_operation=NULL,pending_remote=NULL WHERE pending_operation=%s""", (operation, operation))
 
 
+def inventory(local, remote, layouts, student):
+    """Emit operator evidence without learner content or credentials."""
+    evidence = {}
+    for name, db in (("student",local), ("lexarbor",remote)):
+        with db.transaction():
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            tables = {}
+            for table, layout in layouts.items():
+                if student:
+                    sha = hashlib.sha256()
+                    count = 0
+                    for row in stream(db,table,layout,student):
+                        sha.update(row)
+                        count += 1
+                    tables[table] = {"rows": count, "sha256": sha.hexdigest()}
+                else:
+                    tables[table] = one(db, sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table)))[0]
+            evidence[name] = tables
+    print(json.dumps(evidence, sort_keys=True))
+
+
 def run(args):
     schema = "learn_" + hashlib.sha256(args.caller.encode()).hexdigest()[:48]
     with psycopg.connect(os.environ["RUOYU_LEARNING_SOURCE_DSN"], autocommit=True) as local, \
@@ -103,6 +125,9 @@ def run(args):
                 raise HandoffError("The source already uses the reserved review-ID range. Both stores must use disjoint sequences.")
         validate_ownership(local)
         if args.action == "preflight":
+            return
+        if args.action == "inventory":
+            inventory(local,remote,layouts,args.student)
             return
         if args.action == "resume":
             pending = one(local, "SELECT pending_student,pending_remote FROM learning_destination WHERE pending_student IS NOT NULL")
@@ -138,7 +163,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["preflight", "verify", "migrate", "rollback", "resume", "enroll-new", "enroll-local"])
+    parser.add_argument("action", choices=["preflight", "inventory", "verify", "migrate", "rollback", "resume", "enroll-new", "enroll-local"])
     parser.add_argument("--caller", required=True)
     parser.add_argument("--store-id", required=True, type=UUID)
     group = parser.add_mutually_exclusive_group()
