@@ -69,7 +69,11 @@ internal static class LearningGateway
         try
         {
             var route = request.RouteValues;
-            if (route.TryGetValue("planId", out var plan) && Guid.TryParse(plan?.ToString(), out var planId))
+            if (destination.HistoryRetired && (route.ContainsKey("planId") || suffix.StartsWithSegments("/plans")))
+            {
+                await ForwardRetiredAsync(context, gate, provider, destination);
+            }
+            else if (route.TryGetValue("planId", out var plan) && Guid.TryParse(plan?.ToString(), out var planId))
             {
                 var owners = await RemotePlansAsync([planId], gate, provider, destination, ct);
                 if (owners.Contains(planId)) await provider.ForwardAsync(context, destination);
@@ -105,6 +109,8 @@ internal static class LearningGateway
                     }
                     await provider.ForwardAsync(context, destination);
                 }
+                else if (destination.HistoryRetired)
+                    await ForwardRetiredAsync(context, gate, provider, destination);
                 else await next(context);
             }
             await lease.CommitAsync(ct);
@@ -114,6 +120,17 @@ internal static class LearningGateway
         {
             await UnavailableAsync(context);
         }
+    }
+
+    // A deleted profile can still exist in Lexarbor until its durable deletion is acknowledged.
+    // Student-scoped requests with a live route hold a profile row lock and bypass this check.
+    private static async Task ForwardRetiredAsync(HttpContext context, NpgsqlConnection gate,
+        LearningProvider provider, LearningDestination destination)
+    {
+        await using var query = new NpgsqlCommand("SELECT EXISTS (SELECT FROM learning_delete_outbox)", gate);
+        if (await query.ExecuteScalarAsync(context.RequestAborted) is true)
+            throw new LearningProviderUnavailableException();
+        await provider.ForwardAsync(context, destination);
     }
 
     private static async Task<(bool Remote, bool Provision)> StatusAsync(NpgsqlConnection gate, Guid student, CancellationToken ct)

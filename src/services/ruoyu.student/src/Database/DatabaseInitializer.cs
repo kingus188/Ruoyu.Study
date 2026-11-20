@@ -17,7 +17,11 @@ public static class DatabaseInitializer
         {
             if (connected) await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(72786553492055101)", cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
+            var retired = connected && await context.Database.SqlQueryRaw<bool>(
+                """SELECT to_regclass('public.learning_history_retirement') IS NOT NULL AS "Value" """)
+                .SingleAsync(cancellationToken);
+            await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql,
+                table => !retired || !table.StartsWith("vocab_", StringComparison.Ordinal));
             await EnsureUploadRecordSchemaAsync(context, logger);
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
@@ -25,20 +29,23 @@ public static class DatabaseInitializer
             await context.Database.ExecuteSqlRawAsync(SourceHandoffSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
             // StorageReferences is retired (ADR-0030); also covers a legacy database whose history was stamped.
             await context.Database.ExecuteSqlRawAsync(RetiredStorageReferenceSchema.DropSql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyLearningSchema.ReviewStateSql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyFillLettersSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyPartOfSpeechChoiceSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyContinuousPlanSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyDailyTasksSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyLegacyHistorySchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LearningHandoffSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyReviewOnlyRetirementSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRejectionSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRevisionSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyNotebookFamilySchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyLinkedReviewSchema.Sql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(VocabularyNotebookSourcesSchema.Sql, cancellationToken);
+            if (!retired)
+            {
+                await context.Database.ExecuteSqlRawAsync(VocabularyLearningSchema.ReviewStateSql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyFillLettersSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyPartOfSpeechChoiceSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyContinuousPlanSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyDailyTasksSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyLegacyHistorySchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyReviewOnlyRetirementSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRejectionSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRevisionSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookFamilySchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyLinkedReviewSchema.Sql, cancellationToken);
+                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookSourcesSchema.Sql, cancellationToken);
+            }
             await context.Database.ExecuteSqlRawAsync(TextbookListeningSchema.ViewSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(ListeningCalendarSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LegacyListeningCalendarSchema.Sql, cancellationToken);

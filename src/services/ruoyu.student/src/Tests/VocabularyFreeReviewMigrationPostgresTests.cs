@@ -15,6 +15,25 @@ public sealed class VocabularyFreeReviewMigrationPostgresTests
     private const string Previous = "20261011030000_AddVocabularyReviewState";
 
     [Fact]
+    public async Task StartupKeepsRetiredVocabularyTablesAbsentAndRepairsOtherTables()
+    {
+        await using var fixture = await FreeReviewFixture.CreateAsync();
+        await fixture.ExecuteAsync("""
+            CREATE TABLE learning_history_retirement (singleton boolean PRIMARY KEY);
+            DROP TABLE vocab_attempt, vocab_issued_question, vocab_memory_card, vocab_review_log,
+                vocab_plan_change, vocab_plan_day, vocab_plan, vocab_notebook_family_source,
+                vocab_notebook_item, vocab_plan_legacy_history, student_open_subjects;
+            """);
+        await using var context = fixture.Context();
+        await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
+        await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
+        Assert.Equal("0", await fixture.ScalarAsync(
+            "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND left(tablename,6)='vocab_'"));
+        Assert.Equal("1", await fixture.ScalarAsync(
+            "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename='student_open_subjects'"));
+    }
+
+    [Fact]
     public async Task LegacyUpgradeAndEmptyControlledDownPreserveAllExistingFacts()
     {
         await using var fixture = await FreeReviewFixture.CreateAsync(migrate: false);
