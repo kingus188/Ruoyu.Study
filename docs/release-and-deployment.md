@@ -15,6 +15,12 @@ The maintainer-designated test server is **`zhf@192.168.31.5`** (SSH user `zhf`,
 
 This identifies the server only. Its SSH reachability, operating system, repository/deployment paths, service ports, running versions and account permissions must be read back before relying on them. Do not infer those values from older environment examples. In particular, references to `192.168.55.10` or `/mnt/data1/Ruoyu.Study` in older runbooks are not verified facts about this server. Credentials remain outside repository documentation.
 
+### Ruoyu.Study image tags on 192.168.55.10
+
+For Ruoyu.Study images deployed to `192.168.55.10`, use the release date in `Asia/Shanghai` followed immediately by a lowercase letter. Tag the first release of the day `YYYYMMDDa`, the second `YYYYMMDDb`, the third `YYYYMMDDc`, and continue alphabetically for later releases that day. Start again at `a` on the next release date. For example, the first two Student releases on November 20, 2026 use `ruoyu.study.student:20261120a` and `ruoyu.study.student:20261120b`.
+
+Pin the tagged image in the service startup script. In the deployment record, pair the exact image reference with the full Gitee `master` commit SHA used to build it and the image ID verified on the running container.
+
 ## Agreed test release and handoff workflow
 
 - **GitHub: publish RC versions for testing.** Use a new `vX.Y.Z-rc.N` tag for each changed candidate and the owning repository's image publication pipeline. Do not publish a stable release solely to deliver a test build. Never reuse an RC tag for different code or advance `latest` with an RC.
