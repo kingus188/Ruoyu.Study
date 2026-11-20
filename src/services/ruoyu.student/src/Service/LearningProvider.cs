@@ -74,7 +74,7 @@ internal sealed class LearningProvider(IHttpClientFactory clients, IConfiguratio
     }
 }
 
-internal sealed record LearningDestination(Guid StoreId, Guid? Generation, Guid? PendingStudent, Guid? PendingOperation);
+internal sealed record LearningDestination(Guid StoreId, Guid? Generation, Guid? PendingStudent, Guid? PendingOperation, bool HistoryRetired);
 internal sealed class LearningRoutingDatabase(string connection)
 {
     internal NpgsqlConnection Open() => new(new NpgsqlConnectionStringBuilder(connection)
@@ -84,9 +84,9 @@ internal sealed class LearningRoutingDatabase(string connection)
     {
         await using var acquire = new NpgsqlCommand("SELECT pg_advisory_xact_lock_shared(72786553492055144)", gate);
         await acquire.ExecuteNonQueryAsync(ct);
-        await using var command = new NpgsqlCommand("SELECT store_id,generation,pending_student,pending_operation FROM learning_destination", gate);
+        await using var command = new NpgsqlCommand("SELECT store_id,generation,pending_student,pending_operation, to_regclass('public.learning_history_retirement') IS NOT NULL FROM learning_destination", gate);
         await using var rows = await command.ExecuteReaderAsync(ct);
         return await rows.ReadAsync(ct) ? new(rows.GetGuid(0),rows.IsDBNull(1) ? null : rows.GetGuid(1),
-            rows.IsDBNull(2) ? null : rows.GetGuid(2), rows.IsDBNull(3) ? null : rows.GetGuid(3)) : null;
+            rows.IsDBNull(2) ? null : rows.GetGuid(2), rows.IsDBNull(3) ? null : rows.GetGuid(3), rows.GetBoolean(4)) : null;
     }
 }

@@ -46,3 +46,17 @@ The backup is opened in a read-only repeatable snapshot. Lexarbor records column
 Inspect the pending fields in `learning_destination`, verify both configured database identities and run `resume` with the same binding. Other learners can continue during a student's copy. A pending learner waits during an active transfer and receives a retryable failure after an interrupted one. The gateway fails closed if a remote store is unavailable or its generation is stale. Retrying after recovery preserves the original question ID.
 
 Use `rollback --student "$STUDENT_ID"` to bring back the latest verified state, including answers written after cutover. For a wider rollback, use `enroll-local`, then `rollback --all`; complete these operations before rolling back gateway binaries. Preserve both stores on a hash, ownership or integrity conflict and reconcile with originals before retrying. After a database restore, verify the matching source, destination, store ID and generation before reopening traffic. Follow the [release and deployment policy](../../../../../docs/release-and-deployment.md) for environment-specific recovery.
+
+## Retire the inactive Student tables
+
+After the rollback window, deploy a retirement-aware Student gateway on every instance. Take and verify protected backups of both databases. Compare the student and teacher APIs immediately before and after retirement. With the same authenticated store binding, run:
+
+```bash
+python3 script/ops/learning/transfer.py retire-local "${binding[@]}" --all
+```
+
+This operation briefly locks learning requests. It requires automatic remote enrollment, every existing student routed remotely, matching store and generation, and an empty deletion outbox. It verifies the frozen source fingerprints, checks every original primary key and owner on Lexarbor, and compares every column of the original attempts, reviews, plan changes and legacy archive rows. Later revisions to current learning state and new rows on Lexarbor are expected. A missing original key requires independent reconciliation. Any failed check rolls back the operation.
+
+Student drops exactly the ten local vocabulary tables with restricted dependency handling. The transaction records retirement in `learning_history_retirement` and constrains future routing to Lexarbor. The gateway continues to provision and delete learners. Startup skips vocabulary table repair and teacher requests use Lexarbor. Restart Student and verify that no public `vocab_` tables reappear.
+
+Retirement closes the ordinary per-student rollback path. To reverse it, fence traffic, rehearse recovery on isolated restores, recover the frozen vocabulary tables and their sequences from the pre-retirement Student backup, and reconcile any learner creations or deletions since that backup. Remove the retirement marker and both retirement check constraints only after reconciling the restored rows and bindings. Use the existing handoff rollback against the **current** Lexarbor state before resuming local writes. An application downgrade alone can recreate empty tables and lose routing guarantees.

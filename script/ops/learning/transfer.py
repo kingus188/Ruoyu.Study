@@ -11,6 +11,7 @@ import psycopg
 from psycopg import sql
 
 from history import HandoffError, copy_history, digest, inspect, stream, validate_ownership
+from retirement import retire
 
 
 def one(db, query, params=()):
@@ -115,6 +116,14 @@ def run(args):
         configure(remote, schema)
         if one(remote, "SELECT store_id FROM learning_schema_version WHERE version=2") != (args.store_id,):
             raise HandoffError("The authenticated HTTP store and destination database differ.")
+        if args.action == "retire-local":
+            if not args.all:
+                raise HandoffError("Retirement affects the entire Student database. Specify --all.")
+            retire(local, remote, args.store_id)
+            print("Local vocabulary tables retired.")
+            return
+        if one(local, "SELECT to_regclass('public.learning_history_retirement') IS NOT NULL")[0]:
+            raise HandoffError("Local vocabulary history has been retired. See LearningHandoff.md for recovery.")
         layouts = inspect(local)
         if layouts != inspect(remote):
             raise HandoffError("Vocabulary columns, types or primary keys differ. Preserve any unrecognized fields.")
@@ -163,7 +172,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["preflight", "inventory", "verify", "migrate", "rollback", "resume", "enroll-new", "enroll-local"])
+    parser.add_argument("action", choices=["preflight", "inventory", "verify", "migrate", "rollback", "resume", "enroll-new", "enroll-local", "retire-local"])
     parser.add_argument("--caller", required=True)
     parser.add_argument("--store-id", required=True, type=UUID)
     group = parser.add_mutually_exclusive_group()

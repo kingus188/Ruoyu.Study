@@ -10,10 +10,18 @@ namespace Ruoyu.Study.Common.Database;
 
 public static class DatabaseInitializer
 {
-    public static async Task InitializeAsync<TDbContext>(
+    public static Task InitializeAsync<TDbContext>(
         TDbContext context,
         ILoggerFactory loggerFactory,
         Func<string, string?>? getTableCreationSql = null)
+        where TDbContext : DbContext =>
+        InitializeAsync(context, loggerFactory, getTableCreationSql, null);
+
+    public static async Task InitializeAsync<TDbContext>(
+        TDbContext context,
+        ILoggerFactory loggerFactory,
+        Func<string, string?>? getTableCreationSql,
+        Func<string, bool>? managesTable)
         where TDbContext : DbContext
     {
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
@@ -34,7 +42,7 @@ public static class DatabaseInitializer
             logger.LogInformation("数据库已是最新状态，无需迁移");
             if (getTableCreationSql != null)
             {
-                await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql);
+                await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql, managesTable);
             }
             return;
         }
@@ -64,7 +72,7 @@ public static class DatabaseInitializer
                 await StampMigrationsAsync(context, pendingMigrations, logger);
                 if (getTableCreationSql != null)
                 {
-                    await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql);
+                    await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql, managesTable);
                 }
             }
         }
@@ -134,7 +142,8 @@ public static class DatabaseInitializer
     }
 
     private static async Task EnsureSchemaIntegrityAsync<TDbContext>(
-        TDbContext context, ILogger logger, Func<string, string?> getTableCreationSql)
+        TDbContext context, ILogger logger, Func<string, string?> getTableCreationSql,
+        Func<string, bool>? managesTable)
         where TDbContext : DbContext
     {
         var entityTypes = context.Model.GetEntityTypes();
@@ -146,7 +155,7 @@ public static class DatabaseInitializer
             foreach (var entityType in entityTypes)
             {
                 var tableName = entityType.GetTableName();
-                if (string.IsNullOrEmpty(tableName)) continue;
+                if (string.IsNullOrEmpty(tableName) || managesTable?.Invoke(tableName) == false) continue;
 
                 await using var cmd = context.Database.GetDbConnection().CreateCommand();
                 cmd.CommandText = @"

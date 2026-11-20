@@ -131,6 +131,26 @@ def fresh_learning(local, remote, api, caller, store, today):
     assert transfer.one(local,"SELECT count(*) FROM vocab_issued_question WHERE student_id=%s",(student,))[0] >= 1
 
 
+def retire_fixture(local, remote, caller, store):
+    args = argparse.Namespace(action="enroll-new", caller=caller, store_id=store, student=None, all=True)
+    transfer.run(args)
+    args.action = "migrate"
+    transfer.run(args)
+    with remote.transaction(force_rollback=True):
+        remote.execute("UPDATE vocab_attempt SET elapsed_ms=elapsed_ms+1")
+        try:
+            transfer.retire(local, remote, store)
+        except transfer.HandoffError as error:
+            assert "vocab_attempt" in str(error)
+        else:
+            raise AssertionError("Retirement accepted a changed historical answer.")
+    assert len(transfer.inspect(local)) == 10
+    args.action = "retire-local"
+    transfer.run(args)
+    transfer.run(args)
+    assert not local.execute("SELECT 1 FROM pg_tables WHERE schemaname='public' AND left(tablename,6)='vocab_'").fetchone()
+
+
 def main():
     local_url = os.environ.get("STUDENT_FIXTURE_URL","http://fixture-student:5005")
     lex_url = os.environ.get("LEXARBOR_FIXTURE_URL","http://fixture-lex:5008")
@@ -236,6 +256,11 @@ def main():
             raise AssertionError("Remote learner deletion did not complete.")
         assert not transfer.one(remote,"SELECT 1 FROM learner_archive_set WHERE student_id=%s",(student,))
         fresh_learning(local,remote,api,caller,store,today)
+        query = {"planIds": [other_plan, uuid4()]}
+        batch_before = request(batch, "POST", query)
+        retire_fixture(local, remote, caller, store)
+        assert request(batch, "POST", query) == batch_before
+        assert request(api+f"/students/{other}/plan")["success"]
     print("Verified ten live tables, historical backups, mixed reads, concurrent answers, rollback, recovery and deletion.")
 
 
