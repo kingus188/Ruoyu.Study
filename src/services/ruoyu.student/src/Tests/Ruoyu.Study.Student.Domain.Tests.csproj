@@ -29,10 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Vocabulary\FsrsReference\fsrs_vectors.json" LogicalName="fsrs_vectors.json" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Compile Include="../../../../ruoyu.common/test/TestFixtures/BigTiffFixture.cs" Link="Fixtures/BigTiffFixture.cs" />
     <Compile Include="../../../../ruoyu.common/test/TestFixtures/RasterFixture.cs" Link="Fixtures/RasterFixture.cs" />
   </ItemGroup>

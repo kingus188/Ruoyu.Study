@@ -1,4 +1,4 @@
-"""Exercise the running Student and Lexarbor hosts on two isolated PostgreSQL fixture databases."""
+"""Exercise the mixed-ownership Student handoff build (7ae1659d) and Lexarbor on isolated databases."""
 import argparse
 import concurrent.futures
 import datetime

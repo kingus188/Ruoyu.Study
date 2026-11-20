@@ -138,7 +138,6 @@ public sealed class VocabularyCatalogHttpEndpointTests
 
     private sealed class StubCatalogClient : ILexarborClient
     {
-        public Task<LexarborAudio> GetAudioAsync(string wordId, string bookId, string meaningId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public IReadOnlyList<LexarborBook> Books { get; set; } = [];
 
@@ -159,11 +158,6 @@ public sealed class VocabularyCatalogHttpEndpointTests
             return UnitsError is null ? Task.FromResult(Units) : Task.FromException<IReadOnlyList<LexarborUnit>>(UnitsError);
         }
 
-        public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("Catalog browse endpoints do not read entries.");
-
-        public Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("Catalog browse endpoints do not generate questions.");
     }
 
     private sealed class Fixture : IAsyncDisposable
@@ -188,16 +182,8 @@ public sealed class VocabularyCatalogHttpEndpointTests
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
             builder.Services.AddSingleton<ILexarborClient>(catalog);
-            // 计划端点（本测试不触达）依赖的具体类型若不在 DI 中，minimal API 会把它推断为
-            // body 参数并使整组路由初始化失败，故按 Host 的口径注册服务与依赖 stub。
-            builder.Services.AddScoped<Domain.Services.VocabularyPlanService>();
-            builder.Services.AddScoped<Domain.Repositories.IVocabPlanRepository>(_ => Moq.Mock.Of<Domain.Repositories.IVocabPlanRepository>());
-            builder.Services.AddScoped<Domain.Repositories.IVocabPlanChangeRepository>(_ => Moq.Mock.Of<Domain.Repositories.IVocabPlanChangeRepository>());
-            builder.Services.AddScoped<Domain.Repositories.IVocabPlanDayRepository>(_ => Moq.Mock.Of<Domain.Repositories.IVocabPlanDayRepository>());
-            builder.Services.AddScoped<Domain.Services.IVocabularyPlanScopeReader>(_ => Moq.Mock.Of<Domain.Services.IVocabularyPlanScopeReader>());
-            builder.Services.AddScoped<Domain.Repositories.IUnitOfWork>(_ => Moq.Mock.Of<Domain.Repositories.IUnitOfWork>());
             var app = builder.Build();
-            app.MapVocabularyPlanHttpEndpoints();
+            app.MapLexarborCatalog();
             await app.StartAsync();
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             return new Fixture(app, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) });

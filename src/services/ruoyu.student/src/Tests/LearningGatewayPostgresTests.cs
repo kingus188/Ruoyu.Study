@@ -1,0 +1,97 @@
+using System.Net;
+using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Ruoyu.Study.Student.Database;
+using Ruoyu.Study.Student.Service;
+using Xunit;
+
+namespace Ruoyu.Study.Student.Domain.Tests;
+
+public sealed class LearningGatewayPostgresTests
+{
+    [Fact]
+    public async Task GatewayProvisionsExistingAndNewProfilesAndOnlyForwardsMappedRoutes()
+    {
+        await using var db = await SourceSnapshotFixture.CreateAsync();
+        var existing = Guid.NewGuid();
+        await db.SqlAsync($"INSERT INTO student_profile VALUES ('{existing}','Gateway fixture',1,now(),now())");
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, 0));
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Lexarbor:BaseUrl"] = "https://lexarbor.example",
+            ["Lexarbor:Learning:ApiKey"] = "fixture-learning-key",
+        });
+        LearningProvider.Register(builder.Services, db.Connection);
+        var store = Guid.NewGuid();
+        var remote = new RecordingHandler(store);
+        builder.Services.AddHttpClient(nameof(LearningProvider)).ConfigurePrimaryHttpMessageHandler(() => remote);
+        await using var app = builder.Build();
+        app.MapLearningGateway();
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var client = new HttpClient { BaseAddress = new Uri(address + "/api/vocabulary/") };
+        client.DefaultRequestHeaders.Add("Authorization", "Bearer fixture-portal-token");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync($"students/{existing}/plan")).StatusCode);
+        var routes = app.Services.GetRequiredService<LearningRoutingDatabase>();
+        await routes.BindAsync(store.ToString());
+        await routes.BindAsync(store.ToString());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => routes.BindAsync(Guid.NewGuid().ToString()));
+        var fresh = Guid.NewGuid();
+        await db.SqlAsync($"INSERT INTO student_profile VALUES ('{fresh}','New fixture',1,now(),now())");
+        foreach (var student in new[] { existing, fresh })
+        {
+            var path = $"students/{student}/overview?tzOffsetMinutes=480";
+            Assert.Equal("provider response", await client.GetStringAsync(path));
+            Assert.Equal("provider response", await client.GetStringAsync(path));
+            Assert.Single(remote.Requests.Where(r => r.Path == $"/learning/v1/learners/{student}"));
+            Assert.Contains(remote.Requests, r => r.Path == "/learning/v1/api/vocabulary/" + path);
+        }
+        var payload = """{"planIds":["00000000-0000-0000-0000-000000000001"]}""";
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("plans/batch-get",
+            new StringContent(payload, Encoding.UTF8, "application/json"))).StatusCode);
+        Assert.Contains(remote.Requests, r => r.Body == payload && r.Path.EndsWith("/plans/batch-get"));
+        var calls = remote.Requests.Count;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"students/{Guid.NewGuid()}/overview")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("storage")).StatusCode);
+        Assert.Equal(calls, remote.Requests.Count);
+        remote.ReportWrongStore = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync($"students/{existing}/plan")).StatusCode);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname='public' AND left(tablename,6)='vocab_'"));
+    }
+
+    [Fact]
+    public async Task StartupPreservesUnmigratedHistory()
+    {
+        await using var db = await SourceSnapshotFixture.CreateAsync();
+        await db.SqlAsync("CREATE TABLE vocab_attempt (id int PRIMARY KEY); INSERT INTO vocab_attempt VALUES (42)");
+        await using var context = db.Context();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance));
+        Assert.Equal(42, await db.ScalarAsync<int>("SELECT id FROM vocab_attempt"));
+    }
+
+    private sealed class RecordingHandler(Guid store) : HttpMessageHandler
+    {
+        internal List<(string Path, string? Body)> Requests { get; } = [];
+        internal bool ReportWrongStore { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Assert.Null(request.Headers.Authorization);
+            Assert.Equal("fixture-learning-key", Assert.Single(request.Headers.GetValues("X-Api-Key")));
+            Assert.Equal(store.ToString(), Assert.Single(request.Headers.GetValues("X-Learning-Store")));
+            Requests.Add((request.RequestUri!.PathAndQuery, request.Content is null ? null : await request.Content.ReadAsStringAsync(token)));
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("provider response") };
+            response.Headers.Add("X-Learning-Store", (ReportWrongStore ? Guid.Empty : store).ToString());
+            return response;
+        }
+    }
+}

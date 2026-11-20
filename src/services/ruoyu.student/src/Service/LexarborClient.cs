@@ -3,20 +3,19 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Ruoyu.Study.Student.Domain.Services;
 using static Ruoyu.Study.Student.Service.VocabularyCatalogErrorCodes;
 
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Lexarbor catalog client for books, entries, learning questions and pronunciation.
+/// Lexarbor catalog client for book and unit browsing.
 /// Its dedicated HTTP pipeline attaches the configured catalog API key.
 /// 超时 5 秒由 HttpClient 注册处设置。错误映射（状态码语义已在 prepare 阶段与 Lexarbor #239 核对）：
 /// 404 → VOCAB_BOOK_NOT_FOUND / VOCAB_UNIT_NOT_FOUND；422 → VOCAB_BOOK_DISABLED；
 /// 429/5xx/超时/网络故障 → VOCAB_CATALOG_UNAVAILABLE（可重试）。异常消息为固定英文描述，
 /// 不包含 Lexarbor 响应体内容。
 /// </summary>
-public sealed partial class LexarborClient : ILexarborClient
+public sealed class LexarborClient : ILexarborClient
 {
     private static readonly JsonSerializerOptions ReadJsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -43,97 +42,6 @@ public sealed partial class LexarborClient : ILexarborClient
         RejectSupplementary(bookId);
         return GetListAsync<LexarborUnitList, IReadOnlyList<LexarborUnit>>($"api/vocabulary-books/{EscapeSegment(bookId)}/units", BookNotFound, static list => (IReadOnlyList<LexarborUnit>)list.Units, cancellationToken);
     }
-
-    public Task<LexarborEntryPage> GetEntriesAsync(string bookId, string? unitId, int page, int size, CancellationToken cancellationToken = default)
-    {
-        RejectSupplementary(bookId);
-        // 书已由调用方（范围读取器）经 units 校验；此处 404 在带 unitId 时归因为单元
-        // 在读取中途被删（Lexarbor 对缺失书与缺失单元不区分）。
-        var notFound = string.IsNullOrEmpty(unitId) ? BookNotFound : UnitNotFound;
-        var query = $"?page={page}&size={size}";
-        if (!string.IsNullOrEmpty(unitId))
-        {
-            query += $"&unitId={Uri.EscapeDataString(unitId)}";
-        }
-        return GetAsync<LexarborEntryPage>($"api/vocabulary-books/{EscapeSegment(bookId)}/entries{query}", notFound, cancellationToken);
-    }
-
-    /// <summary>
-    /// On-demand learning question (Lexarbor POST /api/vocabulary/learning-question). Decoding lives in
-    /// <see cref="LexarborLearningQuestionReader"/>: only the documented
-    /// unavailable business codes return null; every other failure throws VocabCatalogUnavailableException.
-    /// Correct answers in the response only flow into the saved snapshot.
-    /// </summary>
-    public async Task<VocabGeneratedQuestion?> GetLearningQuestionAsync(LexarborLearningQuestionRequest request, CancellationToken cancellationToken = default)
-    {
-        var baseUrl = GetBaseUrl();
-        if (baseUrl.Length == 0)
-        {
-            _logger?.LogWarning("The vocabulary catalog is not configured (Lexarbor:BaseUrl is empty).");
-            throw new VocabCatalogUnavailableException();
-        }
-
-        var payload = JsonSerializer.Serialize(request, WriteJsonOptions);
-        HttpResponseMessage response;
-        try
-        {
-            response = await _httpClient.PostAsync(
-                baseUrl + "/api/vocabulary/learning-question",
-                new StringContent(payload, System.Text.Encoding.UTF8, "application/json"),
-                cancellationToken).ConfigureAwait(false);
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logger?.LogWarning("Vocabulary learning question request timed out.");
-            throw new VocabCatalogUnavailableException();
-        }
-        catch (HttpRequestException)
-        {
-            _logger?.LogWarning("Vocabulary learning question request failed.");
-            throw new VocabCatalogUnavailableException();
-        }
-
-        using (response)
-        {
-            return await LexarborLearningQuestionReader.ReadAsync(response, request, _logger, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private string CatalogUrl(string relativeUrl)
-    {
-        var baseUrl = GetBaseUrl();
-        if (baseUrl.Length == 0) throw new VocabCatalogUnavailableException();
-        return baseUrl + "/" + relativeUrl;
-    }
-
-    private async Task<T?> ReadCatalogAsync<T>(HttpRequestMessage request, bool allowMissingWord, CancellationToken cancellationToken)
-        where T : class
-    {
-        try
-        {
-            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (allowMissingWord && response.StatusCode == HttpStatusCode.NotFound)
-            {
-                var missing = await response.Content.ReadFromJsonAsync<CatalogEnvelope<T>>(ReadJsonOptions, cancellationToken).ConfigureAwait(false);
-                if (missing is { Success: false, Message: "Vocabulary word was not found." }) return null;
-            }
-            if (response.IsSuccessStatusCode)
-            {
-                var envelope = await response.Content.ReadFromJsonAsync<CatalogEnvelope<T>>(ReadJsonOptions, cancellationToken).ConfigureAwait(false);
-                if (envelope is { Success: true, Data: { } data }) return data;
-            }
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
-        catch (HttpRequestException) { }
-        catch (JsonException) { }
-        catch (NotSupportedException) { }
-
-        throw new VocabCatalogUnavailableException();
-    }
-
-    private sealed record CatalogEnvelope<T>(bool? Success, T? Data, string? Message);
-
-    private static readonly JsonSerializerOptions WriteJsonOptions = new(JsonSerializerDefaults.Web);
 
     private async Task<TResult> GetListAsync<TList, TResult>(string relativeUrl, string notFoundError, Func<TList, TResult> select, CancellationToken cancellationToken)
         where TList : class
@@ -216,8 +124,7 @@ public sealed partial class LexarborClient : ILexarborClient
         try
         {
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var options = typeof(T) == typeof(LexarborEntryPage) ? EntryPageJsonContext.Default.Options : ReadJsonOptions;
-            return await JsonSerializer.DeserializeAsync<LexarborEnvelope<T>>(stream, options, cancellationToken).ConfigureAwait(false);
+            return await JsonSerializer.DeserializeAsync<LexarborEnvelope<T>>(stream, ReadJsonOptions, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonException)
         {

@@ -9,7 +9,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
 using Xunit;
 
@@ -30,32 +29,20 @@ public sealed class LexarborApiKeyTests
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0));
         await using var provider = builder.Build();
         var seen = new List<(string Path, string Key, string Authorization)>();
-        var redirectFollowed = false;
         provider.MapMethods("/{**path}", ["GET", "POST"], (HttpContext context) =>
         {
             var path = context.Request.Path.Value!;
             seen.Add((path, context.Request.Headers["X-Api-Key"].ToString(), context.Request.Headers.Authorization.ToString()));
-            if (path == "/redirected")
-            {
-                redirectFollowed = true;
-                return Results.Ok();
-            }
 
             var result = path switch
             {
                 "/api/vocabulary-books/all" => """{"success":true,"data":{"books":[]}}""",
                 "/api/vocabulary-books/book/units" => """{"success":true,"data":{"units":[]}}""",
-                "/api/vocabulary-books/book/entries" => """{"success":true,"data":{"total":0,"items":[]}}""",
-                "/api/vocabulary/learning-question" => null,
-                "/api/vocabulary/word/audio" => """{"success":true,"data":{"items":[{"locale":"en-GB","status":"missing","url":null,"expiresAt":null}]}}""",
-                "/api/vocabulary/meanings/lookup" => """{"success":true,"data":{"items":[{"word":"term","meanings":[]}]}}""",
                 "/integration/vocabulary/search" => """{"success":true,"data":{"items":[]}}""",
-                "/integration/meaning-submissions" => """{"success":true,"data":{"id":"historic-id","status":"pending","word":"term","meaning":"词","wordKey":"term","meaningKey":"词"}}""",
-                "/integration/meaning-submissions/lookup" => """{"success":true,"data":{"items":[]}}""",
                 _ => throw new InvalidOperationException("Unexpected test route.")
             };
 
-            return result is not null ? Results.Content(result, "application/json") : Results.Redirect("/redirected");
+            return Results.Content(result, "application/json");
         });
         await provider.StartAsync();
         var address = provider.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
@@ -74,29 +61,19 @@ public sealed class LexarborApiKeyTests
         using var services = new ServiceCollection().AddLogging().AddLexarborClients(Configuration(settings)).BuildServiceProvider();
         using var scope = services.CreateScope();
         var catalog = scope.ServiceProvider.GetRequiredService<ILexarborClient>();
-        var photoCatalog = scope.ServiceProvider.GetRequiredService<IVocabularyPhotoCatalog>();
-        var integration = scope.ServiceProvider.GetRequiredService<IVocabularyNotebookCatalog>();
+        var integration = scope.ServiceProvider.GetRequiredService<LexarborIntegrationClient>();
         Assert.Empty(await catalog.GetBooksAsync());
         Assert.Empty(await catalog.GetUnitsAsync("book"));
-        await catalog.GetEntriesAsync("book", null, 1, 100);
-        Assert.Equal("missing", (await catalog.GetAudioAsync("word", "book", "meaning", "en-GB")).Status);
-        await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() =>
-            catalog.GetLearningQuestionAsync(new("word", "book", "meaning", "review", null, true)));
-        Assert.False(redirectFollowed);
-        Assert.Empty((await photoCatalog.LookupMeaningsAsync(["term"], CancellationToken.None))["term"]);
-
         if (useApiKeys)
         {
             Assert.Empty(await integration.SearchAsync("term"));
-            Assert.Equal("historic-id", (await integration.SubmitAsync("term", null, "词")).Id);
-            Assert.Empty(await integration.LookupAsync(["historic-id"]));
         }
         else
         {
-            await Assert.ThrowsAsync<VocabCatalogUnavailableException>(() => integration.SearchAsync("term"));
+            await Assert.ThrowsAsync<LexarborCatalogException>(() => integration.SearchAsync("term"));
         }
 
-        Assert.Equal(useApiKeys ? 9 : 6, seen.Count);
+        Assert.Equal(useApiKeys ? 3 : 2, seen.Count);
         Assert.All(seen, request =>
         {
             var expectedKey = request.Path.StartsWith("/integration/", StringComparison.Ordinal) ? IntegrationKey : CatalogKey;

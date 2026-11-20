@@ -11,3 +11,5 @@ An explicit operator handoff drains requests, copies all ten relations, verifies
 Earlier Homework and Student backups can contribute original historical records to a separate, verified audit archive. Old tasks do not become due again. Formerly missing facts stay missing when no original evidence survives. The [operational procedure](../../src/services/ruoyu.student/docs/development/LearningHandoff.md) defines cutover, evidence import, recovery and verification.
 
 Once all existing and new learners use Lexarbor, an operator may close the rollback window and permanently retire Student's frozen vocabulary tables. The verified retirement and its routing constraints commit together. Student retains profile ownership, routing and deletion delivery. Restarts honor retirement. The operational procedure above covers verification and recovery.
+
+Following retirement, Student is a gateway for every vocabulary learner. New installations retain only profile routing and deletion delivery. Existing installations must finish the verified handoff on the mixed-routing release before deployment. The Student API has no local learning fallback.
