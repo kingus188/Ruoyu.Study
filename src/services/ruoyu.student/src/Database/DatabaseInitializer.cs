@@ -17,11 +17,11 @@ public static class DatabaseInitializer
         {
             if (connected) await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(72786553492055101)", cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var retired = connected && await context.Database.SqlQueryRaw<bool>(
-                """SELECT to_regclass('public.learning_history_retirement') IS NOT NULL AS "Value" """)
-                .SingleAsync(cancellationToken);
-            await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql,
-                table => !retired || !table.StartsWith("vocab_", StringComparison.Ordinal));
+            if (connected && await context.Database.SqlQueryRaw<bool>(
+                """SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname='public' AND left(tablename,6)='vocab_') AS "Value" """)
+                .SingleAsync(cancellationToken))
+                throw new InvalidOperationException("Complete the verified vocabulary handoff and retire-local with Student 7ae1659d before upgrading.");
+            await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
             await EnsureUploadRecordSchemaAsync(context, logger);
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
@@ -30,22 +30,6 @@ public static class DatabaseInitializer
             // StorageReferences is retired (ADR-0030); also covers a legacy database whose history was stamped.
             await context.Database.ExecuteSqlRawAsync(RetiredStorageReferenceSchema.DropSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LearningHandoffSchema.Sql, cancellationToken);
-            if (!retired)
-            {
-                await context.Database.ExecuteSqlRawAsync(VocabularyLearningSchema.ReviewStateSql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyFreeReviewSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyFillLettersSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyPartOfSpeechChoiceSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyContinuousPlanSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyDailyTasksSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyLegacyHistorySchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyReviewOnlyRetirementSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRejectionSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookRevisionSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookFamilySchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyLinkedReviewSchema.Sql, cancellationToken);
-                await context.Database.ExecuteSqlRawAsync(VocabularyNotebookSourcesSchema.Sql, cancellationToken);
-            }
             await context.Database.ExecuteSqlRawAsync(TextbookListeningSchema.ViewSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(ListeningCalendarSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LegacyListeningCalendarSchema.Sql, cancellationToken);
@@ -165,25 +149,8 @@ public static class DatabaseInitializer
             "upload_source_snapshot" => ("BEGIN; ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]'; " +
                 UploadContentRevisionSchema.Sql + UploadSourceSnapshotSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             "source_handoff_receipt" => ("BEGIN;" + SourceHandoffSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
-            // Vocabulary learning (IKKT4S): dual-track idempotent creation of the
-            // memory card and review log tables for stamped/legacy databases.
-            "vocab_memory_card" => VocabularyLearningSchema.CardSql,
-            "vocab_review_log" => VocabularyLearningSchema.LogSql,
-            // Vocabulary learning (IKKT4U): dual-track idempotent creation of the
-            // plan and plan change tables for stamped/legacy databases.
-            "vocab_plan" => VocabularyPlanSchema.PlanSql,
-            "vocab_plan_change" => VocabularyPlanSchema.ChangeSql,
-            // Vocabulary learning (IKKT4V): dual-track idempotent creation of the
-            // plan day, issued question and attempt tables for stamped/legacy databases.
-            "vocab_plan_day" => VocabularyDailySchema.DaySql,
-            "vocab_issued_question" => VocabularyDailySchema.QuestionSql,
-            "vocab_attempt" => VocabularyDailySchema.AttemptSql,
             // Textbook listening (ADR-0022): the view is recreated on every startup after the table exists.
             "textbook_listening_session" => TextbookListeningSchema.TableSql,
-            // Vocabulary notebook (ADR-0027).
-            "vocab_notebook_item" => VocabularyNotebookSchema.Sql,
-            // Sources are created after the legacy family columns have converged.
-            "vocab_notebook_family_source" => null,
             _ => null
         };
     }

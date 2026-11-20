@@ -306,7 +306,7 @@ else
             echo ""
             echo "  测试: $project_name"
             if [ "$project" = "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj" ]; then
-                # The documented cold baselines require separate, sequential processes.
+                # Require actual test results for the Student service.
                 test_command=(python3 tests/integration/scripts/run_student_tests.py "$CONFIGURATION")
             else
                 test_command=(dotnet test "$project" --configuration "$CONFIGURATION" --no-build --verbosity minimal)

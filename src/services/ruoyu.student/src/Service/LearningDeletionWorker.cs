@@ -29,7 +29,7 @@ internal sealed class LearningDeletionWorker(LearningRoutingDatabase database, L
         await gate.OpenAsync(ct);
         await using var transaction = await gate.BeginTransactionAsync(ct);
         var destination = await LearningRoutingDatabase.AcquireAsync(gate, ct);
-        if (destination is null || destination.PendingStudent is not null) return false;
+        if (destination is null) return false;
         await using var pick = new NpgsqlCommand("SELECT student_id FROM learning_delete_outbox ORDER BY student_id LIMIT 1 FOR UPDATE SKIP LOCKED", gate);
         if (await pick.ExecuteScalarAsync(ct) is not Guid student) return false;
         using var response = await provider.SendAsync(HttpMethod.Delete, $"learners/{student:D}", null, destination, ct);

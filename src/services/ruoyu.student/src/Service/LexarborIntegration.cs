@@ -9,7 +9,6 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
-using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -134,14 +133,7 @@ internal sealed class LexarborIntegrationAuthenticationHandler(LexarborIntegrati
     }
 }
 
-/// <summary>
-/// Lexarbor 集成接口客户端（ADR-0027）：`/integration/vocabulary/search`、`/integration/meaning-submissions`
-/// （提交、批量查询、投稿出题）。401/403/429/5xx/超时/网络故障/未启用 → VocabCatalogUnavailableException；
-/// 400 → VocabNotebookInvalidException。The submission learning question uses the strict decoding shared with
-/// the catalog route: only its documented unavailable business codes return null, and everything else,
-/// including 400, is VocabCatalogUnavailableException. 响应正文不进入异常消息或日志。
-/// </summary>
-public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
+public sealed class LexarborIntegrationClient
 {
     public const string HttpClientName = "LexarborIntegration";
 
@@ -162,27 +154,13 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
     {
         var data = await SendAsync<ItemList<VocabCatalogMeaning>>(HttpMethod.Get,
             "integration/vocabulary/search?keyword=" + Uri.EscapeDataString(keyword), null, cancellationToken).ConfigureAwait(false);
-        return data?.Items ?? throw new VocabCatalogUnavailableException();
-    }
-
-    public async Task<VocabMeaningSubmission> SubmitAsync(string word, string? partOfSpeech, string meaning, CancellationToken cancellationToken = default)
-    {
-        var data = await SendAsync<SubmissionDto>(HttpMethod.Post, "integration/meaning-submissions",
-            new { word, partOfSpeech, meaning }, cancellationToken).ConfigureAwait(false);
-        return data?.ToModel() ?? throw new VocabCatalogUnavailableException();
-    }
-
-    public async Task<IReadOnlyList<VocabMeaningSubmission>> LookupAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default)
-    {
-        var data = await SendAsync<ItemList<SubmissionDto>>(HttpMethod.Post, "integration/meaning-submissions/lookup",
-            new { ids }, cancellationToken).ConfigureAwait(false);
-        return data?.Items.Select(item => item.ToModel()).ToList() ?? throw new VocabCatalogUnavailableException();
+        return data?.Items ?? throw new LexarborCatalogException(VocabularyCatalogErrorCodes.CatalogUnavailable, true, "The vocabulary catalog is temporarily unavailable.");
     }
 
     private async Task<T?> SendAsync<T>(HttpMethod method, string relativeUrl, object? body, CancellationToken cancellationToken)
         where T : class
     {
-        if (!_options.Enabled) throw new VocabCatalogUnavailableException();
+        if (!_options.Enabled) throw new LexarborCatalogException(VocabularyCatalogErrorCodes.CatalogUnavailable, true, "The vocabulary catalog is temporarily unavailable.");
         using var request = Request(method, relativeUrl, body);
         using var response = await SendRawAsync(request, cancellationToken).ConfigureAwait(false);
         var status = (int)response.StatusCode;
@@ -196,12 +174,12 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
             catch (JsonException)
             {
             }
-            throw new VocabCatalogUnavailableException();
+            throw new LexarborCatalogException(VocabularyCatalogErrorCodes.CatalogUnavailable, true, "The vocabulary catalog is temporarily unavailable.");
         }
 
-        if (status == 400) throw new VocabNotebookInvalidException();
+        if (status == 400) throw new LexarborCatalogException("VOCAB_NOTEBOOK_INVALID", false, "The notebook word or meaning is missing or too long.");
         _logger?.LogWarning("Lexarbor integration endpoint answered {Status}.", status);
-        throw new VocabCatalogUnavailableException();
+        throw new LexarborCatalogException(VocabularyCatalogErrorCodes.CatalogUnavailable, true, "The vocabulary catalog is temporarily unavailable.");
     }
 
     private HttpRequestMessage Request(HttpMethod method, string relativeUrl, object? body)
@@ -220,34 +198,16 @@ public sealed class LexarborIntegrationClient : IVocabularyNotebookCatalog
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             _logger?.LogWarning("Lexarbor integration request timed out.");
-            throw new VocabCatalogUnavailableException();
+            throw new LexarborCatalogException(VocabularyCatalogErrorCodes.CatalogUnavailable, true, "The vocabulary catalog is temporarily unavailable.");
         }
         catch (HttpRequestException)
         {
             _logger?.LogWarning("Lexarbor integration request failed.");
-            throw new VocabCatalogUnavailableException();
+            throw new LexarborCatalogException(VocabularyCatalogErrorCodes.CatalogUnavailable, true, "The vocabulary catalog is temporarily unavailable.");
         }
     }
 
     private sealed record Envelope<T>(bool Success, T? Data);
 
     private sealed record ItemList<T>(List<T> Items);
-
-    // ReviewComment is absent from Lexarbor versions before its review outcome metadata; it then reads as null.
-    private sealed record SubmissionDto(
-        string Id, string Status, string Word, string? PartOfSpeech, string Meaning, string WordKey, string MeaningKey,
-        bool DefinitionKept, string? ResultBookId, string? ResultWordId, string? ResultMeaningId, string? ResultWord,
-        string? ResultPartOfSpeech, string? ResultMeaning, string? ResultWordKey, string? ResultMeaningKey,
-        string? ReviewComment = null)
-    {
-        public VocabMeaningSubmission ToModel() => new(Id,
-            Status switch
-            {
-                "approved" => VocabSubmissionStatus.Approved,
-                "rejected" => VocabSubmissionStatus.Rejected,
-                _ => VocabSubmissionStatus.Pending,
-            },
-            Word, PartOfSpeech, Meaning, WordKey, MeaningKey, DefinitionKept, ResultBookId, ResultWordId, ResultMeaningId,
-            ResultWord, ResultPartOfSpeech, ResultMeaning, ResultWordKey, ResultMeaningKey, ReviewComment);
-    }
 }

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +31,6 @@ internal sealed class LearningProvider(IHttpClientFactory clients, IConfiguratio
         request.Content = content;
         request.Headers.Add(LexarborApiKey.HeaderName, key);
         request.Headers.Add("X-Learning-Store", destination.StoreId.ToString());
-        if (destination.PendingOperation is Guid pending) request.Headers.Add("X-Learning-Pending", pending.ToString());
         if (destination.Generation is Guid generation)
             request.Headers.Add("X-Learning-Generation", generation.ToString());
         var response = await clients.CreateClient(nameof(LearningProvider)).SendAsync(request, ct);
@@ -74,7 +72,7 @@ internal sealed class LearningProvider(IHttpClientFactory clients, IConfiguratio
     }
 }
 
-internal sealed record LearningDestination(Guid StoreId, Guid? Generation, Guid? PendingStudent, Guid? PendingOperation, bool HistoryRetired);
+internal sealed record LearningDestination(Guid StoreId, Guid? Generation);
 internal sealed class LearningRoutingDatabase(string connection)
 {
     internal NpgsqlConnection Open() => new(new NpgsqlConnectionStringBuilder(connection)
@@ -84,9 +82,42 @@ internal sealed class LearningRoutingDatabase(string connection)
     {
         await using var acquire = new NpgsqlCommand("SELECT pg_advisory_xact_lock_shared(72786553492055144)", gate);
         await acquire.ExecuteNonQueryAsync(ct);
-        await using var command = new NpgsqlCommand("SELECT store_id,generation,pending_student,pending_operation, to_regclass('public.learning_history_retirement') IS NOT NULL FROM learning_destination", gate);
+        await using var command = new NpgsqlCommand("""
+            SELECT store_id, generation FROM learning_destination WHERE enroll_new AND pending_operation IS NULL
+            """, gate);
         await using var rows = await command.ExecuteReaderAsync(ct);
-        return await rows.ReadAsync(ct) ? new(rows.GetGuid(0),rows.IsDBNull(1) ? null : rows.GetGuid(1),
-            rows.IsDBNull(2) ? null : rows.GetGuid(2), rows.IsDBNull(3) ? null : rows.GetGuid(3), rows.GetBoolean(4)) : null;
+        return await rows.ReadAsync(ct) ? new(rows.GetGuid(0), rows.IsDBNull(1) ? null : rows.GetGuid(1)) : null;
+    }
+
+    // A migrated installation retains its existing binding. New installations explicitly pin
+    // the UUID returned by the learning key's /storage endpoint before provisioning learners.
+    internal async Task BindAsync(string? setting)
+    {
+        await using var db = Open();
+        await db.OpenAsync();
+        await using var tx = await db.BeginTransactionAsync();
+        await using var gate = new NpgsqlCommand("""
+            SELECT pg_advisory_xact_lock(72786553492055144);
+            LOCK TABLE student_profile IN SHARE ROW EXCLUSIVE MODE
+            """, db);
+        await gate.ExecuteNonQueryAsync();
+        await using var current = new NpgsqlCommand("SELECT store_id FROM learning_destination", db);
+        var bound = await current.ExecuteScalarAsync() as Guid?;
+        if (!string.IsNullOrWhiteSpace(setting))
+        {
+            if (!Guid.TryParse(setting, out var store) || store == Guid.Empty || (bound.HasValue && bound != store))
+                throw new InvalidOperationException("Lexarbor:Learning:StoreId is invalid or conflicts with the current binding.");
+            if (bound is null)
+            {
+                await using var bind = new NpgsqlCommand("""
+                    INSERT INTO learning_destination(singleton,store_id,enroll_new) VALUES (true,$1,true)
+                    """, db);
+                bind.Parameters.AddWithValue(store);
+                await bind.ExecuteNonQueryAsync();
+                await using var profiles = new NpgsqlCommand("INSERT INTO learning_student_route(student_id,remote,provision) SELECT id,true,true FROM student_profile", db);
+                await profiles.ExecuteNonQueryAsync();
+            }
+        }
+        await tx.CommitAsync();
     }
 }

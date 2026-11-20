@@ -14,7 +14,7 @@ namespace TeacherWebApi.Controllers;
 
 /// <summary>
 /// Authorized teacher management of continuous daily vocabulary settings.
-/// Student owns learning state; no Homework requests or reference rows are created.
+/// Lexarbor owns learning state. Student forwards these requests to the bound learning store.
 /// Existing routines are adjusted explicitly with their current version.
 /// </summary>
 [ApiController]

@@ -1,5 +1,7 @@
 # Vocabulary learning handoff
 
+This is the upgrade procedure for the historical mixed-routing release of Student at commit `7ae1659d`. Complete retirement using that version before upgrading to the gateway-only release. For fresh installations, use [Student deployment](Deployment.md#lexarbor-business-api-keys).
+
 Deploy the Lexarbor version implementing learner schema v2 and the `learning` scope. Deploy this Student gateway on **every** writer and reader before moving a learner. Finish in-flight old-version requests, suspend direct SQL writers and legacy consolidation jobs, and verify the target, source, catalog, key material and historical backups can be restored. Keep normal student and teacher traffic on Student. Deployment alone keeps all existing routes local.
 
 ## Prepare

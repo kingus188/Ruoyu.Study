@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -21,14 +20,11 @@ internal static class LexarborClients
         services.AddHttpClient<ILexarborClient, LexarborClient>()
             .ConfigureLexarborTransport()
             .AddHttpMessageHandler<LexarborCatalogApiKeyHandler>();
-        services.AddScoped<IVocabularyFamilyCatalog>(provider => (LexarborClient)provider.GetRequiredService<ILexarborClient>());
-        services.AddScoped<IVocabularyPhotoCatalog>(provider => (LexarborClient)provider.GetRequiredService<ILexarborClient>());
         services.AddTransient<LexarborIntegrationAuthenticationHandler>();
         services.AddHttpClient(LexarborIntegrationClient.HttpClientName)
             .ConfigureLexarborTransport()
             .AddHttpMessageHandler<LexarborIntegrationAuthenticationHandler>();
         services.AddScoped<LexarborIntegrationClient>();
-        services.AddScoped<IVocabularyNotebookCatalog>(provider => provider.GetRequiredService<LexarborIntegrationClient>());
         return services;
     }
 

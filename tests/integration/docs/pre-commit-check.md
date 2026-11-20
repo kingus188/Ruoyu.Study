@@ -90,7 +90,7 @@ python3 -m unittest tests.integration.test_pre_commit
 [`baseline.json`](../../documentation/baseline.json)，新增问题不得写入基线。
 完整说明见[文档治理检查入口](../../documentation/README.md)。
 
-`tests.integration.test_pre_commit` 在独立临时目录复制真实 runner，以无网络/服务访问的假工具验证 Student 分组、精确筛选、顺序、失败传播和 skip 开关；不执行实际 .NET 构建或性能验收。
+`tests.integration.test_pre_commit` 在独立临时目录复制真实 runner，以无网络/服务访问的假工具验证 Student 完整测试、报告校验、失败传播和 skip 开关；不执行实际 .NET 构建或性能验收。
 
 ### 失败标准
 
@@ -189,22 +189,9 @@ cd src/assistant_portal/frontend && npm run build
 | 3 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
 | 4 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
-#### Student HTTP 性能进程边界
+#### Student verification
 
-Student 项目由 `scripts/run_student_tests.py` 顺序启动六个独立 `dotnet test` 进程，均使用本次 Release 构建和 `--no-build`：
-
-1. 普通组：仅按完整 `FullyQualifiedName!=...` 排除下列五个方法；其余已有和未来新增测试自动保留。
-2. `Ruoyu.Study.Student.Domain.Tests.VocabularyOverviewPostgresTests.CompleteHttpOverviewWith5000CardsAnd20000LogsHasConstantSqlAndBoundedLatency`
-3. `Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.ColdSinglePlanCompleteHttpUnder500ms`
-4. `Ruoyu.Study.Student.Domain.Tests.VocabularyPlanStatsPostgresTests.Cold100PlansCompleteHttpUnder500ms`
-5. `Ruoyu.Study.Student.Domain.Tests.VocabularyErrorPronePostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards20000LogsAnd15000AttemptsStayUnder500ms`
-6. `Ruoyu.Study.Student.Domain.Tests.VocabularyWordListPostgresTests.ColdAndFiveWarmCompleteHttpWith5000Cards15000QuestionsStayUnder500ms`
-
-后五组使用精确 `FullyQualifiedName=...`，每组必须有且只有该方法的一次通过记录。runner 校验每次新建的 TRX，拒绝缺失/空报告、错误方法、额外结果或跳过的性能用例；VSTest 的零匹配成功不能通过门禁。普通组也必须产生实际测试记录。任一组失败仍继续记录其余组，最终整体失败；没有自动重试或预热。
-
-六组合计为完整 Student 覆盖，不能把普通组计数单独称为完整结果，也不固定总数。性能日志保留原冷请求及五次暖请求；[Overview](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)、[PlanStats](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md#验证入口) 、[ErrorProne](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md#验证入口) 和 [WordList](../../../src/services/ruoyu.student/docs/modules/VocabularyLearning/WordList.md#verification) 的真实 PG、数据量、HTTP/JSON/SQL 断言及每次500ms要求不变。运行方须为计时组提供隔离的资源窗口；任意外部负载下的确定性延迟不在保证内。首次失败应保留并调查，不能以重复运行覆盖记录。
-
-这些组属于常规必跑测试，`--skip-integration` 不省略它们；`--skip-tests` 才省略整个 .NET 测试阶段。原真实 Mistake provider 验证已随仓内 Mistake 服务退役删除（ADR-0031），其能力覆盖现由外部仓库 Emenda 的继承测试承担。
+The runner executes the complete Student test project once and verifies that its TRX contains passed tests. Lexarbor owns the scheduling, grading and vocabulary report implementations. Student covers its gateway and portal compatibility.
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -219,7 +206,7 @@ dotnet test --configuration Release --verbosity normal
 # 仓库根目录：已有本次 Release 构建时，完整 Student 分组验收
 python3 tests/integration/scripts/run_student_tests.py Release
 
-# 标准快速入口（包含五个 Student 组及真实 provider）
+# 标准快速入口
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
 ```
 

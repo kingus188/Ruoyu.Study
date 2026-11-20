@@ -69,57 +69,16 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
 builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
 builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
-builder.Services.AddScoped<IMemoryCardRepository, MemoryCardRepository>();
-builder.Services.AddScoped<IMemoryReviewLogRepository, MemoryReviewLogRepository>();
-builder.Services.AddScoped<IVocabPlanRepository, VocabPlanRepository>();
-builder.Services.AddScoped<IVocabPlanChangeRepository, VocabPlanChangeRepository>();
-builder.Services.AddScoped<IVocabPlanDayRepository, VocabPlanDayRepository>();
-builder.Services.AddScoped<IVocabIssuedQuestionRepository, VocabIssuedQuestionRepository>();
-builder.Services.AddScoped<IVocabAttemptRepository, VocabAttemptRepository>();
-
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddScoped<ProcessingUploadScanService>();
-builder.Services.AddScoped<VocabularyMemoryService>();
-builder.Services.AddScoped<VocabularyPlanService>();
-builder.Services.AddScoped<VocabularyLearningService>();
-builder.Services.AddScoped<VocabularyAudioService>();
-builder.Services.AddScoped<IVocabularyAudioSource, LexarborAudioSource>();
-builder.Services.AddScoped<IVocabularyOverviewRepository, VocabularyOverviewRepository>();
-builder.Services.AddScoped<VocabularyOverviewService>();
-builder.Services.AddScoped<IVocabularyPlanStatsRepository, VocabularyPlanStatsRepository>();
-builder.Services.AddScoped<VocabularyPlanStatsService>();
-builder.Services.AddScoped<IVocabularyCheckInRepository, VocabularyCheckInRepository>();
-builder.Services.AddScoped<VocabularyCheckInService>();
-builder.Services.AddScoped<IVocabularyErrorProneRepository, VocabularyErrorProneRepository>();
-builder.Services.AddScoped<VocabularyErrorProneService>();
-builder.Services.AddScoped<IVocabularyWordListRepository, VocabularyWordListRepository>();
-builder.Services.AddScoped<VocabularyWordListService>();
-builder.Services.AddOptions<VocabularyErrorProneOptions>()
-    .Bind(builder.Configuration.GetSection(VocabularyErrorProneOptions.SectionName));
-builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyErrorProneOptions>, VocabularyErrorProneOptionsValidation>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddLexarborClients(builder.Configuration);
 LearningProvider.Register(builder.Services, connectionString);
 builder.Services.AddHostedService<LearningDeletionWorker>();
-builder.Services.AddScoped<IVocabularyPlanScopeReader, LexarborCatalogReader>();
-builder.Services.AddScoped<IVocabularyScopeEntryReader, LexarborScopeEntryReader>();
-builder.Services.AddScoped<IVocabularyQuestionGenerator, LexarborQuestionGenerator>();
-builder.Services.AddScoped<IVocabNotebookRepository, VocabNotebookRepository>();
-builder.Services.AddScoped<VocabularyNotebookService>();
-builder.Services.AddScoped<VocabularyFamilyService>();
-builder.Services.AddScoped<IVocabularyNotebookSource>(provider => provider.GetRequiredService<VocabularyNotebookService>());
-// Photo import uses the scoped StructaDoc recognizer and Lexarbor's existing catalog client.
-builder.Services.AddSingleton(VocabularyPhotoImportOptions.Read(builder.Configuration));
-// The recognition budget is enforced per exchange; the client itself never times out first.
-builder.Services.AddHttpClient(StructaDocPhotoRecognizer.HttpClientName)
-    .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
-builder.Services.AddSingleton<IVocabularyPhotoRecognizer, StructaDocPhotoRecognizer>();
-builder.Services.AddScoped<VocabularyPhotoImportService>();
-
 // Doctheca 教材录音只读适配（ADR-0021）：内网匿名调用，不带凭据、Cookie 或重定向；
 // 基地址来自 Consul/环境变量/appsettings 的 Doctheca:BaseUrl（空默认值 = 未配置，路由返回 503）。
 // JSON 读取 5 秒（含响应体）；字节转发只限制等待响应头 40 秒（Doctheca 自身存储读取上限 30 秒），
@@ -144,17 +103,6 @@ builder.Services.AddSingleton(sp => new LoginQuoteGenerator(
     LoginQuoteAudience.Students,
     sp.GetRequiredService<ILogger<LoginQuoteGenerator>>()));
 builder.Services.AddScoped<ListeningCalendarService>();
-
-// VocabularyLearning:Fsrs — 非法配置（retention、阶段阈值、步骤）使启动失败，
-// 错误只引用对应的配置键。
-builder.Services.AddOptions<VocabularyFsrsOptions>()
-    .Bind(builder.Configuration.GetSection(VocabularyFsrsOptions.SectionName));
-builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyFsrsOptions>, VocabularyFsrsOptionsValidation>();
-
-// VocabularyLearning:SlowAnswerMs / QuestionExpiryMinutes（IKKT4V）— 同模式的启动校验。
-builder.Services.AddOptions<VocabularyLearningOptions>()
-    .Bind(builder.Configuration.GetSection(VocabularyLearningOptions.SectionName));
-builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<VocabularyLearningOptions>, VocabularyLearningOptionsValidation>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddScoped<IImageClassifier, SimpleImageClassifier>();
@@ -201,24 +149,17 @@ app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOption
 app.Logger.LogInformation("ImageClassificationWorker: Enabled=true");
 app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");
 
-// Fail fast on invalid VocabularyLearning:Fsrs and learning orchestration
-// configuration, before the database initialization and endpoint mapping below.
-_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyFsrsOptions>>().Value;
-_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyErrorProneOptions>>().Value;
-_ = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<VocabularyLearningOptions>>().Value;
-_ = app.Services.GetRequiredService<LexarborIntegrationOptions>();
-
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<StudentDbContext>();
     var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
+    await app.Services.GetRequiredService<LearningRoutingDatabase>().BindAsync(builder.Configuration["Lexarbor:Learning:StoreId"]);
 }
 
 app.UseTextbookAudioNoStore();
 app.UseAuthentication();
 app.UseAuthorization();
-app.Use(LearningGateway.InvokeAsync);
 
 app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();
@@ -228,15 +169,8 @@ app.MapSourceHandoffHttpEndpoints();
 app.MapTextbookAudioHttpEndpoints();
 app.MapListeningCalendar();
 app.MapLoginQuoteHttpEndpoints();
-app.MapVocabularyPlanHttpEndpoints();
-app.MapVocabularyNotebookHttpEndpoints();
-app.MapVocabularyFamilyHttpEndpoints();
-app.MapVocabularyLearningHttpEndpoints();
-app.MapVocabularyOverviewHttpEndpoints();
-app.MapVocabularyPlanStatsHttpEndpoints();
-app.MapVocabularyCheckInHttpEndpoints();
-app.MapVocabularyErrorProneHttpEndpoints();
-app.MapVocabularyWordListHttpEndpoints();
+app.MapLexarborCatalog();
+app.MapLearningGateway();
 app.MapHealthChecks("/health");
 
 app.MapGet("/", () => "Student Learning WebAPI Service is running.");
