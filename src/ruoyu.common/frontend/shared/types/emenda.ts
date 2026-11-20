@@ -1,4 +1,11 @@
-export interface EmendaOptions { enabled: boolean; canUpload: boolean; canReview: boolean }
+export interface EmendaOptions {
+  enabled: boolean; canUpload: boolean; canReview: boolean
+  canReadOriginals?: boolean; canReviseQuestion?: boolean; canSuggest?: boolean; canSupplement?: boolean
+}
+export interface EmendaSuggestion {
+  id: string; expectedVersion: number
+  changes: { questionId?: string; summary: string; regions: EmendaRegion[] }[]
+}
 export interface EmendaJob {
   id: string; studentId: string; grade: number; status: string; version: number; attempt: number; errorCode: string | null
   createdAt: string; updatedAt: string; sources: EmendaSource[]; questions: EmendaQuestionView[]
@@ -12,7 +19,7 @@ export interface EmendaQuestionView {
   itemDeleted: boolean
   images: { sourceId: string; width: number; height: number }[]
 }
-export interface EmendaItem { id: string; reviewStatus: number; rootCause: string }
+export interface EmendaItem { id: string; reviewStatus: number; rootCause: string; supplementReason?: string }
 export interface EmendaPractice { id: string; studentAnswer: string; isCorrect: boolean; comments: string; practiceDate: string }
 export interface EmendaImageState { url: string; error: string; loading: boolean }
 export interface EmendaRequestInit extends RequestInit { onUploadProgress?: (percent: number) => void }

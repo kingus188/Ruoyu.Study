@@ -6,6 +6,21 @@ This adapter provides the learner's default new-photo workflow through the exist
 
 Historical Student uploads and the original confirmed archive remain readable separately. An extraction returns `202` when accepted, not when recognition or mistake creation succeeds. Correct/unknown questions remain visible without inventing a mistake. Only source-backed incorrect questions have generated item IDs. Printed `questionNumber` is optional and not unique; UUIDs identify questions, and regions/images arrays define part order.
 
+## Per-question review capabilities
+
+Learners review their linked student's mistakes. Staff review only questions within their assigned subjects. A mixed-subject upload need not be resubmitted; when a reviewer reframes a question, original pages may be shown without masking other subjects. Never replace an entire job with the subset visible in the browser. Confirmation uses `canReview` (currently false in the learner BFF). Historical rejections remain readable; they are not requests for more images.
+
+The following are **reserved Portal-to-BFF operations, not deployed Emenda endpoints**. Each optional capability defaults to unavailable. The browser sends the displayed `expectedVersion` and the selected `studentId` to the BFF, which must independently authorize the user, student and scope. History is read-only. On a version conflict, refresh rather than replay. After a committed adjustment (`data.success: true`), reload the job. Generating a suggestion updates only the local draft.
+
+| Capability | Operation relative to the job or its `questions/{questionId}` |
+|---|---|
+| `canReadOriginals` | Staff fetch `sources/{sourceId}` on demand when framing or previewing. The BFF must provide the available original-page metadata. |
+| `canReviseQuestion` | POST `recrop` with ordered regions, or `not-mistake` with a reason. Neither operation confirms the item or requests new images. |
+| `canSuggest` | POST `suggest` with instruction, scope and optional previousId. The response is `{id,expectedVersion,changes:[{questionId?,summary,regions}]}`. Refine, preview or discard it without publishing. Only POST `apply` with suggestionId and the edited regions for each change publishes. The BFF coordinates upstream analysis and verifies scope, suggestion ownership and version. |
+| `canSupplement` | POST `request-images` with a reason; show the current item's optional `supplementReason`. POST `append-images` (multipart expectedVersion and repeated images) to append to that item without replacing its originals, duplicating it or confirming it. |
+
+Upstream: [AI suggestions](https://github.com/philfanzhou/Emenda/issues/18), [supplemental images](https://github.com/philfanzhou/Emenda/issues/19), [single-question revisions](https://github.com/philfanzhou/Emenda/issues/20). Existing subject filters and historical Student upload workflows are unchanged.
+
 ## Configuration and deployment
 
 Each participating BFF has the same independent section:
@@ -51,13 +66,15 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 ## UI and isolation
 
-The learner’s Mistakes page uses the existing Processing cards for both accepted extractions and historical uploads. Each submission appears once, with its photo count and current status. Opening the card reads its details. Staff use the shared extraction workspace on their review pages. The learner can submit ordered photos, inspect status and correct/incorrect/unknown groups, open ordered crop images and retained versions, explicitly retry a failed job, and record a text correction after teacher confirmation. Staff review the linked student's authorized-subject questions, inspect current mistake/practice state and explicitly confirm or reject. The original confirmed archive follows the learner’s Processing list.
+The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff review the linked student's authorized-subject questions. Current pending items offer confirmation according to the BFF capability. The learner can record practice after confirmation. Legacy rejection receipts remain readable but do not create supplement requests.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. An unchanged upload retry reuses its original key and frozen photos; different content requires a new key. Service secrets stay server-side. Model text and labels render as plain text.
 
 Per-question item/history read sequences also reject older refreshes within the same open detail; starting a write invalidates outstanding reads. This prevents a late pre-write reload from restoring stale review status, root-cause draft or correction history after the saved state has been refreshed.
 
 ## Verification
+
+After building all three Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. This loopback test covers mobile learner and desktop staff re-framing, preview/discard of a synthetic suggestion, and the supplement prompt; it does not verify unreleased upstream endpoints.
 
 Tests exercise the adapter rather than source-string wiring:
 

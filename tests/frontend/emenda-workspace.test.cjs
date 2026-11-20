@@ -25,7 +25,13 @@ function page(handler, extra = {}) {
   const template = compiler.compileTemplate({ source: descriptor.template.content, filename, id: 'emenda', compilerOptions: { bindingMetadata: script.bindings } })
   assert.deepEqual(template.errors, [])
   const scope = vue.effectScope()
-  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : composable).default.setup(props, { expose() {}, emit() {} }))
+  function child(name) {
+    const childFile = path.resolve(path.dirname(filename), name)
+    const parsed = compiler.parse(fs.readFileSync(childFile, 'utf8')).descriptor
+    const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
+    return evaluate(compiled.content, dependency => dependency === 'vue' ? vueRuntime : child(dependency))
+  }
+  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : name.endsWith('.vue') ? child(name) : composable).default.setup(props, { expose() {}, emit() {} }))
   const render = evaluate(template.code, () => vueRuntime).render
   return { props, ui, calls, timers, created, revoked, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
@@ -187,7 +193,7 @@ test('history uses its own version and close aborts/discards late snapshot', asy
   p.dispose(); p2.dispose()
 })
 
-for (const status of [2, 3]) test(`reviewer transitions pending to ${status} only once and never uploads or retries`, async () => {
+for (const reviewer of [true, false]) test(`authorized portal confirms once (staff=${reviewer}) without returning the question`, async () => {
   const state = { reviewStatus: 1 }
   const p = page((url, options) => {
     if (options.method === 'POST') {
@@ -196,22 +202,76 @@ for (const status of [2, 3]) test(`reviewer transitions pending to ${status} onl
       state.reviewStatus = body.reviewStatus; return ok({ success: true })
     }
     return routes(url, options, state)
-  }, { reviewer: true })
-  await flush(); await p.ui.openJob('job1'); assert.ok(p.calls.every(call => call.url.startsWith('api/emenda/')))
+  }, { reviewer })
+  await flush(); await p.ui.openJob('job1'); assert.ok(p.calls.every(call => call.url.startsWith(reviewer ? 'api/emenda/' : '/api/emenda/')))
   const view = p.ui.questions.value[0]
-  if (status === 3) {
-    await p.ui.review(view, 3); assert.match(p.ui.error.value, /填写原因/)
-    assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-    p.ui.reasons.value.q1 = '请核对作答'
-  }
-  p.ui.roots.value.q1 = 'Tense evidence'; await p.ui.review(view, status)
-  assert.equal(p.ui.items.value.q1.reviewStatus, status)
-  await p.ui.review(view, 2); await p.ui.review(view, 3)
+  assert.match(await p.html(), /确认错题/)
+  assert.doesNotMatch(await p.html(), /退回此题|整组重交/)
+  p.ui.roots.value.q1 = 'Tense evidence'; await p.ui.review(view)
+  assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  await p.ui.review(view)
   const writes = p.calls.filter(call => call.options.method === 'POST')
   assert.equal(writes.length, 1)
-  assert.deepEqual(JSON.parse(writes[0].options.body), { expectedVersion: 2, reviewStatus: status, rootCause: 'Tense evidence', returnReason: status === 3 ? '请核对作答' : null })
+  assert.deepEqual(JSON.parse(writes[0].options.body), { expectedVersion: 2, reviewStatus: 2, rootCause: 'Tense evidence', returnReason: null })
   await p.ui.upload(); await p.ui.retry(); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
-  assert.doesNotMatch(await p.html(), /提交识题|本次文字订正|确认错题|退回此题/); p.dispose()
+  assert.doesNotMatch(await p.html(), />确认错题<|退回此题/); p.dispose()
+})
+
+test('legacy options never submit unimplemented adjustment APIs or learner confirmation', async () => {
+  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canUpload:true, canReview:false }) : routes(url, options))
+  await flush(); await p.ui.openJob('job1')
+  for (const kind of ['suggest', 'apply', 'recrop', 'not-mistake', 'request-images', 'append-images']) await p.ui.adjust('q1', { kind })
+  await p.ui.review(p.ui.questions.value[0])
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  assert.match(await p.html(), /当前门户尚未开放确认操作/); p.dispose()
+})
+
+test('zero-item upload can propose without committing, but not from history', async () => {
+  const empty = job({ questions: [] })
+  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
+    : options.method === 'POST' ? ok({ id:'draft', expectedVersion:2, changes:[] }) : routes(url, options, { job:empty }))
+  await flush(); await p.ui.openJob('job1')
+  assert.match(await p.html(), /未提取到错题/)
+  const suggestion = await p.ui.adjust(null, { kind:'suggest', scope:'location', instruction:'原图右下角漏题' })
+  assert.equal(suggestion.id, 'draft'); assert.equal(p.ui.selected.value.version, 2)
+  await p.ui.selectVersion(1); await p.ui.adjust(null, { kind:'apply', suggestionId:'draft', regions:[] })
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
+})
+
+test('single-question proposal cannot include an edit to another question', async () => {
+  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
+    : options.method === 'POST' ? ok({ id:'draft', expectedVersion:2, changes:[{ questionId:'other', summary:'unrelated change', regions:[] }] })
+      : routes(url, options))
+  await flush(); await p.ui.openJob('job1')
+  assert.equal(await p.ui.adjust('q1', { kind:'suggest', scope:'question', instruction:'Adjust the first crop' }), undefined)
+  assert.ok(p.ui.error.value); assert.equal(p.ui.selected.value.version, 2); p.dispose()
+})
+
+test('supplement attaches files to the selected question and version, not to a new extraction', async () => {
+  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSupplement:true })
+    : options.method === 'POST' ? ok({ success:true }) : routes(url, options))
+  await flush(); await p.ui.openJob('job1')
+  await p.ui.adjust('q1', { kind:'append-images', files:[new File(['x'], 'extra.png', { type:'image/png' })] })
+  const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.equal(writes.length, 1); assert.match(writes[0].url, /questions\/q1\/append-images\?studentId=student-a/)
+  assert.equal(writes[0].options.body.get('expectedVersion'), '2'); assert.equal(writes[0].options.body.get('images').name, 'extra.png')
+  assert.equal(p.ui.items.value.q1.reviewStatus, 1); p.dispose()
+})
+
+test('mixed-subject job sends only the selected question crop; stale save does not confirm or replace the upload', async () => {
+  const mixed = job({ questions: [q(), { ...q('q2'), question: { ...q('q2').question, subject: 2 } }] })
+  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canReviseQuestion:true })
+    : options.method === 'POST' ? fail(409, 'CONFLICT') : routes(url, options, { job:mixed }))
+  await flush(); await p.ui.openJob('job1')
+  p.ui.subjectFilter.value = 2
+  assert.equal(p.ui.visibleQuestions.value.length, 1); assert.equal(p.ui.visibleQuestions.value[0].question.id, 'q2')
+  const regions = [{sourceId:'s2', x0:.1, y0:0, x1:1, y1:.9}]
+  await p.ui.adjust('q2', { kind:'recrop', regions })
+  const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.equal(writes.length, 1); assert.ok(writes[0].url.includes('/job1/questions/q2/recrop?'))
+  assert.deepEqual(JSON.parse(writes[0].options.body), { kind:'recrop', regions, expectedVersion:2 })
+  assert.match(p.ui.error.value, /冲突/); assert.equal(p.ui.items.value.q1.reviewStatus, 1)
+  assert.equal(p.ui.selected.value.questions.length, 2); p.dispose()
 })
 
 test('review requires a positive displayed current version and sends it without refreshing', async () => {

@@ -1,5 +1,5 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
-import type { EmendaRequestInit, EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView } from '../types/emenda'
+import type { EmendaRequestInit, EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -34,7 +34,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   const files = ref<File[]>([]), uploading = ref(false), writing = ref(false), sourceKey = ref('')
   const items = ref<Record<string, Item>>({}), practices = ref<Record<string, EmendaPractice[]>>({})
   const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
-  const roots = ref<Record<string, string>>({}), reasons = ref<Record<string, string>>({})
+  const roots = ref<Record<string, string>>({})
   const answers = ref<Record<string, string>>({}), correctness = ref<Record<string, string>>({}), comments = ref<Record<string, string>>({})
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
@@ -68,7 +68,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
     clearTimeout(poll); releaseImages(); selected.value = null; questions.value = []; version.value = 0
-    items.value = {}; practices.value = {}; itemErrors.value = {}; roots.value = {}; reasons.value = {}
+    items.value = {}; practices.value = {}; itemErrors.value = {}; roots.value = {}
     answers.value = {}; correctness.value = {}; comments.value = {}; detailLoading.value = false; writing.value = false
     pollsRemaining = 30
   }
@@ -194,7 +194,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
     await loadImage(cropKey(question, index), `${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, generation, detail)
   }
   async function loadSource(id: string) {
-    if (props.reviewer || !selected.value) return
+    if ((props.reviewer && !options.value?.canReadOriginals) || !selected.value?.sources.some(source => source.id === id)) return
     await loadImage(`source:${id}`, `${jobUrl(selected.value.id)}/sources/${encodeURIComponent(id)}?${studentQuery()}`)
   }
   async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
@@ -272,11 +272,56 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
-  async function review(question: EmendaQuestionView, reviewStatus: 2 | 3) {
+  async function review(question: EmendaQuestionView) {
     const id = question.question.id
-    if (!props.reviewer || !options.value?.canReview || !currentVersion.value || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
-    if (reviewStatus === 3 && !reasons.value[id]?.trim()) { error.value = '退回前请填写原因。'; return }
-    await writeQuestion(question, 'review', { expectedVersion: version.value, reviewStatus, rootCause: roots.value[id] || null, returnReason: reviewStatus === 3 ? reasons.value[id]!.trim() : null })
+    if (!options.value?.canReview || !currentVersion.value || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
+    await writeQuestion(question, 'review', { expectedVersion: version.value, reviewStatus: 2, rootCause: roots.value[id] || null, returnReason: null })
+  }
+  async function adjust(questionId: string | null, command: Adjustment) {
+    const job = selected.value
+    const flag = command.kind === 'suggest' || command.kind === 'apply' ? 'canSuggest'
+      : command.kind === 'request-images' || command.kind === 'append-images' ? 'canSupplement' : 'canReviseQuestion'
+    if (!job || options.value?.[flag] !== true || writing.value || !currentVersion.value || version.value < 1 ||
+        job.status !== 'Succeeded' || (questionId && !questions.value.some(view => view.question.id === questionId && !view.itemDeleted)) ||
+        (!questionId && flag !== 'canSuggest') ||
+        ((flag === 'canSupplement' || command.kind === 'not-mistake') && items.value[questionId!]?.reviewStatus !== 1)) return
+    const generation = epoch, detail = detailEpoch
+    const route = (questionId ? questionUrl(questionId) : jobUrl(job.id)) + '/' + command.kind + '?' + studentQuery()
+    const expectedVersion = version.value
+    let body: FormData | string
+    if (command.kind === 'append-images') {
+      const form = new FormData()
+      form.append('expectedVersion', String(expectedVersion))
+      for (const file of command.files) form.append('images', file, file.name)
+      body = form
+    } else {
+      body = JSON.stringify({ ...command, expectedVersion })
+    }
+    writing.value = true; error.value = ''; notice.value = ''
+    try {
+      if (command.kind === 'suggest') {
+        const result = await json<EmendaSuggestion>(route, { method: 'POST', body }, detailController.signal)
+        if (!isCurrent(generation, detail)) return
+        const sourceIds = new Set(job.sources.map(source => source.id))
+        if (!result.data?.id || result.data.expectedVersion !== expectedVersion || !Array.isArray(result.data.changes) ||
+            !result.data.changes.every(change => change && (!questionId || !change.questionId || change.questionId === questionId) &&
+              typeof change.summary === 'string' && Array.isArray(change.regions) &&
+              change.regions.every(box => box && sourceIds.has(box.sourceId) &&
+                [box.x0, box.y0, box.x1, box.y1].every(Number.isFinite) && box.x0 >= 0 && box.y0 >= 0 &&
+                box.x1 <= 1 && box.y1 <= 1 && box.x0 < box.x1 && box.y0 < box.y1)))
+          throw new RequestFailure(502)
+        return result.data
+      }
+      const result = await json<{ success: boolean }>(route, { method: 'POST', body }, detailController.signal)
+      if (!isCurrent(generation, detail)) return
+      if (result.data?.success !== true) throw new RequestFailure(502)
+      await openJob(job.id)
+      if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
+        notice.value = command.kind === 'request-images' ? '已记录此题的补图提示。'
+          : command.kind === 'append-images' ? '补图已追加到原题，仍待审核。' : '调整已保存，没有自动确认错题。'
+      }
+    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    finally { if (isCurrent(generation, detail)) writing.value = false }
   }
   async function addPractice(question: EmendaQuestionView) {
     const id = question.question.id
@@ -300,5 +345,13 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
   }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, reasons, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, addPractice }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, addPractice }
 }
+
+export type Adjustment =
+  | { kind: 'suggest'; instruction: string; scope: 'question' | 'location' | 'batch'; previousId?: string }
+  | { kind: 'apply'; suggestionId: string; regions: EmendaRegion[][] }
+  | { kind: 'recrop'; regions: EmendaRegion[] }
+  | { kind: 'not-mistake'; reason: string }
+  | { kind: 'request-images'; reason: string }
+  | { kind: 'append-images'; files: File[] }
