@@ -6,11 +6,13 @@ The console is a second Vite entry: `console/index.html` → `src/console/main.t
 
 ## Independent Emenda review
 
+See the [shared per-question review and pending BFF capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
+
 The existing Review page adds shared `EmendaWorkspace` in `reviewer` mode alongside the original Mistake queue, without changing top-level navigation or the existing upload/record/archive flows. Options are discovered from the current Portal; disabled capability hides the section. Only the currently selected linked student is queried, and the BFF independently filters current/history questions by permitted subject. New Emenda IDs, counts and records never enter original-flow lists.
 
 The shared workspace receives account/token session identity and the current `apiFetch`. Relative `api/emenda/*` paths are prefixed once by the existing fetcher, preserving `/assistant/` deployment. No browser service keys/hosts or raw upstream paths are used. Ordered crop parts are authenticated blobs; question numbers are escaped text, retain duplicates, and use `未知` when absent. Version selection uses that snapshot's crops. Current lifecycle/root cause and existing text-correction practice records are separate reads.
 
-Assistants explicitly confirm or reject individual current-version mistakes, with a required rejection reason and a current-item refresh after successful writes. Staff cannot upload, retry extraction, submit student corrections or call Emenda's admin-only grouping endpoint. Returning a question changes Emenda's local review state rather than creating an old Student returned-upload record. Advanced regrouping remains in Emenda admin. History is read-only, and failures never trigger automatic write replay.
+Assistants can confirm pending questions within their scope. The extraction UI no longer offers routine rejection or whole-upload resubmission. History is read-only, and failures never trigger automatic write replay.
 
 Only pending items in a positive current version show review actions. Requests carry the displayed `expectedVersion` and use Emenda's conditional extraction review endpoint. Version conflicts stay failures; terminal items cannot be reviewed again. Each question has its own item/history read sequence, invalidated at write start, so an older refresh cannot overwrite the post-write state or draft.
 

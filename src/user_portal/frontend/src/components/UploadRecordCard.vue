@@ -57,7 +57,8 @@
           </svg>
           待老师确认
         </span>
-        <span v-else-if="record.status === 'recognized' || record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
+        <span v-else-if="record.status === 'recognized'" class="upload-activity">去核对 ›</span>
+        <span v-else-if="record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
           <span class="upload-spinner" aria-hidden="true"></span>
           {{ record.type === 'extraction' && record.status === 'pending' ? '排队中' : '识别中' }}

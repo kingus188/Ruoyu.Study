@@ -6,6 +6,8 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 ## Default worksheet extraction
 
+See the [shared per-question review and pending BFF capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
+
 The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays retained per-question crops and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. The Processing list displays one upload card per accepted extraction alongside historical Student uploads, ordered by submission time. The confirmed archive follows below. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
 
 Students submit 1–30 ordered JPEG/PNG files (up to 15 MiB each). Multipart requests leave `Content-Type` to the browser. A manually repeated unchanged upload retains its source key; changing/removing files creates a new key. HTTP 202 means admission only, not successful recognition or correction. Task pages are bounded to 100; the learner list refreshes active pages every four seconds for up to 30 rounds, with manual refresh available afterwards. Selected active details also poll for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
@@ -14,7 +16,7 @@ Completed results display the printed question number as plain text (`未知` wh
 
 Student/account/token changes, logout, close and unmount invalidate request generations, abort owned requests, stop polling and revoke image URLs. Late fetch, JSON, blob and finally results cannot update another context. Historical snapshots are read-only. Errors distinguish unavailable service, failed requests and conflicts; HTTP 202 is labeled as pending admission.
 
-Item/history refreshes also use a per-question sequence, invalidated when saving a review or correction, to prevent late same-detail responses from restoring stale status, root-cause drafts or history. Shared reviewer mode carries the displayed positive extraction version and only permits pending-to-confirmed/rejected transitions.
+Item/history refreshes also use a per-question sequence, invalidated when saving a review or correction, to prevent late same-detail responses from restoring stale status, root-cause drafts or history. The shared workspace uses the displayed version and the BFF’s canReview capability for confirmation. There is no routine rejection or whole-upload resubmission action.
 
 Verification entry points (run after integration): `node --test tests/frontend/emenda-workspace.test.cjs` from the repository root, and each Portal's existing `npm run build`. Tests execute the real composable and compiled SFC behavior, including stale requests, source-key retries, source/crop identity, multi-part order/numbering, disabled discovery, review and correction history. Prerequisite: install the existing student frontend dependencies (`npm ci`), with Node supporting `File`, `FormData` and `Response`.
 

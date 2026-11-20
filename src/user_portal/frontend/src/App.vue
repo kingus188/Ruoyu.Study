@@ -24,7 +24,7 @@
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
-      description="登录后拍错题交老师确认、查看错题本、提交作业，并按计划背单词。"
+      description="登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
