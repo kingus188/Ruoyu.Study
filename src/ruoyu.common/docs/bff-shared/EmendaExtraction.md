@@ -8,6 +8,8 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 ## Per-question review capabilities
 
+The question header opens a focused adjustment dialog (a bottom sheet on narrow screens). Image adjustments compare the original with the live crop; numeric controls are optional. AI output is a preview until explicitly adopted. Supplement requests and attaching photos share a separate panel; an item with a pending request opens directly on the requested evidence. Confirming a mistake is a separate action on the question, not an editor save.
+
 Learners review their linked student's mistakes. Staff review only questions within their assigned subjects. A mixed-subject upload need not be resubmitted; when a reviewer reframes a question, original pages may be shown without masking other subjects. Never replace an entire job with the subset visible in the browser. Confirmation uses `canReview` (currently false in the learner BFF). Historical rejections remain readable; they are not requests for more images.
 
 The following are **reserved Portal-to-BFF operations, not deployed Emenda endpoints**. Each optional capability defaults to unavailable. The browser sends the displayed `expectedVersion` and the selected `studentId` to the BFF, which must independently authorize the user, student and scope. History is read-only. On a version conflict, refresh rather than replay. After a committed adjustment (`data.success: true`), reload the job. Generating a suggestion updates only the local draft.

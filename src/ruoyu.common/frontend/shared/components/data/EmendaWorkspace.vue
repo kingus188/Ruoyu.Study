@@ -44,13 +44,15 @@
       <p v-if="detailLoading" role="status">正在读取识题结果…</p>
       <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
         <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
-        <EmendaAdjustments :key="selected.id + ':' + version" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
+        <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
       </template>
       <label v-if="subjectIds.length > 1" class="version-picker">按学科查看
         <select v-model.number="subjectFilter"><option :value="0">全部可见学科</option><option v-for="subject in subjectIds" :key="subject" :value="subject">{{ subjects[subject] || '待核对学科' }}</option></select>
       </label>
       <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
         <header class="question-head"><h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3><span>{{ subjects[view.question.subject] || '未知学科' }} · {{ outcomeLabel(view.question.outcome) }}</span></header>
+        <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
+          :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]" :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
         <div class="crop-parts"><figure v-for="(_, index) in view.images" :key="`${version}:${view.question.id}:${index}`"><figcaption>部分 {{ index + 1 }} / {{ view.images.length }}</figcaption><img v-if="images[cropKey(view.question.id, index)]?.url" :src="images[cropKey(view.question.id, index)]?.url" :alt="`题号 ${view.question.questionNumber || '未知'}，部分 ${index + 1}`" /><p v-else-if="images[cropKey(view.question.id, index)]?.loading">图片读取中…</p><div v-else><p class="error">{{ images[cropKey(view.question.id, index)]?.error || '图片尚未读取' }}</p><button type="button" @click="loadCrop(view.question.id, index)">重试此部分</button></div></figure></div>
         <dl class="question-text"><dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd><dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd><dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd><dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd><dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd></dl>
         <p v-if="view.itemDeleted" class="muted">此题关联的错题已移除。</p>
@@ -69,8 +71,6 @@
           </template>
           <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
         </template>
-        <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
-          :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
       </section>
     </article>
   </component>
