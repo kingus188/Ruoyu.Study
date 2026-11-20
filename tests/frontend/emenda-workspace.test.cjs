@@ -52,6 +52,22 @@ test('disabled extraction shows learner unavailability without offering whole-im
   await p.ui.loadJobs(); await p.ui.upload(); assert.equal(p.calls.length, 1); p.dispose()
 })
 
+test('staff queue reports a failed list read outside the record dialog and clears it on refresh', async () => {
+  let unavailable = true
+  const p = page((url, options) => url.includes('/extractions?') && unavailable ? fail() : routes(url, options), { reviewer: true })
+  await flush()
+  assert.ok(p.ui.listError.value)
+  assert.equal(p.ui.error.value, '')
+  const queue = (await p.html()).split('<dialog')[0]
+  assert.ok(queue.includes(p.ui.listError.value))
+  assert.doesNotMatch(queue, /当前学生暂无新识题任务/)
+  unavailable = false
+  await p.ui.loadJobs()
+  assert.equal(p.ui.listError.value, '')
+  assert.equal(p.ui.jobs.value.length, 1)
+  p.dispose()
+})
+
 test('multi-source one-question preserves exact part order and duplicate/HTML-looking numbers as text', async () => {
   const first = deferred(), j = job({ questions: [q('q1', '<img src=x onerror=alert(1)>'), q('q2', '<img src=x onerror=alert(1)>'), q('q3', null)] })
   const p = page((url, options) => url.includes('/q1/images/2/0?') ? first.promise : routes(url, options, { job: j }))

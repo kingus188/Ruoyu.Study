@@ -6,74 +6,116 @@
     拆题服务暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
-  <slot v-if="!reviewer" name="records" :jobs="jobs" :open-job="showLearnerDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
-  <component :is="reviewer ? 'section' : 'dialog'" v-if="visible" ref="container"
-    :class="reviewer ? 'emenda-workspace' : 'extraction-dialog'" :aria-label="reviewer ? '试卷拆题' : '上传记录详情'" @close="close">
-    <template v-if="reviewer">
+  <slot v-if="!reviewer" name="records" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
+  <section v-if="visible && reviewer" class="emenda-workspace" aria-label="试卷拆题">
     <header class="workspace-head">
-      <h2>拆题审核</h2>
+      <div><h2>拆题审核</h2><p class="muted">选择上传记录，核对负责学科的题目。</p></div>
       <button type="button" :disabled="listing" @click="loadJobs()">{{ listing ? '读取中…' : '刷新任务' }}</button>
     </header>
-    <p class="muted">按负责的学科逐题核对；可以调整识别结果，也可以直接确认错题。</p>
-    <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
+    <p v-if="listError" class="feedback error" role="alert">{{ listError }}</p>
     <div class="jobs" :aria-busy="listing">
-      <p v-if="!jobs.length && !listing" class="muted">当前学生暂无新识题任务。</p>
-      <button v-for="job in jobs" :key="job.id" type="button" class="job-row" :class="{ chosen: selected?.id === job.id }" @click="openJob(job.id)">
-        <span><strong>{{ statusLabel(job.status) }}</strong><small>{{ formatTime(job.createdAt) }} · {{ job.sources.length }} 张原图</small></span><span>版本 {{ job.version }} · 查看 ›</span>
+      <p v-if="!jobs.length && !listing && !listError" class="muted">当前学生暂无新识题任务。</p>
+      <button v-for="job in jobs" :key="job.id" type="button" class="job-row" @click="showDetail(job.id)">
+        <span class="sheet-icon" aria-hidden="true"></span>
+        <span class="job-info"><strong>{{ statusLabel(job.status) }}</strong><small>{{ formatTime(job.createdAt) }}</small></span>
+        <span class="job-meta">{{ job.sources.length }} 张原图 · 版本 {{ job.version }}</span>
+        <span aria-hidden="true" class="chevron">›</span>
       </button>
     </div>
-    <nav class="pagination" aria-label="识题任务分页">
-      <button type="button" :disabled="listing || page <= 1" @click="loadJobs(page - 1)">上一页</button><span>第 {{ page }} 页</span><button type="button" :disabled="listing || !hasMore || page >= 100" @click="loadJobs(page + 1)">下一页</button>
+    <nav v-if="page > 1 || hasMore" class="pagination" aria-label="识题任务分页">
+      <button type="button" :disabled="listing || page <= 1" @click="loadJobs(page - 1)">上一页</button>
+      <span>第 {{ page }} 页</span>
+      <button type="button" :disabled="listing || !hasMore || page >= 100" @click="loadJobs(page + 1)">下一页</button>
     </nav>
-    </template>
-    <template v-else>
-      <header class="workspace-head"><h2>上传记录详情</h2><button type="button" autofocus @click="dismiss">关闭详情</button></header>
+  </section>
+  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="close">
+    <header class="detail-head">
+      <div><h2>上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
+      <button type="button" class="dismiss" aria-label="关闭详情" autofocus @click="dismiss">×</button>
+    </header>
+    <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
-    </template>
-    <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
-      <header class="workspace-head"><h3>{{ statusLabel(selected.status) }} · 尝试 {{ selected.attempt }} 次</h3><button v-if="reviewer" type="button" @click="close">关闭详情</button></header>
-      <p v-if="active(selected)" class="muted">任务已受理，正在等待或识别。此页面只自动读取状态，不自动重试提交。</p>
-      <p v-if="selected.status === 'Failed'" class="feedback error">识别失败，不代表已保存错题。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
-      <button v-if="!detailLoading" type="button" @click="openJob(selected.id)">重新读取详情</button>
-      <label v-if="selected.version > 0" class="version-picker">识题历史 <select :value="version" :disabled="detailLoading || writing" @change="onVersion"><option v-for="entry in versionOptions" :key="entry" :value="entry">版本 {{ entry }}{{ entry === selected.version ? '（当前）' : '（只读）' }}</option></select></label>
-      <p v-if="!currentVersion" class="muted">正在查看历史识别快照，图片按此版本读取；审核与订正仅在当前版本进行。</p>
-      <details v-if="!reviewer && selected.sources.length" class="originals"><summary>按需查看原图</summary><div v-for="(source, index) in selected.sources" :key="source.id" class="original"><button type="button" :disabled="images[`source:${source.id}`]?.loading" @click="loadSource(source.id)">读取原图 {{ index + 1 }}</button><p v-if="images[`source:${source.id}`]?.error" class="error">{{ images[`source:${source.id}`]?.error }}</p><img v-if="images[`source:${source.id}`]?.url" :src="images[`source:${source.id}`]?.url" :alt="`原图 ${index + 1}`" /></div></details>
-      <p v-if="detailLoading" role="status">正在读取识题结果…</p>
-      <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
-        <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
-        <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
-      </template>
-      <label v-if="subjectIds.length > 1" class="version-picker">按学科查看
-        <select v-model.number="subjectFilter"><option :value="0">全部可见学科</option><option v-for="subject in subjectIds" :key="subject" :value="subject">{{ subjects[subject] || '待核对学科' }}</option></select>
-      </label>
-      <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
-        <header class="question-head"><h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3><span>{{ subjects[view.question.subject] || '未知学科' }} · {{ outcomeLabel(view.question.outcome) }}</span></header>
-        <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
-          :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]" :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
-        <div class="crop-parts"><figure v-for="(_, index) in view.images" :key="`${version}:${view.question.id}:${index}`"><figcaption>部分 {{ index + 1 }} / {{ view.images.length }}</figcaption><img v-if="images[cropKey(view.question.id, index)]?.url" :src="images[cropKey(view.question.id, index)]?.url" :alt="`题号 ${view.question.questionNumber || '未知'}，部分 ${index + 1}`" /><p v-else-if="images[cropKey(view.question.id, index)]?.loading">图片读取中…</p><div v-else><p class="error">{{ images[cropKey(view.question.id, index)]?.error || '图片尚未读取' }}</p><button type="button" @click="loadCrop(view.question.id, index)">重试此部分</button></div></figure></div>
-        <dl class="question-text"><dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd><dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd><dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd><dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd><dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd></dl>
-        <p v-if="view.itemDeleted" class="muted">此题关联的错题已移除。</p>
-        <p v-else-if="view.question.outcome !== 'incorrect' || !view.itemId" class="muted">{{ view.question.outcome === 'correct' ? '识别为正确，仅保留识题结果，未创建错题。' : '未确认错题，仅保留识题结果，不代表订正成功。' }}</p>
-        <template v-else>
-          <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
-          <template v-if="items[view.question.id]">
-            <p class="item-state">审核状态：{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</p><p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
-            <p v-if="currentVersion && items[view.question.id]!.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
-            <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form" @submit.prevent="review(view)">
-              <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
-              <button class="primary" type="submit" :disabled="writing || !options?.canReview">确认错题</button>
-              <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
-            </form>
-            <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
-          </template>
-          <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
+      <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
+        <details class="record-options">
+          <summary>
+            <strong :data-status="selected.status">{{ statusLabel(selected.status) }}</strong>
+            <span>{{ version > 0 ? '版本 ' + version + ' · ' : '' }}记录选项</span>
+          </summary>
+          <div class="record-filters">
+            <label v-if="selected.version > 0" class="version-picker">识题历史 <select :value="version" :disabled="detailLoading || writing" @change="onVersion"><option v-for="entry in versionOptions" :key="entry" :value="entry">版本 {{ entry }}{{ entry === selected.version ? '（当前）' : '（只读）' }}</option></select></label>
+            <label v-if="subjectIds.length > 1" class="version-picker">按学科查看
+              <select v-model.number="subjectFilter"><option :value="0">全部可见学科</option><option v-for="subject in subjectIds" :key="subject" :value="subject">{{ subjects[subject] || '待核对学科' }}</option></select>
+            </label>
+            <small>尝试 {{ selected.attempt }} 次</small>
+            <button v-if="!detailLoading" type="button" @click="openJob(selected.id)">重新读取详情</button>
+          </div>
+        </details>
+        <p v-if="active(selected)" class="muted">任务已受理，正在等待或识别。此页面只自动读取状态，不自动重试提交。</p>
+        <p v-if="selected.status === 'Failed'" class="feedback error">识别失败，不代表已保存错题。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
+        <p v-if="!currentVersion" class="muted">正在查看历史识别快照，图片按此版本读取；审核与订正仅在当前版本进行。</p>
+        <details v-if="!reviewer && selected.sources.length" class="originals"><summary>按需查看原图</summary><div v-for="(source, index) in selected.sources" :key="source.id" class="original"><button type="button" :disabled="images[`source:${source.id}`]?.loading" @click="loadSource(source.id)">读取原图 {{ index + 1 }}</button><p v-if="images[`source:${source.id}`]?.error" class="error">{{ images[`source:${source.id}`]?.error }}</p><img v-if="images[`source:${source.id}`]?.url" :src="images[`source:${source.id}`]?.url" :alt="`原图 ${index + 1}`" /></div></details>
+        <p v-if="detailLoading" role="status">正在读取识题结果…</p>
+        <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
+          <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
+          <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
         </template>
-      </section>
-    </article>
-  </component>
+        <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
+          <div class="question-head">
+            <div class="question-title">
+              <div class="question-labels">
+                <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
+                <span class="outcome" :data-outcome="view.question.outcome">{{ outcomeLabel(view.question.outcome) }}</span>
+              </div>
+              <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
+            </div>
+            <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
+              :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]"
+              :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
+              :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
+              :adjust="adjust" @load="loadSource" />
+          </div>
+          <div class="question-evidence">
+            <div v-if="view.images.length" class="crop-parts">
+              <figure v-for="(_, index) in view.images" :key="`${version}:${view.question.id}:${index}`">
+                <figcaption>部分 {{ index + 1 }} / {{ view.images.length }}</figcaption>
+                <img v-if="images[cropKey(view.question.id, index)]?.url" :src="images[cropKey(view.question.id, index)]?.url" :alt="`题号 ${view.question.questionNumber || '未知'}，部分 ${index + 1}`" />
+                <p v-else-if="images[cropKey(view.question.id, index)]?.loading">图片读取中…</p>
+                <div v-else>
+                  <p class="error">{{ images[cropKey(view.question.id, index)]?.error || '图片尚未读取' }}</p>
+                  <button type="button" @click="loadCrop(view.question.id, index)">重试此部分</button>
+                </div>
+              </figure>
+            </div>
+            <dl class="question-text">
+              <dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd>
+              <dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd>
+              <dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd>
+              <dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd>
+              <dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd>
+            </dl>
+          </div>
+          <p v-if="view.itemDeleted" class="muted">此题关联的错题已移除。</p>
+          <p v-else-if="view.question.outcome !== 'incorrect' || !view.itemId" class="muted">{{ view.question.outcome === 'correct' ? '识别为正确，仅保留识题结果，未创建错题。' : '未确认错题，仅保留识题结果，不代表订正成功。' }}</p>
+          <template v-else>
+            <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
+            <template v-if="items[view.question.id]">
+              <p class="item-state">审核状态：{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</p><p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
+              <p v-if="currentVersion && items[view.question.id]!.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
+              <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form" @submit.prevent="review(view)">
+                <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
+                <button class="primary" type="submit" :disabled="writing || !options?.canReview">确认错题</button>
+                <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
+              </form>
+              <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
+            </template>
+            <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
+          </template>
+        </section>
+      </article>
+    </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
@@ -89,7 +131,7 @@ const subjectIds = computed(() => [...new Set(questions.value.map(view => view.q
 const visibleQuestions = computed(() => !subjectIds.value.includes(subjectFilter.value) ? questions.value : questions.value.filter(view => view.question.subject === subjectFilter.value))
 watch([() => selected.value?.id, version], () => { subjectFilter.value = 0 })
 const container = ref<HTMLDialogElement>()
-function showLearnerDetail(id: string) {
+function showDetail(id: string) {
   container.value?.showModal()
   void openJob(id)
 }
@@ -108,24 +150,106 @@ function formatTime(value: string) { const date = new Date(value); return Number
 </script>
 
 <style scoped>
-.extraction-dialog { width: min(640px, calc(100% - 24px)); max-height: 85dvh; margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-high); color: var(--ink); overflow-wrap: anywhere; }
-.extraction-dialog::backdrop { background: rgb(0 0 0 / 36%); }
-.extraction-dialog .job-detail { margin-top: 12px; }
-.emenda-workspace { margin-block: 28px; padding: 24px; border: 1px solid var(--line); border-top: 3px solid var(--color-brand); border-radius: var(--radius-md); background: var(--paper-high); color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
-.workspace-head, .question-head, .actions, .pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.eyebrow { font-size: 11px; letter-spacing: .1em; color: var(--color-brand); }
-h2, h3 { font-family: var(--font-display); } h2 { font-size: 22px; margin-block: 4px 8px; } h3 { font-size: 17px; } h4 { font-size: 14px; }
-.muted, small, figcaption { color: var(--ink-muted); font-size: 13px; } .muted { margin-block: 8px; }
-button, select, input, textarea { font: inherit; color: inherit; max-width: 100%; } button, select { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 12px; background: var(--paper-high); cursor: pointer; }
-button:disabled, input:disabled { opacity: .55; cursor: not-allowed; } button:not(:disabled):hover { border-color: var(--color-brand); } :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
-.primary { background: var(--color-brand); color: var(--paper-high); border-color: var(--color-brand); }
-label { display: grid; gap: 6px; font-size: 14px; }
-.feedback { padding: 12px; border-left: 3px solid var(--color-brand); background: var(--paper); margin-block: 12px; font-size: 14px; } .error { color: var(--seal); } .feedback.error { border-left-color: var(--seal); }
-.jobs { margin-top: 16px; } .job-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; border-radius: 0; border-width: 0 0 1px; padding: 14px 0; background: transparent; font-size: 13px; } .job-row strong { font-size: 14px; } .job-row small { display: block; margin-top: 4px; } .job-row.chosen { color: var(--color-brand); }
-.pagination { justify-content: center; margin-block: 18px; font-size: 13px; } .job-detail { padding-top: 18px; border-top: 1px solid var(--line); } .version-picker { margin-block: 16px; max-width: 240px; } .question { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 20px; } .question-head > span { font-size: 13px; color: var(--ink-muted); } .question-number { white-space: pre-wrap; }
-.crop-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-block: 16px; } figure { min-width: 0; padding: 10px; border: 1px solid var(--line); background: white; } figcaption { margin-bottom: 8px; } img { display: block; width: auto; max-width: 100%; height: auto; margin-inline: auto; }
-.question-text { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px 12px; font-size: 14px; } dt { color: var(--ink-muted); } dd, .root-cause, .practices article > p { white-space: pre-wrap; } .item-state { margin-top: 16px; color: var(--color-brand); font-size: 14px; } .root-cause { font-size: 14px; margin-block: 8px 16px; }
-.action-form { display: grid; gap: 12px; padding: 16px; background: var(--paper); border-radius: var(--radius-sm); } textarea { resize: vertical; min-height: 76px; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-high); } .actions { justify-content: flex-end; } .action-form > button { justify-self: start; }
-.practices { margin-top: 20px; } .practices article { padding-block: 12px; border-bottom: 1px solid var(--line); font-size: 14px; } .originals { margin-block: 16px; } summary { cursor: pointer; font-size: 14px; } .original { margin-top: 12px; } .original img { margin-top: 10px; } .emenda-discovery { font-size: 13px; color: var(--ink-muted); margin-block: 16px; }
-@media (max-width: 600px) { .emenda-workspace { padding: 16px; } .job-row { align-items: flex-start; flex-direction: column; gap: 6px; } .question-text { grid-template-columns: minmax(0, 1fr); gap: 4px; } dd { margin-bottom: 10px; } .action-form { padding: 12px; } }
+.emenda-workspace, .extraction-dialog {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--paper-high);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.emenda-workspace { margin-block: 24px; padding: clamp(16px, 3vw, 32px); }
+.extraction-dialog { margin: auto; width: min(900px, calc(100% - 48px)); max-height: 90dvh; padding: 0; box-shadow: var(--shadow-elevated); overflow: hidden; }
+.extraction-dialog[open] { display: flex; flex-direction: column; }
+.extraction-dialog::backdrop { background: rgb(24 34 28 / 54%); }
+:global(html:has(.extraction-dialog[open])) { overflow: hidden; }
+.workspace-head, .detail-head, .question-head, .pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.detail-head { padding: 18px clamp(16px, 4vw, 32px); border-bottom: 1px solid var(--line); flex: none; }
+.detail-body { overflow: auto; overscroll-behavior: contain; padding: 20px clamp(14px, 4vw, 32px); background: var(--paper); }
+h2, h3 { font-family: var(--font-display); line-height: 1.35; }
+h2 { font-size: clamp(22px, 3vw, 28px); }
+h3 { font-size: 20px; }
+h4 { font-size: 15px; }
+.muted, small, figcaption, .job-meta, .subject, dt { font-size: 13px; color: var(--ink-muted); }
+.muted { margin-block: 6px; }
+button, select, textarea { font: inherit; color: inherit; max-width: 100%; }
+button, select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  background: var(--paper-high);
+  cursor: pointer;
+}
+button { font-size: 14px; }
+button:disabled { opacity: .54; cursor: not-allowed; }
+button:not(:disabled):hover { border-color: var(--color-brand); }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.dismiss { width: 44px; flex: none; border-radius: 50%; font: 24px/1 var(--font-sans); }
+.jobs { display: grid; gap: 8px; margin-top: 18px; }
+.job-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: start; background: white; }
+.job-info small, .record-options small { display: block; margin-top: 3px; font: 13px/1.5 var(--font-sans); }
+.sheet-icon { position: relative; width: 34px; height: 42px; border: 1px solid var(--line); border-radius: 3px 8px 3px 3px; background: var(--paper-high); }
+.sheet-icon::after { content: ''; position: absolute; inset: 12px 7px auto; height: 6px; border-block: 2px solid var(--color-brand-lighter); }
+.chevron { font-size: 22px; color: var(--color-brand); }
+.pagination { justify-content: center; margin-top: 16px; font-size: 13px; }
+.record-options { border-block-end: 1px solid var(--line); }
+.record-options summary { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink-soft); font-size: 13px; }
+.record-options summary strong { margin-inline-end: auto; font-size: 15px; }
+.record-options summary strong::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--gold); }
+.record-options [data-status=Succeeded]::before { background: var(--color-accent-green); }
+.record-options [data-status=Failed]::before { background: var(--seal); }
+.record-options summary::after { content: '⌄'; }
+.record-options[open] summary::after { transform: rotate(180deg); }
+.record-filters { display: flex; align-items: center; padding-bottom: 12px; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.version-picker { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.originals { font-size: 14px; margin-block: 8px; }
+summary { cursor: pointer; padding-block: 10px; }
+.original { margin-top: 8px; }
+.feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
+.error { color: var(--seal); }
+.feedback.error { border-color: var(--seal); }
+.question { margin-top: 18px; padding: clamp(16px, 3vw, 26px); background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.question-head { margin-bottom: 16px; flex-wrap: wrap; }
+.question-head > .adjustments { margin: 0; }
+.question-labels { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.question-title { min-width: 0; }
+.question-head h3 { margin-top: 3px; font-size: 24px; }
+.question-number, dd, .root-cause, .practices article p { white-space: pre-wrap; }
+.outcome { flex: none; padding: 4px 10px; border-radius: 20px; font-size: 13px; color: var(--ink-soft); background: var(--paper); }
+.outcome[data-outcome=incorrect] { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
+.outcome[data-outcome=correct] { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
+.question-evidence { display: grid; align-items: start; gap: 18px; }
+.question-evidence:has(.crop-parts) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.crop-parts { display: grid; gap: 8px; }
+figure { padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-high); }
+figcaption { margin-bottom: 6px; }
+img { display: block; max-width: 100%; height: auto; margin: auto; }
+.question-text { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; font-size: 14px; line-height: 1.65; }
+.item-state { margin-top: 16px; color: var(--color-brand); font-weight: 600; border-top: 1px solid var(--line); padding-top: 14px; }
+.root-cause, .practices article { margin: 6px 0 12px; font-size: 14px; }
+.action-form { display: grid; gap: 12px; padding: 16px; background: var(--paper-high); border-radius: var(--radius-sm); }
+.action-form label { display: grid; gap: 6px; font-size: 14px; }
+.action-form textarea { width: 100%; min-height: 72px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
+.practices { margin-top: 16px; }
+.emenda-discovery { margin-block: 16px; font-size: 14px; }
+@media (max-width: 650px) {
+  .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .detail-head { padding: max(12px, env(safe-area-inset-top)) 16px 12px; }
+  .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
+  .question-evidence:has(.crop-parts) { grid-template-columns: minmax(0, 1fr); }
+  .workspace-head { flex-wrap: wrap; }
+  .job-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; }
+  .job-meta { grid-column: 2; }
+  .sheet-icon, .chevron { grid-row: 1 / 3; }
+  .chevron { grid-column: 3; }
+  .action-form { padding: 12px; }
+  .action-form > button { width: 100%; }
+}
 </style>

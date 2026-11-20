@@ -110,8 +110,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
     clearTimeout(listPoll)
     if (!polling) listReadsRemaining = 30
     listing.value = true
-    if (props.reviewer) error.value = ''
-    else listError.value = ''
+    listError.value = ''
     try {
       const targets = props.reviewer || target > page.value ? [target]
         : Array.from({ length: target }, (_, i) => i + 1)
@@ -125,8 +124,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
       }
     } catch (cause) {
       if (isCurrent(generation) && list === listEpoch) {
-        if (props.reviewer) error.value = failureText(cause)
-        else listError.value = failureText(cause)
+        listError.value = failureText(cause)
       }
     } finally {
       if (isCurrent(generation) && list === listEpoch) {

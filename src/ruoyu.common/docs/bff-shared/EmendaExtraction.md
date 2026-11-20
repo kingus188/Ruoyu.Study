@@ -8,7 +8,9 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 ## Per-question review capabilities
 
-The question header opens a focused adjustment dialog (a bottom sheet on narrow screens). Image adjustments compare the original with the live crop; numeric controls are optional. AI output is a preview until explicitly adopted. Supplement requests and attaching photos share a separate panel; an item with a pending request opens directly on the requested evidence. Confirming a mistake is a separate action on the question, not an editor save.
+All three portals open the upload record in a dialog. Each question keeps its ordered images alongside the recognized answer and judgment evidence on desktop, and stacks them on phones. Reviewers can return to the task list by closing the record.
+
+The question opens an adjustment editor with side navigation on desktop and full-screen tools on phones. Desktop shows the source and live crop together. On phones, switching between the source and preview preserves the draft. Reviewers can enlarge the source, pan to the relevant work, then edit the frame or enter precise bounds. The AI instruction form can display an authorized original on demand. A suggestion requires explicit adoption. A pending supplement request opens the photo picker with the reviewer’s instructions and the question evidence. Mistake confirmation remains a separate action on the question.
 
 Learners review their linked student's mistakes. Staff review only questions within their assigned subjects. A mixed-subject upload need not be resubmitted; when a reviewer reframes a question, original pages may be shown without masking other subjects. Never replace an entire job with the subset visible in the browser. Confirmation uses `canReview` (currently false in the learner BFF). Historical rejections remain readable; they are not requests for more images.
 
@@ -76,7 +78,7 @@ Per-question item/history read sequences also reject older refreshes within the 
 
 ## Verification
 
-After building all three Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. This loopback test covers mobile learner and desktop staff re-framing, preview/discard of a synthetic suggestion, and the supplement prompt; it does not verify unreleased upstream endpoints.
+After building all three Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. The loopback test opens each role at desktop and phone sizes. It exercises touch and mouse framing, zoom, crop preview, original-image lookup, suggestion preview and discard, and the supplement prompt. It also checks the learner confirmation restriction. Optional screenshots can be saved by setting `EMENDA_SCREENSHOT_DIR`. Deployed endpoint verification requires a paired environment.
 
 Tests exercise the adapter rather than source-string wiring:
 
