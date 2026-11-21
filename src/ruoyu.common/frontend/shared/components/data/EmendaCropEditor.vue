@@ -6,10 +6,10 @@
       </button>
       <button type="button" class="source-menu" :aria-expanded="settings" :disabled="busy" @click="settings = !settings; panel = 'source'">
         <strong>{{ title }}</strong><span>
-          手动裁切 · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
+          {{ adding ? '添加裁图' : '手动裁切' }} · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
         </span>
       </button>
-      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '保存中…' : '保存裁切' }}</button>
+      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '保存中…' : adding ? '追加到本题' : '保存裁切' }}</button>
     </header>
     <div v-if="!fullscreen" class="mobile-views" role="group" aria-label="裁切视图">
       <button type="button" :aria-pressed="panel === 'source'" @click="panel = 'source'">原图框选</button>
@@ -29,7 +29,7 @@
         <div v-if="image?.url" class="stage" @pointerdown="start" @pointermove="move" @pointerup="finish" @pointercancel="cancel" @lostpointercapture="cancel">
           <img :src="image.url" alt="用于重新框选的原图" draggable="false" />
           <span v-if="original && original.sourceId === region.sourceId" class="box old" :style="position(original)" />
-          <span class="box selection" :style="position(displayBox!)"><i v-for="corner in ['nw','ne','sw','se']" :key="corner" :data-corner="corner" /></span>
+          <span v-if="hasArea" class="box selection" :style="position(displayBox!)"><i v-for="corner in ['nw','ne','sw','se']" :key="corner" :data-corner="corner" /></span>
         </div>
         <p v-else role="status">{{ image?.loading ? '正在读取原图…' : image?.error || '原图尚未读取。' }} <button v-if="!image?.loading" type="button" @click="emit('load', region.sourceId)">读取原图</button></p>
       </div>
@@ -47,9 +47,9 @@
         </div><p v-else>读取照片后显示预览</p>
       </div>
     </section>
-    <p v-if="fullscreen && message" class="canvas-message" role="status">{{ message }}</p>
+    <p v-if="fullscreen && (message || (adding && !draftHasArea))" class="canvas-message" role="status">{{ message || '选好原图后，拖出要追加到本题的范围。' }}</p>
     <nav v-if="fullscreen" class="canvas-tools" aria-label="裁切工具">
-      <button v-for="tool in canvasTools" :key="tool.key" type="button" :disabled="busy || !image?.url"
+      <button v-for="tool in canvasTools" :key="tool.key" type="button" :disabled="busy || !image?.url || (tool.key === 'preview' && !hasArea)"
         :aria-pressed="tool.key === 'zoom' ? zoomed : tool.key === activeTool" @click="selectTool(tool.key)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="tool.path" /></svg>
         {{ tool.key === 'zoom' && zoomed ? '适合屏幕' : tool.label }}
@@ -60,7 +60,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { EmendaRegion, EmendaSource, EmendaImageState } from '../../types/emenda'
-const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState>; fullscreen?: boolean; title?: string; busy?: boolean; canSave?: boolean; message?: string }>()
+const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState>; fullscreen?: boolean; adding?: boolean; title?: string; busy?: boolean; canSave?: boolean; message?: string }>()
 const emit = defineEmits<{ change: [regions: EmendaRegion[]]; load: [sourceId: string]; back: []; save: [] }>()
 const canvasTools = [
   { key: 'edit', label: '调框', path: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5' },
@@ -68,7 +68,7 @@ const canvasTools = [
   { key: 'zoom', label: '放大', path: 'M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Zm-2 4.5L21 21M7 10h6m-3-3v6' },
   { key: 'preview', label: '预览', path: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
 ] as const
-const settings = ref(false)
+const settings = ref(!!props.adding && props.sources.length > 1)
 const activeTool = computed(() => panel.value === 'preview' ? 'preview' : panning.value ? 'pan' : 'edit')
 function selectTool(key: typeof canvasTools[number]['key']) {
   settings.value = false
@@ -101,9 +101,11 @@ const original = computed(() => props.originals[part.value])
 const source = computed(() => props.sources.find(entry => entry.id === region.value?.sourceId))
 const image = computed(() => props.images['source:' + region.value?.sourceId])
 const preview = ref<EmendaRegion>(), displayBox = computed(() => preview.value || region.value)
+const draftHasArea = computed(() => !!region.value && region.value.x0 < region.value.x1 && region.value.y0 < region.value.y1)
+const hasArea = computed(() => !!displayBox.value && displayBox.value.x1 > displayBox.value.x0 && displayBox.value.y1 > displayBox.value.y0)
 const ratio = computed(() => {
   const box = displayBox.value, page = source.value
-  return box && page && (box.x1-box.x0)*page.width / ((box.y1-box.y0)*page.height)
+  return hasArea.value && box && page && (box.x1-box.x0)*page.width / ((box.y1-box.y0)*page.height)
 })
 const edges = [{ key: 'x0', label: '左' }, { key: 'y0', label: '上' }, { key: 'x1', label: '右' }, { key: 'y1', label: '下' }] as const
 let pan: { pointerId: number; x: number; y: number; left: number; top: number } | undefined
@@ -122,12 +124,16 @@ function update(box: EmendaRegion) {
   if (box.x0 < box.x1 && box.y0 < box.y1) emit('change', props.regions.map((old, index) => index === part.value ? box : old))
 }
 function changeSource(event: Event) {
-  update({ sourceId: (event.target as HTMLSelectElement).value, x0: 0, y0: 0, x1: 1, y1: 1 })
+  const sourceId = (event.target as HTMLSelectElement).value
+  if (props.adding) emit('change', [{ sourceId, x0: 0, y0: 0, x1: 0, y1: 0 }])
+  else update({ sourceId, x0: 0, y0: 0, x1: 1, y1: 1 })
+  if (props.fullscreen) settings.value = false
 }
 function setEdge(key: 'x0' | 'y0' | 'x1' | 'y1', event: Event) {
   const input = event.target as HTMLInputElement, value = input.valueAsNumber / 100, old = region.value!
   const box = { ...old, [key]: value }
-  if (Number.isFinite(value) && value >= 0 && value <= 1 && box.x0 < box.x1 && box.y0 < box.y1) update(box)
+  if (props.adding && !hasArea.value && Number.isFinite(value) && value >= 0 && value <= 1) emit('change', [box])
+  else if (Number.isFinite(value) && value >= 0 && value <= 1 && box.x0 < box.x1 && box.y0 < box.y1) update(box)
   else input.value = String(Number((old[key]*100).toFixed(2)))
 }
 function point(event: PointerEvent) {

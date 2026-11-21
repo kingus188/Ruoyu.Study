@@ -243,6 +243,26 @@ test('legacy options never submit unimplemented adjustment APIs or learner confi
   assert.match(await p.html(), /当前门户尚未开放确认操作/); p.dispose()
 })
 
+test('staff crop entries require original access and revision capability, with at most 32 saved parts', async () => {
+  const view = q()
+  view.question.regions = Array.from({ length:32 }, () => ({sourceId:'s2',x0:0,y0:0,x1:1,y1:1}))
+  view.images = view.question.regions.map(() => ({sourceId:'s2'}))
+  const data = job({ questions:[view] })
+  const p = page((url, options) => url.endsWith('/options')
+    ? ok({enabled:true,canReadOriginals:false,canReviseQuestion:true})
+    : routes(url, options, {job:data}), {reviewer:true})
+  await flush(); await p.ui.openJob('job1')
+  assert.doesNotMatch(await p.html(), /class="crop-link"|class="add-crop"/)
+  p.ui.options.value.canReadOriginals = true
+  p.ui.options.value.canReviseQuestion = false
+  assert.doesNotMatch(await p.html(), /class="crop-link"|class="add-crop"/)
+  p.ui.options.value.canReviseQuestion = true
+  const html = await p.html()
+  assert.match(html, /修改第 32 张裁图/)
+  assert.match(html, /class="add-crop" disabled[^>]*>已达 32 张裁图上限/)
+  p.dispose()
+})
+
 test('zero-item upload can propose without committing, but not from history', async () => {
   const empty = job({ questions: [] })
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })

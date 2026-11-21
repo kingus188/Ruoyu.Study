@@ -63,6 +63,18 @@ async function run() {
     const exercise = await worksheet.locator('#question-12').boundingBox()
     const manualRegion = { sourceId:'source-2', x0:.038, x1:.962, y0:(exercise.y+2)/1080, y1:(exercise.y+exercise.height-42)/1080 }
     const targetBottom = (exercise.y + exercise.height - 2) / 1080
+    const continuation = await browser.newPage({viewport:{width:740,height:1080}})
+    await continuation.goto(worksheet.url())
+    await continuation.evaluate(() => {
+      document.querySelector('main').replaceChildren(document.querySelector('#continuation-page').content.cloneNode(true))
+      return document.fonts.ready
+    })
+    const secondPng = await continuation.screenshot()
+    const second = await continuation.locator('#second-part').boundingBox()
+    const extra = await continuation.locator('#extra-part').boundingBox()
+    const secondRegion = {sourceId:'source-1', x0:.04, x1:.96, y0:(second.y+2)/1080, y1:(second.y+second.height-44)/1080}
+    const secondBottom = (second.y+second.height-2)/1080
+    const extraRegion = {sourceId:'source-1', x0:.04, x1:.96, y0:(extra.y+2)/1080, y1:(extra.y+extra.height-2)/1080}
     for (const [role, width, height] of [
       ['user', 390, 844], ['teacher', 320, 568], ['assistant', 375, 667],
       ['user', 1024, 768], ['teacher', 1280, 850], ['assistant', 1180, 820],
@@ -71,8 +83,8 @@ async function run() {
       const name = role + '-' + width
       const sourceHeight = role === 'assistant' ? 1024 : 320
       const initial = mobile ? manualRegion : {sourceId:'source-2',x0:.02,y0:.07,x1:.96,y1:.45}
-      const otherParts = mobile && role === 'assistant' ? [{ sourceId:'source-1', x0:.1, x1:.9, y0:.1, y1:.3 }] : []
-      let committed, saveAttempts = 0
+      const otherParts = mobile ? [secondRegion] : []
+      let savedRegions = [initial, ...otherParts], savedVersion = 2, saveAttempts = 0
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, locale: 'zh-CN', deviceScaleFactor: 1 })
       const errors = [], writes = []
       page.setDefaultTimeout(10000)
@@ -84,29 +96,44 @@ async function run() {
       })
       await page.route('**/sample-job?*', async route => {
         const result = await (await route.fetch()).json(), view = result.data.questions[0]
-        Object.assign(view.question,{questionNumber:'12', subject:2, statement:'解方程：3(x − 2) = 12。', studentAnswer:'x = 14/3',referenceAnswer:'x = 6',explanation:'先分配括号外的系数，再移项。',evidence:'作答第一行把 3(x − 2) 展开为 3x − 2。',regions:[committed || initial, ...otherParts]})
-        view.images = view.images.slice(0, 1 + otherParts.length)
-        if (committed) result.data.version = 3
+        Object.assign(view.question,{questionNumber:'12', subject:2, statement:'解方程：3(x − 2) = 12。', studentAnswer:'x = 14/3',referenceAnswer:'x = 6',explanation:'先分配括号外的系数，再移项。',evidence:'作答第一行把 3(x − 2) 展开为 3x − 2。',regions:savedRegions})
+        view.images = savedRegions.map(box => ({sourceId:box.sourceId,width:300,height:100}))
+        result.data.version = savedVersion
         for (const source of result.data.sources) Object.assign(source, mobile ? {width:740,height:1080} : {width:720,height:sourceHeight})
         await route.fulfill({json:result})
       })
-      await page.route('**/sample-job/sources/*?*', route => route.fulfill(mobile ? {contentType:'image/png',body:sourcePng} : {contentType:'image/svg+xml',body:samplePage(sourceHeight)}))
+      await page.route('**/sample-job/sources/*?*', route => route.fulfill(mobile ? {contentType:'image/png',body:route.request().url().includes('/sources/source-1?') ? secondPng : sourcePng} : {contentType:'image/svg+xml',body:samplePage(sourceHeight)}))
       await page.route('**/q1/images/*/*?*', async route => {
         if (!mobile) return route.fulfill({contentType:'image/svg+xml',body:samplePage(142)})
-        const {x0,y0,x1,y1} = committed || initial
-        const crop = await worksheet.screenshot({clip:{x:x0*740,y:y0*1080,width:(x1-x0)*740,height:(y1-y0)*1080}})
+        const partIndex = Number(new URL(route.request().url()).pathname.split('/').pop())
+        const {x0,y0,x1,y1,sourceId} = savedRegions[partIndex]
+        const sheet = sourceId === 'source-1' ? continuation : worksheet
+        const crop = await sheet.screenshot({clip:{x:x0*740,y:y0*1080,width:(x1-x0)*740,height:(y1-y0)*1080}})
         await route.fulfill({contentType:'image/png',body:crop})
       })
       await page.route('**/questions/q1/recrop?*', route => {
         const body = route.request().postDataJSON()
         assert.equal(route.request().method(), 'POST')
-        assert.equal(body.expectedVersion, 2)
-        assert.deepEqual(body.regions.slice(1), otherParts)
-        assert.equal(body.regions[0].sourceId, initial.sourceId)
-        assert(Math.abs(body.regions[0].y1 - targetBottom) < .015)
+        assert.equal(body.expectedVersion, savedVersion)
         saveAttempts++
-        if (saveAttempts === 1) return route.fulfill({status:503,json:{success:false,errorCode:'EMENDA_UNAVAILABLE'}})
-        committed = body.regions[0]
+        if (savedVersion === 2) {
+          assert.deepEqual(body.regions.slice(1), otherParts)
+          assert.equal(body.regions[0].sourceId, initial.sourceId)
+          assert(Math.abs(body.regions[0].y1 - targetBottom) < .015)
+          if (saveAttempts === 1) return route.fulfill({status:503,json:{success:false,errorCode:'EMENDA_UNAVAILABLE'}})
+        } else if (savedVersion === 3) {
+          assert.equal(body.regions.length, 2)
+          assert.deepEqual(body.regions[0], savedRegions[0])
+          assert.equal(body.regions[1].sourceId, secondRegion.sourceId)
+          assert(Math.abs(body.regions[1].y1 - secondBottom) < .015)
+        } else {
+          assert.equal(body.regions.length, savedRegions.length + 1)
+          assert.deepEqual(body.regions.slice(0,-1), savedRegions)
+          assert.equal(body.regions.at(-1).sourceId, extraRegion.sourceId)
+          for (const edge of ['x0','x1','y0','y1']) assert(Math.abs(body.regions.at(-1)[edge] - extraRegion[edge]) < .015, `new ${edge}: got ${body.regions.at(-1)[edge]}, expected ${extraRegion[edge]}`)
+        }
+        savedRegions = body.regions
+        savedVersion++
         return route.fulfill({json:{success:true,data:{success:true}}})
       })
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
@@ -132,7 +159,7 @@ async function run() {
       await details.locator('.record-options summary').click()
       await details.getByLabel('识题历史').selectOption('1')
       await details.getByText(/正在查看历史识别快照/).waitFor()
-      assert.equal(await details.locator('.question .launch').count(), 0)
+      assert.equal(await details.locator('.question .launch, .crop-link, .add-crop').count(), 0)
       await details.getByLabel('识题历史').selectOption('2')
       await details.locator('.record-options summary').click()
       await question.waitFor()
@@ -255,6 +282,43 @@ async function run() {
         assert.equal(await details.locator('dialog.editor[open]').count(), 0)
         assert(await question.evaluate(el => el === document.activeElement))
         await question.getByText('审核状态：待审核').waitFor()
+        const gallery = question.locator('.crop-parts'), direct = gallery.locator('.part-dialog[open]')
+        const add = gallery.getByRole('button', {name:'＋ 添加裁图'})
+        await gallery.getByRole('button', {name:'修改第 2 张裁图'}).waitFor()
+        await question.evaluate(el => el.scrollIntoView({block:'start'}))
+        await capture(page, name + '-crop-entries', 'dialog.extraction-dialog[open]')
+        await gallery.getByRole('button', {name:'修改第 2 张裁图'}).locator('img').click()
+        await direct.getByText('第 12 题 · 裁图 2').waitFor()
+        assert(await direct.getByRole('button', {name:/原图 2 \/ 2/}).isVisible())
+        await dragHandle(page, direct.locator('.stage'), true, secondRegion.x1, secondBottom)
+        await capture(page, name + '-edit-second', '.part-dialog[open]')
+        await direct.getByRole('button', {name:'保存裁切'}).click()
+        await page.locator('.part-dialog[open]').waitFor({state:'detached'})
+        assert.equal(savedVersion, 4)
+        await add.click()
+        const append = direct.getByRole('button', {name:'追加到本题'})
+        assert(await append.isDisabled())
+        await direct.getByLabel('框选原图').selectOption('source-1')
+        await direct.locator('.stage img').evaluate(im => im.decode())
+        const photo = await direct.locator('.stage').boundingBox()
+        await touchDrag(page, {x:photo.x+photo.width*extraRegion.x0,y:photo.y+photo.height*extraRegion.y0},
+          {x:photo.x+photo.width*extraRegion.x1,y:photo.y+photo.height*extraRegion.y1})
+        assert(await append.isEnabled())
+        await capture(page, name + '-add-region', '.part-dialog[open]')
+        await direct.getByRole('button', {name:'预览',exact:true}).click()
+        await capture(page, name + '-add-preview', '.part-dialog[open]')
+        assert.equal(savedVersion, 4)
+        await append.click()
+        await gallery.getByRole('button', {name:'修改第 3 张裁图'}).waitFor()
+        assert.equal(savedVersion, 5)
+        assert.equal(await gallery.locator('.crop-link').count(), 3)
+        await add.click()
+        await direct.getByRole('button', {name:'返回单题核对'}).click()
+        assert.equal(savedVersion, 5)
+        assert.equal(await gallery.locator('.crop-link').count(), 3)
+        await gallery.evaluate(el => el.scrollIntoView({block:'start'}))
+        await capture(page, name + '-three-crops', 'dialog.extraction-dialog[open]')
+
       }
       await page.getByRole('button', { name: '关闭详情', exact: true }).click()
       assert.equal(await page.locator('dialog[open]').count(), 0)

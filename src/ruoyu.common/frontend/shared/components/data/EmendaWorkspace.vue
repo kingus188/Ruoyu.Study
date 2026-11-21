@@ -77,17 +77,10 @@
               :adjust="adjust" @load="loadSource" />
           </div>
           <div class="question-evidence">
-            <div v-if="view.images.length" class="crop-parts">
-              <figure v-for="(_, index) in view.images" :key="`${version}:${view.question.id}:${index}`">
-                <figcaption>部分 {{ index + 1 }} / {{ view.images.length }}</figcaption>
-                <img v-if="images[cropKey(view.question.id, index)]?.url" :src="images[cropKey(view.question.id, index)]?.url" :alt="`题号 ${view.question.questionNumber || '未知'}，部分 ${index + 1}`" />
-                <p v-else-if="images[cropKey(view.question.id, index)]?.loading">图片读取中…</p>
-                <div v-else>
-                  <p class="error">{{ images[cropKey(view.question.id, index)]?.error || '图片尚未读取' }}</p>
-                  <button type="button" @click="loadCrop(view.question.id, index)">重试此部分</button>
-                </div>
-              </figure>
-            </div>
+            <EmendaQuestionCrops :key="selected.id + ':' + version + ':' + view.question.id"
+              :view="view" :sources="selected.sources" :images="images" :crop-key="cropKey"
+              :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !view.itemDeleted && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
+              :busy="writing" :error="error" :adjust="adjust" @load="loadSource" @retry="loadCrop(view.question.id, $event)" />
             <dl class="question-text">
               <dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd>
               <dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd>
@@ -120,6 +113,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaAdjustments from './EmendaAdjustments.vue'
 import { useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher } from '../../types/emenda'
@@ -232,10 +226,7 @@ summary { cursor: pointer; padding-block: 10px; }
 .outcome[data-outcome=incorrect] { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
 .outcome[data-outcome=correct] { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .question-evidence { display: grid; align-items: start; gap: 18px; }
-.question-evidence:has(.crop-parts) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-.crop-parts { display: grid; gap: 8px; }
-figure { padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-high); }
-figcaption { margin-bottom: 6px; }
+.question-evidence:has(> .crop-parts) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 .question-text { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; font-size: 14px; line-height: 1.65; }
 .item-state { margin-top: 16px; color: var(--color-brand); font-weight: 600; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -250,7 +241,7 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
   .detail-head { padding: max(12px, env(safe-area-inset-top)) 16px 12px; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
-  .question-evidence:has(.crop-parts) { grid-template-columns: minmax(0, 1fr); }
+  .question-evidence:has(> .crop-parts) { grid-template-columns: minmax(0, 1fr); }
   .workspace-head { flex-wrap: wrap; }
   .job-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; }
   .job-meta { grid-column: 2; }
