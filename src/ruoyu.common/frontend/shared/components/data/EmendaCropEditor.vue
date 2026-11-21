@@ -9,7 +9,7 @@
           {{ adding ? '添加裁图' : '手动裁切' }} · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
         </span>
       </button>
-      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '保存中…' : adding ? '追加到本题' : '保存裁切' }}</button>
+      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '保存中…' : '保存裁切' }}</button>
     </header>
     <div v-if="!fullscreen" class="mobile-views" role="group" aria-label="裁切视图">
       <button type="button" :aria-pressed="panel === 'source'" @click="panel = 'source'">原图框选</button>
@@ -47,7 +47,7 @@
         </div><p v-else>读取照片后显示预览</p>
       </div>
     </section>
-    <p v-if="fullscreen && (message || (adding && !draftHasArea))" class="canvas-message" role="status">{{ message || '选好原图后，拖出要追加到本题的范围。' }}</p>
+    <p v-if="fullscreen && (message || (adding && !draftHasArea))" class="canvas-message" role="status">{{ message || '选好原图后，拖动框选需要的部分。' }}</p>
     <nav v-if="fullscreen" class="canvas-tools" aria-label="裁切工具">
       <button v-for="tool in canvasTools" :key="tool.key" type="button" :disabled="busy || !image?.url || (tool.key === 'preview' && !hasArea)"
         :aria-pressed="tool.key === 'zoom' ? zoomed : tool.key === activeTool" @click="selectTool(tool.key)">
