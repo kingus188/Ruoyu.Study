@@ -636,3 +636,7 @@ the full destination in the link/title. Empty groups are hidden, including old
 responses without attachments. Teacher material stays separate from student
 submissions and safe HTTP(S) links open in a new tab. See
 [Homework details](../../docs/modules/Homework/ViewAndSubmit.md#teacher-assignment-attachments).
+
+## Unit spelling practice
+
+From 今日, students can choose a single textbook unit and complete its words in one session. Daily study and unit practice use the same responsive focus layer. Unit practice renders a full English spelling input, optional server hint and round progress. See [Unit spelling practice](../../docs/modules/Vocabulary/UnitPractice.md) for compatibility, resumption, summary and retry behavior.

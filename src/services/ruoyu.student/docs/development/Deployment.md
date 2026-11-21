@@ -187,6 +187,8 @@ Legacy compatibility retains elapsed time and the original visit/session effecti
 
 Use Lexarbor v0.2.0-rc.5 or a compatible version. Student forwards learner requests under `/learning/v1/api/vocabulary` and preserves the Portal HTTP contract. Student owns student identity, first-access provisioning and the durable deletion outbox.
 
+Single-unit spelling practice requires a Lexarbor build containing [the unit practice endpoints](https://github.com/philfanzhou/Lexarbor/blob/560d1329f1a6d78bbe68166da0e936493b321a78/src/Lexarbor.Service/Learning/UnitPracticeEndpoints.cs). The v0.2.0-rc.5 tag predates those routes. Lexarbor's learning service also needs its own catalog origin and catalog-scoped key to create the practice snapshot. Saving a missed word uses Lexarbor's existing meaning-submissions key (`Lexarbor:Integration:ApiKey`) to resolve the word and meaning. A successful book lookup through Student only verifies Student's catalog configuration. The [live mobile integration check](../../../../../tests/integration/docs/README.md#single-unit-spelling-practice) exercises both reads, grading and correction.
+
 | Student setting | Purpose |
 |---|---|
 | `Lexarbor:BaseUrl` | Internal HTTPS Lexarbor origin. An explicitly configured trusted HTTP test origin requires `Lexarbor:AllowInsecureHttp=true`. |

@@ -1,0 +1,105 @@
+<template>
+  <header class="panel-head">
+    <button class="back" @click="p.page === 'summary' ? p.open() : p.close()">← {{ p.page === 'summary' ? '选单元' : '背单词' }}</button>
+    <span>单元突击</span>
+  </header>
+  <main class="scroll">
+    <template v-if="p.page === 'pick'">
+      <h2>单元突击</h2><p>选择一个单元，看中文练英文拼写。</p>
+      <button v-if="p.session" class="resume" :disabled="p.busy" @click="p.resume">
+        {{ p.session.nextQuestion ? '继续上次练习' : '查看最近小结' }}
+        <small>{{ scope }} · {{ p.session.roundAnswered }} / {{ p.session.roundTotal }} 题</small>
+      </button>
+      <div v-if="p.books.length" class="cover">
+        <label for="practice-book">练习教材</label>
+        <select id="practice-book" :value="p.bookId" :disabled="p.busy || p.confirming" @change="p.selectBook(($event.target as HTMLSelectElement).value)">
+          <option v-for="b in p.books" :key="b.id" :value="b.id">{{ b.bookName }}</option>
+        </select>
+        <small v-if="p.units.length">{{ p.units.length }} 个单元</small>
+      </div>
+      <div class="section"><h3>选择单元</h3><small>全部答完后看小结</small></div>
+      <label v-for="u in p.units" :key="u.id" class="unit" :class="{selected:p.selectedUnitId === u.id}">
+        <span class="number"><small>UNIT</small>{{ u.number }}</span>
+        <span>{{ u.title || 'Unit ' + u.number }}</span>
+        <input type="radio" name="practice-unit" :checked="p.selectedUnitId === u.id" @change="p.selectUnit(u.id)" :disabled="p.busy || p.confirming" />
+      </label>
+      <p v-if="!p.busy && !p.error && !p.units.length">暂无可选单元。</p>
+    </template>
+    <template v-else-if="p.session">
+      <h2>{{ p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2><p>{{ scope }}</p>
+      <div class="cover"><span>首轮答对</span><div><strong>{{ p.session.firstPassCorrect }}</strong> / {{ p.session.total }} 题</div>
+        <small>已订正 {{ p.session.mistakes.length - p.outstanding }} 题 · 待订正 {{ p.outstanding }} 题</small>
+      </div>
+      <div class="section"><h3>首轮错词</h3><small>{{ p.session.mistakes.length }} 个词义</small></div>
+      <p v-if="!p.session.mistakes.length">本次复习首轮全部答对。</p>
+      <div v-for="m in p.session.mistakes" :key="m.target.meaningId" class="miss">
+        <div><b lang="en">{{ m.target.word }}</b><small>{{ m.target.partOfSpeech }} {{ m.target.meaning }}
+          {{ m.corrected ? ' · 已订正' : '' }}</small></div>
+        <button :disabled="p.busy || p.added.has(m.target.meaningId)" @click="p.add(m.target)">{{ p.added.has(m.target.meaningId) ? '已加入' : '+ 生词本' }}</button>
+      </div>
+    </template>
+  </main>
+  <footer>
+    <p v-if="p.error" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
+    <p v-if="p.busy" role="status">正在读取…</p>
+    <template v-if="p.page === 'pick'">
+      <div v-if="p.confirming"><p>开始新练习将替换上一次的答题和订正记录。</p>
+        <div class="actions"><button @click="p.confirming = false">取消</button><button class="primary" @click="p.start(true)">替换并开始</button></div>
+      </div>
+      <div v-else class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
+          <b v-if="p.selectedUnitId" class="selection-scope">{{ p.unitLabel(p.selectedUnitId,p.bookId) }}</b></span>
+        <button class="primary" :disabled="p.busy || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
+      </div>
+    </template>
+    <div v-else class="actions"><button v-if="p.outstanding" class="primary" :disabled="p.busy" @click="p.retryMisses">重练 {{ p.outstanding }} 道错题</button>
+      <button @click="p.open">返回选单元</button></div>
+  </footer>
+</template>
+<script setup lang="ts">
+import { computed, type UnwrapNestedRefs } from 'vue'
+import type { useUnitPractice } from '../composables/useUnitPractice'
+const { p } = defineProps<{ p: UnwrapNestedRefs<ReturnType<typeof useUnitPractice>> }>()
+const scope = computed(() => {
+  if (!p.session) return ''
+  const title = p.books.find(b => b.id === p.session!.bookId)?.bookName
+  return [title,p.unitLabel(p.session.unitId,p.session.bookId)].filter(Boolean).join(' · ')
+})
+</script>
+<style scoped>
+.panel-head, footer, .scroll { width:100%; max-width:640px; margin-inline:auto; box-sizing:border-box; }
+.panel-head, .section, .actions, .unit, .miss { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.panel-head, footer { flex:none; padding:8px 20px; }
+.panel-head { border-bottom:1px solid var(--color-border); color:var(--color-text-secondary); }
+.scroll { min-height:0; flex:1; overflow:auto; padding:20px; }
+h2,h3,.miss b { font-family:var(--font-display); }
+h2 { font-size:30px; margin:0 0 6px; }
+p,small { color:var(--color-text-secondary); }
+p { margin:4px 0 12px; }
+.cover,.resume { width:100%; margin-top:14px; padding:16px 20px; border-radius:var(--radius-md); }
+.cover { position:relative; isolation:isolate; overflow:hidden; background:var(--color-brand); color:var(--color-surface-elevated); border-inline-start:5px solid var(--color-brand-light); }
+.cover::before { content:""; pointer-events:none; position:absolute; inset:0; z-index:-1; background:repeating-radial-gradient(ellipse at 110% 135%,transparent 0 12px,color-mix(in srgb,var(--color-surface) 24%,transparent) 13px,transparent 14px 19px); mask-image:linear-gradient(90deg,transparent 35%,black); }
+.cover::after { content:""; pointer-events:none; position:absolute; right:20px; top:0; width:10px; height:20px; background:var(--color-accent-yellow-border); clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%); }
+.selection-scope { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.actions > span { min-width:0; }
+.cover select { display:block; width:100%; margin-top:6px; font:600 20px var(--font-display); color:inherit; background:transparent; padding:4px 0; border:0; }
+.cover option { color:var(--color-text-primary); background:var(--color-surface-elevated); }
+.cover label,.cover small { color:inherit; font-size:13px; }
+.cover strong { font:48px var(--font-display); }
+.section { margin:20px 0 10px; }
+.section h3 { margin:0; }
+.unit,.miss { border-block-start:1px solid var(--color-border); padding:12px 8px; min-height:54px; }
+.unit { cursor:pointer; justify-content:flex-start; }
+.unit input { margin-inline-start:auto; width:20px; height:20px; accent-color:var(--color-brand); flex:none; }
+.selected,.resume { background:var(--color-accent-green-bg); }
+.number { min-width:38px; text-align:center; font:italic 22px var(--font-display); }
+.number small,.resume small,.miss small { display:block; }
+.number small { font:10px var(--font-sans); }
+.miss b { font-size:21px; overflow-wrap:anywhere; }
+.miss button { flex:none; }
+button { font:inherit; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-elevated); color:var(--color-text-primary); min-height:44px; padding:8px 14px; cursor:pointer; }
+button:disabled { opacity:.55; cursor:default; }
+button.back { padding-inline:0; border:0; background:transparent; }
+footer { padding-bottom:calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--color-border); background:var(--color-surface-elevated); }
+.actions > * { flex:1; }
+.actions .primary { color:var(--color-surface-elevated); background:var(--color-brand); font-weight:600; }
+</style>

@@ -45,3 +45,13 @@ Mistake provider suite（真实入库/目标/退回/交接测试与 `MistakeCons
 已部署 StructaDoc 公共 layout 端点的可复现冒烟（活云检查，非自动化套件）见 Emenda 仓库的 StructaDoc 集成文档（消费方为外部仓库 Emenda，ADR-0031）。
 
 The [learning handoff rehearsal](../scripts/learning-handoff-rehearsal.py) exercises real Student and Lexarbor HTTP hosts with isolated databases named `learning_source_fixture` and `learning_target_fixture`. It uses synthetic learners, the operator DSNs, a fixture learning key and the service roots supplied in `STUDENT_FIXTURE_URL` and `LEXARBOR_FIXTURE_URL`.
+
+## Single-unit spelling practice
+
+Run the [live mobile check](../scripts/unit-practice-live.sh) from the repository root. Supply a Lexarbor image containing unit practice (verified against commit `560d1329`). Install the User Portal frontend dependencies and make Playwright with Chromium available to Node. The script also uses Docker, the .NET 10 SDK, curl, jq and OpenSSL.
+
+```sh
+LEXARBOR_TEST_IMAGE="$practice_image" ./tests/integration/scripts/unit-practice-live.sh
+```
+
+The runner builds the production frontend and both .NET hosts, starts isolated PostgreSQL databases, and seeds a synthetic textbook with two populated units and one empty unit. The local identity fixture issues a signed token for a mapped student. The browser reaches the real BFF, Student and Lexarbor over HTTP, including catalog lookup, single-unit selection, replaying a submission, restoring progress after a page reload, first-pass scoring, notebook persistence, correction, and replacing a session. Fixture containers, database volumes and the network are removed on exit.
