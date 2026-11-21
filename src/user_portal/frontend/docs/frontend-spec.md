@@ -637,6 +637,6 @@ responses without attachments. Teacher material stays separate from student
 submissions and safe HTTP(S) links open in a new tab. See
 [Homework details](../../docs/modules/Homework/ViewAndSubmit.md#teacher-assignment-attachments).
 
-## Unit spelling practice
+## Unit practice
 
-From 今日, students can choose a single textbook unit and complete its words in one session. Daily study and unit practice use the same responsive focus layer. Unit practice renders a full English spelling input, optional server hint and round progress. See [Unit spelling practice](../../docs/modules/Vocabulary/UnitPractice.md) for compatibility, resumption, summary and retry behavior.
+From 今日, students can choose a single textbook unit and a question mode, then complete its words in one session. The mode picker sits above the start button and selects 选择 whenever the picker opens. Daily study and unit practice use the same responsive focus layer. Spelling questions render a full English spelling input, optional server hint and round progress. `VocabularyLearning.vue` maps generated choice and fill-in-letter questions to the daily question shape and renders them with the daily markup, keyboard shortcuts and letter inputs, without pronunciation controls. See [Unit practice](../../docs/modules/Vocabulary/UnitPractice.md) for modes, compatibility, resumption, summary and retry behavior.
