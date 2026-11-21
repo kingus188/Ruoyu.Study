@@ -48,7 +48,7 @@ The [learning handoff rehearsal](../scripts/learning-handoff-rehearsal.py) exerc
 
 ## Single-unit practice
 
-Run the [live mobile check](../scripts/unit-practice-live.sh) from the repository root. Supply a Lexarbor image containing unit practice modes ([Lexarbor PR #440](https://github.com/philfanzhou/Lexarbor/pull/440)). Install the User Portal frontend dependencies and make Playwright with Chromium available to Node. The script also uses Docker, the .NET 10 SDK, curl, jq and OpenSSL.
+Run the [live mobile check](../scripts/unit-practice-live.sh) from the repository root. Supply a Lexarbor image containing unit practice modes ([Lexarbor PR #440](https://github.com/philfanzhou/Lexarbor/pull/440), merged as `59c954fd`). Install the User Portal frontend dependencies and make Playwright with Chromium available to Node. The script also uses Docker, the .NET 10 SDK, curl, jq and OpenSSL.
 
 ```sh
 LEXARBOR_TEST_IMAGE="$practice_image" ./tests/integration/scripts/unit-practice-live.sh

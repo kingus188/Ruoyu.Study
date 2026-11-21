@@ -71,6 +71,7 @@ export function useUnitPractice(student: Ref<string>) {
   function checkedSession(s: Session): Session {
     const q = s?.nextQuestion
     if (!s?.sessionId || !s.bookId || typeof s.unitId !== 'string' || !s.unitId.trim() ||
+        (s.mode !== undefined && !practiceModes.some(m => m.value === s.mode)) ||
         ![s.round, s.total, s.answered, s.firstPassCorrect, s.roundTotal, s.roundAnswered].every(n => Number.isInteger(n) && n >= 0) ||
         !s.round || !s.roundTotal || s.roundAnswered > s.roundTotal || s.firstPassCorrect > s.answered || s.answered > s.total ||
         !Array.isArray(s.mistakes) || !s.mistakes.every(m => m?.target?.word && m.target.meaningId && typeof m.corrected === 'boolean') ||

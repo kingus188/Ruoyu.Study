@@ -348,6 +348,11 @@ async function exerciseModes(base, width) {
   await options.filter({hasText:'图书馆'}).click()
   await button('查看小结').click()
   await page.getByText(/· 混合$/).waitFor()
+  // A mode this portal does not know is an invalid snapshot, not a rendering failure.
+  session.mode = 'dictation'
+  await button('返回选单元').click()
+  await page.getByRole('alert').filter({hasText:'未能确认操作结果'}).waitFor()
+  assert.equal(await page.getByRole('button',{name:/继续上次练习|查看最近小结/}).count(),0)
   assert.deepEqual(errors,[])
   await page.close()
 }
