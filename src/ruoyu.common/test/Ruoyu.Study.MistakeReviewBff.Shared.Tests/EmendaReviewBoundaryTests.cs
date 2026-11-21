@@ -55,31 +55,32 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task VersionedEditPreservesSiblingsAndReturnsTheSavedQuestion(bool add)
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    [InlineData(true, 32)]
+    public async Task VersionedEditPreservesSiblingsAndReturnsTheSavedQuestion(bool add, int initialCount)
     {
         _revisionsEnabled = true;
         var controller = Controller(true, true, 2);
-        var current = Question(_question, 2);
-        var other = Question(Guid.NewGuid(), 3);
-        var job = Job(current, other);
+        var current = Question(_question, 2, "1");
+        var siblings = Enumerable.Range(2, initialCount - 1).Select(n => Question(Guid.NewGuid(), 3, n.ToString())).ToArray();
+        var job = Job([current, ..siblings]);
         _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
         var key = Guid.NewGuid();
         var regions = new List<EmendaRegion> { new(_source, .1, .2, .9, .7) };
-        var body = new EmendaQuestionEdit(1, key, regions, "13", 2, "Equation", "11", "6", "Visible sign error", null);
+        var body = new EmendaQuestionEdit(1, key, regions, (initialCount + 1).ToString(), 2, "Equation", "11", "6", "Visible sign error", null);
         _client.Setup(c => c.ReviseAsync(job, key, It.IsAny<string>(), It.IsAny<List<EmendaQuestion>>(), It.IsAny<CancellationToken>()))
             .Returns((EmendaJob _, Guid _, string _, List<EmendaQuestion> drafts, CancellationToken _) =>
             {
-                Assert.Equal(other.Question, drafts[1]);
-                Assert.Equal(add ? 3 : 2, drafts.Count);
-                var edited = add ? drafts[2] : drafts[0];
+                Assert.Equal(siblings.Select(v => v.Question), drafts.Skip(1).Take(siblings.Length));
+                Assert.Equal(add ? initialCount + 1 : initialCount, drafts.Count);
+                var edited = add ? drafts[^1] : drafts[0];
                 Assert.Equal(regions, edited.Regions);
                 if (add) Assert.Equal(current.Question, drafts[0]);
                 else Assert.Equal(current.Question.Id, edited.Id);
                 return Task.FromResult(job with { Version = 2, Questions = drafts.Select(q => new EmendaQuestionView(q, Guid.NewGuid(), false, [])).ToList() });
             });
-        Assert.Equal(403, Code(await controller.RecropAsync(_job, other.Question.Id, Student, body, default)));
+        Assert.Equal(403, Code(await controller.RecropAsync(_job, siblings[0].Question.Id, Student, body, default)));
         Assert.Equal(403, Code(await controller.AddQuestionAsync(_job, Student, body with { Subject = 3 }, default)));
         Assert.Equal(409, Code(await controller.AddQuestionAsync(_job, Student, body with { ExpectedVersion = 2 }, default)));
         var saved = add ? await controller.AddQuestionAsync(_job, Student, body, default) :

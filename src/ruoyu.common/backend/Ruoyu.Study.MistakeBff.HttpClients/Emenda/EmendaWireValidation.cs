@@ -67,7 +67,7 @@ internal static class EmendaWireValidation
 
     internal static void Questions(List<EmendaQuestionView> questions)
     {
-        Valid(questions.Count <= 32 && questions.Select(v => v.Question.Id).Distinct().Count() == questions.Count);
+        Valid(questions.Select(v => v.Question.Id).Distinct().Count() == questions.Count);
         foreach (var view in questions)
         {
             var q = view.Question;

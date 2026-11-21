@@ -18,7 +18,7 @@ public sealed class EmendaAnalysisClient(HttpClient http, EmendaServiceOptions o
             using var response = await http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode) throw new EmendaFailureException(503, "EMENDA_ANALYSIS_UNAVAILABLE");
             var result = await response.Content.ReadFromJsonAsync<AnalysisResult>(ct);
-            if (result?.Questions is not { Count: <= 32 } || string.IsNullOrWhiteSpace(result.Model))
+            if (result?.Questions is null || string.IsNullOrWhiteSpace(result.Model))
                 throw new EmendaFailureException(502, "EMENDA_INVALID_RESPONSE");
             return result.Questions;
         }

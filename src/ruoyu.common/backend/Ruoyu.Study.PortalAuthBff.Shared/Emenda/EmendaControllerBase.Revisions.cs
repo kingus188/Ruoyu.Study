@@ -45,7 +45,7 @@ public abstract partial class EmendaControllerBase
             else
             {
                 if (!CanEditSubject(body.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-                if (drafts.Count >= 32 || body.QuestionNumber is { } label && (label.Length is < 1 or > 64 || label.Trim() != label || label.Any(char.IsControl)) || string.IsNullOrWhiteSpace(body.Statement) || body.Statement.Length > 8000 ||
+                if (body.QuestionNumber is { } label && (label.Length is < 1 or > 64 || label.Trim() != label || label.Any(char.IsControl)) || string.IsNullOrWhiteSpace(body.Statement) || body.Statement.Length > 8000 ||
                     string.IsNullOrWhiteSpace(body.StudentAnswer) || body.StudentAnswer.Length > 8000 ||
                     string.IsNullOrWhiteSpace(body.ReferenceAnswer) || body.ReferenceAnswer.Length > 16000 ||
                     string.IsNullOrWhiteSpace(body.Evidence) || body.Evidence.Length > 16000)

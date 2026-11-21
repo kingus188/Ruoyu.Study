@@ -35,6 +35,26 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task ReadWorksheetPreservesAllFortyQuestionsFromOneSource()
+    {
+        var job = Job();
+        var template = job.Questions.Single();
+        var questions = Enumerable.Range(1, 40).Select(number =>
+        {
+            var incorrect = number % 10 == 0;
+            var region = new EmendaRegion(SourceId, 0, (number - 1) / 40d, 1, number / 40d);
+            var question = template.Question with { Id = Guid.NewGuid(), QuestionNumber = number.ToString(),
+                Outcome = incorrect ? "incorrect" : "correct", Regions = [region] };
+            return template with { Question = question, ItemId = incorrect ? Guid.NewGuid() : null,
+                Images = [template.Images[0] with { Region = region }] };
+        }).ToList();
+        using var http = new HttpClient(new Handler(_ => Response(job with { Questions = questions })));
+        var result = await new EmendaHttpClient(http, Options()).GetJobAsync(JobId);
+        Assert.Equal(questions.Select(v => v.Question.Id), result.Questions.Select(v => v.Question.Id));
+        Assert.Equal(questions.Select(v => v.ItemId), result.Questions.Select(v => v.ItemId));
+    }
+
+    [Fact]
     public async Task LifecycleReadsAndReviews_UseStandaloneServiceAndTrueWire()
     {
         var item = new MistakeItemDto
@@ -435,10 +455,13 @@ public sealed class EmendaHttpClientTests
         Assert.Equal(2, (await client.ReviseAsync(job, key, "Change crop", [job.Questions[0].Question], default)).Version);
     }
 
-    [Fact]
-    public async Task RegionAnalysisSendsOnlyTheSelectedSourceAndUsesTheDedicatedTutorCredential()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(40)]
+    public async Task RegionAnalysisSendsOnlyTheSelectedSourceAndUsesTheDedicatedTutorCredential(int count)
     {
         var q = Job().Questions[0].Question;
+        var questions = Enumerable.Range(1, count).Select(n => q with { Id = Guid.NewGuid(), QuestionNumber = n.ToString() }).ToList();
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
             Assert.Equal("/api/v1/problems/analyze-images", request.RequestUri!.AbsolutePath);
@@ -448,11 +471,11 @@ public sealed class EmendaHttpClientTests
             var image = Assert.Single(body.RootElement.GetProperty("images").EnumerateArray());
             Assert.Equal(SourceId, image.GetProperty("sourceId").GetGuid());
             Assert.Equal(SourceId, Assert.Single(image.GetProperty("regions").EnumerateArray()).GetProperty("sourceId").GetGuid());
-            return Raw(JsonSerializer.Serialize(new { model = "fixture", questions = new[] { q } }, Json));
+            return Raw(JsonSerializer.Serialize(new { model = "fixture", questions }, Json));
         }));
         var analyzer = new EmendaAnalysisClient(http, new() { CallerRevisionsEnabled = true, TutorAnalysisKey = "tutor-test-key", TutorBaseUrl = "https://tutor.test" });
         var result = await analyzer.AnalyzeAsync(7, q.Regions[0], "data:image/jpeg;base64,/9j/test", 100, 140, default);
-        Assert.Equal(q.Statement, Assert.Single(result).Statement);
+        Assert.Equal(questions.Select(question => question.Id), result.Select(question => question.Id));
     }
 
     private static EmendaJob Job()

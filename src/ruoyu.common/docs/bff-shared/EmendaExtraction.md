@@ -28,6 +28,8 @@ For an existing mistake, Manual framing saves the selected crop. **AI 重提** c
 
 Revision writes include a request key and expected version. The BFF reads the complete caller-owned job, applies only the authorized question delta, and sends the full draft set to Emenda's conditional caller revision endpoint. The browser never supplies sibling drafts. Emenda serializes publication and confirmation; existing question and item IDs survive recropping. The BFF returns the saved question ID after publication. Historical snapshots remain read-only.
 
+The portals apply no per-upload question-count limit when reading an extraction, consuming AI suggestions or saving a missing question. This includes saving question 33 on a record with 32 recognized questions. End-to-end support for longer worksheets requires a compatible Emenda and analyzer release as tracked in [Emenda issue 22](https://github.com/philfanzhou/Emenda/issues/22).
+
 ## Configuration and deployment
 
 Each participating BFF has the same independent section:
