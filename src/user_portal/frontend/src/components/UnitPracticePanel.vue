@@ -5,10 +5,10 @@
   </header>
   <main class="scroll">
     <template v-if="p.page === 'pick'">
-      <h2>单元突击</h2><p>选择一个单元，看中文练英文拼写。</p>
+      <h2>单元突击</h2><p>选择一个单元和出题方式，全部答完后看小结。</p>
       <button v-if="p.session" class="resume" :disabled="p.busy" @click="p.resume">
         {{ p.session.nextQuestion ? '继续上次练习' : '查看最近小结' }}
-        <small>{{ scope }} · {{ p.session.roundAnswered }} / {{ p.session.roundTotal }} 题</small>
+        <small>{{ scope }} · {{ p.modeLabel(p.session.mode) }} · {{ p.session.roundAnswered }} / {{ p.session.roundTotal }} 题</small>
       </button>
       <div v-if="p.books.length" class="cover">
         <label for="practice-book">练习教材</label>
@@ -26,7 +26,7 @@
       <p v-if="!p.busy && !p.error && !p.units.length">暂无可选单元。</p>
     </template>
     <template v-else-if="p.session">
-      <h2>{{ p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2><p>{{ scope }}</p>
+      <h2>{{ p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2><p>{{ scope }} · {{ p.modeLabel(p.session.mode) }}</p>
       <div class="cover"><span>首轮答对</span><div><strong>{{ p.session.firstPassCorrect }}</strong> / {{ p.session.total }} 题</div>
         <small>已订正 {{ p.session.mistakes.length - p.outstanding }} 题 · 待订正 {{ p.outstanding }} 题</small>
       </div>
@@ -46,7 +46,14 @@
       <div v-if="p.confirming"><p>开始新练习将替换上一次的答题和订正记录。</p>
         <div class="actions"><button @click="p.confirming = false">取消</button><button class="primary" @click="p.start(true)">替换并开始</button></div>
       </div>
-      <div v-else class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
+      <fieldset v-if="!p.confirming" class="modes" :disabled="p.busy">
+        <legend>出题方式</legend>
+        <label v-for="m in practiceModes" :key="m.value" :class="{selected:p.mode === m.value}">
+          <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.mode = m.value" />
+          <b>{{ m.label }} · {{ m.level }}</b><small>{{ m.detail }}</small>
+        </label>
+      </fieldset>
+      <div v-if="!p.confirming" class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
           <b v-if="p.selectedUnitId" class="selection-scope">{{ p.unitLabel(p.selectedUnitId,p.bookId) }}</b></span>
         <button class="primary" :disabled="p.busy || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
       </div>
@@ -57,7 +64,7 @@
 </template>
 <script setup lang="ts">
 import { computed, type UnwrapNestedRefs } from 'vue'
-import type { useUnitPractice } from '../composables/useUnitPractice'
+import { practiceModes, type useUnitPractice } from '../composables/useUnitPractice'
 const { p } = defineProps<{ p: UnwrapNestedRefs<ReturnType<typeof useUnitPractice>> }>()
 const scope = computed(() => {
   if (!p.session) return ''
@@ -102,4 +109,13 @@ button.back { padding-inline:0; border:0; background:transparent; }
 footer { padding-bottom:calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--color-border); background:var(--color-surface-elevated); }
 .actions > * { flex:1; }
 .actions .primary { color:var(--color-surface-elevated); background:var(--color-brand); font-weight:600; }
+.modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 0 8px; padding:0; border:0; min-width:0; }
+.modes legend { padding:0; margin-bottom:6px; font-size:13px; color:var(--color-text-secondary); }
+.modes label { position:relative; display:flex; flex-direction:column; gap:2px; min-height:44px; padding:6px 8px; border:1px solid var(--color-border); border-radius:var(--radius-md); cursor:pointer; text-align:center; }
+.modes label.selected { border-color:var(--color-brand); background:var(--color-accent-green-bg); }
+.modes input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.modes label:has(input:focus-visible) { outline:2px solid var(--color-brand); outline-offset:2px; }
+.modes b { font-size:14px; }
+.modes small { font-size:12px; overflow-wrap:anywhere; }
+.modes:disabled label { opacity:.55; cursor:default; }
 </style>

@@ -4,13 +4,36 @@ import { newId } from '../utils/uuid'
 import type { VocabularyBook, VocabularyUnit } from '../types/vocabulary'
 
 interface Target { word: string; meaningId: string; meaning: string; partOfSpeech?: string }
-interface Prompt { questionId: string; meaning: string; partOfSpeech?: string; spellingHint?: string }
-interface Feedback { questionId: string; correct: boolean; target: Target }
+export type PracticeMode = 'choice' | 'mixed' | 'spelling'
+export type PracticeType = 'Spelling' | 'EnglishToChinese' | 'ChineseToEnglish' | 'FillLetters' | 'PartOfSpeechChoice'
+/** Spelling uses meaning and its hints; the other types follow the daily question shapes. */
+export interface Prompt {
+  questionId: string; type?: PracticeType; meaning?: string; partOfSpeech?: string | null; spellingHint?: string | null
+  prompt?: string; options?: { optionId: string; text: string }[]; pattern?: (string | null)[]; anchorWord?: string
+}
+interface Feedback { questionId: string; correct: boolean; target: Target; correctOptionId?: string }
 interface Miss { target: Target; corrected: boolean }
 interface Session {
-  sessionId: string; bookId: string; unitId: string
+  sessionId: string; bookId: string; unitId: string; mode?: PracticeMode
   round: number; total: number; answered: number; firstPassCorrect: number; roundTotal: number; roundAnswered: number
   nextQuestion: Prompt | null; mistakes: Miss[]
+}
+export const practiceModes: { value: PracticeMode; label: string; level: string; detail: string }[] = [
+  { value: 'choice', label: '选择', level: '入门', detail: '看中文选英文' },
+  { value: 'mixed', label: '混合', level: '进阶', detail: '选择加补字母' },
+  { value: 'spelling', label: '拼写', level: '挑战', detail: '写完整英文' },
+]
+const choiceTypes = ['EnglishToChinese', 'ChineseToEnglish', 'PartOfSpeechChoice']
+// Older services omit the type and mode: those sessions are always spelling.
+export const promptType = (q: Prompt): PracticeType => q.type ?? 'Spelling'
+const validPrompt = (q: Prompt | null | undefined) => {
+  if (!q?.questionId) return false
+  const type = promptType(q)
+  if (type === 'Spelling') return typeof q.meaning === 'string'
+  if (typeof q.prompt !== 'string' || !q.prompt) return false
+  if (type === 'FillLetters') return Array.isArray(q.pattern) && q.pattern.includes(null) && !q.options
+  return choiceTypes.includes(type) && Array.isArray(q.options) && q.options.length === 4
+    && q.options.every(o => o?.optionId && typeof o.text === 'string')
 }
 class PracticeError extends Error {
   constructor(readonly status: number, readonly code: string) { super(code) }
@@ -23,6 +46,9 @@ export function useUnitPractice(student: Ref<string>) {
   const bookId = ref(''), selectedUnitId = ref(''), session = ref<Session | null>(null)
   const catalog = new Map<string, VocabularyUnit[]>()
   const draft = ref(''), feedback = ref<Feedback | null>(null), added = ref(new Set<string>())
+  // A new session starts in the easiest mode; retries keep the session's own mode.
+  const mode = ref<PracticeMode>('choice')
+  const letters = ref<string[]>([]), selected = ref<string | null>(null)
   const ready = ref(false), busy = ref(false), confirming = ref(false), error = ref('')
   const retryAction = ref<(() => void) | null>(null)
   let active: AbortController | null = null
@@ -48,7 +74,7 @@ export function useUnitPractice(student: Ref<string>) {
         ![s.round, s.total, s.answered, s.firstPassCorrect, s.roundTotal, s.roundAnswered].every(n => Number.isInteger(n) && n >= 0) ||
         !s.round || !s.roundTotal || s.roundAnswered > s.roundTotal || s.firstPassCorrect > s.answered || s.answered > s.total ||
         !Array.isArray(s.mistakes) || !s.mistakes.every(m => m?.target?.word && m.target.meaningId && typeof m.corrected === 'boolean') ||
-        (s.roundAnswered === s.roundTotal ? q !== null : !q?.questionId || typeof q.meaning !== 'string'))
+        (s.roundAnswered === s.roundTotal ? q !== null : !validPrompt(q)))
       throw new Error('Invalid unit practice snapshot')
     return s
   }
@@ -80,7 +106,7 @@ export function useUnitPractice(student: Ref<string>) {
     active?.abort(); active = null; busy.value = false; page.value = 'closed'; session.value = null
     ready.value = false; books.value = []; units.value = []; selectedUnitId.value = ''; bookId.value = ''; catalog.clear()
     draft.value = ''; feedback.value = null; error.value = ''; confirming.value = false; retryAction.value = null
-    added.value = new Set()
+    added.value = new Set(); mode.value = 'choice'; letters.value = []; selected.value = null
   }
   async function loadUnits(id: string, signal: AbortSignal) {
     const data = await request<{units:VocabularyUnit[]}>('catalog/books/' + encodeURIComponent(id) +
@@ -114,28 +140,43 @@ export function useUnitPractice(student: Ref<string>) {
   function resume() {
     if (!session.value) return
     error.value = ''; retryAction.value = null; confirming.value = false
-    feedback.value = null; draft.value = ''; page.value = session.value.nextQuestion ? 'answer' : 'summary'
+    feedback.value = null; draft.value = ''; selected.value = null
+    letters.value = (session.value.nextQuestion?.pattern ?? []).filter(c => c === null).map(() => '')
+    page.value = session.value.nextQuestion ? 'answer' : 'summary'
   }
   function start(replace = false) {
     if (busy.value || !ready.value || !selectedUnitId.value) return
     if (session.value && !replace) { confirming.value = true; return }
-    const body = { sessionId:newId(), bookId:bookId.value, unitId:selectedUnitId.value,
+    const body = { sessionId:newId(), bookId:bookId.value, unitId:selectedUnitId.value, mode:mode.value,
       ...(session.value && { previousSessionId:session.value.sessionId }) }
     confirming.value = false
     run(async signal => {
       const next = checkedSession(await request<Session>(root(), signal, 'POST', body))
-      if (next.sessionId !== body.sessionId || next.bookId !== body.bookId || next.unitId !== body.unitId)
+      // A service without modes would silently start spelling; treat that as an unexpected scope.
+      if (next.sessionId !== body.sessionId || next.bookId !== body.bookId || next.unitId !== body.unitId || (next.mode ?? 'spelling') !== body.mode)
         throw new Error('Unexpected practice scope')
       session.value = next; added.value = new Set(); resume()
     })
   }
-  function answer(unknown = false) {
+  const canSubmit = computed(() => {
+    const q = session.value?.nextQuestion
+    if (!q) return false
+    const type = promptType(q)
+    return type === 'Spelling' ? !!draft.value.trim() : type === 'FillLetters' && letters.value.length > 0 && letters.value.every(Boolean)
+  })
+  /** Unknown, an option for choices, or the draft/letters typed for spelling and fill questions. */
+  function answer(unknown = false, optionId?: string) {
     const s = session.value, q = s?.nextQuestion
-    if (!s || !q || feedback.value || busy.value || retryAction.value || (!unknown && !draft.value.trim())) return
-    const body = {questionId:q.questionId, ...(unknown ? {unknown:true} : {answer:draft.value})}
+    if (!s || !q || feedback.value || busy.value || retryAction.value) return
+    const type = promptType(q), choice = choiceTypes.includes(type)
+    if (!unknown && (choice ? !q.options?.some(o => o.optionId === optionId) : !canSubmit.value)) return
+    if (choice && !unknown) selected.value = optionId!
+    const body = {questionId:q.questionId, ...(unknown ? {unknown:true} : choice ? {optionId}
+      : type === 'FillLetters' ? {letters:[...letters.value]} : {answer:draft.value})}
     run(async signal => {
       const result = await request<Feedback>(root() + '/' + encodeURIComponent(s.sessionId) + '/answers', signal, 'POST', body)
-      if (result.questionId !== q.questionId || typeof result.correct !== 'boolean' || !result.target?.word)
+      if (result.questionId !== q.questionId || typeof result.correct !== 'boolean' || !result.target?.word
+        || (choice && !q.options!.some(o => o.optionId === result.correctOptionId)))
         throw new Error('Unexpected answer feedback')
       feedback.value = result
       if (unknown) draft.value = ''
@@ -170,6 +211,7 @@ export function useUnitPractice(student: Ref<string>) {
   }
   watch(student, close, {flush:'sync'})
   onBeforeUnmount(close)
-  return { page, books, units, bookId, selectedUnitId, session, outstanding, draft, feedback, added, ready,
-    busy, confirming, error, retryAction, unitLabel, selectBook, selectUnit, open, close, resume, start, answer, advance, retryMisses, add }
+  const modeLabel = (value?: PracticeMode) => practiceModes.find(m => m.value === (value ?? 'spelling'))!.label
+  return { page, books, units, bookId, selectedUnitId, session, outstanding, draft, feedback, added, ready, mode, letters, selected, canSubmit,
+    busy, confirming, error, retryAction, unitLabel, modeLabel, selectBook, selectUnit, open, close, resume, start, answer, advance, retryMisses, add }
 }

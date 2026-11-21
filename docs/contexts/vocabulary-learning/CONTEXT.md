@@ -51,7 +51,7 @@ Independent review of existing due Memory Cards when there is no active plan; th
 _Avoid_: New Learning, Plan Day, Session
 
 **Unit Practice**:
-A learner-selected spelling session covering one textbook unit. The learner answers the entire scope, then reviews first-pass results and retries outstanding misses. Lexarbor owns the session separately from daily scheduling and check-ins. See the [single-unit practice contract](../../../src/user_portal/docs/modules/Vocabulary/UnitPractice.md).
+A learner-selected practice session covering one textbook unit in one question mode: choice, mixed or spelling. The learner answers the entire scope, then reviews first-pass results and retries outstanding misses in the same mode. Lexarbor owns the session separately from daily scheduling and check-ins. See the [single-unit practice contract](../../../src/user_portal/docs/modules/Vocabulary/UnitPractice.md).
 
 **Plan Day / Check-in Day**:
 One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-time calendar. It stores two task lists: today's learning prefers new words (first from the Vocabulary Notebook, then from the Plan Scope) and fills any shortfall with learned words, while today's review schedules learned words separately; each group is capped at the words per group, due words come first, old words never repeat between the groups, and the separate review group is filled first. An unavailable new-word slot can be filled by another eligible new word. A day counts as checked in only when it has actual tasks and both groups are complete; days without tasks are not checked in automatically.

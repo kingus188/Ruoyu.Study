@@ -84,12 +84,13 @@ async function exercise(base, width) {
       return reply(route,session)
     }
     assert.equal(method,'POST')
+    assert.equal(body.mode,'spelling')
     assert.equal(body.bookId,'book-a')
     assert.equal(body.unitId,session ? 'unit-a' : 'unit-b')
     assert(!('unitIds' in body))
     if (session) { assert.equal(body.previousSessionId,session.sessionId); replacements++ }
     targets = body.unitId === 'unit-a' ? greetings : school
-    session = {sessionId:body.sessionId,bookId:body.bookId,unitId:body.unitId,total:targets.length,answered:0,firstPassCorrect:0,
+    session = {sessionId:body.sessionId,bookId:body.bookId,unitId:body.unitId,mode:body.mode,total:targets.length,answered:0,firstPassCorrect:0,
       round:1,roundTotal:targets.length,roundAnswered:0,nextQuestion:question(0,1),mistakes:[]}
     grades.clear()
     return reply(route,session)
@@ -97,7 +98,8 @@ async function exercise(base, width) {
   await page.route('**/notebook/items?*', route => { added = route.request().postDataJSON(); return reply(route,{}) })
   const button = name => page.getByRole('button',{name,exact:true})
   const input = page.getByRole('textbox',{name:'英文拼写'})
-  const radios = page.getByRole('radio')
+  const radios = page.locator('input[name=practice-unit]')
+  const spelling = page.getByRole('radio',{name:/^拼写/})
   const start = page.getByRole('button',{name:/开始练习/})
   await page.goto(base)
   await button('日常').click()
@@ -111,13 +113,15 @@ async function exercise(base, width) {
   await capture('02-choose-unit')
   await radios.first().check()
   await page.getByLabel('练习教材').selectOption('book-b')
-  await page.waitForFunction(() => document.querySelectorAll('input[type=radio]').length > 0)
+  await page.waitForFunction(() => document.querySelectorAll('input[name=practice-unit]').length > 0)
   assert(await start.isDisabled())
   await page.getByLabel('练习教材').selectOption('book-a')
   await radios.first().check()
   await radios.nth(1).check()
   assert.equal(await radios.first().isChecked(),false)
-  assert.equal(await page.getByRole('radio',{checked:true}).count(),1)
+  assert.equal(await page.locator('input[name=practice-unit]:checked').count(),1)
+  assert.equal(await page.getByRole('radio',{name:/^选择/}).isChecked(),true)
+  await spelling.check()
   await capture('03-selected-unit')
   await start.click()
   await input.waitFor()
@@ -179,6 +183,7 @@ async function exercise(base, width) {
   await capture('12-final-summary')
   await button('返回选单元').click()
   await radios.first().check()
+  await spelling.check()
   await start.click()
   await capture('branch-replace')
   await button('取消').click()
@@ -196,6 +201,7 @@ async function exercise(base, width) {
   await capture('branch-perfect')
   await button('返回选单元').click()
   await radios.first().check()
+  await spelling.check()
   await start.click()
   await button('替换并开始').click()
   await button('不认识').click()
@@ -209,6 +215,143 @@ async function exercise(base, width) {
   await page.close()
 }
 
+// Choice and mixed sessions render generated questions through the daily question layout.
+async function exerciseModes(base, width) {
+  const mobile = width < 600
+  const page = await browser.newPage({viewport:{width,height:mobile ? 844 : 840}, deviceScaleFactor:mobile ? 2 : 1,
+    isMobile:mobile, hasTouch:mobile, locale:'zh-CN', reducedMotion:'reduce'})
+  async function capture(name) {
+    if (!captures || width !== 390) return
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(resolve))))
+    await page.screenshot({path:path.join(captures, name + '.png'), animations:'disabled'})
+  }
+  const errors = [], submissions = [], starts = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(id => {
+    const token = 'eyJhbGciOiJub25lIn0.' + btoa(JSON.stringify({sub:'fixture-account',exp:4102444800})) + '.fixture'
+    localStorage.setItem('authToken', token)
+    localStorage.setItem('userData',JSON.stringify({userInfo:{userId:'fixture-account'},students:[{id,name:'小予',isDefault:true}],hasStudent:true}))
+    localStorage.setItem('lastSelectedStudentId',id)
+  },studentId)
+  const reply = (route,data) => route.fulfill({json:{success:true,data}})
+  const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
+  const words = ['library','classroom','teacher','student']
+  let session = null, issued = new Map(), serial = 0
+  // Each question remembers how to grade itself; options carry no correctness for the browser.
+  function generate(mode, index, round) {
+    const target = school[index], questionId = id(++serial)
+    const fill = mode === 'mixed' && index === 0
+    const english = mode === 'mixed' && index === 1
+    let question
+    if (fill) question = {questionId, position:index + 1, type:'FillLetters', prompt:target.meaning, pattern:['l',null,'b','r',null,'r','y']}
+    else {
+      const texts = english ? ['教室','图书馆','老师','学生'] : (round > 1 ? [...words].reverse() : words)
+      const options = texts.map((text,n) => ({optionId:id(1000 + serial * 10 + n), text}))
+      question = {questionId, position:index + 1, type:english ? 'EnglishToChinese' : 'ChineseToEnglish',
+        prompt:english ? target.word : target.meaning, options}
+    }
+    const correctText = english ? target.meaning : target.word
+    issued.set(questionId, {question, target, correctOptionId:question.options?.find(o => o.text === correctText)?.optionId})
+    return question
+  }
+  await page.route('**/api/auth/me', async route => {
+    const response = await route.fetch()
+    const account = await response.json()
+    account.students = [{id:studentId,name:'小予',isDefault:true}]
+    await route.fulfill({response,json:account})
+  })
+  await page.route('**/api/learning/clock', route => reply(route,{today:new Date().toISOString().slice(0,10)}))
+  await page.route('**/catalog/books?*', route => reply(route,{books:[{id:'book-a',bookName:'校园英语 · 基础篇'}]}))
+  await page.route(/\/unit-practice(?:\/|$)/, async route => {
+    const req = route.request(), method = req.method(), body = req.postDataJSON()
+    if (method === 'GET') return reply(route,session)
+    if (req.url().endsWith('/answers')) {
+      submissions.push(body)
+      const entry = issued.get(body.questionId)
+      assert.equal(body.questionId, session.nextQuestion.questionId)
+      const correct = body.optionId ? body.optionId === entry.correctOptionId
+        : body.letters ? body.letters.join('').toLowerCase() === 'ia' : false
+      session.roundAnswered++
+      if (session.round === 1) {
+        session.answered++
+        if (correct) session.firstPassCorrect++
+        else session.mistakes.push({target:entry.target,corrected:false})
+      } else if (correct) session.mistakes[0].corrected = true
+      session.nextQuestion = session.roundAnswered === session.roundTotal ? null : generate(session.mode, session.answered, 1)
+      return reply(route,{questionId:body.questionId,correct,target:entry.target,
+        ...(entry.correctOptionId && {correctOptionId:entry.correctOptionId})})
+    }
+    if (method === 'PUT') {
+      Object.assign(session,{round:2,roundAnswered:0,roundTotal:1,nextQuestion:generate(session.mode,0,2)})
+      return reply(route,session)
+    }
+    starts.push(body)
+    session = {sessionId:body.sessionId,bookId:body.bookId,unitId:body.unitId,mode:body.mode,total:2,answered:0,firstPassCorrect:0,
+      round:1,roundTotal:2,roundAnswered:0,mistakes:[],nextQuestion:null}
+    session.nextQuestion = generate(body.mode,0,1)
+    return reply(route,session)
+  })
+  const button = name => page.getByRole('button',{name,exact:true})
+  const start = page.getByRole('button',{name:/开始练习/})
+  const options = page.locator('.study .options button')
+  await page.goto(base)
+  await button('日常').click()
+  await page.locator('.practice-entry').click()
+  await page.locator('input[name=practice-unit]').nth(1).check()
+  assert.equal(await page.getByRole('radio',{name:/^选择/}).isChecked(),true)
+  await capture('mode-pick')
+  await start.click()
+  await page.getByRole('heading',{name:'图书馆'}).waitFor()
+  assert.equal(starts.at(-1).mode,'choice')
+  assert.equal(await options.count(),4)
+  assert.equal(await page.locator('.practice-input').count(),0)
+  await capture('mode-choice')
+  await options.filter({hasText:'classroom'}).click()
+  await page.locator('.options button.correct').filter({hasText:'library'}).waitFor()
+  assert.equal(await page.locator('.options button.wrong').count(),1)
+  await capture('mode-choice-feedback')
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading',{name:'教室'}).waitFor()
+  await page.keyboard.press('2')
+  await page.locator('.options button.correct').waitFor()
+  assert.equal(submissions.at(-1).optionId, issued.get(submissions.at(-1).questionId).correctOptionId)
+  await button('查看小结').click()
+  await page.getByRole('heading',{name:'本次复习小结'}).waitFor()
+  await page.getByText(/· 选择$/).waitFor()
+  await button('重练 1 道错题').click()
+  await options.filter({hasText:'library'}).click()
+  await button('查看小结').click()
+  await page.getByRole('heading',{name:'订正小结'}).waitFor()
+
+  await button('返回选单元').click()
+  assert.equal(await page.getByRole('radio',{name:/^选择/}).isChecked(),true)
+  await page.locator('input[name=practice-unit]').nth(1).check()
+  await page.getByRole('radio',{name:/^混合/}).check()
+  await start.click()
+  await button('替换并开始').click()
+  const blanks = page.locator('.letter-input')
+  await blanks.first().waitFor()
+  assert.equal(starts.at(-1).mode,'mixed')
+  assert.equal(starts.at(-1).previousSessionId, starts.at(-2).sessionId)
+  assert.equal(await blanks.count(),2)
+  await page.waitForFunction(() => document.activeElement?.classList.contains('letter-input'))
+  await page.keyboard.type('i')
+  await page.keyboard.type('a')
+  await capture('mode-fill')
+  await page.keyboard.press('Enter')
+  await page.locator('.letter-input.correct').first().waitFor()
+  assert.deepEqual(submissions.at(-1).letters,['i','a'])
+  await capture('mode-fill-feedback')
+  await button('下一题').click()
+  await page.getByRole('heading',{name:'classroom'}).waitFor()
+  assert.equal(await page.locator('.study .audio-row:not(.reserved)').count(),0)
+  await options.filter({hasText:'图书馆'}).click()
+  await button('查看小结').click()
+  await page.getByText(/· 混合$/).waitFor()
+  assert.deepEqual(errors,[])
+  await page.close()
+}
+
 async function main() {
   fixture = spawn(process.execPath,['tests/frontend/vocabulary-fixture.cjs'],{cwd:root,stdio:['ignore','pipe','inherit']})
   const base = await new Promise((resolve,reject) => {
@@ -218,6 +361,7 @@ async function main() {
   if (captures) await fs.mkdir(captures,{recursive:true})
   browser = await chromium.launch()
   for (const width of [375,390,1280]) await exercise(base,width)
-  console.log('Unit practice passed at 375px, 390px and 1280px.')
+  for (const width of [390,1280]) await exerciseModes(base,width)
+  console.log('Unit practice passed at 375px, 390px and 1280px, with choice and mixed modes at 390px and 1280px.')
 }
 main().catch(e => { console.error(e); process.exitCode = 1 }).finally(async () => { await browser?.close(); fixture?.kill() })
