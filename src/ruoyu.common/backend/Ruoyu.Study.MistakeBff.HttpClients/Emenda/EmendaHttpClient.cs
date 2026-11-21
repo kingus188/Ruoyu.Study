@@ -42,6 +42,16 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         EmendaWireValidation.Job(job); Valid(job.Id == id); return job;
     }
 
+    public async Task<EmendaJob> ReviseAsync(EmendaJob job, Guid key, string reason, List<EmendaQuestion> questions, CancellationToken ct)
+    {
+        if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
+        var revised = await ReadAsync<EmendaJob>(HttpMethod.Put, $"{Extractions}/{job.Id:D}/questions",
+            JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason, questions }), ct);
+        EmendaWireValidation.Job(revised);
+        Valid(revised.Id == job.Id && revised.StudentId == job.StudentId && revised.Version == job.Version + 1);
+        return revised;
+    }
+
     public async Task<EmendaJob> UploadAsync(string studentId, int grade, string sourceKey, IReadOnlyList<IFormFile> images, CancellationToken ct = default)
     {
         EnsureEnabled(); ct.ThrowIfCancellationRequested(); Student(studentId); Input(grade is >= 1 and <= 12);

@@ -1,15 +1,15 @@
 <template>
   <section v-if="region" class="crop-layout" :class="{ fullscreen }" :style="{ '--source-aspect': source && source.height > 0 ? source.width / source.height : 1 }" :data-panel="panel" aria-label="调整裁切范围">
     <header v-if="fullscreen" class="canvas-head">
-      <button type="button" class="canvas-back" aria-label="返回单题核对" :disabled="busy" @click="emit('back')">
+      <button type="button" class="canvas-back" :aria-label="backLabel || '返回单题核对'" :disabled="busy" @click="emit('back')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
       </button>
       <button type="button" class="source-menu" :aria-expanded="settings" :disabled="busy" @click="settings = !settings; panel = 'source'">
         <strong>{{ title }}</strong><span>
-          {{ adding ? '添加裁图' : '手动裁切' }} · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
+          {{ sourceLabel || (adding ? '添加裁图' : '手动裁切') }} · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
         </span>
       </button>
-      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '保存中…' : '保存裁切' }}</button>
+      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '处理中…' : (saveLabel || '保存裁切') }}</button>
     </header>
     <div v-if="!fullscreen" class="mobile-views" role="group" aria-label="裁切视图">
       <button type="button" :aria-pressed="panel === 'source'" @click="panel = 'source'">原图框选</button>
@@ -60,7 +60,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { EmendaRegion, EmendaSource, EmendaImageState } from '../../types/emenda'
-const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState>; fullscreen?: boolean; adding?: boolean; title?: string; busy?: boolean; canSave?: boolean; message?: string }>()
+const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState>; fullscreen?: boolean; adding?: boolean; title?: string; saveLabel?: string; sourceLabel?: string; backLabel?: string; busy?: boolean; canSave?: boolean; message?: string }>()
 const emit = defineEmits<{ change: [regions: EmendaRegion[]]; load: [sourceId: string]; back: []; save: [] }>()
 const canvasTools = [
   { key: 'edit', label: '调框', path: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5' },

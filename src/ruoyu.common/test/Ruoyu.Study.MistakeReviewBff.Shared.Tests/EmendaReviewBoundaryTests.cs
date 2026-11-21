@@ -19,12 +19,13 @@ public sealed class EmendaReviewBoundaryTests
     private readonly Mock<IStudentInfoFetcher> _students = new();
     private readonly Mock<ISubjectResolver> _subjects = new();
     private readonly Mock<IRoleStore> _staff = new();
+    private bool _revisionsEnabled;
     private EmendaReviewController Controller(bool enrolled = true, bool linked = true, params int[] subjects)
     {
         _staff.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(enrolled);
         _students.Setup(s => s.FetchAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(linked ? [new StudentInfo { Id = Student, Grade = 7 }] : []);
         _subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects.ToList());
-        return new(_client.Object, new() { Enabled = true }, _students.Object, _subjects.Object, _staff.Object)
+        return new(_client.Object, new() { Enabled = true, CallerRevisionsEnabled = _revisionsEnabled }, _students.Object, _subjects.Object, _staff.Object)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "teacher-account"), new Claim(ClaimTypes.Role, "teacher")], "Test")) } }
@@ -51,6 +52,43 @@ public sealed class EmendaReviewBoundaryTests
     {
         var payload = Assert.IsType<OkObjectResult>(value).Value!;
         return (T)payload.GetType().GetProperty("data")!.GetValue(payload)!;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task VersionedEditPreservesSiblingsAndReturnsTheSavedQuestion(bool add)
+    {
+        _revisionsEnabled = true;
+        var controller = Controller(true, true, 2);
+        var current = Question(_question, 2);
+        var other = Question(Guid.NewGuid(), 3);
+        var job = Job(current, other);
+        _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        var key = Guid.NewGuid();
+        var regions = new List<EmendaRegion> { new(_source, .1, .2, .9, .7) };
+        var body = new EmendaQuestionEdit(1, key, regions, "13", 2, "Equation", "11", "6", "Visible sign error", null);
+        _client.Setup(c => c.ReviseAsync(job, key, It.IsAny<string>(), It.IsAny<List<EmendaQuestion>>(), It.IsAny<CancellationToken>()))
+            .Returns((EmendaJob _, Guid _, string _, List<EmendaQuestion> drafts, CancellationToken _) =>
+            {
+                Assert.Equal(other.Question, drafts[1]);
+                Assert.Equal(add ? 3 : 2, drafts.Count);
+                var edited = add ? drafts[2] : drafts[0];
+                Assert.Equal(regions, edited.Regions);
+                if (add) Assert.Equal(current.Question, drafts[0]);
+                else Assert.Equal(current.Question.Id, edited.Id);
+                return Task.FromResult(job with { Version = 2, Questions = drafts.Select(q => new EmendaQuestionView(q, Guid.NewGuid(), false, [])).ToList() });
+            });
+        Assert.Equal(403, Code(await controller.RecropAsync(_job, other.Question.Id, Student, body, default)));
+        Assert.Equal(403, Code(await controller.AddQuestionAsync(_job, Student, body with { Subject = 3 }, default)));
+        Assert.Equal(409, Code(await controller.AddQuestionAsync(_job, Student, body with { ExpectedVersion = 2 }, default)));
+        var saved = add ? await controller.AddQuestionAsync(_job, Student, body, default) :
+            await controller.RecropAsync(_job, _question, Student, body, default);
+        Assert.Equal(200, Code(saved));
+        var data = ((OkObjectResult)saved).Value!.GetType().GetProperty("data")!.GetValue(((OkObjectResult)saved).Value)!;
+        var id = (Guid)data.GetType().GetProperty("questionId")!.GetValue(data)!;
+        Assert.NotEqual(Guid.Empty, id);
+        Assert.Equal(!add, id == _question);
     }
 
     [Fact]

@@ -67,6 +67,21 @@ public sealed class EmendaBoundaryTests
     }
 
     [Fact]
+    public async Task LearnerConfirmsBoundPendingItemOnceUsingAuthenticatedAccount()
+    {
+        var controller = Controller(); JobResponse(); ItemResponse(MistakeReviewStatus.PendingReview);
+        _client.Setup(c => c.ReviewAsync(JobId, QuestionId, 1, ItemId, 2, "account", null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
+        Assert.Equal(400, Code(await controller.ReviewAsync(JobId, QuestionId, Student, new(1, 3, null, "reject"), default)));
+        Assert.Equal(409, Code(await controller.ReviewAsync(JobId, QuestionId, Student, new(2, 2, null, null), default)));
+        Assert.Equal(200, Code(await controller.ReviewAsync(JobId, QuestionId, Student, new(1, 2, null, null), default)));
+        ItemResponse(MistakeReviewStatus.Confirmed);
+        Assert.Equal(409, Code(await controller.ReviewAsync(JobId, QuestionId, Student, new(1, 2, null, null), default)));
+        Assert.Equal(403, Code(await Controller(mapped: false).ReviewAsync(JobId, QuestionId, Student, new(1, 2, null, null), default)));
+        _client.Verify(c => c.ReviewAsync(JobId, QuestionId, 1, ItemId, 2, "account", null, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task DisabledFeature_IsExplicitAndDoesNotContactDependencies()
     {
         var controller = Controller(enabled: false);

@@ -6,7 +6,9 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 ## Default worksheet extraction
 
-See the [shared per-question review and pending BFF capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
+See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
+
+Saving a crop, an AI-assisted edit, or a manually added missing question returns to its card in the same upload. Each pending card has one confirmation button. Any authorized learner, teacher or assistant can complete that transition. See the shared contract for subject access, caller revisions and optional regional AI analysis.
 
 The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays retained per-question crops and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. The Processing list displays one upload card per accepted extraction alongside historical Student uploads, ordered by submission time. The confirmed archive follows below. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
 

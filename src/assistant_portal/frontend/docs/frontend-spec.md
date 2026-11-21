@@ -6,7 +6,9 @@ The console is a second Vite entry: `console/index.html` → `src/console/main.t
 
 ## Independent Emenda review
 
-See the [shared per-question review and pending BFF capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
+See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
+
+Saving a crop, an AI-assisted edit, or a manually added missing question returns to its card in the same upload. Each pending card has one confirmation button. Any authorized learner, teacher or assistant can complete that transition. See the shared contract for subject access, caller revisions and optional regional AI analysis.
 
 The existing Review page adds shared `EmendaWorkspace` in `reviewer` mode alongside the original Mistake queue, without changing top-level navigation or the existing upload/record/archive flows. Options are discovered from the current Portal; disabled capability hides the section. Only the currently selected linked student is queried, and the BFF independently filters current/history questions by permitted subject. New Emenda IDs, counts and records never enter original-flow lists.
 

@@ -41,6 +41,15 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         catch (Exception) { throw new EmendaResourceException(503, "EMENDA_AUTHORIZATION_UNAVAILABLE"); }
     }
 
+    protected override Task<string> RevisionStudentAsync(string? requested, CancellationToken ct) => StudentAsync(requested, ct);
+    protected override bool CanEditSubject(int subject) => Subjects().Contains(subject);
+
+    protected override bool HasRevisionAccess(EmendaJob job)
+    {
+        var allowed = Subjects();
+        return allowed.Count > 0 && (job.Questions.Count == 0 || job.Questions.Any(q => allowed.Contains(q.Question.Subject)));
+    }
+
     private HashSet<int> Subjects()
     {
         try { return subjects.GetSubjectIds(User).Where(subject => subject is >= 1 and <= 9).ToHashSet(); }
@@ -57,7 +66,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         var allowed = Subjects();
         var questions = job.Questions.Where(view => allowed.Contains(view.Question.Subject)).ToList();
         var sources = questions.SelectMany(view => view.Question.Regions).Select(region => region.SourceId).ToHashSet();
-        return job with { Questions = questions, Sources = job.Sources.Where(source => sources.Contains(source.Id)).ToList() };
+        return job with { Questions = questions, Sources = RevisionsEnabled && allowed.Count > 0 && (questions.Count > 0 || job.Questions.Count == 0) ? job.Sources : job.Sources.Where(source => sources.Contains(source.Id)).ToList() };
     }
 
     [HttpGet("options")]
@@ -69,7 +78,15 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         try
         {
             await StaffAsync(ct);
-            return Ok(new { success = true, data = new { enabled = EmendaEnabled, canUpload = false, canReview = EmendaEnabled && Subjects().Count > 0 } });
+            var assigned = Subjects();
+            var canReview = EmendaEnabled && assigned.Count > 0;
+            var canEdit = RevisionsEnabled && canReview;
+            return Ok(new { success = true, data = new
+            {
+                enabled = EmendaEnabled, canUpload = false, canReview,
+                canReadOriginals = canEdit, canReviseQuestion = canEdit, canAddQuestion = canEdit,
+                canAnalyzeRegion = canEdit && AnalysisEnabled, editableSubjects = assigned
+            } });
         }
         catch (EmendaResourceException error) { return Failure(error.StatusCode, error.ErrorCode); }
     }
@@ -83,7 +100,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         if (jobs.Any(job => !string.Equals(job.StudentId, canonical, StringComparison.OrdinalIgnoreCase)))
             throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
         // Hidden subjects still contribute to upstream pagination, never to visible counts.
-        var visible = jobs.Select(Project).Where(job => job.Version == 0 || job.Questions.Count > 0).ToList();
+        var visible = jobs.Select(Project).Where(job => job.Version == 0 || job.Questions.Count > 0 || (RevisionsEnabled && Subjects().Count > 0 && job.Sources.Count > 0)).ToList();
         return Ok(new { success = true, data = visible, hasMore = jobs.Count == 20 });
     }, ct);
 
@@ -112,6 +129,16 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         return VerifiedImage(await EmendaClient.ReadCropAsync(id, question, version, index, ct), image.Length, image.Sha256, "image/png");
     }, ct);
 
+    [HttpGet("extractions/{id:guid}/sources/{source:guid}")]
+    public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    {
+        var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
+        if (!RevisionsEnabled || !HasRevisionAccess(job)) return Failure(403, "EMENDA_FORBIDDEN");
+        var image = job.Sources.SingleOrDefault(entry => entry.Id == source);
+        if (image == null) return Failure(404, "EMENDA_NOT_FOUND");
+        return VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType);
+    }, ct);
+
     private async Task<MistakeItemDto> ItemAsync(Guid id, Guid question, string? studentId, CancellationToken ct)
     {
         var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
@@ -138,17 +165,6 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     {
         var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
         RequireSubject(RequireQuestion(job.Questions, question));
-        if (body.ExpectedVersion < 1) return Failure(400, "EMENDA_INVALID_REQUEST");
-        if (job.Version != body.ExpectedVersion) return Failure(409, "EMENDA_VERSION_CONFLICT");
-        var item = await RequireMistakeAsync(job, question, ct);
-        if (item.ReviewStatus != MistakeReviewStatus.PendingReview) return Failure(409, "EMENDA_REVIEW_REJECTED");
-        var reviewer = await StaffAsync(ct);
-        if (body.ReviewStatus is not (2 or 3) || body.RootCause?.Length > 8000 || body.ReturnReason?.Length > 2000 ||
-            body.ReviewStatus == 3 && string.IsNullOrWhiteSpace(body.ReturnReason))
-            return Failure(400, "EMENDA_INVALID_REQUEST");
-        var result = await EmendaClient.ReviewAsync(id, question, body.ExpectedVersion, Guid.Parse(item.Id),
-            body.ReviewStatus, reviewer, body.RootCause, body.ReturnReason, ct);
-        if (!result.Success) return Failure(409, "EMENDA_REVIEW_REJECTED");
-        return Ok(new { success = true, data = result });
+        return await ReviewBoundQuestionAsync(job, question, await StaffAsync(ct), body, ct);
     }, ct);
 }

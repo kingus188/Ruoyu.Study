@@ -59,7 +59,7 @@
         <p v-if="detailLoading" role="status">正在读取识题结果…</p>
         <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
           <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
-          <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
+          <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
         </template>
         <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
           <div class="question-head">
@@ -74,12 +74,17 @@
               :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]"
               :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
               :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
-              :adjust="adjust" @load="loadSource" />
+              :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
+          </div>
+          <div v-if="currentVersion && items[view.question.id] && !view.itemDeleted && view.question.outcome === 'incorrect'" class="decision">
+            <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
+            <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
+              :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
           </div>
           <div class="question-evidence">
             <EmendaQuestionCrops :key="selected.id + ':' + version + ':' + view.question.id"
               :view="view" :sources="selected.sources" :images="images" :crop-key="cropKey"
-              :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !view.itemDeleted && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
+              :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !view.itemDeleted && view.question.outcome === 'incorrect' && !!view.itemId && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
               :busy="writing" :error="error" :adjust="adjust" @load="loadSource" @retry="loadCrop(view.question.id, $event)" />
             <dl class="question-text">
               <dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd>
@@ -96,9 +101,8 @@
             <template v-if="items[view.question.id]">
               <p class="item-state">审核状态：{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</p><p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
               <p v-if="currentVersion && items[view.question.id]!.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
-              <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form" @submit.prevent="review(view)">
+              <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
                 <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
-                <button class="primary" type="submit" :disabled="writing || !options?.canReview">确认错题</button>
                 <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
               </form>
               <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
@@ -119,13 +123,13 @@ import { useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, addPractice } = useEmendaWorkspace(props, focusReviewedQuestion)
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice } = useEmendaWorkspace(props, focusSavedQuestion)
 const subjectFilter = ref(0)
 const subjectIds = computed(() => [...new Set(questions.value.map(view => view.question.subject))])
 const visibleQuestions = computed(() => !subjectIds.value.includes(subjectFilter.value) ? questions.value : questions.value.filter(view => view.question.subject === subjectFilter.value))
 watch([() => selected.value?.id, version], () => { subjectFilter.value = 0 })
 const container = ref<HTMLDialogElement>()
-async function focusReviewedQuestion(id: string) {
+async function focusSavedQuestion(id: string) {
   await nextTick()
   if (!container.value?.open) return
   const question = container.value.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`)
@@ -146,11 +150,13 @@ const versionOptions = computed(() => Array.from(new Set([selected.value?.versio
 function onVersion(event: Event) { void selectVersion(Number((event.target as HTMLSelectElement).value)) }
 function statusLabel(status: string) { return ({ Staging: '图片入队中', Queued: '等待识别', Running: '正在识别', Succeeded: '识别已完成', Failed: '识别失败' } as Record<string, string>)[status] || '状态待核对' }
 function outcomeLabel(outcome: string) { return ({ incorrect: '识别为错题', correct: '识别为正确', unknown: '结果待确认' } as Record<string, string>)[outcome] || '结果待确认' }
-function reviewLabel(status: number) { return ({ 1: '待审核', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
+function reviewLabel(status: number) { return ({ 1: '待确认', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
 function formatTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { hour12: false }) }
 </script>
 
 <style scoped>
+.decision { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; color:var(--color-brand); }
+.decision .primary { min-height:44px; }
 .emenda-workspace, .extraction-dialog {
   min-width: 0;
   overflow-wrap: anywhere;

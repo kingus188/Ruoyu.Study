@@ -1,5 +1,6 @@
 export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
+  canAddQuestion?: boolean; canAnalyzeRegion?: boolean; editableSubjects?: number[]
   canReadOriginals?: boolean; canReviseQuestion?: boolean; canSuggest?: boolean; canSupplement?: boolean
 }
 export interface EmendaSuggestion {
@@ -24,3 +25,7 @@ export interface EmendaPractice { id: string; studentAnswer: string; isCorrect: 
 export interface EmendaImageState { url: string; error: string; loading: boolean }
 export interface EmendaRequestInit extends RequestInit { onUploadProgress?: (percent: number) => void }
 export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promise<Response>
+
+export type EmendaQuestionDraft = Pick<EmendaQuestionView['question'], 'questionNumber' | 'subject' | 'statement' | 'studentAnswer' | 'referenceAnswer' | 'evidence'>
+export interface EmendaRegionResult { question: EmendaQuestionView['question'] | null; region: EmendaRegion | null }
+export type AnalyzeRegion = (questionId: string | null, region: EmendaRegion) => Promise<EmendaRegionResult | undefined>

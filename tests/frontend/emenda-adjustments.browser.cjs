@@ -137,7 +137,7 @@ async function run() {
         return route.fulfill({json:{success:true,data:{success:true}}})
       })
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
-        enabled:true, canUpload:role === 'user', canReview:role !== 'user', canReadOriginals:true, canReviseQuestion:true, canSuggest:true, canSupplement:true,
+        enabled:true, canUpload:role === 'user', canReview:true, canReadOriginals:true, canReviseQuestion:true, canSuggest:true, canSupplement:true,
       } } }))
       await page.route('**/questions/q1/suggest?*', route => {
         writes.push(route.request().postDataJSON())
@@ -262,8 +262,8 @@ async function run() {
       await page.keyboard.press('Escape')
       assert.equal(await page.locator('dialog.editor[open]').count(), 0)
       const confirm = question.getByRole('button', { name:'确认错题', exact:true })
-      if (role === 'user') assert(await confirm.isDisabled())
-      else if (!mobile) {
+      assert(await confirm.isEnabled())
+      if (!mobile) {
         await confirm.click()
         await question.getByText('审核状态：已确认').waitFor()
       }
@@ -281,7 +281,7 @@ async function run() {
         assert.equal(saveAttempts, 2)
         assert.equal(await details.locator('dialog.editor[open]').count(), 0)
         assert(await question.evaluate(el => el === document.activeElement))
-        await question.getByText('审核状态：待审核').waitFor()
+        await question.getByText('审核状态：待确认').waitFor()
         const gallery = question.locator('.crop-parts'), direct = gallery.locator('.part-dialog[open]')
         const add = gallery.getByRole('button', {name:'＋ 添加裁图'})
         await gallery.getByRole('button', {name:'修改第 2 张裁图'}).waitFor()

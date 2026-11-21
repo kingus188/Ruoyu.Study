@@ -415,6 +415,46 @@ public sealed class EmendaHttpClientTests
     }
 
     private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
+    [Fact]
+    public async Task RevisionUsesCallerEndpointAndPreservesStableQuestionIds()
+    {
+        var job = Job();
+        var key = Guid.NewGuid();
+        using var http = new HttpClient(new AsyncHandler(async request =>
+        {
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions", request.RequestUri!.AbsolutePath);
+            Assert.Equal(Secret, Assert.Single(request.Headers.GetValues("X-Emenda-Api-Key")));
+            using var doc = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            Assert.Equal(key, doc.RootElement.GetProperty("requestKey").GetGuid());
+            Assert.Equal(job.Version, doc.RootElement.GetProperty("expectedVersion").GetInt32());
+            Assert.Equal(QuestionId, doc.RootElement.GetProperty("questions")[0].GetProperty("id").GetGuid());
+            return Response(job with { Version = 2, Versions = [..job.Versions, job.Versions[0] with { Version = 2, RequestKey = key }] });
+        }));
+        var client = new EmendaHttpClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        Assert.Equal(2, (await client.ReviseAsync(job, key, "Change crop", [job.Questions[0].Question], default)).Version);
+    }
+
+    [Fact]
+    public async Task RegionAnalysisSendsOnlyTheSelectedSourceAndUsesTheDedicatedTutorCredential()
+    {
+        var q = Job().Questions[0].Question;
+        using var http = new HttpClient(new AsyncHandler(async request =>
+        {
+            Assert.Equal("/api/v1/problems/analyze-images", request.RequestUri!.AbsolutePath);
+            Assert.Equal("tutor-test-key", Assert.Single(request.Headers.GetValues("X-Emenda-Analysis-Key")));
+            Assert.False(request.Headers.Contains("X-Emenda-Api-Key"));
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            var image = Assert.Single(body.RootElement.GetProperty("images").EnumerateArray());
+            Assert.Equal(SourceId, image.GetProperty("sourceId").GetGuid());
+            Assert.Equal(SourceId, Assert.Single(image.GetProperty("regions").EnumerateArray()).GetProperty("sourceId").GetGuid());
+            return Raw(JsonSerializer.Serialize(new { model = "fixture", questions = new[] { q } }, Json));
+        }));
+        var analyzer = new EmendaAnalysisClient(http, new() { CallerRevisionsEnabled = true, TutorAnalysisKey = "tutor-test-key", TutorBaseUrl = "https://tutor.test" });
+        var result = await analyzer.AnalyzeAsync(7, q.Regions[0], "data:image/jpeg;base64,/9j/test", 100, 140, default);
+        Assert.Equal(q.Statement, Assert.Single(result).Statement);
+    }
+
     private static EmendaJob Job()
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(Png));
