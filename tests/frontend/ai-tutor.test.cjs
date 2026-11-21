@@ -358,7 +358,7 @@ test('actual SFC compiles and retains safe rendering, keyboard and app session b
   assert.match(source, /if \(reasoning && nearLatest\(reasoning\)\) nextTick\(\(\) => \{ reasoning\.scrollTop = reasoning\.scrollHeight \}\)/, 'streamed thinking stays visible inside its capped box')
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   assert.match(app, /:key="tutorSessionKey \|\| 'no-student'"/)
-  assert.match(app, /:immersive="activeTab === 'tutor' && isLoggedIn && !desktop"/); assert.match(app, /@exit="activeTab = tabBeforeTutor"/)
+  assert.match(app, /:immersive="isLoggedIn && !desktop && \(activeTab === 'tutor' \|\|/); assert.match(app, /@exit="activeTab = tabBeforeTutor"/)
 })
 
 test('two real questions, gated split Unicode and detailed first answer use only messages chat', async () => {

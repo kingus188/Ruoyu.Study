@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -59,6 +61,17 @@ public sealed class LearningGatewayPostgresTests
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("plans/batch-get",
             new StringContent(payload, Encoding.UTF8, "application/json"))).StatusCode);
         Assert.Contains(remote.Requests, r => r.Body == payload && r.Path.EndsWith("/plans/batch-get"));
+        var practice = $"students/{fresh}/unit-practice";
+        var session = Guid.NewGuid();
+        var practiceBody = new { sessionId = session, bookId = "b", unitId = "u1" };
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(practice, practiceBody)).StatusCode);
+        Assert.Equal(JsonSerializer.Serialize(practiceBody), remote.Requests.Last().Body);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(practice)).StatusCode);
+        Assert.Equal("/learning/v1/api/vocabulary/" + practice, remote.Requests.Last().Path);
+        var answer = new { questionId = Guid.NewGuid(), unknown = true };
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"{practice}/{session}/answers", answer)).StatusCode);
+        Assert.Equal(JsonSerializer.Serialize(answer), remote.Requests.Last().Body);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync($"{practice}/{session}/rounds/2", null)).StatusCode);
         var calls = remote.Requests.Count;
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"students/{Guid.NewGuid()}/overview")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("storage")).StatusCode);

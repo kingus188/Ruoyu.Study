@@ -1530,15 +1530,22 @@
         '<button type="button" class="btn ' + (next ? 'btn--quiet' : 'btn--primary') + ' study-btn" data-act="exit-study">返回今日</button>' +
       '</footer>';
   }
-  function renderStudySession(plan, today) {
-    var q = UI.quiz;
-    var p = sessionProgress(plan, today);
+  function studyHeader(p, exitAttrs) {
     var pct = p.total ? Math.min(100, Math.round(p.done / p.total * 100)) : null;
-    var head = '<header class="study-head">' +
-      '<button type="button" class="study-exit" data-act="exit-study" aria-label="退出背单词">' + icon('close', 20) + '</button>' +
+    return '<header class="study-head">' +
+      '<button type="button" class="study-exit" ' + exitAttrs + '>' + icon('close', 20) + '</button>' +
       '<div class="study-progress"><div class="study-progress-text"><span>' + esc(p.label) + '</span><b>' + (p.total ? p.done + ' / ' + p.total : esc(p.text)) + '</b></div>' +
         '<div class="study-bar' + (pct === null ? ' study-bar--idle' : '') + '"><i style="width:' + (pct === null ? 0 : pct) + '%"></i></div></div>' +
     '</header>';
+  }
+  function studyQuestionFrame(head, index, directionClass, prompt, answer, actions, keys) {
+    return head + '<main class="study-main' + directionClass + '" data-q="' + esc(String(index)) + '">' +
+      '<div class="study-prompt">' + prompt + '</div>' + answer + '</main>' +
+      '<footer class="study-foot">' + actions + '<div class="study-keys">' + keys + ' · Esc 退出</div></footer>';
+  }
+  function renderStudySession(plan, today) {
+    var q = UI.quiz;
+    var head = studyHeader(sessionProgress(plan, today), 'data-act="exit-study" aria-label="退出背单词"');
     if (q.done) return head + renderStudyDone(plan, today);
     var question = q.question;
     var dir = question.direction;
@@ -1579,19 +1586,17 @@
     if (result) foot = '<button type="button" class="btn btn--primary study-btn" data-act="next-question">下一题</button>';
     else if (dir === 'FillLetters') foot = '<button type="button" class="btn btn--quiet study-btn study-btn--half" data-act="answer-unknown">不认识</button><button type="button" class="btn btn--primary study-btn study-btn--half" data-act="submit-fill" disabled>提交</button>';
     else foot = '<button type="button" class="btn btn--quiet study-btn" data-act="answer-unknown">不认识</button>';
-    return head +
-      '<main class="study-main' + (dir === 'FillLetters' ? ' study-main--fill' : '') + '" data-q="' + q.index + '">' +
-        '<div class="study-prompt"><div class="study-dir">' + quizDirectionLabel(question) + '</div>' +
-          '<div class="prompt-word ' + (dir !== 'EnglishToChinese' ? 'prompt-word--zh' : '') + '" ' + (dir === 'EnglishToChinese' ? 'lang="en"' : '') + '>' + esc(question.prompt) + '</div>' +
-          audio + '</div>' +
-        main +
-      '</main>' +
-      '<footer class="study-foot">' + foot + '<div class="study-keys">' + (dir === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题') + ' · Esc 退出</div></footer>';
+    var prompt = '<div class="study-dir">' + quizDirectionLabel(question) + '</div>' +
+      '<div class="prompt-word ' + (dir !== 'EnglishToChinese' ? 'prompt-word--zh' : '') + '" ' +
+      (dir === 'EnglishToChinese' ? 'lang="en"' : '') + '>' + esc(question.prompt) + '</div>' + audio;
+    return studyQuestionFrame(head, q.index, dir === 'FillLetters' ? ' study-main--fill' : '',
+      prompt, main, foot, dir === 'FillLetters' ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题');
   }
   function syncStudySession(tab) {
+    var practice = tab === 'vocab' && RY.state.sub === 'practice' && unitPractice.isAnswering();
     var host = document.getElementById('studySession');
     if (UI.quiz && (tab !== 'vocab' || UI.vocabTab !== 'today')) UI.quiz = null;
-    if (!UI.quiz) {
+    if (!UI.quiz && !practice) {
       if (host) host.remove();
       PrototypeLayer.release('is-studying');
       return null;
@@ -1608,8 +1613,10 @@
     PrototypeLayer.place(host, 'is-studying');
     var previous = host.dataset.q;
     var v = vocab();
-    host.innerHTML = renderStudySession(v.plan, v.today);
-    var key = UI.quiz.done ? 'done' : String(UI.quiz.index);
+    host.classList.toggle('study--practice', practice);
+    host.setAttribute('aria-label', practice ? '单元突击' : '背单词');
+    host.innerHTML = practice ? unitPractice.question(studyHeader, studyQuestionFrame) : renderStudySession(v.plan, v.today);
+    var key = practice ? host.querySelector('.study-main').dataset.q : UI.quiz.done ? 'done' : String(UI.quiz.index);
     host.dataset.q = key;
     if (fresh) {
       host.classList.add('study--enter');
@@ -1880,7 +1887,10 @@
       return m.soon ? '<div class="daily-mod soon" aria-disabled="true">' + inner + '</div>' : '<button type="button" class="daily-mod on" aria-current="true" data-act="vocab-tab" data-sub="today">' + inner + '</button>';
     }).join('') + '</div>';
   }
+  var unitPractice = createUnitPractice(currentStudent, vocab, notebook);
+
   function renderVocabulary(sub) {
+    if (sub === 'practice') return unitPractice.render();
     UI.vocabTab = sub || UI.vocabTab || 'today';
     if (['today', 'plans', 'notebook', 'stats'].indexOf(UI.vocabTab) < 0) UI.vocabTab = 'today';
     var v = vocab();
@@ -1889,6 +1899,7 @@
       body = '<div class="vocab-layout">' +
         '<div class="vocab-side">' + dailyCard(v.plan, v.today) +
           '<div class="mobile-modes">' + modeButtons(v.plan, v.today) + '</div>' +
+          unitPractice.entry() +
           (v.plan ? '<div class="vocab-desktop-only" style="margin-top:14px"><div class="card"><div class="plan-book">' + bookCover(bookTitle(v.plan), 0) +
             '<div style="min-width:0;flex:1"><div class="section-count">当前计划</div><h3 class="card-title" style="font-size:16px;margin-top:2px">' + esc(bookTitle(v.plan)) + '</h3><p class="card-sub">' + esc(planScope(v.plan)) + '</p></div>' +
             '<button type="button" class="text-link" data-act="vocab-tab" data-sub="plans">查看计划 ' + icon('chevronRight', 12) + '</button></div>' +
@@ -2496,6 +2507,7 @@ function createTutorDemo(options) {
       endInput.addEventListener('change', updateRange);
     }
     var studyHost = syncStudySession(tab);
+    unitPractice.bind(view, studyHost);
     if (RY.state.tab === 'tutor') tutor.mount(view); else { tabBeforeTutor = RY.state.tab; tutor.leave(); }
     // animate meters
     view.querySelectorAll('[data-meter]').forEach(function (el) {

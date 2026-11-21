@@ -59,6 +59,14 @@ assistant.html#/me              助教端 · 我的
 
 ---
 
+### Unit spelling practice
+
+Open [单元突击](parent.html#/vocab/practice) or choose 日常 → 背单词 → 今日 → 单元突击. The [mobile walkthrough](../../src/user_portal/docs/modules/Vocabulary/screenshots/unit-practice/README.md) shows the corresponding User Portal flow. The review uses small sample sets and keeps progress in page memory per student.
+
+Both daily vocabulary and unit practice mount the same focus layer, with the same close control, progress header, centered prompt and fixed bottom actions. Unit practice accepts full English words or phrases and displays the optional spelling hint supplied with the prompt.
+
+One practice session covers one unit. Its first-pass summary lists missed meanings and lets the learner retry them. Starting a replacement requires confirmation. The prototype uses local sample data.
+
 ## 2. 设计概念：纸间
 
 > 把学习的日常，做成一张好用的纸。

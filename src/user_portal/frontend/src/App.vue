@@ -15,7 +15,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
-    :immersive="activeTab === 'tutor' && isLoggedIn && !desktop"
+    :immersive="isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
@@ -84,7 +84,7 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': dailyModule === 'vocabulary' && vocabularySession }">
+      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession }">
         <div class="page-overline">
           <span class="cn">每日学习</span>
           <span lang="en">DAILY</span>
@@ -101,7 +101,7 @@
             <button type="button" role="tab" :aria-selected="vocabularySection === 'notebook'" :class="{ active: vocabularySection === 'notebook' }" @click="setVocabularySection('notebook')">生词本</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
-          <VocabularyLearning v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
+          <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
           <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
           <VocabularyNotebook v-else-if="vocabularySection === 'notebook'" :key="userInfo?.userId" :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
           <VocabularyStats v-else embedded />

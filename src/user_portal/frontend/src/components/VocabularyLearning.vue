@@ -6,7 +6,7 @@
       <button v-if="!isLoggedIn" class="primary" @click="showLogin()">登录</button><button v-else class="primary" @click="openStudentSelector()">选择学生</button>
     </div>
     <template v-else>
-      <div class="today" :class="{ 'is-replaced': studying && desktop }" :inert="studying">
+      <div class="today" :class="{ 'is-replaced': focusOpen && desktop }" :inert="focusOpen">
         <VocabularyCheckIns :refresh-key="checkInRefreshKey" />
         <div v-if="today && !noPlan" class="card progress">
           <div class="card-head">
@@ -55,6 +55,7 @@
           <button :disabled="loading || !today" :data-recommended="recommended === 'review' || undefined" @click="start('review')">开始复习</button>
           <button :disabled="loading || !today?.canLearnExtra || !!today?.extraBatchSize && !!today.newWords.exhausted && !activeExtraBatch" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">{{ extraButtonLabel }}</button>
         </div>
+        <button class="practice-entry" @click="practice.open"><b>单元突击</b><span>自选教材单元，练习英文拼写 →</span></button>
       </div>
       <!-- Phones and tablets: keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS.
            Desktop: study in place of today's tasks, keeping the portal navigation. -->
@@ -62,12 +63,14 @@
         <!-- Fill questions size the layer to the visual viewport, whose resize/scroll events arrive after the
              browser has already moved it for the keyboard. This backdrop keeps the page underneath hidden and
              untouchable during that lag. -->
-        <div v-if="studying && !desktop" class="study-backdrop" aria-hidden="true"></div>
-        <div v-if="studying" ref="layer" class="study" :class="{ 'is-inline': desktop }" :data-compact-fill="compactFill || undefined" :role="desktop ? 'region' : 'dialog'" :aria-modal="desktop ? undefined : 'true'" aria-label="背单词" tabindex="-1" :style="desktop ? undefined : layerStyle">
+        <div v-if="focusOpen && !desktop" class="study-backdrop" aria-hidden="true"></div>
+        <div v-if="focusOpen" ref="layer" class="study" :class="{ 'is-inline': desktop }" :data-compact-fill="compactFill || undefined" :role="desktop ? 'region' : 'dialog'" :aria-modal="desktop ? undefined : 'true'" :aria-label="practice.page === 'closed' ? '背单词' : '单元突击'" tabindex="-1" :style="desktop ? undefined : layerStyle">
+          <UnitPracticePanel v-if="practice.page === 'pick' || practice.page === 'summary'" :p="practice" />
+          <template v-else>
           <header class="study-head">
-            <button class="study-exit" aria-label="退出背单词" @click="exit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+            <button class="study-exit" :aria-label="practicing ? '退出单元突击' : '退出背单词'" @click="exitFocus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
             <div class="study-progress">
-              <div v-for="item in progress" :key="item.label" class="study-progress-item">
+              <div v-for="item in focusProgress" :key="item.label" class="study-progress-item">
                 <div class="study-progress-text">
                   <span>{{ item.label }}</span>
                   <b>{{ 'total' in item ? `${item.done} / ${item.total}` : item.text }}</b>
@@ -76,7 +79,19 @@
               </div>
             </div>
           </header>
-          <div v-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: isSpelling, linked: !!link }">
+          <div v-if="practicing && practice.session?.nextQuestion" class="study-main fill">
+            <div class="study-prompt">
+              <p class="practice-meta">{{ practice.unitLabel(practice.session.unitId, practice.session.bookId) }} · {{ practice.session.nextQuestion.partOfSpeech || '英文拼写' }}</p>
+              <h3 lang="zh">{{ practice.session.nextQuestion.meaning }}</h3>
+              <p v-if="practice.session.nextQuestion.spellingHint" class="practice-hint">拼写提示 <code>{{ practice.session.nextQuestion.spellingHint }}</code></p>
+            </div>
+            <input ref="practiceInput" v-model="practice.draft" class="practice-input" :class="{ wrong:practice.feedback?.correct === false, correct:practice.feedback?.correct }"
+              :disabled="!!practice.feedback || practice.busy || !!practice.retryAction" aria-label="英文拼写" lang="en" :placeholder="practice.feedback ? '不认识' : '输入完整英文'"
+              autocapitalize="none" autocomplete="off" autocorrect="off" :spellcheck="false" enterkeyhint="done"
+              @keydown.enter="submitPracticeKey" />
+            <p v-if="practice.feedback" class="practice-scored" role="status">{{ practice.feedback.correct ? '拼写正确' : '正确拼写' }} <b lang="en">{{ practice.feedback.target.word }}</b></p>
+          </div>
+          <div v-else-if="question && questionVisible" :key="question.id" ref="questionArea" class="study-main" :class="{ fill: isSpelling, linked: !!link }">
             <div ref="promptBlock" class="study-prompt" :class="{ linked: link }">
               <!-- Word-family questions draw the relationship: source word → relation → target.
                    Labels stay English until the answer is scored, then gain their Chinese names. -->
@@ -145,6 +160,17 @@
             <p v-if="!loading && !error && !notice" class="study-empty">没有可作答的题目，请返回今日。</p>
           </div>
           <footer class="study-foot">
+            <template v-if="practicing">
+              <p v-if="practice.error" class="message error" role="alert">{{ practice.error }} <button v-if="practice.retryAction" @click="practice.retryAction()">重试</button></p>
+              <button v-if="practice.feedback" ref="practiceNext" class="primary study-btn" :disabled="practice.busy || !!practice.retryAction" @click="practice.advance">
+                {{ practice.session!.roundAnswered + 1 >= practice.session!.roundTotal ? '查看小结' : '下一题' }}
+              </button>
+              <template v-else>
+                <button class="secondary study-btn half" :disabled="practice.busy || !!practice.retryAction" @click="practice.answer(true)">不认识</button>
+                <button class="primary study-btn half" :disabled="practice.busy || !!practice.retryAction || !practice.draft.trim()" @click="practice.answer()">提交</button>
+              </template>
+            </template>
+            <template v-else>
             <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
             <p v-if="notice" class="message" role="status">{{ notice }}</p>
             <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
@@ -162,18 +188,22 @@
               <button key="return" class="study-btn" :class="nextMode ? 'secondary' : 'primary'" @click="exit">返回今日</button>
             </template>
             <button v-else-if="!loading" key="return" class="secondary study-btn" @click="exit">返回今日</button>
+            </template>
           </footer>
+          </template>
         </div>
       </Teleport>
     </template>
   </section>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, reactive, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyMode, VocabularyQuestion } from '../types/vocabularyLearning'
 import { familyRelationEnglish, familyRelationLabel } from '@shared/components/data/vocabularyFamily'
 import { useVocabularyLearning } from '../composables/useVocabularyLearning'
+import { useUnitPractice } from '../composables/useUnitPractice'
+import UnitPracticePanel from './UnitPracticePanel.vue'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
@@ -192,6 +222,32 @@ const linkAsks: Record<string, string> = {
   PartOfSpeechChoice: '选出同一词族中对应的词',
 }
 const { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry } = useVocabularyLearning()
+const practice = reactive(useUnitPractice(studentId))
+const practicing = computed(() => practice.page === 'answer')
+const focusOpen = computed(() => studying.value || practice.page !== 'closed')
+const focusProgress = computed(() => {
+  const s = practice.session
+  if (!practicing.value || !s) return progress.value
+  return [{label:(s.round > 1 ? '错词重练' : '单元突击') + ' · ' + practice.unitLabel(s.unitId,s.bookId),
+    done:s.roundAnswered + (practice.feedback ? 1 : 0), total:s.roundTotal}]
+})
+const practiceInput = ref<HTMLInputElement | null>(null)
+const practiceNext = ref<HTMLButtonElement | null>(null)
+watch(() => [practice.page, practice.session?.nextQuestion?.questionId, practice.feedback, practice.busy], () => {
+  if (!practicing.value || practice.busy) return
+  const el = practice.feedback ? practiceNext.value : practiceInput.value
+  el?.focus({preventScroll:true})
+}, {flush:'post'})
+function submitPracticeKey(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  if (!event.repeat) practice.answer()
+}
+function exitFocus() {
+  if (practicing.value) practice.open()
+  else if (practice.page !== 'closed') practice.close()
+  else void exit()
+}
 const correctOptionText = computed(() => {
   const id = result.value?.correctOptionId
   return id ? question.value?.options?.find(option => option.optionId === id)?.text ?? null : null
@@ -237,7 +293,7 @@ function openPlans() {
 }
 const desktop = useMediaQuery(DESKTOP_QUERY)
 // Lets the page give a desktop study session the whole content area.
-watch(() => studying.value && desktop.value, active => emit('session', active), { immediate: true })
+watch(focusOpen, active => emit('session', active), { immediate: true })
 // Emit before unmounting: Vue drops events from an already unmounted component.
 onBeforeUnmount(() => emit('session', false))
 const layer = ref<HTMLElement | null>(null)
@@ -298,6 +354,16 @@ watch(questionArea, area => {
   void nextTick(fitLetterLayout)
 }, { flush: 'post' })
 watch([question, questionVisible, result, audioMessage, error, notice], () => { void nextTick(fitLetterLayout) }, { flush: 'post' })
+// Scoring may wrap a long option onto another line or reveal pronunciation controls.
+watch(result, scored => {
+  const area = questionArea.value
+  if (!scored || !selectedOption.value || !area?.isConnected) return
+  const selected = area.querySelector('.options button.wrong') ?? area.querySelector('.options button.correct')
+  if (!selected) return
+  const bounds = area.getBoundingClientRect(), option = selected.getBoundingClientRect()
+  if (option.bottom > bounds.bottom - 6) area.scrollTop += Math.ceil(option.bottom - bounds.bottom + 6)
+  else if (option.top < bounds.top + 4) area.scrollTop -= Math.ceil(bounds.top + 4 - option.top)
+}, { flush: 'post' })
 const inputsLocked = (owner: VocabularyQuestion | null) => !owner || question.value !== owner || !questionVisible.value || loading.value || !!result.value || expired.value || answerLocked.value
 function setLetterInput(index: number, element: Element | ComponentPublicInstance | null) {
   if (element) letterInputs.set(index, element as HTMLInputElement)
@@ -331,9 +397,9 @@ function syncViewport() {
   const viewport = window.visualViewport
   viewportBox.value = viewport && Number.isFinite(viewport.height) && viewport.height > 0 ? { top: viewport.offsetTop || 0, height: viewport.height } : null
 }
-const layerStyle = computed(() => viewportBox.value && isSpelling.value && questionVisible.value
+const layerStyle = computed(() => viewportBox.value && (practicing.value || isSpelling.value && questionVisible.value)
   ? { top: `${viewportBox.value.top}px`, bottom: 'auto', height: `${viewportBox.value.height}px` } : undefined)
-const compactFill = computed(() => isSpelling.value && questionVisible.value && !!viewportBox.value && viewportBox.value.height <= 600)
+const compactFill = computed(() => (practicing.value || isSpelling.value && questionVisible.value) && !!viewportBox.value && viewportBox.value.height <= 600)
 // Letters wait for compositionend: moving focus mid-composition lets some WebViews (WeChat) commit the
 // pending keystroke into the next blank as well, so one key would fill two blanks.
 function inputLetter(event: Event, index: number, owner: VocabularyQuestion | null) {
@@ -386,7 +452,7 @@ function letterMark(blank: number, position: number) {
   const expected = Array.from(result.value.correctWord ?? '')[position], value = letters.value[blank]
   return expected && value && upperLetter(value) === upperLetter(expected) ? 'correct' : 'wrong'
 }
-watch(studying, open => {
+watch(focusOpen, open => {
   if (!open) return
   syncViewport()
   void nextTick(() => { if (studying.value && !isSpelling.value) layer.value?.focus({ preventScroll: true }) })
@@ -402,7 +468,8 @@ watch([question, loading, questionVisible], ([issued, busy, visible]) => {
 function onKeydown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing || composing.value || event.keyCode === 229) return
   // Esc leaves the layer even from a letter input.
-  if (event.key === 'Escape' && studying.value) { event.preventDefault(); void exit(); return }
+  if (event.key === 'Escape' && focusOpen.value) { event.preventDefault(); exitFocus(); return }
+  if (practice.page !== 'closed') return
   const target = event.target as HTMLElement | null
   if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
   // Enter on a focused button keeps its native click.
@@ -622,4 +689,12 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
+.practice-entry { display:flex; text-align:left; align-items:center; gap:12px; justify-content:space-between; min-height:54px; }
+.practice-entry span,.practice-meta,.practice-hint { color:var(--color-text-secondary); font-size:13px; }
+.practice-input { width:min(100%,380px); box-sizing:border-box; align-self:center; min-height:52px; text-align:center; font:500 20px var(--font-latin); color:var(--color-text-primary); background:var(--color-surface-elevated); border:1px solid var(--color-border-hover); border-radius:var(--radius-md); }
+.practice-input:focus-visible { outline:2px solid var(--color-brand); }
+.practice-input.wrong { background:var(--color-accent-red-bg); border-color:var(--color-accent-red); }
+.practice-input.correct { background:var(--color-accent-green-bg); border-color:var(--color-accent-green); }
+.practice-scored { text-align:center; overflow-wrap:anywhere; }
+.practice-scored b { color:var(--color-brand); font:600 21px var(--font-latin); }
 </style>
